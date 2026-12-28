@@ -1,0 +1,41 @@
+/* The one place for shared looks. Explained in docs/design-guideline.md. Games and skins use these names, never raw colors. */
+:root {
+  --ink: #14323a;
+  --ink-soft: #48636a;
+  --paper: #eef6f3;
+  --surface: #ffffff;
+  --line: #c3d6d2;
+
+  --primary: #0b6470;
+  --on-primary: #ffffff;
+  --sun: #ffc83d;
+  --on-sun: #14323a;
+
+  --right: #1f7a45;
+  --right-soft: #d9f2e2;
+  --wrong: #a8452c;
+  --wrong-soft: #fbe3da;
+
+  --font-title: "Fredoka Variable", system-ui, sans-serif;
+  --font-text: "Rubik Variable", system-ui, sans-serif;
+  --text-s: 1rem;
+  --text-m: 1.125rem;
+  --text-l: 1.5rem;
+  --text-xl: clamp(2rem, 7vw, 3rem);
+
+  --gap-s: 8px;
+  --gap-m: 16px;
+  --gap-l: 24px;
+  --gap-xl: 40px;
+  --radius: 18px;
+  --touch: 56px;
+
+  --quick: 140ms;
+  --calm: 260ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --calm: 0ms;
+  }
+}

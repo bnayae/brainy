@@ -1,0 +1,12 @@
+# Local and CI settings. The live project's settings are listed in docs/setup.md.
+project_id = "brainy"
+
+[api]
+schemas = ["brainy"]
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://127.0.0.1:4173"
+enable_anonymous_sign_ins = true

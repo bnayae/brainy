@@ -1,0 +1,37 @@
+{
+  "name": "brainy",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "games/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "catchup": "node tools/catchup.mjs",
+    "new": "node tools/new.mjs",
+    "dev": "npm run dev -w @brainy/web",
+    "process": "node tools/check-process.mjs",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run build -w @brainy/web",
+    "check": "npm run process && npm run lint && npm run typecheck && npm test && npm run build",
+    "e2e": "npm run e2e -w @brainy/web",
+    "android:sync": "npm run build && npm run sync -w @brainy/android"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

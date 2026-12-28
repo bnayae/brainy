@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- the same drawing as apps/web/public/icon.svg, inside the icon's safe area -->
+    <group android:translateX="24.5" android:translateY="22">
+        <path android:fillColor="#ffc83d" android:pathData="M20,14v36h14a11,11 0,0 0,5 -21a9,9 0,0 0,-6 -15z" />
+        <path android:fillColor="#0b6470" android:pathData="M27,24a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+        <path android:fillColor="#0b6470" android:pathData="M28,39a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    </group>
+</vector>

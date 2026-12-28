@@ -1,0 +1,23 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import vercel from "../../vercel.json" with { type: "json" };
+
+// `vite preview`, which the browser tests run on, sends the same headers as the live site,
+// so a header that breaks a game fails in the tests. A local Supabase is added to the allowed addresses.
+const local = process.env.VITE_SUPABASE_URL;
+const headers = Object.fromEntries(
+  vercel.headers[0]?.headers.map(({ key, value }) => [
+    key,
+    local
+      ? value.replace("connect-src 'self'", `connect-src 'self' ${local} ${local.replace("http", "ws")}`)
+      : value,
+  ]) ?? [],
+);
+
+// base "./": the same build also runs from inside the Android app.
+export default defineConfig({
+  base: "./",
+  plugins: [react()],
+  build: { target: "es2022" },
+  preview: { headers },
+});

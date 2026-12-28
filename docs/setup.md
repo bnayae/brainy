@@ -1,0 +1,45 @@
+# חשבונות וחיבורים
+
+כל שלב כאן נעשה פעם אחת. מה שמתחיל ב-**בעלים** דורש את מי שמחזיק את החשבון. מפתחות סודיים לא נכנסים לריפו, לשיחה או ליומן.
+
+## 1. GitHub
+
+- הריפו הוא https://github.com/bnayae/brainy, פתוח לציבור. הענף הראשי הוא `main`.
+- **בעלים:** לתת גישה לריפו לכל כלי שכותב אליו: ‏Claude, ‏Codex (כשעובדים איתו בענן) ו-Vercel. מי שעוד עובד על הפרויקט מצטרף כ-collaborator.
+- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through` ו-`android` כחובה.
+
+## 2. האתר ב-Vercel
+
+- יוצרים פרויקט מהריפו. ההגדרות כבר נמצאות ב-`vercel.json`, אז אין מה לשנות.
+- התוכנית החינמית של Vercel מיועדת לשימוש אישי ולא מסחרי.
+- מכאן כל ענף מקבל תצוגה מקדימה, ו-`main` עולה לאוויר רק אם `npm run check` עבר.
+
+## 3. Supabase
+
+כל מה ששייך ל-brainy נמצא בסכמות `brainy` ו-`brainy_private`, כך שהוא יכול לשבת בפרויקט משלו או לצד דברים אחרים.
+
+1. בוחרים פרויקט. לפני שהאתר נפתח לציבור מוודאים שהמפתח הציבורי של הפרויקט לא פותח שום דבר שאינו של brainy.
+2. מריצים את הקבצים שב-`supabase/migrations/` לפי הסדר, ובודקים את המלצות האבטחה של Supabase.
+3. שמים את שני הערכים הציבוריים ב-`apps/web/.env.production`: ‏`VITE_SUPABASE_URL` ו-`VITE_SUPABASE_PUBLISHABLE_KEY`. האתר והאפליקציה לוקחים אותם משם.
+4. ב-Data API settings, תחת Exposed schemas: ‏`brainy` בלבד.
+5. ב-Authentication:
+   - Allow anonymous sign-ins: פועל.
+   - **בעלים:** Google: פועל, עם מזהה וסוד מ-Google Cloud. הסוד נכנס רק ל-Supabase.
+   - Site URL: כתובת האתר. ב-Redirect URLs גם כתובות התצוגה המקדימה.
+   - הגבלת קצב לכניסה אנונימית: פועלת, כי האתר פתוח לכולם.
+6. ב-Realtime Settings: ‏Allow public access כבוי. כך רק מי שנמצא בחדר שומע אותו.
+7. אדמין ראשון, אחרי שהוא נכנס פעם אחת לאתר. מריצים ב-SQL Editor עם המזהה שלו מ-Authentication:
+
+```sql
+insert into brainy_private.admins (user_id) values ('<user id>');
+```
+
+## 4. Google Play
+
+הצעדים נמצאים ב-[release.md](release.md).
+
+## 5. כלי הפיתוח
+
+- **Claude Code ו-Claude Duet:** אין מה להגדיר. `CLAUDE.md` מייבא את `AGENTS.md`, ו-`.claude/settings.json` מציג את המצב בתחילת סשן.
+- **Codex על המחשב:** מאשרים את הפרויקט כשהוא שואל, ואז `/hooks` כדי לאשר את הצגת המצב. גם בלי האישור הכללים נטענים.
+- **Codex דרך ChatGPT:** יוצרים סביבה לריפו, בוחרים Node 24, וסקריפט ההכנה הוא `npm ci`.

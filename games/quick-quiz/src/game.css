@@ -1,0 +1,59 @@
+.qq-ask {
+  font-size: var(--text-xl);
+  padding-block: var(--gap-m);
+}
+.qq-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap-s);
+}
+.qq-options button {
+  min-height: 88px;
+  padding: var(--gap-s);
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 var(--text-l) / 1.2 var(--font-title);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.qq-options button[data-state] {
+  cursor: default;
+}
+.qq-options button[data-state="right"] {
+  border-color: var(--right);
+  background: var(--right-soft);
+  color: var(--right);
+}
+.qq-options button[data-state="right"]::after {
+  content: " ✓";
+}
+.qq-options button[data-state="wrong"] {
+  border-color: var(--wrong);
+  background: var(--wrong-soft);
+  color: var(--wrong);
+}
+.qq-options button[data-state="wrong"]::after {
+  content: " ✗";
+}
+.qq-after {
+  min-height: 112px;
+  display: grid;
+  gap: var(--gap-s);
+  align-content: start;
+}
+.qq-others {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--gap-s);
+}
+.qq-others li {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: var(--gap-s);
+  font-size: var(--text-s);
+}

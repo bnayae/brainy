@@ -1,0 +1,17 @@
+{
+  "name": "@brainy/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": {
+    "@fontsource-variable/fredoka": "6.0.0",
+    "@fontsource-variable/rubik": "6.0.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

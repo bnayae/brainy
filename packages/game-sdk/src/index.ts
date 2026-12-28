@@ -1,0 +1,93 @@
+import type { ComponentType } from "react";
+import { z } from "zod";
+
+/** Lower-case words with dashes. The same rule is enforced in the database. */
+export const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .max(48);
+
+/**
+ * The content a game template is played with. The template (code) and the content (data) are always separate,
+ * so the same game can run with content from a file, or later from a teacher.
+ */
+export const packHeader = z.object({
+  id: slug,
+  gameId: slug,
+  title: z.string().min(1).max(60),
+  locale: z.enum(["he", "en"]),
+  /** Who gets the credit. Shown to every player. */
+  credit: z.string().min(1).max(60),
+});
+export type PackHeader = z.infer<typeof packHeader>;
+export type ContentPack<Item> = PackHeader & { items: Item[] };
+
+export interface GameResult {
+  correct: number;
+  total: number;
+  durationMs: number;
+}
+
+/**
+ * A live room with other players. Games send small typed facts ("I answered 3"), never free text:
+ * players may be children who don't know each other.
+ */
+export interface RoomSession {
+  readonly me: string;
+  /** Player ids that are connected now, `me` included. */
+  players(): string[];
+  /** A name the system picked. Never something a player typed. */
+  nameOf(playerId: string): string;
+  send(event: string, value: number): void;
+  /** Returns a function that stops listening. */
+  on(event: string, listener: (playerId: string, value: number) => void): () => void;
+  onPlayers(listener: () => void): () => void;
+}
+
+export interface GameProps<Item> {
+  content: ContentPack<Item>;
+  /** Present only when the game is played with others. */
+  room?: RoomSession;
+  onFinish(result: GameResult): void;
+}
+
+export interface GameDefinition<Item = unknown> {
+  id: string;
+  title: string;
+  summary: string;
+  /** School subjects, used for finding games. */
+  subjects: string[];
+  ages: { from: number; to?: number };
+  players: { min: number; max: number };
+  /** Checks one content item. Content from outside the repository must pass it too. */
+  item: z.ZodType<Item>;
+  packs: ContentPack<Item>[];
+  /** Loaded only when the game is opened, so the home screen stays small. */
+  load(): Promise<{ default: ComponentType<GameProps<Item>> }>;
+}
+
+/** Declares a game and fails early when the declaration or its content is wrong. */
+export function defineGame<Item>(game: GameDefinition<Item>): GameDefinition<Item> {
+  slug.parse(game.id);
+  if (game.players.min < 1 || game.players.max < game.players.min || game.players.max > 8)
+    throw new Error(`${game.id}: players must be between 1 and 8`);
+  if (game.packs.length === 0) throw new Error(`${game.id}: at least one content pack is needed`);
+  const ids = new Set(game.packs.map((p) => p.id));
+  if (ids.size !== game.packs.length) throw new Error(`${game.id}: two content packs share an id`);
+  return { ...game, packs: game.packs.map((p) => parsePack(game, p)) };
+}
+
+export function parsePack<Item>(
+  game: Pick<GameDefinition<Item>, "id" | "item">,
+  raw: unknown,
+): ContentPack<Item> {
+  const pack = packHeader.extend({ items: z.array(game.item).min(1).max(200) }).parse(raw);
+  if (pack.gameId !== game.id) throw new Error(`Content pack ${pack.id} belongs to ${pack.gameId}`);
+  return pack as ContentPack<Item>;
+}
+
+export function scoreOf({ correct, total }: GameResult): number {
+  return total > 0 ? Math.round((100 * Math.min(Math.max(correct, 0), total)) / total) : 0;
+}
+
+export { z };

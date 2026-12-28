@@ -1,0 +1,26 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.vercel/
+.DS_Store
+test-results/
+playwright-report/
+shots/
+__pycache__/
+supabase/.temp/
+supabase/.branches/
+
+# Keys and local settings never go in the repository
+.env*
+!.env.example
+# public values only (docs/setup.md)
+!apps/web/.env.production
+*.p12
+*.jks
+*.keystore
+signing.properties
+*.aab
+*.apk
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.override.md

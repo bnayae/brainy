@@ -1,0 +1,16 @@
+{
+  "description": "Shows where the work stands at the start of a session. The same script as in .claude/settings.json.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/tools/catchup.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+.w-places {
+  --w-back: #cfe9f2;
+  --w-text: var(--ink);
+  list-style: none;
+  margin: 0;
+  padding: var(--gap-m);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--gap-m);
+  border-radius: var(--radius);
+  background: var(--w-back);
+}
+.w-places[data-look="night"] {
+  --w-back: #10262e;
+}
+.w-places button {
+  width: 100%;
+  min-height: 120px;
+  padding: var(--gap-m);
+  display: grid;
+  gap: var(--gap-s);
+  align-content: center;
+  text-align: start;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+.w-places[data-look="night"] button {
+  color: var(--on-sun);
+  background: var(--sun);
+}
+.w-places strong {
+  font: 600 var(--text-l) / 1.2 var(--font-title);
+}

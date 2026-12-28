@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Uploads a signed bundle to Google Play Internal testing. Standard library only.
+
+Usage: PLAY_TOKEN=... play_upload.py app-release.aab
+       PLAY_TOKEN=... play_upload.py --check   tests the permission and publishes nothing
+The track is fixed to "internal" on purpose; there is no option for another one.
+"""
+import hashlib, json, os, sys, urllib.error, urllib.request
+
+PACKAGE = "com.eshet.brainy"
+TRACK = "internal"
+BASE = os.environ.get("PLAY_API_BASE", "https://androidpublisher.googleapis.com")
+
+
+class PlayError(Exception):
+    pass
+
+
+def call(method, path, body=None, raw=None):
+    data, ctype = None, None
+    if raw is not None:
+        data, ctype = raw, "application/octet-stream"
+    elif body is not None:
+        data, ctype = json.dumps(body).encode(), "application/json"
+    req = urllib.request.Request(BASE + path, data=data, method=method)
+    req.add_header("Authorization", "Bearer " + os.environ["PLAY_TOKEN"])
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    elif method == "POST":
+        req.add_header("Content-Length", "0")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace")
+        try:
+            text = json.loads(text)["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            pass
+        raise PlayError(f"{e.code}: {text}") from None
+
+
+def put_release(edit, code, status, notes):
+    release = {"versionCodes": [str(code)], "status": status}
+    if notes:
+        release["releaseNotes"] = [{"language": "he-IL", "text": notes}]
+    call("PUT", f"/androidpublisher/v3/applications/{PACKAGE}/edits/{edit}/tracks/{TRACK}",
+         {"track": TRACK, "releases": [release]})
+
+
+def publish(aab, notes=""):
+    """Returns (version code, "completed" or "draft")."""
+    app = f"/androidpublisher/v3/applications/{PACKAGE}"
+    raw = open(aab, "rb").read()
+    edit = call("POST", app + "/edits", {})["id"]
+    up = call("POST", f"/upload{app}/edits/{edit}/bundles?uploadType=media", raw=raw)
+    if up.get("sha256") != hashlib.sha256(raw).hexdigest():
+        raise PlayError("Play received a different file than the one built")
+    code = up["versionCode"]
+    status = "completed"
+    try:
+        put_release(edit, code, status, notes)
+        call("POST", f"{app}/edits/{edit}:commit")
+    except PlayError as e:
+        # Google can refuse a full release while the app itself is still marked "draft" in Play Console.
+        if "draft app" not in str(e).lower():
+            raise
+        status = "draft"
+        put_release(edit, code, status, notes)
+        call("POST", f"{app}/edits/{edit}:commit")
+    return code, status
+
+
+def check():
+    """Opens an edit, reads the track, asks Play to validate the release that is already live, and throws the edit away.
+    An edit that is never committed changes nothing. Returns (live version codes, None or why Play would refuse)."""
+    app = f"/androidpublisher/v3/applications/{PACKAGE}"
+    edit = call("POST", app + "/edits", {})["id"]
+    try:
+        track = call("GET", f"{app}/edits/{edit}/tracks/{TRACK}")
+        live = [c for r in track.get("releases", []) if r.get("status") == "completed" for c in r.get("versionCodes", [])]
+        refused = None
+        if live:
+            try:
+                put_release(edit, live[0], "completed", "")
+                call("POST", f"{app}/edits/{edit}:validate")
+            except PlayError as e:
+                refused = str(e)
+        return live, refused
+    finally:
+        call("DELETE", f"{app}/edits/{edit}")
+
+
+def first_line(message):
+    line = (message or "").strip().splitlines()
+    return line[0][:500] if line else ""
+
+
+def main():
+    if sys.argv[1:] == ["--check"]:
+        try:
+            live, refused = check()
+        except PlayError as e:
+            print(f"::error title=No access to Play::{e}")
+            return 1
+        print(f"Play access works. Live on {TRACK}: {', '.join(live) or 'nothing'}. Nothing was published.")
+        print(f"::warning title=Play would refuse a full release::{refused}" if refused else "Play accepts a full release from here.")
+        return 0
+    try:
+        code, status = publish(sys.argv[1], first_line(os.environ.get("NOTES")))
+    except PlayError as e:
+        print(f"::error title=Not uploaded to Play::{e}")
+        return 1
+    if status == "completed":
+        msg = f"Version {code} is out on Internal testing."
+    else:
+        msg = (f"Version {code} is in Play as a draft. Google doesn't allow a full release yet, "
+               "so one press on Internal testing in Play Console is left.")
+        print(f"::warning title=One press left in Play Console::{msg}")
+    print(msg)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(msg + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

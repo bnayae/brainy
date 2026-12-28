@@ -1,0 +1,137 @@
+# Every push: rules, tests, database, two-player game, Android app.
+# On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
+# The website is built by Vercel, which runs the same `npm run check` before anything goes live.
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.settings.outputs.AUTO_RELEASE }}
+      provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
+      account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
+      key: ${{ steps.settings.outputs.UPLOAD_KEY_SHA1 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # the rules check compares with main
+      - id: settings
+        run: grep -E '^[A-Z0-9_]+=' ci/release.env | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: python3 -m unittest discover -s ci -p 'test_*.py'
+
+  play-through:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: A real Supabase, on this machine only
+        run: npx -y supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+      - name: Database tests
+        run: npx -y supabase@3.8.0 test db
+      - name: Database lint
+        run: npx -y supabase@3.8.0 db lint --schema brainy,brainy_private --level warning --fail-on warning
+      - name: Play, alone and in twos, on Galaxy A16 and desktop
+        run: |
+          npx -y supabase@3.8.0 status -o json > "$RUNNER_TEMP/supabase.json"
+          export VITE_SUPABASE_URL="$(jq -r .API_URL "$RUNNER_TEMP/supabase.json")"
+          export VITE_SUPABASE_PUBLISHABLE_KEY="$(jq -r '.PUBLISHABLE_KEY // .ANON_KEY' "$RUNNER_TEMP/supabase.json")"
+          npm run build
+          E2E_BACKEND=1 npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The Gradle starter file is an official one
+        uses: gradle/actions/wrapper-validation@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Generated files are up to date
+        run: git diff --exit-code apps/android
+      - run: ./gradlew --no-daemon assembleDebug
+        working-directory: apps/android/android
+      - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: brainy-debug-apk
+          path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  release:
+    needs: [check, play-through, android]
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.release == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # a short-lived Google sign-in for this run; no key is stored anywhere
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Version code for this run
+        run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+      - name: Build the signed bundle
+        working-directory: apps/android/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SIGNING_PROPS: ${{ secrets.ANDROID_SIGNING_PROPS }}
+          BRAINY_SIGNING_PROPS: ${{ runner.temp }}/signing/signing.properties
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          chmod 700 "$RUNNER_TEMP/signing"
+          trap 'rm -rf "$RUNNER_TEMP/signing"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing/upload.p12"
+          { printf '%s\n' "$SIGNING_PROPS"; echo "storeFile=$RUNNER_TEMP/signing/upload.p12"; } > "$BRAINY_SIGNING_PROPS"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+      - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.check.outputs.key }}"
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ needs.check.outputs.provider }}
+          service_account: ${{ needs.check.outputs.account }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1200s
+          create_credentials_file: false
+      - name: Upload to Internal testing
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: python3 ci/play_upload.py apps/android/android/app/build/outputs/bundle/release/app-release.aab
