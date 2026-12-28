@@ -26,7 +26,7 @@ test("two players on two devices play one game live", async ({ browser, baseURL 
   await host.getByRole("button", { name: "מתחילים" }).click();
   await expect(guest.getByRole("heading", { name: "כמה הם 3 כפול 4?" })).toBeVisible();
   await guest.getByRole("button", { name: "12", exact: true }).click();
-  await expect(host.getByRole("progressbar", { name: /^ההתקדמות של/ })).toHaveAttribute("aria-valuenow", "1");
+  await expect(host.getByRole("progressbar", { name: /^ההתקדמות של / })).toHaveAttribute("aria-valuenow", "1");
   await host.screenshot({ path: `shots/${test.info().project.name}-8-together.png`, fullPage: true });
 });
 
