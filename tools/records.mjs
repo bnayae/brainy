@@ -1,4 +1,4 @@
-// Reads the dated records of the project: specs/ (what we decided to build) and log/ (what happened and why).
+// Reads the dated records of the project: ideas/ (not decided yet), specs/ (what we decided to build) and log/ (what happened and why).
 import { readdirSync, readFileSync } from "node:fs";
 
 export const NAME =

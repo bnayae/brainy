@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { records, title } from "./records.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const ideas = records("ideas", root);
 const specs = records("specs", root);
 const log = records("log", root);
 const line = (r) => `- ${r.path} [${r.fields.status}] ${title(r)}`;
@@ -24,5 +25,7 @@ console.log(
     .map(line)
     .join("\n") || "- none",
 );
+console.log("\nIdeas, not approved for building:");
+console.log(ideas.map((i) => `- ${i.path} ${title(i)}`).join("\n") || "- none");
 console.log("\nLast log entries, newest first (read the ones that touch your task):\n");
 for (const entry of log.slice(-3).reverse()) console.log(`## ${entry.path}\n${entry.body.trim()}\n`);

@@ -13,6 +13,7 @@
 | Codex       | פותחים את הריפו. בפעם הראשונה מאשרים את ה-hook בפקודה `/hooks` |
 | ChatGPT     | Codex בענן, עם סביבה שמחוברת לריפו ו-`npm ci` כסקריפט ההכנה    |
 
+- רעיונות שעוד לא החלטנו עליהם: [ideas/](ideas/).
 - מה החלטנו לבנות: [specs/](specs/), לפי תאריך.
 - מה קרה ולמה: [log/](log/), לפי תאריך.
 - איפה זה עומד עכשיו: `node tools/catchup.mjs`.
@@ -26,6 +27,7 @@ npm ci
 npm run dev        # האתר על המחשב
 npm run check      # כללים, lint, טיפוסים, בדיקות ובנייה
 npm run e2e        # משחקים בדפדפן, בגודל Galaxy A16 ובמחשב (אחרי npm run build)
+npm run new idea <name>
 npm run new spec <name>
 npm run new log <name>
 ```

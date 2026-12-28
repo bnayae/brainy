@@ -1,10 +1,10 @@
-// Makes a dated record from its template: npm run new spec <name>, npm run new log <name>
+// Makes a dated record from its template: npm run new <idea|spec|log> <name>
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const [kind, slug] = process.argv.slice(2);
-const folder = { spec: "specs", log: "log" }[kind];
+const folder = { idea: "ideas", spec: "specs", log: "log" }[kind];
 if (!folder || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug ?? "")) {
-  console.error("Usage: npm run new <spec|log> <short-english-name-with-dashes>");
+  console.error("Usage: npm run new <idea|spec|log> <short-english-name-with-dashes>");
   process.exit(1);
 }
 const now = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 16);

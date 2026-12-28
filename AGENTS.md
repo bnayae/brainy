@@ -23,6 +23,7 @@ What you remember from earlier sessions doesn't count here. The repository does.
 
 Every request that changes the product, the rules or the infrastructure has a spec in `specs/`, written before the code.
 
+- Ideas come first and live in `ideas/`, one page for each subject (`npm run new idea <short-name>`). They are brainstorming, not approval: nobody builds from them, only from a spec that an owner asked for.
 - New subject: `npm run new spec <short-name>` makes the dated file. Same subject: update the existing spec and add a dated line under "היסטוריה". Never rewrite or delete history.
 - When a new spec takes the place of an old one, the old one stays, with `status: replaced` and `replaced-by:`.
 - The definition of done is a list of lines that can be checked, one for each thing that was asked, in the owner's meaning. Nothing they asked for is left out, and nothing they didn't ask for is slipped in.
@@ -65,6 +66,7 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `apps/web/`          | The site: home, account, rooms, results                                                           |
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
+| `ideas/`             | Brainstorming, before there is a spec                                                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
 
