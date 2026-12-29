@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brainy first screens</title>
+<meta name="claude:search" content="עיצוב לאישור של brainy, עולם תלת-ממדי של משחקי לימוד: שכונות של עיר עתידנית, לכל נושא אדריכלות ושלט משלו, ותשעה מסכים בצבע ובסקיצה, לטלפון ולמחשב. Design review of the brainy world and first screens.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1018);--ink:light-dark(#12131c,#f5f6fa);--soft:light-dark(#4b5060,#b6bccb);--line:light-dark(#d9dce5,#303444);--sun:#ffe11f;--sea:light-dark(#4a2fb0,#b9a6ff);--deep:#14151f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;font-weight:800;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(26px,3.2vw,34px)}h3{font-size:20px}
+p{margin:0;max-width:66ch}a{color:var(--sea)}
+img{display:block;width:100%;height:auto}
+.cover{background:#fff}.cover img{height:clamp(210px,43vw,560px);object-fit:cover}
+.wrap{max-width:1360px;margin:auto;padding:0 max(16px,3.5vw)}
+.top{padding-block:clamp(22px,3vw,40px);display:grid;gap:14px}
+.note{color:var(--soft)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 0;margin:0;list-style:none}
+.jump a{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;font-weight:500;font-size:16px}
+.jump a:hover{border-color:var(--sun)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.nav{background:var(--deep);color:#f2f7fb;padding-block:clamp(28px,4vw,56px)}
+.nav p{color:#c9cfdd}
+.nav ol{list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 28px}
+.nav li{border-top:3px solid var(--sun);padding-top:12px}
+.nav li p{font-size:16px;margin-top:5px}
+.screen{padding-block:clamp(30px,4vw,54px);border-bottom:1px solid var(--line)}
+.head{display:grid;gap:6px;margin-bottom:18px}
+.head h2 b{display:inline-block;min-width:1.55em;line-height:1.55em;text-align:center;margin-inline-end:.35em;border-radius:.45em;background:var(--sun);color:#0d0e16;font-weight:600}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.pair+.pair{margin-top:20px}
+figure{margin:0}
+figcaption{font-size:15px;color:var(--soft);padding-top:7px}
+figure button{display:block;width:100%;padding:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;cursor:zoom-in}
+.up{grid-template-columns:repeat(2,minmax(0,330px))}
+.up.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pick ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 36px;padding:0;margin:20px 0 0;list-style:none}
+.pick li{border-top:1px solid var(--line);padding-top:12px}
+.pick li b{font-family:Rubik,sans-serif;font-weight:700;font-size:18px;display:block}
+.place{padding-block:clamp(22px,3vw,36px);border-bottom:1px solid var(--line)}
+.place .head{margin-bottom:14px}.from{display:inline-block;font-size:15px;font-weight:500;color:var(--soft)}
+.whole{margin-top:22px}
+.pick{padding-block:clamp(30px,4vw,56px)}
+dialog{border:0;padding:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:rgba(6,14,26,.94)}
+dialog[open]{display:grid;place-items:center}
+dialog img{width:auto;height:auto;max-width:96vw;max-height:90vh;border-radius:12px}
+dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--sun);color:#0d0e16;font:700 17px Rubik,sans-serif;cursor:pointer}
+@media(max-width:900px){.nav ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .pair,.nav ol,.pick ul{grid-template-columns:minmax(0,1fr)}
+  .pair.up,.pair.up.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .screen .sets{display:flex;flex-direction:column-reverse;gap:20px}.pair+.pair{margin-top:0}
+  body{font-size:16px}
+  dialog[open]{display:block;overflow:auto}dialog img{margin:70px 12px 24px}dialog img.wide{width:230vw;max-width:none;max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="cover"><img src="stills/0-both-themes.webp" width="1920" height="840" alt="אותו עולם בשני מראות: בצבע מצד אחד, ובשרטוט של קווים מהצד השני"></div>
+<main>
+<div class="wrap top">
+  <h1>brainy: עיר העתיד</h1>
+  <p>לכל נושא יש עכשיו שכונה עם אדריכלות משלה, ושלט שנראה כמו הנושא. הכול עולם אחד: איים סביב כיכר, עם גשרים, תעלות ורכבת על מסילה. הסקיצה היא אותו עולם, בקווים בלבד.</p>
+  <p class="note">אלה תמונות עיצוב, ולכן הכפתורים בתוכן לא עובדים. הן צוירו לאט, עם אור אמיתי. במשחק שרץ על Galaxy A16 חלק מהפרטים יהיו פשוטים יותר, וזה עוד לא נבדק.</p>
+  <ul class="jump" id="jump"></ul>
+</div>
+
+<section class="wrap" id="places">
+  <h2>השכונות</h2>
+  <p style="margin-top:8px">האותיות כאן כדי שיהיה קל להגיב: ״ג כן״, ״ד לשנות״, ״ז אחרת״.</p>
+  <div class="pair whole" id="whole"></div>
+</section>
+
+<section class="wrap pick" id="more">
+  <h2>עוד מקומות אפשריים</h2>
+  <p style="margin-top:8px">אלה הצעות שעוד לא צוירו. האי הריק עם סימן השאלה שמור לראשון שתבחר.</p>
+  <ul>
+    <li><b>מתחת לפני הים</b>מספרים שליליים: פני הים הם אפס, ויורדים קומות במעלית זכוכית.</li>
+    <li><b>שוק המספרים</b>כסף ומספרים עשרוניים: דוכנים, משקל ועודף, כהמשך לשוק שבכיכר.</li>
+    <li><b>מצפה הכוכבים</b>חלל ומדידה: כיפה שנפתחת, ומסלולים של כוכבי לכת במקום שבילים.</li>
+    <li><b>קניון הזמן</b>היסטוריה: כל שכבה בסלע היא תקופה, ויורדים בה אחורה.</li>
+    <li><b>שונית הצלילים</b>מוזיקה ומקצבים: אלמוגים שמנגנים כשדורכים עליהם.</li>
+  </ul>
+</section>
+
+<div class="wrap" id="screens"><h2 style="padding-top:20px">תשעת המסכים, בעיר החדשה</h2></div>
+
+<section class="nav" id="moving"><div class="wrap">
+  <h2>איך זזים בעולם</h2>
+  <p style="margin-top:10px">זו הצעה. מכל דרך מגיעים בסוף לאותה דלת.</p>
+  <ol>
+    <li><h3>נוחתים בכיכר</h3><p>בפעם הראשונה השחקן יורד מהאוויר אל המזרקה ורואה רמז אחד: נוגעים במקום והולכים אליו.</p></li>
+    <li><h3>הולכים</h3><p>בטלפון האגודל השמאלי מנווט, או נגיעה אחת במקום. במחשב חיצים, WASD או לחיצה.</p></li>
+    <li><h3>חוצים גשר</h3><p>מהכיכר יוצאים גשרים לשכונות. כשהשכונה מתחלפת, גם הרצפה, הבתים והשלטים מתחלפים.</p></li>
+    <li><h3>נכנסים</h3><p>ליד הדלת יש שלוש אפשרויות: לומדים, מתאמנים או נבחנים.</p></li>
+    <li><h3>עפים</h3><p>במפה מחפשים או נוגעים במקום, ורחפן לוקח לשם. אחר כך גם סירה, רכבת או מצנח.</p></li>
+    <li><h3>חוזרים</h3><p>תמיד בפינה הימנית למעלה, צעד אחד בכל פעם.</p></li>
+    <li><h3>רשימה פשוטה</h3><p>אותם מקומות ככפתורים רגילים, לטלפון חלש ולקוראי מסך.</p></li>
+    <li><h3>גדלים</h3><p>נושא חדש הוא בניין חדש בשכונה. מקצוע חדש הוא אי חדש.</p></li>
+  </ol>
+</div></section>
+
+<section class="wrap pick" id="choices">
+  <h2>מה עוד פתוח</h2>
+  <ul>
+    <li><b>האם זו העיר</b>השכונות, השלטים ומה חסר בהן.</li>
+    <li><b>הסקיצה החדשה</b>היא החליפה את הסקיצה שאישרת, כי עכשיו היא אותה עיר. הקודמת שמורה ואפשר לחזור אליה.</li>
+    <li><b>צהוב, שחור וורוד</b>הכפתורים והמשטחים נשארו כמו בסבב הקודם.</li>
+    <li><b>מה אוספים</b>הפריטים במסך 9 הם רק דוגמה.</li>
+    <li><b>חילוק ארוך</b>מורה צריך לבדוק את צורת הכתיבה.</li>
+    <li><b>המשחק הראשון</b>בוחרים אותו אחרי שהעולם מאושר.</li>
+  </ul>
+</section>
+</main>
+<dialog id="big" aria-label="תמונה גדולה"><button type="button" id="shut">לסגור</button><img id="shown" alt=""></dialog>
+<script>
+{
+const P=[
+ ["square","הכיכר והשוק","המקום שממנו יוצאים לכל השכונות: מזרקה עם כדור שצף על המים, שוק תחת מפרשים צבעוניים, קירות גרפיטי, ורכבת שמקיפה הכול.","ביקשת כיכר, מזרקה ושוק. הצורה היא הצעה."],
+ ["geometry","גאומטריה","מגדל כוורת, פירמידת זכוכית שהקצה שלה מרחף, אוהלים, קובייה שעומדת על הפינה, בניין על טבעת מפותלת ומגדל שכל קומה בו מסתובבת קצת. בשלט כל אות עומדת על צורה אחרת.","הכוורת, הפירמידה והאוהלים שלך. השאר הצעה."],
+ ["fractions","שברים פשוטים","בתים ישנים שנשברו לשניים, ותעלה שחוצה את האי לשני חצאים. לידם בית מארבעה רבעים, מגדל שעון שנחתך לארבע פרוסות, ובניין חדש ששליש ממנו גמור והשאר שלד. השלט עצמו שבור.","הבתים השבורים, השליש והשלט שלך. השאר הצעה."],
+ ["times","לוח הכפל","מגדלים של חדרים עגולים: בכל קומה אותו מספר חדרים, אז סופרים קומה, סופרים קומות, וזה התרגיל. לידם הר של 6 כפול 6, 5 כפול 5 וכך עד 1. השלט כתוב בשורות וטורים של נורות.","הצעה."],
+ ["division","חילוק ארוך","נהר אחד מגיע מלמעלה ומתחלק לשלושה מפלים שווים, לשלוש תעלות ולשלוש סירות. גם השלט הארוך מחולק לשלושה חלקים שווים.","הצעה."],
+ ["dna","ביולוגיה","גרם מדרגות לוליאני כמו DNA שמוביל לבית שנראה כמו זרע. מסביב חדרים כמו תאים חיים ועצים כמו פטריות.","גרם המדרגות שלך. השאר הצעה."],
+ ["words","שפות","בתים שהם אותיות, ספרייה תחת ספר פתוח וערמות ספרים שאפשר לטפס עליהן. השלט הוא שיחה בין בועות דיבור.","הצעה."],
+ ["earth","ארצות","איים שמרחפים באוויר, וכל אחד הוא אקלים אחר: קרח, ג׳ונגל, מדבר וכפר. עוברים ביניהם בגשרי חבלים.","ביקשת יבשות ואיים. הצורה היא הצעה."]];
+const S=[
+ ["login","כניסה","מגיעים באוויר מעל העיר. שתי דרכים שוות להתחיל, ומה חשבון מוסיף: אזור אישי עם הישגים ואוסף.",1],
+ ["world","העולם","הכיכר, והשכונות סביבה. מקום שלא נמצא במבט מסומן בקצה המסך."],
+ ["map","מפה, חיפוש ותעופה","כל האיים מלמעלה. בוחרים מקום, או מחפשים בכתיבה או בקול, ועפים אליו. מה שעוד לא קיים מסומן ״בקרוב״."],
+ ["door","ליד הדלת","שכונת השברים מקרוב, עם השלט השבור. שלוש אפשרויות: לומדים, מתאמנים או נבחנים."],
+ ["fractions","שברים פשוטים","רבע ועוד חצי. הגרזן שובר את החצי לשני רבעים, כדי שכל החלקים יהיו באותו גודל, ורק אז סופרים."],
+ ["table","לוח הכפל","4 קומות, ובכל אחת 6 חלונות עגולים. רואים תשובה לא נכונה (20), את הנכונה (24), ולמה: שלוש קומות הן 18, ועוד קומה של 6."],
+ ["division","חילוק ארוך","72 קופסאות ל-3 סירות, מול שלושת המפלים. מה שכתוב הולך יחד עם מה שקורה ברציף."],
+ ["geometry","גאומטריה","שלושה גגות: משולש ישר זווית, חד זווית וקהה זווית. רצים ונוגעים, או זורקים כדור."],
+ ["mine","האזור האישי","שם שהמערכת בחרה, הישגים ואוסף לדוגמה.",1]];
+const T=[["city","צבע"],["sketch","סקיצה"]];
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const big=document.getElementById("big"),shown=document.getElementById("shown");
+const fig=(n,id,name,th,thName,dev,devName,w,h)=>{
+  const src=dev?`stills/${n}-${id}-${th}-${dev}.webp`:`stills/place-${id}-${th}.webp`,cap=[n,thName,devName].filter(Boolean).join(", "),alt=`${name}, ${cap}`;
+  const b=el("button",{type:"button"},el("img",{src,alt,width:w,height:h,loading:"lazy"}));
+  b.onclick=()=>{shown.src=src;shown.alt=alt;shown.className=w>h?'wide':'';big.showModal()};
+  return el("figure",{},b,el("figcaption",{textContent:cap}));
+};
+const out=document.getElementById("screens"),jump=document.getElementById("jump");
+const link=(href,textContent)=>jump.append(el("li",{},el("a",{href,textContent})));
+const L="אבגדהוזח";
+document.getElementById("whole").append(...T.map(([t,tn])=>fig("כל העולם","map","כל העולם מלמעלה",t,tn,"","",1440,900)));
+P.forEach(([id,name,text,from],i)=>{
+  link("#p"+(i+1),L[i]+" "+name);
+  const h=el("h2",{},el("b",{textContent:L[i]}),name);
+  document.getElementById("places").append(el("section",{className:"place",id:"p"+(i+1)},el("div",{className:"head"},h,el("p",{textContent:text}),el("span",{className:"from",textContent:from})),el("div",{className:"pair"},...T.map(([t,tn])=>fig(L[i],id,name,t,tn,"","",1440,900)))));
+});
+link("#screens","המסכים");
+S.forEach(([id,name,text,up],i)=>{
+  const n=i+1;
+  const h=el("h2",{},el("b",{textContent:n}),name);
+  const pc=el("div",{className:"pair"},...T.map(([t,tn])=>fig(n,id,name,t,tn,"computer","מחשב",1920,1200)));
+  const ph=el("div",{className:"pair"+(up?" up":"")},...T.map(([t,tn])=>fig(n,id,name,t,tn,"phone",up?"טלפון":"טלפון לרוחב",up?720:1560,up?1560:720)));
+  const sets=el("div",{className:"sets"},pc,ph);
+  const s=el("section",{className:"screen",id:"s"+n},el("div",{className:"head"},h,el("p",{textContent:text})),sets);
+  if(id==="world")s.append(el("div",{className:"pair up",style:"margin-top:20px"},...T.map(([t,tn])=>fig(n,id,name,t,tn,"phone-upright","טלפון לאורך",720,1560))));
+  out.append(s);
+});
+link("#moving","איך זזים");link("#choices","מה פתוח");
+document.getElementById("shut").onclick=()=>big.close();
+big.onclick=e=>{if(e.target===big)big.close()};
+}
+</script>
+</body>
+</html>
