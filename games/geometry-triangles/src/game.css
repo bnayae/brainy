@@ -1,0 +1,551 @@
+.gt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  --safe-top: calc(env(safe-area-inset-top) + 64px);
+  --safe-bottom: calc(env(safe-area-inset-bottom) + 14px);
+  --safe-left: calc(env(safe-area-inset-left) + 14px);
+  --safe-right: calc(env(safe-area-inset-right) + 14px);
+}
+.gt p {
+  text-wrap: pretty;
+}
+.gt-world,
+.gt-canvas,
+.gt-play,
+.gt-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gt-canvas {
+  display: block;
+  touch-action: none;
+}
+.gt-play,
+.gt-over {
+  pointer-events: none;
+}
+.gt-play > :not(svg) {
+  pointer-events: auto;
+}
+.gt-loading {
+  position: absolute;
+  inset: auto 0 12%;
+  display: grid;
+  place-items: center;
+}
+.gt-loading progress {
+  width: 200px;
+  accent-color: var(--primary);
+}
+.gt-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gt-full {
+  fill: currentColor;
+}
+.gt .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.b-frame[data-full] .b-aside {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gap-s);
+}
+.b-frame[data-full] .b-aside .b-progress {
+  width: min(210px, 24vw);
+  margin-inline-end: auto;
+}
+.b-frame[data-full] .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+  margin-inline-start: 0;
+}
+.b-frame[data-full] .b-aside .b-button:first-child {
+  margin-inline-start: auto;
+}
+.b-frame[data-full] .gt-sound {
+  border: var(--edge) solid var(--line);
+}
+
+/* ---- The question */
+.gt-ask {
+  position: absolute;
+  z-index: 1;
+  top: var(--safe-top);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(680px, 100cqw - 28px);
+  padding: 8px 20px 10px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-m);
+}
+.gt-ask h2 {
+  font-size: clamp(1.25rem, 3.2cqw, 1.75rem);
+}
+.gt-ask p {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+.gt-ask .b-button {
+  min-height: 48px;
+  flex: none;
+}
+.gt-ask[data-told="right"] {
+  border: calc(var(--edge) * 2) solid var(--right);
+}
+.gt-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 1.375rem;
+  transition: none;
+}
+.gt-label small {
+  font: 500 var(--text-s) / 1 var(--font-text);
+  white-space: nowrap;
+}
+.gt-label[aria-disabled="true"]:not([aria-pressed="true"]) {
+  background: var(--veil);
+}
+.gt-acts {
+  position: absolute;
+  right: var(--safe-right);
+  bottom: var(--safe-bottom);
+  display: flex;
+  gap: 14px;
+}
+.gt-acts [aria-disabled="true"],
+.gt-hint [aria-disabled="true"] {
+  opacity: 0.55;
+}
+.gt-hint {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: var(--safe-bottom);
+}
+.gt-stick {
+  display: none;
+  position: absolute;
+  left: var(--safe-left);
+  bottom: var(--safe-bottom);
+  width: 116px;
+  height: 116px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  touch-action: none;
+  place-items: center;
+}
+.gt-stick span {
+  width: 50px;
+  height: 50px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface);
+  pointer-events: none;
+}
+@media (any-pointer: coarse) {
+  .gt-stick {
+    display: grid;
+  }
+  .gt-play[data-how="do"] .gt-hint {
+    bottom: calc(var(--safe-bottom) + 128px);
+  }
+}
+@container (max-height: 480px) {
+  .gt-acts {
+    flex-direction: column;
+    gap: var(--gap-s);
+  }
+  .gt-acts .b-button {
+    min-height: 48px;
+    padding: 0 16px;
+  }
+  /* The question takes the place of the title, or it would cover the triangles. */
+  .gt-ask {
+    top: calc(env(safe-area-inset-top) + 6px);
+    z-index: 2;
+    max-width: calc(100cqw - 270px);
+    min-height: 52px;
+    padding: 2px 16px 3px;
+  }
+  .gt-ask h2 {
+    font-size: 1.25rem;
+  }
+  .gt-ask p {
+    line-height: 1.25;
+  }
+  .gt-ask .b-button {
+    min-height: 48px;
+    padding-inline: 14px;
+    margin-block: 1px;
+  }
+}
+@container (max-width: 560px) {
+  .gt-acts {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .gt-ask {
+    flex-direction: column;
+    gap: var(--gap-s);
+    width: calc(100cqw - 28px);
+    margin-top: 26px;
+  }
+}
+@media (max-width: 560px) {
+  .b-frame[data-full] .b-aside .b-progress {
+    position: absolute;
+    inset-inline: 14px;
+    top: calc(env(safe-area-inset-top) + 66px);
+    width: auto;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 561px) {
+  .gt-play .gt-stick {
+    left: calc(env(safe-area-inset-left) + 8px);
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    width: 104px;
+    height: 104px;
+  }
+  /* The statues stand far apart. The thick frame says what is chosen, and the word would reach the stick. */
+  .gt-play[data-stand="statue"] .gt-label[aria-pressed="true"] small {
+    display: none;
+  }
+  /* Only the bulb: with its word it would cover a roof. */
+  .gt-play .gt-hint {
+    top: calc(env(safe-area-inset-top) + 66px);
+    bottom: auto;
+  }
+  .gt-hint .b-button {
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+    font-size: 0;
+  }
+  .gt-hint .gt-icon {
+    font-size: 1.125rem;
+  }
+  .b-frame[data-full]:has(.gt-play) > header h1 {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .b-frame[data-full] .b-aside .b-progress {
+    position: absolute;
+    left: 50%;
+    top: calc(env(safe-area-inset-top) + 64px);
+    translate: -50% 0;
+    width: 210px;
+    height: 9px;
+  }
+}
+
+/* ---- The drawings */
+.gt-tri {
+  fill: color-mix(in srgb, var(--surface) 88%, var(--ink));
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.gt-tri-over {
+  fill: none;
+}
+.gt-slice {
+  fill: color-mix(in srgb, var(--right) 55%, transparent);
+  stroke: var(--right);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.gt-corner {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform calc(var(--calm) * 3.2) cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.gt-corner path {
+  fill: color-mix(in srgb, var(--sun) 26%, transparent);
+  stroke: var(--sun);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.gt-corner .gt-corner-mark {
+  fill: none;
+}
+[data-look="sketch"] .gt-slice {
+  fill: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+[data-look="sketch"] .gt-corner path {
+  fill: color-mix(in srgb, var(--paper) 60%, transparent);
+  stroke-dasharray: 7 5;
+}
+[data-look="sketch"] .gt-corner .gt-corner-mark {
+  stroke-dasharray: none;
+  fill: none;
+}
+.gt-over .gt-slice,
+.gt-over .gt-corner {
+  filter: drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 1.5px var(--paper));
+}
+.gt-spin {
+  transform-box: view-box;
+  transform-origin: 200px 104px;
+  rotate: 130deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gt-spin {
+    rotate: 0deg;
+    animation: gt-spin calc(var(--seconds) * 1.4) 1.4s linear infinite;
+  }
+}
+@keyframes gt-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.gt-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+.gt-house,
+.gt-house path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+/* ---- On paper */
+.gt-cards {
+  position: absolute;
+  inset: calc(var(--safe-top) + 92px) var(--safe-right) calc(var(--safe-bottom) + 68px) var(--safe-left);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  direction: ltr;
+  max-width: 1100px;
+  max-height: 460px;
+  margin: auto;
+}
+.gt-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  border: var(--edge) solid var(--line);
+  border-radius: var(--radius);
+  corner-shape: var(--corner);
+  box-shadow: var(--lift);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.gt-card strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.5em;
+  font: 600 1.375rem / 1.2 var(--font-title);
+}
+.gt-card small {
+  font: 500 var(--text-s) / 1.2 var(--font-text);
+}
+.gt-card[data-state="right"] {
+  border: 4px solid var(--right);
+}
+.gt-card[data-state="right"] strong::after {
+  content: "✓";
+}
+.gt-card[data-state="missed"] {
+  border-style: dashed;
+}
+@container (max-width: 560px) {
+  .gt-cards {
+    inset-block: calc(var(--safe-top) + 186px) calc(var(--safe-bottom) + 68px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    max-height: 560px;
+  }
+  .gt-card {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 84px;
+    align-items: center;
+  }
+}
+
+/* ---- Pages over the street */
+.gt-sheet {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gt-play .gt-sheet {
+  z-index: 3;
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
+}
+.gt-sheet > .b-panel {
+  margin: auto;
+  width: min(100%, 640px);
+  display: grid;
+  gap: 12px;
+}
+.gt-sheet h2 {
+  font-size: var(--text-l);
+}
+.gt-sheet h3 {
+  font-size: var(--text-m);
+}
+.gt-actions .b-button {
+  flex: 1 1 auto;
+}
+.gt-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--gap-s);
+}
+.gt-ways .b-button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+}
+.gt-ways small {
+  font: 400 var(--text-s) / 1.25 var(--font-text);
+}
+.gt-scene {
+  width: 100%;
+  max-height: 38cqh;
+  overflow: visible;
+}
+.gt-learn {
+  justify-items: stretch;
+}
+.gt-words {
+  min-height: 7.4em;
+}
+.gt-ask-scene {
+  position: relative;
+  width: min(100%, 38cqh * var(--shape));
+  max-height: none;
+  aspect-ratio: var(--shape);
+  margin-inline: auto;
+  direction: ltr;
+}
+.gt-ask-scene svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.gt-dot {
+  position: absolute;
+  translate: -50% -50%;
+  width: 50px;
+  height: 50px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 var(--text-m) / 1 var(--font-title);
+  cursor: pointer;
+}
+@container (max-height: 480px) {
+  .gt-learn {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    width: min(100%, 760px);
+    align-items: center;
+  }
+  .gt-learn .gt-scene {
+    grid-row: 1 / 3;
+    max-height: 62cqh;
+    height: auto;
+  }
+  .gt-learn .gt-words {
+    min-height: 0;
+  }
+  .gt-sheet .gt-actions .b-button {
+    min-height: 48px;
+    padding: 0 10px;
+    font-size: var(--text-s);
+  }
+  .gt-cards {
+    inset-block: calc(var(--safe-top) + 14px) var(--safe-bottom);
+    left: calc(var(--safe-left) + 60px);
+  }
+}
+.gt-answers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.gt-answers li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: var(--edge) solid var(--line);
+  border-radius: 10px;
+}
+.gt-answers li[data-right="true"] {
+  border-color: var(--right);
+}
+.gt-answers .gt-drawing {
+  height: 110px;
+}
+.gt-verdict {
+  font-weight: 600;
+}
+.gt-pair {
+  display: flex;
+  gap: 12px;
+}
+.gt-pair figure {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.gt-pair figcaption {
+  font-size: var(--text-s);
+  text-align: center;
+}

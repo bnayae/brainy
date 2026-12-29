@@ -1,0 +1,63 @@
+import { expect, test } from "vitest";
+import { unpack } from "./load";
+import { Meter, read, struggles } from "./meter";
+import { grow, places, resting } from "./things";
+
+test("the meter counts smooth and slow frames, and a pause isn't a slow frame", () => {
+  const m = new Meter();
+  let now = 1000;
+  const wait = (ms: number) => {
+    now += ms;
+    m.frame(now);
+  };
+  wait(0);
+  for (let i = 0; i < 95; i++) wait(33.3);
+  for (let i = 0; i < 5; i++) wait(60);
+  m.rest();
+  wait(9000);
+  const r = read(m.times);
+  expect(r).toMatchObject({ frames: 100, smooth: 95, slow: 5, worst: 60 });
+  expect(r.fps).toBeCloseTo(28.9, 1);
+  expect(read([]).fps).toBe(0);
+});
+
+test("the detail goes down only when the phone really can't keep up", () => {
+  expect(struggles(Array(60).fill(80))).toBe(false);
+  expect(struggles(Array(90).fill(16))).toBe(false);
+  expect(struggles([...Array(80).fill(16), ...Array(10).fill(90)])).toBe(false);
+  expect(struggles([...Array(60).fill(16), ...Array(30).fill(40)])).toBe(true);
+});
+
+test("a frame around a triangle keeps its shape", () => {
+  const big = grow(
+    [
+      [0, 0],
+      [4, 0],
+      [0, 3],
+    ],
+    1,
+  );
+  const side = (a = big[0], b = big[1]) =>
+    Math.hypot((a?.[0] ?? 0) - (b?.[0] ?? 0), (a?.[1] ?? 0) - (b?.[1] ?? 0));
+  expect(side() / side(big[0], big[2])).toBeCloseTo(4 / 3, 6);
+  expect(side(big[1], big[2]) / side()).toBeCloseTo(5 / 4, 6);
+  expect(big[0]).toEqual([-1, -1]);
+});
+
+test("there is a place for every triangle that stands in the street", () => {
+  for (const stand of ["roof", "statue"] as const) expect(places[stand]).toHaveLength(resting[stand].length);
+});
+
+test("a packed file gives back its numbers", () => {
+  const head = new TextEncoder().encode(
+    `${JSON.stringify({ a: { at: 0, type: "int16", size: [2, 1] }, b: 5 })}  `,
+  );
+  const pad = (4 - (head.length % 4)) % 4;
+  const file = new Uint8Array(4 + head.length + pad + 4).fill(32);
+  new DataView(file.buffer).setUint32(0, head.length + pad, true);
+  file.set(head, 4);
+  new Int16Array(file.buffer, 4 + head.length + pad).set([7, -8]);
+  const out = unpack(file.buffer);
+  expect([...(out.a as Int16Array)]).toEqual([7, -8]);
+  expect(out.b).toBe(5);
+});

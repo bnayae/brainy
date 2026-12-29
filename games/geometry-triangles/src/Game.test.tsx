@@ -1,0 +1,73 @@
+import type { ContentPack } from "@brainy/game-sdk";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import Game from "./Game";
+import game from "./index";
+import { answerOf, type Item } from "./item";
+import { newRound, type Stage } from "./round";
+
+// There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the street.
+const content = game.packs[0] as ContentPack<Item>;
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+const start = (stage: Stage) => {
+  const onFinish = vi.fn();
+  const onLeave = vi.fn();
+  render(<Game content={content} look="city" onFinish={onFinish} onLeave={onLeave} />);
+  press(stage === "practice" ? "מתאמנים" : "למבחן");
+  return { onFinish, onLeave, tasks: newRound(content.items, stage, new Set()).items };
+};
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const card = (i: number) => press(new RegExp(`^${i + 1}`));
+const others = (t: Item) => [0, 1, 2].filter((i) => i !== answerOf(t)) as [number, number];
+
+test("practice: a hint, a miss, a second miss and solving together, and no score", async () => {
+  const { onFinish, onLeave, tasks } = start("practice");
+  const first = tasks[0] as Item;
+  press("רמז");
+  expect(screen.getByText(/מסתכלים רק על הזווית הגדולה/)).toBeTruthy();
+  card(others(first)[0]);
+  await screen.findByText(/לא הפעם/);
+  press("לנסות שוב");
+  card(others(first)[1]);
+  await screen.findByRole("button", { name: "פותרים יחד דומה" });
+  press("פותרים יחד דומה");
+  for (const name of ["א", "ב", "ג"]) if (screen.queryByRole("button", { name })) press(name);
+  for (const name of ["מתאימה בדיוק", "קטנה מהפינה", "גדולה מהפינה"])
+    if (screen.queryByRole("button", { name })) press(name);
+  press("בחזרה למשימה");
+  for (const [i, t] of tasks.entries()) {
+    card(answerOf(t));
+    await screen.findByText(/^נכון!/);
+    press(i === 4 ? "לסיכום" : "למשימה הבאה");
+  }
+  expect(screen.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeTruthy();
+  expect(onFinish).not.toHaveBeenCalled();
+  press(/חזרה/);
+  press(/חזרה/);
+  expect(onLeave).toHaveBeenCalledOnce();
+});
+
+test("test: no hint, no word about an answer until the end, and then the score and what to repeat", async () => {
+  const { onFinish, tasks } = start("test");
+  for (const [i, t] of tasks.entries()) {
+    await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
+    expect(screen.queryByRole("button", { name: "רמז" })).toBeNull();
+    card(i === 1 ? others(t)[0] : answerOf(t));
+    await screen.findByText("התשובה נשמרה");
+    expect(screen.queryByText(/נכון|לא הפעם/)).toBeNull();
+  }
+  await screen.findByRole("heading", { name: "4 מתוך 5 במבחן" });
+  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 4, total: 5 }));
+  expect(screen.getByText(/הנושא נלמד/)).toBeTruthy();
+  expect(screen.getByText(/^התשובה: /)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "ככה מבדילים ביניהם" })).toBeTruthy();
+}, 20_000);
