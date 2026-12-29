@@ -1,0 +1,15 @@
+{
+  "name": "first-screens-design",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "draw": "xvfb-run -a node src/render.mjs && xvfb-run -a node src/hero.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "6.0.0",
+    "@fontsource/rubik": "6.0.0",
+    "@napi-rs/canvas": "1.2.1",
+    "gl": "8.1.6",
+    "three": "0.162.0"
+  }
+}
