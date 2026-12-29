@@ -77,6 +77,12 @@ export function slab(points, depth, material, at, rot) {
   g.translate(0, 0, -depth / 2);
   return mesh(g, material, at, rot);
 }
+export const smile = (r, thick, at) =>
+  mesh(new THREE.TorusGeometry(r, thick, 5, 14, Math.PI * 0.8), mat("#1b2a33", 1), at, [
+    0.15,
+    0,
+    Math.PI * 1.1,
+  ]);
 export const polygon = (n, r, turn = Math.PI / 2) =>
   Array.from({ length: n }, (_, i) => [
     Math.cos(turn + (i / n) * 2 * Math.PI) * r,
@@ -300,8 +306,9 @@ export function explorer(at, turn = Math.PI, pose = "stand", s = 1) {
   const head = ball(0.36, skin, [0, 1.86, 0], 2);
   head.userData.smooth = true;
   g.add(head);
-  for (const k of [-1, 1]) g.add(ball(0.045, mat("#1b2a33", 1), [k * 0.13, 1.88, 0.335], 1));
-  g.add(cyl(0.4, 0.4, 0.24, 10, mat("#6b3f22", 0.55), [0, 1.98, -0.05]));
+  for (const k of [-1, 1]) g.add(ball(0.045, mat("#1b2a33", 1), [k * 0.13, 1.86, 0.335], 1));
+  g.add(smile(0.11, 0.024, [0, 1.79, 0.31]));
+  g.add(cyl(0.4, 0.4, 0.24, 10, mat("#6b3f22", 0.55), [0, 2, -0.13]));
   g.add(cyl(0.3, 0.41, 0.24, 10, mat(C.sun, -0.3), [0, 2.17, -0.03]));
   g.add(box(0.5, 0.05, 0.3, mat("#e9a91f", 0.12), [0, 2.08, 0.42], [0.12, 0, 0]));
   g.add(box(0.5, 0.58, 0.26, mat(C.sun, 0.02), [0, 1.18, -0.4]));

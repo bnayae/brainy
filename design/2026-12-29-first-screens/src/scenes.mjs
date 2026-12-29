@@ -650,7 +650,7 @@ export function thing(name) {
   const gold = mat(C.sun, 0.03);
   const face = (y, z, d = 0.17) => {
     for (const k of [-1, 1]) g.add(ball(0.075, mat("#14323a", 1), [k * d, y, z], 1));
-    g.add(box(0.22, 0.05, 0.05, mat("#14323a", 1), [0, y - 0.2, z]));
+    g.add(K.smile(0.12, 0.03, [0, y - 0.1, z]));
   };
   const foot = () => g.add(cyl(0.42, 0.52, 0.16, 12, mat(C.navy, 0.55), [0, 0.08, 0]));
   if (name === "cup") {
