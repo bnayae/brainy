@@ -90,12 +90,12 @@ export const polygon = (n, r, turn = Math.PI / 2) =>
   ]);
 
 /** Paints a fraction, one number over the other. */
-export function fraction(x, top, bottom, cx, cy, size, color) {
+export function fraction(x, top, bottom, cx, cy, size, color, font = title) {
   x.fillStyle = color;
   x.textAlign = "center";
   x.textBaseline = "alphabetic";
   x.direction = "ltr";
-  x.font = title(size, 700);
+  x.font = font(size, 700);
   x.fillText(String(top), cx, cy - size * 0.16);
   x.fillText(String(bottom), cx, cy + size * 0.88);
   x.fillRect(cx - size * 0.4, cy - size * 0.045, size * 0.8, size * 0.1);

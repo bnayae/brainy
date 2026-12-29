@@ -6,8 +6,13 @@
     "draw": "xvfb-run -a node src/render.mjs && xvfb-run -a node src/hero.mjs"
   },
   "dependencies": {
+    "@fontsource/bangers": "6.0.1",
     "@fontsource/fredoka": "6.0.0",
+    "@fontsource/permanent-marker": "6.0.0",
     "@fontsource/rubik": "6.0.0",
+    "@fontsource/rubik-spray-paint": "6.0.0",
+    "@fontsource/rubik-wet-paint": "6.0.0",
+    "@fontsource/sedgwick-ave-display": "6.0.1",
     "@napi-rs/canvas": "1.2.1",
     "gl": "8.1.6",
     "three": "0.162.0"

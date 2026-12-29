@@ -35,12 +35,10 @@ export const screens = {
       c.fillStyle = "#fff";
       c.fillText("brainy", cx, ny);
     } else {
-      c.lineWidth = 12;
-      c.strokeStyle = c.fillStyle = "#14406e";
-      c.strokeText("brainy", cx, ny + 5);
-      c.strokeText("brainy", cx, ny);
-      c.fillStyle = "#ffd84f";
-      c.fillText("brainy", cx, ny);
+      // The name as a graffiti piece
+      const lw = big ? 470 : 322;
+      const lh = (lw * things.logo.height) / things.logo.width;
+      c.drawImage(things.logo, cx - lw / 2, ny - lh * 0.6, lw, lh);
     }
     c.restore();
     const tag = "עולם של משחקים שלומדים בו";
@@ -49,7 +47,7 @@ export const screens = {
     u.text(tag, cx, ny + 55, { size: 20, weight: 600, head: true, align: "center" });
     // Look
     u.button(
-      "מראה: " + (u.sketch ? "סקיצה" : "אי"),
+      "מראה: " + (u.sketch ? "סקיצה" : "עיר"),
       u.w - (big ? 180 : 150),
       big ? 20 : 12,
       big ? 160 : 138,
@@ -127,13 +125,19 @@ export const screens = {
     const big = wide(u);
     const top = u.frame("מפה", { list: true });
     const tag = (k, n, o) => u.tag(n, ...at(k), o);
-    tag("abc", big ? "אנגלית, בקרוב" : "אנגלית", { kind: "soon", size: 16, below: !big });
+    const city = !u.sketch;
+    tag("abc", big ? "אנגלית, בקרוב" : "אנגלית", {
+      kind: "soon",
+      size: 16,
+      below: !big,
+      dx: city && !big ? -12 : 0,
+    });
     tag("book", big ? "סיפורים, בקרוב" : "סיפורים", { kind: "soon", size: 16 });
     tag("globe", big ? "ארצות, בקרוב" : "ארצות", { kind: "soon", size: 16, dx: big ? -44 : -14 });
-    tag("geometry", "גאומטריה", { size: 16 });
-    tag("division", "חילוק ארוך", { size: 16, dx: 50 });
-    tag("fractions", "שברים", { size: 16, dx: -10 });
-    tag("tower", "לוח הכפל", { size: 16, kind: "picked" });
+    tag("geometry", "גאומטריה", { size: 16, dx: city && !big ? -26 : 0 });
+    tag("division", "חילוק ארוך", { size: 16, dx: city ? (big ? -20 : 22) : 50 });
+    tag("fractions", "שברים", { size: 16, dx: city ? 12 : -10 });
+    tag("tower", "לוח הכפל", { size: 16, kind: "picked", dx: city && !big ? 56 : 0 });
     tag("me", "כאן", { size: 16, icon: "person" });
     const p = side(u, big ? 380 : 290, top + (big ? 20 : 10), big ? 620 : u.h - 12);
     const fh = big ? 56 : 48;
@@ -240,7 +244,7 @@ export const screens = {
         }
       }
     };
-    const done = (y) => u.icon("check", p.r - 12, y, 10, u.sketch ? "#111" : "#8fe3ad");
+    const done = (y) => u.icon("check", p.r - 12, y, 10, u.sketch ? "#111" : "#7dffc0");
     let y = p.y;
     if (big) {
       u.text("כמה הם רבע ועוד חצי?", p.r, y + 22, { size: 26, weight: 600, head: true });
@@ -421,7 +425,7 @@ export const screens = {
           ["#111", 3.4],
         ]
       : [
-          ["#14345c", 6],
+          ["#0d0e16", 6],
           ["#fff", 3.6],
         ];
     for (const [color, width] of strokes) {
@@ -468,7 +472,7 @@ export const screens = {
     u.text("ינשוף 273", r, y, { size: big ? 30 : 24, weight: 600, head: true });
     const note = "נשמר בכל המכשירים";
     const nw = u.width(note, 16) + 40;
-    u.icon("check", l + nw - 24, y - 6, 8, u.sketch ? "#111" : "#8fe3ad");
+    u.icon("check", l + nw - 24, y - 6, 8, u.sketch ? "#111" : "#7dffc0");
     u.text(note, l + nw - 40, y, { size: 16, color: u.t.soft });
     y += big ? 24 : 14;
     // Numbers
@@ -507,7 +511,7 @@ export const screens = {
         c.arc(cx, y - 6, 9.5, 0, 7);
         c.fillStyle = i < k ? (u.sketch ? "#111" : u.t.accent) : u.sketch ? "#fff" : "rgba(255,255,255,.08)";
         c.fill();
-        c.strokeStyle = u.sketch ? "#111" : "rgba(214,236,250,.8)";
+        c.strokeStyle = u.sketch ? "#111" : "rgba(255,255,255,.6)";
         c.lineWidth = 1.6;
         c.stroke();
         if (i < k) u.icon("check", cx, y - 6, 5.4, u.t.onAccent);
@@ -527,7 +531,7 @@ export const screens = {
       const ix = r - kw - (i % 4) * (kw + cg);
       const iy = y + Math.floor(i / 4) * (kh + cg);
       const have = i < 5;
-      u.surface(ix, iy, kw, kh, have ? "light" : "soon", 12);
+      u.surface(ix, iy, kw, kh, have ? (u.sketch ? "light" : "picked") : "soon", 12);
       if (have) {
         const s = Math.min(kw, kh) - 8;
         u.x.drawImage(things[n], ix + kw / 2 - s / 2, iy + kh / 2 - s / 2, s, s);

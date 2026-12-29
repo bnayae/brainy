@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brainy first screens</title>
-<meta name="claude:search" content="Design screens for brainy, a 3D world of learning games for children, to look over and approve. Nine numbered screens, each in a colourful island theme and a black and white pencil sketch theme, for a phone and a computer, with a suggestion for how to move through the world. A design review board or mock-up gallery.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Rubik:wght@400;500&display=swap">
+<meta name="claude:search" content="Design screens for brainy, a 3D world of learning games for children, to look over and approve. Nine numbered screens, each in a realistic city theme and a black and white pencil sketch theme, for a phone and a computer, with a suggestion for how to move through the world. A design review board or mock-up gallery.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1d33);--ink:light-dark(#10233a,#f2f7fb);--soft:light-dark(#46596c,#b9cbda);--line:light-dark(#d5dfe7,#2b415b);--sun:#ffc83d;--sea:light-dark(#0f5f94,#8fd0f2);--deep:#10304f}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1018);--ink:light-dark(#12131c,#f5f6fa);--soft:light-dark(#4b5060,#b6bccb);--line:light-dark(#d9dce5,#303444);--sun:#ffe11f;--sea:light-dark(#4a2fb0,#b9a6ff);--deep:#14151f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Fredoka,Rubik,system-ui,sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;font-weight:800;line-height:1.12;margin:0;text-wrap:balance}
 h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(26px,3.2vw,34px)}h3{font-size:20px}
 p{margin:0;max-width:66ch}a{color:var(--sea)}
 img{display:block;width:100%;height:auto}
@@ -25,13 +25,13 @@ img{display:block;width:100%;height:auto}
 .jump a:hover{border-color:var(--sun)}
 a:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .nav{background:var(--deep);color:#f2f7fb;padding-block:clamp(28px,4vw,56px)}
-.nav p{color:#d3e2ee}
+.nav p{color:#c9cfdd}
 .nav ol{list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 28px}
 .nav li{border-top:3px solid var(--sun);padding-top:12px}
 .nav li p{font-size:16px;margin-top:5px}
 .screen{padding-block:clamp(30px,4vw,54px);border-bottom:1px solid var(--line)}
 .head{display:grid;gap:6px;margin-bottom:18px}
-.head h2 b{display:inline-block;min-width:1.55em;line-height:1.55em;text-align:center;margin-inline-end:.35em;border-radius:.45em;background:var(--sun);color:#14233a;font-weight:600}
+.head h2 b{display:inline-block;min-width:1.55em;line-height:1.55em;text-align:center;margin-inline-end:.35em;border-radius:.45em;background:var(--sun);color:#0d0e16;font-weight:600}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .pair+.pair{margin-top:20px}
 figure{margin:0}
@@ -41,12 +41,12 @@ figure button{display:block;width:100%;padding:0;border:1.5px solid var(--line);
 .up.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pick ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 36px;padding:0;margin:20px 0 0;list-style:none}
 .pick li{border-top:1px solid var(--line);padding-top:12px}
-.pick li b{font-family:Fredoka,Rubik,sans-serif;font-weight:600;font-size:18px;display:block}
+.pick li b{font-family:Rubik,sans-serif;font-weight:700;font-size:18px;display:block}
 .pick{padding-block:clamp(30px,4vw,56px)}
 dialog{border:0;padding:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:rgba(6,14,26,.94)}
 dialog[open]{display:grid;place-items:center}
 dialog img{width:auto;height:auto;max-width:96vw;max-height:90vh;border-radius:12px}
-dialog button{position:fixed;top:10px;right:10px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--sun);color:#14233a;font:600 17px Fredoka,sans-serif;cursor:pointer}
+dialog button{position:fixed;top:10px;right:10px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--sun);color:#0d0e16;font:700 17px Rubik,sans-serif;cursor:pointer}
 @media(max-width:900px){.nav ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){
   .pair,.nav ol,.pick ul{grid-template-columns:minmax(0,1fr)}
@@ -58,24 +58,24 @@ dialog button{position:fixed;top:10px;right:10px;min-height:48px;padding:0 18px;
 </style>
 </head>
 <body>
-<div class="cover"><img src="stills/0-both-themes.webp" width="1920" height="840" alt="The same 3D world in two themes: a colourful island on the left, a black and white pencil sketch on the right"></div>
+<div class="cover"><img src="stills/0-both-themes.webp" width="1920" height="840" alt="The same 3D world in two themes: a realistic city with graffiti on the left, a black and white pencil sketch on the right"></div>
 <main>
 <div class="wrap top">
   <h1>brainy: the first screens</h1>
-  <p>Nine screens, each in two themes: Island in colour and Sketch in black and white. Say what to change by number and theme, like “3 sketch”.</p>
-  <p class="note">These are designs and nothing is built, so the buttons inside the pictures don’t work. Every picture is drawn from a real 3D scene with simple shapes. How smoothly it runs on a Galaxy A16 isn’t tested yet.</p>
+  <p>Nine screens, each in two themes: City, which is new, and Sketch, which you approved and which hasn’t changed. Say what to change by number and theme, like “3 city”.</p>
+  <p class="note">These are designs, so the buttons inside the pictures don’t work. The City pictures come from one 3D model of a city, drawn slowly, with real light. In a running game on a Galaxy A16 the light has to be painted onto the model ahead of time, and some detail will be simpler. That isn’t tested yet.</p>
   <ul class="jump" id="jump"></ul>
 </div>
 
 <section class="nav" id="moving"><div class="wrap">
   <h2>Suggested navigation: walk, fly or pick from a list</h2>
-  <p style="margin-top:10px">The world is one island with a road. Each building is a topic and looks like it. Whichever way a player comes, they end up at the same door.</p>
+  <p style="margin-top:10px">The world is one city on an island, with a road through it. Each building is a topic and looks like it. Whichever way a player comes, they end up at the same door.</p>
   <ol>
-    <li><h3>Arrive from the air</h3><p>The first time, the player glides down to the road and sees one hint: touch a place to walk there. After that they start where they stopped.</p></li>
+    <li><h3>Arrive from the air</h3><p>The first time, the player flies down to the plaza and sees one hint: touch a place to walk there. After that they start where they stopped.</p></li>
     <li><h3>Walk</h3><p>On a phone, the left thumb steers, or one touch on a place walks there alone. On a computer, arrows, WASD or a click.</p></li>
     <li><h3>Follow the road</h3><p>It splits at a signpost: math one way, geometry the other. The nearest place is highlighted.</p></li>
     <li><h3>Go in</h3><p>Reaching the door opens three choices: learn, practise or test. Doing a task together with friends has its spot there, for later.</p></li>
-    <li><h3>Fly</h3><p>The map shows the whole island. Search, or touch a place, and a glider carries the player over the view. Later also a drone, a balloon or a boat.</p></li>
+    <li><h3>Fly</h3><p>The map shows the whole island. Search, or touch a place, and a drone carries the player over the view. Later also a parachute, a balloon or a boat.</p></li>
     <li><h3>Go back</h3><p>Always the top right corner, one step at a time: game, door, road, start.</p></li>
     <li><h3>Plain list</h3><p>The same places as simple buttons, one touch away on every world screen. For weak phones and screen readers.</p></li>
     <li><h3>Grow</h3><p>A new topic is a new building on its road. A new subject is a new island nearby, already seen in the distance.</p></li>
@@ -88,9 +88,10 @@ dialog button{position:fixed;top:10px;right:10px;min-height:48px;padding:0 18px;
 <section class="wrap pick" id="choices">
   <h2>Where your eye matters most</h2>
   <ul>
-    <li><b>Island: yellow and dark blue</b>The main button is yellow and the panels are dark blue, close to the game you sent. Today’s brainy uses a teal button.</li>
+    <li><b>City: how real</b>Brick, glass, wet streets and evening light, with graffiti made of math. The player wears a hood and a lit visor, so it can be anyone and isn’t a small child.</li>
+    <li><b>City: yellow, black and pink</b>Cut corners, near-black panels and a yellow main button with a pink edge. Today’s brainy uses a rounded teal button.</li>
     <li><b>Sketch: no grey fills, no colour</b>Main button solid black. Picked is a double frame, right is a thick frame with a tick, not right is a dashed frame with “לא הפעם”.</li>
-    <li><b>The same lettering in both</b>Fredoka and Rubik, as in brainy today. A handwritten font for Sketch is possible, but harder for new readers.</li>
+    <li><b>Lettering</b>City uses Rubik in bold. Sketch keeps the rounder Fredoka titles.</li>
     <li><b>Two equal ways to start</b>Playing without an account and Google sign-in are the same size, because children play without one and accounts are for grown-ups.</li>
     <li><b>Our ideas, not yet yours</b>The window tower (6), the boats (7), collecting on the device before signing in, coins only earned by playing, and the names of the future islands.</li>
     <li><b>Still to settle</b>What players collect; the pictures in 9 are only examples. A teacher should check the way long division is written. Google’s official button comes when we build.</li>
@@ -101,16 +102,16 @@ dialog button{position:fixed;top:10px;right:10px;min-height:48px;padding:0 18px;
 <script>
 {
 const S=[
- ["login","Login","Gliding in over the island. Two equal ways to start, and what an account adds: a personal area with achievements and a collection, on every device. Doing tasks together is marked as coming, for everyone.",1],
- ["world","The world","The road splits between geometry and math. The fraction workshop is built of halves, thirds and quarters, the multiplication tower has windows in rows and columns, and the long division warehouse shares crates between boats."],
- ["map","Map, search and flying","The island from above. Pick a place, search by typing or by voice, and fly there. The pale islands are subjects that come later."],
+ ["login","Login","Flying in over the city. Two equal ways to start, and what an account adds: a personal area with achievements and a collection, on every device. Doing tasks together is marked as coming, for everyone.",1],
+ ["world","The world","The road splits between geometry and math. In City, geometry is the tiger painted in triangles, the fractions building has floors of halves, thirds and quarters, the multiplication tower has windows in rows and columns, and long division is the harbor at the end of the street."],
+ ["map","Map, search and flying","The island from above. Pick a place, search by typing or by voice, and fly there. The small islands are subjects that come later."],
  ["door","At the door","What a place is about, and three choices: learn, practise or test. The spot for doing a task together is already there."],
  ["fractions","Simple fractions","From your idea: a quarter plus a half. The axe splits the half into two quarters, so all the parts are the same size, and only then they are counted. Same-size parts come first; the butterfly shortcut comes later."],
  ["table","The multiplication table","Our suggestion: 4 floors with 6 windows each. This one shows a wrong answer (20), the right one (24), and why: three floors are 18, and one more floor of 6 makes 24."],
- ["division","Long division","Our suggestion: 72 boxes for 3 boats. Each boat already has 2 tens. The ten that was left is opened, and there are 12 ones to share. The writing follows what happens on the pier."],
+ ["division","Long division","Our suggestion: 72 boxes for 3 boats. Each boat already has 2 tens. The ten that was left is opened, and there are 12 ones to share. The writing follows what happens at the harbor."],
  ["geometry","Geometry","From your idea: three roofs with a right, an acute and an obtuse triangle. Run and touch the right one, or throw a ball at it. The ball finds its way, so it tests geometry and not aim."],
  ["mine","The personal area","What a player gets after signing in: a name the system picked, achievements in each place, and a collection. The collection is an example.",1]];
-const T=[["island","Island"],["sketch","Sketch"]];
+const T=[["city","City"],["sketch","Sketch"]];
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const big=document.getElementById("big"),shown=document.getElementById("shown");
 const fig=(n,id,name,th,thName,dev,devName,w,h)=>{

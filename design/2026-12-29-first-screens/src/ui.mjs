@@ -2,14 +2,14 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { body, fraction, title } from "./kit.mjs";
 
-const ISLAND = {
+const CITY = {
   text: "#ffffff",
-  soft: "#d5e8f6",
-  panel: "rgba(14,34,60,0.9)",
-  edge: "rgba(190,232,255,0.42)",
-  plain: "#1f466c",
-  accent: "#ffd84f",
-  onAccent: "#14233a",
+  soft: "#c9cfdd",
+  panel: "rgba(12,13,21,0.88)",
+  edge: "rgba(255,255,255,0.20)",
+  plain: "#2a2f40",
+  accent: "#ffe11f",
+  onAccent: "#0d0e16",
 };
 const SKETCH = {
   text: "#111111",
@@ -26,8 +26,27 @@ export class UI {
     this.c = createCanvas(Math.round(w * dpr), Math.round(h * dpr));
     this.x = this.c.getContext("2d");
     this.x.scale(dpr, dpr);
-    Object.assign(this, { w, h, dpr, sketch, t: sketch ? SKETCH : ISLAND, touches: [], texts: [], tags: [] });
+    Object.assign(this, { w, h, dpr, sketch, t: sketch ? SKETCH : CITY, touches: [], texts: [], tags: [] });
     if (image) this.x.drawImage(image, 0, 0, w, h);
+  }
+  /** The city writes its titles in a heavy, straight letter; the sketch in a round one. */
+  title(px, w) {
+    return this.sketch ? title(px, w) : body(px, 700);
+  }
+  /** The city's shape: two cut corners, and the other two almost square. */
+  chip(x, y, w, h, cut) {
+    const c = this.x;
+    const q = Math.min(cut, h * 0.32, w * 0.3);
+    c.beginPath();
+    c.moveTo(x + q, y);
+    c.lineTo(x + w - 5, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + 5);
+    c.lineTo(x + w, y + h - q);
+    c.lineTo(x + w - q, y + h);
+    c.lineTo(x + 5, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - 5);
+    c.lineTo(x, y + q);
+    c.closePath();
   }
   /** Text. Hebrew runs right to left from `x`; sums and codes are given `ltr`. */
   text(str, x, y, { size = 17, weight = 400, color, align = "right", ltr = false, head = false, max } = {}) {
@@ -37,7 +56,7 @@ export class UI {
     c.textAlign = align;
     c.textBaseline = "alphabetic";
     c.fillStyle = color ?? this.t.text;
-    const font = head ? title : body;
+    const font = head ? (px, w) => this.title(px, w) : body;
     c.font = font(s, weight);
     while (max && c.measureText(str).width > max && s > 16) c.font = font(--s, weight);
     const wide = c.measureText(str).width;
@@ -47,7 +66,7 @@ export class UI {
     return wide;
   }
   width(str, size, weight = 400, head = false) {
-    this.x.font = (head ? title : body)(size, weight);
+    this.x.font = head ? this.title(size, weight) : body(size, weight);
     return this.x.measureText(str).width;
   }
   /** Breaks a sentence into lines. Returns the y below the last one. */
@@ -156,27 +175,34 @@ export class UI {
     } else {
       const look = {
         panel: [t.panel, t.edge, 1.2],
-        plain: [t.plain, "rgba(200,236,255,0.6)", 1.4],
-        right: ["#1f7a45", "#d9f2e2", 3],
-        wrong: ["#a8452c", "#fbe3da", 2],
-        picked: ["#27608f", t.accent, 3.4],
-        soon: ["rgba(14,34,60,0.62)", "rgba(200,236,255,0.65)", 1.4],
-        light: ["#ffffff", "#c3d6d2", 1],
+        plain: [t.plain, "rgba(255,255,255,0.34)", 1.3],
+        right: ["#0c7a4d", "#7dffc0", 3],
+        wrong: ["#8c2f3f", "#ffc4cc", 2],
+        picked: ["#3d2a86", t.accent, 3.2],
+        soon: ["rgba(12,13,21,0.66)", "rgba(255,255,255,0.5)", 1.3],
+        light: ["#ffffff", "#c9cfdd", 1],
       }[kind];
+      const cut = Math.min(18, 6 + h * 0.12);
       if (kind === "main") {
-        this.path(x, y + 4, w, h, r);
-        c.fillStyle = "#b5761a";
+        this.chip(x + 3, y + 4, w, h, cut);
+        c.fillStyle = "#ff3d8b";
         c.fill();
-        const g = c.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, "#ffe76a");
-        g.addColorStop(1, "#ffc02b");
-        this.path(x, y, w, h, r);
-        c.fillStyle = g;
+        this.chip(x, y, w, h, cut);
+        c.fillStyle = t.accent;
+        c.fill();
+        c.clip();
+        c.fillStyle = "rgba(255,255,255,0.45)";
+        c.beginPath();
+        c.moveTo(x + w * 0.05, y + h);
+        c.lineTo(x + w * 0.05 + h * 0.5, y);
+        c.lineTo(x + w * 0.05 + h * 0.85, y);
+        c.lineTo(x + w * 0.05 + h * 0.35, y + h);
+        c.closePath();
         c.fill();
         c.restore();
         return;
       }
-      this.path(x, y, w, h, r);
+      this.chip(x, y, w, h, cut);
       c.fillStyle = look[0];
       c.fill();
       if (kind === "soon") c.setLineDash([5, 5]);
@@ -574,7 +600,7 @@ export class UI {
     if (sub) this.text(sub, px + w - 12, top + 42, { size: 16, color: this.t.soft });
   }
   frac(top, bottom, cx, cy, size, color) {
-    fraction(this.x, top, bottom, cx, cy, size, color ?? this.t.text);
+    fraction(this.x, top, bottom, cx, cy, size, color ?? this.t.text, (px, w) => this.title(px, w));
   }
   sign(str, cx, cy, size, color) {
     this.text(str, cx, cy + size * 0.34, {

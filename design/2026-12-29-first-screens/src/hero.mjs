@@ -1,6 +1,6 @@
 // The world in both themes at once, split down the middle: the cover of the page.
 import { writeFileSync } from "node:fs";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { shoot } from "./engine.mjs";
 import { scenes } from "./scenes.mjs";
 
@@ -12,8 +12,8 @@ const x = c.getContext("2d");
 const { width: W, height: H } = c;
 x.drawImage(shoot(s, view, { ...size, sketch: true }).image, 0, 0);
 const edge = [
-  [W * 0.575, 0],
-  [W * 0.505, H],
+  [W * 0.655, 0],
+  [W * 0.585, H],
 ];
 x.save();
 x.beginPath();
@@ -22,7 +22,9 @@ x.lineTo(...edge[0]);
 x.lineTo(...edge[1]);
 x.lineTo(0, H);
 x.clip();
-x.drawImage(shoot(s, view, { ...size, sketch: false }).image, 0, 0);
+const city = await loadImage(new URL("../city/pictures/world-wide.webp", import.meta.url).pathname);
+const high = (city.width * H) / W;
+x.drawImage(city, 0, city.height * 0.24, city.width, high, 0, 0, W, H);
 x.restore();
 x.strokeStyle = "#ffffff";
 x.lineWidth = 10;
@@ -32,5 +34,5 @@ x.lineTo(...edge[1]);
 x.stroke();
 writeFileSync(
   new URL("../stills/0-both-themes.webp", import.meta.url).pathname,
-  c.toBuffer("image/webp", 86),
+  c.toBuffer("image/webp", 88),
 );
