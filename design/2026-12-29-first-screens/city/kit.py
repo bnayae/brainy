@@ -290,6 +290,10 @@ class Build:
                 import bmesh
                 bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.to_mesh(me); bm.free()
                 me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(38))
+            if group == "cap":
+                import bmesh
+                bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.to_mesh(me); bm.free()
+                q = o.modifiers.new("bevel", "BEVEL"); q.width = .42; q.segments = 6; q.limit_method = "ANGLE"; q.angle_limit = math.radians(40); q.use_clamp_overlap = True; me.shade_smooth()
             if group == "b" and bevel:
                 import bmesh
                 bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4) if len(v) < 60000 else None; bm.to_mesh(me); bm.free()

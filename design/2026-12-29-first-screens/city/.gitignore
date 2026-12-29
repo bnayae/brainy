@@ -1,2 +1,7 @@
 tex/
 sheet.png
+shots/
+logs/
+fonts/
+__pycache__/
+glyphs.json

@@ -5,6 +5,8 @@ from PIL import Image, ImageFilter
 OUT = sys.argv[1] if len(sys.argv) > 1 else "pictures"; os.makedirs(OUT, exist_ok=True); places = {}
 for f in sorted(glob.glob("shots/*.png")):
     n = os.path.basename(f)[:-4]
+    if n.endswith("-ink"):
+        im = Image.open(f); m = f[:-8] + ".png"; im = im.resize(Image.open(m).size, Image.LANCZOS); im.save(f"{OUT}/thing-{n[2:].split('-')[0]}-ink.webp" if n.startswith("t_") else f"{OUT}/{n}.webp", quality=88); continue
     if n.startswith("t_"):
         Image.open(f).save(f"{OUT}/thing-{n[2:].split('-')[0]}.webp", quality=92); continue
     im = Image.open(f).convert("RGB"); a = np.asarray(im, np.float32) / 255; W, H = im.size

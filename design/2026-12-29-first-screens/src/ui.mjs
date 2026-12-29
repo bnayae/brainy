@@ -1,6 +1,6 @@
 // What lies over the 3D picture. One layout for both themes; the theme only decides how each part looks.
 import { createCanvas } from "@napi-rs/canvas";
-import { body, fraction, title } from "./kit.mjs";
+import { body, fraction, title } from "./type.mjs";
 
 const CITY = {
   text: "#ffffff",

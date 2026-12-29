@@ -1,9 +1,7 @@
 // node src/render.mjs [screen,screen]   Draws every screen in both themes, for a phone and a computer, into stills/.
-// The sketch is drawn here. The city's 3D pictures come ready from city/pictures/, which Blender drew.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The 3D pictures come ready from city/pictures/: Blender drew them in color, and in lines for the sketch.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadImage } from "@napi-rs/canvas";
-import { shoot } from "./engine.mjs";
-import { scenes, thingScene } from "./scenes.mjs";
 import { screens } from "./screens.mjs";
 import { UI } from "./ui.mjs";
 
@@ -45,36 +43,36 @@ const names = ["cup", "coin", "card", "quarter", "triangle", "boat", "tower", "c
 const city = new URL("../city/pictures/", import.meta.url).pathname;
 const places = JSON.parse(readFileSync(`${city}places.json`, "utf8"));
 const things = { false: { logo: await loadImage(`${city}logo.webp`) }, true: {} };
-for (const n of names) {
-  const { s, view } = thingScene(n);
-  things.true[n] = shoot(s, view, { w: 90, h: 90, dpr: 3, sketch: true, transparent: true }).image;
-  things.false[n] = await loadImage(`${city}thing-${n}.webp`);
-}
+for (const n of names)
+  for (const sketch of [false, true])
+    things[sketch][n] = await loadImage(`${city}thing-${n}${sketch ? "-ink" : ""}.webp`);
 for (const [i, name] of Object.keys(screens).entries()) {
   if (only && !only.includes(name)) continue;
-  const { s, views, marks = {} } = scenes[name]();
   const up = upright.includes(name);
   const sizes = [
-    ["phone", up ? TALL : PHONE, views.phone, up ? "tall" : "phone"],
-    ["computer", WIDE, views.wide, "wide"],
+    ["phone", up ? TALL : PHONE, up ? "tall" : "phone"],
+    ["computer", WIDE, "wide"],
   ];
-  if (views.tall) sizes.push(["phone-upright", TALL, views.tall, "tall"]);
-  const draw = (sketch, device, size, image, at) => {
-    const u = new UI(image, size.w, size.h, size.dpr, sketch);
-    screens[name](u, at, things[sketch]);
-    const file = `${i + 1}-${name}-${sketch ? "sketch" : "city"}-${device}`;
-    check(file, u);
-    writeFileSync(`${out}${file}.webp`, u.c.toBuffer("image/webp", sketch ? 86 : 88));
-  };
-  for (const [device, size, view, shape] of sizes) {
-    const { image, at } = shoot(s, view, { ...size, sketch: true });
-    draw(true, device, size, image, (k) => at(marks[k]));
-    const here = places[`${name}-${shape}`] ?? {};
-    draw(false, device, size, await loadImage(`${city}${name}-${shape}.webp`), (k) => [
-      here[k][0] * size.w,
-      here[k][1] * size.h,
-    ]);
-  }
+  if (name === "world") sizes.push(["phone-upright", TALL, "tall"]);
+  for (const [device, size, shape] of sizes)
+    for (const sketch of [false, true]) {
+      const here = places[`${name}-${shape}`] ?? {};
+      const image = await loadImage(`${city}${name}-${shape}${sketch ? "-ink" : ""}.webp`);
+      const u = new UI(image, size.w, size.h, size.dpr, sketch);
+      screens[name](u, (k) => [here[k][0] * size.w, here[k][1] * size.h], things[sketch]);
+      const file = `${i + 1}-${name}-${sketch ? "sketch" : "city"}-${device}`;
+      check(file, u);
+      writeFileSync(`${out}${file}.webp`, u.c.toBuffer("image/webp", 88));
+    }
 }
+// The neighbourhoods, without anything over them
+const views = { square: "world-wide", map: "n_map-wide" };
+for (const n of ["geometry", "fractions", "times", "division", "dna", "words", "earth"])
+  views[n] = `n_${n}-wide`;
+if (!only)
+  for (const [n, file] of Object.entries(views)) {
+    copyFileSync(`${city}${file}.webp`, `${out}place-${n}-city.webp`);
+    copyFileSync(`${city}${file}-ink.webp`, `${out}place-${n}-sketch.webp`);
+  }
 for (const p of problems) console.log("!", p);
 console.log(problems.length ? `${problems.length} to fix` : "Every text and button fits.");

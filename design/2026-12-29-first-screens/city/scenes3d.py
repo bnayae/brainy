@@ -1,5 +1,12 @@
 from city import *
 import hero as HM
+import world as W
+def back(name, y, x=0.0, z=0.0, rz=0.0):
+    """A neighbourhood of the world, behind the place where a task happens."""
+    K.FOG.update(density=.0012, start=70); W.HERO[0] = False; W.T[0] = (x, y, z, rz); W.DO[name](); W.T[0] = (0, 0, 0, 0); s = Build("sea"); s.box(water(), (0, 0, -2.2), (6000, 6000, .2)); s.done(0)
+def stage(mat=None, y0=-14, y1=8, w=46):
+    """The terrace that the task stands on."""
+    g = Build("stage"); g.box(concrete("#d3cbbd", 2.4), (0, (y0 + y1) / 2, -2.1), (w, y1 - y0, 4.0)); g.box(mat or W.paving(), (0, (y0 + y1) / 2, -.05), (w - .6, y1 - y0 - .6, .1)); [g.box(W.led("#35f0ff", 5), (0, y1 - .15, .03), (w - 1, .08, .04))]; g.done(.02)
 
 def V(frm, to, fov, shift=(0, 0), focus=None, f=4.0): return {"from": frm, "to": to, "fov": fov, "shift": shift, "focus": focus, "f": f}
 WALK = (.35, -8.6, .12)
@@ -70,7 +77,8 @@ def axe(b):
     b.cyl(plain("#1b1d22", .6), (0, 0, 0), (0, 0, .36), .030, .027, n=16); b.cyl(wood("#8a5a2c", "#c78f4e"), (0, 0, .34), (0, 0, 1.12), .024, .026, n=16); b.cyl(plain("#ffc21f", .4, coat=.4), (0, 0, .36), (0, 0, .42), .029, n=16)
     S = steel("#aeb6bd", .22); b.prism(S, [(-.09, 1.00), (.05, 1.00), (.20, .90), (.27, 1.0), (.27, 1.12), (.20, 1.22), (.05, 1.14), (-.09, 1.14)], -.028, .028); b.prism(light("#35f0ff", 9), [(.265, .95), (.285, 1.0), (.285, 1.12), (.265, 1.17)], -.012, .012)
 def fractions():
-    court([("three4", -11, 3.7, 7.6, 5.1), ("tags2", 1.6, 5.9, 7.4, 3.2, .4), ("half", 13.2, 3.6, 7.2, 4.9), ("marker", -2.6, 2.4, 6.4, 3.2, .3)]); skyline(40); light_day(elev=30, rot=205, s=5.4, clouds=.7)
+    stage(W.tiles("#c98f6a", "#e0b48c", .8, .4, .5), y1=6); back("fractions", 51, 3); light_day(elev=26, rot=212, s=5.0, clouds=.75)
+    a = Build("aw"); a.push(-13.6, 5.0, 0, .25); W.art_wall(a, (("three4", 5.6, 4.0, "#f1ece0"),)); a.pop(); a.push(8.4, 5.2, 0, -.2); W.art_wall(a, (("half", 5.6, 4.0, "#1d2230"),)); a.done(.01)
     b = Build("frame"); U, top = 2.05, 3.25; D = metal("#22272d", .35, .25); y = 1.9
     b.box(D, (0, y, top - .80), (U * 4 + .7, 1.0, .2)); b.box(D, (0, y, top + .80), (U * 4 + .7, 1.0, .16))
     for sx in (-1, 1): b.box(D, (sx * (U * 2 + .24), y, (top + .8) / 2), (.22, .8, top + .8)); b.cyl(D, (sx * (U * 2 + .24), y + .3, .1), (sx * (U * 2 + .24), y + 2, .1), .07); b.cyl(D, (sx * (U * 2 + .24), y + .2, 2.2), (sx * (U * 2 + .24), y + 2, .1), .06); b.box(plain("#ffc21f", .4), (sx * (U * 2 + .24), y - .41, .5), (.23, .02, .7))
@@ -87,26 +95,21 @@ def fractions():
     r = random.Random(4)
     for i in range(34): a = r.random() * 6.28; q = .15 + r.random() * .8; s = .03 + r.random() * .07; b.box(light("#ffd9a0", 7) if i % 3 == 0 else plain("#ff6a2a", .3, coat=.8), (.55 + math.cos(a) * q * .7, y2 - .3 + math.sin(a) * .4, 1.9 + abs(math.sin(a * 2)) * q), (s, s, s * .6), (a, a * 2, a))
     for i, (x, yy, col) in enumerate(((-5.6, .9, "#ff5a3c"), (-5.2, .5, "#19b5bd"), (-5.9, .3, "#ffc21f"), (5.3, .8, "#ff4f9a"), (5.7, .4, "#35c46a"))): b.cyl(steel(), (x, yy, 0), (x, yy, .30), .105, n=24); b.cyl(plain(col, .35, coat=.4), (x, yy, .05), (x, yy, .24), .108, n=24); b.cyl(plain(col, .4), (x, yy, .30), (x, yy, .34), .05, n=14)
-    for i in range(5): b.box(wood(), (-7.2 + i * .05, 5.6, .1 + i * .13), (2.4, 1.0, .12), (0, 0, .06 * (i % 3 - 1)))
+    for i in range(0): b.box(wood(), (-7.2 + i * .05, 5.6, .1 + i * .13), (2.4, 1.0, .12), (0, 0, .06 * (i % 3 - 1)))
     for x in (-8.4, 8.2): b.cyl(metal("#d8432e", .4, .5), (x, 4.6, 0), (x, 4.6, .9), .3, n=30); b.cyl(metal("#d8432e", .4, .5), (x, 4.6, .3), (x, 4.6, .34), .315, n=30); b.cyl(metal("#d8432e", .4, .5), (x, 4.6, .6), (x, 4.6, .64), .315, n=30)
-    strings(b, (-11, 8.2, 7.2), (0, 6.5, 6.4), 14, .7); strings(b, (0, 6.5, 6.4), (11, 8.2, 7.2), 14, .7)
     b.done(.03, 3); a = Build("axe"); a.push(-1.02, y2 - .62, 1.86, .12, 0, 1.12, 1.35); axe(a); a.done(.004)
     HM.POSES["chop"] = dict(HM.POSES["swing"], elR=(-.24, -.32, 1.40), haR=(-.10, -.50, 1.42), elL=(.24, -.30, 1.30), haL=(.10, -.44, 1.26)); hero("chop", (-1.75, y2 - .35, 0), math.pi * .62, 1.12)
     spot((-6, -7, 6), 3, "#7fdfff", 260, (0, 0, 2))
     return dict(views=dict(wide=V((.1, -12.2, 2.7), (.05, 0, 2.2), 42, (-.165, .02)), phone=V((.1, -10.6, 2.6), (.05, 0, 2.15), 39, (-.18, 0))), marks=dict(split=(.55, y2 - .4, -.05), place=(0, y, top + 1)))
 
 def table():
-    K.FOG.update(color=(.20, .22, .38), density=.004); b = Build("tw"); b.push(0, 6.5, 0)
-    w, rows, fh = 12.6, 4, 2.55
-    times_tower(b, w, 11, 6, rows, lambda f, i: (1.0, .50, .16) if f < 3 else (.05, .80, 1.0), fh); b.done(.012)
-    g = Build("g"); g.box(asphalt(1.6), (0, 0, -.1), (90, 60, .2)); g.box(tiles(), (0, 5.2, .06), (60, 2.8, .14)); crossing(g, -2, -1.2, 9, 2.6); g.done(.01)
-    for (x, st, f, sd) in ((-15.4, "loft", 4, 5), (15.6, "red", 5, 6), (-31, "cream", 5, 7), (31, "teal", 4, 8)):
-        q, _ = building("s", x, 7, 0, 15, 11, f, st, seed=sd, over=dict(lit=.4), tank=sd % 2 == 0, awns=[(-3.5, 3, ("#e8e2d5", "#1c8f96"))]); q.done(.01)
-    skyline(45, 9, 5); lp = prototype(lamp_post); clone(lp, -8.6, 4.4, .13); clone(lp, 8.4, 4.4, .13); t = prototype(tree); clone(t, 10.8, 4.6, .13, 1, .9); clone(t, -11.4, 4.8, .13, 2, .85)
-    n = Build("n"); n.pic(image("n_mult", em=9, rough=.4), (0, 6.3, 5 + rows * fh + 2.6), 3.4, 3.4, sink=.02); strings(n, (-15, 4.2, 6.4), (0, 2, 7.4), 14, 1.0); strings(n, (0, 2, 7.4), (15, 4.2, 6.6), 14, 1.0); n.done(0)
-    for x in (-9, 0, 9): spot((x, 4.6, 5.0), 1.2, "#ffbe7a", 120, (x, 2, 0))
+    K.FOG.update(color=(.20, .22, .38)); stage(W.tiles("#c9d2dc", "#e6ebf0", 2.0, 2.0), y1=14, w=60); back("times", 70, 13); b = Build("tw"); b.push(0, 7.5, 0); w, rows, fh, base = 13.8, 4, 2.2, 4.4
+    W.capsules(b, 6, rows, 1, 2.3, fh, 3.2, on=lambda j, i: (1.0, .50, .16) if j < 3 else (.05, .80, 1.0), base=base, plants=False, color=lambda j: "#ff7a2a" if j < 3 else "#19c4d0"); b.done(.012)
+    n = Build("n"); n.pic(image("n_mult", em=9, rough=.4), (0, 7.0, base + rows * fh + 2.0), 3.2, 3.2, sink=.02); n.done(0)
+    for x in (-9, 0, 9): spot((x, 5.2, 4.2), 1.2, "#ffbe7a", 130, (x, 2, 0))
+    for x in (-10.5, 10.5): q = Build("lm"); q.push(x, 3.5, 0, 0 if x < 0 else math.pi); W.lamp(q); q.done(0)
     hero("point", (-2.6, -5.9, 0), math.pi * .86, 1.12); spot((-6, -11, 5), 2.5, "#8fb6ff", 330, (-3, -1, 1)); K.sky(-1.5 + 4, 250, .9, .055, .35, "#ff8a5a", 2.0, night=.5)
-    return dict(exposure=.35, views=dict(wide=V((.2, -16.4, 2.6), (0, 6, 6.7), 50, (-.18, .0)), phone=V((.2, -16.8, 2.5), (0, 6, 7.3), 44, (-.20, 0))), marks={f"f{r}": (w / 2 + .1, 6.4, 5 + r * fh + 1.55) for r in range(4)})
+    return dict(exposure=.35, views=dict(wide=V((.2, -16.4, 2.6), (0, 6, 6.7), 50, (-.18, .0)), phone=V((.2, -16.8, 2.5), (0, 6, 7.3), 44, (-.20, 0))), marks={f"f{r}": (w / 2 + .1, 7.2, base + r * fh + 1.1) for r in range(4)})
 
 def hull(b, col, L=8.2, w=3.7, h=1.7):
     """A small working ship, with its bow away from us."""
@@ -151,12 +154,7 @@ def division():
     q.done(.014)
     for i, x in enumerate((-5, 0, 5)):
         b = Build("ship"); b.push(x, .75, -.45 + .03 * i, .0, 0, .012 * (i - 1)); hull(b, ["#0f7f88", "#6a3fb0", "#2059b0"][i]); b.done(.02)
-    c = Build("crane"); c.push(-30, 60, 0); crane(c, 22, 30); c.done(.02, 1); r = random.Random(3); pr = [prototype(container, k) for k in ("#c8451f", "#0f7f88", "#e0a21c", "#2b4f8f", "#d9d5ca", "#8f2f5c")]
-    p = Build("pier"); p.box(concrete("#9a9286"), (-20, 72, -1), (70, 30, 2.6)); p.box(concrete("#9a9286"), (70, 120, -1), (110, 60, 2.6)); p.done(0)
-    for i in range(20):
-        for k in range(1 + r.randrange(4)): clone(pr[r.randrange(6)], -52 + i * 6.3 if i < 9 else 24 + (i - 9) * 6.4, 58.2 if i < 9 else 92, .3 + k * 2.56)
-    for i in range(20): x = -240 + i * 26 + r.random() * 9; tower("t", x, 260 + r.random() * 90, 0, 15 + r.random() * 8, 14, 34 + r.random() * 95, seed=i, step=4.5).done(0)
-    s = Build("shore"); s.box(concrete("#7f7a70"), (0, 330, -1), (900, 200, 2.6)); s.done(0)
+    back("division", 78, 0, .9)
     hero("point", (-2.75, -5.6, 0), math.pi * .78, 1.12); light_day(elev=22, rot=222, s=5.4, clouds=.8)
     return dict(views=dict(wide=V((0, -17.0, 5.6), (0, 0, 2.3), 41, (-.17, .03)), phone=V((0, -15.4, 5.2), (0, 0, 2.0), 39, (-.21, 0))), marks=dict(b0=(-5, 2.2, 2.6), b1=(0, 2.2, 2.6), b2=(5, 2.2, 2.6), ones=(0, -3.6, 1.5)))
 
@@ -201,7 +199,7 @@ def geometry():
         w.cyl(metal("#20252b", .4, .2), (x, 1.6, 0), (x, 1.6, 3.4), .09); w.cyl(metal("#20252b", .4, .2), (x, 1.6, 3.3), (x, .6, 3.5), .06); w.box(plain("#f3f3ef", .3, coat=.5), (x, .5, 3.7), (1.8, .06, 1.1)); w.pipe(plain("#ff5a1c", .4), [(x + math.cos(t) * .23, .2 + math.sin(t) * .23, 3.35) for t in [6.283 * i / 20 for i in range(21)]], .012)
     w.done(.01); t = [prototype(tree, seed=1), prototype(tree, seed=8, h=6.6, col=("#4a6a1e", "#a9a42c"))]
     for i, (x, y, q) in enumerate(((-10.8, 9, 1), (12.6, 10, 1.05), (-15, 5, .9), (17, 6, 1))): clone(t[i % 2], x, y, .1, i, q)
-    skyline(38, 9, 4); b = Build("ball"); ball(b, (2.62, -1.4, 2.30), .165); b.done(0); hero("throw", (2.15, -1.3, 0), math.pi * .92, 1.12); light_day(elev=27, rot=212, s=5.6, clouds=.75)
+    back("geometry", 66, 0); b = Build("ball"); ball(b, (2.62, -1.4, 2.30), .165); b.done(0); hero("throw", (2.15, -1.3, 0), math.pi * .92, 1.12); light_day(elev=27, rot=212, s=5.6, clouds=.75)
     return dict(views=dict(wide=V((.2, -14.4, 3.5), (.2, 6.6, 3.0), 42, (0, -.02)), phone=V((.2, -12.6, 3.2), (.2, 6.6, 3.3), 38, (-.04, -.078))), marks=dict(h0=(-6.6, 6.2, .1), h1=(0, 6.2, .1), h2=(7, 6.2, .1), ball=(2.62, -1.4, 2.30), roof=(7.1, 6.3, 4.05)))
 
 def thing(b, n):

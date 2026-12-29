@@ -93,6 +93,8 @@ export const screens = {
     const place = (k, name, o) => {
       const [x, y] = at(k);
       if (x > 20 && x < u.w - 20) u.tag(name, x, y, o);
+      else if (big)
+        u.tag(x < 0 ? `${name} ◂` : `▸ ${name}`, x < 0 ? 70 : u.w - 70, u.h * 0.36, { ...o, stem: false });
     };
     place("geometry", "גאומטריה");
     place("tower", "לוח הכפל");
@@ -116,7 +118,7 @@ export const screens = {
     const hint = "נוגעים במקום והולכים אליו";
     const w = u.width(hint, 16) + 28;
     const hx = tall ? u.w / 2 - w / 2 : 588 - w;
-    const hy = tall ? b - 186 : b - 40;
+    const hy = tall ? b - 176 : b - 40;
     u.surface(hx, hy, w, 40, "panel", 14);
     u.text(hint, hx + w - 14, hy + 26, { size: 16 });
   },
@@ -125,19 +127,15 @@ export const screens = {
     const big = wide(u);
     const top = u.frame("מפה", { list: true });
     const tag = (k, n, o) => u.tag(n, ...at(k), o);
-    const city = !u.sketch;
-    tag("abc", big ? "אנגלית, בקרוב" : "אנגלית", {
-      kind: "soon",
-      size: 16,
-      below: !big,
-      dx: city && !big ? -12 : 0,
-    });
-    tag("book", big ? "סיפורים, בקרוב" : "סיפורים", { kind: "soon", size: 16 });
-    tag("globe", big ? "ארצות, בקרוב" : "ארצות", { kind: "soon", size: 16, dx: big ? -44 : -14 });
-    tag("geometry", "גאומטריה", { size: 16, dx: city && !big ? -26 : 0 });
-    tag("division", "חילוק ארוך", { size: 16, dx: city ? (big ? -20 : 22) : 50 });
-    tag("fractions", "שברים", { size: 16, dx: city ? 12 : -10 });
-    tag("tower", "לוח הכפל", { size: 16, kind: "picked", dx: city && !big ? 56 : 0 });
+    const soon = (k, n, o) => tag(k, big ? `${n}, בקרוב` : n, { kind: "soon", size: 16, ...o });
+    soon("dna", "ביולוגיה");
+    soon("words", "שפות");
+    soon("globe", "ארצות");
+    soon("next", "האי הבא");
+    tag("geometry", "גאומטריה", { size: 16, dx: big ? 0 : -22 });
+    tag("division", "חילוק ארוך", { size: 16, dx: big ? 0 : 22 });
+    tag("fractions", "שברים", { size: 16 });
+    tag("tower", "לוח הכפל", { size: 16, kind: "picked" });
     tag("me", "כאן", { size: 16, icon: "person" });
     const p = side(u, big ? 380 : 290, top + (big ? 20 : 10), big ? 620 : u.h - 12);
     const fh = big ? 56 : 48;
