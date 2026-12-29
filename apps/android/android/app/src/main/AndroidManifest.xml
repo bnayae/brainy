@@ -24,6 +24,11 @@
 
         </activity>
 
+        <!-- An app for children sends no usage numbers, not even the web view's own. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

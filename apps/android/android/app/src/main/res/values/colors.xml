@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the wall behind the letter; the pictures come from docs/store/graphics/draw.py -->
+    <color name="night">#1e1254</color>
+    <color name="violet">#5c28be</color>
+</resources>

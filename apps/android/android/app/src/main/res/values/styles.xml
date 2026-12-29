@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#0b6470</color>
-
     <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimary">@color/brand</item>
-        <item name="colorAccent">@color/brand</item>
+        <item name="colorPrimary">@color/violet</item>
+        <item name="colorAccent">@color/violet</item>
     </style>
 
     <style name="AppTheme.Launch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/brand</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_brainy</item>
+        <item name="windowSplashScreenBackground">@color/night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brainy</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 </resources>
