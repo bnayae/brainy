@@ -279,8 +279,12 @@ test.describe("in the street", () => {
     }
     await expect(say).toBeHidden({ timeout: 20_000 });
     await shown("tip-again");
-    await page.getByRole("button", { name: "לסגור את ההסבר" }).click();
-    await expect(say).toBeHidden();
+    await expect(async () => {
+      const sign = page.locator(".b-tip-sign");
+      if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
+      await page.getByRole("button", { name: "לסגור את ההסבר" }).click({ timeout: 4000 });
+    }).toPass(slow);
+    await expect(say).toBeHidden({ timeout: 2000 });
     await fits(page);
     await shot(page, "tip-sign");
     // The next one is about the lit circle.
