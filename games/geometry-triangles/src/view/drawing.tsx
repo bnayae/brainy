@@ -53,14 +53,15 @@ export function Drawing({
   shape,
   stand,
   index,
-  hint,
+  mark,
   corner,
   bare,
 }: {
   shape: Shape;
   stand: Item["stand"];
   index: number;
-  hint?: boolean;
+  /** Marks the largest angle. */
+  mark?: boolean;
   corner?: boolean;
   /** Only the triangle, without what it stands on. */
   bare?: boolean;
@@ -82,7 +83,7 @@ export function Drawing({
       )}
       {!bare && stand === "statue" && <path className="gt-house" d="M-62 4H62L74 26H-74Z" />}
       <path className="gt-tri" d={path(p)} />
-      {hint && <path className="gt-slice" d={slice(largest(p), 30)} />}
+      {mark && !corner && <path className="gt-slice" d={slice(largest(p), 30)} />}
       {corner && <CornerOn points={p} most={52} from={[0, -h]} />}
     </svg>
   );

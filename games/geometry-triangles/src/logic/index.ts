@@ -26,4 +26,3 @@ export {
   type Triangle,
   turned,
 } from "./triangle";
-export { intro } from "./words";
