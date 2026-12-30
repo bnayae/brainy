@@ -51,16 +51,21 @@ const view = (s: Session) => taskView(s) as NonNullable<ReturnType<typeof taskVi
 const task = (s: Session) => taskOf(s.state.round as Round);
 const wrong = (s: Session) => [0, 1, 2].filter((i) => i !== answerOf(task(s))) as [number, number];
 
-test("a practice from the door to the summary, with two misses and solving together", async () => {
+test("a practice from landing in it to the summary, with two misses and solving together", async () => {
   const s = start("watch");
   s.attach(scene());
   s.begin("practice");
-  expect(said).toEqual(["show roof - - -"]);
-  expect(view(s)).toMatchObject({ done: 0, total: 5, told: null, hints: 0, pointed: false });
+  expect(said.at(-1)).toBe("show roof - - -");
+  said = [];
+  expect(view(s)).toMatchObject({ done: 0, total: 5, told: null, hints: 0 });
+  // The mark is told to whoever can't see it, and it says nothing about the kind.
+  expect(view(s).marked).toMatch(/על כל גג מסומנת הזווית הגדולה/);
+  expect(view(s).marked).not.toMatch(/ישר|קהה|חד/);
   s.hint();
   s.hint();
   s.hint();
-  expect(view(s)).toMatchObject({ hints: 2, pointed: true });
+  expect(view(s)).toMatchObject({ hints: 2 });
+  expect(view(s).text).toMatch(/הזווית המסומנת/);
 
   const [a, b] = wrong(s);
   s.press(a);
@@ -166,7 +171,7 @@ test("another way of playing in the middle keeps the progress, and leaving forge
   const [a] = wrong(s);
   s.press(a);
   await settle();
-  s.toggleWays();
+  s.toggleMenu();
   expect(s.open).toBe(false);
   s.setHow("solve");
   s.attach(null);
@@ -176,13 +181,21 @@ test("another way of playing in the middle keeps the progress, and leaving forge
   expect(said.at(-1)).toBe(`show roof ${[0, 1, 2].map((i) => (i === a ? "wrong" : "-")).join(" ")}`);
   s.goOn();
   s.press(answerOf(task(s)));
-  s.back();
   s.begin("practice");
   reach?.();
   await settle();
-  expect(s.state.round?.answers).toEqual([]);
+  expect(s.state.round.answers).toEqual([]);
   expect(s.open).toBe(true);
+  // Going back closes what is open, one at a time, and leaves only when nothing is.
+  s.toggleMenu();
+  expect(s.deep).toBe(true);
   s.back();
+  s.learn();
+  expect(view(s)).toBeNull();
+  s.back();
+  expect(s.deep).toBe(false);
+  expect(s.open).toBe(true);
+  expect(said).not.toContain("left");
   s.back();
   expect(said.at(-1)).toBe("left");
 });
@@ -192,4 +205,39 @@ test("without a scene everything is solved on paper", () => {
   expect(s.how).toBe("solve");
   s.begin("practice");
   expect(s.open).toBe(true);
+});
+
+test("one lands in the first task, and a round that wasn't touched gives its tasks back", () => {
+  const s = start("do");
+  const { items } = s.state.round;
+  expect(s.state).toMatchObject({ screen: "play", round: { stage: "practice", index: 0 } });
+  s.begin("practice");
+  expect(s.state.round.items).toEqual(items);
+});
+
+test("how to play is told only until the first answer on a device", async () => {
+  let started = 0;
+  const s = new Session({
+    items: triangles.items as Item[],
+    how: "watch",
+    flat: false,
+    fresh: true,
+    onHow: () => {},
+    onStarted: () => started++,
+    onCue: () => {},
+    onFinish: () => {},
+    random: () => 0.5,
+  });
+  s.attach(scene());
+  expect(view(s).first?.go.touch).toMatch(/העיגול/);
+  s.setHow("do");
+  expect(view(s).first?.go.touch).toMatch(/הג'ויסטיק/);
+  stands = answerOf(task(s));
+  s.act();
+  await settle();
+  s.goOn();
+  expect(view(s).first).toBeNull();
+  expect(started).toBe(1);
+  s.back(); // the first screen of the app: nowhere to go
+  expect(s.state.screen).toBe("play");
 });

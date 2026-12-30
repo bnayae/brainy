@@ -1,4 +1,5 @@
 import type { GameProps } from "@brainy/game-sdk";
+import { Loading } from "@brainy/ui";
 import { rooftops, type Sound, Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -25,13 +26,14 @@ export function World({
   onTouch(index: number): void;
   /** This device can't show it. */
   onOff(): void;
+  /** Said while it is being built. */
   children?: ReactNode;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [share, setShare] = useState(0);
   const now = useRef({ onReady, onPick, onEnter, onTouch, onOff });
   now.current = { onReady, onPick, onEnter, onTouch, onOff };
-  // The look and the wish for less motion are fixed while a game is open.
+  // The look and the wish for less motion are fixed: another look is another street.
   const first = useRef({ look, calm, sound });
   useEffect(() => {
     const canvas = document.createElement("canvas");
@@ -72,15 +74,7 @@ export function World({
   }, []);
   return (
     <div className="gt-world" ref={holder}>
-      {share < 1 && (
-        <div className="gt-loading" role="status">
-          <div className="b-panel">
-            <p>בונים את הרחוב…</p>
-            <progress value={share} max={1} />
-          </div>
-        </div>
-      )}
-      {children}
+      {share < 1 && <Loading share={share}>{children}</Loading>}
     </div>
   );
 }

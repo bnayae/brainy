@@ -277,3 +277,87 @@ p {
     bottom: calc(env(safe-area-inset-bottom) + 16px);
   }
 }
+
+/* ---- Settings: one button, and everything else inside */
+.b-settings {
+  display: grid;
+  place-items: center;
+}
+.b-settings svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+.b-choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.b-choices legend {
+  padding: 0 0 6px;
+  font: 600 var(--text-m) / 1.2 var(--font-title);
+}
+.b-choices > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--gap-s);
+}
+.b-choices .b-button {
+  min-height: 48px;
+  padding: 6px 8px;
+}
+
+/* ---- Before a world is there */
+.b-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--gap-s);
+  padding: var(--gap-l);
+  text-align: center;
+  color: var(--brand);
+  background: var(--brand-back);
+}
+.b-loading .b-word {
+  width: min(74vw, 440px);
+  fill: currentColor;
+}
+.b-loading p {
+  font: 500 var(--text-m) / 1.3 var(--font-title);
+}
+.b-loading .b-note {
+  color: inherit;
+  font: 400 var(--text-s) / 1.3 var(--font-text);
+}
+.b-loading progress {
+  appearance: none;
+  width: min(74vw, 300px);
+  height: 12px;
+  margin-top: var(--gap-m);
+  border: 1.5px solid currentColor;
+  border-radius: 7px;
+  overflow: hidden;
+  background: none;
+}
+.b-loading progress::-webkit-progress-bar {
+  background: none;
+}
+.b-loading progress::-webkit-progress-value {
+  background: var(--brand);
+  transition: width var(--calm);
+}
+.b-loading progress::-moz-progress-bar {
+  background: var(--brand);
+}
+/* Nothing works yet, so nothing is shown that could be pressed. */
+.b-frame:has(.b-loading) > header {
+  visibility: hidden;
+}
