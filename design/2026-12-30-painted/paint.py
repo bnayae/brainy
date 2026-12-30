@@ -147,8 +147,11 @@ def looked(part, S, at, F):
         if q[6]:
             if part == "fill-tubes" and abs(q[1].z) < .5: q[4] = Vector((0, -1, 0))
             continue
-        p = mean(q[0]); size = max((v - p).length for v in q[0]); D = [g for g in good if g[2] == q[2]] or [g for g in good if g[2].split("|")[0][:5] == q[2][:5]] or good; g = min(D, key=lambda g: (mean(g[0]) - p).length + 3 * max(0, size - max((v - mean(g[0])).length for v in g[0])))
+        p = mean(q[0]); size = max((v - p).length for v in q[0]); near = []
+        if part == "departures" and size > 2: near = [g for g in good if g[2] == q[2] and max(v.x for v in g[0]) - min(v.x for v in g[0]) < 1]; size = 0      # the back of the board is plain, like its legs
+        D = near or [g for g in good if g[2] == q[2]] or [g for g in good if g[2].split("|")[0][:5] == q[2][:5]] or good; g = min(D, key=lambda g: (mean(g[0]) - p).length + 3 * max(0, size - max((v - mean(g[0])).length for v in g[0])))
         U = [S.uv(v) for v in g[3]]; u0, u1, v0, v1 = min(u[0] for u in U), max(u[0] for u in U), min(u[1] for u in U), max(u[1] for u in U)
+        if near: v1 = v0 + (v1 - v0) * .45                                      # higher up the leg goes behind the board
         if part.endswith("quarter") or part == "three-quarters" or part in ("sign-crates", "fraction-wall") and abs(q[1].y) < .5 or part.startswith("word-"): u1, v1 = u0 + (u1 - u0) * .2, v0 + (v1 - v0) * .2      # a corner of the wall, without its number
         if part.startswith("back-") or part in ("balloon", "globe", "mud-house") or part.startswith("warehouse") and q[2].startswith("wood"): u0, u1, v0, v1 = u0 * .65 + u1 * .35, u0 * .35 + u1 * .65, v0 * .65 + v1 * .35, v0 * .35 + v1 * .65      # the middle of the face, away from the edge of what was pictured
         mu, mv = (u0 + u1) / 2, (v0 + v1) / 2; ax = sorted(range(3), key=lambda i: abs(q[1][i]))[:2]; h, z = (ax[0], ax[1]) if ax[1] == 2 else (ax[1], ax[0]) if ax[0] == 2 else (0, 1); fit = lambda r, lo, hi: min(hi - (hi - lo) * .08, max(lo + (hi - lo) * .08, r))
