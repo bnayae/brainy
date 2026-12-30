@@ -1,0 +1,96 @@
+// What a yard is told to show. Only numbers, and nothing about what is asked or how it is painted.
+
+/** A tile of one metre, by its near left corner. Next to the floor there are tiles too, below 0 and past its sides. */
+export type Tile = readonly [x: number, y: number];
+
+/** A floor in whole metres. With `cut`, a far corner of it is missing. */
+export interface FloorPlan {
+  w: number;
+  h: number;
+  cut?: { w: number; h: number; side: "left" | "right" };
+}
+/** A length that is written along the floor, from one point to another, on the outer side of it. */
+export interface Length {
+  from: Tile;
+  to: Tile;
+  long: number;
+  face: "near" | "far" | "left" | "right";
+}
+/** The places on the ground where one stands and does something. */
+export const pads = ["aim", "line", "split"] as const;
+export type Pad = (typeof pads)[number];
+
+export interface YardState {
+  /** Another number is another floor. */
+  id: number;
+  floor: FloorPlan;
+  tiles: "clear" | "fade" | "none";
+  /** Softly marked: counted by walking or by a line of light. */
+  counted: readonly Tile[];
+  /** What a hint points at. */
+  shown: readonly Tile[];
+  /** Full of light, on the floor and outside of it. */
+  lit: readonly Tile[];
+  spilled: readonly Tile[];
+  lengths: readonly Length[];
+  /** A line of light across the floor. */
+  line: { from: Tile; to: Tile } | null;
+  /** How much light is set, and whether the dial is open now. */
+  amount: number;
+  aiming: boolean;
+  pads: readonly Pad[];
+}
+export const isOn = ({ w, h, cut }: FloorPlan, x: number, y: number) =>
+  x >= 0 &&
+  y >= 0 &&
+  x < w &&
+  y < h &&
+  !(cut && y >= h - cut.h && (cut.side === "left" ? x < cut.w : x >= w - cut.w));
+
+/** The stage, in metres of the world: x to the right, z towards us. Its front edge is at 0, and the floors are on it. */
+export const STAGE = {
+  top: 1,
+  half: 7,
+  deep: 11,
+  /** The steps in the middle of its front, and how far they come out. */
+  steps: { half: 2.05, out: 1.3 },
+} as const;
+/** The near side of every floor: one square in from the edge. */
+export const NEAR = -1;
+
+/** The left side of a floor in the world. It is on the squares of the stage. */
+export const leftOf = ({ w }: FloorPlan) => -Math.ceil(w / 2);
+/** Whether a tile of this floor is still on the stage. */
+export const onStage = (floor: FloorPlan, [x, y]: Tile) => {
+  const i = leftOf(floor) + x;
+  return i >= -STAGE.half && i < STAGE.half && y >= -1 && y < STAGE.deep - 1;
+};
+
+/** Where things are, in metres: x from the middle of the floor, and y away from the player from its near side. */
+export interface Plan {
+  pads: Record<Pad, Tile>;
+  /** The middle of the dial, while it is open. */
+  dial: Tile;
+  start: Tile;
+  /** What has to be seen: from and to. */
+  view: { x0: number; x1: number; y0: number; y1: number };
+}
+/** The circles are on the ground in front of the stage, and the closer together the narrower the picture is. */
+export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
+  const half = w / 2;
+  if (upright) {
+    const side = Math.min(Math.max(2.5, half - 0.3), 3.7);
+    return {
+      pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
+      dial: [0, -7],
+      start: [0, -5.4],
+      view: { x0: -Math.max(half + 0.9, 3.4), x1: Math.max(half + 0.9, 3.4), y0: -6.6, y1: h + 0.5 },
+    };
+  }
+  return {
+    pads: { aim: [0, -3.7], line: [-4, -3.7], split: [4, -3.7] },
+    dial: [half + 3.1, 0.4],
+    start: [1.6, -4],
+    view: { x0: -half - 3.4, x1: half + 4.6, y0: -4.9, y1: h + 0.4 },
+  };
+}

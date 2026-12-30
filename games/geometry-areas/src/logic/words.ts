@@ -1,0 +1,103 @@
+import type { Stage, Subject } from "./course";
+import { area, type Floor, parts } from "./floor";
+import type { Miss } from "./miss";
+
+const tiles = (n: number) => (n === 1 ? "אריח אחד" : `${n} אריחים`);
+const rows = (n: number) => (n === 1 ? "שורה אחת" : `${n} שורות`);
+const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
+
+export const question = "כמה אריחים של אור צריך?";
+export const rule: Record<Stage, string> = {
+  count: "רצים על הרחבה, וכל אריח שדורכים עליו נספר.",
+  rows: "מהעיגול שבפינה זורקים קו אור, והוא סופר שורה שלמה.",
+  lengths: "האריחים נעלמים, ונשארים האורכים.",
+  corner: "מהעיגול שבפינה החסרה זורקים קו שמחלק לשני מלבנים.",
+};
+/** What was counted so far with the help that is on the floor. */
+export const counted = (n: number) => `${tiles(n)} ${n === 1 ? "נספר" : "נספרו"}`;
+export const lined = (n: number, w: number) => `${rows(n)} של ${w}: ${n * w}`;
+export const divided = (f: Floor, split: "down" | "across") => {
+  const [a, b] = parts(f, split) ?? [];
+  return a && b ? `מלבן של ${a.w} על ${a.h}, ומלבן של ${b.w} על ${b.h}` : "";
+};
+
+/** A hint says how to look, and never the number. */
+export const hints: Record<Stage, (f: Floor) => [string, string]> = {
+  count: () => ["האריחים שעוד לא נספרו מהבהבים.", "סופרים שורה, ואחריה את השורה הבאה. ככה לא מתבלבלים."],
+  rows: (f) => [
+    `שורה אחת נדלקה, ויש בה ${f.w}. כמה שורות כאלה יש?`,
+    `סופרים ${f.w} על כל שורה: ${f.w}, ${f.w * 2}, ${f.w * 3}…`,
+  ],
+  lengths: (f) => [
+    "שורה אחת וטור אחד חזרו. מהם אפשר לדעת את כל השאר.",
+    `בכל שורה יש ${f.w}, ויש ${f.h} שורות. כופלים.`,
+  ],
+  corner: () => ["מלבן אחד מואר. מחשבים קודם רק אותו.", "עכשיו את המלבן השני, ומחברים את שניהם."],
+};
+
+export const right = (f: Floor, stage: Stage | "test"): string => {
+  if (stage === "count") return `בול! ${area(f)} אריחים מוארים`;
+  const [a, b] = parts(f, "across") ?? [];
+  return a && b
+    ? `בול! ${a.w * a.h} ועוד ${b.w * b.h} הם ${area(f)}`
+    : `בול! ${f.h} שורות של ${f.w} הן ${area(f)}`;
+};
+export function told(miss: Miss): string {
+  switch (miss.kind) {
+    case "around":
+      return "זה האורך של כל הצלעות ביחד, כמו גדר מסביב. עכשיו ממלאים את מה שבפנים.";
+    case "added":
+      return "כאן חיברנו שתי צלעות. אבל כל צעד בצד הוא שורה שלמה.";
+    case "box":
+      return "האור מילא גם את הפינה החסרה, והיא לא חלק מהרחבה.";
+    case "part":
+      return "מלבן אחד מואר. גם השני מחכה לאור.";
+    case "twice":
+      return "חלק אחד נספר פעמיים. מחלקים לשני מלבנים, וכל אריח שייך רק לאחד.";
+    case "rows":
+    case "columns": {
+      const n = Math.abs(miss.by);
+      const what = (miss.kind === "rows" ? rows : columns)(n);
+      const one = n === 1;
+      if (miss.by > 0)
+        return `${what} ${one ? "גלש" : "גלשו"}${one && miss.kind === "rows" ? "ה" : ""} החוצה.`;
+      return `${what} ${one ? (miss.kind === "rows" ? "נשארה חשוכה" : "נשאר חשוך") : miss.kind === "rows" ? "נשארו חשוכות" : "נשארו חשוכים"}.`;
+    }
+    case "tiles": {
+      const n = Math.abs(miss.by);
+      if (miss.by > 0) return `${tiles(n)} ${n === 1 ? "גלש" : "גלשו"} החוצה.`;
+      return `${tiles(n)} עוד ${n === 1 ? "מחכה" : "מחכים"} לאור.`;
+    }
+  }
+}
+export const missTitle = "לא הפעם, אבל רואים למה";
+
+export const stageName: Record<Stage, string> = {
+  count: "סופרים אריחים",
+  rows: "שורות שלמות",
+  lengths: "רק האורכים",
+  corner: "רחבה עם פינה חסרה",
+};
+export const subjectName: Record<Subject, string> = { rect: "מלבנים", corner: "פינה חסרה" };
+
+/** Something was tried that can't be done now. */
+export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
+export const empty = "השעון על אפס. מכוונים כמה אור לשלוח.";
+export const kept = "הכמות נשמרה";
+export const showing = "עכשיו יורים את הכול, ורואים";
+
+/** For the first floor ever. */
+export const first = {
+  go: {
+    touch: "הג'ויסטיק מזיז את הדמות. רצים לעיגול שעל הרצפה.",
+    keys: "החצים מזיזים את הדמות. רצים לעיגול שעל הרצפה.",
+  },
+  act: {
+    touch: "העיגול נדלק! לוחצים על הלחצן מימין.",
+    keys: "העיגול נדלק! לוחצים על מקש הרווח.",
+  },
+  set: {
+    touch: "ימינה עוד אחד, למעלה עוד עשר. ואז יורים בלחצן.",
+    keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר. רווח יורה.",
+  },
+};

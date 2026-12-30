@@ -1,0 +1,245 @@
+import type { GameResult } from "@brainy/game-sdk";
+import { beforeEach, expect, test } from "vitest";
+import yards from "../packs/yards.json";
+import { area, isOn } from "./floor";
+import type { Item } from "./item";
+import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
+import { stepOf } from "./together";
+
+// The whole game with no screen, no 3D and no React: the scene here only writes down what it was asked.
+let said: string[] = [];
+let results: GameResult[] = [];
+let at: Spot | null = null;
+let ground: Ground | null = null;
+beforeEach(() => {
+  said = [];
+  results = [];
+  at = null;
+  ground = null;
+});
+const scene: Scene = {
+  show: (g) => {
+    ground = g;
+  },
+  quiet: () => {},
+  approach: (spot) => {
+    at = spot;
+  },
+  get at() {
+    return at;
+  },
+  beckon: () => said.push("beckon"),
+  perform: async (spot) => void said.push(spot),
+  pour: async (p) => void said.push(`pour ${p.lit.length}+${p.spilled.length}`),
+  celebrate: async () => void said.push("party"),
+  steer: (x, y) => (x || y) && said.push(`steer ${x} ${y}`),
+};
+const start = (flat = false) => {
+  const s = new Session({
+    items: yards.items as Item[],
+    flat,
+    fresh: true,
+    onCue: (cue) => said.push(cue),
+    onFinish: (r) => results.push(r),
+    onLeave: () => said.push("left"),
+    random: () => 0.5,
+    wait: () => Promise.resolve(),
+  });
+  if (!flat) s.attach(scene);
+  return s;
+};
+const settle = () => new Promise((done) => setTimeout(done));
+const view = (s: Session) => taskView(s) as NonNullable<ReturnType<typeof taskView>>;
+const go = async (s: Session, spot: Spot) => {
+  s.press(spot);
+  s.act();
+  await settle();
+};
+const set = async (s: Session, n: number) => {
+  if (!s.state.aiming) await go(s, "aim");
+  while (s.state.amount + 10 <= n) s.turn(10);
+  while (s.state.amount < n) s.turn(1);
+};
+const solve = async (s: Session, n = area(s.state.item)) => {
+  await set(s, n);
+  s.act();
+  await settle();
+};
+
+test("it opens in the first stage, and nothing happens outside of the circles", () => {
+  const s = start();
+  expect(s.state.course.stage).toBe("count");
+  expect(ground?.help).toMatchObject({ tiles: "clear", step: true, lengths: false });
+  expect(s.ready).toBe(false);
+  s.act();
+  expect(said).toEqual(["beckon"]);
+  expect(view(s).text).toMatch(/קודם נכנסים לאחד העיגולים/);
+  s.arrive();
+  expect(view(s).text).toMatch(/רצים על הרחבה/);
+});
+
+test("tiles are counted once, and only on the floor", () => {
+  const s = start();
+  s.step(0, 0);
+  s.step(0, 0);
+  s.step(1, 0);
+  s.step(-1, 0);
+  expect(s.state.counted).toHaveLength(2);
+  expect(view(s).text).toBe("2 אריחים נספרו");
+  s.hint();
+  expect(ground?.shown).toHaveLength(area(s.state.item) - 2);
+});
+
+test("setting how much light: tens and ones, nothing below zero, and nobody runs meanwhile", async () => {
+  const s = start();
+  s.turn(1);
+  expect(s.state.amount).toBe(0);
+  await go(s, "aim");
+  expect(ground?.aiming).toBe(true);
+  expect(s.ready).toBe(false);
+  s.act();
+  expect(view(s).text).toMatch(/על אפס/);
+  s.turn(10);
+  s.turn(1);
+  s.turn(1);
+  s.turn(-1);
+  expect([s.state.amount, ground?.amount, s.ready]).toEqual([11, 11, true]);
+  s.turn(-20);
+  expect(s.state.amount).toBe(0);
+  for (let i = 0; i < 12; i++) s.turn(10);
+  expect(s.state.amount).toBe(99);
+  s.steer(1, 0);
+  expect(said).not.toContain("steer 1 0");
+  // Going back closes it, and what was set stays.
+  s.back();
+  expect([s.state.aiming, s.state.amount]).toEqual([false, 99]);
+  s.steer(1, 0);
+  expect(said).toContain("steer 1 0");
+});
+
+test("a miss keeps what was set, two in a row are solved together, and the floor waits with more help", async () => {
+  const s = start();
+  s.practice("lengths");
+  const { item, id } = s.state;
+  await solve(s, area(item) - item.w);
+  expect(view(s)).toMatchObject({ told: "missed", next: "again", text: "שורה אחת נשארה חשוכה." });
+  expect(said.at(-1)).toBe("miss");
+  s.goOn();
+  expect(s.state.amount).toBe(area(item) - item.w);
+  await solve(s, area(item) - item.w);
+  expect(view(s).next).toBe("together");
+  s.goOn();
+  const t = () => s.state.together as NonNullable<typeof s.state.together>;
+  expect(t().floor).not.toBe(item);
+  s.tell(-1);
+  expect(t().again).toBe(true);
+  for (let step = stepOf(t()); step; step = stepOf(t())) {
+    expect(new Set(step.options).size).toBe(3);
+    s.tell(step.answer);
+  }
+  s.goOn();
+  expect([s.state.id, s.state.item]).toEqual([id, item]);
+  expect(s.help).toMatchObject({ tiles: "clear", line: true });
+  await solve(s, area(item));
+  expect(view(s)).toMatchObject({ told: "right", next: "floor" });
+  s.goOn();
+  // Only for that one floor.
+  expect(s.help).toMatchObject({ tiles: "fade", line: false });
+});
+
+test("two right in a row go on by themselves to the next stage, until the summary", async () => {
+  const s = start();
+  s.step(0, 0);
+  await solve(s);
+  expect(view(s)).toMatchObject({ told: "right", next: "floor", done: 0 });
+  expect(said).toContain("party");
+  s.goOn();
+  s.step(0, 0);
+  await solve(s);
+  expect(view(s).next).toBe("stage");
+  s.goOn();
+  // The first one without counting any row: this is easy already.
+  expect(s.state.course.stage).toBe("rows");
+  await solve(s);
+  s.goOn();
+  expect(s.state.course.stage).toBe("lengths");
+  s.hint();
+  await solve(s);
+  s.goOn();
+  for (let i = 0; i < 2; i++) {
+    await solve(s);
+    s.goOn();
+  }
+  expect(s.state.course.stage).toBe("corner");
+  for (let i = 0; i < 2; i++) {
+    await solve(s);
+    s.goOn();
+  }
+  expect(s.state.screen).toBe("over");
+  expect(results).toEqual([]);
+  expect(summaryOf(s.state).answers).toEqual([]);
+});
+
+test("a line counts row after row, and another line divides both ways", async () => {
+  const s = start();
+  s.practice("rows");
+  const { item } = s.state;
+  await go(s, "line");
+  await go(s, "line");
+  expect(ground?.counted).toHaveLength(2 * item.w);
+  expect(view(s).text).toBe(`2 שורות של ${item.w}: ${2 * item.w}`);
+  s.practice("corner");
+  expect(s.spots).toContain("split");
+  await go(s, "split");
+  expect(s.state.split).toBe("across");
+  await go(s, "split");
+  expect(s.state.split).toBe("down");
+  s.hint();
+  expect(ground?.shown.every(([x, y]) => isOn(s.state.item, x, y))).toBe(true);
+});
+
+test("a test has no help, tells nothing until its end, and then pours all of them", async () => {
+  for (const subject of ["rect", "corner"] as const) {
+    said = [];
+    results = [];
+    const s = start();
+    s.examine(subject);
+    const floors = s.state.test?.items as Item[];
+    expect(new Set(floors).size).toBe(5);
+    expect(s.spots).toEqual(["aim"]);
+    for (const [i, f] of floors.entries()) {
+      expect(view(s)).toMatchObject({ done: i, total: 5, hints: null, told: null, text: undefined });
+      s.hint();
+      s.step(0, 0);
+      expect(s.state.counted).toEqual([]);
+      await solve(s, area(f) + (i === 1 ? 1 : 0));
+    }
+    for (let i = 0; i < 20 && s.state.screen !== "over"; i++) await settle();
+    expect(said.filter((x) => x.startsWith("pour "))).toHaveLength(5);
+    expect(said).not.toContain("party 1");
+    expect(results).toEqual([expect.objectContaining({ correct: 4, total: 5 })]);
+    expect(summaryOf(s.state)).toMatchObject({ title: "4 מתוך 5 במבחן", learned: true, subject });
+  }
+});
+
+test("another round leaves behind what was still on its way", async () => {
+  const s = start();
+  await set(s, 3);
+  s.act();
+  s.practice("rows");
+  await settle();
+  expect(s.state).toMatchObject({ phase: "ask", busy: false, amount: 0, poured: null });
+});
+
+test("without 3D a press does it at once", async () => {
+  const s = start(true);
+  s.turn(area(s.state.item));
+  s.send();
+  await settle();
+  expect(view(s).told).toBe("right");
+  s.toggleMenu();
+  expect(s.open).toBe(false);
+  s.back();
+  s.back();
+  expect(said).toContain("left");
+});
