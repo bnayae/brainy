@@ -1,3 +1,5 @@
+import type { CourtShapes, GroundMap } from "./court";
+
 export type Point = [x: number, y: number];
 
 /** A shape that stands in the street, in metres around the middle of its base. y goes up. */
@@ -39,6 +41,8 @@ export interface Part {
 
 /** What stands where in a street, and how far one can walk. How it is painted is up to a look. */
 export interface Scenery {
+  /** What is painted on the ground, and which part of the street the map of the ground covers. */
+  ground?: { court: CourtShapes; map: GroundMap };
   parts: Record<string, Part>;
   /** The part that is shown first. */
   first: string;

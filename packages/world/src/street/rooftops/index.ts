@@ -1,4 +1,5 @@
 import type { Point, Scenery } from "../scenery";
+import court from "./court.json";
 import { places } from "./places";
 
 const roof = (...points: Point[]) => ({ stand: "roof", points });
@@ -7,6 +8,8 @@ const statue = (...points: Point[]) => ({ stand: "statue", points });
 /** The street of roofs: three houses that wait for a roof, and next to them a square with three statues. */
 export const rooftops: Scenery = {
   first: "roof",
+  // The same rectangle as in packages/world/model/street.py.
+  ground: { court, map: { x: -30, y: -26, width: 90, height: 40 } },
   walk: { x0: -12.5, x1: 42, z0: -4.9, z1: 7.4 },
   parts: {
     roof: {

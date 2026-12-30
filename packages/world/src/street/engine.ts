@@ -19,6 +19,7 @@ import {
 } from "three";
 import { characterById, Player, readBody } from "../characters";
 import { Circles, RADIUS } from "./circles";
+import { Court, grain } from "./court";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
@@ -93,6 +94,7 @@ export class Street {
   #who!: Player;
   #sky!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #meshes = {} as Record<MapName, Mesh<BufferGeometry, MeshBasicMaterial>>;
+  #court?: Court;
   #bark!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #leaves: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   /** In a drawing, black copies a little behind the trees: only their edge is seen, like a line around them. */
@@ -211,6 +213,12 @@ export class Street {
       this.#meshes[name] = m;
       this.#scene.add(m);
       this.#place(m, name);
+    }
+    if (!this.#look.court.inked) rough(this.#meshes.ground.material);
+    const { ground } = this.#o.scenery;
+    if (ground) {
+      this.#court = new Court(ground.court, ground.map, this.#look.court);
+      this.#scene.add(...this.#court.meshes);
     }
     const bark = this.#geometry("bark");
     bark.setAttribute("color", new BufferAttribute(this.#blob.barkC as Uint8Array, 4, true));
@@ -772,6 +780,7 @@ export class Street {
       if (!!m.material.map !== !!map) m.material.needsUpdate = true;
       m.material.map = map;
     }
+    this.#court?.dress(ground);
     this.#sky.visible = !!sky;
     if (!!this.#sky.material.map !== !!sky) this.#sky.material.needsUpdate = true;
     this.#sky.material.map = sky;
@@ -930,6 +939,7 @@ export class Street {
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
+    this.#court?.dispose();
     this.prove(null);
     for (const s of this.#signs.values()) s.dispose();
     this.#scene.traverse((o) => {
@@ -937,6 +947,24 @@ export class Street {
     });
     this.#gl.dispose();
   }
+}
+
+/** Gives the ground the small stones that its map is too coarse for. */
+function rough(material: MeshBasicMaterial) {
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vStone;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvStone = (modelMatrix * vec4(position, 1.0)).xz;",
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vStone;\n${grain}`)
+      .replace(
+        "#include <map_fragment>",
+        "#include <map_fragment>\ndiffuseColor.rgb *= grain(vec2(vStone.x, -vStone.y));",
+      );
+  };
 }
 
 function disposeGroup(g: Group) {

@@ -41,7 +41,7 @@ def paint_floor(g):
                    ([(18.5, -8), (26, -8), (22, 0)], "#19b5bd"), ([(26, -8), (34, -8), (30, -1)], "#ff5a3c"), ([(34, -8), (41.5, -8), (38, 0)], "#ffc21f"), ([(22, 0), (26, -8), (30, -1), (29, 1.4), (23, 1.4)], "#f4efe4"), ([(30, -1), (34, -8), (38, 0), (37, 1.4), (31, 1.4)], "#5b2a9e")):
         e = -9 if P[0][0] < 17 else -8
         for Q in (P, [(x, 2 * e - y) for x, y in P]): g.face(paint(c, .24), [(x, y, .006) for x, y in Q], Q, group="pic")        # and once more towards us, or a phone held upright shows only an empty road below
-    for y in (-5, -13): g.pipe(plain("#f4f2ea", .6), [(math.cos(t) * 2.6 + .3, math.sin(t) * 2.6 + y, .0) for t in [6.283 * i / 60 for i in range(61)]], .03, n=5)
+    # The edges and the lines of the circles are drawn by the game: court.py takes them out of the maps, and rooftops/court.json has the same sizes
 def build():
     K.reset()
     g = Build("ground"); g.box(asphalt(-3.0), (15, -12.2, -.1), (90, 27.6, .2), skip="b"); g.box(tiles(), (15, 7.8, .06), (90, 12.4, .12), skip="b"); paint_floor(g); g.done(0)

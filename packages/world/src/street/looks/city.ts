@@ -63,6 +63,7 @@ export const city: StreetLook = {
     edge: "#ffd9a8",
     shadow: 0.42,
   },
+  court: { inked: false, line: "#f1ece6" },
   circles: { inked: false, line: "#fff3d6", fill: paints },
   marks: {
     corner: { fill: "#2fbd80", line: "#a5ffd6", edge: "#0c2a20" },

@@ -5,6 +5,7 @@
 - `street.py`: הרחוב. נשאר רק מה שרואים מהמקומות שהמצלמה מגיעה אליהם.
 - `pictures/byebored.webp`: הגרפיטי של שם האפליקציה. `street.py` מצייר ממנו על הקיר.
 - `character.mjs`: מקל דמות מוכנה למשחק. הדמויות עצמן לא נבנות כאן: כל אחת היא קובץ `.glb` עם שלד משותף, ב-`packages/world/assets/characters/`.
+- `court.py`: מוציא מהמפות של הרצפה את הקצוות של הצבע ואת הקווים. המשחק מצייר אותם בעצמו מ-`src/street/rooftops/court.json`, ולכן הם חדים גם ממש ליד המצלמה.
 - `pack.py`: האריזה. גם הסקיצה מצוירת כאן, מאותם פאות: קווים על הקצוות וקווקוו בצל.
 - הגגות והפסלים לא כאן. הם משתנים בכל משימה, ולכן המשחק בונה אותם מהזוויות עצמן.
 
@@ -20,5 +21,5 @@ python3 street.py bake ground 4096 16
 python3 street.py bake far 2048 24
 python3 street.py bake decal 2048 24
 python3 street.py sky
-python3 pack.py
+python3 pack.py && python3 court.py
 ```

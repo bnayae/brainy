@@ -36,7 +36,10 @@ const SQUARE = [1.3, 1.8] as const;
 /** Pixels of the page: the smallest size of a text. */
 const TEXT = 16;
 
-const flat = (points: readonly Point[], z: number, color: string, opacity = 1, order = 2) => {
+/** After the light of an answer, which is drawn at 20: it never hides what is said about the thing. */
+const OVER = 22;
+
+const flat = (points: readonly Point[], z: number, color: string, opacity = 1, order = OVER) => {
   const shape = new Shape();
   points.forEach(([x, y], i) => {
     if (i) shape.lineTo(x, y);
@@ -47,7 +50,7 @@ const flat = (points: readonly Point[], z: number, color: string, opacity = 1, o
     new MeshBasicMaterial({
       color: new Color(color),
       side: DoubleSide,
-      transparent: opacity < 1,
+      transparent: true,
       opacity,
       depthWrite: opacity === 1,
     }),
@@ -68,8 +71,11 @@ function ring(points: readonly Point[], from: number, to: number, z: number, col
   });
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
-  const m = new Mesh(g, new MeshBasicMaterial({ color: new Color(color), side: DoubleSide }));
-  m.renderOrder = 3;
+  const m = new Mesh(
+    g,
+    new MeshBasicMaterial({ color: new Color(color), side: DoubleSide, transparent: true }),
+  );
+  m.renderOrder = OVER + 1;
   return m;
 }
 const wedge = ({ at, from, sweep }: Corner, r: number): Point[] => [
@@ -110,7 +116,7 @@ export class Proof {
     const { fill, line, clear } = paint.square;
     const small = side * 0.24;
     this.#square.add(
-      flat(box, front + 0.03, fill, 1 - clear, 4),
+      flat(box, front + 0.03, fill, 1 - clear, OVER + 2),
       ring(box, -0.07, 0, front + 0.035, line),
       // The little square in the corner, as it is drawn in a book.
       flat(
@@ -125,7 +131,7 @@ export class Proof {
         front + 0.036,
         line,
         1,
-        5,
+        OVER + 3,
       ),
     );
     this.group.add(ring(points, 0, 0.09, front + 0.02, paint.outline), this.#square);
@@ -185,7 +191,7 @@ export class Sign {
     map.generateMipmaps = false;
     map.needsUpdate = true;
     this.mesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map, transparent: true }));
-    this.mesh.renderOrder = 4;
+    this.mesh.renderOrder = OVER + 2;
   }
   /** Hangs right under a point of the street. `pixels` is how many of them a metre has there. */
   hang(x: number, top: number, z: number, pixels: number) {
