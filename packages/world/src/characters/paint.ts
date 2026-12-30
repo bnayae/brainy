@@ -12,7 +12,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { SUN } from "../sun";
+import { SUN } from "../street/sun";
 
 /** How the characters are painted in a look. The colours of the drawing stay, and the light of the street goes over them. */
 export interface Paint {
@@ -25,8 +25,6 @@ export interface Paint {
   edge: string;
   /** How dark the shadow on the ground is, from 0 to 1. */
   shadow: number;
-  /** The colour of the light that falls from the energy. */
-  energy: string;
 }
 /** What changes while the character lives. */
 export interface Tones {
@@ -131,7 +129,11 @@ void main() {
 }`;
 
 /** Puts the paint of a look on a body, and adds its line and its shadow. */
-export function dress(found: SkinnedMesh[], paint: Paint): { meshes: SkinnedMesh[]; tones: Tones } {
+export function dress(
+  found: SkinnedMesh[],
+  paint: Paint,
+  glow: string,
+): { meshes: SkinnedMesh[]; tones: Tones } {
   const tones: Tones = {
     lamp: { value: new Vector3(0, -9, 0) },
     lampPower: { value: 0 },
@@ -144,7 +146,7 @@ export function dress(found: SkinnedMesh[], paint: Paint): { meshes: SkinnedMesh
     sunColor: { value: new Color(paint.sun) },
     shade: { value: new Color(paint.shade) },
     edge: { value: new Color(paint.edge) },
-    energy: { value: new Color(paint.energy) },
+    energy: { value: new Color(glow) },
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");

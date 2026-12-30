@@ -28,7 +28,7 @@ export class Body {
   #meshes: SkinnedMesh[] = [];
   #tones: Tones;
 
-  constructor(scene: Group, paint: Paint) {
+  constructor(scene: Group, paint: Paint, glow: string) {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!(o as Bone).isBone) return;
@@ -39,7 +39,7 @@ export class Body {
     scene.traverse((o) => {
       if (o instanceof SkinnedMesh) found.push(o);
     });
-    const { meshes, tones } = dress(found, paint);
+    const { meshes, tones } = dress(found, paint, glow);
     this.#tones = tones;
     this.#meshes = meshes;
     this.group.add(scene);
@@ -100,8 +100,9 @@ const still = new Quaternion();
 /**
  * Reads a glTF file. The pictures inside it are opened straight from its bytes: the usual way asks the page for an
  * address of each one, and the site lets a page talk only to itself.
+ * `glow` is the colour of the light that its power throws on it.
  */
-export async function readBody(file: ArrayBuffer, paint: Paint): Promise<Body> {
+export async function readBody(file: ArrayBuffer, paint: Paint, glow: string): Promise<Body> {
   const loader = new GLTFLoader(new LoadingManager());
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((parser: GLTFParser) => ({
@@ -126,5 +127,5 @@ export async function readBody(file: ArrayBuffer, paint: Paint): Promise<Body> {
     },
   }));
   const { scene } = await loader.parseAsync(file, "");
-  return new Body(scene, paint);
+  return new Body(scene, paint, glow);
 }

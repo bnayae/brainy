@@ -13,8 +13,8 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import type { Point } from "../scenery";
-import type { Paint } from "./paint";
+import type { Point } from "../../street/scenery";
+import type { Target } from "./power";
 
 const CORNERS = 8;
 const SPARKS = 90;
@@ -101,7 +101,7 @@ void main() {
 /** One closed shape of light. It stands straight, like the wall behind it, so its angles are seen as they are. */
 class Outline {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  constructor(paint: Paint) {
+  constructor(inked: boolean, color: string) {
     this.mesh = new Mesh(
       new PlaneGeometry(1, 1),
       new ShaderMaterial({
@@ -118,9 +118,9 @@ class Outline {
           ring: { value: 0 },
           ringMuch: { value: 0 },
           time: { value: 0 },
-          inked: { value: paint.inked ? 1 : 0 },
+          inked: { value: inked ? 1 : 0 },
           still: { value: 0 },
-          color: { value: new Color(paint.energy) },
+          color: { value: new Color(color) },
         },
       }),
     );
@@ -160,12 +160,6 @@ class Outline {
   }
 }
 
-/** Where the energy lands: the corners of a thing around the middle of its base, and where that stands. */
-export interface Target {
-  points: readonly Point[];
-  at: Vector3;
-}
-
 interface Spark {
   at: Vector3;
   v: Vector3;
@@ -174,7 +168,7 @@ interface Spark {
 }
 
 /** What a character sends instead of a ball: the shape of the very thing it is sent to, drawn in light. */
-export class Energy {
+export class Light {
   readonly group = new Group();
   #shape: Outline;
   #trail: Outline[];
@@ -190,10 +184,10 @@ export class Energy {
   #after = 9;
   #time = 0;
 
-  constructor(paint: Paint, calm: () => boolean) {
+  constructor(inked: boolean, color: string, calm: () => boolean) {
     this.#asked = calm;
-    this.#shape = new Outline(paint);
-    this.#trail = [0, 1].map(() => new Outline(paint));
+    this.#shape = new Outline(inked, color);
+    this.#trail = [0, 1].map(() => new Outline(inked, color));
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(SPARKS * 3), 3));
     g.setAttribute("left", new BufferAttribute(new Float32Array(SPARKS), 1));
@@ -202,8 +196,8 @@ export class Energy {
       new ShaderMaterial({
         ...over,
         uniforms: {
-          color: { value: new Color(paint.inked ? "#000000" : paint.energy) },
-          inked: { value: paint.inked ? 1 : 0 },
+          color: { value: new Color(inked ? "#000000" : color) },
+          inked: { value: inked ? 1 : 0 },
           size: { value: 60 },
         },
         vertexShader: /* glsl */ `
@@ -297,8 +291,8 @@ void main() {
     for (const t of this.#trail) t.mesh.visible = false;
   }
 
-  /** How bright it is, for the light on the character. */
-  get power() {
+  /** How bright it is, from 0 to 1. */
+  get bright() {
     return this.#shape.mesh.visible ? (this.#after < 1 ? 1 - this.#after : 1) : 0;
   }
 

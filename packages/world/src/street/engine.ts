@@ -17,11 +17,11 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { characterById, Player, readBody } from "../characters";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
 import { Meter, struggles } from "./meter";
-import { Character, characters, DEFAULT_CHARACTER, readBody } from "./people";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
 import type { Part, Point, Scenery, Thing } from "./scenery";
 import type { Sound } from "./sound";
@@ -45,7 +45,7 @@ export interface StreetOptions {
   scenery: Scenery;
   /** The id of a look, or a look of its own. */
   look: string | StreetLook;
-  /** Who runs in the street: a name from people/index.ts. */
+  /** Who runs in the street: an id from characters/list.ts. */
   character?: string;
   level?: Level;
   /** Less motion: no swaying camera, no wind. */
@@ -76,7 +76,7 @@ export class Street {
   #scene = new Scene();
   #camera = new PerspectiveCamera(38, 1, 0.3, 900);
   #blob!: Blob3D;
-  #who!: Character;
+  #who!: Player;
   #sky!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #meshes = {} as Record<MapName, Mesh<BufferGeometry, MeshBasicMaterial>>;
   #bark!: Mesh<BufferGeometry, MeshBasicMaterial>;
@@ -100,7 +100,7 @@ export class Street {
   #facing = Math.PI;
   #speed = new Vector2();
   #stick = new Vector2();
-  #goal?: { x: number; z: number; done(): void };
+  #goal?: { x: number; z: number; hurry: boolean; done(): void };
   #eye = new Vector3();
   #yaw = 0;
   #size = { w: 1, h: 1 };
@@ -166,15 +166,14 @@ export class Street {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const { signal } = this.#bin;
-    const who = characters[this.#o.character ?? DEFAULT_CHARACTER];
-    if (!who) throw new Error(`Nobody here is called "${this.#o.character}"`);
+    const who = characterById(this.#o.character);
     const [street, person] = await Promise.all([
       bytes(this.#look.street, count, signal),
-      bytes(who, count, signal),
+      bytes(who.file, count, signal),
       this.#paint(count),
     ]);
     if (this.#dead) return;
-    const body = await readBody(person, this.#look.people);
+    const body = await readBody(person, this.#look.people, who.power.color);
     if (this.#dead) return body.dispose();
     this.#blob = unpack(street);
     for (const name of maps) {
@@ -202,7 +201,7 @@ export class Street {
     this.#sky.renderOrder = -1;
     this.#scene.add(this.#sky);
 
-    this.#who = new Character(body, this.#look.people, () => this.#o.calm);
+    this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
     this.#who.onSound = (name) => this.#o.sound.play(name);
     this.#scene.add(this.#who.group);
     const haze = new Color(this.#look.haze);
@@ -365,9 +364,9 @@ export class Street {
       });
       return;
     }
-    this.#goal?.done();
-    this.#goal = undefined;
-    await this.#who.send(target);
+    // Chosen a moment ago and still on the way: first there, and quickly, or a number would hide what is drawn.
+    if (this.#goal) await this.#run(this.#goal.x, this.#goal.z, true);
+    if (!this.#dead) await this.#who.send(target);
   }
   cheer() {
     this.#who.cheer();
@@ -377,10 +376,10 @@ export class Street {
       setTimeout(done, seconds * 1000);
     });
   }
-  #run(x: number, z: number): Promise<void> {
+  #run(x: number, z: number, hurry = false): Promise<void> {
     this.#goal?.done();
     return new Promise((done) => {
-      this.#goal = { x, z, done };
+      this.#goal = { x, z, hurry, done };
     });
   }
 
@@ -454,7 +453,10 @@ export class Street {
         this.#goal = undefined;
         done();
       } else {
-        const quick = Math.min(far > 9 ? RUN * 1.9 : RUN * 1.15, Math.sqrt(2 * BRAKE * far));
+        const quick = Math.min(
+          far > 9 || this.#goal.hurry ? RUN * 1.9 : RUN * 1.15,
+          Math.sqrt(2 * BRAKE * far),
+        );
         want.set(dx / far, dz / far).multiplyScalar(quick);
       }
     }

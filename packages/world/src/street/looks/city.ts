@@ -62,7 +62,6 @@ export const city: StreetLook = {
     shade: "#8d86b4",
     edge: "#ffd9a8",
     shadow: 0.42,
-    energy: "#8b2cff",
   },
   models: { roof, statue },
 };

@@ -75,8 +75,8 @@
 | צבעים, גופנים, גדלים               | `packages/ui/src/tokens.css`                                    |
 | גגות, פסלים, אור, עצים, וצבע האנרגיה | `packages/world/src/street/looks/`, קובץ לכל מראה             |
 | הבתים והקירות עצמם                | `packages/world/model/`, שמכין את הקבצים ב-`assets/`            |
-| הדמות                             | קובץ `.glb` ב-`packages/world/assets/`, באותו שם. דמות נוספת היא קובץ ושורה ב-`street/people/index.ts` |
-| איך הדמות זזה ואיך האנרגיה נראית   | `packages/world/src/street/people/`                             |
+| הדמות                             | שורה ב-`packages/world/src/characters/list.ts` וקובץ ב-`packages/world/assets/characters/` |
+| איך הדמות זזה ואיך האנרגיה נראית   | `packages/world/src/characters/`, והמהלך של כל דמות ב-`powers/`   |
 | איפה הבתים עומדים וכמה הם רחבים    | `packages/world/src/street/rooftops/places.ts`, יחד עם המודל    |
 | מסכים, כפתורים וציורים של משחק     | `games/<id>/src/view/`                                          |
 

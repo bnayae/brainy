@@ -3,29 +3,31 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import type { Bone, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
 import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
-import { city } from "../looks/city";
-import { sketch } from "../looks/sketch";
+import { city } from "../street/looks/city";
+import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
-import { Character } from "./character";
-import { characters, DEFAULT_CHARACTER } from "./index";
+import { Player } from "./character";
+import { characterById, characters } from "./list";
 import { Motion } from "./motion";
 
 vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close() {} }));
 
-const file = (id: string) => `packages/world/assets/${id}.glb`;
+const file = (id: string) => `packages/world/assets/characters/${id}.glb`;
 async function body(id: string, paint = city.people): Promise<Body> {
   const b = readFileSync(file(id));
-  return readBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, paint);
+  return readBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, paint, "#8b2cff");
 }
 const shapes = ["blinkL", "blinkR", "focus", "wide", "smile"];
 const dt = 1 / 60;
+const first = characterById();
 
 test("everyone who can run here has a small file, a face and the shared skeleton, in every look", async () => {
-  expect(Object.keys(characters)).toContain(DEFAULT_CHARACTER);
-  expect(readdirSync("packages/world/assets").filter((f) => f.endsWith(".glb"))).toEqual(
-    Object.keys(characters).map((id) => `${id}.glb`),
+  expect(readdirSync("packages/world/assets/characters").sort()).toEqual(
+    characters.map((c) => `${c.id}.glb`).sort(),
   );
-  for (const id of Object.keys(characters)) {
+  for (const { id, name } of characters) {
+    expect(characterById(id).id).toBe(id);
+    expect(name.he && name.en).toBeTruthy();
     expect(statSync(file(id)).size).toBeLessThan(1_000_000);
     for (const paint of [city.people, sketch.people]) {
       const b = await body(id, paint);
@@ -45,7 +47,7 @@ test("everyone who can run here has a small file, a face and the shared skeleton
 });
 
 test("the shoes stay on the ground, and the body moves as fast as they push it", async () => {
-  const b = await body(DEFAULT_CHARACTER);
+  const b = await body(first.id);
   const m = new Motion(b);
   const sole = (name: string, ahead: number) => new Vector3(0, -b.at(name).y, ahead);
   const soles = ["Left", "Right"].flatMap((s): [Bone, Vector3][] => [
@@ -89,7 +91,7 @@ test("the energy has the very shape of the roof it is sent to, and lands on its 
   const at = new Vector3(6, 3.4, -5.6);
   for (const calm of [false, true])
     for (const kind of ["send", "touch"] as const) {
-      const who = new Character(await body(DEFAULT_CHARACTER), city.people, () => calm);
+      const who = new Player(await body(first.id), first.power, city.people, () => calm);
       const heard: string[] = [];
       who.onSound = (name) => heard.push(name);
       let landed = false;

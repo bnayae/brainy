@@ -1,5 +1,5 @@
 import type { Group } from "three";
-import type { Paint } from "../people/paint";
+import type { Paint } from "../../characters/paint";
 import type { Point } from "../scenery";
 
 export type Mark = "right" | "wrong" | null;
@@ -28,7 +28,7 @@ export interface StreetLook {
   sight: number;
   /** Trees in their own colours, or white with a black line around them. */
   trees: "painted" | "inked";
-  /** The light on whoever runs here, and the colour of the energy they send. */
+  /** The light on whoever runs here. */
   people: Paint;
   /** What stands in each part of the street. */
   models: Record<string, Model>;

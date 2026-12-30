@@ -106,7 +106,6 @@ export const sketch: StreetLook = {
     shade: "#9a9a9a",
     edge: "#ffffff",
     shadow: 0.16,
-    energy: "#111111",
   },
   models: { roof, statue },
 };
