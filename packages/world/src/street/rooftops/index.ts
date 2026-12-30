@@ -23,7 +23,8 @@ export const rooftops: Scenery = {
     },
     statue: {
       places: places.statue,
-      view: { x: 30, half: 10.9, high: 4.75 },
+      // A step to the right, so that the last statue doesn't stand over the B of the name on the wall.
+      view: { x: 31, half: 10.9, high: 4.75 },
       start: { x: 31.8, z: 1.4 },
       touch: { x: 0, z: -2.95 },
       foot: -3.3,

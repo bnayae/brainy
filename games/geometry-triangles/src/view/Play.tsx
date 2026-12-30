@@ -207,7 +207,8 @@ function Over({
       </svg>
       {slots.map((i) => {
         const t = task.things[i] as TaskView["things"][number];
-        const here = choosing && chosen === i && t.mark !== "wrong";
+        // Asked again here: a new task takes the explorer elsewhere before the next frame tells.
+        const here = choosing && chosen === i && street.chosen === i && t.mark !== "wrong";
         return (
           <button
             type="button"
