@@ -143,7 +143,7 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 - The first in the list is the default.
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another.
 - Sparks: few, thin, quick, no two alike, in uneven bunches, thrown off the running point, gone within a third of a second. `tools/characters/view/sparks.js` does it (`emit` off a point, `pull` in to a point). Many equal dashes look clumsy.
-- Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, and one line in `powers/index.ts`.
+- Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, one line in `powers/index.ts`, and one entry in `powers/actions.tsx`: the drawing for the action button and its name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers. Without the entry the type check fails.
 
 Nothing else changes. The street and the screen where one chooses read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
 
