@@ -109,6 +109,7 @@ export function Play({
               task={task}
               street={street}
               choosing={how === "do"}
+              away={away}
               press={press}
               onFrame={() => {
                 setReady(away ? street.atGate : session.ready);
@@ -191,6 +192,7 @@ function Spots({
   task,
   street,
   choosing,
+  away,
   press,
   onFrame,
 }: {
@@ -198,6 +200,8 @@ function Spots({
   street: Street;
   /** A press only brings the player to the circle, so the one where the player stands is marked. */
   choosing: boolean;
+  /** At the gate the circles of the question are out of the picture. */
+  away: boolean;
   press(index: number): void;
   onFrame(): void;
 }) {
@@ -231,6 +235,7 @@ function Spots({
       <button
         type="button"
         className="gt-spot"
+        hidden={away}
         key={i}
         ref={(e) => {
           spots.current[i] = e;

@@ -130,8 +130,24 @@ async function thumb(page: Page) {
   expect(under).toEqual({ width: 124, covered: [] });
 }
 
+/** The camera stands: a circle is at the same place twice. */
+async function still(page: Page) {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const at = JSON.stringify(await thing(page, 0).boundingBox());
+        const same = at === last;
+        last = at;
+        return same;
+      },
+      { timeout: 60_000, intervals: [700] },
+    )
+    .toBe(true);
+}
 /** The explorer comes to the gate: by the sign at the edge, or by a press on the gate where one sees it. */
 async function toGate(page: Page) {
+  await still(page);
   const sign = page.getByRole("button", { name: "אל חידון זריז" });
   if (await sign.count()) await sign.click();
   else await page.mouse.click(75, 160);
@@ -172,7 +188,8 @@ test.describe("in the street", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
     await expect(done).toHaveAttribute("aria-valuenow", "1");
-    await fits(page);
+    // Once the camera came back too.
+    await expect(() => fits(page)).toPass(slow);
     expect(errors).toEqual([]);
   });
 
