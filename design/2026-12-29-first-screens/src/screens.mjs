@@ -92,6 +92,7 @@ export const screens = {
     u.frame("העולם", { list: true, me: true });
     const place = (k, name, o) => {
       const [x, y] = at(k);
+      if (y < 60 && !big) return; // above the picture
       if (x > 20 && x < u.w - 20) u.tag(name, x, y, o);
       else if (big)
         u.tag(x < 0 ? `${name} ◂` : `▸ ${name}`, x < 0 ? 70 : u.w - 70, u.h * 0.36, { ...o, stem: false });
@@ -131,8 +132,8 @@ export const screens = {
     soon("dna", "ביולוגיה");
     soon("words", "שפות");
     soon("globe", "ארצות");
-    soon("next", "האי הבא");
-    tag("geometry", "גאומטריה", { size: 16, dx: big ? 0 : -22 });
+    soon("next", "השכונה הבאה");
+    tag("geometry", "גאומטריה", { size: 16, dx: big ? 0 : -5 });
     tag("division", "חילוק ארוך", { size: 16, dx: big ? 0 : 22 });
     tag("fractions", "שברים", { size: 16 });
     tag("tower", "לוח הכפל", { size: 16, kind: "picked" });

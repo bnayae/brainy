@@ -7,8 +7,9 @@ def load(p):
     f = OpenEXR.File(p, separate_channels=True); c = {k: q for i in range(len(f.parts)) for k, q in f.channels(i).items()}; g = lambda k: np.asarray(c[[x for x in c if re.search(k, x)][0]].pixels, np.float32); return c, g
 import os
 GLYPH = json.load(open("glyphs.json")) if os.path.exists("glyphs.json") else []      # the raised letters of the signs
-SOFT = ("leaf", "grass", "bark"); CALM = ("sand", "fall", "rock", "snow", "paving"); WET = ("water", "shallow")
+SOFT_ = ("leaf", "grass", "bark"); CALM_ = ("sand", "fall", "rock", "snow", "paving"); WET = ("water", "shallow")
 def ink(n, seed=3):
+    air = n.startswith(("map-", "n_map")); SOFT, CALM = (("leaf", "bark"), CALM_ + ("grass",)) if air else (SOFT_, CALM_); q_ = .34 if air else 1      # from the air a tree is a small thing
     p = f"shots/{n}"; _, a = load(p + "-a.exr"); _, b = load(p + "-b.exr"); mats = {int(k): v for k, v in json.load(open(p + "-mat.json")).items()}; rnd = np.random.default_rng(seed)
     v = lambda g, k, c: np.nan_to_num(np.stack([g(rf"{k}\.{x}$") for x in c], -1), posinf=0, neginf=0)
     idx = np.rint(a(r"Index\.(X|V)$|IndexMA|Material Index")).astype(int); K = int(max(mats)) + 1; cls = lambda ns: np.isin(idx, [i for i, m in mats.items() if any(m.startswith(q) for q in ns)])
@@ -18,7 +19,8 @@ def ink(n, seed=3):
     en = np.sqrt(sum(mag(nor[..., i], s) ** 2 for i in range(3))) * s; iz = 1 / z; lap = np.abs(N.laplace(N.gaussian_filter(iz, s))) * .8 * z; ec = np.sqrt(sum(mag(col[..., i], s * 1.15) ** 2 for i in range(3))) * s; ea = mag(al, s) * s
     soft, calm, wet = (N.gaussian_filter(cls(q).astype(np.float32), s) for q in (SOFT, CALM, WET)); st = lambda x, lo, hi: np.clip((x - lo) / (hi - lo), 0, 1)
     en = en * (1 - .55 * calm); e = np.maximum.reduce([st(en, .16, .42), st(lap, .012, .04), st(ea, .12, .3) * 1.0, st(ec, .09, .22) * .85 * (1 - calm) * (1 - wet)])
-    lf = cls(SOFT).astype(np.float32); dn = N.gaussian_filter(lf, 3.2 * k); rg = N.gaussian_filter((dn > .42).astype(np.float32), 1.0 * k); sil = st(mag(rg, .7 * k) * k, .10, .24); bits = st(N.gaussian_filter(rnd.standard_normal((H, W)).astype(np.float32), 3 * k) * 3 * k * 3.5, .7, 1.3); e = e * (1 - np.clip(soft * 1.6 + N.maximum_filter(lf, 3) * .8, 0, 1)) + np.clip(np.maximum(sil, st(lap, .02, .08) * bits * (rg > .5)), 0, 1)
+    if air: wt = N.gaussian_filter(cls(("shallow", "water")).astype(np.float32), s); e = np.maximum(e, st(mag(wt, s) * s, .12, .3) * .9)
+    lf = cls(SOFT).astype(np.float32); dn = N.gaussian_filter(lf, 3.2 * k * q_); rg = N.gaussian_filter((dn > .42).astype(np.float32), 1.0 * k * (.7 if air else 1)); sil = st(mag(rg, .7 * k) * k, .10, .24) * (.62 if air else 1); bits = st(N.gaussian_filter(rnd.standard_normal((H, W)).astype(np.float32), 3 * k) * 3 * k * 3.5, .7, 1.3); e = e * (1 - np.clip(soft * 1.6 + N.maximum_filter(lf, 3) * .8, 0, 1)) + np.clip(np.maximum(sil, st(lap, .02, .08) * bits * (rg > .5)), 0, 1)
     raw = np.maximum.reduce([en / .42, lap / .04, ea / .3, ec * (1 - calm) * (1 - wet) / .22]) + rnd.random((H, W)) * 1e-4; thin = e * (raw >= N.maximum_filter(raw, footprint=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool)) - 1e-6); dn2 = st(N.gaussian_filter(e, 8 * k), .40, .58); e = e * (1 - dn2) + dn2 * N.gaussian_filter(thin, .5) * 2.1      # where lines crowd, a finer pen
     e = np.clip(e, 0, 1)
     # A hand's line: a little wobble, drawn twice, and it fades with distance

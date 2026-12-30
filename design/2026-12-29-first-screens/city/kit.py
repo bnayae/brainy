@@ -517,7 +517,11 @@ def shrub(b, w, d, z, seed, n=900):
     for i in range(n):
         x, y = (r.random() - .5) * w * .95, (r.random() - .5) * d * .95; h = .42 * (1 - (abs(x) / (w * .55)) ** 3) * (.55 + r.random() * .6); one_leaf(b, L, (x, y, z + r.random() * h), .055 + r.random() * .05, r)
     for i in range(26): x, y = (r.random() - .5) * w * .9, (r.random() - .5) * d * .9; b.cyl(plain(r.choice(["#ffcf3f", "#ff5c8a", "#ffffff"]), .5), (x, y, z + .4), (x, y, z + .42), .045, .05, n=7)
+leaf_share = 1; _few = random.Random(9)             # a light model for the game keeps few leaves, and makes them larger
 def one_leaf(b, L, p, s, r):
+    if leaf_share < 1:
+        if _few.random() > leaf_share: return
+        s *= leaf_share ** -.42
     a, c, t = r.random() * 6.283, (r.random() - .3) * 1.7, r.random() * 6.283
     R = Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(c, 3, "X") @ Matrix.Rotation(t * .2, 3, "Y"); P = Vector(p); k = r.random()
     q = [P + R @ Vector(v) * s for v in ((0, 0, 0), (.42, .5, .12), (0, 1.25, 0), (-.42, .5, .12))]; b.face(L, q, win=(k, k, k, 1), group="flat")
