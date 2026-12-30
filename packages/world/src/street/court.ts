@@ -85,7 +85,7 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }`;
 /** Small stones and wear, that are only seen up close. Every ground gets it, so paint and asphalt are of one kind. */
-export const grain = /* glsl */ `
+const grain = /* glsl */ `
 ${noise}
 float grain(vec2 at) {
   float px = max(fwidth(at.x), fwidth(at.y));

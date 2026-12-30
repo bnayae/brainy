@@ -1,7 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  type Color,
+  Color,
   DoubleSide,
   Group,
   Mesh,
@@ -92,6 +92,15 @@ export class Faces {
       this.quad([...b, z0], [...a, z0], [...a, z1], [...b, z1], color, glow);
     }
   }
+  /** A flat line of light between two outlines. */
+  shine(into: readonly Point[], out: readonly Point[], z: number, color: string) {
+    const c = new Color(color);
+    into.forEach((a, i) => {
+      const n = (i + 1) % into.length;
+      const [b, d, e] = [into[n], out[n], out[i]] as [Point, Point, Point];
+      this.quad([...a, z], [...b, z], [...d, z], [...e, z], c, true);
+    });
+  }
   /** A stroke of ink between two points, turned to the street. */
   line(a: Point, b: Point, z: number, w: number, color: Color) {
     const [x, y] = unit(a, b);
@@ -132,7 +141,7 @@ export function slopes(outer: readonly Point[]) {
   });
 }
 /** The radius of the circle that fits inside. */
-const inner = (p: readonly Point[]) =>
+export const inner = (p: readonly Point[]) =>
   (2 * Math.abs(area(p))) /
   p.reduce((s, q, i) => {
     const n = p[(i + 1) % 3] as Point;

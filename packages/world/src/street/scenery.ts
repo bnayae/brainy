@@ -1,5 +1,3 @@
-import type { CourtShapes, GroundMap } from "./court";
-
 export type Point = [x: number, y: number];
 
 /** How far the mark of a corner reaches, in metres. The same for every thing, so it never tells which one is right. */
@@ -44,8 +42,6 @@ export interface Part {
 
 /** What stands where in a street, and how far one can walk. How it is painted is up to a look. */
 export interface Scenery {
-  /** What is painted on the ground, and which part of the street the map of the ground covers. */
-  ground?: { court: CourtShapes; map: GroundMap };
   parts: Record<string, Part>;
   /** The part that is shown first. */
   first: string;

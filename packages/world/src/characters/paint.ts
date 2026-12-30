@@ -19,6 +19,10 @@ import { SUN } from "../street/sun";
 export interface Paint {
   /** Drawn with ink on paper: only shades, and no colour of the light. */
   inked: boolean;
+  /** Towards the sun, when it isn't the one of the street. */
+  light?: Vector3;
+  /** How much brighter than its drawing it is by day. */
+  bright?: number;
   /** What the sun does to a colour, and what is left of it in the shade. */
   sun: string;
   shade: string;
@@ -149,9 +153,9 @@ export function dress(
   };
   const shared = {
     ...tones,
-    sun: { value: SUN.clone().normalize() },
-    sunColor: { value: new Color(paint.sun) },
-    shade: { value: new Color(paint.shade) },
+    sun: { value: (paint.light ?? SUN).clone().normalize() },
+    sunColor: { value: new Color(paint.sun).multiplyScalar(paint.bright ?? 1) },
+    shade: { value: new Color(paint.shade).multiplyScalar(paint.bright ?? 1) },
     edge: { value: new Color(paint.edge) },
     energy: { value: new Color(glow) },
     inked: { value: paint.inked ? 1 : 0 },
@@ -240,7 +244,7 @@ export function dress(
       const shadow = new SkinnedMesh(
         g,
         new ShaderMaterial({
-          uniforms: { sun: { value: SUN }, dark: { value: paint.shadow } },
+          uniforms: { sun: { value: paint.light ?? SUN }, dark: { value: paint.shadow } },
           vertexShader: fallen,
           fragmentShader:
             "uniform float dark;\nvoid main() {\n  gl_FragColor = vec4(0.04, 0.05, 0.1, dark);\n}",

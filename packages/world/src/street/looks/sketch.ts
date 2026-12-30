@@ -1,4 +1,6 @@
 import { Color } from "three";
+import { BakedPlace } from "../place/baked";
+import court from "../rooftops/court.json";
 import type { Point } from "../scenery";
 import type { Mark, Model, StreetLook } from "./look";
 import { around, Faces, ROOF, STATUE, slopes } from "./parts";
@@ -86,21 +88,29 @@ function lines(
   }
 }
 
+/** The part of the street that the map of the ground covers: the same as in packages/world/model/street.py. */
+const COVERED = { x: -30, y: -26, width: 90, height: 40 };
+
 /** The same city as a drawing: black ink on white paper. */
 export const sketch: StreetLook = {
-  street: new URL("../../../assets/street.bin", import.meta.url).href,
-  maps: {
-    near: new URL("../../../assets/sketch-near.webp", import.meta.url).href,
-    ground: new URL("../../../assets/sketch-ground.webp", import.meta.url).href,
-    far: new URL("../../../assets/sketch-far.webp", import.meta.url).href,
-    gate: new URL("../../../assets/sketch-gate.webp", import.meta.url).href,
-    decal: new URL("../../../assets/sketch-decal.webp", import.meta.url).href,
-    sky: null,
-    skyFar: new URL("../../../assets/sketch-sky-far.webp", import.meta.url).href,
-  },
-  haze: "#ffffff",
-  sight: 330,
-  trees: "inked",
+  place: (signal) =>
+    new BakedPlace(
+      {
+        street: new URL("../../../assets/street.bin", import.meta.url).href,
+        maps: {
+          near: new URL("../../../assets/sketch-near.webp", import.meta.url).href,
+          ground: new URL("../../../assets/sketch-ground.webp", import.meta.url).href,
+          far: new URL("../../../assets/sketch-far.webp", import.meta.url).href,
+          decal: new URL("../../../assets/sketch-decal.webp", import.meta.url).href,
+          sky: null,
+          skyFar: new URL("../../../assets/sketch-sky-far.webp", import.meta.url).href,
+        },
+        air: { color: "#ffffff", far: 330 },
+        court: { paint: { inked: true, line: "#111111" }, shapes: court, map: COVERED },
+      },
+      signal,
+    ),
+  gateMap: new URL("../../../assets/sketch-gate.webp", import.meta.url).href,
   people: {
     inked: true,
     sun: "#ffffff",
@@ -108,7 +118,6 @@ export const sketch: StreetLook = {
     edge: "#ffffff",
     shadow: 0.16,
   },
-  court: { inked: true, line: "#111111" },
   gate: { inked: true, lights: ["#111111", "#111111", "#111111", "#111111"] },
   circles: { inked: true, line: "#111111", fill: ["#ffffff"] },
   marks: {
