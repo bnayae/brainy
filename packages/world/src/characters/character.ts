@@ -1,5 +1,6 @@
 import { Group } from "three";
 import type { Body } from "./body";
+import { Charge } from "./charge";
 import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
@@ -24,8 +25,13 @@ export class Player {
   #wave = 9;
   #glad = 9;
   #still = 0;
+  #charge: Charge | null = null;
+  #paint: Paint;
+  #color: string;
 
   constructor(body: Body, { kind, color }: Listed["power"], paint: Paint, calm: () => boolean) {
+    this.#paint = paint;
+    this.#color = color;
     this.#body = body;
     this.#calm = calm;
     body.group.scale.setScalar(TALL);
@@ -44,6 +50,23 @@ export class Player {
   /** Uses it on a thing that it stands next to. */
   touch(target: Target): Promise<void> {
     return this.#power.start("touch", target);
+  }
+  /** Setting an amount on the watch, and beaming it in a steady ray. The watch is on the wrist once this was asked for. */
+  charge(font?: string): Charge {
+    if (!this.#charge) {
+      const [body, motion, tall] = [this.#body, this.#motion, TALL];
+      this.#charge = new Charge({
+        body,
+        motion,
+        tall,
+        paint: this.#paint,
+        color: this.#color,
+        calm: this.#calm,
+        font,
+      });
+      this.group.add(this.#charge.group);
+    }
+    return this.#charge;
   }
   cheer() {
     this.#wave = 0;
@@ -73,6 +96,8 @@ export class Player {
     if (answer) {
       this.wants = answer.facing;
       reach = answer.reach;
+    } else if (this.#charge?.busy || this.#charge?.facing(group.position) != null) {
+      this.wants = this.#charge?.facing(group.position) ?? null;
     } else if (this.#wave < 2.2) reach = this.#waving(go);
     // Standing around, it turns to whoever plays.
     else if (this.#still > 0.45) this.wants = TO_US;
@@ -82,7 +107,10 @@ export class Player {
     if (m.reach.much < 0.01) m.reach.much = 0;
     m.update(dt, go.speed, go.turn);
     this.#power.step(dt);
-    this.#body.glow(this.#power.lamp, this.#power.bright * (this.#calm() ? 0.12 : 0.2));
+    const ray = this.#charge?.ray;
+    const calm = this.#calm() ? 0.12 : 0.2;
+    if (ray && ray.much > 0.02) this.#body.glow(ray.from, ray.much * calm);
+    else this.#body.glow(this.#power.lamp, this.#power.bright * calm);
   }
 
   #waving(go: Going): number {
@@ -101,6 +129,7 @@ export class Player {
   }
 
   dispose() {
+    this.#charge?.dispose();
     this.#power.dispose();
     this.#body.dispose();
   }

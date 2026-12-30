@@ -1,4 +1,4 @@
-import { type Bone, Quaternion, Vector3 } from "three";
+import { type Bone, Euler, Quaternion, Vector3 } from "three";
 import type { Body } from "./body";
 
 const DEG = Math.PI / 180;
@@ -108,6 +108,18 @@ export interface Mood {
   look: [yaw: number, pitch: number] | null;
 }
 
+/** Turns a joint, in degrees around x, y and z. */
+export type Bend = (joint: string, x: number, y: number, z: number, much?: number) => void;
+/** Something that the whole body does over standing and running, such as playing an instrument. */
+export interface Over {
+  /** How high the hips are while it sits, in metres of the resting body. Without it the shoes stand on the ground. */
+  readonly seat?: number;
+  /** Bends joints, before the shoes are put on the ground. */
+  pose(bend: Bend, dt: number): void;
+  /** Puts the hands where they belong, once the body stands. */
+  hold(dt: number): void;
+}
+
 interface Lock {
   bone: Bone;
   along: Vector3;
@@ -127,6 +139,8 @@ export class Motion {
   onStep?: () => void;
   /** Where the right hand goes, and how much. */
   readonly reach = { to: new Vector3(), much: 0, open: 0 };
+  /** What it does now besides standing and running. */
+  over: Over | null = null;
   readonly mood: Mood = { smile: 0, focus: 0, wide: 0, lift: 0, look: null };
   #body: Body;
   #time = 0;
@@ -194,6 +208,14 @@ export class Motion {
   #bend(name: string, x: number, y: number, z: number) {
     this.#body.joint(name).rotation.set(x * DEG, y * DEG, z * DEG, "YXZ");
   }
+
+  /** Turns a joint away from how it is now, so an `over` adds to standing and to breathing. */
+  #add: Bend = (name, x, y, z, much = 1) => {
+    const bone = this.#body.bones[name];
+    if (!bone) return;
+    e1.set(x * DEG * much, y * DEG * much, z * DEG * much, "YXZ");
+    bone.quaternion.multiply(q1.setFromEuler(e1));
+  };
 
   /** Metres and radians a second. */
   update(dt: number, quick: number, turn: number) {
@@ -294,8 +316,13 @@ export class Motion {
     );
     this.#feel(dt, fast);
     this.#hands(r, go);
+    this.over?.pose(this.#add, dt);
     this.#stand(dt, sway, s, r, go, fast);
     if (this.reach.much > 0) this.#arm();
+    if (this.over) {
+      this.#body.group.updateMatrixWorld(true);
+      this.over.hold(dt);
+    }
     this.#body.soften();
     this.#body.group.updateMatrixWorld(true);
     this.#hair(dt);
@@ -373,6 +400,8 @@ export class Motion {
     const air = r * go * Math.max(0, -Math.cos((this.#phase * 2 - 0.12) * TURN)) * mix(0.045, 0.075, fast);
     this.#sink += (air - low - this.#sink) * (this.#started ? 1 - Math.exp(-dt * mix(14, 40, go)) : 1);
     this.#started = true;
+    const seat = this.over?.seat;
+    if (seat !== undefined) this.#sink = seat - this.#hipHigh;
     hips.position.set(sway * 0.018 - s * 0.012 * go, this.#hipHigh + this.#sink, 0);
   }
 
@@ -446,4 +475,5 @@ export class Motion {
   }
 }
 const [v1, v2, v3, v4] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+const e1 = new Euler();
 const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
