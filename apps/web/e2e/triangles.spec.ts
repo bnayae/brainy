@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
-import { onStage, through, toGate } from "./gate";
+import { holdTip, onStage, through, toGate } from "./gate";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -257,16 +257,12 @@ test.describe("in the street", () => {
     await settings.click();
     await expect(say).toHaveText(/לעיגול המתאים/);
     await expect(say).toBeVisible();
-    // On a slow computer it may be gone in the middle, and then its sign brings it back.
-    const shown = (name: string) =>
-      expect(async () => {
-        const sign = page.locator(".b-tip-sign");
-        if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
-        await page.waitForTimeout(700);
-        await fits(page);
-        await shot(page, name);
-        await expect(say).toBeVisible({ timeout: 100 });
-      }).toPass(slow);
+    const shown = async (name: string) => {
+      await holdTip(page);
+      await expect(() => fits(page)).toPass(slow);
+      await expect(say).toBeVisible();
+      await shot(page, name);
+    };
     await shown("tip-open");
     // No circle lies under it.
     for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
@@ -277,14 +273,12 @@ test.describe("in the street", () => {
       await shown("tip-low");
       await page.setViewportSize(size);
     }
+    await page.getByRole("button", { name: "לסגור את ההסבר" }).click();
+    await expect(say).toBeHidden();
+    // By itself, a few seconds after it was opened.
+    await page.locator(".b-tip-sign").click();
+    await expect(page.locator(".b-tip-sign")).toHaveAttribute("aria-expanded", "true");
     await expect(say).toBeHidden({ timeout: 20_000 });
-    await shown("tip-again");
-    await expect(async () => {
-      const sign = page.locator(".b-tip-sign");
-      if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
-      await page.getByRole("button", { name: "לסגור את ההסבר" }).click({ timeout: 4000 });
-    }).toPass(slow);
-    await expect(say).toBeHidden({ timeout: 2000 });
     await fits(page);
     await shot(page, "tip-sign");
     // The next one is about the lit circle.

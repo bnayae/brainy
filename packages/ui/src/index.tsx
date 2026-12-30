@@ -200,20 +200,22 @@ const TOLD = 5000;
 /**
  * An explanation over a game, for whoever asked for them in the settings. It stands where nothing of the game is: between
  * the two thumbs, and in a wide window above the action. After a few seconds, or with its X, it shrinks into a small sign
- * that brings it back. Every explanation comes by itself once, and waits in the sign from then on.
+ * that brings it back. Every explanation comes by itself once, and waits in the sign from then on. While the keyboard is in
+ * it, it stays.
  */
 export function Tip({ text }: { text: string | null }) {
   const [open, setOpen] = useState(false);
+  const [held, setHeld] = useState(false);
   const told = useRef(new Set<string>());
   useEffect(() => setOpen(!!text && !told.current.has(text)), [text]);
   useEffect(() => {
-    if (!open || !text) return;
+    if (!open || !text || held) return;
     const id = setTimeout(() => {
       told.current.add(text);
       setOpen(false);
     }, TOLD);
     return () => clearTimeout(id);
-  }, [open, text]);
+  }, [open, text, held]);
   if (!text) return null;
   return (
     <div className="b-tip" data-open={open || undefined}>
@@ -222,8 +224,11 @@ export function Tip({ text }: { text: string | null }) {
         <button
           type="button"
           aria-label="לסגור את ההסבר"
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
           onClick={() => {
             told.current.add(text);
+            setHeld(false);
             setOpen(false);
           }}
         >
