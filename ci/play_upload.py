@@ -7,7 +7,7 @@ The track is fixed to "internal" on purpose; there is no option for another one.
 """
 import hashlib, json, os, sys, urllib.error, urllib.request
 
-PACKAGE = "com.eshet.brainy"
+PACKAGE = "com.eshet.byebored"
 TRACK = "internal"
 BASE = os.environ.get("PLAY_API_BASE", "https://androidpublisher.googleapis.com")
 

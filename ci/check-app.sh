@@ -10,11 +10,11 @@ check() { if [ "$2" = "$3" ]; then ok "$1: $2"; else bad "$1 is '$2', expected '
 
 badging="$("$BT/aapt2" dump badging "$APK")"
 field() { sed -n "s/.*$1='\([^']*\)'.*/\1/p" <<<"$badging" | head -1; }
-check "package" "$(field 'package: name')" "com.eshet.brainy"
+check "package" "$(field 'package: name')" "com.eshet.byebored"
 [ -z "$WANT_CODE" ] || check "version code" "$(field versionCode)" "$WANT_CODE"
 
 # An app for children asks for nothing but the internet: no location, no advertising id, no phone details.
-perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | grep -v '^com.eshet.brainy\.' | sort | tr '\n' ' ')"
+perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | grep -v '^com.eshet.byebored\.' | sort | tr '\n' ' ')"
 check "permissions" "$perms" "android.permission.INTERNET "
 
 # Google Play doesn't accept an app for children that only shows a website, so the games must be inside.

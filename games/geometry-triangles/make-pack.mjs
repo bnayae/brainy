@@ -81,7 +81,7 @@ writeFileSync(
     gameId: "geometry-triangles",
     title: "סוגי משולשים",
     locale: "he",
-    credit: "brainy",
+    credit: "Byebored",
     items,
   }),
 );

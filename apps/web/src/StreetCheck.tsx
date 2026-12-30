@@ -55,7 +55,7 @@ export default function StreetCheck({ onBack }: { onBack(): void }) {
       />
     );
   const text = [
-    "brainy, בדיקת מהירות",
+    "Byebored, בדיקת מהירות",
     ...lines.map((l) =>
       [
         `${looks[l.look]}, ${l.free ? "ריצה חופשית" : "לבד"}, ${qualities[l.level].title}`,
