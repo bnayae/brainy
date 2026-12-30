@@ -101,9 +101,7 @@ for (const p of h.parts) {
   };
   const e = { ...p };
   for (const k of ["P", "N", "C", "T", "J", "W", "A", "G"]) if (p[k]) e[k] = pick(p[k]);
-  e.I = app(
-    ix.length < 65536 ? Uint16Array.from(I, (i) => map[i]) : Uint32Array.from(I, (i) => map[i]),
-  );
+  e.I = app(ix.length < 65536 ? Uint16Array.from(I, (i) => map[i]) : Uint32Array.from(I, (i) => map[i]));
   if (p.mo) {
     e.mo = {};
     for (const k in p.mo) e.mo[k] = [...pick(p.mo[k]), ...p.mo[k].slice(3)];

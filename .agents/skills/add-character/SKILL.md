@@ -11,7 +11,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 ## In short
 
 1. **Agree.** A spec line, an approved drawing, and a check that it is nobody's existing character.
-2. **Set up** the tools, and open `tools/characters/people/android.py` as the example.
+2. **Set up** the tools, and open the character in `tools/characters/people/` that is most like yours as the example.
 3. **Head on the drawing:** find the angle, fit the face and the hair, trace the lines.
 4. **Paint:** the colours come from the drawing, the lines are drawn again, the shade is painted on top.
 5. **Body and clothes** on the shared skeleton.
@@ -49,9 +49,19 @@ export DRAWINGS=/folder/with/the/drawings
 | `node shot.mjs "out.png\|900\|900\|c=<id>&a=40&d=1.3&y=1.4&run=1&g=1"` | One picture from any side. All it can be asked is at the top of `view/look.js` |
 | `node to-glb.mjs <id>` then `node light.mjs work/<id>.glb work/<id>-light.glb` | The full glTF file, and the small one for the game |
 
-The kit is in `kit/`: `core.py` (camera, shapes, fitting), `head.py` (face, eyes, mouth, locks), `body.py` (skeleton, sleeves, trousers, shoes, hands, colours), `rest.py` (painted skin, neck, collars, lines). `skeleton.json` is the skeleton of everyone. `hands.npz` is the only thing from outside: hands of MakeHuman, CC0.
+The kit is in `kit/`: `core.py` (camera, shapes, fitting), `head.py` (face, eyes, mouth, locks), `body.py` (skeleton, sleeves, trousers, shoes, hands, colours), `rest.py` (painted skin, neck, clothes at rest, machine parts), `locks.py` (painted locks, curls, dreadlocks). `skeleton.json` is the skeleton of everyone. `hands.npz` is the only thing from outside: hands of MakeHuman, CC0.
 
-A new character is one file, `people/<id>.py`. Copy `android.py` and change the numbers. `<id>` is one English word for what the character is.
+A new character is one file, `people/<id>.py`. Copy the nearest one and change the numbers:
+
+| Example | Look there for |
+| --- | --- |
+| `android.py` | Short hair in big pointed locks, clothes lifted from the drawing, light in the skin |
+| `runner.py` | Curls on a soft ball, a jacket and wide trousers built at rest, headphones, a pose that can't be traced |
+| `builder.py` | Dreadlocks tied up, a machine arm, a jacket tied at the waist |
+| `surfer.py` | Hair in the wind, an eye that is almost hidden, a clear raincoat, a machine leg |
+| `bot.py` | A robot or another helper on the same skeleton. It walks and runs at once |
+
+ `<id>` is one English word for what the character is.
 
 ## 3. The head
 
@@ -60,6 +70,12 @@ A new character is one file, `people/<id>.py`. Copy `android.py` and change the 
 3. **`fitface`** with points along the far cheek and the near jaw, and **`fithair`** with points along the outline of the hair. The printed `miss` should be under 10 px, and under 20 at the worst point. A big miss means a wrong angle or a misread point, not a need for more points.
 4. **Eyes, brows, nose, mouth, ear.** An eye is flat shapes on the face and a shader for the iris. Set its colours in `C.look`.
 5. **Hair:** big clean locks, each with its two edges traced, from the back of the head to the fringe. Then `cap` and `lockS` close the back, which the drawing doesn't show. Vary the width, the length and the tip of the back locks, or they read as straight strips.
+   - `tuft` makes a volume from a traced lock, `sprig` puts one anywhere on the head, `calm` keeps the fringe close to the forehead.
+   - When the drawing shows the hair from one side only, paint the hair instead of lifting it: `strips` makes ten strips from the colours of the drawing, and `lap`, `curl` and `dread` wear them. Import them by name, because `import *` hides another `paint`. Call `strips` again after `skinpaint`, which writes the same picture.
+   - Broad soft locks: few of them, wide, colours close to each other, `fine` low, and `dark` that goes to red and not to brown. Thin locks with strong stripes read as rope.
+   - The line around the hair can be thinner and coloured: `hullw` and `hull` in `C.look`. `linew` does the same for the clothes.
+6. **A face that is turned far away:** the far eye is too narrow to trace. Trace the near one and mirror it on the face (`mir` and `other` in `surfer.py`). An ear that ends up inside the head gets a `Card`: a sheet that stands where an ear stands.
+7. **The chin:** if it looks square from the front, the fitted jaw stays flat too long. Give `setface` a `J` that rises from the start.
 
 ## 4. The paint
 
@@ -73,9 +89,13 @@ A new character is one file, `people/<id>.py`. Copy `android.py` and change the 
 
 1. **`rig`:** where each joint is in the drawing, as x, y and depth. It solves the pose on the shared skeleton. "too far by N px" means that an arm or leg is longer in the drawing than in the skeleton: change its depth first, and only then `prop`.
 2. **Clothes:** `wrap` for what goes around the body, `limb` for sleeves and trouser legs, `flap` for collars, `puff` for pockets, bags and straps, `boot` for shoes. `paint` lifts the colours of each from the drawing, and `own` takes a small picture of ours for what the drawing doesn't show, like the back.
-3. **What sits around the neck is built at rest** (`neck2`, `flap`), not lifted from the pose. Lifted ones float as soon as the character stands straight.
-4. **Never change** the names of the joints, of the moves (`idle`, `walk`, `run`) or of the face shapes (`blinkL`, `blinkR`, `smile`, `focus`, `wide`, `shut`). The game, the pages and every other character rely on them.
-5. **Its own light:** `ribbon` or `rail3` with the material `glow`. Moves are made by code (`view/motion.js`), so a new character walks and runs at once.
+3. **When the pose of the drawing is wild** (a jump, a crouch), don't lift the clothes from it. Build them at rest: `coat`, `tube`, `garment` for the picture of the cloth, `legfolds` and `shirtfolds` for the folds. Folds are lines with a soft side, not dark ovals.
+   - A part whose name starts with `sleeveL` or `sleeveR` shows only in the pose of the drawing. Name a sleeve at rest `slv...`.
+   - Machine parts: `block`, `lathe`, `rod`, `pipe` along a bone, with `metalpic` for the paint. Clear plastic: the material `glass`.
+   - Neck: `skinband` paints the shadow of the chin and cracks of light into the skin. The shadow has to come lower than the chin, or nobody sees it.
+4. **What sits around the neck is built at rest** (`neck2`, `flap`), not lifted from the pose. Lifted ones float as soon as the character stands straight.
+5. **Never change** the names of the joints, of the moves (`idle`, `walk`, `run`) or of the face shapes (`blinkL`, `blinkR`, `smile`, `focus`, `wide`, `shut`). The game, the pages and every other character rely on them.
+6. **Its own light:** `ribbon` or `rail3` with the material `glow`. Moves are made by code (`view/motion.js`), so a new character walks and runs at once.
 
 ## 6. Beside the drawing
 
@@ -100,6 +120,7 @@ There are three weights of the same character, each made from the one before:
 | `work/<id>-light.glb` | `node light.mjs work/<id>.glb work/<id>-light.glb` | Pages where the character is seen up close. About 90,000 triangles with the outline, under 1 MB |
 | `packages/world/assets/characters/<id>.glb` | `packages/world/model/character.mjs` on the light one. How to run it is written at its top | The game. **About 35,000 triangles with the outline, 0.6 MB.** A test stops one that is over 55,000 with its shadow |
 
+- For a page that draws with our own shaders, `node thin.mjs work/<id>/fig.bin out.bin 85000` makes a lighter `fig.bin`. The face and the ink keep all their triangles.
 - The game's limit was measured, not guessed: beside the street, 90,000 triangles took three times as long to draw on the light level, and at the size of the game the eye sees no difference.
 - Look at the finished file in a picture too (`shot.mjs` with `glb=<id>-light.glb`). If the eyes, lashes or lines broke, ask for a larger share of triangles.
 - The game computes the moves by itself. It needs the shared joints and the face shapes `blinkL`, `blinkR`, `smile`, `focus` and `wide`. The clips `idle`, `walk`, `run` and the shape `shut` are for the pages.
@@ -155,6 +176,12 @@ Nothing else changes. The street and the screen where one chooses read the list,
 | Too low or too small at the back of the head, though the points are right | The picture was taken with the body's strong perspective | `look.py` shows the head from far away (`far=6`). Compare the head only so |
 | Neck like a pole | The drawing stretches or tilts the neck, and its length went into the skeleton. Hair, hood and collar only hide it | `prop` with `neck` below 1. Judge it standing straight, running, from the side and with the head turned, never only at the angle of the drawing. From chin to collar about a quarter of the head |
 | Dotted noise in the hair in motion | Lines thinner than a dot | Fade fine lines by distance, as the shader does |
+| Hair like rope, or striped | Strong strands and colours far from each other | `fine` near .4, close colours, half as many locks and twice as wide |
+| Brown shade on orange or red hair | The shade only darkens | `dark` with less green and blue than red |
+| A bare patch behind the ear | The scalp under the locks is behind the skin | Let `cap` come down behind the ear, right on the skin |
+| Streaks at the side of the head, and a seam | The picture was stretched where the drawing sees the hair edge on | Lay locks of the back over that side too |
+| A hole at the toe | The shoe's rings weren't closed | `boot` closes them now. Look from the front, low |
+| The logo of a page is cut at the bottom | An svg `use` without a place, on a drawing that starts above zero | Give `use` the same `x`, `y`, `width` and `height` as the `viewBox` |
 | Everything looks fine in a test, wrong for the owner | A different page or size was checked | Open the exact thing you send, in both sizes |
 
 ## Leave it better
