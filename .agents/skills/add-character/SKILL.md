@@ -17,7 +17,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 5. **Body and clothes** on the shared skeleton.
 6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it.
 7. **Look in motion**, from all sides, eyes shut, in the light of the game.
-8. **Make the file:** one small glTF, under 1 MB.
+8. **Make the file:** a light one for close pages, and a lighter one for the game.
 9. **Add it to the list:** one line and one file. No other code changes.
 10. **Check** on Galaxy A16 size and on a computer, then show an owner.
 
@@ -74,7 +74,7 @@ A new character is one file, `people/<id>.py`. Copy `android.py` and change the 
 1. **`rig`:** where each joint is in the drawing, as x, y and depth. It solves the pose on the shared skeleton. "too far by N px" means that an arm or leg is longer in the drawing than in the skeleton: change its depth first, and only then `prop`.
 2. **Clothes:** `wrap` for what goes around the body, `limb` for sleeves and trouser legs, `flap` for collars, `puff` for pockets, bags and straps, `boot` for shoes. `paint` lifts the colours of each from the drawing, and `own` takes a small picture of ours for what the drawing doesn't show, like the back.
 3. **What sits around the neck is built at rest** (`neck2`, `flap`), not lifted from the pose. Lifted ones float as soon as the character stands straight.
-4. **Never change** the names of the joints, of the moves (`idle`, `walk`, `run`) or of the face shapes (`blinkL`, `blinkR`, `smile`, `focus`, `wide`, `shut`). The game and every other character rely on them.
+4. **Never change** the names of the joints, of the moves (`idle`, `walk`, `run`) or of the face shapes (`blinkL`, `blinkR`, `smile`, `focus`, `wide`, `shut`). The game, the pages and every other character rely on them.
 5. **Its own light:** `ribbon` or `rail3` with the material `glow`. Moves are made by code (`view/motion.js`), so a new character walks and runs at once.
 
 ## 6. Beside the drawing
@@ -92,20 +92,38 @@ Look at `work/<id>-turn.png` and `work/<id>-move.png`, and check: the back of th
 
 ## 8. The file
 
-- One glTF file for each character: `packages/world/assets/characters/<id>.glb`. Limits: under 1 MB and about 90,000 triangles with the outline, pictures up to 1024 px.
-- Open the light file in a picture too (`shot.mjs` with `glb=<id>-light.glb`). If the eyes, lashes or lines broke, ask for a larger share of triangles.
+There are three weights of the same character, each made from the one before:
+
+| File | How | For |
+| --- | --- | --- |
+| `work/<id>.glb` | `node to-glb.mjs <id>` | The full one, to keep |
+| `work/<id>-light.glb` | `node light.mjs work/<id>.glb work/<id>-light.glb` | Pages where the character is seen up close. About 90,000 triangles with the outline, under 1 MB |
+| `packages/world/assets/characters/<id>.glb` | `packages/world/model/character.mjs` on the light one. How to run it is written at its top | The game. **About 35,000 triangles with the outline, 0.6 MB.** A test stops one that is over 55,000 with its shadow |
+
+- The game's limit was measured, not guessed: beside the street, 90,000 triangles took three times as long to draw on the light level, and at the size of the game the eye sees no difference.
+- Look at the finished file in a picture too (`shot.mjs` with `glb=<id>-light.glb`). If the eyes, lashes or lines broke, ask for a larger share of triangles.
+- The game computes the moves by itself. It needs the shared joints and the face shapes `blinkL`, `blinkR`, `smile`, `focus` and `wide`. The clips `idle`, `walk`, `run` and the shape `shut` are for the pages.
 - Some things live in code and not in the file: hair shine that moves, light that twinkles.
 - **Sharpness is mostly how many dots are drawn, not the model.** A Galaxy A16 has 3 dots for each CSS pixel. Draw 2.5 when the character is close, 1.6 while running, and let the page go lower by itself when it is slow, never under 1.2.
 
 ## 9. Add it to the list
 
-The characters are listed in one place, `packages/world/src/characters/list.ts`. Adding one is:
+The characters are listed in one place, `packages/world/src/characters/list.ts`. Adding one is one file and one line:
 
-1. Copy the light file to `packages/world/assets/characters/<id>.glb`.
-2. Add one line to the list: `id`, `name` in Hebrew and in English, `file`, and `power`, its own move: a kind that exists (`packages/world/src/characters/powers/`) and a colour.
-3. Only when the move is really new: one more file in `powers/`.
+```ts
+{
+  id: "android",
+  name: { he: "האנדרואיד", en: "The Android" },
+  file: new URL("../../assets/characters/android.glb", import.meta.url).href,
+  power: { kind: "draw", color: "#ffc457" },
+},
+```
 
-Nothing else changes. The screen where one chooses, the loading and the street read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
+- The first in the list is the default.
+- `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another.
+- Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, and one line in `powers/index.ts`.
+
+Nothing else changes. The street and the screen where one chooses read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
 
 ## 10. Check, and what needs a yes
 
@@ -123,6 +141,9 @@ Nothing else changes. The screen where one chooses, the loading and the street r
 | Blurry on the phone though sharp on the computer | Too few dots drawn | Step 8: 2.5 when close |
 | Plastic face up close | Skin colours blurred too much | Blur about 5, shapes of shade on top |
 | Brown or skin-coloured stains in the hair or on the ear | The background or the neighbour was taken as its colour | Tighten `hair_ok`, `skin_ok`, and add the polygon |
+| A strip of hair across the ear or the face | A lock that should pass behind starts in front | `base` moves the whole lock back. `lift` grows only from its root on. Find it with `hide=` in `shot.mjs` |
+| A notch in the chin | The fitted jaw goes up and down | The jaw only rises from the chin to the ear. Look at the fitted numbers |
+| Black patches on the side that isn't drawn | The colours didn't reach there | `fillout` fills the rest with the middle colour. Give the lock `both=1` to have it on both sides |
 | Torn cloth or hair | The weights of a point don't add up to exactly 1 after rounding | `write` fixes it. Don't write weights another way |
 | Collar, seam or strap floats in the game | It was lifted from the drawing's pose | Build it at rest: `flap`, `neck2`, `rail3` |
 | A sleeve collapses at the elbow | One joint can't bend that far | The skeleton has two helpers in the elbow and one in the knee. Use `limb` |

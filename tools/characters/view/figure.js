@@ -127,7 +127,9 @@ export async function loadFigure(base = "", ext = "png") {
   let tris = 0;
   const fig0 = {};
   const G = {};
+  const hide = globalThis.HIDE && new RegExp(globalThis.HIDE);
   for (const p of h.parts) {
+    if (hide?.test(p.name)) continue;
     const k = [
       p.m,
       p.o,

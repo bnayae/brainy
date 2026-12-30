@@ -1,6 +1,6 @@
 """the parts of a head: everything is read off the drawing in the 1400 px space of the head crop and lifted onto the face and the hair volume"""
 from core import *; import core
-OUT=[]; META={}; INK='#1a1112'
+OUT=[]; MIR=[]; META={}; INK='#1a1112'
 def add(name,m,v,f,c=(1,1,1,1),a=None,n=None,o=0,t=None,mo=None,w=None):
     v=np.asarray(v,float); f=[list(map(int,q)) for q in f]; c=np.asarray(c,float); c=np.broadcast_to(c,(len(v),c.shape[-1])); c=np.c_[c,np.ones(len(v))] if c.shape[1]==3 else np.array(c); n=vn(v,f) if n is None else n
     a=np.zeros((len(v),4)) if a is None else np.broadcast_to(np.asarray(a,float),(len(v),4)).copy()
@@ -61,7 +61,6 @@ def ear(poly,lines=(),skin='#a96e53',ink=INK,line='#4c2116',lift=-62,mirror=True
     for P,wd in lines: ribbon('eari',E,P,wd,line,5,taper=(.4,.3))
     if mirror:
         for o in OUT[k0:]: MIR.append(dict(o,v=o['v']*[-1,1,1],n=o['n']*[-1,1,1],f=[q[::-1] for q in o['f']],name='m_'+o['name']))
-MIR=[]
 # ------------------------------------------------ hair
 LOCKS=[]; EDGEC='#2a2022'
 def volume():
@@ -87,7 +86,9 @@ def rail(Q,W):
     for io in(5,-5): v=np.stack([Q+s*(W*k)[:,None]+o*io for k in(-.5,0,.5)],1).reshape(-1,3); A=np.zeros((len(v),4)); A[:,0]=np.tile([0,.5,1],n); A[:,1]=np.repeat(np.linspace(0,1,n),3); A[:,2]=np.repeat(W,3); add('hink','ink',v,face_out(v,quads(n,3,False),np.repeat(o*io,3,0)),np.r_[hexc(EDGEC),1],A,o=3)
 def locks(L):
     LOCKS.extend(L)
-    for i,q in enumerate(L): lock(q,(i*.618)%1)
+    for i,q in enumerate(L):
+        k0=len(OUT); lock(q,(i*.618)%1)
+        if q.get('both'): MIR.extend(dict(o,v=o['v']*[-1,1,1],n=o['n']*[-1,1,1],f=[f[::-1] for f in o['f']],name='m_'+o['name']) for o in OUT[k0:])      # the same lock on the side that the drawing doesn't show
 def lockS(a0,a1,hem0,hem1,lift,seed,don,rng,ink=(.45,.6),top=-600,tip=.10,n=26,m=7,curl=0):
     """a lock around the back, in the coordinates of the volume: from angle a0 to a1 (0 is the face, 180 the back)"""
     t=np.linspace(0,1,n); g=np.linspace(0,1,m); V=np.zeros((n,m,3)); mid=(a0+a1)/2; lo=rng.uniform(.08,.35); g2=lo+.57*(1-g if rng.random()<.5 else g)

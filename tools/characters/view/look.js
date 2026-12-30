@@ -3,6 +3,7 @@
 // v=x0,y0,x1,y1      the camera and pose of the drawing, cropped to this part of it
 // a, e, d, y, f      angle around, angle up, distance, height looked at, lens
 // idle, walk, run    a move, n = how many frames into it   g=1   the light of the game
+// hide=cap|hull     leaves out parts by name, to find the one that is in the way
 // blinkL, blinkR, smile, focus, wide, shut   a face shape, 0 to 1
 import * as T from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -19,6 +20,7 @@ r.outputColorSpace = T.LinearSRGBColorSpace;
 document.body.append(r.domElement);
 const s = new T.Scene();
 s.background = new T.Color(0.7, 0.655, 0.545);
+if (q.has("hide")) globalThis.HIDE = q.get("hide");
 (async () => {
   if (q.has("glb")) {
     r.outputColorSpace = T.SRGBColorSpace;

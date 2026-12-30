@@ -33,9 +33,9 @@ def skinpaint(skin_polys,out,holes=(),hair_ok=None,skin_ok=None,hair_er=5,skin_b
     for nm,a_,z in(('hair',h,1400),('skin',q,1200)): Image.fromarray((np.clip(a_,0,1)*255+.5).astype(np.uint8)).resize((z,z),Image.LANCZOS).save(f'{out}/paint-{nm}.png')
 # ------------------------------------------------------------ the neck
 class NK: pass
-def neck2(lit,shade,rad=.054,flare=.03,dz=.0,edge=None,top=(.012,.002),bottom=(-.030,.010),jaw=.5,mid=.004,lines=(),glow=(),line='#7a3f30',n=30,m=56,spread=.38):
+def neck2(lit,shade,rad=.054,flare=.03,dz=.0,edge=None,top=(.012,.002),bottom=(-.030,.010),jaw=.5,mid=.004,lines=(),glow=(),line='#7a3f30',n=30,m=56,spread=.38,taper=.22):
     """rad, flare: metres. lines and glow: points as (angle, height): angle 0 in front, plus is her or his left; height 0 at the collar bone, 1 at the skull"""
-    C0=at['Neck']+M([0,bottom[0],bottom[1]]); C1=at['Head']+M([0,top[0],top[1]]); r=lambda u:M(rad-mid*np.sin(u*np.pi)+flare*np.clip(1-u/spread,0,1)**1.7)
+    C0=at['Neck']+M([0,bottom[0],bottom[1]]); C1=at['Head']+M([0,top[0],top[1]]); r=lambda u:M(rad-mid*np.sin(u*np.pi)+flare*np.clip(1-u/spread,0,1)**1.7-rad*taper*sm((u-.5)/.35))
     def P(an,u,l=0): an=np.radians(np.asarray(an,float)); u=np.asarray(u,float); R_=(r(u)+l)[...,None]; return C0+(C1-C0)*u[...,None]+np.stack([np.sin(an),0*an,np.cos(an)*.94],-1)*R_
     aa=np.tile(np.linspace(-180,180,m,endpoint=False),n); uu=np.repeat(np.linspace(0,1,n),m); V=P(aa,uu); W=chain(uu,[(0,'Spine2'),(.35,'Neck'),(.75,'Neck'),(1,'Head')]); e=edge(aa) if edge else jaw-.16*sm((np.abs(aa)-10)/60)-.10*sm((aa)/60); s=sm((uu-e)/.05)[:,None]; c=hexc(lit)*(1-s)+hexc(shade)*s; F=quads(n,m); F=outward(V,F,np.repeat(P(np.zeros(n),np.linspace(0,1,n))*[0,1,0]+(C0+(C1-C0)*np.linspace(0,1,n)[:,None])*[1,0,1],m,0)); put('neck','plain',V,F,W,np.c_[c,np.ones(len(V))]); NK.P=P
     def strip(nm,mat,pts,w,col,al,l,o):
@@ -72,6 +72,17 @@ def flap(name,fold,edge_,A,pfold,pedge,over=None,gap=7,n=40,m=12,bulge=10,W=None
     if ink and inkfold: rail3(G[:,0],N_[:,0],ink*.8,WW[:,0],lift=1.5)
     if stand is not None: s_=cr_(stand,n); V=np.stack([f*(1-k)+s_*k for k in np.linspace(0,1,5)],1).reshape(-1,3); put(name+'_s','plain',V,face_out(V,quads(n,5,False),-np.repeat(on[:,0],5,0)),W[:len(V)] if len(W)>=len(V) and not callable(W) else W,(*(lining if lining is not None else (.35,.31,.27)),1.))
     return q
+def neckline(name,f,n=5):
+    """gives a shirt its opening. f(angle in radians) -> x, y, z of the edge at rest in px. the first n rings follow"""
+    o=[q for q in PARTS if q['name']==name][0]; N,m=o['n_'],o['m_']; V=o['v'].reshape(N,m,3); an=np.arctan2(V[n,:,0],V[n,:,2]); E=np.stack([np.array(f(a),float) for a in an])
+    for i in range(n): t=sm(1-i/n); u=i/n; V[i]=E*(1-u)+V[n]*u+np.stack([np.sin(an),0*an,np.cos(an)],1)*(np.sin(u*np.pi)*3)[...,None]
+    o['v']=V.reshape(-1,3); o['n']=vn(o['v'],o['f']); W=o['w'].reshape(N,m,-1); r=np.r_[np.arange(m),0]; out=nz(E*[1,0,1]+[0,40,0])
+    rail3(E[r],out[r],3.2,W[0][r],lift=1.2); k=.62; q=V[1]*k+V[2]*(1-k); rail3(q[r],out[r],1.8,W[1][r],lift=1.6,al=.7)
+def edgeline(name,w=3.,sides=(0,-1),end=True,lift=1.4,both=True):
+    """ink along the open edges of a garment, and along its hem"""
+    o=[q for q in PARTS if q['name']==name][0]; N,m=o['n_'],o['m_']; V=o['v'].reshape(N,m,3); n=vn(o['v'],o['f']).reshape(N,m,3); W=o['w'].reshape(N,m,-1)
+    for j in sides: rail3(V[:,j],n[:,j],w,W[:,j],lift=lift,both=both)
+    if end: rail3(V[-1],n[-1],w,W[-1],lift=lift,both=both)
 # ------------------------------------------------------------ hands with life
 def handlife(names,ao=1.,tip='#d98a6c',tipk=.25):
     """darker where the skin folds in, warmer at the finger tips and the joints"""

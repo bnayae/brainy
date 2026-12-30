@@ -48,6 +48,7 @@ def fillout(c,k,ss=(1.5,3,6,12,24,48,96,192)):
         b=GF(k.astype(float),s); ok=(b>.04)&~have
         for i in range(3): res[...,i][ok]=(GF(c[...,i]*k,s)/np.maximum(b,1e-6))[ok]
         have|=ok
+    if (~have).any() and k.any(): res[~have]=c[k].mean(0)      # too far from anything known
     return res
 def rast(polys,shape,lines=(),w=0,sc=1.,off=(0,0)):
     im=Image.new('L',shape[::-1]); d=ImageDraw.Draw(im); T=lambda P:[((x-off[0])*sc,(y-off[1])*sc) for x,y in P]
@@ -120,8 +121,8 @@ def fitface(far,near,psi=None):
     def res(p):
         st(p); th=np.radians(np.linspace(-150,150,121)); jw=Fc.jaw(np.degrees(np.abs(th))); uv=toimg(np.array([fpt(th,np.minimum(dn,jw)) for dn in np.linspace(-140,402,55)])).reshape(-1,2); c0=toimg(np.array([0,-120.,0])); r=[]
         for c in con: d=c-c0; L=np.linalg.norm(d); d/=L; q=uv-c0; al=q@d; pe=np.abs(q[:,0]*d[1]-q[:,1]*d[0]); m=pe<16; r.append((al[m].max() if m.any() else 0)-L)
-        return np.r_[np.array(r)/6,[p[0]/fv[0]],np.diff(np.r_[p[1:8]-w0],1)/28,(p[1]-w0[0])/60,(p[1:8]-w0)/110,(p[8:]-j0)/30]
-    s=cached('face2',con,lambda:least_squares(res,np.r_[0,w0,j0],diff_step=.01,x_scale=np.r_[5,np.full(11,50.)],max_nfev=30)); st(s.x); C.psi=ps0+s.x[0]; print('face fit',s.x.round(1),'miss',(s.fun[:len(con)]*6).round(1)); return s
+        return np.r_[np.array(r)/6,[p[0]/fv[0]],np.diff(np.r_[p[1:8]-w0],1)/28,(p[1]-w0[0])/60,(p[1:8]-w0)/110,(p[8:]-j0)/30,np.maximum(0,np.diff(np.r_[402,p[8:12]])+4)/1.5]
+    s=cached('face3',con,lambda:least_squares(res,np.r_[0,w0,j0],diff_step=.01,x_scale=np.r_[5,np.full(11,50.)],max_nfev=30)); st(s.x); C.psi=ps0+s.x[0]; print('face fit',s.x.round(1),'miss',(s.fun[:len(con)]*6).round(1)); return s
 # ============================================================ the volume of the hair
 class Hs:
     K=np.array([-668,-650,-600,-520,-400,-250,-100,50,200,330,480.]); W=[18,146,258,352,436,492,512,527,510,490,465]; F=[18,63,126,188,256,321,375,391,401,401,395]; B=[18,185,326,436,517,555,561,549,529,512,493]; ZC=-265.; SH=[113.6,.918]

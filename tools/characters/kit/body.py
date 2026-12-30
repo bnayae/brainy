@@ -272,7 +272,7 @@ def hairW(v):
     W[:,bi['Head']]=1-k1; return W
 def take_head():
     for o in head.OUT+head.MIR:
-        v=o['v']; PARTS.append(dict(name=o['name'],m=o['m'],v=HOb+v/C.k,f=tri(o['f']),n=o['n'],c=o['c'],a=o['a'],t=o['t'],w=(hairW(v) if o['m'] in('hair','hull') or o['name'] in('hink','hs') else wt(len(v),Head=1.)) if o['w'] is None else o['w'],o=o['o'],mo=o.get('mo')))
+        v=o['v']; PARTS.append(dict(name=o['name'],m=o['m'],v=HOb+v/C.k,f=tri(o['f']),n=o['n'],c=o['c'],a=o['a'],t=o['t'],w=(hairW(v) if o['m'] in('hair','hull') or o['name'] in('hink','hs','m_hink') else wt(len(v),Head=1.)) if o['w'] is None else o['w'],o=o['o'],mo=o.get('mo')))
 # ------------------------------------------------------------ out
 def write(out,extra={}):
     """one packed file: numbers are rounded to what the eye can see, and the whole is deflated"""
