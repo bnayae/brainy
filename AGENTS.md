@@ -64,11 +64,12 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `packages/game-sdk/` | The contract every game follows                                                                   |
 | `packages/ui/`       | Shared looks and parts: `tokens.css`, `Frame`, `Button`, `Progress`                               |
 | `packages/world/`    | Getting from game to game, and its skins                                                          |
-| `apps/web/`          | The site: home, account, rooms, results                                                           |
+| `apps/web/`          | The site: where the app opens, account, rooms, results                                            |
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
 | `ideas/`             | Brainstorming, before there is a spec                                                             |
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
+| `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
 
@@ -79,7 +80,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 ## Adding a game
 
 1. Write its spec: what is learned, ages, how a round goes, alone or together.
-2. Copy `games/quick-quiz` as the starting point, declare the game with `defineGame`, and add one line in `apps/web/src/games.ts` and the package in `apps/web/package.json`.
+2. Copy `games/quick-quiz` as the starting point, declare the game with `defineGame`, and add one line in `apps/web/src/games.ts` and the package in `apps/web/package.json`. Until an owner approved it, it stays in the `waiting` list there.
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
 5. For several players use only the `room` the game is given, and send numbers, never text.
@@ -90,6 +91,8 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 A skin changes the world between the games, never which games exist or how they play.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
+
+Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
 
 ## Children and privacy
 

@@ -24,12 +24,12 @@ export const around = (p: readonly Point[]) => ({
   outer: grow(p, EDGE),
 });
 
-/** The triangle, pushed out on every side by `by`. It stays the same triangle, only bigger. */
+/** The shape, pushed out on every side by `by`. A triangle stays the same triangle, only bigger. */
 export function grow(p: readonly Point[], by: number): Point[] {
   const turn = area(p) > 0 ? 1 : -1;
   return p.map((q, i) => {
-    const a = p[(i + 2) % 3] as Point;
-    const b = p[(i + 1) % 3] as Point;
+    const a = p[(i + p.length - 1) % p.length] as Point;
+    const b = p[(i + 1) % p.length] as Point;
     const u = unit(q, a);
     const v = unit(q, b);
     const sin = (u[0] * v[1] - u[1] * v[0]) * turn;

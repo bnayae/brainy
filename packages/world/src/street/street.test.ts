@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
+import type { Mesh } from "three";
 import { expect, test } from "vitest";
 import { actionOf, characters } from "../characters";
 import { skins } from "../index";
 import { unpack } from "./load";
 import { looks } from "./looks";
+import type { StreetLook } from "./looks/look";
 import { grow } from "./looks/parts";
+import { cornerMark } from "./marks";
 import { Meter, read, struggles } from "./meter";
 import { rooftops } from "./rooftops";
 import { places } from "./rooftops/places";
@@ -64,7 +67,20 @@ test("every skin has a street of its own, and every look can build all that stan
       part.resting.forEach((t, i) => {
         for (const mark of [null, "right", "wrong"] as const)
           expect(look.models[stand]?.(t.points, i, mark).children.length).toBeGreaterThan(0);
+        expect(look.front[stand]).toBeGreaterThan(0);
       });
+});
+
+test("the marked corner is the same size on every thing, whatever its angle is", () => {
+  const paint = (looks.city as StreetLook).marks;
+  const size = (sweep: number) => {
+    const g = cornerMark({ at: [1, 2], from: 0.3, sweep, side: 2 }, 0.1, paint);
+    const fill = g.children.at(-1) as Mesh;
+    const p = fill.geometry.getAttribute("position");
+    return Math.max(...Array.from({ length: p.count }, (_, i) => Math.hypot(p.getX(i) - 1, p.getY(i) - 2)));
+  };
+  expect(size(1.1)).toBeCloseTo(size(Math.PI / 2), 5);
+  expect(size(-2)).toBeCloseTo(size(1.1), 5);
 });
 
 test("a packed file gives back its numbers", () => {

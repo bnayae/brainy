@@ -22,6 +22,7 @@ import { Circles, RADIUS } from "./circles";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
+import { cornerMark, Proof, Sign } from "./marks";
 import { Meter, struggles } from "./meter";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
 import type { Part, Point, Scenery, Thing } from "./scenery";
@@ -111,6 +112,9 @@ export class Street {
   /** How long the explorer has been pushing against a thing. */
   #pushed = 0;
   #marks: Mark[] = [null, null, null];
+  /** The corner of a square, laid on the marked corner of one thing. */
+  #proof?: Proof;
+  #signs = new Map<number, Sign>();
   /** The part of the street that is looked at, or "free". */
   #spot: string;
   #where: Vector3;
@@ -263,6 +267,10 @@ export class Street {
     this.#things = things;
     this.#all[stand] = things;
     this.#marks = things.map(() => null);
+    this.prove(null);
+    things.forEach((_, i) => {
+      this.sign(i, null);
+    });
     things.forEach((_, i) => {
       this.#circles[stand]?.shut(i, false);
     });
@@ -278,6 +286,43 @@ export class Street {
     if (mark === "right") this.#who?.glad();
     this.#rebuild(stand);
   }
+  /** Lays the corner of a square on the marked corner of a thing, to show how wide it is. */
+  prove(index: number | null) {
+    if (this.#proof) {
+      this.#scene.remove(this.#proof.group);
+      disposeGroup(this.#proof.group);
+      this.#proof = undefined;
+    }
+    const t = index === null ? undefined : this.#things[index];
+    if (!t?.corner || index === null) return;
+    const { marks, front } = this.#look;
+    this.#proof = new Proof(t.points, t.corner, front[t.stand] ?? 0, marks, this.#o.calm);
+    const { x, y, z } = this.#at(t, index);
+    this.#proof.group.position.set(x, y, z);
+    this.#scene.add(this.#proof.group);
+  }
+  /** Hangs a sign with a word under a thing, or takes it down. */
+  sign(index: number, text: string | null) {
+    const old = this.#signs.get(index);
+    if (old) {
+      this.#scene.remove(old.mesh);
+      old.dispose();
+      this.#signs.delete(index);
+    }
+    if (text === null || !this.#things[index]) return;
+    const s = new Sign(text, this.#look.marks);
+    this.#signs.set(index, s);
+    this.#scene.add(s.mesh);
+    this.#hang(index, s);
+  }
+  #hang(index: number, sign: Sign) {
+    const t = this.#things[index];
+    if (!t) return;
+    const { x, y, z } = this.#at(t, index);
+    const front = z + this.#part(t).sign;
+    // The zoom is counted at the triangles, and a sign may hang closer to us.
+    sign.hang(x, y, front, (this.#zoom * (this.#eye.z + PLANE)) / Math.max(1, this.#eye.z - front));
+  }
   #rebuild(stand: string) {
     for (const g of this.#built[stand] ?? []) {
       this.#scene.remove(g);
@@ -289,6 +334,7 @@ export class Street {
     if (!build) throw new Error(`This look has no model for "${stand}"`);
     const built = things.map((t, i) => {
       const g = build(t.points, i, now ? (this.#marks[i] ?? null) : null);
+      if (t.corner) g.add(cornerMark(t.corner, this.#look.front[stand] ?? 0, this.#look.marks));
       const { x, y, z } = this.#at(t, i);
       g.position.set(x, y, z);
       return g;
@@ -426,13 +472,6 @@ export class Street {
     const { x, y, z } = this.#at(t, index);
     return t.points.map((p) => this.#project(x + p[0], y + p[1], z + 0.03));
   }
-  /** The wall or the stand right under a thing. */
-  under(index: number): Point | null {
-    const t = this.#things[index];
-    if (!t) return null;
-    const { x, y, z } = this.#at(t, index);
-    return this.#project(x, y, z + 0.2);
-  }
   /** The circle of a thing, around its middle: x, y, and how wide and high it is seen. */
   circle(index: number): [x: number, y: number, w: number, h: number] | null {
     if (!this.#things[index] || !this.#parts[this.#spot]) return null;
@@ -461,7 +500,9 @@ export class Street {
     this.#walk(dt);
     this.#feel(dt);
     this.#rise(dt);
+    this.#proof?.step(dt);
     this.#look_(dt);
+    for (const [i, s] of this.#signs) this.#hang(i, s);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (!this.#o.adapt) return;
@@ -889,6 +930,8 @@ export class Street {
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
+    this.prove(null);
+    for (const s of this.#signs.values()) s.dispose();
     this.#scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose();
     });

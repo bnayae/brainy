@@ -22,7 +22,11 @@ const start = (stage: Stage) => {
   const onFinish = vi.fn();
   const onLeave = vi.fn();
   render(<Game content={content} look="city" onFinish={onFinish} onLeave={onLeave} />);
-  press(stage === "practice" ? "מתאמנים" : "למבחן");
+  // It opens in a practice. Everything else is in the settings.
+  if (stage === "test") {
+    press("הגדרות");
+    press("מבחן");
+  }
   return { onFinish, onLeave, tasks: newRound(content.items, stage, new Set()).items };
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -33,7 +37,7 @@ test("practice: a hint, a miss, a second miss and solving together, and no score
   const { onFinish, onLeave, tasks } = start("practice");
   const first = tasks[0] as Item;
   press("רמז");
-  expect(screen.getByText(/מסתכלים רק על הזווית הגדולה/)).toBeTruthy();
+  expect(screen.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeTruthy();
   card(others(first)[0]);
   await screen.findByText(/לא הפעם/);
   press("לנסות שוב");
@@ -51,7 +55,6 @@ test("practice: a hint, a miss, a second miss and solving together, and no score
   }
   expect(screen.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeTruthy();
   expect(onFinish).not.toHaveBeenCalled();
-  press(/חזרה/);
   press(/חזרה/);
   expect(onLeave).toHaveBeenCalledOnce();
 });

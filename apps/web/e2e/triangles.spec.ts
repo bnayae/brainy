@@ -22,9 +22,42 @@ async function fits(page: Page) {
     expect(box?.x, name).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width);
   }
+  // What lies on the world never lies on something else that lies on it.
+  const over = await page.evaluate(() => {
+    const seen = [
+      ".gt-ask",
+      ".gt-first",
+      ".gt-hint .b-button",
+      ".b-progress",
+      ".b-settings",
+      ".b-stick",
+      ".b-action",
+      "header > .b-button",
+    ].flatMap((name) => {
+      const e = document.querySelector(name);
+      const b = e?.getBoundingClientRect();
+      return e && b?.width && e.checkVisibility({ opacityProperty: true }) ? [{ name, b }] : [];
+    });
+    return document.querySelector("[data-menu]")
+      ? []
+      : seen.flatMap((x, i) =>
+          seen
+            .slice(i + 1)
+            .filter(
+              ({ b }) =>
+                x.b.left < b.right - 1 &&
+                b.left < x.b.right - 1 &&
+                x.b.top < b.bottom - 1 &&
+                b.top < x.b.bottom - 1,
+            )
+            .map((y) => `${x.name} on ${y.name}`),
+        );
+  });
+  expect(over).toEqual([]);
 }
 
-async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
+/** Opens the app as a player does: right in the game. Then starts over with tasks that are known here. */
+async function open(page: Page, how: "do" | "watch" | "solve", look = "city", stage?: Stage) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
@@ -37,15 +70,22 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
     [how, look],
   );
   const explorer = how === "solve" ? null : page.waitForResponse(/\.glb$/, { timeout: 60_000 });
-  await page.goto("/#/game/geometry-triangles");
-  await expect(page.getByRole("heading", { name: "סוגי משולשים" })).toBeVisible();
+  await page.goto("/");
   await explorer;
-  if (how !== "solve") await expect(page.getByRole("status")).toBeHidden({ timeout: 60_000 });
+  await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible();
   // Only now: while the street loads, its parts get names of their own by chance.
   await page.evaluate(() => {
     Math.random = () => 0.5;
   });
+  if (stage) await begin(page, stage);
   return errors;
+}
+const settings = (page: Page) => page.getByRole("button", { name: "הגדרות" });
+async function begin(page: Page, stage: Stage) {
+  await settings(page).click();
+  await page.getByRole("button", { name: stage === "test" ? "מבחן" : "מתאמנים", exact: true }).click();
+  await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
 }
 const sides = ["השמאלי", "האמצעי", "הימני"];
 /** The circle on the ground in front of a triangle. */
@@ -100,9 +140,12 @@ test.describe("in the street", () => {
         "one size is enough",
       );
       const errors = await open(page, "do", look);
-      await shot(page, `${look}-1-door`);
+      // The first time it is told how to play. Nothing leads out of here, because there is nothing before it.
+      await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "חזרה" })).toHaveCount(0);
       await fits(page);
-      await page.getByRole("button", { name: "מתאמנים" }).click();
+      await shot(page, `${look}-1-first`);
+      await begin(page, "practice");
       for (const [i, t] of tasks("practice").entries()) {
         await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
         if (i === 0) {
@@ -110,7 +153,7 @@ test.describe("in the street", () => {
             .getByRole("button", { name: /^רמז|^$/ })
             .last()
             .click();
-          await expect(page.getByText(/מסתכלים רק על הזווית הגדולה/)).toBeVisible();
+          await expect(page.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeVisible();
           await fits(page);
           await shot(page, `${look}-2-hint`);
           // Outside of the circles nothing is thrown, and it is told where to go.
@@ -124,9 +167,10 @@ test.describe("in the street", () => {
           await fits(page);
           await shot(page, `${look}-3-miss`);
           await page.getByRole("button", { name: "לנסות שוב" }).click();
-          // Still in the circle of the one that was checked: it is off, and a sign says what was found out.
+          // Still in the circle of the one that was checked: it is off, and a sign in the street says what was found out.
           await expect(action(page)).toHaveAttribute("aria-disabled", "true");
-          await expect(page.locator(".gt-sign")).toHaveCount(1);
+          await expect(thing(page, miss(t))).toHaveAccessibleName(/, (ישר|קהה) זווית$|, חד זוויות$/);
+          await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeHidden();
           await shot(page, `${look}-3-again`);
         }
         // No circle lies under the stick or the action, wherever the explorer is.
@@ -160,10 +204,11 @@ test.describe("in the street", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const errors = await open(page, "do");
     const press = async (name: string) => {
-      await page.getByRole("button", { name }).focus();
+      await page.getByRole("button", { name, exact: true }).focus();
       await page.keyboard.press("Enter");
     };
-    await press("למבחן");
+    await press("הגדרות");
+    await press("מבחן");
     for (const [i, t] of tasks("test").entries()) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
       // The arrows run into a circle, and it lights up.
@@ -182,20 +227,82 @@ test.describe("in the street", () => {
     expect(errors).toEqual([]);
   });
 
-  test("changing the way in the middle keeps the progress", async ({ page }) => {
-    const errors = await open(page, "watch");
-    await page.getByRole("button", { name: "מתאמנים" }).click();
+  test("only choosing, with the keyboard and with a finger: a whole round without the stick or the action", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page, "watch", "city", "test");
+    for (const [i, t] of tasks("test").entries()) {
+      await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
+      const it = thing(page, answerOf(t));
+      await expect(it).toHaveAttribute("aria-disabled", "false", slow);
+      if (test.info().project.name === "desktop") {
+        await it.focus();
+        await page.keyboard.press("Enter");
+      } else await it.click();
+    }
+    await expect(page.getByRole("heading", { name: "5 מתוך 5 במבחן" })).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("one settings button: the sound, the way and the look change in the middle, and going back closes it", async ({
+    page,
+  }) => {
+    // A choice from an earlier version, that isn't offered any more.
+    const errors = await open(page, "do");
+    await page.evaluate(() => localStorage.setItem("brainy.triangles.how", "solve"));
+    await page.reload();
+    await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
+    await expect(action(page)).toBeVisible();
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await begin(page, "practice");
+    const panel = page.getByRole("region", { name: "הגדרות" });
+    const pick = (name: string) => panel.getByRole("button", { name, exact: true }).click();
+
+    await settings(page).click();
+    await fits(page);
+    await shot(page, "settings");
+    await expect(panel.getByText("רק פותרים")).toHaveCount(0);
+    await pick("הכול כבוי");
+    expect(await page.evaluate(() => localStorage.getItem("brainy.sound"))).toBe("off");
+    // The Back button of the phone closes what is open, and the game is still there.
+    await page.goBack();
+    await expect(panel).toBeHidden();
+    await expect(action(page)).toBeVisible();
+
+    await settings(page).click();
+    await pick("פותרים ורואים");
+    await expect(panel).toBeHidden();
+    await expect(action(page)).toBeHidden();
     const [first, second] = tasks("practice") as [Item, Item];
     await thing(page, answerOf(first)).click();
     await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
     await page.getByRole("button", { name: "למשימה הבאה" }).click();
-    await page.getByRole("button", { name: "איך משחקים" }).click();
-    await page.getByRole("button", { name: /רק פותרים/ }).click();
+
+    // Another look is another street, with the same task in it.
+    await settings(page).click();
+    await pick("סקיצה");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
+    await expect(panel).toBeHidden();
+    await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
-    await page.getByRole("button", { name: new RegExp(`^${answerOf(second) + 1}`) }).click();
-    await expect(page.getByText(/^נכון!/)).toBeVisible();
+    await thing(page, answerOf(second)).click();
+    await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
     expect(errors).toEqual([]);
+  });
+
+  test("the header stays on the screen when the phone shows bigger letters", async ({ page }) => {
+    await open(page, "do");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "130%";
+    });
+    await fits(page);
+    await settings(page).click();
+    await fits(page);
+    await shot(page, "big-letters");
   });
 });
 
@@ -213,6 +320,7 @@ test("a phone with no 3D plays the same test on paper, after learning", async ({
     } as typeof real;
   });
   const errors = await open(page, "solve");
+  await settings(page).click();
   await expect(page.getByText(/לא נפתח במכשיר הזה/)).toBeVisible();
   await page.getByRole("button", { name: "לומדים" }).click();
   for (let i = 0; i < 4; i++) {

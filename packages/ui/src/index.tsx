@@ -1,4 +1,4 @@
-import { type ButtonHTMLAttributes, type PointerEvent, type ReactNode, useRef } from "react";
+import { type ButtonHTMLAttributes, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
@@ -129,5 +129,83 @@ export function Action({
     <button type="button" className="b-action" aria-label={name} aria-disabled={!ready} onClick={onPress}>
       {children}
     </button>
+  );
+}
+
+/**
+ * The one settings button of a game. Whatever isn't part of playing is inside what it opens, such as the sound, the look
+ * of the world and the way to play, so that nothing else takes room on the screen.
+ */
+export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
+  return (
+    <button
+      type="button"
+      className="b-button b-settings"
+      data-look="quiet"
+      aria-label="הגדרות"
+      aria-expanded={open}
+      onClick={onPress}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10.300 2.500h3.400l.6 2.700 1.900 1.100 2.600-.9 1.700 3-2 1.900v2.200l2 1.900-1.700 3-2.600-.9-1.900 1.100-.6 2.700h-3.400l-.6-2.700-1.900-1.100-2.600.9-1.700-3 2-1.900v-2.200l-2-1.900 1.700-3 2.600.9 1.900-1.100z" />
+        <circle cx="12" cy="11.400" r="3.100" />
+      </svg>
+    </button>
+  );
+}
+/** One group in the settings: what it is about, and a few choices next to each other. */
+export function Choices({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="b-choices">
+      <legend>{title}</legend>
+      <div>{children}</div>
+    </fieldset>
+  );
+}
+
+/**
+ * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
+ * browser. Only when nothing is open does it leave.
+ */
+export function useBack(open: boolean, close: () => void) {
+  const now = useRef(close);
+  now.current = close;
+  useEffect(() => {
+    if (!open) return;
+    let pushed = false;
+    // A moment later, so that nothing is left behind when it closes right away.
+    const id = setTimeout(() => {
+      history.pushState({ open: true }, "");
+      pushed = true;
+    });
+    const back = () => {
+      if (!pushed) return;
+      pushed = false;
+      now.current();
+    };
+    addEventListener("popstate", back);
+    return () => {
+      clearTimeout(id);
+      removeEventListener("popstate", back);
+      if (pushed) history.back();
+    };
+  }, [open]);
+}
+
+/** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */
+const Word = () => (
+  <svg className="b-word" viewBox="-20 -252 4318 1046" role="img" aria-label="Byebored">
+    <path d="M0 -232L92 -232L92 370L489 226L250 100L250 266L158 266L158 -52L724 241L0 503ZM322 162L372 212L322 262L272 212ZM764 0L856 0L856 322L994 398L1132 322L1132 0L1224 0L1224 616L906 774L865 692L1132 559L1132 427L994 504L764 377ZM1530 -4L1760 123L1760 289L1392 289L1392 322L1530 398L1626 345L1670 426L1530 504L1300 377L1300 123ZM1530 102L1392 178L1392 203L1668 203L1668 178ZM1894 -232L1986 -232L1986 72L2124 -4L2354 123L2354 377L2124 504L1894 377ZM2124 102L1986 178L1986 322L2124 398L2262 322L2262 178ZM2660 -4L2890 123L2890 377L2660 504L2430 377L2430 123ZM2660 102L2522 178L2522 322L2660 398L2798 322L2798 178ZM2966 500L2966 0L3058 0L3058 41L3138 0L3308 0L3308 10L3058 145L3058 500ZM3524 -4L3754 123L3754 289L3386 289L3386 322L3524 398L3620 345L3664 426L3524 504L3294 377L3294 123ZM3524 102L3386 178L3386 203L3662 203L3662 178ZM4278 377L4048 504L3818 377L3818 123L4048 -4L4186 72L4186 -232L4278 -232ZM4048 102L3910 178L3910 322L4048 398L4186 322L4186 178Z" />
+  </svg>
+);
+/** The moment before a world is there. It fills the screen, and `share` of it is ready. */
+export function Loading({ share, children }: { share?: number; children?: ReactNode }) {
+  return (
+    <div className="b-loading" role="status">
+      <Word />
+      <p>המקום שלך ללמוד בכיף</p>
+      <progress aria-label="העולם נטען" value={share} max={1} />
+      {children && <p className="b-note">{children}</p>}
+    </div>
   );
 }

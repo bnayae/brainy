@@ -5,19 +5,19 @@ import {
   type GameResult,
   scoreOf,
 } from "@brainy/game-sdk";
-import { Button, Frame } from "@brainy/ui";
-import { skinById, skins, type WorldSkin } from "@brainy/world";
-import { type ComponentType, lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Button, Choices, Frame, Loading } from "@brainy/ui";
+import { skinById, skins } from "@brainy/world";
+import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
-import { gameById, games } from "./games";
+import { gameById, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
-/** Screens live in the address (#/game/quick-quiz), so the phone's Back button works. */
+/** Screens live in the address (#/game/geometry-triangles), so the phone's Back button works. */
 function useRoute(): [string[], (path: string) => void] {
   const [route, setRoute] = useState(readRoute);
   useEffect(() => {
@@ -40,73 +40,56 @@ export function App() {
     const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
   }, [skin]);
-  const game = screen === "game" && id ? gameById(id) : undefined;
-  if (game) return <GameScreen key={game.id} game={game} look={skin.id} onBack={() => go("")} />;
+  // The look of the world is chosen in the settings of a game.
+  const looks = (
+    <Choices title="איך העולם נראה">
+      {skins.map((k) => (
+        <Button
+          key={k.id}
+          look="quiet"
+          aria-pressed={k === skin}
+          onClick={() => {
+            localStorage.setItem("brainy.skin", k.id);
+            setSkinId(k.id);
+          }}
+        >
+          {k.title}
+        </Button>
+      ))}
+    </Choices>
+  );
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
+  // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
     return (
-      <Suspense fallback={<p>טוען…</p>}>
+      <Suspense fallback={<Loading />}>
         <StreetCheck onBack={() => go("")} />
       </Suspense>
     );
+  const game = (screen === "game" && id && gameById(id)) || start;
   return (
-    <Home
-      go={go}
-      skin={skin}
-      onSkin={(next) => {
-        localStorage.setItem("brainy.skin", next);
-        setSkinId(next);
-      }}
+    <GameScreen
+      key={game.id}
+      game={game}
+      look={skin.id}
+      settings={looks}
+      // The app opens in this one, so there is nothing before it.
+      onBack={game === start ? undefined : () => go("")}
     />
   );
 }
 
-function Home({
-  go,
-  skin,
-  onSkin,
+function GameScreen({
+  game,
+  look,
+  settings,
+  onBack,
 }: {
-  go: (path: string) => void;
-  skin: WorldSkin;
-  onSkin: (id: string) => void;
+  game: GameDefinition;
+  look: string;
+  settings: ReactNode;
+  onBack?: () => void;
 }) {
-  const Skin = useMemo(() => lazy(skin.load), [skin]);
-  return (
-    <Frame title="Byebored">
-      <Suspense fallback={<p>טוען…</p>}>
-        <Skin
-          places={games.map((g) => ({ gameId: g.id, title: g.title, summary: g.summary }))}
-          onEnter={(gameId) => go(`game/${gameId}`)}
-        />
-      </Suspense>
-      <fieldset className="b-row" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="b-note">איך העולם נראה</legend>
-        {skins.map((s) => (
-          <Button
-            key={s.id}
-            look={s === skin ? undefined : "quiet"}
-            aria-pressed={s === skin}
-            onClick={() => onSkin(s.id)}
-          >
-            {s.title}
-          </Button>
-        ))}
-      </fieldset>
-      <div className="b-row">
-        {backend && (
-          <Button look="quiet" onClick={() => go("account")}>
-            החשבון שלי
-          </Button>
-        )}
-        <Button look="quiet" onClick={() => go("street-check")}>
-          בדיקת מהירות
-        </Button>
-      </div>
-    </Frame>
-  );
-}
-
-function GameScreen({ game, look, onBack }: { game: GameDefinition; look: string; onBack: () => void }) {
   // A game with its own screen and one pack has nothing to choose before it.
   const only = game.ownScreen && game.packs.length === 1 ? game.packs[0] : undefined;
   const [pack, setPack] = useState<ContentPack<unknown> | null>(only ?? null);
@@ -152,14 +135,14 @@ function GameScreen({ game, look, onBack }: { game: GameDefinition; look: string
   };
   if (game.ownScreen)
     return (
-      <Suspense
-        fallback={
-          <Frame title={game.title} onBack={onBack}>
-            <p>טוען…</p>
-          </Frame>
-        }
-      >
-        <Game content={pack} look={look} onFinish={save} onLeave={only ? onBack : () => setPack(null)} />
+      <Suspense fallback={<Loading />}>
+        <Game
+          content={pack}
+          look={look}
+          settings={settings}
+          onFinish={save}
+          onLeave={only ? onBack : () => setPack(null)}
+        />
       </Suspense>
     );
 
@@ -194,7 +177,7 @@ function GameScreen({ game, look, onBack }: { game: GameDefinition; look: string
     );
   return (
     <Frame title={pack.title} onBack={again}>
-      <Suspense fallback={<p>טוען…</p>}>
+      <Suspense fallback={<Loading />}>
         <Game
           key={round}
           content={pack}
