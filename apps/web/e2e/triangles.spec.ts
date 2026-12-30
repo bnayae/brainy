@@ -386,7 +386,7 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
   await page.goto("/#/street-check");
-  await page.getByRole("button", { name: "ריצה חופשית: עיר" }).click();
+  await page.getByRole("button", { name: "ריצה חופשית: ריאליסטי" }).click();
   await expect(page.getByText(/תמונות בשנייה/)).toBeVisible({ timeout: 60_000 });
   await thumb(page);
   await fits(page);
@@ -406,9 +406,9 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
 test("the speed check runs through every level and gives a result to copy", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/#/street-check/2");
-  await page.getByRole("button", { name: "בדיקה: עיר" }).click();
+  await page.getByRole("button", { name: "בדיקה: ריאליסטי" }).click();
   const result = page.getByRole("textbox");
   await expect(result).toBeVisible({ timeout: 100_000 });
-  await expect(result).toHaveValue(/עיר, לבד, קל .*\n.*בינוני .*\n.*עשיר/);
+  await expect(result).toHaveValue(/ריאליסטי, לבד, קל .*\n.*בינוני .*\n.*עשיר/);
   await shot(page, "speed");
 });

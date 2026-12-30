@@ -54,7 +54,7 @@ export function App() {
   const been = useRef<{ now?: string; before?: string }>({});
   // The look of the world is chosen in the settings of a game.
   const looks = (
-    <Choices title="איך העולם נראה">
+    <Choices title="מראה">
       {skins.map((k) => (
         <Button
           key={k.id}

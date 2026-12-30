@@ -23,7 +23,7 @@ export interface WorldSkin {
 
 /** The first skin is the default. To add one: docs/design-guideline.md. */
 export const skins: [WorldSkin, ...WorldSkin[]] = [
-  { id: "city", title: "עיר", load: () => import("./skins/city") },
+  { id: "city", title: "ריאליסטי", load: () => import("./skins/city") },
   { id: "sketch", title: "סקיצה", load: () => import("./skins/sketch") },
 ];
 
