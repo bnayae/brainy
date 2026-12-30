@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Byebored: painted street</title>
+<title>TITLE</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#12142a;color:#f4f1ff;font:500 17px/1.4 system-ui,"Segoe UI",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
@@ -18,14 +18,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12142a;color:#f4f1ff;
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="הרחוב של לוח הכפל בתלת ממד. הולכים בו עם החצים או עם האצבע"></canvas>
-<div id="wait" role="status">הרחוב נטען</div>
+<canvas id="view" tabindex="0" aria-label="NAME בתלת ממד. הולכים עם החצים או עם האצבע"></canvas>
+<div id="wait" role="status">NAME: נטען</div>
 <div id="fps" class="chip" dir="rtl">מודד מהירות</div>
 <div id="tip" class="chip gone" dir="rtl"></div>
 <div id="stick" role="application" aria-label="הליכה" hidden><div id="knob"></div></div>
 <script>
 {const add=(f)=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=f;s.onload=ok;s.onerror=no;document.head.append(s)});
-Promise.all([add("base.js"),add(matchMedia("(pointer:coarse)").matches?"small.js":"large.js")]).then(()=>add("play.js")).catch(()=>{document.getElementById("wait").textContent="הרחוב לא נטען. אפשר לרענן את העמוד."})}
+Promise.all([add("base.js"),add(matchMedia("(pointer:coarse)").matches?"small.js":"large.js")]).then(()=>add("play.js")).catch(()=>{document.getElementById("wait").textContent="זה לא נטען. אפשר לרענן את העמוד."})}
 </script>
 </body>
 </html>

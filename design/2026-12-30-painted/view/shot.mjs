@@ -1,10 +1,10 @@
-// node shot.mjs DATA OUT NAME...  Pictures of the painted street, drawn by the same three.js code as the page, without a browser.
+// node shot.mjs DATA OUT NAME...  Pictures of a painted area, drawn by the same three.js code as the page, without a browser.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import create from "gl";
 import * as T from "three";
-import { SHOTS, start } from "./start.js";
+import { start } from "./start.js";
 
 const [dir, out, ...names] = process.argv.slice(2);
 globalThis.PICTURE = async (name) => {
@@ -21,8 +21,9 @@ globalThis.PICTURE = async (name) => {
   return t;
 };
 globalThis.BYTES = async (name) => new Uint8Array(readFileSync(`${dir}/${name}`));
+const { shots } = JSON.parse(readFileSync(`${dir}/area.json`));
 for (const n of names) {
-  const s = SHOTS[n] ?? { size: [1040, 480], phone: true },
+  const s = shots[n] ?? { size: (process.env.SIZE ?? "360x780").split("x").map(Number), phone: true },
     [w, h] = s.size,
     k = 2,
     gl = create(w * k, h * k, { preserveDrawingBuffer: true, createWebGL2Context: true });

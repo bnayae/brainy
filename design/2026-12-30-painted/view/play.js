@@ -1,7 +1,7 @@
-// Walking in the painted street: the stick at the bottom left walks, a finger on the street looks around, and the arrow keys or WASD do the same.
+// Walking in a painted area: the stick at the bottom left walks, a finger on the picture looks around, and the arrow keys or WASD do the same.
 import * as T from "three";
 import { start } from "./start.js";
-import { stand } from "./walk.js";
+import { eyeAt, follow, height, stand, steer } from "./walk.js";
 
 const raw = (n) => {
   const s = atob(DATA[n]),
@@ -29,15 +29,19 @@ const $ = (i) => document.getElementById(i),
   const canvas = $("view"),
     gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const S = await start(gl, { phone: touch }),
-    { life, her, cam, world, walk, place, shadow, lines } = S;
+    { life, her, cam, world, walk, from, place, shadow, lines } = S,
+    calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let scale = Math.min(devicePixelRatio, touch ? 1.5 : 2),
-    yaw = 0,
+    yaw = from[2],
+    lift = height(walk, from[0], from[1]),
     pitch = 0.02,
     turn = Math.PI,
     speed = 0,
-    far = 5.2;
-  const at = new T.Vector3(1.2, 0, 7),
-    eye = new T.Vector3(),
+    far = 5.2,
+    eye = { back: 5.2, aside: 0, goal: 0 },
+    tight = 0,
+    longest = 0;
+  const at = new T.Vector3(from[0], 0, from[1]),
     keys = {},
     stick = { id: null, x: 0, y: 0 },
     look = { id: null, x: 0, y: 0 };
@@ -110,7 +114,7 @@ const $ = (i) => document.getElementById(i),
   life.onStep = () => {};
   $("wait").remove();
   $("tip").textContent = touch
-    ? "ג'ויסטיק להליכה, אצבע על הרחוב להסתכל"
+    ? "ג'ויסטיק להליכה, אצבע על המסך להסתכל"
     : "חצים או WASD הולכים, גרירה מסתכלת מסביב";
   $("tip").classList.remove("gone");
   let last = performance.now(),
@@ -128,36 +132,46 @@ const $ = (i) => document.getElementById(i),
     speed += (want - speed) * (1 - Math.exp(-dt * 7));
     let rate = 0;
     if (l > 0.12) {
-      const to = Math.atan2(x, y) + yaw,
+      const to = steer(eye, x, y, yaw),
         d = wrap(to - turn);
       rate = cl(d * 9, -7, 7);
       turn += rate * dt;
-    }
+    } else eye.held = undefined;
     if (speed > 0.05) {
       at.x += Math.sin(turn) * speed * dt;
       at.z += Math.cos(turn) * speed * dt;
       [at.x, at.z] = stand(walk, at.x, at.z);
     }
-    place(at.x, at.z, turn);
+    // steps and bridges: she climbs them smoothly
+    lift += (height(walk, at.x, at.z) - lift) * (1 - Math.exp(-dt * 14));
+    at.y = lift;
+    place(at.x, at.z, turn, lift);
+    if (!calm) world.time.value += dt;
     life.update(dt, speed, rate, {});
     her.helpers();
-    const d = far * (cam.aspect < 1 ? 1.15 : 0.92),
-      cy = Math.cos(pitch);
-    eye.set(at.x + Math.sin(yaw) * d * cy, 1.55 + Math.sin(pitch + 0.06) * d, at.z + Math.cos(yaw) * d * cy);
-    eye.y = Math.max(0.35, eye.y);
-    cam.position.copy(eye);
-    cam.lookAt(at.x - Math.sin(yaw) * 2, 1.75 - Math.sin(pitch) * 1.6 + 0.35, at.z - Math.cos(yaw) * 2);
-    world.open(eye, at);
+    const want_ = far * (cam.aspect < 1 ? 1.15 : 0.92);
+    follow(walk, eye, at.x, lift, at.z, yaw, pitch, want_, dt);
+    const { back } = eye,
+      see = yaw + eye.aside;
+    tight = back < 1 ? tight + dt : 0;
+    longest = Math.max(longest, tight);
+    cam.position.set(...eyeAt(walk, at.x, lift, at.z, see, pitch, back));
+    cam.lookAt(
+      at.x - Math.sin(see) * 2,
+      lift + 1.75 - Math.sin(pitch) * 1.6 + 0.35,
+      at.z - Math.cos(see) * 2,
+    );
     const info = world.draw(gl, cam, innerWidth * scale, innerHeight * scale, [
       shadow,
       ...(touch ? [her.root] : lines),
     ]);
+    if (globalThis.INFO) Object.assign(globalThis.INFO, { at: [at.x, at.z], yaw, back, longest });
     n++;
     sum += raw_;
     if (sum > 1) {
       const fps = n / sum;
       $("fps").textContent = `${Math.round(fps)} תמונות בשנייה`;
-      globalThis.INFO = { fps, ...info, at: [at.x, at.z], yaw };
+      globalThis.INFO = { fps, ...info, at: [at.x, at.z], yaw, back, longest, room: walk.room };
       slow = fps < 40 ? slow + 1 : 0;
       if (slow > 1 && scale > 0.8) {
         scale *= 0.82;
@@ -172,5 +186,5 @@ const $ = (i) => document.getElementById(i),
 })().catch((e) => {
   console.error(e);
   const w = $("wait");
-  if (w) w.textContent = "הרחוב לא נטען במכשיר הזה.";
+  if (w) w.textContent = "זה לא נטען במכשיר הזה.";
 });

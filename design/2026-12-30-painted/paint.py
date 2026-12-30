@@ -1,19 +1,23 @@
-"""python paint.py OUT   Puts the painted sheets back on the parts, along the straight lines they were pictured on (sheets.py), and writes the light model of the street:
-one file of points and triangles, in groups that share a picture, and a list of what is in it. A part is made once here and stands in the street as often as it is needed."""
+"""python paint.py AREA OUT   Puts the painted sheets back on the parts, along the straight lines they were pictured on (sheets.py), and writes the light model of an area (areas.py):
+one file of points and triangles, in groups that share a picture, and a list of what is in it. A part is made once here and stands in the area as often as it is needed."""
 import sys, os, json, math
 HERE = os.path.dirname(os.path.abspath(__file__)); CITY = os.environ.get("CITY", HERE + "/../2026-12-29-first-screens/city"); sys.path[:0] = [CITY, HERE, HERE + "/../../packages/world/model"]; os.chdir(CITY)
 import bpy, bmesh, numpy as np, kit as K, parts as P
 from mathutils import Vector, Matrix
+from mathutils.geometry import tessellate_polygon
+from mathutils.bvhtree import BVHTree
 from sheets import SHEETS
+from areas import AREAS
 bead_ = P.bead; P.bead = lambda b, m, c, r, *a: bead_(b, m, c, r, 8, 5)                 # a painted orange needs few corners
-THIN = {"sign-times": .06, "fruit-stand-1": .0, "fruit-stand-2": .0}          # the tiles of the sign are in the painting
+THIN = {"sign-times": .06, "fruit-stand-1": .0, "fruit-stand-2": .0, "board-fractions": .1, "board-geometry": .1, "board-times": .04, "board-division": .045, "puzzle-board": .1, "depth-gauge": .1}          # the tiles of the sign are in the painting
+ISLE = []                                                                       # beside every face of the last part: the middle of the piece it belongs to
 def flat(part, thin=None):
     """The part as plain faces, without the thin bars: those are in the painting. Gives (points, faces as point lists)."""
     fn, kind, _ = P.PARTS[part]; b = K.Build(part); fn(b); L = b.done(0, 1); big = kind == "house"; thin = thin if thin is not None else (.16 if big else .0)
-    out = []
+    out = []; ISLE.clear()
     for o in L:
         m = o.data.materials[0].name if o.data.materials else ""
-        if m.split(".")[0] in ("leaf", "clear"): continue
+        if m.split(".")[0] in ("leaf", "clear", "shallow") or part == "puzzle-board" and m.startswith("bulb"): continue
         bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.faces.ensure_lookup_table(); seen = set()
         for f in bm.faces:
             if f.index in seen: continue
@@ -25,7 +29,7 @@ def flat(part, thin=None):
                         if h.index not in seen: seen.add(h.index); st.append(h)
             co = [v.co for g in isle for v in g.verts]; d = sorted(max(c[i] for c in co) - min(c[i] for c in co) for i in range(3))
             if thin and (d[1] < thin or d[2] < thin * 3): continue
-            out += [([v.co.copy() for v in g.verts], g.normal.copy(), m) for g in isle]
+            out += [([v.co.copy() for v in g.verts], g.normal.copy(), m) for g in isle]; ISLE.extend([(sum(co, Vector()) / len(co))] * len(isle))
         bm.free()
     for o in L: bpy.data.objects.remove(o)
     return out, big
@@ -60,9 +64,11 @@ def painted(part, sheet, front=None):
     for c, n, m in F:
         f = n.dot(S.d); c2 = c
         if big:
-            if f < -.5 or n.z > .7 and c[0].z > 6: continue                       # what nobody in the square can see
+            if n.y > .5 or n.z > .7 and c[0].z > 6: continue                      # the back and the roof come below, plain and whole
             if abs(n.x) > .7 and max(v.y for v in c) - min(v.y for v in c) > 3: c2 = [Vector((x0 + .6 + (v.y - y0) if n.x < 0 else x1 - .6 - (v.y - y0), 0, v.z)) for v in c]; q = .62
-            elif f > .5 and not m.startswith("awning") and min(v.y for v in c) > -.2 and hid(mid(c)): c2 = [Vector((v.x, v.y, hid(mid(c))[2] - .10)) for v in c]; q = .42
+            elif abs(n.x) > .7 and not m.startswith("awning"):                      # the side of a pillar or of a window: the wall beside it, folded round the corner
+                e = min(v.y for v in c); b = hid(mid(c)) if e > -.2 else None; c2 = [Vector((v.x - math.copysign(.04 + min(v.y - e, .8) * .8, n.x), 0, 2 * b[2] - v.z - .06 if b and v.z > b[2] else v.z)) for v in c]; q = .62
+            elif f > .5 and not m.startswith("awning") and min(v.y for v in c) > -.2 and hid(mid(c)): b = hid(mid(c)); c2 = [Vector((v.x, v.y, 2 * b[2] - v.z - .06)) for v in c]; q = .42      # as in a mirror, so no line is drawn out
             else: q = 1.0 if f > .5 else .80 if n.z > .5 else .42 if n.z < -.5 else .62
         else: q = 1.0 if f > .25 else .82 if f > -.05 else .55
         if big and max(v.y for v in c) < 2.6: c = [Vector((v.x, min(v.y, .5), v.z)) for v in c]     # shallow shops: a deep one would stretch the painting
@@ -70,26 +76,88 @@ def painted(part, sheet, front=None):
         i0 = len(pos)
         for v, u in zip(c, c2): pos.append(v * k); uv.append(S.uv(O + u * k)); sh.append(q)
         for i in range(1, len(c) - 1): tri.append((i0, i0 + i, i0 + i + 1))
+    if big:                                                                     # a house is closed all round: behind it the front again, without its shops, and a roof on top
+        x0, x1 = min(q for q in X if abs(q) < 99), max(X); W_ = [v for c, _, _ in F for v in c if v.y > -.3]; x0, x1, yb, top = min(v.x for v in W_), max(v.x for v in W_), y1, max(v.z for c, n, m in F for v in c if n.y < -.5 and v.y > -.6 and max(q.x for q in c) - min(q.x for q in c) > 5); g = 4.6 if part != "table-house" else 5.4
+        def quad(P, T, q): i0 = len(pos); pos.extend(v * k for v in P); uv.extend(S.uv(O + t * k) for t in T); sh.extend([q] * 4); tri.extend([(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)])
+        V3 = lambda x, y, z: Vector((x, y, z)); e = .25
+        quad([V3(x1, yb, g), V3(x0, yb, g), V3(x0, yb, top), V3(x1, yb, top)], [V3(x0 + e, 0, g), V3(x1 - e, 0, g), V3(x1 - e, 0, top), V3(x0 + e, 0, top)], .8)
+        quad([V3(x1, yb, 0), V3(x0, yb, 0), V3(x0, yb, g), V3(x1, yb, g)], [V3(x0 + e, 0, g), V3(x1 - e, 0, g), V3(x1 - e, 0, 2 * g), V3(x0 + e, 0, 2 * g)], .7)
+        r = V3((x0 + x1) / 2, 0, top - .15); quad([V3(x0, 0, top - .1), V3(x1, 0, top - .1), V3(x1, yb, top - .1), V3(x0, yb, top - .1)], [r] * 4, .6)
     return pos, uv, sh, tri
 
-# where everything stands: (part, sheet, [x, y, z, turn, size], ...). The front of a part looks to -y.
-Q = math.pi / 2
-STREET = [
-    ("table-house", "table", [(0, 27, 0, 0, 1)]),
-    ("count-house-24", "left", [(-15.5, -7.2, 0, Q, 1)]), ("count-house-12", "left", [(-15.5, 6.4, 0, Q, 1), (15.5, -25.8, 0, -Q, 1)]), ("count-house-18", "far", [(-15.5, 20.4, 0, Q, 1), (-6.4, -30, 0, math.pi, 1)]),
-    ("count-house-28", "right", [(15.5, -9.0, 0, -Q, 1)]), ("count-house-20", "right", [(15.5, 5.4, 0, -Q, 1), (8.9, -30, 0, math.pi, 1)]), ("count-house-16", "far", [(15.5, 17.2, 0, -Q, 1), (-15.5, -22.6, 0, Q, 1)]),
-    ("sign-times", "things", [(-9.6, 12.6, 0, .55, .72)]), ("fruit-stand-1", "things", [(9.4, -1.2, 0, -.62, 1)]), ("fruit-stand-2", "things", [(10.6, 6.2, 0, -.72, 1)]),
-    ("lamp", "things", [(-9.2, -3.2, 0, 0, 1), (9.0, 8.6, 0, 0, 1), (-9.0, 18.6, 0, 0, 1), (9.0, 20.6, 0, 0, 1)]),
-    ("bench", "things", [(-11.6, 4.8, 0, Q, 1)]), ("planter", "things", [(12.0, -7.4, 0, -Q, 1)]), ("bin", "things", [(11.6, -4.0, 0, 0, 1)]), ("bollard", "things", [(s * 9.4, y, 0, 0, 1) for s in (-1, 1) for y in (-12, -9, -6)]),
-]
+MIRROR = {"bridge-stone": lambda y: -abs(y), "boat": lambda y: -abs(y), "boat-blue": lambda y: -abs(y)}      # the far side is the near side again
+STEP = math.pi * 7.5 / 2 / (math.pi * 7.5 + 32) * 44; STEP = math.pi / 2 / STEP                     # one window of the round house, as an angle
+def fold(a, m): a = (a + m) % (4 * m); return a - m if a < 2 * m else 3 * m - a
+def facing(part, c, n):
+    """Where on the sheet a face is painted, for a part that is met from more than one side: (points, normal, which of its pictures)."""
+    m = sum(c, Vector()) / len(c)
+    if part == "tram":                                                          # its side and its front are two pictures; the other side and the back are the same again
+        if abs(n.y) > .7: return [Vector((v.x, 15.59 - v.y if n.y > 0 else v.y, v.z)) for v in c], Vector((n.x, -abs(n.y), n.z)), 1
+        return [Vector((-v.y, -abs(v.x), v.z)) for v in c], Vector((-n.y, -abs(n.x), n.z)), 0
+    if part in MIRROR and n.y > .2: return [Vector((v.x, MIRROR[part](v.y), v.z)) for v in c], Vector((n.x, -n.y, n.z)), 0
+    if part == "fountain-ring" and math.hypot(m.x, m.y) > 4.6 and m.z < 1:      # the steps go round: what is painted in front is laid again and again
+        a = math.atan2(m.x, -m.y); f = fold(a, math.pi / 4); s = 1 if abs(fold(a + .01, math.pi / 4) - f - .01) < .001 else -1
+        def t(v): r, b = math.hypot(v.x, v.y), math.atan2(v.x, -v.y); d = (b - a + math.pi) % (2 * math.pi) - math.pi; return Vector((r * math.sin(f + s * d), -r * math.cos(f + s * d), v.z))
+        k = Vector((math.sin(f), -math.cos(f), 0)); return [t(v) for v in c], k * (n.x * math.sin(a) - n.y * math.cos(a)) + Vector((0, 0, n.z)), 0
+    if part == "fountain-ring": return c, Vector((n.x, -abs(n.y), n.z)), 0
+    if part == "city-corner":                                                   # rolled out along the wall, and folded back before the painting runs out
+        def t(v):
+            r, s = (math.hypot(v.x, v.y), math.atan2(v.x, -v.y)) if v.y < 0 else (abs(v.x), math.copysign(math.pi / 2 + v.y / 7.5, v.x)); return Vector((r * math.sin(fold(s, 6 * STEP)), 0, v.z))
+        return [t(v) for v in c], Vector((0, -1, 0)) if abs(n.z) < .7 else n, 0
+    return c, n, 0
+BACK = {"board-fractions": (.35, .22), "board-geometry": (-.35, -.2), "board-times": (1.4, .3), "board-division": (-.5, .2), "puzzle-board": (.45, .3), "depth-gauge": (.1, 1.3)}      # behind a sign there is only its colour
+def met(part, sheet):
+    """As painted(), for a part that is met from every side. What the painter could not see (the far side of an orange, a crate behind another) borrows the paint of the nearest piece like it that was seen, so nothing is smeared."""
+    S = Sheet(sheet); at = [q for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
+    mean = lambda c: sum(c, Vector()) / len(c)
+    for (c, n, m), o in zip(F, I):
+        if part == "city-corner" and (n.y > .7 or m.startswith("plain") and abs(n.z) > .7): continue
+        c2, n2, w = facing(part, c, n)
+        if n2.dot(S.d) < .05 and part not in ("fountain-ring", "city-corner"):      # a face that looks away: the same piece, turned to the painter
+            i, j = mean(facing(part, [o], n)[0]), abs(n2.x) > .8; c2 = [Vector((v.x, 2 * i.y - v.y, v.z)) if not j else v for v in c2]; n2 = Vector((n2.x, -abs(n2.y), n2.z))
+        L.append([c, n, m, c2, n2, w])
+    if part not in ("fountain-ring", "city-corner"):
+        T = {}
+        for w in {q[5] for q in L}:                                                 # what hides what, in the picture itself
+            P, G = [], []
+            for c, n, m in F:
+                v2, _, _ = facing(part, c, n) if part == "tram" else (c, n, 0); G.append(range(len(P), len(P) + len(c))); P += [v for v in v2]
+            T[w] = BVHTree.FromPolygons(P, [list(q) for q in G])
+        for q in L: p = mean(q[3]); q.append(q[4].dot(S.d) > .12 and T[q[5]].ray_cast(p + S.d * .03, S.d)[0] is None)
+        good = [q for q in L if q[6]]
+        for q in L:
+            wood = part.startswith("fruit") and q[2].startswith("wood") and q[1].y > .3 and mean(q[0]).z > .7      # the backs of the crates: the front board of a crate, not the fruit that is painted before them
+            if q[6] and not wood: continue
+            p = mean(q[3]); D = [g for g in good if g[2] == q[2] and g[1].y < -.5 and .55 < mean(g[0]).z < 1.15 and mean(g[0]).y < -.3 and max(v.x for v in g[0]) - min(v.x for v in g[0]) > .8] if wood else [] or [g for g in good if g[2] == q[2] and g[5] == q[5]] or [g for g in good if g[5] == q[5]]
+            if not D: continue
+            size = lambda c: max((v - mean(c)).length for v in c); z = size(q[3])
+            g = min(D, key=lambda g: (mean(g[3]) - p).length + 2.5 * (1 - g[4].dot(q[4])) + 5 * max(0, z - size(g[3]))); a, b = S.uv(Vector()), None
+            U = [S.uv(v) for v in g[3]]; u0, u1, v0, v1 = min(u[0] for u in U), max(u[0] for u in U), min(u[1] for u in U), max(u[1] for u in U); mu, mv = (u0 + u1) / 2, (v0 + v1) / 2; Z = [S.uv(v) for v in q[3]]; cu, cv = S.uv(p); fit = lambda r, lo, hi: min(hi, max(lo, r))
+            q.append([(fit(mu + u - cu, u0 + (u1 - u0) * .08, u1 - (u1 - u0) * .08), fit(mv + v - cv, v0 + (v1 - v0) * .08, v1 - (v1 - v0) * .08)) for u, v in Z]); q[4] = q[4] if q[4].dot(S.d) > -.05 else Vector((0, -.2, .1))
+    for q in L:
+        c, n, m, c2, n2, w = q[:6]; O, k = Vector(at[w][1:4]), at[w][5]; f = n2.dot(S.d); l = 1.0 if f > .25 else .82 if f > -.05 else .55; k3 = k if len(at[w]) < 7 else at[w][6]
+        if part in BACK and n.y > -.5: x, z = BACK[part]; c2, l, q = [Vector((x, 0, z))] * len(c), .5 if n.y > .5 else .75, q[:7]
+        if part == "sign-times" and n.y > .5: c2, l, q = [Vector((-v.x, v.y, v.z)) for v in c], .7, q[:7]      # from behind the words read the right way too
+        if part == "sign-times": c2 = [v + S.up * max(0, (2.72 - (O + v * k - Vector((0, 0, S.h))).dot(S.up) - S.h * S.up.z) / k) for v in c2]     # below this line another thing is painted
+        if part == "city-corner" and abs(n.z) > .7: c2, l = [Vector((v.x * .5, 0, 5.0)) for v in c2], .8 if n.z > 0 else .42
+        i0 = len(pos); base, one = S.uv(O), S.uv(Vector())
+        for i, (v, u) in enumerate(zip(c, c2)): pos.append(v * k3); uv.append((base[0] + (q[7][i][0] - one[0]) * k, base[1] + (q[7][i][1] - one[1]) * k) if len(q) > 7 else S.uv(O + u * k)); sh.append(l)
+        tri += [(i0, i0 + 1, i0 + 2)] if len(c) == 3 else [(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)] if len(c) == 4 else [tuple(i0 + i for i in q3) for q3 in tessellate_polygon([c])]      # an arch is not to be filled
+    if part == "city-corner":                                                   # the way in, with its small roof, is painted on one smooth sheet in front: on the many steps of the wall it would break
+        O = Vector(at[0][1:4]); i0 = len(pos); m = 12
+        for i in range(m + 1):
+            for z in (0, 3.98): a = (2 * i / m - 1) * 3 * STEP; v = Vector((math.sin(a) * 7.57, -math.cos(a) * 7.57, z)); pos.append(v); uv.append(S.uv(O + v)); sh.append(1.0)
+        for i in range(m): q = i0 + 2 * i; tri += [(q, q + 2, q + 3), (q, q + 3, q + 1)]
+    return pos, uv, sh, tri
+ROUND = {"sign-times", "fruit-stand-1", "fruit-stand-2", "lamp", "bench", "planter", "bin", "bollard", "tram", "bridge-stone", "boat", "boat-blue", "quay", "fountain-ring", "city-corner", "signpost", *BACK}
 if __name__ == "__main__":
-    out = sys.argv[1]; K.reset(); blob = bytearray(); parts = []; total = 0
+    area, out = sys.argv[1:3]; K.reset(); blob = bytearray(); parts = []; total = 0
     def put(a, t): 
         while len(blob) % 4: blob.append(0)
         o = len(blob); b = np.asarray(a, t).tobytes(); blob.extend(b); return [o, len(b) // np.dtype(t).itemsize]
-    for part, sheet, spots in STREET:
-        p, uv, sh, tri = painted(part, sheet); P0 = np.array([(v.x, v.z, -v.y) for v in p], np.float32); U = np.array(uv, np.float32); S = np.array(sh, np.float32); key = {}; idx = np.empty(len(P0), int); keep = []      # y is up in the game
+    for part, sheet, spots in AREAS[area]["parts"]:
+        p, uv, sh, tri = (met if part in ROUND else painted)(part, sheet); P0 = np.array([(v.x, v.z, -v.y) for v in p], np.float32); U = np.array(uv, np.float32); S = np.array(sh, np.float32); key = {}; idx = np.empty(len(P0), int); keep = []      # y is up in the game
         for i, r in enumerate(np.round(np.column_stack([P0 * 500, U * 4000, S * 50])).astype(int)): idx[i] = key.setdefault(tuple(r), len(key)); len(key) > len(keep) and keep.append(i)
         T_ = idx[np.array(tri)]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]; n = len(keep)
         parts.append(dict(name=part, sheet=sheet, spots=[(x, z, -y, a, k / 1) for x, y, z, a, k in spots], scale=[1] * len(spots), P=put(P0[keep], "f4"), U=put(U[keep], "f4"), S=put(np.round(S[keep] * 255), "u1"), I=put(T_.reshape(-1), "u4" if n > 65535 else "u2"), wide=n > 65535, points=n, triangles=len(T_))); total += len(T_) * len(spots); print("part", part, n, len(T_), flush=True)
-    os.makedirs(out, exist_ok=True); open(out + "/street.bin", "wb").write(blob); json.dump(dict(parts=parts, sheets={k: dict(w=v[0], size=v[1], h=v[3], tilt=v[2]) for k, v in SHEETS.items()}), open(out + "/street.json", "w")); print("all", total, len(blob) // 1024, "KB")
+    os.makedirs(out, exist_ok=True); open(out + "/area.bin", "wb").write(blob); json.dump(dict(parts=parts, area=area), open(out + "/area.json", "w")); print("all", total, len(blob) // 1024, "KB")

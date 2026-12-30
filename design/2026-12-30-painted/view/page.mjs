@@ -145,32 +145,61 @@ for (const [name, x, y, code] of WAY) {
   if (name === "forward") say("tip goes away", !touch || $("tip").classList.contains("gone"));
 }
 save("walked");
-const R = [-15.1, 15.1, -27.08, 29.63]; // half a step from the house fronts
-// a long run at every wall
-for (const [name, x, y, code] of WAY) {
-  if (touch) {
-    send(stick, "pointerdown", 1, cx + x * 50, cy + y * 50);
-  } else key("keydown", code);
-  run(430);
-  const [px, pz] = at();
-  save(`wall-${name}`);
-  run(60);
-  const [qx, qz] = at();
-  say(
-    `stops at the ${name} wall`,
-    qx > R[0] && qx < R[1] && qz > R[2] && qz < R[3] && Math.abs((qx - px) * x + (qz - pz) * y) < 0.05,
-    `${qx.toFixed(1)}, ${qz.toFixed(1)}`,
-  );
-  if (touch) send(stick, "pointerup", 1, cx, cy);
-  else key("keyup", code);
-  run(10);
-}
 const y0 = window.INFO.yaw;
 send($("view"), "pointerdown", 2, W * 0.6, H * 0.4);
 send($("view"), "pointermove", 2, W * 0.6 + 120, H * 0.4);
 send($("view"), "pointerup", 2, W * 0.6 + 120, H * 0.4);
 run(40);
 say("looks around", Math.abs(window.INFO.yaw - y0) > 0.4);
+const [r0, r1, r2, r3] = window.INFO.room,
+  R = [r0 + 0.33, r1 - 0.33, r2 + 0.33, r3 - 0.33]; // half a step from the house fronts
+// a long run at every wall
+for (const [name, x, y, code] of WAY) {
+  if (touch) {
+    send(stick, "pointerdown", 1, cx + x * 50, cy + y * 50);
+  } else key("keydown", code);
+  let last = [1e3, 1e3];
+  for (let i = 0; i < 9; i++) {
+    run(90);
+    const p = at();
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.02) break;
+    last = p;
+  }
+  const [px, pz] = at();
+  save(`wall-${name}`);
+  run(60);
+  const [qx, qz] = at();
+  say(
+    `stops at the ${name} wall`,
+    qx >= R[0] && qx <= R[1] && qz >= R[2] && qz <= R[3] && Math.abs((qx - px) * x + (qz - pz) * y) < 0.05,
+    `${qx.toFixed(1)}, ${qz.toFixed(1)}`,
+  );
+  if (touch) send(stick, "pointerup", 1, cx, cy);
+  else key("keyup", code);
+  run(10);
+}
+// a full turn with a finger, back against the last wall: she stays in the picture and nothing jumps
+{
+  let went = 0,
+    was = window.INFO.yaw;
+  for (let i = 0; i < 16; i++) {
+    send($("view"), "pointerdown", 3, W * 0.4, H * 0.4);
+    for (let k = 1; k <= 8; k++) {
+      send($("view"), "pointermove", 3, W * 0.4 + k * 14, H * 0.4);
+      run(3);
+    }
+    send($("view"), "pointerup", 3, W * 0.4 + 112, H * 0.4);
+    run(8);
+    went = Math.max(went, Math.abs(window.INFO.yaw - was));
+    if (i % 3 === 0) save(`turn-${i / 3}`);
+  }
+  say("a finger turns the camera all the way round", went > 5.5, `${went.toFixed(1)} rad`);
+  say(
+    "the camera is never close to her for long",
+    window.INFO.longest < 0.5,
+    `${window.INFO.longest.toFixed(2)} s`,
+  );
+}
 say("speed shows", /\d+ תמונות בשנייה/.test($("fps").textContent), $("fps").textContent);
 say("no errors", !errors.length, errors.slice(0, 3).join("\n"));
 console.log(JSON.stringify(window.INFO));
