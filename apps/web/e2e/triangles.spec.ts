@@ -216,6 +216,8 @@ test.describe("in the street", () => {
         // No circle lies under the stick or the action, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
         await thumb(page);
+        // From the sculptures the gate is out of sight, and the sign that points at it stands clear of the rest.
+        if (i > 0) await expect(() => fits(page)).toPass(slow);
         await thing(page, answerOf(t)).click();
         await expect(thing(page, answerOf(t))).toHaveAttribute("aria-pressed", "true", slow);
         // Both ways always work: from the circle, or up to it with no button at all.

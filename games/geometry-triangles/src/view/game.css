@@ -175,6 +175,10 @@
   .gt-play > .b-signpost {
     top: 84px;
   }
+  /* On this side the bulb stands above it, and the stick below. */
+  .gt-play > .b-signpost[data-side="left"] {
+    top: calc(env(safe-area-inset-top) + 122px);
+  }
 }
 @media (max-width: 560px) {
   .b-frame[data-full] .b-aside .b-progress {
