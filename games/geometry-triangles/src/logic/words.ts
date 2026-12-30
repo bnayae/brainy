@@ -46,5 +46,5 @@ export const question = (t: Pick<Item, "stand" | "ask">) =>
 /** The help says where to look, and never which one it is. */
 export const hints = [
   "מסתכלים רק על הזווית המסומנת. היא קובעת את הסוג.",
-  "מדמיינים עליה פינה של ריבוע. היא קטנה, שווה או גדולה?",
+  "הזווית המסומנת קטנה מפינה של ריבוע, שווה לה או גדולה?",
 ] as const;
