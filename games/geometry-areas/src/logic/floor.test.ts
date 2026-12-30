@@ -71,6 +71,18 @@ test("a wrong number tells how it was found", () => {
   expect(missOf({ w: 5, h: 4 }, 15)).toEqual({ kind: "rows", by: -1 });
   expect(missOf({ w: 5, h: 4 }, 16)).toEqual({ kind: "columns", by: -1 });
   expect(missOf({ w: 5, h: 4 }, 19)).toEqual({ kind: "tiles", by: -1 });
+  expect(missOf({ w: 4, h: 2 }, 14, false)).toEqual({ kind: "tiles", by: 6 });
+  // A row or a column too many is seen as one.
+  expect(pour({ w: 4, h: 2 }, 12).spilled).toEqual([
+    [0, -1],
+    [1, -1],
+    [2, -1],
+    [3, -1],
+  ]);
+  expect(pour({ w: 4, h: 2 }, 10).spilled).toEqual([
+    [4, 0],
+    [4, 1],
+  ]);
   expect(missOf(ell, 35)).toEqual({ kind: "box" });
   expect(missOf(ell, 20)).toEqual({ kind: "part" });
   expect(missOf(ell, 34)).toEqual({ kind: "twice" });

@@ -93,15 +93,15 @@ export const showing = "עכשיו יורים את הכול, ורואים";
 /** For whoever wants it on the screen. On a phone it stands between the two thumbs, so it is only a few words. */
 export const howTo = {
   go: {
-    touch: "רצים לעיגול שעל הרצפה",
+    touch: "רצים לעיגול המסומן",
     keys: "עם החצים רצים לעיגול שעל הרצפה",
   },
   act: {
-    touch: "העיגול נדלק! לוחצים מימין",
+    touch: "נדלק! לוחצים מימין",
     keys: "העיגול נדלק! לוחצים על מקש הרווח",
   },
   set: {
-    touch: "ימינה אחד, למעלה עשר, ויורים",
+    touch: "מכוונים כמות ויורים",
     keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר, ורווח יורה",
   },
 };

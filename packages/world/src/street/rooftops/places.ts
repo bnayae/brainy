@@ -1,6 +1,8 @@
 // The sizes of the street, for the game and for the street itself. Only numbers, so it costs nothing to load.
 // The houses and the stands are drawn in packages/world/model/street.py at the same places.
 
+export { ARC } from "../scenery";
+
 /** Where each thing stands: the middle of its base, and how wide the house or the stand under it is. */
 export const places = {
   roof: [

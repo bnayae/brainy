@@ -143,13 +143,19 @@ test.describe("in the street", () => {
     await act(page);
     const next = page.getByRole("button", { name: "למשימה הבאה" });
     await expect(next).toBeVisible(slow);
+    // Also before going on to the next task the gate is open, and "next" waits for whoever comes back.
+    const enter = page.getByRole("button", { name: "להיכנס אל רחבות האור" });
+    await toGate(page);
+    await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
+    await page.getByRole("button", { name: "חזרה אל הגגות" }).click();
+    await expect(next).toBeVisible(slow);
     await next.click();
     const done = page.getByRole("progressbar");
     await expect(done).toHaveAttribute("aria-valuenow", "1", slow);
     const question = await page.locator(".gt-ask h2").innerText();
-    await fits(page);
+    // The camera is still on its way back.
+    await expect(() => fits(page)).toPass(slow);
     await toGate(page);
-    const enter = page.getByRole("button", { name: "להיכנס אל רחבות האור" });
     await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
     await fits(page);
     await thumb(page);
@@ -270,7 +276,7 @@ test.describe("in the street", () => {
     await shot(page, "tip-sign");
     // The next one is about the lit circle.
     await thing(page, 1).click();
-    await expect(say).toHaveText(/^העיגול נדלק/, slow);
+    await expect(say).toHaveText(/נדלק!/, slow);
     await page.reload();
     await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
     await expect(say).toBeVisible();

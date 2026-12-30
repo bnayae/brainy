@@ -129,6 +129,30 @@ test.describe("on the stage", () => {
   test.setTimeout(600_000);
   test.use({ actionTimeout: 90_000 });
 
+  test("explanations lie on nothing, before the circle, in it, and while the watch is set", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("brainy.tips", "on"));
+    const errors = await open(page);
+    const say = page.locator(".b-tip-say");
+    const seen = async (words: RegExp, name: string) => {
+      await expect(say).toHaveText(words, slow);
+      // Long after it came by itself, its sign brings it back.
+      const sign = page.locator(".b-tip-sign");
+      if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
+      await expect(say).toBeVisible();
+      await page.waitForTimeout(400);
+      await fits(page);
+      await shot(page, `tip-${name}`);
+    };
+    await seen(/^רצים|^עם החצים/, "1-go");
+    await button(page, "העיגול של השעון").click();
+    await seen(/נדלק!/, "2-act");
+    await act(page);
+    await seen(/^מכוונים|^חץ/, "3-set");
+    expect(errors).toEqual([]);
+  });
+
   for (const look of ["city", "sketch"])
     test(`from the street, every stage: too much, just right and a show, and back (${look})`, async ({
       page,

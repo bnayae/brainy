@@ -11,6 +11,14 @@ export function kindOf(angles: readonly number[]): Kind {
   return Math.abs(big - 90) < 1e-6 ? "right" : big > 90 ? "obtuse" : "acute";
 }
 
+/** A largest angle that isn't 90 is this far from it at least, so that one look is enough to tell. */
+export const OBTUSE_FROM = 120;
+export const ACUTE_TO = 70;
+export function clear(angles: readonly number[]): boolean {
+  const big = Math.max(...angles);
+  return kindOf(angles) === "right" || big >= OBTUSE_FROM || big <= ACUTE_TO;
+}
+
 /** A triangle on its base: the first two angles stand on the ground, left and right. y goes up. */
 export function onBase([a, b]: Angles, width: number): Triangle {
   const up = 1 / Math.tan(rad(a)) + 1 / Math.tan(rad(b));
@@ -55,6 +63,8 @@ export interface Corner {
   /** The shorter of its two sides. */
   side: number;
   degrees: number;
+  /** How far it is from the side across from it. */
+  room: number;
 }
 /** The corner with the largest angle: the only one that has to be checked. */
 export function largest(t: Triangle): Corner {
@@ -72,5 +82,8 @@ export function largest(t: Triangle): Corner {
     sweep,
     side: Math.min(Math.hypot(a[0] - at[0], a[1] - at[1]), Math.hypot(b[0] - at[0], b[1] - at[1])),
     degrees: m[i] as number,
+    room:
+      Math.abs((b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0])) /
+      Math.hypot(b[0] - a[0], b[1] - a[1]),
   };
 }

@@ -58,7 +58,9 @@ export function Play({
   const tip = street && !away && !session.state.menu && task.howTo?.[ready ? "act" : "go"][hand];
   // On paper there is no gate to walk to, so the sign is there from the start.
   const [side, setSide] = useState<"left" | "right" | null>(how === "solve" ? "left" : null);
-  const goIn = () => street && open && void (street.atGate ? street.goThrough() : street.toGate());
+  // Leaving is possible also between a miss or a right answer and the next task: the round waits as it is.
+  const free = !session.state.busy && !session.state.menu;
+  const goIn = () => street && free && void (street.atGate ? street.goThrough() : street.toGate());
   const act = away ? goIn : () => session.act();
   const toWay = () => {
     if (!street) way?.go();
@@ -84,7 +86,7 @@ export function Play({
 
   return (
     <div className="gt-play" ref={box} data-how={how} data-stand={task.stand}>
-      <div className="b-panel gt-ask" data-told={task.told ?? "ask"}>
+      <div className="b-panel gt-ask" data-told={(!away && task.told) || "ask"}>
         <div aria-live="polite">
           {away && way ? (
             <>
@@ -126,7 +128,7 @@ export function Play({
                 <Stick onMove={(x, y) => session.steer(x, y)} />
                 <Action
                   name={away && way ? `להיכנס אל ${way.title}` : action.name.he}
-                  ready={ready && open}
+                  ready={ready && (away ? free : open)}
                   onPress={act}
                 >
                   {away ? <GoIn /> : action.drawing}

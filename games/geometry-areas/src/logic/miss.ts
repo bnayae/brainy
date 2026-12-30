@@ -33,7 +33,8 @@ export function missOf(f: Floor, n: number, sides = true): Miss | null {
   } else {
     // Whole rows first: a forgotten row is the simpler reason, and it is what is seen on the floor.
     if (by % f.w === 0) return { kind: "rows", by: by / f.w };
-    if (by % f.h === 0) return { kind: "columns", by: by / f.h };
+    // One column too many is seen beside the floor. More of them would only be tiles somewhere around it.
+    if (by % f.h === 0 && by <= f.h) return { kind: "columns", by: by / f.h };
   }
   if (sides && n === around(f)) return { kind: "around" };
   if (sides && n === f.w + f.h) return { kind: "added" };
@@ -59,5 +60,9 @@ export function pour(f: Floor, n: number, sides = true): Pour {
       (["down", "across"] as const).flatMap((s) => parts(f, s) ?? []).find((p) => p.w * p.h === n) as never,
     );
   if (miss?.kind === "columns" && miss.by < 0) lit = all.filter(([x]) => x < f.w + miss.by);
-  return { lit, spilled: spill(f, Math.max(0, n - all.length)), around: miss?.kind === "around", miss };
+  let spilled = spill(f, Math.max(0, n - all.length));
+  // What is told is what is seen: a whole row lies in front of the floor, and a whole column beside it.
+  if (miss?.kind === "rows" && miss.by === 1) spilled = Array.from({ length: f.w }, (_, x) => [x, -1]);
+  if (miss?.kind === "columns" && miss.by === 1) spilled = Array.from({ length: f.h }, (_, y) => [f.w, y]);
+  return { lit, spilled, around: miss?.kind === "around", miss };
 }
