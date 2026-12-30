@@ -46,9 +46,13 @@ export interface RoomSession {
 
 export interface GameProps<Item> {
   content: ContentPack<Item>;
+  /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
+  look: string;
   /** Present only when the game is played with others. */
   room?: RoomSession;
   onFinish(result: GameResult): void;
+  /** Leaves the game. Only for a game that draws its own frame. */
+  onLeave(): void;
 }
 
 export interface GameDefinition<Item = unknown> {
@@ -59,6 +63,11 @@ export interface GameDefinition<Item = unknown> {
   subjects: string[];
   ages: { from: number; to?: number };
   players: { min: number; max: number };
+  /**
+   * The game fills the whole screen: it draws its own `Frame`, shows its own summary, and offers another round.
+   * `onFinish` then only saves the score, and may be called again after another round.
+   */
+  ownScreen?: boolean;
   /** Checks one content item. Content from outside the repository must pass it too. */
   item: z.ZodType<Item>;
   packs: ContentPack<Item>[];

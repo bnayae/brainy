@@ -18,6 +18,7 @@ const headers = Object.fromEntries(
 export default defineConfig({
   base: "./",
   plugins: [react()],
-  build: { target: "es2022" },
+  // Nothing is written into the code as data: the security headers of the site don't let it load.
+  build: { target: "es2022", assetsInlineLimit: 0 },
   preview: { headers },
 });

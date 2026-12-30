@@ -1,8 +1,8 @@
 import type { RoomSession } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import game from "../index";
 import Game from "./Game";
-import game from "./index";
 
 afterEach(cleanup);
 const content = {
@@ -15,7 +15,7 @@ const content = {
 
 test("a full game reports what was right", () => {
   const done = vi.fn();
-  render(<Game content={content} onFinish={done} />);
+  render(<Game content={content} look="city" onLeave={() => {}} onFinish={done} />);
   fireEvent.click(screen.getByRole("button", { name: "כן" }));
   fireEvent.click(screen.getByRole("button", { name: "לא" })); // a second press changes nothing
   expect(screen.getByText("נכון!")).toBeTruthy();
@@ -38,7 +38,7 @@ test("in a room, players see how far the others are", () => {
     },
     onPlayers: () => () => {},
   };
-  render(<Game content={content} room={room} onFinish={() => {}} />);
+  render(<Game content={content} look="city" room={room} onLeave={() => {}} onFinish={() => {}} />);
   act(() => hear("b", 1));
   expect(screen.getByRole("progressbar", { name: "ההתקדמות של נמר 2" }).getAttribute("aria-valuenow")).toBe(
     "1",

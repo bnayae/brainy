@@ -1,0 +1,28 @@
+.sc-run,
+.sc-run canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.sc-now {
+  position: absolute;
+  inset-inline: 14px;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--gap-m);
+  padding: 6px 14px;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.sc-text {
+  width: 100%;
+  padding: 12px;
+  border: var(--edge) solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 var(--text-s) / 1.5 var(--font-text);
+}

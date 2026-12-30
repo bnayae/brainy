@@ -2,6 +2,13 @@ import { defineConfig } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL;
 const executablePath = process.env.CHROMIUM_PATH;
+// The street is drawn in 3D. A computer without a graphics chip, such as the one that runs CI, draws it in software.
+const args = [
+  "--use-gl=angle",
+  "--use-angle=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--ignore-gpu-blocklist",
+];
 
 export default defineConfig({
   testDir: "e2e",
@@ -11,13 +18,21 @@ export default defineConfig({
     baseURL: base ?? "http://127.0.0.1:4173",
     locale: "he-IL",
     trace: "retain-on-failure",
-    launchOptions: executablePath ? { executablePath, args: ["--no-sandbox", "--headless=shell"] } : {},
+    launchOptions: executablePath
+      ? { executablePath, args: ["--no-sandbox", "--headless=shell", ...args] }
+      : { args },
   },
   projects: [
     // The phone every change is checked on: Samsung Galaxy A16 (1080 x 2340 at 3x).
     {
       name: "galaxy-a16",
       use: { viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+    },
+    // Sideways, only for the games that are played in the world.
+    {
+      name: "galaxy-a16-sideways",
+      testMatch: "triangles.spec.ts",
+      use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
   ],
