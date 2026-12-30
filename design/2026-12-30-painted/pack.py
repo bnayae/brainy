@@ -15,6 +15,7 @@ print({f: os.path.getsize(f"{out}/{f}") // 1024 for f in sorted(os.listdir(out))
 
 for n in ("body", "hair", "skin"): Image.open(f"{out}/paint-{n}.png").save(f"{out}/paint-{n}.webp", quality=93, method=6)
 if len(sys.argv) > 3:                                                           # the page may not fetch, so its files travel as text
-    import base64, zlib; web = sys.argv[3]; os.makedirs(web, exist_ok=True); b = lambda f: base64.b64encode(zlib.compress(open(f"{out}/{f}", "rb").read(), 9) if f.endswith(".bin") else open(f"{out}/{f}", "rb").read()).decode()
+    import base64, zlib; web = sys.argv[3]; os.makedirs(web, exist_ok=True); z = lambda x: x if x[:1] == b"\x78" else zlib.compress(x, 9)     # her file comes already compressed
+    b = lambda f: base64.b64encode((z if f.endswith(".bin") else bytes)(open(f"{out}/{f}", "rb").read())).decode()
     for name, files in (("base", ["street.json", "street.bin", "fig.bin", "paint-body.webp", "paint-hair.webp", "paint-skin.webp"]), ("small", [f"{n}-s.webp" for n in SIZE]), ("large", [f"{n}.webp" for n in SIZE])):
         open(f"{web}/{name}.js", "w").write("Object.assign(globalThis.DATA??={}," + json.dumps({f: b(f) for f in files}) + ");\n"); print(name, os.path.getsize(f"{web}/{name}.js") // 1024, "KB")

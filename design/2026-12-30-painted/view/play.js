@@ -127,7 +127,7 @@ const BLOCK = [
   life.onStep = () => {};
   $("wait").remove();
   $("tip").textContent = touch
-    ? "הג'ויסטיק מזיז אותה, אצבע על הרחוב מסתכלת מסביב"
+    ? "ג'ויסטיק להליכה, אצבע על הרחוב להסתכל"
     : "חצים או WASD הולכים, גרירה מסתכלת מסביב";
   $("tip").classList.remove("gone");
   let last = performance.now(),
@@ -153,8 +153,6 @@ const BLOCK = [
     if (speed > 0.05) {
       at.x += Math.sin(turn) * speed * dt;
       at.z += Math.cos(turn) * speed * dt;
-      at.x = cl(at.x, -13, 13);
-      at.z = cl(at.z, -21, 14);
       for (const [bx, bz, r] of BLOCK) {
         const dx = at.x - bx,
           dz = at.z - bz,
@@ -165,6 +163,8 @@ const BLOCK = [
           at.z = bz + (dz / q) * R;
         }
       }
+      at.x = cl(at.x, -13, 13);
+      at.z = cl(at.z, -21, 14);
     }
     place(at.x, at.z, turn);
     life.update(dt, speed, rate, {});
@@ -186,7 +186,7 @@ const BLOCK = [
     if (sum > 1) {
       const fps = n / sum;
       $("fps").textContent = `${Math.round(fps)} תמונות בשנייה`;
-      globalThis.INFO = { fps, ...info };
+      globalThis.INFO = { fps, ...info, at: [at.x, at.z], yaw };
       slow = fps < 40 ? slow + 1 : 0;
       if (slow > 1 && scale > 0.8) {
         scale *= 0.82;
