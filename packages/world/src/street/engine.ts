@@ -326,9 +326,21 @@ export class Street {
     if (!t) return;
     this.#chosen = index;
     const { x } = this.#at(t, index);
-    if (this.#upright) void this.#run(x + 0.6, CLOSE);
-    // Beside the number, also when it grows to say what it is. On the right the big buttons lie.
-    else void this.#run(x + (index === this.#things.length - 1 ? -2 : 1.9), 1.1);
+    void this.#run(...this.#beside(x, index));
+  }
+  /**
+   * Where to stand for a thing, so that its number on the screen doesn't hide who answers. Closer to us everything
+   * is farther apart, so this is counted from where the camera looks.
+   */
+  #beside(x: number, index: number): [x: number, z: number] {
+    const { view, foot } = this.#parts[this.#spot] as Part;
+    const middle = view.x + (this.#free.sides && view.besideButtons);
+    const at = (z: number, eye: number) => middle + ((x - middle) * (eye - z)) / (eye - foot);
+    // Upright there is room below the numbers.
+    if (this.#upright) return [at(CLOSE, 20) + 0.5, CLOSE];
+    // Sideways, beside the number, also when it grows to say what it is. On the right the big buttons lie.
+    const last = index === this.#things.length - 1;
+    return [at(1.1, 12.6) + (last ? -1.8 : 1.75), 1.1];
   }
   /** What the big button works on: what was chosen, or else what stands closest. */
   get chosen(): number {
