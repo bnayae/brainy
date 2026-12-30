@@ -48,6 +48,19 @@ test("another place is one press away on paper too, and the round waits until on
   cleanup();
   play("stage");
   expect(screen.getByText(/^נכון!/)).toBeTruthy();
+  // Who leaves after the last one comes back to a new round.
+  press("למשימה הבאה");
+  for (const [i, t] of newRound(content.items, "practice", new Set()).items.entries()) {
+    if (!i) continue;
+    card(answerOf(t));
+    await screen.findByText(/^נכון!/);
+    press(i === 4 ? "לסיכום" : "למשימה הבאה");
+  }
+  for (const b of screen.getAllByRole("button", { name: "אל הבמה" }).slice(-1)) fireEvent.click(b);
+  expect(go).toHaveBeenCalledTimes(2);
+  cleanup();
+  play("stage");
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
 });
 
 test("practice: a hint, a miss, a second miss and solving together, and no score", async () => {

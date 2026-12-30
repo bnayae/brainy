@@ -256,6 +256,10 @@ test.describe("in the street", () => {
       }
       await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
       await shot(page, `${look}-6-end`);
+      // From here one is brought through the gate, wherever in the street the round ended.
+      await page.getByRole("button", { name: "אל חידון זריז" }).click();
+      await expect(page.getByRole("region", { name: "סיכום" })).toBeHidden();
+      await expect(page.getByRole("heading", { name: "במה משחקים?" })).toBeVisible(slow);
       expect(errors).toEqual([]);
     });
 

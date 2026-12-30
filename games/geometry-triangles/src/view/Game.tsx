@@ -48,9 +48,13 @@ export default function Game({
   // One gate for now. When there are more places, the world decides where each gate stands.
   const way = to?.[0];
   const [away, setAway] = useState(!!way && way.id === from);
+  // On the way to the gate from the summary, which then is out of the way, and through it.
+  const [going, setGoing] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [sound] = useState(() => new Sound());
   const [session] = useState(() => {
+    // Who left at the end of a round comes back to a new one.
+    if (kept?.state.screen === "over") kept.begin("practice");
     kept ??= new Session({
       items: content.items,
       how: savedHow(),
@@ -137,10 +141,17 @@ export default function Game({
             </Play>
           )}
           {state.screen === "learn" && <Learn calm={calm} onDone={(to) => session.begin(to)} />}
-          {state.screen === "over" && (
+          {state.screen === "over" && !going && (
             <Summary summary={summaryOf(round)} onNext={(stage) => session.begin(stage)}>
               {way && (
-                <Button look="quiet" onClick={() => (street ? void street.goThrough() : way.go())}>
+                <Button
+                  look="quiet"
+                  onClick={() => {
+                    setGoing(true);
+                    if (street) void street.goThrough();
+                    else way.go();
+                  }}
+                >
                   אל {way.title}
                 </Button>
               )}
