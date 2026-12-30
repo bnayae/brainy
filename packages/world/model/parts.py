@@ -113,7 +113,8 @@ def warehouse(b, w=12, d=13, floors=3, seed=1, brickc=("#8a4a34", "#6a3528", "#a
         a = math.atan2(R, w / 2); L = math.hypot(R, w / 2) + .5; b.box(M, (s * (w / 4 + .1), d / 2, H + R / 2 + .02), (L, d + .5, .18), (0, s * a, 0))
         for k in range(int(d / .8)): b.box(M, (s * (w / 4 + .1), .4 + k * .8, H + R / 2 + .13), (L, .06, .09), (0, s * a, 0))
     pane(b, 0, -.02, H + .6, 1.8, 1.9, 1, r=r); b.box(M, (0, -.9, H + R - .7), (.24, 2.2, .28)); b.cyl(M, (0, -1.8, H + R - .8), (0, -1.8, H - 2.5), .03, n=5)      # what hangs on it is a part of its own
-    b.box(concrete("#b9b0a2"), (0, -.04, 1.75), (3.5, .34, 3.5)); b.box(plain(gate, .55, coat=.15), (0, -.20, 1.62), (2.9, .12, 3.2)); [b.box(plain(gate, .7), (x, -.27, 1.62), (.05, .04, 3.2)) for x in (-1.0, -.5, 0, .5, 1.0)]; [b.box(metal("#1b1d20", .45, .15), (0, -.28, z), (2.9, .05, .12)) for z in (.5, 2.75)]; b.box(metal("#1b1d20", .45, .15), (0, -.24, 3.36), (4.6, .14, .16)); b.box(BRASS(), (1.1, -.32, 1.5), (.07, .08, .4))
+    wide = round(w / 3) % 2 == 0 and w > 11; fw, fh = (5.4, 3.8) if wide else (3.5, 3.5)      # with an even row of windows the gate stands between two of them, so its stone frame takes their place
+    b.box(concrete("#b9b0a2"), (0, -.04, fh / 2), (fw, .34, fh)); b.box(plain(gate, .55, coat=.15), (0, -.20, 1.62), (2.9, .12, 3.2)); [b.box(plain(gate, .7), (x, -.27, 1.62), (.05, .04, 3.2)) for x in (-1.0, -.5, 0, .5, 1.0)]; [b.box(metal("#1b1d20", .45, .15), (0, -.28, z), (2.9, .05, .12)) for z in (.5, 2.75)]; b.box(metal("#1b1d20", .45, .15), (0, -.24, 3.36), (4.9 if wide else 3.4, .14, .16)); b.box(BRASS(), (1.1, -.32, 1.5), (.07, .08, .4))
 def glass_tower(b, w=17, d=14, H=58, seed=3): merge(b, tower("x", 0, 0, 0, w, d, H, seed))
 def stepped_tower(b, s=15, seed=1, n=4, fh=3.5, col="#d8cdb9"):
     """A tall house of stone fins, each part narrower than the one below."""
@@ -663,6 +664,8 @@ PAGES = ("שלום", "Hello", "Hola", "Ciao", "Bonjour", "Ahoj", "Merhaba")
 def book_house(b):
     """The library under an open book."""
     book_hall(b, 24, 13, 9); W_ = plain("#f4ead2", .8)
+    top = lambda x: (lambda u: 5.36 + 3.1 * math.sin(u * 2.5) * (1 - .25 * u) - .5)(abs(x) / 12); pane = lambda x0, x1, z0=0: b.face(glass(), [(x0, -5.37, z0), (x1, -5.37, z0), (x1, -5.37, top(x1)), (x0, -5.37, top(x0))], win=(1, .55, .22, .6), group="flat")
+    [pane(s * x - .33, s * x + .33, max(0, min(top(s * x - .33), top(s * x + .33)) - 1.6)) for s in (-1, 1) for x in [.54 + i * .66 for i in range(17)]]; pane(-.54, 0, 2.9); pane(0, .54, 2.9)      # the glass follows the roof, over the door too
     for s in (-1, 1):                                                           # the edges of its pages, all of them together
         f = lambda u, s=s: (s * u * 12, 5.58 + 3.1 * math.sin(u * 2.5) * (1 - .25 * u) - .2)
         for y, t in ((-6.5, -1), (6.5, 1)): b_ = [(f(i / 24), f((i + 1) / 24)) for i in range(24)]; [b.face(W_, ((lambda Q_: Q_ if (t < 0) == (s > 0) else Q_[::-1])([(p[0], y, p[1] - .80), (q[0], y, q[1] - .80), (q[0], y, q[1] - .02), (p[0], y, p[1] - .02)])), group="flat") for p, q in b_]
@@ -794,24 +797,33 @@ def ice_station(b, w=9.0):
         for y in (.6, d - .6): b.cyl(M, (x, y, 0), (x, y, P + .1), .17, n=12); b.cyl(plain("#c9ced4", .3), (x, y, .3), (x, y, 1.2), .23, n=12); b.box(M, (x, y, .08), (1.1, 1.1, .16))
     for k in range(7): b.box(M, (0, -1.15 - (6 - k) * .30, .28 + k * .32), (1.5, .30, .07))
     [b.cyl(M, (s * .8, -3.1, .1), (s * .8, -1.0, P + .1), .06, n=8) for s in (-1, 1)]; surf(b, W_, lambda u, v: (2.6 + math.cos(u * math.tau) * 1.25 * math.cos(v * 1.57), d / 2 + math.sin(u * math.tau) * 1.25 * math.cos(v * 1.57), P + 3.45 + 1.35 * math.sin(v * 1.57)), 22, 7); b.cyl(M, (-2.6, d / 2, P + 3.4), (-2.6, d / 2, P + 7.0), .07, n=8); [b.cyl(M, (-2.6 - q, d / 2, z + P), (-2.6 + q, d / 2, z + P), .035, n=6) for q, z in ((.9, 5.2), (.7, 5.9), (.45, 6.5))]
-def back_hill(b, kind, w=12.5):
-    """What rises behind the houses, a piece for every climate: forest, dunes, hills, snowy woods, ice."""
-    r = random.Random(len(kind) * 7 + 1); ph = [r.random() * 6 for _ in range(5)]; H = dict(jungle=9.5, dune=6.5, hill=7.5, taiga=10.5, ice=13.5)[kind]; M_ = dict(jungle=plain("#2f6b34", .9), dune=plain("#e3bd7c", .95), hill=plain("#7fae52", .9), taiga=plain("#e6edf2", .85), ice=plain("#bfe2ee", .3, coat=.5))[kind]; n = dict(jungle=.5, dune=.10, hill=.12, taiga=.22, ice=.38)[kind]
+def back_hill(b, kind, w=13.4):
+    """What rises behind the houses, a piece for every climate: forest, dunes, hills, snowy woods, ice. It is only seen from the front, so it is painted as one cut-out."""
+    r = random.Random(len(kind) * 7 + 1); ph = [r.random() * 6 for _ in range(5)]; H = dict(jungle=6.0, dune=5.6, hill=5.4, taiga=6.4, ice=13.0)[kind]; M_ = dict(jungle=plain("#24502a", .9), dune=plain("#e3bd7c", .95), hill=plain("#7fae52", .9), taiga=plain("#e6edf2", .85), ice=plain("#bfe2ee", .3, coat=.5))[kind]
     top = lambda x: H * (.80 + .20 * math.sin(x * .42 + ph[0]))
+    def ground(u, v): x = (u - .5) * w; return x, 5.5 * v ** 1.4, top(x) * math.sin(v * 1.57) + .10 * math.sin(x * 2.1 + v * 7 + ph[2])
+    def spots(n, lo, hi):      # from the back to the front, so what is nearer hides what is behind it
+        for i in range(n): v = hi + (lo - hi) * i / max(1, n - 1); yield ground(.07 + .86 * ((i * .618 + .31) % 1), v)
     if kind == "ice":
         x = -w / 2
-        while x < w / 2 - .4:
-            q = 1.0 + r.random() * 1.3; h = H * (.55 + r.random() * .45); y = r.random() * 1.6; c = x + q / 2; P = [(c - q * .62, y - .2), (c + q * .1, y - .8 - r.random() * .5), (c + q * .62, y), (c + q * .5, y + 3), (c - q * .5, y + 3)]; T_ = [(c + (u - c) * .55 + (r.random() - .5) * .5, y + 1 + (v - y - 1) * .5) for u, v in P]; z = [h * (.82 + r.random() * .18) for _ in P]
-            [b.face(M_ if i % 2 else plain("#e4f3f8", .3, coat=.5), [(*P[i], 0), (*P[(i + 1) % 5], 0), (*T_[(i + 1) % 5], z[(i + 1) % 5]), (*T_[i], z[i])], group="flat") for i in range(5)]; b.face(plain("#f4f9fc", .5), [(*T_[i], z[i]) for i in range(5)], group="flat"); x += q
+        for row, (dy, k) in enumerate(((2.4, 1.0), (0, .62))):
+            x = -w / 2 + row * .5
+            while x < w / 2 - .6:
+                q = 1.0 + r.random() * 1.5; h = H * k * (.55 + r.random() * .45); y = dy + r.random() * 1.2; c = x + q / 2; P = [(c - q * .62, y - .2), (c + q * .1, y - .8 - r.random() * .5), (c + q * .62, y), (c + q * .5, y + 1.6), (c - q * .5, y + 1.6)]; T_ = [(c + (u - c) * .42 + (r.random() - .5) * .4, y + 1 + (v - y - 1) * .5) for u, v in P]; z = [h * (.78 + r.random() * .22) for _ in P]
+                [b.face(M_ if i % 2 else plain("#e4f3f8", .3, coat=.5), [(*P[i], 0), (*P[(i + 1) % 5], 0), (*T_[(i + 1) % 5], z[(i + 1) % 5]), (*T_[i], z[i])], group="flat") for i in range(5)]; b.face(plain("#f4f9fc", .5), [(*T_[i], z[i]) for i in range(5)], group="flat"); x += q
         return
-    f = lambda u, v: (lambda x: (x + n * math.sin(v * 9 + x * 3 + ph[1]) * (w / 2 - abs(x)) / w, 5.5 * v ** 1.4 + n * 1.6 * math.sin(x * 2.1 + v * 7 + ph[2]) * math.sin(math.pi * min(1, v * 1.2)), top(x) * math.sin(v * 1.57) + n * math.sin(x * 3.3 + v * 11 + ph[3]) * (1 - v) * v * 3))((u - .5) * w); surf(b, M_, f, 22, 12)
+    narrow = .80 if kind == "jungle" else 1.0; surf(b, M_, lambda u, v: ground(.5 + (u - .5) * narrow, v), 22, 12)
     if kind == "jungle":
-        for i in range(34): u, v = r.random(), .08 + r.random() * .9; x, y, z = f(u, v); bead(b, plain(r.choice(("#2f7a38", "#3f8f3f", "#1f5f34", "#6aa53f")), .85), (max(-w / 2 + .8, min(w / 2 - .8, x)), y - .3, z), .8 + r.random() * .9, 9, 6)
-    if kind in ("hill", "taiga"):
-        for i in range(12 if kind == "taiga" else 7):
-            u, v = .06 + r.random() * .88, .15 + r.random() * .8; x, y, z = f(u, v); h = 2.6 + r.random() * 1.8
-            if kind == "taiga": [b.cyl(plain("#2a5548", .85), (x, y - .2, z + h * (.12 + .26 * k)), (x, y - .2, z + h * (.52 + .26 * k)), h * (.30 - .08 * k), .02, n=9) for k in range(3)]; b.cyl(plain("#f4f7fb", .7), (x, y - .2, z + h * .86), (x, y - .2, z + h * 1.06), h * .09, .02, n=9)
-            else: b.cyl(plain("#5a3a24", .8), (x, y - .2, z - .3), (x, y - .2, z + 1.0), .12, n=7); bead(b, plain(r.choice(("#4f8a3a", "#6aa53f")), .85), (x, y - .2, z + 1.6), .95, 10, 7)
+        for i, (x, y, z) in enumerate(spots(5, .75, .95)): b.push(x, y - .2, z - 1.2, r.random() * 6); palm(b, 5.6 + r.random() * 1.6, i + 3); b.pop()
+        for i, (x, y, z) in enumerate(spots(19, .05, .95)): b.push(x, y - .5, z - .9, r.random() * 6); banana(b, 3.6 + r.random() * 1.8, i + 2); b.pop()
+        for i, (x, y, z) in enumerate(spots(9, .0, .35)): b.push(x, y - 1.0, z - .1, r.random() * 6); fern(b, 1.7 + r.random() * .7, i + 1); b.pop()
+    if kind == "dune":
+        for i, (x, y, z) in enumerate(spots(3, .35, .8)): b.push(x, y - .2, z - .3, r.random() * 6); palm(b, 4.6 + r.random() * 1.6, i + 5); b.pop()
+        surf(b, M_, lambda u, v: ((u - .5) * w, -1.6 + 2.0 * v, 2.6 * (.55 + .45 * math.sin(u * 4.4 + 2.2)) * math.sin(v * 1.57)), 22, 6)
+    if kind == "hill":
+        for i, (x, y, z) in enumerate(spots(7, .2, .95)): b.push(x, y - .2, z - .3, r.random() * 6); tree(b, 3.6 + r.random() * 1.8, i + 3, 5200, 2.3, ("#3f7a2a", "#9cc24a") if i % 2 else ("#2f6a2a", "#7fae3e")); b.pop()
+    if kind == "taiga":
+        for i, (x, y, z) in enumerate(spots(15, .05, .95)): b.push(x, y - .3, z - .3, r.random() * 6); fir(b, 3.8 + r.random() * 2.8, i + 2); b.pop()
 def balloon(b):
     """A balloon that is tied by a rope. Hot air is lighter, so it goes up."""
     C = ("#d9482b", "#f4eedd", "#1a8f96", "#f4eedd", "#e29a1f", "#f4eedd"); f = lambda u, v: (lambda R: (math.cos(u * math.tau) * R, math.sin(u * math.tau) * R, 6.2 + 7.6 * v))(3.7 * max(0, math.sin(math.pi * (.04 + .96 * v ** 1.5))) ** .72 + .02)

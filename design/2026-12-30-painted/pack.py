@@ -11,14 +11,15 @@ for n, (a, b) in A["pictures"].items():
     if n == "tower" and A["mood"].get("day"): q = np.asarray(im.convert("RGB")).astype(float); m = np.clip((q[..., 0] - q[..., 2] - 30) / 40, 0, 1)[..., None]; im = Image.fromarray((q * (1 - m) + (q.mean(2, keepdims=True) * [.80, .98, 1.16]) * m).clip(0, 255).astype("uint8"))      # by day no window is lit
     for w, e in ((a, ""), (b, "-s")): i = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w != im.width else im; i.save(f"{out}/{n}{e}.webp", quality=86 if not e else 82, method=6)
 d["pictures"] = list(A["pictures"]); d["boxes"] = dict(tree1=[.0673, .0605, .3114, .7784, .5998], tree2=[.3320, .0605, .6724, .9216, .7026], bush=[.0673, .42, .3114, .7784, 1.21], cafe=[.6952, .0605, .9051, .5987, .6888]) | A.get("boxes", {})
-d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "flies", "leaves", "bow") if k in A})
+d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "flies", "leaves", "bow", "flats") if k in A})
 d["lamps"] = [[round(float(v), 3) for v in (x + 1.45 * np.sin(t), 5.45, z + 1.45 * np.cos(t))] for p in d["parts"] if p["name"] == "lamp" for x, y, z, t, *_ in p["spots"]] if "water" in A else [[x, 5.45, z + 1.4] for p in d["parts"] if p["name"] == "lamp" for x, y, z, *_ in p["spots"]]; d["lights"] = A["lights"]; d["lamps"] = [] if A["mood"].get("day") else d["lamps"]      # by day no lamp is lit
 # where a player may stand: up to the house fronts, and round everything that stands in the area. The rules that use it are in view/walk.js
 raw = open(src + "/area.bin", "rb").read(); R = A["room"]
 d["doors"] = [[round(float(v), 3) for v in (x + a * np.cos(t) + b * np.sin(t), z - a * np.sin(t) + b * np.cos(t), t)] for p in d["parts"] if p["name"] in DOOR for a, b in (DOOR[p["name"]] if isinstance(DOOR[p["name"]], list) else [DOOR[p["name"]] if isinstance(DOOR[p["name"]], tuple) else (DOOR[p["name"]], 0)]) for x, y, z, t, *_ in p["spots"]]
 if d["area"] == "plaza": d["doors"].append([-.6, -22.3, 0])
 d["doors"] = [q for q in d["doors"] if R[0] - .2 <= q[0] <= R[1] + .2 and R[2] - .2 <= q[1] <= R[3] + .2]           # the door of a house that only shows its corner is not in the area
-walk = d["walk"] = dict(room=R, posts=A["posts"] + [[x, z, .28 if k.startswith("tree") else .5] for k, x, z, *_ in d["cards"]], boxes=list(A["blocks"]), solids=A.get("solids", []) + [q + [0, 5.4] for q in A["blocks"] if q[3] < 1], **A.get("ways", {}))
+walk = d["walk"] = dict(room=R, posts=A["posts"] + [[x, z, .28 if k.startswith("tree") else round(h * .2, 2) if k == "fir" else .5] for k, x, z, h, *_ in d["cards"]], boxes=list(A["blocks"]), solids=A.get("solids", []) + [q + [0, 5.4] for q in A["blocks"] if q[3] < 1], **A.get("ways", {}))
+walk["solids"] += [[x, z, 0, h * .16, h * .16, 0, h * .6] for k, x, z, h, *_ in d["cards"] if k == "fir"]      # its branches reach the ground: the camera comes closer, so it never hides her
 for k, x, z, h, *_ in d["cards"]:
     if k == "cafe": walk["solids"].append([x, z, 0, .4, .4, 0, h])                # behind a sunshade nobody would see her
 def solid(a, spots, y0, y1):                                                 # what the camera may not stand in: the outline of a group of points, at every spot of the part

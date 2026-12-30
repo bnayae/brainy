@@ -4,8 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); CITY = os.environ.get("CITY",
 import random, bpy, kit as K, world as W, parts as P, square as S
 from kit import *
 Q, PI, TAU = math.pi / 2, math.pi, math.tau
-from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA                   # what stands where: the page takes the same numbers
-AREA = sys.argv[1]; THINGS = [(n, *q) for n, _, L in AREAS[AREA]["parts"] for q in L if not n.startswith("deck") and n != "quay"]
+from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA, BEHIND                   # what stands where: the page takes the same numbers
+AREA = sys.argv[1]; THINGS = [(n, *q) for n, _, L in AREAS[AREA]["parts"] for q in L if not n.startswith("deck") and n != "quay"] + ([(f"back-{k}", *q) for k, *q in BEHIND] if AREA == "countries" else [])
 # the floor: warm stone, and here and there a stone that is cut into equal parts with one part in colour. The page does the same sum (view/world.js), so the same stones are cut
 CELL, SHARE, SEED, INLAY = CUT["cell"], CUT["share"], CUT["seed"], CUT["colours"]
 fr = lambda v: v - math.floor(v)

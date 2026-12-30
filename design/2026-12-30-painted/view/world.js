@@ -76,7 +76,8 @@ export function build({ list, bin, tex, phone = false }) {
       side: T.DoubleSide,
       fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
-  const mats = {};
+  const mats = {},
+    behind = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
   const groups = {};
   for (const p of list.parts) {
@@ -130,6 +131,20 @@ export function build({ list, bin, tex, phone = false }) {
     mats[sheet] = painted(tex[sheet], false, !!W);
     scene.add(new T.Mesh(g, mats[sheet]));
   }
+  // what rises far behind the houses: painted, cut out, and standing still
+  for (const [sheet, u0, v0, u1, v1, x, z, turn, w, h] of list.flats ?? []) {
+    const g = new T.PlaneGeometry(w, h)
+        .translate(0, h / 2, 0)
+        .rotateY(turn)
+        .translate(x, 0, z),
+      uv = g.attributes.uv;
+    for (let i = 0; i < 4; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
+    g.setAttribute("shade", new T.Float32BufferAttribute([1, 1, 1, 1], 1));
+    behind[sheet] ??= [];
+    behind[sheet].push(g);
+  }
+  for (const [sheet, G] of Object.entries(behind))
+    scene.add(new T.Mesh(mergeGeometries(G), painted(tex[sheet], true)));
   // cards: trees and tables, cut out of one painting, always facing the player
   {
     const at = [],
