@@ -23,6 +23,8 @@ const HIGH = [-6.3, -4.2, -2.1, 0, 2.1, 4.2, 6.3].map((x) => new Vector3(x, 7.95
 const LOW = [-5.6, -2.8, 2.8, 5.6].map((x) => new Vector3(x, 7.95, -15.2));
 const SIDES = [-7.6, 7.6].flatMap((x) => [5, 6.6].map((y) => new Vector3(x, y, 0.65)));
 const ALL = [...HIGH, ...LOW, ...SIDES];
+/** The side of the ground that is closest to us. */
+const GROUND_ENDS = 13;
 /** From where the picture of the city around was taken, and what part of the way around it shows (stage.py too). */
 const CENTER = new Vector3(0, 7, 12);
 const LON = [-115, 115] as const;
@@ -131,11 +133,12 @@ export class StageSet {
     const blob = unpack(file);
     this.#crowd.dress(people);
     this.#kit = blob.kit as unknown as number;
-    this.group.add(
-      this.#solid(blob, "ground", ground, groundGlow),
-      this.#solid(blob, "near", near, nearGlow),
-      this.#city(around),
-    );
+    const floor = this.#solid(blob, "ground", ground, groundGlow);
+    // Behind us the square goes on: the same ground again, as in a mirror, so that no picture ends before it does.
+    const behind = floor.clone();
+    behind.scale.z *= -1;
+    behind.position.z = 2 * GROUND_ENDS - behind.position.z;
+    this.group.add(floor, behind, this.#solid(blob, "near", near, nearGlow), this.#city(around));
   }
   #solid(blob: Blob3D, name: "near" | "ground", map: Texture | null, glow: Texture | null) {
     const g = new BufferGeometry();

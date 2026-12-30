@@ -25,7 +25,8 @@ const turnName = (n: number) => `${n > 0 ? "עוד" : "פחות"} ${Math.abs(n) 
 
 /** What lies over the stage: the question above, the stick and the action below, and in a low window at the sides. */
 function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
-  if (w <= 560) return [196, 150];
+  // Upright there is room under the circles for the dial, and under it are the stick and the action.
+  if (w <= 560) return [196, 300];
   if (h <= 480) return [70, 8, 112];
   return [150, 70];
 }

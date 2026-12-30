@@ -82,9 +82,9 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     const side = Math.min(Math.max(2.5, half - 0.3), 3.7);
     return {
       pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
-      dial: [0, -7.4],
+      dial: [0, -6],
       start: [0, -5.4],
-      view: { x0: -Math.max(half + 0.9, 3.4), x1: Math.max(half + 0.9, 3.4), y0: -6.6, y1: h + 0.5 },
+      view: { x0: -Math.max(half + 0.9, 3.4), x1: Math.max(half + 0.9, 3.4), y0: -5.3, y1: h + 0.5 },
     };
   }
   return {

@@ -330,16 +330,26 @@ export class Yard {
         NEAR - at[1] - (dy as number),
       );
     }
-    // The dial stands where nothing of the floor is behind it, and is as big as on every other screen.
+    // The dial stands under her circle, or beside the floor in a wide picture, and is as big on every screen.
     const { watch } = this.#charge;
+    const size = Math.min(DIAL, this.#size.h * 0.36);
+    const { top, bottom, left: l, right: r } = this.#free;
+    const { w: wide, h: tall } = this.#size;
+    const under = this.#upright ? this.circle("aim") : null;
     const [x, z] = this.#point(this.#plan.dial);
-    const to = v.set(x, this.#plan.dial[1] > NEAR ? STAGE.top + 0.6 : 0.6, z).sub(watch.at);
-    const c = this.#camera;
-    const right = w.set(1, 0, 0).applyQuaternion(c.quaternion);
-    const across = to.dot(right);
-    const up = to.dot(w.set(0, 1, 0).applyQuaternion(c.quaternion));
-    watch.beside = [across / watch.tall, up / watch.tall];
-    watch.size = Math.min(DIAL, this.#size.h * 0.36) / zoom / watch.tall;
+    const [px, py] = under ? [under[0], under[1] + under[3] / 2 + size / 2 + 6] : this.#project(x, z);
+    const to = [
+      clamp(px, l + size / 2, wide - r - size / 2),
+      under ? py : clamp(py, top + size / 2, tall - bottom - size / 2),
+    ] as const;
+    const at = v.copy(watch.at).applyMatrix4(this.#camera.matrixWorldInverse);
+    const scale = tall / 2 / Math.tan(MathUtils.degToRad(this.#camera.fov / 2)) / Math.max(1, -at.z);
+    const from = w.copy(watch.at).project(this.#camera);
+    watch.beside = [
+      (to[0] - ((from.x + 1) / 2) * wide) / scale / watch.tall,
+      (((1 - from.y) / 2) * tall - to[1]) / scale / watch.tall,
+    ];
+    watch.size = size / scale / watch.tall;
   }
 
   // ---- What happens

@@ -1,6 +1,6 @@
 import { type Color, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, type Texture } from "three";
 
-const ROWS = 4;
+const ROWS = 6;
 const EACH = 22;
 /** How many people there are in the picture: each from behind, standing below and with a hand up above (model/crowd.ts). */
 const KINDS = 5;
