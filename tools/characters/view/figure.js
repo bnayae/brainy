@@ -356,7 +356,7 @@ export async function loadFigure(base = "", ext = "png") {
           uniforms: {
             ...UN,
             nf: { value: 1 },
-            ow: { value: m === "hull" ? lk.hullw || 0.0016 : m === "skin" ? 0.0012 : 0.0022 },
+            ow: { value: m === "hull" ? lk.hullw || 0.0016 : m === "skin" ? 0.0012 : lk.linew || 0.0022 },
             oc: {
               value:
                 m === "hull"
