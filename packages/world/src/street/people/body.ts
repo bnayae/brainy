@@ -1,0 +1,130 @@
+import {
+  type Bone,
+  Group,
+  LoadingManager,
+  type MeshBasicMaterial,
+  Quaternion,
+  SkinnedMesh,
+  SRGBColorSpace,
+  Texture,
+  Vector3,
+} from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
+import { dress, type Paint, type Tones } from "./paint";
+
+/** The shapes that a face can take, each from 0 to 1. */
+export type Shape = "blinkL" | "blinkR" | "focus" | "wide" | "smile";
+
+/**
+ * The body of a character: any glTF file with the shared skeleton and the same names of parts.
+ * It knows its joints, its face and how it is painted, and not how it moves.
+ */
+export class Body {
+  readonly group = new Group();
+  readonly bones: Record<string, Bone> = {};
+  /** Where each joint is while the body rests, in metres from the ground between the feet. */
+  readonly rest: Record<string, Vector3> = {};
+  #meshes: SkinnedMesh[] = [];
+  #tones: Tones;
+
+  constructor(scene: Group, paint: Paint) {
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      if (!(o as Bone).isBone) return;
+      this.bones[o.name] = o as Bone;
+      this.rest[o.name] = o.getWorldPosition(new Vector3());
+    });
+    const found: SkinnedMesh[] = [];
+    scene.traverse((o) => {
+      if (o instanceof SkinnedMesh) found.push(o);
+    });
+    const { meshes, tones } = dress(found, paint);
+    this.#tones = tones;
+    this.#meshes = meshes;
+    this.group.add(scene);
+  }
+
+  joint(name: string): Bone {
+    const b = this.bones[name];
+    if (!b) throw new Error(`The character has no joint "${name}"`);
+    return b;
+  }
+  at(name: string): Vector3 {
+    this.joint(name);
+    return this.rest[name] as Vector3;
+  }
+
+  shape(name: Shape, much: number) {
+    if (name === "blinkL") this.#tones.lids.value.x = much;
+    if (name === "blinkR") this.#tones.lids.value.y = much;
+    for (const m of this.#meshes) {
+      const i = m.morphTargetDictionary?.[name];
+      if (i !== undefined && m.morphTargetInfluences) m.morphTargetInfluences[i] = much;
+    }
+  }
+  /** Where the eyes look, in shares of an eye. */
+  look(x: number, y: number) {
+    this.#tones.gaze.value.set(x, y);
+  }
+  /** The light of the energy on the body: where it comes from, and how strong it is. */
+  glow(at: Vector3, much: number) {
+    this.#tones.lamp.value.copy(at);
+    this.#tones.lampPower.value = much;
+  }
+
+  /** The elbows and knees have small joints between, which take a part of the bend so that the cloth stays full. */
+  soften() {
+    for (const side of ["Left", "Right"]) {
+      const share = (small: string, of: string, k: number) => {
+        const b = this.bones[side + small];
+        if (b) b.quaternion.slerpQuaternions(still, this.joint(side + of).quaternion, k);
+      };
+      share("Elbow1", "ForeArm", 1 / 3);
+      share("Elbow2", "ForeArm", 2 / 3);
+      share("Knee", "Leg", 1 / 2);
+    }
+  }
+  dispose() {
+    for (const m of this.#meshes) {
+      m.geometry.dispose();
+      m.skeleton.dispose();
+      const { map } = (m.material as { uniforms?: { map?: { value: Texture | null } } }).uniforms ?? {};
+      map?.value?.dispose();
+      (m.material as MeshBasicMaterial).dispose();
+    }
+  }
+}
+const still = new Quaternion();
+
+/**
+ * Reads a glTF file. The pictures inside it are opened straight from its bytes: the usual way asks the page for an
+ * address of each one, and the site lets a page talk only to itself.
+ */
+export async function readBody(file: ArrayBuffer, paint: Paint): Promise<Body> {
+  const loader = new GLTFLoader(new LoadingManager());
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.register((parser: GLTFParser) => ({
+    // The same name as the reader of webp pictures that comes with the loader, to stand in its place.
+    name: "EXT_texture_webp",
+    async loadTexture(index: number) {
+      const { json } = parser;
+      const t = json.textures[index];
+      const image = json.images[t.extensions?.EXT_texture_webp?.source ?? t.source];
+      const bytes = (await parser.getDependency("bufferView", image.bufferView)) as ArrayBuffer;
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: image.mimeType }), {
+        premultiplyAlpha: "none",
+        colorSpaceConversion: "none",
+      });
+      const texture = new Texture(bitmap);
+      texture.flipY = false;
+      texture.colorSpace = SRGBColorSpace;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      texture.onUpdate = () => bitmap.close();
+      return texture;
+    },
+  }));
+  const { scene } = await loader.parseAsync(file, "");
+  return new Body(scene, paint);
+}

@@ -3,7 +3,7 @@ import type { Point as Pixel, Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { largest, type Session, type TaskView, type Triangle } from "../logic";
 import { CornerOn, Drawing, path, slice } from "./drawing";
-import { Ball, Bulb, Hand } from "./icons";
+import { Bulb, Energy, Hand } from "./icons";
 import { useKeys } from "./keys";
 import { Stick } from "./Stick";
 
@@ -73,7 +73,7 @@ export function Play({
                 <Stick onMove={(x, y) => session.steer(x, y)} />
                 <div className="gt-acts">
                   <Button aria-disabled={!open} onClick={() => session.act("throw")}>
-                    <Ball /> לזרוק כדור
+                    <Energy /> לזרוק אנרגיה
                   </Button>
                   <Button look="quiet" aria-disabled={!open} onClick={() => session.act("touch")}>
                     <Hand /> לרוץ ולגעת

@@ -1,0 +1,265 @@
+import {
+  BufferAttribute,
+  type BufferGeometry,
+  Color,
+  DoubleSide,
+  EqualStencilFunc,
+  IncrementStencilOp,
+  type MeshBasicMaterial,
+  ShaderMaterial,
+  SkinnedMesh,
+  type Texture,
+  Vector2,
+  Vector3,
+} from "three";
+import { SUN } from "../sun";
+
+/** How the characters are painted in a look. The colours of the drawing stay, and the light of the street goes over them. */
+export interface Paint {
+  /** Drawn with ink on paper: only shades, and no colour of the light. */
+  inked: boolean;
+  /** What the sun does to a colour, and what is left of it in the shade. */
+  sun: string;
+  shade: string;
+  /** The bright edge on the side of the sun. */
+  edge: string;
+  /** How dark the shadow on the ground is, from 0 to 1. */
+  shadow: number;
+  /** The colour of the light that falls from the energy. */
+  energy: string;
+}
+/** What changes while the character lives. */
+export interface Tones {
+  lamp: { value: Vector3 };
+  lampPower: { value: number };
+  gaze: { value: Vector2 };
+  lids: { value: Vector2 };
+}
+
+/** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
+const LINE = { painted: 0.0045, inked: 0.011 };
+
+const skinned = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <morphtarget_pars_vertex>`;
+const place = /* glsl */ `
+vec3 objectNormal = normal;
+vec3 transformed = position;
+#include <morphtarget_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <skinning_vertex>
+vec4 world = modelMatrix * vec4(transformed, 1.0);`;
+
+const vertex = /* glsl */ `${skinned}
+${"attribute vec4 paint;"}
+varying vec4 vPaint;
+varying vec2 vMap;
+varying vec3 vNormal, vWorld;
+void main() {
+  ${place}
+  vPaint = paint;
+  vMap = uv;
+  vNormal = mat3(modelMatrix) * objectNormal;
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const fragment = /* glsl */ `
+#include <common>
+uniform sampler2D map;
+uniform float useMap, inked, flat_, lampPower, lid, isEye;
+uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
+uniform vec2 gaze;
+varying vec4 vPaint;
+varying vec2 vMap;
+varying vec3 vNormal, vWorld;
+void main() {
+  vec4 c = vec4(vPaint.rgb, vPaint.a);
+  if (isEye > 0.5) {
+    c = vec4(texture2D(map, clamp(vMap - gaze, 0.0, 1.0)).rgb, 1.0);
+    c.rgb = mix(c.rgb, lidColor, step(1.0 - lid, vPaint.r));
+  } else if (useMap > 0.5) c.rgb *= texture2D(map, vMap).rgb;
+  vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  if (!gl_FrontFacing && flat_ < 0.5) c.rgb *= 0.45;
+  if (inked > 0.5) {
+    // Paper where it is light, and a wash of ink where it is dark.
+    float g = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+    float lit = flat_ > 0.5 ? 1.0 : smoothstep(-0.16, -0.06, dot(n, sun));
+    float wash = smoothstep(0.006, 0.05, g) * 0.42 + smoothstep(0.05, 0.42, g) * 0.58;
+    // The eyes and the lines of the face are ink, and stay dark from far away.
+    if (flat_ > 0.5) wash = smoothstep(0.1, 0.5, g);
+    c.rgb = vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
+  } else {
+    float d = dot(n, sun);
+    float w = fwidth(d) + 0.03;
+    c.rgb *= flat_ > 0.5 ? mix(shade, sunColor, 0.75) : mix(shade, sunColor, smoothstep(-0.1 - w, -0.1 + w, d));
+    if (flat_ < 0.5) {
+      vec3 to = lamp - vWorld;
+      float far = dot(to, to);
+      c.rgb += (c.rgb + 0.05) * energy * lampPower * (0.35 + 0.65 * max(0.0, dot(n, to * inversesqrt(far)))) / (0.12 + far * 2.0);
+      float rim = 1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld)));
+      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb + 0.06);
+    }
+  }
+  gl_FragColor = c;
+  #include <colorspace_fragment>
+}`;
+
+/** The line around the body: the file brings the body once more, a little bigger and inside out. */
+const outline = /* glsl */ `${skinned}
+uniform float wide;
+void main() {
+  ${place}
+  vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
+  vec4 view = viewMatrix * world;
+  // Inside out, so the way out is against the direction that its faces have.
+  view.xy -= n * wide;
+  view.z -= 0.003;
+  gl_Position = projectionMatrix * view;
+}`;
+
+/** The same body laid flat on the ground, away from the sun. The stencil keeps it one even shade. */
+const fallen = /* glsl */ `${skinned}
+uniform vec3 sun;
+void main() {
+  ${place}
+  float ground = world.z < -1.6 ? 0.135 : 0.018;
+  world.xyz -= sun * (max(0.0, world.y - ground) / sun.y);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+/** Puts the paint of a look on a body, and adds its line and its shadow. */
+export function dress(found: SkinnedMesh[], paint: Paint): { meshes: SkinnedMesh[]; tones: Tones } {
+  const tones: Tones = {
+    lamp: { value: new Vector3(0, -9, 0) },
+    lampPower: { value: 0 },
+    gaze: { value: new Vector2() },
+    lids: { value: new Vector2() },
+  };
+  const shared = {
+    ...tones,
+    sun: { value: SUN.clone().normalize() },
+    sunColor: { value: new Color(paint.sun) },
+    shade: { value: new Color(paint.shade) },
+    edge: { value: new Color(paint.edge) },
+    energy: { value: new Color(paint.energy) },
+    inked: { value: paint.inked ? 1 : 0 },
+  };
+  const ink = new Color(paint.inked ? "#111111" : "#1d1420");
+  const meshes: SkinnedMesh[] = [];
+  for (const m of found) {
+    const old = m.material as MeshBasicMaterial;
+    const [, kind = "", order = "0"] = m.name.match(/^([a-z]+)(\d*)/) ?? [];
+    const g = m.geometry;
+    m.frustumCulled = false;
+    smooth(g);
+    meshes.push(m);
+    if (m.name.endsWith("-line")) {
+      m.material = new ShaderMaterial({
+        uniforms: { wide: { value: paint.inked ? LINE.inked : LINE.painted }, ink: { value: ink } },
+        vertexShader: outline,
+        fragmentShader:
+          "uniform vec3 ink;\nvoid main() {\n  gl_FragColor = vec4(ink, 1.0);\n  #include <colorspace_fragment>\n}",
+      });
+      continue;
+    }
+    const eye = kind === "eye";
+    const flat = eye || kind === "ink" || kind === "lens";
+    const n = eye ? 1 : Number(order);
+    g.setAttribute("paint", eye ? lidLine(g) : g.getAttribute("color"));
+    const map = old.map as Texture | null;
+    m.material = new ShaderMaterial({
+      uniforms: {
+        ...shared,
+        map: { value: map },
+        useMap: { value: map ? 1 : 0 },
+        flat_: { value: flat ? 1 : 0 },
+        isEye: { value: eye ? 1 : 0 },
+        lid: { value: 0 },
+        lidColor: { value: new Color("#a06a4e") },
+      },
+      vertexShader: vertex,
+      fragmentShader: fragment,
+      side: DoubleSide,
+      transparent: old.transparent,
+      depthWrite: !old.transparent,
+      polygonOffset: n > 0,
+      polygonOffsetFactor: -n,
+      polygonOffsetUnits: -n * 2,
+    });
+    if (eye) {
+      // Each eye closes by itself.
+      const { uniforms } = m.material as ShaderMaterial;
+      m.onBeforeRender = () => {
+        (uniforms.lid as { value: number }).value = order === "0" ? tones.lids.value.x : tones.lids.value.y;
+        (m.material as ShaderMaterial).uniformsNeedUpdate = true;
+      };
+    }
+    m.renderOrder = n;
+    if (kind === "cloth" || kind === "toon" || kind === "hair" || kind === "skin") {
+      const shadow = new SkinnedMesh(
+        g,
+        new ShaderMaterial({
+          uniforms: { sun: { value: SUN }, dark: { value: paint.shadow } },
+          vertexShader: fallen,
+          fragmentShader:
+            "uniform float dark;\nvoid main() {\n  gl_FragColor = vec4(0.04, 0.05, 0.1, dark);\n}",
+          transparent: true,
+          depthWrite: false,
+          stencilWrite: true,
+          stencilFunc: EqualStencilFunc,
+          stencilRef: 0,
+          stencilZPass: IncrementStencilOp,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+      );
+      shadow.bind(m.skeleton, m.bindMatrix);
+      shadow.frustumCulled = false;
+      shadow.renderOrder = 2;
+      m.parent?.add(shadow);
+      meshes.push(shadow);
+    }
+  }
+  return { meshes, tones };
+}
+
+/** How high each point of an eye is, from 0 to 1, so that the lid can come down over it. */
+function lidLine(g: BufferGeometry) {
+  const p = g.getAttribute("position");
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox as NonNullable<typeof g.boundingBox>;
+  const paint = g.getAttribute("color").clone();
+  for (let i = 0; i < p.count; i++) paint.setX(i, (p.getY(i) - min.y) / (max.y - min.y || 1));
+  return paint;
+}
+
+/** Which way each point faces, measured from the shape itself. Points in the same place share one answer, so no seam shows. */
+function smooth(g: BufferGeometry) {
+  g.computeVertexNormals();
+  const p = g.getAttribute("position");
+  const n = g.getAttribute("normal");
+  const place = new Map<number, number>();
+  const sums = new Float32Array(p.count * 3);
+  const first = new Uint32Array(p.count);
+  const near = (v: number) => Math.round((v + 4) * 8000);
+  for (let i = 0; i < p.count; i++) {
+    const key = (near(p.getX(i)) * 65536 + near(p.getY(i))) * 65536 + near(p.getZ(i));
+    const k = place.get(key) ?? i;
+    if (k === i) place.set(key, i);
+    first[i] = k;
+    sums[k * 3] = (sums[k * 3] as number) + n.getX(i);
+    sums[k * 3 + 1] = (sums[k * 3 + 1] as number) + n.getY(i);
+    sums[k * 3 + 2] = (sums[k * 3 + 2] as number) + n.getZ(i);
+  }
+  const v = new Vector3();
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++)
+    v.fromArray(sums, (first[i] as number) * 3)
+      .normalize()
+      .toArray(out, i * 3);
+  g.setAttribute("normal", new BufferAttribute(out, 3));
+}

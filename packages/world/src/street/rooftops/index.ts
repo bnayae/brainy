@@ -36,15 +36,4 @@ export const rooftops: Scenery = {
       ],
     },
   },
-  middle: center,
 };
-
-/** The middle of the circle inside a triangle: always well within it. */
-export function center(p: readonly Point[]): Point {
-  const [a, b, c] = p as [Point, Point, Point];
-  const la = Math.hypot(b[0] - c[0], b[1] - c[1]);
-  const lb = Math.hypot(a[0] - c[0], a[1] - c[1]);
-  const lc = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const s = la + lb + lc;
-  return [(a[0] * la + b[0] * lb + c[0] * lc) / s, (a[1] * la + b[1] * lb + c[1] * lc) / s];
-}

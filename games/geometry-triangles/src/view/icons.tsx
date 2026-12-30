@@ -5,10 +5,10 @@ const Icon = ({ children }: { children: ReactNode }) => (
     {children}
   </svg>
 );
-export const Ball = () => (
+/** A triangle of light on its way. */
+export const Energy = () => (
   <Icon>
-    <circle cx="16" cy="8" r="5" />
-    <path d="M10 14l-3 3M7 11l-3 2M13 18l-2 3" />
+    <path d="M9 13L19 4v9zM6 17l-2 2M11 17l-3 4M4 12l-2 1" />
   </Icon>
 );
 export const Hand = () => (

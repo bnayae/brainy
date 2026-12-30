@@ -31,6 +31,4 @@ export interface Scenery {
   /** The part that is shown first. */
   first: string;
   walk: { x0: number; x1: number; z0: number; z1: number };
-  /** The point of a thing that a ball flies to. */
-  middle(points: readonly Point[]): Point;
 }

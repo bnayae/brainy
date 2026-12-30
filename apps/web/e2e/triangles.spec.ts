@@ -29,7 +29,6 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
     ([way, skin]) => {
-      Math.random = () => 0.5;
       localStorage.setItem("brainy.triangles.how", way as string);
       localStorage.setItem("brainy.skin", skin as string);
       // CI draws without a graphics chip, so it gets the light street.
@@ -37,9 +36,15 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
     },
     [how, look],
   );
+  const explorer = how === "solve" ? null : page.waitForResponse(/\.glb$/, { timeout: 60_000 });
   await page.goto("/#/game/geometry-triangles");
   await expect(page.getByRole("heading", { name: "סוגי משולשים" })).toBeVisible();
+  await explorer;
   if (how !== "solve") await expect(page.getByRole("status")).toBeHidden({ timeout: 60_000 });
+  // Only now: while the street loads, its parts get names of their own by chance.
+  await page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
   return errors;
 }
 const thing = (page: Page, i: number) => page.getByRole("button", { name: new RegExp(`^(גג|פסל) ${i + 1}`) });
@@ -70,7 +75,7 @@ test.describe("in the street", () => {
           await fits(page);
           await shot(page, `${look}-2-hint`);
           await thing(page, miss(t)).click();
-          await page.getByRole("button", { name: "לזרוק כדור" }).click();
+          await page.getByRole("button", { name: "לזרוק אנרגיה" }).click();
           await expect(page.getByText(/^לא הפעם/)).toBeVisible(slow);
           await page.waitForTimeout(1200);
           await fits(page);
@@ -80,7 +85,7 @@ test.describe("in the street", () => {
         // No number lies under the stick or the buttons, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
         await thing(page, answerOf(t)).click();
-        await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק כדור" }).click();
+        await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק אנרגיה" }).click();
         await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
@@ -104,7 +109,7 @@ test.describe("in the street", () => {
     await press("למבחן");
     for (const [i, t] of tasks("test").entries()) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(page.getByRole("button", { name: "לזרוק כדור" })).toHaveAttribute(
+      await expect(page.getByRole("button", { name: "לזרוק אנרגיה" })).toHaveAttribute(
         "aria-disabled",
         "false",
         slow,

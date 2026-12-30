@@ -1,5 +1,5 @@
 /** The sounds of the street, made on the spot: nothing to download, and nobody else's recordings. */
-type Name = "step" | "throw" | "hit" | "touch" | "right" | "place" | "tap";
+type Name = "step" | "draw" | "throw" | "hit" | "right" | "place" | "tap";
 const KEY = "brainy.sound";
 
 export class Sound {
@@ -63,12 +63,18 @@ export class Sound {
     if (!c || !this.#out || !this.#on || c.state !== "running") return;
     const t = c.currentTime;
     if (name === "step") this.#puff(t, 0.07, 240 + Math.random() * 160, 0.16, 0.8);
-    if (name === "throw") this.#puff(t, 0.26, 1500, 0.1, 1.4, 420);
-    if (name === "hit") {
-      this.#tone(t, 170, 0.18, 0.5, 90);
-      this.#puff(t, 0.05, 1100, 0.2, 0.7);
+    // Energy: glass that rises while it is drawn, a push of air, and a soft bell with a low body where it lands.
+    if (name === "draw")
+      for (const [i, f] of [740, 988, 1319].entries()) this.#tone(t + i * 0.2, f, 0.3, 0.07, f * 1.06);
+    if (name === "throw") {
+      this.#puff(t, 0.42, 500, 0.12, 1.2, 2200);
+      this.#tone(t, 240, 0.4, 0.14, 720);
     }
-    if (name === "touch") this.#tone(t, 320, 0.1, 0.3, 240);
+    if (name === "hit") {
+      this.#tone(t, 150, 0.24, 0.42, 80);
+      this.#tone(t, 1480, 0.4, 0.07);
+      this.#puff(t, 0.12, 2600, 0.09, 0.8);
+    }
     if (name === "tap") this.#tone(t, 520, 0.05, 0.12);
     if (name === "place") {
       this.#tone(t, 660, 0.09, 0.2);
