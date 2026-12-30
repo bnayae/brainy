@@ -106,6 +106,7 @@ def facing(part, c, n):
         return [t(v) for v in c], Vector((0, -1, 0)) if abs(n.z) < .7 else n, 0
     return c, n, 0
 BACK = {"board-fractions": (.35, .22), "board-geometry": (-.35, -.2), "board-times": (1.4, .3), "board-division": (-.5, .2), "puzzle-board": (.45, .3), "depth-gauge": (.1, 1.3)}      # behind a sign there is only its colour
+SLAB = (353 * 1350 / 1100 / 2700, 1 - (684 + 236 * 1350 / 1100) / 1520), (494 * 1350 / 1100 / 2700, 1 - (684 + 187 * 1350 / 1100) / 1520)      # in the painting of what moves
 def met(part, sheet):
     """As painted(), for a part that is met from every side. What the painter could not see (the far side of an orange, a crate behind another) borrows the paint of the nearest piece like it that was seen, so nothing is smeared."""
     S = Sheet(sheet); at = [q for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
@@ -140,6 +141,16 @@ def met(part, sheet):
         if part == "sign-times" and n.y > .5: c2, l, q = [Vector((-v.x, v.y, v.z)) for v in c], .7, q[:7]      # from behind the words read the right way too
         if part == "sign-times": c2 = [v + S.up * max(0, (2.72 - (O + v * k - Vector((0, 0, S.h))).dot(S.up) - S.h * S.up.z) / k) for v in c2]     # below this line another thing is painted
         if part == "city-corner" and abs(n.z) > .7: c2, l = [Vector((v.x * .5, 0, 5.0)) for v in c2], .8 if n.z > 0 else .42
+        if part == "bridge-stone" and (n.z > .5 or abs(n.x) > .8) and abs(mean(c).y) < 1.0 and n.z > -.1:      # the deck: the clean slabs from the middle of the painting, three across on every step
+            y0, y1 = min(v.y for v in c), max(v.y for v in c); T_ = lambda v: v.x if n.z > .5 else v.z; t0, t1 = min(map(T_, c)), max(map(T_, c))
+            (ua, va), (ub, vb) = SLAB
+            for r in range(3):
+                i0 = len(pos); a, b2 = y0 + (y1 - y0) * r / 3, y0 + (y1 - y0) * (r + 1) / 3; other = (c[0].x if n.z <= .5 else None); far = lambda t: min(c, key=lambda v: abs(T_(v) - t))
+                for t, y in ((t0, a), (t1, a), (t1, b2), (t0, b2)):
+                    v = far(t); pos.append(Vector((v.x, y, v.z)) * k3); g = (t - t0) / max(t1 - t0, 1e-6); h = (y - a) / (b2 - a); h = 1 - h if (r + round(mean(c).x * 2.1)) % 2 else h
+                    uv.append((ua + (ub - ua) * h, va + (vb - va) * g)); sh.append(1.0 if n.z > .5 else .7)
+                tri += [(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)] if n.z > .5 or n.x < 0 else [(i0, i0 + 2, i0 + 1), (i0, i0 + 3, i0 + 2)]
+            continue
         i0 = len(pos); base, one = S.uv(O), S.uv(Vector())
         for i, (v, u) in enumerate(zip(c, c2)): pos.append(v * k3); uv.append((base[0] + (q[7][i][0] - one[0]) * k, base[1] + (q[7][i][1] - one[1]) * k) if len(q) > 7 else S.uv(O + u * k)); sh.append(l)
         tri += [(i0, i0 + 1, i0 + 2)] if len(c) == 3 else [(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)] if len(c) == 4 else [tuple(i0 + i for i in q3) for q3 in tessellate_polygon([c])]      # an arch is not to be filled

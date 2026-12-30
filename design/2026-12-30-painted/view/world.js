@@ -137,7 +137,7 @@ export function build({ list, bin, tex, phone = false }) {
       new T.Mesh(mergeGeometries(B), new T.MeshBasicMaterial({ color: 0x14141f })),
     );
   }
-  // the sky and the far city, twice around
+  // the sky and the far city, twice around. Where the picture meets its mirror image other clouds are laid over it, or it looks like an ink blot
   const dome = new T.Mesh(
     new T.SphereGeometry(400, 48, 24),
     new T.ShaderMaterial({
@@ -146,7 +146,7 @@ export function build({ list, bin, tex, phone = false }) {
       uniforms: { map: { value: tex.sky } },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.05,.27,s))*smoothstep(.24,.42,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
     }),
   );
   dome.renderOrder = -1;

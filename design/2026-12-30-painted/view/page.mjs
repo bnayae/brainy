@@ -171,7 +171,12 @@ for (const [name, x, y, code] of WAY) {
   const [qx, qz] = at();
   say(
     `stops at the ${name} wall`,
-    qx >= R[0] && qx <= R[1] && qz >= R[2] && qz <= R[3] && Math.abs((qx - px) * x + (qz - pz) * y) < 0.05,
+    // inside, and either standing or sliding along a house front
+    qx >= R[0] &&
+      qx <= R[1] &&
+      qz >= R[2] &&
+      qz <= R[3] &&
+      (Math.hypot(qx - px, qz - pz) < 0.05 || Math.min(qx - R[0], R[1] - qx, qz - R[2], R[3] - qz) < 0.05),
     `${qx.toFixed(1)}, ${qz.toFixed(1)}`,
   );
   if (touch) send(stick, "pointerup", 1, cx, cy);
