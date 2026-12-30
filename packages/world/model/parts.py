@@ -32,7 +32,7 @@ def plan(b, pts, floors, o, r, back=()):
     n = len(pts); H = 0; cx, cy = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
     for i in range(n):
         (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]; L = math.hypot(x1 - x0, y1 - y0)
-        with b.push((x0 + x1) / 2, (y0 + y1) / 2, 0, math.atan2(y1 - y0, x1 - x0)): H = wall(b, L, floors, o, i in back, r)
+        with b.push((x0 + x1) / 2, (y0 + y1) / 2, 0, math.atan2(y1 - y0, x1 - x0)): H = wall(b, L - .03, floors, o, i in back, r)      # a little short, so two walls never lie in one plane at a corner
     b.slab(plain("#151210", .9), [(cx + (x - cx) * .86, cy + (y - cy) * .86) for x, y in pts], 0, H - .1, group="flat"); return H
 def gable(b, w, d, H, rise, col, wallm):
     """A roof of clay tiles, with its ridge along the street."""
@@ -112,7 +112,7 @@ def warehouse(b, w=12, d=13, floors=3, seed=1, brickc=("#8a4a34", "#6a3528", "#a
     for s in (-1, 1):
         a = math.atan2(R, w / 2); L = math.hypot(R, w / 2) + .5; b.box(M, (s * (w / 4 + .1), d / 2, H + R / 2 + .02), (L, d + .5, .18), (0, s * a, 0))
         for k in range(int(d / .8)): b.box(M, (s * (w / 4 + .1), .4 + k * .8, H + R / 2 + .13), (L, .06, .09), (0, s * a, 0))
-    pane(b, 0, -.02, H + .6, 1.8, 1.9, 1, r=r); b.box(M, (0, -.9, H + R - .7), (.24, 2.2, .28)); b.cyl(M, (0, -1.8, H + R - .8), (0, -1.8, H - 2.5), .03, n=5); b.box(wood(), (0, -1.8, H - 3.1), (1.1, 1.1, 1.0))
+    pane(b, 0, -.02, H + .6, 1.8, 1.9, 1, r=r); b.box(M, (0, -.9, H + R - .7), (.24, 2.2, .28)); b.cyl(M, (0, -1.8, H + R - .8), (0, -1.8, H - 2.5), .03, n=5)      # what hangs on it is a part of its own
     b.box(concrete("#b9b0a2"), (0, -.04, 1.75), (3.5, .34, 3.5)); b.box(plain(gate, .55, coat=.15), (0, -.20, 1.62), (2.9, .12, 3.2)); [b.box(plain(gate, .7), (x, -.27, 1.62), (.05, .04, 3.2)) for x in (-1.0, -.5, 0, .5, 1.0)]; [b.box(metal("#1b1d20", .45, .15), (0, -.28, z), (2.9, .05, .12)) for z in (.5, 2.75)]; b.box(metal("#1b1d20", .45, .15), (0, -.24, 3.36), (4.6, .14, .16)); b.box(BRASS(), (1.1, -.32, 1.5), (.07, .08, .4))
 def glass_tower(b, w=17, d=14, H=58, seed=3): merge(b, tower("x", 0, 0, 0, w, d, H, seed))
 def stepped_tower(b, s=15, seed=1, n=4, fh=3.5, col="#d8cdb9"):
@@ -706,7 +706,7 @@ def type_heap(b):
     slug(b, "א", 0, 0, 1.0, 1.5, 1.0, .25); slug(b, "R", 1.5, -.35, 1.05, 1.5, 1.0, -.2); slug(b, "ש", .55, .1, 1.15, 1.4, 1.0, .05, 1.5); slug(b, "é", -1.3, -.5, .85, 1.2, .9, .5)
 def ladders(b):
     """Two ladders of words for the ground. In every line one letter changes."""
-    HE, EN = ("בית", "בין", "מין", "מים"), ("CAT", "COT", "DOT", "DOG"); K_ = concrete("#5f5a57"); b.box(K_, (0, 0, -.03), (11.4, 6.6, .06), group="flat")
+    HE, EN = ("עיר", "שיר", "שור", "אור"), ("CAT", "COT", "DOT", "DOG"); K_ = concrete("#5f5a57"); b.box(K_, (0, 0, -.03), (11.4, 6.6, .06), group="flat")
     for k, (L, cx) in enumerate(((EN, -2.8), (HE, 2.8))):
         for j, w in enumerate(L):
             for i in range(3):
@@ -820,6 +820,36 @@ def balloon(b):
 def lat_stone(b, deg, name=None):
     """A stone in the ground that says how far north you are."""
     b.slab(concrete("#efe8d8"), [(math.cos(math.tau * i / 8 + .3927) * .95, math.sin(math.tau * i / 8 + .3927) * .95) for i in range(8)], 0, .05); b.cyl(BRASS(), (0, 0, .05), (0, 0, .06), .84, n=40); b.cyl(concrete("#f6f1e4"), (0, 0, .06), (0, 0, .066), .78, n=40); [b.face(plain("#26313a", .7), [(x, y, .072) for x, y in q], group="flat") for q in tri_(glyphs(f"{deg}°", .62))]
+def frond(b, m, root, turn, L, w, up, fall, n=12, fold=.35):
+    """One long leaf that rises from its root and bends down with its own weight."""
+    c, s_ = math.cos(turn), math.sin(turn); mid = lambda t: (root[0] + c * L * t * (1 - .12 * t), root[1] + s_ * L * t * (1 - .12 * t), root[2] + up * t - fall * t * t)
+    def at(t, side): x, y, z = mid(t); k = w / 2 * math.sin(math.pi * min(1, .06 + t * .94) ** .75) ** .7 * side; return (x - s_ * k, y + c * k, z + abs(k) * fold)
+    for i in range(n):
+        for side in (-1, 1): q = [mid(i / n), at(i / n, side), at((i + 1) / n, side), mid((i + 1) / n)]; u = .25 + .5 * i / n + .15 * side; b.face(m, q if side < 0 else q[::-1], win=(u, u, u, 1), group="flat")
+def banana(b, h=5.0, seed=1):
+    """The wide leaves of a warm wood, taller than a grown-up."""
+    r = random.Random(seed); G = (leaf("#3f8a2e", "#8fc24a"), leaf("#2f7a34", "#6fae3e"))
+    for k, (x, y, s) in enumerate(((0, 0, 1), (.55, .3, .74), (-.5, .35, .62))):
+        H = h * .42 * s; b.cyl(plain("#7f9a4c", .7), (x, y, 0), (x * 1.1, y, H), .17 * s, .10 * s, n=10)
+        for i in range(8): a = math.tau * i / 8 + r.random() * .5; frond(b, G[(i + k) % 2], (x * 1.1, y, H - .1), a, h * .52 * s, .95 * s, h * (.62 + r.random() * .28) * s, h * (.34 + r.random() * .22) * s)
+def fern(b, h=1.7, seed=1):
+    """Fronds that open from one point, each a row of small leaves on both sides."""
+    r = random.Random(seed); G = (leaf("#2f7a34", "#6fae3e"), leaf("#4a9a3a", "#a4cf58"))
+    for i in range(30):
+        a = math.tau * i / 30 + r.random() * .3; L = h * (.75 + r.random() * .45); up, fall = h * (.9 + r.random() * .7), h * (.6 + r.random() * .5); c, s_ = math.cos(a), math.sin(a)
+        for j in range(1, 15):
+            t = j / 14.5; x, y, z = c * L * t, s_ * L * t, .05 + up * t - fall * t * t; w = .44 * h * .6 * math.sin(math.pi * (.12 + t * .86)) ** .8
+            for side in (-1, 1): b.face(G[i % 2], [(x, y, z), (x - s_ * w * side + c * w * .5, y + c * w * side + s_ * w * .5, z - w * .62), (x + c * .17 * h * .6, y + s_ * .17 * h * .6, z + .01)], win=(t, t, t, 1), group="flat")
+def fir(b, h=7.6, seed=1):
+    """A tree of the cold north. Its branches slope down, so the snow slides off before it breaks them."""
+    r = random.Random(seed); G = (leaf("#1f4a3a", "#3f7a58"), leaf("#24573f", "#4f8f66")); N_ = plain("#eef4fb", .6); b.cyl(bark(), (0, 0, 0), (0, 0, h * .97), .20, .03, n=9); n = 15
+    for k in range(n):
+        z = .9 + (h - 1.0) * (k / n) ** .92; R = (h * .27) * (1 - k / n) ** .85 + .22; m = 15 if k < 10 else 9
+        for i in range(m):
+            a = math.tau * (i + .5 * (k % 2)) / m + r.random() * .16; L = R * (.84 + r.random() * .3); c, s_ = math.cos(a), math.sin(a)
+            for j, (u, w) in enumerate(((.30, .46), (.62, .36), (1.0, .20))):
+                g = lambda t, q, e=0: (c * L * t - s_ * q, s_ * L * t + c * q, z + .16 - L * t * .46 + e); w_ = w * (.5 + R * .32); b.face(G[(i + j) % 2], [g(max(0, u - .42), -w_ * .30), g(u, -w_), g(u + .10, 0), g(u, w_), g(max(0, u - .42), w_ * .30)][::-1], win=(u * .8,) * 3 + (1,), group="flat")
+                if r.random() < .62: b.face(N_, [g(max(0, u - .34), -w_ * .2, .05), g(u - .04, -w_ * .66, .05), g(u + .03, 0, .06), g(u - .04, w_ * .66, .05), g(max(0, u - .34), w_ * .2, .05)][::-1], group="flat")
 LATS = {0: "קו המשווה", 23: "חוג הסרטן", 66: "חוג הקוטב", 90: "הקוטב הצפוני"}
 def lat_sign(b, deg):
     """An arrow post at the lines that have a name."""
@@ -1072,6 +1102,7 @@ PARTS = {
     # the street of words
     "word-house-1": (lambda b: word_house(b, 8.6, 2, 1, "#a5482e"), "house", None), "word-house-2": (lambda b: word_house(b, 11.6, 3, 2, "#8f4a30"), "house", None), **{f"word-{k}-{e}": (lambda b, k=k, i=i: shop_sign(b, k, i), "thing", None) for k in WORDS for i, e in enumerate(("he", "en"))}, "type-sign": (type_sign, "thing", None), "printing-press": (printing_press, "thing", None), **{f"page-line-{i + 1}": (lambda b, i=i: page_line(b, i * 2), "thing", None) for i in range(2)}, "comma-bench": (comma_bench, "thing", None), "wow-post": (wow_post, "thing", None), "brackets": (aside, "thing", None), "book-stall": (book_stall, "thing", None), "type-heap": (type_heap, "thing", None), "ladders": (ladders, "thing", None), "book-hall": (book_house, "house", None),
     # from the equator to the pole
+    "banana": (banana, "green", None), "fern": (fern, "green", None), "fir": (fir, "green", None),
     "globe": (globe, "thing", None), "departures": (departures, "thing", None), "stilt-house": (stilt_house, "house", None), "mud-house": (mud_house, "house", None), "beam-house": (beam_house, "house", None), "log-house": (log_house, "house", None), "ice-station": (ice_station, "house", None), **{f"back-{k}": (lambda b, k=k: back_hill(b, k), "house", None) for k in ("jungle", "dune", "hill", "taiga", "ice")}, "balloon": (balloon, "thing", None), **{f"lat-{d}": (lambda b, d=d: lat_stone(b, d), "thing", None) for d in (0, 15, 30, 45, 60, 75, 90)}, **{f"lat-sign-{d}": (lambda b, d=d: lat_sign(b, d), "thing", None) for d in LATS}, "sledge": (camp, "thing", None),
     # in the street
     "fountain-ring": (lambda b: basin(b), "thing", None), "lamp": (lamp_post, "thing", None), "bench": (bench, "thing", None), "bin": (bin_, "thing", None), "bollard": (bollard, "thing", None), "cafe-cream": (lambda b: cafe(b, 3, "#e3d8c4", 2), "thing", None), "cafe-red": (lambda b: cafe(b, 3, "#b9523a", 5), "thing", None), "cafe-green": (lambda b: cafe(b, 3, "#2f6f73", 7), "thing", None), "scooter": (scooter, "thing", None), "tree-grate": (grate, "thing", None), "stall-red": (lambda b: stall(b, "#c9472b", 1), "thing", None), "stall-blue": (lambda b: stall(b, "#2f7f86", 2), "thing", None), "clock-tower": (clock_house, "thing", None), "lighthouse": (light_house, "thing", None), "crane": (harbour_crane, "thing", None), "pier": (pier, "thing", None),

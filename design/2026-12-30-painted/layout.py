@@ -50,12 +50,12 @@ def biology(b):
 def languages(b):
     b.box(tiles("#c9b08a", "#a98d6a", .5, .4, .5), (0, 0, -.05), (120, 140, .1), skip="b")
 def countries(b):
-    C = ("#5a4a28", "#e3bd7c", "#6fa548", "#dfe8ee", "#c6e6f0"); [b.box(plain(c, .95), (0, y, -.05), (80, h, .1)) for c, y, h in ((C[0], -40, 50), (C[1], -10, 10), (C[2], 0, 10), (C[3], 10, 10), (C[4], 40, 50))]; b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (0, 0, -.04), (3.1, 90, .1), group="flat"); G = BRASS(); b.box(G, (0, 0, .012), (.10, 42, .012)); [b.box(G, (0, lat(e), .012), (27, .10, .012)) for e in (0, 23.44, 66.56)]
+    C = ("#5a4a28", "#e3bd7c", "#6fa548", "#dfe8ee", "#c6e6f0"); [b.box(plain(c, .95), (0, y, -.05), (80, h, .1)) for c, y, h in ((C[0], -40, 50), (C[1], -10, 10), (C[2], 0, 10), (C[3], 10, 10), (C[4], 40, 50))]; b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (0, 0, -.04), (3.1, 90, .1), group="flat"); G = P.BRASS(); b.box(G, (0, 0, .012), (.10, 42, .012)); [b.box(G, (0, lat(e), .012), (27, .10, .012)) for e in (0, 23.44, 66.56)]
 def build():
     b = Build("q"); globals()[AREA](b); b.done(.02, 1); [P.place(*t) for t in THINGS]
     if AREA == "languages": P.place("ladders", 0, -9.6, .03)
     if AREA == "fractions": [P.place(f"tree-blossom-{i % 2 + 1}", x, y, 0, i * 1.7, s) for i, (x, y, s) in enumerate(BLOOM)]
-    else: [P.place(("tree-1", "tree-2")[i % 2], x, -z, 0, i * 1.7, h / 7.4) for i, (k, x, z, h, *_) in enumerate(AREAS[AREA]["cards"]) if k != "bush"]
+    else: [P.place(*{"palm": ("palm",), "fir": ("fir",), "banana1": ("banana",), "banana2": ("banana",), "fern1": ("fern",), "fern2": ("fern",)}.get(k, (("tree-1", "tree-2")[i % 2],)), x, -z, 0, i * 1.7, h / {"palm": 7.2, "fir": 7.6, "bana": 4.4, "fern": 1.25}.get(k[:4], 7.4)) for i, (k, x, z, h, *_) in enumerate(AREAS[AREA]["cards"]) if k != "bush"]
     if AREA == "harbour": [P.place("falls-water", x, 26, 0) for x in FALLS]
     for i, (x, z, w, H, *_) in enumerate(q for q in AREAS[AREA]["towers"] if q[1] < 0): S.tower("tw", x, -z, 0, w, 14, H, seed=i + 4).done(0)
 SHOT = dict(fractions=dict(drawing=dict(at=(6.6, -18.6, 2.2), to=(.4, 8, 6.4), fov=68, size=(1920, 1080)), high=dict(at=(4, -52, 44), to=(0, 6, 0), fov=54, size=(1920, 1080)), left=dict(at=(-9, -17, 2.0), to=(-4, 8, 6.0), fov=70, size=(1920, 1080)), right=dict(at=(9, -17.5, 2.0), to=(14, 8, 7.4), fov=70, size=(1920, 1080)), bridge=dict(at=(2.0, -14, 2.0), to=(0, -5, 1.6), fov=52, size=(1920, 1080))),

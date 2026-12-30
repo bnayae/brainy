@@ -49,9 +49,10 @@ def small(part, m, d, co):
     if m.startswith("bulb"): return True
     if part.startswith("canal") or part == "half-house": return m.startswith("metal") and d[2] < .62 or 1e-3 < d[0] < .10 and d[2] < 3.2 or d[1] < .13 or m.startswith("wood") and d[1] < .16 and d[2] < 9 and part == "half-house" and d[0] > .1
     if part in ("three-quarters", "last-quarter", "tower-slices"): return d[2] < .62 or part == "tower-slices" and d[1] < .13 or part != "tower-slices" and 1e-3 < d[0] < .06 and d[2] < 3
+    if part.startswith("warehouse") and 1e-3 < d[0] < .5 and d[2] < 4 and min(abs(v.x) for v in co) > {"1": 6, "2": 5, "3": 7}[part[-1]] - .40: return True      # a window frame on the side of a house, that would stick out beside its neighbour
     if part.startswith("warehouse"): return m.startswith("metal") and d[2] < 13.6 and d[1] < .14 or 1e-3 < d[0] < .10 and d[2] < 3.6 or d[1] < .12 or d[2] < .5
     if part.startswith("lat-sign"): return min(v.y for v in co) < -.165
-    if part.startswith("lat-"): return min(v.z for v in co) > .051
+    if part.startswith("lat-"): return min(v.z for v in co) > .051 or max(v.z for v in co) - min(v.z for v in co) > .02
     if part == "globe": return False
     if part == "departures": return d[2] < 1.2 or min(v.y for v in co) < -.13 and d[2] < 2
     if part == "stilt-house": return d[2] < .8 or m.startswith("wood") and d[1] < .11 and d[2] < 2.95 and min(v.y for v in co) > 1
@@ -144,7 +145,7 @@ def looked(part, S, at, F):
         p = mean(q[0]); size = max((v - p).length for v in q[0]); D = [g for g in good if g[2] == q[2]] or [g for g in good if g[2].split("|")[0][:5] == q[2][:5]] or good; g = min(D, key=lambda g: (mean(g[0]) - p).length + 3 * max(0, size - max((v - mean(g[0])).length for v in g[0])))
         U = [S.uv(v) for v in g[3]]; u0, u1, v0, v1 = min(u[0] for u in U), max(u[0] for u in U), min(u[1] for u in U), max(u[1] for u in U)
         if part.endswith("quarter") or part == "three-quarters" or part == "sign-crates" and abs(q[1].y) < .5 or part.startswith("word-"): u1, v1 = u0 + (u1 - u0) * .2, v0 + (v1 - v0) * .2      # a corner of the wall, without its number
-        if part.startswith("back-") or part in ("balloon", "globe", "mud-house"): u0, u1, v0, v1 = u0 * .65 + u1 * .35, u0 * .35 + u1 * .65, v0 * .65 + v1 * .35, v0 * .35 + v1 * .65      # the middle of the face, away from the edge of what was pictured
+        if part.startswith("back-") or part in ("balloon", "globe", "mud-house") or part.startswith("warehouse") and q[2].startswith("wood"): u0, u1, v0, v1 = u0 * .65 + u1 * .35, u0 * .35 + u1 * .65, v0 * .65 + v1 * .35, v0 * .35 + v1 * .65      # the middle of the face, away from the edge of what was pictured
         mu, mv = (u0 + u1) / 2, (v0 + v1) / 2; ax = sorted(range(3), key=lambda i: abs(q[1][i]))[:2]; h, z = (ax[0], ax[1]) if ax[1] == 2 else (ax[1], ax[0]) if ax[0] == 2 else (0, 1); fit = lambda r, lo, hi: min(hi - (hi - lo) * .08, max(lo + (hi - lo) * .08, r))
         q[5] = g[5]; q[4] = Vector((0, -1, 0)) if q[1].z > .5 or abs(q[1].z) < .5 and part.startswith(("fill", "pie", "crane", "bridge", "loose")) else Vector((0, -.2, .1)) if q[1].z > -.5 else Vector((0, .5, -.5)); q.append([(fit(mu + (v[h] - p[h]) / S.w, u0, u1), fit(mv + (v[z] - p[z]) / S.H, v0, v1)) for v in q[0]])
     return L

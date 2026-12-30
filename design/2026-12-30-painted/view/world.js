@@ -276,6 +276,24 @@ export function build({ list, bin, tex, phone = false }) {
       m.material.uniforms.h.value = h;
     });
   }
+  // a rainbow in the spray of the falls: red outside, violet inside
+  if (list.bow) {
+    const { at, r, wide } = list.bow,
+      m = new T.Mesh(
+        new T.RingGeometry(r - wide, r, 64, 1, 0, Math.PI).translate(...at),
+        new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: T.DoubleSide,
+          vertexShader:
+            "varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}",
+          fragmentShader: `varying vec3 p;void main(){vec2 d=p.xy-${V([at[0], at[1]])};float t=(length(d)-${f(r - wide)})/${f(wide)};vec3 c=clamp(vec3(abs(t*4.4-1.1)-.9+step(.62,t)*2.,1.35-abs(t*3.6-1.95),1.5-abs(t*3.6-.75)),0.,1.);c=mix(c,vec3(1.),.18);gl_FragColor=vec4(c,.42*smoothstep(0.,.18,t)*smoothstep(1.,.82,t)*smoothstep(.02,.30,d.y/${f(r)}));}`,
+        }),
+      );
+    m.renderOrder = 2;
+    light.push(m);
+    scene.add(m);
+  }
   // small lights that drift over the grass
   if (list.flies) {
     const { count, area: R, high, colour } = list.flies,
@@ -416,7 +434,7 @@ export function build({ list, bin, tex, phone = false }) {
     climes: () => {
       const [w, h] = F.size;
       return `vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy),G=(${f(F.zero)}-u.y)/42.*90.,N=clamp((${f(F.zero + 4)}-u.y)/10.05+(vn(u*.5)-.5)*.42+(vn(u*2.3)-.5)*.16,0.,4.99),a=floor(N),t=smoothstep(.90,1.,N-a);
- vec2 k=abs(fract(p/vec2(4.6,14.4))*2.-1.)*vec2(2.3,7.2)+vec2(.1,.15);
+ vec2 wp=p+vec2(vn(u*.55),vn(u*.55+9.))*.5,k=abs(fract(wp/vec2(4.6,14.4))*2.-1.)*vec2(2.3,7.2)+vec2(.1,.15),k3=abs(fract((wp.yx*.9+vec2(1.3,4.1))/vec2(4.6,14.4))*2.-1.)*vec2(2.3,7.2)+vec2(.1,.15);k=mix(k,k3,step(.5,vn(u*.42+20.)+(vn(u*5.)-.5)*.35));
  vec3 c=textureGrad(map,vec2((a*2.5+k.x)*S.x,k.y*S.y),dx*S,dy*S).rgb,c2=textureGrad(map,vec2((min(a+1.,4.)*2.5+k.x)*S.x,k.y*S.y),dx*S,dy*S).rgb;c=mix(c,c2,t);c*=.92+.16*vn(u*.31);
  float d=abs(u.x)-${f(F.path)}-(vn(u*1.9)-.5)*.16;if(d<0.){vec2 m=vec2(mod(p.x+1.25,2.5),abs(fract(p.y/14.4)*2.-1.)*7.2+.15);vec3 s=textureGrad(map,vec2((12.5+clamp(m.x,.04,2.46))*S.x,m.y*S.y),dx*S,dy*S).rgb;c=mix(s,mix(s,c,.55),smoothstep(3.,4.4,N)*smoothstep(.35,.62,vn(u*.8+3.)));}else c*=.78+.22*smoothstep(.0,.22,d);
  vec3 B=vec3(.83,.62,.28);c=mix(c,B,smoothstep(.055+fw,.05,abs(u.x))*step(-1.,G)*step(G,91.));

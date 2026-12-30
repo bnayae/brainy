@@ -38,6 +38,7 @@ SHEETS = {
     "bank": (25.0, (1920, 1080), 24, 4.1, [("bridge-quarters", -6.2, 7.5, 2.2, 0, 1), ("bridge-thirds", 6.2, 7.5, 2.2, 0, 1), ("pie-stall", -8.4, -4.4, 0, 0, 1.15, 1), ("fill-tubes", -1.6, -4.4, 0, 0, 1.15, 1), ("boat", 7.0, -3.6, .5, 0, 1)]),
     "walls": (25.6, (1920, 1080), 0, 6.4, [("fraction-wall", -6.4, 0, .1, 0, 1), ("quay", 7.0, 0, 2.4, 0, 1.3, 1), ("sign-broken", -8.4, 0, 6.2, 0, .98, .86), ("sign-broken", .4, 0, 6.2, PI, .98, .86), ("loose-bricks", 8.6, 0, 2.6, 0, .98, 1)]),
     "bloom": (17.4, (1920, 1080), 0, 4.4, [("tree-blossom-1", -4.5, 0, 0, 0, 1), ("tree-blossom-2", 4.0, 0, 0, .8, 1)]),
+    "wild": (26.4, (1920, 1080), 0, 7.2, [("palm", -10.0, 0, 7.2, 0, .92), ("fir", -3.0, 0, 7.2, 0, .92), ("tree-1", 3.6, 0, 7.2, 0, .92), ("tree-2", 10.2, 0, 7.2, 0, .92), ("banana", -9.6, 0, .1, 0, 1.3), ("banana", -2.9, 0, .1, 2.2, 1.3), ("fern", 4.0, 0, .1, 0, 1.55), ("fern", 10.0, 0, .1, 1.3, 1.55)]),
     "stones": (24.0, (1920, 1440), 90, 0, [("pie-square", -5.4, 2.4, 0, 0, 1), ("deck-quarters", -5.4, -6.6, 0, 0, 1), ("deck-thirds", 7.2, 7.0, 0, 0, 1), ("floor-stones", 0, 0, 0, 0, 1)]),
     # the harbour of equal shares
     "stores": (37.8, (1920, 1080), 0, 10.0, [("warehouse-1", -12.5, 0, 0, 0, 1), ("warehouse-2", -.6, 0, 0, 0, 1), ("warehouse-1", 5.2, 0, 0, -Q, 1), ("warehouse-2", 5.2, 0, 0, -Q, 0)]),
@@ -63,7 +64,7 @@ SHEETS = {
     "warm": (47.0, (1920, 1080), 0, 9.8, [("stilt-house", -17.4, 0, 0, 0, 1), ("stilt-house", -4.0, 0, 0, Q, 1), ("mud-house", 6.6, 0, 0, 0, 1), ("mud-house", 22.2, 0, 0, Q, 1), ("mud-house", -14.0, 0, 11.4, PI, .8)]),
     "cold": (54.0, (1920, 1080), 0, 14.2, [("beam-house", -20.8, 0, 0, 0, 1), ("beam-house", -5.8, 0, 0, Q, 1), ("log-house", 4.6, 0, 0, 0, 1), ("log-house", 20.4, 0, 0, Q, 1), ("ice-station", -16.0, 0, 14.6, 0, 1), ("ice-station", 1.4, 0, 14.6, Q, 1), ("ice-station", 12.0, 0, 14.6, PI, .9)]),
     "backs": (41.0, (1920, 1140), 0, 11.8, [(f"back-{k}", (-13.6, 0, 13.6, -13.6, 13.6)[i], 0, .1 + (0 if i < 3 else 13.6 if i == 3 else 12.4), 0, 1) for i, k in enumerate(("taiga", "ice", "jungle", "dune", "hill"))]),
-    "travel": (35.0, (1920, 1360), 0, 12.0, [("globe", -13.8, 0, .1, 0, 1), ("globe", -7.2, 0, .1, PI, 1), ("departures", -11.8, 0, 8.6, 0, 1), ("departures", -1.4, 0, 8.6, PI, 1), ("balloon", 13.2, 0, .1, 0, 1), ("balloon", 5.0, 0, .1, Q, 1), ("globe", 9.0, 0, 15.6, (0, Q), 1), ("sledge", -1.6, 0, .1, .7, 1.2, 1), ("sledge", .9, 0, .1, PI + .7, 1.2, 1)] + [(f"lat-{d}", -15.6 + 2.2 * i, 0, 17.6, (0, Q), 1, 1) for i, d in enumerate((0, 15, 30, 45, 60, 75, 90))] + [(f"lat-sign-{d}", -13.4 + 3.4 * i, 0, 20.4, 0, 1, 1) for i, d in enumerate((0, 23, 66, 90))]),
+    "travel": (35.2, (1920, 1440), 0, 12.8, [("globe", -13.8, 0, .1, 0, 1), ("globe", -7.2, 0, .1, PI, 1), ("departures", -11.8, 0, 8.6, 0, 1), ("departures", -1.4, 0, 8.6, PI, 1), ("balloon", 13.2, 0, .1, 0, 1), ("balloon", 5.0, 0, .1, Q, 1), ("globe", 9.0, 0, 15.6, (0, Q), 1), ("sledge", -1.6, 0, .1, .7, 1.2, 1), ("sledge", .9, 0, .1, PI + .7, 1.2, 1)] + [(f"lat-{d}", -15.6 + 2.2 * i, 0, 17.6, (0, Q), 1, 1) for i, d in enumerate((0, 15, 30, 45, 60, 75, 90))] + [(f"lat-sign-{d}", -14.2 + 6.4 * i, 0, 20.6, 0, 1.9, 1) for i, d in enumerate((0, 23, 66, 90))]),
     "climes": (15.0, (1920, 960), 90, 0, [("floor-climes", 0, 0, 0, 0, 1)]),
     "bricks": (5.25, (1500, 1500), 90, 0, [("floor-bricks", 0, 0, 0, 0, 1)]),
 }
@@ -126,5 +127,5 @@ def build(name): [stand(q) for q in SHEETS[name][4] if q[5]]                 # s
 if __name__ == "__main__":
     q, spp = float(sys.argv[1]), int(sys.argv[2]); os.makedirs("shots/paint", exist_ok=True)
     for n in sys.argv[3].split(","):
-        K.reset(); P._made.clear(); P._W.clear(); P._G.clear(); K.FOG.update(density=0, start=999); build(n); K.size(*SHEETS[n][1], q); view(n); air = n == "bloom"; b = Build("bg"); air or b.box(plain("#9a9a9a", 1), (0, 0, -.06), (200, 200, .1)); b.done(0, 1)      # trees stand on nothing: they are cut out
+        K.reset(); P._made.clear(); P._W.clear(); P._G.clear(); K.FOG.update(density=0, start=999); build(n); K.size(*SHEETS[n][1], q); view(n); air = n in ("bloom", "wild"); b = Build("bg"); air or b.box(plain("#9a9a9a", 1), (0, 0, -.06), (200, 200, .1)); b.done(0, 1)      # trees stand on nothing: they are cut out
         W.light_(0, 58, off=205, s=2.6, clouds=.9, st=.30, warm="#ffe9cf"); K.shoot(f"shots/paint/sheet-{n}.png", spp, clear=air); print(n)

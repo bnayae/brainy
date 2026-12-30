@@ -11,7 +11,7 @@ for n, (a, b) in A["pictures"].items():
     if n == "tower" and A["mood"].get("day"): q = np.asarray(im.convert("RGB")).astype(float); m = np.clip((q[..., 0] - q[..., 2] - 30) / 40, 0, 1)[..., None]; im = Image.fromarray((q * (1 - m) + (q.mean(2, keepdims=True) * [.80, .98, 1.16]) * m).clip(0, 255).astype("uint8"))      # by day no window is lit
     for w, e in ((a, ""), (b, "-s")): i = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w != im.width else im; i.save(f"{out}/{n}{e}.webp", quality=86 if not e else 82, method=6)
 d["pictures"] = list(A["pictures"]); d["boxes"] = dict(tree1=[.0673, .0605, .3114, .7784, .5998], tree2=[.3320, .0605, .6724, .9216, .7026], bush=[.0673, .42, .3114, .7784, 1.21], cafe=[.6952, .0605, .9051, .5987, .6888]) | A.get("boxes", {})
-d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "flies", "leaves") if k in A})
+d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "flies", "leaves", "bow") if k in A})
 d["lamps"] = [[round(float(v), 3) for v in (x + 1.45 * np.sin(t), 5.45, z + 1.45 * np.cos(t))] for p in d["parts"] if p["name"] == "lamp" for x, y, z, t, *_ in p["spots"]] if "water" in A else [[x, 5.45, z + 1.4] for p in d["parts"] if p["name"] == "lamp" for x, y, z, *_ in p["spots"]]; d["lights"] = A["lights"]; d["lamps"] = [] if A["mood"].get("day") else d["lamps"]      # by day no lamp is lit
 # where a player may stand: up to the house fronts, and round everything that stands in the area. The rules that use it are in view/walk.js
 raw = open(src + "/area.bin", "rb").read(); R = A["room"]
