@@ -432,6 +432,10 @@ export async function loadFigure(base = "", ext = "png") {
               1,
             );
         const w = new T.Quaternion().setFromRotationMatrix(M(h.pose[b.n]));
+        if (b.n === "Head" && h.neck && !q.userData.up) {
+          q.userData.up = 1;
+          q.position.add(new T.Vector3(...h.neck));
+        }
         if (b.p >= 0) {
           const pw = new T.Quaternion().setFromRotationMatrix(M(h.pose[h.bones[b.p].n]));
           q.quaternion.copy(pw.invert().multiply(w));

@@ -39,7 +39,7 @@ def rig(J,yaw,prop={},feet={},twist=None,headdepth=None):
     for d in np.linspace(-400,900,1301):
         e=abs(np.linalg.norm(unp(hx,d)+HR@hj/C.k-PJ['Neck'])-Lg('Neck','Head'))+(.02*abs(d-headdepth) if headdepth is not None else .002*abs(d-PJ['Neck'][2]))
         if best is None or e<best[0]: best=(e,d)
-    HO=unp(hx,best[1]); print('head depth',best[1],'gap',round(best[0],1)); R['Head']=HR; PJ['Head']=HO+HR@hj/C.k; R['Neck']=align(R['Spine2']@(at['Head']-at['Neck']),PJ['Head']-PJ['Neck'])@R['Spine2']
+    HO=unp(hx,best[1]); print('head depth',best[1],'gap',round(best[0],1)); R['Head']=HR; PJ['Head']=HO+HR@hj/C.k; R['Neck']=align(R['Spine2']@(at['Head']-at['Neck']),PJ['Head']-PJ['Neck'])@R['Spine2']; UPN[:]=R['Neck'].T@(PJ['Head']-PJ['Neck'])-(at['Head']-at['Neck'])      # a drawn neck is stretched; at rest it has its own length
     for s in OTH:
         R[s+'Shoulder']=R['Spine2']; PJ[s+'Shoulder']=PJ['Spine2']+R['Spine2']@(at[s+'Shoulder']-at['Spine2']); sh=PJ['Spine2']+R['Spine2']@(at[s+'Arm']-at['Spine2'])
         if s+'Arm' in J: q=reach(PJ[s+'Shoulder'],J[s+'Arm'],Lg(s+'Shoulder',s+'Arm')); R[s+'Shoulder']=align(R['Spine2']@(at[s+'Arm']-at[s+'Shoulder']),q-PJ[s+'Shoulder'])@R['Spine2']; sh=q
@@ -52,12 +52,13 @@ def rig(J,yaw,prop={},feet={},twist=None,headdepth=None):
 def frame(z,y):
     """a turned foot: where the toes point, and what is up"""
     z=nz(np.asarray(z,float)); y=np.asarray(y,float); y=nz(y-z*(y@z)); return np.stack([np.cross(y,z),y,z],1)
+UPN=np.zeros(3)
 def fk():
     global MR,MT
     for n in BN:
         p=PAR[n]
         if n not in R: R[n]=R[p]
-        if p: PJ[n]=PJ[p]+R[p]@(at[n]-at[p])
+        if p: PJ[n]=PJ[p]+R[p]@(at[n]-at[p]+(UPN if n=='Head' else 0))
     MR=np.array([R[n] for n in BN]); MT=np.array([PJ[n]-R[n]@at[n] for n in BN])
 def pose(P,W): return np.einsum('nb,bij,nj->ni',W,MR,P)+W@MT
 def skin(P,W): A=np.einsum('nb,bij->nij',W,MR); return np.linalg.solve(A,(P-W@MT)[...,None])[...,0]
@@ -276,7 +277,7 @@ def take_head():
 # ------------------------------------------------------------ out
 def write(out,extra={}):
     """one packed file: numbers are rounded to what the eye can see, and the whole is deflated"""
-    os.makedirs(out,exist_ok=True); h={'v':2,'bones':[{'n':b,'p':bi[PAR[b]] if PAR[b] else -1,'at':(at[b]*C.S).round(6).tolist()} for b in BN],'pose':{b:R[b].tolist() for b in BN},'root':(PJ['Hips']*C.S).tolist(),'S':C.S,'cam':[C.CX,C.HZ,C.DD,0],'eyes':head.META,'look':getattr(C,'look',{}),'views':getattr(C,'views',{}),'drawing':os.path.basename(C.pic),'HOb':HOb.tolist(),'parts':[],**extra}; buf=bytearray()
+    os.makedirs(out,exist_ok=True); h={'v':2,'bones':[{'n':b,'p':bi[PAR[b]] if PAR[b] else -1,'at':(at[b]*C.S).round(6).tolist()} for b in BN],'pose':{b:R[b].tolist() for b in BN},'root':(PJ['Hips']*C.S).tolist(),'neck':(UPN*C.S).tolist(),'S':C.S,'cam':[C.CX,C.HZ,C.DD,0],'eyes':head.META,'look':getattr(C,'look',{}),'views':getattr(C,'views',{}),'drawing':os.path.basename(C.pic),'HOb':HOb.tolist(),'parts':[],**extra}; buf=bytearray()
     def app(a): i=len(buf); buf.extend(a.tobytes()); buf.extend(b'\0'*((-len(buf))%4)); return [i,int(a.size),a.dtype.name]
     for o in PARTS:
         w=np.asarray(o['w']); j=np.argsort(-w,1)[:,:4]; q=np.take_along_axis(w,j,1); q/=q.sum(1,keepdims=True); qi=(q*255).round(); qi[:,0]+=255-qi.sum(1); A=o['a']; e={'m':o['m'],'name':o['name'],'o':o['o']}; P=o['v']*C.S; lo=P.min(0); sc=max(float((P.max(0)-lo).max()),1e-6)/65535; e['q']=[*lo.tolist(),sc]

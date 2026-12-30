@@ -121,3 +121,23 @@ def paint(skin_poly,out,holes=(),hair_ok=None,skin_ok=None,hair_er=5,skin_blur=1
     if skin_ok is not None: s&=skin_ok(pic,lum,sat)
     q=fillout(pic,s); q=np.stack([GF(q[...,i],skin_blur) for i in range(3)],-1)
     for n,a,z in(('hair',h,1024),('skin',q,512)): Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).resize((z,z),Image.LANCZOS).save(f'{out}/paint-{n}.png')
+# ------------------------------------------------ solid locks: pointed volumes with an outline from every side
+def horn(Q,W,up,T,seed=.3,flat=.42,k=8,shade=1.,outline=True,name='horn'):
+    """a pointed lock along Q (head units), W wide. up: which way its face looks, one vector or one for each point. T: places in the picture for (along, across)"""
+    Q=np.asarray(Q,float); n=len(Q); d=nz(np.gradient(Q,axis=0)); up=np.broadcast_to(np.asarray(up,float),(n,3)); s=nz(np.cross(d,up)); o=nz(np.cross(s,d)); th=np.linspace(0,2*np.pi,k,endpoint=False); W=np.asarray(W,float); H=W*flat; H=H*(.45+.55*sm(np.linspace(0,1,n)/.25))
+    V=(Q[:,None]+s[:,None]*(np.cos(th)*W[:,None]/2)[...,None]+o[:,None]*(np.sin(th)*H[:,None]/2)[...,None]).reshape(-1,3); F=outward(V,quads(n,k),np.repeat(Q,k,0)); V=np.r_[V,Q[-1:]+d[-1:]*2]; e=[[(n-1)*k+j,(n-1)*k+(j+1)%k,n*k] for j in range(k)]; F=F+(e if (vn(V,e)[n*k]@d[-1])>0 else [q[::-1] for q in e])
+    u=np.r_[np.repeat(np.linspace(0,1,n),k),1]; g=np.r_[np.tile(.5+.5*np.cos(th),n),.5]; A=np.zeros((len(V),4)); A[:,0]=g; A[:,1]=u; A[:,2]=seed; A[:,3]=-2; under=np.r_[np.tile(np.sin(th),n),0]; c=np.repeat((shade*(1-.16*sm(-under))*(.94+.06*sm(u/.4)))[:,None],3,1); add(name,'hair',V,F,c,A,t=T(u,g))
+    if outline: add('hull','hull',V,F,np.r_[hexc(EDGEC)*.8,1])
+def leaf(n,w,a=.30,tip=.0,root=.62):
+    """how wide a lock is along its way: from the root to its widest place, and to a point"""
+    u=np.linspace(0,1,n); return w*np.where(u<a,root+(1-root)*sm(u/a),np.maximum(tip,1-np.clip((u-a)/(1-a),0,1)**1.55))+1.2
+def tuft(L,dz=-30.,base=None,n=16,seed=None,flat=.42,k=8,**kw):
+    """a lock from its two edges in the drawing, as a volume. dz: how much deeper its tip is than its root, base: how deep the root is against the surface"""
+    l,r=cr_(L['L'],n),cr_(L['R'],n); c=(l+r)/2; d=nz(np.gradient(c,axis=0)); w=np.abs((r-l)[:,0]*-d[:,1]+(r-l)[:,1]*d[:,0]); w=np.maximum(w,1.5); r0=HS.hit(c[:1])[0]; d0=(r0-fromimg(c[0],0.))@core.RV+(L.get('base',0) if base is None else base)+L.get('lift',0)*.5; u=np.linspace(0,1,n); Q=fromimg(c,0.)+core.RV*(d0+dz*u**1.3)[:,None]
+    horn(Q,w,core.RV,lambda u_,g:np.stack([np.interp(u_,u,l[:,i])*(1-g)+np.interp(u_,u,r[:,i])*g for i in(0,1)],1),seed if seed is not None else (hash(L['n'])%97)/97,flat,k,**kw)
+def sprig(P,w,don,seed=.3,flat=.42,n=14,k=8,a=.32,g=(.2,.8),turn=0,**kw):
+    """a lock anywhere on the head. P: its way as (angle, down, off the volume). don: whose paint it takes"""
+    P=np.asarray(P,float); q=np.array([hpt(np.radians(x),y,z) for x,y,z in P]).reshape(-1,3); Q=cr_(q,n); up=nz(Q-np.array([0,-150,Hs.ZC])); horn(Q,leaf(n,w,a),up,lambda u,x:donor(don,.06+.9*u,x,*g),seed,flat,k,**kw)
+def calm(gap=44):
+    """the fringe hangs close to the forehead. the drawing can't tell how far in front it stands, and a guess too far looks like the peak of a cap from the side"""
+    K=np.array(Hs.K,float); F=np.array(Hs.F,float); low=np.array([Fc.zf(k)-Hs.ZC+gap for k in K]); r=min(1,(low/F)[K>=-250].min()); G=np.where(K>=-250,np.minimum(F,low),F*(1-(1-low[K>=-250][0]/F[K>=-250][0])*sm((K+668)/418))) if r<1 else F; print('fringe from',F.round(),'to',G.round()); sethair(F=G)

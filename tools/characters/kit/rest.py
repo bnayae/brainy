@@ -33,11 +33,13 @@ def skinpaint(skin_polys,out,holes=(),hair_ok=None,skin_ok=None,hair_er=5,skin_b
     for nm,a_,z in(('hair',h,1400),('skin',q,1200)): Image.fromarray((np.clip(a_,0,1)*255+.5).astype(np.uint8)).resize((z,z),Image.LANCZOS).save(f'{out}/paint-{nm}.png')
 # ------------------------------------------------------------ the neck
 class NK: pass
-def neck2(lit,shade,rad=.054,flare=.03,dz=.0,edge=None,top=(.012,.002),bottom=(-.030,.010),jaw=.5,mid=.004,lines=(),glow=(),line='#7a3f30',n=30,m=56,spread=.38,taper=.22):
+def neck2(lit,shade,rad=.054,flare=.03,dz=.0,edge=None,top=(.012,.002),bottom=(-.030,.010),jaw=.5,mid=.004,lines=(),glow=(),line='#7a3f30',n=30,m=56,spread=.38,taper=.22,pic=None):
     """rad, flare: metres. lines and glow: points as (angle, height): angle 0 in front, plus is her or his left; height 0 at the collar bone, 1 at the skull"""
     C0=at['Neck']+M([0,bottom[0],bottom[1]]); C1=at['Head']+M([0,top[0],top[1]]); r=lambda u:M(rad-mid*np.sin(u*np.pi)+flare*np.clip(1-u/spread,0,1)**1.7-rad*taper*sm((u-.5)/.35))
     def P(an,u,l=0): an=np.radians(np.asarray(an,float)); u=np.asarray(u,float); R_=(r(u)+l)[...,None]; return C0+(C1-C0)*u[...,None]+np.stack([np.sin(an),0*an,np.cos(an)*.94],-1)*R_
-    aa=np.tile(np.linspace(-180,180,m,endpoint=False),n); uu=np.repeat(np.linspace(0,1,n),m); V=P(aa,uu); W=chain(uu,[(0,'Spine2'),(.35,'Neck'),(.75,'Neck'),(1,'Head')]); e=edge(aa) if edge else jaw-.16*sm((np.abs(aa)-10)/60)-.10*sm((aa)/60); s=sm((uu-e)/.05)[:,None]; c=hexc(lit)*(1-s)+hexc(shade)*s; F=quads(n,m); F=outward(V,F,np.repeat(P(np.zeros(n),np.linspace(0,1,n))*[0,1,0]+(C0+(C1-C0)*np.linspace(0,1,n)[:,None])*[1,0,1],m,0)); put('neck','plain',V,F,W,np.c_[c,np.ones(len(V))]); NK.P=P
+    aa=np.tile(np.linspace(-180,180,m,endpoint=False),n); uu=np.repeat(np.linspace(0,1,n),m); V=P(aa,uu); W=chain(uu,[(0,'Spine2'),(.35,'Neck'),(.75,'Neck'),(1,'Head')]); e=edge(aa) if edge else jaw-.16*sm((np.abs(aa)-10)/60)-.10*sm((aa)/60); s=sm((uu-e)/.05)[:,None]; c=hexc(lit)*(1-s)+hexc(shade)*s; F=quads(n,m); F=outward(V,F,np.repeat(P(np.zeros(n),np.linspace(0,1,n))*[0,1,0]+(C0+(C1-C0)*np.linspace(0,1,n)[:,None])*[1,0,1],m,0)); NK.P=P
+    if pic is None: put('neck','plain',V,F,W,np.c_[c,np.ones(len(V))])
+    else: b=own(pic); b_=b[2]; tx=uv(np.c_[b_[0]+(b_[2]-b_[0])*(.004+.992*np.clip((aa+180)/360,0,1)),b_[1]+(b_[3]-b_[1])*(.004+.992*(1-uu))],b); put('neck','cloth',V,F,W,(1,1,1,1),T=np.c_[tx,tx,np.ones(len(tx))])
     def strip(nm,mat,pts,w,col,al,l,o):
         q=cr_(pts,26); u=np.linspace(0,1,26); w_=M(w)*np.minimum(1,.45+u*4)*np.minimum(1,.3+(1-u)*4); c0=P(q[:,0],q[:,1],l); t=nz(np.gradient(c0,axis=0)); nn=nz(c0-(C0+(C1-C0)*q[:,1:])); b=nz(np.cross(t,nn)); V=np.stack([c0+b*(w_*k)[:,None] for k in(-.5,0,.5)],1).reshape(-1,3); A=np.zeros((78,4)); A[:,0]=np.tile([0,.5,1],26); A[:,1]=np.repeat(u,3); put(nm,mat,V,face_out(V,quads(26,3,False),np.repeat(nn,3,0)),chain(np.repeat(q[:,1],3),[(0,'Spine2'),(.35,'Neck'),(.75,'Neck'),(1,'Head')]),(*hexc(col),al),A=A,o=o)
     for pts,w,*a in lines: strip('nline','ink',pts,w,a[0] if a else line,.8,1.2,2)
@@ -78,10 +80,10 @@ def neckline(name,f,n=5):
     for i in range(n): t=sm(1-i/n); u=i/n; V[i]=E*(1-u)+V[n]*u+np.stack([np.sin(an),0*an,np.cos(an)],1)*(np.sin(u*np.pi)*3)[...,None]
     o['v']=V.reshape(-1,3); o['n']=vn(o['v'],o['f']); W=o['w'].reshape(N,m,-1); r=np.r_[np.arange(m),0]; out=nz(E*[1,0,1]+[0,40,0])
     rail3(E[r],out[r],3.2,W[0][r],lift=1.2); k=.62; q=V[1]*k+V[2]*(1-k); rail3(q[r],out[r],1.8,W[1][r],lift=1.6,al=.7)
-def edgeline(name,w=3.,sides=(0,-1),end=True,lift=1.4,both=True):
+def edgeline(name,w=3.,sides=(0,-1),end=True,lift=1.4,both=True,skip=0):
     """ink along the open edges of a garment, and along its hem"""
     o=[q for q in PARTS if q['name']==name][0]; N,m=o['n_'],o['m_']; V=o['v'].reshape(N,m,3); n=vn(o['v'],o['f']).reshape(N,m,3); W=o['w'].reshape(N,m,-1)
-    for j in sides: rail3(V[:,j],n[:,j],w,W[:,j],lift=lift,both=both)
+    for j in sides: rail3(V[skip:,j],n[skip:,j],w,W[skip:,j],lift=lift,both=both)
     if end: rail3(V[-1],n[-1],w,W[-1],lift=lift,both=both)
 # ------------------------------------------------------------ hands with life
 def handlife(names,ao=1.,tip='#d98a6c',tipk=.25):
@@ -97,12 +99,12 @@ import contextlib
 @contextlib.contextmanager
 def resting():
     """inside, every tool that reads places in the picture reads them in front of the standing figure: P(x, height) in metres"""
-    s=(body.MR,body.MT,dict(R),dict(PJ),C.CX,C.HZ,C.DD)
+    s=(body.MR,body.MT,dict(R),dict(PJ),C.CX,C.HZ,C.DD); u_=body.UPN.copy(); body.UPN[:]=0
     for n in BN: R[n]=np.eye(3); PJ[n]=at[n]
     body.fk(); C.CX,C.HZ,C.DD=0.,0.,1e7
     try: yield
     finally:
-        R.clear(); R.update(s[2]); PJ.clear(); PJ.update(s[3]); C.CX,C.HZ,C.DD=s[4:]; body.MR,body.MT=s[0],s[1]
+        R.clear(); R.update(s[2]); PJ.clear(); PJ.update(s[3]); C.CX,C.HZ,C.DD=s[4:]; body.MR,body.MT=s[0],s[1]; body.UPN[:]=u_
 def P(*q): q=np.array(q,float); return q*[1,-1]/C.S
 def quadmap(rows,A,ts=None,spread=.62,B_=None,flip=False):
     """a tube wears a limb of the drawing. rows: pairs of outline points in the picture along it, ts: at which share each stands. gives the uv for an angle around (0 in front, 1 a full turn) and a share"""
@@ -162,3 +164,29 @@ def disc(q,a,h,r,col,mat='toon',lift=2.,ink='#1b1214',m=14):
     """a button on a garment, at (angle share, height share)"""
     p=np.array([[a,h]]); c=_bil(q,q['v'],p)[0]; N=nz(_bil(q,q['n'],p)[0]); W=_bil(q,q['w'],p); u=nz(np.cross(N,[0,1.,0])); v=np.cross(N,u); th=np.linspace(0,2*np.pi,m,endpoint=False); r=M(r)
     for rr,cc,l,mt in((r*1.22,ink,lift,'plain'),(r,col,lift+1.,mat)): V=np.r_[(c+N*l)[None],c+N*l+(np.outer(np.cos(th),u)+np.outer(np.sin(th),v))*rr]; F=[[0,1+j,1+(j+1)%m] for j in range(m)]; put('disc',mt,V,face_out(V,F,N),np.repeat(W,len(V),0),(*hexc(cc),1.))
+
+# ------------------------------------------------ light under the skin
+def skinband(lit,shade,edge,cracks,deep='#9a4f38',W=1080,H=380,seed=3,lines=()):
+    """a picture to wrap around a neck: skin, the hard shadow of the chin, and cracks of light. cracks: (points as (angle, height), width in px), thick in the middle, forking to nothing. they lie in the skin and don't stand on it"""
+    from PIL import ImageFilter as IF; rng=np.random.default_rng(seed); X=np.linspace(-180,180,W); Y=np.linspace(1,0,H); e=edge(X); s=sm((Y[:,None]-e[None])/.03+.5)[...,None]; a=hexc(lit)*(1-s)+hexc(shade)*s; q=lambda p:((p[0]+180)/360*W,(1-p[1])*H)
+    big=2; lay=lambda:Image.new('L',(W*big,H*big),0); halo,edge_,core_=lay(),lay(),lay(); D=[ImageDraw.Draw(i) for i in(halo,edge_,core_)]
+    for pts,w in cracks:
+        P=np.array([q(p) for p in pts],float)*big; L=[]                      # straight bits with small breaks, like a crack
+        for u,v in zip(P[:-1],P[1:]): k=max(2,int(np.linalg.norm(v-u)/34)); t=np.linspace(0,1,k+1)[:-1]; z=u+(v-u)*t[:,None]; nn=nz(np.array([-(v-u)[1],(v-u)[0]])); z[1:]+=nn*rng.uniform(-4.5,4.5,(k-1,1)); L+=list(z)
+        L.append(P[-1]); L=np.array(L); n=len(L); t=np.linspace(0,1,n); wd=w*big*(.30+.70*np.sin(np.pi*np.clip(t*.9+.05,0,1))**.8)*rng.uniform(.75,1.2,n)
+        for i in range(n-1):
+            for d,g,o in((D[0],5.2,120),(D[1],2.1,255),(D[2],1.,255)): r0,r1=wd[i]*g/2,wd[i+1]*g/2; v=nz(L[i+1]-L[i]); m=np.array([-v[1],v[0]]); d.polygon([tuple(x) for x in(L[i]+m*r0,L[i+1]+m*r1,L[i+1]-m*r1,L[i]-m*r0)],fill=o); d.ellipse((*(L[i+1]-r1),*(L[i+1]+r1)),fill=o)
+    g=lambda i,b:np.asarray(i.filter(IF.GaussianBlur(b*big)).resize((W,H),Image.LANCZOS)).astype(float)[...,None]/255
+    h,ed,co=g(halo,9),g(edge_,1.1),g(core_,.6); a=a+(hexc('#ffc37a')-a)*h*.62; a=a+(hexc('#c9803f')-a)*ed*.75; a=a+(hexc('#ffe9b0')-a)*np.clip(co*1.15,0,1); i=Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).resize((W*big,H*big)); d=ImageDraw.Draw(i)
+    for pts,w,col in lines: c=cr_(np.array([q(p) for p in pts])*big,24); [d.line([tuple(c[k]),tuple(c[k+1])],fill=col,width=max(1,int(w*big*(.35+.65*np.sin(np.pi*(k+.5)/23))))) for k in range(23)]
+    return i.resize((W,H),Image.LANCZOS)
+def clothpic(w,h,base,dark,light,line,seams=(),stitch=None,seed=1,folds=7,edge=True):
+    """a piece of cloth painted like the drawings: flat colour, a few soft-edged patches of shade and light, seams with their stitches. seams: ([(x,y)...] from 0 to 1, width). for collars, cuffs and flaps, where the drawing shows too little"""
+    from PIL import ImageFilter as IF; q=3; rng=np.random.default_rng(seed); W,H=int(w*q),int(h*q); i=Image.new('RGB',(W,H),base)
+    for k in range(folds):
+        x,y,a,b=rng.uniform(.05,.95)*W,rng.uniform(.0,1.)*H,rng.uniform(.05,.16)*W,rng.uniform(.18,.5)*H; g=rng.uniform(-.5,.5)*a*2; m=Image.new('L',(W,H)); ImageDraw.Draw(m).polygon([(x-a,y-b*.3),(x-a*.2,y-b),(x+a*.7,y-b*.5),(x+a+g,y+b*.4),(x+g,y+b),(x-a*.8+g,y+b*.5)],fill=int(rng.uniform(110,190))); i.paste(Image.new('RGB',(W,H),dark if k%2 else light),(0,0),m.filter(IF.GaussianBlur(q*1.6)))
+    d=ImageDraw.Draw(i); L=lambda P,wd,c:d.line([(a*W,b*H) for a,b in P],fill=c,width=max(1,int(wd*q)),joint='curve')
+    for P,wd in seams:
+        L(P,wd,line)
+        if stitch: L([(a,b+.045*(1 if b<.5 else -1)*(h>0)) for a,b in P],wd*.55,stitch)
+    return i.resize((int(w),int(h)),Image.LANCZOS)

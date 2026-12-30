@@ -230,8 +230,8 @@ export class Alive {
     this.r("RightShoulder", 0, -aR * 0.12, -br * 0.8);
     this.r("LeftArm", aL + 2 * br * idle - r * go * 4, 8 * r * go, -13 * idle - 10 * go + out * go + sway);
     this.r("RightArm", aR + 2 * br * idle - r * go * 4, -8 * r * go, 13 * idle + 10 * go - out * go + sway);
-    this.r("LeftForeArm", -(el - 14 + -aL * 0.32 * r * go) + 14 * idle * 0.6, mix(0, 24, r) * go, 0);
-    this.r("RightForeArm", -(el - 14 + -aR * 0.32 * r * go) + 14 * idle * 0.6, mix(0, -24, r) * go, 0);
+    this.r("LeftForeArm", -(el - 14 + -aL * 0.32 * r * go) + 24 * idle, mix(0, 24, r) * go, 0);
+    this.r("RightForeArm", -(el - 14 + -aR * 0.32 * r * go) + 24 * idle, mix(0, -24, r) * go, 0);
     this.r("LeftHand", -6 * r * go, 0, 0);
     this.r("RightHand", -6 * r * go, 0, 0);
     // eyes and head
@@ -290,7 +290,7 @@ export class Alive {
       for (const f of ["Index", "Middle", "Ring", "Pinky"])
         for (let i = 1; i < 4; i++) {
           const rel = mix(
-            mix(12, 18, r * go) + { Index: 0, Middle: 3, Ring: 6, Pinky: 8 }[f],
+            mix(12, 18, r * go) + { Index: -2, Middle: 5, Ring: 10, Pinky: 14 }[f],
             mix(18, 42, r),
             go,
           );
@@ -301,7 +301,7 @@ export class Alive {
       for (let i = 1; i < 4; i++)
         B[`${sd}HandThumb${i}`].quaternion.setFromAxisAngle(
           q.along,
-          (sd === "Left" ? 1 : -1) * mix(6, 14, Math.max(point, r * go)) * D,
+          (sd === "Left" ? 1 : -1) * mix(24, 14, Math.max(point, r * go)) * D,
         );
     }
     // the lowest shoe stands on the ground; between steps of a run both are in the air
