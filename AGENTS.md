@@ -68,6 +68,7 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
 | `ideas/`             | Brainstorming, before there is a spec                                                             |
+| `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
 
@@ -88,6 +89,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 A skin changes the world between the games, never which games exist or how they play.
+**A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 ## Children and privacy
 
