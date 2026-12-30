@@ -30,7 +30,7 @@ for p in d["parts"]:
     if p["name"] in SHAPES: continue
     if p["name"] in DOOR:                                                       # awnings, from the wall to their edge
         q = a[(a[:, 2] > .55) & (a[:, 1] > 2.3) & (a[:, 1] < 6)]; q = np.concatenate([q, q * [1, 1, 0]]) if len(q) else q; solid(q, p["spots"], None, 3.8)
-    elif p["name"].startswith(("fruit", "sign-times", "tram", "puzzle", "board", "statue", "art-wall", "shape-wall", "kite-stall")): solid(a[a[:, 1] < 1.5] if p["name"].startswith("fruit") else a, p["spots"], None, None); p["name"].startswith("fruit") and solid(a[a[:, 1] > 1.9], p["spots"], None, None)
+    elif p["name"].startswith(("fruit", "sign-times", "tram", "puzzle", "board", "statue", "art-wall", "shape-wall", "kite-stall")): solid(a[a[:, 1] < 1.5] if p["name"].startswith(("fruit", "kite-stall")) else a, p["spots"], None, None); p["name"].startswith(("fruit", "kite-stall")) and solid(a[a[:, 1] > 1.9], p["spots"], None, None)
     elif p["name"] == "fountain-ring": q = a[a[:, 1] > 2.2]; q = q[np.abs(q[:, 0]) < 5]; solid(q, p["spots"], .5, None)                                  # the ring and the falling water
     elif p["name"] in ("bench", "ruler-bench", "planter", "bin", "bollard", "bridge-stone"): solid(a if p["name"] != "bridge-stone" else a[:0], p["spots"], None, None)
 for p in d["parts"]:
