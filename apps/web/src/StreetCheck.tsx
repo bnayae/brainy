@@ -1,4 +1,4 @@
-import { Button, Frame } from "@brainy/ui";
+import { Button, Frame, Stick } from "@brainy/ui";
 import { skins } from "@brainy/world";
 import {
   GOOD_SMOOTH,
@@ -144,6 +144,7 @@ function Run({
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState("בונים את הרחוב…");
+  const running = useRef<Street>(null);
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
@@ -164,6 +165,7 @@ function Run({
         level: free ? before : 0,
       });
       await street.load();
+      if (!gone) running.current = street;
       const load = Math.round((performance.now() - from) / 100) / 10;
       const lines: Line[] = [];
       const measure = async (level: Level, seconds: number) => {
@@ -171,7 +173,7 @@ function Run({
         for (let left = seconds; left > 0 && !gone; left -= 1) {
           const last = street.meter.times.slice(-60);
           setNow(
-            `${looks[look]}, ${qualities[street.level].title} | ${Math.round(read(last).fps)} תמונות בשנייה | נשארו ${left} שניות`,
+            `${qualities[street.level].title} | ${Math.round(read(last).fps)} תמונות בשנייה | עוד ${left} שניות`,
           );
           if (!free) act(street, seconds - left);
           await pause(1);
@@ -222,6 +224,7 @@ function Run({
     addEventListener("keyup", key);
     return () => {
       gone = true;
+      running.current = null;
       removeEventListener("keydown", key);
       removeEventListener("keyup", key);
       street?.dispose();
@@ -234,8 +237,8 @@ function Run({
       <div className="sc-run" ref={canvas} data-look={look} />
       <p className="b-panel sc-now" role="status">
         {now}
-        {free && <span>לוחצים על הרצפה כדי לרוץ</span>}
       </p>
+      {free && <Stick onMove={(x, y) => running.current?.setStick(x, y)} />}
     </Frame>
   );
 }

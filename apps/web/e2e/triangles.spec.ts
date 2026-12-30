@@ -49,8 +49,24 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
 }
 const thing = (page: Page, i: number) => page.getByRole("button", { name: new RegExp(`^(גג|פסל) ${i + 1}`) });
 
+/** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
+async function thumb(page: Page) {
+  if (test.info().project.name === "desktop") return;
+  const under = await page.locator(".b-stick").evaluate((stick) => {
+    const { x, y, width, height } = stick.getBoundingClientRect();
+    const covered = [[0, 0]]
+      .concat(Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]))
+      .map(([a = 0, b = 0]) =>
+        document.elementFromPoint(x + width * (0.5 + a * 0.48), y + height * (0.5 + b * 0.48)),
+      )
+      .filter((e) => !stick.contains(e));
+    return { width, covered: covered.map((e) => e?.className) };
+  });
+  expect(under).toEqual({ width: 124, covered: [] });
+}
+
 test.describe("in the street", () => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   test.use({ actionTimeout: 40_000 });
   const slow = { timeout: 60_000 };
 
@@ -84,9 +100,11 @@ test.describe("in the street", () => {
         }
         // No number lies under the stick or the buttons, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
+        await thumb(page);
         await thing(page, answerOf(t)).click();
         await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק אנרגיה" }).click();
         await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+        await thumb(page);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
           await shot(page, `${look}-${i ? "5-statue" : "4-right"}`);
@@ -178,6 +196,28 @@ test("a phone with no 3D plays the same test on paper, after learning", async ({
   await fits(page);
   await shot(page, "paper-end");
   expect(errors).toEqual([]);
+});
+
+test("the free run has the same stick, and it moves the explorer", async ({ page }) => {
+  test.skip(test.info().project.name === "desktop", "a stick belongs to a phone");
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.goto("/#/street-check");
+  await page.getByRole("button", { name: "ריצה חופשית: עיר" }).click();
+  await expect(page.getByText(/תמונות בשנייה/)).toBeVisible({ timeout: 60_000 });
+  await thumb(page);
+  await fits(page);
+  const stick = await page.locator(".b-stick").boundingBox();
+  if (!stick) throw new Error("no stick");
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y, { steps: 3 });
+  await expect(page.locator(".b-stick span")).toHaveAttribute("style", /translate\(36px/);
+  await page.waitForTimeout(2500);
+  await shot(page, "free-run");
+  await page.mouse.up();
+  await expect(page.locator(".b-stick span")).toHaveAttribute("style", "");
 });
 
 test("the speed check runs through every level and gives a result to copy", async ({ page }) => {

@@ -1,11 +1,10 @@
-import { Button } from "@brainy/ui";
+import { Button, Stick } from "@brainy/ui";
 import type { Point as Pixel, Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { largest, type Session, type TaskView, type Triangle } from "../logic";
 import { CornerOn, Drawing, path, slice } from "./drawing";
 import { Bulb, Energy, Hand } from "./icons";
 import { useKeys } from "./keys";
-import { Stick } from "./Stick";
 
 const slots = [0, 1, 2] as const;
 const goOn: Record<NonNullable<TaskView["next"]>, string> = {
@@ -17,7 +16,7 @@ const goOn: Record<NonNullable<TaskView["next"]>, string> = {
 /** What lies over the street: the question above, the buttons below, and in a low window the stick and buttons at the sides. */
 function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
   if (w <= 560) return [196, 250];
-  if (h <= 480) return [76, 10, 88];
+  if (h <= 480) return [76, 10, 100];
   return [150, 84];
 }
 

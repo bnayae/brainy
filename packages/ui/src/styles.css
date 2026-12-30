@@ -197,3 +197,37 @@ p {
 .b-progress[data-steps] > i[data-on] {
   background: var(--primary);
 }
+
+/* The stick to run with: the same size and place in every game, so the thumb finds it without looking. */
+.b-stick {
+  display: none;
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 18px);
+  bottom: calc(env(safe-area-inset-bottom) + 26px);
+  width: 124px;
+  height: 124px;
+  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  touch-action: none;
+  place-items: center;
+}
+.b-stick span {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ink);
+  pointer-events: none;
+}
+@media (any-pointer: coarse) {
+  .b-stick {
+    display: grid;
+  }
+}
+/* A phone held sideways: closer to the corner, where the thumb is. */
+@media (max-height: 480px) {
+  .b-stick {
+    left: calc(env(safe-area-inset-left) + 8px);
+    bottom: calc(env(safe-area-inset-bottom) + 10px);
+  }
+}
