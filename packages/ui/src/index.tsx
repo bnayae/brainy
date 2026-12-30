@@ -107,3 +107,27 @@ export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
     </div>
   );
 }
+
+/**
+ * The one button of every game where someone does something: under the right thumb, across from the stick. It shows a
+ * drawing of the action and no words. While it isn't `ready` it can still be pressed, so the game can say what is missing.
+ */
+export function Action({
+  name,
+  ready,
+  onPress,
+  children,
+}: {
+  /** For a screen reader. */
+  name: string;
+  ready: boolean;
+  onPress(): void;
+  /** The drawing: an svg that uses currentColor. */
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className="b-action" aria-label={name} aria-disabled={!ready} onClick={onPress}>
+      {children}
+    </button>
+  );
+}

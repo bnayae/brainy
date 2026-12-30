@@ -119,31 +119,31 @@
 .gt-ask[data-told="right"] {
   border: calc(var(--edge) * 2) solid var(--right);
 }
-.gt-label {
+/* The circles are painted on the ground, and this is only where they are pressed. */
+.gt-spot {
   position: absolute;
   top: 0;
   left: 0;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0 12px;
-  font-size: 1.375rem;
-  transition: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-.gt-label small {
-  font: 500 var(--text-s) / 1 var(--font-text);
-  white-space: nowrap;
-}
-.gt-label[aria-disabled="true"]:not([aria-pressed="true"]) {
-  background: var(--veil);
-}
-.gt-acts {
+/* What was already found out about a triangle, like a sign on its wall. */
+.gt-play > .gt-sign {
   position: absolute;
-  right: var(--safe-right);
-  bottom: var(--safe-bottom);
-  display: flex;
-  gap: 14px;
+  top: 0;
+  left: 0;
+  padding: 1px 8px 2px;
+  border-radius: 6px;
+  font: 500 var(--text-s) / 1.25 var(--font-text);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--veil);
+  pointer-events: none;
 }
-.gt-acts [aria-disabled="true"],
 .gt-hint [aria-disabled="true"] {
   opacity: 0.55;
 }
@@ -158,14 +158,6 @@
   }
 }
 @container (max-height: 480px) {
-  .gt-acts {
-    flex-direction: column;
-    gap: var(--gap-s);
-  }
-  .gt-acts .b-button {
-    min-height: 48px;
-    padding: 0 16px;
-  }
   /* The question takes the place of the title, or it would cover the triangles. */
   .gt-ask {
     top: calc(env(safe-area-inset-top) + 6px);
@@ -187,10 +179,6 @@
   }
 }
 @container (max-width: 560px) {
-  .gt-acts {
-    flex-direction: column;
-    gap: 10px;
-  }
   .gt-ask {
     flex-direction: column;
     gap: var(--gap-s);
@@ -208,10 +196,6 @@
 }
 
 @media (max-height: 480px) and (min-width: 561px) {
-  /* The statues stand far apart. The thick frame says what is chosen, and the word would reach the stick. */
-  .gt-play[data-stand="statue"] .gt-label[aria-pressed="true"] small {
-    display: none;
-  }
   /* Only the bulb: with its word it would cover a roof. */
   .gt-play .gt-hint {
     top: calc(env(safe-area-inset-top) + 66px);

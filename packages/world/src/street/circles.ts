@@ -1,0 +1,234 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+} from "three";
+
+/** How the circles on the ground are painted in a look. */
+export interface CirclePaint {
+  /** Drawn with ink on paper, and not painted on a court. */
+  inked: boolean;
+  line: string;
+  /** One for each place in the row, like the paint of what stands there. */
+  fill: readonly string[];
+}
+
+/** Metres from the middle to the outer line. */
+export const RADIUS = 1.05;
+/** The plate that a circle is painted on, in the same measure as the circle: there is room for its light around it. */
+const PLATE = 1.6;
+
+const fragment = /* glsl */ `
+#include <common>
+uniform vec3 line, fill, light;
+uniform float lit, off, call, time, inked, still;
+varying vec2 vAt;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+}
+/** The distance to a triangle with equal sides, less than zero inside. It points at what stands behind the circle. */
+float triangle(vec2 p, float r) {
+  p.y -= r * 0.12;
+  return max(abs(p.x) * 0.866 + p.y * 0.5, -p.y) - r * 0.5;
+}
+void main() {
+  float r = length(vAt);
+  float around = atan(vAt.y, vAt.x) / PI2 + 0.5;
+  // Seen from the side one direction is much finer than the other, so each edge is as soft as it is there.
+  float px = fwidth(r) * 0.8;
+  float t = triangle(vAt, 0.62);
+  float pt = fwidth(t) * 0.8;
+  #define BAND(at, wide) (smoothstep(at - wide - px, at - wide + px, r) * smoothstep(at + wide + px, at + wide - px, r))
+  float outer = BAND(0.94, 0.06);
+  float inner = BAND(0.78, 0.02);
+  float disc = smoothstep(0.95 + px, 0.95 - px, r);
+  float solid = smoothstep(pt, -pt, t);
+  float edge = smoothstep(0.035 + pt, 0.035 - pt, abs(t));
+  float dashes = step(0.45, fract(around * 18.0));
+  if (inked > 0.5) {
+    // The rays around it say that it is on, without any colour.
+    float ray = BAND(1.24, 0.12) * step(0.62, fract(around * 24.0 + (still > 0.5 ? 0.0 : time * 0.6))) * max(lit, call);
+    float hatch = lit * (inner + BAND(0.86, 0.03));
+    float open = max(max(outer, inner), max(edge, solid * lit));
+    float ink = mix(max(max(open, hatch), ray), outer * dashes * 0.5, off);
+    float paper = disc * (1.0 - off);
+    float a = max(ink, paper * 0.9);
+    gl_FragColor = vec4(line * ink + vec3(1.0) * max(0.0, a - ink), a);
+    return;
+  }
+  // Paint on a court: a little worn, and the ground shows through.
+  float worn = 0.8 + 0.2 * noise(vAt * 9.0);
+  worn *= 1.0 - 0.5 * smoothstep(0.62, 0.8, noise(vAt * 23.0 + 7.0));
+  float lines = max(outer, max(inner * 0.8, edge));
+  vec3 c = mix(fill, line, lines);
+  float a = max(disc * 0.72, lines * 0.95) * worn;
+  // Checked already: only the broken edge is left.
+  c = mix(c, line, off);
+  a = mix(a, outer * dashes * 0.45 * worn, off);
+  // The light comes on in the lines and in the middle, and falls on the ground around.
+  float wave = still > 0.5 ? 0.0 : pow(max(0.0, 1.0 - abs(fract(time * 0.55) * 1.7 - r) * 7.0), 2.0) * step(r, PLATE);
+  float beat = still > 0.5 ? 1.0 : 0.88 + 0.12 * sin(time * 5.0);
+  float on = max(lit, call * 0.75);
+  float glow = exp(-abs(r - 0.94) * 7.0) * 0.9 + exp(-max(0.0, r - 0.94) * 4.5) * 0.35;
+  glow *= smoothstep(PLATE, 1.15, r);
+  vec3 shine = light * (glow * beat + disc * 0.55 + wave * 0.35) + vec3(1.0) * (outer + max(edge, solid * lit) * 0.9);
+  float cover = clamp(glow * 0.45 + disc * 0.6 + outer + max(edge, solid * lit), 0.0, 1.0);
+  c = mix(c * a, shine, on);
+  a = mix(a, cover, on);
+  gl_FragColor = vec4(sRGBTransferOETF(vec4(c / max(a, 0.001), 1.0)).rgb * a, a);
+}`.replaceAll("PLATE", PLATE.toFixed(2));
+
+/** The circles in front of the things of one part of the street. Standing in one turns its light on. */
+export class Circles {
+  readonly group = new Group();
+  #all: { ground: Mesh<PlaneGeometry, ShaderMaterial>; beam?: Mesh<CylinderGeometry, ShaderMaterial> }[];
+  #lit: number[];
+  #off: boolean[];
+  #call = 0;
+  #time = 0;
+
+  constructor(paint: CirclePaint, light: string, count: number) {
+    this.#lit = Array(count).fill(0);
+    this.#off = Array(count).fill(false);
+    const color = new Color(light);
+    this.#all = Array.from({ length: count }, (_, i) => {
+      const ground = new Mesh(
+        new PlaneGeometry(2 * PLATE, 2 * PLATE),
+        new ShaderMaterial({
+          transparent: true,
+          premultipliedAlpha: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+          uniforms: {
+            line: { value: new Color(paint.line) },
+            fill: { value: new Color(paint.fill[i % paint.fill.length]) },
+            light: { value: color },
+            lit: { value: 0 },
+            off: { value: 0 },
+            call: { value: 0 },
+            time: { value: 0 },
+            inked: { value: paint.inked ? 1 : 0 },
+            still: { value: 0 },
+          },
+          vertexShader: /* glsl */ `
+varying vec2 vAt;
+void main() {
+  vAt = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+          fragmentShader: fragment,
+        }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.scale.setScalar(RADIUS);
+      // Over the ground, and under the shadow of whoever stands there.
+      ground.renderOrder = 1;
+      this.group.add(ground);
+      if (paint.inked) return { ground };
+      const beam = new Mesh(tube(), haze(color));
+      beam.renderOrder = 19;
+      beam.visible = false;
+      this.group.add(beam);
+      return { ground, beam };
+    });
+  }
+  place(index: number, x: number, z: number) {
+    const c = this.#all[index];
+    c?.ground.position.set(x, 0.015, z);
+    c?.beam?.position.set(x, 0, z);
+  }
+  /** This one was checked, and can't be chosen now. */
+  shut(index: number, off: boolean) {
+    this.#off[index] = off;
+  }
+  /** All of them shine for a moment: this is where to go. */
+  beckon() {
+    this.#call = 1;
+  }
+  /** `inside` is the one that someone stands in, or -1. */
+  step(dt: number, inside: number, calm: boolean) {
+    this.#time += dt;
+    this.#call = Math.max(0, this.#call - dt / 1.6);
+    this.#all.forEach(({ ground, beam }, i) => {
+      const to = i === inside && !this.#off[i] ? 1 : 0;
+      const now = this.#lit[i] as number;
+      const lit = calm ? to : now + (to - now) * (1 - Math.exp(-dt * (to ? 14 : 8)));
+      this.#lit[i] = Math.abs(to - lit) < 0.004 ? to : lit;
+      const u = ground.material.uniforms as Record<string, { value: number }>;
+      const put = (name: string, value: number) => {
+        (u[name] as { value: number }).value = value;
+      };
+      put("lit", lit);
+      put("off", this.#off[i] ? 1 : 0);
+      put("time", this.#time);
+      put("still", calm ? 1 : 0);
+      // Less motion: it doesn't blink, it is only bright for that moment.
+      const call = this.#off[i] ? 0 : this.#call;
+      put("call", calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15)));
+      if (!beam) return;
+      beam.visible = lit > 0.01;
+      (beam.material.uniforms.much as { value: number }).value = lit;
+      (beam.material.uniforms.time as { value: number }).value = calm ? 0 : this.#time;
+    });
+  }
+  dispose() {
+    for (const { ground, beam } of this.#all)
+      for (const m of [ground, beam]) {
+        m?.geometry.dispose();
+        m?.material.dispose();
+      }
+  }
+}
+
+/** The light that stands up from the edge of a circle, up to the knees. */
+function tube() {
+  const g = new CylinderGeometry(RADIUS * 1.0, RADIUS * 0.94, 0.9, 40, 1, true);
+  g.translate(0, 0.45, 0);
+  g.setAttribute(
+    "high",
+    new BufferAttribute(
+      Float32Array.from({ length: 82 }, (_, i) => (i < 41 ? 1 : 0)),
+      1,
+    ),
+  );
+  return g;
+}
+const haze = (color: Color) =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    uniforms: { color: { value: color }, much: { value: 0 }, time: { value: 0 } },
+    vertexShader: /* glsl */ `
+attribute float high;
+varying float vHigh;
+varying float vAround;
+void main() {
+  vHigh = high;
+  vAround = atan(position.z, position.x);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: /* glsl */ `
+#include <common>
+uniform vec3 color;
+uniform float much, time;
+varying float vHigh;
+varying float vAround;
+void main() {
+  float rays = 0.75 + 0.25 * sin(vAround * 14.0 + time * 1.3) * sin(vAround * 5.0 - time);
+  float a = pow(1.0 - vHigh / max(much, 0.05), 2.0) * step(vHigh, much) * rays * 0.55 * much;
+  gl_FragColor = vec4(sRGBTransferOETF(vec4(color, 1.0)).rgb, a);
+}`,
+  });

@@ -1,3 +1,4 @@
+export { type Action, actionOf } from "../characters";
 export { has3D, Street, type StreetOptions, type Way } from "./engine";
 export type { Mark, Model, StreetLook } from "./looks/look";
 export { GOOD_SMOOTH, Meter, type Reading, read } from "./meter";

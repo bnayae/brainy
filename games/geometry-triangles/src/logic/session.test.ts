@@ -11,17 +11,22 @@ import { kindOf } from "./triangle";
 let said: string[] = [];
 let results: GameResult[] = [];
 let reach: (() => void) | null = null;
+let stands = -1;
 beforeEach(() => {
   said = [];
   results = [];
   reach = null;
+  stands = -1;
 });
 const scene = (slow = false): Scene => ({
   show: (task, marks) => said.push(`show ${task.stand} ${marks.map((m) => m ?? "-").join(" ")}`),
   mark: (i, m) => m && said.push(`mark ${i} ${m}`),
   quiet: () => {},
   approach: (i) => said.push(`approach ${i}`),
-  chosen: 1,
+  get chosen() {
+    return stands;
+  },
+  beckon: () => said.push("beckon"),
   perform: (i, act) => {
     said.push(`perform ${i} ${act ?? "any"}`);
     return slow ? new Promise((done) => (reach = done)) : Promise.resolve();
@@ -110,19 +115,48 @@ test("a test says nothing about an answer until the end, and only a test is a sc
   expect(end.answers.map((a) => !!a.chosen)).toEqual([true, true, false, false, false]);
 });
 
-test("where the answer is an action, a number only chooses", async () => {
+test("standing in a circle the action answers, and outside of them it is told where to go", async () => {
   const s = start("do");
   s.begin("practice");
-  s.act("throw"); // the street isn't there yet
+  s.act(); // the street isn't there yet
   expect(said).toEqual([]);
   s.attach(scene());
   s.press(2);
   s.steer(1, 0);
-  s.act("touch");
+  expect(s.ready).toBe(false);
+  s.act();
+  expect(said).toEqual(["show roof - - -", "approach 2", "steer 1 0", "beckon"]);
+  expect(view(s).text).toMatch(/העיגולים/);
+  stands = wrong(s)[0];
+  s.enter();
+  expect(view(s).text).not.toMatch(/העיגולים/);
+  expect(s.ready).toBe(true);
+  s.act();
   s.steer(0, 1); // not while an answer is on its way
   await settle();
-  expect(said.slice(0, 4)).toEqual(["show roof - - -", "approach 2", "steer 1 0", "perform 1 touch"]);
+  expect(said).toContain(`perform ${stands} send`);
   expect(said).not.toContain("steer 0 1");
+  s.goOn();
+  // Still in the circle of the one that was just checked.
+  expect(s.open).toBe(true);
+  expect(s.ready).toBe(false);
+});
+
+test("running up to a triangle and touching it is an answer too, only for who plays by doing", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.begin("practice");
+  const right = answerOf(task(s));
+  s.touch(right);
+  await settle();
+  expect(said).toContain(`perform ${right} touch`);
+  expect(view(s)).toMatchObject({ told: "right" });
+  expect(view(s).title).not.toMatch(/\d/);
+  s.goOn();
+  s.setHow("watch");
+  s.touch(answerOf(task(s)));
+  await settle();
+  expect(view(s).told).toBeNull();
 });
 
 test("another way of playing in the middle keeps the progress, and leaving forgets an answer on its way", async () => {

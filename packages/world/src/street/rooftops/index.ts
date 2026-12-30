@@ -11,7 +11,7 @@ export const rooftops: Scenery = {
   parts: {
     roof: {
       places: places.roof,
-      view: { x: 0.8, half: 10.9, high: 6.85, besideButtons: 0 },
+      view: { x: 0.8, half: 10.9, high: 6.85 },
       start: { x: 2.2, z: 1.4 },
       touch: { x: 0.1, z: -4.75 },
       foot: -5.6,
@@ -23,9 +23,8 @@ export const rooftops: Scenery = {
     },
     statue: {
       places: places.statue,
-      // The buttons on the right of a phone take more room than the stick on the left.
-      view: { x: 30, half: 10.9, high: 4.75, besideButtons: 1 },
-      start: { x: 31.4, z: 1.4 },
+      view: { x: 30, half: 10.9, high: 4.75 },
+      start: { x: 31.8, z: 1.4 },
       touch: { x: 0, z: -2.95 },
       foot: -3.3,
       solid: { half: 1.6, z: -2.9 },

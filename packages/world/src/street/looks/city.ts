@@ -63,5 +63,6 @@ export const city: StreetLook = {
     edge: "#ffd9a8",
     shadow: 0.42,
   },
+  circles: { inked: false, line: "#fff3d6", fill: paints },
   models: { roof, statue },
 };

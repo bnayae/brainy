@@ -79,10 +79,11 @@ export class Draw implements Power {
       (Math.max(...ys) + Math.min(...ys)) / 2,
       0,
     );
-    // Beside it, on the side of its right hand and a little nearer to us, so the body doesn't hide it.
+    // Beside it, on the side of its right hand and a little nearer to us, so the body doesn't hide it. On a narrow
+    // picture there is no room beside it at the edge, so there it is over the head.
     const beside = v2.set(
-      go.x - 0.4 - (box.w * size) / 2 - middle.x * size,
-      go.y + (view.upright ? 1.45 : 2.48) - middle.y * size,
+      go.x - (view.upright ? 0.35 : 0.4 + (box.w * size) / 2) - middle.x * size,
+      go.y + (view.upright ? 2.2 + (box.h * size) / 2 : 2.48) - middle.y * size,
       go.z + 0.3,
     );
     const m = this.#hands.motion;

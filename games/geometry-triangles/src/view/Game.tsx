@@ -14,8 +14,8 @@ import "./game.css";
 
 const HOW = "brainy.triangles.how";
 const ways: [How, string, string][] = [
-  ["do", "עושים", "רצים ברחוב ועונים בנגיעה או באנרגיה"],
-  ["watch", "פותרים ורואים", "בוחרים מספר, והדמות עושה"],
+  ["do", "עושים", "נכנסים לעיגול ולוחצים, או רצים אל הגג ונוגעים"],
+  ["watch", "פותרים ורואים", "בוחרים גג, והדמות עושה"],
   ["solve", "רק פותרים", "אותן משימות בציור"],
 ];
 const savedHow = (): How => {
@@ -127,6 +127,8 @@ export default function Game({ content, look, onFinish, onLeave }: GameProps<Ite
               session.attach(s && streetScene(s, sound));
             }}
             onPick={press}
+            onEnter={() => session.enter()}
+            onTouch={(i) => session.touch(i)}
             onOff={() => session.goFlat()}
           />
         )}

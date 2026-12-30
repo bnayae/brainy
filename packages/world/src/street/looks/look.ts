@@ -1,5 +1,6 @@
 import type { Group } from "three";
 import type { Paint } from "../../characters/paint";
+import type { CirclePaint } from "../circles";
 import type { Point } from "../scenery";
 
 export type Mark = "right" | "wrong" | null;
@@ -30,6 +31,8 @@ export interface StreetLook {
   trees: "painted" | "inked";
   /** The light on whoever runs here. */
   people: Paint;
+  /** The circles on the ground, where one stands to answer. */
+  circles: CirclePaint;
   /** What stands in each part of the street. */
   models: Record<string, Model>;
 }

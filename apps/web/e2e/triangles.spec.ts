@@ -47,7 +47,30 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
   });
   return errors;
 }
-const thing = (page: Page, i: number) => page.getByRole("button", { name: new RegExp(`^(גג|פסל) ${i + 1}`) });
+const sides = ["השמאלי", "האמצעי", "הימני"];
+/** The circle on the ground in front of a triangle. */
+const thing = (page: Page, i: number) =>
+  page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
+/** The one button on the right. It is only on while the explorer stands in a circle. */
+const action = (page: Page) => page.getByRole("button", { name: "לזרוק אנרגיה" });
+async function act(page: Page) {
+  await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
+  await action(page).click();
+}
+/** Runs straight up, from a circle to what stands above it: with the thumb on a phone, and with a key on a computer. */
+async function runUp(page: Page) {
+  if (test.info().project.name === "desktop") {
+    await page.keyboard.down("ArrowUp");
+    return () => page.keyboard.up("ArrowUp");
+  }
+  const box = await page.locator(".b-stick").boundingBox();
+  if (!box) throw new Error("no stick");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 50, { steps: 3 });
+  return () => page.mouse.up();
+}
 
 /** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
 async function thumb(page: Page) {
@@ -90,20 +113,36 @@ test.describe("in the street", () => {
           await expect(page.getByText(/מסתכלים רק על הזווית הגדולה/)).toBeVisible();
           await fits(page);
           await shot(page, `${look}-2-hint`);
+          // Outside of the circles nothing is thrown, and it is told where to go.
+          await expect(action(page)).toHaveAttribute("aria-disabled", "true");
+          await action(page).click({ force: true });
+          await expect(page.getByText(/^קודם נכנסים לאחד העיגולים/)).toBeVisible();
           await thing(page, miss(t)).click();
-          await page.getByRole("button", { name: "לזרוק אנרגיה" }).click();
+          await act(page);
           await expect(page.getByText(/^לא הפעם/)).toBeVisible(slow);
           await page.waitForTimeout(1200);
           await fits(page);
           await shot(page, `${look}-3-miss`);
           await page.getByRole("button", { name: "לנסות שוב" }).click();
+          // Still in the circle of the one that was checked: it is off, and a sign says what was found out.
+          await expect(action(page)).toHaveAttribute("aria-disabled", "true");
+          await expect(page.locator(".gt-sign")).toHaveCount(1);
+          await shot(page, `${look}-3-again`);
         }
-        // No number lies under the stick or the buttons, wherever the explorer is.
+        // No circle lies under the stick or the action, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
         await thumb(page);
         await thing(page, answerOf(t)).click();
-        await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק אנרגיה" }).click();
-        await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+        await expect(thing(page, answerOf(t))).toHaveAttribute("aria-pressed", "true", slow);
+        // Both ways always work: from the circle, or up to it with no button at all.
+        if (i % 2) {
+          const stop = await runUp(page);
+          await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+          await stop();
+        } else {
+          await act(page);
+          await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+        }
         await thumb(page);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
@@ -127,18 +166,16 @@ test.describe("in the street", () => {
     await press("למבחן");
     for (const [i, t] of tasks("test").entries()) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(page.getByRole("button", { name: "לזרוק אנרגיה" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-        slow,
-      );
+      // The arrows run into a circle, and it lights up.
       if (i === 0) {
-        // The arrows run, and what stands closest is chosen.
         await page.keyboard.down("ArrowLeft");
-        await expect(thing(page, 0)).toHaveAttribute("aria-pressed", "true", slow);
+        await expect(thing(page, 1)).toHaveAttribute("aria-pressed", "true", slow);
         await page.keyboard.up("ArrowLeft");
       }
-      await page.keyboard.press(`${(i === 2 ? miss(t) : answerOf(t)) + 1}`);
+      const to = i === 2 ? miss(t) : answerOf(t);
+      await expect(thing(page, to)).toHaveAttribute("aria-disabled", "false", slow);
+      await page.keyboard.press(`${to + 1}`);
+      await expect(thing(page, to)).toHaveAttribute("aria-pressed", "true", slow);
       await page.keyboard.press("Space");
     }
     await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);

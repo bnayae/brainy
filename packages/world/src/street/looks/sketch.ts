@@ -107,5 +107,6 @@ export const sketch: StreetLook = {
     edge: "#ffffff",
     shadow: 0.16,
   },
+  circles: { inked: true, line: "#111111", fill: ["#ffffff"] },
   models: { roof, statue },
 };

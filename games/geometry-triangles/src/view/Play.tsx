@@ -1,9 +1,9 @@
-import { Button, Stick } from "@brainy/ui";
-import type { Point as Pixel, Street } from "@brainy/world/street";
+import { Action, Button, Stick } from "@brainy/ui";
+import { actionOf, type Point as Pixel, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { largest, type Session, type TaskView, type Triangle } from "../logic";
 import { CornerOn, Drawing, path, slice } from "./drawing";
-import { Bulb, Energy, Hand } from "./icons";
+import { Bulb } from "./icons";
 import { useKeys } from "./keys";
 
 const slots = [0, 1, 2] as const;
@@ -13,10 +13,10 @@ const goOn: Record<NonNullable<TaskView["next"]>, string> = {
   task: "למשימה הבאה",
   summary: "לסיכום",
 };
-/** What lies over the street: the question above, the buttons below, and in a low window the stick and buttons at the sides. */
+/** What lies over the street: the question above, the stick and the action below, and in a low window at the sides. */
 function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
   if (w <= 560) return [196, 250];
-  if (h <= 480) return [76, 10, 100];
+  if (h <= 480) return [76, 10, 112];
   return [150, 84];
 }
 
@@ -38,6 +38,8 @@ export function Play({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { how, open } = session;
+  const [ready, setReady] = useState(false);
+  const action = actionOf();
   useKeys(session, street, press);
   useEffect(() => {
     if (!street || !box.current) return;
@@ -66,18 +68,19 @@ export function Play({
       ) : (
         street && (
           <>
-            <Over task={task} street={street} choosing={how === "do"} press={press} />
+            <Over
+              task={task}
+              street={street}
+              choosing={how === "do"}
+              press={press}
+              onFrame={() => setReady(session.ready)}
+            />
             {how === "do" && (
               <>
                 <Stick onMove={(x, y) => session.steer(x, y)} />
-                <div className="gt-acts">
-                  <Button aria-disabled={!open} onClick={() => session.act("throw")}>
-                    <Energy /> לזרוק אנרגיה
-                  </Button>
-                  <Button look="quiet" aria-disabled={!open} onClick={() => session.act("touch")}>
-                    <Hand /> לרוץ ולגעת
-                  </Button>
-                </div>
+                <Action name={action.name.he} ready={ready && open} onPress={() => session.act()}>
+                  {action.drawing}
+                </Action>
               </>
             )}
           </>
@@ -128,34 +131,51 @@ function Cards({ task, press }: { task: TaskView; press(index: number): void }) 
   );
 }
 
-/** What lies over the street and follows it, frame by frame: the numbers, the marked angles and the corner. */
+/**
+ * What lies over the street and follows it, frame by frame: the marked angles, the corner, and what was already found
+ * out. The circles themselves are painted on the ground. Here is only what makes them buttons.
+ */
 function Over({
   task,
   street,
   choosing,
   press,
+  onFrame,
 }: {
   task: TaskView;
   street: Street;
-  /** The numbers choose, so the chosen one is marked. */
+  /** A press only brings the player to the circle, so the one where the player stands is marked. */
   choosing: boolean;
   press(index: number): void;
+  onFrame(): void;
 }) {
-  const labels = useRef<(HTMLElement | null)[]>([]);
+  const spots = useRef<(HTMLElement | null)[]>([]);
+  const signs = useRef<(HTMLElement | null)[]>([]);
   const [chosen, setChosen] = useState(-1);
   const [corners, setCorners] = useState<(Triangle | null)[]>([null, null, null]);
   const drawn = useRef(false);
   drawn.current = task.pointed || task.proven !== null;
+  const each = useRef(onFrame);
+  each.current = onFrame;
   useEffect(() => {
     let before = "";
     street.onFrame = () => {
       for (const i of slots) {
-        const at = street.foot(i);
-        const label = labels.current[i];
-        if (at && label)
-          label.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -50%)`;
+        const at = street.circle(i);
+        const spot = spots.current[i];
+        if (at && spot) {
+          const [x, y, w, h] = at;
+          spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+          spot.style.width = `${Math.max(48, Math.round(w))}px`;
+          spot.style.height = `${Math.max(48, Math.round(h))}px`;
+        }
+        const under = street.under(i);
+        const sign = signs.current[i];
+        if (under && sign)
+          sign.style.transform = `translate(${under[0].toFixed(1)}px, ${under[1].toFixed(1)}px) translate(-50%, 4px)`;
       }
       setChosen(street.chosen);
+      each.current();
       const next = slots.map((i) => (drawn.current ? (street.corners(i) as Triangle | null) : null));
       const name = next.map((t) => t?.map((p: Pixel) => p.map(Math.round)).join()).join("|");
       if (name !== before) {
@@ -187,25 +207,37 @@ function Over({
       </svg>
       {slots.map((i) => {
         const t = task.things[i] as TaskView["things"][number];
-        const mine = choosing && chosen === i && t.mark !== "wrong";
+        const here = choosing && chosen === i && t.mark !== "wrong";
         return (
           <button
             type="button"
-            className="b-button gt-label"
-            data-look="quiet"
+            className="gt-spot"
             key={i}
             ref={(e) => {
-              labels.current[i] = e;
+              spots.current[i] = e;
             }}
-            aria-pressed={choosing ? mine : undefined}
+            aria-pressed={choosing ? here : undefined}
             aria-disabled={!t.free}
-            aria-label={[t.name, mine && "נבחר", t.kind].filter(Boolean).join(", ")}
+            aria-label={[t.name, t.kind].filter(Boolean).join(", ")}
             onClick={() => press(i)}
+          />
+        );
+      })}
+      {slots.map((i) => {
+        const { kind } = task.things[i] as TaskView["things"][number];
+        // The one that is told about now says it above.
+        if (!kind || task.proven === i) return null;
+        return (
+          <span
+            className="gt-sign"
+            aria-hidden="true"
+            key={i}
+            ref={(e) => {
+              signs.current[i] = e;
+            }}
           >
-            {i + 1}
-            {mine && <small>נבחר</small>}
-            {t.kind && <small>{t.kind}</small>}
-          </button>
+            {kind}
+          </span>
         );
       })}
     </>

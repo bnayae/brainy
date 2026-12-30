@@ -231,3 +231,49 @@ p {
     bottom: calc(env(safe-area-inset-bottom) + 10px);
   }
 }
+
+.b-action {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 22px);
+  bottom: calc(env(safe-area-inset-bottom) + 38px);
+  width: 100px;
+  height: 100px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 4px solid color-mix(in srgb, var(--on-primary) 85%, transparent);
+  border-radius: 50%;
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--quick),
+    background-color var(--quick),
+    box-shadow var(--quick);
+}
+.b-action:active {
+  transform: scale(0.94);
+}
+.b-action svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Not now: only a line, like the stick, so the difference isn't only in the colour. */
+.b-action[aria-disabled="true"] {
+  color: var(--ink);
+  border: 2px dashed color-mix(in srgb, var(--ink) 60%, transparent);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: none;
+}
+@media (max-height: 480px) {
+  .b-action {
+    right: calc(env(safe-area-inset-right) + 14px);
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+}

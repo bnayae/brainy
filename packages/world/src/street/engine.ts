@@ -18,6 +18,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { characterById, Player, readBody } from "../characters";
+import { Circles, RADIUS } from "./circles";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
@@ -35,8 +36,16 @@ const PUSH = 34;
 const BRAKE = 26;
 /** How far behind the middle of the street the triangles stand. */
 const PLANE = 6.6;
-/** On a phone held upright there is room below the numbers: the explorer stands there, closer and bigger. */
-const CLOSE = 9.4;
+/** How far to us the circles lie. On a phone held upright there is more room, so they are closer and bigger. */
+const NEAR = 0.6;
+const CLOSE = 7.7;
+/** Where the camera stands when it looks at a part of the street, sideways and upright. */
+const EYE = 12.6;
+const EYE_UP = 20;
+/** How long one pushes against a thing until that is a touch, in seconds. Running past it isn't one. */
+const PUSHED = 0.12;
+/** An arm reaches a little past the edge of a thing, in metres. */
+const BESIDE = 0.3;
 /** How much farther the black copies stand that draw a line around the trees. */
 const FARTHER = 1.04;
 
@@ -56,11 +65,15 @@ export interface StreetOptions {
   onProgress?(share: number): void;
   /** Someone pressed a thing in the street itself. */
   onPick?(index: number): void;
+  /** The explorer came into the circle of a thing. */
+  onEnter?(index: number): void;
+  /** The explorer was steered up to a thing and pushes against it. */
+  onTouch?(index: number): void;
   onLevel?(level: Level): void;
   /** The phone took the 3D away. */
   onLost?(): void;
 }
-export type Way = "touch" | "throw";
+export type Way = "touch" | "send";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -92,7 +105,11 @@ export class Street {
   #things: Thing[] = [];
   #built: Record<string, Group[]> = {};
   #pop = 1;
-  #chosen = -1;
+  #circles: Record<string, Circles> = {};
+  /** The circle that the explorer stood in a moment ago. */
+  #in = -1;
+  /** How long the explorer has been pushing against a thing. */
+  #pushed = 0;
   #marks: Mark[] = [null, null, null];
   /** The part of the street that is looked at, or "free". */
   #spot: string;
@@ -204,6 +221,11 @@ export class Street {
     this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
     this.#who.onSound = (name) => this.#o.sound.play(name);
     this.#scene.add(this.#who.group);
+    for (const [stand, part] of Object.entries(this.#parts)) {
+      const circles = new Circles(this.#look.circles, who.power.color, part.places.length);
+      this.#circles[stand] = circles;
+      this.#scene.add(circles.group);
+    }
     const haze = new Color(this.#look.haze);
     this.#scene.background = haze;
     this.#scene.fog = new Fog(haze, 70, this.#look.sight);
@@ -241,7 +263,9 @@ export class Street {
     this.#things = things;
     this.#all[stand] = things;
     this.#marks = things.map(() => null);
-    this.#chosen = -1;
+    things.forEach((_, i) => {
+      this.#circles[stand]?.shut(i, false);
+    });
     if (other && other !== stand) this.#rebuild(other);
     this.#rebuild(stand);
     this.#pop = this.#o.calm ? 1 : 0;
@@ -250,6 +274,7 @@ export class Street {
     const stand = this.#things[index]?.stand;
     if (!stand || this.#marks[index] === mark) return;
     this.#marks[index] = mark;
+    this.#circles[stand]?.shut(index, mark === "wrong");
     if (mark === "right") this.#who?.glad();
     this.#rebuild(stand);
   }
@@ -317,47 +342,43 @@ export class Street {
     if (this.#stick.lengthSq() > 0.02) {
       this.#goal?.done();
       this.#goal = undefined;
-      this.#chosen = -1;
     }
   }
-  /** Runs to stand in front of a thing, and keeps it chosen. This isn't an answer. */
+  /** Runs to stand in the circle of a thing. This isn't an answer. */
   approach(index: number) {
-    const t = this.#things[index];
-    if (!t) return;
-    this.#chosen = index;
-    const { x } = this.#at(t, index);
-    void this.#run(...this.#beside(x, index));
+    if (!this.#things[index]) return;
+    const { x, z } = this.#circle(this.#spot, index);
+    void this.#run(x, z);
   }
   /**
-   * Where to stand for a thing, so that its number on the screen doesn't hide who answers. Closer to us everything
-   * is farther apart, so this is counted from where the camera looks.
+   * The middle of the circle of a thing. Closer to us everything is farther apart, so this is counted from where the
+   * camera looks: on the screen the circle lies right below its thing.
    */
-  #beside(x: number, index: number): [x: number, z: number] {
-    const { view, foot } = this.#parts[this.#spot] as Part;
-    const middle = view.x + (this.#free.sides && view.besideButtons);
-    const at = (z: number, eye: number) => middle + ((x - middle) * (eye - z)) / (eye - foot);
-    // Upright there is room below the numbers.
-    if (this.#upright) return [at(CLOSE, 20) + 0.5, CLOSE];
-    // Sideways, beside the number, also when it grows to say what it is. On the right the big buttons lie.
-    const last = index === this.#things.length - 1;
-    return [at(1.1, 12.6) + (last ? -1.8 : 1.75), 1.1];
+  #circle(spot: string, index: number): { x: number; z: number } {
+    const { view, foot, places } = this.#parts[spot] as Part;
+    const { x } = places[index] as Part["places"][number];
+    const [z, eye] = this.#upright ? [CLOSE, EYE_UP] : [NEAR, EYE];
+    return { x: view.x + ((x - view.x) * (eye - z)) / (eye - foot), z };
   }
-  /** What the big button works on: what was chosen, or else what stands closest. */
+  /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.#chosen >= 0 ? this.#chosen : this.nearest();
+    return this.#inside(this.#spot);
   }
-  /** The thing the explorer stands closest to, for the one big button. */
-  nearest(): number {
-    if (this.#spot === "free" || !this.#things.length) return -1;
-    let best = 0;
-    this.#things.forEach((t, i) => {
-      const at = (k: number) => Math.abs(this.#at(t, k).x - this.#where.x);
-      if (at(i) < at(best)) best = i;
+  #inside(spot: string): number {
+    const { x, z } = this.#where;
+    const to = this.#goal;
+    return (this.#parts[spot]?.places ?? []).findIndex((_, i) => {
+      const c = this.#circle(spot, i);
+      // On the way to somewhere else it doesn't count, or the action would answer with a circle that is only passed.
+      return Math.hypot(c.x - x, c.z - z) <= RADIUS && (!to || Math.hypot(c.x - to.x, c.z - to.z) <= RADIUS);
     });
-    return best;
+  }
+  /** Shows where the circles are. */
+  beckon() {
+    this.#circles[this.#spot]?.beckon();
   }
 
-  /** Runs to a thing and lights it up from close, or stays and sends the energy to it. Ends when it was reached. */
+  /** Runs up to a thing and lights it up from close, or sends the energy to it from its circle. Ends when it was reached. */
   async answer(index: number, way: Way): Promise<void> {
     const thing = this.#things[index];
     if (!thing) return;
@@ -369,15 +390,16 @@ export class Street {
       await this.#run(x + touch.x, touch.z);
       if (this.#dead) return;
       await this.#who.touch(target);
-      // Back to where one sees who answered, and the numbers don't hide it.
+      // Back to where one sees who answered.
       void this.wait(0.45).then(() => {
         if (!this.#dead && this.#things.includes(thing) && !this.#goal && !this.#stick.lengthSq())
           this.approach(index);
       });
       return;
     }
-    // Chosen a moment ago and still on the way: first there, and quickly, or a number would hide what is drawn.
-    if (this.#goal) await this.#run(this.#goal.x, this.#goal.z, true);
+    // Just came in: a last step to the middle.
+    const c = this.#circle(thing.stand, index);
+    await this.#run(c.x, c.z, true);
     if (!this.#dead) await this.#who.send(target);
   }
   cheer() {
@@ -404,11 +426,24 @@ export class Street {
     const { x, y, z } = this.#at(t, index);
     return t.points.map((p) => this.#project(x + p[0], y + p[1], z + 0.03));
   }
-  /** The ground in front of a thing, where its number is shown. */
-  foot(index: number): Point | null {
+  /** The wall or the stand right under a thing. */
+  under(index: number): Point | null {
     const t = this.#things[index];
     if (!t) return null;
-    return this.#project(this.#at(t, index).x, 0.1, this.#part(t).foot);
+    const { x, y, z } = this.#at(t, index);
+    return this.#project(x, y, z + 0.2);
+  }
+  /** The circle of a thing, around its middle: x, y, and how wide and high it is seen. */
+  circle(index: number): [x: number, y: number, w: number, h: number] | null {
+    if (!this.#things[index] || !this.#parts[this.#spot]) return null;
+    const { x, z } = this.#circle(this.#spot, index);
+    const [left, right, top, bottom] = [
+      this.#project(x - RADIUS, 0, z)[0],
+      this.#project(x + RADIUS, 0, z)[0],
+      this.#project(x, 0, z - RADIUS)[1],
+      this.#project(x, 0, z + RADIUS)[1],
+    ];
+    return [(left + right) / 2, (top + bottom) / 2, right - left, bottom - top];
   }
   #project(x: number, y: number, z: number): Point {
     const v = new Vector3(x, y, z).project(this.#camera);
@@ -424,6 +459,7 @@ export class Street {
     this.#last = now;
     this.meter.frame(now);
     this.#walk(dt);
+    this.#feel(dt);
     this.#rise(dt);
     this.#look_(dt);
     this.#gl.render(this.#scene, this.#camera);
@@ -453,6 +489,9 @@ export class Street {
 
   #walk(dt: number) {
     const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
+    // Up on the stick is up on the screen: from a circle one gets straight to the thing above it.
+    if (this.#spot !== "free")
+      want.x -= ((this.#where.x - this.#eye.x) * want.y) / (this.#eye.z - this.#where.z);
     const v = this.#speed;
     if (this.#goal) {
       const dx = this.#goal.x - this.#where.x;
@@ -479,7 +518,7 @@ export class Street {
     const { walk } = this.#o.scenery;
     const from = this.#where.clone();
     const x = clamp(from.x + v.x * dt, walk.x0, walk.x1);
-    let z = clamp(from.z + v.y * dt, walk.z0, this.#upright ? CLOSE : walk.z1);
+    let z = clamp(from.z + v.y * dt, walk.z0, this.#upright ? CLOSE + 1 : walk.z1);
     if (this.#stick.lengthSq() > 0)
       for (const { places, solid } of Object.values(this.#parts))
         if (solid && z < solid.z && places.some((p) => Math.abs(x - p.x) < solid.half)) z = solid.z;
@@ -507,6 +546,27 @@ export class Street {
     );
   }
   #turned = Math.PI;
+  /** What the explorer stands in, and what it is pushed against. */
+  #feel(dt: number) {
+    for (const [stand, circles] of Object.entries(this.#circles))
+      circles.step(dt, this.#inside(stand), this.#o.calm);
+    const inside = this.chosen;
+    if (inside !== this.#in && inside >= 0 && this.#marks[inside] !== "wrong") {
+      this.#o.sound.play("tap");
+      this.#o.onEnter?.(inside);
+    }
+    this.#in = inside;
+    const { x, z } = this.#where;
+    const part = this.#parts[this.#spot];
+    const { walk } = this.#o.scenery;
+    const at =
+      part && this.#stick.y > 0.3 && z < (part.solid?.z ?? walk.z0) + 0.05
+        ? part.places.findIndex((p) => Math.abs(x - p.x) < (part.solid?.half ?? p.width / 2) + BESIDE)
+        : -1;
+    const before = this.#pushed;
+    this.#pushed = at < 0 ? 0 : before + dt;
+    if (before < PUSHED && this.#pushed >= PUSHED) this.#o.onTouch?.(at);
+  }
 
   /** New triangles come up from their place, and stand still at their true shape after a third of a second. */
   #rise(dt: number) {
@@ -544,12 +604,11 @@ export class Street {
       };
     }
     const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 9;
-    const middle = s.x + (this.#free.sides && s.besideButtons);
     const slide = this.#o.calm || far ? 0 : (this.#where.x - s.x) * (this.#free.sides ? 0.04 : 0.1);
     eye.set(
-      (far ? this.#where.x : middle) + slide,
+      (far ? this.#where.x : s.x) + slide,
       upright ? 4.4 : 3.2,
-      upright ? 20 : 12.6 + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
+      upright ? EYE_UP : EYE + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
     );
     // As big as fits: three triangles across, and from their tops down to the feet of the explorer.
     const { w, h } = this.#size;
@@ -748,6 +807,11 @@ export class Street {
     if (!w || !h) return;
     const turned = w < h !== this.#upright;
     this.#size = { w, h };
+    for (const [stand, circles] of Object.entries(this.#circles))
+      this.#parts[stand]?.places.forEach((_, i) => {
+        const { x, z } = this.#circle(stand, i);
+        circles.place(i, x, z);
+      });
     this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
     this.#gl.setSize(w, h, false);
     if (!this.#sky) return;
@@ -776,15 +840,16 @@ export class Street {
       return;
     for (let i = 0; i < this.#things.length; i++) {
       const c = this.corners(i);
-      const foot = this.foot(i);
-      if (!c || !foot || this.#spot === "free") continue;
+      if (!c || !this.#parts[this.#spot]) continue;
+      const { x } = this.#at(this.#things[i] as Thing, i);
+      const [, foot] = this.#project(x, 0, this.#part(this.#things[i] as Thing).foot);
       const xs = c.map((p) => p[0]);
       const top = Math.min(...c.map((p) => p[1]));
       if (
         e.offsetX > Math.min(...xs) - 12 &&
         e.offsetX < Math.max(...xs) + 12 &&
         e.offsetY > top - 14 &&
-        e.offsetY < foot[1]
+        e.offsetY < foot
       )
         return this.#o.onPick?.(i);
     }
@@ -794,7 +859,6 @@ export class Street {
       this.#camera,
     );
     const at = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
-    this.#chosen = -1;
     const { walk } = this.#o.scenery;
     if (at) void this.#run(clamp(at.x, walk.x0, walk.x1), clamp(at.z, walk.z0, walk.z1));
   };
@@ -823,6 +887,7 @@ export class Street {
     this.#goal?.done();
     for (const t of this.#textures.values()) t.then((x) => x.dispose()).catch(() => {});
     this.#who?.dispose();
+    for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
     this.#scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose();
