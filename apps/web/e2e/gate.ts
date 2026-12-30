@@ -37,3 +37,14 @@ export async function onStage(page: Page) {
   await expect(page.getByRole("heading", { name: "כמה אריחים של אור צריך?" })).toBeVisible(slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 }
+
+/** Opens the explanation and holds it there: while the keyboard is in it, it doesn't close by itself. */
+export async function holdTip(page: Page) {
+  await expect(async () => {
+    const sign = page.locator(".b-tip-sign");
+    if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click({ timeout: 2000 });
+    await page.getByRole("button", { name: "לסגור את ההסבר" }).focus({ timeout: 2000 });
+    await expect(page.locator(".b-tip-say")).toBeVisible({ timeout: 500 });
+  }).toPass(slow);
+  await page.waitForTimeout(700);
+}
