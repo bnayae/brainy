@@ -39,7 +39,6 @@ const start = (flat = false) => {
   const s = new Session({
     items: yards.items as Item[],
     flat,
-    fresh: true,
     onCue: (cue) => said.push(cue),
     onFinish: (r) => results.push(r),
     onLeave: () => said.push("left"),

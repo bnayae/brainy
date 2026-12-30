@@ -24,6 +24,8 @@ async function fits(page: Page) {
       ".ga-next .b-button",
       ".ga-turns",
       ".ga-hint .b-button",
+      ".b-tip[data-open] .b-tip-say",
+      ".b-tip-sign",
       ".b-progress",
       ".b-settings",
       ".b-stick",

@@ -1,4 +1,11 @@
-import { type ButtonHTMLAttributes, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
@@ -187,6 +194,57 @@ export function Wash({ onDone }: { onDone(): void }) {
     return () => clearTimeout(id);
   }, []);
   return <div className="b-wash" aria-hidden="true" />;
+}
+
+const TOLD = 5000;
+/**
+ * An explanation over a game, for whoever asked for them in the settings. It stands where nothing of the game is: between
+ * the two thumbs, and in a wide window above the action. After a few seconds, or with its X, it shrinks into a small sign
+ * that brings it back. Every explanation comes by itself once, and waits in the sign from then on.
+ */
+export function Tip({ text }: { text: string | null }) {
+  const [open, setOpen] = useState(false);
+  const told = useRef(new Set<string>());
+  useEffect(() => setOpen(!!text && !told.current.has(text)), [text]);
+  useEffect(() => {
+    if (!open || !text) return;
+    const id = setTimeout(() => {
+      told.current.add(text);
+      setOpen(false);
+    }, TOLD);
+    return () => clearTimeout(id);
+  }, [open, text]);
+  if (!text) return null;
+  return (
+    <div className="b-tip" data-open={open || undefined}>
+      <div className="b-tip-say">
+        <p role="status">{text}</p>
+        <button
+          type="button"
+          aria-label="לסגור את ההסבר"
+          onClick={() => {
+            told.current.add(text);
+            setOpen(false);
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <button
+        type="button"
+        className="b-tip-sign"
+        aria-label="הסבר"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 11v6M12 7v.01" />
+        </svg>
+      </button>
+    </div>
+  );
 }
 
 /** One group in the settings: what it is about, and a few choices next to each other. */

@@ -90,18 +90,18 @@ export const empty = "השעון על אפס. מכוונים כמה אור לש�
 export const kept = "הכמות נשמרה";
 export const showing = "עכשיו יורים את הכול, ורואים";
 
-/** For the first floor ever. */
-export const first = {
+/** For whoever wants it on the screen. On a phone it stands between the two thumbs, so it is only a few words. */
+export const howTo = {
   go: {
-    touch: "הג'ויסטיק מזיז את הדמות. רצים לעיגול שעל הרצפה.",
-    keys: "החצים מזיזים את הדמות. רצים לעיגול שעל הרצפה.",
+    touch: "רצים לעיגול שעל הרצפה",
+    keys: "עם החצים רצים לעיגול שעל הרצפה",
   },
   act: {
-    touch: "העיגול נדלק! לוחצים על הלחצן מימין.",
-    keys: "העיגול נדלק! לוחצים על מקש הרווח.",
+    touch: "העיגול נדלק! לוחצים מימין",
+    keys: "העיגול נדלק! לוחצים על מקש הרווח",
   },
   set: {
-    touch: "ימינה עוד אחד, למעלה עוד עשר. ואז יורים בלחצן.",
-    keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר. רווח יורה.",
+    touch: "ימינה אחד, למעלה עשר, ויורים",
+    keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר, ורווח יורה",
   },
 };

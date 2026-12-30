@@ -27,7 +27,8 @@ async function fits(page: Page) {
   const over = await page.evaluate(() => {
     const seen = [
       ".gt-ask",
-      ".gt-first",
+      ".b-tip[data-open] .b-tip-say",
+      ".b-tip-sign",
       ".gt-hint .b-button",
       ".b-signpost",
       ".b-progress",
@@ -174,8 +175,8 @@ test.describe("in the street", () => {
         "one size is enough",
       );
       const errors = await open(page, "do", look);
-      // The first time it is told how to play. Nothing leads out of here, because there is nothing before it.
-      await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeVisible();
+      // No explanation lies over the street until it is asked for. Nothing leads out of here, because there is nothing before it.
+      await expect(page.locator(".b-tip")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "חזרה" })).toHaveCount(0);
       await fits(page);
       await shot(page, `${look}-1-first`);
@@ -204,7 +205,6 @@ test.describe("in the street", () => {
           // Still in the circle of the one that was checked: it is off, and a sign in the street says what was found out.
           await expect(action(page)).toHaveAttribute("aria-disabled", "true");
           await expect(thing(page, miss(t))).toHaveAccessibleName(/, (ישר|קהה) זווית$|, חד זוויות$/);
-          await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeHidden();
           await shot(page, `${look}-3-again`);
         }
         // No circle lies under the stick or the action, wherever the explorer is.
@@ -236,6 +236,38 @@ test.describe("in the street", () => {
       await onStage(page);
       expect(errors).toEqual([]);
     });
+
+  test("explanations come when they are asked for, go into their sign, and stay chosen", async ({ page }) => {
+    const errors = await open(page, "do");
+    const say = page.locator(".b-tip-say");
+    const settings = page.getByRole("button", { name: "הגדרות" });
+    const group = page.getByRole("group", { name: "הסברים על המסך" });
+    await settings.click();
+    await expect(group.getByRole("button", { name: "כבוי" })).toHaveAttribute("aria-pressed", "true");
+    await group.getByRole("button", { name: "פועל" }).click();
+    await settings.click();
+    await expect(say).toHaveText(/לעיגול המתאים/);
+    await expect(say).toBeVisible();
+    await page.waitForTimeout(400);
+    await fits(page);
+    // No circle lies under it.
+    for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
+    await shot(page, "tip-open");
+    await expect(say).toBeHidden({ timeout: 8000 });
+    await page.getByRole("button", { name: "הסבר", exact: true }).click();
+    await expect(say).toBeVisible();
+    await page.getByRole("button", { name: "לסגור את ההסבר" }).click();
+    await expect(say).toBeHidden();
+    await fits(page);
+    await shot(page, "tip-sign");
+    // The next one is about the lit circle.
+    await thing(page, 1).click();
+    await expect(say).toHaveText(/^העיגול נדלק/, slow);
+    await page.reload();
+    await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
+    await expect(say).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 
   test("only the keyboard, and less motion", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "a keyboard belongs to a computer");

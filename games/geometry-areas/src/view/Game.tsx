@@ -21,14 +21,6 @@ import { Together } from "./Together";
 import { World } from "./World";
 import "./game.css";
 
-const PLAYED = "brainy.areas.played";
-const save = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Private browsing: it is told again next time.
-  }
-};
 const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
   right: "right",
   miss: "place",
@@ -46,7 +38,16 @@ export const forget = () => {
   kept = undefined;
 };
 
-export default function Game({ content, look, onFinish, onLeave, settings, ways, from }: GameProps<Item>) {
+export default function Game({
+  content,
+  look,
+  onFinish,
+  onLeave,
+  settings,
+  tips,
+  ways,
+  from,
+}: GameProps<Item>) {
   const way = ways?.[0];
   /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
   const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);
@@ -58,8 +59,6 @@ export default function Game({ content, look, onFinish, onLeave, settings, ways,
     kept ??= new Session({
       items: content.items,
       flat: !has3D(),
-      fresh: !localStorage.getItem(PLAYED),
-      onStarted: () => save(PLAYED, "yes"),
       onCue: (cue) => now.cue(cue),
       onFinish: (result) => now.finish(result),
       onLeave: () => now.leave(),
@@ -128,7 +127,7 @@ export default function Game({ content, look, onFinish, onLeave, settings, ways,
             </World>
           )}
           {task && (
-            <Play task={task} session={session} yard={yard} away={!!leaving}>
+            <Play task={task} session={session} yard={yard} tips={tips} away={!!leaving}>
               {state.together && <Together state={state.together} session={session} />}
             </Play>
           )}

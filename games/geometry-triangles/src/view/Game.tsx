@@ -12,7 +12,6 @@ import { World } from "./World";
 import "./game.css";
 
 const HOW = "brainy.triangles.how";
-const PLAYED = "brainy.triangles.played";
 const ways: [How, string][] = [
   ["do", "עושים"],
   ["watch", "פותרים ורואים"],
@@ -42,6 +41,7 @@ export default function Game({
   onFinish,
   onLeave,
   settings,
+  tips,
   ways: to,
   from,
 }: GameProps<Item>) {
@@ -59,8 +59,6 @@ export default function Game({
       items: content.items,
       how: savedHow(),
       flat: !has3D(),
-      fresh: !localStorage.getItem(PLAYED),
-      onStarted: () => save(PLAYED, "yes"),
       onHow: (how) => save(HOW, how),
       onCue: (cue) => now.cue(cue),
       onFinish: (result) => now.finish(result),
@@ -134,6 +132,7 @@ export default function Game({
               session={session}
               street={street}
               press={press}
+              tips={tips}
               way={way}
               away={away && !state.flat}
             >

@@ -278,6 +278,131 @@ p {
   }
 }
 
+/* ---- An explanation, for whoever asked for them */
+.b-tip {
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 14px);
+  bottom: calc(env(safe-area-inset-bottom) + 150px);
+  width: 220px;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  --back: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+/* Only its two buttons are pressed, and never the place between them. */
+.b-frame .b-tip,
+.b-tip-say {
+  pointer-events: none;
+}
+.b-tip-say {
+  position: relative;
+  max-width: 100%;
+  padding: 5px 12px 7px;
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 14px;
+  background: var(--back);
+  text-align: center;
+  transform-origin: calc(100% - 24px) calc(100% + 32px);
+  transition:
+    transform var(--calm) ease-in,
+    opacity var(--calm) ease-in,
+    visibility var(--calm);
+}
+.b-tip-say p {
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.b-tip:not([data-open]) .b-tip-say {
+  transform: scale(0.08);
+  opacity: 0;
+  visibility: hidden;
+}
+.b-tip button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+/* What is pressed is as big as every other button, and what is seen is small. */
+.b-tip button::before {
+  content: "";
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: 50%;
+  background: var(--back);
+}
+.b-tip-say button {
+  position: absolute;
+  top: -27px;
+  right: -21px;
+}
+.b-tip .b-tip-say button::before {
+  width: 24px;
+  height: 24px;
+  background: var(--surface);
+}
+.b-tip svg {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.b-tip-say svg {
+  width: 14px;
+  height: 14px;
+}
+/* A phone held sideways: over the action, where nothing of the world is told. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .b-tip {
+    right: calc(env(safe-area-inset-right) + 10px);
+    bottom: calc(env(safe-area-inset-bottom) + 122px);
+    width: 104px;
+    gap: 4px;
+  }
+}
+/* Upright: between the two thumbs, with room beside its sign for the hint. */
+@media (max-width: 560px) {
+  .b-tip {
+    left: calc(50% + 10px);
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    translate: -50% 0;
+    width: clamp(88px, 100vw - 272px, 220px);
+    justify-items: center;
+  }
+  .b-tip-say {
+    transform-origin: calc(50% + 24px) calc(100% + 32px);
+  }
+  .b-tip-sign {
+    left: 24px;
+  }
+}
+@media (max-width: 400px) {
+  .b-tip-say {
+    padding-inline: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-tip:not([data-open]) .b-tip-say {
+    transform: none;
+  }
+}
+
 /* ---- Settings: one button, and everything else inside */
 .b-settings {
   display: grid;

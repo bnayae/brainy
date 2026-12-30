@@ -52,23 +52,41 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string }>({});
-  // The look of the world is chosen in the settings of a game.
-  const looks = (
-    <Choices title="מראה">
-      {skins.map((k) => (
-        <Button
-          key={k.id}
-          look="quiet"
-          aria-pressed={k === skin}
-          onClick={() => {
-            localStorage.setItem("brainy.skin", k.id);
-            setSkinId(k.id);
-          }}
-        >
-          {k.title}
-        </Button>
-      ))}
-    </Choices>
+  const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
+  // What holds for every game is chosen in the settings of any of them.
+  const settings = (
+    <>
+      <Choices title="מראה">
+        {skins.map((k) => (
+          <Button
+            key={k.id}
+            look="quiet"
+            aria-pressed={k === skin}
+            onClick={() => {
+              localStorage.setItem("brainy.skin", k.id);
+              setSkinId(k.id);
+            }}
+          >
+            {k.title}
+          </Button>
+        ))}
+      </Choices>
+      <Choices title="הסברים על המסך">
+        {[true, false].map((on) => (
+          <Button
+            key={`${on}`}
+            look="quiet"
+            aria-pressed={tips === on}
+            onClick={() => {
+              localStorage.setItem("brainy.tips", on ? "on" : "off");
+              setTips(on);
+            }}
+          >
+            {on ? "פועל" : "כבוי"}
+          </Button>
+        ))}
+      </Choices>
+    </>
   );
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
@@ -86,7 +104,8 @@ export function App() {
       key={game.id}
       game={game}
       look={skin.id}
-      settings={looks}
+      settings={settings}
+      tips={tips}
       from={been.current.before}
       ways={games
         .filter((g) => g !== game)
@@ -101,6 +120,7 @@ function GameScreen({
   game,
   look,
   settings,
+  tips,
   ways,
   from,
   onBack,
@@ -108,6 +128,7 @@ function GameScreen({
   game: GameDefinition;
   look: string;
   settings: ReactNode;
+  tips: boolean;
   ways: Way[];
   from?: string;
   onBack?: () => void;
@@ -162,6 +183,7 @@ function GameScreen({
           content={pack}
           look={look}
           settings={settings}
+          tips={tips}
           ways={ways}
           from={from}
           onFinish={save}

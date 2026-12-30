@@ -25,8 +25,8 @@ import {
   described,
   divided,
   empty,
-  first,
   hints,
+  howTo,
   kept,
   lined,
   missTitle,
@@ -117,16 +117,11 @@ export interface State {
   flat: boolean;
   /** A word about something that couldn't be done. */
   note: string | null;
-  /** Nothing was poured on this device yet, so it is also told how to play. */
-  fresh: boolean;
 }
 
 export interface SessionOptions {
   items: Item[];
   flat: boolean;
-  fresh?: boolean;
-  /** The first floor ever on this device was poured. */
-  onStarted?(): void;
   onCue(cue: Cue): void;
   /** Only a test is a score. Practice is for trying. */
   onFinish(result: GameResult): void;
@@ -166,7 +161,6 @@ export class Session {
       menu: false,
       flat: options.flat,
       note: null,
-      fresh: !!options.fresh,
     };
   }
   readonly subscribe = (listener: () => void) => {
@@ -353,11 +347,10 @@ export class Session {
   }
 
   async #pour() {
-    const { item, test, fresh, course, hint, counted, lines, amount } = this.state;
+    const { item, test, course, hint, counted, lines, amount } = this.state;
     const round = this.#round;
-    if (fresh) this.#o.onStarted?.();
     if (test) return this.#keep();
-    this.#set({ busy: true, aiming: false, note: null, fresh: false });
+    this.#set({ busy: true, aiming: false, note: null });
     this.#scene?.quiet(false);
     const poured = pour(item, amount, this.help.lengths);
     await this.#scene?.pour(poured);
@@ -377,7 +370,7 @@ export class Session {
     const { test } = this.state;
     if (!test) return;
     const round = this.#round;
-    this.#set({ busy: true, aiming: false, note: kept, fresh: false });
+    this.#set({ busy: true, aiming: false, note: kept });
     this.#o.onCue("saved");
     await this.#wait(KEPT_SECONDS);
     if (round !== this.#round) return;
@@ -498,8 +491,8 @@ export interface TaskView {
   done: number;
   total: number;
   hints: number | null;
-  /** The first time it is also told how to play: before a circle, in one, and while the light is set. */
-  first: typeof first | null;
+  /** How to play now, for whoever wants it on the screen: before a circle, in one, and while the light is set. */
+  howTo: typeof howTo | null;
   test: boolean;
 }
 export function taskView({ state: s }: Pick<Session, "state">): TaskView | null {
@@ -510,8 +503,7 @@ export function taskView({ state: s }: Pick<Session, "state">): TaskView | null 
     done: test ? test.index : stages.indexOf(course.stage),
     total: test ? test.items.length : stages.length,
     hints: !test && s.phase === "ask" ? s.hint : null,
-    // Until there is something more important to say in its place.
-    first: s.fresh && s.phase === "ask" && !s.flat && !saidOf(s) ? first : null,
+    howTo: s.phase === "ask" && !s.flat ? howTo : null,
     test: !!test,
     told: null,
     next: null,

@@ -71,6 +71,8 @@ export interface GameProps<Item> {
   from?: string;
   /** What the app puts in the settings of a game that draws its own frame, such as the look of the world. */
   settings?: ReactNode;
+  /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */
+  tips?: boolean;
 }
 
 export interface GameDefinition<Item = unknown> {

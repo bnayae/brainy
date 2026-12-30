@@ -1,4 +1,4 @@
-import { Action, Button, Stick } from "@brainy/ui";
+import { Action, Button, Stick, Tip } from "@brainy/ui";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Session, Spot, TaskView } from "../logic";
@@ -49,6 +49,7 @@ export function Play({
   task,
   session,
   yard,
+  tips,
   away,
   children,
 }: {
@@ -56,6 +57,8 @@ export function Play({
   session: Session;
   /** Null while the stage is still being built, and on a device that can't show it. */
   yard: Yard | null;
+  /** How to play is told on the screen. */
+  tips?: boolean;
   /** The explorer is on the way out. */
   away: boolean;
   /** What lies over the task. */
@@ -96,7 +99,8 @@ export function Play({
     return () => watch.disconnect();
   }, [yard]);
   const action = actions[aiming ? "send" : (at ?? "aim")];
-  const how = yard && task.first?.[aiming ? "set" : ready ? "act" : "go"][hand];
+  // Under the settings nobody would see it.
+  const tip = yard && !away && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
   // Upright it is far below, or it would lie over the tiles that it is about.
   const next = task.next && (
     <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>
@@ -117,8 +121,7 @@ export function Play({
       <div className="b-panel ga-ask" data-told={task.told ?? "ask"}>
         <div aria-live="polite">
           <h2>{task.title}</h2>
-          {/* The first time there is one thing to read: how to play now. What this stage is about waits for the next floor. */}
-          {how ? <p className="ga-first">{how}</p> : task.text && <p>{task.text}</p>}
+          {task.text && <p>{task.text}</p>}
           <p className="ga-heard">{task.heard}</p>
         </div>
         {!upright && next}
@@ -156,6 +159,7 @@ export function Play({
           </Action>
         </>
       )}
+      {tips && <Tip text={tip || null} />}
       {task.hints !== null && (
         <div className="ga-hint">
           <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>

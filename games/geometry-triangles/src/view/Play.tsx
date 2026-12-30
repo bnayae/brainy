@@ -1,5 +1,5 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Button, Signpost, Stick } from "@brainy/ui";
+import { Action, Button, Signpost, Stick, Tip } from "@brainy/ui";
 import { actionOf, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
@@ -27,6 +27,7 @@ export function Play({
   session,
   street,
   press,
+  tips,
   way,
   away,
   children,
@@ -36,6 +37,8 @@ export function Play({
   /** Null when the round is solved on paper, or while the street is still being built. */
   street: Street | null;
   press(index: number): void;
+  /** How to play is told on the screen. */
+  tips?: boolean;
   /** Another place that one can go to, and whether the explorer stands at the gate to it now. */
   way?: Way;
   away: boolean;
@@ -51,6 +54,8 @@ export function Play({
   const { proven, things } = task;
   const kinds = things.map((t) => t.kind ?? "").join("|");
   const action = actionOf();
+  // Under the settings nobody would see it.
+  const tip = street && !away && !session.state.menu && task.howTo?.[ready ? "act" : "go"][hand];
   // On paper there is no gate to walk to, so the sign is there from the start.
   const [side, setSide] = useState<"left" | "right" | null>(how === "solve" ? "left" : null);
   const goIn = () => street && open && void (street.atGate ? street.goThrough() : street.toGate());
@@ -140,11 +145,7 @@ export function Play({
           {away ? <Roofs /> : <Stage />}
         </Signpost>
       )}
-      {task.first && street && !away && (
-        <p className="gt-first" role="status">
-          {task.first[ready ? "act" : "go"][hand]}
-        </p>
-      )}
+      {tips && <Tip text={tip || null} />}
       {task.hints !== null && !away && (
         <div className="gt-hint">
           <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>

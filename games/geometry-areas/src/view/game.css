@@ -113,16 +113,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* The first time only: how to play, in the place of what this stage is about. */
-.ga-ask:has(.ga-first) {
-  border: calc(var(--edge) * 2) solid var(--sun);
-}
-.ga-ask .ga-first {
-  color: var(--ink);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.3;
-}
 /* The circles are painted on the ground, and this is only where they are pressed. */
 .ga-spot {
   position: absolute;
@@ -186,20 +176,33 @@
   }
 }
 
-@media (max-height: 480px) and (min-width: 561px) {
-  /* Only the bulb: with its word it would cover a lamp. */
-  .ga-play .ga-hint {
-    top: calc(env(safe-area-inset-top) + 66px);
-    bottom: auto;
-  }
-  .ga-hint .b-button {
+/* On a phone only the bulb, or it would cover the world. */
+@media (max-height: 480px), (max-width: 560px) {
+  .ga-play:not(:has(> .ga-paper)) .ga-hint .b-button {
     width: 48px;
     min-height: 48px;
     padding: 0;
     font-size: 0;
   }
-  .ga-hint .ga-icon {
+  .ga-play:not(:has(> .ga-paper)) .ga-hint .ga-icon {
     font-size: 1.125rem;
+  }
+}
+/* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
+@media (max-width: 560px) {
+  .ga-play:not(:has(> .ga-paper)) .ga-hint {
+    left: calc(50% + 10px);
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    translate: -50% 0;
+  }
+  .ga-play:not(:has(> .ga-paper)):has(> .b-tip) .ga-hint {
+    left: calc(50% - 14px);
+  }
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .ga-play .ga-hint {
+    top: calc(env(safe-area-inset-top) + 66px);
+    bottom: auto;
   }
   .b-frame[data-full]:has(.ga-play) > header h1 {
     position: absolute;
