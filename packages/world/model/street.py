@@ -10,9 +10,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ.get("STREET_WORK", HERE + "/work"); CITY = os.environ.get("CITY", HERE + "/../../../design/2026-12-29-first-screens/city")
 sys.path.insert(0, CITY); os.chdir(CITY); os.makedirs(WORK, exist_ok=True)
 import bpy
+MODEL = HERE        # the city has a HERE of its own
 import kit as K
 from scenes3d import *
-if not os.path.exists(K.TEX + "byebored.png"): from PIL import Image; Image.open(HERE + "/pictures/byebored.webp").save(K.TEX + "byebored.png")      # the name on the wall
+if not os.path.exists(K.TEX + "byebored.png"): from PIL import Image; Image.open(MODEL + "/pictures/byebored.webp").save(K.TEX + "byebored.png")      # the name on the wall
 _out = K.Nodes.out
 K.Nodes.out = lambda s, sh, fog=True: _out(s, sh, False)          # the game adds the haze by itself
 LIGHT = dict(elev=27, rot=212, s=5.6, clouds=.75)                 # the sun of screen 8
@@ -41,7 +42,7 @@ def paint_floor(g):
                    ([(18.5, -8), (26, -8), (22, 0)], "#19b5bd"), ([(26, -8), (34, -8), (30, -1)], "#ff5a3c"), ([(34, -8), (41.5, -8), (38, 0)], "#ffc21f"), ([(22, 0), (26, -8), (30, -1), (29, 1.4), (23, 1.4)], "#f4efe4"), ([(30, -1), (34, -8), (38, 0), (37, 1.4), (31, 1.4)], "#5b2a9e")):
         e = -9 if P[0][0] < 17 else -8
         for Q in (P, [(x, 2 * e - y) for x, y in P]): g.face(paint(c, .24), [(x, y, .006) for x, y in Q], Q, group="pic")        # and once more towards us, or a phone held upright shows only an empty road below
-    for y in (-5, -13): g.pipe(plain("#f4f2ea", .6), [(math.cos(t) * 2.6 + .3, math.sin(t) * 2.6 + y, .0) for t in [6.283 * i / 60 for i in range(61)]], .03, n=5)
+    # The edges and the lines of the circles are drawn by the game: court.py takes them out of the maps, and rooftops/court.json has the same sizes
 def build():
     K.reset()
     g = Build("ground"); g.box(asphalt(-3.0), (15, -12.2, -.1), (90, 27.6, .2), skip="b"); g.box(tiles(), (15, 7.8, .06), (90, 12.4, .12), skip="b"); paint_floor(g); g.done(0)
@@ -154,8 +155,8 @@ def setup(spp):
 def show(im, path):
     """Saves a painted map the way the screen would show it."""
     s = bpy.context.scene; f = s.render.image_settings; f.file_format = "PNG"; f.color_mode = "RGB"; f.color_depth = "16"; im.save_render(path, scene=s)
-def bake(name, W_, spp):
-    bpy.ops.wm.open_mainfile(filepath=WORK + "/street.blend"); s = setup(spp); o = bpy.data.objects["map_" + name]; H_ = W_ // 2 if name == "ground" else W_; t = time.time(); bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
+def bake(name, W_, spp, file="street"):
+    bpy.ops.wm.open_mainfile(filepath=f"{WORK}/{file}.blend"); s = setup(spp); o = bpy.data.objects["map_" + name]; H_ = W_ // 2 if name == "ground" else W_; t = time.time(); bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
     o.data.uv_layers.active = o.data.uv_layers["atlas"]; b = s.render.bake; b.view_from = "ACTIVE_CAMERA"; b.margin = 6; b.margin_type = "EXTEND"
     def one(kind, w, h, n, **k):
         im = bpy.data.images.new(kind, w, h, float_buffer=True, alpha=False); im.colorspace_settings.name = "Linear Rec.709"; s.cycles.samples = n
@@ -175,14 +176,14 @@ def leaves_():
     bpy.ops.wm.open_mainfile(filepath=WORK + "/street.blend"); s = setup(48); o = bpy.data.objects["leaf"]; bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); o.data.color_attributes.active_color = o.data.color_attributes["lit"]
     s.render.bake.target = "VERTEX_COLORS"; bpy.ops.object.bake(type="COMBINED", pass_filter={"DIRECT", "INDIRECT", "DIFFUSE", "GLOSSY", "TRANSMISSION", "EMIT"}); me = o.data; n = len(me.loops); a = np.empty(n * 4, np.float32); me.color_attributes["lit"].data.foreach_get("color", a)
     f = len(me.polygons); im = bpy.data.images.new("l", 512, f // 512 + 1, float_buffer=True); im.colorspace_settings.name = "Linear Rec.709"; st = np.array([p.loop_start for p in me.polygons]); c = np.zeros(((f // 512 + 1) * 512, 4), np.float32); c[:f] = np.add.reduceat(a.reshape(-1, 4), st) / np.array([p.loop_total for p in me.polygons])[:, None]; c[:, 3] = 1; im.pixels.foreach_set(c.ravel()); im.update(); show(im, WORK + "/leaf-color.png"); print("leaves", f)
-def geometry_out():
+def geometry_out(names=("map_near", "map_ground", "map_far", "map_decal", "leaf"), file="street"):
     """Vertices, maps and triangles of the finished objects, for pack.py."""
-    bpy.ops.wm.open_mainfile(filepath=WORK + "/street.blend"); d = {}
-    for n in ("map_near", "map_ground", "map_far", "map_decal", "leaf"):
+    bpy.ops.wm.open_mainfile(filepath=f"{WORK}/{file}.blend"); d = {}
+    for n in names:
         me = bpy.data.objects[n].data; me.calc_loop_triangles(); V = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", V); L = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", L); T = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("loops", T); u = np.empty(len(me.loops) * 2); me.uv_layers["atlas"].data.foreach_get("uv", u)
         pt = np.empty(len(me.loop_triangles), int); me.loop_triangles.foreach_get("polygon_index", pt); mi = np.empty(len(me.polygons), int); me.polygons.foreach_get("material_index", mi); ps = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_start", ps); pn = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_total", pn)
         d |= {n + "_v": V.reshape(-1, 3), n + "_l": L, n + "_t": T.reshape(-1, 3), n + "_u": u.reshape(-1, 2), n + "_pt": pt, n + "_mi": mi, n + "_ps": ps, n + "_pn": pn, n + "_m": np.array([m.name for m in me.materials])}
-    np.savez(WORK + "/street.npz", **d)
+    np.savez(f"{WORK}/{file}.npz", **d)
 def sky_():
     """The far end of the world as one wide picture: only sky, or sky with the neighbourhood for phones that can't carry it."""
     bpy.ops.wm.open_mainfile(filepath=WORK + "/street.blend"); s = setup(48); s.cycles.use_denoising = True; cam = bpy.data.cameras.new("p"); o = bpy.data.objects.new("p", cam); s.collection.objects.link(o); s.camera = o; o.location = (10, -11, 3.2); o.rotation_euler = (math.pi / 2, 0, 0)

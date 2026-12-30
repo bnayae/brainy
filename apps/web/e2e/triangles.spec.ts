@@ -28,6 +28,7 @@ async function fits(page: Page) {
       ".gt-ask",
       ".gt-first",
       ".gt-hint .b-button",
+      ".b-signpost",
       ".b-progress",
       ".b-settings",
       ".b-stick",
@@ -70,7 +71,8 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
     [how, look],
   );
   const explorer = how === "solve" ? null : page.waitForResponse(/\.glb$/, { timeout: 60_000 });
-  await page.goto("/");
+  // With a place to go to, so that the gate and the sign to it are part of every check here.
+  await page.goto("/?waiting");
   await explorer;
   await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
   await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible();
@@ -128,10 +130,68 @@ async function thumb(page: Page) {
   expect(under).toEqual({ width: 124, covered: [] });
 }
 
+/** The camera stands: a circle is at the same place twice. */
+async function still(page: Page) {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const at = JSON.stringify(await thing(page, 0).boundingBox());
+        const same = at === last;
+        last = at;
+        return same;
+      },
+      { timeout: 60_000, intervals: [700] },
+    )
+    .toBe(true);
+}
+/** The explorer comes to the gate: by the sign at the edge, or by a press on the gate where one sees it. */
+async function toGate(page: Page) {
+  await still(page);
+  const sign = page.getByRole("button", { name: "אל חידון זריז" });
+  if (await sign.count()) await sign.click();
+  else await page.mouse.click(75, 160);
+  await expect(page.getByRole("heading", { name: "חידון זריז" })).toBeVisible({ timeout: 60_000 });
+}
+
 test.describe("in the street", () => {
   test.setTimeout(480_000);
   test.use({ actionTimeout: 90_000 });
   const slow = { timeout: 60_000 };
+
+  test("through the gate to another place and back, and the round waits", async ({ page }) => {
+    const errors = await open(page, "do", "city", "practice");
+    const t = tasks("practice")[0] as Item;
+    await thing(page, answerOf(t)).click();
+    await act(page);
+    const next = page.getByRole("button", { name: "למשימה הבאה" });
+    await expect(next).toBeVisible(slow);
+    await next.click();
+    const done = page.getByRole("progressbar");
+    await expect(done).toHaveAttribute("aria-valuenow", "1", slow);
+    const question = await page.locator(".gt-ask h2").innerText();
+    await fits(page);
+    await toGate(page);
+    const enter = page.getByRole("button", { name: "להיכנס אל חידון זריז" });
+    await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
+    await fits(page);
+    await thumb(page);
+    await shot(page, "gate");
+    // One can change one's mind, and the question is still there.
+    await page.getByRole("button", { name: "חזרה אל הגגות" }).click();
+    await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
+    await toGate(page);
+    await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
+    await enter.click();
+    await expect(page.getByRole("heading", { name: "במה משחקים?" })).toBeVisible(slow);
+    await page.getByRole("button", { name: "חזרה" }).click();
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
+    await expect(done).toHaveAttribute("aria-valuenow", "1");
+    // Once the camera came back too.
+    await expect(() => fits(page)).toPass(slow);
+    expect(errors).toEqual([]);
+  });
 
   for (const look of ["city", "sketch"])
     test(`a whole practice round with a mistake, running and throwing (${look})`, async ({ page }) => {
@@ -196,6 +256,10 @@ test.describe("in the street", () => {
       }
       await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
       await shot(page, `${look}-6-end`);
+      // From here one is brought through the gate, wherever in the street the round ended.
+      await page.getByRole("button", { name: "אל חידון זריז" }).click();
+      await expect(page.getByRole("region", { name: "סיכום" })).toBeHidden();
+      await expect(page.getByRole("heading", { name: "במה משחקים?" })).toBeVisible(slow);
       expect(errors).toEqual([]);
     });
 

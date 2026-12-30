@@ -93,6 +93,7 @@ export const sketch: StreetLook = {
     near: new URL("../../../assets/sketch-near.webp", import.meta.url).href,
     ground: new URL("../../../assets/sketch-ground.webp", import.meta.url).href,
     far: new URL("../../../assets/sketch-far.webp", import.meta.url).href,
+    gate: new URL("../../../assets/sketch-gate.webp", import.meta.url).href,
     decal: new URL("../../../assets/sketch-decal.webp", import.meta.url).href,
     sky: null,
     skyFar: new URL("../../../assets/sketch-sky-far.webp", import.meta.url).href,
@@ -107,6 +108,8 @@ export const sketch: StreetLook = {
     edge: "#ffffff",
     shadow: 0.16,
   },
+  court: { inked: true, line: "#111111" },
+  gate: { inked: true, lights: ["#111111", "#111111", "#111111", "#111111"] },
   circles: { inked: true, line: "#111111", fill: ["#ffffff"] },
   marks: {
     corner: { fill: "#b9b9b9", line: "#111111", edge: "#ffffff" },

@@ -7,9 +7,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as N
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ.get("STREET_WORK", HERE + "/work"); OUT = HERE + "/../assets"; os.makedirs(OUT, exist_ok=True); Image.MAX_IMAGE_PIXELS = None
-D = np.load(WORK + "/street.npz")
+D = dict(np.load(WORK + "/street.npz")); D.update(np.load(WORK + "/gate.npz") if os.path.exists(WORK + "/gate.npz") else {})
 # width of a line and distance between hatching strokes, in metres; the far neighbourhood is drawn with a thicker pen
-PEN = dict(near=(.034, .17), decal=(.03, .17), ground=(.045, .24), far=(.17, .85)); QUALITY = dict(near=80, far=78, ground=74, decal=84)
+PEN = dict(near=(.034, .17), decal=(.03, .17), ground=(.045, .24), gate=(.022, .11), far=(.17, .85)); QUALITY = dict(near=80, gate=84, far=78, ground=74, decal=84)
 
 def finish(a):
     """The same finish as the design's pictures: a little more colour and contrast."""
@@ -75,6 +75,12 @@ def blob(parts):
     j = json.dumps(head, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); return struct.pack("<I", len(j)) + j + b"".join(data)
 def small(V): lo, hi = V.min(0), V.max(0); s = float((hi - lo).max() / 65535); c = lo + 32768 * s; return np.clip(np.round((V - c) / s), -32768, 32767).astype(np.int16), dict(scale=s, move=[float(x) for x in c])
 def y_up(V): return np.stack([V[..., 0], V[..., 2], -V[..., 1]], -1)
+def gate():
+    """The gate to the next place, around the point on the ground where it stands."""
+    from gate import AT
+    V, L, T, U, mat = mesh("gate"); u, inv = np.unique(np.round(np.concatenate([V[L] - AT, U], 1), 5), axis=0, return_inverse=True); p, how = small(y_up(u[:, :3])); f = inv.reshape(-1)[T]
+    open(OUT + "/gate.bin", "wb").write(blob(dict(gate=how, gateP=np.concatenate([p, np.zeros((len(p), 1), np.int16)], 1), gateU=np.round(np.clip(u[:, 3:], 0, 1) * 65535).astype(np.uint16), gateI=f.reshape(-1).astype(np.uint16)))); print("gate", len(u), len(f), os.path.getsize(OUT + "/gate.bin") // 1024, "KB"); assert len(u) < 65536
+    a, b = (np.load(f"{WORK}/gate-shade-{k}.npy").astype(np.float32).mean(-1) for k in ("with", "without")); dark = N.gaussian_filter(np.clip(1 - a / np.maximum(b, 1e-3), 0, 1), .7); save(Image.fromarray((dark * 255).astype(np.uint8)), "gate-shadow", 80); city("gate"); sketch("gate")
 def geometry():
     out = {}
     for n in ("near", "ground", "far", "decal"):
@@ -94,4 +100,5 @@ if __name__ == "__main__":
     for a in sys.argv[1:] or ["mesh", "sky", "near", "far", "ground", "decal"]:
         if a == "mesh": geometry()
         elif a == "sky": sky()
+        elif a == "gate": gate()
         else: city(a); sketch(a)
