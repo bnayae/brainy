@@ -448,9 +448,12 @@ def tri_roof(b, i, d=4.2):
         b.box(Rm, ((x0 + x1) / 2 + nx * t / 2, d / 2 - .1, (z0 + z1) / 2 + nz * t / 2), (L + t * 1.2, d + e, t), (0, -a, 0))
         if up: [b.box(Rm, ((x0 + x1) / 2 + nx * (t + .02) + math.cos(a) * q, d / 2 - .1, (z0 + z1) / 2 + nz * (t + .02) + math.sin(a) * q), (.05, d + e, .07), (0, -a, 0)) for q in (-L / 2 + j * .45 for j in range(int(L / .45) + 1))]
 STATUES = (([(-1.7, .1), (1.3, .5), (-.5, 2.9)], "#19b5bd"), ([(-1.5, 0), (1.5, 0), (-1.5, 2.6)], "#ff5a3c"), ([(-1.8, .9), (1.8, 0), (.4, 1.9)], "#ffc21f"))
+def statue_stand(b):
+    """What a statue stands on. The game puts its own triangle on it."""
+    b.box(concrete("#d3cbbd"), (0, 0, .42), (2.3, 1.3, .84)); b.box(concrete("#ece6da"), (0, 0, .80), (2.6, 1.6, .12))
 def statue(b, i):
-    """A stand, and on it a triangle as big as a person."""
-    b.box(concrete("#d3cbbd"), (0, 0, .42), (2.3, 1.3, .84)); b.box(concrete("#ece6da"), (0, 0, .80), (2.6, 1.6, .12)); pts, col = STATUES[i]; m = min(z for _, z in pts); P_ = [(x, z - m + .86) for x, z in pts]; cx, cz = sum(p[0] for p in P_) / 3, sum(p[1] for p in P_) / 3
+    """A triangle as big as a person, on its stand."""
+    pts, col = STATUES[i]; m = min(z for _, z in pts); P_ = [(x, z - m + .86) for x, z in pts]; cx, cz = sum(p[0] for p in P_) / 3, sum(p[1] for p in P_) / 3
     M = metal(col, .3, .05); b.prism(M, P_, -.22, .22); [b.prism(plaster("#f4efe4", .2), [(cx + (x - cx) * .66, cz + (z - cz) * .66) for x, z in P_], s * .24 - .02, s * .24 + .02) for s in (-1, 1)]
 def art_brick_wall(b, L=13.0, h=2.6, arts=("sigma", "pi", "tags1")):
     """A low wall of brick to paint on."""
@@ -556,7 +559,7 @@ PARTS = {
     "signpost": (lambda b: pole(b), "thing", None), "board-fractions": (lambda b: board_fractions(b), "thing", None), "board-geometry": (lambda b: board_geometry(b), "thing", None), "board-division": (lambda b: board_division(b), "thing", None), "board-times": (lambda b: board_times(b), "thing", None),
     "depth-gauge": (depth_gauge, "thing", None), "puzzle-board": (puzzle_board, "thing", None), "barrel": (barrel, "thing", None), **{f"number-{q}": (lambda b, q=q: blade(b, "?" if q == "next" else q, 0, 0, .9, .75, "#c9472b" if q == "next" else "#16324f"), "thing", None) for q in ("1", "2", "3", "5", "8", "13", "next")},
     # the place of shapes
-    **{f"roof-house-{i + 1}": (lambda b, i=i: roof_house(b, i), "house", None) for i in range(3)}, **{f"roof-{i + 1}": (lambda b, i=i: tri_roof(b, i), "roof", None) for i in range(3)}, **{f"statue-{i + 1}": (lambda b, i=i: statue(b, i), "thing", None) for i in range(3)},
+    **{f"roof-house-{i + 1}": (lambda b, i=i: roof_house(b, i), "house", None) for i in range(3)}, **{f"roof-{i + 1}": (lambda b, i=i: tri_roof(b, i), "roof", None) for i in range(3)}, **{f"statue-{i + 1}": (lambda b, i=i: statue(b, i), "thing", None) for i in range(3)}, **{f"statue-stand-{i + 1}": (lambda b: statue_stand(b), "thing", None) for i in range(3)},
     "hive": (hive_house, "house", None), "pyramid": (pyramid_house, "house", None), "loop": (loop_gate, "house", None), "cube": (corner_cube, "house", None), "tent-1": (lambda b: tent(b, 0), "house", None), "tent-2": (lambda b: tent(b, 1), "house", None),
     "shape-wall": (shape_wall, "thing", None), "art-wall": (art_brick_wall, "thing", None), "protractor": (protractor, "thing", None), "compass": (big_compass, "thing", None), "ruler-bench": (ruler_bench, "thing", None), "kite-stall": (kite_stall, "thing", None), "kite-1": (flying_kite, "thing", None), "kite-2": (lambda b: flying_kite(b, "rhombus", "#e2431f", "#ffc21f"), "thing", None), "sign-shapes": (letters_on_shapes, "thing", None),
     # in the street

@@ -6,6 +6,8 @@ from areas import AREAS, DOOR, SHAPES
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); d = json.load(open(src + "/area.json")); A = AREAS[d["area"]]
 for n, (a, b) in A["pictures"].items():
     im = Image.open(f"painted/{A.get('files', {}).get(n, n)}.webp")
+    k = A.get("tone", {}).get(n, 0)                                               # a house that was painted at dusk, in an area where it is day: the blue goes, and the dark parts open
+    if k: q = np.asarray(im.convert("RGB")).astype(float) / 255; t = (q * [1.26, 1.14, .93]) ** .84; g = t.mean(2, keepdims=True); t = g + (t - g) * 1.12; t = Image.fromarray(((q * (1 - k) + t * k).clip(0, 1) * 255).astype("uint8")); t.putalpha(im.getchannel("A")) if im.mode == "RGBA" else 0; im = t
     for w, e in ((a, ""), (b, "-s")): i = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w != im.width else im; i.save(f"{out}/{n}{e}.webp", quality=86 if not e else 82, method=6)
 d["pictures"] = list(A["pictures"]); d["boxes"] = dict(tree1=[.0673, .0605, .3114, .7784, .5998], tree2=[.3320, .0605, .6724, .9216, .7026], bush=[.0673, .42, .3114, .7784, 1.21], cafe=[.6952, .0605, .9051, .5987, .6888])
 d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers") if k in A})

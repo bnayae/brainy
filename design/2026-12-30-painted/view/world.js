@@ -30,7 +30,7 @@ vec4 split(float d){vec4 v=fract(d*vec4(1.,255.,65025.,16581375.));return v-v.yz
 float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,t-i);
 #define AT(a,b) step(z,deep(texture2D(shadeMap,(i+vec2(a,b)+.5)/${f(size)})))
  return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
-vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:seen(q.xy,q.z-.0007);}
+vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:(seen(q.xy,q.z-.0007)+seen(q.xy+vec2(1.3,.6)/${f(size)},q.z-.0009)+seen(q.xy-vec2(.6,1.3)/${f(size)},q.z-.0009))/3.;}
  return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
 const unit = (a) => {
   const l = Math.hypot(...a);
@@ -41,7 +41,7 @@ export function build({ list, bin, tex, phone = false }) {
   const scene = new T.Scene(),
     LAMPS = list.lamps,
     STALLS = list.lights,
-    M = { ...list.mood, cast: phone ? 2048 : 4096 },
+    M = { ...list.mood, cast: phone ? 3072 : 4096 },
     L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS]).map((p) => new T.Vector3(...p)) },
     NL = L.value.length,
     still = [];
@@ -289,10 +289,10 @@ export function build({ list, bin, tex, phone = false }) {
             return `dot(u-${V([x, y])},${V([(b - y) / l, (x - a) / l])})`;
           }).reduce((a, b) => `max(${a},${b})`);
         };
-      return `vec3 c;vec2 dx=dFdx(u),dy=dFdy(u),S=1./${V([w, h])};dx.y=-dx.y;dy.y=-dy.y;vec2 p=vec2(u.x,-u.y);
- if(vP.y>.06){vec2 e=p/.9,i=floor(e),k=floor(vec2(hash(i),hash(i+7.))*${V(F.slabs.count)});c=textureGrad(map,${at(...F.slabs.at)}+(k*.9+fract(e)*.9)*S,dx*S,dy*S).rgb;c*=.94+.12*hash(i+3.);if(u.y>${f(F.edge - 0.24)})c=textureGrad(map,${at(...F.paint.at)}+(vec2(fract(u.x*.25)*2.,.4+u.y*.0))*S,dx*S*.5,dy*S*.5).rgb*vec3(.93,.90,.86);}
+      return `vec3 c;vec2 dx=dFdx(u),dy=dFdy(u),S=1./${V([w, h])};float fw=length(dx)+length(dy);dx.y=-dx.y;dy.y=-dy.y;vec2 p=vec2(u.x,-u.y);
+ if(vP.y>.06){vec2 e=p/.9,i=floor(e),k=floor(vec2(hash(i),hash(i+7.))*${V(F.slabs.count)});c=textureGrad(map,${at(...F.slabs.at)}+(k*.9+fract(e)*.9)*S,dx*S,dy*S).rgb;c*=.94+.12*hash(i+3.);vec2 o=min(fract(e),1.-fract(e))*.9;c=mix(vec3(.30,.24,.22),c,.62+.38*smoothstep(0.,.016+fw,min(o.x,o.y)));if(u.y>${f(F.edge - 0.24)})c=textureGrad(map,${at(...F.paint.at)}+(vec2(fract(u.x*.25)*2.,.4+u.y*.0))*S,dx*S*.5,dy*S*.5).rgb*vec3(.93,.90,.86)*mix(.35,1.,smoothstep(0.,.014+fw,min(u.y+${f(0.24 - F.edge)},min(fract(u.x/1.2),1.-fract(u.x/1.2))*1.2)));}
  else{const vec2 r=${V([F.hex * Math.sqrt(3), F.hex * 3])};vec2 a=mod(p,r)-r*.5,b=mod(p-r*.5,r)-r*.5,g=dot(a,a)<dot(b,b)?a:b,id=floor((p-g)/r*2.+.5);float q=floor(hash(id*1.7+5.)*${f(F.stones.length)});vec2 m=${F.stones.map((o, i) => (i < F.stones.length - 1 ? `q<${f(i + 0.5)}?${at(...o)}:` : at(...o))).join("")};
- c=textureGrad(map,m+g*S,dx*S,dy*S).rgb;c*=.95+.10*hash(id+3.);float d=1e3,l=.8;vec3 k=vec3(1.);
+ c=textureGrad(map,m+g*S,dx*S,dy*S).rgb;c*=.95+.10*hash(id+3.);g=abs(g);c=mix(vec3(.25,.20,.18),c,smoothstep(.002,.012+fw,${f(F.hex * 0.866)}-max(g.x,g.x*.5+g.y*.866)));float d=1e3,l=.8;vec3 k=vec3(1.);
  if(u.y>${f(F.court[0])}&&u.y<${f(F.court[1])}){float t;${F.fields.map(([P, col]) => `t=${side(P)};if(t<d){d=t;k=${V(col)};}`).join("")}}
  if(d<0.){vec2 e=abs(fract(p/8.)*2.-1.);vec3 w=textureGrad(map,${at(...F.paint.at)}+e*vec2(3.9,3.)*S,dx*S*.9,dy*S*.75).rgb;l=dot(w,vec3(.3,.59,.11));float worn=smoothstep(.62,.80,vn(u*.9)*.55+vn(u*3.7)*.30+vn(u*13.)*.15);c=mix(k*(.42+.72*l),c,worn*.45);c=mix(c,vec3(.95,.93,.86)*(.5+.55*l),smoothstep(-.075,-.055,d)*(1.-worn*.7));on=1.;
 }

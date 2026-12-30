@@ -124,7 +124,7 @@ def facing(part, c, n):
     return c, n, 0
 BACK = {"board-fractions": (.35, .22), "board-geometry": (-.35, -.2), "board-times": (1.4, .3), "board-division": (-.5, .2), "puzzle-board": (.45, .3), "depth-gauge": (.1, 1.3)}      # behind a sign there is only its colour
 SLAB = (353 * 1350 / 1100 / 2700, 1 - (684 + 236 * 1350 / 1100) / 1520), (494 * 1350 / 1100 / 2700, 1 - (684 + 187 * 1350 / 1100) / 1520)      # in the painting of what moves
-WHOLE = {"fountain-ring", "city-corner", "hive", "pyramid", "loop", "cube", "compass", "protractor", "art-wall", "shape-wall", "sign-shapes", "kite-1", "kite-2", "statue-1", "statue-2", "statue-3", "tent-1", "tent-2", "roof-house-1", "roof-house-2", "roof-house-3", "roof-1", "roof-2", "roof-3"}      # facing() already sends every face of these to paint that was seen
+WHOLE = {"fountain-ring", "city-corner", "hive", "pyramid", "loop", "cube", "compass", "protractor", "art-wall", "shape-wall", "sign-shapes", "kite-1", "kite-2", "statue-1", "statue-2", "statue-3", "statue-stand-1", "statue-stand-2", "statue-stand-3", "tent-1", "tent-2", "roof-house-1", "roof-house-2", "roof-house-3", "roof-1", "roof-2", "roof-3"}      # facing() already sends every face of these to paint that was seen
 def met(part, sheet):
     """As painted(), for a part that is met from every side. What the painter could not see (the far side of an orange, a crate behind another) borrows the paint of the nearest piece like it that was seen, so nothing is smeared."""
     S = Sheet(sheet); at = [q for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
