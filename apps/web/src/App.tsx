@@ -4,13 +4,23 @@ import {
   type GameProps,
   type GameResult,
   scoreOf,
+  type Way,
 } from "@brainy/game-sdk";
 import { Button, Choices, Frame, Loading } from "@brainy/ui";
 import { skinById, skins } from "@brainy/world";
-import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  type ComponentType,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
-import { gameById, start } from "./games";
+import { gameById, places, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -40,6 +50,8 @@ export function App() {
     const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
   }, [skin]);
+  // Where the player was before, for the gate to come out of.
+  const been = useRef<{ now?: string; before?: string }>({});
   // The look of the world is chosen in the settings of a game.
   const looks = (
     <Choices title="איך העולם נראה">
@@ -67,12 +79,18 @@ export function App() {
       </Suspense>
     );
   const game = (screen === "game" && id && gameById(id)) || start;
+  if (been.current.now !== game.id) been.current = { now: game.id, before: been.current.now };
+  const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
   return (
     <GameScreen
       key={game.id}
       game={game}
       look={skin.id}
       settings={looks}
+      from={been.current.before}
+      ways={places
+        .filter((g) => g !== game)
+        .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
       // The app opens in this one, so there is nothing before it.
       onBack={game === start ? undefined : () => go("")}
     />
@@ -83,11 +101,15 @@ function GameScreen({
   game,
   look,
   settings,
+  ways,
+  from,
   onBack,
 }: {
   game: GameDefinition;
   look: string;
   settings: ReactNode;
+  ways: Way[];
+  from?: string;
   onBack?: () => void;
 }) {
   // A game with its own screen and one pack has nothing to choose before it.
@@ -140,6 +162,8 @@ function GameScreen({
           content={pack}
           look={look}
           settings={settings}
+          ways={ways}
+          from={from}
           onFinish={save}
           onLeave={only ? onBack : () => setPack(null)}
         />

@@ -8,6 +8,7 @@ export const places = {
     { x: 0, y: 3.47, z: -6.62, width: 3.6 },
     { x: 7, y: 3.47, z: -6.62, width: 6.4 },
   ],
+  gate: [{ x: -10.4, y: 0.12, z: -5, width: 1.9 }],
   statue: [
     { x: 23.5, y: 0.86, z: -4.3, width: 3.4 },
     { x: 30, y: 0.86, z: -4.3, width: 3.4 },

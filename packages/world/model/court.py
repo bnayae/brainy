@@ -16,7 +16,10 @@ for c in C["circles"]:
     for y in (c["at"][1], 2 * c["ends"] - c["at"][1]): rings |= abs(np.hypot(X - c["at"][0], Y - y) - c["radius"]) < .16
 for name, q in (("city", 80), ("sketch", 72)):
     a = np.asarray(Image.open(f"{OUT}{name}-ground.webp").convert("RGB")).copy()
-    if name == "sketch": a[N.binary_dilation(ids > 0, iterations=4) | N.binary_dilation(rings, iterations=2)] = 255
+    if name == "sketch":
+        a[N.binary_dilation(ids > 0, iterations=4) | N.binary_dilation(rings, iterations=2)] = 255
+        # The side of the kerb takes the one row of the map at its edge, so that row stays paper, with a line on each side of it.
+        for y, x, v in ((1.60, .11, 255), (1.685, .03, 17), (1.515, .03, 17)): a[abs(Y - y) < x] = v
     else:
         for i in np.unique(ids)[::-1]:        # each kind of ground gets its own colour back at its edge
             here = ids == i; good = N.binary_erosion(here, iterations=5) & ~rings

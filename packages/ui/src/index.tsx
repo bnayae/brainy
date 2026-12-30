@@ -153,6 +153,42 @@ export function SettingsButton({ open, onPress }: { open: boolean; onPress(): vo
     </button>
   );
 }
+/**
+ * Points to a place of the world that isn't in the picture now, at the edge of the screen on its side. A press brings the
+ * player there.
+ */
+export function Signpost({
+  side,
+  title,
+  onPress,
+  children,
+}: {
+  side: "left" | "right";
+  title: string;
+  onPress(): void;
+  /** The drawing of the place: an svg that uses currentColor. */
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className="b-signpost" data-side={side} aria-label={title} onClick={onPress}>
+      <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
+        <path d="M9 5 3 12l6 7" />
+      </svg>
+      {children}
+    </button>
+  );
+}
+/** The light that one walks into on the way to another place. It covers everything until the next one is there. */
+export function Wash({ onDone }: { onDone(): void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const id = setTimeout(() => done.current(), 430);
+    return () => clearTimeout(id);
+  }, []);
+  return <div className="b-wash" aria-hidden="true" />;
+}
+
 /** One group in the settings: what it is about, and a few choices next to each other. */
 export function Choices({ title, children }: { title: string; children: ReactNode }) {
   return (

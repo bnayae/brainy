@@ -207,6 +207,15 @@
     margin-top: 26px;
   }
 }
+/* The way to another place: at the edge, above the stick and under the question. */
+.gt-play > .b-signpost {
+  top: 46%;
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .gt-play > .b-signpost {
+    top: 84px;
+  }
+}
 @media (max-width: 560px) {
   .b-frame[data-full] .b-aside .b-progress {
     position: absolute;

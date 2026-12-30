@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
 import { answerOf, type Item } from "../logic/item";
 import { newRound, type Stage } from "../logic/round";
-import Game from "./Game";
+import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the street.
 const content = game.packs[0] as ContentPack<Item>;
@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forget();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -32,6 +33,22 @@ const start = (stage: Stage) => {
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const card = (i: number) => press(new RegExp(`^${i + 1}`));
 const others = (t: Item) => [0, 1, 2].filter((i) => i !== answerOf(t)) as [number, number];
+
+test("another place is one press away on paper too, and the round waits until one comes back", async () => {
+  const go = vi.fn();
+  const ways = [{ id: "stage", title: "הבמה", summary: "ממלאים רצפה באור", go }];
+  const play = (from?: string) =>
+    render(<Game content={content} look="city" onFinish={vi.fn()} ways={ways} from={from} />);
+  play();
+  const first = newRound(content.items, "practice", new Set()).items[0] as Item;
+  card(answerOf(first));
+  await screen.findByText(/^נכון!/);
+  press("אל הבמה");
+  expect(go).toHaveBeenCalledOnce();
+  cleanup();
+  play("stage");
+  expect(screen.getByText(/^נכון!/)).toBeTruthy();
+});
 
 test("practice: a hint, a miss, a second miss and solving together, and no score", async () => {
   const { onFinish, onLeave, tasks } = start("practice");

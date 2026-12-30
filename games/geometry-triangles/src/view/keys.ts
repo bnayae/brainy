@@ -14,9 +14,14 @@ const steps: Record<string, [x: number, y: number]> = {
 };
 
 /** The whole game from the keyboard: arrows or WASD to run, 1 to 3 to go to a circle, space or enter for the action. */
-export function useKeys(session: Session, street: Street | null, press: (index: number) => void) {
-  const now = useRef({ street, press });
-  now.current = { street, press };
+export function useKeys(
+  session: Session,
+  street: Street | null,
+  press: (index: number) => void,
+  act: () => void,
+) {
+  const now = useRef({ street, press, act });
+  now.current = { street, press, act };
   useEffect(() => {
     const down = new Set<string>();
     const steer = () => {
@@ -43,7 +48,7 @@ export function useKeys(session: Session, street: Street | null, press: (index: 
         now.current.street
       ) {
         e.preventDefault();
-        if (!e.repeat) session.act();
+        if (!e.repeat) now.current.act();
       }
     };
     const off = (e: KeyboardEvent) => {

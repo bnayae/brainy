@@ -46,5 +46,7 @@ export interface Scenery {
   parts: Record<string, Part>;
   /** The part that is shown first. */
   first: string;
+  /** The part where the gate to another place stands, and how much of its width is open. */
+  gate?: { part: string; open: number };
   walk: { x0: number; x1: number; z0: number; z1: number };
 }

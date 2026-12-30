@@ -49,6 +49,7 @@ export const city: StreetLook = {
     near: new URL("../../../assets/city-near.webp", import.meta.url).href,
     ground: new URL("../../../assets/city-ground.webp", import.meta.url).href,
     far: new URL("../../../assets/city-far.webp", import.meta.url).href,
+    gate: new URL("../../../assets/city-gate.webp", import.meta.url).href,
     decal: new URL("../../../assets/city-decal.webp", import.meta.url).href,
     sky: new URL("../../../assets/city-sky-only.webp", import.meta.url).href,
     skyFar: new URL("../../../assets/city-sky-far.webp", import.meta.url).href,
@@ -64,6 +65,7 @@ export const city: StreetLook = {
     shadow: 0.42,
   },
   court: { inked: false, line: "#f1ece6" },
+  gate: { inked: false, lights: ["#ff4fd8", "#35f0ff", "#ffe11f", "#8a5bff"] },
   circles: { inked: false, line: "#fff3d6", fill: paints },
   marks: {
     corner: { fill: "#2fbd80", line: "#a5ffd6", edge: "#0c2a20" },

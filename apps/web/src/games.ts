@@ -14,3 +14,6 @@ const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unkno
 export const start = games[0];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
+
+/** Where one can go from game to game. In CI's build the waiting ones join with "?waiting" in the address, to walk there and back. */
+export const places = location.search === "?waiting" ? [...games, ...waiting] : games;

@@ -291,6 +291,94 @@ p {
   stroke-width: 1.9;
   stroke-linejoin: round;
 }
+.b-signpost {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 52px;
+  min-width: 60px;
+  padding: 0 8px;
+  border: calc(var(--edge) * 2) solid var(--sun);
+  color: var(--ink);
+  background: var(--veil);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.b-signpost[data-side="left"] {
+  left: 0;
+  flex-direction: row;
+  direction: ltr;
+  padding-left: calc(env(safe-area-inset-left) + 7px);
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.b-signpost[data-side="right"] {
+  right: 0;
+  flex-direction: row-reverse;
+  direction: ltr;
+  padding-right: calc(env(safe-area-inset-right) + 7px);
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.b-signpost svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.b-signpost .b-signpost-way {
+  width: 12px;
+  height: 24px;
+  stroke-width: 2.6;
+  color: var(--sun);
+}
+[data-look="sketch"] .b-signpost .b-signpost-way {
+  color: inherit;
+}
+.b-signpost[data-side="right"] .b-signpost-way {
+  scale: -1 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b-signpost .b-signpost-way {
+    animation: b-nudge 1.6s ease-in-out infinite;
+  }
+}
+@keyframes b-nudge {
+  50% {
+    translate: -3px 0;
+  }
+}
+.b-signpost[data-side="right"] .b-signpost-way {
+  animation-direction: reverse;
+}
+.b-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  /* It ends in the color of the loading screen, so the next place opens out of it. */
+  background: var(--brand-back);
+  animation: b-wash 0.42s ease-in both;
+}
+@keyframes b-wash {
+  from {
+    opacity: 0;
+    background: var(--brand);
+  }
+  65% {
+    opacity: 1;
+    background: var(--brand);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-wash {
+    animation: none;
+  }
+}
 .b-choices {
   min-width: 0;
   margin: 0;

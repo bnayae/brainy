@@ -1,4 +1,5 @@
 import { Button } from "@brainy/ui";
+import type { ReactNode } from "react";
 import type { Shown, Stage, Summary as State } from "../logic";
 import { Drawing } from "./drawing";
 
@@ -12,7 +13,16 @@ const Figure = ({ of }: { of: Shown }) => (
   </figure>
 );
 
-export function Summary({ summary: s, onNext }: { summary: State; onNext(to: Stage): void }) {
+export function Summary({
+  summary: s,
+  onNext,
+  children,
+}: {
+  summary: State;
+  onNext(to: Stage): void;
+  /** Where else one can go now. */
+  children?: ReactNode;
+}) {
   const look = (to: Stage) => (s.next === to ? undefined : "quiet");
   return (
     <section className="gt-sheet" aria-label="סיכום">
@@ -26,6 +36,7 @@ export function Summary({ summary: s, onNext }: { summary: State; onNext(to: Sta
           <Button look={look("test")} onClick={() => onNext("test")}>
             {s.test ? "מבחן חדש" : "למבחן"}
           </Button>
+          {children}
         </div>
         {s.test && (
           <ol className="gt-answers">
