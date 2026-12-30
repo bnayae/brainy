@@ -15,6 +15,7 @@ export const rooftops: Scenery = {
       start: { x: 2.2, z: 1.4 },
       touch: { x: 0.1, z: -4.75 },
       foot: -5.6,
+      sign: 0.2,
       resting: [
         roof([-2, 0], [2, 0], [-2, 2.8]),
         roof([-1.8, 0], [1.8, 0], [0, 2.9]),
@@ -28,6 +29,7 @@ export const rooftops: Scenery = {
       start: { x: 31.8, z: 1.4 },
       touch: { x: 0, z: -2.95 },
       foot: -3.3,
+      sign: 0.72,
       solid: { half: 1.6, z: -2.9 },
       resting: [
         statue([-0.4, 0], [1.5, 2.3], [-1.5, 2.9]),

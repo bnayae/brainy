@@ -37,6 +37,10 @@
   --picked: #ffffff;
   --picked-soft: #3d2a86;
 
+  /* The name of the app, and what it stands on while a world is loading. */
+  --brand: #ffe9c9;
+  --brand-back: #a83a1c;
+
   /* What lies over a picture of the world. */
   --veil: rgb(12 13 21 / 0.88);
   --font-title: "Rubik Variable", system-ui, sans-serif;
@@ -64,6 +68,9 @@
   --wrong-soft: #ffffff;
   --picked: #111111;
   --picked-soft: #ffffff;
+
+  --brand: #111111;
+  --brand-back: #ffffff;
 
   --veil: rgb(255 255 255 / 0.96);
   --font-title: "Fredoka Variable", system-ui, sans-serif;

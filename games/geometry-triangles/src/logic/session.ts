@@ -3,9 +3,12 @@ import { answerOf, type Item, nameOf, type Shape } from "./item";
 import { choose, correct, goOn, newRound, type Round, type Stage, taskOf } from "./round";
 import { type Together, tell, together } from "./together";
 import { type Angles, type Kind, kindOf } from "./triangle";
-import { against, hints, kindName, question, rule, seek, side, thingName } from "./words";
+import { against, first, hints, kindName, marked, question, rule, seek, side, thingName } from "./words";
 
-/** do: run to a circle and act, or run up to a triangle and touch it. watch: choose, and it is done for you. solve: the same tasks on paper. */
+/**
+ * do: run to a circle and act, or run up to a triangle and touch it. watch: choose, and it is done for you.
+ * solve: the same tasks on paper. Nobody chooses it: it is only for a device that can't show the scene.
+ */
 export type How = "do" | "watch" | "solve";
 export type Act = "send" | "touch";
 export type Mark = "right" | "wrong" | null;
@@ -36,11 +39,11 @@ export interface Scene {
 }
 
 export interface State {
-  screen: "door" | "learn" | "play" | "over";
-  round: Round | null;
+  screen: "learn" | "play" | "over";
+  round: Round;
   how: How;
-  /** The list of ways to play is open over the game. */
-  choosing: boolean;
+  /** The settings are open over the game. */
+  menu: boolean;
   /** This device has no scene, so everything is solved on paper. */
   flat: boolean;
   /** An answer is on its way. */
@@ -51,6 +54,8 @@ export interface State {
   lost: boolean;
   /** An answer of a test was just taken. */
   saved: boolean;
+  /** Nothing was answered on this device yet, so it is also told how to play. */
+  fresh: boolean;
   together: Together | null;
 }
 
@@ -58,11 +63,15 @@ export interface SessionOptions {
   items: Item[];
   how: How;
   flat: boolean;
+  fresh?: boolean;
   onHow(how: How): void;
+  /** The first answer ever on this device. */
+  onStarted?(): void;
   onCue(cue: Cue): void;
   /** Only a test is a score. Practice is for trying. */
   onFinish(result: GameResult): void;
-  onLeave(): void;
+  /** Without it the game is the first screen, and there is nowhere to go back to. */
+  onLeave?(): void;
   random?(): number;
   /** Waits this many seconds. */
   wait?(seconds: number): Promise<void>;
@@ -76,21 +85,25 @@ export class Session {
   #o: SessionOptions;
   #scene: Scene | null = null;
   #used = new Set<Item>();
+  /** What was used before this round, for when it is left untouched. */
+  #before = new Set<Item>();
   #started = 0;
   #listeners = new Set<() => void>();
 
   constructor(options: SessionOptions) {
     this.#o = options;
     this.state = {
-      screen: "door",
-      round: null,
+      // One lands right in the game, and nothing has to be chosen before it.
+      screen: "play",
+      round: newRound(options.items, "practice", this.#used, options.random),
       how: options.how,
-      choosing: false,
+      menu: false,
       flat: options.flat,
       busy: false,
       hint: 0,
       lost: false,
       saved: false,
+      fresh: !!options.fresh,
       together: null,
     };
   }
@@ -112,25 +125,26 @@ export class Session {
   }
   /** Whether an answer can be given now. */
   get open(): boolean {
-    const { screen, round, busy, choosing } = this.state;
+    const { screen, round, busy, menu } = this.state;
     return (
-      screen === "play" &&
-      round?.phase === "ask" &&
-      !busy &&
-      !choosing &&
-      (this.how === "solve" || !!this.#scene)
+      screen === "play" && round.phase === "ask" && !busy && !menu && (this.how === "solve" || !!this.#scene)
     );
   }
 
   // ---- Between the screens
 
   learn() {
-    this.#set({ screen: "learn" });
+    this.#set({ screen: "learn", menu: false });
   }
   begin(stage: Stage) {
+    const { round } = this.state;
+    // Nothing was done with it, so its tasks are still new.
+    if (!round.index && !round.answers.length) this.#used = new Set(this.#before);
+    this.#before = new Set(this.#used);
     this.#started = Date.now();
     this.#set({
       screen: "play",
+      menu: false,
       round: newRound(this.#o.items, stage, this.#used, this.#o.random),
       busy: false,
       saved: false,
@@ -138,16 +152,21 @@ export class Session {
     });
     this.#show();
   }
-  back() {
-    if (this.state.choosing) this.#set({ choosing: false });
-    else if (this.state.screen === "door") this.#o.onLeave();
-    else this.#set({ screen: "door", round: null, busy: false, saved: false, together: null });
+  /** Something lies over the game, and going back closes it. */
+  get deep(): boolean {
+    return this.state.menu || this.state.screen === "learn";
   }
-  toggleWays() {
-    this.#set({ choosing: !this.state.choosing });
+  /** One step back. The round waits where it was. */
+  back() {
+    if (this.state.menu) this.#set({ menu: false });
+    else if (this.state.screen === "learn") this.#set({ screen: "play" });
+    else this.#o.onLeave?.();
+  }
+  toggleMenu() {
+    this.#set({ menu: !this.state.menu });
   }
   setHow(how: How) {
-    this.#set({ how, choosing: false });
+    this.#set({ how, menu: false });
     this.#o.onHow(how);
   }
 
@@ -164,7 +183,7 @@ export class Session {
   }
   #show() {
     const { screen, round } = this.state;
-    if (screen !== "play" || !round) return;
+    if (screen === "over") return;
     this.#set({ hint: 0, lost: false });
     this.#scene?.show(taskOf(round), marksOf(round));
     this.#scene?.quiet(round.phase === "ask");
@@ -207,8 +226,7 @@ export class Session {
   }
   /** On from what was just told. */
   goOn() {
-    const { round } = this.state;
-    if (round) this.#change(goOn(round));
+    this.#change(goOn(this.state.round));
   }
   /** An answer while solving together. */
   tell(answer: number | Kind) {
@@ -218,12 +236,12 @@ export class Session {
 
   #free(index: number): boolean {
     const { round } = this.state;
-    return this.open && !!round && index in taskOf(round).things && !round.misses.includes(index);
+    return this.open && index in taskOf(round).things && !round.misses.includes(index);
   }
   async #answer(index: number, act?: Act) {
-    const { round } = this.state;
-    if (!round) return;
-    this.#set({ busy: true, lost: false });
+    const { round, fresh } = this.state;
+    this.#set({ busy: true, lost: false, fresh: false });
+    if (fresh) this.#o.onStarted?.();
     await this.#scene?.perform(index, act);
     // The player may have left in the meantime.
     if (this.state.round !== round) return;
@@ -255,7 +273,7 @@ export class Session {
           total: round.items.length,
           durationMs: Date.now() - this.#started,
         });
-    } else if (before?.index !== round.index) this.#show();
+    } else if (before.index !== round.index) this.#show();
     else {
       marksOf(round).forEach((m, i) => {
         this.#scene?.mark(i, m);
@@ -292,8 +310,10 @@ export interface TaskView {
   told: "right" | "shown" | null;
   /** Where going on leads, once something was told. */
   next: "again" | "together" | "task" | "summary" | null;
-  /** The largest angle of every triangle is pointed at. */
-  pointed: boolean;
+  /** For whoever can't see it: the largest angle of every triangle is marked. */
+  marked: string;
+  /** The first time it is also told how to play: before a circle, and in one. */
+  first: { go: Record<"touch" | "keys", string>; act: Record<"touch" | "keys", string> } | null;
   /** The triangle that the corner of a square is laid on, to show its kind. */
   proven: number | null;
   /** Practice only: whether a hint can be asked for, and how many were. */
@@ -302,7 +322,7 @@ export interface TaskView {
 }
 export function taskView({ state, open }: Pick<Session, "state" | "open">): TaskView | null {
   const { round, hint, saved, lost } = state;
-  if (!round || state.screen !== "play") return null;
+  if (state.screen !== "play") return null;
   const task = taskOf(round);
   const marks = marksOf(round);
   const chosen = round.chosen === null ? undefined : task.things[round.chosen];
@@ -312,7 +332,8 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     stand: task.stand,
     done: round.index + (round.phase === "right" ? 1 : 0),
     total: round.items.length,
-    pointed: hint > 0,
+    marked: marked(task.stand),
+    first: state.fresh && !told && state.how !== "solve" && !state.flat ? first[state.how] : null,
     hints: round.stage === "practice" && !told ? hint : null,
     things: task.things.map((shape, i) => ({
       shape,

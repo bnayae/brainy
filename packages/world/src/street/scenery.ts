@@ -5,6 +5,16 @@ export interface Thing {
   /** The part of the street where it stands. */
   stand: string;
   points: Point[];
+  /** The corner that a question is about. It is marked with an arc. */
+  corner?: Corner;
+}
+/** A corner of a shape: going from the direction `from` by `sweep`, in radians, crosses the shape. */
+export interface Corner {
+  at: Point;
+  from: number;
+  sweep: number;
+  /** The shorter of its two sides. */
+  side: number;
 }
 
 /** One part of the street where things stand next to each other and can be asked about. */
@@ -19,6 +29,8 @@ export interface Part {
   touch: { x: number; z: number };
   /** How far back the ground meets what stands here. */
   foot: number;
+  /** How far in front of a thing a sign hangs, so that nothing here covers it. */
+  sign: number;
   /** The explorer goes around these things, and not through them. */
   solid?: { half: number; z: number };
   /** What stands here when nothing is asked. */

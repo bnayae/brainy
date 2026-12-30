@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Needs a backend. CI starts a local Supabase for it.
-test.skip(!process.env.E2E_BACKEND, "no backend");
+// Needs a backend. CI starts a local Supabase for it. Until a game that players see is played together, the quiz checks it.
+test.skip(!process.env.E2E_BACKEND || !process.env.VITE_WAITING_GAMES, "no backend, or a build for players");
 
 test("two players on two devices play one game live", async ({ browser, baseURL }) => {
   const [host, guest] = await Promise.all(

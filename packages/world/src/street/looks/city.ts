@@ -64,5 +64,12 @@ export const city: StreetLook = {
     shadow: 0.42,
   },
   circles: { inked: false, line: "#fff3d6", fill: paints },
+  marks: {
+    corner: { fill: "#2fbd80", line: "#a5ffd6", edge: "#0c2a20" },
+    square: { fill: "#ffe11f", line: "#ffe11f", clear: 0.74 },
+    outline: "#ffffff",
+    sign: { back: "#0d0e16", text: "#ffffff", line: null, font: '"Rubik Variable", sans-serif' },
+  },
   models: { roof, statue },
+  front: { roof: 0.18, statue: 0.065 },
 };

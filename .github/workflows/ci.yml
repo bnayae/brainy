@@ -61,6 +61,8 @@ jobs:
           npx -y supabase@3.8.0 status -o json > "$RUNNER_TEMP/supabase.json"
           export VITE_SUPABASE_URL="$(jq -r .API_URL "$RUNNER_TEMP/supabase.json")"
           export VITE_SUPABASE_PUBLISHABLE_KEY="$(jq -r '.PUBLISHABLE_KEY // .ANON_KEY' "$RUNNER_TEMP/supabase.json")"
+          # Not a build for players: it also carries the games that wait for approval, so playing together stays checked.
+          export VITE_WAITING_GAMES=1
           npm run build
           E2E_BACKEND=1 npm run e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
