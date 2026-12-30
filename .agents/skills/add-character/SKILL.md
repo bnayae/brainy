@@ -121,6 +121,7 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 
 - The first in the list is the default.
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another.
+- Sparks: few, thin, quick, no two alike, in uneven bunches, thrown off the running point, gone within a third of a second. `tools/characters/view/sparks.js` does it (`emit` off a point, `pull` in to a point). Many equal dashes look clumsy.
 - Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, and one line in `powers/index.ts`.
 
 Nothing else changes. The street and the screen where one chooses read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
@@ -150,7 +151,9 @@ Nothing else changes. The street and the screen where one chooses read the list,
 | Swollen arms while running | The sleeve was gathered in the drawing's bent arm | A tighter sleeve for the game |
 | Stripes along the side of a garment | The drawing was stretched around the edge | `spread` in `limb` and `wrap`, or a picture of ours |
 | A dark smear beside the nose | The nose gets its own shade | The face is lit like a smooth ball. Keep it so |
-| Neck like a pole | The skeleton's neck is long because the first character wears a hood | `prop` with `neck` about .75 |
+| Crooked glasses, or anything that should be even | Each side was traced on the tilted drawing and laid on the skin | Take the middle of the two sides, build one side at rest and mirror it, as real thin bars. Then check that it still sits right at the angle of the drawing |
+| Too low or too small at the back of the head, though the points are right | The picture was taken with the body's strong perspective | `look.py` shows the head from far away (`far=6`). Compare the head only so |
+| Neck like a pole | The drawing stretches or tilts the neck, and its length went into the skeleton. Hair, hood and collar only hide it | `prop` with `neck` below 1. Judge it standing straight, running, from the side and with the head turned, never only at the angle of the drawing. From chin to collar about a quarter of the head |
 | Dotted noise in the hair in motion | Lines thinner than a dot | Fade fine lines by distance, as the shader does |
 | Everything looks fine in a test, wrong for the owner | A different page or size was checked | Open the exact thing you send, in both sizes |
 

@@ -1,6 +1,7 @@
 // The page that shot.mjs takes pictures of. What it can be asked:
 // c=android          which character (from work/)          glb=file.glb   a finished glTF file instead
 // v=x0,y0,x1,y1      the camera and pose of the drawing, cropped to this part of it
+// far=6             the same picture from farther away: the head is built without perspective, so compare it so
 // a, e, d, y, f      angle around, angle up, distance, height looked at, lens
 // idle, walk, run    a move, n = how many frames into it   g=1   the light of the game
 // hide=cap|hull     leaves out parts by name, to find the one that is in the way
@@ -48,7 +49,7 @@ if (q.has("hide")) globalThis.HIDE = q.get("hide");
   if (q.has("v")) {
     f.drawn();
     const b = q.get("v").split(",").map(Number);
-    cam = drawingCamera(f.h, ...b);
+    cam = drawingCamera(f.h, ...b, +(q.get("far") || 1));
   } else {
     if (q.has("p")) f.drawn();
     else if (q.has("run") || q.has("walk") || q.has("idle")) {

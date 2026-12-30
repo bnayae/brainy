@@ -456,13 +456,14 @@ export async function loadFigure(base = "", ext = "png") {
   return fig;
 }
 /** the camera of the drawing: straight ahead, with the horizon high. shows x0..x1, y0..y1 of the drawing */
-export function drawingCamera(h, x0, y0, x1, y1) {
-  const [cx, hz, D] = h.cam,
+export function drawingCamera(h, x0, y0, x1, y1, far = 1) {
+  const [cx, hz, D0] = h.cam,
+    D = D0 * far,
     S = h.S,
     c = new T.PerspectiveCamera();
   c.position.set(0, 0, D * S);
   const n = 0.1,
-    f = 50,
+    f = 50 * far,
     k = (n / (D * S)) * S;
   c.projectionMatrix.makePerspective((x0 - cx) * k, (x1 - cx) * k, (hz - y0) * k, (hz - y1) * k, n, f);
   c.projectionMatrixInverse.copy(c.projectionMatrix).invert();

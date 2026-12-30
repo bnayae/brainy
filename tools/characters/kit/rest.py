@@ -92,3 +92,73 @@ def handlife(names,ao=1.,tip='#d98a6c',tipk=.25):
         E=np.r_[F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]; np.add.at(s,E[:,0],V[E[:,1]]); np.add.at(c,E[:,0],1); d=((s/np.maximum(c,1)[:,None]-V)*n).sum(1)
         for _ in range(2): s=np.zeros(len(V)); np.add.at(s,E[:,0],d[E[:,1]]); d=.5*d+.5*s/np.maximum(c,1)
         q=np.clip(d/np.percentile(np.abs(d),92),-1,1); k=1-.30*ao*np.clip(q,0,1)**.8+.05*np.clip(-q,0,1); col=o['c'][:,:3]*np.stack([k**.55,k**1.05,k**1.1],1); ids=[i for i,b in enumerate(BN) if b.endswith('3') and 'Hand' in b]; w=np.clip(o['w'][:,ids].sum(1),0,1)*tipk; w=w[:,None]; o['c'][:,:3]=np.clip(col*(1-w)+hexc(tip)*w,0,1)
+# ================================================================ clothes made at rest, in metres. nothing here depends on the pose of the drawing
+import contextlib
+@contextlib.contextmanager
+def resting():
+    """inside, every tool that reads places in the picture reads them in front of the standing figure: P(x, height) in metres"""
+    s=(body.MR,body.MT,dict(R),dict(PJ),C.CX,C.HZ,C.DD)
+    for n in BN: R[n]=np.eye(3); PJ[n]=at[n]
+    body.fk(); C.CX,C.HZ,C.DD=0.,0.,1e7
+    try: yield
+    finally:
+        R.clear(); R.update(s[2]); PJ.clear(); PJ.update(s[3]); C.CX,C.HZ,C.DD=s[4:]; body.MR,body.MT=s[0],s[1]
+def P(*q): q=np.array(q,float); return q*[1,-1]/C.S
+def quadmap(rows,A,ts=None,spread=.62,B_=None,flip=False):
+    """a tube wears a limb of the drawing. rows: pairs of outline points in the picture along it, ts: at which share each stands. gives the uv for an angle around (0 in front, 1 a full turn) and a share"""
+    r=np.array(rows,float); t0=np.linspace(0,1,len(r)) if ts is None else np.asarray(ts,float)
+    if flip: r=r[:,::-1]
+    def f(a,t):
+        a=np.mod(np.asarray(a,float)+.25,1)*2*np.pi; q=np.where(a>np.pi,2*np.pi-a,a); tp=(1-np.cos(q))/2; tc=tp+(q/np.pi-tp)*spread; g=lambda j:np.stack([np.interp(t,t0,r[:,j,i]) for i in(0,1)],-1); p=g(0)+(g(1)-g(0))*tc[...,None]; return uv(p,A)
+    return f
+def wrapmap(A,turns=1.,off=0.,mirror=False):
+    """a flat picture of ours around the whole tube or garment"""
+    b=A[2]; 
+    def f(a,t): a=np.mod(np.asarray(a,float)*turns+off+.5,1.) if turns!=1 else np.clip(np.asarray(a,float)+.5,0,1); a=np.abs(2*a-1) if mirror else a; return uv(np.stack([b[0]+(b[2]-b[0])*(.004+.992*a),b[1]+(b[3]-b[1])*(.004+.992*np.clip(t,0,1))],-1),A)
+    return f
+def tube(name,s,kind,rows,uvf,n=30,m=22,mat='cloth',C_=(1,1,1,1),pw=2.1,cuff=None,cap_=False,mirror=False,keys=None,t01=None,o=0):
+    """a sleeve or a trouser leg at rest. rows: (share, half width, half depth, sideways, forward) in metres; share 0 the shoulder or hip, 1 the elbow or knee, 2 the wrist or ankle"""
+    b3=[s+x for x in(('Arm','ForeArm','Hand') if kind=='arm' else('UpLeg','Leg','Foot'))]; J3=np.array([at[b] for b in b3]); r=np.array([list(q)+[0]*(5-len(q)) for q in rows],float); k=np.linspace(0,1,len(r)); q=np.stack([PI(k,r[:,i])(np.linspace(0,1,n)) for i in range(5)],1); t=np.maximum.accumulate(q[:,0]); g=1 if s=='Left' else -1; ph=np.linspace(0,1,m,endpoint=False); V=[]; cen=[]
+    d0,d1=nz(J3[1]-J3[0]),nz(J3[2]-J3[1])
+    for i in range(n):
+        u=t[i]; c=J3[0]+(J3[1]-J3[0])*u if u<=1 else J3[1]+(J3[2]-J3[1])*(u-1); b=sm((u-.75)/.5); d=nz(d0*(1-b)+d1*b); fw=nz(np.array([0,0,1.])-d*d[2]) if abs(d[2])<.9 else np.array([0,1.,0]); sd=nz(np.cross(d,fw))*-1; sd=sd*np.sign(sd[0]+1e-9); w,dp,ox,oz=q[i,1:]/C.S; c=c+sd*g*ox+fw*oz; a=ph*2*np.pi; e=2/pw; ca,sa=np.cos(a),np.sin(a); V.append(c+sd*(np.sign(sa)*np.abs(sa)**e*w)[:,None]+fw*(np.sign(ca)*np.abs(ca)**e*dp)[:,None]); cen.append(c)
+    V=np.array(V); cen=np.array(cen); F=outward(V.reshape(-1,3),quads(n,m),np.repeat(cen,m,0)); W=np.repeat(chain(t,(keys or KEYS[kind](s))),m,0); T=uvf(np.tile(ph,n),np.repeat(t if t01 is None else (t-t01[0])/(t01[1]-t01[0]),m)) if uvf else np.zeros((n*m,2)); T=np.c_[T,T,np.ones(len(T))]; P_=V.reshape(-1,3)
+    if cuff is not None:
+        e=V[-1]; cc=e.mean(0); d=nz(cen[-1]-cen[-3]); h=q[-1,1]/C.S; V2=np.r_[e,cc+(e-cc)*.9-d*h*.12,cc+(e-cc)*.8-d*h*1.1,(cc-d*h*1.1)[None]]; F2=[[i*m+j,(i+1)*m+j,(i+1)*m+(j+1)%m,i*m+(j+1)%m] for i in(0,1) for j in range(m)]+[[2*m+j,3*m,2*m+(j+1)%m] for j in range(m)]; put(name+'_in','plain',V2,F2,np.repeat(W[-1:],len(V2),0),(*(hexc(cuff) if isinstance(cuff,str) else cuff),1.),mirror=mirror)
+    q_=put(name,mat,P_,F,W,(*hexc(C_),1.) if isinstance(C_,str) else C_,T=T if uvf else None,mirror=mirror,o=o); q_.update(n_=n,m_=m,cen=cen,t_=t); return q_
+def ringat(q,k,w,col='#1b1214',al=1.,lift=1.2,o=2):
+    """an ink line around a tube or a garment at ring k (a share of its length)"""
+    n,m=q['n_'],q['m_']; V=q['v'].reshape(n,m,3); N=q['n'].reshape(n,m,3); W=q['w'].reshape(n,m,-1); i=min(n-2,int(k*(n-1))); f=k*(n-1)-i; r=np.arange(m) if q.get('open') else np.r_[np.arange(m),0]; L=lambda X:(X[i]*(1-f)+X[i+1]*f)[r]; rail3(L(V),L(N),w,L(W),col,al,lift,o=o)
+def lineon(q,pts,w,col='#1b1214',al=1.,lift=1.2,name='rail',mat=None,n=24,taper=True):
+    """a line on a tube or garment. pts: (angle share, length share)"""
+    N_,m=q['n_'],q['m_']; X=lambda A,p:_bil(q,A,p); p=cr_(pts,n); V=X(q['v'],p); N=nz(X(q['n'],p)); W=X(q['w'],p); u=np.linspace(0,1,n); ww=w*np.minimum(1,.3+u*5)*np.minimum(1,.25+(1-u)*4) if taper else np.full(n,float(w)); k0=len(PARTS); rail3(V,N,ww,W,col,al,lift,name=name)
+    if mat: PARTS[-1]['m']=mat
+def _bil(q,A,p):
+    n,m=q['n_'],q['m_']; A=np.asarray(A).reshape(n,m,-1); y=np.clip(p[:,1],0,1)*(n-1); i=np.minimum(y.astype(int),n-2); f=(y-i)[:,None]
+    if q.get('open'): x=np.clip(p[:,0],0,1)*(m-1); j=np.minimum(x.astype(int),m-2); g=(x-j)[:,None]; j2=j+1
+    else: x=np.mod(p[:,0],1)*m; j=x.astype(int)%m; g=(x-np.floor(x))[:,None]; j2=(j+1)%m
+    return (A[i,j]*(1-g)+A[i,j2]*g)*(1-f)+(A[i+1,j]*(1-g)+A[i+1,j2]*g)*f
+def coat(name,rows,uvf,open_=None,n=36,m=48,mat='cloth',C_=(1,1,1,1),pw=2.2,weights=torsoW,lining=None,smooth_=0.,only=None,o=0):
+    """a garment around the body at rest. rows from the top down: (height, half width, front depth, back depth, sideways, forward) in metres. open_: for each row, where the two front edges stand (her right, her left), in metres
+    uvf(angle share: 0 in front, .25 her left, .5 behind, share of the height from the top)"""
+    r=np.array([list(q)+[0]*(6-len(q)) for q in rows],float); k=np.linspace(0,1,len(r)); q=np.stack([PI(k,r[:,i])(np.linspace(0,1,n)) for i in range(6)],1)/C.S; e=2/pw; V=[]; TH=[]
+    pt=lambda th,z:np.stack([np.sign(np.sin(th))*np.abs(np.sin(th))**e*z[1]+z[4],np.full(np.shape(th),z[0]),np.where(np.cos(th)>=0,z[2],z[3])*np.sign(np.cos(th))*np.abs(np.cos(th))**e+z[5]],-1)
+    if open_ is not None: oo=np.array(open_,float)/C.S; oo=np.stack([PI(k,oo[:,i])(np.linspace(0,1,n)) for i in(0,1)],1)
+    for i in range(n):
+        if open_ is None: th=np.linspace(0,2*np.pi,m,endpoint=False)
+        else: g=np.linspace(-np.pi/2,np.pi/2,400); xs=pt(g,q[i])[:,0]; a,b=np.interp(oo[i,0],xs,g),np.interp(oo[i,1],xs,g); th=np.linspace(b,2*np.pi+a,m)
+        V.append(pt(th,q[i])); TH.append(th/2/np.pi)
+    V=np.array(V); cen=np.stack([q[:,4],q[:,0],q[:,5]],1); P_=V.reshape(-1,3); F=outward(P_,quads(n,m,open_ is None),np.repeat(cen,m,0)); W=weights(P_); h=np.repeat(np.linspace(0,1,n),m); T=uvf(np.array(TH).ravel(),h) if uvf else np.zeros((n*m,2)); T=np.c_[T,T,np.ones(len(T))]; q_=put(name,mat,P_,F,W,(*hexc(C_),1.) if isinstance(C_,str) else C_,T=T if uvf else None,o=o); q_.update(n_=n,m_=m,cen=cen,open=open_ is not None,only=only)
+    if lining is not None: Ni=nz(P_-np.repeat(cen,m,0)); put(name+'_in','plain',P_-Ni*2.4,[f[::-1] for f in F],W,(*(hexc(lining) if isinstance(lining,str) else lining),1.))
+    return q_
+def lathe(name,c,axis,prof,col='#55585f',mat='metal',m=24,W=None,T=None,A=None,o=0,mirror=False):
+    """a turned piece: prof is (along the axis, radius) in metres, c its middle"""
+    d=nz(np.asarray(axis,float)); u=nz(np.cross(d,[0,1.,0] if abs(d[1])<.9 else [1.,0,0])); v=np.cross(d,u); th=np.linspace(0,2*np.pi,m,endpoint=False); c=M(c); pr=np.array(prof,float)/C.S; V=np.concatenate([c+d*a+(np.outer(np.cos(th),u)+np.outer(np.sin(th),v))*r_ for a,r_ in pr]); n=len(pr); cc=np.repeat(c+d*pr[:,:1]*.98,m,0); F=quads(n,m); nn=vn(V,F); out=V-(c+d*pr[:,0].mean()); F=F if (nn*out).sum()>0 else [q[::-1] for q in F]; W_=wt(len(V),**W) if isinstance(W,dict) else W(V); return put(name,mat,V,F,W_,(*hexc(col),1.),T=None if A is None else np.c_[flat(A,len(V))[:,:4],np.ones(len(V))],o=o,mirror=mirror)
+def pipe(name,pts,r,W,col='#33343a',mat='toon',k=8,n=None,flat_=1.,rs=None,A=None,mirror=False,side=None):
+    """a cord, cable, strap or bar through points at rest, in metres"""
+    n=n or max(8,6*len(pts)); Q=cr_(M(pts),n); rr=M(r) if rs is None else ax(np.array(rs)/C.S,n); w=W if isinstance(W,dict) else W(Q); q=cord3(name,Q,rr,w if isinstance(W,dict) else 'Hips',A,None if A else col,k,mat,None if isinstance(W,dict) else w,flat_,mirror,side=side)
+    return q
+def disc(q,a,h,r,col,mat='toon',lift=2.,ink='#1b1214',m=14):
+    """a button on a garment, at (angle share, height share)"""
+    p=np.array([[a,h]]); c=_bil(q,q['v'],p)[0]; N=nz(_bil(q,q['n'],p)[0]); W=_bil(q,q['w'],p); u=nz(np.cross(N,[0,1.,0])); v=np.cross(N,u); th=np.linspace(0,2*np.pi,m,endpoint=False); r=M(r)
+    for rr,cc,l,mt in((r*1.22,ink,lift,'plain'),(r,col,lift+1.,mat)): V=np.r_[(c+N*l)[None],c+N*l+(np.outer(np.cos(th),u)+np.outer(np.sin(th),v))*rr]; F=[[0,1+j,1+(j+1)%m] for j in range(m)]; put('disc',mt,V,face_out(V,F,N),np.repeat(W,len(V),0),(*hexc(cc),1.))
