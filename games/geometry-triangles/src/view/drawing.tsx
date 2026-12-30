@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Item } from "./item";
-import { HOUSES } from "./item";
-import { type Corner, largest, onBase, type Point, type Triangle, turned } from "./triangle";
-
-type Shape = Item["things"][number];
-/** The points of a triangle as it stands in the street, in metres. y goes up. */
-export const shapeOf = (t: Shape, stand: Item["stand"], index: number): Triangle =>
-  stand === "roof" ? onBase(t.angles, HOUSES[index] as number) : turned(t.angles, t.turn ?? 0, 3.3);
+import { type Corner, type Item, largest, type Point, type Shape, type Triangle } from "../logic";
+import { houseWidth, shapeOf } from "./sizes";
 
 const f = (n: number) => n.toFixed(2);
 export const path = (p: readonly Point[]) => `M${p.map((q) => `${f(q[0])} ${f(q[1])}`).join("L")}Z`;
@@ -74,7 +68,7 @@ export function Drawing({
   const up = shapeOf(shape, stand, index);
   const k = 40;
   const p = up.map(([x, y]) => [x * k, -y * k]) as Triangle;
-  const house = (HOUSES[index] as number) * k;
+  const house = houseWidth(index) * k;
   const base = bare ? 18 : stand === "roof" ? 50 : 26;
   const w = bare ? 270 : 284;
   const h = stand === "roof" ? 124 : 134;

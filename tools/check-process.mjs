@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { NAME, records } from "./records.mjs";
+import { checkSides } from "./sides.mjs";
 
 const STATUS = ["draft", "building", "done", "replaced"];
 const SPEC_PARTS = ["## מה ולמה", "## הגדרת סיום", "## החלטות", "## פתוח", "## היסטוריה"];
@@ -93,13 +94,21 @@ function main() {
     const text = readFileSync(f, "utf8");
     for (const [pattern, what] of SECRETS) if (pattern.test(text)) problems.push(`${f}: holds ${what}`);
   }
+  problems.push(
+    ...checkSides(
+      tracked.filter((f) => existsSync(f)),
+      (f) => readFileSync(f, "utf8"),
+    ),
+  );
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
   else console.log("No main branch to compare with, so the spec-and-log check on this change was skipped.");
 
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) process.exit(1);
-  console.log("The way of working is kept: specs, log and rules are in order.");
+  console.log(
+    "The way of working is kept: specs, log and rules are in order, and logic and looks are apart.",
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();

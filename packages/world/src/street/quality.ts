@@ -1,6 +1,5 @@
 /** How much of the street is drawn. The same street and the same tasks at every level. */
 export type Level = 0 | 1 | 2;
-export type Look = "city" | "sketch";
 
 export interface Quality {
   title: string;

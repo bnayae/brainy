@@ -17,6 +17,7 @@ export const rule: Record<Kind, string> = {
   obtuse: "יש בו זווית שגדולה מזווית ישרה",
   acute: "כל הזוויות שלו קטנות מזווית ישרה",
 };
+export const intro = "שלושה משולשים, ורק אחד מתאים. מה מבדיל ביניהם?";
 export const thingName = { roof: "גג", statue: "פסל" } as const;
 export const question = (t: Pick<Item, "stand" | "ask">) =>
   `איזה ${thingName[t.stand]} הוא משולש ${kindName[t.ask]}?`;

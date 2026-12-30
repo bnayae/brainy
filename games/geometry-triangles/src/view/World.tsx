@@ -1,4 +1,5 @@
-import { type Look, type Sound, Street } from "@brainy/world/street";
+import type { GameProps } from "@brainy/game-sdk";
+import { rooftops, type Sound, Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /** The street in 3D, behind everything else. `onReady` gives it, and null when it goes. */
@@ -11,7 +12,7 @@ export function World({
   onOff,
   children,
 }: {
-  look: Look;
+  look: GameProps<never>["look"];
   calm: boolean;
   sound: Sound;
   onReady(street: Street | null): void;
@@ -42,6 +43,7 @@ export function World({
     try {
       street = new Street(canvas, {
         ...first.current,
+        scenery: rooftops,
         adapt: true,
         onProgress: setShare,
         onPick: (i) => now.current.onPick(i),

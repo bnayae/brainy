@@ -1,8 +1,9 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
-import { type Item, item } from "./item";
+import { type Item, item } from "./logic";
 import triangles from "./packs/triangles.json";
+import { fits } from "./view/sizes";
 
-export type { Item } from "./item";
+export type { Item } from "./logic";
 
 export default defineGame<Item>({
   id: "geometry-triangles",
@@ -12,7 +13,8 @@ export default defineGame<Item>({
   ages: { from: 8 },
   players: { min: 1, max: 1 },
   ownScreen: true,
-  item,
+  // The rules of a task come from the logic, and the size of the houses from the street.
+  item: item.refine(fits, "a roof doesn't fit its house in the street"),
   packs: [triangles] as ContentPack<unknown>[] as ContentPack<Item>[],
-  load: () => import("./Game"),
+  load: () => import("./view/Game"),
 });

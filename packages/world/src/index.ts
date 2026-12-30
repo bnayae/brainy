@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import type { Look } from "./street/quality";
 
 /** A place in the world that leads to a game. The same places exist in every skin. */
 export interface Place {
@@ -15,13 +14,14 @@ export interface WorldProps {
 }
 
 export interface WorldSkin {
-  id: Look;
+  /** Also the name of its look: a block in packages/ui/src/tokens.css and a file in street/looks/. */
+  id: string;
   title: string;
   /** Loaded only when chosen, so a heavy 3D skin costs nothing to someone who uses another one. */
   load(): Promise<{ default: ComponentType<WorldProps> }>;
 }
 
-/** The first skin is the default. To add one: a folder under skins/ and a line here. */
+/** The first skin is the default. To add one: docs/design-guideline.md. */
 export const skins: [WorldSkin, ...WorldSkin[]] = [
   { id: "city", title: "עיר", load: () => import("./skins/city") },
   { id: "sketch", title: "סקיצה", load: () => import("./skins/sketch") },

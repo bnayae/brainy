@@ -44,12 +44,10 @@ export interface RoomSession {
   onPlayers(listener: () => void): () => void;
 }
 
-/** The two looks of the world. A look changes how things are drawn, never how a game is played. */
-export type Look = "city" | "sketch";
-
 export interface GameProps<Item> {
   content: ContentPack<Item>;
-  look: Look;
+  /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
+  look: string;
   /** Present only when the game is played with others. */
   room?: RoomSession;
   onFinish(result: GameResult): void;

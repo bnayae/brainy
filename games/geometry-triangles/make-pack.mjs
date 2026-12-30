@@ -1,6 +1,7 @@
 // Makes src/packs/triangles.json: node games/geometry-triangles/make-pack.mjs && npm run format
-// The same numbers every time. The rules that a task has to follow are checked again by src/item.ts.
+// The same numbers every time. The rules that a task has to follow are checked again by src/logic/item.ts and src/view/sizes.ts.
 import { writeFileSync } from "node:fs";
+import { places } from "../../packages/world/src/street/rooftops/places.ts";
 
 let seed = 20261229;
 const random = () => {
@@ -14,7 +15,7 @@ const mix = (a) =>
     .sort((x, y) => x[0] - y[0])
     .map((x) => x[1]);
 const kinds = ["right", "obtuse", "acute"];
-const houses = [4, 3.6, 6.4];
+const houses = places.roof.map((h) => h.width);
 const rad = (d) => (d * Math.PI) / 180;
 const height = ([a, b], w) => w / (1 / Math.tan(rad(a)) + 1 / Math.tan(rad(b)));
 

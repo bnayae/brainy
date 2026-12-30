@@ -1,12 +1,13 @@
 import { Button, Frame } from "@brainy/ui";
+import { skins } from "@brainy/world";
 import {
   GOOD_SMOOTH,
   has3D,
   type Level,
-  type Look,
   qualities,
   type Reading,
   read,
+  rooftops,
   Sound,
   Street,
   savedLevel,
@@ -15,14 +16,15 @@ import {
 import { useEffect, useRef, useState } from "react";
 import "./street-check.css";
 
-const looks: Record<Look, string> = { city: "עיר", sketch: "סקיצה" };
+const looks = Object.fromEntries(skins.map((s) => [s.id, s.title]));
+const names = Object.keys(looks);
 /** Seconds for each level, and for running freely. `#/street-check/2` runs everything in 2 seconds, for the tests. */
 const quick = Number(location.hash.split("/")[2]) || 0;
 const EACH = quick || 60;
 const FREE = quick || 240;
 
 interface Line extends Reading {
-  look: Look;
+  look: string;
   level: Level;
   free: boolean;
   pixels: number;
@@ -34,7 +36,7 @@ interface Line extends Reading {
  * Nothing is sent: the owner copies the result. To be taken off the home screen before children come.
  */
 export default function StreetCheck({ onBack }: { onBack(): void }) {
-  const [mode, setMode] = useState<{ look: Look; free: boolean } | null>(null);
+  const [mode, setMode] = useState<{ look: string; free: boolean } | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [chip, setChip] = useState("");
   const [copied, setCopied] = useState(false);
@@ -69,7 +71,7 @@ export default function StreetCheck({ onBack }: { onBack(): void }) {
     chip,
     navigator.userAgent,
   ].join("\n");
-  const best = (look: Look) =>
+  const best = (look: string) =>
     lines
       .filter((l) => l.look === look && !l.free && l.smooth >= GOOD_SMOOTH)
       .sort((a, b) => b.level - a.level)[0];
@@ -78,12 +80,12 @@ export default function StreetCheck({ onBack }: { onBack(): void }) {
       {!has3D() && <p>המכשיר הזה לא מציג תלת-ממד, אז אין מה למדוד.</p>}
       <p>מחזיקים את הטלפון לרוחב, בלי חיסכון בסוללה. כל בדיקה רצה לבד שלוש דקות. שום דבר לא נשלח.</p>
       <div className="b-row">
-        {(["city", "sketch"] as const).map((look) => (
+        {names.map((look) => (
           <Button key={look} onClick={() => setMode({ look, free: false })}>
             בדיקה: {looks[look]}
           </Button>
         ))}
-        {(["city", "sketch"] as const).map((look) => (
+        {names.map((look) => (
           <Button key={look} look="quiet" onClick={() => setMode({ look, free: true })}>
             ריצה חופשית: {looks[look]}
           </Button>
@@ -92,7 +94,7 @@ export default function StreetCheck({ onBack }: { onBack(): void }) {
       {lines.length > 0 && (
         <>
           <h2>התוצאה</h2>
-          {(["city", "sketch"] as const)
+          {names
             .filter((look) => lines.some((l) => l.look === look && !l.free))
             .map((look) => (
               <p key={look}>
@@ -135,7 +137,7 @@ function Run({
   onBack,
   onDone,
 }: {
-  look: Look;
+  look: string;
   free: boolean;
   onBack(): void;
   onDone(lines: Line[], graphics: string): void;
@@ -153,7 +155,14 @@ function Run({
     const from = performance.now();
     let street: Street;
     const go = async () => {
-      street = new Street(c, { look, calm: false, sound, adapt: free, level: free ? before : 0 });
+      street = new Street(c, {
+        scenery: rooftops,
+        look,
+        calm: false,
+        sound,
+        adapt: free,
+        level: free ? before : 0,
+      });
       await street.load();
       const load = Math.round((performance.now() - from) / 100) / 10;
       const lines: Line[] = [];

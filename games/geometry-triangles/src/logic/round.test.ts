@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import game from "./index";
+import triangles from "../packs/triangles.json";
 import { answerOf, type Item, nameOf } from "./item";
 import { choose, correct, goOn, mixedUp, newRound, PER_ROUND, type Round, taskOf } from "./round";
 import { kindOf } from "./triangle";
 
-const pool = (game.packs[0] as { items: Item[] }).items;
+const pool = triangles.items as Item[];
 const wrong = (r: Round) =>
   [0, 1, 2].find((i) => i !== answerOf(taskOf(r)) && !r.misses.includes(i)) as number;
 const start = (stage: "practice" | "test") => newRound(pool, stage, new Set());

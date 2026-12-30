@@ -1,5 +1,7 @@
-export { center, has3D, type Spot, Street, type StreetOptions, type Way } from "./engine";
+export { has3D, Street, type StreetOptions, type Way } from "./engine";
+export type { Explorer, HeroPaint, Mark, Model, StreetLook } from "./looks/look";
 export { GOOD_SMOOTH, Meter, type Reading, read } from "./meter";
-export { type Level, type Look, qualities, savedLevel, saveLevel } from "./quality";
+export { type Level, qualities, savedLevel, saveLevel } from "./quality";
+export { rooftops } from "./rooftops";
+export type { Part, Point, Scenery, Thing } from "./scenery";
 export { Sound } from "./sound";
-export { grow, type Mark, type Point, places, type Thing } from "./things";

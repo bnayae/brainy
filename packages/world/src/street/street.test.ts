@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { skins } from "../index";
 import { unpack } from "./load";
+import { looks } from "./looks";
+import { grow } from "./looks/parts";
 import { Meter, read, struggles } from "./meter";
-import { grow, places, resting } from "./things";
+import { rooftops } from "./rooftops";
+import { places } from "./rooftops/places";
 
 test("the meter counts smooth and slow frames, and a pause isn't a slow frame", () => {
   const m = new Meter();
@@ -45,7 +50,20 @@ test("a frame around a triangle keeps its shape", () => {
 });
 
 test("there is a place for every triangle that stands in the street", () => {
-  for (const stand of ["roof", "statue"] as const) expect(places[stand]).toHaveLength(resting[stand].length);
+  for (const [stand, part] of Object.entries(rooftops.parts)) {
+    expect(part.places).toHaveLength(part.resting.length);
+    for (const t of part.resting) expect(t.stand).toBe(stand);
+  }
+});
+
+test("every skin has a street of its own, and every look can build all that stands there", () => {
+  expect(Object.keys(looks).sort()).toEqual(skins.map((s) => s.id).sort());
+  for (const look of Object.values(looks))
+    for (const [stand, part] of Object.entries(rooftops.parts))
+      part.resting.forEach((t, i) => {
+        for (const mark of [null, "right", "wrong"] as const)
+          expect(look.models[stand]?.(t.points, i, mark).children.length).toBeGreaterThan(0);
+      });
 });
 
 test("a packed file gives back its numbers", () => {
@@ -60,4 +78,13 @@ test("a packed file gives back its numbers", () => {
   const out = unpack(file.buffer);
   expect([...(out.a as Int16Array)]).toEqual([7, -8]);
   expect(out.b).toBe(5);
+});
+
+test("the houses that were drawn stand where the game puts its roofs", () => {
+  const drawn = readFileSync("packages/world/model/street.py", "utf8").match(/^HOUSES = \((.+?)\)\s+#/m)?.[1];
+  const houses = [...(drawn ?? "").matchAll(/\((-?[\d.]+), ([\d.]+),/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+  ]);
+  expect(houses).toEqual(places.roof.map((p) => [p.x, p.width]));
 });

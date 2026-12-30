@@ -60,7 +60,7 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 
 | Path                 | What                                                                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------- |
-| `games/<id>/`        | One game: a template (code) and content packs (data)                                              |
+| `games/<id>/`        | One game: `src/logic/`, `src/view/` and `src/packs/` (content)                                    |
 | `packages/game-sdk/` | The contract every game follows                                                                   |
 | `packages/ui/`       | Shared looks and parts: `tokens.css`, `Frame`, `Button`, `Progress`                               |
 | `packages/world/`    | Getting from game to game, and its skins                                                          |
@@ -70,6 +70,8 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `ideas/`             | Brainstorming, before there is a spec                                                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
+
+**Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
 Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Playwright, Biome. Node 24.
 

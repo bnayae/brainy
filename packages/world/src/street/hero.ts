@@ -19,7 +19,7 @@ import {
   Vector3,
 } from "three";
 import type { Blob3D } from "./load";
-import type { Look } from "./quality";
+import type { Explorer, HeroPaint } from "./looks/look";
 import { SUN } from "./sun";
 
 const X = new Vector3(1, 0, 0);
@@ -60,8 +60,8 @@ export type Act = "idle" | "touch" | "throw" | "cheer";
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => t * t * (3 - 2 * t);
 
-/** The explorer. It has joints, and moves by itself from how fast it goes and what it does. */
-export class Hero {
+/** The explorer of model/hero.py. It has joints, and moves by itself from how fast it goes and what it does. */
+export class Hero implements Explorer {
   readonly group = new Group();
   /** Where the right hand is, for the ball. */
   readonly hand = new Group();
@@ -70,7 +70,6 @@ export class Hero {
   #line: SkinnedMesh;
   #shadow: SkinnedMesh;
   #face: Mesh;
-  #colors: Record<Look, BufferAttribute>;
   #phase = 0;
   #speed = 0;
   #act: Act = "idle";
@@ -81,7 +80,7 @@ export class Hero {
   /** Called at every step, for the sound of the shoes. */
   onStep?: () => void;
 
-  constructor(blob: Blob3D, face: Texture) {
+  constructor(blob: Blob3D, face: Texture, paint: HeroPaint) {
     const how = blob.hero as { scale: number; move: [number, number, number] };
     const joints = blob.joints as Record<Joint, [number, number, number]>;
     const g = new BufferGeometry();
@@ -95,8 +94,7 @@ export class Hero {
     g.setAttribute("skinIndex", new BufferAttribute(blob.J as Uint8Array, 4));
     g.setAttribute("skinWeight", new BufferAttribute(blob.W as Uint8Array, 4, true));
     g.setIndex(new BufferAttribute(blob.I as Uint16Array, 1));
-    this.#colors = colors(blob.C as Uint8Array);
-    g.setAttribute("color", this.#colors.city);
+    g.setAttribute("color", colors(blob.C as Uint8Array, paint));
 
     const world = {} as Record<Joint, Vector3>;
     for (const j of order) {
@@ -123,7 +121,8 @@ export class Hero {
     };
     this.#skin = make(new MeshLambertMaterial({ vertexColors: true }));
     this.#line = make(outline());
-    this.#shadow = make(shadow());
+    this.#line.visible = paint.line;
+    this.#shadow = make(shadow(paint.shadow));
     this.#shadow.renderOrder = 2;
     this.group.add(this.#bones.hip);
 
@@ -131,18 +130,14 @@ export class Hero {
     f.setAttribute("position", new BufferAttribute(blob.faceP as Float32Array, 3));
     f.setAttribute("uv", new BufferAttribute(blob.faceU as Float32Array, 2));
     f.translate(-world.head.x, -world.head.y, -world.head.z);
-    this.#face = new Mesh(f, new MeshBasicMaterial({ map: face, transparent: true, side: DoubleSide }));
+    this.#face = new Mesh(
+      f,
+      new MeshBasicMaterial({ map: face, color: paint.face, transparent: true, side: DoubleSide }),
+    );
     this.#bones.head.add(this.#face);
     const hands = blob.hands as [number, number, number][];
     this.hand.position.set(...(hands[1] as [number, number, number])).sub(world.elR);
     this.#bones.elR.add(this.hand);
-  }
-
-  setLook(look: Look) {
-    this.#skin.geometry.setAttribute("color", this.#colors[look]);
-    this.#line.visible = look === "sketch";
-    (this.#shadow.material as MeshBasicMaterial).opacity = look === "sketch" ? 0.16 : 0.42;
-    (this.#face.material as MeshBasicMaterial).color.set(look === "sketch" ? 0x333333 : 0xffffff);
   }
 
   act(act: Act) {
@@ -255,10 +250,9 @@ const [q1, q2, q3, q4, q5, q6] = Array.from({ length: 6 }, () => new Quaternion(
   Quaternion,
 ];
 
-function colors(raw: Uint8Array): Record<Look, BufferAttribute> {
+function colors(raw: Uint8Array, paint: HeroPaint): BufferAttribute {
   const n = raw.length / 4;
-  const city = new Float32Array(n * 3);
-  const sketch = new Float32Array(n * 3);
+  const rgb = new Float32Array(n * 3);
   const c = new Color();
   for (let i = 0; i < n; i++) {
     c.setRGB(
@@ -267,12 +261,9 @@ function colors(raw: Uint8Array): Record<Look, BufferAttribute> {
       (raw[i * 4 + 2] as number) / 255,
       "srgb",
     );
-    const dark = c.r * 0.3 + c.g * 0.6 + c.b * 0.1 < 0.06;
-    if (raw[i * 4 + 3]) c.multiplyScalar(1.7);
-    c.toArray(city, i * 3);
-    sketch.fill(dark ? 0.5 : 1.1, i * 3, i * 3 + 3);
+    paint.color(c, !!raw[i * 4 + 3]).toArray(rgb, i * 3);
   }
-  return { city: new BufferAttribute(city, 3), sketch: new BufferAttribute(sketch, 3) };
+  return new BufferAttribute(rgb, 3);
 }
 
 /** A black shell that is a little bigger, seen only around the edge. */
@@ -288,11 +279,11 @@ function outline() {
 }
 
 /** The same body, laid flat on the ground away from the sun. The stencil keeps it one even shade. */
-function shadow() {
+function shadow(dark: number) {
   const m = new MeshBasicMaterial({
     color: 0x0b0d1a,
     transparent: true,
-    opacity: 0.42,
+    opacity: dark,
     depthWrite: false,
     stencilWrite: true,
     stencilFunc: EqualStencilFunc,

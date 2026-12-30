@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./street": "./src/street/index.ts"
+    "./street": "./src/street/index.ts",
+    "./rooftops": "./src/street/rooftops/places.ts"
   },
   "peerDependencies": {
     "react": "19.3.1"

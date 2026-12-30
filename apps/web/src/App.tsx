@@ -3,7 +3,6 @@ import {
   type GameDefinition,
   type GameProps,
   type GameResult,
-  type Look,
   scoreOf,
 } from "@brainy/game-sdk";
 import { Button, Frame } from "@brainy/ui";
@@ -107,7 +106,7 @@ function Home({
   );
 }
 
-function GameScreen({ game, look, onBack }: { game: GameDefinition; look: Look; onBack: () => void }) {
+function GameScreen({ game, look, onBack }: { game: GameDefinition; look: string; onBack: () => void }) {
   // A game with its own screen and one pack has nothing to choose before it.
   const only = game.ownScreen && game.packs.length === 1 ? game.packs[0] : undefined;
   const [pack, setPack] = useState<ContentPack<unknown> | null>(only ?? null);

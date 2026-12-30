@@ -1,10 +1,5 @@
 import { z } from "@brainy/game-sdk";
-import { type Angles, height, kindOf } from "./triangle";
-
-/** The widths of the three houses, left to right. A roof has to fit on them. */
-export const HOUSES = [4, 3.6, 6.4] as const;
-export const MAX_ROOF = 3;
-const MIN_ROOF = 0.9;
+import { type Angles, kindOf } from "./triangle";
 
 const angle = z.number().min(20).max(140);
 const thing = z.object({
@@ -29,15 +24,11 @@ export const item = z
     "a triangle that isn't right-angled has to be at least 15 degrees away from it",
   )
   .refine(
-    (t) =>
-      t.stand === "statue" ||
-      t.things.every((x, i) => {
-        const h = height(x.angles, HOUSES[i] as number);
-        return x.angles[0] <= 90 && x.angles[1] <= 90 && h >= MIN_ROOF && h <= MAX_ROOF;
-      }),
-    "a roof doesn't fit its house",
+    (t) => t.stand === "statue" || t.things.every((x) => x.angles[0] <= 90 && x.angles[1] <= 90),
+    "a roof can't hang over the side of its house",
   );
 export type Item = z.infer<typeof item>;
+export type Shape = Item["things"][number];
 
 export const answerOf = (t: Item) => t.things.findIndex((x) => kindOf(x.angles) === t.ask);
 /** The same triangle has the same name, however it is turned or mirrored. */

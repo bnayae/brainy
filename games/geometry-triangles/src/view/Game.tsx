@@ -1,13 +1,14 @@
 import type { GameProps } from "@brainy/game-sdk";
 import { Button, Frame, Progress } from "@brainy/ui";
 import { has3D, Sound, type Street } from "@brainy/world/street";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type Cue, type How, type Item, intro, Session, type Stage, summaryOf, taskView } from "../logic";
 import { Speaker, Ways } from "./icons";
-import type { Item } from "./item";
 import { Learn } from "./Learn";
-import { type How, Play } from "./Play";
-import { correct, newRound, PER_ROUND, type Round, type Stage } from "./round";
+import { Play } from "./Play";
 import { Summary } from "./Summary";
+import { streetScene } from "./scene";
+import { Together } from "./Together";
 import { World } from "./World";
 import "./game.css";
 
@@ -21,55 +22,47 @@ const savedHow = (): How => {
   const how = localStorage.getItem(HOW);
   return ways.find((w) => w[0] === how)?.[0] ?? "do";
 };
+const saveHow = (how: How) => {
+  try {
+    localStorage.setItem(HOW, how);
+  } catch {
+    // Private browsing: the way is chosen again next time.
+  }
+};
+const cues: Record<Cue, Parameters<Sound["play"]>[0]> = { right: "right", miss: "place", saved: "tap" };
 
 export default function Game({ content, look, onFinish, onLeave }: GameProps<Item>) {
-  const [screen, setScreen] = useState<"door" | "learn" | "play">("door");
-  const [round, setRound] = useState<Round | null>(null);
-  const [how, setHow] = useState<How>(savedHow);
-  const [choosing, setChoosing] = useState(false);
-  const [flat, setFlat] = useState(() => !has3D());
-  const [street, setStreet] = useState<Street | null>(null);
+  const out = useRef({ onFinish, onLeave });
+  out.current = { onFinish, onLeave };
   const [sound] = useState(() => new Sound());
+  const [session] = useState(
+    () =>
+      new Session({
+        items: content.items,
+        how: savedHow(),
+        flat: !has3D(),
+        onHow: saveHow,
+        onCue: (cue) => sound.play(cues[cue]),
+        onFinish: (result) => out.current.onFinish(result),
+        onLeave: () => out.current.onLeave(),
+      }),
+  );
+  const state = useSyncExternalStore(session.subscribe, () => session.state);
+  const [street, setStreet] = useState<Street | null>(null);
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const used = useRef(new Set<Item>());
-  const pick = useRef<(index: number) => void>(() => {});
-  const started = useRef(0);
   useEffect(() => () => sound.close(), [sound]);
 
-  const real: How = flat ? "solve" : how;
+  const { how } = session;
+  const task = taskView(session);
   const begin = (stage: Stage) => {
     sound.wake();
-    started.current = Date.now();
-    setRound(newRound(content.items, stage, used.current));
-    setScreen("play");
+    session.begin(stage);
   };
-  const change = (r: Round) => {
-    setRound(r);
-    if (r.phase !== "over") return;
-    street?.cheer();
-    // Only a test is a score. Practice is for trying.
-    if (r.stage === "test")
-      onFinish({ correct: correct(r), total: PER_ROUND, durationMs: Date.now() - started.current });
+  const press = (index: number) => {
+    sound.wake();
+    session.press(index);
   };
-  const choose = (next: How) => {
-    setHow(next);
-    setChoosing(false);
-    try {
-      localStorage.setItem(HOW, next);
-    } catch {
-      // Private browsing: the way is chosen again next time.
-    }
-  };
-  const back = () => {
-    if (choosing) setChoosing(false);
-    else if (screen === "door") onLeave();
-    else {
-      setRound(null);
-      setScreen("door");
-    }
-  };
-  const playing = screen === "play" && round && round.phase !== "over";
 
   const waysList = (
     <div className="gt-ways">
@@ -77,15 +70,15 @@ export default function Game({ content, look, onFinish, onLeave }: GameProps<Ite
         <Button
           key={id}
           look="quiet"
-          aria-pressed={real === id}
-          disabled={flat && id !== "solve"}
-          onClick={() => choose(id)}
+          aria-pressed={how === id}
+          disabled={state.flat && id !== "solve"}
+          onClick={() => session.setHow(id)}
         >
           {title}
           <small>{text}</small>
         </Button>
       ))}
-      {flat && <p className="b-note">הרחוב התלת-ממדי לא נפתח במכשיר הזה, אז המשימות מופיעות בציור.</p>}
+      {state.flat && <p className="b-note">הרחוב התלת-ממדי לא נפתח במכשיר הזה, אז המשימות מופיעות בציור.</p>}
     </div>
   );
 
@@ -93,23 +86,16 @@ export default function Game({ content, look, onFinish, onLeave }: GameProps<Ite
     <Frame
       title="גאומטריה"
       full
-      onBack={back}
+      onBack={() => session.back()}
       aside={
         <>
-          {playing && (
-            <Progress
-              steps
-              label="ההתקדמות שלי"
-              value={round.index + (round.phase === "right" ? 1 : 0)}
-              max={round.items.length}
-            />
-          )}
-          {playing && (
+          {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+          {task && (
             <Button
               look="quiet"
               aria-label="איך משחקים"
-              aria-expanded={choosing}
-              onClick={() => setChoosing(!choosing)}
+              aria-expanded={state.choosing}
+              onClick={() => session.toggleWays()}
             >
               <Ways />
             </Button>
@@ -131,23 +117,26 @@ export default function Game({ content, look, onFinish, onLeave }: GameProps<Ite
       }
     >
       <div className="gt">
-        {real !== "solve" && (
+        {how !== "solve" && (
           <World
             look={look}
             calm={calm}
             sound={sound}
-            onReady={setStreet}
-            onPick={(i) => pick.current(i)}
-            onOff={() => setFlat(true)}
+            onReady={(s) => {
+              setStreet(s);
+              session.attach(s && streetScene(s, sound));
+            }}
+            onPick={press}
+            onOff={() => session.goFlat()}
           />
         )}
-        {screen === "door" && (
+        {state.screen === "door" && (
           <section className="gt-sheet" aria-label="רחוב הגגות">
             <div className="b-panel gt-door">
               <h2>{content.title}</h2>
-              <p>שלושה משולשים, ורק אחד מתאים. מה מבדיל ביניהם?</p>
+              <p>{intro}</p>
               <div className="b-row gt-actions">
-                <Button onClick={() => setScreen("learn")}>לומדים</Button>
+                <Button onClick={() => session.learn()}>לומדים</Button>
                 <Button look="quiet" onClick={() => begin("practice")}>
                   מתאמנים
                 </Button>
@@ -161,21 +150,16 @@ export default function Game({ content, look, onFinish, onLeave }: GameProps<Ite
             </div>
           </section>
         )}
-        {screen === "learn" && <Learn calm={calm} onDone={begin} />}
-        {playing && (
-          <Play
-            round={round}
-            setRound={change}
-            street={street}
-            how={real}
-            sound={sound}
-            pool={content.items}
-            pick={pick}
-            held={choosing}
-          />
+        {state.screen === "learn" && <Learn calm={calm} onDone={begin} />}
+        {task && (
+          <Play task={task} session={session} street={street} press={press}>
+            {state.together && <Together state={state.together} session={session} />}
+          </Play>
         )}
-        {screen === "play" && round?.phase === "over" && <Summary round={round} onNext={begin} />}
-        {playing && choosing && (
+        {state.screen === "over" && state.round && (
+          <Summary summary={summaryOf(state.round)} onNext={begin} />
+        )}
+        {task && state.choosing && (
           <section className="gt-sheet" aria-label="איך משחקים">
             <div className="b-panel gt-door">
               <h2>איך משחקים</h2>

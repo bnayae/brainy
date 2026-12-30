@@ -1,10 +1,10 @@
 import type { ContentPack } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import game from "../index";
+import { answerOf, type Item } from "../logic/item";
+import { newRound, type Stage } from "../logic/round";
 import Game from "./Game";
-import game from "./index";
-import { answerOf, type Item } from "./item";
-import { newRound, type Stage } from "./round";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the street.
 const content = game.packs[0] as ContentPack<Item>;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { answerOf, type Item } from "../../../games/geometry-triangles/src/item";
-import { newRound, type Stage } from "../../../games/geometry-triangles/src/round";
+import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
+import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;

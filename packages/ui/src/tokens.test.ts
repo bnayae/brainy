@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const css = readFileSync("packages/ui/src/tokens.css", "utf8");
-const looks = ["city", "sketch"];
+const looks = [...css.matchAll(/^\[data-look="([\w-]+)"\] \{/gm)].map((m) => m[1] as string);
 const block = (look: string) => {
   const text = css.split(`[data-look="${look}"] {`)[1]?.split("\n}")[0];
   if (!text) throw new Error(`No look ${look}`);
@@ -42,7 +42,8 @@ test.each(looks.flatMap((look) => pairs.map(([a, b]) => [look, a, b] as const)))
   },
 );
 
-test("both looks define the same names", () => {
+test("all looks define the same names", () => {
   const names = (look: string) => [...block(look).matchAll(/^\s+(--[\w-]+):/gm)].map((m) => m[1]).sort();
-  expect(names("sketch")).toEqual(names("city"));
+  expect(looks.length).toBeGreaterThan(1);
+  for (const look of looks) expect(names(look)).toEqual(names(looks[0] as string));
 });

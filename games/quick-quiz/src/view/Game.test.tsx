@@ -1,8 +1,8 @@
 import type { RoomSession } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import game from "../index";
 import Game from "./Game";
-import game from "./index";
 
 afterEach(cleanup);
 const content = {
