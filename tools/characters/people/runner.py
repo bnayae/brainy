@@ -18,7 +18,7 @@ def smiling(i,arc,sd):
     """she closes her eyes from below, like in her drawing: the lash comes to the drawn arc"""
     o=[x for x in head.OUT if x['name']=='lash'][i]; E=(E0,E1)[i]; g=np.array(E['lash']); p,v,f=patch(head.FS,E['lash'],7,4.5); L=cr_(arc,60); LX,LU,LD=lids(E); x=np.clip((p[:,0]-g[:,0].min())/np.ptp(g[:,0]),0,1); a=np.array([L[0,0]+(L[-1,0]-L[0,0])*x]).T; th=(np.interp(p[:,0],LX,LU)-p[:,1])*1.05; q_=np.c_[a[:,0],np.interp(a[:,0],L[:,0],L[:,1])-th+3]; o['mo']['blink'+sd]=head.FS.hit(q_,5.5)-v
 # ---------------------------------------------------------------- curls: painted strips, and ways to lay them
-RAMPS=dict(dark=(3,['#30282a','#3d3132','#4b3c38','#57443b']),mid=(3,['#352b2c','#4e3d38','#775a45','#966d48']),warm=(3,['#453637','#735542','#a87646','#d59d5c']))
+RAMPS=dict(dark=(3,['#33282a','#40322f','#4f3d37','#5f493d']),mid=(3,['#392c2b','#503d37','#6f5241','#8c6547']),warm=(3,['#453431','#674a3c','#8f6443','#ba8650']))
 def drawn(P,w,kind='warm',base=-30,dz=-20,seed=.5,n=22,**kw):
     """a curl that the drawing shows against the sky: its middle line, at the depth of the hair under its root"""
     c=cr_(q(*P),40); r0=BS.hit(c[:1])[0]; d0=(r0-fromimg(c[0],0.))@core.RV+base; u=np.linspace(0,1,40); Q=fromimg(c,0.)+core.RV*(d0+dz*u)[:,None]; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; Q=np.stack([np.interp(np.linspace(0,L[-1],n),L,Q[:,i]) for i in range(3)],1); u=np.linspace(0,1,n); W=w*K_*np.where(u<.2,.8+.2*sm(u/.2),1-np.clip((u-.2)/.8,0,1)**2.1)+1.6; horn(Q,W,core.RV,wear(kind,seed),seed,.5,6,**kw)
@@ -40,14 +40,14 @@ def curls():
     rng=np.random.default_rng(11); U=rng.uniform; N=0
     def wave(a0,f0,f1,w,amp,wl,l0,l1,drift=0,hang=0,**kw):
         nonlocal N; L=np.linalg.norm(ball(a0,min(f1,1.))-ball(a0,f0))+max(0,f1-1)*600; m=28; t=np.linspace(0,1,m); f=f0+(f1-f0)*t; base=ball(np.full(m,a0),f); r=np.maximum(130,np.hypot(base[:,0]-Ball.c[0],base[:,2]-Ball.c[2])); ph=U(0,6.28); x=ph+6.28*L/wl*t; am=amp*sm(t/.25+.2)
-        P=ball(a0+drift*t+np.degrees(am*np.sin(x)/r),f,l0+(l1-l0)*t**1.6+am*.45*np.cos(x)); out_=nz(P[-1]-Ball.c); sd=np.cross(nz(P[-1]-P[-2]),out_); s=U(); side=sd if s<.6 else out_; N+=1; curl(P,w,hook=0 if hang==0 and U()<.7 else 1 if (s<.6 or s<.8) else -1,side=side,**kw)
+        P=ball(a0+drift*t+np.degrees(am*np.sin(x)/r),f,l0+(l1-l0)*t**1.6+am*.80*np.cos(x)); out_=nz(P[-1]-Ball.c); sd=np.cross(nz(P[-1]-P[-2]),out_); s=U(); side=sd if s<.6 else out_; N+=1; curl(P,w,hook=0 if hang==0 and U()<.7 else 1 if (s<.6 or s<.8) else -1,side=side,**kw)
     def kind(a,f): s=np.mod(a,360); lit=20<s<150; u=U(); return 'warm' if (lit and u<.22+.35*(f>.8)) else 'mid' if u<(.55 if lit or f>.95 else .28) else 'dark'
-    for i,(f0,f1,n,w,o_) in enumerate([(.02,.40,16,88,10),(.12,.64,22,84,16),(.34,.86,27,78,24),(.55,1.02,30,70,34),(.74,1.12,30,60,44),(.86,1.22,28,50,30)]):
+    for i,(f0,f1,n,w,o_) in enumerate([(.02,.42,18,74,10),(.12,.62,25,70,18),(.32,.84,31,66,28),(.52,1.00,34,60,40),(.72,1.10,34,54,50),(.86,1.20,30,46,34)]):
         for j in range(n):
             a=-180+360*(j+U(.1,.9))/n; e=f1+U(-.07,.07); face_=abs(a)<84
             if face_: e=min(e,1.0+U(-.05,.04)); 
             if face_ and i>3: continue
-            wave(a,max(.0,f0+U(-.05,.05)),e,w*U(.82,1.2)*(.8 if face_ and i==3 else 1),U(24,36)*(1.15 if i<3 else .9),U(270,370) if i<4 else U(170,240),12+i*2,o_+U(0,30),drift=U(-7,7),rho=U(20,36),kind=kind(a,e),seed=U(),turn=U(130,280),shade=U(.92,1.1),n=26 if i<4 else 20,k=5 if i<3 else 4,flat=.40,hang=1 if i>2 else 0)
+            wave(a,max(.0,f0+U(-.05,.05)),e,w*U(.82,1.2)*(.8 if face_ and i==3 else 1),U(25,34)*(1.1 if i<3 else .95),U(165,225) if i<4 else U(140,190),12+i*2,o_+U(0,30),drift=U(-7,7),rho=U(20,36),kind=kind(a,e),seed=U(),turn=U(130,280),shade=U(.90,1.12),n=27 if i<4 else 22,k=4,flat=.55,hang=1 if i>2 else 0)
     for a in np.arange(-180,180,11.):                # the ends that stand out against the sky
         for f0 in((.16,.44,.72) if abs(a)>75 else (.10,)):
             if U()<.5: a1=a+U(-5,5); f=f0+U(-.08,.08); l=U(70,125); z=U(5,11)*(1 if U()<.5 else -1); p=ball(a1,f-.10,-20); q1=ball(a1+z,f+.03,l*.42); q2=ball(a1-z*.6,f+.17,l*.62); q3=ball(a1+z*.5,f+.27,l*1.15); o_=nz(q3-Ball.c); N+=1; curl([p,q1,q2,q3],U(40,56),hook=1 if U()<.7 else -1,side=np.cross(o_,[0,1.,0])+U(-.35,.35,3),rho=U(24,40),turn=U(170,280),kind=kind(a1,.95),seed=U(),n=20,k=4,flat=.45)
@@ -71,7 +71,7 @@ def head_(out):
     mouth_open(q((471.5,357.5),(481,357),(493,360),(505,365.5),(516.5,374.5),(513,382),(505,388),(497,390),(487,388),(479,380),(474,369)),teeth=q((475,358.6),(484,358.4),(495,362),(506,367),(514.5,374.6),(510.5,376),(500,372.4),(488,366.6),(477,362.6)),tongue=q((475.6,370),(482,369),(491,374),(499,383),(500,388.6),(495,389.6),(486,386.5),(479,379)),shut=q((473,362),(484,370),(496,376),(507,378),(515,375.6)),dark='#6e3a36',white='#f4ede6',red='#c9716a',ink='#2e1716',w=7)
     ribbon('chin',FS,q((481,391),(487,396),(494,397)),[2,5,2],'#8f5a3a',3.5)
     ear(q((441,347),(433,347),(426,340),(420.5,330),(418.5,320),(421,311.5),(428,308),(434,311),(437.5,319),(440,332)),[(q((424,322),(424,315),(429,311.5),(433.5,315),(435,322)),6),(q((435,322),(433,327),(435,333),(434,339)),5),(q((433,338),(428,333),(426,326),(429,322)),4.5)],skin='#b87f54',line='#5b2f20',sh=earplane(q((437,330))[0],.6,-10),w=9)
-    strips(out,RAMPS); BS=Shell(np.array([ball(np.linspace(-180,180,73),f) for f in np.linspace(0,1,22)]).reshape(-1,3),quads(22,73,False)); curls()
+    strips(out,RAMPS,shine=(.42,.07,'#c99a70',.55),dark=(.66,.58,.60)); BS=Shell(np.array([ball(np.linspace(-180,180,73),f) for f in np.linspace(0,1,22)]).reshape(-1,3),quads(22,73,False)); curls()
     for i,(P,w,kd) in enumerate([
         (((440,205),(431,190),(424,178),(414,176),(405,184),(396,186),(391,177),(394,170),(401,169)),9,'mid'),(((530,215),(528,200),(516,192),(503,191),(498,178),(492,176),(485,181),(478,184),(471,180),(468,170),(473,164),(481,164)),8.5,'warm'),
         (((560,225),(570,212),(568,200),(558,192),(557,181),(551,178),(542,181),(537,174),(541,166),(549,167)),9,'warm'),(((395,222),(379,215),(376,204),(369,197),(360,197),(355,204),(358,212)),7,'dark'),(((370,250),(352,240),(341,230),(343,221),(351,218)),5,'dark'),
@@ -88,8 +88,8 @@ def head_(out):
         skin_ok=lambda c,l,s:(l>.36)&(c[...,0]>c[...,2]+.10),eyes=[E0,E1],fringe='~',lid='#c18a5f',shade=(.80,.64,.58),fr=0,hair_polys=[q((340,170),(600,170),(600,260),(550,275),(500,262),(455,300),(420,300),(340,340))],
         mix=[('spot',(*q((478,331))[0],62,30,21),None,0,'#d0805c',.40),('spot',(*q((544,354))[0],34,26,25),None,0,'#d0805c',.36),('spot',(*q((519,349))[0],9,16,-8),None,0,'#e3b083',.6),('spot',(*q((490,402))[0],50,14,20),None,0,'#d9a273',.3)],
         mul=[('line',q((443,350),(449,370),(461,390),(478,403)),26,10,(.82,.66,.60),.5),('line',q((468,292),(490,279),(515,272),(548,287)),18,5,(.80,.64,.58),.55),('line',q((452,312),(449,330),(446,350)),16,6,(.80,.64,.58),.5)])
-    strips(out,RAMPS)
-    C.look=dict(ei0=[.20,.10,.05],ei1=[.72,.40,.16],ei2=[.50,.26,.10],lid=[.74,.52,.36],shine=.35,hi0=[.20,.15,.14],hi1=[.34,.25,.20],hull=[.075,.055,.06])
+    strips(out,RAMPS,shine=(.42,.07,'#c99a70',.55),dark=(.66,.58,.60))
+    C.look=dict(ei0=[.20,.10,.05],ei1=[.72,.40,.16],ei2=[.50,.26,.10],lid=[.74,.52,.36],shine=.35,hi0=[.20,.15,.14],hi1=[.34,.25,.20],hull=[.09,.055,.05],hullw=.0011)
 head_(OUT)
 # ================================================================ the pose in the drawing, solved on the shared skeleton
 C.CX,C.HZ,C.DD=426.,640.,1250.; C.hairmove=.6
