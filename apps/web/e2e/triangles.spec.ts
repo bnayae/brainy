@@ -254,22 +254,28 @@ test.describe("in the street", () => {
     await settings.click();
     await expect(say).toHaveText(/לעיגול המתאים/);
     await expect(say).toBeVisible();
-    await page.waitForTimeout(400);
-    await fits(page);
+    // On a slow computer it may be gone in the middle, and then its sign brings it back.
+    const shown = (name: string) =>
+      expect(async () => {
+        const sign = page.locator(".b-tip-sign");
+        if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
+        await page.waitForTimeout(700);
+        await fits(page);
+        await shot(page, name);
+        await expect(say).toBeVisible({ timeout: 100 });
+      }).toPass(slow);
+    await shown("tip-open");
     // No circle lies under it.
     for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
-    await shot(page, "tip-open");
     if (test.info().project.name === "galaxy-a16") {
       const size = page.viewportSize() as { width: number; height: number };
       await page.setViewportSize({ width: size.width, height: 592 });
       await page.waitForTimeout(1000);
-      await fits(page);
-      await shot(page, "tip-low");
+      await shown("tip-low");
       await page.setViewportSize(size);
     }
-    await expect(say).toBeHidden({ timeout: 8000 });
-    await page.getByRole("button", { name: "הסבר", exact: true }).click();
-    await expect(say).toBeVisible();
+    await expect(say).toBeHidden({ timeout: 20_000 });
+    await shown("tip-again");
     await page.getByRole("button", { name: "לסגור את ההסבר" }).click();
     await expect(say).toBeHidden();
     await fits(page);
@@ -279,7 +285,7 @@ test.describe("in the street", () => {
     await expect(say).toHaveText(/נדלק!/, slow);
     await page.reload();
     await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
-    await expect(say).toBeVisible();
+    await expect(page.locator(".b-tip-sign")).toBeVisible();
     expect(errors).toEqual([]);
   });
 

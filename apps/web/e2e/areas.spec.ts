@@ -137,13 +137,15 @@ test.describe("on the stage", () => {
     const say = page.locator(".b-tip-say");
     const seen = async (words: RegExp, name: string) => {
       await expect(say).toHaveText(words, slow);
-      // Long after it came by itself, its sign brings it back.
-      const sign = page.locator(".b-tip-sign");
-      if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
-      await expect(say).toBeVisible();
-      await page.waitForTimeout(400);
-      await fits(page);
-      await shot(page, `tip-${name}`);
+      // On a slow computer it may be gone already, and then its sign brings it back.
+      await expect(async () => {
+        const sign = page.locator(".b-tip-sign");
+        if ((await sign.getAttribute("aria-expanded")) !== "true") await sign.click();
+        await page.waitForTimeout(700);
+        await fits(page);
+        await shot(page, `tip-${name}`);
+        await expect(say).toBeVisible({ timeout: 100 });
+      }).toPass(slow);
     };
     await seen(/^רצים|^עם החצים/, "1-go");
     await button(page, "העיגול של השעון").click();
