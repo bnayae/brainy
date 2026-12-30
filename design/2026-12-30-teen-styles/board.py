@@ -29,6 +29,17 @@ def words():
     w, h, G, TOP = 980, 490, 44, 118; W = 2 * w + 3 * G; H = 3 * (h + TOP + 30) + 40; s = Image.new("RGB", (W, H), "#f4f2fa"); d = ImageDraw.Draw(s)
     for i, (n, t) in enumerate(LETT): x = W - (i % 2 + 1) * (w + G); y = 26 + (i // 2) * (h + TOP + 30); badge(d, x + w - 46, y + 52, "אבגדהו"[i], HEB(54)); d.text((x + w - 110, y + 52), t, font=HEB(58), fill=INK, anchor="rm", direction="rtl"); im, m = rounded(Image.open(f"type-{n}.png").convert("RGB").resize((w, h), Image.LANCZOS), 34); s.paste(im, (x, y + TOP), m)
     s.save("out/letterings.png", optimize=True)
+CLEAN = ["מאוזן", "כבד", "דק ורגוע", "פתוח", "שברים", "בתנועה", "דיגיטלי", "פליי"]
+# where the b stands in the picture, and which colour goes with it
+def clean():
+    w, h, G, TOP = 980, 430, 44, 104; W = 2 * w + 3 * G; H = 4 * (h + TOP + 26) + 40; s = Image.new("RGB", (W, H), "#eceaf4"); d = ImageDraw.Draw(s); TONE = ["#6a22f2", "#ff5a1f", "#14102b", "#0fb3cf", "#ff5a1f", "#ff2f6e", "#0fb3cf", "#6a22f2"]
+    for i, t in enumerate(CLEAN):
+        x = W - (i % 2 + 1) * (w + G); y = 20 + (i // 2) * (h + TOP + 26); badge(d, x + w - 46, y + 50, str(i + 1), LAT(52), 42); d.text((x + w - 104, y + 50), t, font=HEB(52), fill=INK, anchor="rm", direction="rtl")
+        card = Image.new("RGB", (w, h), "#fff"); a = Image.open(f"clean-cut-{i + 1}.png").convert("RGBA"); a = a.crop(a.getchannel("A").getbbox()); q = 600; a = a.resize((q, round(q * a.height / a.width)), Image.LANCZOS); card.paste(a, (330 + (650 - q) // 2, (h - a.height) // 2), a)
+        ImageDraw.Draw(card).rectangle((0, 0, 330, h), fill=TONE[i]); v = Image.open(f"clean-white-{i + 1}.png").convert("RGBA"); bb = v.getchannel("A").getbbox(); v = v.crop(bb); m = v.resize((240, round(240 * v.height / v.width)), Image.LANCZOS); card.paste(m, (45, 330 - m.height // 2), m)
+        al = np.asarray(v.getchannel("A")).max(0) > 20; e = int(np.argmax(~al)); e = e if e > 10 else round(v.width * .19); B = v.crop((0, 0, e, v.height)); B = B.crop(B.getchannel("A").getbbox()); B = B.resize((round(150 * B.width / B.height), 150), Image.LANCZOS); card.paste(B, (165 - B.width // 2, 60), B)
+        im, m = rounded(card, 34); s.paste(im, (x, y + TOP), m)
+    s.save("out/logos.png", optimize=True)
 def small():
     s = Image.new("RGB", (6 * 230, 420), "#fff"); ImageDraw.Draw(s).rectangle((0, 210, s.width, 420), fill="#15121f")
     for i in range(6):
