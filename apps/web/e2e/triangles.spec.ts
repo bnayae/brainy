@@ -29,7 +29,6 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
     ([way, skin]) => {
-      Math.random = () => 0.5;
       localStorage.setItem("brainy.triangles.how", way as string);
       localStorage.setItem("brainy.skin", skin as string);
       // CI draws without a graphics chip, so it gets the light street.
@@ -37,16 +36,61 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city") {
     },
     [how, look],
   );
+  const explorer = how === "solve" ? null : page.waitForResponse(/\.glb$/, { timeout: 60_000 });
   await page.goto("/#/game/geometry-triangles");
   await expect(page.getByRole("heading", { name: "סוגי משולשים" })).toBeVisible();
+  await explorer;
   if (how !== "solve") await expect(page.getByRole("status")).toBeHidden({ timeout: 60_000 });
+  // Only now: while the street loads, its parts get names of their own by chance.
+  await page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
   return errors;
 }
-const thing = (page: Page, i: number) => page.getByRole("button", { name: new RegExp(`^(גג|פסל) ${i + 1}`) });
+const sides = ["השמאלי", "האמצעי", "הימני"];
+/** The circle on the ground in front of a triangle. */
+const thing = (page: Page, i: number) =>
+  page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
+/** The one button on the right. It is only on while the explorer stands in a circle. */
+const action = (page: Page) => page.getByRole("button", { name: "לזרוק אנרגיה" });
+async function act(page: Page) {
+  await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
+  await action(page).click();
+}
+/** Runs straight up, from a circle to what stands above it: with the thumb on a phone, and with a key on a computer. */
+async function runUp(page: Page) {
+  if (test.info().project.name === "desktop") {
+    await page.keyboard.down("ArrowUp");
+    return () => page.keyboard.up("ArrowUp");
+  }
+  const box = await page.locator(".b-stick").boundingBox();
+  if (!box) throw new Error("no stick");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 50, { steps: 3 });
+  return () => page.mouse.up();
+}
+
+/** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
+async function thumb(page: Page) {
+  if (test.info().project.name === "desktop") return;
+  const under = await page.locator(".b-stick").evaluate((stick) => {
+    const { x, y, width, height } = stick.getBoundingClientRect();
+    const covered = [[0, 0]]
+      .concat(Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]))
+      .map(([a = 0, b = 0]) =>
+        document.elementFromPoint(x + width * (0.5 + a * 0.48), y + height * (0.5 + b * 0.48)),
+      )
+      .filter((e) => !stick.contains(e));
+    return { width, covered: covered.map((e) => e?.className) };
+  });
+  expect(under).toEqual({ width: 124, covered: [] });
+}
 
 test.describe("in the street", () => {
-  test.setTimeout(240_000);
-  test.use({ actionTimeout: 40_000 });
+  test.setTimeout(480_000);
+  test.use({ actionTimeout: 90_000 });
   const slow = { timeout: 60_000 };
 
   for (const look of ["city", "sketch"])
@@ -69,19 +113,37 @@ test.describe("in the street", () => {
           await expect(page.getByText(/מסתכלים רק על הזווית הגדולה/)).toBeVisible();
           await fits(page);
           await shot(page, `${look}-2-hint`);
+          // Outside of the circles nothing is thrown, and it is told where to go.
+          await expect(action(page)).toHaveAttribute("aria-disabled", "true");
+          await action(page).click({ force: true });
+          await expect(page.getByText(/^קודם נכנסים לאחד העיגולים/)).toBeVisible();
           await thing(page, miss(t)).click();
-          await page.getByRole("button", { name: "לזרוק כדור" }).click();
+          await act(page);
           await expect(page.getByText(/^לא הפעם/)).toBeVisible(slow);
           await page.waitForTimeout(1200);
           await fits(page);
           await shot(page, `${look}-3-miss`);
           await page.getByRole("button", { name: "לנסות שוב" }).click();
+          // Still in the circle of the one that was checked: it is off, and a sign says what was found out.
+          await expect(action(page)).toHaveAttribute("aria-disabled", "true");
+          await expect(page.locator(".gt-sign")).toHaveCount(1);
+          await shot(page, `${look}-3-again`);
         }
-        // No number lies under the stick or the buttons, wherever the explorer is.
+        // No circle lies under the stick or the action, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
+        await thumb(page);
         await thing(page, answerOf(t)).click();
-        await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק כדור" }).click();
-        await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+        await expect(thing(page, answerOf(t))).toHaveAttribute("aria-pressed", "true", slow);
+        // Both ways always work: from the circle, or up to it with no button at all.
+        if (i % 2) {
+          const stop = await runUp(page);
+          await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+          await stop();
+        } else {
+          await act(page);
+          await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
+        }
+        await thumb(page);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
           await shot(page, `${look}-${i ? "5-statue" : "4-right"}`);
@@ -104,18 +166,16 @@ test.describe("in the street", () => {
     await press("למבחן");
     for (const [i, t] of tasks("test").entries()) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(page.getByRole("button", { name: "לזרוק כדור" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-        slow,
-      );
+      // The arrows run into a circle, and it lights up.
       if (i === 0) {
-        // The arrows run, and what stands closest is chosen.
         await page.keyboard.down("ArrowLeft");
-        await expect(thing(page, 0)).toHaveAttribute("aria-pressed", "true", slow);
+        await expect(thing(page, 1)).toHaveAttribute("aria-pressed", "true", slow);
         await page.keyboard.up("ArrowLeft");
       }
-      await page.keyboard.press(`${(i === 2 ? miss(t) : answerOf(t)) + 1}`);
+      const to = i === 2 ? miss(t) : answerOf(t);
+      await expect(thing(page, to)).toHaveAttribute("aria-disabled", "false", slow);
+      await page.keyboard.press(`${to + 1}`);
+      await expect(thing(page, to)).toHaveAttribute("aria-pressed", "true", slow);
       await page.keyboard.press("Space");
     }
     await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
@@ -173,6 +233,28 @@ test("a phone with no 3D plays the same test on paper, after learning", async ({
   await fits(page);
   await shot(page, "paper-end");
   expect(errors).toEqual([]);
+});
+
+test("the free run has the same stick, and it moves the explorer", async ({ page }) => {
+  test.skip(test.info().project.name === "desktop", "a stick belongs to a phone");
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.goto("/#/street-check");
+  await page.getByRole("button", { name: "ריצה חופשית: עיר" }).click();
+  await expect(page.getByText(/תמונות בשנייה/)).toBeVisible({ timeout: 60_000 });
+  await thumb(page);
+  await fits(page);
+  const stick = await page.locator(".b-stick").boundingBox();
+  if (!stick) throw new Error("no stick");
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y, { steps: 3 });
+  await expect(page.locator(".b-stick span")).toHaveAttribute("style", /translate\(36px/);
+  await page.waitForTimeout(2500);
+  await shot(page, "free-run");
+  await page.mouse.up();
+  await expect(page.locator(".b-stick span")).toHaveAttribute("style", "");
 });
 
 test("the speed check runs through every level and gives a result to copy", async ({ page }) => {

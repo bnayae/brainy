@@ -3,7 +3,8 @@
 הקוד כאן בונה את הרחוב מאותם חלקים של העיצוב שאושר (`design/2026-12-29-first-screens/city`), צובע עליו את האור מראש ושומר קבצים קלים ב-`packages/world/assets/`. המשחק טוען רק אותם. הכול מקורי.
 
 - `street.py`: הרחוב. נשאר רק מה שרואים מהמקומות שהמצלמה מגיעה אליהם.
-- `hero.py`: הדמות, גוף אחד עם 13 מפרקים.
+- `pictures/byebored.webp`: הגרפיטי של שם האפליקציה. `street.py` מצייר ממנו על הקיר.
+- `character.mjs`: מקל דמות מוכנה למשחק. הדמויות עצמן לא נבנות כאן: כל אחת היא קובץ `.glb` עם שלד משותף, ב-`packages/world/assets/characters/`.
 - `pack.py`: האריזה. גם הסקיצה מצוירת כאן, מאותם פאות: קווים על הקצוות וקווקוו בצל.
 - הגגות והפסלים לא כאן. הם משתנים בכל משימה, ולכן המשחק בונה אותם מהזוויות עצמן.
 
@@ -18,6 +19,6 @@ python3 street.py bake near 4096 16
 python3 street.py bake ground 4096 16
 python3 street.py bake far 2048 24
 python3 street.py bake decal 2048 24
-python3 street.py sky && python3 hero.py
+python3 street.py sky
 python3 pack.py
 ```

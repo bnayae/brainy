@@ -3,7 +3,7 @@
   "gameId": "quick-quiz",
   "title": "חיות באנגלית",
   "locale": "he",
-  "credit": "brainy",
+  "credit": "Byebored",
   "items": [
     { "ask": "איך אומרים כלב באנגלית?", "options": ["cat", "dog", "bird", "fish"], "answer": 1 },
     { "ask": "איך אומרים סוס באנגלית?", "options": ["horse", "house", "mouse", "goose"], "answer": 0 },

@@ -5,18 +5,6 @@ const Icon = ({ children }: { children: ReactNode }) => (
     {children}
   </svg>
 );
-export const Ball = () => (
-  <Icon>
-    <circle cx="16" cy="8" r="5" />
-    <path d="M10 14l-3 3M7 11l-3 2M13 18l-2 3" />
-  </Icon>
-);
-export const Hand = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="9" />
-    <circle cx="12" cy="12" r="3" className="gt-full" />
-  </Icon>
-);
 export const Bulb = () => (
   <Icon>
     <path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.5 21h5" />

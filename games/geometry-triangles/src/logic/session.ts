@@ -3,11 +3,11 @@ import { answerOf, type Item, nameOf, type Shape } from "./item";
 import { choose, correct, goOn, newRound, type Round, type Stage, taskOf } from "./round";
 import { type Together, tell, together } from "./together";
 import { type Angles, type Kind, kindOf } from "./triangle";
-import { against, hints, kindName, question, rule, thingName } from "./words";
+import { against, hints, kindName, question, rule, seek, side, thingName } from "./words";
 
-/** do: run, choose, act. watch: choose, and it is done for you. solve: the same tasks on paper. */
+/** do: run to a circle and act, or run up to a triangle and touch it. watch: choose, and it is done for you. solve: the same tasks on paper. */
 export type How = "do" | "watch" | "solve";
-export type Act = "throw" | "touch";
+export type Act = "send" | "touch";
 export type Mark = "right" | "wrong" | null;
 /** What the player should hear or feel. How it sounds is up to the view. */
 export type Cue = "right" | "miss" | "saved";
@@ -22,10 +22,12 @@ export interface Scene {
   mark(index: number, mark: Mark): void;
   /** Time to think, or time for action. */
   quiet(on: boolean): void;
-  /** Goes to stand in front of one. This isn't an answer. */
+  /** Goes to stand in the circle of one. This isn't an answer. */
   approach(index: number): void;
-  /** The one that was approached, or else the closest one. */
+  /** The one whose circle the player stands in now, or -1. */
   readonly chosen: number;
+  /** Shows where the circles are. */
+  beckon(): void;
   /** Does the answer, and ends when it has reached the triangle. Without an act, the scene picks one. */
   perform(index: number, act?: Act): Promise<void>;
   /** x to the right, y forward, each from -1 to 1. */
@@ -45,6 +47,8 @@ export interface State {
   busy: boolean;
   /** How many hints were asked for in this task. */
   hint: number;
+  /** The action was tried outside of the circles, so it is told where to go. */
+  lost: boolean;
   /** An answer of a test was just taken. */
   saved: boolean;
   together: Together | null;
@@ -85,6 +89,7 @@ export class Session {
       flat: options.flat,
       busy: false,
       hint: 0,
+      lost: false,
       saved: false,
       together: null,
     };
@@ -160,29 +165,45 @@ export class Session {
   #show() {
     const { screen, round } = this.state;
     if (screen !== "play" || !round) return;
-    this.#set({ hint: 0 });
+    this.#set({ hint: 0, lost: false });
     this.#scene?.show(taskOf(round), marksOf(round));
     this.#scene?.quiet(round.phase === "ask");
   }
 
   // ---- Playing
 
-  /** The number of a triangle, or the triangle itself: an answer, except where the answer is an action. */
+  /** A triangle or its circle was pressed: an answer, except where the player answers by doing. */
   press(index: number) {
     if (!this.#free(index)) return;
     if (this.how === "do") this.#scene?.approach(index);
     else void this.#answer(index);
   }
-  /** Answers with the one the player stands in front of. */
-  act(act: Act) {
-    if (this.how === "do" && this.#scene && this.#free(this.#scene.chosen))
-      void this.#answer(this.#scene.chosen, act);
+  /** Whether the action would answer now: the player stands in the circle of a triangle that is still open. */
+  get ready(): boolean {
+    return this.how === "do" && !!this.#scene && this.#free(this.#scene.chosen);
+  }
+  /** The player came into a circle, so there is no need to say where they are. */
+  enter() {
+    if (this.state.lost) this.#set({ lost: false });
+  }
+  /** The action button. */
+  act() {
+    if (this.how !== "do" || !this.#scene || !this.open) return;
+    if (this.ready) void this.#answer(this.#scene.chosen, "send");
+    else {
+      this.#set({ lost: true });
+      this.#scene.beckon();
+    }
+  }
+  /** The player ran up to a triangle and touched it. */
+  touch(index: number) {
+    if (this.how === "do" && this.#free(index)) void this.#answer(index, "touch");
   }
   steer(x: number, y: number) {
     if (this.open) this.#scene?.steer(x, y);
   }
   hint() {
-    if (this.open) this.#set({ hint: Math.min(hints.length, this.state.hint + 1) });
+    if (this.open) this.#set({ hint: Math.min(hints.length, this.state.hint + 1), lost: false });
   }
   /** On from what was just told. */
   goOn() {
@@ -202,7 +223,7 @@ export class Session {
   async #answer(index: number, act?: Act) {
     const { round } = this.state;
     if (!round) return;
-    this.#set({ busy: true });
+    this.#set({ busy: true, lost: false });
     await this.#scene?.perform(index, act);
     // The player may have left in the meantime.
     if (this.state.round !== round) return;
@@ -280,7 +301,7 @@ export interface TaskView {
   things: { shape: Shape; name: string; mark: Mark; kind?: string; free: boolean }[];
 }
 export function taskView({ state, open }: Pick<Session, "state" | "open">): TaskView | null {
-  const { round, hint, saved } = state;
+  const { round, hint, saved, lost } = state;
   if (!round || state.screen !== "play") return null;
   const task = taskOf(round);
   const marks = marksOf(round);
@@ -295,7 +316,7 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     hints: round.stage === "practice" && !told ? hint : null,
     things: task.things.map((shape, i) => ({
       shape,
-      name: `${thingName[task.stand]} ${i + 1}`,
+      name: `ה${thingName[task.stand]} ${side[i]}`,
       mark: marks[i] ?? null,
       kind: marks[i] === "wrong" ? kindName[kindOf(shape.angles)] : undefined,
       free: open && marks[i] !== "wrong",
@@ -303,10 +324,9 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
   };
   if (told && chosen) {
     const kind = kindOf(chosen.angles);
-    const name = `${thingName[task.stand]} ${(round.chosen as number) + 1}`;
     return {
       ...base,
-      title: `${told === "right" ? "נכון!" : "לא הפעם."} ${name} הוא ${kindName[kind]}`,
+      title: `${told === "right" ? "נכון!" : "לא הפעם."} זה משולש ${kindName[kind]}`,
       text: against[kind],
       told,
       next: told === "shown" ? (round.misses.length > 1 ? "together" : "again") : last ? "summary" : "task",
@@ -318,11 +338,13 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     title: question(task),
     text: saved
       ? "התשובה נשמרה"
-      : hint
-        ? hints[hint - 1]
-        : round.stage === "practice"
-          ? rule[task.ask]
-          : undefined,
+      : lost
+        ? seek
+        : hint
+          ? hints[hint - 1]
+          : round.stage === "practice"
+            ? rule[task.ask]
+            : undefined,
     told: null,
     next: null,
     proven: null,

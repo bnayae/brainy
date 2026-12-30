@@ -68,6 +68,7 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
 | `ideas/`             | Brainstorming, before there is a spec                                                             |
+| `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
 
@@ -90,6 +91,7 @@ Read `docs/design-guideline.md` before you touch anything a player sees. In shor
 A skin changes the world between the games, never which games exist or how they play.
 Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
+**A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 ## Children and privacy
 

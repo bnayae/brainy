@@ -1,4 +1,4 @@
-package com.eshet.brainy;
+package com.eshet.byebored;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

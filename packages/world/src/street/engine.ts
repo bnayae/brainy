@@ -1,51 +1,61 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   Color,
-  DirectionalLight,
   DoubleSide,
   Fog,
   type Group,
-  HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Plane,
   Raycaster,
   Scene,
-  SphereGeometry,
   SRGBColorSpace,
   Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { characterById, Player, readBody } from "../characters";
+import { Circles, RADIUS } from "./circles";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
-import type { Explorer, Mark, StreetLook } from "./looks/look";
+import type { Mark, StreetLook } from "./looks/look";
 import { Meter, struggles } from "./meter";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
 import type { Part, Point, Scenery, Thing } from "./scenery";
 import type { Sound } from "./sound";
-import { SUN } from "./sun";
 
 const maps = ["near", "ground", "far", "decal"] as const;
 type MapName = (typeof maps)[number];
 
 const RUN = 5.6;
+/** How quickly the explorer gets up to speed and slows down, in metres a second, every second. */
+const PUSH = 34;
+const BRAKE = 26;
 /** How far behind the middle of the street the triangles stand. */
 const PLANE = 6.6;
+/** How far to us the circles lie. On a phone held upright there is more room, so they are closer and bigger. */
+const NEAR = 0.6;
+const CLOSE = 7.7;
+/** Where the camera stands when it looks at a part of the street, sideways and upright. */
+const EYE = 12.6;
+const EYE_UP = 20;
+/** How long one pushes against a thing until that is a touch, in seconds. Running past it isn't one. */
+const PUSHED = 0.12;
+/** An arm reaches a little past the edge of a thing, in metres. */
+const BESIDE = 0.3;
 /** How much farther the black copies stand that draw a line around the trees. */
 const FARTHER = 1.04;
-/** The largest side of the picture on the explorer's face, in pixels. */
-const FACE = 512;
 
 export interface StreetOptions {
   /** What stands where. */
   scenery: Scenery;
   /** The id of a look, or a look of its own. */
   look: string | StreetLook;
+  /** Who runs in the street: an id from characters/list.ts. */
+  character?: string;
   level?: Level;
   /** Less motion: no swaying camera, no wind. */
   calm: boolean;
@@ -55,11 +65,15 @@ export interface StreetOptions {
   onProgress?(share: number): void;
   /** Someone pressed a thing in the street itself. */
   onPick?(index: number): void;
+  /** The explorer came into the circle of a thing. */
+  onEnter?(index: number): void;
+  /** The explorer was steered up to a thing and pushes against it. */
+  onTouch?(index: number): void;
   onLevel?(level: Level): void;
   /** The phone took the 3D away. */
   onLost?(): void;
 }
-export type Way = "touch" | "throw";
+export type Way = "touch" | "send";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -75,16 +89,13 @@ export class Street {
   #scene = new Scene();
   #camera = new PerspectiveCamera(38, 1, 0.3, 900);
   #blob!: Blob3D;
-  #hero!: Explorer;
-  #ball!: Mesh;
+  #who!: Player;
   #sky!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #meshes = {} as Record<MapName, Mesh<BufferGeometry, MeshBasicMaterial>>;
   #bark!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #leaves: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   /** In a drawing, black copies a little behind the trees: only their edge is seen, like a line around them. */
   #behind: Mesh[] = [];
-  #sun = new DirectionalLight(0xffe2bd, 2.5);
-  #air = new HemisphereLight(0xdfe9ff, 0x9a8474, 2.1);
   #textures = new Map<string, Promise<Texture>>();
   #look: StreetLook;
   #parts: Scenery["parts"];
@@ -94,17 +105,19 @@ export class Street {
   #things: Thing[] = [];
   #built: Record<string, Group[]> = {};
   #pop = 1;
-  #chosen = -1;
+  #circles: Record<string, Circles> = {};
+  /** The circle that the explorer stood in a moment ago. */
+  #in = -1;
+  /** How long the explorer has been pushing against a thing. */
+  #pushed = 0;
   #marks: Mark[] = [null, null, null];
   /** The part of the street that is looked at, or "free". */
   #spot: string;
   #where: Vector3;
   #facing = Math.PI;
-  #speed = 0;
+  #speed = new Vector2();
   #stick = new Vector2();
-  #goal?: { x: number; z: number; done(): void };
-  #flight?: { from: Vector3; to: Vector3; t: number; done(): void };
-  #drop = { v: new Vector3(), on: false };
+  #goal?: { x: number; z: number; hurry: boolean; done(): void };
   #eye = new Vector3();
   #yaw = 0;
   #size = { w: 1, h: 1 };
@@ -163,21 +176,22 @@ export class Street {
   }
 
   async load() {
-    const all = 9_000_000;
+    const all = 8_600_000;
     let have = 0;
     const count = (n: number) => {
       have += n;
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const { signal } = this.#bin;
-    const { explorer, light, ball } = this.#look;
-    const [street, body, face] = await Promise.all([
+    const who = characterById(this.#o.character);
+    const [street, person] = await Promise.all([
       bytes(this.#look.street, count, signal),
-      bytes(explorer.mesh, count, signal),
-      this.#texture(explorer.face, FACE, count),
+      bytes(who.file, count, signal),
       this.#paint(count),
     ]);
     if (this.#dead) return;
+    const body = await readBody(person, this.#look.people, who.power.color);
+    if (this.#dead) return body.dispose();
     this.#blob = unpack(street);
     for (const name of maps) {
       const g = this.#geometry(name);
@@ -204,19 +218,17 @@ export class Street {
     this.#sky.renderOrder = -1;
     this.#scene.add(this.#sky);
 
-    this.#hero = explorer.make(unpack(body), face);
-    this.#hero.onStep = () => this.#o.sound.play("step");
-    this.#scene.add(this.#hero.group);
-    this.#sun.position.copy(SUN);
-    this.#sun.color.set(light.sun);
-    this.#air.color.set(light.air);
-    this.#air.groundColor.set(light.ground);
-    this.#scene.add(this.#sun, this.#air);
+    this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
+    this.#who.onSound = (name) => this.#o.sound.play(name);
+    this.#scene.add(this.#who.group);
+    for (const [stand, part] of Object.entries(this.#parts)) {
+      const circles = new Circles(this.#look.circles, who.power.color, part.places.length);
+      this.#circles[stand] = circles;
+      this.#scene.add(circles.group);
+    }
     const haze = new Color(this.#look.haze);
     this.#scene.background = haze;
     this.#scene.fog = new Fog(haze, 70, this.#look.sight);
-    this.#ball = new Mesh(new SphereGeometry(0.17, 20, 14), new MeshBasicMaterial({ map: ballMap(...ball) }));
-    this.#scene.add(this.#ball);
     await this.#dress();
     if (this.#dead) return;
     for (const stand of Object.keys(this.#parts)) this.#rebuild(stand);
@@ -251,7 +263,9 @@ export class Street {
     this.#things = things;
     this.#all[stand] = things;
     this.#marks = things.map(() => null);
-    this.#chosen = -1;
+    things.forEach((_, i) => {
+      this.#circles[stand]?.shut(i, false);
+    });
     if (other && other !== stand) this.#rebuild(other);
     this.#rebuild(stand);
     this.#pop = this.#o.calm ? 1 : 0;
@@ -260,6 +274,8 @@ export class Street {
     const stand = this.#things[index]?.stand;
     if (!stand || this.#marks[index] === mark) return;
     this.#marks[index] = mark;
+    this.#circles[stand]?.shut(index, mark === "wrong");
+    if (mark === "right") this.#who?.glad();
     this.#rebuild(stand);
   }
   #rebuild(stand: string) {
@@ -297,6 +313,9 @@ export class Street {
     this.#free = { top, bottom, sides };
     if (this.#sky) this.#snap();
   }
+  get #upright() {
+    return this.#size.w < this.#size.h;
+  }
   get spot() {
     return this.#spot;
   }
@@ -305,8 +324,7 @@ export class Street {
     this.#spot = spot;
     const s = this.#parts[spot]?.start;
     if (!s) return Promise.resolve();
-    // Upright, the numbers stand close together: a step back and between two of them leaves them clear.
-    const start = this.#size.w < this.#size.h ? { x: s.x + 1.3, z: 3.4 } : s;
+    const start = this.#upright ? { x: s.x, z: CLOSE } : s;
     if (now || this.#o.calm) {
       this.#where.set(start.x, 0, start.z);
       this.#facing = Math.PI;
@@ -324,81 +342,78 @@ export class Street {
     if (this.#stick.lengthSq() > 0.02) {
       this.#goal?.done();
       this.#goal = undefined;
-      this.#chosen = -1;
     }
   }
-  /** Runs to stand in front of a thing, and keeps it chosen. This isn't an answer. */
+  /** Runs to stand in the circle of a thing. This isn't an answer. */
   approach(index: number) {
-    const t = this.#things[index];
-    if (!t) return;
-    this.#chosen = index;
-    const { x } = this.#at(t, index);
-    // Upright, the explorer stops between two of them, where no number is in front.
-    if (this.#size.w < this.#size.h)
-      void this.#run(x + (index === this.#things.length - 1 ? -3.2 : 3.2), 3.4);
-    else void this.#run(x + 0.9, 0.9);
+    if (!this.#things[index]) return;
+    const { x, z } = this.#circle(this.#spot, index);
+    void this.#run(x, z);
   }
-  /** What the big button works on: what was chosen, or else what stands closest. */
+  /**
+   * The middle of the circle of a thing. Closer to us everything is farther apart, so this is counted from where the
+   * camera looks: on the screen the circle lies right below its thing.
+   */
+  #circle(spot: string, index: number): { x: number; z: number } {
+    const { view, foot, places } = this.#parts[spot] as Part;
+    const { x } = places[index] as Part["places"][number];
+    const [z, eye] = this.#upright ? [CLOSE, EYE_UP] : [NEAR, EYE];
+    return { x: view.x + ((x - view.x) * (eye - z)) / (eye - foot), z };
+  }
+  /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.#chosen >= 0 ? this.#chosen : this.nearest();
+    return this.#inside(this.#spot);
   }
-  /** The thing the explorer stands closest to, for the one big button. */
-  nearest(): number {
-    if (this.#spot === "free" || !this.#things.length) return -1;
-    let best = 0;
-    this.#things.forEach((t, i) => {
-      const at = (k: number) => Math.abs(this.#at(t, k).x - this.#where.x);
-      if (at(i) < at(best)) best = i;
+  #inside(spot: string): number {
+    const { x, z } = this.#where;
+    const to = this.#goal;
+    return (this.#parts[spot]?.places ?? []).findIndex((_, i) => {
+      const c = this.#circle(spot, i);
+      // On the way to somewhere else it doesn't count, or the action would answer with a circle that is only passed.
+      return Math.hypot(c.x - x, c.z - z) <= RADIUS && (!to || Math.hypot(c.x - to.x, c.z - to.z) <= RADIUS);
     });
-    return best;
+  }
+  /** Shows where the circles are. */
+  beckon() {
+    this.#circles[this.#spot]?.beckon();
   }
 
-  /** Runs to a thing and touches it, or stays and throws the ball at it. Ends when it was reached. */
+  /** Runs up to a thing and lights it up from close, or sends the energy to it from its circle. Ends when it was reached. */
   async answer(index: number, way: Way): Promise<void> {
     const thing = this.#things[index];
     if (!thing) return;
-    const place = this.#at(thing, index);
-    const middle = this.#o.scenery.middle(thing.points);
-    const target = new Vector3(place.x + middle[0], place.y + middle[1], place.z + 0.25);
+    const { x, y, z } = this.#at(thing, index);
+    const target = { points: thing.points, at: new Vector3(x, y, z + 0.22) };
     this.#o.sound.quiet(false);
     if (way === "touch") {
       const { touch } = this.#part(thing);
-      await this.#run(place.x + touch.x, touch.z);
-      this.#facing = Math.PI;
-      this.#hero.act("touch");
-      await this.wait(0.22);
-      this.#o.sound.play("touch");
+      await this.#run(x + touch.x, touch.z);
+      if (this.#dead) return;
+      await this.#who.touch(target);
+      // Back to where one sees who answered.
+      void this.wait(0.45).then(() => {
+        if (!this.#dead && this.#things.includes(thing) && !this.#goal && !this.#stick.lengthSq())
+          this.approach(index);
+      });
       return;
     }
-    this.#goal?.done();
-    this.#goal = undefined;
-    this.#facing = Math.atan2(target.x - this.#where.x, target.z - this.#where.z);
-    await this.wait(0.12);
-    this.#hero.act("throw");
-    this.#o.sound.play("throw");
-    await this.wait(0.36);
-    if (this.#dead) return;
-    const from = this.#hero.hand.getWorldPosition(new Vector3());
-    await new Promise<void>((done) => {
-      this.#flight = { from, to: target, t: 0, done };
-    });
-    this.#o.sound.play("hit");
-    this.#drop.on = true;
-    this.#drop.v.set(-1.2, 1.4, 4.2);
+    // Just came in: a last step to the middle.
+    const c = this.#circle(thing.stand, index);
+    await this.#run(c.x, c.z, true);
+    if (!this.#dead) await this.#who.send(target);
   }
   cheer() {
-    this.#facing = 0;
-    this.#hero.act("cheer");
+    this.#who.cheer();
   }
   wait(seconds: number): Promise<void> {
     return new Promise((done) => {
       setTimeout(done, seconds * 1000);
     });
   }
-  #run(x: number, z: number): Promise<void> {
+  #run(x: number, z: number, hurry = false): Promise<void> {
     this.#goal?.done();
     return new Promise((done) => {
-      this.#goal = { x, z, done };
+      this.#goal = { x, z, hurry, done };
     });
   }
 
@@ -411,11 +426,24 @@ export class Street {
     const { x, y, z } = this.#at(t, index);
     return t.points.map((p) => this.#project(x + p[0], y + p[1], z + 0.03));
   }
-  /** The ground in front of a thing, where its number is shown. */
-  foot(index: number): Point | null {
+  /** The wall or the stand right under a thing. */
+  under(index: number): Point | null {
     const t = this.#things[index];
     if (!t) return null;
-    return this.#project(this.#at(t, index).x, 0.1, this.#part(t).foot);
+    const { x, y, z } = this.#at(t, index);
+    return this.#project(x, y, z + 0.2);
+  }
+  /** The circle of a thing, around its middle: x, y, and how wide and high it is seen. */
+  circle(index: number): [x: number, y: number, w: number, h: number] | null {
+    if (!this.#things[index] || !this.#parts[this.#spot]) return null;
+    const { x, z } = this.#circle(this.#spot, index);
+    const [left, right, top, bottom] = [
+      this.#project(x - RADIUS, 0, z)[0],
+      this.#project(x + RADIUS, 0, z)[0],
+      this.#project(x, 0, z - RADIUS)[1],
+      this.#project(x, 0, z + RADIUS)[1],
+    ];
+    return [(left + right) / 2, (top + bottom) / 2, right - left, bottom - top];
   }
   #project(x: number, y: number, z: number): Point {
     const v = new Vector3(x, y, z).project(this.#camera);
@@ -427,11 +455,11 @@ export class Street {
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
-    const dt = Math.min(0.05, (now - (this.#last || now)) / 1000);
+    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
     this.#last = now;
     this.meter.frame(now);
     this.#walk(dt);
-    this.#fly(dt);
+    this.#feel(dt);
     this.#rise(dt);
     this.#look_(dt);
     this.#gl.render(this.#scene, this.#camera);
@@ -460,46 +488,85 @@ export class Street {
   }
 
   #walk(dt: number) {
-    let vx = this.#stick.x * RUN;
-    let vz = -this.#stick.y * RUN;
+    const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
+    // Up on the stick is up on the screen: from a circle one gets straight to the thing above it.
+    if (this.#spot !== "free")
+      want.x -= ((this.#where.x - this.#eye.x) * want.y) / (this.#eye.z - this.#where.z);
+    const v = this.#speed;
     if (this.#goal) {
       const dx = this.#goal.x - this.#where.x;
       const dz = this.#goal.z - this.#where.z;
       const far = Math.hypot(dx, dz);
-      const quick = far > 9 ? RUN * 1.9 : RUN * 1.15;
-      if (far < Math.max(0.08, quick * dt)) {
+      if (far < Math.max(0.06, v.length() * dt)) {
         this.#where.set(this.#goal.x, 0, this.#goal.z);
+        v.set(0, 0);
         const { done } = this.#goal;
         this.#goal = undefined;
         done();
       } else {
-        vx = (dx / far) * quick;
-        vz = (dz / far) * quick;
+        const quick = Math.min(
+          far > 9 || this.#goal.hurry ? RUN * 1.9 : RUN * 1.15,
+          Math.sqrt(2 * BRAKE * far),
+        );
+        want.set(dx / far, dz / far).multiplyScalar(quick);
       }
     }
-    this.#speed = Math.hypot(vx, vz);
-    if (this.#speed > 0.3) this.#facing = Math.atan2(vx, vz);
+    // Speed comes and goes in a moment, and not at once, so the feet can follow it.
+    const more = want.sub(v);
+    const most = (more.dot(v) < 0 ? BRAKE : PUSH) * dt;
+    v.add(more.clampLength(0, most));
     const { walk } = this.#o.scenery;
-    const x = clamp(this.#where.x + vx * dt, walk.x0, walk.x1);
-    const z = clamp(this.#where.z + vz * dt, walk.z0, walk.z1);
-    if (!this.#goal && Math.hypot(x - this.#where.x, z - this.#where.z) < this.#speed * dt * 0.3)
-      this.#speed = 0;
-    this.#where.set(x, 0, z);
+    const from = this.#where.clone();
+    const x = clamp(from.x + v.x * dt, walk.x0, walk.x1);
+    let z = clamp(from.z + v.y * dt, walk.z0, this.#upright ? CLOSE + 1 : walk.z1);
     if (this.#stick.lengthSq() > 0)
       for (const { places, solid } of Object.values(this.#parts))
-        if (solid && z < solid.z && places.some((p) => Math.abs(x - p.x) < solid.half))
-          this.#where.z = solid.z;
-    // Up on the pavement, one low step.
-    this.#hero.group.position.set(
-      this.#where.x,
-      clamp((-1.55 - this.#where.z) / 0.25, 0, 1) * 0.12,
-      this.#where.z,
+        if (solid && z < solid.z && places.some((p) => Math.abs(x - p.x) < solid.half)) z = solid.z;
+    this.#where.set(x, 0, z);
+    // How fast it really went: a wall in the way stops the legs too.
+    const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
+    if (speed > 0.3) this.#facing = Math.atan2(v.x, v.y);
+    else if (this.#who.wants !== null) this.#facing = this.#who.wants;
+    const before = this.#turned;
+    this.#turned += angle(this.#facing - this.#turned) * (1 - Math.exp(-dt * (speed > 0.3 ? 11 : 8)));
+    this.#who.move(
+      dt,
+      {
+        x,
+        // Up on the pavement, one low step.
+        y: clamp((-1.55 - z) / 0.25, 0, 1) * 0.12,
+        z,
+        facing: this.#turned,
+        speed,
+        turn: dt > 0 ? (this.#turned - before) / dt : 0,
+      },
+      {
+        upright: this.#upright,
+      },
     );
-    this.#turned += angle(this.#facing - this.#turned) * (1 - Math.exp(-dt * 11));
-    this.#hero.turn(this.#turned);
-    this.#hero.move(dt, this.#speed);
   }
   #turned = Math.PI;
+  /** What the explorer stands in, and what it is pushed against. */
+  #feel(dt: number) {
+    for (const [stand, circles] of Object.entries(this.#circles))
+      circles.step(dt, this.#inside(stand), this.#o.calm);
+    const inside = this.chosen;
+    if (inside !== this.#in && inside >= 0 && this.#marks[inside] !== "wrong") {
+      this.#o.sound.play("tap");
+      this.#o.onEnter?.(inside);
+    }
+    this.#in = inside;
+    const { x, z } = this.#where;
+    const part = this.#parts[this.#spot];
+    const { walk } = this.#o.scenery;
+    const at =
+      part && this.#stick.y > 0.3 && z < (part.solid?.z ?? walk.z0) + 0.05
+        ? part.places.findIndex((p) => Math.abs(x - p.x) < (part.solid?.half ?? p.width / 2) + BESIDE)
+        : -1;
+    const before = this.#pushed;
+    this.#pushed = at < 0 ? 0 : before + dt;
+    if (before < PUSHED && this.#pushed >= PUSHED) this.#o.onTouch?.(at);
+  }
 
   /** New triangles come up from their place, and stand still at their true shape after a third of a second. */
   #rise(dt: number) {
@@ -509,42 +576,12 @@ export class Street {
     const k = 1 - (1 - this.#pop) ** 3;
     for (const g of this.#built[stand] ?? []) g.scale.set(1, Math.max(0.01, k), 1);
   }
-  #fly(dt: number) {
-    const b = this.#ball.position;
-    if (this.#flight) {
-      const f = this.#flight;
-      f.t += dt / 0.62;
-      const t = Math.min(1, f.t);
-      b.lerpVectors(f.from, f.to, t);
-      b.y += Math.sin(t * Math.PI) * 1.5;
-      this.#ball.rotation.x -= dt * 11;
-      if (t >= 1) {
-        this.#flight = undefined;
-        f.done();
-      }
-    } else if (this.#drop.on) {
-      const { v } = this.#drop;
-      v.y -= 9.8 * dt;
-      b.addScaledVector(v, dt);
-      const floor = b.z < -1.6 ? 0.29 : 0.17;
-      if (b.y < floor) {
-        b.y = floor;
-        v.y = Math.abs(v.y) * 0.55;
-        v.x *= 0.7;
-        v.z *= 0.7;
-      }
-      this.#ball.rotation.x += v.z * dt * 5;
-      if (v.lengthSq() < 0.12 || b.z > 5) this.#drop.on = false;
-    } else {
-      this.#hero.hand.getWorldPosition(b);
-      b.y -= 0.12;
-    }
-  }
 
   /** The camera is always turned straight at the wall when there is a question, and only slides with the explorer. */
   #look_(dt: number) {
-    const k = 1 - Math.exp(-dt * 3.2);
     const to = this.#aim();
+    // The last centimetre at once: the numbers over the street come to rest, and don't creep.
+    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * 3.2);
     this.#eye.lerp(to.eye, k);
     this.#yaw += (to.yaw - this.#yaw) * k * 0.6;
     this.#zoom += (to.zoom - this.#zoom) * k;
@@ -567,12 +604,11 @@ export class Street {
       };
     }
     const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 9;
-    const middle = s.x + (this.#free.sides && s.besideButtons);
     const slide = this.#o.calm || far ? 0 : (this.#where.x - s.x) * (this.#free.sides ? 0.04 : 0.1);
     eye.set(
-      (far ? this.#where.x : middle) + slide,
+      (far ? this.#where.x : s.x) + slide,
       upright ? 4.4 : 3.2,
-      upright ? 20 : 12.6 + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
+      upright ? EYE_UP : EYE + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
     );
     // As big as fits: three triangles across, and from their tops down to the feet of the explorer.
     const { w, h } = this.#size;
@@ -671,10 +707,7 @@ export class Street {
       ...(q.far && !f.sky ? [] : ([[q.far ? (f.sky as string) : f.skyFar, 4096]] as [string, number][])),
     ];
     await Promise.all(want.map(([url, max]) => this.#texture(url, max, count)));
-    const keep = new Set([
-      ...want.map(([url, max]) => `${url} ${max}`),
-      `${this.#look.explorer.face} ${FACE}`,
-    ]);
+    const keep = new Set(want.map(([url, max]) => `${url} ${max}`));
     for (const [key, t] of this.#textures)
       if (!keep.has(key)) {
         this.#textures.delete(key);
@@ -691,7 +724,7 @@ export class Street {
       q.far ? this.#texture(f.far, 2048) : null,
       q.far && !f.sky ? null : this.#texture(q.far ? (f.sky as string) : f.skyFar, 4096),
     ]);
-    if (this.#dead || !this.#hero) return;
+    if (this.#dead || !this.#who) return;
     for (const [name, map] of Object.entries({ near, ground, decal, far }) as [MapName, Texture | null][]) {
       const m = this.#meshes[name];
       m.visible = !!map;
@@ -772,10 +805,18 @@ export class Street {
     const w = this.#canvas.clientWidth;
     const h = this.#canvas.clientHeight;
     if (!w || !h) return;
+    const turned = w < h !== this.#upright;
     this.#size = { w, h };
+    for (const [stand, circles] of Object.entries(this.#circles))
+      this.#parts[stand]?.places.forEach((_, i) => {
+        const { x, z } = this.#circle(stand, i);
+        circles.place(i, x, z);
+      });
     this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
     this.#gl.setSize(w, h, false);
     if (!this.#sky) return;
+    // The phone was turned: there is another place to stand.
+    if (turned && this.#spot !== "free") void this.goToSpot(this.#spot, true);
     this.#snap();
     this.#draw();
   }
@@ -795,19 +836,20 @@ export class Street {
   #release = (e: PointerEvent) => {
     const d = this.#down;
     this.#down = undefined;
-    if (!d || !this.#hero || Math.hypot(e.offsetX - d.x, e.offsetY - d.y) > 14 || e.timeStamp - d.t > 600)
+    if (!d || !this.#who || Math.hypot(e.offsetX - d.x, e.offsetY - d.y) > 14 || e.timeStamp - d.t > 600)
       return;
     for (let i = 0; i < this.#things.length; i++) {
       const c = this.corners(i);
-      const foot = this.foot(i);
-      if (!c || !foot || this.#spot === "free") continue;
+      if (!c || !this.#parts[this.#spot]) continue;
+      const { x } = this.#at(this.#things[i] as Thing, i);
+      const [, foot] = this.#project(x, 0, this.#part(this.#things[i] as Thing).foot);
       const xs = c.map((p) => p[0]);
       const top = Math.min(...c.map((p) => p[1]));
       if (
         e.offsetX > Math.min(...xs) - 12 &&
         e.offsetX < Math.max(...xs) + 12 &&
         e.offsetY > top - 14 &&
-        e.offsetY < foot[1]
+        e.offsetY < foot
       )
         return this.#o.onPick?.(i);
     }
@@ -817,7 +859,6 @@ export class Street {
       this.#camera,
     );
     const at = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
-    this.#chosen = -1;
     const { walk } = this.#o.scenery;
     if (at) void this.#run(clamp(at.x, walk.x0, walk.x1), clamp(at.z, walk.z0, walk.z1));
   };
@@ -844,9 +885,9 @@ export class Street {
     this.#canvas.removeEventListener("pointerdown", this.#press);
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#goal?.done();
-    this.#flight?.done();
     for (const t of this.#textures.values()) t.then((x) => x.dispose()).catch(() => {});
-    this.#hero?.dispose();
+    this.#who?.dispose();
+    for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
     this.#scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose();
@@ -891,30 +932,6 @@ function dome() {
   g.setIndex(index);
   return g;
 }
-function ballMap(paint: string, line: string) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
-  const x = c.getContext("2d") as CanvasRenderingContext2D;
-  x.fillStyle = paint;
-  x.fillRect(0, 0, 256, 128);
-  x.strokeStyle = line;
-  x.lineWidth = 5;
-  for (const u of [0, 64, 128, 192, 256]) {
-    x.beginPath();
-    x.moveTo(u, 0);
-    x.lineTo(u, 128);
-    x.stroke();
-  }
-  x.beginPath();
-  x.moveTo(0, 64);
-  x.lineTo(256, 64);
-  x.stroke();
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
 export function has3D(): boolean {
   try {
     const gl = document.createElement("canvas").getContext("webgl2");

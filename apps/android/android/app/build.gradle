@@ -10,13 +10,13 @@ def signingFile = System.getenv("BRAINY_SIGNING_PROPS")
 if (signingFile) file(signingFile).withInputStream { signing.load(it) }
 
 android {
-    namespace = "com.eshet.brainy"
+    namespace = "com.eshet.byebored"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.eshet.brainy"
+        applicationId "com.eshet.byebored"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
-        versionName "0.1.0"
+        versionName "0.2.0"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

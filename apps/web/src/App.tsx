@@ -72,7 +72,7 @@ function Home({
 }) {
   const Skin = useMemo(() => lazy(skin.load), [skin]);
   return (
-    <Frame title="brainy">
+    <Frame title="Byebored">
       <Suspense fallback={<p>טוען…</p>}>
         <Skin
           places={games.map((g) => ({ gameId: g.id, title: g.title, summary: g.summary }))}

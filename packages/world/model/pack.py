@@ -1,4 +1,4 @@
-"""Packs what street.py and hero.py made into packages/world/assets: one file of geometry, and the maps of each look.
+"""Packs what street.py made into packages/world/assets: one file of geometry, and the maps of each look.
 
 python pack.py [near far ground decal sky mesh]      City maps are what Blender painted. Sketch maps are drawn here, from the same faces: lines on the edges, hatching in the shade.
 """
@@ -89,12 +89,7 @@ def geometry():
     B = [i for i in range(len(ps)) if not names[mi[i]].startswith("leaf")]; pts, idx, cs = [], [], []
     for i in B: k = len(pts); R = V[L[ps[i]: ps[i] + pn[i]]]; pts.extend(R); cs.extend([col[i]] * len(R)); idx.extend((k, k + j, k + j + 1) for j in range(1, len(R) - 1))
     p, how = small(y_up(np.array(pts))); out |= dict(bark=how, barkP=np.concatenate([p, np.zeros((len(p), 1), np.int16)], 1), barkC=np.concatenate([np.array(cs), np.full((len(cs), 1), 255)], 1).astype(np.uint8), barkI=np.array(idx).reshape(-1).astype(np.uint32)); print("bark", len(idx))
-    open(OUT + "/street.bin", "wb").write(blob(out)); h = np.load(WORK + "/hero.npz"); vz = np.load(WORK + "/visor.npz"); V, F, w = h["v"], h["f"], h["w"]
-    if np.einsum("ij,ij->", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])) < 0: F = F[:, ::-1]; print("the explorer was inside out")
-    N_ = np.zeros_like(V); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); [np.add.at(N_, F[:, i], fn) for i in range(3)]; N_ /= np.maximum(np.linalg.norm(N_, axis=1), 1e-9)[:, None]; o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); ww /= ww.sum(1, keepdims=True)
-    srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055); p, how = small(y_up(V)); g = np.zeros(len(V)); g[:] = h["glow"]
-    out = dict(hero=how, P=np.concatenate([p, np.zeros((len(p), 1), np.int16)], 1), N=np.concatenate([np.round(y_up(N_) * 127), np.zeros((len(p), 1))], 1).astype(np.int8), C=np.concatenate([np.round(np.clip(srgb(np.clip(h["c"], 0, 1)), 0, 1) * 255), g[:, None] * 255], 1).astype(np.uint8), J=o.astype(np.uint8), W=np.round(ww * 255).astype(np.uint8), I=F.reshape(-1).astype(np.uint16), joints={str(k): [float(x) for x in y_up(q)] for k, q in zip(h["names"], h["joints"])}, hands=[[float(x) for x in y_up(q)] for q in h["hands"]])
-    f = vz["t"].reshape(-1); out |= dict(faceP=y_up(vz["v"][f]).astype(np.float32), faceU=vz["uv"].reshape(-1, 2).astype(np.float32)); open(OUT + "/hero.bin", "wb").write(blob(out)); print({n: os.path.getsize(f"{OUT}/{n}") // 1024 for n in ("street.bin", "hero.bin")})
+    open(OUT + "/street.bin", "wb").write(blob(out)); print(os.path.getsize(OUT + "/street.bin") // 1024, "KB")
 if __name__ == "__main__":
     for a in sys.argv[1:] or ["mesh", "sky", "near", "far", "ground", "decal"]:
         if a == "mesh": geometry()

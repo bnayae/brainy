@@ -9,6 +9,8 @@ export function World({
   sound,
   onReady,
   onPick,
+  onEnter,
+  onTouch,
   onOff,
   children,
 }: {
@@ -17,14 +19,18 @@ export function World({
   sound: Sound;
   onReady(street: Street | null): void;
   onPick(index: number): void;
+  /** The explorer came into the circle of a thing. */
+  onEnter(): void;
+  /** The explorer ran up to a thing and touches it. */
+  onTouch(index: number): void;
   /** This device can't show it. */
   onOff(): void;
   children?: ReactNode;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [share, setShare] = useState(0);
-  const now = useRef({ onReady, onPick, onOff });
-  now.current = { onReady, onPick, onOff };
+  const now = useRef({ onReady, onPick, onEnter, onTouch, onOff });
+  now.current = { onReady, onPick, onEnter, onTouch, onOff };
   // The look and the wish for less motion are fixed while a game is open.
   const first = useRef({ look, calm, sound });
   useEffect(() => {
@@ -47,6 +53,8 @@ export function World({
         adapt: true,
         onProgress: setShare,
         onPick: (i) => now.current.onPick(i),
+        onEnter: () => now.current.onEnter(),
+        onTouch: (i) => now.current.onTouch(i),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = street;

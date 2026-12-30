@@ -1,12 +1,18 @@
 # Every push: rules, tests, database, two-player game, Android app.
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
 # While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
+# Running it by hand with "upload" ticked sends that one version to Internal testing, and the switch stays off.
 # The website is built by Vercel, which runs the same `npm run check` before anything goes live.
 name: CI
 
 on:
   push:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Send this one version to Play Internal testing (main only, needs an owner's yes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -146,12 +152,12 @@ jobs:
           access_token_lifetime: 1200s
           create_credentials_file: false
       - name: Rehearsal only. Does Play let us in?
-        if: needs.check.outputs.release != 'on'
+        if: needs.check.outputs.release != 'on' && !inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: python3 ci/play_upload.py --check
       - name: Upload to Internal testing
-        if: needs.check.outputs.release == 'on'
+        if: needs.check.outputs.release == 'on' || inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
