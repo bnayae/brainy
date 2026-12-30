@@ -410,6 +410,13 @@ export class Street {
     if (!t) return null;
     return this.#project(this.#at(t, index).x, 0.1, this.#part(t).foot);
   }
+  /** Where the explorer is seen, with its arms in a run, from its hair to its feet: left, top, right, bottom. */
+  explorer(): [number, number, number, number] {
+    const { x, z } = this.#where;
+    const [x0, y0] = this.#project(x - 0.75, 1.9, z);
+    const [x1, y1] = this.#project(x + 0.75, 0, z);
+    return [x0, y0, x1, y1];
+  }
   #project(x: number, y: number, z: number): Point {
     const v = new Vector3(x, y, z).project(this.#camera);
     return [((v.x + 1) / 2) * this.#size.w, ((1 - v.y) / 2) * this.#size.h];

@@ -127,7 +127,9 @@
   min-height: 48px;
   padding: 0 12px;
   font-size: 1.375rem;
-  transition: none;
+  transition:
+    background-color var(--quick),
+    border-color var(--quick);
 }
 .gt-label small {
   font: 500 var(--text-s) / 1 var(--font-text);
@@ -135,6 +137,15 @@
 }
 .gt-label[aria-disabled="true"]:not([aria-pressed="true"]) {
   background: var(--veil);
+}
+/* The explorer is behind it: only the number itself stays, with a thin edge. */
+.gt-label[data-glass]:not(:focus-visible) {
+  background: color-mix(in srgb, var(--surface) 18%, transparent);
+  border-color: color-mix(in srgb, var(--line) 60%, transparent);
+  box-shadow: none;
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 6px var(--surface);
 }
 .gt-acts {
   position: absolute;
@@ -208,7 +219,8 @@
 }
 
 @media (max-height: 480px) and (min-width: 561px) {
-  /* The statues stand far apart. The thick frame says what is chosen, and the word would reach the stick. */
+  /* The thick frame says what is chosen. The word would reach under the stick or the buttons. */
+  .gt-label .gt-mine,
   .gt-play[data-stand="statue"] .gt-label[aria-pressed="true"] small {
     display: none;
   }

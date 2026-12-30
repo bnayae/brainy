@@ -149,11 +149,16 @@ function Over({
   useEffect(() => {
     let before = "";
     street.onFrame = () => {
+      const [x0, y0, x1, y1] = street.explorer();
       for (const i of slots) {
         const at = street.foot(i);
         const label = labels.current[i];
-        if (at && label)
-          label.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -50%)`;
+        if (!at || !label) continue;
+        const [x, y] = at;
+        label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+        // While the explorer passes behind a number, one sees through it. It stays where it is, to be pressed.
+        const [w, h] = [label.offsetWidth / 2, label.offsetHeight / 2];
+        label.toggleAttribute("data-glass", x0 < x + w && x1 > x - w && y0 < y + h && y1 > y - h);
       }
       setChosen(street.chosen);
       const next = slots.map((i) => (drawn.current ? (street.corners(i) as Triangle | null) : null));
@@ -203,7 +208,7 @@ function Over({
             onClick={() => press(i)}
           >
             {i + 1}
-            {mine && <small>נבחר</small>}
+            {mine && <small className="gt-mine">נבחר</small>}
             {t.kind && <small>{t.kind}</small>}
           </button>
         );

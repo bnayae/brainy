@@ -101,6 +101,32 @@ test.describe("in the street", () => {
         // No number lies under the stick or the buttons, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
         await thumb(page);
+        // Passing behind a number, the explorer is seen through it. Upright they stand above it.
+        if (i === 1 && test.info().project.name !== "galaxy-a16") {
+          await page
+            .locator(".gt-label")
+            .nth(1)
+            .evaluate((e) => {
+              new MutationObserver(() => {
+                if (!e.hasAttribute("data-glass")) return;
+                document.body.dataset.passed = getComputedStyle(e).backgroundColor;
+              }).observe(e, { attributeFilter: ["data-glass"] });
+            });
+          await thing(page, 0).click();
+          await page.waitForTimeout(2500);
+          await thing(page, 2).click();
+          // The chosen number doesn't reach under the big buttons.
+          await expect(thing(page, 2)).toHaveAttribute("aria-pressed", "true", slow);
+          const [number, button] = await Promise.all([
+            thing(page, 2).boundingBox(),
+            page.getByRole("button", { name: "לזרוק אנרגיה" }).boundingBox(),
+          ]);
+          if (!number || !button) throw new Error("the number or the button isn't there");
+          const beside = number.x + number.width <= button.x;
+          expect(beside || number.y + number.height <= button.y).toBe(true);
+          await expect(page.locator("body")).toHaveAttribute("data-passed", /./, slow);
+          await expect(page.locator(".gt-label[data-glass]")).toHaveCount(0, slow);
+        }
         await thing(page, answerOf(t)).click();
         await page.getByRole("button", { name: i % 2 ? "לרוץ ולגעת" : "לזרוק אנרגיה" }).click();
         await expect(page.getByText(/^נכון!/)).toBeVisible(slow);
