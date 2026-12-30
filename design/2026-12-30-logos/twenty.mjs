@@ -36,9 +36,9 @@ const bounds = (parts) =>
       Math.max(a[2], b[2]),
       Math.max(a[3], b[3]),
     ]);
-const move = (parts, dx, dy = 0, k = 1) => parts.map(([p, c]) => [T(p, dx, dy, k), c]);
+export const move = (parts, dx, dy = 0, k = 1) => parts.map(([p, c]) => [T(p, dx, dy, k), c]);
 // the word: every letter is the plain one unless the idea replaces it. A letter is [parts, width, gap after it].
-function word(own = {}, w = 118) {
+export function word(own = {}, w = 118) {
   let x = 0;
   const out = [];
   let tail = 0;
@@ -53,7 +53,7 @@ function word(own = {}, w = 118) {
 }
 const roundB = "M52 -180 V250 A208 208 0 1 0 207 49",
   W1 = 104;
-const spin = (p, W) => T(p, 0, 0, 1, 180, W / 2, X / 2);
+export const spin = (p, W) => T(p, 0, 0, 1, 180, W / 2, X / 2);
 const nail = (x1, y1, x2, y2, k = 1) => {
   const L = Math.hypot(x2 - x1, y2 - y1),
     h = 150 * k,
@@ -83,7 +83,7 @@ const ringB = G.b(),
   piece = T(And(ringB, q4), 40, 40),
   rest = D(ringB, rect(244, 234, 600, 600));
 const tilt = (w = 118, s = 210) => P(`M0 ${X} L${s} 0 H${s + w * 1.08} L${w * 1.08} ${X} Z`);
-const div = (x, y, k) => [
+export const div = (x, y, k) => [
   box(x - 125 * k, y - 46 * k, 250 * k, 92 * k, 0),
   disc(x, y - 148 * k, 60 * k),
   disc(x, y + 148 * k, 60 * k),
@@ -107,7 +107,7 @@ const tiles = [
   box(271, -14, 243, 243, [0, 243, 0, 0]),
   box(271, 257, 243, 243, [0, 0, 243, 0]),
 ];
-const spiral = line(
+export const spiral = line(
   "M34 -198 V250 A226 224 0 0 0 486 250 A170 224 0 0 0 146 250 A113 116 0 0 0 372 250 A56 76 0 0 0 260 250",
   68,
 );
@@ -115,7 +115,7 @@ const B2 = (cut) => [
   [D(rect(0, ASC, 118, X - ASC), new Path2D())],
   [And(D(ell(260, 250, 260, 258), G.hole()), right(cut))],
 ];
-const glyph = {
+export const glyph = {
   B: ["M42 900 V-400", "M-46 -253 L330 -57 L-46 155", "M-46 91 L352 313 L-46 521"],
   R: ["M42 900 V-400", "M-46 -253 L330 -57 L-46 155", "M96 62 L390 760"],
   A: ["M-68 830 L224 -330 L516 830", "M-26 327 L470 206"],
@@ -124,7 +124,7 @@ const glyph = {
   Y: ["M-60 -400 L224 176 L508 -400", "M224 150 V900"],
 };
 const span = { B: 700, R: 700, N: 414 };
-const cut = (l) =>
+export const cut = (l) =>
   And(U(...glyph[l].map((d) => line(d, 84, false))), rect(span[l] ? 0 : -80, ASC, span[l] ?? 760, X - ASC));
 const nails = {
   B: [
@@ -450,9 +450,8 @@ const place = (g, b, x, y, w, h) => {
   g.scale(k, k);
   g.translate(-b[0], -b[1]);
 };
-if (process.argv[1].endsWith("twenty.mjs")) {
-  fs.mkdirSync("tw", { recursive: true });
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(LOGOS);
+export function draw(LOGOS, dir, names = Object.keys(LOGOS)) {
+  fs.mkdirSync(dir, { recursive: true });
   const info = {};
   for (const n of names) {
     const v = LOGOS[n],
@@ -467,27 +466,28 @@ if (process.argv[1].endsWith("twenty.mjs")) {
       side = S / kk,
       vb = [(ib[0] + ib[2] - side) / 2, (ib[1] + ib[3] - side) / 2, side, side];
     const k = 1500 / (b[2] - b[0]);
-    out(`tw/${n}-word.png`, 1500, Math.ceil(k * (b[3] - b[1])) + 2, (g) => {
+    out(`${dir}/${n}-word.png`, 1500, Math.ceil(k * (b[3] - b[1])) + 2, (g) => {
       place(g, b, 0, 0, 1500, 1 + k * (b[3] - b[1]));
       paint(g, L, INK, v.acc ?? INK);
     });
-    out(`tw/${n}-icon.png`, S, S, (g) => {
+    out(`${dir}/${n}-icon.png`, S, S, (g) => {
       g.fillStyle = v.bg;
       g.fillRect(0, 0, S, S);
       g.scale(kk, kk);
       g.translate(-vb[0], -vb[1]);
       paint(g, I, on, hi);
     });
-    out(`tw/${n}-mono.png`, S, S, (g) => {
+    out(`${dir}/${n}-mono.png`, S, S, (g) => {
       g.fillStyle = "#fff";
       g.fillRect(0, 0, S, S);
       g.scale(kk, kk);
       g.translate(-vb[0], -vb[1]);
       paint(g, I, "#000", "#000");
     });
-    fs.writeFileSync(`tw/${n}.svg`, svg(L, [b[0], b[1], b[2] - b[0], b[3] - b[1]], INK, v.acc ?? INK));
-    fs.writeFileSync(`tw/${n}-icon.svg`, svg(I, vb, on, hi, v.bg));
+    fs.writeFileSync(`${dir}/${n}.svg`, svg(L, [b[0], b[1], b[2] - b[0], b[3] - b[1]], INK, v.acc ?? INK));
+    fs.writeFileSync(`${dir}/${n}-icon.svg`, svg(I, vb, on, hi, v.bg));
     info[n] = { t: v.t, g: v.g };
   }
-  fs.writeFileSync("tw/info.json", JSON.stringify(info));
+  fs.writeFileSync(`${dir}/info.json`, JSON.stringify(info));
 }
+if (process.argv[1].endsWith("twenty.mjs")) draw(LOGOS, "tw");
