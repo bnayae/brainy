@@ -31,6 +31,7 @@ for (const n of names) {
   const r = new T.WebGLRenderer({ canvas, context: gl });
   r.setSize(w * k, h * k, false);
   const world = await start(r, { phone: s.phone });
+  world.world.time.value = +(process.env.AT ?? 0); // how things in the wind stand at another moment
   const info = world.shot(n, w * k, h * k);
   console.log(n, JSON.stringify(info));
   const px = new Uint8Array(w * k * h * k * 4);

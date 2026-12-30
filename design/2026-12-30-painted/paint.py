@@ -109,6 +109,8 @@ def also(part, c, n):
     if part.startswith("mushroom") and abs(n.z) < .8: k = round(math.atan2(n.x, -n.y) / (math.pi / 3)); return [turn(v, -k * math.pi / 3) for v in c], turn(n, -k * math.pi / 3)
     if part in ("dna-tower", "round-cell", "leaf-cell", "microscope", "whale-ribs", "leaf-roof", "life-circle"): return None
     if part == "crane-yellow" and abs(m.x) < 1.2 and m.z < 22.6: k = round(math.atan2(n.x, -n.y) / (math.pi / 2)); return [turn(v, -k * math.pi / 2) for v in c], turn(n, -k * math.pi / 2)
+    if part in ("hand-cart", "crate") and abs(n.x) > .6 and (part == "crate" or m.z > .6):      # a crate is the same from its side
+        x, y = (0, 0) if part == "crate" else (.02, 0) if m.z > 1.36 else (-.44, 0) if m.x < 0 else (.44, .02); return [turn(v, -math.copysign(math.pi / 2, n.x), x, y) for v in c], Vector((-abs(n.x) * n.y, -abs(n.x), n.z))
     if n.y > .3 and part != "half-house":                                     # inside half a house there are rooms, not its front
         mid = None                                                              # the middle of the plate, the glass or the stone that carries a number
         if part.startswith("bridge"): q = 4 if part.endswith("quarters") else 3; X = [max(-4.38, min(4.38, -4.8 + 9.6 * i / q)) for i in range(q + 1)]; x = min(X, key=lambda x: abs(x - m.x)); mid = x if max(abs(v.x - x) for v in c) < .56 and min(v.y for v in c) > -2.2 and any(abs(abs(v.y) - 1.8) < .25 for v in c) else None
@@ -124,18 +126,21 @@ def looked(part, S, at, F):
         for c, _, _ in F: G.append(list(range(len(P_), len(P_) + len(c)))); P_ += [spin(v, q[4]) for v in c]
         T.append(BVHTree.FromPolygons(P_, G))
     least = .5 if part.startswith("bridge") else .02 if part == "fill-tubes" else .12
+    def takes(w, v):
+        """The cloth of a balloon goes from one picture to the next only where one colour ends."""
+        return part != "balloon" or v.z < 6.3 or w == (0 if abs(math.degrees(math.atan2(v.x, -v.y))) < 60 else 1)
     for c, n, m in F:
         if part == "fill-tubes" and abs(n.z) < .5 and abs(n.y) < .24: n = Vector((n.x, -.24 if n.y < .1 else .24, 0))      # a glass is round: its rim still shows in the picture
         best = (0, None); p = mean(c); probe = [p] + [p.lerp(v, .7) for v in c[:4]]
         for w, q in enumerate(at):
             f = spin(n, q[4]).dot(S.d)
-            if f > least and not (part == "warehouse-2" and w and p.z > 10.8): k = f * (4 if isinstance(q[4], tuple) and part.startswith(("mushroom", "leaf-roof")) else 1) * sum(T[w].ray_cast(spin(v, q[4]) + S.d * .03, S.d)[0] is None for v in probe) / len(probe); best = max(best, (k, w), key=lambda b: b[0])
+            if f > least and takes(w, p) and not (part == "warehouse-2" and w and p.z > 10.8): k = f * (4 if isinstance(q[4], tuple) and part.startswith(("mushroom", "leaf-roof")) else 1) * sum(T[w].ray_cast(spin(v, q[4]) + S.d * .03, S.d)[0] is None for v in probe) / len(probe); best = max(best, (k, w), key=lambda b: b[0])
         if best[1] is None and m.startswith(("glass", "clear", "img")):             # a pane has no thickness and may look the other way
             for w, q in enumerate(at):
                 f = -spin(n, q[4]).dot(S.d); f > least and T[w].ray_cast(spin(p, q[4]) + S.d * .03, S.d)[0] is None and f > best[0] and (best := (f, w))
             n = -n if best[1] is not None else n
         o = also(part, c, n) if best[0] < (.24 if part != "fill-tubes" else .01) else None; c2, n2 = (c, n) if not o else o
-        if o: seen_ = lambda w, q: T[w].ray_cast(spin(mean(c2), q[4]) + S.d * .45, S.d)[0] is None; b2 = max([(spin(n2, q[4]).dot(S.d), w) for w, q in enumerate(at) if seen_(w, q)] or [(0, None)], key=lambda b: b[0]); best = b2 if b2[0] > (.24 if part != "fill-tubes" else .05) else (0, None); c2, n2 = (c2, n2) if best[1] is not None else (c, n)
+        if o: seen_ = lambda w, q: T[w].ray_cast(spin(mean(c2), q[4]) + S.d * .45, S.d)[0] is None; b2 = max([(spin(n2, q[4]).dot(S.d), w) for w, q in enumerate(at) if takes(w, mean(c2)) and seen_(w, q)] or [(0, None)], key=lambda b: b[0]); best = b2 if b2[0] > (.24 if part != "fill-tubes" else .05) else (0, None); c2, n2 = (c2, n2) if best[1] is not None else (c, n)
         w = best[1] or 0; a = at[w][4]; L.append([c, n, m, [spin(v, a) for v in c2], spin(n2, a), w, best[1] is not None and best[0] > min(.05, least)])
     good = [q for q in L if q[6]]
     for q in L:

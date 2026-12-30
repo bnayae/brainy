@@ -2,6 +2,7 @@
 // What stands where, and in which mood, comes from area.json. Nothing in this file knows which area it draws.
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
 
 const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
@@ -63,12 +64,17 @@ export function build({ list, bin, tex, phone = false }) {
     sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night ? { LC } : {},
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
   const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
-  const painted = (map, holes) =>
+  // a part that moves, or that is round: see sway.js
+  const MOVING = VERT.replace(
+    "void main(){",
+    `attribute vec4 sway;attribute vec3 skin;varying vec3 vN;uniform float time;${SWAY_GLSL}void main(){vN=skin;`,
+  ).replace("vec4(position,1.)", "vec4(swayed(position,sway,time),1.)");
+  const painted = (map, holes, moves) =>
     new T.ShaderMaterial({
-      uniforms: { L, map: { value: map }, low, ...sky },
-      vertexShader: VERT,
+      uniforms: { L, map: { value: map }, low, time, ...sky },
+      vertexShader: moves ? MOVING : VERT,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
@@ -77,7 +83,7 @@ export function build({ list, bin, tex, phone = false }) {
     const D = { P: Float32Array, U: Float32Array, S: Uint8Array, I: p.wide ? Uint32Array : Uint16Array },
       a = (k) => new D[k](bin, p[k][0], p[k][1]);
     groups[p.sheet] ??= [];
-    groups[p.sheet].push({ P: a("P"), U: a("U"), S: a("S"), I: a("I"), spots: p.spots });
+    groups[p.sheet].push({ name: p.name, P: a("P"), U: a("U"), S: a("S"), I: a("I"), spots: p.spots });
   }
   for (const [sheet, G] of Object.entries(groups)) {
     const n = G.reduce((s, p) => s + p.S.length * p.spots.length, 0),
@@ -85,6 +91,8 @@ export function build({ list, bin, tex, phone = false }) {
       U = new Float32Array(n * 2),
       S = new Uint8Array(n),
       I = new Uint32Array(G.reduce((s, p) => s + p.I.length * p.spots.length, 0));
+    const W = G.some((p) => SWAY[p.name]) ? new Float32Array(n * 4) : null,
+      N = W && new Float32Array(n * 3);
     let v = 0,
       k = 0;
     for (const p of G)
@@ -98,6 +106,14 @@ export function build({ list, bin, tex, phone = false }) {
           P[(v + i) * 3] = x + a * c + b * s;
           P[(v + i) * 3 + 1] = y + p.P[i * 3 + 1];
           P[(v + i) * 3 + 2] = z - a * s + b * c;
+          const o = W && ROUND[p.name]?.(a, p.P[i * 3 + 1], b);
+          if (o) N.set([o[0] * c + o[2] * s, o[1], o[2] * c - o[0] * s], (v + i) * 3);
+          const w = SWAY[p.name]?.(a, p.P[i * 3 + 1], b, [x, y, z]);
+          if (w)
+            W.set(
+              [w[0] * c + w[2] * s, w[1], w[2] * c - w[0] * s, w[4] + (((w[3] % 1) + 1) % 1) * 0.999],
+              (v + i) * 4,
+            );
         }
         U.set(p.U, v * 2);
         S.set(p.S, v);
@@ -109,7 +125,9 @@ export function build({ list, bin, tex, phone = false }) {
     g.setAttribute("uv", new T.BufferAttribute(U, 2));
     g.setAttribute("shade", new T.BufferAttribute(S, 1, true));
     g.setIndex(new T.BufferAttribute(I, 1));
-    mats[sheet] = painted(tex[sheet]);
+    if (W) g.setAttribute("sway", new T.BufferAttribute(W, 4));
+    if (W) g.setAttribute("skin", new T.BufferAttribute(N, 3));
+    mats[sheet] = painted(tex[sheet], false, !!W);
     scene.add(new T.Mesh(g, mats[sheet]));
   }
   // cards: trees and tables, cut out of one painting, always facing the player
@@ -144,7 +162,7 @@ export function build({ list, bin, tex, phone = false }) {
     g.setIndex(idx);
     const m = painted(tex.props, true);
     m.vertexShader =
-      "attribute float shade;attribute vec2 corner;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec2 d=normalize(cameraPosition.xz-position.xz+vec2(1e-4));vP=position+vec3(d.y*corner.x,corner.y,-d.x*corner.x);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}";
+      "attribute float shade;attribute vec2 corner;uniform float time;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec2 d=normalize(cameraPosition.xz-position.xz+vec2(1e-4));float x=corner.x+corner.y*(.011*sin(time*.9+position.x)+.005*sin(time*2.3+position.z));vP=position+vec3(d.y*x,corner.y,-d.x*x);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}";
     const o = new T.Mesh(g, m);
     o.frustumCulled = false;
     scene.add(o);
