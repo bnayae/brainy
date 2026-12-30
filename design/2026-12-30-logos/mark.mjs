@@ -222,7 +222,7 @@ export function hebrew(width) {
     out.push(T(f(), x - W));
     x -= W + after[c] + 34;
   }
-  x += after["ף"] + 34;
+  x += after.ף + 34;
   const z = width / -x;
   return { paths: out.map((p) => T(p, width, 0, z)), h: X * z, k: z };
 }

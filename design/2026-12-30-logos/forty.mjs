@@ -1,8 +1,7 @@
 // Twenty more, numbers 21 to 40, on the directions the owner liked: stone, maze, division, growing, wink.   node forty.mjs
-import { And, ASC, box, D, disc, ell, G, line, O, P, rect, T, U, WB, WID, WN, WY, X } from "./mark.mjs";
-import { cut, draw, glyph, INK, move, spin, spiral, word } from "./twenty.mjs";
-
-const set = (letters, gaps, tail) => {
+import { And, ASC, D, disc, G, line, O, P, rect, T, U, WB, WID, WN, WY, X } from "./mark.mjs";
+import { cut, draw, INK, move, spin, spiral, word } from "./twenty.mjs";
+export const set = (letters, gaps, tail) => {
   let x = 0;
   const out = [];
   let room;
@@ -13,13 +12,13 @@ const set = (letters, gaps, tail) => {
   });
   return { parts: out, room };
 };
-const poly = (...p) => P(`M${p.map((q) => q.join(" ")).join(" L")} Z`);
-const gem = (x, y, r) => poly([x, y - r], [x + r, y], [x, y + r], [x - r, y]);
+export const poly = (...p) => P(`M${p.map((q) => q.join(" ")).join(" L")} Z`);
+export const gem = (x, y, r) => poly([x, y - r], [x + r, y], [x, y + r], [x - r, y]);
 const base = rect(-400, -900, 5000, 900 + X),
   inStone = rect(-400, ASC, 5000, X - ASC);
 
 // 21, 38: small letters cut with straight strokes only
-const S = {
+export const S = {
   bOut: poly([0, ASC], [100, ASC], [100, -10], [470, 245], [100, 500], [0, 500]),
   bIn: poly([100, 106], [301, 245], [100, 384]),
   aOut: poly([470, 0], [470, 500], [370, 500], [0, 245], [356, 0]),
@@ -53,7 +52,7 @@ const S = {
     poly([330, 0], [430, 0], [430, 590], [177, 764], [8, 764], [330, 542]),
   ),
 };
-const stoneWord = (b, dot = [gem(50, -146, 86)], a = [[D(S.aOut, S.aIn)]]) =>
+export const stoneWord = (b, dot = [gem(50, -146, 86)], a = [[D(S.aOut, S.aIn)]]) =>
   set(
     [
       [b, 470],
@@ -130,7 +129,7 @@ const tablets = [..."BRAINY"].map((l, i) => [
 ]);
 
 // 24: a whole stone, and only slits of light
-const M = {
+export const M = {
   B: D(
     poly([0, ASC], [250, ASC], [436, -84], [330, 118], [470, 312], [262, 500], [0, 500]),
     poly([128, -120], [270, -72], [128, -8]),
@@ -181,7 +180,7 @@ const M = {
 };
 
 // 25, 26: a maze of straight walls
-const wall = (d, w) => line(d, w, false);
+export const wall = (d, w) => line(d, w, false);
 const triPath = "V446 L560 232 L166 20 V304 L372 214 L262 156",
   triBox = 590;
 const triMaze = T(And(wall(`M31 -420 ${triPath}`, 58), rect(-60, -330, 800, 830)), 0, 0),
@@ -204,18 +203,18 @@ const [rx] = mid(WB),
   ry = 258 - ch / 2,
   cy = 250;
 const laneB = lane(`M${Q / 2} ${ASC - 60} V250 A${rx} ${ry} 0 1 0 ${WB / 2 - 20} ${cy - ry + 1}`),
-  laneRing = lane(`M${Q / 2} -400 V250`);
+  _laneRing = lane(`M${Q / 2} -400 V250`);
 // 29: rings with gates, and a ball that is almost there
-const ringOf = (r, w) => D(disc(260, 250, r + w / 2), disc(260, 250, r - w / 2));
-const gate = (r, a, w) => T(rect(0, -w / 2, r, w), 260, 250, 1, a);
-const rings = (stemTop) =>
+export const ringOf = (r, w) => D(disc(260, 250, r + w / 2), disc(260, 250, r - w / 2));
+export const gate = (r, a, w) => T(rect(0, -w / 2, r, w), 260, 250, 1, a);
+export const rings = (stemTop) =>
   U(
     D(ringOf(232, 52), gate(400, -52, 78)),
     D(ringOf(132, 48), gate(200, 128, 78)),
     rect(2, stemTop, 52, X - 250 - stemTop + 0),
   );
 // 30, 40: a stroke that grows along its way
-function swell(segs, w0, w1, ease = 1) {
+export function swell(segs, w0, w1, ease = 1) {
   const pts = [];
   for (const s of segs)
     if (s[0] === "L") {
@@ -287,7 +286,7 @@ const divB = [
   [dee(150, 168, 300, 332), "acc"],
 ];
 // the letter is the stone, and the sign is cut out of it
-const stoneB = [
+export const stoneB = [
   [
     D(
       poly([0, ASC], [150, ASC], [470, -66], [330, 104], [500, 306], [150, 500], [0, 500]),

@@ -432,6 +432,7 @@ export function lockup(v) {
   const m = v.make(),
     b = bounds(m.parts),
     W = b[2] - b[0];
+  if (m.heb) return [...m.parts, ...hebrew(m.heb[2]).paths.map((p) => [T(p, m.heb[0], m.heb[1])])];
   const w = m.room ? m.room - b[0] - 74 : m.full ? m.full - b[0] : W * 0.8,
     h = hebrew(w);
   const y = m.room ? DESC - h.h : (m.under ?? X + 150),
