@@ -13,6 +13,10 @@ export function World({
   onEnter,
   onTouch,
   onOff,
+  gate,
+  arrive,
+  onGate,
+  onThrough,
   children,
 }: {
   look: GameProps<never>["look"];
@@ -26,15 +30,21 @@ export function World({
   onTouch(index: number): void;
   /** This device can't show it. */
   onOff(): void;
+  /** There is another place to go to, and one just came from there. Both are asked once. */
+  gate: boolean;
+  arrive: boolean;
+  /** The explorer came to the gate or left it, and walked through it. */
+  onGate(there: boolean): void;
+  onThrough(): void;
   /** Said while it is being built. */
   children?: ReactNode;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [share, setShare] = useState(0);
-  const now = useRef({ onReady, onPick, onEnter, onTouch, onOff });
-  now.current = { onReady, onPick, onEnter, onTouch, onOff };
+  const now = useRef({ onReady, onPick, onEnter, onTouch, onOff, onGate, onThrough });
+  now.current = { onReady, onPick, onEnter, onTouch, onOff, onGate, onThrough };
   // The look and the wish for less motion are fixed: another look is another street.
-  const first = useRef({ look, calm, sound });
+  const first = useRef({ look, calm, sound, gate, arrive });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "gt-canvas";
@@ -57,6 +67,8 @@ export function World({
         onPick: (i) => now.current.onPick(i),
         onEnter: () => now.current.onEnter(),
         onTouch: (i) => now.current.onTouch(i),
+        onGate: (there) => now.current.onGate(there),
+        onThrough: () => now.current.onThrough(),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = street;
@@ -70,6 +82,7 @@ export function World({
       street?.dispose();
       canvas.remove();
       now.current.onReady(null);
+      now.current.onGate(false);
     };
   }, []);
   return (

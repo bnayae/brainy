@@ -120,6 +120,7 @@ There are three weights of the same character, each made from the one before:
 | `work/<id>-light.glb` | `node light.mjs work/<id>.glb work/<id>-light.glb` | Pages where the character is seen up close. About 90,000 triangles with the outline, under 1 MB |
 | `packages/world/assets/characters/<id>.glb` | `packages/world/model/character.mjs` on the light one. How to run it is written at its top | The game. **About 35,000 triangles with the outline, 0.6 MB.** A test stops one that is over 55,000 with its shadow |
 
+- `character.mjs` with `own-lines` leaves out the black copy, and the game draws the line from the part itself. Better for new files: a copy that was thinned by itself cuts into the part and leaves black patches. For example `node character.mjs decoder-light.glb decoder.glb 20000 own-lines 3`: 20,000 triangles, and hands three times finer than the rest.
 - For a page that draws with our own shaders, `node thin.mjs work/<id>/fig.bin out.bin 85000` makes a lighter `fig.bin`. The face and the ink keep all their triangles.
 - The game's limit was measured, not guessed: beside the street, 90,000 triangles took three times as long to draw on the light level, and at the size of the game the eye sees no difference.
 - Look at the finished file in a picture too (`shot.mjs` with `glb=<id>-light.glb`). If the eyes, lashes or lines broke, ask for a larger share of triangles.
@@ -144,6 +145,8 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another.
 - Sparks: few, thin, quick, no two alike, in uneven bunches, thrown off the running point, gone within a third of a second. `tools/characters/view/sparks.js` does it (`emit` off a point, `pull` in to a point). Many equal dashes look clumsy.
 - Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, one line in `powers/index.ts`, and one entry in `powers/actions.tsx`: the drawing for the action button and its name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers. Without the entry the type check fails.
+
+**Playing an instrument, or holding anything:** `packages/world/src/characters/hands.ts` brings a hand to a place with the way of its fingers and its palm (`hold`), closes a finger until its tip lies on a string or a key (`touch`), and lays the thumb (`lay`). The moves in `characters/play/` and the watch in `characters/charge.ts` work for everyone on the shared skeleton. A new player in the band is one entry in `packages/world/src/band/index.ts` and one small file in `assets/band/`.
 
 Nothing else changes. The street and the screen where one chooses read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
 
@@ -182,6 +185,8 @@ Nothing else changes. The street and the screen where one chooses read the list,
 | Streaks at the side of the head, and a seam | The picture was stretched where the drawing sees the hair edge on | Lay locks of the back over that side too |
 | A hole at the toe | The shoe's rings weren't closed | `boot` closes them now. Look from the front, low |
 | The logo of a page is cut at the bottom | An svg `use` without a place, on a drawing that starts above zero | Give `use` the same `x`, `y`, `width` and `height` as the `viewBox` |
+| A hand on an object reads as a lump | It covers the object, or its back is flat to the camera | Let it come from the side, bend each finger differently, show the gap to the thumb, and look at it from 1 metre |
+| A thing on the wrist faces away though the hand is right | The forearm takes only a part of the turn | `share` 1 in `hold` for that arm |
 | Everything looks fine in a test, wrong for the owner | A different page or size was checked | Open the exact thing you send, in both sizes |
 
 ## Leave it better

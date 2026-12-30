@@ -1,4 +1,5 @@
 import {
+  BackSide,
   BufferAttribute,
   type BufferGeometry,
   Color,
@@ -35,7 +36,7 @@ export interface Tones {
 }
 
 /** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
-const LINE = { painted: 0.0045, inked: 0.011 };
+const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025 };
 
 const skinned = /* glsl */ `
 #include <common>
@@ -55,13 +56,16 @@ ${"attribute vec4 paint;"}
 varying vec4 vPaint;
 varying vec2 vMap;
 varying vec3 vNormal, vWorld;
+uniform float behind;
 void main() {
   ${place}
   vPaint = paint;
   vMap = uv;
   vNormal = mat3(modelMatrix) * objectNormal;
   vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vec4 view = viewMatrix * world;
+  view.z -= behind;
+  gl_Position = projectionMatrix * view;
 }`;
 
 const fragment = /* glsl */ `
@@ -98,7 +102,7 @@ void main() {
       float far = dot(to, to);
       c.rgb += (c.rgb + 0.05) * energy * lampPower * (0.35 + 0.65 * max(0.0, dot(n, to * inversesqrt(far)))) / (0.12 + far * 2.0);
       float rim = 1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld)));
-      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb + 0.06);
+      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb * 1.2 + 0.015);
     }
   }
   gl_FragColor = c;
@@ -107,16 +111,19 @@ void main() {
 
 /** The line around the body: the file brings the body once more, a little bigger and inside out. */
 const outline = /* glsl */ `${skinned}
-uniform float wide;
+uniform float wide, out_;
 void main() {
   ${place}
   vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
   vec4 view = viewMatrix * world;
-  // Inside out, so the way out is against the direction that its faces have.
-  view.xy -= n * wide;
+  // A copy that is inside out has its way out against the direction of its faces.
+  view.xy += n * wide * out_;
   view.z -= 0.003;
   gl_Position = projectionMatrix * view;
 }`;
+
+const inkOnly =
+  "uniform vec3 ink;\nvoid main() {\n  gl_FragColor = vec4(ink, 1.0);\n  #include <colorspace_fragment>\n}";
 
 /** The same body laid flat on the ground, away from the sun. The stencil keeps it one even shade. */
 const fallen = /* glsl */ `${skinned}
@@ -150,6 +157,7 @@ export function dress(
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");
+  const names = new Set(found.map((m) => m.name));
   const meshes: SkinnedMesh[] = [];
   for (const m of found) {
     const old = m.material as MeshBasicMaterial;
@@ -160,10 +168,13 @@ export function dress(
     meshes.push(m);
     if (m.name.endsWith("-line")) {
       m.material = new ShaderMaterial({
-        uniforms: { wide: { value: paint.inked ? LINE.inked : LINE.painted }, ink: { value: ink } },
+        uniforms: {
+          wide: { value: paint.inked ? LINE.inked : LINE.painted },
+          out_: { value: -1 },
+          ink: { value: ink },
+        },
         vertexShader: outline,
-        fragmentShader:
-          "uniform vec3 ink;\nvoid main() {\n  gl_FragColor = vec4(ink, 1.0);\n  #include <colorspace_fragment>\n}",
+        fragmentShader: inkOnly,
       });
       continue;
     }
@@ -178,6 +189,8 @@ export function dress(
         map: { value: map },
         useMap: { value: map ? 1 : 0 },
         flat_: { value: flat ? 1 : 0 },
+        // The lining of a jacket lies so close to it that in a light file it could show through.
+        behind: { value: kind === "plain" ? 0.015 : 0 },
         isEye: { value: eye ? 1 : 0 },
         lid: { value: 0 },
         lidColor: { value: new Color("#a06a4e") },
@@ -200,6 +213,29 @@ export function dress(
       };
     }
     m.renderOrder = n;
+    // A file without a black copy of this part: the part itself draws its line, from its own back.
+    if (/^(cloth|toon|skin|metal)$/.test(kind) && !old.transparent && !names.has(`${m.name}-line`)) {
+      const line = new SkinnedMesh(
+        g,
+        new ShaderMaterial({
+          uniforms: {
+            wide: { value: (paint.inked ? LINE.inked : LINE.painted) + LINE.file },
+            out_: { value: 1 },
+            ink: { value: ink },
+          },
+          vertexShader: outline,
+          fragmentShader: inkOnly,
+          side: BackSide,
+        }),
+      );
+      line.name = `${m.name}-line`;
+      line.bind(m.skeleton, m.bindMatrix);
+      line.morphTargetDictionary = m.morphTargetDictionary;
+      line.morphTargetInfluences = m.morphTargetInfluences;
+      line.frustumCulled = false;
+      m.parent?.add(line);
+      meshes.push(line);
+    }
     if (kind === "cloth" || kind === "toon" || kind === "hair" || kind === "skin") {
       const shadow = new SkinnedMesh(
         g,

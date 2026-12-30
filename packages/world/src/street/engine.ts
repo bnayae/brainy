@@ -19,6 +19,8 @@ import {
 } from "three";
 import { characterById, Player, readBody } from "../characters";
 import { Circles, RADIUS } from "./circles";
+import { Court, grain } from "./court";
+import { Gate } from "./gate";
 import { type Blob3D, bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
@@ -73,6 +75,14 @@ export interface StreetOptions {
   onLevel?(level: Level): void;
   /** The phone took the 3D away. */
   onLost?(): void;
+  /** There is somewhere to go from here, so the gate stands in the street. */
+  gate?: boolean;
+  /** One arrives through the gate, and not from the middle of the street. */
+  arrive?: boolean;
+  /** The explorer came to the gate, or went away from it. */
+  onGate?(there: boolean): void;
+  /** The explorer walked through the gate. */
+  onThrough?(): void;
 }
 export type Way = "touch" | "send";
 
@@ -93,6 +103,10 @@ export class Street {
   #who!: Player;
   #sky!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #meshes = {} as Record<MapName, Mesh<BufferGeometry, MeshBasicMaterial>>;
+  #court?: Court;
+  #gate?: Gate;
+  /** Going through the gate, and coming out of it. */
+  #through = false;
   #bark!: Mesh<BufferGeometry, MeshBasicMaterial>;
   #leaves: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   /** In a drawing, black copies a little behind the trees: only their edge is seen, like a line around them. */
@@ -117,6 +131,8 @@ export class Street {
   #signs = new Map<number, Sign>();
   /** The part of the street that is looked at, or "free". */
   #spot: string;
+  /** The part where the question stands. The gate is looked at only while the explorer is there. */
+  #home: string;
   #where: Vector3;
   #facing = Math.PI;
   #speed = new Vector2();
@@ -144,6 +160,7 @@ export class Street {
     const { parts, first } = options.scenery;
     this.#parts = parts;
     this.#spot = first;
+    this.#home = first;
     const { x, z } = (parts[first] as Part).start;
     this.#where = new Vector3(x, 0, z);
     for (const [stand, part] of Object.entries(parts)) this.#all[stand] = part.resting;
@@ -180,7 +197,7 @@ export class Street {
   }
 
   async load() {
-    const all = 8_600_000;
+    const all = 8_600_000 + (this.#o.gate ? 700_000 : 0);
     let have = 0;
     const count = (n: number) => {
       have += n;
@@ -188,9 +205,12 @@ export class Street {
     };
     const { signal } = this.#bin;
     const who = characterById(this.#o.character);
-    const [street, person] = await Promise.all([
+    const [street, person, gate, gateMap, gateShadow] = await Promise.all([
       bytes(this.#look.street, count, signal),
       bytes(who.file, count, signal),
+      this.#o.gate ? bytes(gateFiles.model, count, signal) : null,
+      this.#o.gate ? this.#texture(this.#look.maps.gate, 2048, count) : null,
+      this.#o.gate ? this.#texture(gateFiles.shadow, 512, count) : null,
       this.#paint(count),
     ]);
     if (this.#dead) return;
@@ -212,6 +232,12 @@ export class Street {
       this.#scene.add(m);
       this.#place(m, name);
     }
+    if (!this.#look.court.inked) rough(this.#meshes.ground.material);
+    const { ground } = this.#o.scenery;
+    if (ground) {
+      this.#court = new Court(ground.court, ground.map, this.#look.court);
+      this.#scene.add(...this.#court.meshes);
+    }
     const bark = this.#geometry("bark");
     bark.setAttribute("color", new BufferAttribute(this.#blob.barkC as Uint8Array, 4, true));
     bark.setIndex(new BufferAttribute(this.#blob.barkI as Uint32Array, 1));
@@ -222,10 +248,21 @@ export class Street {
     this.#sky.renderOrder = -1;
     this.#scene.add(this.#sky);
 
+    const door = this.#gatePart;
+    if (gate && gateMap && gateShadow && door) {
+      this.#gate = new Gate(unpack(gate), this.#look.gate);
+      this.#gate.dress(gateMap, gateShadow);
+      const { x, y, z } = door.places[0] as Part["places"][number];
+      this.#gate.group.position.set(x, y, z);
+      this.#scene.add(this.#gate.group);
+      if (this.#o.arrive) this.#arrive();
+    }
+
     this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
     this.#who.onSound = (name) => this.#o.sound.play(name);
     this.#scene.add(this.#who.group);
     for (const [stand, part] of Object.entries(this.#parts)) {
+      if (part === this.#gatePart && !this.#gate) continue;
       const circles = new Circles(this.#look.circles, who.power.color, part.places.length);
       this.#circles[stand] = circles;
       this.#scene.add(circles.group);
@@ -331,6 +368,7 @@ export class Street {
     const things = this.#all[stand] ?? [];
     const now = things === this.#things;
     const build = this.#look.models[stand];
+    if (!things.length) return;
     if (!build) throw new Error(`This look has no model for "${stand}"`);
     const built = things.map((t, i) => {
       const g = build(t.points, i, now ? (this.#marks[i] ?? null) : null);
@@ -365,9 +403,83 @@ export class Street {
   get spot() {
     return this.#spot;
   }
+  // ---- The gate to another place
+
+  get #gatePart(): Part | undefined {
+    const { gate } = this.#o.scenery;
+    return gate && this.#parts[gate.part];
+  }
+  /** Whether the explorer is at the gate, and not where the question stands. */
+  get away(): boolean {
+    return !!this.#gate && this.#spot === this.#o.scenery.gate?.part;
+  }
+  /** Whether the explorer stands in front of the gate, where the action goes in. */
+  get atGate(): boolean {
+    return this.away && !this.#through && this.#inside(this.#spot) === 0;
+  }
+  /** On which side of the screen the gate is, when one can't see it from here. */
+  get gateSide(): "left" | "right" | null {
+    const p = this.#gatePart?.places[0];
+    if (!this.#gate || !p || this.away) return null;
+    const [x] = this.#project(p.x, 2, p.z);
+    const seen = this.#zoom * 1.1;
+    return x < seen ? "left" : x > this.#size.w - seen ? "right" : null;
+  }
+  /** Runs to stand in front of the gate. */
+  async toGate(): Promise<void> {
+    const door = this.#o.scenery.gate;
+    if (!this.#gate || !door) return;
+    const { x, z } = this.#circle(door.part, 0);
+    await this.#run(x, z);
+  }
+  /** Runs back to where the question stands. */
+  toQuestion(): Promise<void> {
+    return this.goToSpot(this.#home);
+  }
+  /** Runs through the gate. Ends when the explorer can't be seen any more. */
+  async goThrough(): Promise<void> {
+    const p = this.#gatePart?.places[0];
+    if (!this.#gate || !p || this.#through) return;
+    this.#o.sound.quiet(false);
+    if (!this.atGate) await this.toGate();
+    // Who took the stick on the way there went somewhere else.
+    if (this.#dead || !this.atGate) return;
+    this.#through = true;
+    this.#stick.set(0, 0);
+    this.#o.sound.play("throw");
+    await this.#run(p.x, p.z - 0.9);
+    if (!this.#dead) this.#o.onThrough?.();
+  }
+  /** Stands behind the opening, and comes out of it. */
+  #arrive() {
+    const door = this.#o.scenery.gate;
+    const p = this.#gatePart?.places[0];
+    if (!door || !p) return;
+    this.#spot = door.part;
+    this.#where.set(p.x, 0, p.z - 0.6);
+    this.#facing = 0;
+    this.#through = true;
+    const { x, z } = this.#circle(door.part, 0);
+    void this.#run(x, z).then(() => {
+      this.#through = false;
+    });
+  }
+  /** The camera turns to the gate when the explorer comes to it, and back to the question on the way there. */
+  #roam() {
+    const door = this.#o.scenery.gate;
+    const view = this.#gatePart?.view;
+    if (!this.#gate || !door || !view || this.#spot === "free") return;
+    const { x } = this.#where;
+    const there = this.away ? x < view.x + LEAVE : x < view.x + COME;
+    if (there === this.away) return;
+    this.#spot = there ? door.part : this.#home;
+    this.#o.onGate?.(there);
+  }
   /** Goes to look at another part of the street. The explorer runs there, or is there at once. */
   goToSpot(spot: string, now = false): Promise<void> {
-    this.#spot = spot;
+    if (spot !== this.#o.scenery.gate?.part) this.#home = spot;
+    // From the gate the camera comes along once the explorer has left it.
+    if (!this.away || now) this.#spot = spot;
     const s = this.#parts[spot]?.start;
     if (!s) return Promise.resolve();
     const start = this.#upright ? { x: s.x, z: CLOSE } : s;
@@ -393,7 +505,7 @@ export class Street {
   /** Runs to stand in the circle of a thing. This isn't an answer. */
   approach(index: number) {
     if (!this.#things[index]) return;
-    const { x, z } = this.#circle(this.#spot, index);
+    const { x, z } = this.#circle(this.#home, index);
     void this.#run(x, z);
   }
   /**
@@ -408,7 +520,7 @@ export class Street {
   }
   /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.#inside(this.#spot);
+    return this.away ? -1 : this.#inside(this.#spot);
   }
   #inside(spot: string): number {
     const { x, z } = this.#where;
@@ -474,8 +586,8 @@ export class Street {
   }
   /** The circle of a thing, around its middle: x, y, and how wide and high it is seen. */
   circle(index: number): [x: number, y: number, w: number, h: number] | null {
-    if (!this.#things[index] || !this.#parts[this.#spot]) return null;
-    const { x, z } = this.#circle(this.#spot, index);
+    if (!this.#things[index] || !this.#parts[this.#home]) return null;
+    const { x, z } = this.#circle(this.#home, index);
     const [left, right, top, bottom] = [
       this.#project(x - RADIUS, 0, z)[0],
       this.#project(x + RADIUS, 0, z)[0],
@@ -501,7 +613,9 @@ export class Street {
     this.#feel(dt);
     this.#rise(dt);
     this.#proof?.step(dt);
+    this.#roam();
     this.#look_(dt);
+    this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
     for (const [i, s] of this.#signs) this.#hang(i, s);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
@@ -559,10 +673,17 @@ export class Street {
     const { walk } = this.#o.scenery;
     const from = this.#where.clone();
     const x = clamp(from.x + v.x * dt, walk.x0, walk.x1);
-    let z = clamp(from.z + v.y * dt, walk.z0, this.#upright ? CLOSE + 1 : walk.z1);
+    let z = clamp(
+      from.z + v.y * dt,
+      this.#through ? walk.z0 - 2 : walk.z0,
+      this.#upright ? CLOSE + 1 : walk.z1,
+    );
     if (this.#stick.lengthSq() > 0)
-      for (const { places, solid } of Object.values(this.#parts))
+      for (const part of Object.values(this.#parts)) {
+        const { places, solid } = part;
+        if (part === this.#gatePart && !this.#gate) continue;
         if (solid && z < solid.z && places.some((p) => Math.abs(x - p.x) < solid.half)) z = solid.z;
+      }
     this.#where.set(x, 0, z);
     // How fast it really went: a wall in the way stops the legs too.
     const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
@@ -574,8 +695,10 @@ export class Street {
       dt,
       {
         x,
-        // Up on the pavement, one low step.
-        y: clamp((-1.55 - z) / 0.25, 0, 1) * 0.12,
+        // Up on the pavement, one low step, and another one into the gate.
+        y:
+          clamp((-1.55 - z) / 0.25, 0, 1) * 0.12 +
+          (this.#through ? clamp((-4.3 - z) / 0.25, 0, 1) * 0.16 : 0),
         z,
         facing: this.#turned,
         speed,
@@ -592,6 +715,7 @@ export class Street {
     for (const [stand, circles] of Object.entries(this.#circles))
       circles.step(dt, this.#inside(stand), this.#o.calm);
     const inside = this.chosen;
+    if (this.away) this.#push(dt);
     if (inside !== this.#in && inside >= 0 && this.#marks[inside] !== "wrong") {
       this.#o.sound.play("tap");
       this.#o.onEnter?.(inside);
@@ -601,13 +725,30 @@ export class Street {
     const part = this.#parts[this.#spot];
     const { walk } = this.#o.scenery;
     const at =
-      part && this.#stick.y > 0.3 && z < (part.solid?.z ?? walk.z0) + 0.05
+      part && !this.away && this.#stick.y > 0.3 && z < (part.solid?.z ?? walk.z0) + 0.05
         ? part.places.findIndex((p) => Math.abs(x - p.x) < (part.solid?.half ?? p.width / 2) + BESIDE)
         : -1;
     const before = this.#pushed;
     this.#pushed = at < 0 ? 0 : before + dt;
     if (before < PUSHED && this.#pushed >= PUSHED) this.#o.onTouch?.(at);
   }
+
+  /** At the gate one can also simply walk in, without the action. */
+  #push(dt: number) {
+    const door = this.#o.scenery.gate;
+    const part = this.#gatePart;
+    const { x, z } = this.#where;
+    const in_ =
+      !!door &&
+      !!part &&
+      !this.#through &&
+      this.#stick.y > 0.3 &&
+      z < (part.solid?.z ?? 0) + 0.05 &&
+      Math.abs(x - part.view.x) < door.open;
+    this.#entering = in_ ? this.#entering + dt : 0;
+    if (this.#entering > PUSHED) void this.goThrough();
+  }
+  #entering = 0;
 
   /** New triangles come up from their place, and stand still at their true shape after a third of a second. */
   #rise(dt: number) {
@@ -645,9 +786,12 @@ export class Street {
       };
     }
     const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 9;
+    // Whoever walks out of the picture takes it along.
+    const off = this.#where.x - s.x;
+    const out = this.#gate && !far ? Math.sign(off) * Math.max(0, Math.abs(off) - s.half + 0.6) : 0;
     const slide = this.#o.calm || far ? 0 : (this.#where.x - s.x) * (this.#free.sides ? 0.04 : 0.1);
     eye.set(
-      (far ? this.#where.x : s.x) + slide,
+      (far ? this.#where.x : s.x + out) + slide,
       upright ? 4.4 : 3.2,
       upright ? EYE_UP : EYE + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
     );
@@ -748,7 +892,9 @@ export class Street {
       ...(q.far && !f.sky ? [] : ([[q.far ? (f.sky as string) : f.skyFar, 4096]] as [string, number][])),
     ];
     await Promise.all(want.map(([url, max]) => this.#texture(url, max, count)));
-    const keep = new Set(want.map(([url, max]) => `${url} ${max}`));
+    const keep = new Set(
+      [...want, [f.gate, 2048], [gateFiles.shadow, 512]].map(([url, max]) => `${url} ${max}`),
+    );
     for (const [key, t] of this.#textures)
       if (!keep.has(key)) {
         this.#textures.delete(key);
@@ -772,6 +918,7 @@ export class Street {
       if (!!m.material.map !== !!map) m.material.needsUpdate = true;
       m.material.map = map;
     }
+    this.#court?.dress(ground);
     this.#sky.visible = !!sky;
     if (!!this.#sky.material.map !== !!sky) this.#sky.material.needsUpdate = true;
     this.#sky.material.map = sky;
@@ -857,7 +1004,7 @@ export class Street {
     this.#gl.setSize(w, h, false);
     if (!this.#sky) return;
     // The phone was turned: there is another place to stand.
-    if (turned && this.#spot !== "free") void this.goToSpot(this.#spot, true);
+    if (turned && this.#spot !== "free" && !this.away) void this.goToSpot(this.#spot, true);
     this.#snap();
     this.#draw();
   }
@@ -881,7 +1028,7 @@ export class Street {
       return;
     for (let i = 0; i < this.#things.length; i++) {
       const c = this.corners(i);
-      if (!c || !this.#parts[this.#spot]) continue;
+      if (!c || !this.#parts[this.#spot] || this.away) continue;
       const { x } = this.#at(this.#things[i] as Thing, i);
       const [, foot] = this.#project(x, 0, this.#part(this.#things[i] as Thing).foot);
       const xs = c.map((p) => p[0]);
@@ -899,6 +1046,11 @@ export class Street {
       new Vector2((e.offsetX / this.#size.w) * 2 - 1, 1 - (e.offsetY / this.#size.h) * 2),
       this.#camera,
     );
+    // The gate itself: up to it, and from its circle also in.
+    if (this.#gate && ray.intersectObject(this.#gate.group).some((h) => h.point.y > 0.4)) {
+      void (this.atGate ? this.goThrough() : this.toGate());
+      return;
+    }
     const at = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
     const { walk } = this.#o.scenery;
     if (at) void this.#run(clamp(at.x, walk.x0, walk.x1), clamp(at.z, walk.z0, walk.z1));
@@ -930,6 +1082,7 @@ export class Street {
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
+    this.#court?.dispose();
     this.prove(null);
     for (const s of this.#signs.values()) s.dispose();
     this.#scene.traverse((o) => {
@@ -937,6 +1090,32 @@ export class Street {
     });
     this.#gl.dispose();
   }
+}
+
+const gateFiles = {
+  model: new URL("../../assets/gate.bin", import.meta.url).href,
+  shadow: new URL("../../assets/gate-shadow.webp", import.meta.url).href,
+};
+/** How near to the gate the camera turns to it, and how far away it turns back. */
+const COME = 2.6;
+const LEAVE = 4.2;
+
+/** Gives the ground the small stones that its map is too coarse for. */
+function rough(material: MeshBasicMaterial) {
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vStone;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvStone = (modelMatrix * vec4(position, 1.0)).xz;",
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vStone;\n${grain}`)
+      .replace(
+        "#include <map_fragment>",
+        "#include <map_fragment>\ndiffuseColor.rgb *= grain(vec2(vStone.x, -vStone.y));",
+      );
+  };
 }
 
 function disposeGroup(g: Group) {

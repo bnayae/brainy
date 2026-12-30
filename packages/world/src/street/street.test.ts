@@ -3,6 +3,7 @@ import type { Mesh } from "three";
 import { expect, test } from "vitest";
 import { actionOf, characters } from "../characters";
 import { skins } from "../index";
+import { painted } from "./court";
 import { unpack } from "./load";
 import { looks } from "./looks";
 import type { StreetLook } from "./looks/look";
@@ -11,6 +12,7 @@ import { cornerMark } from "./marks";
 import { Meter, read, struggles } from "./meter";
 import { rooftops } from "./rooftops";
 import { places } from "./rooftops/places";
+import type { Point } from "./scenery";
 
 test("the meter counts smooth and slow frames, and a pause isn't a slow frame", () => {
   const m = new Meter();
@@ -55,7 +57,9 @@ test("a frame around a triangle keeps its shape", () => {
 
 test("there is a place for every triangle that stands in the street", () => {
   for (const [stand, part] of Object.entries(rooftops.parts)) {
-    expect(part.places).toHaveLength(part.resting.length);
+    // The gate has its place, and nothing is asked there.
+    if (stand === rooftops.gate?.part) expect(part.resting).toEqual([]);
+    else expect(part.places).toHaveLength(part.resting.length);
     for (const t of part.resting) expect(t.stand).toBe(stand);
   }
 });
@@ -111,4 +115,20 @@ test("every power has its own drawing and a name for the action button", () => {
     const { name, drawing } = actionOf(id);
     expect(name.he && name.en && drawing).toBeTruthy();
   }
+});
+
+test("the paint on the ground: every shape is turned over towards us, and two halves become one", () => {
+  const { shapes } = rooftops.ground?.court ?? { shapes: [] };
+  const all = painted({ shapes });
+  const area = (p: Point[]) =>
+    Math.abs(
+      p.reduce((sum, [x, y], i) => {
+        const [u, v] = p[(i + 1) % p.length] as Point;
+        return sum + x * v - u * y;
+      }, 0),
+    ) / 2;
+  const once = shapes.reduce((sum, s) => sum + area(s.points.map(([x, y]) => [x, y] as Point)), 0);
+  expect(all.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(once * 2, 5);
+  expect(all.length).toBeLessThan(shapes.length * 2);
+  for (const p of all) expect(p.length).toBeLessThanOrEqual(5);
 });

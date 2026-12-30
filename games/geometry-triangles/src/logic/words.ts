@@ -22,21 +22,21 @@ export const thingName = { roof: "גג", statue: "פסל" } as const;
 export const side = ["השמאלי", "האמצעי", "הימני"] as const;
 /** The mark is the same on all three, so it says where to look and not which one it is. */
 export const marked = (stand: Item["stand"]) => `על כל ${thingName[stand]} מסומנת הזווית הגדולה שלו.`;
-/** For the first task ever. It always stands on a roof. */
-export const first = {
+/** For whoever wants it on the screen. On a phone it stands between the two thumbs, so it is only a few words. */
+export const howTo = {
   do: {
     go: {
-      touch: "הג'ויסטיק מזיז את הדמות. רצים לעיגול מול הגג שמתאים.",
-      keys: "החצים מזיזים את הדמות. רצים לעיגול מול הגג שמתאים.",
+      touch: "רצים לעיגול המתאים",
+      keys: "עם החצים רצים לעיגול המתאים",
     },
     act: {
-      touch: "העיגול נדלק! עכשיו לוחצים על הלחצן מימין.",
-      keys: "העיגול נדלק! עכשיו לוחצים על מקש הרווח.",
+      touch: "נדלק! לוחצים מימין",
+      keys: "העיגול נדלק! לוחצים על מקש הרווח",
     },
   },
   watch: {
-    go: { touch: "לוחצים על העיגול מול הגג שמתאים.", keys: "לוחצים על העיגול מול הגג שמתאים." },
-    act: { touch: "לוחצים על העיגול מול הגג שמתאים.", keys: "לוחצים על העיגול מול הגג שמתאים." },
+    go: { touch: "לוחצים על העיגול המתאים", keys: "לוחצים על העיגול המתאים" },
+    act: { touch: "לוחצים על העיגול המתאים", keys: "לוחצים על העיגול המתאים" },
   },
 };
 /** The action was tried from a place where it can't be done. */

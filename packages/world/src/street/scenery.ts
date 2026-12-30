@@ -1,4 +1,9 @@
+import type { CourtShapes, GroundMap } from "./court";
+
 export type Point = [x: number, y: number];
+
+/** How far the mark of a corner reaches, in metres. The same for every thing, so it never tells which one is right. */
+export const ARC = 0.86;
 
 /** A shape that stands in the street, in metres around the middle of its base. y goes up. */
 export interface Thing {
@@ -39,8 +44,12 @@ export interface Part {
 
 /** What stands where in a street, and how far one can walk. How it is painted is up to a look. */
 export interface Scenery {
+  /** What is painted on the ground, and which part of the street the map of the ground covers. */
+  ground?: { court: CourtShapes; map: GroundMap };
   parts: Record<string, Part>;
   /** The part that is shown first. */
   first: string;
+  /** The part where the gate to another place stands, and how much of its width is open. */
+  gate?: { part: string; open: number };
   walk: { x0: number; x1: number; z0: number; z1: number };
 }

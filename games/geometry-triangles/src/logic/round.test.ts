@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import triangles from "../packs/triangles.json";
-import { answerOf, type Item, nameOf } from "./item";
+import { answerOf, type Item, item, nameOf } from "./item";
+import { lesson } from "./lesson";
 import { choose, correct, goOn, mixedUp, newRound, PER_ROUND, type Round, taskOf } from "./round";
-import { kindOf } from "./triangle";
+import { summaryOf } from "./summary";
+import { ACUTE_TO, kindOf, measure, OBTUSE_FROM, onBase, turned } from "./triangle";
 
 const pool = triangles.items as Item[];
 const wrong = (r: Round) =>
@@ -14,6 +16,38 @@ test("no triangle of the test appears in the practice", () => {
     new Set(pool.filter((t) => t.stage === stage).flatMap((t) => t.things.map((x) => nameOf(x.angles))));
   const test = names("test");
   expect([...names("practice")].filter((n) => test.has(n))).toEqual([]);
+});
+
+test("one look tells the kind: no angle that is asked about is nearly 90, wherever a triangle is shown", () => {
+  const look = (angles: Item["things"][0]["angles"], turn: number | undefined, where: string) => {
+    // As it is drawn, and not only as it is written.
+    const big = Math.max(...measure(turn === undefined ? onBase(angles, 4) : turned(angles, turn, 3)));
+    const kind = kindOf(angles);
+    if (kind === "right") expect(big, where).toBeCloseTo(90, 6);
+    if (kind === "obtuse") expect(big, where).toBeGreaterThanOrEqual(OBTUSE_FROM - 1e-6);
+    if (kind === "acute") expect(big, where).toBeLessThanOrEqual(ACUTE_TO + 1e-6);
+  };
+  expect([OBTUSE_FROM, ACUTE_TO]).toEqual([120, 70]);
+  for (const t of pool) for (const x of t.things) look(x.angles, x.turn, `${t.stage} ${nameOf(x.angles)}`);
+  for (const s of lesson) if (s.angles) look(s.angles, undefined, `lesson ${s.id}`);
+  let r = start("test");
+  while (r.phase !== "over") r = choose(r, wrong(r));
+  for (const m of summaryOf(r).mixed) look(m.shape.angles, m.shape.turn, `summary ${m.title}`);
+  // A new task that breaks the rule is turned away.
+  const [t] = pool as [Item];
+  const near = (angles: number[]) =>
+    item.safeParse({ ...t, things: [{ angles: [90, 31, 59] }, { angles: [20, 40, 120] }, { angles }] })
+      .success;
+  expect([near([55, 55, 70]), near([55, 54, 71])]).toEqual([true, false]);
+});
+
+test("the acute triangles aren't all alike", () => {
+  const acute = pool.flatMap((t) => t.things).filter((x) => kindOf(x.angles) === "acute");
+  expect(new Set(acute.map((x) => nameOf(x.angles))).size).toBe(acute.length);
+  // From one that is narrow to one with three equal sides.
+  const small = acute.map((x) => Math.min(...x.angles));
+  expect(Math.min(...small)).toBeLessThanOrEqual(42);
+  expect(Math.max(...small)).toBe(60);
 });
 
 test("a round goes from roofs to statues, asks for every kind, and doesn't repeat what was played", () => {

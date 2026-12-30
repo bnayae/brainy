@@ -1,6 +1,8 @@
 import type { Group } from "three";
 import type { Paint } from "../../characters/paint";
 import type { CirclePaint } from "../circles";
+import type { CourtPaint } from "../court";
+import type { GatePaint } from "../gate";
 import type { MarkPaint } from "../marks";
 import type { Point } from "../scenery";
 
@@ -20,6 +22,8 @@ export interface StreetLook {
     ground: string;
     far: string;
     decal: string;
+    /** The gate to another place: made by packages/world/model/gate.py. */
+    gate: string;
     /** The sky alone, or null when there is only paper. */
     sky: string | null;
     /** The sky with the far neighbourhood in it, for the light level. */
@@ -32,6 +36,10 @@ export interface StreetLook {
   trees: "painted" | "inked";
   /** The light on whoever runs here. */
   people: Paint;
+  /** The paint on the ground. */
+  court: CourtPaint;
+  /** The gate to another place. */
+  gate: GatePaint;
   /** The circles on the ground, where one stands to answer. */
   circles: CirclePaint;
   /** The marked corner of a thing, and what is laid on it. */

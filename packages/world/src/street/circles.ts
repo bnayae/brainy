@@ -27,7 +27,7 @@ const PLATE = 1.6;
 const fragment = /* glsl */ `
 #include <common>
 uniform vec3 line, fill, light;
-uniform float lit, off, call, time, inked, still;
+uniform float lit, off, call, time, inked, still, pointer;
 varying vec2 vAt;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 float noise(vec2 p) {
@@ -51,8 +51,8 @@ void main() {
   float outer = BAND(0.94, 0.06);
   float inner = BAND(0.78, 0.02);
   float disc = smoothstep(0.95 + px, 0.95 - px, r);
-  float solid = smoothstep(pt, -pt, t);
-  float edge = smoothstep(0.035 + pt, 0.035 - pt, abs(t));
+  float solid = smoothstep(pt, -pt, t) * pointer;
+  float edge = smoothstep(0.035 + pt, 0.035 - pt, abs(t)) * pointer;
   float dashes = step(0.45, fract(around * 18.0));
   if (inked > 0.5) {
     // The rays around it say that it is on, without any colour.
@@ -96,7 +96,8 @@ export class Circles {
   #call = 0;
   #time = 0;
 
-  constructor(paint: CirclePaint, light: string, count: number) {
+  /** `pointer`: the triangle in the middle, that points at what stands behind the circle. */
+  constructor(paint: CirclePaint, light: string, count: number, pointer = true) {
     this.#lit = Array(count).fill(0);
     this.#off = Array(count).fill(false);
     const color = new Color(light);
@@ -120,6 +121,7 @@ export class Circles {
             time: { value: 0 },
             inked: { value: paint.inked ? 1 : 0 },
             still: { value: 0 },
+            pointer: { value: pointer ? 1 : 0 },
           },
           vertexShader: /* glsl */ `
 varying vec2 vAt;

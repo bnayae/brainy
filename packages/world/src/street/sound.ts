@@ -22,6 +22,12 @@ export class Sound {
     this.#out?.gain.setTargetAtTime(on ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
   }
 
+  /** Where another part of the world can play music of its own, or null while there is no sound. */
+  get mixer(): { context: AudioContext; out: AudioNode } | null {
+    const c = this.#ctx;
+    return c && this.#out && this.#on && c.state === "running" ? { context: c, out: this.#out } : null;
+  }
+
   /** Browsers let sound start only after a touch, so this is called from one. */
   wake() {
     if (this.#ctx) {
