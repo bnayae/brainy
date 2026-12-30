@@ -83,7 +83,7 @@ void main() {
 /** The burst at both ends: rays, a ring and a hot middle. It turns to us. */
 const flash = /* glsl */ `
 uniform vec3 at;
-uniform float size;
+uniform float size, near;
 varying vec2 vAt;
 void main() {
   vAt = position.xy;
@@ -91,6 +91,9 @@ void main() {
   v.xy += position.xy * size;
   v.z += size * 0.25;
   gl_Position = projectionMatrix * v;
+  // Where it lands, the floor or the wall doesn't cut it in half: only its depth comes closer, not its size.
+  vec4 closer = projectionMatrix * vec4(v.xy, min(v.z + near, -0.1), 1.0);
+  gl_Position.z = closer.z / closer.w * gl_Position.w;
 }`;
 const flashing = /* glsl */ `
 #include <common>
@@ -178,12 +181,18 @@ export class Ray {
     );
     square.setIndex([0, 1, 2, 0, 2, 3]);
     this.#flashes = [0.2, 0.42].map(
-      (size) =>
+      (size, i) =>
         new Mesh(
           square,
           new ShaderMaterial({
             ...over,
-            uniforms: { ...shared, at: { value: new Vector3() }, size: { value: size }, much: { value: 0 } },
+            uniforms: {
+              ...shared,
+              at: { value: new Vector3() },
+              size: { value: size },
+              near: { value: i * size * 2 },
+              much: { value: 0 },
+            },
             vertexShader: flash,
             fragmentShader: flashing,
           }),
