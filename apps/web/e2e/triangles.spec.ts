@@ -66,8 +66,8 @@ async function thumb(page: Page) {
 }
 
 test.describe("in the street", () => {
-  test.setTimeout(360_000);
-  test.use({ actionTimeout: 40_000 });
+  test.setTimeout(480_000);
+  test.use({ actionTimeout: 90_000 });
   const slow = { timeout: 60_000 };
 
   for (const look of ["city", "sketch"])

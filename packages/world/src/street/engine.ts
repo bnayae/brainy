@@ -520,8 +520,9 @@ export class Street {
 
   /** The camera is always turned straight at the wall when there is a question, and only slides with the explorer. */
   #look_(dt: number) {
-    const k = 1 - Math.exp(-dt * 3.2);
     const to = this.#aim();
+    // The last centimetre at once: the numbers over the street come to rest, and don't creep.
+    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * 3.2);
     this.#eye.lerp(to.eye, k);
     this.#yaw += (to.yaw - this.#yaw) * k * 0.6;
     this.#zoom += (to.zoom - this.#zoom) * k;
