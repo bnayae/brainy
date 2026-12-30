@@ -19,13 +19,20 @@ while (todo.length) {
   seen.add(k);
   todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
 }
+// a large area is looked at in as many places as a small one, further apart
+const some = (n) => {
+  const step = Math.max(n, Math.floor(seen.size / 1500));
+  return [...seen].filter((_, i) => i % step === 0);
+};
 test("every door can be reached", () => {
   assert.ok(doors.length > 0);
   for (const [x, z, t] of doors) {
-    const near = [...seen].some((k) => {
-      const [i, j] = k.split(",").map(Number);
-      return Math.hypot(i * G - x - Math.sin(t) * BODY, j * G - z - Math.cos(t) * BODY) < 0.45;
-    });
+    let near = false;
+    for (let i = Math.floor((x - 1) / G); i * G < x + 1; i++)
+      for (let j = Math.floor((z - 1) / G); j * G < z + 1; j++)
+        near ||=
+          seen.has(`${i},${j}`) &&
+          Math.hypot(i * G - x - Math.sin(t) * BODY, j * G - z - Math.cos(t) * BODY) < 0.45;
     assert.ok(near, `the door at ${x}, ${z} can't be reached`);
   }
 });
@@ -41,10 +48,14 @@ test("nobody ends up inside anything", () => {
   for (const [x, z] of walk.posts) assert.ok(!free(x, z));
 });
 test("steps and bridges can be climbed, and end where they began", () => {
-  for (const [x0, x1, z0, z1, rise] of walk.arches ?? []) {
+  for (const [x0, x1, z0, z1, rise, , count] of walk.arches ?? []) {
     const z = (z0 + z1) / 2;
     assert.ok(height(walk, (x0 + x1) / 2, z) > rise * 0.9);
     assert.ok(height(walk, x0 + 0.05, z) < 0.3 && height(walk, x1 - 0.05, z) < 0.3);
+    // the ground is as flat as each stone step, so her feet are on it and not over it
+    const deep = (x1 - x0) / count;
+    for (let k = 0; k < count; k++)
+      assert.equal(height(walk, x0 + (k + 0.05) * deep, z), height(walk, x0 + (k + 0.95) * deep, z));
     for (let x = x0 + 0.1; x < x1; x += 0.2)
       assert.ok(free(Math.round(x / G) * G, z), `the bridge is closed at ${x}`);
   }
@@ -54,7 +65,7 @@ test("steps and bridges can be climbed, and end where they began", () => {
 test("the camera always finds room to show her", () => {
   let near = 0,
     n = 0;
-  for (const k of [...seen].filter((_, i) => i % 23 === 0)) {
+  for (const k of some(23)) {
     const [x, z] = k.split(",").map((v) => +v * G),
       y = height(walk, x, z);
     for (let a = 0; a < 6.28; a += 0.785) {
@@ -116,7 +127,7 @@ test("the camera stays off her back when she walks into a wall", () => {
     }
 });
 test("the camera never stands in anything, wherever she is and wherever she looks", () => {
-  for (const k of [...seen].filter((_, i) => i % 19 === 0)) {
+  for (const k of some(19)) {
     const [x, z] = k.split(",").map((v) => +v * G),
       y = height(walk, x, z);
     for (let a = 0; a < 6.28; a += 0.52)
@@ -126,5 +137,16 @@ test("the camera never stands in anything, wherever she is and wherever she look
           under = walk.solids.filter((q) => !clear({ ...walk, solids: [q] }, x, y + 1.55, z));
         assert.ok(d < 0.1 || clear(walk, ...e, under), `the camera is in a wall: ${x} ${z} ${a} ${pitch}`);
       }
+  }
+});
+test("she never stands in what stops the camera, unless it is only over her head", () => {
+  for (const k of some(5)) {
+    const [x, z] = k.split(",").map((v) => +v * G),
+      y = height(walk, x, z),
+      low = walk.solids.filter((q) => q[5] < 1);
+    assert.ok(
+      clear({ ...walk, room: [-1e3, 1e3, -1e3, 1e3], solids: low }, x, y + 1.55, z),
+      `inside something at ${x}, ${z}`,
+    );
   }
 });

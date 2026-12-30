@@ -1,6 +1,6 @@
 // Where a player may stand and where the camera may be. Only numbers: no pictures and no three.js, so the looks can change without it.
 // walk = { room: [x0, x1, z0, z1], posts: [[x, z, r]], boxes: [[x, z, turn, half width, half depth]] }, in metres. The room ends at the house fronts.
-// And where the ground is not flat: rounds: [[x, z, [[r, height], ...]]] are round steps, arches: [[x0, x1, z0, z1, rise, step]] are bridges along x.
+// And where the ground is not flat: rounds: [[x, z, [[r, height], ...]]] are round steps, arches: [[x0, x1, z0, z1, rise, base, count]] are bridges along x, with that many steps. raised: [[x0, x1, z0, z1, height]] are pavements.
 // solids: [[x, z, turn, half width, half depth, bottom, top]] are what the camera may not stand in: stalls, canopies, awnings.
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
 export const BODY = 0.34;
@@ -47,9 +47,14 @@ export function height(walk, x, z) {
     for (const [r, y] of steps) if (q < r) h = y;
     if (h) return h;
   }
-  for (const [x0, x1, z0, z1, rise, step] of walk.arches ?? [])
-    if (x > x0 && x < x1 && z > z0 && z < z1)
-      return rise * Math.sin((Math.PI * (x - x0)) / (x1 - x0)) ** 0.8 + step;
+  for (const [x0, x1, z0, z1, rise, base, count] of walk.arches ?? [])
+    if (x > x0 && x < x1 && z > z0 && z < z1) {
+      // the top of the very step she is on, so she stands on the stone and not on the curve over it
+      const k = Math.floor(((x - x0) / (x1 - x0)) * count);
+      const curve = (i) => rise * Math.max(0, Math.sin((Math.PI * i) / count)) ** 0.8;
+      return (curve(k) + curve(k + 1)) / 2 + base;
+    }
+  for (const [x0, x1, z0, z1, h] of walk.raised ?? []) if (x > x0 && x < x1 && z > z0 && z < z1) return h;
   return 0;
 }
 const inside = ([x, z, turn, w, d, y0, y1], px, py, pz, m) => {

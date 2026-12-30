@@ -2,19 +2,19 @@
 import sys, json, os, shutil
 from PIL import Image
 import numpy as np
-from areas import AREAS, DOOR
+from areas import AREAS, DOOR, SHAPES
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); d = json.load(open(src + "/area.json")); A = AREAS[d["area"]]
 for n, (a, b) in A["pictures"].items():
     im = Image.open(f"painted/{A.get('files', {}).get(n, n)}.webp")
     for w, e in ((a, ""), (b, "-s")): i = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w != im.width else im; i.save(f"{out}/{n}{e}.webp", quality=86 if not e else 82, method=6)
 d["pictures"] = list(A["pictures"]); d["boxes"] = dict(tree1=[.0673, .0605, .3114, .7784, .5998], tree2=[.3320, .0605, .6724, .9216, .7026], bush=[.0673, .42, .3114, .7784, 1.21], cafe=[.6952, .0605, .9051, .5987, .6888])
 d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers") if k in A})
-d["lamps"] = [[round(float(v), 3) for v in (x + 1.45 * np.sin(t), 5.45, z + 1.45 * np.cos(t))] for p in d["parts"] if p["name"] == "lamp" for x, y, z, t, *_ in p["spots"]] if "water" in A else [[x, 5.45, z + 1.4] for p in d["parts"] if p["name"] == "lamp" for x, y, z, *_ in p["spots"]]; d["lights"] = A["lights"]
+d["lamps"] = [[round(float(v), 3) for v in (x + 1.45 * np.sin(t), 5.45, z + 1.45 * np.cos(t))] for p in d["parts"] if p["name"] == "lamp" for x, y, z, t, *_ in p["spots"]] if "water" in A else [[x, 5.45, z + 1.4] for p in d["parts"] if p["name"] == "lamp" for x, y, z, *_ in p["spots"]]; d["lights"] = A["lights"]; d["lamps"] = [] if A["mood"].get("day") else d["lamps"]      # by day no lamp is lit
 # where a player may stand: up to the house fronts, and round everything that stands in the area. The rules that use it are in view/walk.js
 raw = open(src + "/area.bin", "rb").read(); R = A["room"]
-d["doors"] = [[round(float(v), 3) for v in (x + DOOR[p["name"]] * np.cos(t), z - DOOR[p["name"]] * np.sin(t), t)] for p in d["parts"] if p["name"] in DOOR for x, y, z, t, *_ in p["spots"]]
+d["doors"] = [[round(float(v), 3) for v in (x + a * np.cos(t) + b * np.sin(t), z - a * np.sin(t) + b * np.cos(t), t)] for p in d["parts"] if p["name"] in DOOR for a, b in [DOOR[p["name"]] if isinstance(DOOR[p["name"]], tuple) else (DOOR[p["name"]], 0)] for x, y, z, t, *_ in p["spots"]]
 if d["area"] == "plaza": d["doors"].append([-.6, -22.3, 0])
-d["doors"] = [q for q in d["doors"] if R[0] - .2 <= q[0] <= R[1] + .2]           # the door of a house that only shows its corner is not in the area
+d["doors"] = [q for q in d["doors"] if R[0] - .2 <= q[0] <= R[1] + .2 and R[2] - .2 <= q[1] <= R[3] + .2]           # the door of a house that only shows its corner is not in the area
 walk = d["walk"] = dict(room=R, posts=A["posts"] + [[x, z, .28 if k.startswith("tree") else .5] for k, x, z, *_ in d["cards"]], boxes=list(A["blocks"]), solids=A.get("solids", []) + [q + [0, 5.4] for q in A["blocks"] if q[3] < 1], **A.get("ways", {}))
 for k, x, z, h, *_ in d["cards"]:
     if k == "cafe": walk["solids"].append([x, z, 0, .4, .4, 0, h])                # behind a sunshade nobody would see her
@@ -23,14 +23,18 @@ def solid(a, spots, y0, y1):                                                 # w
     lo, hi = a.min(0), a.max(0)
     for x, y, z, t, *_ in spots: cx, cz, c, s = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, np.cos(t), np.sin(t); walk["solids"].append([round(float(v), 3) for v in (x + cx * c + cz * s, z - cx * s + cz * c, t, (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2, y + (lo[1] if y0 is None else y0), y + (hi[1] if y1 is None else y1))])
 for p in d["parts"]:
+    for x, y, z, t, *_ in p["spots"]:
+        H, c, s = SHAPES.get(p["name"], {}), np.cos(t), np.sin(t); at = lambda a, b: [round(float(x + a * c + b * s), 3), round(float(z - a * s + b * c), 3)]
+        walk["posts"] += [at(a, b) + [r] for a, b, r in H.get("posts", [])]; walk["boxes"] += [at(a, b) + [t, u, v] for a, b, u, v in H.get("boxes", [])]; walk["solids"] += [at(a, b) + [t, u, v, round(y + e, 3), round(y + g, 3)] for a, b, u, v, e, g in H.get("solids", [])]
     a = np.frombuffer(raw, "f4", p["P"][1], p["P"][0]).reshape(-1, 3)
+    if p["name"] in SHAPES: continue
     if p["name"] in DOOR:                                                       # awnings, from the wall to their edge
         q = a[(a[:, 2] > .55) & (a[:, 1] > 2.3) & (a[:, 1] < 6)]; q = np.concatenate([q, q * [1, 1, 0]]) if len(q) else q; solid(q, p["spots"], None, 3.8)
-    elif p["name"].startswith(("fruit", "sign-times", "tram", "puzzle", "board")): solid(a[a[:, 1] < 1.5] if p["name"].startswith("fruit") else a, p["spots"], None, None); p["name"].startswith("fruit") and solid(a[a[:, 1] > 1.9], p["spots"], None, None)
+    elif p["name"].startswith(("fruit", "sign-times", "tram", "puzzle", "board", "statue", "art-wall", "shape-wall", "kite-stall")): solid(a[a[:, 1] < 1.5] if p["name"].startswith("fruit") else a, p["spots"], None, None); p["name"].startswith("fruit") and solid(a[a[:, 1] > 1.9], p["spots"], None, None)
     elif p["name"] == "fountain-ring": q = a[a[:, 1] > 2.2]; q = q[np.abs(q[:, 0]) < 5]; solid(q, p["spots"], .5, None)                                  # the ring and the falling water
-    elif p["name"] in ("bench", "planter", "bin", "bollard", "bridge-stone"): solid(a if p["name"] != "bridge-stone" else a[:0], p["spots"], None, None)
+    elif p["name"] in ("bench", "ruler-bench", "planter", "bin", "bollard", "bridge-stone"): solid(a if p["name"] != "bridge-stone" else a[:0], p["spots"], None, None)
 for p in d["parts"]:
-    if "house" in p["name"] or p["name"] in DOOR or p["name"].startswith("board-") or p["name"] in ("city-corner", "fountain-ring", "quay", "boat", "boat-blue", "bridge-stone", "signpost", "depth-gauge"): continue
+    if p["name"] in SHAPES or "house" in p["name"] or p["name"] in DOOR or p["name"].startswith("board-") or p["name"] in ("city-corner", "fountain-ring", "quay", "boat", "boat-blue", "bridge-stone", "signpost", "depth-gauge"): continue
     a = np.frombuffer(raw, "f4", p["P"][1], p["P"][0]).reshape(-1, 3); a = a[a[:, 1] < 1.4]; lo, hi = a.min(0), a.max(0)
     for x, y, z, t, *_ in p["spots"]:
         if p["name"] in ("lamp", "bollard", "bin"): walk["posts"].append([x, z, .16 if p["name"] == "lamp" and "water" in A else round(float(hi[0]), 2)])

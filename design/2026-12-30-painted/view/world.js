@@ -8,36 +8,59 @@ const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
 const grade = (m) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
-vec3 lamps(vec3 c,vec3 p,vec3 n){vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=vec3(1.,.58,.24)*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=vec3(1.,.58,.24)*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${
-  m.sun
-    ? `// the last sun comes in over the roofs on one side, and climbs up the walls on the other
+  m.sun?.cast
+    ? day(m.sun, m.cast)
+    : m.sun
+      ? `// the last sun comes in over the roofs on one side, and climbs up the walls on the other
 vec3 sunny(vec3 c,vec3 p,vec3 n){vec3 D=${V(m.sun.dir)};float t=(p.x-(${f(m.sun.wall)}))/${f(-m.sun.dir[0])};if(t<4.)return c;float h=p.y+t*D.y,z=p.z+t*D.z,H=17.;
 ${m.sun.roofs.map(([a, b, h]) => ` if(z>=${f(a)}&&z<${f(b)})H=${f(h)};`).join("\n")}
  float lit=smoothstep(-.05,.12,h-H)*smoothstep(.06,.24,dot(n,normalize(D)));return mix(c,c*${V(m.sun.colour)}+vec3(.05,.015,0.),lit);}`
-    : "vec3 sunny(vec3 c,vec3 p,vec3 n){return c;}"
+      : "vec3 sunny(vec3 c,vec3 p,vec3 n){return c;}"
 }`;
+// daylight: everything in the area throws a real shadow. Nothing in it moves, so the shadows are worked out once, when the area opens
+const day = (s, size) => `
+uniform sampler2D shadeMap;uniform mat4 castM;uniform float asDepth;
+float deep(vec4 v){return dot(v,vec4(1.,1./255.,1./65025.,1./16581375.));}
+vec4 split(float d){vec4 v=fract(d*vec4(1.,255.,65025.,16581375.));return v-v.yzww*vec4(1./255.,1./255.,1./255.,0.);}
+float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,t-i);
+#define AT(a,b) step(z,deep(texture2D(shadeMap,(i+vec2(a,b)+.5)/${f(size)})))
+ return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
+vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:seen(q.xy,q.z-.0007);}
+ return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
+const unit = (a) => {
+  const l = Math.hypot(...a);
+  return a.map((v) => v / l);
+};
 const VERT = `attribute float shade;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export function build({ list, bin, tex, phone = false }) {
   const scene = new T.Scene(),
     LAMPS = list.lamps,
     STALLS = list.lights,
-    M = list.mood,
-    L = { value: [...LAMPS, ...STALLS].map((p) => new T.Vector3(...p)) },
+    M = { ...list.mood, cast: phone ? 2048 : 4096 },
+    L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS]).map((p) => new T.Vector3(...p)) },
     NL = L.value.length,
     still = [];
   const low = { value: -1e3 },
-    time = { value: 0 };
+    time = { value: 0 },
+    // where the sun stands, for the shadows
+    cast = { value: null },
+    castM = { value: new T.Matrix4() },
+    asDepth = { value: 0 },
+    litMap = { value: null },
+    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : {},
+    END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
   const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   const painted = (map, holes) =>
     new T.ShaderMaterial({
-      uniforms: { L, map: { value: map }, low },
+      uniforms: { L, map: { value: map }, low, ...sky },
       vertexShader: VERT,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);}`,
+      fragmentShader: `${HEAD}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
@@ -119,7 +142,7 @@ export function build({ list, bin, tex, phone = false }) {
     scene.add(o);
   }
   // round house numbers
-  {
+  if (list.numbers.length) {
     const N = [],
       B = [];
     for (const [i, x, y, z] of list.numbers) {
@@ -149,6 +172,7 @@ export function build({ list, bin, tex, phone = false }) {
       fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.05,.27,s))*smoothstep(.24,.42,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
     }),
   );
+  const light = []; // what throws no shadow
   dome.renderOrder = -1;
   scene.add(dome);
   // the glass towers behind the houses
@@ -185,7 +209,7 @@ export function build({ list, bin, tex, phone = false }) {
     );
     for (let i = 1; i < n; i++) bulbs.push(pt(i / n).add(new T.Vector3(0, -0.1, 0)));
   }
-  scene.add(new T.Mesh(mergeGeometries(rope), new T.MeshBasicMaterial({ color: 0x15151f })));
+  if (rope.length) scene.add(new T.Mesh(mergeGeometries(rope), new T.MeshBasicMaterial({ color: 0x15151f })));
   if (bulbs.length) {
     const m = new T.InstancedMesh(
       new T.SphereGeometry(0.075, 8, 6),
@@ -199,7 +223,7 @@ export function build({ list, bin, tex, phone = false }) {
     scene.add(m);
   }
   // glow, all of it in one draw
-  {
+  if (!M.day) {
     const at = [...LAMPS, ...STALLS, ...bulbs.map((p) => p.toArray())].flat(),
       col = [
         ...LAMPS.map(() => [0.62, 0.38, 0.16, 2.3]),
@@ -223,6 +247,7 @@ export function build({ list, bin, tex, phone = false }) {
       }),
     );
     m.frustumCulled = false;
+    light.push(m);
     m.renderOrder = 5;
     scene.add(m);
     still.push((h) => {
@@ -241,29 +266,66 @@ export function build({ list, bin, tex, phone = false }) {
  vec3 c=texture2D(map,u/vec2(4.284,-3.36)).rgb;c*=.90+.16*vn(u*.21);vec2 e=u-${V([F.x, F.z])};float R=length(e);
  if(R>7.485&&R<11.015){float a=atan(e.x,e.y)*1.909859;c=textureGrad(table,vec2(a,(R-7.485)/3.53),dFdx(e)*.212,dFdy(e)*.283).rgb;on=.35;}
  if(u.x>${f(F.tram[0])}&&u.x<${f(F.tram[1])}&&u.y>${f(F.tram[2])}){c=texture2D(map,u.yx/vec2(4.284,3.36)).rgb*vec3(.60,.60,.68);float k=min(abs(u.x-${f(F.rails[0])}),abs(u.x-${f(F.rails[1])})),g=min(u.x-${f(F.tram[0])},${f(F.tram[1])}-u.x);if(g<.16)c=g<.02||g>.14?vec3(.10,.09,.13):vec3(.66,.60,.56);if(k<.085)c=vec3(.08,.08,.12);if(k<.048)c=vec3(.62,.64,.74);on=.2;}`,
+    // one picture holds the three floors. Six-sided stones: every stone of the ground is one of the painted stones, so no two places repeat and there is no seam.
+    // Square slabs on the raised side. And between them a court of painted shapes, whose edges stay sharp from any distance
+    shapes: () => {
+      const [w, h] = F.size,
+        at = (x, y) => `vec2(${f(0.5 + x / w)},${f(0.5 + y / h)})`,
+        side = (P) => {
+          const turn = Math.sign(
+            P.reduce((s, [x, y], i) => s + x * P[(i + 1) % P.length][1] - y * P[(i + 1) % P.length][0], 0),
+          );
+          return P.map(([x, y], i) => {
+            const [a, b] = P[(i + 1) % P.length],
+              l = Math.hypot(a - x, b - y) * turn;
+            return `dot(u-${V([x, y])},${V([(b - y) / l, (x - a) / l])})`;
+          }).reduce((a, b) => `max(${a},${b})`);
+        };
+      return `vec3 c;vec2 dx=dFdx(u),dy=dFdy(u),S=1./${V([w, h])};dx.y=-dx.y;dy.y=-dy.y;vec2 p=vec2(u.x,-u.y);
+ if(vP.y>.06){vec2 e=p/.9,i=floor(e),k=floor(vec2(hash(i),hash(i+7.))*${V(F.slabs.count)});c=textureGrad(map,${at(...F.slabs.at)}+(k*.9+fract(e)*.9)*S,dx*S,dy*S).rgb;c*=.94+.12*hash(i+3.);if(u.y>${f(F.edge - 0.24)})c=textureGrad(map,${at(...F.paint.at)}+(vec2(fract(u.x*.25)*2.,.4+u.y*.0))*S,dx*S*.5,dy*S*.5).rgb*vec3(.93,.90,.86);}
+ else{const vec2 r=${V([F.hex * Math.sqrt(3), F.hex * 3])};vec2 a=mod(p,r)-r*.5,b=mod(p-r*.5,r)-r*.5,g=dot(a,a)<dot(b,b)?a:b,id=floor((p-g)/r*2.+.5);float q=floor(hash(id*1.7+5.)*${f(F.stones.length)});vec2 m=${F.stones.map((o, i) => (i < F.stones.length - 1 ? `q<${f(i + 0.5)}?${at(...o)}:` : at(...o))).join("")};
+ c=textureGrad(map,m+g*S,dx*S,dy*S).rgb;c*=.95+.10*hash(id+3.);float d=1e3,l=.8;vec3 k=vec3(1.);
+ if(u.y>${f(F.court[0])}&&u.y<${f(F.court[1])}){float t;${F.fields.map(([P, col]) => `t=${side(P)};if(t<d){d=t;k=${V(col)};}`).join("")}}
+ if(d<0.){vec2 e=abs(fract(p/8.)*2.-1.);vec3 w=textureGrad(map,${at(...F.paint.at)}+e*vec2(3.9,3.)*S,dx*S*.9,dy*S*.75).rgb;l=dot(w,vec3(.3,.59,.11));float worn=smoothstep(.62,.80,vn(u*.9)*.55+vn(u*3.7)*.30+vn(u*13.)*.15);c=mix(k*(.42+.72*l),c,worn*.45);c=mix(c,vec3(.95,.93,.86)*(.5+.55*l),smoothstep(-.075,-.055,d)*(1.-worn*.7));on=1.;
+}
+ ${F.rings.map(([x, z, r, col]) => `t2=length(u-${V([x, z])});${col ? `if(t2<${f(r)})c=${V(col)}*(.45+.7*l);` : ""}c=mix(c,vec3(.97,.95,.90)*(.5+.55*l),smoothstep(.062,.045,abs(t2-${f(r)})));`).join("")}
+ ${F.marks.map(([x, z, r]) => `{vec2 o=u-${V([x, z])};float t3=max(max(dot(o,vec2(.8660,-.5)),dot(o,vec2(-.8660,-.5))),o.y)-${f(r / 2)};c=mix(c,vec3(.97,.95,.90)*(.5+.55*l),smoothstep(.05,.036,abs(t3)));}`).join("")}}`;
+    },
   };
   const ground = new T.Mesh(
-    new T.PlaneGeometry(F.kind === "square" ? 320 : 160, F.kind === "square" ? 320 : 160).rotateX(
-      -Math.PI / 2,
-    ),
+    F.kind === "shapes"
+      ? mergeGeometries([
+          new T.PlaneGeometry(400, 200).rotateX(-Math.PI / 2).translate(0, 0, 100 + F.edge),
+          new T.PlaneGeometry(400, 200).rotateX(-Math.PI / 2).translate(0, F.rise, F.edge - 100),
+          new T.PlaneGeometry(400, F.rise).translate(0, F.rise / 2, F.edge),
+        ])
+      : new T.PlaneGeometry(F.kind === "square" ? 320 : 160, F.kind === "square" ? 320 : 160).rotateX(
+          -Math.PI / 2,
+        ),
     new T.ShaderMaterial({
       uniforms: {
         L,
+        ...sky,
+        ...(F.dry ? { litMap } : {}),
         low: { value: 0 },
-        map: { value: tex.paving ?? tex.bricks },
-        table: { value: tex.floor ?? tex.ring },
+        map: { value: tex.paving ?? tex.bricks ?? tex.ground },
+        table: { value: tex.floor ?? tex.ring ?? tex.ground },
         mir: { value: mirror.texture },
         mv,
         wet: { value: phone ? 0.85 : 1 },
       },
       vertexShader:
         "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
-      fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;
- void main(){float on=0.;vec2 u=vP.xz;${LAID[F.kind]()}
- c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
+      fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
+ void main(){float on=0.,t2;vec2 u=vP.xz;${LAID[F.kind]()}
+ ${
+   F.dry
+     ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([M.sun.middle[0], M.sun.middle[2]])})/${f(2 * M.sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(M.sun.shade)},c*${V(M.sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
+     : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*wet,edge=smoothstep(.535,.56,n)*(1.-pud)*wet;
  vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
- float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*wet+.16*pud,0.,.88)*(1.-.45*on));gl_FragColor=vec4(mist(c,vP),1.);}`,
+ float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*wet+.16*pud,0.,.88)*(1.-.45*on));gl_FragColor=vec4(mist(c,vP),1.);}`
+ }`,
     }),
   );
   // water that moves: the pool and the canal lie still and ripple, and the curtain falls from the ring
@@ -362,9 +424,64 @@ export function build({ list, bin, tex, phone = false }) {
   scene.add(ground);
   const mc = new T.PerspectiveCamera(),
     B = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  // the shadows of a day, once
+  const shadows = (gl, hidden) => {
+    const { dir, middle, wide } = M.sun,
+      o = new T.OrthographicCamera(-wide, wide, wide, -wide, 1, 400),
+      D = new T.Vector3(...unit(dir));
+    o.position.set(...middle).addScaledVector(D, 180);
+    o.lookAt(...middle);
+    o.updateMatrixWorld(true);
+    o.updateProjectionMatrix();
+    const t = new T.WebGLRenderTarget(M.cast, M.cast, {
+      minFilter: T.NearestFilter,
+      magFilter: T.NearestFilter,
+    });
+    const off = [...hidden, dome, ...light].filter((q) => q.visible);
+    for (const q of off) q.visible = false;
+    asDepth.value = 1;
+    gl.setClearColor(0xffffff, 1);
+    gl.setRenderTarget(t);
+    gl.clear();
+    gl.render(scene, o);
+    gl.setRenderTarget(null);
+    gl.setClearColor(0, 1);
+    asDepth.value = 0;
+    for (const q of off) q.visible = true;
+    castM.value.copy(B).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse);
+    cast.value = t.texture;
+    // the ground fills most of the screen, so its light is a picture of its own, made here with soft edges: one look at it is enough later
+    const g = new T.WebGLRenderTarget(2048, 2048, {
+        minFilter: T.LinearMipmapLinearFilter,
+        magFilter: T.LinearFilter,
+        generateMipmaps: true,
+      }),
+      quad = new T.Mesh(
+        new T.PlaneGeometry(2, 2),
+        new T.ShaderMaterial({
+          uniforms: { shadeMap: cast, castM },
+          depthTest: false,
+          vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
+          fragmentShader: `precision highp float;varying vec2 q;${day(M.sun, M.cast).replace("uniform float asDepth;", "")}
+ void main(){vec2 u=(q-.5)*${f(2 * wide)}+${V([middle[0], middle[2]])};vec4 w=castM*vec4(u.x,(u.y<${f(F.edge)}?${f(F.rise)}:0.)+.03,u.y,1.);float s=0.;for(int i=-3;i<=3;i++)for(int j=-3;j<=3;j++)s+=seen(w.xy+vec2(i,j)*${f(1.1 / M.cast)},w.z-.0009);gl_FragColor=vec4(vec3(smoothstep(.12,.88,s/49.)),1.);}`,
+        }),
+      ),
+      room = new T.Scene().add(quad);
+    quad.frustumCulled = false;
+    gl.setRenderTarget(g);
+    gl.render(room, o);
+    gl.setRenderTarget(null);
+    litMap.value = g.texture;
+  };
   /** one picture: the mirror first, then the street */
   const draw = (gl, cam, w, h, hidden = []) => {
     for (const f of still) f(h);
+    if (M.sun?.cast && !cast.value) shadows(gl, hidden);
+    if (F.dry) {
+      cam.updateMatrixWorld(true);
+      gl.render(scene, cam);
+      return { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+    }
     const k = phone ? 0.5 : 0.75;
     mirror.setSize(Math.round(w * k), Math.round(h * k));
     cam.updateMatrixWorld(true);

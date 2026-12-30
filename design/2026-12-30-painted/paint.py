@@ -9,7 +9,8 @@ from mathutils.bvhtree import BVHTree
 from sheets import SHEETS
 from areas import AREAS
 bead_ = P.bead; P.bead = lambda b, m, c, r, *a: bead_(b, m, c, r, 8, 5)                 # a painted orange needs few corners
-THIN = {"sign-times": .06, "fruit-stand-1": .0, "fruit-stand-2": .0, "board-fractions": .1, "board-geometry": .1, "board-times": .04, "board-division": .045, "puzzle-board": .1, "depth-gauge": .1}          # the tiles of the sign are in the painting
+THIN = {"sign-times": .06, "fruit-stand-1": .0, "fruit-stand-2": .0, "board-fractions": .1, "board-geometry": .1, "board-times": .04, "board-division": .045, "puzzle-board": .1, "depth-gauge": .1, "protractor": .07, "ruler-bench": .06, "hive": 0, "loop": 0, "cube": 0, "pyramid": 0, "tent-1": 0, "tent-2": 0}          # the tiles of the sign are in the painting
+FLAT = {"sign-shapes": -.245, "shape-wall": -.24}                                  # the letters, and the inside of a frame: they are in the painting too
 ISLE = []                                                                       # beside every face of the last part: the middle of the piece it belongs to
 def flat(part, thin=None):
     """The part as plain faces, without the thin bars: those are in the painting. Gives (points, faces as point lists)."""
@@ -29,6 +30,7 @@ def flat(part, thin=None):
                         if h.index not in seen: seen.add(h.index); st.append(h)
             co = [v.co for g in isle for v in g.verts]; d = sorted(max(c[i] for c in co) - min(c[i] for c in co) for i in range(3))
             if thin and (d[1] < thin or d[2] < thin * 3): continue
+            if part in FLAT and max(c.y for c in co) < FLAT[part] or part in ("protractor", "ruler-bench") and max(d) < .5: continue
             out += [([v.co.copy() for v in g.verts], g.normal.copy(), m) for g in isle]; ISLE.extend([(sum(co, Vector()) / len(co))] * len(isle))
         bm.free()
     for o in L: bpy.data.objects.remove(o)
@@ -94,6 +96,21 @@ def facing(part, c, n):
     if part == "tram":                                                          # its side and its front are two pictures; the other side and the back are the same again
         if abs(n.y) > .7: return [Vector((v.x, 15.59 - v.y if n.y > 0 else v.y, v.z)) for v in c], Vector((n.x, -abs(n.y), n.z)), 1
         return [Vector((-v.y, -abs(v.x), v.z)) for v in c], Vector((-n.y, -abs(n.x), n.z)), 0
+    turn = lambda q, a: Vector((q.x * math.cos(a) - q.y * math.sin(a), q.x * math.sin(a) + q.y * math.cos(a), q.z))
+    if part.startswith("roof"):                                                 # its front, and its side; behind it is only the wall
+        if abs(n.x) > .3 and abs(n.y) < .5: return [Vector((-v.y, 0, v.z)) for v in c], Vector((0, -1, 0)) if abs(n.x) > .3 else n, 1
+        if n.y > .7 and part.startswith("roof-house"): w = max(abs(v.x) for v in c); return [Vector((-2.1 + v.x * min(1, 1.85 / max(w, .1)), 0, v.z)) for v in c], Vector((0, -1, 0)), 1
+        return [Vector((v.x, -abs(v.y), v.z if m.y > -.05 or m.z > .3 or abs(n.z) < .7 else .05)) for v in c], Vector((n.x, -abs(n.y), n.z)), 0
+    if part.startswith("tent"): k = round(math.atan2(m.x, -m.y) / (math.pi / 3)); return [turn(v, -k * math.pi / 3) for v in c], turn(n, -k * math.pi / 3), (0, 1, 2, 1, 2, 1)[k % 6]
+    if part == "pyramid": k = round(math.atan2(m.x, -m.y) / (math.pi / 2)); return [turn(v, -k * math.pi / 2) for v in c], turn(n, -k * math.pi / 2), 0
+    if part == "hive":                                                          # a tower that is round: three cells to each side of the middle are laid again and again, and the door only once
+        a = math.atan2(m.x, -m.y); w = math.pi / 11; h = abs(a); k = int((h - w) // (2 * w)) if h > w else 0; h, g = (h - 2 * k * w, 1) if k % 2 == 0 else ((2 * k + 4) * w - h, -1); f = math.copysign(h, a)
+        def t(v): r, b = math.hypot(v.x, v.y), math.atan2(v.x, -v.y); d = (b - a + math.pi) % (2 * math.pi) - math.pi; return Vector((r * math.sin(f + g * d), -r * math.cos(f + g * d), v.z))
+        return [t(v) for v in c], Vector((0, -1, 0)), 0
+    if part in ("loop", "cube", "compass", "kite-1", "kite-2") or part.startswith("statue"): return c, Vector((n.x * .5, -max(.3, abs(n.y)), 0)), 0
+    if part in ("protractor", "art-wall", "shape-wall"): return [Vector((-v.x if n.y > .5 else v.x, v.y, v.z)) for v in c], Vector((0, -1, 0)), 0      # from behind it reads the right way too
+    if part == "sign-shapes": i = max(0, min(7, round((7.2 - m.x) / 2.06))); return ([Vector((7.2 - i * 2.06 + (0 if i else .0), 0, 3.0 + math.sin(i * 1.15) * .45 - .62)) for v in c] if n.y > .5 and m.z > 1.7 else c), Vector((0, -1, 0)), 0
+    if part == "ruler-bench" and n.y > .2: return [Vector((-v.x, -v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z)), 1
     if part in MIRROR and n.y > .2: return [Vector((v.x, MIRROR[part](v.y), v.z)) for v in c], Vector((n.x, -n.y, n.z)), 0
     if part == "fountain-ring" and math.hypot(m.x, m.y) > 4.6 and m.z < 1:      # the steps go round: what is painted in front is laid again and again
         a = math.atan2(m.x, -m.y); f = fold(a, math.pi / 4); s = 1 if abs(fold(a + .01, math.pi / 4) - f - .01) < .001 else -1
@@ -107,6 +124,7 @@ def facing(part, c, n):
     return c, n, 0
 BACK = {"board-fractions": (.35, .22), "board-geometry": (-.35, -.2), "board-times": (1.4, .3), "board-division": (-.5, .2), "puzzle-board": (.45, .3), "depth-gauge": (.1, 1.3)}      # behind a sign there is only its colour
 SLAB = (353 * 1350 / 1100 / 2700, 1 - (684 + 236 * 1350 / 1100) / 1520), (494 * 1350 / 1100 / 2700, 1 - (684 + 187 * 1350 / 1100) / 1520)      # in the painting of what moves
+WHOLE = {"fountain-ring", "city-corner", "hive", "pyramid", "loop", "cube", "compass", "protractor", "art-wall", "shape-wall", "sign-shapes", "kite-1", "kite-2", "statue-1", "statue-2", "statue-3", "tent-1", "tent-2", "roof-house-1", "roof-house-2", "roof-house-3", "roof-1", "roof-2", "roof-3"}      # facing() already sends every face of these to paint that was seen
 def met(part, sheet):
     """As painted(), for a part that is met from every side. What the painter could not see (the far side of an orange, a crate behind another) borrows the paint of the nearest piece like it that was seen, so nothing is smeared."""
     S = Sheet(sheet); at = [q for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
@@ -114,10 +132,10 @@ def met(part, sheet):
     for (c, n, m), o in zip(F, I):
         if part == "city-corner" and (n.y > .7 or m.startswith("plain") and abs(n.z) > .7): continue
         c2, n2, w = facing(part, c, n)
-        if n2.dot(S.d) < .05 and part not in ("fountain-ring", "city-corner"):      # a face that looks away: the same piece, turned to the painter
+        if n2.dot(S.d) < .05 and part not in WHOLE:      # a face that looks away: the same piece, turned to the painter
             i, j = mean(facing(part, [o], n)[0]), abs(n2.x) > .8; c2 = [Vector((v.x, 2 * i.y - v.y, v.z)) if not j else v for v in c2]; n2 = Vector((n2.x, -abs(n2.y), n2.z))
         L.append([c, n, m, c2, n2, w])
-    if part not in ("fountain-ring", "city-corner"):
+    if part not in WHOLE:
         T = {}
         for w in {q[5] for q in L}:                                                 # what hides what, in the picture itself
             P, G = [], []
@@ -136,7 +154,7 @@ def met(part, sheet):
             U = [S.uv(v) for v in g[3]]; u0, u1, v0, v1 = min(u[0] for u in U), max(u[0] for u in U), min(u[1] for u in U), max(u[1] for u in U); mu, mv = (u0 + u1) / 2, (v0 + v1) / 2; Z = [S.uv(v) for v in q[3]]; cu, cv = S.uv(p); fit = lambda r, lo, hi: min(hi, max(lo, r))
             q.append([(fit(mu + u - cu, u0 + (u1 - u0) * .08, u1 - (u1 - u0) * .08), fit(mv + v - cv, v0 + (v1 - v0) * .08, v1 - (v1 - v0) * .08)) for u, v in Z]); q[4] = q[4] if q[4].dot(S.d) > -.05 else Vector((0, -.2, .1))
     for q in L:
-        c, n, m, c2, n2, w = q[:6]; O, k = Vector(at[w][1:4]), at[w][5]; f = n2.dot(S.d); l = 1.0 if f > .25 else .82 if f > -.05 else .55; k3 = k if len(at[w]) < 7 else at[w][6]
+        c, n, m, c2, n2, w = q[:6]; O, k = Vector(at[w][1:4]), at[w][5]; f = n2.dot(S.d) if part not in WHOLE or part in ("fountain-ring", "city-corner") else max(abs(n.y), abs(n.x) * .9, n.z) if part not in ("hive", "loop") else 1; l = 1.0 if f > .25 else .82 if f > -.05 else .55; k3 = k if len(at[w]) < 7 else at[w][6]
         if part in BACK and n.y > -.5: x, z = BACK[part]; c2, l, q = [Vector((x, 0, z))] * len(c), .5 if n.y > .5 else .75, q[:7]
         if part == "sign-times" and n.y > .5: c2, l, q = [Vector((-v.x, v.y, v.z)) for v in c], .7, q[:7]      # from behind the words read the right way too
         if part == "sign-times": c2 = [v + S.up * max(0, (2.72 - (O + v * k - Vector((0, 0, S.h))).dot(S.up) - S.h * S.up.z) / k) for v in c2]     # below this line another thing is painted
@@ -160,7 +178,7 @@ def met(part, sheet):
             for z in (0, 3.98): a = (2 * i / m - 1) * 3 * STEP; v = Vector((math.sin(a) * 7.57, -math.cos(a) * 7.57, z)); pos.append(v); uv.append(S.uv(O + v)); sh.append(1.0)
         for i in range(m): q = i0 + 2 * i; tri += [(q, q + 2, q + 3), (q, q + 3, q + 1)]
     return pos, uv, sh, tri
-ROUND = {"sign-times", "fruit-stand-1", "fruit-stand-2", "lamp", "bench", "planter", "bin", "bollard", "tram", "bridge-stone", "boat", "boat-blue", "quay", "fountain-ring", "city-corner", "signpost", *BACK}
+ROUND = {"sign-times", "fruit-stand-1", "fruit-stand-2", "lamp", "bench", "planter", "bin", "bollard", "tram", "bridge-stone", "boat", "boat-blue", "quay", "fountain-ring", "city-corner", "signpost", *BACK, *WHOLE, "ruler-bench", "kite-stall"}
 if __name__ == "__main__":
     area, out = sys.argv[1:3]; K.reset(); blob = bytearray(); parts = []; total = 0
     def put(a, t): 

@@ -422,6 +422,105 @@ def jet_rows(b, cols=6, rows=4, k=1.5):
     b.box(tiles("#8f979c", "#7f878c", k / 2, k / 2), (0, 0, .01), (cols * k + .4, rows * k + .4, .05)); b.box(shallow("#5f8a90"), (0, 0, .02), (cols * k, rows * k, .045), group="flat")
     for j in range(rows):
         for i in range(cols): x, y = (i - (cols - 1) / 2) * k, (j - (rows - 1) / 2) * k; b.cyl(steel(), (x, y, .03), (x, y, .07), .16, n=16); jet(b, (x, y, .05), .9 + .5 * j, .045)
+# ---- The place of shapes. The three houses under the roofs and the stands of the statues have the sizes of the game that is played there (packages/world, rooftops), which puts its own triangles on them.
+ROOF_HOUSES = ((4.0, 2, 1), (3.6, 1, 2), (6.4, 3, 3))                          # width, windows, seed
+ROOFS = (([(-2.0, 0), (2.0, 0), (-2.0, 2.9)], "#1f5fc4"), ([(-1.8, 0), (1.8, 0), (0, 3.0)], "#e2431f"), ([(-3.2, 0), (3.2, 0), (.6, 1.6)], "#6a2fc0"))      # one with a right angle, one with only sharp angles, one with a wide angle
+def roof_house(b, i):
+    """A low house with a flat top, for a roof to stand on."""
+    w, n, seed = ROOF_HOUSES[i]; Wm = (brick("#cbb694", "#b39b78", "#d8cdb9"), brick(), plaster("#e9e6df", .3))[i]; r = random.Random(seed); H = 3.3; F = metal("#1b1f24", .35, 0.0); d = 4.2; bw = w / n; dr = n // 2 if n % 2 else 0
+    for k in range(n + 1): b.box(Wm, (max(-w / 2 + .15, min(w / 2 - .15, -w / 2 + k * bw)), .2, H / 2), (.62 if 0 < k < n else .34, .4, H))
+    b.box(Wm, (0, .194, H - .25), (w, .4, .5))
+    for k in range(n):
+        q = -w / 2 + (k + .5) * bw; ww = bw - .5
+        if k == dr:
+            b.box(plain("#ffc21f" if i != 1 else "#1f6f78", .4, coat=.4), (q, .26, 1.15), (min(ww, 1.1), .08, 2.3)); b.box(F, (q, .22, 2.55), (ww, .08, .5)); b.box(concrete(), (q, -.3, .06), (1.5, .8, .14)); b.cyl(steel(), (q + .36, .20, 1.0), (q + .36, .20, 1.3), .025, n=6)
+            [b.box(F, (q + s * (ww / 2 + min(ww, 1.1) / 2) / 2, .26, 1.2), (max(.02, ww / 2 - min(ww, 1.1) / 2), .08, 2.6)) for s in (-1, 1)]
+        else: b.box(Wm, (q, .19, .4), (bw - .03, .4, .8)); window(b, q, .8, ww, H - 1.3, .2, F, None, "loft", .7, r=r)
+    for s in (-1, 1):
+        with b.push(s * w / 2, d / 2, 0, s * math.pi / 2): b.box(Wm, (0, .2, H / 2), (d, .4, H))
+    b.box(Wm, (0, d - .2, H / 2), (w, .4, H)); b.box(concrete("#c9c2b4"), (0, d / 2 - .08, H), (w + .22, d + .3, .10))
+def tri_roof(b, i, d=4.2):
+    """A roof that is a triangle with a true angle in it."""
+    pts, col = ROOFS[i]; Rm = metal(col, .32, .08); cx, cz = sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3
+    b.prism(plaster("#f0ece2", .25), pts, .08, d); b.prism(glass(), [(cx + (x - cx) * .62, cz + (z - cz) * .62) for x, z in pts], .04, .09, group="flat")
+    for k in range(3):
+        (x0, z0), (x1, z1) = pts[k], pts[(k + 1) % 3]; L = math.hypot(x1 - x0, z1 - z0); a = math.atan2(z1 - z0, x1 - x0); up = k != 0; t = .22 if up else .16; e = .5 if up else .3; nx, nz = math.sin(a), -math.cos(a)
+        b.box(Rm, ((x0 + x1) / 2 + nx * t / 2, d / 2 - .1, (z0 + z1) / 2 + nz * t / 2), (L + t * 1.2, d + e, t), (0, -a, 0))
+        if up: [b.box(Rm, ((x0 + x1) / 2 + nx * (t + .02) + math.cos(a) * q, d / 2 - .1, (z0 + z1) / 2 + nz * (t + .02) + math.sin(a) * q), (.05, d + e, .07), (0, -a, 0)) for q in (-L / 2 + j * .45 for j in range(int(L / .45) + 1))]
+STATUES = (([(-1.7, .1), (1.3, .5), (-.5, 2.9)], "#19b5bd"), ([(-1.5, 0), (1.5, 0), (-1.5, 2.6)], "#ff5a3c"), ([(-1.8, .9), (1.8, 0), (.4, 1.9)], "#ffc21f"))
+def statue(b, i):
+    """A stand, and on it a triangle as big as a person."""
+    b.box(concrete("#d3cbbd"), (0, 0, .42), (2.3, 1.3, .84)); b.box(concrete("#ece6da"), (0, 0, .80), (2.6, 1.6, .12)); pts, col = STATUES[i]; m = min(z for _, z in pts); P_ = [(x, z - m + .86) for x, z in pts]; cx, cz = sum(p[0] for p in P_) / 3, sum(p[1] for p in P_) / 3
+    M = metal(col, .3, .05); b.prism(M, P_, -.22, .22); [b.prism(plaster("#f4efe4", .2), [(cx + (x - cx) * .66, cz + (z - cz) * .66) for x, z in P_], s * .24 - .02, s * .24 + .02) for s in (-1, 1)]
+def art_brick_wall(b, L=13.0, h=2.6, arts=("sigma", "pi", "tags1")):
+    """A low wall of brick to paint on."""
+    b.box(brick(), (0, 0, h / 2), (L, .4, h)); b.box(concrete("#c2baac"), (0, 0, h + .04), (L + .2, .62, .16)); [b.pic(image(a, "brick", .35), ((i - 1) * L * .32, -.2, h * .5), L * .25, h * .82) for i, a in enumerate(arts)]
+def shape_wall(b, L=13.0, h=2.6):
+    """The same low wall, with a row of big shapes laid in it. The row has an order, and the last place is still empty."""
+    b.box(brick(), (0, 0, h / 2), (L, .4, h)); b.box(concrete("#c2baac"), (0, 0, h + .04), (L + .2, .62, .16)); W_ = plain("#f4efe4", .5); C_ = ("#e2532f", "#f0b429", "#1fa3ab", "#6a3fc0", "#d2457c")
+    for i, n in enumerate((3, 4, 5, 6, 7, 0)):
+        x = -5.3 + i * 2.12; f = lambda R: [(x + math.cos(math.pi / 2 + math.pi / max(n, 1) * (n % 2 == 0) + TAU * k / max(n, 24 * (n == 0))) * R, 1.3 + math.sin(math.pi / 2 + math.pi / max(n, 1) * (n % 2 == 0) + TAU * k / max(n, 24 * (n == 0))) * R) for k in range(n or 24)]
+        b.prism(W_, f(.98), -.235, -.20); b.prism(plain(C_[i], .5) if n else plain("#3a3d46", .8), f(.80), -.25, -.23)
+def hive_house(b):
+    """The honeycomb tower, with a six-sided way in."""
+    hive(b, 8.5, 26, 22, 1); G = metal("#e8a72c", .3, .05); hx = lambda R: [(math.cos(math.pi / 6 + TAU * i / 6) * R, 1.75 + math.sin(math.pi / 6 + TAU * i / 6) * R) for i in range(6)]
+    b.prism(G, hx(2.25), -9.7, -7.2); b.prism(plain("#1d2226", .5), hx(1.95), -9.76, -9.5); [b.box(plain("#ffd58a", .5, em=1.2), (s * .74, -9.80, 1.45), (1.34, .06, 2.6)) or b.cyl(steel(), (s * .16, -9.88, 1.2), (s * .16, -9.88, 1.7), .03, n=6) for s in (-1, 1)]; b.box(concrete("#d6cfc2"), (0, -10.1, .06), (4.6, 1.6, .12))
+def pyramid_house(b):
+    """The glass pyramid, with a way in that is a triangle too."""
+    pyramid(b, 19, 15.5); G = gold(); T_ = [(-2.3, 0), (2.3, 0), (0, 4.0)]; b.prism(G, T_, -10.6, -7.0); b.prism(plain("#12343a", .4), [(x * .86, .0 + z * .86) for x, z in T_], -10.66, -10.4); [b.prism(plain("#ffd58a", .5, em=1.2), [(s * .06, .05), (s * 1.0, .05), (s * 1.0, 1.55), (s * .06, 2.9)], -10.72, -10.62) for s in (-1, 1)]
+def loop_gate(b): mobius(b, 9, 4.6)
+def corner_cube(b): tipcube(b, 7.0, col="#e2532f")
+def tent(b, i, R=4.4, h=8.2):
+    """A tent of six flat triangles of cloth, open in front."""
+    n = 6; A, B_, E = (("#e2532f", "#f4ead6", "#f0b429"), ("#1f8f96", "#f4ead6", "#5b35a0"))[i]; P0 = [(math.cos(-math.pi / 2 - math.pi / n + TAU * k / n) * R, math.sin(-math.pi / 2 - math.pi / n + TAU * k / n) * R) for k in range(n)]; top = Vector((0, 0, h)); M = metal("#22282c", .4, .2)
+    for k in range(n):
+        p, q = Vector((*P0[k], .02)), Vector((*P0[(k + 1) % n], .02)); at_ = lambda a, v: p.lerp(q, a).lerp(top, v); c1, c2 = (A, B_) if k % 2 == 0 else (B_, A)
+        if k == 0:                                                          # the way in is a triangle too
+            d0, d1, d2 = at_(.24, 0), at_(.76, 0), at_(.5, .46); [b.face(plain(c1, .85), f, group="flat") for f in ([p, d0, d2, top], [d1, q, top, d2])]; inn = Vector((0, .9, 0)); b.face(plain("#ffd58a", .5, em=1.0), [d0 + inn, d1 + inn, d2 + inn * .6], group="flat"); [b.cyl(plain(E, .5), a, c, .06, n=6) for a, c in ((d0, d2), (d1, d2))]
+        else:
+            m0, m1, m2 = at_(.5, 0), (at_(0, .5)), (at_(1, .5)); b.face(plain(c1, .85), [p, m0, m1], group="flat"); b.face(plain(c1, .85), [m0, q, m2], group="flat"); b.face(plain(c2, .85), [m0, m2, m1], group="flat"); b.face(plain(c1, .85), [m1, m2, top], group="flat")
+    for k in range(n): e = Vector((*P0[k], 0)); b.cyl(M, e, e + (top - e) * 1.12, .07, .04, n=8)
+    b.slab(wood(), [(x * .97, y * .97) for x, y in P0], .0, .05, group="b")
+def protractor(b, R=4.4, wd=1.15):
+    """A gate that is half a circle, with a line for every ten degrees and a number for every thirty."""
+    Y = metal("#f2c230", .3, .05); K_ = plain("#1d2226", .6); n = 60; P_ = [(math.cos(math.pi * i / n) * R, math.sin(math.pi * i / n) * R) for i in range(n + 1)] + [(math.cos(math.pi * i / n) * (R - wd), math.sin(math.pi * i / n) * (R - wd)) for i in range(n, -1, -1)]
+    b.prism(Y, P_, -.22, .22); [b.box(concrete("#d3cbbd"), (s * (R - wd / 2), 0, .10), (wd + .7, 1.2, .24)) for s in (-1, 1)]
+    for i in range(1, 36):
+        a = math.pi * i / 36; L = .42 if i % 6 == 0 else .30 if i % 2 == 0 else .17; q = R - .06 - L / 2; [b.box(K_, (math.cos(a) * q, s * .225, math.sin(a) * q), (L, .015, .035 if i % 2 else .05), (0, -a, 0)) for s in (-1, 1)]
+    for i in range(0, 7):
+        a = math.pi * i / 6; q = R - .80; h = .26; z = max(.42, math.sin(a) * q - h / 2)
+        for s in (-1, 1):
+            with b.push(0, 0, 0, 0 if s < 0 else math.pi): text(b, str(180 - 30 * i if s > 0 else 180 - 30 * i), math.cos(a) * q, -.235, z, h, K_, .012)
+def big_compass(b):
+    """A drawing compass as tall as a lamp, on the circle that it has just drawn."""
+    S = metal("#d9dde0", .25, .05, .6); O_ = plain("#ff6a3c", .35, coat=.6); K_ = plain("#1d2226", .6); top = (0, 0, 5.4); f0, f1 = (0, 0, 0), (2.6, 0, .0); top = (1.0, 0, 5.4)
+    b.cyl(S, (.02, 0, .35), (top[0] - .06, 0, 5.2), .07, .15, n=10); b.cyl(K_, f0, (.05, 0, .4), .01, .05, n=8); b.cyl(S, (2.32, 0, 1.0), (top[0] + .06, 0, 5.2), .07, .15, n=10); b.cyl(plain("#ffc21f", .4), (2.55, 0, .22), (2.22, 0, 1.35), .11, .11, n=6); b.cyl(wood(), (2.6, 0, 0), (2.55, 0, .22), .01, .11, n=6)
+    b.cyl(O_, (1.0, -.24, 5.3), (1.0, .24, 5.3), .42, n=24); b.cyl(S, (1.0, -.28, 5.3), (1.0, .28, 5.3), .14, n=16); b.cyl(O_, (1.0, 0, 5.6), (1.0, 0, 6.4), .10, .12, n=12); b.cyl(S, (.55, 0, 3.0), (1.62, 0, 3.0), .035, n=8); b.cyl(O_, (1.08, 0, 2.86), (1.08, 0, 3.14), .15, n=16)
+    b.pipe(plain("#f4f2ea", .6), [(math.cos(t) * 2.6, math.sin(t) * 2.6, .0) for t in [TAU * i / 60 for i in range(61)]], .03, n=5)
+def ruler_bench(b):
+    """A bench: the seat is a ruler, and it stands on two set squares."""
+    W_ = wood("#b98a4a", "#ecc98a", .3); K_ = plain("#1d2226", .6); b.box(W_, (0, 0, .50), (4.0, .62, .09))
+    for i in range(41): L = .22 if i % 10 == 0 else .16 if i % 5 == 0 else .10; b.box(K_, (-1.95 + i * .0975, -.29 + L / 2, .548), (.014, L, .004)); i % 10 == 0 and i not in (0, 40) and text(b, str(i), -1.95 + i * .0975, -.318, .468, .06, K_, .006)
+    for s in (-1, 1): b.prism(plain("#19b5bd" if s < 0 else "#ff5a3c", .35, coat=.6), [(s * 1.3 - .42, .0), (s * 1.3 + .42, .0), (s * 1.3 - s * .42, .455)], -.24, .24)
+KITE = {"square": [(-.42, -.42), (.42, -.42), (.42, .42), (-.42, .42)], "rhombus": [(0, -.62), (.42, 0), (0, .62), (-.42, 0)], "kite": [(0, -.72), (.44, .16), (0, .52), (-.44, .16)], "triangle": [(-.55, -.34), (.55, -.34), (0, .56)], "hexagon": [(math.cos(TAU * i / 6) * .5, math.sin(TAU * i / 6) * .5) for i in range(6)]}
+def kite_stall(b):
+    """A stall of kites. Every kite is a shape with a name, and one hook is still empty."""
+    Wd = wood("#6b4a30", "#b98a5c"); M = metal("#22282c", .4, .2); b.box(Wd, (0, 0, .82), (4.2, 1.0, .10)); [b.box(Wd, (x, y, .40), (.12, .12, .80)) for x in (-1.95, 1.95) for y in (-.4, .4)]; b.box(Wd, (0, .1, .28), (4.0, .8, .06)); b.box(Wd, (0, -.48, .5), (4.2, .05, .55))
+    for x in (-2.1, 2.1): [b.cyl(M, (x, y, 0), (x, y, 3.0 if y < 0 else 3.4), .04, n=8) for y in (-.55, .95)]
+    b.box(awning("#efe7d8", "#e0a33a"), (0, .1, 3.24), (4.7, 1.9, .04), (.22, 0, 0)); b.box(awning("#efe7d8", "#e0a33a"), (0, -.82, 2.93), (4.7, .03, .28)); b.cyl(M, (-2.1, .1, 2.72), (2.1, .1, 2.72), .025, n=6)
+    for i, (k, c, e) in enumerate((("square", "#e2431f", "#f4efe4"), ("rhombus", "#1f8f96", "#ffc21f"), ("kite", "#6a2fc0", "#f4efe4"), (None, "", ""), ("triangle", "#ffc21f", "#1d2f45"), ("hexagon", "#d8347a", "#f4efe4"))):
+        x = -1.72 + i * .69 + (.05 if i > 2 else 0); b.cyl(M, (x, .1, 2.46), (x, .1, 2.72), .012, n=5)
+        if k: P_ = [(x + a * .72, 1.92 + z * .72) for a, z in KITE[k]]; cx, cz = sum(p[0] for p in P_) / len(P_), sum(p[1] for p in P_) / len(P_); b.prism(plain(c, .6), P_, .07, .10); b.prism(plain(e, .6), [(cx + (a - cx) * .45, cz + (z - cz) * .45) for a, z in P_], .05, .075)
+    for i in range(5): b.cyl(plain(("#e2431f", "#1f8f96", "#ffc21f", "#6a2fc0", "#f4efe4")[i], .6), (-1.6 + i * .8, -.1, .87), (-1.6 + i * .8, -.1, 1.12), .13, n=12)
+def flying_kite(b, k="kite", c="#6a2fc0", e="#f4efe4"): P_ = [(a * 1.6, z * 1.6) for a, z in KITE[k]]; b.prism(plain(c, .6), P_, -.02, .02); b.prism(plain(e, .6), [(a * .45, z * .45) for a, z in P_], -.035, .035)
+def letters_on_shapes(b):
+    """The name of the place: every letter stands on a shape of its own."""
+    from future import poly
+    C_ = ["#e2532f", "#f0b429", "#1fa3ab", "#6a3fc0", "#d2457c", "#4f9f57", "#2f6fc4", "#e8862a"]; S_ = [poly(3, 1.35, math.pi / 2), poly(4, 1.12, math.pi / 4), poly(6, 1.02, 0), poly(40, .95), poly(5, 1.06, math.pi / 2), [(-1.1, -.75), (.75, -.75), (1.1, .75), (-.75, .75)], poly(8, 1.02, math.pi / 8), [(0, 1.3), (-.95, 0), (0, -1.3), (.95, 0)]]
+    for i, c in enumerate("גאומטריה"):
+        x = 7.2 - i * 2.06; z = 3.0 + math.sin(i * 1.15) * .45; b.cyl(steel("#d8dde0"), (x, .1, 0), (x, .1, z), .08, n=12); W_ = plain("#f4efe4", .5)
+        b.prism(W_, [(x + a * 1.0, z + q * 1.0) for a, q in S_[i]], -.20, .20); b.prism(plain(C_[i], .35, coat=.5), [(x + a * .88, z + q * .88) for a, q in S_[i]], -.24, -.18); text(b, c, x, -.25, z - (.26 if i == 0 else 0), .82, W_, .03)
+
 A_ = lambda *c: ("#efe7d8",) + c
 # name: (how it is made, what it is for, its paint, how round its edges are)
 PARTS = {
@@ -456,6 +555,10 @@ PARTS = {
     "sign-times": (lambda b: mosaic(b), "thing", None), "floor-table": (lambda b: floor_table(b), "thing", None), "fruit-stand-1": (lambda b: fruit_stand(b, 0), "thing", None), "fruit-stand-2": (lambda b: fruit_stand(b, 1), "thing", None), "jet-rows": (lambda b: jet_rows(b), "effect", None),
     "signpost": (lambda b: pole(b), "thing", None), "board-fractions": (lambda b: board_fractions(b), "thing", None), "board-geometry": (lambda b: board_geometry(b), "thing", None), "board-division": (lambda b: board_division(b), "thing", None), "board-times": (lambda b: board_times(b), "thing", None),
     "depth-gauge": (depth_gauge, "thing", None), "puzzle-board": (puzzle_board, "thing", None), "barrel": (barrel, "thing", None), **{f"number-{q}": (lambda b, q=q: blade(b, "?" if q == "next" else q, 0, 0, .9, .75, "#c9472b" if q == "next" else "#16324f"), "thing", None) for q in ("1", "2", "3", "5", "8", "13", "next")},
+    # the place of shapes
+    **{f"roof-house-{i + 1}": (lambda b, i=i: roof_house(b, i), "house", None) for i in range(3)}, **{f"roof-{i + 1}": (lambda b, i=i: tri_roof(b, i), "roof", None) for i in range(3)}, **{f"statue-{i + 1}": (lambda b, i=i: statue(b, i), "thing", None) for i in range(3)},
+    "hive": (hive_house, "house", None), "pyramid": (pyramid_house, "house", None), "loop": (loop_gate, "house", None), "cube": (corner_cube, "house", None), "tent-1": (lambda b: tent(b, 0), "house", None), "tent-2": (lambda b: tent(b, 1), "house", None),
+    "shape-wall": (shape_wall, "thing", None), "art-wall": (art_brick_wall, "thing", None), "protractor": (protractor, "thing", None), "compass": (big_compass, "thing", None), "ruler-bench": (ruler_bench, "thing", None), "kite-stall": (kite_stall, "thing", None), "kite-1": (flying_kite, "thing", None), "kite-2": (lambda b: flying_kite(b, "rhombus", "#e2431f", "#ffc21f"), "thing", None), "sign-shapes": (letters_on_shapes, "thing", None),
     # in the street
     "fountain-ring": (lambda b: basin(b), "thing", None), "lamp": (lamp_post, "thing", None), "bench": (bench, "thing", None), "bin": (bin_, "thing", None), "bollard": (bollard, "thing", None), "cafe-cream": (lambda b: cafe(b, 3, "#e3d8c4", 2), "thing", None), "cafe-red": (lambda b: cafe(b, 3, "#b9523a", 5), "thing", None), "cafe-green": (lambda b: cafe(b, 3, "#2f6f73", 7), "thing", None), "scooter": (scooter, "thing", None), "tree-grate": (grate, "thing", None), "stall-red": (lambda b: stall(b, "#c9472b", 1), "thing", None), "stall-blue": (lambda b: stall(b, "#2f7f86", 2), "thing", None), "clock-tower": (clock_house, "thing", None), "lighthouse": (light_house, "thing", None), "crane": (harbour_crane, "thing", None), "pier": (pier, "thing", None),
     # what moves
