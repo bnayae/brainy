@@ -8,10 +8,10 @@ const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
 
 export const question = "כמה אריחים של אור צריך?";
 export const rule: Record<Stage, string> = {
-  count: "רצים על הרחבה, וכל אריח שדורכים עליו נספר.",
-  rows: "מהעיגול שבפינה זורקים קו אור, והוא סופר שורה שלמה.",
+  count: "עולים לבמה במדרגות, וכל אריח שדורכים עליו נספר.",
+  rows: "מהעיגול שמשמאל מאירים שורה שלמה, והיא נספרת.",
   lengths: "האריחים נעלמים, ונשארים האורכים.",
-  corner: "מהעיגול שבפינה החסרה זורקים קו שמחלק לשני מלבנים.",
+  corner: "מהעיגול שמימין מחלקים את הרחבה לשני מלבנים.",
 };
 /** What was counted so far with the help that is on the floor. */
 export const counted = (n: number) => `${tiles(n)} ${n === 1 ? "נספר" : "נספרו"}`;

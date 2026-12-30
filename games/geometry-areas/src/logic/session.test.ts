@@ -75,7 +75,7 @@ test("it opens in the first stage, and nothing happens outside of the circles", 
   expect(said).toEqual(["beckon"]);
   expect(view(s).text).toMatch(/קודם נכנסים לאחד העיגולים/);
   s.arrive();
-  expect(view(s).text).toMatch(/רצים על הרחבה/);
+  expect(view(s).text).toMatch(/כל אריח שדורכים עליו/);
 });
 
 test("tiles are counted once, and only on the floor", () => {

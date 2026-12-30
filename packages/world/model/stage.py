@@ -172,7 +172,11 @@ def can(b, p, aim, col):
 def speaker(b, w=1.75, h=1.2, d=1.5):
     """One big box of a stack, with two cones."""
     b.box(metal("#4a4448", .6, .5), (0, d / 2, h / 2), (w, d, h)); b.box(cloth("#2a2c33"), (0, -.012, h / 2), (w - .10, .03, h - .10)); C, R = plain("#15161b", .5, coat=.3), plain("#5a5e6a", .35, .3)
-    for s in (-1, 1): x = s * w * .235; b.cyl(R, (x, -.028, h / 2), (x, -.060, h / 2), .355, .335, n=36); b.cyl(C, (x, -.060, h / 2), (x, .02, h / 2), .305, .11, n=36, caps=False); b.cyl(plain("#7b8090", .35, .3), (x, .0, h / 2), (x, -.03, h / 2), .115, .06, n=20)
+    def funnel(M, x, rings, n=32):
+        """Rings from outside to inside, and the faces between them look at us."""
+        P = [[(x + q * math.cos(i * 2 * math.pi / n), y, h / 2 + q * math.sin(i * 2 * math.pi / n)) for i in range(n)] for q, y in rings]
+        for u, v in zip(P, P[1:]): [b.face(M, [u[i], u[(i + 1) % n], v[(i + 1) % n], v[i]]) for i in range(n)]
+    for s in (-1, 1): x = s * w * .235; funnel(R, x, ((.362, -.026), (.350, -.062), (.318, -.066), (.306, -.050))); funnel(C, x, ((.306, -.050), (.285, -.040), (.262, -.052), (.125, -.030))); funnel(plain("#8a90a4", .3, .4), x, ((.125, -.030), (.100, -.048), (.055, -.060), (.001, -.064)))
     for sx in (-1, 1):
         for z in (0, h): b.box(chrome(), (sx * (w / 2 - .03), .03, abs(z - .03)), (.09, .09, .09))
     b.box(black(), (w / 2 + .005, d * .55, h * .55), (.02, .5, .34)); b.box(black(), (-w / 2 - .005, d * .55, h * .55), (.02, .5, .34))
@@ -185,7 +189,7 @@ def slabs(): return material("slabs", ground_)
 
 def build(sky_only=False):
     K.reset(); r = random.Random(3); z = TOP
-    g = Build("ground"); g.box(slabs(), (0, -4, -.1), (32, 18, .2), skip="b"); g.done(0)
+    g = Build("ground"); g.box(slabs(), (0, 4.5, -.1), (27, 35, .2), skip="b"); g.done(0)
     b = Build("near"); S, B = soft(), black()
     # The stage: a frame of steel around the squares, a skirt, a line of light, and three steps
     b.box(B, (0, 8.0, z / 2 - .02), (WIDE + .5, 16.5, z - .04)); b.box(deck(), (0, (DEEP + 16.25) / 2, z - .02), (WIDE + .5, 16.25 - DEEP, .05)); b.box(plain("#0b0b10", .12, coat=1.0), (0, DEEP / 2, z - .018), (WIDE, DEEP, .01))
@@ -195,13 +199,16 @@ def build(sky_only=False):
     for i in range(3): h = z * (3 - i) / 4 + .02; b.box(plain("#4b4e59", .4, .6), (0, -.45 - i * .36, h - .03), (4.4, .36, .06)); b.box(plain("#8d93a3", .3, .8), (0, -.62 - i * .36, h - .025), (4.4, .03, .07)); [b.box(B, (s * 2.1, -.45 - i * .36, h / 2), (.06, .30, h - .06)) for s in (-1, 1)]
     # The band's place behind the squares
     b.box(B, (0, 13.35, z + .22), (4.3, 2.9, .44)); b.box(lamp(VIOLET, 6), (0, 11.89, z + .40), (4.3, .03, .035))
-    with b.push(0, 13.05, z + .44, 0, sc=1.22): drum_kit(b, "#d42a2e")
+    # What the band plays on is a piece of its own, because the players bring theirs.
+    q = Build("kit")
+    with q.push(0, 13.05, z + .44, 0, sc=1.22): drum_kit(q, "#d42a2e")
     for x, s, f in ((-4.1, -1, "#d9a441"), (4.1, 1, "#c9ced8")):
         for i in (0, 1):
             with b.push(x + (i - .5) * 1.1, 14.1, z, -s * .10, sc=1.10): cab(b); b.push(0, 0, .81); cab(b); b.pop(); b.push(0, .04, 1.62); amp_head(b, face=f); b.pop()
     for x, c, bass in ((3.2, burst("#ffe66a", "#f0b01c", "#8a4a08"), False), (4.75, burst("#ffd0c0", "#f0643c", "#7a1810"), True), (6.2, burst("#8ff3ff", "#2a7fe0", "#0b1c5d"), False)):
-        with b.push(x, 12.1, z, r.uniform(-.2, .2), sc=1.22): guitar_stand(b); b.push(0, .02, .60, 0, -.13); guitar(b, c, bass); b.pop()
-    with b.push(-5.4, 12.3, z, .36, sc=1.14): keyboard(b)
+        with q.push(x, 12.1, z, r.uniform(-.2, .2), sc=1.22): guitar_stand(q); q.push(0, .02, .60, 0, -.13); guitar(q, c, bass); q.pop()
+    with q.push(-5.4, 12.3, z, .36, sc=1.14): keyboard(q)
+    q.done(0)
     for x, bo in ((-2.9, .06), (2.0, -.06)): b.push(x, 11.5, z, sc=1.14); mic(b, 1.46, bo); b.pop()
     # The bridges on four towers, with their lamps
     M = plain("#7d8494", .35, .85)
@@ -238,6 +245,8 @@ def house():
     for x in (-3.5, 3.5): beam("house", (x, 15.6, 8.9), (x * .6, 11.5, z), "#c9b2ff", 1500, 44, .4)
     for i, (x, col) in enumerate(((-3, AMBER), (-1.4, PINK), (0, VIOLET), (1.4, PINK), (3, AMBER))): beam("house", (x, 15.9, z + 2.6 + (i == 2)), (x * 1.2, 10.5, z), col, 420, 120, .5)
     for s_ in (-1, 1): beam("house", (s_ * 13, -9, 6), (s_ * 10.4, 0, 1.6), "#ffd0a0", 1500, 60, .5)
+    for x in range(-14, 21, 7): area("house", (x, 21.6, 3.0), (x, 15, 0), "#ffb46a", 130, 3)
+    for s_ in (-1, 1): [area("house", (s_ * 13.1, y, 3.0), (s_ * 7, y, 0), "#ffb46a", 130, 3) for y in range(-10, 24, 7)]
     # The show: white here, and coloured by the game
     for x in (-6.3, -4.2, -2.1): beam("left", (x, 10.2, 8.0), (x * .4 + 1.0, 4.5, z), "#ffffff", 9000, 40); beam("left", (x, 4.0, 10), (x * .9, 13.4, z + .9), "#ffffff", 15000, 40)
     for x in (6.3, 4.2, 2.1): beam("right", (x, 10.2, 8.0), (x * .4 - 1.0, 4.5, z), "#ffffff", 9000, 40); beam("right", (x, 4.0, 10), (x * .9, 13.4, z + .9), "#ffffff", 15000, 40)
@@ -247,12 +256,16 @@ def view(name):
     if name == "play": K.size(720, 1560); K.camera((0, -18.4, 14.2), (0, 3.6, 1.0), 52, shift=(0, .02))
     if name == "wide": K.size(1560, 720); K.camera((1, -13.2, 9.0), (1, 5.0, 1.6), 46)
     if name == "show": K.size(720, 1560); K.camera((-1.6, -10.5, 2.2), (0, 9, 4.4), 66)
-    if name == "gear": K.size(1560, 720); K.camera((-1, 5.5, 3.6), (0, 13.2, 2.3), 44)
+    if name == "gear": K.size(900, 700); K.camera((8.0, -7.5, 2.6), (10.4, 0, 1.7), 40)
 def shot(name, spp=24):
     build(); view(name); bpy.context.scene.view_settings.exposure = 0
     for o in bpy.data.objects:
         if o.type == "LIGHT" and o.get("group") != "house" and "+" not in sys.argv: o.hide_render = True
     K.shoot(f"{WORK}/shot-{name}.png", spp, look="AgX - Medium High Contrast")
+def shops():
+    """The light of the shops on the square: the same for the picture of the city and for the ground of the stage."""
+    for x in range(-20, 24, 7): spot((x, 26.8, 3.2), 3, "#ffb46a", 190, (x, 23, 0))
+    for s in (-1, 1): [spot((s * 18.0, y, 3.2), 3, "#ffb46a", 190, (s * 14, y, 0)) for y in range(-24, 24, 7)]
 def city():
     """What is around the stage: a square with its shops still open, houses with their lights on, and towers behind them."""
     K.FOG.update(density=.0016, start=60); b = Build("square"); b.box(slabs(), (0, 20, -.1), (260, 200, .2), skip="b", group="flat"); [b.box(concrete("#b9b1a4"), (0, 26.0, .05), (200, .5, .12)) for _ in (0,)]; b.done(0); A = (("#efe9dc", "#d8432e"), ("#efe9dc", "#e2a02c"), ("#efe9dc", "#1f7f86"), ("#efe9dc", "#27406b"))
@@ -266,8 +279,7 @@ def city():
     for i, (x, y) in enumerate(((-14.6, 16.5), (14.8, 15.5), (-15.6, 3), (15.8, 1.5), (-6.8, 23.6), (7.2, 23.8))): clone(t[i % 2], x, y, 0, i, .82)
     l = prototype(lamp_post)
     for x, y in ((-14.6, 9.5), (14.8, 8.5), (-13.4, -5), (13.6, -6), (0, 24.6)): clone(l, x, y, 0); spot((x, y - .3, 5), .5, "#ffb870", 260, (x, y - 1, 0))
-    for x in range(-20, 24, 7): spot((x, 26.8, 3.2), 3, "#ffb46a", 190, (x, 23, 0))
-    for s in (-1, 1): [spot((s * 18.0, y, 3.2), 3, "#ffb46a", 190, (s * 14, y, 0)) for y in range(-24, 24, 7)]
+    shops()
     b = Build("st"); [strings(b, (s * 18.6, y, 7.4), (s * 8.2, 15.4, 8.7), 14, .9) for s in (-1, 1) for y in (6, 22)]; b.done(0)
 CENTER, LON, LAT = (0, -12, 7), (-115, 115), (-62, 52)
 def sky_(w=2560, spp=40):
@@ -290,19 +302,19 @@ def mesh():
     """Only what is seen from where the camera goes, in two pieces: the ground, and all that stands on it."""
     import street as S
     t = time.time(); S.EYES[:] = EYES; build(); P = S.soup(); print("faces", len(P), round(time.time() - t, 1), flush=True); P, hidden = S.visible(P); print("seen", len(P), round(time.time() - t, 1), flush=True)
-    G = dict(ground=[p for p in P if p[6].startswith("ground")], near=[p for p in P if not p[6].startswith("ground")]); old = [o for o in bpy.data.objects if o.type == "MESH"]; S.join("rest", hidden); [bpy.data.objects.remove(o) for o in old]; d = {}
+    G = dict(ground=[p for p in P if p[6].startswith("ground")], near=[p for p in P if not p[6].startswith(("ground", "kit"))] + [p for p in P if p[6].startswith("kit")]); kit = sum(p[6].startswith("kit") for p in P); old = [o for o in bpy.data.objects if o.type == "MESH"]; S.join("rest", hidden); [bpy.data.objects.remove(o) for o in old]; d = {}
     for n in ("ground", "near"):
         o = S.join("map_" + n, G[n]); me = o.data
         if n == "ground":
             a = me.uv_layers["atlas"].data
-            for l in me.loops: v = me.vertices[l.vertex_index].co; a[l.index].uv = ((v.x + 16) / 32, (v.y + 13) / 18)
+            for l in me.loops: v = me.vertices[l.vertex_index].co; a[l.index].uv = ((v.x + 13.5) / 27, (v.y + 13) / 35)
         else: S.unwrap(o, .0011)
         me.calc_loop_triangles(); V = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", V); L = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", L); T = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("loops", T); u = np.empty(len(me.loops) * 2); me.uv_layers["atlas"].data.foreach_get("uv", u); pt = np.empty(len(me.loop_triangles), int); me.loop_triangles.foreach_get("polygon_index", pt); mi = np.empty(len(me.polygons), int); me.polygons.foreach_get("material_index", mi)
         d |= {n + "_v": V.reshape(-1, 3), n + "_l": L, n + "_t": T.reshape(-1, 3), n + "_u": u.reshape(-1, 2), n + "_pt": pt, n + "_mi": mi, n + "_m": np.array([m.name for m in me.materials])}; print(n, "tris", len(T) // 3, round(time.time() - t, 1), flush=True)
-    view("play"); np.savez(WORK + "/stage.npz", **d); bpy.ops.wm.save_as_mainfile(filepath=WORK + "/stage.blend", compress=True)
+    d["kit_n"] = np.array([kit]); view("play"); np.savez(WORK + "/stage.npz", **d); bpy.ops.wm.save_as_mainfile(filepath=WORK + "/stage.blend", compress=True)
 def bake(name, light_, w, spp):
     import street as S
-    bpy.ops.wm.open_mainfile(filepath=WORK + "/stage.blend"); s = S.setup(spp); s.camera = next(o for o in bpy.data.objects if o.type == "CAMERA"); h = round(w * 18 / 32) if name == "ground" else w; t = time.time(); o = bpy.data.objects["map_" + name]; bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
+    bpy.ops.wm.open_mainfile(filepath=WORK + "/stage.blend"); s = S.setup(spp); s.camera = next(o for o in bpy.data.objects if o.type == "CAMERA"); h = round(w * 35 / 27) if name == "ground" else w; t = time.time(); o = bpy.data.objects["map_" + name]; bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
     o.data.uv_layers.active = o.data.uv_layers["atlas"]; b = s.render.bake; b.view_from = "ACTIVE_CAMERA"; b.margin = 5; b.margin_type = "EXTEND"; plain_ = light_ == "plain"; lights("house" if light_ == "shade" else light_, not plain_); show = light_ in ("left", "right", "back")
     if show:       # only these lamps, in the dark
         for n in s.world.node_tree.nodes:

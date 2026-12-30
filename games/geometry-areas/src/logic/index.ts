@@ -7,6 +7,7 @@ export {
   cells,
   type Floor,
   isOn,
+  missing,
   type Part,
   parts,
   ring,

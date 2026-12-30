@@ -6,6 +6,7 @@ import type { TilePaint } from "./tiles";
 const file = {
   model: new URL("../../assets/stage/stage.bin", import.meta.url).href,
   city: {
+    people: new URL("../../assets/stage/city-people.webp", import.meta.url).href,
     near: new URL("../../assets/stage/city-near.webp", import.meta.url).href,
     ground: new URL("../../assets/stage/city-ground.webp", import.meta.url).href,
     nearGlow: new URL("../../assets/stage/glow-near.webp", import.meta.url).href,
@@ -13,6 +14,7 @@ const file = {
     around: new URL("../../assets/stage/city-around.webp", import.meta.url).href,
   },
   sketch: {
+    people: new URL("../../assets/stage/sketch-people.webp", import.meta.url).href,
     near: new URL("../../assets/stage/sketch-near.webp", import.meta.url).href,
     ground: new URL("../../assets/stage/sketch-ground.webp", import.meta.url).href,
     around: new URL("../../assets/stage/sketch-around.webp", import.meta.url).href,
@@ -24,7 +26,14 @@ export interface YardLook {
   street: StreetLook;
   tiles: TilePaint;
   model: string;
-  maps: { near: string; ground: string; nearGlow: string | null; groundGlow: string | null; around: string };
+  maps: {
+    people: string;
+    near: string;
+    ground: string;
+    nearGlow: string | null;
+    groundGlow: string | null;
+    around: string;
+  };
   /** The colours of the lamps, one after another. */
   lamps: readonly string[];
   haze: string;

@@ -120,9 +120,9 @@ void main() {
   // Light: brightest in the middle of the tile, and a white moment when it comes on.
   float wave = party * (0.5 + 0.5 * sin(time * 7.0 - (cell.x * 0.9 + cell.y * 1.3)));
   vec3 warm = mix(color, vec3(1.0, 0.75, 0.2), party * (0.5 + 0.5 * sin(time * 3.0 + cell.x * 1.7 - cell.y)));
-  vec3 shine = warm * (1.15 + 0.5 * bead * fine) + vec3(0.42) * smoothstep(0.62, 0.0, r) + vec3(0.5) * wave;
+  vec3 shine = warm * (1.15 + 0.5 * bead * fine) + vec3(0.42) * smoothstep(0.62, 0.0, r) + vec3(0.12) * wave;
   shine += vec3(1.2) * m.g;
-  shine *= 1.0 - 0.62 * seam;
+  shine *= (1.0 - 0.62 * seam) * mix(1.0, 0.5 + 0.35 * wave, party);
   c = mix(c, shine, s.g);
   // Outside of the floor it is another light, with stripes.
   float stripe = smoothstep(0.32, 0.24, abs(fract((vAt.x + vAt.y) * 2.5) - 0.5));

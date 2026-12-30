@@ -83,6 +83,8 @@ export class StageSet {
   #confetti: Confetti;
   #colors: Color[];
   #time = 0;
+  #near?: BufferGeometry;
+  #kit = Number.POSITIVE_INFINITY;
   /** The colours of the tubes now, for the glass of the floor too. */
   readonly tubes = Array.from({ length: TUBES }, () => new Color());
   bright = 1;
@@ -103,7 +105,7 @@ export class StageSet {
       much: 0,
       wide: 1,
     }));
-    this.#crowd = new Crowd(inked, look.lamps[0] as string);
+    this.#crowd = new Crowd(inked);
     this.#confetti = new Confetti(inked, look.lamps);
     for (const { mesh } of this.#parts) this.group.add(mesh);
   }
@@ -115,15 +117,18 @@ export class StageSet {
   async load(count: (n: number) => void, signal: AbortSignal) {
     const { maps, model } = this.#look;
     const map = (url: string | null, max = 4096) => (url ? picture(url, max, count, signal) : null);
-    const [file, near, ground, nearGlow, groundGlow, around] = await Promise.all([
+    const [file, near, ground, nearGlow, groundGlow, around, people] = await Promise.all([
       bytes(model, count, signal),
       map(maps.near),
       map(maps.ground),
       map(maps.nearGlow),
       map(maps.groundGlow),
       map(maps.around),
+      map(maps.people),
     ]);
     const blob = unpack(file);
+    this.#crowd.dress(people);
+    this.#kit = blob.kit as unknown as number;
     this.group.add(
       this.#solid(blob, "ground", ground, groundGlow),
       this.#solid(blob, "near", near, nearGlow),
@@ -135,6 +140,7 @@ export class StageSet {
     g.setAttribute("position", new BufferAttribute(blob[`${name}P`] as Int16Array, 4));
     g.setAttribute("uv", new BufferAttribute(blob[`${name}U`] as Uint16Array, 2, true));
     g.setIndex(new BufferAttribute(blob[`${name}I`] as Uint16Array, 1));
+    if (name === "near") this.#near = g;
     const m = new ShaderMaterial({
       uniforms: {
         map: { value: map },
@@ -180,29 +186,33 @@ void main() {
     mesh.renderOrder = -1;
     return mesh;
   }
-  /** The city was taken as one wide picture. It is laid on the ground of the square, and stands around it. */
+  /** The city was taken as one wide picture. It is laid on the fronts of the houses, where they stand. */
   #city(map: Texture | null) {
-    const across = 72;
-    const steps: [far: number, y: number][] = [];
-    for (const r of [0.5, 3, 6, 9, 12, 15, 18, 22, 27, 33, 40]) steps.push([r, -0.03]);
-    for (const y of [2, 6, 11, 17, 24, 32, 42, 54]) steps.push([40, y]);
+    const [side, back, front] = [13.4, -22, 26];
+    const way: [x: number, z: number][] = [];
+    for (let i = 0; i <= 24; i++) way.push([-side, front + ((back - front) * i) / 24]);
+    for (let i = 1; i < 16; i++) way.push([-side + (2 * side * i) / 16, back]);
+    for (let i = 0; i <= 24; i++) way.push([side, back + ((front - back) * i) / 24]);
+    const high = [-0.05, 2, 4, 6, 9, 12, 16, 21, 27, 34, 42];
     const xyz: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
     const deg = 180 / Math.PI;
-    steps.forEach(([far, y], j) => {
-      for (let i = 0; i <= across; i++) {
-        const lon = LON[0] + ((LON[1] - LON[0]) * i) / across;
-        const x = CENTER.x + Math.sin(lon / deg) * far;
-        const z = CENTER.z - Math.cos(lon / deg) * far;
+    high.forEach((y, j) => {
+      way.forEach(([x, z], i) => {
         xyz.push(x, y, z);
-        const lat = Math.atan2(y - CENTER.y, far) * deg;
-        uv.push(i / across, MathUtils.clamp((lat - LAT[0]) / (LAT[1] - LAT[0]), 0.002, 0.998));
-        if (i < across && j + 1 < steps.length) {
-          const k = j * (across + 1) + i;
-          index.push(k, k + 1, k + across + 2, k, k + across + 2, k + across + 1);
+        const [dx, dz] = [x - CENTER.x, CENTER.z - z];
+        const lon = Math.atan2(dx, dz) * deg;
+        const lat = Math.atan2(y - CENTER.y, Math.hypot(dx, dz)) * deg;
+        uv.push(
+          MathUtils.clamp((lon - LON[0]) / (LON[1] - LON[0]), 0.002, 0.998),
+          MathUtils.clamp((lat - LAT[0]) / (LAT[1] - LAT[0]), 0.002, 0.998),
+        );
+        if (i + 1 < way.length && j + 1 < high.length) {
+          const [k, n] = [j * way.length + i, way.length];
+          index.push(k, k + 1, k + n + 1, k, k + n + 1, k + n);
         }
-      }
+      });
     });
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
@@ -215,6 +225,10 @@ void main() {
     return mesh;
   }
 
+  /** The drums, the keyboard and the guitars that stand on the stage. A band that brings its own takes them away. */
+  kit(there: boolean) {
+    this.#near?.setDrawRange(0, there ? Number.POSITIVE_INFINITY : this.#kit);
+  }
   fire() {
     this.#confetti.fire();
   }
@@ -234,7 +248,7 @@ void main() {
       const lamps = m.uniforms.lamps?.value as Color[];
       lamps.forEach((c, i) => {
         const idle = 0.05 + 0.04 * Math.sin(t * 0.5 + i * 2.1) + full * 0.1;
-        const hit = on * (0.35 + 1.05 * beat) * ((bar + i) % 3 === 2 && !calm ? 0.4 : 1);
+        const hit = on * (0.25 + 0.65 * beat) * ((bar + i) % 3 === 2 && !calm ? 0.4 : 1);
         c.copy(pick(i)).multiplyScalar(idle + hit);
       });
       (m.uniforms.house as { value: number }).value = 1 - 0.55 * on;
@@ -283,11 +297,15 @@ void main() {
           : w.set(r.from.x * 0.2 + swing * 3, 16 - (i % 2) * 14, -12);
       r.to.lerp(rest.lerp(party, on), calm ? 1 : 1 - Math.exp(-dt * 7));
       r.color.copy(pick(i));
-      r.much = MathUtils.lerp(high ? 0.34 + 0.25 * full : 0.22, 0.45 + 0.6 * beat, on);
+      r.much = MathUtils.lerp(
+        high ? 0.34 + 0.25 * full : 0.2,
+        low ? 0.3 + 0.3 * beat : 0.35 + 0.45 * beat,
+        on,
+      );
       r.wide = MathUtils.lerp(high ? 0.95 : 0.8, low ? 2.2 : 1.6, on);
     });
     this.#rays.step(this.#lamps, eye, t);
-    this.#crowd.step(show === null ? 0 : show / BEAT, calm ? 0 : on, pick(0));
+    this.#crowd.step(show === null ? t * 0.35 : b, calm ? 0 : on, pick(0), pick(3));
     this.#confetti.step(calm ? 9 : dt);
   }
   dispose() {

@@ -90,6 +90,8 @@ export class Watch {
   open = 0;
   /** Where the dial is from the watch, to the right and up as we see it, in metres. */
   beside: readonly [number, number] = [-0.55, 0.3];
+  /** How wide the dial is, in metres of her size. */
+  size = 0.62;
   #body: Body;
   #side: Side;
   #tall: number;
@@ -240,8 +242,12 @@ export class Watch {
     this.#words.needsUpdate = true;
   }
 
-  /** After the body has moved. `size` is how wide the dial is, in metres. */
-  step(dt: number, size = 0.62) {
+  /** How many times bigger than her drawing she is here. */
+  get tall() {
+    return this.#tall;
+  }
+  /** After the body has moved. */
+  step(dt: number) {
     this.#time += dt;
     const b = this.#body;
     const s = this.#side;
@@ -267,7 +273,7 @@ export class Watch {
     (uniforms.much as { value: number }).value = this.open;
     (uniforms.time as { value: number }).value = this.#time;
     this.#dial.visible = this.open > 0.01;
-    this.#dial.scale.setScalar(size * this.#tall);
+    this.#dial.scale.setScalar(this.size * this.#tall);
   }
   dispose() {
     this.#words.dispose();

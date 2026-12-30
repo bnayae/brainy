@@ -86,6 +86,13 @@ void main() {
   }
 }
 
+/** How each box of a stack is turned, moved aside and moved back, from the ground up. */
+const BOXES = [
+  [0, 0.05, 0],
+  [0.03, -0.04, 0.05],
+  [-0.02, 0.03, 0],
+] as const;
+
 /** The cones of the big speakers: one ring of light for each, that jumps with the bass. */
 export class Rings {
   readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
@@ -130,8 +137,9 @@ void main() {
     let k = 0;
     for (const s of [-1, 1])
       for (let i = 0; i < 3; i++) {
-        const turn = s * (0.16 + [0, 0.03, -0.02][i]!);
-        const at = new Vector3(s * (10.55 + [0.05, -0.04, 0.03][i]!), i * 1.21 + 0.6, 0.4 - [0, 0.05, 0][i]!);
+        const [more, x0, back] = BOXES[i] as (typeof BOXES)[number];
+        const turn = s * (0.16 + more);
+        const at = new Vector3(s * (10.55 + x0), i * 1.21 + 0.6, 0.4 - back);
         for (const e of [-1, 1]) {
           const x = e * 1.75 * 0.235;
           m.makeRotationY(turn).setPosition(

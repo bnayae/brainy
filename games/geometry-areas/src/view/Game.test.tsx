@@ -1,0 +1,87 @@
+import type { ContentPack } from "@brainy/game-sdk";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import game from "../index";
+import { area, type Item } from "../logic";
+import { pick, pickTest } from "../logic/course";
+import { together } from "../logic/together";
+import Game from "./Game";
+
+// There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the stage.
+const content = game.packs[0] as ContentPack<Item>;
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+const start = () => {
+  const onFinish = vi.fn();
+  const onLeave = vi.fn();
+  render(<Game content={content} look="city" onFinish={onFinish} onLeave={onLeave} />);
+  return { onFinish, onLeave };
+};
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const amount = () => Number(screen.getByRole("status", { name: "כמה אור" }).textContent);
+function send(n: number) {
+  for (let i = 0; i < 40 && amount() !== n; i++) {
+    const by = n - amount();
+    press(by >= 10 ? "עוד עשר" : by > 0 ? "עוד אחד" : by <= -10 ? "פחות עשר" : "פחות אחד");
+  }
+  expect(amount()).toBe(n);
+  press("לירות את האור");
+}
+
+test("practice: a hint, too much, too little, and solving together, and no score", async () => {
+  const { onFinish, onLeave } = start();
+  const first = pick(content.items, "count", new Set(), Math.random, true);
+  press("רמז");
+  expect(screen.getByText(/עוד לא נספרו מהבהבים/)).toBeTruthy();
+  send(area(first) + 1);
+  await screen.findByText("אריח אחד גלש החוצה.");
+  press("לנסות שוב");
+  // What was set stays, so one can take away what was too much.
+  expect(amount()).toBe(area(first) + 1);
+  send(area(first) - 1);
+  await screen.findByText("אריח אחד עוד מחכה לאור.");
+  press("פותרים יחד דומה");
+  const like = content.items.find((i) => i.use === "count" && i !== first && area(i) < 40) as Item;
+  for (const step of together(like).steps) {
+    expect(screen.getByRole("heading", { name: step.title })).toBeTruthy();
+    press(`${step.answer}`);
+  }
+  press("בחזרה לרחבה");
+  send(area(first));
+  await screen.findByText(new RegExp(`^בול! ${area(first)}`));
+  expect(screen.getByRole("button", { name: "לרחבה הבאה" })).toBeTruthy();
+  expect(onFinish).not.toHaveBeenCalled();
+  press(/חזרה/);
+  expect(onLeave).toHaveBeenCalledOnce();
+});
+
+test("test: no hint and no word about an answer until the end, and then the score", async () => {
+  const { onFinish } = start();
+  const items = pickTest(content.items, "corner", new Set(), Math.random);
+  press("הגדרות");
+  press("פינה חסרה");
+  for (const [i, item] of items.entries()) {
+    await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
+    expect(screen.queryByRole("button", { name: "רמז" })).toBeNull();
+    send(i === 1 ? item.w * item.h : area(item));
+    await screen.findByText("הכמות נשמרה");
+  }
+  expect(onFinish).toHaveBeenCalledTimes(0);
+  await waitFor(
+    () => expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 4, total: 5 })),
+    {
+      timeout: 3000,
+    },
+  );
+  press("לסיכום");
+  expect(screen.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeTruthy();
+  expect(screen.getAllByText("✓ בול")).toHaveLength(4);
+}, 20_000);

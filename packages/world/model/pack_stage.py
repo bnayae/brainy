@@ -21,6 +21,8 @@ def geometry():
     for n in ("near", "ground"):
         V, L, T, U, mat = P.mesh(n); u, inv = np.unique(np.round(np.concatenate([V[L], U], 1), 5), axis=0, return_inverse=True); p, how = P.small(P.y_up(u[:, :3])); f = inv.reshape(-1)[T]
         out |= {n: how, n + "P": np.concatenate([p, np.zeros((len(p), 1), np.int16)], 1), n + "U": np.round(np.clip(u[:, 3:], 0, 1) * 65535).astype(np.uint16), n + "I": f.reshape(-1).astype(np.uint16 if len(u) < 65536 else np.uint32)}; print(n, len(u), "points", len(f), "triangles")
+    # The last triangles are what the band plays on.
+    pt = D["near_pt"]; out["kit"] = int((pt < pt.max() + 1 - int(D["kit_n"][0])).sum()) * 3; print("kit from", out["kit"] // 3)
     open(OUT + "/stage.bin", "wb").write(P.blob(out)); print(os.path.getsize(OUT + "/stage.bin") // 1024, "KB")
 def maps(name):
     a = P.read16(f"{WORK}/{name}-house.png"); P.save(Image.fromarray((P.finish(a) * 255 + .5).astype(np.uint8)), "x", 80 if name == "near" else 78); keep("x", "city-" + name)
@@ -29,7 +31,7 @@ def maps(name):
     shutil.copy(f"{WORK}/{name}-house.png", f"{TMP}/{name}-color.png"); shutil.copy(f"{WORK}/{name}-shade.npy", f"{TMP}/{name}-light.npy"); (P.sketch if name == "near" else slabs)(name); keep("sketch-" + name, "sketch-" + name)
 def slabs(name):
     """The ground as a drawing: slabs, a few cracks, and strokes of shade next to what stands on it."""
-    W, H = 1536, 864; k = W / 32; yy, xx = np.mgrid[:H, :W].astype(np.float32); x, y = xx / k - 16, 5 - yy / k; rng = np.random.default_rng(5); w = N.gaussian_filter(rng.standard_normal((H, W)).astype(np.float32), 18); w = w / w.std() * .014
+    W, H = 1536, 1991; k = W / 27; yy, xx = np.mgrid[:H, :W].astype(np.float32); x, y = xx / k - 13.5, 22 - yy / k; rng = np.random.default_rng(5); w = N.gaussian_filter(rng.standard_normal((H, W)).astype(np.float32), 18); w = w / w.std() * .014
     d = np.minimum(np.abs((x + w) % 1 - .5), np.abs((y + w) % 1 - .5)); line = np.clip((d - .478) * k + .5, 0, 1); n = N.gaussian_filter(rng.standard_normal((H, W)).astype(np.float32), (1.6, 7)); n /= n.std(); grain = np.clip(n - 2.6, 0, 1) * .7
     s = np.load(f"{TMP}/ground-light.npy").astype(np.float32).mean(-1); s = np.asarray(Image.fromarray(N.gaussian_filter(s, 5)).resize((W, H), Image.BILINEAR)); s = s / np.percentile(s, 70); hatch = np.clip((.02 - np.abs(((x + y + w) / .26) % 1 - .5) * .26) * k + .5, 0, 1) * np.clip((.62 - s) / .3, 0, 1) * .6
     P.save(Image.fromarray(((1 - np.maximum(np.maximum(line * .6, grain), hatch) * .94) * 255 + .5).astype(np.uint8)), "sketch-ground", 72)

@@ -8,12 +8,11 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { characterById, Player, readBody } from "../characters";
+import { type Charge, characterById, Player, readBody } from "../characters";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes } from "../street/load";
 import { Meter, struggles } from "../street/meter";
 import type { Sound } from "../street/sound";
-import { Beam } from "./beam";
 import {
   isOn,
   leftOf,
@@ -31,23 +30,23 @@ import { type YardLook, yardLook } from "./look";
 import { play } from "./riff";
 import { StageSet } from "./set";
 import { BEAT, SHOW } from "./shine";
-import { Board, dialOf, lengthOf, padDrawing } from "./signs";
+import { Board, lengthOf, padDrawing } from "./signs";
 import { Tiles } from "./tiles";
 
 const RUN = 5.6;
 const PUSH = 34;
 const BRAKE = 26;
 /** How far down the camera looks, upright and in a wide picture. */
-const TILT = { up: 0.76, wide: 0.66 };
+const TILT = { up: 0.62, wide: 0.5 };
 const FOV = 34;
 /** Where the camera goes for the show: low, over the heads of the people. */
 const SHOW_EYE = {
-  up: { at: [-1.6, 2.6, 12.6], to: [0, 4.6, -9], fov: 58 },
-  wide: { at: [-2.4, 2.5, 12.6], to: [0, 3.5, -9], fov: 36 },
+  up: { at: [-1.4, 3, 14.6], to: [0, 4.4, -9], fov: 54 },
+  wide: { at: [-2.2, 2.9, 14.4], to: [0, 3.5, -9], fov: 34 },
 } as const;
 /** Pixels of the page: how high the length of a side is, and the dial. */
 const SIGN = 34;
-const DIAL = 128;
+const DIAL = 136;
 const clamp = MathUtils.clamp;
 
 export interface YardOptions {
@@ -68,6 +67,7 @@ export interface YardOptions {
 /** What the camera does now. It goes from one to another softly. */
 type Eye = [x: number, z: number, far: number, right: number, up: number];
 
+const [v, w] = [new Vector3(), new Vector3()];
 /** How high one stands: on the ground, on the steps or on the stage. */
 const heightAt = (z: number) => STAGE.top * clamp(1 - z / STAGE.steps.out, 0, 1);
 /** One goes up only by the steps, and doesn't fall off the edge. */
@@ -108,14 +108,10 @@ export class Yard {
   #circles!: Circles;
   #drawings: Record<Pad, Board>;
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right" }[] = [];
-  #dial = new Board(400, 400, 22);
-  #open = 0;
   #who!: Player;
-  #beam: Beam;
-  /** Where the ray falls now, and where it goes to. */
-  #falls = new Vector3();
+  /** Her watch, and the ray from her hand. */
+  #charge!: Charge;
   #aims = new Vector3();
-  #hand = new Vector3();
   #light = "#ffffff";
   #state: YardState | null = null;
   #plan: Plan = planOf({ w: 4, h: 3 }, true);
@@ -158,7 +154,6 @@ export class Yard {
     this.#gl.outputColorSpace = SRGBColorSpace;
     this.#set = new StageSet(this.#look);
     this.#tiles = new Tiles(this.#look.tiles, this.#light);
-    this.#beam = new Beam(this.#look.tiles.inked, this.#light);
     const { line, fill } = this.#look.pad;
     this.#drawings = Object.fromEntries(
       pads.map((p) => {
@@ -172,8 +167,6 @@ export class Yard {
         return [p, b];
       }),
     ) as Record<Pad, Board>;
-    this.#dial.mesh.visible = false;
-    this.#dial.mesh.material.depthTest = false;
     canvas.addEventListener("webglcontextlost", this.#lost);
     canvas.addEventListener("pointerdown", this.#press);
     canvas.addEventListener("pointerup", this.#release);
@@ -196,6 +189,7 @@ export class Yard {
     const body = await readBody(person, this.#look.people, who.power.color);
     if (this.#dead) return body.dispose();
     this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
+    this.#charge = this.#who.charge(this.#look.street.marks.sign.font);
     this.#who.onSound = (name) => this.#o.sound.play(name);
     this.#circles = new Circles(this.#look.street.circles, who.power.color, pads.length, false);
     this.#scene.background = new Color(this.#look.haze);
@@ -205,8 +199,6 @@ export class Yard {
       this.#circles.group,
       ...Object.values(this.#drawings).map((b) => b.mesh),
       this.#who.group,
-      this.#dial.mesh,
-      this.#beam.mesh,
     );
     this.#fit();
     this.#o.onProgress?.(1);
@@ -220,9 +212,7 @@ export class Yard {
     const fresh = old?.id !== s.id;
     this.#state = s;
     this.#tiles.show(s, fresh);
-    // The watch is held up in front, and the other hand turns it.
-    if (s.aiming !== !!old?.aiming)
-      this.#who?.point(s.aiming ? new Vector3(this.#where.x + 0.3, 1.2, this.#where.z + 3) : null, false);
+    this.#charge?.set(s.aiming);
     if (fresh) {
       this.#tiles.party(false);
       this.#endShow();
@@ -230,14 +220,7 @@ export class Yard {
       void this.#run(...this.#point(this.#plan.start));
     }
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
-    if (old?.amount !== s.amount || fresh)
-      this.#dial.draw(
-        dialOf(s.amount, {
-          inked: this.#look.tiles.inked,
-          light: this.#light,
-          font: this.#look.street.marks.sign.font,
-        }),
-      );
+    this.#charge?.dial(s.amount, s.amount / 100, `${s.amount}`);
   }
   /** Puts everything where it belongs around this floor, for the way the picture is held now. */
   #lay() {
@@ -265,12 +248,21 @@ export class Yard {
       const board = new Board(128, 104, 6);
       board.draw(lengthOf(`${long}`, this.#look.street.marks));
       this.#scene.add(board.mesh);
-      return { board, face, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
+      // Next to a missing corner there are two lengths, so each goes to the end where the other isn't.
+      const inner = !!s && from[0] > 0 && from[1] > 0 && !(from[0] === s.floor.w && to[0] === s.floor.w);
+      const { w = 0, h = 0 } = s?.floor ?? {};
+      const at = (k: 0 | 1, most: number) => {
+        const [a, b] = [from[k], to[k]];
+        const free = a === most ? a : b === most ? b : a === 0 ? a : b;
+        const shut = free === a ? b : a;
+        return shut + (free - shut) * (inner && a !== b ? 0.66 : 0.5);
+      };
+      return { board, face, at: [at(0, w), at(1, h)] };
     });
     this.#lay();
   }
   /** The signs and the dial face the camera, and are as big as a finger on every screen. */
-  #hang(dt: number) {
+  #hang() {
     const tilt = this.#tilt;
     const zoom = this.#zoom;
     const high = SIGN / zoom;
@@ -279,6 +271,8 @@ export class Yard {
       const out = 0.16 + high * (face === "left" || face === "right" ? 0.62 : 0.62);
       const [dx, dy] = { near: [0, -out], far: [0, out], left: [-out, 0], right: [out, 0] }[face];
       board.mesh.scale.setScalar(high);
+      board.mesh.material.opacity = 1 - this.#away;
+      board.mesh.visible = this.#away < 0.98;
       board.mesh.rotation.x = -tilt;
       board.mesh.position.set(
         left + at[0] + (dx as number),
@@ -286,23 +280,16 @@ export class Yard {
         NEAR - at[1] - (dy as number),
       );
     }
-    const open = this.#state?.aiming ? 1 : 0;
-    this.#open = this.#o.calm ? open : this.#open + (open - this.#open) * (1 - Math.exp(-dt * 13));
-    const { mesh } = this.#dial;
-    mesh.visible = this.#open > 0.02;
-    if (!mesh.visible) return;
-    // It grows out of the wrist, and stands where nothing of the floor is behind it.
+    // The dial stands where nothing of the floor is behind it, and is as big as on every other screen.
+    const { watch } = this.#charge;
     const [x, z] = this.#point(this.#plan.dial);
-    const k = this.#open;
-    const big = (Math.min(DIAL, this.#size.h * 0.34) / zoom) * (0.2 + 0.8 * k);
-    mesh.position.set(
-      this.#where.x + (x - this.#where.x) * k,
-      1.5 + (0.5 - 1.5) * k,
-      this.#where.z + (z - this.#where.z) * k,
-    );
-    mesh.rotation.x = -tilt;
-    mesh.scale.setScalar(big);
-    mesh.material.opacity = k;
+    const to = v.set(x, this.#plan.dial[1] > NEAR ? STAGE.top + 0.6 : 0.6, z).sub(watch.at);
+    const c = this.#camera;
+    const right = w.set(1, 0, 0).applyQuaternion(c.quaternion);
+    const across = to.dot(right);
+    const up = to.dot(w.set(0, 1, 0).applyQuaternion(c.quaternion));
+    watch.beside = [across / watch.tall, up / watch.tall];
+    watch.size = Math.min(DIAL, this.#size.h * 0.36) / zoom / watch.tall;
   }
 
   // ---- What happens
@@ -341,22 +328,17 @@ export class Yard {
   #onto([x, y]: Tile) {
     const left = this.#state ? leftOf(this.#state.floor) : 0;
     this.#aims.set(left + x, STAGE.top + 0.05, NEAR - y);
+    this.#charge.beam(this.#aims);
   }
   /** Lifts the hand to a place on the ground, and turns the ray on. */
   async #ray(first: Tile) {
     this.#o.sound.quiet(false);
     this.#onto(first);
-    this.#falls.copy(this.#aims);
-    this.#who.point(this.#falls);
-    await this.wait(0.36);
-    if (this.#dead) return;
     this.#o.sound.play("throw");
-    this.#beam.on(true);
-    await this.wait(0.08);
+    for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
   #rest() {
-    this.#beam.on(false);
-    if (!this.#dead) this.#who.point(null);
+    if (!this.#dead) this.#charge.beam(null);
   }
   /** Moves the ray along a line on the ground, and the tiles under it shine for a moment. */
   async sweep(from: Tile, to: Tile) {
@@ -511,9 +493,7 @@ export class Yard {
       calm: this.#o.calm,
     });
     this.#tiles.mirror(this.#set.tubes, this.#set.bright);
-    this.#falls.lerp(this.#aims, 1 - Math.exp(-dt * 30));
-    this.#beam.step(dt, this.#who.hand(this.#hand), this.#falls, this.#camera.position, this.#o.calm);
-    this.#hang(dt);
+    this.#hang();
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (struggles(this.meter.times)) {
@@ -712,10 +692,8 @@ export class Yard {
     this.#who?.dispose();
     this.#circles?.dispose();
     this.#tiles.dispose();
-    this.#beam.dispose();
     this.#endShow();
     this.#set.dispose();
-    this.#dial.dispose();
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();

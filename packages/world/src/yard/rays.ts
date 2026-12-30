@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   type Color,
   CustomBlending,
+  MathUtils,
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
@@ -91,7 +92,11 @@ void main() {
   step(rays: readonly Ray[], eye: Vector3, time: number) {
     rays.forEach(({ from, to, color, much, wide }, i) => {
       along.copy(to).sub(from);
-      side.copy(eye).sub(from).cross(along).normalize();
+      // One that comes straight at the eye would be a white spot over everything, so it is seen less.
+      const across =
+        side.copy(eye).sub(from).normalize().cross(along).length() / Math.max(0.01, along.length());
+      const seen = much * MathUtils.smoothstep(across, 0.25, 0.8);
+      side.normalize();
       for (const [k, at, w] of [
         [0, from, 0.15],
         [2, to, wide],
@@ -103,7 +108,7 @@ void main() {
             at.y + side.y * w * s,
             at.z + side.z * w * s,
           );
-      for (let k = 0; k < 4; k++) this.#paint.setXYZW(i * 4 + k, color.r, color.g, color.b, much);
+      for (let k = 0; k < 4; k++) this.#paint.setXYZW(i * 4 + k, color.r, color.g, color.b, seen);
     });
     this.#at.needsUpdate = true;
     this.#paint.needsUpdate = true;
