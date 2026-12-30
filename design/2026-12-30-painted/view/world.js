@@ -178,10 +178,18 @@ export function build({ list, bin, tex, phone = false }) {
   // the glass towers behind the houses
   if (list.towers) {
     const B = [];
-    for (const [x, z, w, h] of list.towers) {
-      const g = new T.BoxGeometry(w, h, w).translate(x, h / 2, z),
+    for (const [x, z, w, h, twist = 0] of list.towers) {
+      const g = new T.BoxGeometry(w, h, w, 1, twist ? 20 : 1, 1),
         u = g.attributes.uv,
-        n = g.attributes.normal;
+        n = g.attributes.normal,
+        at = g.attributes.position;
+      // a tower may turn a little on every floor
+      for (let i = 0; i < at.count; i++) {
+        const t = (at.getY(i) / h + 0.5) * twist,
+          [a, b] = [at.getX(i), at.getZ(i)];
+        at.setXYZ(i, a * Math.cos(t) - b * Math.sin(t), at.getY(i), a * Math.sin(t) + b * Math.cos(t));
+      }
+      g.translate(x, h / 2, z);
       for (let i = 0; i < u.count; i++)
         n.getY(i) ? u.setXY(i, 0.01, 0.001) : u.setXY(i, (u.getX(i) * w) / 26, (u.getY(i) * h) / 92);
       g.setAttribute("shade", new T.Float32BufferAttribute(new Float32Array(u.count).fill(1), 1));
