@@ -74,16 +74,19 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
 </div>
 
 <section class="wrap round" id="painted">
-  <h2>הכי חדש: רחוב שנבנה על ציור</h2>
-  <p style="margin-top:8px">ביקשת להעלות את כל העולם ברמה, כמו המפענחת. לוח הכפל הוא האזור הראשון: קודם צויר ציור אחד, ואז התלת ממד נבנה עליו. היא כבר הולכת שם.</p>
-  <p style="margin-top:14px"><a class="go" href="https://claude.ai/artifact/NQMcBzufjgBeSm2nrbLfJk" target="_blank" rel="noopener">ללכת ברחוב</a></p>
-  <h3>ליד הציור, מאותה זווית</h3>
-  <div class="pair" id="pc"></div>
-  <h3>ברחוב עצמו</h3>
+  <h2>הכי חדש: אזורים שנבנו על ציור</h2>
+  <p style="margin-top:8px">ביקשת להעלות את כל העולם ברמה, כמו המפענחת. בכל אזור מציירים קודם ציור אחד, ואז בונים עליו את התלת ממד. היא כבר הולכת בהם, ושום דבר לא נעלם כשמתקרבים אליו.</p>
+  <h3>כיכר המזרקה</h3>
+  <p style="margin-top:6px"><a class="go" href="https://claude.ai/artifact/R4ZKVXgdqoEe43RMeAWakz" target="_blank" rel="noopener">ללכת בכיכר</a></p>
+  <div class="pair" id="qc" style="margin-top:14px"></div>
+  <div class="pair" id="qn"></div>
+  <h3>הרחוב של לוח הכפל</h3>
+  <p style="margin-top:6px"><a class="go" href="https://claude.ai/artifact/NQMcBzufjgBeSm2nrbLfJk" target="_blank" rel="noopener">ללכת ברחוב</a></p>
+  <div class="pair" id="pc" style="margin-top:14px"></div>
   <div class="pair" id="pn"></div>
-  <h3>בטלפון לרוחב</h3>
+  <h3>הרחוב בטלפון לרוחב</h3>
   <div id="pp"></div>
-  <p class="note" style="margin-top:18px">שאר התמונות בעמוד עוד בדרך הקודמת. אם זה המראה שאתה רוצה, הכיכר היא הבאה, ואחריה כל השכונות.</p>
+  <p class="note" style="margin-top:18px">שאר התמונות בעמוד עוד בדרך הקודמת. האזורים עוברים לדרך החדשה אחד אחד.</p>
 </section>
 
 <section class="wrap round" id="round">
@@ -202,6 +205,8 @@ const at=id=>document.getElementById(id),pic=(file,cap,name,w=1440,h=900)=>{
   return el("figure",{},b,el("figcaption",{},...cap));
 };
 for(const [box,id,name] of [["tm","times","לוח הכפל"],["sq","square","הכיכר"],["mp","map","המפה"]])at(box).append(...["place","before"].flatMap(k=>T.map(([t,tn])=>pic(`${k}-${id}-${t}`,[el("b",{textContent:k==="place"?"עכשיו":"לפני"}),`, ${tn}`],`${name}, ${k==="place"?"עכשיו":"לפני"}, ${tn}`))));
+at("qc").append(pic("painted-square-drawing",[el("b",{textContent:"הציור"})],"הציור של הכיכר"),pic("painted-square-3d",[el("b",{textContent:"התלת ממד"})],"אותה כיכר בתלת ממד"));
+at("qn").append(pic("painted-square-bridge",["המפענחת על הגשר"],"המפענחת עומדת על מדרגות הגשר",1560,720),pic("painted-square-phone",["במידות של Galaxy A16"],"הכיכר בטלפון לרוחב",1560,720));
 at("pc").append(pic("painted-drawing",[el("b",{textContent:"הציור"})],"הציור של לוח הכפל"),pic("painted-3d",[el("b",{textContent:"התלת ממד"})],"אותו רחוב בתלת ממד"));
 at("pn").append(pic("painted-close",["המפענחת על הריצוף של לוח הכפל"],"המפענחת עומדת ברחוב"),pic("painted-side",["מבט אל השוק"],"הרחוב מהצד, עם דוכני הפירות"));
 at("pp").append(pic("painted-phone",["כך זה נראה במידות של Galaxy A16"],"הרחוב בטלפון לרוחב",1560,720));
