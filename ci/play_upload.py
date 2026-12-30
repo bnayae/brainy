@@ -104,7 +104,10 @@ def main():
             print(f"::error title=No access to Play::{e}")
             return 1
         print(f"Play access works. Live on {TRACK}: {', '.join(live) or 'nothing'}. Nothing was published.")
-        print(f"::warning title=Play would refuse a full release::{refused}" if refused else "Play accepts a full release from here.")
+        if refused:
+            print(f"::warning title=Play would refuse a full release::{refused}")
+        else:
+            print("Play accepts a full release from here." if live else "Nothing is live yet, so a full release couldn't be tried.")
         return 0
     try:
         code, status = publish(sys.argv[1], first_line(os.environ.get("NOTES")))
