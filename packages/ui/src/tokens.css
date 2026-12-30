@@ -1,21 +1,6 @@
-/* The one place for shared looks. Explained in docs/design-guideline.md. Games and skins use these names, never raw colors. */
+/* The one place for shared looks. Explained in docs/design-guideline.md. Games and skins use these names, never raw colors.
+   There are two looks of the same world: the city, and the city as a drawing. A look changes values, never names. */
 :root {
-  --ink: #14323a;
-  --ink-soft: #48636a;
-  --paper: #eef6f3;
-  --surface: #ffffff;
-  --line: #c3d6d2;
-
-  --primary: #0b6470;
-  --on-primary: #ffffff;
-  --sun: #ffc83d;
-  --on-sun: #14323a;
-
-  --right: #1f7a45;
-  --right-soft: #d9f2e2;
-  --wrong: #a8452c;
-  --wrong-soft: #fbe3da;
-
   --font-title: "Fredoka Variable", system-ui, sans-serif;
   --font-text: "Rubik Variable", system-ui, sans-serif;
   --text-s: 1rem;
@@ -27,11 +12,66 @@
   --gap-m: 16px;
   --gap-l: 24px;
   --gap-xl: 40px;
-  --radius: 18px;
   --touch: 56px;
 
   --quick: 140ms;
   --calm: 260ms;
+}
+:root,
+[data-look="city"] {
+  --ink: #ffffff;
+  --ink-soft: #c9cfdd;
+  --paper: #14161f;
+  --surface: #2a2f40;
+  --line: #5d657d;
+
+  --primary: #ffe11f;
+  --on-primary: #0d0e16;
+  --sun: #ffe11f;
+  --on-sun: #0d0e16;
+
+  --right: #7dffc0;
+  --right-soft: #0b5237;
+  --wrong: #ffc4cc;
+  --wrong-soft: #6f2433;
+  --picked: #ffffff;
+  --picked-soft: #3d2a86;
+
+  /* What lies over a picture of the world. */
+  --veil: rgb(12 13 21 / 0.88);
+  --font-title: "Rubik Variable", system-ui, sans-serif;
+  --radius: 14px 5px;
+  --corner: bevel round;
+  --edge: 1.5px;
+  --lift: 0 0 0 transparent;
+  --lift-main: 3px 4px 0 #ff3d8b;
+}
+[data-look="sketch"] {
+  --ink: #111111;
+  --ink-soft: #3a3a3a;
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --line: #111111;
+
+  --primary: #111111;
+  --on-primary: #ffffff;
+  --sun: #111111;
+  --on-sun: #ffffff;
+
+  --right: #111111;
+  --right-soft: #ffffff;
+  --wrong: #111111;
+  --wrong-soft: #ffffff;
+  --picked: #111111;
+  --picked-soft: #ffffff;
+
+  --veil: rgb(255 255 255 / 0.96);
+  --font-title: "Fredoka Variable", system-ui, sans-serif;
+  --radius: 18px 15px 20px 14px / 15px 19px 14px 18px;
+  --corner: round;
+  --edge: 2px;
+  --lift: 3px 4px 0 -1px #ffffff, 4px 5px 0 0 #111111;
+  --lift-main: 0 0 0 2px #ffffff, 0 0 0 3px #111111;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {

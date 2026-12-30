@@ -22,6 +22,7 @@
   cursor: default;
 }
 .qq-options button[data-state="right"] {
+  border-width: 5px;
   border-color: var(--right);
   background: var(--right-soft);
   color: var(--right);
@@ -30,6 +31,7 @@
   content: " ✓";
 }
 .qq-options button[data-state="wrong"] {
+  border-style: dashed;
   border-color: var(--wrong);
   background: var(--wrong-soft);
   color: var(--wrong);

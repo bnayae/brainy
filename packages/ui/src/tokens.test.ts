@@ -2,30 +2,48 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const css = readFileSync("packages/ui/src/tokens.css", "utf8");
-const color = (name: string) => {
-  const hex = css.match(new RegExp(`--${name}: #([0-9a-f]{6});`))?.[1];
-  if (!hex) throw new Error(`No color ${name}`);
+const looks = [...css.matchAll(/^\[data-look="([\w-]+)"\] \{/gm)].map((m) => m[1] as string);
+const block = (look: string) => {
+  const text = css.split(`[data-look="${look}"] {`)[1]?.split("\n}")[0];
+  if (!text) throw new Error(`No look ${look}`);
+  return text;
+};
+const color = (look: string, name: string) => {
+  const hex = block(look).match(new RegExp(`--${name}: #([0-9a-f]{6});`))?.[1];
+  if (!hex) throw new Error(`No color ${name} in ${look}`);
   return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
 };
-const light = (name: string) => {
-  const [r = 0, g = 0, b = 0] = color(name).map((c) =>
+const light = (look: string, name: string) => {
+  const [r = 0, g = 0, b = 0] = color(look, name).map((c) =>
     c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
   );
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const contrast = (a: string, b: string) => {
-  const [hi = 0, lo = 0] = [light(a), light(b)].sort((x, y) => y - x);
+const contrast = (look: string, a: string, b: string) => {
+  const [hi = 0, lo = 0] = [light(look, a), light(look, b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
-
-test.each([
+const pairs = [
   ["ink", "paper"],
   ["ink", "surface"],
   ["ink-soft", "paper"],
+  ["ink-soft", "surface"],
   ["on-primary", "primary"],
   ["on-sun", "sun"],
   ["right", "right-soft"],
   ["wrong", "wrong-soft"],
-])("%s is readable on %s", (text, back) => {
-  expect(contrast(text, back)).toBeGreaterThanOrEqual(4.5);
+  ["picked", "picked-soft"],
+] as const;
+
+test.each(looks.flatMap((look) => pairs.map(([a, b]) => [look, a, b] as const)))(
+  "%s: %s is readable on %s",
+  (look, text, back) => {
+    expect(contrast(look, text, back)).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+test("all looks define the same names", () => {
+  const names = (look: string) => [...block(look).matchAll(/^\s+(--[\w-]+):/gm)].map((m) => m[1]).sort();
+  expect(looks.length).toBeGreaterThan(1);
+  for (const look of looks) expect(names(look)).toEqual(names(looks[0] as string));
 });

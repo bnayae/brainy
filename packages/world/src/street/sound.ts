@@ -1,0 +1,106 @@
+/** The sounds of the street, made on the spot: nothing to download, and nobody else's recordings. */
+type Name = "step" | "throw" | "hit" | "touch" | "right" | "place" | "tap";
+const KEY = "brainy.sound";
+
+export class Sound {
+  #ctx?: AudioContext;
+  #out?: GainNode;
+  #city?: GainNode;
+  #noise?: AudioBuffer;
+  #on = localStorage.getItem(KEY) !== "off";
+
+  get on() {
+    return this.#on;
+  }
+  set on(on: boolean) {
+    this.#on = on;
+    try {
+      localStorage.setItem(KEY, on ? "on" : "off");
+    } catch {
+      // Private browsing: the choice holds until the game is closed.
+    }
+    this.#out?.gain.setTargetAtTime(on ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
+  }
+
+  /** Browsers let sound start only after a touch, so this is called from one. */
+  wake() {
+    if (this.#ctx) {
+      if (this.#ctx.state === "suspended") void this.#ctx.resume();
+      return;
+    }
+    if (typeof AudioContext === "undefined") return;
+    const c = new AudioContext();
+    this.#ctx = c;
+    this.#out = new GainNode(c, { gain: this.#on ? 0.7 : 0 });
+    this.#out.connect(c.destination);
+    const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.#noise = n;
+    // A soft, far-off city: slow wind, and nothing that asks for attention.
+    this.#city = new GainNode(c, { gain: 0 });
+    const wind = new AudioBufferSourceNode(c, { buffer: n, loop: true, playbackRate: 0.6 });
+    wind
+      .connect(new BiquadFilterNode(c, { type: "lowpass", frequency: 420, Q: 0.4 }))
+      .connect(this.#city)
+      .connect(this.#out);
+    wind.start();
+  }
+  sleep() {
+    void this.#ctx?.suspend();
+  }
+  close() {
+    void this.#ctx?.close();
+    this.#ctx = undefined;
+  }
+  /** The city goes quiet for a question, and comes back with the action. */
+  quiet(quiet: boolean) {
+    if (this.#ctx) this.#city?.gain.setTargetAtTime(quiet ? 0.004 : 0.05, this.#ctx.currentTime, 0.4);
+  }
+
+  play(name: Name) {
+    const c = this.#ctx;
+    if (!c || !this.#out || !this.#on || c.state !== "running") return;
+    const t = c.currentTime;
+    if (name === "step") this.#puff(t, 0.07, 240 + Math.random() * 160, 0.16, 0.8);
+    if (name === "throw") this.#puff(t, 0.26, 1500, 0.1, 1.4, 420);
+    if (name === "hit") {
+      this.#tone(t, 170, 0.18, 0.5, 90);
+      this.#puff(t, 0.05, 1100, 0.2, 0.7);
+    }
+    if (name === "touch") this.#tone(t, 320, 0.1, 0.3, 240);
+    if (name === "tap") this.#tone(t, 520, 0.05, 0.12);
+    if (name === "place") {
+      this.#tone(t, 660, 0.09, 0.2);
+      this.#puff(t, 0.03, 2400, 0.12, 1);
+    }
+    if (name === "right")
+      for (const [i, f] of [523, 659, 784, 1047].entries()) this.#tone(t + i * 0.085, f, 0.34, 0.17);
+  }
+  #envelope(t: number, long: number, loud: number) {
+    const g = new GainNode(this.#ctx as AudioContext, { gain: 0 });
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(loud, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + long);
+    g.connect(this.#out as GainNode);
+    return g;
+  }
+  #tone(t: number, f: number, long: number, loud: number, to = f) {
+    const o = new OscillatorNode(this.#ctx as AudioContext, { type: "triangle", frequency: f });
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + long);
+    o.connect(this.#envelope(t, long, loud));
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+  #puff(t: number, long: number, f: number, loud: number, q: number, to = f) {
+    const c = this.#ctx as AudioContext;
+    const s = new AudioBufferSourceNode(c, { buffer: this.#noise ?? null });
+    const b = new BiquadFilterNode(c, { type: "bandpass", frequency: f, Q: q });
+    b.frequency.setValueAtTime(f, t);
+    b.frequency.exponentialRampToValueAtTime(to, t + long);
+    s.connect(b).connect(this.#envelope(t, long, loud * 2.4));
+    s.start(t, Math.random());
+    s.stop(t + long + 0.02);
+  }
+}

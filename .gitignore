@@ -24,3 +24,6 @@ signing.properties
 .claude/settings.local.json
 CLAUDE.local.md
 AGENTS.override.md
+
+# What Blender makes on the way to the street (packages/world/model)
+packages/world/model/work/

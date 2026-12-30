@@ -1,0 +1,161 @@
+import type { GameResult } from "@brainy/game-sdk";
+import { beforeEach, expect, test } from "vitest";
+import triangles from "../packs/triangles.json";
+import { answerOf, type Item, type Shape } from "./item";
+import { type Round, taskOf } from "./round";
+import { type How, type Scene, Session, taskView } from "./session";
+import { summaryOf } from "./summary";
+import { kindOf } from "./triangle";
+
+// The whole game with no screen, no street and no React: the scene here only writes down what it was asked.
+let said: string[] = [];
+let results: GameResult[] = [];
+let reach: (() => void) | null = null;
+beforeEach(() => {
+  said = [];
+  results = [];
+  reach = null;
+});
+const scene = (slow = false): Scene => ({
+  show: (task, marks) => said.push(`show ${task.stand} ${marks.map((m) => m ?? "-").join(" ")}`),
+  mark: (i, m) => m && said.push(`mark ${i} ${m}`),
+  quiet: () => {},
+  approach: (i) => said.push(`approach ${i}`),
+  chosen: 1,
+  perform: (i, act) => {
+    said.push(`perform ${i} ${act ?? "any"}`);
+    return slow ? new Promise((done) => (reach = done)) : Promise.resolve();
+  },
+  steer: (x, y) => (x || y) && said.push(`steer ${x} ${y}`),
+  cheer: () => said.push("cheer"),
+});
+const start = (how: How, flat = false) =>
+  new Session({
+    items: triangles.items as Item[],
+    how,
+    flat,
+    onHow: () => {},
+    onCue: (cue) => said.push(cue),
+    onFinish: (r) => results.push(r),
+    onLeave: () => said.push("left"),
+    random: () => 0.5,
+    wait: () => Promise.resolve(),
+  });
+const settle = () => new Promise((done) => setTimeout(done));
+const view = (s: Session) => taskView(s) as NonNullable<ReturnType<typeof taskView>>;
+const task = (s: Session) => taskOf(s.state.round as Round);
+const wrong = (s: Session) => [0, 1, 2].filter((i) => i !== answerOf(task(s))) as [number, number];
+
+test("a practice from the door to the summary, with two misses and solving together", async () => {
+  const s = start("watch");
+  s.attach(scene());
+  s.begin("practice");
+  expect(said).toEqual(["show roof - - -"]);
+  expect(view(s)).toMatchObject({ done: 0, total: 5, told: null, hints: 0, pointed: false });
+  s.hint();
+  s.hint();
+  s.hint();
+  expect(view(s)).toMatchObject({ hints: 2, pointed: true });
+
+  const [a, b] = wrong(s);
+  s.press(a);
+  expect(s.open).toBe(false);
+  await settle();
+  expect(view(s)).toMatchObject({ told: "shown", next: "again", proven: a, hints: null });
+  expect(view(s).things[a]).toMatchObject({ mark: "wrong", free: false });
+  s.goOn();
+  s.press(a); // the marked one can't be chosen again
+  expect(s.open).toBe(true);
+  s.press(b);
+  await settle();
+  expect(view(s).next).toBe("together");
+  s.goOn();
+
+  const angles = s.state.together?.angles as Shape["angles"];
+  expect(kindOf(angles)).toBe(task(s).ask);
+  const big = angles.indexOf(Math.max(...angles));
+  s.tell((big + 1) % 3);
+  expect(s.state.together).toMatchObject({ step: "where", again: true });
+  s.tell(big);
+  s.tell(kindOf(angles));
+  expect(s.state.together?.step).toBe("done");
+  s.goOn();
+  expect(s.state.together).toBeNull();
+  expect(view(s).things.every((t) => t.mark === null && t.free)).toBe(true);
+
+  for (let i = 0; i < 5; i++) {
+    s.press(answerOf(task(s)));
+    await settle();
+    expect(view(s)).toMatchObject({ told: "right", next: i === 4 ? "summary" : "task", done: i + 1 });
+    s.goOn();
+  }
+  expect(s.state.screen).toBe("over");
+  expect(said.at(-1)).toBe("cheer");
+  expect(results).toEqual([]);
+  expect(summaryOf(s.state.round as Round)).toMatchObject({ test: false, next: "test", answers: [] });
+});
+
+test("a test says nothing about an answer until the end, and only a test is a score", async () => {
+  const s = start("solve");
+  s.begin("test");
+  for (let i = 0; i < 5; i++) {
+    expect(view(s)).toMatchObject({ hints: null, told: null, text: undefined });
+    s.press(i < 2 ? wrong(s)[0] : answerOf(task(s)));
+    await settle();
+  }
+  expect(said).toEqual(Array(5).fill("saved"));
+  expect(results).toEqual([expect.objectContaining({ correct: 3, total: 5 })]);
+  const end = summaryOf(s.state.round as Round);
+  expect(end).toMatchObject({ test: true, next: "practice" });
+  expect(end.answers.map((a) => !!a.chosen)).toEqual([true, true, false, false, false]);
+});
+
+test("where the answer is an action, a number only chooses", async () => {
+  const s = start("do");
+  s.begin("practice");
+  s.act("throw"); // the street isn't there yet
+  expect(said).toEqual([]);
+  s.attach(scene());
+  s.press(2);
+  s.steer(1, 0);
+  s.act("touch");
+  s.steer(0, 1); // not while an answer is on its way
+  await settle();
+  expect(said.slice(0, 4)).toEqual(["show roof - - -", "approach 2", "steer 1 0", "perform 1 touch"]);
+  expect(said).not.toContain("steer 0 1");
+});
+
+test("another way of playing in the middle keeps the progress, and leaving forgets an answer on its way", async () => {
+  const s = start("watch");
+  s.attach(scene());
+  s.begin("practice");
+  const [a] = wrong(s);
+  s.press(a);
+  await settle();
+  s.toggleWays();
+  expect(s.open).toBe(false);
+  s.setHow("solve");
+  s.attach(null);
+  expect(view(s)).toMatchObject({ told: "shown", proven: a });
+  s.setHow("watch");
+  s.attach(scene(true));
+  expect(said.at(-1)).toBe(`show roof ${[0, 1, 2].map((i) => (i === a ? "wrong" : "-")).join(" ")}`);
+  s.goOn();
+  s.press(answerOf(task(s)));
+  s.back();
+  s.begin("practice");
+  reach?.();
+  await settle();
+  expect(s.state.round?.answers).toEqual([]);
+  expect(s.open).toBe(true);
+  s.back();
+  s.back();
+  expect(said.at(-1)).toBe("left");
+});
+
+test("without a scene everything is solved on paper", () => {
+  const s = start("do", true);
+  expect(s.how).toBe("solve");
+  s.begin("practice");
+  expect(s.open).toBe(true);
+});
