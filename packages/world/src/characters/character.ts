@@ -81,7 +81,7 @@ export class Player {
     m.reach.much += (reach - m.reach.much) * (1 - Math.exp(-dt * 16));
     if (m.reach.much < 0.01) m.reach.much = 0;
     m.update(dt, go.speed, go.turn);
-    this.#power.step(dt, view);
+    this.#power.step(dt);
     this.#body.glow(this.#power.lamp, this.#power.bright * (this.#calm() ? 0.12 : 0.2));
   }
 

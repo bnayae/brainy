@@ -99,19 +99,17 @@ test("the energy has the very shape of the roof it is sent to, and lands on its 
       const shape = energy.children[0] as Mesh<PlaneGeometry, ShaderMaterial>;
       const corners = shape.material.uniforms.corners as { value: Vector2[] };
       const move = () =>
-        who.move(
-          dt,
-          { x: 1, y: 0, z: 1.4, facing: Math.PI, speed: 0, turn: 0 },
-          { pixels: 900, upright: false },
-        );
+        who.move(dt, { x: 1, y: 0, z: 1.4, facing: Math.PI, speed: 0, turn: 0 }, { upright: false });
       move();
       void who[kind]({ points, at }).then(() => {
         landed = true;
       });
       let seconds = 0;
+      let sparked = false;
       for (; !landed && seconds < 4; seconds += dt) {
         move();
         await Promise.resolve();
+        sparked ||= !!energy.children.at(-1)?.visible;
         if (!shape.visible) continue;
         const [a, b, c] = corners.value as [Vector2, Vector2, Vector2];
         // A right angle stays a right angle, and the sides keep their share, at every size on the way.
@@ -123,7 +121,7 @@ test("the energy has the very shape of the roof it is sent to, and lands on its 
       expect(corners.value[2]?.toArray()).toEqual([3.2, 2.7]);
       expect(heard).toEqual(kind === "send" ? ["draw", "throw", "hit"] : ["draw", "hit"]);
       // Less motion: not one spark.
-      if (calm) expect(energy.children.at(-1)?.visible).toBe(false);
+      expect(sparked).toBe(!calm);
       who.dispose();
     }
 });

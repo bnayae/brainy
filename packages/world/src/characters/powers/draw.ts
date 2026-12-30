@@ -50,11 +50,11 @@ export class Draw implements Power {
       return null;
     }
     a.t += dt;
-    const reach = a.kind === "send" ? this.#sending(dt, a.t, go, view) : this.#touching(a.t);
+    const reach = a.kind === "send" ? this.#sending(dt, a.t, go, view) : this.#touching(dt, a.t);
     return { facing: this.#facing, reach };
   }
-  step(dt: number, view: View) {
-    this.#light.step(dt, view.pixels * 0.16);
+  step(dt: number) {
+    this.#light.step(dt);
   }
 
   /** Each sound of an answer once, in its order. */
@@ -98,7 +98,7 @@ export class Draw implements Power {
       if (share > 0) {
         this.#hear("draw");
         this.#light.draw(points, beside, size, wide, share, ease(drawn, held, t) * 0.8);
-        if (Math.random() < dt * 60) this.#light.spark(v3, 0.6);
+        this.#light.scatter(dt, points, beside, size, share);
       } else this.#light.hide();
       m.reach.to.copy(v3);
       this.lamp.copy(v3);
@@ -144,7 +144,7 @@ export class Draw implements Power {
       const steps = [e - 0.12, e - 0.26]
         .filter((x) => x > 0)
         .map((x) => ({ at: place(x, new Vector3()), size: s(x), wide: wide + (0.075 - wide) * x }));
-      this.#light.follow(points, steps);
+      this.#light.follow(dt, points, v3, steps);
       this.lamp.copy(v3);
       return 1;
     }
@@ -157,7 +157,7 @@ export class Draw implements Power {
     return 1 - ease(there, there + 0.3, t);
   }
 
-  #touching(t: number): number {
+  #touching(dt: number, t: number): number {
     const a = this.#act as Act;
     const { points, at } = a.target;
     const [up, around] = TOUCH;
@@ -172,7 +172,7 @@ export class Draw implements Power {
       const share = ((t - up) / (around - up)) * points.length;
       this.#light.draw(points, at, 1, 0.075, share);
       Light.head(points, share, this.lamp).add(at);
-      if (Math.random() < 0.7) this.#light.spark(this.lamp, 0.9);
+      this.#light.scatter(dt, points, at, 1, share);
       return 1;
     }
     if (this.#hear("draw", "hit")) {

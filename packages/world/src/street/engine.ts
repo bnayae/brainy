@@ -502,7 +502,6 @@ export class Street {
         turn: dt > 0 ? (this.#turned - before) / dt : 0,
       },
       {
-        pixels: this.#zoom * (this.#eye.z + PLANE) * this.#gl.getPixelRatio(),
         upright: this.#upright,
       },
     );

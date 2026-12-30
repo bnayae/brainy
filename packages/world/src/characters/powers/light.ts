@@ -1,6 +1,4 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
   Color,
   CustomBlending,
   Group,
@@ -8,16 +6,15 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   PlaneGeometry,
-  Points,
   ShaderMaterial,
   Vector2,
   Vector3,
 } from "three";
 import type { Point } from "../../street/scenery";
 import type { Target } from "./power";
+import { type Burst, Sparks } from "./sparks";
 
 const CORNERS = 8;
-const SPARKS = 90;
 const over = {
   transparent: true,
   depthWrite: false,
@@ -47,6 +44,8 @@ float noise(float x) {
 void main() {
   float line = 1e3, edge = 1e3, side = 1.0;
   vec2 head = corners[0];
+  // Of the nearest edge: how far along it, and how far beside it.
+  vec2 by = vec2(0.0);
   for (int i = 0; i < ${CORNERS}; i++) {
     if (i >= count) break;
     vec2 a = corners[i];
@@ -55,7 +54,12 @@ void main() {
     float done = clamp(drawn - float(i), 0.0, 1.0);
     if (done > 0.0) {
       vec2 g = e * done;
-      line = min(line, length(w - g * clamp(dot(w, g) / dot(g, g), 0.0, 1.0)));
+      float off = length(w - g * clamp(dot(w, g) / dot(g, g), 0.0, 1.0));
+      if (off < line) {
+        line = off;
+        vec2 u = normalize(e);
+        by = vec2(dot(w, u) + float(i) * 7.0, u.x * w.y - u.y * w.x);
+      }
       head = a + g;
     }
     edge = min(edge, length(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)));
@@ -63,10 +67,9 @@ void main() {
     bvec3 c = bvec3(vAt.y >= a.y, vAt.y < b.y, e.x * w.y > e.y * w.x);
     if (all(c) || all(not(c))) side = -side;
   }
-  float turn = atan(vAt.y, vAt.x);
-  float shake = still > 0.5 ? 0.0 : noise(turn * 9.0 + time * 14.0) - 0.5;
   float px = fwidth(vAt.x);
   float w = max(wide, px * 1.1);
+  float shake = still > 0.5 ? 0.0 : noise(by.x / (w * 4.0) + time * 14.0) - 0.5;
   float closed = step(float(count) - 0.001, drawn);
   float inside = closed * step(side, 0.0);
   if (inked > 0.5) {
@@ -82,8 +85,18 @@ void main() {
   }
   // Light: a white core, a glow around it, and a thin pane of light once it is closed.
   float d = line + shake * w * 0.7;
-  float core = smoothstep(w * 0.75 + px, w * 0.35, d);
-  float glow = exp(-d / (w * 1.9)) * 0.85 + exp(-d / (w * 6.0)) * 0.35;
+  float core = smoothstep(w * 0.6 + px, w * 0.25, d);
+  float glow = exp(-d / (w * 1.5)) * 0.9 + exp(-d / (w * 4.5)) * 0.28;
+  // Two thin threads that run around the line.
+  float threads = 0.0;
+  if (still < 0.5 && line < w * 5.0) {
+    float one = (noise(by.x / (w * 7.0) - time * 9.0) + noise(by.x / (w * 2.3) - time * 17.0) * 0.5 - 0.75) * w * 6.0;
+    float two = (noise(by.x / (w * 4.5) + time * 7.0 + 40.0) - 0.5) * w * 5.0;
+    float thin = max(w * 0.2, px * 0.6);
+    threads = max(exp(-abs(by.y - one) / thin), 0.7 * exp(-abs(by.y - two) / thin));
+    // Not past the ends of the line.
+    threads *= smoothstep(w, 0.0, line - abs(by.y));
+  }
   // Gone before the end of the plate that it is painted on.
   glow *= smoothstep(16.0, 5.0, d / w);
   float open = 1.0 - closed;
@@ -93,8 +106,8 @@ void main() {
   float fill = inside * pane * (0.22 + 0.5 * exp(-edge / (w * 5.0)));
   float echo = ringMuch * exp(-pow((edge * side - ring) / (w * 2.2), 2.0));
   float a = clamp(glow * 0.75 + fill + echo * 0.7, 0.0, 1.0);
-  vec3 c = color * (glow * 1.1 + fill * 1.2 + echo) + vec3(1.0, 0.94, 1.0) * core;
-  gl_FragColor = vec4(c * much, max(a, core) * much);
+  vec3 c = color * (glow * 1.1 + fill * 1.2 + echo) + vec3(1.0, 0.94, 1.0) * max(core, threads * 0.6);
+  gl_FragColor = vec4(c * much, max(a, max(core, threads * 0.6)) * much);
   gl_FragColor.rgb = sRGBTransferOETF(vec4(gl_FragColor.rgb, 1.0)).rgb;
 }`;
 
@@ -160,26 +173,26 @@ class Outline {
   }
 }
 
-interface Spark {
-  at: Vector3;
-  v: Vector3;
-  left: number;
-  all: number;
-}
+const LINE: Burst = { cone: 0.38, speed: [2, 12], life: [0.14, 0.42], wide: 0.011 };
+const HIT: Burst = {
+  along: new Vector3(0, 0.12, 0.15),
+  speed: [4, 18],
+  life: [0.28, 0.9],
+  tail: [0.035, 0.09],
+  wide: 0.032,
+  drag: 2.8,
+  fall: 5,
+};
 
 /** What a character sends instead of a ball: the shape of the very thing it is sent to, drawn in light. */
 export class Light {
   readonly group = new Group();
   #shape: Outline;
   #trail: Outline[];
-  #sparks: Points<BufferGeometry, ShaderMaterial>;
-  #bits: Spark[] = Array.from({ length: SPARKS }, () => ({
-    at: new Vector3(),
-    v: new Vector3(),
-    left: 0,
-    all: 1,
-  }));
-  #next = 0;
+  #sparks: Sparks;
+  /** How much of the shape was drawn a moment ago, and how long until the line throws sparks again. */
+  #drawn = 0;
+  #wait = 0;
   #asked: () => boolean;
   #after = 9;
   #time = 0;
@@ -188,43 +201,9 @@ export class Light {
     this.#asked = calm;
     this.#shape = new Outline(inked, color);
     this.#trail = [0, 1].map(() => new Outline(inked, color));
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array(SPARKS * 3), 3));
-    g.setAttribute("left", new BufferAttribute(new Float32Array(SPARKS), 1));
-    this.#sparks = new Points(
-      g,
-      new ShaderMaterial({
-        ...over,
-        uniforms: {
-          color: { value: new Color(inked ? "#000000" : color) },
-          inked: { value: inked ? 1 : 0 },
-          size: { value: 60 },
-        },
-        vertexShader: /* glsl */ `
-attribute float left;
-uniform float size;
-varying float vLeft;
-void main() {
-  vLeft = left;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = left > 0.0 ? max(2.0, size * (0.4 + left) / gl_Position.w) : 0.0;
-}`,
-        fragmentShader: /* glsl */ `
-#include <common>
-uniform vec3 color;
-uniform float inked;
-varying float vLeft;
-void main() {
-  float r = length(gl_PointCoord - 0.5) * 2.0;
-  float a = (inked > 0.5 ? step(r, 0.6) : exp(-r * r * 4.0)) * min(1.0, vLeft * 2.0);
-  vec3 c = mix(color, vec3(1.0), (1.0 - inked) * smoothstep(0.5, 0.0, r));
-  gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb * a, a * mix(0.6, 1.0, inked));
-}`,
-      }),
-    );
-    this.#sparks.frustumCulled = false;
-    this.#sparks.renderOrder = 21;
-    this.group.add(this.#shape.mesh, ...this.#trail.map((t) => t.mesh), this.#sparks);
+    this.#sparks = new Sparks(inked, color);
+    this.#sparks.mesh.renderOrder = 21;
+    this.group.add(this.#shape.mesh, ...this.#trail.map((t) => t.mesh), this.#sparks.mesh);
   }
 
   /** Less motion was asked for: no sparks, no flash and no shaking. */
@@ -251,9 +230,57 @@ void main() {
     this.#shape.set("pane", pane);
     for (const t of this.#trail) t.mesh.visible = false;
   }
+  /** The sparks of the line while it is being drawn, `size` times the shape and with its base at `at`. */
+  scatter(dt: number, points: readonly Point[], at: Vector3, size: number, drawn: number) {
+    const before = this.#drawn > drawn ? 0 : this.#drawn;
+    this.#drawn = drawn;
+    if (this.#calm || drawn <= 0) return;
+    const on = (share: number, out: Vector3) => Light.head(points, share, out).multiplyScalar(size).add(at);
+    const n = points.length;
+    if (drawn >= n) {
+      // It closes: a few from every corner.
+      if (before < n) for (const i of points.keys()) this.#corner(points, on(i, v), at, size, 5);
+      return;
+    }
+    on(drawn, v);
+    if (Math.floor(drawn) > Math.floor(before)) this.#corner(points, v, at, size, 7);
+    this.#wait -= dt;
+    if (this.#wait > 0) return;
+    this.#wait = 0.012 + 0.075 * Math.random() ** 2;
+    // Small uneven bunches, thrown back and to a side.
+    on(Math.max(Math.floor(drawn), drawn - 0.05), w)
+      .sub(v)
+      .normalize();
+    const side = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 1.3);
+    w.set(w.x - w.y * side, w.y + w.x * side, 0).normalize();
+    this.#sparks.emit(v, 1 + Math.floor(Math.random() ** 2 * 4.6), { ...LINE, along: w });
+  }
+  #corner(points: readonly Point[], from: Vector3, at: Vector3, size: number, many: number) {
+    let [x, y] = [0, 0];
+    for (const p of points) {
+      x += p[0] / points.length;
+      y += p[1] / points.length;
+    }
+    w.set(from.x - at.x - x * size, from.y - at.y - y * size, 0).normalize();
+    this.#sparks.emit(from, many, { ...LINE, along: w, cone: 0.8 });
+  }
   /** What it leaves behind while it flies. */
-  follow(points: readonly Point[], steps: { at: Vector3; size: number; wide: number }[]) {
+  follow(
+    dt: number,
+    points: readonly Point[],
+    now: Vector3,
+    steps: { at: Vector3; size: number; wide: number }[],
+  ) {
     if (this.#calm) return;
+    const last = steps[0];
+    this.#wait -= dt;
+    if (last && this.#wait <= 0) {
+      this.#wait = 0.01 + 0.05 * Math.random();
+      const p = points[Math.floor(Math.random() * points.length)] as Point;
+      w.copy(last.at).sub(now).normalize();
+      v.set(p[0], p[1], 0).multiplyScalar(last.size).add(now);
+      this.#sparks.emit(v, 1, { ...LINE, along: w, wide: 0.014, tail: [0.04, 0.1] });
+    }
     this.#trail.forEach((t, i) => {
       const s = steps[i];
       t.mesh.visible = !!s;
@@ -270,21 +297,10 @@ void main() {
     for (const t of this.#trail) t.mesh.visible = false;
     this.#after = 0;
     if (this.#calm) return;
-    points.forEach((a, i) => {
-      const b = points[(i + 1) % points.length] as Point;
-      for (let k = 0; k < 16; k++) {
-        const t = Math.random();
-        this.spark(v.set(at.x + a[0] + (b[0] - a[0]) * t, at.y + a[1] + (b[1] - a[1]) * t, at.z), 2.2);
-      }
-    });
-  }
-  spark(at: Vector3, quick: number) {
-    if (this.#calm) return;
-    const b = this.#bits[this.#next++ % SPARKS] as Spark;
-    b.at.copy(at);
-    b.v.set(Math.random() * 2 - 1, Math.random() * 1.6 - 0.4, Math.random() * 0.8).multiplyScalar(quick);
-    b.all = 0.3 + Math.random() * 0.5;
-    b.left = b.all;
+    for (let k = 0; k < 46; k++) {
+      Light.head(points, Math.random() * points.length, v).add(at);
+      this.#sparks.emit(v, 1, HIT);
+    }
   }
   hide() {
     if (this.#after > 1) this.#shape.mesh.visible = false;
@@ -296,7 +312,7 @@ void main() {
     return this.#shape.mesh.visible ? (this.#after < 1 ? 1 - this.#after : 1) : 0;
   }
 
-  step(dt: number, pixels: number) {
+  step(dt: number) {
     this.#time += dt;
     for (const t of [this.#shape, ...this.#trail]) {
       t.set("time", this.#time);
@@ -311,29 +327,11 @@ void main() {
       this.#shape.set("ringMuch", this.#calm ? 0 : (1 - k) ** 1.5);
       if (k === 1) this.#shape.mesh.visible = false;
     }
-    const g = this.#sparks.geometry;
-    const p = g.getAttribute("position");
-    const left = g.getAttribute("left");
-    let any = false;
-    this.#bits.forEach((b, i) => {
-      if (b.left > 0) {
-        any = true;
-        b.left -= dt;
-        b.v.y -= 4.5 * dt;
-        b.at.addScaledVector(b.v, dt);
-        p.setXYZ(i, b.at.x, b.at.y, b.at.z);
-      }
-      left.setX(i, Math.max(0, b.left / b.all));
-    });
-    this.#sparks.visible = any;
-    (this.#sparks.material.uniforms.size as { value: number }).value = pixels;
-    p.needsUpdate = true;
-    left.needsUpdate = true;
+    this.#sparks.step(dt);
   }
   dispose() {
     for (const t of [this.#shape, ...this.#trail]) t.dispose();
-    this.#sparks.geometry.dispose();
-    this.#sparks.material.dispose();
+    this.#sparks.dispose();
   }
 }
-const v = new Vector3();
+const [v, w] = [new Vector3(), new Vector3()];

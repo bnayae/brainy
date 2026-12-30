@@ -16,8 +16,6 @@ export interface Going {
 }
 /** How the picture is held now, for what is drawn in the air. */
 export interface View {
-  /** Pixels of the canvas for a metre, at a distance of one metre. */
-  pixels: number;
   /** A small picture gets a bigger drawing. */
   upright: boolean;
 }
@@ -59,6 +57,6 @@ export interface Power {
    */
   act(dt: number, go: Going, view: View): { facing: number; reach: number } | null;
   /** Every frame, after the body has moved. */
-  step(dt: number, view: View): void;
+  step(dt: number): void;
   dispose(): void;
 }
