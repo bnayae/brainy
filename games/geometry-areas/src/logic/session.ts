@@ -359,7 +359,7 @@ export class Session {
     if (test) return this.#keep();
     this.#set({ busy: true, aiming: false, note: null, fresh: false });
     this.#scene?.quiet(false);
-    const poured = pour(item, amount);
+    const poured = pour(item, amount, this.help.lengths);
     await this.#scene?.pour(poured);
     if (round !== this.#round) return;
     this.#o.onCue(poured.miss ? "miss" : "right");
@@ -510,7 +510,8 @@ export function taskView({ state: s }: Pick<Session, "state">): TaskView | null 
     done: test ? test.index : stages.indexOf(course.stage),
     total: test ? test.items.length : stages.length,
     hints: !test && s.phase === "ask" ? s.hint : null,
-    first: s.fresh && s.phase === "ask" && !s.flat ? first : null,
+    // Until there is something more important to say in its place.
+    first: s.fresh && s.phase === "ask" && !s.flat && !saidOf(s) ? first : null,
     test: !!test,
     told: null,
     next: null,
@@ -541,16 +542,20 @@ export function taskView({ state: s }: Pick<Session, "state">): TaskView | null 
       told: "missed",
       next: needsHelp(course) ? "together" : "again",
     };
-  return { ...base, title: question, text: s.note ?? textOf(s) };
+  return { ...base, title: question, text: textOf(s) };
 }
 /** Under the question: a hint, what was counted, or what there is to do here. */
-function textOf({ test, hint, course, item, lines, counted: seen, split }: State): string | undefined {
-  if (test) return undefined;
+function textOf(s: State): string | undefined {
+  return saidOf(s) ?? (s.test ? undefined : rule[s.course.stage]);
+}
+/** What the player just did or asked for, in words. */
+function saidOf({ test, hint, course, item, lines, counted: seen, split, note }: State): string | undefined {
+  if (note || test) return note ?? undefined;
   if (hint) return hints[course.stage](item)[hint - 1];
   if (lines) return lined(lines, item.w);
   if (seen.length) return counted(seen.length);
   if (split) return divided(item, split);
-  return rule[course.stage];
+  return undefined;
 }
 
 /** What is told at the end. */

@@ -1,10 +1,9 @@
-import type { Way } from "@brainy/game-sdk";
-import { Action, Button, Signpost, Stick } from "@brainy/ui";
+import { Action, Button, Stick } from "@brainy/ui";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Session, Spot, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { actions, Bulb, Roofs } from "./icons";
+import { actions, Bulb } from "./icons";
 import { useKeys } from "./keys";
 import { Plan } from "./Plan";
 
@@ -24,11 +23,24 @@ const turns = [10, 1, -1, -10] as const;
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 const turnName = (n: number) => `${n > 0 ? "עוד" : "פחות"} ${Math.abs(n) === 1 ? "אחד" : "עשר"}`;
 
+const UPRIGHT = "(max-width: 560px)";
+/** The same width as in game.css. */
+function useUpright() {
+  const [upright, set] = useState(() => matchMedia(UPRIGHT).matches);
+  useEffect(() => {
+    const list = matchMedia(UPRIGHT);
+    const change = () => set(list.matches);
+    list.addEventListener?.("change", change);
+    return () => list.removeEventListener?.("change", change);
+  }, []);
+  return upright;
+}
+
 /** What lies over the stage: the question above, the stick and the action below, and in a low window at the sides. */
-function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
+function insets(w: number, h: number): [top: number, bottom: number, left?: number, right?: number] {
   // Upright there is room under the circles for the dial, and under it are the stick and the action.
   if (w <= 560) return [196, 300];
-  if (h <= 480) return [70, 8, 112];
+  if (h <= 480) return [70, 8, 136, 112];
   return [150, 70];
 }
 
@@ -37,8 +49,6 @@ export function Play({
   task,
   session,
   yard,
-  way,
-  onWay,
   away,
   children,
 }: {
@@ -46,9 +56,7 @@ export function Play({
   session: Session;
   /** Null while the stage is still being built, and on a device that can't show it. */
   yard: Yard | null;
-  /** The place that one can go back to, and whether the explorer is on the way there. */
-  way?: Way;
-  onWay(): void;
+  /** The explorer is on the way out. */
   away: boolean;
   /** What lies over the task. */
   children?: ReactNode;
@@ -56,6 +64,7 @@ export function Play({
   const box = useRef<HTMLDivElement>(null);
   const { state, open, spots } = session;
   const { aiming, flat } = state;
+  const upright = useUpright();
   const [ready, setReady] = useState(false);
   const [at, setAt] = useState<Spot | null>(null);
   const [hand] = useState<"touch" | "keys">(() =>
@@ -87,6 +96,13 @@ export function Play({
     return () => watch.disconnect();
   }, [yard]);
   const action = actions[aiming ? "send" : (at ?? "aim")];
+  const how = yard && task.first?.[aiming ? "set" : ready ? "act" : "go"][hand];
+  // Upright it is far below, or it would lie over the tiles that it is about.
+  const next = task.next && (
+    <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>
+      {goOn[task.next]}
+    </Button>
+  );
   const show = !!task.told && task.told === "right" && !task.test;
 
   return (
@@ -95,20 +111,19 @@ export function Play({
       ref={box}
       data-aiming={aiming || undefined}
       data-show={show || undefined}
+      data-next={!!next || undefined}
       data-away={away || undefined}
     >
       <div className="b-panel ga-ask" data-told={task.told ?? "ask"}>
         <div aria-live="polite">
           <h2>{task.title}</h2>
-          {task.text && <p>{task.text}</p>}
+          {/* The first time there is one thing to read: how to play now. What this stage is about waits for the next floor. */}
+          {how ? <p className="ga-first">{how}</p> : task.text && <p>{task.text}</p>}
           <p className="ga-heard">{task.heard}</p>
         </div>
-        {task.next && (
-          <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>
-            {goOn[task.next]}
-          </Button>
-        )}
+        {!upright && next}
       </div>
+      {upright && next && <div className="ga-next">{next}</div>}
       {flat && <Paper session={session} />}
       {yard && !flat && (
         <>
@@ -140,16 +155,6 @@ export function Play({
             {action.drawing}
           </Action>
         </>
-      )}
-      {task.first && yard && (
-        <p className="ga-first" role="status">
-          {task.first[aiming ? "set" : ready ? "act" : "go"][hand]}
-        </p>
-      )}
-      {way && !task.first && !aiming && !state.busy && state.phase !== "together" && (
-        <Signpost side="right" title={`אל ${way.title}`} onPress={onWay}>
-          <Roofs />
-        </Signpost>
       )}
       {task.hints !== null && (
         <div className="ga-hint">

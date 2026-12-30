@@ -3,6 +3,7 @@ import yards from "../packs/yards.json";
 import { area, cells, isOn, parts, ring, sides, spill, throwsFor } from "./floor";
 import { type Item, item, MOST_THROWS, nameOf, uses } from "./item";
 import { missOf, pour } from "./miss";
+import { hints } from "./words";
 
 const items = yards.items as Item[];
 const ell = { w: 5, h: 7, cut: { w: 3, h: 3, side: "right" as const } };
@@ -58,6 +59,14 @@ test("exactly as many tiles light up as were loaded", () => {
 
 test("a wrong number tells how it was found", () => {
   expect(missOf({ w: 7, h: 6 }, 26)).toEqual({ kind: "around" });
+  // As many as the way around, and also four whole rows: the row that was forgotten is the reason.
+  expect(missOf({ w: 5, h: 5 }, 20)).toEqual({ kind: "rows", by: -1 });
+  expect(missOf({ w: 6, h: 6 }, 24)).toEqual({ kind: "rows", by: -2 });
+  expect(missOf({ w: 3, h: 3 }, 12)).toEqual({ kind: "rows", by: 1 });
+  // Before the lengths are written, nobody can have added them.
+  expect(missOf({ w: 5, h: 3 }, 16)).toEqual({ kind: "around" });
+  expect(missOf({ w: 5, h: 3 }, 16, false)).toEqual({ kind: "tiles", by: 1 });
+  expect(missOf({ w: 5, h: 3 }, 8, false)).toEqual({ kind: "tiles", by: -7 });
   expect(missOf({ w: 7, h: 6 }, 13)).toEqual({ kind: "added" });
   expect(missOf({ w: 5, h: 4 }, 15)).toEqual({ kind: "rows", by: -1 });
   expect(missOf({ w: 5, h: 4 }, 16)).toEqual({ kind: "columns", by: -1 });
@@ -67,6 +76,19 @@ test("a wrong number tells how it was found", () => {
   expect(missOf(ell, 34)).toEqual({ kind: "twice" });
   // The nine that don't belong lie exactly in the missing corner.
   expect(pour(ell, 35).spilled).toHaveLength(9);
+});
+
+test("a miss of whole rows is always told as rows, and never as the sides", () => {
+  for (const f of items)
+    if (!f.cut)
+      for (let n = f.w; n < 100; n += f.w) if (n !== area(f)) expect(missOf(f, n)?.kind).toBe("rows");
+});
+
+test("a hint never says the number", () => {
+  for (const f of items)
+    for (const list of Object.values(hints))
+      for (const text of f.cut ? [] : list(f))
+        expect((text.match(/\d+/g) ?? []).map(Number).filter((n) => n > 9)).not.toContain(area(f));
 });
 
 test("every floor in the pack is fair, and the tests have floors of their own", () => {

@@ -17,12 +17,13 @@ export type Miss =
   /** So many tiles too few (below 0) or too many. */
   | { kind: "tiles"; by: number };
 
-/** Null when the number is right. */
-export function missOf(f: Floor, n: number): Miss | null {
+/**
+ * Null when the number is right. `sides`: the lengths are written, so they can be what was added. While tiles are
+ * counted nobody saw them, and a word about the sides would explain something else.
+ */
+export function missOf(f: Floor, n: number, sides = true): Miss | null {
   const by = n - area(f);
   if (!by) return null;
-  if (n === around(f)) return { kind: "around" };
-  if (n === f.w + f.h) return { kind: "added" };
   const m = f.cut;
   if (m) {
     if (n === f.w * f.h) return { kind: "box" };
@@ -30,9 +31,12 @@ export function missOf(f: Floor, n: number): Miss | null {
     for (const s of ["down", "across"] as const)
       if (parts(f, s)?.some((p) => p.w * p.h === n)) return { kind: "part" };
   } else {
+    // Whole rows first: a forgotten row is the simpler reason, and it is what is seen on the floor.
     if (by % f.w === 0) return { kind: "rows", by: by / f.w };
     if (by % f.h === 0) return { kind: "columns", by: by / f.h };
   }
+  if (sides && n === around(f)) return { kind: "around" };
+  if (sides && n === f.w + f.h) return { kind: "added" };
   return { kind: "tiles", by };
 }
 
@@ -45,8 +49,8 @@ export interface Pour {
   around: boolean;
   miss: Miss | null;
 }
-export function pour(f: Floor, n: number): Pour {
-  const miss = missOf(f, n);
+export function pour(f: Floor, n: number, sides = true): Pour {
+  const miss = missOf(f, n, sides);
   const all = cells(f);
   let lit = all.slice(0, n);
   // The light shows what was counted: only one of the parts, or all but the last columns.

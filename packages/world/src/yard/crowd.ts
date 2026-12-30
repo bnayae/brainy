@@ -37,7 +37,7 @@ void main() {
   float flip = step(0.5, fract(seed * 5.7));
   float up = step(0.1 + 0.5 * fract(seed * 9.1), jump);
   vSeed = seed;
-  vUv = vec2((mix(uv.x, 1.0 - uv.x, flip) + kind) / ${KINDS}.0, (mix(0.996, 0.004, uv.y) + up) * 0.5);
+  vUv = vec2((mix(uv.x, 1.0 - uv.x, flip) + kind) / ${KINDS}.0, (mix(0.004, 0.996, uv.y) + 1.0 - up) * 0.5);
   vec3 p = position;
   float beat = abs(sin(time * PI + (seed - 0.5) * 0.9));
   p.y += jump * beat * (0.12 + 0.2 * fract(seed * 3.7));
@@ -65,9 +65,9 @@ void main() {
   float gray = dot(c, vec3(0.3, 0.6, 0.1));
   vec3 cloth = 0.5 + 0.5 * cos(6.283 * (vSeed + vec3(0.0, 0.33, 0.67)));
   c = mix(c, gray * (0.5 + cloth), 0.55);
-  float top = smoothstep(0.35, 0.95, 1.0 - fract(vUv.y * 2.0));
+  float top = smoothstep(0.35, 0.95, fract(vUv.y * 2.0));
   c *= mix(vec3(0.10, 0.075, 0.18), vec3(0.34, 0.27, 0.46), top);
-  float edge = smoothstep(0.35, 0.95, t.a - texture2D(map, vUv - vec2(0.0, 0.012)).a);
+  float edge = smoothstep(0.35, 0.95, t.a - texture2D(map, vUv + vec2(0.0, 0.012)).a);
   vec3 lamp = mix(one, two, smoothstep(-0.7, 0.7, vSide));
   c += lamp * (edge * (0.25 + 0.9 * jump) + gray * top * (0.10 + 0.5 * jump));
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb, t.a * there);

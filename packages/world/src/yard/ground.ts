@@ -80,17 +80,19 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
   const half = w / 2;
   if (upright) {
     const side = Math.min(Math.max(2.5, half - 0.3), 3.7);
+    // The circles at the sides are seen whole.
+    const wide = Math.max(half + 0.9, side + 1.35);
     return {
       pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
       dial: [0, -6],
       start: [0, -5.4],
-      view: { x0: -Math.max(half + 0.9, 3.4), x1: Math.max(half + 0.9, 3.4), y0: -5.3, y1: h + 0.5 },
+      view: { x0: -wide, x1: wide, y0: -5.3, y1: h + 0.5 },
     };
   }
   return {
-    pads: { aim: [0, -3.7], line: [-4, -3.7], split: [4, -3.7] },
+    pads: { aim: [0, -3.7], line: [-3.1, -3.7], split: [3.1, -3.7] },
     dial: [half + 3.1, 0.4],
     start: [1.6, -4],
-    view: { x0: -half - 3.4, x1: half + 4.6, y0: -4.9, y1: h + 0.4 },
+    view: { x0: -Math.max(half + 1.6, 4.5), x1: half + 4.6, y0: -4.9, y1: h + 0.4 },
   };
 }

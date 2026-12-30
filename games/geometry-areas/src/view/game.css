@@ -113,24 +113,15 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* The first time only: how to play, between the two thumbs. */
-.ga-play > .ga-first {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 14px);
-  translate: -50% 0;
-  width: max-content;
-  max-width: min(560px, 100cqw - 330px);
-  padding: 7px 16px 8px;
+/* The first time only: how to play, in the place of what this stage is about. */
+.ga-ask:has(.ga-first) {
   border: calc(var(--edge) * 2) solid var(--sun);
-  border-radius: var(--radius);
-  corner-shape: var(--corner);
-  text-align: center;
+}
+.ga-ask .ga-first {
+  color: var(--ink);
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.3;
-  background: var(--veil);
-  pointer-events: none;
 }
 /* The circles are painted on the ground, and this is only where they are pressed. */
 .ga-spot {
@@ -158,18 +149,6 @@
   }
 }
 @container (max-height: 480px) {
-  /* In the sky, over nothing that one needs, and under the way back. */
-  .ga-play > .ga-first {
-    left: auto;
-    right: var(--safe-right);
-    top: calc(env(safe-area-inset-top) + 68px);
-    bottom: auto;
-    translate: none;
-    max-width: min(218px, 50cqw - 172px);
-    padding: 5px 12px 7px;
-    font-size: var(--text-s);
-    line-height: 1.25;
-  }
   /* The question takes the place of the title, or it would cover the stage. */
   .ga-ask {
     top: calc(env(safe-area-inset-top) + 6px);
@@ -191,10 +170,6 @@
   }
 }
 @container (max-width: 560px) {
-  .ga-play > .ga-first {
-    bottom: calc(env(safe-area-inset-bottom) + 226px);
-    max-width: calc(100cqw - 28px);
-  }
   .ga-ask {
     flex-direction: column;
     gap: var(--gap-s);
@@ -240,10 +215,6 @@
   }
   .b-frame[data-full]:has(> header .b-arrow) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
-  }
-  /* Nothing was done yet, and how to play is told in its place. */
-  .b-frame[data-full]:has(.ga-first) .b-aside .b-progress {
-    opacity: 0;
   }
 }
 
@@ -302,11 +273,8 @@
   bottom: var(--safe-bottom);
   translate: -50% 0;
 }
-.ga-play:has(> .ga-turns) > .ga-first {
-  bottom: calc(var(--safe-bottom) + 68px);
-}
 /* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint, .b-signpost) {
+.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint) {
   visibility: hidden;
 }
 
@@ -314,24 +282,29 @@
 .ga-play[data-away] > * {
   visibility: hidden;
 }
-/* The way back to the street: at the edge, next to the circles, because she runs there on the ground. */
-.ga-play > .b-signpost {
-  top: 63%;
-}
-@media (max-height: 480px) and (min-width: 561px) {
-  .ga-play > .b-signpost {
-    top: 130px;
-  }
-  .ga-play:has(> .b-signpost) .ga-paper {
-    right: calc(var(--safe-right) + 60px);
-  }
-}
-/* On paper there is no stick, so both are in the corners below. */
+/* On paper there is no stick, so it is in the corner. */
 @media (min-height: 481px), (max-width: 560px) {
-  .ga-play:has(> .ga-paper) :is(.ga-hint, .b-signpost) {
+  .ga-play:has(> .ga-paper) .ga-hint {
     top: auto;
     bottom: var(--safe-bottom);
   }
+}
+
+/* Something was told, and there is only one thing to do: go on. */
+.ga-play[data-next] > :is(.b-stick, .b-action, .ga-spot) {
+  visibility: hidden;
+}
+.ga-next {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 56px);
+  translate: -50% 0;
+}
+.ga-next .b-button {
+  min-width: 190px;
+  min-height: 60px;
+  font-size: 1.25rem;
 }
 
 /* ---- Pages over the stage */
@@ -358,6 +331,15 @@
 }
 .ga[data-menu] .ga-play {
   visibility: hidden;
+}
+/* It is longer than the screen, so it goes under the header and not over it. */
+.ga-sheet:has(> .ga-summary) {
+  top: var(--safe-top);
+  padding-top: 0;
+}
+.ga-menu .b-choices > div:has(> :nth-child(4)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .ga-sheet > .b-panel {
   margin: auto;

@@ -62,16 +62,18 @@ export function Plan({
       )}
       {lengths &&
         written(floor).map(({ from, to, long, face }) => {
+          // The two lengths at the missing corner share its room, so each goes away from where they meet.
+          const inner = cut && [from, to].find((p) => p[0] === at && p[1] === h - cut.h);
+          const middle = (k: 0 | 1) => {
+            const half = (from[k] + to[k]) / 2;
+            return inner ? inner[k] + (half - inner[k]) * 1.4 : half;
+          };
           const out = { near: [0, 0.78], far: [0, -0.62], left: [-0.72, 0], right: [0.72, 0] }[face] as [
             number,
             number,
           ];
           return (
-            <text
-              key={`${from}${to}`}
-              x={(from[0] + to[0]) / 2 + out[0]}
-              y={y((from[1] + to[1]) / 2) + out[1]}
-            >
+            <text key={`${from}${to}`} x={middle(0) + out[0]} y={y(middle(1)) + out[1]}>
               {long}
             </text>
           );

@@ -29,7 +29,8 @@ export const hints: Record<Stage, (f: Floor) => [string, string]> = {
   count: () => ["האריחים שעוד לא נספרו מהבהבים.", "סופרים שורה, ואחריה את השורה הבאה. ככה לא מתבלבלים."],
   rows: (f) => [
     `שורה אחת נדלקה, ויש בה ${f.w}. כמה שורות כאלה יש?`,
-    `סופרים ${f.w} על כל שורה: ${f.w}, ${f.w * 2}, ${f.w * 3}…`,
+    // Only as far as before the last row, so that the answer isn't written.
+    `סופרים ${f.w} על כל שורה: ${Array.from({ length: Math.min(3, f.h - 1) }, (_, i) => f.w * (i + 1)).join(", ")}…`,
   ],
   lengths: (f) => [
     "שורה אחת וטור אחד חזרו. מהם אפשר לדעת את כל השאר.",

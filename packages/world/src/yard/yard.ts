@@ -303,18 +303,31 @@ export class Yard {
       const board = new Board(128, 104, 6);
       board.draw(lengthOf(`${long}`, this.#look.street.marks));
       this.#scene.add(board.mesh);
-      // Next to a missing corner there are two lengths, so each goes to the end where the other isn't.
-      const inner = !!s && from[0] > 0 && from[1] > 0 && !(from[0] === s.floor.w && to[0] === s.floor.w);
-      const { w = 0, h = 0 } = s?.floor ?? {};
-      const at = (k: 0 | 1, most: number) => {
-        const [a, b] = [from[k], to[k]];
-        const free = a === most ? a : b === most ? b : a === 0 ? a : b;
-        const shut = free === a ? b : a;
-        return shut + (free - shut) * (inner && a !== b ? 0.66 : 0.5);
-      };
-      return { board, face, at: [at(0, w), at(1, h)] };
+      return { board, face, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
     });
     this.#lay();
+  }
+  /**
+   * Where a length is along its side, and how far to its right it is written. The two sides of a missing corner share
+   * its room: the one that goes across makes way for the other, and when there is no room for both, the other is
+   * written on the floor side of its line.
+   */
+  #beside({ at, face }: { at: Tile; face: string }, out: number, high: number): [at: Tile, side: number] {
+    const side = face === "left" ? -out : out;
+    const { w, h, cut } = this.#state?.floor ?? { w: 1, h: 1 };
+    if (
+      !cut ||
+      at[1] <= h - cut.h - 0.01 ||
+      (at[1] < h && face === (cut.side === "right" ? "left" : "right"))
+    )
+      return [at, side];
+    const away = cut.side === "right" ? 1 : -1;
+    const corner = cut.side === "right" ? w - cut.w : cut.w;
+    const need = out + high * 1.2;
+    const tight = cut.w < need;
+    if (at[1] === h - cut.h) return [tight ? at : [corner + away * Math.max(cut.w / 2, need), at[1]], side];
+    if (at[1] < h) return tight ? [[at[0], h - cut.h * 0.64], -side] : [at, side];
+    return [tight && w - cut.w > 2 ? [at[0] - away * (w - cut.w) * 0.13, h] : at, side];
   }
   /** The signs and the dial face the camera, and are as big as a finger on every screen. */
   #hang() {
@@ -322,9 +335,13 @@ export class Yard {
     const zoom = this.#zoom;
     const high = SIGN / zoom;
     const left = this.#state ? leftOf(this.#state.floor) : 0;
-    for (const { board, at, face } of this.#signs) {
-      const out = 0.16 + high * (face === "left" || face === "right" ? 0.62 : 0.62);
-      const [dx, dy] = { near: [0, -out], far: [0, out], left: [-out, 0], right: [out, 0] }[face];
+    // They stand up, so on the ground they are moved until they are seen next to the line, and not over the tiles.
+    const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
+    const [out, off, rise] = [0.16 + high * 0.62, (high * 0.5 + 0.12) / sin, ((high / 2) * cos * cos) / sin];
+    for (const sign of this.#signs) {
+      const { board, face } = sign;
+      const [at, side] = this.#beside(sign, out, high);
+      const [dx, dy] = { near: [0, -off], far: [0, off], left: [side, 0], right: [side, 0] }[face];
       board.mesh.scale.setScalar(high);
       board.mesh.material.opacity = 1 - this.#away;
       board.mesh.visible = this.#away < 0.98;
@@ -332,7 +349,7 @@ export class Yard {
       board.mesh.position.set(
         left + at[0] + (dx as number),
         STAGE.top + 0.05 + (high / 2) * Math.cos(tilt),
-        NEAR - at[1] - (dy as number),
+        NEAR - at[1] - (dy as number) + rise,
       );
     }
     // The dial stands under her circle, or beside the floor in a wide picture, and is as big on every screen.
@@ -684,7 +701,9 @@ export class Yard {
   /** From how far the whole plan is seen between what lies over the picture, and how the picture is slid to be there. */
   #aim(): Eye {
     const { w, h } = this.#size;
-    const { top, bottom, left, right } = this.#free;
+    const { bottom, left, right } = this.#free;
+    // The lengths on the far sides are above the floor.
+    const top = this.#free.top + (this.#state?.lengths.some((l) => l.face === "far") ? SIGN + 6 : 0);
     const { x0, x1, y0, y1 } = this.#plan.view;
     const [mx, mz] = this.#point([(x0 + x1) / 2, (y0 + y1) / 2]);
     const tilt = this.#tilt;

@@ -73,7 +73,9 @@ void main() {
   float near = min(d.x, d.y);
   float full = max(s.g, s.b);
   float alone = max(seams, max(full, max(m.r, s.a)));
-  float seam = (1.0 - min(smoothstep(0.018 - px, 0.018 + px, d.x), smoothstep(0.018 - py, 0.018 + py, d.y)));
+  // On the floor itself the lines are what one counts by, so they are wider there.
+  float thick = 0.018 + 0.012 * s.r;
+  float seam = (1.0 - min(smoothstep(thick - px, thick + px, d.x), smoothstep(thick - py, thick + py, d.y)));
   float line = outline(cell, f, s.r);
   float border = smoothstep(0.075 + pp, 0.075 - pp, line);
   // The line that divides the floor.
@@ -88,12 +90,13 @@ void main() {
   if (inked > 0.5) {
     float slant = vAt.x + vAt.y;
     float hatch = smoothstep(0.30, 0.22, abs(fract(slant * 5.0) - 0.5));
-    float cross = max(hatch, smoothstep(0.30, 0.22, abs(fract((vAt.x - vAt.y) * 5.0) - 0.5)));
+    // What has no room is crossed out.
+    float crossed = smoothstep(0.085 + pp, 0.085 - pp, min(abs(f.x - f.y), abs(f.x + f.y - 1.0)) * 0.707);
     float dot_ = smoothstep(0.17 + pp, 0.17 - pp, length(f - 0.5));
     float inside = step(0.07, near);
     float ink = max(border * max(s.r, 0.75), seam * alone * 0.8 * max(s.r, s.b));
     ink = max(ink, inside * hatch * s.g);
-    ink = max(ink, inside * cross * s.b);
+    ink = max(ink, inside * crossed * s.b);
     ink = max(ink, dot_ * s.a * (1.0 - full));
     ink = max(ink, step(near, 0.16) * step(0.07, near) * m.r * beat);
     ink = max(ink, divide);
@@ -107,7 +110,7 @@ void main() {
   float fine = smoothstep(0.11, 0.05, pp);
   vec3 glass = dark * (0.9 + 0.35 * bead * fine);
   glass += dark * 0.7 * smoothstep(0.5, 0.0, length(f - vec2(0.3, 0.75))) * alone;
-  glass = mix(glass, dark * 2.6 + 0.02, seam * alone);
+  glass = mix(glass, mix(dark * 2.6 + 0.02, vec3(0.30, 0.25, 0.48), s.r), seam * alone);
   vec3 c = glass;
   // Counted: a ring in the middle of the tile.
   float r = length(f - 0.5);

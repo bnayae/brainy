@@ -98,12 +98,11 @@ test("the street is one press away on paper too, and the floor waits until one c
   const first = pick(content.items, "count", new Set(), Math.random, true);
   send(area(first));
   await screen.findByText(new RegExp(`^בול! ${area(first)}`));
-  press("אל רחוב הגגות");
+  press("חזרה");
   expect(go).toHaveBeenCalledOnce();
   cleanup();
   play("street");
   expect(screen.getByText(new RegExp(`^בול! ${area(first)}`))).toBeTruthy();
-  // The way back at the top leads there too.
   press("חזרה");
   expect(go).toHaveBeenCalledTimes(2);
 });

@@ -6,13 +6,6 @@ export const Bulb = () => (
     <path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.5 21h5" />
   </svg>
 );
-/** Houses with a roof: the way back to the street. */
-export const Roofs = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M2.500 12 8 6l5.500 6v7.500h-11zM13.500 12l5-4.500 3 4.500v7.500h-8M6.500 19.500V15h3v4.500" />
-  </svg>
-);
-
 const Big = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 48 48" aria-hidden="true">
     {children}

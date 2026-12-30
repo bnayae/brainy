@@ -1,5 +1,4 @@
 import { Button } from "@brainy/ui";
-import type { ReactNode } from "react";
 import type { Summary as State, Subject } from "../logic";
 import { Plan } from "./Plan";
 
@@ -7,13 +6,10 @@ export function Summary({
   summary: s,
   onPractice,
   onTest,
-  children,
 }: {
   summary: State;
   onPractice(subject: Subject): void;
   onTest(subject: Subject): void;
-  /** Where else one can go now. */
-  children?: ReactNode;
 }) {
   const tested = s.answers.length > 0;
   return (
@@ -28,7 +24,6 @@ export function Summary({
           <Button look={tested && !s.learned ? "quiet" : undefined} onClick={() => onTest(s.subject)}>
             {tested ? "מבחן חדש" : "למבחן"}
           </Button>
-          {children}
         </div>
         {tested && (
           <ol className="ga-answers">

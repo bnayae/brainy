@@ -21,12 +21,11 @@ async function fits(page: Page) {
     if (document.querySelector("[data-menu]")) return [];
     const seen = [
       ".ga-ask",
-      ".ga-first",
+      ".ga-next .b-button",
       ".ga-turns",
       ".ga-hint .b-button",
       ".b-progress",
       ".b-settings",
-      ".b-signpost",
       ".b-stick",
       ".b-action",
       "header > .b-button",
@@ -183,8 +182,8 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(".ga-ask").getByRole("button").click();
-      await page.getByRole("button", { name: "אל רחוב הגגות" }).click();
+      await page.locator(":is(.ga-ask, .ga-next) .b-button").click();
+      await page.getByRole("button", { name: "חזרה" }).click();
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       expect(errors).toEqual([]);

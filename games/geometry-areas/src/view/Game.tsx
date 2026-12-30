@@ -128,7 +128,7 @@ export default function Game({ content, look, onFinish, onLeave, settings, ways,
             </World>
           )}
           {task && (
-            <Play task={task} session={session} yard={yard} way={way} onWay={leave} away={!!leaving}>
+            <Play task={task} session={session} yard={yard} away={!!leaving}>
               {state.together && <Together state={state.together} session={session} />}
             </Play>
           )}
@@ -137,13 +137,7 @@ export default function Game({ content, look, onFinish, onLeave, settings, ways,
               summary={summaryOf(state)}
               onPractice={(subject) => session.practice(subject === "corner" ? "corner" : "count")}
               onTest={(subject) => session.examine(subject)}
-            >
-              {way && (
-                <Button look="quiet" onClick={leave}>
-                  אל {way.title}
-                </Button>
-              )}
-            </Summary>
+            />
           )}
           {leaving === "gone" && <Wash onDone={() => go?.()} />}
           {state.menu && (
