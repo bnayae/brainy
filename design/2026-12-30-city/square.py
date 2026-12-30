@@ -18,12 +18,14 @@ def quay(b):
     for i in range(24):
         a = TAU * i / 24
         if i % 2 == 0: b.box(tiles("#d8cfc0", "#c9bfae", .5, .5), (math.cos(a) * 9.7, math.sin(a) * 9.7, .004), (3.4, .34, .012), (0, 0, a))
-def arrows(b, x=-9.4, y=-11.5):
-    """A signpost at the edge of the square: the way to three neighbourhoods."""
-    b.cyl(metal("#22282c", .4, .2), (x, y, 0), (x, y, 4.1), .06, n=16); b.cyl(metal("#22282c", .4, .2), (x, y, 4.1), (x, y, 4.25), .10, .02, n=16)
-    for i, (t, c, a, s) in enumerate((("גאומטריה", "#1f8f96", .12, -1), ("שברים", "#c9472b", -.10, 1), ("חילוק", "#5b3fb0", .22, -1))):
-        L = width(t, .34) + .55
-        with b.push(x, y, 3.65 - i * .52, a): q = [(.05, -.2), (L, -.2), (L + .24, 0), (L, .2), (.05, .2)]; b.prism(plain(c, .4, coat=.4), [(u * s, v) for u, v in q][::s], -.11, -.06); txt(b, t, (s * (L / 2 + .06), -.12, 0 if t != "חילוק" else .03), .34, plain("#ffffff", .4), .015)
+def arrows(b, x=-8.7, y=-14.2):
+    """The signpost at the edge of the square. Every board is made of what it leads to."""
+    P.place("signpost", x, y)
+    for n, z, a in (("fractions", 4.35, -.10), ("geometry", 3.55, .12), ("times", 2.77, -.04), ("division", 2.0, .16)): P.place("board-" + n, x, y - .12, z, a)
+def riddles():
+    """Small things for whoever looks twice: a row of house numbers with its next one missing, a gauge that goes below zero, and the cafe's board."""
+    for n, y in (("next", 5.6), ("13", 20.2), ("8", 34), ("5", 47.2), ("3", 60.6), ("2", 75)): P.place("number-" + n, 25, y, 4.0, -math.pi / 2)
+    P.place("depth-gauge", -24.3, 11.06, .12); P.place("puzzle-board", 16.6, -8.8, 0, -.5)
 def people():
     """The player, and others on their way."""
     who("walk", -3.6, -15.2, math.pi * .93, sc=1.0)
@@ -39,26 +41,27 @@ def build():
     P.place("cafe-cream", 19.3, -22, 0, math.pi / 2); P.place("cafe-red", 19.4, -4.5, 0, math.pi / 2); P.place("cafe-green", -4.8, 28.6)
     for i, (x, y, a, c) in enumerate(((-21.2, -17, math.pi / 2, "#7a3a22"), (-22.4, 1, math.pi / 2, "#1f6f78"), (-19.6, 24, math.pi / 2, "#c98a2a"))): P.place("boat-blue" if i % 2 else "boat", x, y, -1.45, a)
     for i, (x, y, s) in enumerate(((-13.6, -23, 1.0), (-13.8, -8.5, .95), (-13.6, 6.5, 1.05), (-13.7, 20.5, 1.0), (-13.6, 35, 1.0), (10.2, 21, .95), (10.3, 33.5, 1.0), (18.2, 18, .9), (18.4, 34, .95), (10.4, -21, .9))): P.place(("tree-1", "tree-2")[i % 2], x, y, 0, i * 1.7, s); P.place("tree-grate", x, y)
-    for x, y, a in ((-11, -15, 0), (-11, 13, 0), (9.6, 11, math.pi), (9.6, -12, math.pi), (-11, 28, 0)): P.place("lamp", x, y, 0, a + math.pi / 2)
+    for x, y, a in ((-11, -4.6, 0), (-11, 13, 0), (9.6, 11, math.pi), (9.6, -12, math.pi), (-11, 28, 0)): P.place("lamp", x, y, 0, a + math.pi / 2)
     for x, y, a in ((-11.4, -3, math.pi / 2), (-11.4, 1.6, math.pi / 2), (10, 3, -math.pi / 2), (-11.4, -18.6, math.pi / 2)): P.place("bench", x, y, 0, a)
     for x, y in ((-12, -12.6), (9.2, -8.6), (9.4, 16)): P.place("bin", x, y)
     for i in range(9): P.place("bollard", 12.0, -30 + i * 5.6)
     for i, (x, y, a, c) in enumerate(((-11.7, 8.4, .3, "#17c3b2"), (-11.9, 9.2, .4, "#ffc21f"), (9.7, 13.2, -.5, "#ff6a3c"))): P.place("scooter", x, y, 0, a)
     for i in range(4): P.place("planter", 22.6, -26 + i * 13.6, 0, math.pi / 2)
-    b = Build("st"); strings(b, (24.9, -9.4, 6.4), (10.1, -12, 5.6), 12, .8); strings(b, (24.9, 5, 6.4), (10.1, 11, 5.6), 12, .8); strings(b, (-28.9, -1, 6.6), (-11, -15, 5.6), 14, .9); strings(b, (-28.9, 14, 6.6), (-11, 13, 5.6), 12, .8)
+    b = Build("st"); strings(b, (24.9, -9.4, 6.4), (10.1, -12, 5.6), 12, .8); strings(b, (24.9, 5, 6.4), (10.1, 11, 5.6), 12, .8); strings(b, (-28.9, -1, 6.6), (-11, -4.6, 5.6), 14, .9); strings(b, (-28.9, 14, 6.6), (-11, 13, 5.6), 12, .8)
     for y in (-20, 6, 32): b.pipe(plain("#1b1b1b", .5), [(9.6, y, 6.2), (24.9, y, 6.6)], .012, n=4)
     b.pipe(plain("#1b1b1b", .5), [(14.32, -60, 5.4), (14.32, 120, 5.4)], .012, n=4); b.done(0)
     # the neighbourhoods go on from the ends of the streets
     go("tw", twist, -20.5, 108, 0, 0, 4, 9, 60, 1.75); go("py", pyramid, -13, 84, 0, .12, 15, 13); go("mo", mobius, -46, 128, 4, .1, 15, 7)
     go("sh", split_house, 9.6, 78, 0, -.06, 2.6, .07, 1); go("cl", clock_tower, 21.5, 88, 0, -.05, 6, 26)
     for i, (x, y, w, H) in enumerate(((-66, 120, 18, 62), (48, 118, 20, 74), (70, 90, 18, 52), (-52, 88, 16, 44), (30, 150, 22, 88), (4, 175, 20, 66))): tower("tw", x, y, 0, w, 14, H, seed=i + 4).done(0)
-    b = Build("sg"); arrows(b); b.done(.01)
+    b = Build("sg"); arrows(b); b.done(.01); riddles()
     people()
-SHOT = dict(wide=V((-6.4, -29, 3.4), (.4, 20, 7.6), 58), phone=V((-6.4, -29, 3.4), (.4, 20, 6.4), 47), tall=V((-5.0, -29, 3.4), (.6, 20, 9.5), 74), high=V((4, -48, 26), (-1, 14, 3), 52))
+SHOT = dict(wide=V((-6.4, -29, 3.4), (.4, 20, 7.6), 58), phone=V((-6.4, -29, 3.4), (.4, 20, 6.4), 47), tall=V((-5.0, -29, 3.4), (.6, 20, 9.5), 74), high=V((4, -48, 26), (-1, 14, 3), 52),
+    d_signs=V((-8.9, -21.4, 2.6), (-8.9, -14.2, 3.0), 41), d_puzzle=V((14.2, -12.4, 1.55), (16.9, -8.4, 1.0), 40), d_next=V((11.4, -8.5, 2.6), (22.4, 12, 4.6), 42), d_gauge=V((-17.0, 5.4, 1.35), (-22.6, 11.4, -.05), 42))
 MARK = dict(geometry=(-13, 84, 15), fractions=(21.5, 88, 30), tower=(62, 6, 14), division=(-3, 60, 44))
 SIZE = dict(phone=(1560, 720), tall=(720, 1560), wide=(1920, 1200), high=(1920, 1200))
 if __name__ == "__main__":
     q, spp, L = float(sys.argv[1]), int(sys.argv[2]), sys.argv[3].split(","); ink = "ink" in sys.argv; K.reset(); K.FOG.update(density=.0016, start=60); build(); W.T[0] = (0, 0, 0, 0)
     for v in L:
-        w, h = SIZE[v]; K.size(w, h, q); a = W.cam(None, SHOT[v]); bpy.context.view_layer.update(); json.dump({k: K.mark(p) for k, p in MARK.items()}, open(f"{OUT}-{v}.json", "w")); W.light_(0, ELEV, off=OFF, s=5.4, clouds=.6, st=.14, warm="#ffc48a"); K.shoot(f"{OUT}-{v}.png", spp)
+        w, h = SIZE.get(v, (1920, 1200)); K.size(w, h, q); a = W.cam(None, SHOT[v]); bpy.context.view_layer.update(); json.dump({k: K.mark(p) for k, p in MARK.items()}, open(f"{OUT}-{v}.json", "w")); W.light_(0, ELEV, off=OFF, s=5.4, clouds=.6, st=.14, warm="#ffc48a"); spp and K.shoot(f"{OUT}-{v}.png", spp)
         if ink: K.size(w, h, min(.9, q * 1.34)); lines.passes(f"{OUT}-{v}", 5)

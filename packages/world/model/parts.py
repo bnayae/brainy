@@ -267,6 +267,161 @@ def clock_house(b): clock_tower(b, 5.6, 24)
 def roof_garden(b, w=10.5, d=8.4): r = random.Random(6); b.box(grass(), (0, 0, .12), (w, d, .24)); [leaves(b, (sx * w * .38, sy * d * .3, .3), (3.0, 2.6, 1.7), 170, r, s=.17) for sx in (-1, 1) for sy in (-1, 1)]; b.box(wood(), (0, 0, .27), (2.2, d * .9, .1)); b.box(plain("#19324a", .12, .2, coat=1), (w * .2, 0, .9), (2.6, 3.4, .08), (.35, 0, 0))
 def roof_terrace(b, w=10.5, d=8.4): b.box(wood(), (0, 0, .08), (w, d, .16)); [b.cyl(plain(c, .85, sheen=.3), (x, y, 2.3), (x, y, 2.9), 1.5, .05, n=8) or b.cyl(metal("#22272a", .4, .2), (x, y, .1), (x, y, 2.4), .05, n=6) or b.box(wood("#7a4f30", "#b98253"), (x, y, .7), (1.1, 1.1, .08)) for x, y, c in ((-3.2, -1.6, "#e3d8c4"), (.4, 1.8, "#c9472b"), (3.4, -1.2, "#e0a33a"))]; [leaves(b, (sx * w * .46, 0, .2), (.8, d * .9, 1.1), 160, random.Random(3), s=.14) for sx in (-1, 1)]
 def painting(b, art, w, h, back="#e6dfd0"): b.box(plaster(back, .4), (0, -.03, 0), (w, .06, h)); b.pic(image(art, "", .22), (0, -.07, 0), w * .9, h * .88)
+# ---- Lettering as real geometry: a part carries its own letters, and a sign can be cut or broken together with what is written on it
+_G = {}
+def glyphs(t, h):
+    """The outline of a line of text, its middle at 0,0."""
+    from shapely.geometry import Polygon; from shapely.ops import unary_union; from shapely import affinity
+    if t not in _G:
+        q = bpy.data.curves.new("t", "FONT"); q.font = bpy.data.fonts.load(K.HERE + "/fonts/" + ("heb.ttf" if heb(t) else "lat.ttf"), check_existing=True); q.body = t[::-1] if heb(t) else t; q.resolution_u = 5
+        o = bpy.data.objects.new("t", q); m = o.to_mesh(); g = unary_union([Polygon([(m.vertices[i].co.x, m.vertices[i].co.y) for i in f.vertices]).buffer(1e-5) for f in m.polygons]).simplify(.001); o.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.curves.remove(q); x0, y0, x1, y1 = g.bounds; _G[t] = affinity.translate(g, -(x0 + x1) / 2, -(y0 + y1) / 2)
+    return affinity.scale(_G[t], h, h, origin=(0, 0))
+def solid(b, mat, g, y0, y1, side=None):
+    """A flat outline in x and z, holes and all, pulled along y. `side` is another paint for the cut edges."""
+    import shapely
+    for p in getattr(g, "geoms", [g]):
+        if p.geom_type != "Polygon" or p.area < 1e-6: continue
+        p = shapely.geometry.polygon.orient(p)
+        for t in shapely.constrained_delaunay_triangles(p).geoms: c = list(shapely.geometry.polygon.orient(t).exterior.coords)[:3]; b.face(mat, [(x, y0, z) for x, z in c], group="flat"); b.face(mat, [(x, y1, z) for x, z in c[::-1]], group="flat")
+        for r in (p.exterior, *p.interiors):
+            for (x0, z0), (x1, z1) in zip(r.coords, r.coords[1:]): b.face(side or mat, [(x1, y0, z1), (x0, y0, z0), (x0, y1, z0), (x1, y1, z1)], [(x1 + z1, y0), (x0 + z0, y0), (x0 + z0, y1), (x1 + z1, y1)], group="flat")
+_W = {}
+def text(b, t, x, y, z, h, mat, depth=.03):
+    """Letters and numbers as a shape. Their paint is a copy called "bulb", and that is how the drawing knows to fill them in black (ink.py)."""
+    from shapely import affinity
+    if h < 2 and mat.name not in _W: q = mat.copy(); q.name = "bulb"; _W[mat.name] = q
+    solid(b, _W[mat.name] if h < 2 else mat, affinity.translate(glyphs(t, h), x, z), y - depth, y)
+ENAMEL = lambda c="#16324f": plain(c, .22, coat=.8); IVORY = lambda: plain("#f4eedd", .35, coat=.4); BRASS = lambda: metal("#c08a3a", .32, .15, 1.0)
+
+# ---- Small things that tell the subject: maths in the street
+def blade(b, t, x, z, out=1.05, R=.62, col="#16324f"):
+    """A round enamel number on an arm, to be read along the street."""
+    M = metal("#22282c", .4, .2); b.cyl(M, (x, 0, z + R + .12), (x, -out - R, z + R + .12), .03, n=8); b.cyl(M, (x, -out, z + R + .12), (x, -out, z + R - .05), .02, n=6); b.cyl(IVORY(), (x - .04, -out, z), (x + .04, -out, z), R, n=40); b.cyl(ENAMEL(col), (x - .055, -out, z), (x + .055, -out, z), R * .9, n=40)
+    for s in (-1, 1):
+        with b.push(x + s * .055, -out, z, s * math.pi / 2): text(b, t, 0, 0, 0, R * (1.15 if len(t) < 2 else .95), IVORY(), .02)
+def depth_gauge(b):
+    """A water gauge on a quay: numbers above zero, and below it."""
+    b.box(IVORY(), (0, -.05, -.45), (.62, .08, 3.7)); D = plain("#1b2a38", .4)
+    for i in range(-22, 14): b.box(D, (-.31 + (.16 if i % 5 else .24) / 2, -.095, i / 10), (.16 if i % 5 else .24, .02, .045))
+    for v in (1, 0, -1, -2): text(b, str(v).replace("-", "\u2212"), .10, -.09, v, .42, plain("#c9472b" if v < 0 else "#1b2a38", .4), .02)
+    b.box(plain("#2f7f86", .4), (0, -.10, 0), (.62, .015, .03))
+def cup(x, z, s=1.0): from shapely.geometry import Point, box as B; from shapely import affinity; c = Point(0, .12).buffer(.30).intersection(B(-1, -1, 1, .12)).union(B(-.30, .10, .30, .16)); h = Point(.33, .0).buffer(.12).difference(Point(.33, .0).buffer(.07)).difference(B(-1, -1, .24, 1)); return affinity.translate(affinity.scale(c.union(h).union(B(-.34, -.26, .34, -.21)), s, s, origin=(0, 0)), x, z)
+def cake(x, z, s=1.0): from shapely.geometry import Point; from shapely import affinity; g = Point(0, 0).buffer(.27); [g := g.difference(Point(a, c).buffer(.045)) for a, c in ((-.1, .1), (.1, .08), (0, -.05), (-.13, -.09), (.12, -.12))]; return affinity.translate(affinity.scale(g, s, s, origin=(0, 0)), x, z)
+def puzzle_board(b):
+    """The cafe's board: the prices are two equations, and the last line is for whoever solves them."""
+    Wd = wood("#5a3a22", "#a87548"); S = plain("#1d2624", .85); C = plain("#f1efe6", .9)
+    for s in (-1, 1):
+        with b.push(0, s * .36, 0, 0 if s < 0 else math.pi, -.17):
+            b.box(S, (0, 0, .95), (1.16, .04, 1.45)); [b.box(Wd, (e * .61, 0, .88), (.07, .08, 1.76)) for e in (-1, 1)]; [b.box(Wd, (0, 0, z), (1.2, .08, .07)) for z in (.22, 1.70)]
+            for z, L, r in ((1.36, (cup, cup), "24"), (.94, (cup, cake), "19"), (.52, (cake,), "?")):
+                for i, f in enumerate(L): solid(b, C, f(-.45 + i * .46 if len(L) > 1 else .01, z, .36), -.028, -.02)
+                if len(L) > 1: text(b, "+", -.20, -.022, z, .17, C, .008)
+                text(b, "=", .245, -.022, z, .16, C, .008); text(b, r, .42, -.022, z, .20, C if r != "?" else plain("#ffc94a", .8), .008)
+def barrel(b): W_ = wood("#6b4326", "#b98253", .1); surf(b, W_, lambda u, v: (math.cos(u * TAU) * (.34 + .1 * math.sin(v * math.pi)), math.sin(u * TAU) * (.34 + .1 * math.sin(v * math.pi)), v * 1.05), 24, 8); disc(b, W_, (0, 0), .34, 24, 1.02); [b.cyl(metal("#3a3f44", .5, .3), (0, 0, z), (0, 0, z + .07), r, n=24, caps=False) for z, r in ((.12, .392), (.40, .44), (.62, .442), (.88, .395))]
+
+# ---- The signpost of the square: every board is made of its own subject. A board starts at the pole, x = 0, and goes to +x (s = 1) or to -x (s = -1).
+def pole(b, h=4.9): M = metal("#22282c", .4, .2); b.cyl(M, (0, 0, 0), (0, 0, h), .07, n=16); b.cyl(M, (0, 0, h), (0, 0, h + .2), .12, .02, n=16); b.cyl(M, (0, 0, 0), (0, 0, .35), .16, .10, n=16)
+def arrow(s, L, h, tip): return [(.06 * s, -h / 2), (L * s, -h / 2), ((L + tip) * s, 0), (L * s, h / 2), (.06 * s, h / 2)]
+def board_fractions(b, s=1, L=2.5, h=.72):
+    """Broken into four equal parts. Three still hold, and the last one hangs from a single screw."""
+    from shapely.geometry import Polygon, box as B; from shapely import affinity
+    r = random.Random(11); G = Polygon(arrow(s, L, h, .34)); T = affinity.translate(glyphs("שברים", .56), s * (L / 2 + .16), 0); q = (L + .34 - .06) / 4; zz = [[.06 + q * k + (.0 if k in (0, 4) else (.075 if i % 2 else -.06) + (r.random() - .5) * .07) for i in range(8)] for k in range(5)]
+    P = plain("#c23a1e", .5, coat=.12); W_ = wood("#8a5a34", "#e0b27c", .08); b.box(steel("#7d8388"), (s * L * .46, .075, 0), (L * .92, .03, .10))
+    for k in range(4):
+        edge = lambda c: [(s * (c[i] if c not in (zz[0], zz[4]) else (c[i] - 1 if c is zz[0] else c[i] + 1)), -h * .6 + 1.2 * h * i / 7) for i in range(8)]
+        cut = Polygon(edge(zz[k]) + edge(zz[k + 1])[::-1]).buffer(-.013, join_style=2); piece, word = G.intersection(cut), T.intersection(cut); x, z, a = (0, 0, 0) if k < 3 else (s * (.06 + 3 * q + .15), .22, s * .62)
+        with b.push(x + s * (0, .012, .024, .17)[k], (0, -.012, 0, -.03)[k], z + (0, .012, -.018, -.07)[k], 0, 0, a + (0, .012, -.02, 0)[k]): f = lambda g: affinity.translate(g, -x, -z); solid(b, P, f(piece), -.05, -.035); solid(b, W_, f(piece), -.036, .045); solid(b, P, f(piece), .044, .055); solid(b, IVORY(), f(word), -.068, -.05); b.cyl(steel(), (s * (.06 + (k + .14) * q) - x, -.052, .24 - z), (s * (.06 + (k + .14) * q) - x, -.072, .24 - z), .028, n=10)
+    for i in range(6): b.box(W_, (s * (.06 + 3 * q) + (r.random() - .5) * .3, -.03 + r.random() * .1, -.62 - r.random() * .5), (.03 + r.random() * .05, .02, .02 + r.random() * .04), (r.random(), r.random() * 3, 0))
+def board_geometry(b, s=-1, L=2.9, h=.62):
+    """A ruler, and at its end a set square that shows the way."""
+    from shapely.geometry import Polygon
+    b.box(wood("#c99a5a", "#ecc98c", 3), (s * (.06 + L / 2), 0, 0), (L, .07, h)); D = plain("#2a2018", .5)
+    for i in range(1, int(L * 20)): m = .20 if i % 10 == 0 else .14 if i % 5 == 0 else .08; b.box(D, (s * (.06 + i / 20), -.037, h / 2 - m / 2), (.010, .006, m))
+    text(b, "גאומטריה", s * (.06 + L / 2), -.036, -.09, .47, plain("#1f6f78", .4, coat=.4), .022); x = L + .10; A = Polygon([(s * x, .56), (s * (x + .80), 0), (s * x, -.56)]); I = Polygon([(s * (x + .15), .27), (s * (x + .52), 0), (s * (x + .15), -.27)]); solid(b, plain("#22a0a8", .15, coat=1), A.difference(I), -.03, .03); b.box(steel("#7d8388"), (s * (L + .06), .045, 0), (.5, .02, .1))
+    for i in range(1, 11): b.box(IVORY(), (s * (x + .035), -.034, -.5 + i / 11), (.05 if i % 2 else .08, .006, .010))
+def board_division(b, s=-1, a=.52):
+    """Five equal shares, and a small remainder."""
+    M = metal("#22282c", .4, .2); g = .07; n = 5; L = n * a + (n - 1) * g + .62; b.box(M, (s * (.06 + L / 2), .0, .40), (L, .05, .05))
+    for i, c in enumerate("חילוק"):
+        x = s * .12 + (s * (n * a + (n - 1) * g) if s < 0 else 0) + (n - 1 - i + .5) * (a + g) - g / 2 + (0 if s > 0 else 0); [b.cyl(M, (x + e * a * .3, 0, .27), (x + e * a * .3, 0, .39), .012, n=6) for e in (-1, 1)]; b.box(ENAMEL("#5b3fb0"), (x, 0, 0), (a, .07, a)); text(b, c, x, -.036, {"ק": -.03, "י": .07}.get(c, 0), .46, IVORY(), .022)
+    x = s * (.12 + n * (a + g) + .22); b.box(ENAMEL("#e0a33a"), (x, 0, .13), (.24, .07, .24), (0, .16, 0)); b.cyl(M, (x, 0, .25), (x, 0, .39), .012, n=6)
+def board_times(b, s=1, k=.155):
+    """Rows and columns of small tiles, all the way to the tip."""
+    n, m = 19, 5; E = [ENAMEL("#1f6f78"), ENAMEL("#23808a"), ENAMEL("#1b636c")]
+    for j in range(m):
+        for i in range(n + 3 - abs(j - m // 2) * 1): b.box(E[(i * 7 + j * 3) % 3], (s * (.13 + i * k), 0, (j - (m - 1) / 2) * k), (k - .012, .06, k - .012))
+    b.box(metal("#22282c", .4, .2), (s * (.06 + n * k / 2), .035, 0), (n * k, .02, m * k * .9)); text(b, "לוח הכפל", s * (.13 + n * k / 2), -.034, 0, .47, IVORY(), .024)
+
+# ---- The times tables: here everything stands in rows and columns
+def table_house(b, lit_=(8, 7), n=10, m=10, cw=2.7, ch=3.05, d=12.0, g0=5.4, head=True, on=None):
+    """The multiplication table as a house of ten floors with ten windows each. The lit windows are an exercise, and the corner window shows its answer.
+    Without its head it is any house of n windows on m floors, and on(floor, window) says which light burns where."""
+    r = random.Random(4); S = concrete("#e2d8c6"); S2 = brick("#a8553a", "#8a4430", "#c9b7a2", .4); F_ = metal("#2b2521", .35, .1); mx = 1.9 if head else .5; W_ = n * cw + mx + .5; X0 = -W_ / 2 + mx; H = g0 + m * ch; up = 2.0 if head else .9; top = H + up; A, B_ = lit_
+    o = dict(wall=S2, trim=S, frame=F_, win="two", ww=.62, wh=.62, sill=.2, bay=2.9, ac=0, gh=g0, fh=ch, lit=.2, noshop=True)
+    for x, y, a, L in ((W_ / 2, d / 2, math.pi / 2, d), (-W_ / 2, d / 2, -math.pi / 2, d), (0, d, math.pi, W_)):
+        with b.push(x, y, 0, a): wall(b, L, m, o, False, r); b.box(S2, (0, .2, H + up / 2), (L, .4, up)); b.box(S, (0, .1, top + .12), (L + .5, .8, .3))
+    b.box(plain("#151210", .9), (0, d / 2 + .6, H / 2), (W_ - 1.2, d - 2.4, H)); b.box(roofing(), (0, d / 2, top - .5), (W_ - .4, d - .4, .1))
+    b.box(S, (0, -.10, top - up / 2 + .1), (W_ + .1, .9, up - .1)); b.box(S, (-W_ / 2 + mx / 2, -.10, (g0 + H) / 2), (mx, .9, H - g0)); b.box(S, (W_ / 2 - .25, -.10, (g0 + H) / 2), (.5, .9, H - g0)); b.box(S, (0, -.2, top + .15), (W_ + .7, 1.3, .35))
+    for i in range(n + 1): b.box(S, (X0 + i * cw, -.12, (g0 + H) / 2), (.42, .86, H - g0))
+    for j in range(m + 1): b.box(S, (X0 + n * cw / 2, -.05, g0 + j * ch), (n * cw, .78, .40))
+    for j in range(m):                                                     # the first row is on top, as it is written on paper
+        z = H - (j + 1) * ch + .2; h = ch - .4
+        for i in range(n):
+            x = X0 + (i + .5) * cw; w = cw - .42; c = on(m - 1 - j, i) if on else None; burn = bool(c) if on else i < A and j < B_; last = head and i == A - 1 and j == B_ - 1; b.box(S2, (x, .25, z + .32), (w, .3, .64)); y = .22
+            c = c or ((1.0, .50 + r.random() * .08, .12 + r.random() * .05, 1.05 + r.random() * .4) if burn else dark(r))
+            if last: b.box(light("#ffb43c", 1.6), (x, y, z + .64 + (h - .64) / 2), (w, .05, h - .64)); text(b, str(A * B_), x, y - .03, z + .64 + (h - .64) / 2, 1.5, plain("#1a1410", .5), .06)
+            else: b.face(glass(), [(x - w / 2, y, z + .64), (x + w / 2, y, z + .64), (x + w / 2, y, z + h), (x - w / 2, y, z + h)], win=c, group="flat"); b.box(F_, (x, y - .03, z + .64 + (h - .64) / 2), (.07, .08, h - .64))
+            for e in (-1, 1): b.box(F_, (x + e * (w / 2 - .04), y - .03, z + .64 + (h - .64) / 2), (.08, .1, h - .64))
+            b.box(F_, (x, y - .03, z + .68), (w, .1, .08)); b.box(F_, (x, y - .03, z + h - .04), (w, .1, .08)); b.box(S, (x, -.02, z + .62), (w, .5, .10))
+            if not burn and r.random() < .16: leaves(b, (x, -.05, z + .72), (w * .8, .4, .5), 40, r, s=.10)
+    if head:
+        P = [(X0, H), (X0 + A * cw, H), (X0 + A * cw, H - B_ * ch), (X0, H - B_ * ch), (X0, H)]; b.pipe(led("#ffb43c", 6), [(x, -.60, z) for x, z in P], .10, n=8); [b.box(metal("#c9472b", .4, .1), (X0 - mx / 2 - .1, -.62 - k * .02, top - .95), (1.5, .16, .30), (0, .785 - 1.57 * k, 0)) for k in (0, 1)]
+        for i in range(n): text(b, str(i + 1), X0 + (i + .5) * cw, -.55, top - .95, 1.35, ENAMEL("#c9472b") if i == A - 1 else F_, .12)
+        for i in range(m): text(b, str(i + 1), X0 - mx / 2 - .1, -.55, H - (i + .5) * ch, 1.25, ENAMEL("#c9472b") if i == B_ - 1 else F_, .12)
+    for i in range(0, n + 1, 2): b.box(S, (X0 + i * cw, -.12, g0 / 2), (.8, .9, g0))                     # an arcade with shops
+    b.box(S, (-W_ / 2 + .4, -.12, g0 / 2), (.8, .9, g0)); b.box(S, (W_ / 2 - .4, -.12, g0 / 2), (.8, .9, g0)); b.box(plain("#1a1613", .8), (0, 1.7, g0 / 2), (W_ - 1, .3, g0)); b.box(light("#ffcf96", 3.4), (0, .9, g0 - .35), (W_ - 2, .5, .06)); q = cw - .6
+    for i in range(n // 2):
+        x = X0 + (i * 2 + 1) * cw; b.face(glass(), [(x - q, 1.3, .5), (x + q, 1.3, .5), (x + q, 1.3, g0 - 1.5), (x - q, 1.3, g0 - 1.5)], win=(1, .56, .24, .55), group="flat"); [b.box(F_, (x + e * q, 1.26, g0 / 2 - .5), (.09, .1, g0 - 1.8)) for e in (-1, -.33, .33, 1)]; b.box(F_, (x, 1.26, .42), (q * 2 + .1, .14, .4)); awn(b, x, g0 - .5, q * 2 + .1, ("#efe7d8", ("#1f6f78", "#c9472b", "#d9a03a", "#5b3fb0", "#2f6f5e")[i]), 1.5)
+    [b.box(plain("#c9c7c1", .5), (x * W_, d * .6, top - .1), (2, 1.6, 1.3)) for x in (-.2, .14)]; b.cyl(steel(), (W_ * .27, d * .5, top - .5), (W_ * .27, d * .5, top + 5), .05, n=8)
+def count_house(b, cols, rows, style, seed=1, col="#f1ece0", ac_="#1f6f78"):
+    """A house whose number is the number of its windows."""
+    N = str(cols * rows); w = cols * 2.9; q, H = building("x", 0, 0, 0, w, 11, rows, style, blank="rl", seed=seed, over=dict(bay=2.9, lit=.34, ac=0), awns=[(-w / 2 + 2.9 * (i + .5) * (cols // 2) , 2.9 * (cols // 2) - .6, ("#efe7d8", ac_)) for i in range(2)] if cols % 2 == 0 else [(0, w - 2, ("#efe7d8", ac_))]); merge(b, q)
+    for s in (-1, 1):
+        with b.push(s * w / 2, 5.5, 0, s * math.pi / 2): text(b, N, 0, -.004, 4.2 + rows * 1.65, min(6.2, rows * 1.7), paint(col, .30), .012)
+    blade(b, N, -w / 2 + .9, 4.9); blade(b, N, w / 2 - .9, 4.9)
+def mosaic(b, t="לוח הכפל", k=.21):
+    """A name in ceramic tiles, as in an old station: one square, and one square, and one square."""
+    from PIL import Image, ImageDraw, ImageFont, features
+    f = ImageFont.truetype(K.HERE + "/fonts/heb.ttf", 15); im = Image.new("L", (90, 24)); ImageDraw.Draw(im).text((2, 18), t if features.check("raqm") else t[::-1], font=f, fill=255, anchor="ls"); im = im.crop(im.getbbox()); a = np.asarray(im) > 120; r = random.Random(2)
+    h, w = a.shape; m = 3; Hh, W_ = h + 2 * m, w + 2 * m; z0 = 1.25; Br = brick("#8a4a34", "#6a3528", "#b9a792"); S = STONE(); L = W_ * k; T = Hh * k; b.box(Br, (0, .35, (z0 + T + .3) / 2), (L + 1.0, .7, z0 + T + .3)); b.box(S, (0, .35, z0 + T + .38), (L + 1.4, 1.0, .22)); b.box(S, (0, .30, .22), (L + 1.3, 1.0, .44)); b.box(wood("#7a4f30", "#c08a58"), (0, -.42, .62), (L * .86, .62, .10)); [b.box(S, (x * L * .36, -.32, .30), (.35, .5, .6)) for x in (-1, 0, 1)]
+    pale = [plain(c, .16, coat=1) for c in ("#f3ecdb", "#eee5d0", "#f7f2e6", "#e9e0ca")]; blue = [material("bulb", K._plain, c, .16, 0.0, 1.0, 0, 0.0, .5) for c in ("#0f5a66", "#14697a", "#0c4c5a")]; rim_ = [plain(c, .16, coat=1) for c in ("#c9472b", "#d9a03a")]
+    b.box(plain("#8d857a", .9), (0, -.005, z0 + T / 2), (L, .03, T))
+    for j in range(Hh):
+        for i in range(W_): e = min(i, j, W_ - 1 - i, Hh - 1 - j); on = m <= j < m + h and m <= i < m + w and a[j - m, i - m]; b.box(rim_[(i + j) % 2] if e == 0 else r.choice(blue if on else pale), ((i - (W_ - 1) / 2) * k, -.03, z0 + (Hh - 1 - j + .5) * k), (k - .014, .035, k - .014))
+def floor_table(b, k=1.5, n=10):
+    """The whole table in the paving, to walk on. The square numbers, 1, 4, 9 and on to 100, are of brass."""
+    A_ = [concrete("#d9d1c2"), concrete("#c7bdac")]; D = plain("#2b2f33", .5); b.box(concrete("#6f6862"), (0, 0, .0), (n * k + .5, n * k + .5, .05))
+    for j in range(n):
+        for i in range(n):
+            x, y = (i - (n - 1) / 2) * k, ((n - 1) / 2 - j) * k; b.box(BRASS() if i == j else A_[(i + j) % 2], (x, y, .02), (k - .05, k - .05, .06))
+            with b.push(x, y, .052, 0, -math.pi / 2): text(b, str((i + 1) * (j + 1)), 0, 0, 0, .78 if (i + 1) * (j + 1) < 100 else .62, D, .006)
+def fruit_stand(b, seed=1):
+    """Crates of fruit in even rows. The slate gives the rows and the columns, and leaves the rest to you."""
+    Wd = wood("#6b4a30", "#b98a5c"); Cr = wood("#a87b48", "#e0b87c", .1); S = plain("#1d2624", .85); C = plain("#f1efe6", .9); b.box(Wd, (0, 0, .78), (4.5, 1.5, .10)); [b.box(Wd, (x, y, .38), (.12, .12, .76)) for x in (-2.1, 2.1) for y in (-.6, .6)]; b.box(Wd, (0, .1, .28), (4.2, 1.1, .06))
+    for i, (rw, cl, c) in enumerate((((3, 4, "#e8862a"), (4, 5, "#7a2f52"), (2, 6, "#e6c23a")), ((4, 6, "#c43a2a"), (3, 3, "#6a9a3a"), (5, 5, "#e8862a")))[seed % 2]):
+        x = (i - 1) * 1.48
+        with b.push(x, -.12, .98, 0, .30):
+            b.box(Cr, (0, 0, 0), (1.34, 1.06, .06)); [b.box(Cr, (0, s * .53, .10), (1.38, .05, .24)) for s in (-1, 1)]; [b.box(Cr, (s * .67, 0, .10), (.05, 1.06, .24)) for s in (-1, 1)]; dx, dy = 1.22 / cl, .96 / rw; q = min(dx, dy) * .47
+            for j in range(rw):
+                for k in range(cl): bead(b, plain(c, .42, coat=.25), ((k - (cl - 1) / 2) * dx, (j - (rw - 1) / 2) * dy, .05 + q), q, 14, 9)
+        b.box(S, (x, -.80, .62), (.86, .04, .40), (-.12, 0, 0)); text(b, f"{rw} \u00d7 {cl}", x, -.835, .62, .30, C, .008)
+    for x in (-2.25, 2.25): [b.cyl(metal("#22282c", .4, .2), (x, y, 0), (x, y, 2.75 if y < 0 else 3.15), .035, n=8) for y in (-.95, .75)]
+    b.box(awning("#efe7d8", ("#c9472b", "#1f6f78")[seed % 2]), (0, -.15, 2.98), (4.9, 2.2, .04), (.22, 0, 0)); b.box(awning("#efe7d8", ("#c9472b", "#1f6f78")[seed % 2]), (0, -1.21, 2.63), (4.9, .03, .28)); b.cyl(light("#ffd9a0", 14), (0, 0, 2.55), (0, 0, 2.68), .12, .06, n=12)
+def jet_rows(b, cols=6, rows=4, k=1.5):
+    """Water that comes straight out of the paving, in rows."""
+    b.box(tiles("#8f979c", "#7f878c", k / 2, k / 2), (0, 0, .01), (cols * k + .4, rows * k + .4, .05)); b.box(shallow("#5f8a90"), (0, 0, .02), (cols * k, rows * k, .045), group="flat")
+    for j in range(rows):
+        for i in range(cols): x, y = (i - (cols - 1) / 2) * k, (j - (rows - 1) / 2) * k; b.cyl(steel(), (x, y, .03), (x, y, .07), .16, n=16); jet(b, (x, y, .05), .9 + .5 * j, .045)
 A_ = lambda *c: ("#efe7d8",) + c
 # name: (how it is made, what it is for, its paint, how round its edges are)
 PARTS = {
@@ -296,6 +451,11 @@ PARTS = {
     # green
     "tree-1": (lambda b: tree(b, 7.4, 1, 9000), "green", None), "tree-2": (lambda b: tree(b, 6.8, 4, 9000, col=("#3f6a1e", "#9fb03c")), "green", None), "tree-3": (lambda b: tree(b, 8.6, 9, 10000, 2.0, ("#24502a", "#5f8f3a")), "green", None), "palm": (lambda b: palm(b, 7, 2), "green", None),
     "planter": (lambda b: planter(b, 2.2, .7, 2), "green", None), "hedge": (lambda b: leaves(b, (0, 0, 0), (4.4, 1.3, 1.3), 520, random.Random(5), s=.13), "green", None),
+    # the times tables, and the small things that tell a subject
+    "table-house": (lambda b: table_house(b), "house", None), "count-house-12": (lambda b: count_house(b, 4, 3, "teal", 6, ac_="#c98a2a"), "house", None), "count-house-24": (lambda b: count_house(b, 6, 4, "loft", 3), "house", None), "count-house-18": (lambda b: count_house(b, 6, 3, "cream", 4, "#1f4f58", "#b5532f"), "house", None), "count-house-20": (lambda b: count_house(b, 4, 5, "red", 11, ac_="#c98a2a"), "house", None), "count-house-28": (lambda b: count_house(b, 7, 4, "pale", 10, "#8a3a28", "#2f6f5e"), "house", None), "count-house-16": (lambda b: count_house(b, 4, 4, "rose", 12, ac_="#29364d"), "house", None),
+    "sign-times": (lambda b: mosaic(b), "thing", None), "floor-table": (lambda b: floor_table(b), "thing", None), "fruit-stand-1": (lambda b: fruit_stand(b, 0), "thing", None), "fruit-stand-2": (lambda b: fruit_stand(b, 1), "thing", None), "jet-rows": (lambda b: jet_rows(b), "effect", None),
+    "signpost": (lambda b: pole(b), "thing", None), "board-fractions": (lambda b: board_fractions(b), "thing", None), "board-geometry": (lambda b: board_geometry(b), "thing", None), "board-division": (lambda b: board_division(b), "thing", None), "board-times": (lambda b: board_times(b), "thing", None),
+    "depth-gauge": (depth_gauge, "thing", None), "puzzle-board": (puzzle_board, "thing", None), "barrel": (barrel, "thing", None), **{f"number-{q}": (lambda b, q=q: blade(b, "?" if q == "next" else q, 0, 0, .9, .75, "#c9472b" if q == "next" else "#16324f"), "thing", None) for q in ("1", "2", "3", "5", "8", "13", "next")},
     # in the street
     "fountain-ring": (lambda b: basin(b), "thing", None), "lamp": (lamp_post, "thing", None), "bench": (bench, "thing", None), "bin": (bin_, "thing", None), "bollard": (bollard, "thing", None), "cafe-cream": (lambda b: cafe(b, 3, "#e3d8c4", 2), "thing", None), "cafe-red": (lambda b: cafe(b, 3, "#b9523a", 5), "thing", None), "cafe-green": (lambda b: cafe(b, 3, "#2f6f73", 7), "thing", None), "scooter": (scooter, "thing", None), "tree-grate": (grate, "thing", None), "stall-red": (lambda b: stall(b, "#c9472b", 1), "thing", None), "stall-blue": (lambda b: stall(b, "#2f7f86", 2), "thing", None), "clock-tower": (clock_house, "thing", None), "lighthouse": (light_house, "thing", None), "crane": (harbour_crane, "thing", None), "pier": (pier, "thing", None),
     # what moves

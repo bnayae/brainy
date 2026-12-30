@@ -9,9 +9,9 @@ from shapely import affinity
 from scipy.spatial import Voronoi
 import kit as K, world as W, lines, parts as P
 from future import *
-from scenes3d import V
+from scenes3d import V, rider
 WL = -1.6; R_ = random.Random(12); TAU = math.tau
-HOME = dict(square=(0, 0, 0, 0), geometry=(-84, 120, 0, .10), fractions=(66, 112, 0, 0), division=(-4, 212, 0, 0), times=(134, 22, 0, 0), words=(92, -108, 6, 0), dna=(-140, 8, 0, 0), earth=(-78, -112, 9, .1), next=(-18, -150, 0, 0))
+HOME = dict(square=(0, 0, 0, 0), geometry=(-84, 120, 0, .10), fractions=(66, 112, .1, 0), division=(-4, 212, 0, 0), times=(134, 22, 0, 0), words=(92, -108, 6, 0), dna=(-140, 8, 0, 0), earth=(-78, -112, 9, .1), next=(-18, -150, 0, 0))
 
 # ---- Land and water
 def curve(pts, n=10):
@@ -47,9 +47,9 @@ def walls_(b, mat, g, z0, z1, out=True):
             for (x0, y0), (x1, y1) in zip(c, c[1:]): L = math.hypot(x1 - x0, y1 - y0); b.face(mat, [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)], [(t, z0), (t + L, z0), (t + L, z1), (t, z1)], group="flat"); t += L
 
 # ---- Ways between neighbourhoods. A strip here stays free of houses.
-tramway = curve([(-8, 30), (-22, 58), (-44, 78), (-62, 92)]); forest = curve([(-40, 6), (-66, 12), (-90, 6), (-112, 10)]); via = [(26 + 13 * i, 6 + 1.0 * i) for i in range(6)]
+tramway = curve([(-8, 30), (-22, 58), (-44, 78), (-62, 92)]); forest = curve([(-40, 6), (-66, 12), (-90, 6), (-112, 10)]); via = [(26 + 13 * i, 6 + 1.0 * i) for i in range(5)]
 promenade = curve([(-26, 176), (-38, 164), (-46, 150), (-54, 138)]); stairway = [(30, -40), (62, -78)]
-FREE = [LineString(tramway).buffer(9), LineString(forest).buffer(9), LineString([(20, 5), (98, 13)]).buffer(6), LineString([(16, -30), (70, -88)]).buffer(9.5), LineString(promenade).buffer(6), LineString([(112, -40), (106, -78)]).buffer(8), LineString([(36, 146), (36, 190)]).buffer(6), LineString([(-120, -20), (-112, -48)]).buffer(7)]
+FREE = [LineString(tramway).buffer(9), LineString(forest).buffer(9), LineString([(20, 5), (98, 13)]).buffer(6), LineString([(16, -30), (70, -88)]).buffer(9.5), LineString(promenade).buffer(6), LineString([(112, -40), (106, -78)]).buffer(8), LineString([(36, 146), (36, 190)]).buffer(6), LineString([(-120, -20), (-112, -48)]).buffer(7), Point(132, -8).buffer(7)]
 PLAZA = dict(square=sbox(-27, -70, 27, 34), geometry=Point(HOME["geometry"][:2]).buffer(41), fractions=Point(66, 114).buffer(28), division=sbox(hx - 44, hy - 36, hx + 44, hy + 36), times=sbox(134 - 42, 22 - 31, 134 + 40, 22 + 32), words=Point(92, -106).buffer(29), dna=Point(-140, 8).buffer(41))
 AVOID = unary_union(FREE + list(PLAZA.values()))
 
@@ -163,9 +163,25 @@ def city():
 # ---- The neighbourhoods' own landmarks, as he liked them, now standing in the city
 def no(*a, **k): pass
 def marks_():
-    W.ground = W.beach = W.rim = no; W.HERO[0] = False; W.place = lambda n: HOME[n]
-    for n in ("geometry", "fractions", "times", "division", "dna", "words", "earth"): t = time.time(); W.T[0] = HOME[n]; W.DO[n](); print(n, round(time.time() - t, 1), flush=True)
+    W.ground = W.beach = W.rim = no; W.capsules = no; P.place("warehouse-2", HOME["division"][0] + 33, HOME["division"][1] + 22, .1, -.3); W.HERO[0] = False; W.place = lambda n: HOME[n]
+    for n in ("geometry", "fractions", "division", "dna", "words", "earth"): t = time.time(); W.T[0] = HOME[n]; W.DO[n](); print(n, round(time.time() - t, 1), flush=True)
     W.T[0] = (0, 0, 0, 0)
+def times_():
+    """The times tables: a square where everything can be counted by rows. Every part comes from the shelf."""
+    X, Y = HOME["times"][:2]; put = lambda n, x, y, z=.09, a=0.0, k=1.0: P.place(n, X + x, Y + y, z, a, k); q = math.pi / 2
+    put("table-house", 0, 14); put("floor-table", 0, -1.5, .12); put("sign-times", -16.6, .5, .09, .2); put("jet-rows", -15.5, -11, .1); put("fruit-stand-1", 14.5, -7.5, .09, -.35); put("fruit-stand-2", 14, .5, .09, -.30)
+    for n, y in (("24", -8), ("12", 7.6), ("18", 22.6)): put("count-house-" + n, -29, y, .09, q)
+    for n, y in (("28", -10), ("20", 6.6), ("16", 18.6)): put("count-house-" + n, 29, y, .09, -q)
+    for i in range(3):                                                     # an orchard of three rows of four
+        for j in range(4): x, y = 17.5 + i * 3.6, 6.2 + j * 3.6; put("tree-2", x, y, .09, i + j * 2, .72); put("tree-grate", x, y, .1)
+    for x, y, a in ((-23, -20, 0), (-10.4, 9.6, 0), (10.6, 10, math.pi)): put("lamp", x, y, .09, a + q)
+    for x, y, a in ((21.5, -14, -q), (21.5, -10.5, -q), (-22.5, 8, q)): put("bench", x, y, .09, a)
+    put("cafe-cream", 22.6, -20, .1, q)
+def division_():
+    """Three boats with four barrels each, and one that is left on the quay: that is long division."""
+    X, Y = HOME["division"][:2]; r = random.Random(3)
+    for i, x in enumerate((-13.4, 0, 13.4)): [P.place("barrel", X + x + (-.27 if k % 2 else .27), Y - 16.7 - i * 3 + (k // 2) * .55, WL + .13, r.random() * 6, .55) for k in range(4)]
+    P.place("barrel", X - 6.9, Y - 25.4, .1, 1)
 def square_():
     b = Build("sq"); S = tiles("#c4b49c", "#a89880", .42, .21, .5); area(b, S, sbox(-16.3, -90, 24.5, 62).union(sbox(-40, -90, -25, -30)).union(sbox(24, -90, 40, -26)).intersection(LAND.buffer(-.7)), .12)
     for a, c, R0, R1 in (("#d8cfc0", "#c9bfae", 7.6, 8.0), ("#5f5a57", "#4c4846", 11.4, 12.4), ("#d8cfc0", "#c9bfae", 12.4, 12.7)): ring(b, tiles(a, c, .5, .5), (0, 0), R0, R1, .05, .135, 72)
@@ -193,7 +209,7 @@ def ways():
     for i, (x, y, a) in enumerate(along(tramway, 7.5, 3)): [P.place(TREES[(i + (s > 0)) % 3], x - math.sin(a) * 6.4 * s, y + math.cos(a) * 6.4 * s, .1, i * 1.3, 1.05) for s in (-1, 1)]
     x, y, a = list(along(tramway, 1))[34]; P.place("tram", x, y, .17, a - math.pi / 2)
     # 2 the square to fractions: small stone bridges, one after another, over the canals
-    for (x, y, a, s) in ((62.0, 98, 0, 1), (66.0, 128, 0, 1), (33.6, 100, 0, .95), (31.2, 130, .1, .95), (119.5, 104, 0, 1), (115.5, 132, 0, 1), (48, 81.5, 1.6, 1), (80, 80, 1.45, 1), (104, 82, 1.9, 1), (86, 60.5, 1.45, .95)): P.place("bridge-stone", x, y, .1, a, (s, 1, 1))
+    for (x, y, a, s) in ((66.0, 128, 0, 1), (33.6, 100, 0, .95), (31.2, 130, .1, .95), (119.5, 104, 0, 1), (115.5, 132, 0, 1), (48, 81.5, 1.6, 1), (80, 80, 1.45, 1), (104, 82, 1.9, 1), (86, 60.5, 1.45, .95)): P.place("bridge-stone", x, y, .1, a, (s, 1, 1))
     for x, y, a in ((9.5, 100, .05), (30, 60.5, .95), (12, 72, .3)): P.place("bridge-stone", x, y, .1, a, (2.25, 1.35, 1.7))
     # 3 the square to the times tables: a brick railway, with shops under it
     for x, y in via: P.place("bridge-arch", x + 6.5, y + .5, 0, math.atan2(1.0, 13))
@@ -243,16 +259,29 @@ def life():
         q = [r.random() * 6 for _ in range(4)]; f = lambda x: h * (.55 + .25 * math.sin(x * .006 + q[0]) + .16 * math.sin(x * .017 + q[1]) + .09 * math.sin(x * .041 + q[2])); xs = [-1500 + j * 30 for j in range(101)]
         for x0, x1 in zip(xs, xs[1:]): b.face(plain(c, 1.0), [(x0, z, -2), (x1, z, -2), (x1, z + h * .8, f(x1)), (x0, z + h * .8, f(x0))], group="flat")
     b.done(0)
+def folk():
+    """The player in every neighbourhood, for pictures from the ground."""
+    for n, p, x, y, a in (("times", "walk", 3.0, -13.2, math.pi * 1.03), ("times", "stand", -4.4, -5.6, .4), ("times", "walk", 10.6, -9.6, 2.2), ("fractions", "point", 6.2, -22.5, math.pi * .90), ("division", "stand", -6.7, -20, math.pi * .94), ("geometry", "walk", 5.2, -21, math.pi * .96), ("dna", "walk", -3.4, -20, math.pi * 1.02), ("words", "walk", 2.2, -15, math.pi * .97), ("earth", "cheer", 2.6, -11.5, .3)):
+        W.T[0] = HOME[n]; kw = {} if p != "walk" or x < 10 else dict(hoodie="#c9472b", sleeves="#2b2f38", pants="#3a4660"); W.HM.hero(p, W.at(x, y, 4.5 if n == "earth" else .1), a + HOME[n][3], 1.1, **kw)
+    W.T[0] = (0, 0, 0, 0); rider((-15.5, -116, 41.6), math.pi * 1.04); rider((12, -92, 38), math.pi * .9, 1.0, "#c9472b")
 def build(landmarks=True):
     t = time.time(); city(); print("city", round(time.time() - t, 1), flush=True); square_(); ways(); life(); print("ways", round(time.time() - t, 1), flush=True)
-    if landmarks: marks_()
+    if landmarks: marks_(); times_(); division_()
     print("copies", sum(P.USED.values()), "of", len(P.USED), "parts", round(time.time() - t, 1), flush=True)
 SHOT = dict(wide=V((-10, -330, 232), (2, 12, 0), 37), phone=V((-10, -330, 232), (2, 18, 0), 37), page=V((2, -330, 240), (0, 8, 0), 43, (-.150, .01)), pagephone=V((2, -330, 240), (0, 12, 0), 43, (-.185, 0)), c1=V((-13, 27, 14), (-46, 84, 3), 52), c2=V((34, 52, 24), (66, 100, 0), 52), c3=V((60, -26, 13), (68, 14, 5), 56), c4=V((22, -52, 20), (64, -88, 9), 50), c5=V((-54, 14, 11.5), (-96, 6, 6), 56), c6=V((66, 170, 9), (30, 166, 4), 46), c7=V((-134, -62, 27), (-96, -104, 22), 56), c8=V((150, -76, 17), (106, -60, 3), 42), c9=V((-33, 141, 8), (-37, 172, 2.4), 58), top=V((0, 60, 760), (0, 61, 0), 40), mid=V((40, -60, 60), (60, 110, 0), 50), low=V((-10, -130, 46), (10, 40, 6), 52), west=V((-60, -130, 60), (-110, 60, 0), 50), east=V((190, -190, 70), (90, -20, 4), 48))
-SIZE = dict(phone=(1560, 720), pagephone=(1560, 720))
+def near(n, f, t, fov, sh=(0, 0)):
+    """A camera that stands inside one neighbourhood."""
+    W.T[0] = HOME[n]; q = V(W.at(*f), W.at(*t), fov, sh); W.T[0] = (0, 0, 0, 0); return q
+SHOT.update(n_times=near("times", (-1.5, -30.5, 5.6), (.6, 14, 13.6), 59), n_division=near("division", (-4, -45, 8.5), (0, 12, 8.5), 46), n_fractions=near("fractions", (1, -40, 7), (0, 8, 8.8), 50), n_geometry=near("geometry", (3, -40, 6.4), (0, 10, 11), 52), n_dna=near("dna", (0, -40, 6), (0, 6, 11), 50), n_words=near("words", (3, -30, 6.4), (0, 10, 8), 58), n_earth=near("earth", (3, -64, 8), (3, 0, 11.5), 46),
+    login_wide=V((-14, -128, 46), (22, 30, 6), 48, (0, .02)), login_tall=V((-14, -128, 46), (-3, 30, 0), 60, (0, .10)),
+    door_wide=near("fractions", (-3.2, -30, 2.8), (-11, 0, 5.4), 47, (-.17, 0)), door_phone=near("fractions", (-3.2, -29, 2.7), (-11, 0, 4.7), 41, (-.21, 0)),
+    d_stand=near("times", (12.2, -13.4, 2.2), (14.7, -7.4, 1.05), 44), d_number=near("times", (17, -4.5, 4.2), (29, 7, 8.6), 52), d_floor=near("times", (1.5, -13.5, 5.2), (.6, -1, 0), 50), d_boats=near("division", (-8.6, -25.4, 3.6), (-1.5, -13, -1.2), 50))
+SIZE = dict(login_tall=(720, 1560), door_phone=(1560, 720), phone=(1560, 720), pagephone=(1560, 720))
 MARK = dict(geometry=("geometry", 0, 15, 26), fractions=("fractions", 4, 14, 24), tower=("times", 0, 15, 32), division=("division", 0, 20, 24), dna=("dna", 0, 5, 27), words=("words", 0, 16, 16), globe=("earth", 2, 6, 34), next=("next", 0, 2, 20), me=("square", 0, -13, 5))
-def NAME(v): return "shots/" + dict(page="map-wide", pagephone="map-phone", wide="n_map-wide").get(v, v.replace("c", "way-") if v[1:].isdigit() else "city-" + v)
+def NAME(v): return "shots/" + (v + "-wide" if v[0] == "n" else v.replace("_", "-")) if v.startswith(("n_", "login", "door", "d_")) else "shots/" + dict(page="map-wide", pagephone="map-phone", wide="n_map-wide").get(v, v.replace("c", "way-") if v[1:].isdigit() else "city-" + v)
 if __name__ == "__main__":
-    q, spp, L = float(sys.argv[1]), int(sys.argv[2]), sys.argv[3].split(","); K.reset(); K.FOG.update(density=.00030, start=380); build("bare" not in sys.argv)
+    q, spp, L = float(sys.argv[1]), int(sys.argv[2]), sys.argv[3].split(","); K.reset(); K.FOG.update(density=.00030, start=380); build("bare" not in sys.argv); any(v.startswith(("n_", "login", "door", "d_")) for v in L) and folk()
     for v in L:
-        w, h = SIZE.get(v, (1920, 1200)); K.size(w, h, q); W.cam(None, SHOT[v]); bpy.context.view_layer.update(); json.dump({k: K.mark((HOME[p[0]][0] + p[1], HOME[p[0]][1] + p[2], HOME[p[0]][2] + p[3])) for k, p in MARK.items()}, open(f"{NAME(v)}.json", "w")); W.light_(0, 34, off=205, s=5.2, clouds=.55, st=.14, warm="#ffcf9c"); t = time.time(); K.shoot(f"{NAME(v)}.png", spp); print(v, round(time.time() - t, 1), flush=True)
+        if v.startswith("door") and not any(o.get("door") for o in bpy.data.objects): n0 = set(bpy.data.objects); W.T[0] = HOME["fractions"]; W.HM.hero("stand", W.at(-5.6, -21.5, .1), math.pi * 1.06, 1.1); W.T[0] = (0, 0, 0, 0); [o.__setitem__("door", 1) for o in set(bpy.data.objects) - n0]
+        w, h = SIZE.get(v, (1920, 1200)); K.size(w, h, q); W.cam(None, SHOT[v]); bpy.context.view_layer.update(); json.dump({k: K.mark((HOME[p[0]][0] + p[1], HOME[p[0]][1] + p[2], HOME[p[0]][2] + p[3])) for k, p in MARK.items()}, open(f"{NAME(v)}.json", "w")); W.light_(0, 34, off=205, s=5.2, clouds=.55, st=.14, warm="#ffcf9c"); t = time.time(); spp and K.shoot(f"{NAME(v)}.png", spp); print(v, round(time.time() - t, 1), flush=True)
         if "ink" in sys.argv: K.size(w, h, min(.9, q * 1.34)); lines.passes(NAME(v), 5)

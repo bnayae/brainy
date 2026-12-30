@@ -45,7 +45,7 @@ def build():
     g = Build("ground"); g.box(asphalt(-3.0), (15, -12.2, -.1), (90, 27.6, .2), skip="b"); g.box(tiles(), (15, 7.8, .06), (90, 12.4, .12), skip="b"); paint_floor(g); g.done(0)
     for h in HOUSES: house(*h)
     w = Build("near"); [(w.box(brick(), (-35 + i * 10, 14, 2.0), (10, .4, 4), off=(i * .003, 0)), w.box(concrete("#c2baac"), (-35 + i * 10, 14, 4.04), (10, .62, .16))) for i in range(11)]
-    for (a, x, ww, hh) in (("pi", -3.4, 3.4, 3.1), ("sigma", 3.0, 4.6, 3.0), ("tags2", -11.5, 6, 2.6), ("tags1", 13.8, 5.4, 3.3), ("brainy", 30, 7.6, 3.3), ("tags2", 21.6, 5.4, 2.4), ("pi", 38.6, 3.2, 2.9), ("sigma", 45, 4.4, 2.9), ("tags1", -18.5, 5.0, 3.0)): w.pic(image(a, "brick", .35), (x, 13.8, 1.95), ww, hh)
+    for (a, x, ww, hh) in (("pi", -3.4, 3.4, 3.1), ("sigma", 3.0, 4.6, 3.0), ("tags2", -11.5, 6, 2.6), ("tags1", 13.8, 5.4, 3.3), ("name", 30, 7.6, 3.3), ("tags2", 21.6, 5.4, 2.4), ("pi", 38.6, 3.2, 2.9), ("sigma", 45, 4.4, 2.9), ("tags1", -18.5, 5.0, 3.0)): w.pic(image(a, "brick", .35), (x, 13.8, 1.95), ww, hh)
     for x in (-13, 13.8):
         w.cyl(metal("#20252b", .4, .2), (x, 1.6, 0), (x, 1.6, 3.4), .09, n=10); w.cyl(metal("#20252b", .4, .2), (x, 1.6, 3.3), (x, .6, 3.5), .06, n=8); w.box(plain("#f3f3ef", .3, coat=.5), (x, .5, 3.7), (1.8, .06, 1.1)); w.pipe(plain("#ff5a1c", .4), [(x + math.cos(t) * .23, .2 + math.sin(t) * .23, 3.35) for t in [6.283 * i / 14 for i in range(15)]], .014, n=5)
     for x in STANDS: w.box(concrete("#d3cbbd"), (x, 4.6, .42), (2.3, 1.3, .62)); w.box(concrete("#ece6da"), (x, 4.6, .78), (2.6, 1.6, .12)); w.box(W.led("#35f0ff", 5), (x, 3.94, .45), (2.0, .04, .05))
