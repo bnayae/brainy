@@ -8,7 +8,7 @@ from mathutils.geometry import tessellate_polygon
 from mathutils.bvhtree import BVHTree
 from sheets import SHEETS
 from areas import AREAS
-bead_ = P.bead; P.bead = lambda b, m, c, r, *a: bead_(b, m, c, r, 8, 5)                 # a painted orange needs few corners
+bead_ = P.bead; P.bead = lambda b, m, c, r, *a: bead_(b, m, c, r, *((8, 5) if r < 1 else (30, 18)))                 # a painted orange needs few corners
 THIN = {"sign-times": .06, "fruit-stand-1": .0, "fruit-stand-2": .0, "board-fractions": .1, "board-geometry": .1, "board-times": .04, "board-division": .045, "puzzle-board": .1, "depth-gauge": .1, "protractor": .07, "ruler-bench": .06, "hive": 0, "loop": 0, "cube": 0, "pyramid": 0, "tent-1": 0, "tent-2": 0}          # the tiles of the sign are in the painting
 FLAT = {"sign-shapes": -.245, "shape-wall": -.24}                                  # the letters, and the inside of a frame: they are in the painting too
 ISLE = []                                                                       # beside every face of the last part: the middle of the piece it belongs to

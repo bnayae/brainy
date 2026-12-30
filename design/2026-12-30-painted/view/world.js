@@ -210,7 +210,7 @@ export function build({ list, bin, tex, phone = false }) {
       uniforms: { map: { value: tex.sky } },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.05,.27,s))*smoothstep(.24,.42,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
     }),
   );
   const light = []; // what throws no shadow
@@ -309,7 +309,7 @@ export function build({ list, bin, tex, phone = false }) {
       m.material.uniforms.h.value = h;
     });
   }
-  // a rainbow in the spray of the falls: red outside, violet inside
+  // a rainbow in the spray of the falls: red outside, violet inside. It is seen from the front and fades as she comes close
   if (list.bow) {
     const { at, r, wide } = list.bow,
       m = new T.Mesh(
@@ -320,7 +320,7 @@ export function build({ list, bin, tex, phone = false }) {
           side: T.DoubleSide,
           vertexShader:
             "varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}",
-          fragmentShader: `varying vec3 p;void main(){vec2 d=p.xy-${V([at[0], at[1]])};float t=(length(d)-${f(r - wide)})/${f(wide)};vec3 c=clamp(vec3(abs(t*4.4-1.1)-.9+step(.62,t)*2.,1.35-abs(t*3.6-1.95),1.5-abs(t*3.6-.75)),0.,1.);c=mix(c,vec3(1.),.18);gl_FragColor=vec4(c,.42*smoothstep(0.,.18,t)*smoothstep(1.,.82,t)*smoothstep(.02,.30,d.y/${f(r)}));}`,
+          fragmentShader: `varying vec3 p;void main(){vec2 d=p.xy-${V([at[0], at[1]])};float t=(length(d)-${f(r - wide)})/${f(wide)};vec3 c=clamp(vec3(abs(t*4.4-1.1)-.9+step(.62,t)*2.,1.35-abs(t*3.6-1.95),1.5-abs(t*3.6-.75)),0.,1.);c=mix(c,vec3(1.),.18);gl_FragColor=vec4(c,.42*smoothstep(5.,14.,cameraPosition.z-p.z)*smoothstep(0.,.18,t)*smoothstep(1.,.82,t)*smoothstep(.02,.30,d.y/${f(r)}));}`,
         }),
       );
     m.renderOrder = 2;
