@@ -1,17 +1,26 @@
-import { BEAT } from "./shine";
+import { BEATS, CHORDS, LAST, song } from "../band/song";
+import type { Hit } from "../instruments";
+import { BEAT, BEFORE } from "./shine";
 
-/** The notes of the low string, in half steps from E. Four bars, one chord each, and the last hit. */
-const songs = [
-  { chords: [0, 8, 3, 10], picks: [0, 1.5, 2, 3, 3.5], solo: [12, 15, 17, 15, 19, 17, 15, 12] },
-  { chords: [0, 3, 5, 10], picks: [0, 0.5, 1.5, 2.5, 3], solo: [19, 17, 15, 17, 12, 15, 17, 22] },
-  { chords: [0, 5, 8, 10], picks: [0, 1, 1.5, 2.5, 3.5], solo: [12, 12, 15, 17, 22, 19, 17, 15] },
+/** Half steps from the low E of a guitar. */
+const roots: Record<(typeof CHORDS)[number], number> = { E: 0, G: 3, A: 5 };
+/** How the chords are struck in every two beats: when, and for how long. */
+const strums = [
+  [0, 0.95],
+  [1, 0.45],
+  [1.5, 0.45],
+] as const;
+/** A tune over the chords, one note for each half beat of the second half. Another one each time. Our own. */
+const tunes = [
+  [24, 27, 29, 31, 34, 31, 29, 27, 29, 31, 34, 36],
+  [36, 34, 31, 29, 31, 34, 31, 29, 27, 29, 27, 24],
+  [24, 24, 31, 29, 27, 29, 31, 34, 36, 34, 36, 39],
 ];
 const hz = (half: number) => 82.41 * 2 ** (half / 12);
 
 /** A short piece of rock, made on the spot: a guitar with its amplifier, a bass and drums. Returns how to stop it. */
 export function play(context: AudioContext, out: AudioNode, which: number): () => void {
-  const song = songs[which % songs.length] as (typeof songs)[number];
-  const t0 = context.currentTime + 0.05;
+  const t0 = context.currentTime + BEFORE;
   const at = (beat: number) => t0 + beat * BEAT;
   const all = new GainNode(context, { gain: 0.55 });
   all.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 5 })).connect(out);
@@ -77,27 +86,40 @@ export function play(context: AudioContext, out: AudioNode, which: number): () =
     hiss(beat, 0.17, gain, "bandpass", 1900);
     string(190, at(beat), 0.07, gain * 0.5, all, "triangle");
   };
-  song.chords.forEach((root, bar) => {
-    song.picks.forEach((p, i) => {
-      chord(root, bar * 4 + p, (song.picks[i + 1] ?? 4) - p - 0.06);
-    });
-    for (let b = 0; b < 4; b += 0.5) hiss(bar * 4 + b, b % 1 ? 0.05 : 0.08, 0.13, "highpass", 7500);
-    kick(bar * 4);
-    kick(bar * 4 + 1.5);
-    kick(bar * 4 + 2);
-    snare(bar * 4 + 1);
-    snare(bar * 4 + 3);
+  const tom = (beat: number, from: number, gain: number) => {
+    const g = new GainNode(context, { gain });
+    g.gain.setValueAtTime(gain, at(beat));
+    g.gain.exponentialRampToValueAtTime(0.001, at(beat) + 0.26);
+    const o = new OscillatorNode(context, { type: "sine", frequency: from });
+    o.frequency.setValueAtTime(from, at(beat));
+    o.frequency.exponentialRampToValueAtTime(from * 0.55, at(beat) + 0.2);
+    o.connect(g).connect(all);
+    o.start(at(beat));
+    o.stop(at(beat) + 0.28);
+  };
+  // What the drummer hits is what is heard.
+  const drum: Record<Hit, (beat: number, much: number) => void> = {
+    kick: (b) => kick(b),
+    snare: (b, much) => snare(b, 0.42 * much),
+    tomR: (b, much) => tom(b, 230, 0.7 * much),
+    tomL: (b, much) => tom(b, 175, 0.75 * much),
+    floor: (b, much) => tom(b, 120, 0.85 * much),
+    hat: (b, much) => hiss(b, 0.05, 0.13 * much, "highpass", 8500),
+    ride: (b, much) => hiss(b, b === LAST ? 1.2 : 0.07, 0.13 * much, "highpass", 7500),
+    crash: (b) => hiss(b, 1.5, 0.36, "highpass", 4800),
+  };
+  for (const { beat, what, much } of song.drums) drum[what](beat, much ?? 1);
+  // The guitars and the bass, and the last chord that rings.
+  CHORDS.forEach((name, i) => {
+    const root = roots[name];
+    if (i * 2 === LAST) chord(root, LAST, BEATS - LAST + 0.9);
+    else for (const [on, long] of strums) chord(root, i * 2 + on, long);
+    // The keys hold the chord high above.
+    for (const h of [24, 31, 36]) string(hz(root + h), at(i * 2), 1.9 * BEAT, 0.028, all, "square");
   });
-  // The last two bars have a tune over them, and the last beats run over the drums.
-  song.solo.forEach((h, i) => {
-    string(hz(h + 24), at(8 + i), BEAT * 0.95, 0.2, drive, "sawtooth");
+  (tunes[which % tunes.length] as number[]).forEach((h, i) => {
+    string(hz(h), at(4 + i / 2), BEAT * 0.52, 0.17, drive, "sawtooth");
   });
-  for (let i = 0; i < 4; i++) snare(15 + i / 4, 0.24 + i * 0.06);
-  hiss(0, 1.3, 0.3, "highpass", 5200);
-  hiss(16, 1.9, 0.42, "highpass", 4600);
-  kick(16);
-  snare(16, 0.5);
-  chord(0, 16, 3.6);
   return () => {
     all.gain.setTargetAtTime(0, context.currentTime, 0.06);
     setTimeout(() => all.disconnect(), 500);

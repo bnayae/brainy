@@ -8,10 +8,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { type Band, LAST, loadBand, type Member, type Spots } from "../band";
 import { type Charge, characterById, Player, readBody } from "../characters";
+import { Lacquer } from "../instruments";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes } from "../street/load";
 import { Meter, struggles } from "../street/meter";
+import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import {
   isOn,
@@ -29,7 +32,7 @@ import {
 import { type YardLook, yardLook } from "./look";
 import { play } from "./riff";
 import { StageSet } from "./set";
-import { BEAT, SHOW } from "./shine";
+import { BEAT, BEFORE, SHOW } from "./shine";
 import { Board, lengthOf, padDrawing } from "./signs";
 import { Tiles } from "./tiles";
 
@@ -39,11 +42,23 @@ const BRAKE = 26;
 /** How far down the camera looks, upright and in a wide picture. */
 const TILT = { up: 0.62, wide: 0.5 };
 const FOV = 34;
-/** Where the camera goes for the show: low, over the heads of the people. */
+/** The way of the camera in the show: it comes from behind the people, over their heads, and up to the band. */
 const SHOW_EYE = {
-  up: { at: [-1.4, 3, 14.6], to: [0, 4.4, -9], fov: 54 },
-  wide: { at: [-2.2, 2.9, 14.4], to: [0, 3.5, -9], fov: 34 },
+  up: { from: [-1.6, 3, 14.6], till: [0.9, 2.7, 1.2], look: [0, 4.4, -9], end: [0, 3.0, -10], fov: 54 },
+  wide: { from: [-2.4, 2.9, 14.4], till: [1.3, 2.5, 0.4], look: [0, 3.5, -9], end: [0, 2.7, -10], fov: 34 },
 } as const;
+/** Where the band stands: three on the squares, and the keyboard and the drums behind them. */
+const BAND: Spots = {
+  decoder: { x: 0, y: STAGE.top, z: -9.3, facing: 0 },
+  runner: { x: -2.7, y: STAGE.top, z: -10.1, facing: 0.22 },
+  surfer: { x: 2.7, y: STAGE.top, z: -10.1, facing: -0.22 },
+  android: { x: -5.1, y: STAGE.top, z: -12.4, facing: 0.42 },
+  builder: { x: 0, y: STAGE.top + 0.44, z: -13.5, facing: 0 },
+};
+/** Seconds after the stage is there, so that nothing stops while the first thing is read. */
+const BAND_AFTER = 2.5;
+/** Pictures a second in a show. With fewer, only the guitar and the drums play from then on. */
+const SMOOTH = 26;
 /** Pixels of the page: how high the length of a side is, and the dial. */
 const SIGN = 34;
 const DIAL = 136;
@@ -100,6 +115,8 @@ export class Yard {
   #o: YardOptions;
   #canvas: HTMLCanvasElement;
   #gl: WebGLRenderer;
+  /** How much this device can draw, as it was found out in the street. */
+  #level = savedLevel();
   #scene = new Scene();
   #camera = new PerspectiveCamera(FOV, 1, 0.5, 400);
   #look: YardLook;
@@ -127,7 +144,13 @@ export class Yard {
   /** Seconds since the show began, and how much of the camera is there. */
   #show: number | null = null;
   #away = 0;
+  /** How far the camera has gone on its way to the band. */
+  #along = 0;
   #music?: () => void;
+  #band: Band | null = null;
+  #lacquer: Lacquer;
+  /** How many pictures the last show had, and for how long it was. */
+  #seen = { frames: 0, seconds: 0 };
   #full = 0;
   #size = { w: 1, h: 1 };
   #free = { top: 60, bottom: 60, left: 0, right: 0 };
@@ -153,6 +176,7 @@ export class Yard {
     });
     this.#gl.outputColorSpace = SRGBColorSpace;
     this.#set = new StageSet(this.#look);
+    this.#lacquer = new Lacquer(this.#look.people);
     this.#tiles = new Tiles(this.#look.tiles, this.#light);
     const { line, fill } = this.#look.pad;
     this.#drawings = Object.fromEntries(
@@ -184,7 +208,10 @@ export class Yard {
     };
     const { signal } = this.#bin;
     const who = characterById(this.#o.character);
-    const [person] = await Promise.all([bytes(who.file, count, signal), this.#set.load(count, signal)]);
+    const [person] = await Promise.all([
+      bytes(who.file, count, signal),
+      this.#set.load(count, signal, qualities[this.#level].map),
+    ]);
     if (this.#dead) return;
     const body = await readBody(person, this.#look.people, who.power.color);
     if (this.#dead) return body.dispose();
@@ -203,6 +230,29 @@ export class Yard {
     this.#fit();
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
+    // A phone that couldn't draw the street well has the show without the players.
+    if (this.#level !== 0) void this.wait(BAND_AFTER).then(() => this.#call());
+  }
+  /** Brings the band. Until it comes, and without it, the show is of light only. */
+  async #call(members?: Member[]) {
+    if (this.#dead) return;
+    try {
+      const band = await loadBand(this.#look.people, this.#lacquer, () => this.#o.calm, {
+        spots: BAND,
+        members,
+        signal: this.#bin.signal,
+      });
+      if (this.#dead) return band.dispose();
+      this.#band?.group.removeFromParent();
+      this.#band?.dispose();
+      this.#scene.add(band.group);
+      // What it looks like is got ready now, and not when the show begins.
+      await this.#gl.compileAsync(this.#scene, this.#camera);
+      band.group.visible = false;
+      this.#band = band;
+    } catch (e) {
+      if (!this.#dead) console.warn("The band can't come:", e);
+    }
   }
 
   // ---- What it shows
@@ -390,16 +440,28 @@ export class Yard {
   async celebrate(): Promise<void> {
     this.#tiles.party(true);
     this.#who?.cheer();
-    this.#show = 0;
+    this.#show = -BEFORE;
+    this.#seen = { frames: 0, seconds: 0 };
+    void this.#band?.start();
     const { mixer } = this.#o.sound;
     if (mixer) this.#music = play(mixer.context, mixer.out, this.#state?.id ?? 0);
     const mine = this.#state?.id;
-    for (let t = 0; t < SHOW + 0.7; t += 0.1) {
-      await this.wait(0.1);
-      if (this.#dead || this.#show === null || this.#state?.id !== mine) return;
-      if (Math.abs(t - 0.4) < 0.05 || Math.abs(t - BEAT * 16) < 0.05) this.#set.fire();
+    let shots = 0;
+    while (!this.#dead && this.#show !== null && this.#state?.id === mine) {
+      const t = this.#show;
+      if (t > SHOW + 0.5) {
+        this.#endShow(true);
+        // Two players instead of five, where five are too many.
+        const { frames, seconds } = this.#seen;
+        if (this.#band && seconds > 2 && frames / seconds < SMOOTH) await this.#call(["decoder", "builder"]);
+        return;
+      }
+      if (t >= (shots ? BEAT * LAST : 0) && shots < 2) {
+        shots++;
+        this.#set.fire();
+      }
+      await this.wait(0.08);
     }
-    this.#endShow(true);
   }
   /** `softly`: the last chord rings on. */
   #endShow(softly = false) {
@@ -483,6 +545,7 @@ export class Yard {
     const go = this.#show === null ? 0 : 1;
     this.#away = this.#o.calm ? 0 : this.#away + (go - this.#away) * (1 - Math.exp(-dt * (go ? 4.2 : 3)));
     this.#put(this.#eye);
+    this.#gather(dt);
     const { floor, lit } = this.#state ?? { floor: { w: 4, h: 3 }, lit: [] };
     this.#full += ((lit.length ? 1 : 0) - this.#full) * (1 - Math.exp(-dt * 2));
     this.#set.step(dt, {
@@ -506,6 +569,21 @@ export class Yard {
       }
     } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
+
+  /** Whoever plays the game plays the guitar in the show, so they are never in two places. */
+  #gather(dt: number) {
+    const band = this.#band;
+    if (!band) return;
+    const there = this.#away > 0.42;
+    band.group.visible = there;
+    this.#who.group.visible = !there;
+    this.#set.kit(!there);
+    if (this.#show !== null || there) band.move(dt);
+    if (this.#show !== null && dt > 0) {
+      this.#seen.frames++;
+      this.#seen.seconds += dt;
+    }
+  }
 
   #walk(dt: number) {
     const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
@@ -626,17 +704,20 @@ export class Yard {
   #lower(much: number) {
     const c = this.#camera;
     const k = MathUtils.smootherstep(much, 0, 1);
-    const { at, to, fov } = this.#upright ? SHOW_EYE.up : SHOW_EYE.wide;
-    const t = this.#show ?? 0;
+    const way = this.#upright ? SHOW_EYE.up : SHOW_EYE.wide;
+    if (this.#show !== null) this.#along = MathUtils.smoothstep(this.#show, 0.2, SHOW - 0.6);
+    const u = this.#along;
     const from = c.quaternion.clone();
-    c.position.lerp(new Vector3(at[0] + Math.sin(t * 0.55) * 1.6, at[1] + t * 0.12, at[2] - t * 0.16), k);
+    const eye = new Vector3().fromArray(way.from).lerp(v.fromArray(way.till), u);
+    eye.x += Math.sin(u * Math.PI) * 1.4;
+    c.position.lerp(eye, k);
     const look = new PerspectiveCamera();
     look.position.copy(c.position);
-    look.lookAt(to[0], to[1], to[2]);
+    look.lookAt(w.fromArray(way.look).lerp(new Vector3().fromArray(way.end), u));
     c.quaternion.copy(from).slerp(look.quaternion, k);
     // The picture is no longer slid to the side of what lies over it.
     const [, , , right, up] = this.#eye;
-    c.fov = MathUtils.lerp(FOV, fov, k);
+    c.fov = MathUtils.lerp(FOV, way.fov, k);
     c.updateProjectionMatrix();
     c.projectionMatrix.elements[8] = -right * (1 - k);
     c.projectionMatrix.elements[9] = -up * (1 - k);
@@ -648,7 +729,7 @@ export class Yard {
     if (!w || !h) return;
     const turned = this.#size.w < this.#size.h !== w < h;
     this.#size = { w, h };
-    this.#gl.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
     this.#gl.setSize(w, h, false);
     if (turned) this.#lay();
     this.#eye = this.#aim();
@@ -694,6 +775,8 @@ export class Yard {
     this.#tiles.dispose();
     this.#endShow();
     this.#set.dispose();
+    this.#band?.dispose();
+    this.#lacquer.dispose();
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();

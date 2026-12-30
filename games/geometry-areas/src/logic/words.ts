@@ -6,6 +6,9 @@ const tiles = (n: number) => (n === 1 ? "אריח אחד" : `${n} אריחים`)
 const rows = (n: number) => (n === 1 ? "שורה אחת" : `${n} שורות`);
 const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
 
+/** The floor in words, for whoever can't see it. */
+export const described = ({ w, h, cut }: Floor) =>
+  `רחבה: ${rows(h)}, ${w} בכל שורה${cut ? `, ובלי פינה של ${cut.h} על ${cut.w}` : ""}`;
 export const question = "כמה אריחים של אור צריך?";
 export const rule: Record<Stage, string> = {
   count: "עולים לבמה במדרגות, וכל אריח שדורכים עליו נספר.",

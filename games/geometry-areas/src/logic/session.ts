@@ -22,6 +22,7 @@ import { type Pour, pour } from "./miss";
 import { type Together, tell, together } from "./together";
 import {
   counted,
+  described,
   divided,
   empty,
   first,
@@ -487,6 +488,8 @@ const goodOf = (t: NonNullable<State["test"]>) =>
 /** What the player reads about the floor. The view only has to draw it. */
 export interface TaskView {
   title: string;
+  /** The floor in words. */
+  heard: string;
   text?: string;
   told: "right" | "missed" | null;
   /** Where going on leads, once something was told. */
@@ -503,6 +506,7 @@ export function taskView({ state: s }: Pick<Session, "state">): TaskView | null 
   if (s.screen !== "play") return null;
   const { course, item, test, poured } = s;
   const base = {
+    heard: described(item),
     done: test ? test.index : stages.indexOf(course.stage),
     total: test ? test.items.length : stages.length,
     hints: !test && s.phase === "ask" ? s.hint : null,

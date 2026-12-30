@@ -84,6 +84,7 @@ export class StageSet {
   #colors: Color[];
   #time = 0;
   #near?: BufferGeometry;
+  #around?: MeshBasicMaterial;
   #kit = Number.POSITIVE_INFINITY;
   /** The colours of the tubes now, for the glass of the floor too. */
   readonly tubes = Array.from({ length: TUBES }, () => new Color());
@@ -114,9 +115,10 @@ export class StageSet {
     return [this.#tubes, this.#rings, this.#sparks, this.#smoke, this.#rays, this.#crowd, this.#confetti];
   }
 
-  async load(count: (n: number) => void, signal: AbortSignal) {
+  /** `max` is the largest side of a map, in pixels. */
+  async load(count: (n: number) => void, signal: AbortSignal, max: number) {
     const { maps, model } = this.#look;
-    const map = (url: string | null, max = 4096) => (url ? picture(url, max, count, signal) : null);
+    const map = (url: string | null) => (url ? picture(url, max, count, signal) : null);
     const [file, near, ground, nearGlow, groundGlow, around, people] = await Promise.all([
       bytes(model, count, signal),
       map(maps.near),
@@ -220,6 +222,7 @@ void main() {
     g.setIndex(index);
     if (map) map.colorSpace = "srgb";
     const mesh = new Mesh(g, new MeshBasicMaterial({ map, side: 2, depthWrite: false }));
+    this.#around = mesh.material;
     mesh.frustumCulled = false;
     mesh.renderOrder = -3;
     return mesh;
@@ -236,7 +239,9 @@ void main() {
     this.#confetti.stop();
   }
 
-  step(dt: number, { eye, show, floor, full, calm }: Moment) {
+  step(dt: number, { eye, show: since, floor, full, calm }: Moment) {
+    // Until the first beat everything is as it was.
+    const show = since === null || since < 0 ? null : since;
     this.#time += calm ? dt * 0.12 : dt;
     const t = this.#time;
     const on = show === null ? 0 : loud(show);
@@ -248,11 +253,13 @@ void main() {
       const lamps = m.uniforms.lamps?.value as Color[];
       lamps.forEach((c, i) => {
         const idle = 0.05 + 0.04 * Math.sin(t * 0.5 + i * 2.1) + full * 0.1;
-        const hit = on * (0.25 + 0.65 * beat) * ((bar + i) % 3 === 2 && !calm ? 0.4 : 1);
+        const hit = on * (0.2 + 0.5 * beat) * ((bar + i) % 3 === 2 && !calm ? 0.4 : 1);
         c.copy(pick(i)).multiplyScalar(idle + hit);
       });
       (m.uniforms.house as { value: number }).value = 1 - 0.55 * on;
     }
+    // The city steps back into the dark while they play.
+    this.#around?.color.setScalar(this.#look.tiles.inked ? 1 : 1 - 0.42 * on);
     // The tubes: the colours stand, and run outwards with the music.
     const b = (show ?? 0) / BEAT;
     this.tubes.forEach((c, i) => {
@@ -299,7 +306,7 @@ void main() {
       r.color.copy(pick(i));
       r.much = MathUtils.lerp(
         high ? 0.34 + 0.25 * full : 0.2,
-        low ? 0.3 + 0.3 * beat : 0.35 + 0.45 * beat,
+        low ? 0.24 + 0.3 * beat : 0.35 + 0.45 * beat,
         on,
       );
       r.wide = MathUtils.lerp(high ? 0.95 : 0.8, low ? 2.2 : 1.6, on);

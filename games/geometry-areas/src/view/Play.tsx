@@ -86,6 +86,7 @@ export function Play({
         <div aria-live="polite">
           <h2>{task.title}</h2>
           {task.text && <p>{task.text}</p>}
+          <p className="ga-heard">{task.heard}</p>
         </div>
         {task.next && (
           <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>

@@ -45,7 +45,7 @@ void main() {
   vec4 at = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
   vSide = (instanceMatrix[3].x) / 9.0;
   // Who is too close to be drawn well makes room for the one who looks.
-  vAway = -at.z;
+  vAway = -(modelViewMatrix * instanceMatrix * vec4(0.0, 1.2, 0.0, 1.0)).z;
   gl_Position = projectionMatrix * at;
 }`,
         fragmentShader: /* glsl */ `
