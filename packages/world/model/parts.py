@@ -448,7 +448,7 @@ def tri_roof(b, i, d=4.2):
         (x0, z0), (x1, z1) = pts[k], pts[(k + 1) % 3]; L = math.hypot(x1 - x0, z1 - z0); a = math.atan2(z1 - z0, x1 - x0); up = k != 0; t = .22 if up else .16; e = .5 if up else .3; nx, nz = math.sin(a), -math.cos(a)
         b.box(Rm, ((x0 + x1) / 2 + nx * t / 2, d / 2 - .1, (z0 + z1) / 2 + nz * t / 2), (L + t * 1.2, d + e, t), (0, -a, 0))
         if up: [b.box(Rm, ((x0 + x1) / 2 + nx * (t + .02) + math.cos(a) * q, d / 2 - .1, (z0 + z1) / 2 + nz * (t + .02) + math.sin(a) * q), (.05, d + e, .07), (0, -a, 0)) for q in (-L / 2 + j * .45 for j in range(int(L / .45) + 1))]
-STATUES = (([(-1.7, .1), (1.3, .5), (-.5, 2.9)], "#19b5bd"), ([(-1.5, 0), (1.5, 0), (-1.5, 2.6)], "#ff5a3c"), ([(-1.8, .9), (1.8, 0), (.4, 1.9)], "#ffc21f"))
+STATUES = (([(-1.7, .1), (1.3, .5), (-.5, 2.9)], "#19b5bd"), ([(-1.5, 0), (1.5, 0), (-1.5, 2.6)], "#ff5a3c"), ([(-1.9, .9), (1.9, 0), (.1, 1.5)], "#ffc21f"))      # the wide angle is far from a right one, so it is seen at once
 def statue_stand(b):
     """What a statue stands on. The game puts its own triangle on it."""
     b.box(concrete("#d3cbbd"), (0, 0, .42), (2.3, 1.3, .84)); b.box(concrete("#ece6da"), (0, 0, .80), (2.6, 1.6, .12))

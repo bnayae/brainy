@@ -200,6 +200,12 @@ def painted(part, sheet, front=None):
 MIRROR = {"bridge-stone": lambda y: -abs(y), "boat": lambda y: -abs(y), "boat-blue": lambda y: -abs(y)}      # the far side is the near side again
 STEP = math.pi * 7.5 / 2 / (math.pi * 7.5 + 32) * 44; STEP = math.pi / 2 / STEP                     # one window of the round house, as an angle
 def fold(a, m): a = (a + m) % (4 * m); return a - m if a < 2 * m else 3 * m - a
+def corners(new, old):
+    """A triangle laid on another one, corner on corner: what is painted on one fits every triangle."""
+    (ax, az), (bx, bz), (cx, cz) = new; D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
+    def f(v): u, w = ((v.x - ax) * (cz - az) - (cx - ax) * (v.z - az)) / D, ((bx - ax) * (v.z - az) - (v.x - ax) * (bz - az)) / D; return Vector((old[0][0] + (old[1][0] - old[0][0]) * u + (old[2][0] - old[0][0]) * w, v.y, old[0][1] + (old[1][1] - old[0][1]) * u + (old[2][1] - old[0][1]) * w))
+    return f
+WIDE = corners([(-1.9, 1.76), (1.9, .86), (.1, 2.36)], [(-1.8, 1.76), (1.8, .86), (.4, 2.76)])      # the statue with the wide angle was painted before its angle was opened
 def facing(part, c, n):
     """Where on the sheet a face is painted, for a part that is met from more than one side: (points, normal, which of its pictures)."""
     m = sum(c, Vector()) / len(c)
@@ -217,6 +223,7 @@ def facing(part, c, n):
         a = math.atan2(m.x, -m.y); w = math.pi / 11; h = abs(a); k = int((h - w) // (2 * w)) if h > w else 0; h, g = (h - 2 * k * w, 1) if k % 2 == 0 else ((2 * k + 4) * w - h, -1); f = math.copysign(h, a)
         def t(v): r, b = math.hypot(v.x, v.y), math.atan2(v.x, -v.y); d = (b - a + math.pi) % (2 * math.pi) - math.pi; return Vector((r * math.sin(f + g * d), -r * math.cos(f + g * d), v.z))
         return [t(v) for v in c], Vector((0, -1, 0)), 0
+    if part == "statue-3": return [WIDE(v) for v in c], Vector((n.x * .5, -max(.3, abs(n.y)), 0)), 0
     if part in ("loop", "cube", "compass", "kite-1", "kite-2") or part.startswith("statue"): return c, Vector((n.x * .5, -max(.3, abs(n.y)), 0)), 0
     if part in ("protractor", "art-wall", "shape-wall"): return [Vector((-v.x if n.y > .5 else v.x, v.y, v.z)) for v in c], Vector((0, -1, 0)), 0      # from behind it reads the right way too
     if part == "sign-shapes": i = max(0, min(7, round((7.2 - m.x) / 2.06))); return ([Vector((7.2 - i * 2.06 + (0 if i else .0), 0, 3.0 + math.sin(i * 1.15) * .45 - .62)) for v in c] if n.y > .5 and m.z > 1.7 else c), Vector((0, -1, 0)), 0
