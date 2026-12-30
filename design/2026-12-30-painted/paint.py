@@ -29,9 +29,12 @@ def flat(part, thin=None):
                     for h in e.link_faces:
                         if h.index not in seen: seen.add(h.index); st.append(h)
             co = [v.co for g in isle for v in g.verts]; d = sorted(max(c[i] for c in co) - min(c[i] for c in co) for i in range(3))
-            if thin and (d[1] < thin or d[2] < thin * 3): continue
+            if part in SEEN:
+                if small(part, m, d, co): continue
+            elif thin and (d[1] < thin or d[2] < thin * 3): continue
             if part in FLAT and max(c.y for c in co) < FLAT[part] or part in ("protractor", "ruler-bench") and max(d) < .5: continue
-            out += [([v.co.copy() for v in g.verts], g.normal.copy(), m) for g in isle]; ISLE.extend([(sum(co, Vector()) / len(co))] * len(isle))
+            turn = part in SEEN and len(isle) > 3 and all(len(e.link_faces) > 1 for g in isle for e in g.edges) and (lambda M_: sum((g.calc_center_median() - M_).dot(g.normal) * g.calc_area() for g in isle) < -.02 * sum(g.calc_area() for g in isle))(sum(co, Vector()) / len(co))      # a solid that was made inside out
+            out += [([v.co.copy() for v in (reversed(g.verts) if turn else g.verts)], -g.normal if turn else g.normal.copy(), m) for g in isle]; ISLE.extend([(sum(co, Vector()) / len(co))] * len(isle))
         bm.free()
     for o in L: bpy.data.objects.remove(o)
     return out, big
@@ -39,6 +42,112 @@ class Sheet:
     def __init__(s, name):
         s.name = name; s.w, s.size, tilt, s.h, _ = SHEETS[name]; a = math.radians(tilt); s.d = Vector((0, -math.cos(a), math.sin(a))); s.up = Vector((0, math.sin(a), math.cos(a))); s.H = s.w * s.size[1] / s.size[0]
     def uv(s, p): q = p - Vector((0, 0, s.h)); return .5 + q.x / s.w, .5 + q.dot(s.up) / s.H
+# Parts that are pictured from as many sides as they need. Every face looks for the picture that saw it best; the turn of each picture is in sheets.py
+SEEN = {f"canal-house-{i}" for i in (1, 2, 3, 4)} | {"half-house", "loose-bricks", "three-quarters", "last-quarter", "tower-slices", "crane-yellow", "bridge-quarters", "bridge-thirds", "pie-stall", "fill-tubes", "fraction-wall", "sign-broken", "pie-square", "deck-quarters", "deck-thirds", "warehouse-1", "warehouse-2", "warehouse-3", "falls-wall", "sign-crates", "bridge-iron", "deck-iron", "barge", "barrel", "crate", "hand-cart", "slate-17-5", "marble-stall", "dna-tower", "round-cell", "leaf-cell", "sign-grown", "microscope", "whale-ribs", "leaf-roof", "life-circle", "mushroom-1", "mushroom-2", "mushroom-3", "garden-house-1", "garden-house-2", "word-house-1", "word-house-2", "printing-press", "type-sign", "type-heap", "page-line-1", "page-line-2", "book-stall", "comma-bench", "wow-post", "brackets", "book-hall"} | {"globe", "departures", "stilt-house", "mud-house", "beam-house", "log-house", "ice-station", "balloon", "sledge", *(f"back-{k}" for k in ("jungle", "dune", "hill", "taiga", "ice")), *(f"lat-{d}" for d in (0, 15, 30, 45, 60, 75, 90)), *(f"lat-sign-{d}" for d in (0, 23, 66, 90))} | {f"word-{k}-{e}" for k in ("every", "word", "opens", "door", "new") for e in ("he", "en")}
+def small(part, m, d, co):
+    """What stays only in the painting, for the parts above. d: the three sizes of the piece, from small to large."""
+    if m.startswith("bulb"): return True
+    if part.startswith("canal") or part == "half-house": return m.startswith("metal") and d[2] < .62 or 1e-3 < d[0] < .10 and d[2] < 3.2 or d[1] < .13 or m.startswith("wood") and d[1] < .16 and d[2] < 9 and part == "half-house" and d[0] > .1
+    if part in ("three-quarters", "last-quarter", "tower-slices"): return d[2] < .62 or part == "tower-slices" and d[1] < .13 or part != "tower-slices" and 1e-3 < d[0] < .06 and d[2] < 3
+    if part.startswith("warehouse"): return m.startswith("metal") and d[2] < 13.6 and d[1] < .14 or 1e-3 < d[0] < .10 and d[2] < 3.6 or d[1] < .12 or d[2] < .5
+    if part.startswith("lat-sign"): return min(v.y for v in co) < -.165
+    if part.startswith("lat-"): return min(v.z for v in co) > .051
+    if part == "globe": return False
+    if part == "departures": return d[2] < 1.2 or min(v.y for v in co) < -.13 and d[2] < 2
+    if part == "stilt-house": return d[2] < .8 or m.startswith("wood") and d[1] < .11 and d[2] < 2.95 and min(v.y for v in co) > 1
+    if part in ("mud-house", "beam-house", "log-house"): return d[2] < .75 or m.startswith("leaf")
+    if part == "ice-station": return d[2] < .55
+    if part.startswith("word-house"): return d[1] < .13 or d[2] < .5 or m.startswith("metal") and d[2] < 2 or 1e-3 < d[0] < .10 and d[2] < 2.2
+    if part.startswith("page-line"): return min(v.y for v in co) < -10 or d[2] < .3 or d[1] < .06 and d[2] < 3 or abs(max(v.z for v in co) - min(v.z for v in co)) < 1.6
+    if part.startswith("word-"): return d[2] < 1.1 or min(v.y for v in co) < -.13
+    if part == "type-sign": return max(v.y for v in co) < .3 and min(v.y for v in co) > .15 or d[2] < .3
+    if part == "type-heap": return d[2] < .3
+    if part == "printing-press": return d[2] < .5
+    if part == "book-stall": return m.startswith("plain") and d[2] < .42 and d[1] < .30
+    if part == "book-hall": return d[2] < .6 or m.startswith("led") or m.startswith("plain") and d[0] < .04 and d[2] < .5
+    if part.startswith("garden"): return d[1] < .13 or d[2] < .7
+    if part == "sign-grown": return d[2] < .30 or min(v.y for v in co) < -.08
+    if part in ("round-cell", "leaf-cell"): return d[2] < .30
+    if part == "dna-tower": return False
+    if part.startswith("mushroom"): return d[2] < .8
+    if part == "life-circle": return max(v.z for v in co) > .0305
+    if part == "falls-wall": return d[2] < .5
+    if part == "bridge-iron": return m.startswith("tiles") or d[2] < .22
+    if part == "sign-broken": return max(v.y for v in co) < -.135 or min(v.y for v in co) > .155
+    if part.startswith("bridge"): return m.startswith("metal") and d[2] < .1 or 3.5 < d[2] < 4 and d[1] < .4       # the planks are a part of their own, or the rail would be painted on them
+    return False
+SLICE = [(0, 0, 0), (.75, -.1, .07), (-.55, 0, -.10), (.35, -.1, .06)]
+def also(part, c, n):
+    """The same face, moved to where a picture did see one just like it: behind a house is its front again. Words and numbers stay readable."""
+    turn = lambda v, a, x=0, y=0: Vector(((v.x - x) * math.cos(a) - (v.y - y) * math.sin(a) + x, (v.x - x) * math.sin(a) + (v.y - y) * math.cos(a) + y, v.z)); m = sum(c, Vector()) / len(c)
+    if part.startswith("canal"): return [turn(v, math.pi, 0, 4.75) for v in c], Vector((-n.x, -n.y, n.z))
+    if part.startswith("warehouse"):                                            # the small store has the side of the one next to it, a floor lower
+        up = 3.5 if part == "warehouse-2" and m.z > 10.8 and abs(n.y) < .5 else 0; far = n.y > .5 or n.x < -.2; return [Vector((-v.x, 13 - v.y, v.z + up)) if far else Vector((v.x, v.y, v.z + up)) for v in c], Vector((-n.x, -n.y, n.z)) if far else n
+    if part == "last-quarter": return [turn(v, math.pi, 0, 3.6) for v in c], Vector((-n.x, -n.y, n.z))
+    if part == "three-quarters" and n.y > .5: x = 2.6 if m.x > 0 else -2.6; return [Vector((2 * x - v.x, 7.2 - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))
+    if part == "tower-slices" and m.z > 5.7: i = max(0, min(3, int((m.z - 5.5) / 5.1))); x, y = SLICE[i][0], 4 + SLICE[i][1]; k = round((math.atan2(n.x, -n.y) - SLICE[i][2]) / (math.pi / 2)); return [turn(v, -k * math.pi / 2, x, y) for v in c], turn(n, -k * math.pi / 2)
+    if part in ("stilt-house", "beam-house", "log-house", "mud-house"):         # one side is the other in a mirror, and a plain back is that side again
+        d = {"stilt-house": 7.5, "beam-house": 8.0, "log-house": 7.6, "mud-house": 8.0}[part]
+        if n.x > .3 and part != "mud-house": return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
+        return ([Vector((-v.x, d - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))) if n.y > .3 and part != "mud-house" else None
+    if part == "ice-station": return ([Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))) if n.x > .3 else None
+    if part == "balloon" and n.y > .1: return [turn(v, math.pi) for v in c], Vector((-n.x, -n.y, n.z))
+    if part.startswith("lat-sign") and n.y > .5: return [Vector((-v.x, -.24 - v.y, v.z)) for v in c], Vector((n.x, -n.y, n.z))
+    if part.startswith(("back-", "lat-")) or part in ("globe", "departures", "balloon", "sledge", "mud-house"): return None
+    if part.startswith("word-house"):
+        if n.y > .5: return [Vector((-v.x, 9 - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))
+        return ([Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))) if n.x > .3 else None
+    if part == "book-hall": return ([Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))) if n.x > .3 else None
+    if part.startswith("page-line"): return None if n.y < .3 else ([Vector((2 * (round((m.x + 10.8) / 2.7) * 2.7 - 10.8) - v.x, -v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z)))
+    if part in ("printing-press", "type-sign", "type-heap", "book-stall", "comma-bench", "wow-post", "brackets") or part.startswith(("word-", "lat-")): return None
+    if part.startswith("garden"):                                               # behind it is its front again, and its two sides are one another in a mirror
+        d = 10 if part.endswith("1") else 11
+        if n.y > .5: return [Vector((-v.x, d - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))
+        if n.x > .5: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
+        return None
+    if part.startswith("mushroom") and abs(n.z) < .8: k = round(math.atan2(n.x, -n.y) / (math.pi / 3)); return [turn(v, -k * math.pi / 3) for v in c], turn(n, -k * math.pi / 3)
+    if part in ("dna-tower", "round-cell", "leaf-cell", "microscope", "whale-ribs", "leaf-roof", "life-circle"): return None
+    if part == "crane-yellow" and abs(m.x) < 1.2 and m.z < 22.6: k = round(math.atan2(n.x, -n.y) / (math.pi / 2)); return [turn(v, -k * math.pi / 2) for v in c], turn(n, -k * math.pi / 2)
+    if n.y > .3 and part != "half-house":                                     # inside half a house there are rooms, not its front
+        mid = None                                                              # the middle of the plate, the glass or the stone that carries a number
+        if part.startswith("bridge"): q = 4 if part.endswith("quarters") else 3; X = [max(-4.38, min(4.38, -4.8 + 9.6 * i / q)) for i in range(q + 1)]; x = min(X, key=lambda x: abs(x - m.x)); mid = x if max(abs(v.x - x) for v in c) < .56 and min(v.y for v in c) > -2.2 and any(abs(abs(v.y) - 1.8) < .25 for v in c) else None
+        elif part == "fill-tubes": mid = round(m.x / 1.45) * 1.45
+        elif part == "fraction-wall" and .2 < m.z < 3.9: k = (1, 2, 3, 4, 6)[max(0, min(4, int((m.z - .2) / .74)))]; w = 11.4 / k; mid = -5.7 + (math.floor((m.x + 5.7) / w) + .5) * w
+        return [Vector((v.x if mid is None else 2 * mid - v.x, -v.y, v.z)) for v in c], Vector((n.x, -n.y, n.z))
+    return None
+def looked(part, S, at, F):
+    """For every face the picture that shows it best: [points, normal, paint, points as pictured, normal there, which picture, was it seen]."""
+    lean = lambda v, a: Vector((v.x, v.y * math.cos(a) - v.z * math.sin(a), v.y * math.sin(a) + v.z * math.cos(a))); turn = lambda v, a: Vector((v.x * math.cos(a) - v.y * math.sin(a), v.x * math.sin(a) + v.y * math.cos(a), v.z)); spin = lambda v, a: lean(turn(v, a[0]), a[1]) if isinstance(a, tuple) else turn(v, a); mean = lambda c: sum(c, Vector()) / len(c); T = []; L = []
+    for q in at:
+        P_, G = [], []
+        for c, _, _ in F: G.append(list(range(len(P_), len(P_) + len(c)))); P_ += [spin(v, q[4]) for v in c]
+        T.append(BVHTree.FromPolygons(P_, G))
+    least = .5 if part.startswith("bridge") else .02 if part == "fill-tubes" else .12
+    for c, n, m in F:
+        if part == "fill-tubes" and abs(n.z) < .5 and abs(n.y) < .24: n = Vector((n.x, -.24 if n.y < .1 else .24, 0))      # a glass is round: its rim still shows in the picture
+        best = (0, None); p = mean(c); probe = [p] + [p.lerp(v, .7) for v in c[:4]]
+        for w, q in enumerate(at):
+            f = spin(n, q[4]).dot(S.d)
+            if f > least and not (part == "warehouse-2" and w and p.z > 10.8): k = f * (4 if isinstance(q[4], tuple) and part.startswith(("mushroom", "leaf-roof")) else 1) * sum(T[w].ray_cast(spin(v, q[4]) + S.d * .03, S.d)[0] is None for v in probe) / len(probe); best = max(best, (k, w), key=lambda b: b[0])
+        if best[1] is None and m.startswith(("glass", "clear", "img")):             # a pane has no thickness and may look the other way
+            for w, q in enumerate(at):
+                f = -spin(n, q[4]).dot(S.d); f > least and T[w].ray_cast(spin(p, q[4]) + S.d * .03, S.d)[0] is None and f > best[0] and (best := (f, w))
+            n = -n if best[1] is not None else n
+        o = also(part, c, n) if best[0] < (.24 if part != "fill-tubes" else .01) else None; c2, n2 = (c, n) if not o else o
+        if o: seen_ = lambda w, q: T[w].ray_cast(spin(mean(c2), q[4]) + S.d * .45, S.d)[0] is None; b2 = max([(spin(n2, q[4]).dot(S.d), w) for w, q in enumerate(at) if seen_(w, q)] or [(0, None)], key=lambda b: b[0]); best = b2 if b2[0] > (.24 if part != "fill-tubes" else .05) else (0, None); c2, n2 = (c2, n2) if best[1] is not None else (c, n)
+        w = best[1] or 0; a = at[w][4]; L.append([c, n, m, [spin(v, a) for v in c2], spin(n2, a), w, best[1] is not None and best[0] > min(.05, least)])
+    good = [q for q in L if q[6]]
+    for q in L:
+        if q[6]:
+            if part == "fill-tubes" and abs(q[1].z) < .5: q[4] = Vector((0, -1, 0))
+            continue
+        p = mean(q[0]); size = max((v - p).length for v in q[0]); D = [g for g in good if g[2] == q[2]] or [g for g in good if g[2].split("|")[0][:5] == q[2][:5]] or good; g = min(D, key=lambda g: (mean(g[0]) - p).length + 3 * max(0, size - max((v - mean(g[0])).length for v in g[0])))
+        U = [S.uv(v) for v in g[3]]; u0, u1, v0, v1 = min(u[0] for u in U), max(u[0] for u in U), min(u[1] for u in U), max(u[1] for u in U)
+        if part.endswith("quarter") or part == "three-quarters" or part == "sign-crates" and abs(q[1].y) < .5 or part.startswith("word-"): u1, v1 = u0 + (u1 - u0) * .2, v0 + (v1 - v0) * .2      # a corner of the wall, without its number
+        if part.startswith("back-") or part in ("balloon", "globe", "mud-house"): u0, u1, v0, v1 = u0 * .65 + u1 * .35, u0 * .35 + u1 * .65, v0 * .65 + v1 * .35, v0 * .35 + v1 * .65      # the middle of the face, away from the edge of what was pictured
+        mu, mv = (u0 + u1) / 2, (v0 + v1) / 2; ax = sorted(range(3), key=lambda i: abs(q[1][i]))[:2]; h, z = (ax[0], ax[1]) if ax[1] == 2 else (ax[1], ax[0]) if ax[0] == 2 else (0, 1); fit = lambda r, lo, hi: min(hi - (hi - lo) * .08, max(lo + (hi - lo) * .08, r))
+        q[5] = g[5]; q[4] = Vector((0, -1, 0)) if q[1].z > .5 or abs(q[1].z) < .5 and part.startswith(("fill", "pie", "crane", "bridge", "loose")) else Vector((0, -.2, .1)) if q[1].z > -.5 else Vector((0, .5, -.5)); q.append([(fit(mu + (v[h] - p[h]) / S.w, u0, u1), fit(mv + (v[z] - p[z]) / S.H, v0, v1)) for v in q[0]])
+    return L
 def split(c, i, at):
     """A flat shape cut in two by the plane where coordinate i is `at`."""
     lo, hi = [], []
@@ -127,15 +236,16 @@ SLAB = (353 * 1350 / 1100 / 2700, 1 - (684 + 236 * 1350 / 1100) / 1520), (494 * 
 WHOLE = {"fountain-ring", "city-corner", "hive", "pyramid", "loop", "cube", "compass", "protractor", "art-wall", "shape-wall", "sign-shapes", "kite-1", "kite-2", "statue-1", "statue-2", "statue-3", "statue-stand-1", "statue-stand-2", "statue-stand-3", "tent-1", "tent-2", "roof-house-1", "roof-house-2", "roof-house-3", "roof-1", "roof-2", "roof-3"}      # facing() already sends every face of these to paint that was seen
 def met(part, sheet):
     """As painted(), for a part that is met from every side. What the painter could not see (the far side of an orange, a crate behind another) borrows the paint of the nearest piece like it that was seen, so nothing is smeared."""
-    S = Sheet(sheet); at = [q for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
+    S = Sheet(sheet); at = [q if q[5] else (*q[:5], 1) for q in SHEETS[sheet][4] if q[0] == part]; pos, uv, sh, tri = [], [], [], []; F, _ = flat(part, THIN.get(part)); I = list(ISLE); L = []
     mean = lambda c: sum(c, Vector()) / len(c)
-    for (c, n, m), o in zip(F, I):
+    if part in SEEN: L = looked(part, S, at, F)
+    for (c, n, m), o in zip(F, I) if part not in SEEN else ():
         if part == "city-corner" and (n.y > .7 or m.startswith("plain") and abs(n.z) > .7): continue
         c2, n2, w = facing(part, c, n)
         if n2.dot(S.d) < .05 and part not in WHOLE:      # a face that looks away: the same piece, turned to the painter
             i, j = mean(facing(part, [o], n)[0]), abs(n2.x) > .8; c2 = [Vector((v.x, 2 * i.y - v.y, v.z)) if not j else v for v in c2]; n2 = Vector((n2.x, -abs(n2.y), n2.z))
         L.append([c, n, m, c2, n2, w])
-    if part not in WHOLE:
+    if part not in WHOLE and part not in SEEN:
         T = {}
         for w in {q[5] for q in L}:                                                 # what hides what, in the picture itself
             P, G = [], []
@@ -178,7 +288,7 @@ def met(part, sheet):
             for z in (0, 3.98): a = (2 * i / m - 1) * 3 * STEP; v = Vector((math.sin(a) * 7.57, -math.cos(a) * 7.57, z)); pos.append(v); uv.append(S.uv(O + v)); sh.append(1.0)
         for i in range(m): q = i0 + 2 * i; tri += [(q, q + 2, q + 3), (q, q + 3, q + 1)]
     return pos, uv, sh, tri
-ROUND = {"sign-times", "fruit-stand-1", "fruit-stand-2", "lamp", "bench", "planter", "bin", "bollard", "tram", "bridge-stone", "boat", "boat-blue", "quay", "fountain-ring", "city-corner", "signpost", *BACK, *WHOLE, "ruler-bench", "kite-stall"}
+ROUND = {*SEEN, "sign-times", "fruit-stand-1", "fruit-stand-2", "lamp", "bench", "planter", "bin", "bollard", "tram", "bridge-stone", "boat", "boat-blue", "quay", "fountain-ring", "city-corner", "signpost", *BACK, *WHOLE, "ruler-bench", "kite-stall"}
 if __name__ == "__main__":
     area, out = sys.argv[1:3]; K.reset(); blob = bytearray(); parts = []; total = 0
     def put(a, t): 

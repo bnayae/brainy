@@ -123,6 +123,7 @@ const save = (n) => {
 run(40);
 save("start");
 const at = () => window.INFO.at;
+let pace = 0; // how far she walks in one of the short walks below
 const WAY = [
   ["forward", 0, -1, "ArrowUp"],
   ["right", 1, 0, "ArrowRight"],
@@ -141,6 +142,7 @@ for (const [name, x, y, code] of WAY) {
   run(32);
   const b = at(),
     d = (b[0] - a[0]) * x + (b[1] - a[1]) * y;
+  pace = Math.max(pace, d);
   say(name, d > 3, `${d.toFixed(1)} m`);
   if (name === "forward") say("tip goes away", !touch || $("tip").classList.contains("gone"));
 }
@@ -165,18 +167,21 @@ for (const [name, x, y, code] of WAY) {
     if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.02) break;
     last = p;
   }
-  const [px, pz] = at();
+  const [px, pz] = at(),
+    free = (pace * 60) / 32;
   save(`wall-${name}`);
   run(60);
   const [qx, qz] = at();
   say(
     `stops at the ${name} wall`,
-    // inside, and either standing or sliding along a house front
+    // inside, and either standing or sliding along a house front or the bank of a canal, which is slower than walking free
     qx >= R[0] &&
       qx <= R[1] &&
       qz >= R[2] &&
       qz <= R[3] &&
-      (Math.hypot(qx - px, qz - pz) < 0.05 || Math.min(qx - R[0], R[1] - qx, qz - R[2], R[3] - qz) < 0.05),
+      (Math.hypot(qx - px, qz - pz) < 0.05 ||
+        Math.min(qx - R[0], R[1] - qx, qz - R[2], R[3] - qz) < 0.05 ||
+        (Math.min(Math.abs(qx - px), Math.abs(qz - pz)) < 0.02 && Math.hypot(qx - px, qz - pz) < 0.9 * free)),
     `${qx.toFixed(1)}, ${qz.toFixed(1)}`,
   );
   if (touch) send(stick, "pointerup", 1, cx, cy);

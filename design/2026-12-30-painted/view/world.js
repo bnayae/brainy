@@ -7,8 +7,9 @@ const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
 const grade = (m) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
+ ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
-vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=vec3(1.,.58,.24)*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -41,8 +42,15 @@ export function build({ list, bin, tex, phone = false }) {
   const scene = new T.Scene(),
     LAMPS = list.lamps,
     STALLS = list.lights,
+    GLOWS = list.glows ?? [],
     M = { ...list.mood, cast: phone ? 3072 : 4096 },
-    L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS]).map((p) => new T.Vector3(...p)) },
+    L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS]).map((p) => new T.Vector3(...p)) },
+    // at night every light has a colour of its own
+    LC = {
+      value: [...LAMPS, ...STALLS, ...GLOWS].map(
+        ([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b),
+      ),
+    },
     NL = L.value.length,
     still = [];
   const low = { value: -1e3 },
@@ -52,9 +60,9 @@ export function build({ list, bin, tex, phone = false }) {
     castM = { value: new T.Matrix4() },
     asDepth = { value: 0 },
     litMap = { value: null },
-    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : {},
+    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night ? { LC } : {},
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
-  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
+  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   const painted = (map, holes) =>
     new T.ShaderMaterial({
       uniforms: { L, map: { value: map }, low, ...sky },
@@ -176,7 +184,7 @@ export function build({ list, bin, tex, phone = false }) {
   dome.renderOrder = -1;
   scene.add(dome);
   // the glass towers behind the houses
-  if (list.towers) {
+  if (list.towers?.length) {
     const B = [];
     for (const [x, z, w, h, twist = 0] of list.towers) {
       const g = new T.BoxGeometry(w, h, w, 1, twist ? 20 : 1, 1),
@@ -232,10 +240,16 @@ export function build({ list, bin, tex, phone = false }) {
   }
   // glow, all of it in one draw
   if (!M.day) {
-    const at = [...LAMPS, ...STALLS, ...bulbs.map((p) => p.toArray())].flat(),
+    const at = [
+        ...LAMPS,
+        ...STALLS,
+        ...GLOWS.map((p) => p.slice(0, 3)),
+        ...bulbs.map((p) => p.toArray()),
+      ].flat(),
       col = [
         ...LAMPS.map(() => [0.62, 0.38, 0.16, 2.3]),
         ...STALLS.map(() => [0.34, 0.19, 0.07, 2.6]),
+        ...GLOWS.map((p) => [p[3] * 0.55, p[4] * 0.55, p[5] * 0.55, p[6]]),
         ...bulbs.map(() => [0.75, 0.46, 0.18, 0.42]),
       ].flat(),
       g = new T.BufferGeometry();
@@ -261,6 +275,79 @@ export function build({ list, bin, tex, phone = false }) {
     still.push((h) => {
       m.material.uniforms.h.value = h;
     });
+  }
+  // small lights that drift over the grass
+  if (list.flies) {
+    const { count, area: R, high, colour } = list.flies,
+      h = (i, k) => (Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1,
+      g = new T.BufferGeometry(),
+      at = Array.from({ length: count }, (_, i) => [
+        R[0] + Math.abs(h(i, 1)) * (R[1] - R[0]),
+        high[0] + Math.abs(h(i, 2)) ** 1.6 * (high[1] - high[0]),
+        R[2] + Math.abs(h(i, 3)) * (R[3] - R[2]),
+      ]).flat();
+    g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+    const m = new T.Points(
+      g,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        uniforms: { time, h: { value: 1 } },
+        vertexShader:
+          "uniform float h,time;varying float k;void main(){float i=position.x*7.+position.z*3.;vec3 q=position+vec3(sin(time*.31+i)*.9,sin(time*.53+i*1.7)*.35,cos(time*.27+i*.6)*.9);k=.25+.75*smoothstep(-.2,.9,sin(time*1.3+i*5.));vec4 p=modelViewMatrix*vec4(q,1.);gl_PointSize=clamp(h*projectionMatrix[1][1]*.13/max(.1,-p.z),2.,h*.05);gl_Position=projectionMatrix*p;}",
+        fragmentShader: `varying float k;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(mix(${V(colour)},vec3(1.),smoothstep(.35,.0,r))*pow(max(0.,1.-r),1.8)*k,1.);}`,
+      }),
+    );
+    m.frustumCulled = false;
+    m.renderOrder = 6;
+    light.push(m);
+    scene.add(m);
+    still.push((h) => {
+      m.material.uniforms.h.value = h;
+    });
+  }
+  // leaves that come down slowly, and turn as they fall
+  if (list.leaves) {
+    const { count, area: R, high, colours, size = 0.085 } = list.leaves,
+      h = (i, k) => Math.abs((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1),
+      at = [],
+      corner = [],
+      col = [],
+      idx = [];
+    for (let i = 0; i < count; i++) {
+      const c = colours[i % colours.length],
+        n = i * 4;
+      for (const [a, b] of [
+        [-1, -0.55],
+        [1, -0.55],
+        [1, 0.55],
+        [-1, 0.55],
+      ]) {
+        at.push(R[0] + h(i, 1) * (R[1] - R[0]), h(i, 2) * high, R[2] + h(i, 3) * (R[3] - R[2]));
+        corner.push(a, b, h(i, 4));
+        col.push(...c);
+      }
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+    g.setAttribute("corner", new T.Float32BufferAttribute(corner, 3));
+    g.setAttribute("col", new T.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    const m = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: { time },
+        vertexShader: `uniform float time;attribute vec3 corner,col;varying vec3 c;varying vec2 q;void main(){c=col;q=corner.xy;float s=corner.z*6.28,t=time*(.7+.4*corner.z),y=mod(position.y-t*.55,${f(high)}),a=t*1.6+s,b=.7*sin(t*1.3+s);if(y<.04){a=s;b=0.;}vec3 e=vec3(cos(a),b*.6,sin(a)),u=normalize(cross(e,vec3(sin(s+t),1.,cos(s))));vec3 p=vec3(position.x+sin(t*.9+s)*.7,max(y,.03),position.z+cos(t*.7+s*2.)*.6)+(e*corner.x+u*corner.y)*${f(size)};gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+        fragmentShader:
+          "varying vec3 c;varying vec2 q;void main(){float r=abs(q.y)/(.55*(1.-q.x*q.x)+.02);if(r>1.)discard;gl_FragColor=vec4(c*(.72+.28*step(.12,abs(q.y)))*(r>.8?.6:1.),1.);}",
+      }),
+    );
+    m.frustumCulled = false;
+    light.push(m);
+    scene.add(m);
   }
   // the wet ground: paving, what is laid in it, puddles, and the street upside down in them
   const mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter }),
@@ -299,6 +386,58 @@ export function build({ list, bin, tex, phone = false }) {
  ${F.rings.map(([x, z, r, col]) => `t2=length(u-${V([x, z])});${col ? `if(t2<${f(r)})c=${V(col)}*(.45+.7*l);` : ""}c=mix(c,vec3(.97,.95,.90)*(.5+.55*l),smoothstep(.062,.045,abs(t2-${f(r)})));`).join("")}
  ${F.marks.map(([x, z, r]) => `{vec2 o=u-${V([x, z])};float t3=max(max(dot(o,vec2(.8660,-.5)),dot(o,vec2(-.8660,-.5))),o.y)-${f(r / 2)};c=mix(c,vec3(.97,.95,.90)*(.5+.55*l),smoothstep(.05,.036,abs(t3)));}`).join("")}}`;
     },
+    // warm stones on both banks of a canal. Here and there a stone is cut into equal parts, with one part in colour: halves, thirds, quarters two ways, and eighths
+    cut: () => {
+      const [w, h] = F.size,
+        at = (x, y) => `vec2(${f(0.5 + x / w)},${f(0.5 + y / h)})`,
+        [a, b] = F.seed;
+      return `if(u.x>${f(F.canal[0])}&&u.x<${f(F.canal[1])}&&u.y>${f(F.canal[2])}&&u.y<${f(F.canal[3])})discard;
+ vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y),i=floor(p/1.2),e=fract(p/1.2);float fw=length(dx)+length(dy);
+ float t=floor(hash(i+31.)*4.);vec2 r=t<.5?e:t<1.5?vec2(e.y,1.-e.x):t<2.5?1.-e:vec2(1.-e.y,e.x);vec2 k=floor(vec2(hash(i+3.),hash(i+17.))*${V(F.warm.count)});
+ vec3 c=textureGrad(map,${at(...F.warm.at)}+(k+.06+r*.88)*1.2*S,dx*S,dy*S).rgb;c*=.93+.13*hash(i+9.);vec2 o=min(e,1.-e)*1.2;float j=min(o.x,o.y);
+ vec2 I=floor(p/2.4);if(hash(I+${V([a, b])})<=${f(F.share)}&&abs((I.x+.5)*2.4)>5.8){vec2 g=fract(p/2.4);float K=floor(hash(I+${V([a + 7, b + 3])})*5.),n=floor(hash(I+${V([a + 19, b + 11])})*5.),d=min(min(g.x,1.-g.x),min(g.y,1.-g.y)),A=abs(g.x-g.y)*.7071,B=abs(g.x+g.y-1.)*.7071,H=abs(g.x-.5),G=abs(g.y-.5);bool one;
+  if(K<.5){d=min(d,A);one=g.y<g.x;}else if(K<1.5){d=min(d,min(abs(g.x-1./3.),abs(g.x-2./3.)));one=g.x<1./3.;}else if(K<2.5){d=min(d,min(H,G));one=g.x<.5&&g.y<.5;}else if(K<3.5){d=min(d,min(A,B));one=g.y<g.x&&g.y<1.-g.x;}else{d=min(d,min(min(A,B),min(H,G)));one=g.x<.5&&g.y<g.x;}
+  c=textureGrad(map,${at(...F.pale)}+(.08+g*.84)*2.4*S,dx*S,dy*S).rgb*(.95+.10*hash(I+5.));if(one){vec3 k2=${F.colours.map((v, i) => (i < F.colours.length - 1 ? `n<${f(i + 0.5)}?${V(v)}:` : V(v))).join("")};c=k2*(.36+.74*dot(c,vec3(.3,.59,.11)));}j=d*2.4;}
+ c=mix(vec3(.27,.17,.15),c,.28+.72*smoothstep(.004,.018+fw,j));c*=1.+.07*smoothstep(.05,.03,abs(j-.045))*step(fw,.05);`;
+    },
+    // grass, and in it a path like the vein of a leaf: one stem and pairs of branches. Along its edge runs a thin line of light
+    vein: () => {
+      const [w, h] = F.size,
+        [cx, cz, cr] = F.court;
+      return `soak=0.;vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy),d=length(u-${V([cx, cz])})-${f(cr)};
+ ${F.veins.map(([a, b, c, e, r]) => `{vec2 a=${V([a, b])},s=${V([c - a, e - b])},q=u-a;float t=clamp(dot(q,s)/dot(s,s),0.,1.);{float D=length(q-s*t-vec2(0.,${f(c === a ? 0 : 1.3)}*sin(t*3.1416)*.6))-${f(r)}*(1.-.35*t*${f(c === a ? 0 : 1)}),k=clamp(.5+.5*(d-D)/1.6,0.,1.);d=mix(d,D,k)-1.6*k*(1.-k);}}`).join("")}
+ d+=(vn(u*1.7)-.5)*.22;vec2 e=abs(fract(p/12.8)*2.-1.),g=abs(fract(p/12.8+.5)*2.-1.);
+ vec3 c;if(d>.0){vec2 k=abs(fract(p/vec2(6.4,7.))*2.-1.);c=textureGrad(map,vec2(.5-(k.x*6.4+.4)/${f(w)},.5+(k.y-.5)*7./${f(h)}),dx*S*2.,dy*S*2.).rgb;c*=.72+.50*vn(u*.33)*vn(u*1.1+9.)*2.;c=mix(c*.55,c,smoothstep(.0,.35,d));}
+ else{vec2 k=abs(fract(p/vec2(6.0,6.6))*2.-1.);c=textureGrad(map,vec2(.5+(k.x*6.0+.6)/${f(w)},.5+(k.y-.5)*6.6/${f(h)}),dx*S*2.,dy*S*2.).rgb*1.02;soak=.55*wet;}
+ beam=vec3(.22,.95,.70)*(smoothstep(.055+fw,.02,abs(d-.02))*.55+smoothstep(.9,.0,abs(d))*.07);
+ ${F.pools.map(([x, z, r]) => `{float q=length(u-${V([x, z])})-${f(r)}+(vn(u*1.3)-.5)*.3;if(q<.55){c=mix(textureGrad(map,vec2(.5+(1.+fract(p.x/5.)*5.)/${f(w)},.5+(fract(p.y/5.)-.5)*5./${f(h)}),dx*S,dy*S).rgb,c,smoothstep(.45,.55,q));beam*=smoothstep(.3,.6,q);}}`).join("")}`;
+    },
+    // five grounds that melt into each other on the way north, a path of slabs with the line of longitude in brass, and the lines that have a name
+    climes: () => {
+      const [w, h] = F.size;
+      return `vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy),G=(${f(F.zero)}-u.y)/42.*90.,N=clamp((${f(F.zero + 4)}-u.y)/10.05+(vn(u*.5)-.5)*.42+(vn(u*2.3)-.5)*.16,0.,4.99),a=floor(N),t=smoothstep(.90,1.,N-a);
+ vec2 k=abs(fract(p/vec2(4.6,14.4))*2.-1.)*vec2(2.3,7.2)+vec2(.1,.15);
+ vec3 c=textureGrad(map,vec2((a*2.5+k.x)*S.x,k.y*S.y),dx*S,dy*S).rgb,c2=textureGrad(map,vec2((min(a+1.,4.)*2.5+k.x)*S.x,k.y*S.y),dx*S,dy*S).rgb;c=mix(c,c2,t);c*=.92+.16*vn(u*.31);
+ float d=abs(u.x)-${f(F.path)}-(vn(u*1.9)-.5)*.16;if(d<0.){vec2 m=vec2(mod(p.x+1.25,2.5),abs(fract(p.y/14.4)*2.-1.)*7.2+.15);vec3 s=textureGrad(map,vec2((12.5+clamp(m.x,.04,2.46))*S.x,m.y*S.y),dx*S,dy*S).rgb;c=mix(s,mix(s,c,.55),smoothstep(3.,4.4,N)*smoothstep(.35,.62,vn(u*.8+3.)));}else c*=.78+.22*smoothstep(.0,.22,d);
+ vec3 B=vec3(.83,.62,.28);c=mix(c,B,smoothstep(.055+fw,.05,abs(u.x))*step(-1.,G)*step(G,91.));
+ ${F.lines.map(([z, dash]) => `{float e=abs(u.y-(${f(z)}));${dash ? "if(fract(u.x/1.2)<.62)" : ""}c=mix(c,B,smoothstep(.055+fw,.05,e));}`).join("")}`;
+    },
+    // the small stones of an old street, and a painted panel laid in them
+    lanes: () => {
+      const [w, h] = F.size;
+      return `vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y)+vec2(vn(u*.35),vn(u*.35+9.))*.5,k=abs(fract(p/${V([w * 1.9, h * 1.9])})*2.-1.);
+ vec3 c=textureGrad(map,.5+(k-.5)*.95,dx*S,dy*S).rgb;c*=.84+.30*vn(u*.27);
+ ${F.panels.map(([x, z, pw, ph, tw, th]) => `{vec2 e=u-${V([x, z])};if(abs(e.x)<${f(pw / 2)}&&abs(e.y)<${f(ph / 2)}){c=textureGrad(table,.5+vec2(e.x,-e.y)/${V([tw, th])},dx/${V([tw, th])},dy/${V([tw, th])}).rgb;on=1.;}}`).join("")}`;
+    },
+    // the wet stones of a harbour, laid like bricks, and one track in them that parts into three
+    dock: () => {
+      const [w, h] = F.size;
+      return `if(${F.canals.map(([a, b]) => `(u.x>${f(a)}&&u.x<${f(b)})`).join("||")}){if(u.y>${f(F.ends[0])}&&u.y<${f(F.ends[1])})discard;}
+ vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy),row=floor(p.y/.65),X=p.x/1.3+.5*mod(row,2.);vec2 id=vec2(floor(X),row),e=vec2(fract(X),fract(p.y/.65));
+ float R=floor(hash(id+3.)*${f(F.stones.rows)}),C=floor(hash(id+17.)*${f(F.stones.count)});if(hash(id+29.)>.5)e=1.-e;vec2 at=vec2(${f(F.stones.at[0])}+(C+.5*mod(R+${f(F.stones.odd)},2.)+.03+e.x*.94)*1.3,${f(F.stones.at[1])}+(R+.05+e.y*.90)*.65);
+ vec3 c=textureGrad(map,.5+at*S,dx*S,dy*S).rgb;c*=.86+.26*hash(id+9.);vec2 o=min(e,1.-e)*vec2(1.3,.65);float j=min(o.x,o.y);c=mix(vec3(.13,.14,.18),c,.35+.65*smoothstep(.004,.018+fw,j));
+ if(u.y>${f(F.stop)}){float t=clamp((${f(F.split[0])}-u.y)/${f(F.split[0] - F.split[1])},0.,1.);t=t*t*(3.-2.*t);float r=min(min(abs(abs(u.x-(${f(F.tracks[0])})*t)-.5),abs(abs(u.x-(${f(F.tracks[1])})*t)-.5)),abs(abs(u.x-(${f(F.tracks[2])})*t)-.5));if(r<.085)c=vec3(.08,.08,.11);if(r<.045)c=vec3(.60,.63,.70);}`;
+    },
   };
   const ground = new T.Mesh(
     F.kind === "shapes"
@@ -316,8 +455,18 @@ export function build({ list, bin, tex, phone = false }) {
         ...sky,
         ...(F.dry ? { litMap } : {}),
         low: { value: 0 },
-        map: { value: tex.paving ?? tex.bricks ?? tex.ground },
-        table: { value: tex.floor ?? tex.ring ?? tex.ground },
+        map: {
+          value:
+            tex.paving ??
+            tex.bricks ??
+            tex.ground ??
+            tex.stones ??
+            tex.setts ??
+            tex.turf ??
+            tex.lanes ??
+            tex.climes,
+        },
+        table: { value: tex.floor ?? tex.ring ?? tex.ladder ?? tex.ground },
         mir: { value: mirror.texture },
         mv,
         wet: { value: phone ? 0.85 : 1 },
@@ -325,38 +474,53 @@ export function build({ list, bin, tex, phone = false }) {
       vertexShader:
         "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
       fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2;vec2 u=vP.xz;${LAID[F.kind]()}
+ void main(){float on=0.,t2,soak=wet;vec3 beam=vec3(0.);vec2 u=vP.xz;${LAID[F.kind]()}
  ${
    F.dry
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([M.sun.middle[0], M.sun.middle[2]])})/${f(2 * M.sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(M.sun.shade)},c*${V(M.sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
      : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
- float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*wet,edge=smoothstep(.535,.56,n)*(1.-pud)*wet;
+ float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;
  vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
- float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*wet+.16*pud,0.,.88)*(1.-.45*on));gl_FragColor=vec4(mist(c,vP),1.);}`
+ float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
  }`,
     }),
   );
   // water that moves: the pool and the canal lie still and ripple, and the curtain falls from the ring
   const wet = [];
   if (list.water) {
-    const { pool, canal, fall } = list.water,
+    const {
+        pool,
+        fall,
+        slices = [],
+        jets = [],
+        canals = [list.water.canal],
+        falls = fall ? [[...fall, pool[1]]] : [],
+      } = list.water,
       flat = [
-        new T.CircleGeometry(pool[3], 64).rotateX(-Math.PI / 2).translate(pool[0], pool[1], pool[2]),
-        new T.PlaneGeometry(canal[1] - canal[0], canal[3] - canal[2])
-          .rotateX(-Math.PI / 2)
-          .translate((canal[0] + canal[1]) / 2, canal[4], (canal[2] + canal[3]) / 2),
+        ...(pool
+          ? [new T.CircleGeometry(pool[3], 64).rotateX(-Math.PI / 2).translate(pool[0], pool[1], pool[2])]
+          : []),
+        ...slices.map(([x, y, z, r, from, much]) =>
+          new T.CircleGeometry(r, Math.round(much * 12), from, much).rotateX(-Math.PI / 2).translate(x, y, z),
+        ),
+        ...canals.map((canal) =>
+          new T.PlaneGeometry(canal[1] - canal[0], canal[3] - canal[2])
+            .rotateX(-Math.PI / 2)
+            .translate((canal[0] + canal[1]) / 2, canal[4], (canal[2] + canal[3]) / 2),
+        ),
       ];
     const lie = new T.Mesh(
       mergeGeometries(flat),
       new T.ShaderMaterial({
-        uniforms: { L, low, time, map: { value: null }, mir: { value: mirror.texture }, mv },
+        uniforms: { L, ...sky, low, time, map: { value: null }, mir: { value: mirror.texture }, mv },
         vertexShader: VERT.replace("attribute float shade;", "").replace("vS=shade", "vS=1."),
         fragmentShader: `${HEAD}uniform sampler2D mir;uniform mat4 mv;uniform float time;
  void main(){if(vP.y<low)discard;vec2 u=vP.xz;float t=time,a=vn(u*(vP.y>0.?vec2(1.1):vec2(1.9,.8))+vec2(t*.22,t*.13)),b=vn(u*(vP.y>0.?vec2(2.3):vec2(4.4,1.7))-vec2(t*.31,-t*.17)),w=a*.62+b*.38;bool up=vP.y>0.;
  vec3 c=mix(vec3(.07,.24,.31),vec3(.09,.33,.39),smoothstep(.35,.75,w));if(up)c=mix(vec3(.08,.34,.39),vec3(.20,.58,.60),smoothstep(.35,.7,w));
- vec4 m=mv*vec4(vP.x,0.,vP.z,1.);vec2 s=m.xy/m.w+(vec2(a,b)-.5)*(up?.05:.022);vec3 r=texture2D(mir,s).rgb;float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.);c=mix(c,r,clamp(.16+.60*f,0.,.74));
+ vec4 m=mv*vec4(vP.x,0.,vP.z,1.);vec2 s=m.xy/m.w+(vec2(a,b)-.5)*(up?.05:${f(F.dry ? 0.012 : 0.022)});vec3 r=texture2D(mir,s).rgb;float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.);c=mix(c,r,clamp(.16+.60*f,0.,.74));
  float line=smoothstep(.030,.0,abs(w-.56))+smoothstep(.02,.0,abs(w-.70));c+=vec3(.26,.32,.36)*line*(up?.75:.26);
- if(up){vec2 e=vec2(max(0.,abs(vP.x-${f(fall[0])})-${f(fall[3])}),vP.z-(${f(fall[2] - 0.05)}));float d=length(e),k=vn(u*6.+vec2(0.,t*2.2))*.5+vn(u*13.-t*1.6)*.5;c=mix(c,vec3(.90,.95,1.),smoothstep(1.05,.05,d-k*.55)*step(.36,k+.32-d*.4));float q=length(u-${V([pool[0], pool[2]])});c=mix(c,vec3(.80,.88,.94),smoothstep(.10,.0,abs(q-${f(pool[3] - 0.12)}-(k-.5)*.10))*.5);}
+ ${!fall ? "" : `if(up){vec2 e=vec2(max(0.,abs(vP.x-${f(fall[0])})-${f(fall[3])}),vP.z-(${f(fall[2] - 0.05)}));float d=length(e),k=vn(u*6.+vec2(0.,t*2.2))*.5+vn(u*13.-t*1.6)*.5;c=mix(c,vec3(.90,.95,1.),smoothstep(1.05,.05,d-k*.55)*step(.36,k+.32-d*.4));float q=length(u-${V([pool[0], pool[2]])});c=mix(c,vec3(.80,.88,.94),smoothstep(.10,.0,abs(q-${f(pool[3] - 0.12)}-(k-.5)*.10))*.5);}`}
+ ${fall ? "" : falls.map(([x, , z, half, y]) => `if(vP.y<${f(y + 0.2)}){vec2 e=vec2(max(0.,abs(vP.x-(${f(x)}))-${f(half)}),max(0.,vP.z-(${f(z)})));float d=length(e*vec2(1.,.5)),k=vn(u*3.+vec2(0.,-t*2.4))*.5+vn(u*8.-t*1.8)*.5;c=mix(c,vec3(.92,.97,1.),smoothstep(1.7,.1,d-k*.9)*step(.30,k+.42-d*.24));}`).join("")}
  gl_FragColor=vec4(mist(lamps(c,vP,vec3(0.,1.,0.)),vP),1.);}`,
       }),
     );
@@ -379,27 +543,36 @@ export function build({ list, bin, tex, phone = false }) {
           idx.push(q, q + 1, q + nx + 1, q + 1, q + nx + 2, q + nx + 1);
         }
     };
-    strip(
-      24,
-      6,
-      (u, v) => [
-        fall[0] + (2 * u - 1) * fall[3] * (1 + 0.05 * v),
-        fall[1] - 0.32 * (2 * u - 1) ** 2 - v * (fall[1] - pool[1] - 0.32 * (1 - (2 * u - 1) ** 2)),
-        fall[2] + 0.1 * v + 0.05 * Math.sin(u * 40),
-      ],
-      0,
-    );
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + 0.1,
-        x = pool[0] + Math.cos(a) * 4,
-        z = pool[2] + Math.sin(a) * 4;
+    for (const [i, fall] of falls.entries())
+      strip(
+        24,
+        6,
+        (u, v) => [
+          fall[0] + (2 * u - 1) * fall[3] * (1 + 0.05 * v),
+          pool
+            ? fall[1] - 0.32 * (2 * u - 1) ** 2 - v * (fall[1] - pool[1] - 0.32 * (1 - (2 * u - 1) ** 2))
+            : fall[1] - v ** 1.15 * (fall[1] - fall[4]),
+          fall[2] + 0.1 * v + (pool ? 0 : 0.55 * Math.sqrt(v)) + 0.05 * Math.sin(u * 40),
+        ],
+        pool ? 0 : 0.1 + 0.1 * i,
+      );
+    const spouts = pool
+      ? Array.from({ length: 18 }, (_, i) => [(i / 18) * Math.PI * 2 + 0.1]).map(([a]) => [
+          pool[0] + Math.cos(a) * 4,
+          pool[1],
+          pool[2] + Math.sin(a) * 4,
+          0.62,
+          a,
+        ])
+      : jets;
+    for (const [i, [x, y, z, h, a]] of spouts.entries()) {
       for (const k of [0, Math.PI / 2])
         strip(
           1,
           1,
           (u, v) => [
             x + (u - 0.5) * 0.62 * Math.cos(a + k),
-            pool[1] + (1 - v) * 0.62,
+            y + (1 - v) * h,
             z + (u - 0.5) * 0.62 * Math.sin(a + k),
           ],
           1 + i,
@@ -416,10 +589,10 @@ export function build({ list, bin, tex, phone = false }) {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        uniforms: { L, low, time, map: { value: null } },
+        uniforms: { L, ...sky, low, time, map: { value: null } },
         vertexShader: VERT,
         fragmentShader: `${HEAD}uniform float time;
- void main(){if(vP.y<low)discard;vec2 u=vU;float t=time;if(vS<.5){float s=pow(u.y,.72);float a=vn(vec2(u.x*26.,s*3.2-t*1.9)),b=vn(vec2(u.x*70.+7.,s*7.-t*3.1)),e=min(u.x,1.-u.x);
+ void main(){if(vP.y<low)discard;vec2 u=vU;float t=time+vS*37.;if(vS<.5){float s=pow(u.y,.72);float a=vn(vec2(u.x*26.,s*3.2-t*1.9)),b=vn(vec2(u.x*70.+7.,s*7.-t*3.1)),e=min(u.x,1.-u.x);
  float thread=smoothstep(.42,.80,a*.58+b*.42),k=.74+.26*thread+.30*smoothstep(.06,.0,u.y)+.40*smoothstep(.80,1.,u.y+a*.14);k*=smoothstep(.0,.035+.05*b,e-.012+.03*a);
  vec3 c=mix(vec3(.50,.70,.80),vec3(.94,.98,1.),clamp(thread*.95+.12+smoothstep(.05,.0,u.y)+smoothstep(.84,1.,u.y),0.,1.));c=mix(c,vec3(1.,.80,.72),.10*a);float ink=smoothstep(.030,.012,e)*.55;c=mix(c,vec3(.16,.26,.40),ink);gl_FragColor=vec4(mist(c,vP),clamp(k,0.,.94));}
  else{float h=1.-u.y,p=.62+.22*sin(t*2.6+vS*1.7),x=abs(u.x-.5)*2.,w=.10+.42*smoothstep(.45,1.,h/p)*(1.-smoothstep(.95,1.02,h/p)),n=vn(vec2(u.x*14.,h*9.-t*4.+vS*5.));float a=step(h,p)*smoothstep(w+.10,w-.04,x+n*.22);if(a<.05)discard;gl_FragColor=vec4(mist(mix(vec3(.62,.80,.90),vec3(.97,.99,1.),n),vP),a*.92);}}`,
@@ -485,7 +658,7 @@ export function build({ list, bin, tex, phone = false }) {
   const draw = (gl, cam, w, h, hidden = []) => {
     for (const f of still) f(h);
     if (M.sun?.cast && !cast.value) shadows(gl, hidden);
-    if (F.dry) {
+    if (F.dry && !list.water) {
       cam.updateMatrixWorld(true);
       gl.render(scene, cam);
       return { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
