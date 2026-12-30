@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the letter in one color, for phones set to themed icons -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#ffffff" android:strokeWidth="11" android:strokeLineCap="round"
-        android:pathData="M42.5,35v31" />
-    <path android:strokeColor="#ffffff" android:strokeWidth="11"
-        android:pathData="M42.5,62a13,13 0,1 0,26 0a13,13 0,1 0,-26 0z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32.12,30L38.13,30L38.13,69.31L64.06,59.91L48.45,51.68L48.45,62.52L42.44,62.52L42.44,41.76L79.4,60.89L32.12,78ZM53.15,55.73L56.42,59L53.15,62.26L49.89,59Z" />
 </vector>
