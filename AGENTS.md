@@ -69,6 +69,7 @@ Spending money or changing a plan. Merging to `main`. Changing or deleting data 
 | `supabase/`          | Database changes and their tests                                                                  |
 | `ideas/`             | Brainstorming, before there is a spec                                                             |
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
+| `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
 | `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
 
