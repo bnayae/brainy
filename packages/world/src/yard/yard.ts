@@ -60,8 +60,8 @@ const BAND_AFTER = 2.5;
 /** Pictures a second in a show. With fewer, only the guitar and the drums play from then on. */
 const SMOOTH = 26;
 /** Pixels of the page: how high the length of a side is, and the dial. */
-const SIGN = 34;
-const DIAL = 136;
+const SIGN = { most: 34, least: 26 };
+const DIAL = { under: 136, beside: 104 };
 const clamp = MathUtils.clamp;
 
 export interface YardOptions {
@@ -157,7 +157,7 @@ export class Yard {
   #seen = { frames: 0, seconds: 0 };
   #full = 0;
   #size = { w: 1, h: 1 };
-  #free = { top: 60, bottom: 60, left: 0, right: 0 };
+  #free = { top: 60, bottom: 60, left: 0, right: 0, beside: false };
   #raf = 0;
   #last = 0;
   #dead = false;
@@ -333,7 +333,8 @@ export class Yard {
   #hang() {
     const tilt = this.#tilt;
     const zoom = this.#zoom;
-    const high = SIGN / zoom;
+    // Smaller where the tiles are small, or the lengths would cover them.
+    const high = clamp(zoom * 0.95, SIGN.least, SIGN.most) / zoom;
     const left = this.#state ? leftOf(this.#state.floor) : 0;
     // They stand up, so on the ground they are moved until they are seen next to the line, and not over the tiles.
     const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
@@ -352,17 +353,24 @@ export class Yard {
         NEAR - at[1] - (dy as number) + rise,
       );
     }
-    // The dial stands under her circle, or beside the floor in a wide picture, and is as big on every screen.
+    // The dial stands under her circle. In a wide picture it is beside the floor, and in a short upright one beside her
+    // circle, on the side with no other circle.
     const { watch } = this.#charge;
-    const size = Math.min(DIAL, this.#size.h * 0.36);
-    const { top, bottom, left: l, right: r } = this.#free;
+    const { top, bottom, left: l, right: r, beside } = this.#free;
+    const size = Math.min(beside ? DIAL.beside : DIAL.under, this.#size.h * 0.36);
     const { w: wide, h: tall } = this.#size;
     const under = this.#upright ? this.circle("aim") : null;
     const [x, z] = this.#point(this.#plan.dial);
-    const [px, py] = under ? [under[0], under[1] + under[3] / 2 + size / 2 + 6] : this.#project(x, z);
+    const other = this.#state?.pads.includes("split") ? -wide : wide;
+    const [px, py] = !under
+      ? this.#project(x, z)
+      : beside
+        ? [other, under[1]]
+        : [under[0], under[1] + under[3] / 2 + size / 2 + 6];
+    const edge = this.#upright ? 8 : 0;
     const to = [
-      clamp(px, l + size / 2, wide - r - size / 2),
-      under ? py : clamp(py, top + size / 2, tall - bottom - size / 2),
+      clamp(px, l + edge + size / 2, wide - r - edge - size / 2),
+      under && !beside ? py : clamp(py, top + size / 2, tall - bottom - size / 2),
     ] as const;
     const at = v.copy(watch.at).applyMatrix4(this.#camera.matrixWorldInverse);
     const scale = tall / 2 / Math.tan(MathUtils.degToRad(this.#camera.fov / 2)) / Math.max(1, -at.z);
@@ -533,8 +541,8 @@ export class Yard {
   // ---- Where things are
 
   /** What lies over the picture, in pixels. The floor and the circles stay between them. */
-  setInsets(top: number, bottom: number, left = 0, right = left) {
-    this.#free = { top, bottom, left, right };
+  setInsets(top: number, bottom: number, left = 0, right = left, beside = false) {
+    this.#free = { top, bottom, left, right, beside };
     this.#eye = this.#aim();
   }
   get #upright() {
@@ -703,7 +711,7 @@ export class Yard {
     const { w, h } = this.#size;
     const { bottom, left, right } = this.#free;
     // The lengths on the far sides are above the floor.
-    const top = this.#free.top + (this.#state?.lengths.some((l) => l.face === "far") ? SIGN + 6 : 0);
+    const top = this.#free.top + (this.#state?.lengths.some((l) => l.face === "far") ? SIGN.most + 6 : 0);
     const { x0, x1, y0, y1 } = this.#plan.view;
     const [mx, mz] = this.#point([(x0 + x1) / 2, (y0 + y1) / 2]);
     const tilt = this.#tilt;

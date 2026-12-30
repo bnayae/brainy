@@ -253,6 +253,14 @@ test.describe("in the street", () => {
     // No circle lies under it.
     for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
     await shot(page, "tip-open");
+    if (test.info().project.name === "galaxy-a16") {
+      const size = page.viewportSize() as { width: number; height: number };
+      await page.setViewportSize({ width: size.width, height: 592 });
+      await page.waitForTimeout(1000);
+      await fits(page);
+      await shot(page, "tip-low");
+      await page.setViewportSize(size);
+    }
     await expect(say).toBeHidden({ timeout: 8000 });
     await page.getByRole("button", { name: "הסבר", exact: true }).click();
     await expect(say).toBeVisible();

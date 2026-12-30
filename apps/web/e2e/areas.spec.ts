@@ -143,6 +143,15 @@ test.describe("on the stage", () => {
       await page.waitForTimeout(700);
       await fits(page);
       await shot(page, `${look}-2-watch`);
+      if (test.info().project.name === "galaxy-a16") {
+        // As low as inside another app: the watch moves beside the circle, and the tiles stay big.
+        const size = page.viewportSize() as { width: number; height: number };
+        await page.setViewportSize({ width: size.width, height: 592 });
+        await page.waitForTimeout(1500);
+        await fits(page);
+        await shot(page, `${look}-2-low`);
+        await page.setViewportSize(size);
+      }
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-3-beam`);

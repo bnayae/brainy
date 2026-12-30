@@ -37,9 +37,13 @@ function useUpright() {
 }
 
 /** What lies over the stage: the question above, the stick and the action below, and in a low window at the sides. */
-function insets(w: number, h: number): [top: number, bottom: number, left?: number, right?: number] {
-  // Upright there is room under the circles for the dial, and under it are the stick and the action.
-  if (w <= 560) return [196, 300];
+function insets(
+  w: number,
+  h: number,
+): [top: number, bottom: number, left?: number, right?: number, beside?: boolean] {
+  // Upright there is room under the circles for the dial, and under it are the stick and the action. When it is short, as
+  // inside another app, the dial is beside the circle.
+  if (w <= 560) return h >= 740 ? [196, 300] : [172, 156, 0, 0, true];
   if (h <= 480) return [70, 8, 136, 112];
   return [150, 70];
 }
