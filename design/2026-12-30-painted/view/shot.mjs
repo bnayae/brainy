@@ -1,0 +1,50 @@
+// node shot.mjs DATA OUT NAME...  Pictures of the painted street, drawn by the same three.js code as the page, without a browser.
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import create from "gl";
+import * as T from "three";
+import { SHOTS, start } from "./start.js";
+
+const [dir, out, ...names] = process.argv.slice(2);
+globalThis.PICTURE = async (name) => {
+  const i = await loadImage(`${dir}/${name}`),
+    c = createCanvas(i.width, i.height),
+    x = c.getContext("2d");
+  x.drawImage(i, 0, 0);
+  const t = new T.DataTexture(
+    new Uint8Array(x.getImageData(0, 0, i.width, i.height).data.buffer),
+    i.width,
+    i.height,
+  );
+  t.userData = { top: true };
+  return t;
+};
+globalThis.BYTES = async (name) => new Uint8Array(readFileSync(`${dir}/${name}`));
+for (const n of names) {
+  const s = SHOTS[n],
+    [w, h] = s.size,
+    k = 2,
+    gl = create(w * k, h * k, { preserveDrawingBuffer: true, createWebGL2Context: true });
+  const canvas = { width: w * k, height: h * k, style: {}, addEventListener() {}, removeEventListener() {} };
+  const r = new T.WebGLRenderer({ canvas, context: gl });
+  r.setSize(w * k, h * k, false);
+  const world = await start(r, { phone: s.phone });
+  const info = world.shot(n, w * k, h * k);
+  console.log(n, JSON.stringify(info));
+  const px = new Uint8Array(w * k * h * k * 4);
+  gl.readPixels(0, 0, w * k, h * k, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const c = createCanvas(w * k, h * k),
+    x = c.getContext("2d"),
+    d = x.createImageData(w * k, h * k);
+  for (let y = 0; y < h * k; y++)
+    d.data.set(px.subarray((h * k - 1 - y) * w * k * 4, (h * k - y) * w * k * 4), y * w * k * 4);
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+  x.putImageData(d, 0, 0);
+  const q = createCanvas(w, h),
+    z = q.getContext("2d");
+  z.imageSmoothingQuality = "high";
+  z.drawImage(c, 0, 0, w, h);
+  writeFileSync(`${out}/${n}.png`, q.toBuffer("image/png"));
+}
+process.exit(0);

@@ -59,6 +59,8 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
   body{font-size:16px}
   dialog[open]{display:block;overflow:auto}dialog img{margin:70px 12px 24px}dialog img.wide{width:230vw;max-width:none;max-height:none}
 }
+.go{display:inline-block;min-height:48px;line-height:48px;padding:0 24px;border-radius:14px;background:#2b2560;color:#fff;text-decoration:none;font-weight:600}
+.go:focus-visible{outline:3px solid #ffc53d;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -71,8 +73,21 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
   <ul class="jump" id="jump"></ul>
 </div>
 
+<section class="wrap round" id="painted">
+  <h2>הכי חדש: רחוב שנבנה על ציור</h2>
+  <p style="margin-top:8px">ביקשת להעלות את כל העולם ברמה, כמו המפענחת. לוח הכפל הוא האזור הראשון: קודם צויר ציור אחד, ואז התלת ממד נבנה עליו. היא כבר הולכת שם.</p>
+  <p style="margin-top:14px"><a class="go" href="https://claude.ai/artifact/NQMcBzufjgBeSm2nrbLfJk" target="_blank" rel="noopener">ללכת ברחוב</a></p>
+  <h3>ליד הציור, מאותה זווית</h3>
+  <div class="pair" id="pc"></div>
+  <h3>ברחוב עצמו</h3>
+  <div class="pair" id="pn"></div>
+  <h3>בטלפון לרוחב</h3>
+  <div id="pp"></div>
+  <p class="note" style="margin-top:18px">שאר התמונות בעמוד עוד בדרך הקודמת. אם זה המראה שאתה רוצה, הכיכר היא הבאה, ואחריה כל השכונות.</p>
+</section>
+
 <section class="wrap round" id="round">
-  <h2>מה חדש: לוח הכפל והפרטים הקטנים</h2>
+  <h2>לוח הכפל והפרטים הקטנים</h2>
   <p style="margin-top:8px">אמרת שהאזור של העיגולים לא נראה טוב, שהשלט של השברים צריך להיות שבור בעצמו, ושצריך עוד טוויקים כאלה. האזור והשלט צוירו מחדש, והפרטים הקטנים הם רעיונות שלי.</p>
   <h3>לוח הכפל</h3>
   <p>הבית הוא הלוח עצמו: 10 קומות ו-10 חלונות בכל קומה. מה שדולק הוא תרגיל, 7 כפול 8, ובחלון שבפינה כתובה התשובה.</p>
@@ -138,7 +153,8 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
 <section class="wrap pick" id="choices">
   <h2>מה עוד פתוח</h2>
   <ul>
-    <li><b>לוח הכפל והפרטים</b>האם זו הרמה, ומה לשנות.</li>
+    <li><b>הרחוב המצויר</b>האם זה המראה של כל העולם.</li>
+    <li><b>הפרטים הקטנים</b>האם זו הרמה, ומה לשנות.</li>
     <li><b>שפות</b>איזו צורה מקבלות האותיות במקום בתים.</li>
     <li><b>צהוב, שחור וורוד</b>הכפתורים והמשטחים נשארו כמו בסבב הקודם.</li>
     <li><b>מה אוספים</b>הפריטים במסך 9 הם רק דוגמה.</li>
@@ -186,12 +202,15 @@ const at=id=>document.getElementById(id),pic=(file,cap,name,w=1440,h=900)=>{
   return el("figure",{},b,el("figcaption",{},...cap));
 };
 for(const [box,id,name] of [["tm","times","לוח הכפל"],["sq","square","הכיכר"],["mp","map","המפה"]])at(box).append(...["place","before"].flatMap(k=>T.map(([t,tn])=>pic(`${k}-${id}-${t}`,[el("b",{textContent:k==="place"?"עכשיו":"לפני"}),`, ${tn}`],`${name}, ${k==="place"?"עכשיו":"לפני"}, ${tn}`))));
+at("pc").append(pic("painted-drawing",[el("b",{textContent:"הציור"})],"הציור של לוח הכפל"),pic("painted-3d",[el("b",{textContent:"התלת ממד"})],"אותו רחוב בתלת ממד"));
+at("pn").append(pic("painted-close",["המפענחת על הריצוף של לוח הכפל"],"המפענחת עומדת ברחוב"),pic("painted-side",["מבט אל השוק"],"הרחוב מהצד, עם דוכני הפירות"));
+at("pp").append(pic("painted-phone",["כך זה נראה במידות של Galaxy A16"],"הרחוב בטלפון לרוחב",1560,720));
 at("tb").append(...[["6-table-city-computer","עכשיו"],["before-table-city","לפני"]].map(([f,w])=>pic(f,[el("b",{textContent:w})],`מסך לוח הכפל, ${w}`,1920,1200)));
 at("sg").append(...[["d-signs","עכשיו"],["before-signs","לפני"]].map(([f,w])=>pic(f,[el("b",{textContent:w})],`שלטי הכיכר, ${w}`,1152,720)));
 at("small").append(...[["d-number","מספר הבית","הוא מספר החלונות שלו. 20 הם 5 קומות של 4"],["d-floor","הריצוף","כל הלוח, ללכת עליו. הריבועים מפליז: 1, 4, 9 ועד 100"],["d-stand","השוק","הפירות בשורות, והתשובה נשארת לך"],["d-next","מספרי הרחוב","2, 3, 5, 8, 13. מה הבא?"],["d-puzzle","בית הקפה","המחירים הם שתי משוואות. כמה עולה עוגייה?"],["d-gauge","סרגל העומק","יורד בתעלה אל מתחת לאפס"],["d-boats","חילוק ארוך","ארבע חביות בכל סירה, ואחת נשארה על הרציף"]].map(([f,a,b])=>pic(f,[el("b",{textContent:a+": "}),b],`${a}: ${b}`,1152,720)));
 at("ways").append(...[["הכיכר לגאומטריה","שדרה עם חשמלית ועצים"],["הכיכר לשברים","גשרי אבן מעל תעלות"],["הכיכר ללוח הכפל","גשר רכבת מעל הנהר"],["הכיכר לשפות","מדרגות ושער של עיר עתיקה"],["הכיכר לביולוגיה","רחוב שנהיה יער, ושביל בין הצמרות"],["שברים לחילוק","גשר שנפתח לסירות"],["ביולוגיה לארצות","רכבל מעל המפרץ"],["שפות ללוח הכפל","גשר ישן שעומדים עליו בתים"],["גאומטריה לחילוק","טיילת לאורך המים"]].map(([a,b],i)=>pic(`way-${i+1}`,[el("b",{textContent:`${i+1}. ${a}: `}),b],`${a}: ${b}`,1152,720)));
 at("parts").append(pic("parts",["החלקים שמהם העיר בנויה"],"כל החלקים שמהם העיר בנויה, מסודרים בשורות",1800,1100));
-link("#round","מה חדש");link("#city","הכיכר והמפה");
+link("#painted","הכי חדש");link("#round","לוח הכפל והפרטים");link("#city","הכיכר והמפה");
 P.forEach(([id,name,text,from],i)=>{
   link("#p"+(i+1),L[i]+" "+name);
   const h=el("h2",{},el("b",{textContent:L[i]}),name);
