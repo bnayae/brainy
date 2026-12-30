@@ -1,5 +1,8 @@
 export type Point = [x: number, y: number];
 
+/** How far the mark of a corner reaches, in metres. The same for every thing, so it never tells which one is right. */
+export const ARC = 0.86;
+
 /** A shape that stands in the street, in metres around the middle of its base. y goes up. */
 export interface Thing {
   /** The part of the street where it stands. */

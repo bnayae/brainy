@@ -14,7 +14,7 @@ import {
   Texture,
 } from "three";
 import { grow } from "./looks/parts";
-import type { Corner, Point } from "./scenery";
+import { ARC, type Corner, type Point } from "./scenery";
 
 // What is drawn on a thing to talk about it: the corner that decides, the corner of a square laid on it, and a sign.
 // All of it is part of the street, so whoever stands in front of a thing is never covered by it.
@@ -29,9 +29,7 @@ export interface MarkPaint {
   sign: { back: string; text: string; line: string | null; font: string };
 }
 
-/** Metres. The same for every thing, so the mark never tells which one is right. */
-const ARC = 0.86;
-/** The square reaches past the marked corner, so one sees which of them is wider. */
+/** Metres. The square reaches past the marked corner, so one sees which of them is wider. */
 const SQUARE = [1.3, 1.8] as const;
 /** Pixels of the page: the smallest size of a text. */
 const TEXT = 16;
