@@ -2,6 +2,7 @@
   "name": "@brainy/quick-quiz",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": ["**/*.css"],
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
