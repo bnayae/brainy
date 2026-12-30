@@ -116,7 +116,7 @@ def quadmap(rows,A,ts=None,spread=.62,B_=None,flip=False):
 def wrapmap(A,turns=1.,off=0.,mirror=False):
     """a flat picture of ours around the whole tube or garment"""
     b=A[2]; 
-    def f(a,t): a=np.mod(np.asarray(a,float)*turns+off+.5,1.) if turns!=1 else np.clip(np.asarray(a,float)+.5,0,1); a=np.abs(2*a-1) if mirror else a; return uv(np.stack([b[0]+(b[2]-b[0])*(.004+.992*a),b[1]+(b[3]-b[1])*(.004+.992*np.clip(t,0,1))],-1),A)
+    def f(a,t): a=np.mod(np.asarray(a,float)*turns+off+.5,1.); a=np.abs(2*a-1) if mirror else a; return uv(np.stack([b[0]+(b[2]-b[0])*(.004+.992*a),b[1]+(b[3]-b[1])*(.004+.992*np.clip(t,0,1))],-1),A)
     return f
 def tube(name,s,kind,rows,uvf,n=30,m=22,mat='cloth',C_=(1,1,1,1),pw=2.1,cuff=None,cap_=False,mirror=False,keys=None,t01=None,o=0):
     """a sleeve or a trouser leg at rest. rows: (share, half width, half depth, sideways, forward) in metres; share 0 the shoulder or hip, 1 the elbow or knee, 2 the wrist or ankle"""
@@ -190,3 +190,19 @@ def clothpic(w,h,base,dark,light,line,seams=(),stitch=None,seed=1,folds=7,edge=T
         L(P,wd,line)
         if stitch: L([(a,b+.045*(1 if b<.5 else -1)*(h>0)) for a,b in P],wd*.55,stitch)
     return i.resize((int(w),int(h)),Image.LANCZOS)
+def garment(w,h,base,shades=(),lights=(),lines=(),dark='#3f6068',light='#8fb7b3',ink='#1b1a20',grain=.02,seed=2,first=None):
+    """a whole piece of clothing as a flat picture: the shade and the light are shapes with one hard edge, as the drawings have them, and the lines swell and thin out. every place is a share from 0 to 1
+    shades, lights: (points, strength) or (points, strength, colour). lines: (points, width) or (points, width, colour). first(draw, w, h): patterns that lie under the shade"""
+    from PIL import ImageFilter as IF; q=2; W,H=int(w*q),int(h*q); i=Image.new('RGB',(W,H),base); d=ImageDraw.Draw(i)
+    if first: first(d,W,H)
+    a=np.asarray(i).astype(float)/255; S=lambda P:[(x*W,y*H) for x,y in cr_(np.r_[np.array(P,float),np.array(P[:1],float)],90)]
+    for group,col in((shades,dark),(lights,light)):
+        for s in group:
+            m=Image.new('L',(W,H)); ImageDraw.Draw(m).polygon(S(s[0]),fill=255); f=lambda b:np.asarray(m.filter(IF.GaussianBlur(b*q))).astype(float)/255; k=(f(1.1)*(.62+.38*f(12)))[...,None]*s[1]; c=hexc(s[2] if len(s)>2 else col); t=c/np.maximum(hexc(base),.05); a=np.where(True,a*(1-k)+(a*t if group is shades else a+(c-hexc(base)))*k,a)
+    i=Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)); d=ImageDraw.Draw(i)
+    for l in lines:
+        P=cr_(np.array(l[0],float)*[W,H],40); u=np.linspace(0,1,40); wd=l[1]*q*np.minimum(1,.35+u*5)*np.minimum(1,.3+(1-u)*4); c=l[2] if len(l)>2 else ink
+        for k in range(39): d.line([tuple(P[k]),tuple(P[k+1])],fill=c,width=max(1,int(round(wd[k])))); r=wd[k]/2; d.ellipse((P[k][0]-r,P[k][1]-r,P[k][0]+r,P[k][1]+r),fill=c)
+    i=i.resize((int(w),int(h)),Image.LANCZOS)
+    if grain: a=np.asarray(i).astype(float)/255; g=np.random.default_rng(seed); n=sum(np.asarray(Image.fromarray(g.normal(size=(max(2,int(h/z)),max(2,int(w/z)))).astype(np.float32)).resize((int(w),int(h)),Image.BICUBIC))*b for z,b in((90,1.),(34,.7),(12,.4))); i=Image.fromarray((np.clip(a*(1+grain*n[...,None]),0,1)*255+.5).astype(np.uint8))
+    return i

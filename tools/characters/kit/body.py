@@ -222,7 +222,8 @@ def top(*names,back=False):
     return f
 def boot(s,A,scale=1.,shaft=None,**k):
     """a shoe with a side picture of our own: heel left, toe right"""
-    n0=len(PARTS); shoe(s,A,src=s,scale=scale,**k); o=PARTS[-1]; v=o['v']-at[s+'Foot']*[1,0,1]; k_=.00132/C.S*scale; z=(v[:,2]/k_+58)/179; y=v[:,1]/k_/100; w,h=A[2][2],A[2][3]; q=uv(np.stack([np.clip(z,0,1)*w,(1-np.clip(y,0,1))*h],1),A); o['t']=np.c_[q,q,np.ones(len(v))]; return o
+    n0=len(PARTS); shoe(s,A,src=s,scale=scale,**k); o=PARTS[-1]; m_=30; R_=o['v'].reshape(-1,m_,3); R_[0]=R_[0].mean(0)-[0,0,1.5]; R_[-1]=R_[-1].mean(0)+[0,0,1.5]; o['v']=R_.reshape(-1,3); o['n']=vn(o['v'],o['f'])      # the first and the last ring close to a point, or one looks into the toe
+    v=o['v']-at[s+'Foot']*[1,0,1]; k_=.00132/C.S*scale; z=(v[:,2]/k_+58)/179; y=v[:,1]/k_/100; w,h=A[2][2],A[2][3]; q=uv(np.stack([np.clip(z,0,1)*w,(1-np.clip(y,0,1))*h],1),A); o['t']=np.c_[q,q,np.ones(len(v))]; return o
 def rings(sides=('Left','Right'),col='#ffd98a',dark='#9a5c34',r0=1.05,w=2.2,joints=(1,2,3)):
     """a line of light around the joints of the fingers"""
     for s in sides:
