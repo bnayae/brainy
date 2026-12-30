@@ -54,10 +54,13 @@ export const helpOf = (c: Course): Help => ({ ...help[c.stage], ...(c.eased && e
 /** In a test there is only the outline and its lengths. */
 export const noHelp: Help = { tiles: "none", step: false, line: false, split: false, lengths: true };
 
-/** After a floor was lit exactly. `alone` is without a hint, and `quick` also without the help on the floor. */
+/**
+ * After a floor was lit exactly. `alone` is without a hint, and `quick` also without the help on the floor. Who does
+ * the first one of a stage like this, and at once, needs no more of it.
+ */
 export function solved(c: Course, how: { alone: boolean; quick: boolean }): Course | "over" {
   const streak = how.alone && !c.eased ? c.streak + 1 : 0;
-  const jump = how.quick && how.alone && !c.solved && (c.stage === "count" || c.stage === "rows");
+  const jump = how.quick && how.alone && !c.solved && !c.wrong && (c.stage === "count" || c.stage === "rows");
   if (streak >= TO_GO_ON || jump) {
     const next = stages[stages.indexOf(c.stage) + 1];
     return next ? enter(next) : "over";

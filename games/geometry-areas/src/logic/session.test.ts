@@ -1,6 +1,7 @@
 import type { GameResult } from "@brainy/game-sdk";
 import { beforeEach, expect, test } from "vitest";
 import yards from "../packs/yards.json";
+import { enter, missed, solved } from "./course";
 import { area, isOn } from "./floor";
 import type { Item } from "./item";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
@@ -242,4 +243,12 @@ test("without 3D a press does it at once", async () => {
   s.back();
   s.back();
   expect(said).toContain("left");
+});
+
+test("only the first floor of a stage, at once and without help, leads straight to the next stage", () => {
+  const how = { alone: true, quick: true };
+  const start = enter("count");
+  expect(solved(start, how)).toMatchObject({ stage: "rows" });
+  expect(solved(missed(start), how)).toMatchObject({ stage: "count" });
+  expect(solved(start, { ...how, quick: false })).toMatchObject({ stage: "count", streak: 1 });
 });

@@ -22,3 +22,16 @@ python3 street.py bake decal 2048 24
 python3 street.py sky
 python3 pack.py
 ```
+
+## במת הרוק
+
+- `stage.py`: הבמה, הכלים, הפרוג'קטורים והכיכר, לפי הציור המאושר. מה שזז (ריבועי האור, הקרניים, צינורות האור, הניצוצות) מצויר במשחק עצמו: `packages/world/src/yard/`.
+- `pack_stage.py`: האריזה אל `assets/stage/`. האור של המופע נשמר בנפרד, שלוש קבוצות של פנסים בשלושת הצבעים של תמונה אחת.
+- `crowd.ts`: מצייר את הקהל מהדמויות שלנו, מאחור.
+
+```bash
+python3 stage.py mesh && python3 stage.py sky 3072 40
+python3 stage.py bake near house 4096 28 && python3 stage.py bake ground house 2048 28
+for l in left right back shade; do python3 stage.py bake near $l 2048 24; python3 stage.py bake ground $l 1024 20; done
+python3 pack_stage.py
+```
