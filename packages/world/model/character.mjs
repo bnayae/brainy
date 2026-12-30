@@ -4,19 +4,27 @@
 //   mkdir /tmp/light && cd /tmp/light && npm init -y
 //   npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer
 //   cp <here>/character.mjs . && node character.mjs full.glb decoder.glb
+// With a third number, how many triangles to keep, and with "own-lines" after it, the black copies of the parts are left
+// out: src/characters/paint.ts then draws the line from the part itself, so the two can never cut into each other.
 import { statSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, simplifyPrimitive, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
-const [from, to, want = "32000"] = process.argv.slice(2);
+const [from, to, want = "32000", lines = ""] = process.argv.slice(2);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 const doc = await io.read(from);
 await doc.transform(weld());
+
+if (lines === "own-lines")
+  for (const m of doc.getRoot().listMeshes())
+    if (/^(cloth|toon|skin|metal)\d*-line$/.test(m.getName()))
+      for (const p of m.listPrimitives()) p.dispose();
+for (const n of doc.getRoot().listNodes()) if (n.getMesh()?.listPrimitives().length === 0) n.dispose();
 
 const triangles = (p) => p.getIndices().getCount() / 3;
 const parts = doc
