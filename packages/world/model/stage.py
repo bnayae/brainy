@@ -181,10 +181,10 @@ def speaker(b, w=1.75, h=1.2, d=1.5):
         for z in (0, h): b.box(chrome(), (sx * (w / 2 - .03), .03, abs(z - .03)), (.09, .09, .09))
     b.box(black(), (w / 2 + .005, d * .55, h * .55), (.02, .5, .34)); b.box(black(), (-w / 2 - .005, d * .55, h * .55), (.02, .5, .34))
 def ground_(g):
-    """The square: big worn slabs with dark joints, and water that stands here and there."""
+    """The square: big worn slabs with dark joints, and damp here and there. Water like a mirror would be frozen into the picture as it is seen from above."""
     uv = g.uv(); p = g.pos(); k = g.n("TexBrick", {"offset": 0.0}, Vector=uv, Color1=rgb("#8b8391"), Color2=rgb("#746c7c"), Mortar=rgb("#2e2a35"), Scale=1.0, Mortar_Size=.018, Mortar_Smooth=.1, Brick_Width=1.0, Row_Height=1.0)
     c = g.mix(g.ramp(g.noise(.5, 6, .65, p), (.35, 0.0), (.75, .55)), k.outputs[0], "#5d5566"); c = g.mix(g.ramp(g.noise(7, 2, .5, p), (.70, 0.0), (.73, .55)), c, "#443e4c"); pud = g.ramp(g.noise(.21, 3, .5, p, .4), (.60, 0.0), (.615, 1.0)); c = g.mix(g.m("MULTIPLY", pud, .62), c, "#2a2540")
-    r = g.n("Mix"); g.set(r.inputs[0], pud); g.set(r.inputs[2], .62); g.set(r.inputs[3], .05); h = g.m("MULTIPLY", g.m("SUBTRACT", 1.0, pud), g.m("SUBTRACT", g.m("MULTIPLY", g.noise(40, 3, .6, p), .15), k.outputs[1])); g.out(bsdf(g, Base_Color=c, Roughness=r.outputs[0], Normal=g.bump(h, .008)).outputs[0])
+    r = g.n("Mix"); g.set(r.inputs[0], pud); g.set(r.inputs[2], .62); g.set(r.inputs[3], .5); h = g.m("MULTIPLY", g.m("SUBTRACT", 1.0, pud), g.m("SUBTRACT", g.m("MULTIPLY", g.noise(40, 3, .6, p), .15), k.outputs[1])); g.out(bsdf(g, Base_Color=c, Roughness=r.outputs[0], Normal=g.bump(h, .008)).outputs[0])
 def slabs(): return material("slabs", ground_)
 
 def build(sky_only=False):
