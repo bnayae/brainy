@@ -25,12 +25,16 @@ export function build({ list, bin, tex, phone = false }) {
     L = { value: [...LAMPS, ...STALLS].map((p) => new T.Vector3(...p)) },
     NL = L.value.length,
     still = [];
-  const painted = (map, cut) =>
+  // the house front between the camera and the player is left out, and so is whatever stands right in the line to her
+  const cut = { value: new T.Vector4(-1e3, 1e3, -1e3, 1e3) },
+    eye = { value: new T.Vector3() },
+    she = { value: new T.Vector4(0, 0, 0, 0) };
+  const painted = (map, holes) =>
     new T.ShaderMaterial({
-      uniforms: { L, map: { value: map } },
+      uniforms: { L, map: { value: map }, cut, eye, she, room: { value: new T.Vector4(...list.walk.room) } },
       vertexShader: VERT,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD(NL)}void main(){vec4 t=texture2D(map,vU);${cut ? "if(t.a<.5)discard;" : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));gl_FragColor=vec4(mist(lamps(grade(t.rgb,vS),vP,n),vP),1.);}`,
+      fragmentShader: `${HEAD(NL)}uniform vec4 cut,she,room;uniform vec3 eye;void main(){if(vP.x<cut.x||vP.x>cut.y||vP.z<cut.z||vP.z>cut.w)discard;if(she.w>0.&&vP.x>room.x+.3&&vP.x<room.y-.3&&vP.z>room.z+.3&&vP.z<room.w-.3){vec3 d=she.xyz-eye;float k=dot(vP-eye,d)/dot(d,d);if(k>-.2&&k<.90&&distance(vP,eye+d*k)<she.w)discard;}vec4 t=texture2D(map,vU);${holes ? "if(t.a<.5)discard;" : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));gl_FragColor=vec4(mist(lamps(grade(t.rgb,vS),vP,n),vP),1.);}`,
     });
   const mats = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
@@ -272,5 +276,17 @@ export function build({ list, bin, tex, phone = false }) {
     gl.render(scene, cam);
     return { calls: info.calls + gl.info.render.calls, triangles: info.triangles + gl.info.render.triangles };
   };
-  return { scene, draw };
+  const [x0, x1, z0, z1] = list.walk.room;
+  /** clears the view from the camera to the player */
+  const open = (from, to, off = false) => {
+    eye.value.copy(from);
+    she.value.set(to.x, 1.15, to.z, off ? 0 : 0.95);
+    cut.value.set(
+      from.x < x0 ? x0 + 1.75 : -1e3,
+      from.x > x1 ? x1 - 1.75 : 1e3,
+      from.z < z0 ? z0 + 1.75 : -1e3,
+      from.z > z1 ? z1 - 1.75 : 1e3,
+    );
+  };
+  return { scene, draw, open };
 }

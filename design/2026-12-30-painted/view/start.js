@@ -4,6 +4,7 @@ import { unzlibSync } from "fflate";
 import * as T from "three";
 import { Alive } from "./anim.js";
 import { loadFigure, UN } from "./figure.js";
+import { stand } from "./walk.js";
 import { build } from "./world.js";
 export const SHOTS = {
   front: { at: [-1.2, 2.05, 15], to: [0.4, 9.4, -10], fov: 62, size: [1920, 1080], her: null },
@@ -98,8 +99,22 @@ export async function start(gl, { phone = false } = {}) {
     her.root.rotation.y = turn;
     shadow.position.set(x, 0.02, z);
   };
+  // the player at a door, seen as in the game
+  const atDoor = (i) => {
+    const [x, z, t] = list.doors[i],
+      s = Math.sin(t),
+      c = Math.cos(t),
+      [px, pz] = stand(list.walk, x + s * 0.1, z + c * 0.1);
+    return {
+      at: [px + s * 4.8, 1.9, pz + c * 4.8],
+      to: [px - s * 2, 2.1, pz - c * 2],
+      fov: 50,
+      her: [px, pz, t + Math.PI + 0.25],
+      phone: true,
+    };
+  };
   const shot = (n, w, h) => {
-    const s = SHOTS[n];
+    const s = SHOTS[n] ?? atDoor(+n.slice(4));
     her.root.visible = shadow.visible = !!s.her;
     if (s.her) {
       place(...s.her);
@@ -112,7 +127,8 @@ export async function start(gl, { phone = false } = {}) {
     cam.position.set(...s.at);
     cam.lookAt(...s.to);
     cam.updateProjectionMatrix();
+    world.open(cam.position, her.root.position, !s.her);
     return world.draw(gl, cam, w, h, s.her ? [shadow, ...(s.phone ? [her.root] : lines)] : []);
   };
-  return { world, her, life, cam, place, shot, shadow, lines };
+  return { world, walk: list.walk, her, life, cam, place, shot, shadow, lines };
 }

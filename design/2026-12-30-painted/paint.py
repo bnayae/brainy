@@ -76,8 +76,8 @@ def painted(part, sheet, front=None):
 Q = math.pi / 2
 STREET = [
     ("table-house", "table", [(0, 27, 0, 0, 1)]),
-    ("count-house-24", "left", [(-15.5, -7.2, 0, Q, 1)]), ("count-house-12", "left", [(-15.5, 6.4, 0, Q, 1)]), ("count-house-18", "far", [(-15.5, 20.4, 0, Q, 1), (-8.4, -30, 0, math.pi, 1)]),
-    ("count-house-28", "right", [(15.5, -9.0, 0, -Q, 1)]), ("count-house-20", "right", [(15.5, 5.4, 0, -Q, 1), (12.6, -30, 0, math.pi, 1)]), ("count-house-16", "far", [(15.5, 17.2, 0, -Q, 1)]),
+    ("count-house-24", "left", [(-15.5, -7.2, 0, Q, 1)]), ("count-house-12", "left", [(-15.5, 6.4, 0, Q, 1), (15.5, -25.8, 0, -Q, 1)]), ("count-house-18", "far", [(-15.5, 20.4, 0, Q, 1), (-6.4, -30, 0, math.pi, 1)]),
+    ("count-house-28", "right", [(15.5, -9.0, 0, -Q, 1)]), ("count-house-20", "right", [(15.5, 5.4, 0, -Q, 1), (8.9, -30, 0, math.pi, 1)]), ("count-house-16", "far", [(15.5, 17.2, 0, -Q, 1), (-15.5, -22.6, 0, Q, 1)]),
     ("sign-times", "things", [(-9.6, 12.6, 0, .55, .72)]), ("fruit-stand-1", "things", [(9.4, -1.2, 0, -.62, 1)]), ("fruit-stand-2", "things", [(10.6, 6.2, 0, -.72, 1)]),
     ("lamp", "things", [(-9.2, -3.2, 0, 0, 1), (9.0, 8.6, 0, 0, 1), (-9.0, 18.6, 0, 0, 1), (9.0, 20.6, 0, 0, 1)]),
     ("bench", "things", [(-11.6, 4.8, 0, Q, 1)]), ("planter", "things", [(12.0, -7.4, 0, -Q, 1)]), ("bin", "things", [(11.6, -4.0, 0, 0, 1)]), ("bollard", "things", [(s * 9.4, y, 0, 0, 1) for s in (-1, 1) for y in (-12, -9, -6)]),

@@ -91,8 +91,8 @@ const send = (el, type, id, x, y) => {
 const key = (type, code) => window.dispatchEvent(new window.KeyboardEvent(type, { code }));
 // long walks are drawn small, because only where she stands matters; every picture kept is full size
 const small = (on) => {
-  window.innerWidth = on ? W / 4 : W;
-  window.innerHeight = on ? H / 4 : H;
+  window.innerWidth = on ? W / 10 : W;
+  window.innerHeight = on ? H / 10 : H;
   window.dispatchEvent(new window.Event("resize"));
 };
 const run = (n) => {
@@ -145,19 +145,20 @@ for (const [name, x, y, code] of WAY) {
   if (name === "forward") say("tip goes away", !touch || $("tip").classList.contains("gone"));
 }
 save("walked");
+const R = [-15.1, 15.1, -27.08, 29.63]; // half a step from the house fronts
 // a long run at every wall
 for (const [name, x, y, code] of WAY) {
   if (touch) {
     send(stick, "pointerdown", 1, cx + x * 50, cy + y * 50);
   } else key("keydown", code);
-  run(330);
+  run(430);
   const [px, pz] = at();
   save(`wall-${name}`);
   run(60);
   const [qx, qz] = at();
   say(
     `stops at the ${name} wall`,
-    Math.abs(qx) < 13.01 && qz > -21.01 && qz < 14.01 && Math.abs((qx - px) * x + (qz - pz) * y) < 0.05,
+    qx > R[0] && qx < R[1] && qz > R[2] && qz < R[3] && Math.abs((qx - px) * x + (qz - pz) * y) < 0.05,
     `${qx.toFixed(1)}, ${qz.toFixed(1)}`,
   );
   if (touch) send(stick, "pointerup", 1, cx, cy);

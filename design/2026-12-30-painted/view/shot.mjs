@@ -22,7 +22,7 @@ globalThis.PICTURE = async (name) => {
 };
 globalThis.BYTES = async (name) => new Uint8Array(readFileSync(`${dir}/${name}`));
 for (const n of names) {
-  const s = SHOTS[n],
+  const s = SHOTS[n] ?? { size: [1040, 480], phone: true },
     [w, h] = s.size,
     k = 2,
     gl = create(w * k, h * k, { preserveDrawingBuffer: true, createWebGL2Context: true });
