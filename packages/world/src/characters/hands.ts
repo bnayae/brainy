@@ -69,8 +69,8 @@ export class Hands {
     this.#hands = { Left: read("Left"), Right: read("Right") };
   }
 
-  /** Brings a hand to its place. `much` from 0, as it was, to 1. */
-  hold(side: Side, h: Hold, much = 1) {
+  /** Brings a hand to its place. `much` from 0, as it was, to 1. `share` of the twist is taken by the forearm. */
+  hold(side: Side, h: Hold, much = 1, share = 0.6) {
     if (much <= 0) return;
     const b = this.#body;
     const hand = this.#hands[side];
@@ -100,7 +100,7 @@ export class Hands {
     const q = local();
     const twist = 2 * Math.atan2(axis.x * q.x + axis.y * q.y + axis.z * q.z, q.w);
     const short = Math.atan2(Math.sin(twist), Math.cos(twist));
-    fore.quaternion.multiply(q1.setFromAxisAngle(axis, short * 0.6 * much));
+    fore.quaternion.multiply(q1.setFromAxisAngle(axis, short * share * much));
     fore.updateMatrixWorld(true);
     wrist.quaternion.slerp(local(), much);
     wrist.updateMatrixWorld(true);

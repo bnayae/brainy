@@ -17,7 +17,7 @@ function speaker(m: Maker, r: number, color: string, at: XYZ) {
         [r * 1.06, 0.018],
         [r * 1.1, 0.0],
       ],
-      30,
+      24,
       RIM,
     );
     m.lathe(
@@ -25,7 +25,7 @@ function speaker(m: Maker, r: number, color: string, at: XYZ) {
         [r * 0.95, 0.0186],
         [r * 1.035, 0.0186],
       ],
-      30,
+      24,
       { color, finish: "glow" },
     );
     m.lathe(
@@ -35,7 +35,7 @@ function speaker(m: Maker, r: number, color: string, at: XYZ) {
         [r * 0.8, 0.013],
         [r * 0.9, 0.009],
       ],
-      30,
+      24,
       { color: "#4c4750", finish: "gloss" },
     );
     m.lathe(

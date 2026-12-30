@@ -58,7 +58,7 @@ export class PlayKeys implements Over {
     who.motion.over = this;
   }
   pose(bend: Bend) {
-    groove(bend, this.#who.motion, this.#music, { turn: 0, apart: 0.55, watch: [-8, 20], bounce: 0.8 });
+    groove(bend, this.#who.motion, this.#music, { turn: 0, apart: 0.55, watch: [-8, 12], bounce: 0.8 });
     bend("Spine", 5, 0, 0);
     bend("Spine1", 4, 0, 0);
   }

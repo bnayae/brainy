@@ -102,7 +102,7 @@ void main() {
       float far = dot(to, to);
       c.rgb += (c.rgb + 0.05) * energy * lampPower * (0.35 + 0.65 * max(0.0, dot(n, to * inversesqrt(far)))) / (0.12 + far * 2.0);
       float rim = 1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld)));
-      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb + 0.06);
+      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb * 1.2 + 0.015);
     }
   }
   gl_FragColor = c;
