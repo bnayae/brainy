@@ -136,44 +136,46 @@ export class Charge implements Over {
   #way = (x: number, y: number, z: number, v: Vector3) =>
     v.set(x, y, z).transformDirection(this.#o.body.group.matrixWorld);
 
-  /** The watch in front of the chest, turned up to her eyes and a little to us, and two fingers on its ring. */
+  /** The fist up beside the chest, the watch to us, and the fingers of the other hand on its ring from the side. */
   #setting(much: number) {
-    const { body } = this.#o;
+    const { body, tall } = this.#o;
     const h = this.#sends;
     const high = body.at("Spine2").y;
-    this.#out(0.05, high + 0.035, 0.285, h.at);
-    this.#way(0.93, 0.12, 0.2, h.along);
-    this.#way(0.02, -0.55, -0.83, h.palm);
+    this.#out(-0.11, high + 0.1, 0.2, h.at);
+    this.#way(0.42, 0.9, 0.05, h.along);
+    this.#way(-0.2, 0.08, -0.97, h.palm);
     h.from = [0, 0, 0];
-    this.#way(-0.7, -0.75, 0.1, h.elbow);
-    this.#hands.hold(SENDS, h, much);
+    this.#way(-0.9, -0.6, 0.9, h.elbow);
+    // The forearm turns as far as the hand does, because the watch sits on it.
+    this.#hands.hold(SENDS, h, much, 1);
     FINGERS.forEach((f, i) => {
-      this.#hands.bend(SENDS, f, [34 + i * 6, 46, 28], much);
+      this.#hands.bend(SENDS, f, [58 + i * 4, 78, 48], much);
     });
-    this.#hands.lay(SENDS, [0.75, 0.3, 0.55], [0.8, -0.1, 0.55], much);
-    this.#o.body.group.updateMatrixWorld(true);
+    this.#hands.lay(SENDS, [0.62, 0.3, 0.72], [0.55, -0.62, 0.55], much);
+    body.group.updateMatrixWorld(true);
     this.watch.step(0);
 
-    // The other hand comes over it, and its fingers go round with the ring, and back for the next hold.
+    // The other hand comes from its own side. The thumb is below the ring and two fingers above it, and they go round
+    // with it, and back for the next hold.
     const t = this.#turns;
-    const step = this.#turned * 0.5;
-    const swing = (18 * Math.sin(step * Math.PI) - 8) * DEG;
+    const swing = 20 * Math.sin(this.#turned * 0.5 * Math.PI) * DEG;
     const { at, out } = this.watch;
-    const flat = this.#way(-0.72, -0.7, 0, v1);
+    const flat = this.#way(-1, 0.3, 0, v1);
     flat.addScaledVector(out, -flat.dot(out)).normalize();
-    flat.applyAxisAngle(out, -swing);
-    // On the upper edge, so the glass stays in sight.
-    t.at.copy(at).addScaledVector(flat, -0.024 * this.#o.tall);
-    t.along.copy(flat).addScaledVector(out, -0.22);
-    t.palm.copy(out).negate().addScaledVector(flat, -0.22);
-    t.from = [0.122, 0.02, 0.066];
-    this.#way(0.9, -0.55, -0.1, t.elbow);
+    t.at
+      .copy(at)
+      .addScaledVector(flat, -0.012 * tall)
+      .addScaledVector(out, -0.003 * tall);
+    t.along.copy(flat).addScaledVector(out, -0.12);
+    t.palm.copy(out).negate().addScaledVector(flat, -0.12).applyAxisAngle(flat, swing);
+    t.from = [0.128, 0.012, 0.045];
+    this.#way(0.7, -0.8, -0.3, t.elbow);
     this.#hands.hold(TURNS, t, much);
-    this.#hands.bend(TURNS, "Index", [42, 46, 24], much);
-    this.#hands.bend(TURNS, "Middle", [48, 50, 28], much);
-    this.#hands.bend(TURNS, "Ring", [52, 58, 34], much);
-    this.#hands.bend(TURNS, "Pinky", [58, 60, 36], much);
-    this.#hands.lay(TURNS, [0.55, 0.3, 0.78], [0.66, 0.0, 0.75], much);
+    this.#hands.bend(TURNS, "Index", [30, 44, 24], much, 6);
+    this.#hands.bend(TURNS, "Middle", [38, 48, 28], much);
+    this.#hands.bend(TURNS, "Ring", [66, 74, 44], much);
+    this.#hands.bend(TURNS, "Pinky", [74, 80, 48], much);
+    this.#hands.lay(TURNS, [0.62, 0.1, 0.78], [0.9, -0.05, 0.42], much);
   }
 
   /** The arm straight at the place, the hand open like a wall, and the ray out of its middle. */

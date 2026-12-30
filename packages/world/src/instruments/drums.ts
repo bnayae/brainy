@@ -21,7 +21,7 @@ const shell: Coat = { color: "#c4232c", finish: "gloss", edge: "#f2817a" };
 const skin: Coat = { color: "#f1e9da", finish: "matte" };
 
 /** A drum that stands on y = 0 and looks up: a shell of iron plates, two rims, bolts, and a line of light around it. */
-function drum(m: Maker, r: number, h: number, bolts: number, sides = 28) {
+function drum(m: Maker, r: number, h: number, bolts: number, sides = 22) {
   m.lathe(
     [
       [r * 0.985, 0],
@@ -72,7 +72,7 @@ function drum(m: Maker, r: number, h: number, bolts: number, sides = 28) {
     const [x, z] = [Math.sin(a) * r * 1.03, Math.cos(a) * r * 1.03];
     m.rod([x, 0, z], [x, h + 0.004, z], 0.0026, metal, 5);
     for (const y of h > 0.2 ? [h * 0.24, h * 0.76] : [h * 0.5])
-      m.box([0.018, Math.min(0.05, h * 0.42), 0.014], 0.004, metal, {
+      m.box([0.018, Math.min(0.05, h * 0.42), 0.014], 0, metal, {
         at: [Math.sin(a) * r * 1.01, y, Math.cos(a) * r * 1.01],
         turn: [0, (a * 180) / Math.PI, 0],
       });
@@ -92,20 +92,20 @@ function cymbal(m: Maker, r: number, color: string) {
       [r * 0.2, 0.006],
       [0, 0.02],
     ],
-    30,
+    24,
     { color, finish: "metal" },
     {},
     20,
   );
   // Grooves, as thin dark circles.
-  for (const k of [0.36, 0.52, 0.68, 0.84]) {
+  for (const k of [0.42, 0.62, 0.82]) {
     const y = 0.0072 - (k - 0.2) * 0.0165;
     m.lathe(
       [
         [r * k, y + 0.0016],
         [r * (k + 0.012), y + 0.0013],
       ],
-      30,
+      24,
       { color: "#7d5622" },
     );
   }
@@ -151,14 +151,14 @@ export function drums(lacquer: Lacquer): Drums {
   const DEG = Math.PI / 180;
   const KICK = 0.27;
   // The kick lies on its side. Its front is pale, with a small round hole.
-  m.group({ at: [0, KICK + 0.02, 0.32], turn: [90, 0, 0] }, () => drum(m, KICK, 0.36, 8, 36));
+  m.group({ at: [0, KICK + 0.02, 0.32], turn: [90, 0, 0] }, () => drum(m, KICK, 0.36, 8, 28));
   m.group({ at: [0, KICK + 0.02, 0.683], turn: [90, 0, 0] }, () => {
     m.lathe(
       [
         [0, 0.001],
         [KICK * 0.97, 0.001],
       ],
-      36,
+      28,
       { color: "#f3ecdf" },
     );
     m.lathe(
@@ -254,7 +254,7 @@ export function drums(lacquer: Lacquer): Drums {
     m.box([0.085, 0.008, 0.29], 0.003, iron, { at: [x, 0.006, z] });
     m.box([0.074, 0.01, 0.25], 0.004, metal, { at: [x, 0.036, z + 0.004], turn: [-9, 0, 0] });
     for (let i = 0; i < 4; i++)
-      m.box([0.05, 0.003, 0.012], 0.001, iron, {
+      m.box([0.05, 0.003, 0.012], 0, iron, {
         at: [x, 0.03 + i * 0.0068, z - 0.045 + i * 0.043],
         turn: [-9, 0, 0],
       });

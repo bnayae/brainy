@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
@@ -119,8 +120,9 @@ export class Maker {
       this.add(part, coat, put, 34, (n) => Math.abs(n.z) > 0.15 && Math.abs(n.z) < 0.96);
     }
   }
-  /** A box with cut edges, around its middle. */
+  /** A box around its middle, with cut edges unless `bevel` is 0. A small one far away doesn't need them. */
   box([w, h, d]: XYZ, bevel: number, coat: Coat, put: Put = {}) {
+    if (!bevel) return this.add(new BoxGeometry(w, h, d).toNonIndexed(), coat, put);
     this.plate(rounded(w, h, bevel, 1), -d / 2, d / 2, bevel, coat, put, { curve: 1 });
   }
   /** Turned around y: points of [radius, height]. */

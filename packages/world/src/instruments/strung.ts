@@ -82,7 +82,7 @@ function neck(m: Maker, n: Neck, c: Colors) {
   for (let k = 1; k <= n.frets; k++) {
     const x = at(k);
     const h = half(x) - 0.0008;
-    m.box([0.0022, h * 2, 0.0022], 0.0006, c.metal, { at: [x, 0, 0.0004] });
+    m.box([0.0022, h * 2, 0.0022], 0, c.metal, { at: [x, 0, 0.0004] });
   }
   // Small triangles instead of dots.
   for (const k of [3, 5, 7, 9, 12, 15, 17, 19].filter((k) => k <= n.frets)) {
@@ -126,7 +126,7 @@ function neck(m: Maker, n: Neck, c: Colors) {
       );
       m.rod([x, y, -0.0125], [x, y + out * 0.024, -0.0125], 0.002, c.metal, 6);
       m.box([0.013, 0.012, 0.006], 0.002, c.metal, { at: [x, y + out * 0.029, -0.0125] });
-      m.box([0.014, 0.014, 0.008], 0.002, c.metal, { at: [x, y, -0.017] });
+      m.box([0.014, 0.014, 0.008], 0, c.metal, { at: [x, y, -0.017] });
     }
   });
   return { nut, at, half };
@@ -144,7 +144,7 @@ function strings(n: Neck, metal: Coat, lacquer: Lacquer, thick: readonly number[
     const r = thick[i] as number;
     const [a, b] = [n.bridge, nut];
     // More points in the middle, where it swings widest.
-    const N = 8;
+    const N = 6;
     for (let k = 0; k < N; k++) {
       const x0 = a + ((b - a) * k) / N;
       const x1 = a + ((b - a) * (k + 1)) / N;
@@ -270,7 +270,7 @@ function make(k: Kind, lacquer: Lacquer): Strung {
   });
   const step = long / (n.strings - 1);
   for (let i = 0; i < n.strings; i++)
-    m.box([0.016, Math.min(0.012, step * 0.68), 0.007], 0.0012, METAL, {
+    m.box([0.016, Math.min(0.012, step * 0.68), 0.007], 0, METAL, {
       at: [n.bridge - 0.002, n.spread[1] - i * step, -0.0005],
     });
   for (const [x, y] of k.knobs) knob(m, x, y, -0.0105, 0.0105, DARK, light);

@@ -64,7 +64,7 @@ void main() {
       float s = dot(r, sun);
       float e = fwidth(s) + 0.01;
       float hot = finish > 1.5 ? 0.95 : 0.9;
-      c = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(hot - e, hot + e, s) * (finish > 1.5 ? 0.9 : 0.75));
+      c = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(hot - e, hot + e, s) * (finish > 1.5 ? 0.9 : 0.12));
     }
     if (finish > 0.5 && finish < 1.5) {
       // Two stripes of a window that slide over lacquer when it moves.

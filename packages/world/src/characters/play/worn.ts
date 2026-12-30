@@ -67,7 +67,7 @@ export function groove(
   bend: Bend,
   motion: Motion,
   music: Music,
-  { apart = 1, turn = -14, watch = [26, 15] as readonly [number, number], bounce = 1, lag = 0 },
+  { apart = 1, turn = -14, watch = [24, 6] as readonly [number, number], bounce = 1, lag = 0 },
 ) {
   const { much, end, calm } = music;
   const beat = music.beat - lag;
@@ -79,17 +79,23 @@ export function groove(
     ["Left", 1],
     ["Right", -1],
   ] as const) {
-    const give = 9 * down + 5 * Math.max(0, side * w) + 6 * end;
+    // In the air the knees come up, one more than the other.
+    const give = 9 * down + 5 * Math.max(0, side * w) + 6 * end + music.air * (w > 0 ? 150 : 95);
     bend(`${s}UpLeg`, -give - (w < 0 ? 5 : 1), 10 * w * apart, 9.5 * w * apart - 2.4 * side);
     bend(`${s}Leg`, give * 2 + 3, 0, 0);
     bend(`${s}Foot`, -give, 4 * w * apart, -8.5 * w * apart);
   }
-  bend("Spine", 3 + 3 * down - 9 * end, -0.3 * turn - 3 * side, -1.6 * side);
-  bend("Spine1", 2 + 2 * down - 6 * end, -0.2 * turn - 2 * side, -1.4 * side);
+  bend("Spine", 1 + 3 * down - 9 * end, -0.3 * turn - 3 * side, -1.6 * side);
+  bend("Spine1", 2 * down - 6 * end, -0.2 * turn - 2 * side, -1.4 * side);
   bend("Spine2", 2 * down - 4 * end, -0.15 * turn, -side);
   const look = ease(0.1, 0.7, Math.sin((beat * Math.PI) / 8 + 0.6)) * (1 - end);
-  bend("Neck", 5 * down + watch[1] * 0.45 * look - 8 * end, watch[0] * 0.45 * look - 0.1 * turn, 0);
-  bend("Head", 7 * down + watch[1] * 0.55 * look - 10 * end, watch[0] * 0.55 * look - 0.15 * turn, 3 * side);
+  bend("Neck", 4 * down - 5 + watch[1] * 0.45 * look - 1 * end, watch[0] * 0.45 * look - 0.1 * turn, 0);
+  bend(
+    "Head",
+    6 * down - 6 + watch[1] * 0.55 * look - 2 * end,
+    watch[0] * 0.55 * look - 0.15 * turn,
+    3 * side,
+  );
   motion.mood.smile = Math.max(motion.mood.smile, 0.6 * much + 0.4 * end);
 }
 const m1 = new Matrix4();

@@ -114,6 +114,8 @@ export type Bend = (joint: string, x: number, y: number, z: number, much?: numbe
 export interface Over {
   /** How high the hips are while it sits, in metres of the resting body. Without it the shoes stand on the ground. */
   readonly seat?: number;
+  /** How high it jumps now, in the same metres. */
+  readonly air?: number;
   /** Bends joints, before the shoes are put on the ground. */
   pose(bend: Bend, dt: number): void;
   /** Puts the hands where they belong, once the body stands. */
@@ -402,7 +404,9 @@ export class Motion {
     this.#started = true;
     const seat = this.over?.seat;
     if (seat !== undefined) this.#sink = seat - this.#hipHigh;
-    hips.position.set(sway * 0.018 - s * 0.012 * go, this.#hipHigh + this.#sink, 0);
+    // The shoes leave the ground at once, and not softly like on a step.
+    const jump = this.over?.air ?? 0;
+    hips.position.set(sway * 0.018 - s * 0.012 * go, this.#hipHigh + this.#sink + jump, 0);
   }
 
   /** Turns a bone so that `from`, a direction of the resting body, points along `to` in the world. */

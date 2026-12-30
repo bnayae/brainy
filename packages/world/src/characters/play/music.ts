@@ -8,10 +8,12 @@ export interface Music {
   much: number;
   /** The last chord: from 0 to 1 while it rings, and they hold it. */
   end: number;
+  /** How high they jump now, for those who jump, in metres. */
+  air: number;
   /** Less motion was asked for: the hands play, and the body stays. */
   calm: boolean;
 }
-export const quiet = (): Music => ({ beat: -1, much: 0, end: 0, calm: false });
+export const quiet = (): Music => ({ beat: -1, much: 0, end: 0, air: 0, calm: false });
 
 /** From 0 to 1 and back, fast down on the beat and slow up after it. */
 export const pulse = (beat: number, down = 0.3) => {

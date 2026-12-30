@@ -15,6 +15,10 @@ export interface Riff {
   bar: number;
   /** "strum" goes down and up over all of the strings, and "pluck" is two fingers that walk on one. */
   way: "strum" | "pluck";
+  /** After the last chord the hand goes up to the sky. */
+  salute?: boolean;
+  /** Jumps to the last chord. */
+  jump?: boolean;
 }
 const DEG = Math.PI / 180;
 
@@ -32,6 +36,8 @@ export class PlayStrung implements Over {
   #left = newHold();
   #right = newHold();
   #pick: Group | null = null;
+  /** The way of the left forearm, a little late so nothing trembles. */
+  #fore = new Vector3();
   #time = 0;
 
   constructor(
@@ -65,9 +71,12 @@ export class PlayStrung implements Over {
     motion.over = this;
   }
 
+  get air() {
+    return this.#riff.jump ? this.#music.air : 0;
+  }
   pose(bend: Bend, dt: number) {
     this.#time += dt;
-    groove(bend, this.#motion, this.#music, {});
+    groove(bend, this.#motion, this.#riff.jump ? this.#music : { ...this.#music, air: 0 }, {});
     bend("LeftShoulder", 0, -8, 5);
     bend("RightShoulder", 0, 6, 3);
   }
@@ -96,9 +105,16 @@ export class PlayStrung implements Over {
     // The last chord sings.
     const shake = end * 0.0035 * Math.sin(this.#time * 34);
     point(x - 0.024 + shake, -0.014, -0.006, h.at);
-    way(0.16, 0.8, 0.58, h.along);
-    way(0.08, 0.62, -0.78, h.palm);
-    h.from = [0.083, 0.004, 0.021];
+    // The knuckles lie along the neck, and the hand goes on from the forearm as far as it can, so the wrist stays easy.
+    const neck = way(0.98, -0.17, -0.03, v3);
+    const [elbow, wrist] = ["LeftForeArm", "LeftHand"].map((n) =>
+      this.#body.joint(n).getWorldPosition(new Vector3()),
+    ) as [Vector3, Vector3];
+    this.#fore.lerp(wrist.sub(elbow).normalize(), this.#fore.lengthSq() ? 0.2 : 1);
+    way(0.16, 0.8, 0.58, h.along).addScaledVector(this.#fore, 0.75);
+    h.along.addScaledVector(neck, -h.along.dot(neck)).normalize();
+    h.palm.crossVectors(h.along, neck);
+    h.from = [0.1, 0.004, 0.019];
     turned(this.#body, h.elbow.set(0.75, -0.9, -0.15));
     this.#hands.hold("Left", h);
     // Off the strings for a moment while it slides.
@@ -129,6 +145,22 @@ export class PlayStrung implements Over {
     way(-0.1, -0.32, -0.94, h.palm);
     h.from = [0.108, 0.038, 0.046];
     turned(this.#body, h.elbow.set(-0.9, -0.45, -0.55));
+    // Up in a wide circle, beside the head.
+    const up = this.#riff.salute ? ease(0.3, 0.8, end) : 0;
+    if (up > 0) {
+      const { group } = this.#body;
+      const [far, long] = [this.#body.at("RightArm"), 0.6];
+      const turn = (-60 + 215 * up) * DEG;
+      const to = new Vector3(
+        far.x - 0.12 - Math.cos(turn) * 0.1,
+        far.y + Math.sin(turn - Math.PI / 2 + 0.35) * long * 0.86,
+        0.3 - 0.2 * up,
+      );
+      h.at.lerp(group.localToWorld(to), Math.min(1, up * 1.6));
+      h.along.lerp(v3.set(-0.12, 1, 0.05).transformDirection(group.matrixWorld), up).normalize();
+      h.palm.lerp(v3.set(0.75, 0, 0.65).transformDirection(group.matrixWorld), up);
+      h.elbow.lerp(turned(this.#body, v3.set(-1, -0.2, 0.1)), up);
+    }
     this.#hands.hold("Right", h);
     this.#hands.bend("Right", "Index", [48, 62, 34]);
     this.#hands.bend("Right", "Middle", [44, 48, 26]);

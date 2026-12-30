@@ -69,8 +69,8 @@ export class PlayDrums implements Over {
     bend("Spine", 5 + 2 * down - 7 * end, 4 * side, 0);
     bend("Spine1", 5 + 2 * down - 5 * end, 4 * side, 0);
     bend("Spine2", 3 + down - 4 * end, 3 * side, 0);
-    bend("Neck", 6 * down - 3 - 6 * end, -4 * side, 0);
-    bend("Head", 10 * down - 4 - 8 * end, -6 * side, 3 * side);
+    bend("Neck", 5 * down - 6 - 2 * end, -4 * side, 0);
+    bend("Head", 8 * down - 8 - 2 * end, -6 * side, 3 * side);
     this.#motion.mood.smile = Math.max(this.#motion.mood.smile, 0.6 * much + 0.4 * end);
     // Every hit whose time has come moves its drum.
     if (beat < this.#last) this.#last = beat - dt;
@@ -94,7 +94,9 @@ export class PlayDrums implements Over {
       const high = Math.min(1, 0.42 + 0.4 * (wide || 1)) * (next.much ?? 1);
       const beats = (beat - last.beat) / Math.max(0.5, wide || 1);
       let lift = high * ease(0, 0.42, x) * (1 - ease(0.66, 1, x) ** 1.6);
-      if (last === next) lift = beat > last.beat ? 0.5 * ease(0, 0.8, beats) : 0.7;
+      if (last === next)
+        lift =
+          beat > last.beat ? 0.5 * ease(0, 0.8, beats) : 0.7 * (1 - ease(-0.5, 0, beat - next.beat) ** 1.6);
       lift = lift * much + 0.35 * (1 - much);
       this.#hit(
         side,
@@ -110,6 +112,8 @@ export class PlayDrums implements Over {
     const w = side === "Left" ? 1 : -1;
     const at = v1.copy(a.at).lerp(b.at, x);
     if (a !== b) at.y += 0.09 * Math.sin(x * Math.PI);
+    // Two sticks on one skin fall beside each other.
+    at.x += 0.022 * w;
     at.z += this.#it.group.position.z;
     // The stick points from the elbow to the drum.
     const flat = v2.set(at.x - 0.16 * w, 0, at.z + 0.06).normalize();
