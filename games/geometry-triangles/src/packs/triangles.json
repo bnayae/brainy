@@ -1,0 +1,375 @@
+{
+  "id": "triangles",
+  "gameId": "geometry-triangles",
+  "title": "סוגי משולשים",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [73, 44, 63] }, { "angles": [90, 31, 59] }, { "angles": [35, 31, 114] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [37, 25, 118] }, { "angles": [59, 59, 62] }, { "angles": [23, 90, 67] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [27, 63, 90] }, { "angles": [41, 68, 71] }, { "angles": [37, 29, 114] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [74, 35, 71] }, { "angles": [27, 33, 120] }, { "angles": [29, 61, 90] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [49, 63, 68] }, { "angles": [25, 90, 65] }, { "angles": [43, 27, 110] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [41, 23, 116] }, { "angles": [44, 67, 69] }, { "angles": [23, 67, 90] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [90, 35, 55] }, { "angles": [59, 50, 71] }, { "angles": [41, 27, 112] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [27, 37, 116] }, { "angles": [49, 69, 62] }, { "angles": [23, 90, 67] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [73, 38, 69] }, { "angles": [33, 90, 57] }, { "angles": [33, 31, 116] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [31, 27, 122] }, { "angles": [42, 71, 67] }, { "angles": [23, 67, 90] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [39, 51, 90] }, { "angles": [58, 53, 69] }, { "angles": [25, 43, 112] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [46, 61, 73] }, { "angles": [33, 57, 90] }, { "angles": [27, 23, 130] }]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [90, 35, 55], "turn": 11 },
+        { "angles": [124, 29, 27], "turn": 124 },
+        { "angles": [73, 70, 37], "turn": 306 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [128, 27, 25], "turn": 262 },
+        { "angles": [69, 52, 59], "turn": 304 },
+        { "angles": [90, 35, 55], "turn": 104 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [132, 23, 25], "turn": 350 },
+        { "angles": [70, 63, 47], "turn": 81 },
+        { "angles": [90, 23, 67], "turn": 65 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [90, 29, 61], "turn": 63 },
+        { "angles": [45, 71, 64], "turn": 17 },
+        { "angles": [110, 37, 33], "turn": 320 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [122, 25, 33], "turn": 339 },
+        { "angles": [61, 74, 45], "turn": 293 },
+        { "angles": [90, 43, 47], "turn": 203 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [52, 73, 55], "turn": 262 },
+        { "angles": [108, 35, 37], "turn": 120 },
+        { "angles": [90, 41, 49], "turn": 197 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [63, 63, 54], "turn": 292 },
+        { "angles": [110, 29, 41], "turn": 146 },
+        { "angles": [90, 39, 51], "turn": 262 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [90, 43, 47], "turn": 75 },
+        { "angles": [116, 29, 35], "turn": 14 },
+        { "angles": [43, 71, 66], "turn": 129 }
+      ]
+    },
+    {
+      "stage": "practice",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [90, 25, 65], "turn": 101 },
+        { "angles": [116, 39, 25], "turn": 123 },
+        { "angles": [61, 55, 64], "turn": 196 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [40, 72, 68] }, { "angles": [28, 32, 120] }, { "angles": [90, 24, 66] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [66, 42, 72] }, { "angles": [28, 34, 118] }, { "angles": [32, 58, 90] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [42, 68, 70] }, { "angles": [40, 32, 108] }, { "angles": [32, 58, 90] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [26, 64, 90] }, { "angles": [46, 74, 60] }, { "angles": [22, 44, 114] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [50, 58, 72] }, { "angles": [90, 28, 62] }, { "angles": [34, 26, 120] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [32, 90, 58] }, { "angles": [62, 52, 66] }, { "angles": [28, 42, 110] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "right",
+      "things": [{ "angles": [60, 50, 70] }, { "angles": [30, 36, 114] }, { "angles": [30, 60, 90] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "obtuse",
+      "things": [{ "angles": [32, 58, 90] }, { "angles": [54, 64, 62] }, { "angles": [34, 24, 122] }]
+    },
+    {
+      "stage": "test",
+      "stand": "roof",
+      "ask": "acute",
+      "things": [{ "angles": [42, 26, 112] }, { "angles": [46, 64, 70] }, { "angles": [24, 66, 90] }]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [114, 38, 28], "turn": 242 },
+        { "angles": [90, 34, 56], "turn": 326 },
+        { "angles": [68, 62, 50], "turn": 94 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [118, 30, 32], "turn": 227 },
+        { "angles": [74, 62, 44], "turn": 342 },
+        { "angles": [90, 40, 50], "turn": 266 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [108, 44, 28], "turn": 287 },
+        { "angles": [90, 42, 48], "turn": 326 },
+        { "angles": [52, 56, 72], "turn": 47 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [124, 32, 24], "turn": 295 },
+        { "angles": [90, 40, 50], "turn": 303 },
+        { "angles": [68, 64, 48], "turn": 114 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [90, 38, 52], "turn": 133 },
+        { "angles": [66, 50, 64], "turn": 214 },
+        { "angles": [128, 28, 24], "turn": 20 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [62, 58, 60], "turn": 137 },
+        { "angles": [108, 30, 42], "turn": 135 },
+        { "angles": [90, 44, 46], "turn": 30 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [112, 30, 38], "turn": 39 },
+        { "angles": [68, 52, 60], "turn": 103 },
+        { "angles": [90, 38, 52], "turn": 1 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [90, 28, 62], "turn": 210 },
+        { "angles": [114, 34, 32], "turn": 57 },
+        { "angles": [40, 70, 70], "turn": 40 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [90, 24, 66], "turn": 359 },
+        { "angles": [120, 38, 22], "turn": 19 },
+        { "angles": [38, 70, 72], "turn": 184 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [58, 58, 64], "turn": 133 },
+        { "angles": [116, 40, 24], "turn": 298 },
+        { "angles": [90, 32, 58], "turn": 100 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [90, 32, 58], "turn": 217 },
+        { "angles": [56, 68, 56], "turn": 2 },
+        { "angles": [116, 28, 36], "turn": 33 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [90, 40, 50], "turn": 167 },
+        { "angles": [72, 54, 54], "turn": 276 },
+        { "angles": [124, 22, 34], "turn": 228 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "right",
+      "things": [
+        { "angles": [132, 26, 22], "turn": 116 },
+        { "angles": [90, 28, 62], "turn": 158 },
+        { "angles": [74, 52, 54], "turn": 95 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "obtuse",
+      "things": [
+        { "angles": [112, 24, 44], "turn": 165 },
+        { "angles": [72, 44, 64], "turn": 309 },
+        { "angles": [90, 42, 48], "turn": 202 }
+      ]
+    },
+    {
+      "stage": "test",
+      "stand": "statue",
+      "ask": "acute",
+      "things": [
+        { "angles": [74, 50, 56], "turn": 162 },
+        { "angles": [90, 40, 50], "turn": 236 },
+        { "angles": [112, 34, 34], "turn": 95 }
+      ]
+    }
+  ]
+}

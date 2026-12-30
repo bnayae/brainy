@@ -1,11 +1,18 @@
 # Every push: rules, tests, database, two-player game, Android app.
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
+# While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
+# Running it by hand with "upload" ticked sends that one version to Internal testing, and the switch stays off.
 # The website is built by Vercel, which runs the same `npm run check` before anything goes live.
 name: CI
 
 on:
   push:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Send this one version to Play Internal testing (main only, needs an owner's yes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,6 +90,18 @@ jobs:
       - run: ./gradlew --no-daemon assembleDebug
         working-directory: apps/android/android
       - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: The release build works, with a key made for this run and thrown away
+        env:
+          VERSION_CODE: "1"
+        run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          SHA1="$(cat "$KEY/upload-key-sha1.txt")"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          rm -rf "$KEY"
+          bash ci/build-release.sh
+          OUT=apps/android/android/app/build/outputs
+          bash ci/check-app.sh $OUT/apk/release/app-release.apk 1 "$SHA1" $OUT/bundle/release/app-release.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: brainy-debug-apk
@@ -91,7 +110,9 @@ jobs:
 
   release:
     needs: [check, play-through, android]
-    if: github.ref == 'refs/heads/main' && needs.check.outputs.release == 'on'
+    if: >-
+      github.ref == 'refs/heads/main' && (needs.check.outputs.release == 'on' ||
+      (github.event_name == 'workflow_dispatch' && needs.check.outputs.provider != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -108,19 +129,19 @@ jobs:
       - name: Version code for this run
         run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - name: Build the signed bundle
-        working-directory: apps/android/android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           SIGNING_PROPS: ${{ secrets.ANDROID_SIGNING_PROPS }}
-          BRAINY_SIGNING_PROPS: ${{ runner.temp }}/signing/signing.properties
+        run: bash ci/build-release.sh
+      - name: Check what was built
         run: |
-          mkdir -p "$RUNNER_TEMP/signing"
-          chmod 700 "$RUNNER_TEMP/signing"
-          trap 'rm -rf "$RUNNER_TEMP/signing"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing/upload.p12"
-          { printf '%s\n' "$SIGNING_PROPS"; echo "storeFile=$RUNNER_TEMP/signing/upload.p12"; } > "$BRAINY_SIGNING_PROPS"
-          ./gradlew --no-daemon bundleRelease assembleRelease
-      - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.check.outputs.key }}"
+          OUT=apps/android/android/app/build/outputs
+          bash ci/check-app.sh $OUT/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.check.outputs.key }}" $OUT/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: # kept in case Play wants the first version by hand
+          name: brainy-release-bundle
+          path: apps/android/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
       - id: google
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
@@ -130,8 +151,15 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           access_token_lifetime: 1200s
           create_credentials_file: false
-      - name: Upload to Internal testing
+      - name: Rehearsal only. Does Play let us in?
+        if: needs.check.outputs.release != 'on' && !inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
-          NOTES: ${{ github.event.head_commit.message }}
-        run: python3 ci/play_upload.py apps/android/android/app/build/outputs/bundle/release/app-release.aab
+        run: python3 ci/play_upload.py --check
+      - name: Upload to Internal testing
+        if: needs.check.outputs.release == 'on' || inputs.upload
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          NOTES="$(cat docs/store/whats-new.txt)" \
+            python3 ci/play_upload.py apps/android/android/app/build/outputs/bundle/release/app-release.aab

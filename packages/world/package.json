@@ -3,8 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./street": "./src/street/index.ts",
+    "./rooftops": "./src/street/rooftops/places.ts"
+  },
   "peerDependencies": {
     "react": "19.3.1"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0"
   }
 }

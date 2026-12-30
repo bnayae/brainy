@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">brainy</string>
-    <string name="title_activity_main">brainy</string>
-    <string name="package_name">com.eshet.brainy</string>
-    <string name="custom_url_scheme">com.eshet.brainy</string>
+    <string name="app_name">Byebored</string>
+    <string name="title_activity_main">Byebored</string>
+    <string name="package_name">com.eshet.byebored</string>
+    <string name="custom_url_scheme">com.eshet.byebored</string>
 </resources>

@@ -17,13 +17,13 @@ test("a child can play alone from start to end, with no account", async ({ page 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("brainy");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Byebored");
   await expect(page.getByRole("button", { name: /חידון זריז/ })).toBeVisible();
   await fits(page);
   await shot(page, "1-home");
 
   await page.getByRole("button", { name: /חידון זריז/ }).click();
-  await expect(page.getByText("תוכן: brainy").first()).toBeVisible();
+  await expect(page.getByText("תוכן: Byebored").first()).toBeVisible();
   await fits(page);
   await shot(page, "2-choose");
   await page.getByRole("button", { name: "לוח הכפל", exact: true }).click();
@@ -42,18 +42,24 @@ test("a child can play alone from start to end, with no account", async ({ page 
   await page.getByRole("button", { name: "משחק אחר" }).click();
   await expect(page.getByText("השיא שלך: 80")).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("brainy");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Byebored");
   expect(errors).toEqual([]);
 });
 
 test("changing the skin changes the look, keeps the games, and is remembered", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "לילה" }).click();
-  await expect(page.locator("[data-look=night]").first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "city");
+  await page.getByRole("button", { name: "סקיצה" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
+  await expect(page.getByRole("button", { name: /רחוב הגגות/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /חידון זריז/ })).toBeVisible();
-  await shot(page, "6-night");
+  await shot(page, "6-sketch");
   await page.reload();
-  await expect(page.getByRole("button", { name: "לילה" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "סקיצה" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /חידון זריז/ }).click();
+  await page.getByRole("button", { name: "לוח הכפל", exact: true }).click();
+  await fits(page);
+  await shot(page, "7-sketch-quiz");
 });
 
 test("a visit sends nothing to other companies", async ({ page, baseURL }) => {

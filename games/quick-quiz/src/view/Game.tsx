@@ -1,32 +1,31 @@
 import type { GameProps } from "@brainy/game-sdk";
 import { Button, Progress } from "@brainy/ui";
 import { useEffect, useRef, useState } from "react";
-import type { Question } from "./index";
+import { answered, newQuiz, next, pick, type Question, questionOf, stateOf, wordOf } from "../logic";
 import "./game.css";
 
 export default function QuickQuiz({ content, room, onFinish }: GameProps<Question>) {
-  const total = content.items.length;
-  const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [correct, setCorrect] = useState(0);
+  const [quiz, setQuiz] = useState(() => newQuiz(content.items));
   const started = useRef(Date.now());
-  const item = content.items[index] as Question;
+  const total = quiz.items.length;
+  const item = questionOf(quiz);
+  const word = wordOf(quiz);
 
-  const pick = (option: number) => {
-    if (picked !== null) return;
-    setPicked(option);
-    if (option === item.answer) setCorrect(correct + 1);
-    room?.send("answered", index + 1);
+  const press = (option: number) => {
+    const after = pick(quiz, option);
+    if (after === quiz) return;
+    setQuiz(after);
+    room?.send("answered", answered(after));
   };
-  const next = () => {
-    if (index + 1 === total) return onFinish({ correct, total, durationMs: Date.now() - started.current });
-    setIndex(index + 1);
-    setPicked(null);
+  const goOn = () => {
+    const after = next(quiz);
+    if (after.over) onFinish({ correct: after.correct, total, durationMs: Date.now() - started.current });
+    else setQuiz(after);
   };
 
   return (
     <div className="b-stack">
-      <Progress label="ההתקדמות שלי" value={index + (picked === null ? 0 : 1)} max={total} />
+      <Progress label="ההתקדמות שלי" value={answered(quiz)} max={total} />
       {room && <Others room={room} total={total} />}
       <h2 className="qq-ask">{item.ask}</h2>
       <div className="qq-options">
@@ -35,24 +34,22 @@ export default function QuickQuiz({ content, room, onFinish }: GameProps<Questio
             type="button"
             key={option}
             dir="auto"
-            aria-disabled={picked !== null}
-            data-state={
-              picked === null ? undefined : i === item.answer ? "right" : i === picked ? "wrong" : "rest"
-            }
-            onClick={() => pick(i)}
+            aria-disabled={!!word}
+            data-state={stateOf(quiz, i)}
+            onClick={() => press(i)}
           >
             {option}
           </button>
         ))}
       </div>
       <div className="qq-after" aria-live="polite">
-        {picked !== null && (
+        {word && (
           <>
             <p>
-              {picked === item.answer ? "נכון!" : "לא הפעם. התשובה היא "}
-              {picked !== item.answer && <bdi>{item.options[item.answer]}</bdi>}
+              {word.text}
+              {word.answer && <bdi>{word.answer}</bdi>}
             </p>
-            <Button onClick={next}>{index + 1 === total ? "לתוצאה" : "לשאלה הבאה"}</Button>
+            <Button onClick={goOn}>{quiz.index + 1 === total ? "לתוצאה" : "לשאלה הבאה"}</Button>
           </>
         )}
       </div>

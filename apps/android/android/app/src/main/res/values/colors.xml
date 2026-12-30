@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the clay red behind the letter, the same as in drawable/ic_wall.xml -->
+    <color name="brand">#a83a1c</color>
+</resources>

@@ -3,7 +3,7 @@
   "gameId": "quick-quiz",
   "title": "לוח הכפל",
   "locale": "he",
-  "credit": "brainy",
+  "credit": "Byebored",
   "items": [
     { "ask": "כמה הם 3 כפול 4?", "options": ["12", "7", "14", "9"], "answer": 0 },
     { "ask": "כמה הם 6 כפול 7?", "options": ["36", "42", "48", "13"], "answer": 1 },
