@@ -1,11 +1,17 @@
 import type { Sound, Street } from "@brainy/world/street";
-import type { Scene } from "../logic";
+import { largest, type Scene } from "../logic";
 import { shapeOf } from "./sizes";
 
 /** The street in 3D, as the place where the game happens. */
 export const streetScene = (street: Street, sound: Sound): Scene => ({
   show(task, marks) {
-    street.setThings(task.things.map((t, i) => ({ stand: task.stand, points: shapeOf(t, task.stand, i) })));
+    street.setThings(
+      task.things.map((t, i) => {
+        const points = shapeOf(t, task.stand, i);
+        // The largest angle is marked on all three from the start: it says where to look, and not which one it is.
+        return { stand: task.stand, points, corner: largest(points) };
+      }),
+    );
     void street.goToSpot(task.stand);
     marks.forEach((m, i) => {
       street.mark(i, m);

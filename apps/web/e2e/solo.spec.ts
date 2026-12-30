@@ -13,53 +13,36 @@ async function fits(page: Page) {
   }
 }
 
-test("a child can play alone from start to end, with no account", async ({ page }) => {
+test("the app opens right in the street, and nothing else is there", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Byebored");
-  await expect(page.getByRole("button", { name: /חידון זריז/ })).toBeVisible();
+  // The name is whole while it loads, with the tail of its y.
+  const word = page.getByRole("img", { name: "Byebored" });
+  await expect(word).toBeVisible();
+  await shot(page, "1-loading");
+  await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible();
+  await expect(word).toBeHidden({ timeout: 60_000 });
   await fits(page);
-  await shot(page, "1-home");
-
-  await page.getByRole("button", { name: /חידון זריז/ }).click();
-  await expect(page.getByText("תוכן: Byebored").first()).toBeVisible();
-  await fits(page);
-  await shot(page, "2-choose");
-  await page.getByRole("button", { name: "לוח הכפל", exact: true }).click();
-
-  for (const [i, answer] of ["12", "42", "40", "18", "56"].entries()) {
-    await page.getByRole("button", { name: answer, exact: true }).click();
-    await expect(page.getByText(i === 3 ? /לא הפעם/ : "נכון!")).toBeVisible();
-    if (i === 0 || i === 3) await shot(page, i === 0 ? "3-right" : "4-wrong");
-    await fits(page);
-    await page.getByRole("button", { name: i === 4 ? "לתוצאה" : "לשאלה הבאה" }).click();
-  }
-  await expect(page.getByRole("heading", { name: "4 מתוך 5" })).toBeVisible();
-  await fits(page);
-  await shot(page, "5-result");
-
-  await page.getByRole("button", { name: "משחק אחר" }).click();
-  await expect(page.getByText("השיא שלך: 80")).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Byebored");
+  for (const name of [/חידון/, /בדיקת מהירות/, /חזרה/, /החשבון שלי/])
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  // An address of something that isn't there leads to the same place.
+  await page.goto("/#/game/gone");
+  await expect(page.getByRole("button", { name: "הגדרות" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("changing the skin changes the look, keeps the games, and is remembered", async ({ page }) => {
+test("the look is chosen in the settings and remembered", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-look", "city");
+  await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
+  await page.getByRole("button", { name: "הגדרות" }).click();
   await page.getByRole("button", { name: "סקיצה" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
-  await expect(page.getByRole("button", { name: /רחוב הגגות/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /חידון זריז/ })).toBeVisible();
-  await shot(page, "6-sketch");
   await page.reload();
-  await expect(page.getByRole("button", { name: "סקיצה" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: /חידון זריז/ }).click();
-  await page.getByRole("button", { name: "לוח הכפל", exact: true }).click();
-  await fits(page);
-  await shot(page, "7-sketch-quiz");
+  await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
 });
 
 test("a visit sends nothing to other companies", async ({ page, baseURL }) => {
@@ -69,7 +52,32 @@ test("a visit sends nothing to other companies", async ({ page, baseURL }) => {
       outside.push(r.url());
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /חידון זריז/ }).click();
+  await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
   await page.waitForLoadState("networkidle");
   expect(outside).toEqual([]);
+});
+
+test.describe("what the shell gives a game with several packs", () => {
+  // The quiz isn't in the app. The build for these tests carries it, so that what other games will need keeps working.
+  test.skip(!process.env.VITE_WAITING_GAMES, "a build for players doesn't have it");
+
+  test("choosing, playing to the end, and the best score", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/game/quick-quiz");
+    await expect(page.getByText("תוכן: Byebored").first()).toBeVisible();
+    await fits(page);
+    await page.getByRole("button", { name: "לוח הכפל", exact: true }).click();
+    for (const [i, answer] of ["12", "42", "40", "18", "56"].entries()) {
+      await page.getByRole("button", { name: answer, exact: true }).click();
+      await expect(page.getByText(i === 3 ? /לא הפעם/ : "נכון!")).toBeVisible();
+      await fits(page);
+      await page.getByRole("button", { name: i === 4 ? "לתוצאה" : "לשאלה הבאה" }).click();
+    }
+    await expect(page.getByRole("heading", { name: "4 מתוך 5" })).toBeVisible();
+    await fits(page);
+    await page.getByRole("button", { name: "משחק אחר" }).click();
+    await expect(page.getByText("השיא שלך: 80")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

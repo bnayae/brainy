@@ -33,7 +33,7 @@ interface Line extends Reading {
 
 /**
  * Measures how fast the street runs on this very phone (specs/2026-12-29-1806-geometry-triangles.md).
- * Nothing is sent: the owner copies the result. To be taken off the home screen before children come.
+ * Nothing is sent: the owner copies the result. Only its address leads here: no button does.
  */
 export default function StreetCheck({ onBack }: { onBack(): void }) {
   const [mode, setMode] = useState<{ look: string; free: boolean } | null>(null);

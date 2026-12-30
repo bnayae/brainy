@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
 
 /** Lower-case words with dashes. The same rule is enforced in the database. */
@@ -51,8 +51,13 @@ export interface GameProps<Item> {
   /** Present only when the game is played with others. */
   room?: RoomSession;
   onFinish(result: GameResult): void;
-  /** Leaves the game. Only for a game that draws its own frame. */
-  onLeave(): void;
+  /**
+   * Leaves the game. Only for a game that draws its own frame. Without it the game is the first screen of the app, so it
+   * shows no way back.
+   */
+  onLeave?(): void;
+  /** What the app puts in the settings of a game that draws its own frame, such as the look of the world. */
+  settings?: ReactNode;
 }
 
 export interface GameDefinition<Item = unknown> {

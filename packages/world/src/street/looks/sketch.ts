@@ -108,5 +108,12 @@ export const sketch: StreetLook = {
     shadow: 0.16,
   },
   circles: { inked: true, line: "#111111", fill: ["#ffffff"] },
+  marks: {
+    corner: { fill: "#b9b9b9", line: "#111111", edge: "#ffffff" },
+    square: { fill: "#ffffff", line: "#111111", clear: 0.35 },
+    outline: "#111111",
+    sign: { back: "#ffffff", text: "#111111", line: "#111111", font: '"Rubik Variable", sans-serif' },
+  },
   models: { roof, statue },
+  front: { roof: 0.21, statue: 0.21 },
 };

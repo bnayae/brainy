@@ -1,8 +1,8 @@
 import { Action, Button, Stick } from "@brainy/ui";
-import { actionOf, type Point as Pixel, type Street } from "@brainy/world/street";
+import { actionOf, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { largest, type Session, type TaskView, type Triangle } from "../logic";
-import { CornerOn, Drawing, path, slice } from "./drawing";
+import type { Session, TaskView } from "../logic";
+import { Drawing } from "./drawing";
 import { Bulb } from "./icons";
 import { useKeys } from "./keys";
 
@@ -39,6 +39,11 @@ export function Play({
   const box = useRef<HTMLDivElement>(null);
   const { how, open } = session;
   const [ready, setReady] = useState(false);
+  const [hand] = useState<"touch" | "keys">(() =>
+    matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
+  );
+  const { proven, things } = task;
+  const kinds = things.map((t) => t.kind ?? "").join("|");
   const action = actionOf();
   useKeys(session, street, press);
   useEffect(() => {
@@ -49,6 +54,13 @@ export function Play({
     watch.observe(box.current);
     return () => watch.disconnect();
   }, [street]);
+  useEffect(() => street?.prove(proven), [street, proven]);
+  // The one that is told about now says its kind above, and not on a sign of its own.
+  useEffect(() => {
+    kinds.split("|").forEach((kind, i) => {
+      street?.sign(i, kind && i !== proven ? kind : null);
+    });
+  }, [street, kinds, proven]);
 
   return (
     <div className="gt-play" ref={box} data-how={how} data-stand={task.stand}>
@@ -56,6 +68,7 @@ export function Play({
         <div aria-live="polite">
           <h2>{task.title}</h2>
           {task.text && <p>{task.text}</p>}
+          <p className="gt-heard">{task.marked}</p>
         </div>
         {task.next && (
           <Button autoFocus onClick={() => session.goOn()}>
@@ -68,7 +81,7 @@ export function Play({
       ) : (
         street && (
           <>
-            <Over
+            <Spots
               task={task}
               street={street}
               choosing={how === "do"}
@@ -85,6 +98,11 @@ export function Play({
             )}
           </>
         )
+      )}
+      {task.first && street && (
+        <p className="gt-first" role="status">
+          {task.first[ready ? "act" : "go"][hand]}
+        </p>
       )}
       {task.hints !== null && (
         <div className="gt-hint">
@@ -113,13 +131,7 @@ function Cards({ task, press }: { task: TaskView; press(index: number): void }) 
             data-state={t.mark === "wrong" ? "missed" : (t.mark ?? undefined)}
             onClick={() => press(i)}
           >
-            <Drawing
-              shape={t.shape}
-              stand={task.stand}
-              index={i}
-              hint={task.pointed}
-              corner={task.proven === i}
-            />
+            <Drawing shape={t.shape} stand={task.stand} index={i} mark corner={task.proven === i} />
             <strong>
               {i + 1}
               {t.kind && <small>{t.kind}</small>}
@@ -132,10 +144,10 @@ function Cards({ task, press }: { task: TaskView; press(index: number): void }) 
 }
 
 /**
- * What lies over the street and follows it, frame by frame: the marked angles, the corner, and what was already found
- * out. The circles themselves are painted on the ground. Here is only what makes them buttons.
+ * The circles on the ground as buttons: each follows its circle, frame by frame. What is seen of a task is all in the
+ * street itself, so nothing lies over the explorer.
  */
-function Over({
+function Spots({
   task,
   street,
   choosing,
@@ -150,97 +162,44 @@ function Over({
   onFrame(): void;
 }) {
   const spots = useRef<(HTMLElement | null)[]>([]);
-  const signs = useRef<(HTMLElement | null)[]>([]);
   const [chosen, setChosen] = useState(-1);
-  const [corners, setCorners] = useState<(Triangle | null)[]>([null, null, null]);
-  const drawn = useRef(false);
-  drawn.current = task.pointed || task.proven !== null;
   const each = useRef(onFrame);
   each.current = onFrame;
   useEffect(() => {
-    let before = "";
     street.onFrame = () => {
       for (const i of slots) {
         const at = street.circle(i);
         const spot = spots.current[i];
-        if (at && spot) {
-          const [x, y, w, h] = at;
-          spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-          spot.style.width = `${Math.max(48, Math.round(w))}px`;
-          spot.style.height = `${Math.max(48, Math.round(h))}px`;
-        }
-        const under = street.under(i);
-        const sign = signs.current[i];
-        if (under && sign)
-          sign.style.transform = `translate(${under[0].toFixed(1)}px, ${under[1].toFixed(1)}px) translate(-50%, 4px)`;
+        if (!at || !spot) continue;
+        const [x, y, w, h] = at;
+        spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+        spot.style.width = `${Math.max(48, Math.round(w))}px`;
+        spot.style.height = `${Math.max(48, Math.round(h))}px`;
       }
       setChosen(street.chosen);
       each.current();
-      const next = slots.map((i) => (drawn.current ? (street.corners(i) as Triangle | null) : null));
-      const name = next.map((t) => t?.map((p: Pixel) => p.map(Math.round)).join()).join("|");
-      if (name !== before) {
-        before = name;
-        setCorners(next);
-      }
     };
     return () => {
       street.onFrame = undefined;
     };
   }, [street]);
-  return (
-    <>
-      <svg className="gt-over" aria-hidden="true">
-        {slots.map((i) => {
-          const c = corners[i];
-          if (!c) return null;
-          if (task.proven === null)
-            return task.pointed && <path key={i} className="gt-slice" d={slice(largest(c), 26)} />;
-          return (
-            task.proven === i && (
-              <g key={i}>
-                <path className="gt-tri gt-tri-over" d={path(c)} />
-                <CornerOn points={c} most={70} from={[c[0][0], 40]} />
-              </g>
-            )
-          );
-        })}
-      </svg>
-      {slots.map((i) => {
-        const t = task.things[i] as TaskView["things"][number];
-        // Asked again here: a new task takes the explorer elsewhere before the next frame tells.
-        const here = choosing && chosen === i && street.chosen === i && t.mark !== "wrong";
-        return (
-          <button
-            type="button"
-            className="gt-spot"
-            key={i}
-            ref={(e) => {
-              spots.current[i] = e;
-            }}
-            aria-pressed={choosing ? here : undefined}
-            aria-disabled={!t.free}
-            aria-label={[t.name, t.kind].filter(Boolean).join(", ")}
-            onClick={() => press(i)}
-          />
-        );
-      })}
-      {slots.map((i) => {
-        const { kind } = task.things[i] as TaskView["things"][number];
-        // The one that is told about now says it above.
-        if (!kind || task.proven === i) return null;
-        return (
-          <span
-            className="gt-sign"
-            aria-hidden="true"
-            key={i}
-            ref={(e) => {
-              signs.current[i] = e;
-            }}
-          >
-            {kind}
-          </span>
-        );
-      })}
-    </>
-  );
+  return slots.map((i) => {
+    const t = task.things[i] as TaskView["things"][number];
+    // Asked again here: a new task takes the explorer elsewhere before the next frame tells.
+    const here = choosing && chosen === i && street.chosen === i && t.mark !== "wrong";
+    return (
+      <button
+        type="button"
+        className="gt-spot"
+        key={i}
+        ref={(e) => {
+          spots.current[i] = e;
+        }}
+        aria-pressed={choosing ? here : undefined}
+        aria-disabled={!t.free}
+        aria-label={[t.name, t.kind].filter(Boolean).join(", ")}
+        onClick={() => press(i)}
+      />
+    );
+  });
 }
