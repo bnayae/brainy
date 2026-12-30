@@ -190,7 +190,7 @@ def clothpic(w,h,base,dark,light,line,seams=(),stitch=None,seed=1,folds=7,edge=T
         L(P,wd,line)
         if stitch: L([(a,b+.045*(1 if b<.5 else -1)*(h>0)) for a,b in P],wd*.55,stitch)
     return i.resize((int(w),int(h)),Image.LANCZOS)
-def garment(w,h,base,shades=(),lights=(),lines=(),dark='#3f6068',light='#8fb7b3',ink='#1b1a20',grain=.02,seed=2,first=None):
+def garment(w,h,base,shades=(),lights=(),lines=(),dark='#3f6068',light='#8fb7b3',ink='#1b1a20',grain=.02,seed=2,first=None,folds=()):
     """a whole piece of clothing as a flat picture: the shade and the light are shapes with one hard edge, as the drawings have them, and the lines swell and thin out. every place is a share from 0 to 1
     shades, lights: (points, strength) or (points, strength, colour). lines: (points, width) or (points, width, colour). first(draw, w, h): patterns that lie under the shade"""
     from PIL import ImageFilter as IF; q=2; W,H=int(w*q),int(h*q); i=Image.new('RGB',(W,H),base); d=ImageDraw.Draw(i)
@@ -199,6 +199,11 @@ def garment(w,h,base,shades=(),lights=(),lines=(),dark='#3f6068',light='#8fb7b3'
     for group,col in((shades,dark),(lights,light)):
         for s in group:
             m=Image.new('L',(W,H)); ImageDraw.Draw(m).polygon(S(s[0]),fill=255); f=lambda b:np.asarray(m.filter(IF.GaussianBlur(b*q))).astype(float)/255; k=(f(1.1)*(.62+.38*f(12)))[...,None]*s[1]; c=hexc(s[2] if len(s)>2 else col); t=c/np.maximum(hexc(base),.05); a=np.where(True,a*(1-k)+(a*t if group is shades else a+(c-hexc(base)))*k,a)
+    for f_ in folds:                                  # a fold: a line that swells, and a thin crescent of shade on one side of it. (points, how wide the shade is in px, line width)
+        c=cr_(np.array(f_[0],float)*[W,H],50); u_=np.linspace(0,1,50); dn=nz(np.gradient(c,axis=0)); n_=np.c_[-dn[:,1],dn[:,0]]*np.sign(f_[1]); pr=np.sin(np.pi*u_**.8)
+        for k_,al in((1.,.80),(2.3,.34)):
+            m=Image.new('L',(W,H)); ImageDraw.Draw(m).polygon([tuple(x) for x in np.r_[c,(c+n_*(pr*abs(f_[1])*q*k_)[:,None])[::-1]]],fill=255); k=(np.asarray(m.filter(IF.GaussianBlur((.9 if al>.5 else 2.2)*q))).astype(float)/255)[...,None]*al; a=a*(1-k)+a*(hexc(dark)/np.maximum(hexc(base),.05))*k
+    lines=list(lines)+[(f_[0],f_[2] if len(f_)>2 else 2.) for f_ in folds]
     i=Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)); d=ImageDraw.Draw(i)
     for l in lines:
         P=cr_(np.array(l[0],float)*[W,H],40); u=np.linspace(0,1,40); wd=l[1]*q*np.minimum(1,.35+u*5)*np.minimum(1,.3+(1-u)*4); c=l[2] if len(l)>2 else ink
@@ -206,3 +211,39 @@ def garment(w,h,base,shades=(),lights=(),lines=(),dark='#3f6068',light='#8fb7b3'
     i=i.resize((int(w),int(h)),Image.LANCZOS)
     if grain: a=np.asarray(i).astype(float)/255; g=np.random.default_rng(seed); n=sum(np.asarray(Image.fromarray(g.normal(size=(max(2,int(h/z)),max(2,int(w/z)))).astype(np.float32)).resize((int(w),int(h)),Image.BICUBIC))*b for z,b in((90,1.),(34,.7),(12,.4))); i=Image.fromarray((np.clip(a*(1+grain*n[...,None]),0,1)*255+.5).astype(np.uint8))
     return i
+# ------------------------------------------------ machines: pieces of metal that sit on the bones
+def block(name,c,R_,size,W,A=None,win=(0,0,1,1),col='#b9b2a6',mat='cloth',bev=.30,n=9,m=20,o=0,taper=(1,1),mirror=False):
+    """a box with soft edges. c: its middle and size: its three measures, in metres. R_: its axes as columns. win: which part of the picture A it wears (x, y, w, h as shares). taper: how wide its two ends are along the second axis"""
+    e=bev; sp=lambda x:np.sign(x)*np.abs(x)**e; v=np.linspace(-np.pi/2,np.pi/2,n); u=np.linspace(0,2*np.pi,m,endpoint=False); V=[]; T=[]
+    for i,a in enumerate(v):
+        y=sp(np.sin(a)); k=taper[0]+(taper[1]-taper[0])*(y+1)/2; r=np.abs(np.cos(a))**e
+        for b in u: V.append((sp(np.cos(b))*r*k,y,sp(np.sin(b))*r*k)); T.append((abs(2*((b/2/np.pi+.125)%1)-1),(y+1)/2))
+    V=np.array(V)*np.array(size,float)/2; c=np.asarray(c,float); P_=(c+V@np.asarray(R_,float).T)/C.S; F=outward(P_,quads(n,m),np.repeat(c[None]/C.S,len(V),0)); W_=wt(len(V),**W) if isinstance(W,dict) else W(P_); T=np.array(T); t=None
+    if A is not None: b=A[2]; t=uv(np.stack([b[0]+(b[2]-b[0])*(win[0]+win[2]*T[:,0]),b[1]+(b[3]-b[1])*(win[1]+win[3]*(1-T[:,1]))],-1),A); t=np.c_[t,t,np.ones(len(t))]
+    return put(name,mat,P_,F,W_,(1,1,1) if A is not None else (*hexc(col),1.),T=t,o=o,mirror=mirror)
+def bone(a,b,side=(1,0,0)):
+    """the frame of a bone at rest: a function that gives a point at a share of its way with an offset, and its axes (sideways, back up the bone, forward)"""
+    p,q_=at[a]*C.S,at[b]*C.S; d=nz(q_-p); x=nz(np.asarray(side,float)-d*(np.asarray(side,float)@d)); z=np.cross(d,x); z=z if z[2]>0 or abs(z[2])<1e-6 else -z; M_=np.stack([x,-d,z],1); return (lambda t,x_=0,z_=0:p+(q_-p)*t+M_[:,0]*x_+M_[:,2]*z_),M_
+def metalpic(w=420,h=420,base='#b5ada0',seed=4,rust=.5,seams=6,bolts=10,rustc='#b5622f',dark='#6d665e',light='#ded7c8'):
+    """old painted metal, as in the drawings: big soft planes of light and shade, rust that eats in from the edges, seams and bolts"""
+    r=np.random.default_rng(seed); U=r.uniform; F=[];G=[];L=[]
+    blob=lambda x,y,a,b,k=9:[(x+a*np.cos(t)*U(.6,1.2),y+b*np.sin(t)*U(.6,1.2)) for t in np.linspace(0,2*np.pi,k,endpoint=False)]
+    for i in range(5): F.append((blob(U(0,1),U(0,1),U(.08,.16),U(.14,.3)),U(.5,.8))); G.append((blob(U(0,1),U(0,1),U(.04,.09),U(.14,.3)),U(.5,.8)))
+    for i in range(int(9*rust)): x,y=U(0,1),U(0,1); G.append((blob(x,y,U(.02,.06),U(.03,.10)),U(.5,.95),rustc)); G.append((blob(x+U(-.03,.03),y+U(-.04,.04),.014,.02),.8,'#5b3322'))
+    for i in range(seams): x,y=U(.05,.95),U(.05,.95); L.append(([(x,y),(x+U(-.02,.02),y+U(.1,.25))] if i%2 else [(x,y),(x+U(.12,.3),y+U(-.02,.02))],1.6,'#2a2523'))
+    for i in range(18): x,y=U(0,1),U(0,1); L.append(([(x,y),(x+U(-.02,.02),y+U(-.03,.03))],1.2,'#5a524a'))
+    def f(d,W,H):
+        for i in range(bolts): x,y=U(.04,.96)*W,U(.04,.96)*H; d.ellipse((x-9,y-9,x+9,y+9),fill='#2a2523'); d.ellipse((x-6,y-6,x+6,y+6),fill='#8f877b'); d.line((x-4,y+3,x+4,y-3),fill='#2a2523',width=2)
+    return garment(w,h,base,F,G,L,dark=dark,light=light,first=f,grain=.03)
+def rod(name,c,axis,r,l,W,col='#35322f',steps=0,mat='metal',m=18):
+    """a round bar with rings cut into it"""
+    p=[(-l/2,.001),(-l/2,r)]+[x for k in range(steps) for x in((-l/2+l*(k+.25)/steps,r),(-l/2+l*(k+.35)/steps,r*.86),(-l/2+l*(k+.75)/steps,r*.86),(-l/2+l*(k+.85)/steps,r))]+[(l/2,r),(l/2,.001)]; return lathe(name,c,axis,p,col=col,mat=mat,W=W,m=m)
+
+def legfolds(kn=.62,k=1.,bunch=True):
+    """the folds of a trouser leg for garment(folds=). across: 0 the front, .5 the side, 1 the back. down: a share of the leg, kn the knee"""
+    F=[([(.06,.05),(.16,.095),(.30,.105)],7),([(.06,.15),(.14,.165),(.25,.15)],6),([(.30,.15),(.365,.30),(.32,.46)],10),([(.13,.24),(.16,.36),(.13,.47)],-6),([(.07,kn-.065),(.17,kn-.07),(.33,kn-.03)],8),([(.58,kn-.09),(.44,kn-.04),(.28,kn-.055)],-7),([(.96,kn-.02),(.76,kn),(.57,kn-.05)],9),([(.97,kn+.045),(.80,kn+.035),(.60,kn+.075)],-8),([(.12,kn+.055),(.23,kn+.075),(.38,kn+.04)],8),([(.35,kn+.10),(.42,kn+.19),(.37,kn+.27)],9),([(.10,kn+.14),(.135,kn+.21),(.09,kn+.27)],-6),([(.72,.12),(.78,.24),(.74,.40)],9),([(.90,.10),(.86,.2),(.90,.32)],-6)]
+    if bunch: F+=[([(.05,.92),(.15,.925),(.30,.89)],7),([(.20,.955),(.36,.93),(.52,.96)],-7),([(.55,.90),(.70,.93),(.87,.895)],7),([(.05,.965),(.14,.98),(.24,.965)],5),([(.66,.965),(.8,.955),(.95,.975)],-5)]
+    return [(p,w*k,1.9) for p,w in F]
+def shirtfolds(k=1.):
+    """the folds of a loose shirt: from the armpits down and in, and where it gathers at the hem"""
+    return [(p,w*k,1.9) for p,w in [([(.36,.20),(.28,.30),(.15,.38)],9),([(.40,.30),(.33,.44),(.22,.54)],8),([(.07,.50),(.13,.57),(.25,.62)],-6),([(.34,.60),(.27,.74),(.14,.82)],8),([(.06,.86),(.14,.845),(.26,.90)],6),([(.46,.24),(.43,.42),(.45,.62)],9),([(.60,.20),(.66,.36),(.80,.46)],-9),([(.56,.50),(.66,.62),(.82,.68)],8),([(.55,.82),(.68,.88),(.86,.84)],7),([(.40,.80),(.44,.88),(.42,.97)],-6)]]

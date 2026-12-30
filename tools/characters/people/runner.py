@@ -1,5 +1,5 @@
 """the runner in the puddle: a girl of curls and wide clothes, light under her shoes. her drawing is character-5.png"""
-import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','kit')); from head import *; from rest import *; import core,head
+import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','kit')); from head import *; from rest import *; from locks import strips,wear,curl,dread,even,NS; import core,head
 from PIL import ImageFilter as IF
 OUT=f'{core.WORK}/runner'; os.makedirs(OUT,exist_ok=True)
 # ================================================================ the head, in the places of the drawing
@@ -18,31 +18,7 @@ def smiling(i,arc,sd):
     """she closes her eyes from below, like in her drawing: the lash comes to the drawn arc"""
     o=[x for x in head.OUT if x['name']=='lash'][i]; E=(E0,E1)[i]; g=np.array(E['lash']); p,v,f=patch(head.FS,E['lash'],7,4.5); L=cr_(arc,60); LX,LU,LD=lids(E); x=np.clip((p[:,0]-g[:,0].min())/np.ptp(g[:,0]),0,1); a=np.array([L[0,0]+(L[-1,0]-L[0,0])*x]).T; th=(np.interp(p[:,0],LX,LU)-p[:,1])*1.05; q_=np.c_[a[:,0],np.interp(a[:,0],L[:,0],L[:,1])-th+3]; o['mo']['blink'+sd]=head.FS.hit(q_,5.5)-v
 # ---------------------------------------------------------------- curls: painted strips, and ways to lay them
-STRIPS=dict(dark=(0,3),mid=(3,3),warm=(6,3)); NS=10
-def strips(out):
-    """the picture that all her curls wear. ten strips from root to tip: dark ones, middle ones, and ones the sun behind her colours at the tip"""
-    W=1400; i=Image.new('RGB',(W,W),'#2f2628'); d=ImageDraw.Draw(i); sw=W/NS; rng=np.random.default_rng(8); mixc=lambda a,b,t:tuple(int(x*255) for x in(hexc(a)*(1-t)+hexc(b)*t))
-    RA=dict(dark=['#30282a','#3d3132','#4b3c38','#57443b'],mid=['#352b2c','#4e3d38','#775a45','#966d48'],warm=['#453637','#735542','#a87646','#d59d5c'])
-    def col(kind,t): r=RA[kind]; x=t*3; j=min(int(x),2); return hexc(r[j])*(1-(x-j))+hexc(r[j+1])*(x-j)
-    a=np.zeros((W,W,3)); y=np.linspace(0,1,W)
-    for s in range(NS):
-        kind=next((k for k,(b,n) in STRIPS.items() if b<=s<b+n),'dark'); x0,x1=int(s*sw),int((s+1)*sw); g=np.linspace(0,1,x1-x0); c=np.array([col(kind,t) for t in y])[:,None].repeat(len(g),1)
-        ph=rng.uniform(0,6,4); wob=.045*np.sin(y*9+ph[0])+.03*np.sin(y*23+ph[1]); sh=(g[None]>(.60+wob)[:,None]).astype(float); c=c*(1-.36*sh[...,None])      # the hard shade along one side
-        for k,(ce,wd,al) in enumerate(((.30,.075,.55),(.16,.03,.35),(.46,.022,.3))):                # strands that catch light, broken
-            br=np.clip(np.sin(y*(7+3*k)+ph[2]+k*2)*1.6+.35,0,1); m=np.clip(1-np.abs(g[None]-(ce+wob*1.3)[:,None])/(wd*(.4+.6*br))[:,None],0,1)**.6*br[:,None]*al; c=c+(np.array([col(kind,min(1,t*.55+.52)) for t in y])[:,None]*1.28-c)*m[...,None]
-        for ce in(.72,.86): c=c*(1-.35*(np.abs(g[None]-(ce+wob)[:,None])<.012)[...,None])
-        a[:,x0:x1]=c
-    Image.fromarray((np.clip(np.stack([GF(a[...,k],1.1) for k in range(3)],-1),0,1)*255+.5).astype(np.uint8)).save(out+'/paint-hair.png')
-def wear(kind,seed,u0=.02,u1=.98): b,n=STRIPS[kind]; s=b+int(seed*97)%n; f=1 if int(seed*31)%2 else 0; return lambda u,g:np.stack([(s+.05+.90*(g if f else 1-np.asarray(g)))*1400/NS,(u0+(u1-u0)*np.asarray(u))*1400],1)
-def curl(P,w,hook=0,rho=26,side=None,kind='dark',seed=.3,n=16,k=5,a=.22,turn=230,shade=1.,flat=.5,outline=True,tip=0.):
-    """a lock through points of space, that may end in a hook. hook: 1 or -1 which way it winds, side: the axis it winds around"""
-    P=np.asarray(P,float); Q=cr_(P,70)
-    if hook:
-        d=nz(Q[-1]-Q[-3]); ax_=nz(np.asarray(side,float)); ax_=nz(ax_-d*(ax_@d)); nn=np.cross(ax_,d)*hook; m=14; an=np.radians(np.linspace(0,turn,m+1)[1:]); r=rho*np.linspace(1,.52,m); H=[Q[-1]]; dr=np.radians(turn/m)
-        for i in range(m): dd=d*np.cos(an[i]-dr/2)+nn*np.sin(an[i]-dr/2); H.append(H[-1]+dd*r[i]*dr)
-        Q=np.r_[Q,np.array(H[1:])]
-    L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; Q=np.stack([np.interp(L[-1]*np.linspace(0,1,n)**(.68 if hook else .9),L,Q[:,i]) for i in range(3)],1); up=nz(Q-np.array([0,-120,Hs.ZC])); u=np.linspace(0,1,n); W=w*np.where(u<a,.72+.28*sm(u/a),np.maximum(tip,1-np.clip((u-a)/(1-a),0,1)**1.9))+1.6
-    horn(Q,W,up,wear(kind,seed),seed,flat,k,shade=shade,outline=outline)
+RAMPS=dict(dark=(3,['#30282a','#3d3132','#4b3c38','#57443b']),mid=(3,['#352b2c','#4e3d38','#775a45','#966d48']),warm=(3,['#453637','#735542','#a87646','#d59d5c']))
 def drawn(P,w,kind='warm',base=-30,dz=-20,seed=.5,n=22,**kw):
     """a curl that the drawing shows against the sky: its middle line, at the depth of the hair under its root"""
     c=cr_(q(*P),40); r0=BS.hit(c[:1])[0]; d0=(r0-fromimg(c[0],0.))@core.RV+base; u=np.linspace(0,1,40); Q=fromimg(c,0.)+core.RV*(d0+dz*u)[:,None]; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; Q=np.stack([np.interp(np.linspace(0,L[-1],n),L,Q[:,i]) for i in range(3)],1); u=np.linspace(0,1,n); W=w*K_*np.where(u<.2,.8+.2*sm(u/.2),1-np.clip((u-.2)/.8,0,1)**2.1)+1.6; horn(Q,W,core.RV,wear(kind,seed),seed,.5,6,**kw)
@@ -95,7 +71,7 @@ def head_(out):
     mouth_open(q((471.5,357.5),(481,357),(493,360),(505,365.5),(516.5,374.5),(513,382),(505,388),(497,390),(487,388),(479,380),(474,369)),teeth=q((475,358.6),(484,358.4),(495,362),(506,367),(514.5,374.6),(510.5,376),(500,372.4),(488,366.6),(477,362.6)),tongue=q((475.6,370),(482,369),(491,374),(499,383),(500,388.6),(495,389.6),(486,386.5),(479,379)),shut=q((473,362),(484,370),(496,376),(507,378),(515,375.6)),dark='#6e3a36',white='#f4ede6',red='#c9716a',ink='#2e1716',w=7)
     ribbon('chin',FS,q((481,391),(487,396),(494,397)),[2,5,2],'#8f5a3a',3.5)
     ear(q((441,347),(433,347),(426,340),(420.5,330),(418.5,320),(421,311.5),(428,308),(434,311),(437.5,319),(440,332)),[(q((424,322),(424,315),(429,311.5),(433.5,315),(435,322)),6),(q((435,322),(433,327),(435,333),(434,339)),5),(q((433,338),(428,333),(426,326),(429,322)),4.5)],skin='#b87f54',line='#5b2f20',sh=earplane(q((437,330))[0],.6,-10),w=9)
-    BS=Shell(np.array([ball(np.linspace(-180,180,73),f) for f in np.linspace(0,1,22)]).reshape(-1,3),quads(22,73,False)); curls()
+    strips(out,RAMPS); BS=Shell(np.array([ball(np.linspace(-180,180,73),f) for f in np.linspace(0,1,22)]).reshape(-1,3),quads(22,73,False)); curls()
     for i,(P,w,kd) in enumerate([
         (((440,205),(431,190),(424,178),(414,176),(405,184),(396,186),(391,177),(394,170),(401,169)),9,'mid'),(((530,215),(528,200),(516,192),(503,191),(498,178),(492,176),(485,181),(478,184),(471,180),(468,170),(473,164),(481,164)),8.5,'warm'),
         (((560,225),(570,212),(568,200),(558,192),(557,181),(551,178),(542,181),(537,174),(541,166),(549,167)),9,'warm'),(((395,222),(379,215),(376,204),(369,197),(360,197),(355,204),(358,212)),7,'dark'),(((370,250),(352,240),(341,230),(343,221),(351,218)),5,'dark'),
@@ -112,7 +88,7 @@ def head_(out):
         skin_ok=lambda c,l,s:(l>.36)&(c[...,0]>c[...,2]+.10),eyes=[E0,E1],fringe='~',lid='#c18a5f',shade=(.80,.64,.58),fr=0,hair_polys=[q((340,170),(600,170),(600,260),(550,275),(500,262),(455,300),(420,300),(340,340))],
         mix=[('spot',(*q((478,331))[0],62,30,21),None,0,'#d0805c',.40),('spot',(*q((544,354))[0],34,26,25),None,0,'#d0805c',.36),('spot',(*q((519,349))[0],9,16,-8),None,0,'#e3b083',.6),('spot',(*q((490,402))[0],50,14,20),None,0,'#d9a273',.3)],
         mul=[('line',q((443,350),(449,370),(461,390),(478,403)),26,10,(.82,.66,.60),.5),('line',q((468,292),(490,279),(515,272),(548,287)),18,5,(.80,.64,.58),.55),('line',q((452,312),(449,330),(446,350)),16,6,(.80,.64,.58),.5)])
-    strips(out)
+    strips(out,RAMPS)
     C.look=dict(ei0=[.20,.10,.05],ei1=[.72,.40,.16],ei2=[.50,.26,.10],lid=[.74,.52,.36],shine=.35,hi0=[.20,.15,.14],hi1=[.34,.25,.20],hull=[.075,.055,.06])
 head_(OUT)
 # ================================================================ the pose in the drawing, solved on the shared skeleton
@@ -180,15 +156,11 @@ def NL(a): x,y,z=np.sin(a)*(.058+.002*np.cos(a)),1.166-.026*np.maximum(0,np.cos(
 neckline('tee',NL); edgeline('tee',sides=())
 # ---- wide dark trousers that end above the ankle
 GREY='#4d4b4a'
-def tro():
-    F=[([(.0,.0),(.5,.0),(.30,.05),(.10,.07)],.7),([(.34,.08),(.50,.12),(.47,.30),(.40,.46),(.36,.40),(.40,.24)],.65),([(.62,.10),(.74,.08),(.76,.35),(.68,.52),(.66,.34)],.6),([(.02,.50),(.20,.47),(.36,.52),(.30,.555),(.14,.535)],.8),([(.05,.60),(.20,.58),(.33,.615),(.18,.635)],.6),([(.44,.60),(.58,.64),(.64,.80),(.56,.93),(.54,.78)],.7),([(.0,.88),(.20,.85),(.40,.90),(.30,1.),(.0,1.)],.7),([(.75,.80),(.95,.78),(1.,1.),(.75,1.)],.6)]
-    G=[([(.10,.14),(.20,.12),(.23,.30),(.16,.42),(.12,.30)],.45),([(.08,.66),(.20,.65),(.24,.76),(.14,.82)],.4),([(.84,.16),(.93,.18),(.92,.44),(.86,.46)],.35)]
-    L=[([(.36,.10),(.44,.24),(.40,.42)],2.4),([(.03,.505),(.18,.475),(.34,.52)],2.6),([(.07,.60),(.22,.585),(.32,.615)],2.2),([(.44,.60),(.57,.68),(.60,.84)],2.6),([(.10,.88),(.20,.85),(.36,.885)],2.4),([(.02,.94),(.14,.915),(.24,.94)],2.),([(.66,.22),(.72,.38),(.68,.52)],2.4),([(.5,.0),(.5,.4),(.5,1.)],1.8),([(.80,.88),(.9,.85),(.98,.88)],2.2)]
-    return garment(620,720,GREY,F,G,L,dark='#2b2a2c',light='#6b675f',ink='#141318')
+def tro(): return garment(620,720,GREY,[],[([(.10,.12),(.20,.12),(.23,.28),(.15,.36)],.45),([(.07,.60),(.19,.60),(.24,.70),(.14,.76)],.4),([(.82,.2),(.92,.2),(.90,.42),(.85,.42)],.35)],[([(.5,.0),(.5,.4),(.5,1.)],1.8)],dark='#2b2a2c',light='#6b675f',ink='#141318',folds=legfolds(.65,1.05))
 TR=own(tro())
 coat('hips',[(.745,.122,.092,.098),(.715,.128,.098,.104),(.66,.142,.106,.112),(.60,.148,.110,.120),(.555,.138,.100,.118)],lambda a,t:wm(TR)(a,np.asarray(t)*.22),n=16,m=36)
 for s in('Left','Right'):
-    lg=tube('leg'+s,s,'leg',[(-.10,.066,.100,.000),(.06,.074,.106,.002),(.22,.080,.106,.004),(.40,.084,.100,.006),(.80,.078,.088,.004),(1.0,.076,.086,.003),(1.22,.076,.085,.002),(1.40,.077,.084),(1.52,.071,.076),(1.575,.053,.056)],wm(TR),n=44,m=28,t01=(-.10,1.58))
+    lg=tube('leg'+s,s,'leg',[(-.10,.066,.100,.000),(.06,.074,.106,.002),(.22,.080,.106,.004),(.40,.084,.100,.006),(.80,.078,.088,.004),(1.0,.076,.086,.003),(1.22,.076,.085,.002),(1.40,.077,.084),(1.52,.071,.076),(1.575,.053,.056)],wrapmap(TR,off=(.11 if s=='Left' else -.11),mirror=True),n=44,m=28,t01=(-.10,1.58))
 RB=own(garment(300,90,'#3f3d3e',first=ribs('#3f3d3e','#26262b',44),grain=.01))
 for s in('Left','Right'): rb=tube('rib'+s,s,'leg',[(1.54,.055,.058),(1.60,.052,.055),(1.67,.049,.052),(1.715,.047,.050)],wm(RB),n=8,m=24,cuff='#201c22',t01=(1.54,1.715)); ringat(rb,.02,2.6); ringat(rb,.98,2.8)
 for x0,(a,b,c) in((-.016,(-.034,.668,.004)),(.016,(.036,.664,.004))):          # the drawstring: a loop and an end on each side

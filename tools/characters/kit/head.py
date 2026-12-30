@@ -141,3 +141,9 @@ def sprig(P,w,don,seed=.3,flat=.42,n=14,k=8,a=.32,g=(.2,.8),turn=0,**kw):
 def calm(gap=44):
     """the fringe hangs close to the forehead. the drawing can't tell how far in front it stands, and a guess too far looks like the peak of a cap from the side"""
     K=np.array(Hs.K,float); F=np.array(Hs.F,float); low=np.array([Fc.zf(k)-Hs.ZC+gap for k in K]); r=min(1,(low/F)[K>=-250].min()); G=np.where(K>=-250,np.minimum(F,low),F*(1-(1-low[K>=-250][0]/F[K>=-250][0])*sm((K+668)/418))) if r<1 else F; print('fringe from',F.round(),'to',G.round()); sethair(F=G)
+class Card:
+    """a sheet at the side of the head for an ear: it keeps the ear's drawn shape, stands where an ear stands, and leans out and back. uv: the middle of the drawn ear, z: how far back, out: how far off the side"""
+    def __init__(s,uv,z=-205.,out=14.,flare=.34,wide=1.12):
+        p=fromimg(np.array(uv,float),z); s.g=np.sign(p[0]); s.uv=np.array(uv,float); s.O=np.array([s.g*(float(Fc.w(np.clip(-p[1],-100,60)))+out),p[1],z]); s.ax=nz(np.array([s.g*flare,0,-1.])); s.n=nz(np.array([s.g,0,flare])); s.w=wide
+    def hit(s,uv,lift=0):
+        d=np.atleast_2d(np.asarray(uv,float))-s.uv; x=d[:,0]*core.cr-d[:,1]*core.sr; y=d[:,0]*core.sr+d[:,1]*core.cr; return s.O+np.outer(x*s.g*np.sign(C.psi)*s.w*np.sign(C.psi*s.g),s.ax)+np.outer(-y,[0,1.,0])+s.n*lift
