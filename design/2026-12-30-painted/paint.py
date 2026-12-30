@@ -77,11 +77,11 @@ def painted(part, sheet, front=None):
         for v, u in zip(c, c2): pos.append(v * k); uv.append(S.uv(O + u * k)); sh.append(q)
         for i in range(1, len(c) - 1): tri.append((i0, i0 + i, i0 + i + 1))
     if big:                                                                     # a house is closed all round: behind it the front again, without its shops, and a roof on top
-        x0, x1 = min(q for q in X if abs(q) < 99), max(X); W_ = [v for c, _, _ in F for v in c if v.y > -.3]; x0, x1, yb, top = min(v.x for v in W_), max(v.x for v in W_), y1, max(v.z for c, n, m in F for v in c if n.y < -.5 and v.y > -.6 and max(q.x for q in c) - min(q.x for q in c) > 5); g = 4.6 if part != "table-house" else 5.4
+        x0, x1 = min(q for q in X if abs(q) < 99), max(X); W_ = [v for c, _, _ in F for v in c if v.y > -.3]; x0, x1, yb, top = min(v.x for v in W_), max(v.x for v in W_), y1, max(v.z for c, n, m in F for v in c if n.y < -.5 and v.y > -.6 and max(q.x for q in c) - min(q.x for q in c) > 5); g = 4.6 if part != "table-house" else 5.4; FH = 3.3 if part != "table-house" else 3.05
         def quad(P, T, q): i0 = len(pos); pos.extend(v * k for v in P); uv.extend(S.uv(O + t * k) for t in T); sh.extend([q] * 4); tri.extend([(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)])
         V3 = lambda x, y, z: Vector((x, y, z)); e = .25
         quad([V3(x1, yb, g), V3(x0, yb, g), V3(x0, yb, top), V3(x1, yb, top)], [V3(x0 + e, 0, g), V3(x1 - e, 0, g), V3(x1 - e, 0, top), V3(x0 + e, 0, top)], .8)
-        quad([V3(x1, yb, 0), V3(x0, yb, 0), V3(x0, yb, g), V3(x1, yb, g)], [V3(x0 + e, 0, g), V3(x1 - e, 0, g), V3(x1 - e, 0, 2 * g), V3(x0 + e, 0, 2 * g)], .7)
+        quad([V3(x1, yb, 0), V3(x0, yb, 0), V3(x0, yb, g), V3(x1, yb, g)], [V3(x0 + e, 0, g), V3(x1 - e, 0, g), V3(x1 - e, 0, g + FH), V3(x0 + e, 0, g + FH)], .7)      # one whole floor, a little taller
         r = V3((x0 + x1) / 2, 0, top - .15); quad([V3(x0, 0, top - .1), V3(x1, 0, top - .1), V3(x1, yb, top - .1), V3(x0, yb, top - .1)], [r] * 4, .6)
     return pos, uv, sh, tri
 

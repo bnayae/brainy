@@ -16,6 +16,8 @@ d["doors"] = [[round(float(v), 3) for v in (x + DOOR[p["name"]] * np.cos(t), z -
 if d["area"] == "plaza": d["doors"].append([-.6, -22.3, 0])
 d["doors"] = [q for q in d["doors"] if R[0] - .2 <= q[0] <= R[1] + .2]           # the door of a house that only shows its corner is not in the area
 walk = d["walk"] = dict(room=R, posts=A["posts"] + [[x, z, .28 if k.startswith("tree") else .5] for k, x, z, *_ in d["cards"]], boxes=list(A["blocks"]), solids=A.get("solids", []) + [q + [0, 5.4] for q in A["blocks"] if q[3] < 1], **A.get("ways", {}))
+for k, x, z, h, *_ in d["cards"]:
+    if k == "cafe": walk["solids"].append([x, z, 0, .4, .4, 0, h])                # behind a sunshade nobody would see her
 def solid(a, spots, y0, y1):                                                 # what the camera may not stand in: the outline of a group of points, at every spot of the part
     if not len(a): return
     lo, hi = a.min(0), a.max(0)
@@ -25,6 +27,7 @@ for p in d["parts"]:
     if p["name"] in DOOR:                                                       # awnings, from the wall to their edge
         q = a[(a[:, 2] > .55) & (a[:, 1] > 2.3) & (a[:, 1] < 6)]; q = np.concatenate([q, q * [1, 1, 0]]) if len(q) else q; solid(q, p["spots"], None, 3.8)
     elif p["name"].startswith(("fruit", "sign-times", "tram", "puzzle", "board")): solid(a[a[:, 1] < 1.5] if p["name"].startswith("fruit") else a, p["spots"], None, None); p["name"].startswith("fruit") and solid(a[a[:, 1] > 1.9], p["spots"], None, None)
+    elif p["name"] == "fountain-ring": q = a[a[:, 1] > 2.2]; q = q[np.abs(q[:, 0]) < 5]; solid(q, p["spots"], .5, None)                                  # the ring and the falling water
     elif p["name"] in ("bench", "planter", "bin", "bollard", "bridge-stone"): solid(a if p["name"] != "bridge-stone" else a[:0], p["spots"], None, None)
 for p in d["parts"]:
     if "house" in p["name"] or p["name"] in DOOR or p["name"].startswith("board-") or p["name"] in ("city-corner", "fountain-ring", "quay", "boat", "boat-blue", "bridge-stone", "signpost", "depth-gauge"): continue
