@@ -1,7 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-
-// The game waits for approval, so it is only in the build that checks such games (apps/web/src/games.ts).
-test.skip(!process.env.VITE_WAITING_GAMES && !process.env.CI, "it isn't in the build for players yet");
+import { onStage, through, toGate } from "./gate";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -28,6 +26,7 @@ async function fits(page: Page) {
       ".ga-hint .b-button",
       ".b-progress",
       ".b-settings",
+      ".b-signpost",
       ".b-stick",
       ".b-action",
       "header > .b-button",
@@ -54,7 +53,8 @@ async function fits(page: Page) {
   expect(over).toEqual([]);
 }
 
-async function open(page: Page, look = "city") {
+/** By its address, or through the street as a player does. */
+async function open(page: Page, look = "city", street = false) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
@@ -62,9 +62,14 @@ async function open(page: Page, look = "city") {
     // CI draws without a graphics chip, so the show is of light only, and without the band.
     if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
   }, look);
-  await page.goto("/#/game/geometry-areas");
-  await expect(page.locator(".b-loading")).toBeHidden(slow);
-  await expect(page.getByRole("heading", { name: "כמה אריחים של אור צריך?" })).toBeVisible();
+  await page.goto(street ? "/" : "/#/game/geometry-areas");
+  if (street) {
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toGate(page);
+    await shot(page, `${look}-0-gate`);
+    await through(page);
+  }
+  await onStage(page);
   return errors;
 }
 /** How many tiles this floor has, from its description. */
@@ -124,9 +129,11 @@ test.describe("on the stage", () => {
   test.use({ actionTimeout: 90_000 });
 
   for (const look of ["city", "sketch"])
-    test(`every stage: too much, just right, a show and going on (${look})`, async ({ page }) => {
+    test(`from the street, every stage: too much, just right and a show, and back (${look})`, async ({
+      page,
+    }) => {
       test.skip(look === "sketch" && test.info().project.name === "desktop", "the phone is enough");
-      const errors = await open(page, look);
+      const errors = await open(page, look, true);
       await fits(page);
       await shot(page, `${look}-1-first`);
 
@@ -138,7 +145,7 @@ test.describe("on the stage", () => {
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-3-beam`);
-      await expect(page.getByText("2 אריחים גלשו החוצה.")).toBeVisible(slow);
+      await expect(page.getByRole("heading", { name: "לא הפעם, אבל רואים למה" })).toBeVisible(slow);
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);
@@ -176,6 +183,10 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
+      await page.locator(".ga-ask").getByRole("button").click();
+      await page.getByRole("button", { name: "אל רחוב הגגות" }).click();
+      await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
       expect(errors).toEqual([]);
     });
 

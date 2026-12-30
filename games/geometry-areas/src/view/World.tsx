@@ -10,6 +10,7 @@ export function World({
   look,
   calm,
   sound,
+  arrive,
   onReady,
   onPick,
   onEnter,
@@ -20,6 +21,8 @@ export function World({
   look: GameProps<never>["look"];
   calm: boolean;
   sound: Sound;
+  /** One just came from another place. It is asked once. */
+  arrive: boolean;
   onReady(yard: Yard | null): void;
   onPick(spot: Spot): void;
   onEnter(): void;
@@ -35,7 +38,7 @@ export function World({
   const now = useRef({ onReady, onPick, onEnter, onStep, onOff });
   now.current = { onReady, onPick, onEnter, onStep, onOff };
   // The look and the wish for less motion are fixed: another look is another stage.
-  const first = useRef({ look, calm, sound });
+  const first = useRef({ look, calm, sound, arrive });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "ga-canvas";

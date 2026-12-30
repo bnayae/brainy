@@ -5,7 +5,7 @@ import game from "../index";
 import { area, type Item } from "../logic";
 import { pick, pickTest } from "../logic/course";
 import { together } from "../logic/together";
-import Game from "./Game";
+import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the stage.
 const content = game.packs[0] as ContentPack<Item>;
@@ -16,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forget();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -85,3 +86,24 @@ test("test: no hint and no word about an answer until the end, and then the scor
   expect(screen.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeTruthy();
   expect(screen.getAllByText("✓ בול")).toHaveLength(4);
 }, 20_000);
+
+test("the street is one press away on paper too, and the floor waits until one comes back", async () => {
+  const go = vi.fn();
+  const ways = [{ id: "street", title: "רחוב הגגות", summary: "", go }];
+  const play = (from?: string) =>
+    render(
+      <Game content={content} look="city" onFinish={vi.fn()} onLeave={vi.fn()} ways={ways} from={from} />,
+    );
+  play();
+  const first = pick(content.items, "count", new Set(), Math.random, true);
+  send(area(first));
+  await screen.findByText(new RegExp(`^בול! ${area(first)}`));
+  press("אל רחוב הגגות");
+  expect(go).toHaveBeenCalledOnce();
+  cleanup();
+  play("street");
+  expect(screen.getByText(new RegExp(`^בול! ${area(first)}`))).toBeTruthy();
+  // The way back at the top leads there too.
+  press("חזרה");
+  expect(go).toHaveBeenCalledTimes(2);
+});

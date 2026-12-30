@@ -1,9 +1,10 @@
-import { Action, Button, Stick } from "@brainy/ui";
+import type { Way } from "@brainy/game-sdk";
+import { Action, Button, Signpost, Stick } from "@brainy/ui";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Session, Spot, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { actions, Bulb } from "./icons";
+import { actions, Bulb, Roofs } from "./icons";
 import { useKeys } from "./keys";
 import { Plan } from "./Plan";
 
@@ -36,12 +37,19 @@ export function Play({
   task,
   session,
   yard,
+  way,
+  onWay,
+  away,
   children,
 }: {
   task: TaskView;
   session: Session;
   /** Null while the stage is still being built, and on a device that can't show it. */
   yard: Yard | null;
+  /** The place that one can go back to, and whether the explorer is on the way there. */
+  way?: Way;
+  onWay(): void;
+  away: boolean;
   /** What lies over the task. */
   children?: ReactNode;
 }) {
@@ -82,7 +90,13 @@ export function Play({
   const show = !!task.told && task.told === "right" && !task.test;
 
   return (
-    <div className="ga-play" ref={box} data-aiming={aiming || undefined} data-show={show || undefined}>
+    <div
+      className="ga-play"
+      ref={box}
+      data-aiming={aiming || undefined}
+      data-show={show || undefined}
+      data-away={away || undefined}
+    >
       <div className="b-panel ga-ask" data-told={task.told ?? "ask"}>
         <div aria-live="polite">
           <h2>{task.title}</h2>
@@ -131,6 +145,11 @@ export function Play({
         <p className="ga-first" role="status">
           {task.first[aiming ? "set" : ready ? "act" : "go"][hand]}
         </p>
+      )}
+      {way && !task.first && !aiming && !state.busy && state.phase !== "together" && (
+        <Signpost side="right" title={`אל ${way.title}`} onPress={onWay}>
+          <Roofs />
+        </Signpost>
       )}
       {task.hints !== null && (
         <div className="ga-hint">

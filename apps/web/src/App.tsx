@@ -20,7 +20,7 @@ import {
 } from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
-import { gameById, places, start } from "./games";
+import { gameById, games, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -88,7 +88,7 @@ export function App() {
       look={skin.id}
       settings={looks}
       from={been.current.before}
-      ways={places
+      ways={games
         .filter((g) => g !== game)
         .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
       // The app opens in this one, so there is nothing before it.

@@ -1,8 +1,8 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack } from "@brainy/ui";
+import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   type Cue,
   type Item,
@@ -38,24 +38,45 @@ const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
 };
 const subjects: Subject[] = ["rect", "corner"];
 
-export default function Game({ content, look, onFinish, onLeave, settings }: GameProps<Item>) {
-  const out = useRef({ onFinish, onLeave });
-  out.current = { onFinish, onLeave };
+/** The floors wait here while the player is in another place, and go on when they come back. */
+let kept: Session | undefined;
+let now: { cue(cue: Cue): void; finish: GameProps<Item>["onFinish"]; leave(): void };
+/** For a test: as if the app was just opened. */
+export const forget = () => {
+  kept = undefined;
+};
+
+export default function Game({ content, look, onFinish, onLeave, settings, ways, from }: GameProps<Item>) {
+  const way = ways?.[0];
+  /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
+  const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);
   const [sound] = useState(() => new Sound());
-  const [session] = useState(
-    () =>
-      new Session({
-        items: content.items,
-        flat: !has3D(),
-        fresh: !localStorage.getItem(PLAYED),
-        onStarted: () => save(PLAYED, "yes"),
-        onCue: (cue) => sound.play(cues[cue]),
-        onFinish: (result) => out.current.onFinish(result),
-        onLeave: onLeave && (() => out.current.onLeave?.()),
-      }),
-  );
+  const [session] = useState(() => {
+    // Who left at the end comes back to a new floor.
+    if (kept?.state.screen === "over")
+      kept.practice(kept.state.test?.subject === "corner" ? "corner" : "count");
+    kept ??= new Session({
+      items: content.items,
+      flat: !has3D(),
+      fresh: !localStorage.getItem(PLAYED),
+      onStarted: () => save(PLAYED, "yes"),
+      onCue: (cue) => now.cue(cue),
+      onFinish: (result) => now.finish(result),
+      onLeave: () => now.leave(),
+    });
+    return kept;
+  });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [yard, setYard] = useState<Yard | null>(null);
+  const go = way ? way.go : onLeave;
+  const leave = () => {
+    if (!go || leaving) return;
+    if (!yard) return go();
+    setLeaving("out");
+    void yard.leave().then(() => setLeaving("gone"));
+  };
+  // The session may be older than this screen, so it talks to whichever is there.
+  now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave };
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => () => sound.close(), [sound]);
@@ -78,7 +99,7 @@ export default function Game({ content, look, onFinish, onLeave, settings }: Gam
       <Frame
         title="רחבות האור"
         full
-        onBack={deep || onLeave ? () => session.back() : undefined}
+        onBack={deep || go ? () => session.back() : undefined}
         aside={
           <>
             {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
@@ -93,6 +114,7 @@ export default function Game({ content, look, onFinish, onLeave, settings }: Gam
               look={look}
               calm={calm}
               sound={sound}
+              arrive={!!way && way.id === from}
               onReady={(y) => {
                 setYard(y);
                 session.attach(y && stageScene(y, sound));
@@ -106,17 +128,24 @@ export default function Game({ content, look, onFinish, onLeave, settings }: Gam
             </World>
           )}
           {task && (
-            <Play task={task} session={session} yard={yard}>
+            <Play task={task} session={session} yard={yard} way={way} onWay={leave} away={!!leaving}>
               {state.together && <Together state={state.together} session={session} />}
             </Play>
           )}
-          {state.screen === "over" && (
+          {state.screen === "over" && !leaving && (
             <Summary
               summary={summaryOf(state)}
               onPractice={(subject) => session.practice(subject === "corner" ? "corner" : "count")}
               onTest={(subject) => session.examine(subject)}
-            />
+            >
+              {way && (
+                <Button look="quiet" onClick={leave}>
+                  אל {way.title}
+                </Button>
+              )}
+            </Summary>
           )}
+          {leaving === "gone" && <Wash onDone={() => go?.()} />}
           {state.menu && (
             <section className="ga-sheet ga-menu" aria-label="הגדרות">
               <div className="b-panel">

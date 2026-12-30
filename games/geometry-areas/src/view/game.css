@@ -158,11 +158,11 @@
   }
 }
 @container (max-height: 480px) {
-  /* In the sky, over nothing that one needs: the corner is free, because this is the first screen. */
+  /* In the sky, over nothing that one needs, and under the way back. */
   .ga-play > .ga-first {
     left: auto;
     right: var(--safe-right);
-    top: calc(env(safe-area-inset-top) + 8px);
+    top: calc(env(safe-area-inset-top) + 68px);
     bottom: auto;
     translate: none;
     max-width: min(218px, 50cqw - 172px);
@@ -177,11 +177,6 @@
     max-width: calc(100cqw - 270px);
     min-height: 52px;
     padding: 2px 16px 3px;
-  }
-  /* Next to how to play, not under it. */
-  .ga-play:has(> .ga-first) .ga-ask {
-    left: calc((70px + 100cqw - 232px) / 2);
-    max-width: calc(100cqw - 318px);
   }
   .ga-ask h2 {
     font-size: 1.25rem;
@@ -311,8 +306,32 @@
   bottom: calc(var(--safe-bottom) + 68px);
 }
 /* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint) {
+.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint, .b-signpost) {
   visibility: hidden;
+}
+
+/* On the way to another place there is nothing to do here. */
+.ga-play[data-away] > * {
+  visibility: hidden;
+}
+/* The way back to the street: at the edge, next to the circles, because she runs there on the ground. */
+.ga-play > .b-signpost {
+  top: 63%;
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .ga-play > .b-signpost {
+    top: 130px;
+  }
+  .ga-play:has(> .b-signpost) .ga-paper {
+    right: calc(var(--safe-right) + 60px);
+  }
+}
+/* On paper there is no stick, so both are in the corners below. */
+@media (min-height: 481px), (max-width: 560px) {
+  .ga-play:has(> .ga-paper) :is(.ga-hint, .b-signpost) {
+    top: auto;
+    bottom: var(--safe-bottom);
+  }
 }
 
 /* ---- Pages over the stage */

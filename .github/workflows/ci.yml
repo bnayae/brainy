@@ -64,11 +64,34 @@ jobs:
           # Not a build for players: it also carries the games that wait for approval, so playing together stays checked.
           export VITE_WAITING_GAMES=1
           npm run build
-          E2E_BACKEND=1 npm run e2e
+          # The stage has a job of its own, so that both are done sooner.
+          E2E_BACKEND=1 npm run e2e -- --grep-invert areas.spec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screens
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Play on the stage, on Galaxy A16 and desktop, from the street and back
+        run: |
+          npm run build
+          npm run e2e -- areas.spec
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-stage
           path: |
             apps/web/shots
             apps/web/playwright-report
@@ -111,7 +134,7 @@ jobs:
           retention-days: 14
 
   release:
-    needs: [check, play-through, android]
+    needs: [check, play-through, play-stage, android]
     if: >-
       github.ref == 'refs/heads/main' && (needs.check.outputs.release == 'on' ||
       (github.event_name == 'workflow_dispatch' && needs.check.outputs.provider != ''))

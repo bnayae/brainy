@@ -70,6 +70,8 @@ export interface YardOptions {
   /** Less motion was asked for. */
   calm: boolean;
   sound: Sound;
+  /** One comes from another place, so the explorer runs in from the side. */
+  arrive?: boolean;
   onProgress?(share: number): void;
   /** A place on the ground was pressed in the picture itself. */
   onPick?(pad: Pad): void;
@@ -139,6 +141,8 @@ export class Yard {
   #turned = Math.PI;
   #goal?: { x: number; z: number; done(): void };
   #in: Pad | null = null;
+  /** On the way out, to another place. */
+  #leaving = false;
   #tile = "";
   #eye: Eye = [0, -4, 20, 0, 0];
   /** Seconds since the show began, and how much of the camera is there. */
@@ -267,7 +271,8 @@ export class Yard {
       this.#tiles.party(false);
       this.#endShow();
       this.#lay();
-      void this.#run(...this.#point(this.#plan.start));
+      if (!old && this.#o.arrive) this.#where.set(this.#outside, 0, this.#point(this.#plan.start)[1]);
+      if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
     this.#charge?.dial(s.amount, s.amount / 100, `${s.amount}`);
@@ -374,7 +379,21 @@ export class Yard {
   beckon() {
     this.#circles?.beckon();
   }
+  /** Runs out of the picture, to the side where the street is. */
+  async leave() {
+    if (this.#leaving) return;
+    this.#leaving = true;
+    this.#endShow();
+    this.#stick.set(0, 0);
+    const z = this.#point(this.#plan.start)[1];
+    if (!this.#o.calm) await Promise.race([this.#run(this.#outside, z), this.wait(4)]);
+  }
+  /** A place on the ground that is just out of the picture. */
+  get #outside() {
+    return this.#middle + this.#size.w / 2 / this.#zoom + 1.6;
+  }
   setStick(x: number, y: number) {
+    if (this.#leaving) return;
     this.#stick.set(x, y);
     if (this.#stick.lengthSq() > 1) this.#stick.normalize();
     if (this.#stick.lengthSq() > 0.02) this.#stop();
@@ -621,7 +640,9 @@ export class Yard {
     const { x0, x1, y0 } = this.#plan.view;
     const from = this.#where.clone();
     const mid = this.#middle;
-    const wide = clamp(from.x + v.x * dt, mid + x0 + 0.4, mid + x1 - 0.4);
+    // Who runs in from the side, or out to it, isn't stopped where the others are.
+    const most = this.#leaving ? Infinity : Math.max(from.x, mid + x1 - 0.4);
+    const wide = clamp(from.x + v.x * dt, mid + x0 + 0.4, most);
     const [x, z] = stand([from.x, from.z], [wide, Math.min(from.z + v.y * dt, NEAR - y0 - 0.2)]);
     this.#where.set(x, heightAt(z), z);
     const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
