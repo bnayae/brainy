@@ -27,3 +27,7 @@ AGENTS.override.md
 
 # What Blender makes on the way to the street (packages/world/model)
 packages/world/model/work/
+
+# What the character tools make on the way (tools/characters)
+tools/characters/work/
+tools/characters/node_modules
