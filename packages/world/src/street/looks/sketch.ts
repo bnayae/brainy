@@ -1,5 +1,4 @@
 import { Color } from "three";
-import { Hero } from "../hero";
 import type { Point } from "../scenery";
 import type { Mark, Model, StreetLook } from "./look";
 import { around, Faces, ROOF, STATUE, slopes } from "./parts";
@@ -100,19 +99,14 @@ export const sketch: StreetLook = {
   },
   haze: "#ffffff",
   sight: 330,
-  light: { sun: 0xffffff, air: 0xffffff, ground: 0xe0e0e0 },
   trees: "inked",
-  ball: ["#ffffff", "#111111"],
-  models: { roof, statue },
-  explorer: {
-    mesh: new URL("../../../assets/hero.bin", import.meta.url).href,
-    face: new URL("../../../assets/visor.webp", import.meta.url).href,
-    make: (body, face) =>
-      new Hero(body, face, {
-        color: (own) => own.setScalar(own.r * 0.3 + own.g * 0.6 + own.b * 0.1 < 0.06 ? 0.5 : 1.1),
-        line: true,
-        shadow: 0.16,
-        face: 0x333333,
-      }),
+  people: {
+    inked: true,
+    sun: "#ffffff",
+    shade: "#9a9a9a",
+    edge: "#ffffff",
+    shadow: 0.16,
   },
+  circles: { inked: true, line: "#111111", fill: ["#ffffff"] },
+  models: { roof, statue },
 };

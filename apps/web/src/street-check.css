@@ -6,16 +6,26 @@
   height: 100%;
   touch-action: none;
 }
+/* One short line at the top. The bottom belongs to the stick, and the floor to whoever presses it. */
 .sc-now {
   position: absolute;
-  inset-inline: 14px;
-  bottom: calc(env(safe-area-inset-bottom) + 14px);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--gap-m);
-  padding: 6px 14px;
+  top: calc(env(safe-area-inset-top) + 66px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 2px 14px;
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+/* Sideways there is room beside the way out. */
+@media (max-height: 480px) {
+  .sc-now {
+    top: calc(env(safe-area-inset-top) + 14px);
+    left: calc(env(safe-area-inset-left) + 12px);
+    translate: none;
+  }
 }
 .sc-text {
   width: 100%;

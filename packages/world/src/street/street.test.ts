@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { actionOf, characters } from "../characters";
 import { skins } from "../index";
 import { unpack } from "./load";
 import { looks } from "./looks";
@@ -87,4 +88,11 @@ test("the houses that were drawn stand where the game puts its roofs", () => {
     Number(m[2]),
   ]);
   expect(houses).toEqual(places.roof.map((p) => [p.x, p.width]));
+});
+
+test("every power has its own drawing and a name for the action button", () => {
+  for (const { id } of characters) {
+    const { name, drawing } = actionOf(id);
+    expect(name.he && name.en && drawing).toBeTruthy();
+  }
 });

@@ -14,10 +14,11 @@ export const streetScene = (street: Street, sound: Sound): Scene => ({
   mark: (index, mark) => street.mark(index, mark),
   quiet: (on) => sound.quiet(on),
   approach: (index) => street.approach(index),
+  beckon: () => street.beckon(),
   get chosen() {
     return street.chosen;
   },
-  perform: (index, act) => street.answer(index, act ?? (index % 2 ? "touch" : "throw")),
+  perform: (index, act) => street.answer(index, act ?? (index % 2 ? "touch" : "send")),
   steer: (x, y) => street.setStick(x, y),
   cheer: () => street.cheer(),
 });

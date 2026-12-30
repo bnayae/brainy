@@ -19,6 +19,10 @@ export const rule: Record<Kind, string> = {
 };
 export const intro = "שלושה משולשים, ורק אחד מתאים. מה מבדיל ביניהם?";
 export const thingName = { roof: "גג", statue: "פסל" } as const;
+/** The three of them from left to right, as they stand. */
+export const side = ["השמאלי", "האמצעי", "הימני"] as const;
+/** The action was tried from a place where it can't be done. */
+export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
 export const question = (t: Pick<Item, "stand" | "ask">) =>
   `איזה ${thingName[t.stand]} הוא משולש ${kindName[t.ask]}?`;
 /** The help says where to look, and never which one it is. */
