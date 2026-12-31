@@ -1,0 +1,157 @@
+import { existsSync } from "node:fs";
+import { BoxGeometry, PerspectiveCamera, ShaderMaterial, Texture } from "three";
+import { describe, expect, test } from "vitest";
+import type { Doer, Doing } from "../characters/strike";
+import type { PlaceScene } from "../town/scene";
+import { picturesOf, type Ready, readyWays, viewOf, Ways } from ".";
+import { Kit } from "./kit";
+import { arrivals, sheet } from "./pictures";
+import { spots } from "./spots";
+
+const DT = 1 / 30;
+const path = (url: string) =>
+  new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
+/** What the place gives its ways: how things are painted there. */
+const scene = {
+  painted: () =>
+    new ShaderMaterial({
+      uniforms: { low: { value: 0 } },
+      fragmentShader: "varying vec3 vP;void main(){}",
+    }),
+  wet: {},
+  flat: [],
+} as unknown as PlaceScene;
+/** Someone at a way through, seen from it. */
+function visit(w: Ready, share = 1, calm = false) {
+  let doing: ((o: Doer) => Doing) | null = null;
+  const o = { share };
+  const ways = new Ways({
+    scene,
+    ways: [w],
+    pictures: Object.fromEntries(picturesOf([w]).map((k) => [k, new Texture()])),
+    calm,
+    share: () => o.share,
+    over: (make) => {
+      doing = make;
+    },
+  });
+  const [s, c] = [Math.sin(w.turn), Math.cos(w.turn)];
+  const from = (x: number, z: number) => [w.x + z * s + x * c, w.z + z * c - x * s] as const;
+  const at = { x: 0, z: 0 };
+  [at.x, at.z] = from(...w.kind.stand);
+  /** For some seconds, with the stick or without it. She goes where she is led, as in the town. */
+  const wait = (seconds: number, much = 0) => {
+    for (let t = 0; t < seconds; t += DT) {
+      const lead = ways.step(DT, { ...at, turn: w.turn + Math.PI, much, free: true }, 1000);
+      if (!lead) continue;
+      const far = Math.hypot(lead.x - at.x, lead.z - at.z);
+      const k = ways.going ? 1 : Math.min(1, (1.7 * DT) / (far || 1));
+      at.x += (lead.x - at.x) * k;
+      at.z += (lead.z - at.z) * k;
+    }
+  };
+  return { ways, wait, at, o, from, acts: () => doing !== null };
+}
+
+const all = Object.keys(spots).flatMap((id) => readyWays(id));
+const awake = all.filter((w) => !w.sleeps);
+
+test("everything that they are painted with is there, and what one sees through them too", () => {
+  expect(existsSync(path(sheet.url))).toBe(true);
+  for (const name of picturesOf(all)) expect(sheet.boxes[name], name).toHaveLength(4);
+  for (const { to } of awake) {
+    expect(existsSync(path(viewOf(to) ?? "none")), to).toBe(true);
+    expect(arrivals[to]?.seen.back, to).toBeGreaterThan(3);
+  }
+});
+
+describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
+  test("opens for whoever waits there, and then waits for one more step", () => {
+    const { ways, wait } = visit(w);
+    wait(25);
+    expect(ways.at()).toBe(w.to);
+    expect(ways.going).toBeNull();
+    wait(0.2, 1);
+    expect(ways.going).toBe(w.to);
+    wait(2.5);
+    expect(ways.done).toBe(true);
+  });
+  test("goes no further than the street behind it has come", () => {
+    const { ways, wait, o } = visit(w, 0.4);
+    ways.enter(w.to);
+    wait(30, 1);
+    expect(ways.going).toBeNull();
+    o.share = 1;
+    ways.enter(w.to);
+    wait(25);
+    expect(ways.going).toBe(w.to);
+  });
+  test("takes in whoever was sent there, and is quick for whoever is in a hurry", () => {
+    const seconds = (hurry: boolean) => {
+      const { ways, wait } = visit(w);
+      wait(0.1);
+      ways.enter(w.to);
+      if (hurry) ways.enter(w.to);
+      let t = 0;
+      for (; !ways.going && t < 30; t += 0.1) wait(0.1);
+      return t;
+    };
+    const [slow, quick] = [seconds(false), seconds(true)];
+    expect(slow).toBeLessThan(14);
+    expect(quick).toBeLessThan(4.5);
+    expect(quick).toBeLessThan(slow);
+  });
+  test("lets go of whoever walks away, and is as it was", () => {
+    const { ways, wait, at, from, acts } = visit(w);
+    wait(4);
+    [at.x, at.z] = from(0, 9);
+    wait(3, 1);
+    expect(ways.at()).toBeNull();
+    expect(acts()).toBe(false);
+    expect(ways.step(DT, { ...at, turn: 0, much: 1, free: true }, 1000)).toBeNull();
+    [at.x, at.z] = from(...w.kind.stand);
+    wait(0.5, 1);
+    expect(ways.going).toBeNull();
+  });
+  test("the camera ends where the new street is seen from", () => {
+    for (const aspect of [0.46, 1.6, 2.17]) {
+      const { ways, wait } = visit(w, 1, true);
+      ways.enter(w.to);
+      wait(6);
+      expect(ways.done).toBe(true);
+      const eye = new PerspectiveCamera(aspect < 1 ? 66 : 50, aspect);
+      ways.camera(eye);
+      const { x, z } = { x: eye.position.x - w.x, z: eye.position.z - w.z };
+      const ahead = x * Math.sin(w.turn) + z * Math.cos(w.turn);
+      expect(ahead).toBeCloseTo((aspect < 1 ? 5.94 : 4.75) - w.kind.beyond, 1);
+      expect(eye.fov).toBeCloseTo(aspect < 1 ? 66 : 50, 3);
+    }
+  });
+});
+test("a solid thing is drawn in one go, whatever it is painted with, and its ink too", () => {
+  const box = () => new BoxGeometry(1, 1, 1);
+  const map = new Texture();
+  const lights = { value: 1 };
+  const it = new Kit(scene, {})
+    .solid()
+    .add(box(), { tint: "#ff0000", metal: 1 })
+    .add(box(), { map, size: [2, 3] }, [2])
+    .add(box(), { glow: "#ffffff", glows: lights }, [4], 0)
+    .add(box(), null, [6])
+    .build();
+  const tone = it.geometry.getAttribute("tone");
+  const kinds = new Set(Array.from({ length: tone.count }, (_, i) => tone.getW(i)));
+  // Ink, what is painted like everything else, and the one that has light of its own.
+  expect([...kinds].sort()).toEqual([-1, 0, 1]);
+  expect((it.material as ShaderMaterial).uniforms.skin0?.value).toBe(map);
+  expect((it.material as ShaderMaterial).uniforms.glows0).toBe(lights);
+});
+test("a way that leads nowhere yet stays asleep", () => {
+  expect(readyWays("square", ["times"]).find((w) => w.to === "times")?.sleeps).toBe(true);
+  for (const w of all.filter((w) => w.sleeps)) {
+    const { ways, wait } = visit(w);
+    wait(8);
+    expect(ways.at()).toBeNull();
+    expect(ways.has(w.to)).toBe(false);
+  }
+});

@@ -174,25 +174,66 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/square");
     await at(page, "כיכר המזרקה");
     expect(powers).toHaveLength(1);
-    // Where the red sign over the gate to the fractions is, in each size.
+    // Where the sign over the gate to the words is, in each size.
     const signs: Record<string, [number, number]> = {
-      desktop: [840, 349],
-      "galaxy-a16": [315, 345],
-      "galaxy-a16-sideways": [482, 151],
+      desktop: [831, 354],
+      "galaxy-a16": [311, 352],
+      "galaxy-a16-sideways": [478, 160],
     };
     const [x, y] = signs[test.info().project.name] as [number, number];
     const says = page.locator(".tw-said");
     await page.mouse.click(x, y);
-    await expect(says).toHaveText("רצים אל אזור השברים");
+    await expect(says).toHaveText("רצים אל רחוב המילים");
     await shot(page, "8-sign");
     if (test.info().project.name === "desktop") await page.keyboard.press("ArrowDown");
     else await page.locator(".b-stick").click({ position: { x: 90, y: 60 } });
-    await expect(says).not.toHaveText("רצים אל אזור השברים");
+    await expect(says).not.toHaveText("רצים אל רחוב המילים");
     await page.mouse.click(x, y);
-    await expect(says).toHaveText("רצים אל אזור השברים");
-    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 300_000 });
-    await at(page, "אזור השברים");
+    await expect(says).toHaveText("רצים אל רחוב המילים");
+    await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 300_000 });
+    await at(page, "רחוב המילים");
   });
+
+  // The phone upright goes through all of them, and the two other sizes share them.
+  for (const [place, title, also] of [
+    ["fractions", "אזור השברים", "galaxy-a16-sideways"],
+    ["countries", "רחוב הארצות", "desktop"],
+    ["times", "רחוב לוח הכפל", "galaxy-a16-sideways"],
+    ["geometry", "שכונת הגאומטריה", "desktop"],
+    ["harbour", "נמל החילוק", "galaxy-a16-sideways"],
+    ["biology", "הגן החי", "desktop"],
+    ["languages", "רחוב המילים", "galaxy-a16-sideways"],
+  ] as const)
+    test(`the way to the ${place} opens before the player, and leads there with no loading screen`, async ({
+      page,
+    }) => {
+      test.skip(!["galaxy-a16", also].includes(test.info().project.name), "another size does it");
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto("/#/place/square");
+      await at(page, "כיכר המזרקה");
+      await page.evaluate(() => {
+        const all = window as unknown as { loadings: number };
+        all.loadings = 0;
+        new MutationObserver(() => {
+          if (document.querySelector(".b-loading")) all.loadings++;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await button(page, "מפה").click();
+      const map = page.getByRole("dialog", { name: "מפה" });
+      await map.getByRole("button", { name: title }).click();
+      await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
+      await page.waitForTimeout(12_000);
+      await shot(page, `10-way-${place}`);
+      await expect(page).toHaveURL(new RegExp(`#/place/${place}$`), { timeout: 300_000 });
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-stick, .tw-canvas").first()).toBeAttached();
+      await page.waitForTimeout(2000);
+      await expect(page.locator(".tw-canvas")).toHaveCount(1);
+      await shot(page, `11-there-${place}`);
+      expect(await page.evaluate(() => (window as unknown as { loadings: number }).loadings)).toBe(0);
+      expect(errors).toEqual([]);
+    });
 
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,

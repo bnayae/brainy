@@ -4,12 +4,39 @@ import type { GateSpot, Part, PlaceData } from "./data";
 import type { Walk } from "./walk";
 
 /** The arms of the signpost in the square, and where each one points. */
-const arms: Record<string, string> = {
+export const arms: Record<string, string> = {
   "board-times": "times",
   "board-fractions": "fractions",
   "board-geometry": "geometry",
   "board-division": "harbour",
 };
+/** How far before the post its arms are. */
+const BEFORE_POST = 0.12;
+/**
+ * An arm of the signpost turns to where its gate stands now, and is still read from where one walks. What comes back is
+ * where it stands and how it is turned. `wide` is how far it reaches from the post.
+ */
+export function turned(
+  [x = 0, y = 0, z = 0, was = 0, ...more]: readonly number[],
+  wide: number,
+  gate: { x: number; z: number },
+  reader: { x: number; z: number },
+): number[] {
+  const post = { x: x - Math.sin(was) * BEFORE_POST, z: z - Math.cos(was) * BEFORE_POST };
+  const far = Math.hypot(gate.x - post.x, gate.z - post.z);
+  const [a, b] = [(gate.x - post.x) / far, (gate.z - post.z) / far];
+  const turn = Math.atan2(-b, a);
+  const faces = Math.sin(turn) * (reader.x - post.x) + Math.cos(turn) * (reader.z - post.z) > 0;
+  const own = faces ? turn : turn + Math.PI;
+  const out = faces ? 0 : wide;
+  return [
+    post.x + a * out + Math.sin(own) * BEFORE_POST,
+    y,
+    post.z + b * out + Math.cos(own) * BEFORE_POST,
+    own,
+    ...more,
+  ];
+}
 /** How wide a finger is on the screen, in the pixels of the page. */
 const FINGER = 48;
 

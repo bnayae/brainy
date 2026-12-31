@@ -1,6 +1,8 @@
 import type { Files } from "../ahead";
 import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
+import { sheet } from "../ways/pictures";
+import { spots } from "../ways/spots";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
@@ -315,7 +317,7 @@ export const nearTo = (id: string) => {
 /** What a place is made of, without whoever walks there. */
 export const filesOf = (id: string): Files => {
   const place = placeById(id);
-  return place ? [place.file, ...Object.values(place.pictures)] : [];
+  return place ? [place.file, ...Object.values(place.pictures), ...(spots[id] ? [sheet.url] : [])] : [];
 };
 
 /** What is seen through a gate, by the place it leads to. */

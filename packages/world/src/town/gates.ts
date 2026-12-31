@@ -4,6 +4,8 @@ import type { PlaceData } from "./data";
 
 /** How far in front of a gate its circle lies, in metres. */
 export const BEFORE = 2.15;
+/** Where the circle of a gate that has none is. */
+const HIDDEN = 1e4;
 /** The colour of the light around the opening of a gate, by the place it leads to. */
 const lights: Record<string, string> = {
   square: "#ffb25e",
@@ -53,7 +55,8 @@ export class Gates {
   /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
   called = -1;
 
-  constructor(o: PlaceData) {
+  /** `others`: the gates that are something else than a ring (ways/). They have no circle and no opening here. */
+  constructor(o: PlaceData, others: (to: string) => boolean = () => false) {
     this.#o = o;
     const { middle, reach } = o.hole;
     // Rings of points from the middle to the edge, a little under the steel.
@@ -112,7 +115,8 @@ export class Gates {
       this.#views.push(mesh);
       this.group.add(mesh);
       const [x, z] = this.spot(i);
-      this.#circles.place(i, x, z);
+      this.#circles.place(i, x, others(gate.to) ? HIDDEN : z);
+      mesh.visible = !others(gate.to);
     });
     this.#near = o.gates.map(() => 0);
   }

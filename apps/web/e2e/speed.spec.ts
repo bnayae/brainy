@@ -77,7 +77,8 @@ function every(steps: Step[], most: number) {
     within(`triangles in one picture (${s.name})`, s.triangles, most);
     within(`megabytes on the graphics chip (${s.name})`, s.textures + s.shapes, budget.memory.graphics);
     within(`megabytes that the code holds (${s.name})`, s.heap, budget.memory.code);
-    within(`places that are still held (${s.name})`, s.screens, 1);
+    // The street that one leaves stays until the next one is ready, with nothing left in it but a picture.
+    within(`places that are still held (${s.name})`, s.screens, s.name.endsWith("at the gate") ? 2 : 1);
   }
 }
 /** Whoever goes back and forth gets the memory of a place back. */
@@ -122,16 +123,28 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
 
   const rounds: Step[][] = [];
   for (const time of ["first", "second"]) {
-    // The sign over the gate to the fractions. The player sends its power there, and runs.
-    await page.mouse.click(315, 345);
-    await expect(page.locator(".tw-said")).toHaveText("רצים אל אזור השברים");
-    await page.waitForTimeout(3000);
-    const sent = await m.step(`${time}: the power to a sign`);
-    if (time === "first") within("programs of the graphics chip that the power waited for", sent.built, 0);
+    if (time === "first") {
+      // The sign over the gate to the words. The player sends its power there, and runs.
+      await page.mouse.click(311, 352);
+      await expect(page.locator(".tw-said")).toHaveText("רצים אל רחוב המילים");
+      await page.waitForTimeout(3000);
+      const sent = await m.step("first: the power to a sign");
+      within("programs of the graphics chip that the power waited for", sent.built, 0);
+    }
+    // The player goes to the window of the fractions, and breaks it.
+    await page.getByRole("button", { name: "מפה", exact: true }).click();
+    await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "אזור השברים" }).click();
+    // The second time the player is in a hurry, and all of the glass goes at once.
+    if (time === "second") {
+      const enter = page.getByRole("button", { name: "להיכנס אל אזור השברים" });
+      await enter.click({ timeout: 200_000 });
+      await enter.click();
+    }
     await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
     // It came while the player ran.
     await m.step(`${time}: at the gate`);
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.getByRole("heading", { name: "אזור השברים", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".tw-canvas")).toHaveCount(1, slow);
     const arrived = await m.step(`${time}: the fractions`);
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
     await byMap(page, "כיכר המזרקה");
