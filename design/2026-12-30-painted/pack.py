@@ -3,9 +3,16 @@ import sys, json, os, shutil
 from PIL import Image
 import numpy as np
 from areas import AREAS, DOOR, SHAPES
+def bleed(im):
+    """The plain ground of a sheet goes, and what stands on it grows over it: no pale line is left where a painted edge meets the edge of a part."""
+    from scipy import ndimage as N
+    a = np.asarray(im.convert("RGB")).astype(int); h, w, _ = a.shape; g = np.median(a[4:max(8, h // 40), w // 4:w * 3 // 4].reshape(-1, 3), 0); plain = np.abs(a - g).max(-1) < 15
+    plain = N.binary_opening(plain, iterations=2); plain = N.binary_dilation(plain, iterations=3) | (a.max(-1) < 6); plain[:4] = plain[-4:] = True; plain[:, :4] = plain[:, -4:] = True
+    i = N.distance_transform_edt(plain, return_distances=False, return_indices=True); return Image.fromarray(a[i[0], i[1]].astype("uint8"))
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); d = json.load(open(src + "/area.json")); A = AREAS[d["area"]]
 for n, (a, b) in A["pictures"].items():
     im = Image.open(f"painted/{A.get('files', {}).get(n, n)}.webp")
+    if n in A.get("bleed", ()): im = bleed(im)
     k = A.get("tone", {}).get(n, 0)                                               # a house that was painted at dusk, in an area where it is day: the blue goes, and the dark parts open
     if k: q = np.asarray(im.convert("RGB")).astype(float) / 255; t = (q * [1.26, 1.14, .93]) ** .84; g = t.mean(2, keepdims=True); t = g + (t - g) * 1.12; t = Image.fromarray(((q * (1 - k) + t * k).clip(0, 1) * 255).astype("uint8")); t.putalpha(im.getchannel("A")) if im.mode == "RGBA" else 0; im = t
     for x0, y0, x1, y1, c, least in A.get("shine", {}).get(n, []):                  # what gives light of its own at night: a sign, a glass roof
@@ -54,6 +61,7 @@ for n in ("body", "hair", "skin"): Image.open(f"{out}/paint-{n}.png").save(f"{ou
 if len(sys.argv) > 3:                                                           # the page may not fetch, so its files travel as text
     import base64, zlib; web = sys.argv[3]; os.makedirs(web, exist_ok=True); z = lambda x: x if x[:1] == b"\x78" else zlib.compress(x, 9)     # her file comes already compressed
     b = lambda f: base64.b64encode((z if f.endswith(".bin") else bytes)(open(f"{out}/{f}", "rb").read())).decode()
-    for name, files in (("base", ["area.json", "area.bin", "fig.bin", "paint-body.webp", "paint-hair.webp", "paint-skin.webp"]), ("small", [f"{n}-s.webp" for n in A["pictures"]]), ("large", [f"{n}.webp" for n in A["pictures"]])):
+    G = "../../node_modules/@fontsource-variable/rubik/files/rubik-%s-wght-normal.woff2"; [shutil.copy(G % k, f"{out}/rubik-{k}.woff2") for k in ("hebrew", "latin")]
+    for name, files in (("base", ["area.json", "area.bin", "fig.bin", "paint-body.webp", "paint-hair.webp", "paint-skin.webp", "rubik-hebrew.woff2", "rubik-latin.woff2"]), ("small", [f"{n}-s.webp" for n in A["pictures"]]), ("large", [f"{n}.webp" for n in A["pictures"]])):
         open(f"{web}/{name}.js", "w").write("Object.assign(globalThis.DATA??={}," + json.dumps({f: b(f) for f in files}) + ");\n"); print(name, os.path.getsize(f"{web}/{name}.js") // 1024, "KB")
     page = open("view/index.html").read().replace("TITLE", A["title"]).replace("NAME", A["name"]); open(f"{web}/index.html", "w").write(page)

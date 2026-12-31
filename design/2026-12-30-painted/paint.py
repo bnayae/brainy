@@ -137,6 +137,10 @@ def also(part, c, n):
 def rim(part, c, n, mat):
     """The narrow edge of a number plate on a bridge: it takes the plain ring just inside it on the front, and no part of the number."""
     if part in ("pie-stall", "marble-stall") and abs(n.z) < .5 and max(v.z for v in c) > 2.4 and min(v.z for v in c) < .1: return [Vector((v.x, v.y, v.z * .7)) for v in c]      # a post of a stall ends behind the awning
+    if part == "round-pool" and abs(n.z) < .6:                                  # a side of a stone: the two stones in the middle of the side view, again and again all the way round, without the ink of their edges
+        m = sum(c, Vector()) / len(c); a = math.atan2(m.x, -m.y); k = math.floor(a / (math.pi / 4) + .5) * math.pi / 4; z0, z1 = (.43, .60) if m.z > .43 else (.17, .43) if m.z > .17 else (0, .17); r0 = 3.32 if m.z > .43 else 3.2 if m.z > .17 else 3.65
+        def t(v): b = math.atan2(v.x, -v.y) - a; b = a - k + (b + math.pi) % math.tau - math.pi; return Vector((r0 * math.sin(b), -r0 * math.cos(b), z0 + (z1 - z0) * (.24 + .52 * max(0, min(1, (v.z - z0) / (z1 - z0))))))
+        return [t(v) for v in c]
     if part not in ("bridge-quarters", "bridge-thirds"): return None
     q = 4 if part.endswith("quarters") else 3; m = sum(c, Vector()) / len(c)
     for i in range(q + 1) if abs(n.y) > .9 and 1.6 < abs(m.y) < 2 else ():        # the number itself, the same on its four sides, read the right way

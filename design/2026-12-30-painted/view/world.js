@@ -602,8 +602,8 @@ export function build({ list, bin, tex, phone = false }) {
     scene.add(alive.under);
   }
   let wake = false;
-  const live = (dt, her, cam, w, h) => {
-    if (alive) wake = alive.step(dt, her, cam, w, h);
+  const live = (dt, her, cam, w, h, ratio) => {
+    if (alive) wake = alive.step(dt, her, cam, w, h, ratio);
   };
   if (F.trail) scene.add(trail({ points: F.trail, colours: F.colours, low }));
   const mc = new T.PerspectiveCamera(),

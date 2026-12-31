@@ -96,7 +96,7 @@ class Name {
     this.made[name] ??= written(name);
     const d = at.distanceTo(cam.position),
       metre = tall / (2 * d * Math.tan((cam.fov * Math.PI) / 360)), // points of the screen to a metre there
-      size = Math.min(Math.max(0.27, 19 / metre), tall * 0.052 / metre); // how high the letters stand
+      size = Math.min(Math.max(0.27, 15 / metre), Math.max(tall * 0.05, 15) / metre); // how high the letters stand
     this.o.material.uniforms.map.value = this.made[name];
     this.o.material.uniforms.show.value = show;
     this.o.scale.setScalar(size * (256 / 42));
@@ -208,6 +208,18 @@ const CAST = [
   { shape: "water", x: -0.75, z: 1.1, size: FEW, from: 6.0, end: "stay", rest: -0.3, spin: 1.2 },
   { shape: "water", x: -1.3, z: 0.7, size: FEW * 0.95, from: 6.4, end: "cloud", spin: 0.4 },
 ];
+
+// what a touch on a thing says. A sentence or two, and only when asked
+const SAY = {
+  pool: {
+    water: ["H₂O", "מים. חמצן אחד ושני מימנים בכל מולקולה. כשהן עולות לאוויר ומתקררות, הן נעשות טיפות קטנות: ענן."],
+    carbon: ["CO₂", "פחמן דו-חמצני, הגז שבבועות של סודה. באוויר הוא מתפזר, ואי אפשר לראות אותו."],
+  },
+  air: ["O₂", "חמצן, מה שהגוף לוקח מהאוויר. מכל חמש מולקולות באוויר רק אחת היא חמצן. כמעט כל השאר הן חנקן, N₂."],
+  candle: ["O₂ → CO₂ + H₂O", "הנר לוקח חמצן מהאוויר. מהשעווה ומהחמצן נוצרים פחמן דו-חמצני ומים, ויוצאים אור וחום."],
+  gold: ["Au", "זהב. כל האטומים בו זהים, ומסודרים בשורות. הוא לא מחליד, ולכן תכשיטים עתיקים עוד מבריקים."],
+  gate: ["Fe₂O₃", "חלודה. ברזל שפוגש חמצן ומים מחליד לאט, ולכן צובעים שערים."],
+};
 
 /** `spots`: what wakes and where (areas.py). `mir`, `mv`: the street upside down, as the ground has it. `behind`: the picture without the glass */
 export function wakes({ spots, mir, mv, low, behind }) {
@@ -412,8 +424,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
     },
   };
 
-  /** `her`: where the player stands, or nobody. Gives whether there is anything to draw over the picture */
-  const step = (dt, her, cam, w, h) => {
+  /** `her`: where the player stands, or nobody. `w`, `h`: the screen as it is read, and `ratio` its real points to each of those. Gives whether there is anything to draw over the picture */
+  const step = (dt, her, cam, w, h, ratio = 1) => {
     list = [];
     dots = [];
     tags = [];
@@ -433,9 +445,11 @@ export function wakes({ spots, mir, mv, low, behind }) {
       s.t = s.on > 0 ? s.t + dt : 0;
       s.eye = cam.position;
       s.her = her;
+      const from = list.length;
       if (s.on > 0 || k === "pool" || s.fire) DO[k]?.(s, dt, cam);
+      for (let i = from; i < list.length; i++) list[i].key = k;
     }
-    glass.set(list, dots, cam, w, h);
+    glass.set(list, dots, cam, w * ratio, h * ratio);
     // one name for each thing, and the nearest first
     tags.sort((a, b) => b[3] - a[3]);
     names.forEach((n, i) => {
@@ -443,5 +457,19 @@ export function wakes({ spots, mir, mv, low, behind }) {
     });
     return list.length + dots.length > 0;
   };
-  return { over, under, step, spots: S };
+  /** what stands at a place of the screen (both from 0 to 1, down from the top), if it is awake */
+  const tap = (x, y, cam, aspect) => {
+    let best = null;
+    for (const m of list ?? []) {
+      if (m.show < 0.3 || !m.key) continue;
+      const p = m.at.clone().project(cam),
+        d = Math.hypot((p.x * 0.5 + 0.5 - x) * aspect, 0.5 - p.y * 0.5 - y);
+      if (p.z < 1 && d < (best?.d ?? 0.11)) best = { d, key: m.key, shape: m.shape };
+    }
+    if (!best) return null;
+    const s = SAY[best.key],
+      [name, text] = Array.isArray(s) ? s : s[best.shape];
+    return { key: best.key, name, text };
+  };
+  return { over, under, step, tap, near: (k) => !!S[k]?.near, spots: S };
 }

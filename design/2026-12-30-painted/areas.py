@@ -263,7 +263,7 @@ LABS = labs((CO, GL, CO), -11.6, -33.8, Q) + [(FL, -6.4, -5.4, 0, .06, 1)] + lab
 GATE = (11.4 - .02, -19.6)
 WAY = along(curve([(.2, -24.5), (.6, -19.0), (3.4, -12.6), (6.6, -5.0), (3.6, 3.2), (-.8, 11.0), (-3.0, 19.5), (-2.6, 30.6)]))
 LIT = [[-7.4, 3.3, 15.2, .55, .10, .36], [-3.5, 3.3, 14.2, .55, .10, .36], [-.3, 3.3, 13.2, .10, .30, .55], [-6.4, 11.6, 2.6, .34, .14, .60], [-10.2, 6.4, 12.6, .60, .32, .12], [-10.2, 6.4, 8.6, .14, .42, .36],
-    [-.6, 4.7, 7.4, .85, .50, .20], [5.2, 4.7, -9.6, .85, .50, .20], [-6.6, 4.7, -22.0, .85, .50, .20], [9.0, 2.6, 8.4, .80, .48, .18], [5.6, .9, 19.2, .06, .26, .30]]      # what lights the street, each in its own colour: the sign, what is brewed, the lamps, the gold, the pool
+    [-.6, 4.7, 7.4, .85, .50, .20], [5.2, 4.7, -9.6, .85, .50, .20], [-6.6, 4.7, -22.0, .85, .50, .20], [9.0, 2.6, 8.4, .42, .25, .09], [5.6, .9, 19.2, .06, .26, .30]]      # what lights the street, each in its own colour: the sign, what is brewed, the lamps, the gold, the pool
 GATE_AT = [(q[1], q[2] - 2.0) for q in LABS if q[0] == GA and q[1] > 11][1]      # the arch behind the pool
 WAKES = dict(pool=dict(at=[5.6, .42, 19.2], r=2.69, far=6.6), air=dict(at=[1.6, 2.1, 1.4], r=2.7, far=5.0), candle=dict(at=[-3.4, 2.62, -4.6], far=3.6), gold=dict(at=[8.55, 2.2, 9.1], far=4.6), gate=dict(at=[GATE_AT[0] - .45, 1.95, -GATE_AT[1]], side=[0, 0, 1], out=[-1, 0, 0], far=4.4))      # what wakes, and from how far. y is up here, as in the page
 CHEMISTRY = dict(
@@ -272,7 +272,7 @@ CHEMISTRY = dict(
         ("iron-gate", "bench", [(*GATE_AT, 0, -Q, 1)]), ("gold-stall", "bench", [(9.2, -8.2, 0, -.62, 1)]), ("round-pool", "bench", [(5.6, -19.2, 0, 0, 1)]), ("candle-post", "bench", [(-3.4, 4.6, 0, 0, 1)]), ("iron-lamp", "bench", [(-.6, -7.4, 0, .4, 1), (5.2, 9.6, 0, .4, 1), (-6.6, 22.0, 0, .4, 1)]), ("mol-stand", "bench", [(13.0, -4.6, 0, 0, 1)])],
     cards=[["tree2", .8, -14.6, 6.4], ["tree1", 5.6, -29.2, 6.6]], glows=[[*q[:6], .9] for q in neon_glow("כימיה", -4.9, -13.0, .30, every=60)], neon=neon_lines("כימיה", -4.9, -13.0, .30), lit=LIT, wakes=WAKES, numbers=[], cables=[], lights=[[-.6, 4.9, 7.4], [5.2, 4.9, -9.6], [-6.6, 4.9, -22.0], [9.2, 2.7, 8.2]],
     towers=[[-34, -110, 18, 56], [42, -104, 20, 64], [12, -132, 20, 60], [74, -84, 18, 46], [-30, 104, 18, 50], [16, 112, 20, 60], [52, 100, 16, 46]],
-    pictures={"names": (1920, 940), "labs-1": (1920, 1080), "labs-2": (2400, 1350), "labs-3": (2400, 1350), "bench": (2048, 1152), "elements": (2400, 1350), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dusk"),
+    pictures={"names": (1920, 940), "labs-1": (1920, 1080), "labs-2": (2400, 1350), "labs-3": (2400, 1350), "bench": (2048, 1152), "elements": (2400, 1350), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dusk"), bleed=("labs-1", "labs-2", "labs-3", "bench", "elements", "names"),
     floor=dict(kind="hexes", edge=-999, rise=0, size=[12.4, 6.975], side=.62, trail=[[q[0], -q[1]] for q in WAY], colours=[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PHC]),
     room=[-13.6, 13.8, -33.8, 29.6], posts=[], blocks=[],
     mood=dict(tints=1, mist=[.34, .28, .50], shade=[.92, .86, 1.04], dark=[.56, .50, .74], warm=[1.18, 1.0, .80], top=[.08, .10, .32], tall=84, leaf=[.80, .95, .95], key=[.92, .88, 1.02], under=[.50, .46, .74], rim=[1.3, .80, .95], rimDir=[-.6, .3, -.6]),
