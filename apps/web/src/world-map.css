@@ -4,7 +4,7 @@
   z-index: 10;
   inset: 0;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   gap: 10px;
   padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
@@ -165,6 +165,42 @@
   font-style: normal;
   font-weight: 700;
 }
+/* A game that waits in the middle. Nothing is lost there, so it only says so. */
+.wm button:has(> i)[data-waits] i {
+  border-width: 3px;
+}
+/* What waits in the game that the map was opened from. */
+.wm-mid {
+  grid-row: 3;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+  width: min(100%, 560px);
+  justify-self: center;
+}
+.wm-mid > i {
+  display: grid;
+  width: 64px;
+  height: 64px;
+}
+.wm-mid p {
+  display: grid;
+  gap: 2px;
+}
+.wm-mid b {
+  font: 700 var(--text-m) / 1.25 var(--font-title);
+}
+.wm-mid div {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--gap-s);
+}
+.wm-mid .b-button {
+  flex: 1 1 auto;
+  padding: 0 14px;
+}
 /* The place from above, as big as it takes to fill the screen. One moves it with a finger. */
 .wm-roll {
   position: absolute;
@@ -292,5 +328,18 @@
   .wm-land em {
     align-self: start;
     margin-top: -6px;
+  }
+  /* One low row, so that the map keeps its room. */
+  .wm-mid {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: min(100%, 720px);
+    padding: 6px 12px;
+  }
+  .wm-mid > i {
+    width: 44px;
+    height: 44px;
+  }
+  .wm-mid div {
+    grid-column: auto;
   }
 }

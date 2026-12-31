@@ -16,7 +16,7 @@ import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
-import { Circles, RADIUS } from "./circles";
+import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
@@ -116,8 +116,12 @@ export class Street {
   #built: Record<string, Group[]> = {};
   #pop = 1;
   #circles: Record<string, Circles> = {};
+  /** There is nothing to choose now, so the circles of the question are away. */
+  #settled = false;
   /** The circle that the explorer stood in a moment ago. */
   #in = -1;
+  /** The last one, and how long ago it was, in seconds. */
+  #left = { index: -1, since: 0 };
   /** How long the explorer has been pushing against a thing. */
   #pushed = 0;
   #marks: Mark[] = [null, null, null];
@@ -373,7 +377,9 @@ export class Street {
     });
     things.forEach((_, i) => {
       this.#circles[stand]?.shut(i, false);
+      this.#circles[stand]?.show(i, true);
     });
+    this.#settled = false;
     if (other && other !== stand) this.#rebuild(other);
     this.#rebuild(stand);
     this.#pop = this.#o.calm ? 1 : 0;
@@ -589,7 +595,7 @@ export class Street {
   }
   /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.away ? -1 : this.#inside(this.#spot);
+    return this.away || this.#settled ? -1 : this.#inside(this.#spot);
   }
   #inside(spot: string): number {
     const { x, z } = this.#where;
@@ -599,6 +605,24 @@ export class Street {
       // On the way to somewhere else it doesn't count, or the action would answer with a circle that is only passed.
       return Math.hypot(c.x - x, c.z - z) <= RADIUS && (!to || Math.hypot(c.x - to.x, c.z - to.z) <= RADIUS);
     });
+  }
+  /**
+   * The one that a press of the action answers with: also when the explorer ran out of its circle just now, because a hand is
+   * slower than the feet. On the way to somewhere else it is over.
+   */
+  get within(): number {
+    const { chosen } = this;
+    if (chosen >= 0 || this.away || this.#settled || this.#goal || this.#left.since > AFTER) return chosen;
+    return this.#left.index;
+  }
+  /** Something was found, and there is nothing to choose until the next question: its circles fade away. */
+  settle(settled: boolean) {
+    this.#settled = settled;
+    const { stand } = this.#things[0] ?? {};
+    if (stand)
+      this.#things.forEach((_, i) => {
+        this.#circles[stand]?.show(i, !settled);
+      });
   }
   /** Shows where the circles are. */
   beckon() {
@@ -640,6 +664,18 @@ export class Street {
   cheer() {
     this.#who.cheer();
   }
+  /** Stands still, silent and without drawing, as long as something covers all of it, such as the map. */
+  rest(on: boolean) {
+    if (this.#rests === on) return;
+    this.#rests = on;
+    if (on) this.setStick(0, 0);
+    if (!this.#raf || this.#dead) return;
+    cancelAnimationFrame(this.#raf);
+    this.meter.rest();
+    this.#last = 0;
+    if (!on) this.#raf = requestAnimationFrame(this.#tick);
+  }
+  #rests = false;
   wait(seconds: number): Promise<void> {
     return new Promise((done) => {
       setTimeout(done, seconds * 1000);
@@ -795,6 +831,8 @@ export class Street {
       circles.step(dt, this.#inside(stand), this.#o.calm);
     const inside = this.chosen;
     if (this.away) this.#push(dt);
+    if (inside >= 0) this.#left = { index: inside, since: 0 };
+    else this.#left.since += dt;
     if (inside !== this.#in && inside >= 0 && this.#marks[inside] !== "wrong") {
       this.#o.sound.play("tap");
       this.#o.onEnter?.(inside);

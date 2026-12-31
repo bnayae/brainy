@@ -64,9 +64,13 @@ export class Sound {
   sleep() {
     void this.#ctx?.suspend();
   }
+  /** Whoever leaves takes all of it along, in a moment that is too short to hear and long enough not to click. */
   close() {
-    void this.#ctx?.close();
+    const c = this.#ctx;
     this.#ctx = undefined;
+    if (!c) return;
+    this.#out?.gain.setTargetAtTime(0, c.currentTime, 0.02);
+    setTimeout(() => void c.close(), 120);
   }
   /** The city goes quiet for a question, and comes back with the action. */
   quiet(quiet: boolean) {

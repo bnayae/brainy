@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
-import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
+import { byMap, help } from "./menu";
+import { act, action, button, choose, fits, shot as picture, send, slow, take, wayOf, ways } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
 const question = /^כמה מנות מים צריך/;
@@ -40,7 +41,8 @@ async function open(page: Page, look = "city", stage = false, before?: string, s
   return errors;
 }
 /** What a screen reader hears of the field. It is there also while the question itself is put away. */
-const described = async (page: Page) => (await page.locator(".ga-ask .ga-heard").textContent()) ?? "";
+const described = async (page: Page) =>
+  (await page.locator(".ga-ask .ga-heard, .ga-why .ga-heard").textContent()) ?? "";
 /** How much water all of the rectangle takes, and how much this field does, from its description. */
 async function needs(page: Page) {
   const words = await described(page);
@@ -52,24 +54,28 @@ async function needs(page: Page) {
       : w * h - road;
   return { all: w * h, area };
 }
-const goOn = (page: Page) => page.locator(".ga-next .b-button").first().click();
+const goOn = (page: Page) => page.locator(".b-next .b-button, .ga-next .b-button").first().click();
 /** Tells how one knows it: after it bloomed three drawings come, and only one of them is of this field. */
 async function tell(page: Page, wrong = false) {
-  const all = page.locator(".ga-reason bdi");
-  await expect(all).toHaveCount(3, slow);
+  await expect(ways(page)).toHaveCount(3, slow);
+  // They jump up one after the other.
+  await page.waitForTimeout(2000);
   await fits(page);
   const words = await described(page);
   const right = words.includes("עצים") ? / : 2$/ : words.includes("שתי דרכים") ? /− 1\) × \(/ : /− 1\)/;
   if (wrong) {
-    await all.filter({ hasText: /^[^:−]* × \d+$/ }).click();
+    await shot(page, "ways");
+    await take(page, wayOf(page, /^[^:−]* × \d+$/));
     await expect(page.getByText(/^ככה סופרים את כל השדה/)).toBeVisible();
+    await page.waitForTimeout(3500);
     await fits(page);
+    await shot(page, "ways-wrong");
   }
   const { w, h, long } = await sizes(page);
   // Of a single road there are two that write one less, and it is taken from the side that the road crosses.
   const one = words.includes("דרך ברוחב מטר") ? (long === h ? /^\(/ : /\)$/) : right;
   expect(w * h).toBeGreaterThan(0);
-  await all.filter({ hasText: one }).first().click();
+  await take(page, wayOf(page, one));
 }
 async function sizes(page: Page) {
   const words = await described(page);
@@ -139,7 +145,7 @@ test.describe("in the fields", () => {
       await shot(page, `${look}-7-tractor`);
       await page.waitForTimeout(4000);
       await fits(page);
-      await button(page, "רמז").click();
+      await help(page, "רמז קטן");
       await page.waitForTimeout(1500);
       await fits(page);
       await shot(page, `${look}-7-less`);
@@ -175,7 +181,7 @@ test.describe("in the fields", () => {
       await act(page);
       await expect(page.getByText(new RegExp(` : 2 = ${peak.area}$`))).toBeVisible(slow);
       await goOn(page);
-      await page.getByRole("button", { name: "חזרה" }).click();
+      await byMap(page, "רחבות האור");
       await onStage(page);
       expect(errors).toEqual([]);
     });
@@ -207,10 +213,23 @@ test.describe("in the fields", () => {
     await inWorld(page);
     await fits(page);
     await shot(page, "demo-1");
+    // Each step waits, and one goes on and back as one likes.
+    await page.waitForTimeout(6000);
+    await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible();
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^קודם כל השדה/)).toBeVisible(slow);
+    await button(page, "הקודם").click();
+    await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible(slow);
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^קודם כל השדה/)).toBeVisible(slow);
+    await button(page, "הבא").click();
     await expect(page.getByText(/^עכשיו החצי השני מסתובב/)).toBeVisible(slow);
     await page.waitForTimeout(4000);
     await fits(page);
     await shot(page, "demo-2");
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^לכן צריך רק חצי/)).toBeVisible(slow);
+    await button(page, "הבא").click();
     await expect(button(page, "עכשיו תורי")).toBeVisible(slow);
     await expect(page.getByText("5 × 4 : 2 = 10")).toBeVisible();
     await fits(page);
@@ -219,7 +238,7 @@ test.describe("in the fields", () => {
     await inFields(page);
     await fits(page);
     // And it is there whenever one wants it.
-    await button(page, "איך מחשבים?").click();
+    await help(page, "איך מחשבים?");
     await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible(slow);
     await button(page, "לדלג").click();
     await inFields(page);
@@ -232,7 +251,7 @@ test.describe("in the fields", () => {
     await inWorld(page);
     await fits(page);
     await shot(page, "straight");
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await page.goBack();
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/, slow);
     await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
     expect(errors).toEqual([]);

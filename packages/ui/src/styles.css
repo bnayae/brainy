@@ -2,6 +2,8 @@
 @import "@fontsource-variable/rubik/index.css";
 @import "./tokens.css";
 @import "./over.css";
+@import "./help.css";
+@import "./amount/amount.css";
 @import "./menu/menu.css";
 
 *,
@@ -73,7 +75,22 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
-/* Any surface with something written on it: a board of glass, with the world a little behind it. */
+.b-button.b-map {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  padding: 0;
+}
+.b-map svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* Something to read, over the world: nothing is behind the words but the world itself, soft and a little further away. */
 .b-veil {
   --ink-soft: var(--ink);
@@ -137,6 +154,8 @@ button.b-card {
   padding: var(--gap-m);
 }
 .b-aside {
+  display: flex;
+  gap: var(--gap-s);
   margin-inline-start: auto;
 }
 .b-frame[data-full] {

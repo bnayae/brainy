@@ -1,4 +1,4 @@
-import { Button } from "@brainy/ui";
+import { Button, Close } from "@brainy/ui";
 import { type GroundOf, type Kind, type Round, stepOf } from "../logic";
 import type { Place } from "./place";
 
@@ -17,6 +17,7 @@ export function Together<K extends Kind, G extends GroundOf<K>>({
   return (
     <section className="ga-sheet b-veil" aria-label="פותרים יחד">
       <div className="b-panel ga-learn">
+        {step && <Close name={say.back} onPress={() => session.goOn()} />}
         <place.Step together={state} />
         <div className="ga-words" aria-live="polite">
           <p className="b-note">{say.like}</p>

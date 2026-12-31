@@ -1,0 +1,117 @@
+/* The door to help stands beside the settings, and what it opens hangs under it. */
+.b-help {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+/* Nothing to help with: its place is kept, so that nothing beside it moves. */
+.b-help[hidden] {
+  display: grid;
+  visibility: hidden;
+}
+.b-help-sign {
+  display: grid;
+  place-items: center;
+}
+.b-help-sign svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* It calls: full, with a ring that spreads slowly. Whoever asked for less motion sees the ring stand. */
+.b-help[data-calls] > .b-help-sign::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b-help[data-calls] > .b-help-sign::after {
+    animation: b-help-calls 2.6s ease-out infinite;
+  }
+}
+@keyframes b-help-calls {
+  from {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  80%,
+  to {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+.b-help-ways {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 10px);
+  /* From the edge of the settings, which stand to its left. */
+  left: calc(-48px - var(--gap-s));
+  width: max-content;
+  min-width: 208px;
+  max-width: min(300px, 100vw - 96px);
+  display: grid;
+  gap: var(--gap-s);
+}
+.b-help-ways p {
+  padding: 4px 8px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
+}
+/* Each way looks like every other control over the world: a thin line, and nothing full. */
+.b-help-ways button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--shade);
+  color: var(--ink);
+  font: 600 1.125rem / 1.2 var(--font-text);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.b-help-ways svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A dot for each step of an explanation, and a long one for the step that is here now. */
+.b-steps {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.b-steps i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+}
+.b-steps i[data-now] {
+  width: 20px;
+  background: var(--ink);
+}

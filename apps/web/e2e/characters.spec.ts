@@ -52,7 +52,7 @@ async function fan(page: Page, circles: string, count: number) {
         }),
     );
   const [arc, ground] = [await boxes(".b-others[data-open] > button:not(.b-change)"), await boxes(circles)];
-  const near = await boxes(".gt-hint button, .ga-hint button, .b-action");
+  const near = await boxes(".b-help-sign, .b-map, .b-action");
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   expect(arc).toHaveLength(count);
   for (const [i, a] of arc.entries()) {
@@ -66,9 +66,9 @@ async function fan(page: Page, circles: string, count: number) {
     }
   }
 }
-/** Ten more: with the thumb on the stick of a phone, and with a key of a computer. */
+/** Ten more: with the thumb on the control of a phone, and with a key of a computer. */
 async function more(page: Page) {
-  const box = await page.locator(".b-stick").boundingBox();
+  const box = test.info().project.name !== "desktop" && (await page.locator(".b-amount").boundingBox());
   if (box) {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(x, y);
@@ -200,8 +200,9 @@ test.describe("whoever plays", () => {
       await page.waitForTimeout(1100);
       await shot(page, `energy-2-crane-${i}`);
       await expect(told).not.toHaveAttribute("data-told", "ask", slow);
-      await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף");
-      if (!i) await page.locator(".gt-ask .b-go").click();
+      // What goes on from here stands in the place of the action, and then the same one is back.
+      await page.locator(".b-next .b-go").first().click();
+      await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף", slow);
     }
 
     // Everyone has a choice of their own, and it is still there next time.

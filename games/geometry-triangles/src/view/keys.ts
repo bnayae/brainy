@@ -19,10 +19,12 @@ export function useKeys(
   street: Street | null,
   press: (index: number) => void,
   act: () => void,
+  covered = false,
 ) {
   const now = useRef({ street, press, act });
   now.current = { street, press, act };
   useEffect(() => {
+    if (covered) return;
     const down = new Set<string>();
     const steer = () => {
       let [x, y] = [0, 0];
@@ -37,7 +39,7 @@ export function useKeys(
       const free = !(e.target instanceof Element && e.target.closest("button, a, input, progress"));
       const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code.replace("Numpad", "Digit"));
       if (n >= 0) now.current.press(n);
-      else if (steps[e.code] && session.how === "do" && session.open) {
+      else if (steps[e.code] && session.walks) {
         down.add(e.code);
         steer();
         e.preventDefault();
@@ -66,5 +68,5 @@ export function useKeys(
       removeEventListener("keyup", off);
       removeEventListener("blur", blur);
     };
-  }, [session]);
+  }, [session, covered]);
 }

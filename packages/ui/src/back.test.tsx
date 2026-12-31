@@ -62,6 +62,36 @@ test("what was closed on the screen leaves nothing behind, also when it opens ag
   expect(before()).toBe(true);
 });
 
+const closed: string[] = [];
+function Under({ covered }: { covered: boolean }) {
+  useBack(1, () => closed.push("under"), covered);
+  return null;
+}
+function Over() {
+  useBack(1, () => closed.push("over"));
+  return null;
+}
+test("what lies over it is closed first, and what lies under it stays", async () => {
+  const both = (over: boolean) => (
+    <>
+      <Under covered={over} />
+      {over && <Over />}
+    </>
+  );
+  const { rerender } = render(both(true));
+  await back();
+  expect(closed).toEqual(["over"]);
+  act(() => rerender(both(false)));
+  await moment();
+  // Closed on the screen, it takes its own step back, and that isn't a step of the other.
+  act(() => rerender(both(true)));
+  act(() => rerender(both(false)));
+  await moment();
+  expect(closed).toEqual(["over"]);
+  await back();
+  expect(closed).toEqual(["over", "under"]);
+});
+
 test("the button pressed while the menu goes back by itself also counts, when the browser makes one move of both", async () => {
   show(2);
   const { go } = history;
@@ -87,6 +117,25 @@ test("the button pressed right after something was closed on the screen closes t
   await back();
   // Sometimes it did meanwhile, and then there are two moves.
   await moment();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});
+
+test("what opens while the history still goes back by itself stays open", async () => {
+  show(1);
+  const { go } = history;
+  let gone = false;
+  history.go = (n) => {
+    gone = true;
+    go.call(history, n);
+  };
+  show(0);
+  while (!gone) await new Promise((done) => setTimeout(done));
+  history.go = go;
+  show(1);
+  await moment();
+  expect(steps).toBe(1);
+  await back();
   expect(steps).toBe(0);
   expect(before()).toBe(true);
 });

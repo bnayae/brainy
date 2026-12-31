@@ -58,8 +58,11 @@ export function right(f: Field): string {
   return `בול! ${w} כפול ${h} הם ${area(f)}`;
 }
 export const exact = (f: Field) => `בול! ${area(f)} מנות`;
-export const why = (f: Field, test: boolean) =>
-  test ? "איך חישבת את השדה הזה?" : `איך יודעים שצריך ${area(f)}?`;
+export const why = (f: Field, test: boolean, flat: boolean) => {
+  // In the place itself one walks there, and on paper one presses.
+  const go = flat ? "בוחרים את" : "הולכים אל";
+  return test ? `${go} הדרך שבה חישבת` : `${go} הדרך שמביאה ל־${area(f)}`;
+};
 export function told(f: Field, miss: Miss): string {
   switch (miss.kind) {
     case "whole":

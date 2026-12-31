@@ -37,7 +37,7 @@ test("a colour inside a screen is stopped too, and one inside the 3D world is no
   expect(check({ "games/x/src/view/Game.tsx": 'const c = { background: "#2a2f40" };' })).toContain("#2a2f40");
   expect(check({ "packages/world/src/roof.ts": 'const c = "#2a2f40";' })).toBe("");
 });
-test("words over the world have no box, and only write() paints what is behind them", () => {
+test("words over the world have no box, and only lettering() paints what is behind them", () => {
   expect(check({ "packages/world/src/yard/post.ts": "c.fillStyle = sign.back;" })).toContain("no box");
   expect(check({ "packages/world/src/street/marks.ts": "c.shadowColor = sign.back;" })).toBe("");
 });

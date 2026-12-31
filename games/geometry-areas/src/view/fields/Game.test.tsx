@@ -32,6 +32,8 @@ function send(n: number) {
   expect(amount()).toBe(n);
   press("לשלוח את המים");
 }
+/** What is calculated, which is written number by number. */
+const math = () => document.querySelector(".ga-math bdi")?.textContent;
 const start = (more = {}, demo = false) => {
   if (!demo) localStorage.setItem("brainy.demo.geometry-fields", fields.stages.join(" "));
   const onFinish = vi.fn();
@@ -56,16 +58,16 @@ test("half a field: one half lies on the other, all of it is too much, and then 
   // How one knows it: a wrong way first, and then the right one.
   press("ואיך יודעים?");
   expect(screen.getByRole("region", { name: "הסבר" }).textContent).toMatch(
-    `איך יודעים שצריך ${area(first)}?`,
+    `בוחרים את הדרך שמביאה ל־${area(first)}`,
   );
   press(new RegExp(`${first.w} × ${first.h}$`));
   expect(screen.getByText(/ככה סופרים את כל השדה/)).toBeTruthy();
   press(/ : 2$/);
-  await screen.findByText(`${first.w} × ${first.h} : 2 = ${area(first)}`);
+  await waitFor(() => expect(math()).toBe(`${first.w} × ${first.h} : 2 = ${area(first)}`));
   press("עוד פעם");
   expect(screen.getByText(`שדה של ${first.w} על ${first.h} מטר`, { exact: false })).toBeTruthy();
   send(area(first));
-  await screen.findByText(`${first.w} × ${first.h} : 2 = ${area(first)}`);
+  await waitFor(() => expect(math()).toBe(`${first.w} × ${first.h} : 2 = ${area(first)}`));
   press("לשדה הבא");
   expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
 });
@@ -156,9 +158,15 @@ test("the first time there is a demonstration on paper too, and it can be left",
   start({}, true);
   expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
   expect(screen.queryByRole("status", { name: "כמה מים" })).toBeNull();
+  expect(screen.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeTruthy();
+  press("הבא");
+  expect(await screen.findByText(/^קודם כל השדה/)).toBeTruthy();
+  press("הקודם");
+  expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
   press("לדלג");
   expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
   expect(localStorage.getItem("brainy.demo.geometry-fields")).toBe("half");
+  press("עזרה");
   press("איך מחשבים?");
   expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
 });

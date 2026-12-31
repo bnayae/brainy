@@ -5,10 +5,10 @@ const TOKENS = "packages/ui/src/tokens.css";
 const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
 /** Only a panel has these, and the panel is `.b-panel`, `.b-card` or `Message` in packages/ui. */
 const PANEL = /corner-shape|backdrop-filter|var\(--veil\)/;
-/** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `write` paints it. */
+/** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `lettering` paints it. */
 const BOX = /\bsign\.back\b/;
-/** Where `write` is, and the lengths on the stage, which are being moved to it (specs/2026-12-31-1249-one-look.md). */
-const WRITES = ["packages/world/src/street/marks.ts", "packages/world/src/yard/signs.ts"];
+/** Where `lettering` is. */
+const WRITES = ["packages/world/src/street/marks.ts"];
 /** The fade at the end of the menu's list, which stands still and is small. */
 const MASKS = ["packages/ui/src/menu/menu.css"];
 /** The build keeps only the last of the two, and Chrome doesn't know the old name. */
@@ -41,7 +41,7 @@ export function checkLooks(files, read) {
       if (raw) say(`"${raw}": colours come only from ${TOKENS}`);
     }
     if (/\.tsx?$/.test(f) && !WRITES.includes(f) && BOX.test(read(f)))
-      say("words over the world have no box: use write() from packages/world/src/street/marks.ts");
+      say("words over the world have no box: use lettering() from packages/world/src/street/marks.ts");
     if (!f.endsWith(".css")) continue;
     const css = strip(read(f));
     if (LOST.test(css))
