@@ -112,11 +112,15 @@ test("the button pressed while the menu goes back by itself also counts, when th
 
 test("the button pressed right after something was closed on the screen closes the next thing", async () => {
   show(2);
+  // A browser makes its moves one after the other. Here two at once may both be counted from the same place.
+  const { go } = history;
+  history.go = (n) => setTimeout(() => go.call(history, n), 20);
   show(1);
   // Before the history went back by itself.
   await back();
   // Sometimes it did meanwhile, and then there are two moves.
   await moment();
+  history.go = go;
   expect(steps).toBe(0);
   expect(before()).toBe(true);
 });
