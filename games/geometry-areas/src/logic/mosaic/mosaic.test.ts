@@ -192,7 +192,7 @@ test("after a mistake one sees what was counted, and the same part is asked agai
   expect(s.state).toMatchObject({ phase: "ask", item: { about: "hip" } });
   // Now it is seen as a rectangle from the start.
   expect(now()).toMatchObject({ joined: 2, over: false });
-  await send(s, 5);
+  await send(s, 10);
   expect(taskView(s)?.told).toBe("right");
 });
 

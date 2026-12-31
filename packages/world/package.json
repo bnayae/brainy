@@ -13,6 +13,7 @@
     "./town/places": "./src/town/places.ts",
     "./yard": "./src/yard/index.ts",
     "./fields": "./src/fields/index.ts",
+    "./mosaic": "./src/mosaic/index.ts",
     "./band": "./src/band/index.ts",
     "./music": "./src/music/index.ts",
     "./instruments": "./src/instruments/index.ts",

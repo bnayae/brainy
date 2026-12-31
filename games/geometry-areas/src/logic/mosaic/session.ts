@@ -62,6 +62,8 @@ export interface Ground extends GroundOf<Fox>, Did {
   all: boolean;
   /** Every part has its colour. */
   whole: boolean;
+  /** Only a few parts are left. */
+  soon: boolean;
 }
 export type Scene = SceneOf<Fox, Ground>;
 export type State = StateOf<Fox>;
@@ -161,6 +163,7 @@ export class Session extends Round<Fox, Ground> {
       tall: hint === 1 && phase === "ask" && !pouring,
       all: over || (right && phase === "right"),
       whole: (right || over) && course.stage === stages.at(-1),
+      soon: stages.indexOf(course.stage) >= stages.length - 2,
     };
   }
   protected pointed(): Cell[] {

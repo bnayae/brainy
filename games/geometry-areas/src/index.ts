@@ -2,7 +2,9 @@ import { type ContentPack, defineGame } from "@brainy/game-sdk";
 // Only what checks the content, and not through the door of the logic: the app starts with this, and the rules come with the game.
 import { type FieldItem, item as field } from "./logic/fields/item";
 import { type Item, item } from "./logic/item";
+import { type FoxItem, item as part } from "./logic/mosaic/item";
 import fieldPack from "./packs/fields.json";
+import foxPack from "./packs/mosaic.json";
 import yards from "./packs/yards.json";
 
 export type { Item } from "./logic/item";
@@ -47,4 +49,25 @@ export const fields = defineGame<FieldItem>({
   item: field,
   packs: [fieldPack] as ContentPack<unknown>[] as ContentPack<FieldItem>[],
   load: () => import("./view/fields/Game"),
+});
+
+/** The third one: a mosaic of a fox, where every part is a shape with sides that lean. */
+export const mosaic = defineGame<FoxItem>({
+  id: "geometry-mosaic",
+  title: "הפסיפס",
+  summary: "גאומטריה: מקביליות, משולשים וטרפז שבונים שועל",
+  subjects: ["חשבון", "גאומטריה"],
+  skills: [
+    {
+      id: "area-compose",
+      name: "צורה שבנויה מכמה צורות",
+      needs: ["area-triangle", "area-parallelogram", "area-trapezoid"],
+    },
+  ],
+  ages: { from: 10 },
+  players: { min: 1, max: 1 },
+  ownScreen: true,
+  item: part,
+  packs: [foxPack] as ContentPack<unknown>[] as ContentPack<FoxItem>[],
+  load: () => import("./view/mosaic/Game"),
 });

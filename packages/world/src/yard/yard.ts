@@ -228,6 +228,7 @@ export class Yard {
       this.#scene.add(this.#post.mesh);
     }
     this.#fit();
+    this.#site.ready?.(this.#gl);
     // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
     await this.#gl.compileAsync(this.#scene, this.#camera);
     if (this.#dead) return;
@@ -306,8 +307,10 @@ export class Yard {
       this.#circles?.show(i, s.pads.includes(p), fresh);
     });
     this.#site.show(s, fresh);
+    if (fresh || old?.floor.far !== s.floor.far) this.#lay();
     if (fresh) {
-      this.#lay();
+      const { from } = this.#site;
+      if (!old && from) this.#where.set(from[0], 0, from[1]);
       if (!old && this.#o.arrive)
         this.#where.set(this.#outside(this.#o.arrive), 0, this.#point(this.#plan.start)[1]);
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
@@ -801,9 +804,9 @@ export class Yard {
     const k = this.#o.calm ? 1 : 1 - Math.exp(-dt * 3.4);
     this.#eye = this.#eye.map((v, i) => v + ((to[i] as number) - v) * k) as Eye;
     if (this.#show !== null) this.#show += dt;
-    const go = this.#show === null ? 0 : 1;
+    const go = this.#show === null || this.#site.party.stays ? 0 : 1;
     // With less motion the picture changes at once, and only when there is one that stands still.
-    const steady = go && this.#site.film?.(0, 1) ? 1 : 0;
+    const steady = this.#o.calm && go && this.#site.film?.(0, 1) ? 1 : 0;
     this.#away = this.#o.calm
       ? steady
       : this.#away + (go - this.#away) * (1 - Math.exp(-dt * (go ? 4.2 : 3)));
@@ -865,7 +868,7 @@ export class Yard {
       const far = Math.hypot(dx, dz);
       const there = tx === last[0] && tz === last[1];
       if (there && far < Math.max(0.06, v.length() * dt)) {
-        this.#where.set(this.#goal.x, this.#site.heightAt(this.#goal.z), this.#goal.z);
+        this.#where.set(this.#goal.x, this.#site.heightAt(this.#goal.z, this.#goal.x), this.#goal.z);
         v.set(0, 0);
         this.#stop();
       } else
@@ -887,7 +890,7 @@ export class Yard {
     const least = this.#leaving ? -Infinity : Math.min(from.x, mid + Math.min(x0 + 0.4, sign));
     const wide = clamp(from.x + v.x * dt, least, most);
     const [x, z] = this.#site.stand([from.x, from.z], [wide, Math.min(from.z + v.y * dt, this.#lowest)]);
-    this.#where.set(x, this.#site.heightAt(z), z);
+    this.#where.set(x, this.#site.heightAt(z, x), z);
     const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
     if (speed > 0.3) this.#facing = Math.atan2(v.x, v.y);
     else if (this.#who.wants !== null) this.#facing = this.#who.wants;
@@ -949,7 +952,7 @@ export class Yard {
     // What grows on the far side is higher than the ground behind it, and it is seen whole too.
     const { w: wide, h: deep } = this.#state?.floor ?? { w: 1, h: 1 };
     const grows = this.#site.grows ?? 0;
-    for (const x of [-wide / 2, wide / 2]) corners.push([x, deep, grows]);
+    if (!this.#state?.floor.part) for (const x of [-wide / 2, wide / 2]) corners.push([x, deep, grows]);
     const seen = (far: number) => {
       const at = corners.map(([x, y, up]) => {
         const [px, pz] = this.#point([x, y]);
