@@ -91,3 +91,51 @@ test("what lies over it is closed first, and what lies under it stays", async ()
   await back();
   expect(closed).toEqual(["over", "under"]);
 });
+
+test("the button pressed while the menu goes back by itself also counts, when the browser makes one move of both", async () => {
+  show(2);
+  const { go } = history;
+  // One move over two steps, and one word about it.
+  history.go = (n = 0) => go.call(history, n - 1);
+  show(1);
+  await act(moved);
+  history.go = go;
+  expect(steps).toBe(0);
+  await moment();
+  expect(before()).toBe(true);
+  // And the next one is whole again.
+  show(1);
+  await back();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});
+
+test("the button pressed right after something was closed on the screen closes the next thing", async () => {
+  show(2);
+  show(1);
+  // Before the history went back by itself.
+  await back();
+  // Sometimes it did meanwhile, and then there are two moves.
+  await moment();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});
+
+test("what opens while the history still goes back by itself stays open", async () => {
+  show(1);
+  const { go } = history;
+  let gone = false;
+  history.go = (n) => {
+    gone = true;
+    go.call(history, n);
+  };
+  show(0);
+  while (!gone) await new Promise((done) => setTimeout(done));
+  history.go = go;
+  show(1);
+  await moment();
+  expect(steps).toBe(1);
+  await back();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});

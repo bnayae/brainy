@@ -77,23 +77,12 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -18px;
-  /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. */
-  --f: min(56px, 46%);
-  --a: color-mix(in srgb, var(--over-ink) 12%, transparent);
-  --b: color-mix(in srgb, var(--over-ink) 55%, transparent);
-  --fade:
-    transparent, var(--a) calc(var(--f) * 0.3), var(--b) calc(var(--f) * 0.65), var(--over-ink) var(--f),
-    var(--over-ink) calc(100% - var(--f)), var(--b) calc(100% - var(--f) * 0.65), var(--a) calc(
-      100% -
-      var(--f) *
-      0.3
-    ),
-    transparent;
+  /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. A mask would do the
+     same, but a weak graphics chip pays much more for it. */
+  inset: -2px 2px;
+  border-radius: 24px;
   background: color-mix(in srgb, var(--shade) 82%, transparent);
-  mask:
-    linear-gradient(var(--fade)) intersect,
-    linear-gradient(90deg, var(--fade));
+  filter: blur(15px);
   pointer-events: none;
 }
 /* Right is a sign, a colour and a word. */

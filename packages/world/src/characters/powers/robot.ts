@@ -62,6 +62,11 @@ export class Robot extends Move {
     this.#hit = 0;
   }
 
+  override rest() {
+    super.rest();
+    this.began();
+  }
+
   protected override pose(bend: Bend) {
     const { build, point } = this.#much;
     bend("Spine", 8 * build, 12 * build - 12 * point, 0);

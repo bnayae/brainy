@@ -339,6 +339,8 @@ export function Tip({ text }: { text: string | null }) {
 
 /** Something that is already gone takes its own steps back, and nobody else is meant by it. */
 let goingBack = false;
+/** Whose step it is in the history: several of these may be open one over the other. */
+let last = 0;
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
  * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
@@ -346,6 +348,7 @@ let goingBack = false;
  * `covered`: something else lies over it, such as the map, and going back closes that first.
  */
 export function useBack(steps: number, close: () => void, covered = false) {
+  const [me] = useState(() => ++last);
   const under = useRef(covered);
   under.current = covered;
   const now = useRef(close);
@@ -359,8 +362,8 @@ export function useBack(steps: number, close: () => void, covered = false) {
   const add = useCallback(() => {
     // While the history still moves, a new step would be lost. It is added when that is done.
     if (ours.current) return;
-    for (; kept.current < want.current; kept.current++) history.pushState({ open: true }, "");
-  }, []);
+    while (kept.current < want.current) history.pushState({ open: true, who: me, at: ++kept.current }, "");
+  }, [me]);
   const take = useCallback(() => {
     const over = kept.current - want.current;
     // Whoever closed it may be on the way to another screen, and then there is nothing to take back.
@@ -377,16 +380,23 @@ export function useBack(steps: number, close: () => void, covered = false) {
   }, [steps, take]);
   useEffect(() => {
     const back = () => {
+      const state = history.state?.open ? history.state : undefined;
+      // What lies over this has its own steps, and closes first.
+      if (under.current && state && state.who !== me) return;
+      // Where the history is now, and not where it should be: when the button is pressed while we go back by ourselves,
+      // the browser may make one move of both, and tells about it once.
+      const at: number = state?.who === me ? state.at : 0;
       // Something else was closed: what lies over this, or what just went away and took its own steps back.
-      if (under.current || goingBack) return;
-      if (ours.current) {
-        ours.current--;
-        add();
-        take();
-      } else if (kept.current) {
-        kept.current--;
-        now.current();
-      }
+      if ((under.current || goingBack) && at >= kept.current) return;
+      const mine = ours.current > 0;
+      if (mine) ours.current--;
+      else if (!kept.current) return;
+      // Further back than we went by ourselves. Whatever opened meanwhile only waits for its step.
+      const pressed = !mine || at < kept.current;
+      kept.current = at;
+      if (pressed) return now.current();
+      add();
+      take();
     };
     addEventListener("popstate", back);
     return () => {
@@ -400,7 +410,7 @@ export function useBack(steps: number, close: () => void, covered = false) {
       }
       kept.current = 0;
     };
-  }, [add, take]);
+  }, [add, take, me]);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */

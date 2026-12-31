@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
-import { look, probe, type Seen } from "./probe";
+import { look, probe, type Seen, settled } from "./probe";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
 const NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
@@ -114,6 +114,9 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
   // What one sees through the gates comes after one can already walk.
   await page.waitForTimeout(6000);
   await m.step("through the gates");
+  // And so do the other powers of the character.
+  await settled(page);
+  await m.step("the other powers");
 
   const rounds: Step[][] = [];
   for (const time of ["first", "second"]) {
@@ -149,6 +152,9 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
   await ready(page);
   await m.step("the street");
 
+  // The other powers of the character come while one looks around, and nobody waits for them.
+  await settled(page);
+  await m.step("the other powers");
   await page.getByRole("button", { name: /^הגג האמצעי/ }).click();
   await expect(page.locator(".b-action")).toHaveAttribute("aria-disabled", "false", slow);
   await page.locator(".b-action").click();

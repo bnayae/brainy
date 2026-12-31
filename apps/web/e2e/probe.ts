@@ -19,7 +19,7 @@ export interface Seen {
   /** Places to draw in that are still alive. */
   screens: number;
 }
-type Probe = { look(): Omit<Seen, "heap"> };
+type Probe = { look(): Omit<Seen, "heap">; built(): number };
 
 /** Runs in the page before anything else. It only counts, and changes nothing that is drawn. */
 function count() {
@@ -117,6 +117,7 @@ function count() {
     all.sort((a, b) => a - b)[Math.floor(all.length * share)] ?? 0;
   const sum = (m: Map<object, number>) => [...m.values()].reduce((a, b) => a + b, 0);
   const probe: Probe = {
+    built: () => built,
     look() {
       const alive = chips.filter((c) => !c.dead);
       const was = frames;
@@ -146,6 +147,15 @@ function count() {
 }
 
 export const probe = (page: Page) => page.addInitScript(count);
+/** Until programs were built once more, and then no more of them for a while: whatever comes quietly has come. */
+export async function settled(page: Page) {
+  let [was, since] = [0, Date.now()];
+  while (!was || Date.now() - since < 3000) {
+    await page.waitForTimeout(250);
+    const now = await page.evaluate(() => (window as unknown as { probe: Probe }).probe.built());
+    if (now !== was) [was, since] = [now, Date.now()];
+  }
+}
 /** What was seen since the last look. */
 export async function look(page: Page): Promise<Seen> {
   const cdp = await page.context().newCDPSession(page);

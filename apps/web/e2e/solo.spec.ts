@@ -15,6 +15,8 @@ async function fits(page: Page) {
 }
 
 test("the app opens right in the square, and nothing else is there", async ({ page }) => {
+  // Without a graphics chip the square is drawn slowly, on a big screen most of all.
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
