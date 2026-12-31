@@ -7,6 +7,7 @@ import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
 import { type Going, type Hands, type Power, powers, type Target, type View } from "./powers";
+import type { Doer, Doing } from "./strike";
 
 /** A little bigger than life, so that a small screen shows who it is. */
 const TALL = 1.18;
@@ -126,6 +127,12 @@ export class Player {
     }
     return this.#charge;
   }
+  /** What it does with its whole body for now, such as striking with a hammer. Null: nothing but its own moves. */
+  over(make: ((o: Doer) => Doing) | null) {
+    this.#doing?.dispose();
+    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL }) ?? null;
+  }
+  #doing: Doing | null = null;
   cheer() {
     this.#wave = 0;
     this.#glad = 0;
@@ -169,6 +176,7 @@ export class Player {
     else if (this.#still > 0.45) this.wants = TO_US;
     const ahead = angle(-go.facing);
     m.mood.look = go.speed < 0.3 && Math.abs(ahead) < 1.3 ? [(ahead * 180) / Math.PI, 2] : null;
+    if (this.#doing) m.mood.look = this.#doing.look;
     m.reach.much += (reach - m.reach.much) * (1 - Math.exp(-dt * 16));
     if (m.reach.much < 0.01) m.reach.much = 0;
     // Who rides doesn't run.
@@ -201,6 +209,7 @@ export class Player {
   }
 
   dispose() {
+    this.#doing?.dispose();
     this.#charge?.dispose();
     this.#power.dispose();
     this.#body.dispose();

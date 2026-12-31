@@ -11,6 +11,7 @@ import {
 } from "three";
 import { ahead, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import type { Doer, Doing } from "../characters/strike";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
@@ -316,6 +317,7 @@ export class Town {
         o.visible = false;
     });
     this.#place.scene.add(who.group);
+    who.over(this.#over);
     old?.group.removeFromParent();
     old?.dispose();
   }
@@ -387,7 +389,7 @@ export class Town {
     if (view === this.#view) return;
     this.#view = view;
     this.stay();
-    const stand = view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
+    const stand = this.#stands();
     if (stand) this.#run("", [stand[0], stand[1]]);
   }
   /** The player sends its power to a point, around a ring that looks the way of `turn`. It is over when it landed. */
@@ -398,6 +400,20 @@ export class Town {
       return [Math.sin(a) * wide, Math.cos(a) * wide];
     });
     await this.#who?.send({ points, at: new Vector3(x, y, z), turn, floor: 0 }, this.#yaw);
+  }
+  /** What the player does with its whole body for now, whoever plays. It is made for its body. Null: nothing. */
+  over(make: ((o: Doer) => Doing) | null) {
+    this.#over = make;
+    this.#who?.over(make);
+  }
+  #over: ((o: Doer) => Doing) | null = null;
+  /** The player stands where the view asks for it. */
+  get stands(): boolean {
+    const to = this.#stands();
+    return !this.#trip && (!to || Math.hypot(to[0] - this.#at.x, to[1] - this.#at.z) < 0.06);
+  }
+  #stands() {
+    return this.#view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
   }
   /** The player is glad for a moment. */
   glad() {
@@ -496,8 +512,14 @@ export class Town {
       }
     } else {
       this.#eye.held = undefined;
-      const stand = this.#view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
-      if (stand && !this.#who.sending) this.#turn += angle(stand[2] - this.#turn) * (1 - Math.exp(-dt * 6));
+      const to = this.#stands();
+      if (to && !this.#who.sending) {
+        this.#turn += angle(to[2] - this.#turn) * (1 - Math.exp(-dt * 6));
+        // The last bit of the way, so that a hand reaches what it should.
+        const k = Math.hypot(to[0] - this.#at.x, to[1] - this.#at.z) < 0.6 ? 1 - Math.exp(-dt * 6) : 0;
+        this.#at.x += (to[0] - this.#at.x) * k;
+        this.#at.z += (to[1] - this.#at.z) * k;
+      }
       // It faces what it sends its power to.
       if (this.#who.sending && this.#who.wants !== null)
         this.#turn += angle(this.#who.wants - this.#turn) * (1 - Math.exp(-dt * 8));

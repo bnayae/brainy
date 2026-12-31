@@ -10,6 +10,8 @@ export interface Thing {
   turn?: number;
   tilt?: number;
   size?: number;
+  /** Turned any way at all, instead of `turn` and `tilt`. */
+  free?: T.Quaternion;
   /** How high it is next to what it was made as. */
   tall?: number;
   /** A point of the part itself that stays where it is. */
@@ -57,10 +59,21 @@ export class Heap {
       const { turn = 0, tilt = 0, size = 1, tall = 1, pivot = [0, 0, 0] } = t;
       const [c, s, d, e] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)];
       const count = part.shade.length;
+      const spot = new T.Vector3();
       for (let q = 0; q < count; q++) {
         const a = ((part.xyz[q * 3] ?? 0) - pivot[0]) * size;
         const h = ((part.xyz[q * 3 + 1] ?? 0) - pivot[1]) * size * tall;
         const b = ((part.xyz[q * 3 + 2] ?? 0) - pivot[2]) * size;
+        if (t.free) {
+          spot.set(a, h, b).applyQuaternion(t.free);
+          at.setXYZ(
+            v + q,
+            t.at[0] + pivot[0] + spot.x,
+            t.at[1] + pivot[1] + spot.y,
+            t.at[2] + pivot[2] + spot.z,
+          );
+          continue;
+        }
         const [x, y] = [a * d - h * e, a * e + h * d];
         at.setXYZ(
           v + q,

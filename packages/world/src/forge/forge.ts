@@ -1,10 +1,23 @@
-import type { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+import { type Blow, HEAD, type Strike } from "../characters/strike";
 import type { Part } from "../town/data";
 import type { Live, Stage } from "../town/live";
 import { Plate as Casting } from "./cast";
-import { daylight, fire, molten, smoke, sparks } from "./glow";
+import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
-import { ahead, type Cast, ELBOW, GIANT, type Metal, onBench, PLATES, type Plate, type Point } from "./site";
+import {
+  ahead,
+  CASTS,
+  type Cast,
+  ELBOW,
+  GIANT,
+  type Metal,
+  onBench,
+  PLATES,
+  type Plate,
+  type Point,
+  STRIKES,
+} from "./site";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -15,6 +28,9 @@ const between = (a: Point, b: Point, k: number, high = 0): Point => [
 ];
 /** How much a bar of each metal weighs next to a bar of tin of the same size: 7.3, 9.0, 8.8 and 19.3 grams for each cubic centimetre. */
 const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
+/** How big the hammer is in the hands, next to how it was made. */
+export const HAMMER = 0.82;
+const LIES = { at: onBench(1.86, -0.5), turn: 1.25 };
 const SCALE: Point = [-1.72, 0, -0.32];
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
@@ -58,8 +74,10 @@ export class Forge implements Live {
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
-  /** Where the hammer is: null when it lies on the bench. */
-  #hammer: { up: number; there: number } | null = null;
+  /** What the hammer does. It is held by whoever plays (characters/strike.ts), and lies on the bench until then. */
+  readonly blow: Blow = { at: new Vector3(...onBench(...STRIKES)), there: 0, swing: 0, up: 0 };
+  held: Strike | null = null;
+  readonly #burst: ReturnType<typeof burst>;
   #waves = 0;
   #blow = 0;
   /** How hot the furnace should be. */
@@ -87,7 +105,9 @@ export class Forge implements Live {
     this.#middle = Object.fromEntries(
       PLATES.map((p) => [p, middleOf(part(`talos-plate-${p}`))] as const),
     ) as Record<Plate, Point>;
+    this.#burst = burst(this.#time, this.#high);
     this.glows = [
+      this.#burst.mesh,
       fire(this.#time, this.#heat),
       sparks(this.#time, this.#much, this.#high),
       daylight(this.#time),
@@ -150,8 +170,8 @@ export class Forge implements Live {
     });
   }
   #idle = false;
-  /** The bars go into the furnace, and the metal runs down the channel into the mould. */
-  async pour(cast: Cast, full = 1) {
+  /** The bars go into the furnace, and the metal runs down the channel into the mould. `onOut`: the plate comes out. */
+  async pour(cast: Cast, full = 1, onOut?: () => void) {
     this.burn(1);
     const from = this.#bars.map((b) => b.at);
     const door = ahead(1.9, 1.1);
@@ -179,8 +199,9 @@ export class Forge implements Live {
       this.#metal.heat.value = 1 - k * 0.92;
     });
     this.burn(0.45);
+    onOut?.();
     const mould = ahead(7.15, 0.62);
-    const there = onBench(0.1, 0.12, 0.02);
+    const there = onBench(...CASTS, 0.02);
     const { mesh } = this.#casting;
     this.#casting.fresh(cast);
     mesh.visible = true;
@@ -193,42 +214,47 @@ export class Forge implements Live {
     });
     this.#metal.heat.value = 1;
   }
-  /**
-   * The hammer tries it: it holds, it bends, or it rings like a bell and cracks. `much` is how far from right it is, from
-   * 0 to 1: a little too much tin rings, and doesn't crack yet. `onHit` is called at every blow.
-   */
-  async test(cast: Cast, much: number, onHit: () => void) {
-    this.#hammer = { up: 0, there: 0 };
-    const hammer = this.#hammer;
-    await this.#move(0.5, (k) => {
-      hammer.there = soft(k);
-      hammer.up = soft(k);
+  /** The hammer goes into the hands of whoever plays, and back to the bench. */
+  async take(on: boolean) {
+    const { blow } = this;
+    const was = blow.there;
+    if (was === Number(on)) return;
+    await this.#move(0.55, (k) => {
+      blow.there = mix(was, Number(on), soft(k));
       this.#stale = true;
     });
-    for (let blow = 1; blow <= 3; blow++) {
-      await this.#move(0.16, (k) => {
-        hammer.up = 1 - k * k;
-        this.#stale = true;
+  }
+  /**
+   * The hammer tries it: it holds, it bends, or it rings like a bell and cracks. `much` is how far from right it is, from
+   * 0 to 1: a little too much tin rings, and doesn't crack yet. `onHit` is called at every blow, just when it lands.
+   */
+  async test(cast: Cast, much: number, onHit: () => void) {
+    const { blow } = this;
+    await this.#move(0.7, (k) => {
+      blow.swing = soft(k);
+      blow.up = soft(k);
+    });
+    for (let n = 1; n <= 3; n++) {
+      await this.#move(0.2, (k) => {
+        blow.up = 1 - k ** 2.2;
       });
       onHit();
-      const before = (blow - 1) / 3;
-      await this.#move(cast === "brittle" ? 0.62 : 0.42, (k) => {
-        hammer.up = soft(Math.min(1, k * 1.5));
-        const shake = Math.sin(k * 60) * (1 - k) ** 2;
+      this.#burst.at.value.copy(blow.at);
+      if (!this.#o.calm) this.#burst.born.value = this.#time.value;
+      const before = (n - 1) / 3;
+      await this.#move(cast === "brittle" ? 0.95 : 0.75, (k) => {
+        // It stays on the metal for a moment, and is heavy on its way up.
+        blow.up = n < 3 ? soft(Math.min(1, Math.max(0, (k - 0.12) / 0.8))) : 0;
+        const shake = Math.sin(k * 80) * (1 - k) ** 2;
         this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
-        if (cast === "soft") this.#casting.set("bend", much * mix(before, blow / 3, Math.min(1, k * 6)));
-        if (cast === "brittle" && blow === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 5));
-        this.#stale = true;
+        if (cast === "soft") this.#casting.set("bend", much * mix(before, n / 3, Math.min(1, k * 9)));
+        if (cast === "brittle" && n === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 7));
       });
       this.#casting.set("ring", 0);
     }
-    await this.#move(0.45, (k) => {
-      hammer.there = 1 - soft(k);
-      hammer.up = 1 - soft(k);
-      this.#stale = true;
+    await this.#move(0.6, (k) => {
+      blow.swing = 1 - soft(k);
     });
-    this.#hammer = null;
-    this.#stale = true;
   }
   /** The plate flies to the giant, and becomes a part of him. */
   async fit(plate: Plate) {
@@ -237,7 +263,7 @@ export class Forge implements Live {
     const from: Point = [mesh.position.x, mesh.position.y, mesh.position.z];
     this.#flies = { plate, k: 0 };
     mesh.visible = false;
-    this.#from = mesh.position.y > 0.5 ? from : onBench(0.1, 0.1);
+    this.#from = mesh.position.y > 0.5 ? from : onBench(...CASTS);
     this.#much.value = 0.6;
     await this.#move(2.1, (k) => {
       if (this.#flies) this.#flies.k = soft(k);
@@ -292,7 +318,7 @@ export class Forge implements Live {
     }
     this.#waves = Math.max(0, this.#waves - dt);
     if (!calm) this.#blowing();
-    if (this.#stale) this.#lay();
+    if (this.#stale || this.blow.there > 0) this.#lay();
     if (this.#waves > 0 || this.#arm) this.#body();
     this.#stale = false;
   }
@@ -350,20 +376,7 @@ export class Forge implements Live {
         size: b.size * (0.4 + 0.6 * k),
       });
     }
-    // The hammer lies beside the tongs, or beats.
-    const rest = onBench(1.98, 0.36);
-    const h = this.#hammer;
-    if (h) {
-      const [x, y, z] = onBench(0.92, 0.12, 0.17);
-      things.push({
-        part: "smith-hammer",
-        at: between(rest, [x, y + 0.16 * h.up, z], h.there),
-        turn: mix(1.25, 0.06 + Math.PI, h.there),
-        tilt: 0.85 * h.up * h.there,
-        pivot: [-0.42, 0.09, 0],
-        size: mix(1, 1.25, h.there),
-      });
-    } else things.push({ part: "smith-hammer", at: rest, turn: 1.25 });
+    things.push(this.#hammer());
     things.push({ part: "smith-tongs", at: onBench(1.72, 0.3), turn: 1.1 });
     for (const [x = 0, y = 0, z = 0, t = 0] of this.#spots["wheeled-table"] ?? [])
       things.push({ part: "wheeled-table", at: [x, y, z], turn: t });
@@ -373,6 +386,24 @@ export class Forge implements Live {
       PLATES.filter((p) => !this.#ready.includes(p)).map((p) => ({ part: `talos-frame-${p}`, at: GIANT })),
     );
     this.#body();
+  }
+  /** On the bench, in the hands, or on the way from one to the other. */
+  #hammer(): Thing {
+    const [x, y, z] = LIES.at;
+    const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), LIES.turn);
+    const head = new Vector3(...HEAD).applyQuaternion(free).add(new Vector3(x, y, z));
+    const k = this.held ? this.blow.there : 0;
+    if (this.held) {
+      head.lerp(this.held.head, k);
+      free.slerp(this.held.turn, k);
+    }
+    return {
+      part: "smith-hammer",
+      at: [head.x - HEAD[0], head.y - HEAD[1], head.z - HEAD[2]],
+      pivot: [...HEAD],
+      free,
+      size: mix(1, HAMMER, k),
+    };
   }
   #body() {
     this.#arm = this.#waves > 0 && !this.#o.calm ? Math.min(1, this.#waves) : 0;

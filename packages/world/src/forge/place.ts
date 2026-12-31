@@ -1,6 +1,6 @@
 import type { Spot, View } from "../town/live";
 import type { TownPlace } from "../town/places";
-import { ahead, GIANT, onBench } from "./site";
+import { ahead, GIANT, onBench, STRIKES } from "./site";
 
 /** The place itself. It belongs to a game, so it isn't one of the places of the world that one walks through. */
 export const forge: TownPlace = {
@@ -35,8 +35,10 @@ export const spots: readonly (Spot & { id: "bench" | "hephaestus" | "talos" | "c
   ];
 
 const [bx, , bz] = onBench(0, 0);
+const [sx, , sz] = onBench(STRIKES[0], STRIKES[1]);
+const stand: [number, number, number] = [sx - 0.02, sz - 0.9, 0.05];
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<"bench" | "pour" | "giant", View> = {
+export const shots: Record<"bench" | "pour" | "strike" | "giant", View> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
@@ -47,6 +49,12 @@ export const shots: Record<"bench" | "pour" | "giant", View> = {
   pour: {
     wide: { from: [bx + 0.9, 3.5, bz + 2.6], to: [0.4, 0.6, 2.4], fov: 50 },
     tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
+  },
+  /** Whoever plays tries the plate with the hammer. */
+  strike: {
+    wide: { from: [sx + 1.25, 2.2, sz + 2.35], to: [sx + 0.05, 1.62, sz - 0.6], fov: 47 },
+    tall: { from: [sx + 1.2, 2.5, sz + 3.0], to: [sx - 0.05, 1.45, sz - 0.6], fov: 58 },
+    stand: { wide: stand, tall: stand },
   },
   giant: {
     wide: { from: [1.4, 3.4, 1.8], to: [2.1, 6.6, -17], fov: 46 },

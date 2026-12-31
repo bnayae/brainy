@@ -28,6 +28,7 @@ export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
   );
   const behind = (
     <span className="b-card-side b-card-back" aria-hidden={!low && !back}>
+      <img src={card.picture} alt="" />
       <b>{card.title}</b>
       <span>{card.text}</span>
       <span className="b-card-did">{card.did}</span>

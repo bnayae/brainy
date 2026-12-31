@@ -99,6 +99,33 @@ export function sparks(time: T.IUniform<number>, much: T.IUniform<number>, high:
   return m;
 }
 
+/** The sparks that jump from one blow of the hammer: `at` is where, and `born` is when. */
+export function burst(time: T.IUniform<number>, high: T.IUniform<number>) {
+  const COUNT = 46;
+  const seed = Array.from({ length: COUNT * 3 }, (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1);
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(COUNT * 3), 3));
+  g.setAttribute("seed", new T.Float32BufferAttribute(seed, 3));
+  const u = { time, high, at: { value: new T.Vector3() }, born: { value: -9 } };
+  const mesh = new T.Points(
+    g,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: u,
+      vertexShader: `attribute vec3 seed;uniform float time,high,born;uniform vec3 at;varying float a;void main(){float s=time-born,t=s/(.35+.4*seed.x),r=seed.y*6.2832;
+ vec3 way=vec3(cos(r),.55+1.5*seed.z,sin(r))*(1.1+1.7*seed.x);vec3 p=at+way*s-vec3(0.,4.6*s*s,0.);a=step(0.,s)*max(0.,1.-t);
+ vec4 v=viewMatrix*vec4(p,1.);gl_PointSize=step(.001,a)*high*(.011+.012*seed.z)*projectionMatrix[1][1]/max(.2,-v.z);gl_Position=projectionMatrix*v;}`,
+      fragmentShader:
+        "varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.74,.34)*a*pow(max(0.,1.-r),1.4)*2.4,1.);}",
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 7;
+  return { mesh, at: u.at, born: u.born };
+}
+
 /** Daylight that falls through the hole in the roof onto the giant: a soft cone, and slow dust in it. */
 export function daylight(time: T.IUniform<number>) {
   const [x, y, z] = SKYLIGHT;

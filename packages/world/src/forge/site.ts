@@ -28,6 +28,9 @@ export const onBench = (x: number, z: number, y = 0): Point => [
   BENCH.y + y,
   BENCH.z - x * Math.sin(BENCH.turn) + z * Math.cos(BENCH.turn),
 ];
+/** Where the plate lies on the bench when it was cast, and where the hammer lands on it. */
+export const CASTS: [x: number, z: number] = [0.5, -0.24];
+export const STRIKES: Point = [0.5, -0.38, 0.17];
 /** The eight parts of the giant that are missing at first, in the order that they are made. */
 export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
 export type Plate = (typeof PLATES)[number];

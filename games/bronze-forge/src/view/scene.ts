@@ -1,4 +1,4 @@
-import { type Forge, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { lay, type Session, type State } from "../logic";
@@ -33,6 +33,12 @@ export class Scene {
     this.#forge = forge;
     this.#was = {};
     forge?.build(this.#session.plates);
+    // The hammer is in the hands of whoever plays, also when that changes in the middle.
+    if (forge)
+      town?.over((who) => {
+        forge.held = new Strike(who, forge.blow, HAMMER);
+        return forge.held;
+      });
     this.#follow();
   }
   dispose() {
@@ -48,10 +54,23 @@ export class Scene {
     if (was.open !== now.open) {
       town?.look(now.open ? shots.bench : null);
       forge?.idle(!now.open);
-      if (!now.open) forge?.clear();
+      if (!now.open) {
+        forge?.clear();
+        void forge?.take(false);
+      }
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
     if (now.open && forge) this.#bench(forge, now, was);
+    // Back to the parts: the hammer is put down.
+    if (
+      forge &&
+      was.phase !== undefined &&
+      was.phase !== now.phase &&
+      (now.phase === "mix" || now.phase === "know")
+    ) {
+      void forge.take(false);
+      if (now.open) town?.look(shots.bench);
+    }
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
     if (now.phase === "fit") void this.#fit(now);
@@ -94,9 +113,13 @@ export class Scene {
       this.#sound.play("pour");
       const all = mix.copper + mix.tin;
       const want = order.ask.total ?? all;
-      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)));
+      // While the plate comes out of the mould, the player goes to it and takes the hammer.
+      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), () => {
+        this.#town?.look(shots.strike);
+        void forge.take(true);
+      });
+      for (let i = 0; i < 40 && !this.#gone && this.#town && !this.#town.stands; i++) await wait(50);
       if (this.#gone) return;
-      this.#town?.look(shots.bench);
       const says = { good: "clang", soft: "thud", brittle: "bell" } as const;
       await forge.test(verdict.cast, verdict.much, () => this.#sound.play(says[verdict.cast]));
     } else await wait(500);
@@ -112,6 +135,7 @@ export class Scene {
     if (forge && order.plate) {
       town?.look(shots.giant);
       await wait(700);
+      void forge.take(false);
       this.#sound.play("throw");
       await forge.fit(order.plate);
       this.#sound.play("clang");
