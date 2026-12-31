@@ -99,7 +99,7 @@ test("a phone whose drawn look is gone opens in the other one", async ({ page })
 test("the gate to a street that isn't here yet waits closed, says why, and opens when the street comes", async ({
   page,
 }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const missing = await phone(page, []);
@@ -123,7 +123,7 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await map.getByRole("button", { name: "מקרוב" }).click();
   await map.getByRole("button", { name: "אזור השברים" }).click();
   await expect(page.getByText("הרחוב עוד בדרך לכאן, ואז השער ייפתח.")).toBeVisible({
-    timeout: 200_000,
+    timeout: 300_000,
   });
   await shot(page, "place-gate");
   await expect(page).not.toHaveURL(/fractions/);

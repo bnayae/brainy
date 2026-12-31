@@ -14,6 +14,8 @@ import {
 } from "three";
 import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { learn } from "../characters/learn";
+import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
@@ -99,6 +101,7 @@ export class Street {
   /** Everything has come, and the street is there. */
   #ready = false;
   #who!: Player;
+  readonly #warm = new Warm();
   /** Answers on their way, so nobody is changed now. */
   #answers = 0;
   #gate?: Gate;
@@ -254,6 +257,7 @@ export class Street {
     // The first picture takes the longest, so it is drawn before anyone is told that the street is there.
     this.#tick(performance.now());
     this.#o.onProgress?.(1);
+    void this.#learn(who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
@@ -285,6 +289,22 @@ export class Street {
     const { people } = this.#look;
     return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
   }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => this.#answers > 0,
+    });
+  }
+  /** Which power whoever plays uses next. */
+  get next() {
+    return this.#who?.next;
+  }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
     const old = this.#who as Player | undefined;
@@ -310,6 +330,7 @@ export class Street {
       // Meanwhile somebody else was chosen, or one went away.
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -670,6 +691,7 @@ export class Street {
     this.#look_(dt);
     this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
     for (const [i, s] of this.#signs) this.#hang(i, s);
+    if (!this.#answers && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (!this.#o.adapt) return;
@@ -980,6 +1002,7 @@ export class Street {
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#goal?.done();
     this.#pictures.dispose();
+    this.#warm.stop();
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
