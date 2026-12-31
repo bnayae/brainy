@@ -138,8 +138,8 @@ export class PlaceScene {
     return this.#shared.time;
   }
 
-  /** The material of everything that wears a painting. */
-  painted(map: T.Texture | undefined, { holes = false, moves = false } = {}) {
+  /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
+  painted(map: T.Texture | undefined, { holes = false, moves = false, tint = "" } = {}) {
     const { HEAD, light, low, time } = this.#shared;
     const { leaf } = this.#o.mood;
     const vertexShader = moves
@@ -153,7 +153,7 @@ export class PlaceScene {
       uniforms: { ...light, map: { value: map }, low, time },
       vertexShader,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
   }
   /** While the shadows are worked out a thing doesn't give its colour, but how far it is from the sun. */
@@ -167,6 +167,7 @@ export class PlaceScene {
     const sheets = new Map<string, Part[]>();
     const alone: Part[] = [];
     for (const p of parts) {
+      if (p.live) continue;
       // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
       if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
         sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
@@ -305,7 +306,7 @@ export class PlaceScene {
         uniforms: { map: { value: tex.sky } },
         vertexShader:
           "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+${f(0.5 + (M.turn ?? 0))},m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
       }),
     );
     dome.renderOrder = -1;
@@ -413,7 +414,9 @@ export class PlaceScene {
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
-     : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
+     : F.dry
+       ? "c=lamps(grade(c,1.),vP,vec3(0.,1.,0.))+beam;gl_FragColor=vec4(mist(c,vP),1.);}"
+       : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;
  vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
  float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`

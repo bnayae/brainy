@@ -37,6 +37,9 @@ interface Hand {
 const DEG = Math.PI / 180;
 /** From the middle of a finger to the skin of its tip. */
 const PAD = 0.0065;
+/** From the bone of a finger to its skin, and how far each joint of a finger may close. */
+const SKIN = 0.0085;
+const MOST = [88, 105, 75] as const;
 
 /** Both arms of a body, held by the hands: the elbows, the wrists and every finger follow. */
 export class Hands {
@@ -114,6 +117,40 @@ export class Hands {
       if (!i && apart) q1.premultiply(q2.setFromAxisAngle(palm, apart * DEG * (side === "Left" ? 1 : -1)));
       this.#body.joint(`${side}Hand${finger}${i + 1}`).quaternion.slerp(q1, much);
     });
+  }
+  /**
+   * Closes a finger around a rod, bone after bone, each until its skin lies on the rod. `on` is a point of the rod, `way`
+   * its direction, and `thick` its radius, all in the world. Answers with how far each joint is closed, in degrees.
+   */
+  wrap(side: Side, finger: Finger, on: Vector3, way: Vector3, thick: number, much = 1) {
+    const wrist = this.#body.joint(`${side}Hand`);
+    const p = wrist.worldToLocal(v1.copy(on));
+    const d = v2.copy(way).applyQuaternion(wrist.getWorldQuaternion(q1).invert()).normalize();
+    const near = thick / this.#tall + SKIN;
+    const { thumb, fingers } = this.#hands[side];
+    const j = fingers[finger] as [Vector3, Vector3, Vector3, Vector3];
+    const k = this.#closes(side);
+    const from = j[0].clone();
+    const all = new Quaternion();
+    const by = MOST.map((most, i) => {
+      const bone = v3.subVectors(j[i + 1] as Vector3, j[i] as Vector3);
+      const far = (a: number) => {
+        const end = v5
+          .copy(bone)
+          .applyQuaternion(q3.copy(all).multiply(q2.setFromAxisAngle(thumb, a * DEG * k)));
+        let least = 9;
+        for (const t of [0.35, 0.6, 0.85, 1])
+          least = Math.min(least, v6.copy(from).addScaledVector(end, t).sub(p).cross(d).length());
+        return least;
+      };
+      let a = 0;
+      while (a < most && far(a) > near) a += 2;
+      all.multiply(q2.setFromAxisAngle(thumb, a * DEG * k));
+      from.add(v5.copy(bone).applyQuaternion(all));
+      return a;
+    }) as [number, number, number];
+    this.bend(side, finger, by, much);
+    return by;
   }
   /** Turning around the way to the thumb closes one hand and opens the other. */
   #closes(side: Side) {
@@ -262,6 +299,13 @@ function aim(bone: Bone, from: Vector3, to: Vector3, much: number) {
   bone.quaternion.slerp(q2, much);
   bone.updateMatrixWorld(true);
 }
-const [v1, v2, v3, v4, v5] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+const [v1, v2, v3, v4, v5, v6] = [
+  new Vector3(),
+  new Vector3(),
+  new Vector3(),
+  new Vector3(),
+  new Vector3(),
+  new Vector3(),
+];
 const [q1, q2, q3] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const m1 = new Matrix4();

@@ -214,16 +214,29 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
 export const placeById = (id?: string | null) => places.find((p) => p.id === id);
 
 /** Some gates lead into a game. Which one it is, the app knows. */
-export const intoGames = { roofs: "רחוב הגגות", stage: "רחבות האור", fields: "השדות" } as const;
+export const intoGames = {
+  roofs: "רחוב הגגות",
+  stage: "רחבות האור",
+  fields: "השדות",
+  forge: "הנפחייה",
+} as const;
+/** The place whose gate leads into each of them. */
+export const inside: Record<string, string> = {
+  roofs: "geometry",
+  stage: "geometry",
+  fields: "geometry",
+  forge: "square",
+};
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
   ...intoGames,
 };
 /** Where one can go from a place, for a device that can't show it. The same gates as in its file. */
 export const waysFrom = (id: string) => {
+  const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
-    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries"];
-  return id === "geometry" ? ["square", ...Object.keys(intoGames)] : ["square"];
+    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries", ...games];
+  return ["square", ...games];
 };
 
 /** Where every place lies on the map: column and row. Those next to each other are close by. */
@@ -237,21 +250,26 @@ export const lies: Record<string, [column: number, row: number]> = {
   times: [2, 2],
   countries: [0, 3],
   languages: [2, 3],
+  forge: [1, 3],
 };
 /** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
 const roads: Record<string, string[]> = {
-  square: ["geometry", "harbour", "fractions", "times", "languages", "countries", "biology"],
+  square: ["geometry", "harbour", "fractions", "times", "languages", "countries", "biology", "forge"],
   geometry: ["square", "harbour", "biology", "fields"],
   harbour: ["square", "geometry", "fractions"],
   fractions: ["square", "harbour", "times"],
   times: ["square", "fractions", "languages"],
-  languages: ["square", "times", "countries"],
-  countries: ["square", "languages", "biology"],
+  languages: ["square", "times", "countries", "forge"],
+  countries: ["square", "languages", "biology", "forge"],
   biology: ["square", "countries", "geometry"],
   fields: ["geometry", "harbour", "square"],
+  forge: ["square", "languages", "countries"],
 };
-/** The games in the geometry street are inside it. */
-export const nearTo = (id: string) => roads[id] ?? ["geometry", ...(roads.geometry ?? [])];
+/** A game that has no place of its own on the map is inside the street of its gate. */
+export const nearTo = (id: string) => {
+  const street = inside[id] ?? "geometry";
+  return roads[id] ?? [street, ...(roads[street] ?? [])];
+};
 
 /** What a place is made of, without whoever walks there. */
 export const filesOf = (id: string): Files => {
@@ -272,6 +290,7 @@ export const views: Record<string, string> = {
   roofs: new URL("../../assets/town/views/roofs.webp", import.meta.url).href,
   stage: new URL("../../assets/town/views/stage.webp", import.meta.url).href,
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
+  forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

@@ -102,6 +102,7 @@ export class Circles {
   #off: boolean[];
   #here: boolean[];
   #seen: number[];
+  #near: number[] = [];
   #call = 0;
   /** This one goes on calling, until someone stands in it. -1: none. */
   next = -1;
@@ -182,6 +183,10 @@ void main() {
   shut(index: number, off: boolean) {
     this.#off[index] = off;
   }
+  /** How much of it is seen, from 0 to 1: it may wake only when one comes near. */
+  wake(index: number, seen: number) {
+    this.#near[index] = seen;
+  }
   /** There is nothing to do in this one now, so it fades away, or it comes back. `now`: at once. */
   show(index: number, here: boolean, now = false) {
     this.#here[index] = here;
@@ -214,7 +219,7 @@ void main() {
         (u[name] as { value: number }).value = value;
       };
       put("lit", lit);
-      put("seen", this.#seen[i] as number);
+      put("seen", (this.#seen[i] as number) * (this.#near[i] ?? 1));
       put("off", this.#off[i] ? 1 : 0);
       put("time", this.#time);
       put("still", calm ? 1 : 0);
