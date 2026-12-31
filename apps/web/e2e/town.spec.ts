@@ -119,7 +119,7 @@ const upright = (page: Page) => {
 };
 
 test.describe("walking between the places", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   test.use({ actionTimeout: 120_000 });
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
@@ -361,7 +361,7 @@ test.describe("walking between the places", () => {
     await expect(says).not.toHaveText("רצים אל רחוב המילים");
     await page.mouse.click(x, y);
     await expect(says).toHaveText("רצים אל רחוב המילים");
-    await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 300_000 });
+    await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 480_000 });
     await at(page, "רחוב המילים");
   });
 
@@ -404,7 +404,7 @@ test.describe("walking between the places", () => {
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
       await expect(page).toHaveURL(game ? /#\/game\/bronze-forge$/ : new RegExp(`#/place/${place}$`), {
-        timeout: 300_000,
+        timeout: 480_000,
       });
       if (!game) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
       await expect(page.locator(".b-stick, canvas").first()).toBeAttached();

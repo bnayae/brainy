@@ -32,6 +32,8 @@ export interface State {
   /** At which question about the bars one is, and what was pressed there and isn't it. */
   know: { at: number; wrong: Metal[]; right: boolean };
   verdict: Verdict | null;
+  /** The last plate of this order didn't hold. It stays so through another try, until one holds. */
+  missed: boolean;
   /** How many hints are open. */
   hints: number;
   why: { wrong: number[]; picked: number | null };
@@ -171,6 +173,7 @@ export class Session {
       mix: know ? answer(ask) : { copper: ask.copper ?? 0, tin: ask.tin ?? 0 },
       know: { at: 0, wrong: [], right: false },
       verdict: null,
+      missed: false,
       hints: 0,
       why: { wrong: [], picked: null },
     };
@@ -234,6 +237,7 @@ export class Session {
     if (phase !== "pour" || !verdict) return;
     this.#set({
       phase: "told",
+      missed: !verdict.right,
       ...(test && { test: { ...test, all: [...test.all, { order, mix, verdict }] } }),
     });
   }

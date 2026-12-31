@@ -308,9 +308,7 @@ export default function Game({
             <Help
               help={help}
               about={`${order.id} ${phase} ${state.know.at}`}
-              missed={
-                state.open && (state.know.wrong.length > 0 || (!!state.verdict && !state.verdict.right))
-              }
+              missed={state.open && (state.missed || (phase === "know" && state.know.wrong.length > 0))}
               hint={
                 state.open &&
                 phase === "mix" &&

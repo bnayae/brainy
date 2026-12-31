@@ -118,12 +118,12 @@ describe("a visit", () => {
     expect(s.state).toMatchObject({ phase: "pour", verdict: { cast: "soft" } });
     s.cast();
     s.goOn();
-    expect(s.state).toMatchObject({ phase: "mix", mix: { copper: 9, tin: 0 }, made: 1 });
+    expect(s.state).toMatchObject({ phase: "mix", mix: { copper: 9, tin: 0 }, made: 1, missed: true });
     s.add("tin", 1);
     s.pour();
     s.cast();
     s.goOn();
-    expect(s.state.phase).toBe("why");
+    expect(s.state).toMatchObject({ phase: "why", missed: false });
     // A right answer isn't enough: the plate waits for the reason.
     s.fit();
     expect(s.state.phase).toBe("why");
