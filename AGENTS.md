@@ -51,6 +51,7 @@ Every conversation or work session that decided or changed something ends with o
 
 - Never work on `main`. Use a branch: `claude/<topic>` or `codex/<topic>`. The code, its spec and its log entry go in the same branch.
 - `main` is what the public gets. Merge without asking once CI is green on exactly what goes in, and tell the owners. What a player sees still needs to be designed and approved by an owner first (see Design).
+- **A commit is checked once.** `main` moves to the very commit that is green (fast-forward), and the run on `main` and the upload rely on that result (`ci/plan.py`, `docs/check-once.md`). Never start the same checks again on the same commit. A check that failed only for a slow machine: read why, and rerun only that job. The upload refuses a commit that didn't pass.
 - Commit messages: one short line in English that says what changed.
 
 ## Needs an owner's yes, every time
@@ -81,7 +82,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `speed.md` |
+| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 

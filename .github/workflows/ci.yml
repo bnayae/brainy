@@ -1,4 +1,5 @@
 # Every push: rules, tests, database, two-player game, Android app.
+# A commit is checked once. What already passed isn't checked again, on main and before an upload too: ci/plan.py.
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
 # While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
 # Running it by hand with "upload" ticked sends that one version to Internal testing, and the switch stays off.
@@ -13,6 +14,10 @@ on:
         description: Send this one version to Play Internal testing (main only, needs an owner's yes)
         type: boolean
         default: false
+      again:
+        description: Check everything, also what already passed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,19 +27,38 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which commits already passed
     outputs:
+      run: ${{ steps.plan.outputs.run }}
+      proof: ${{ steps.plan.outputs.proof }}
       release: ${{ steps.settings.outputs.AUTO_RELEASE }}
       provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
       account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
       key: ${{ steps.settings.outputs.UPLOAD_KEY_SHA1 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 } # the rules check compares with main
+        with: { fetch-depth: 0 } # what changed since a commit that passed
       - id: settings
         run: grep -E '^[A-Z0-9_]+=' ci/release.env | tee -a "$GITHUB_OUTPUT"
+      - id: plan
+        run: python3 ci/plan.py plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AGAIN: ${{ inputs.again }}
+
+  check:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'check')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # the rules check compares with main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
@@ -43,6 +67,8 @@ jobs:
       - run: python3 -m unittest discover -s ci -p 'test_*.py'
 
   play-through:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-through')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -77,6 +103,8 @@ jobs:
           retention-days: 14
 
   play-street:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-street')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -103,6 +131,8 @@ jobs:
           retention-days: 14
 
   play-town:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-town')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -131,6 +161,8 @@ jobs:
           retention-days: 14
 
   play-free:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-free')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -157,6 +189,8 @@ jobs:
           retention-days: 14
 
   play-stage:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-stage')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -179,6 +213,8 @@ jobs:
           retention-days: 14
 
   play-menu:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-menu')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -207,6 +243,8 @@ jobs:
           retention-days: 14
 
   play-fields:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-fields')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -233,6 +271,8 @@ jobs:
           retention-days: 14
 
   play-mosaic:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-mosaic')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -255,6 +295,8 @@ jobs:
           retention-days: 14
 
   play-forge:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-forge')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -281,6 +323,8 @@ jobs:
           retention-days: 14
 
   play-speed:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-speed')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -301,6 +345,8 @@ jobs:
           retention-days: 90
 
   android:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'android')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -342,6 +388,8 @@ jobs:
 
   # What isn't in the install of the Android app comes when it is asked for: on a phone that runs inside this computer.
   android-later:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'android-later')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -370,6 +418,7 @@ jobs:
   release:
     needs:
       [
+        plan,
         check,
         play-through,
         play-street,
@@ -384,9 +433,12 @@ jobs:
         android,
         android-later,
       ]
+    # Jobs that the plan left out are skipped, and that alone doesn't stop this one. The first step goes over all of them.
     if: >-
-      github.ref == 'refs/heads/main' && (needs.check.outputs.release == 'on' ||
-      (github.event_name == 'workflow_dispatch' && needs.check.outputs.provider != ''))
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
+      (needs.plan.outputs.release == 'on' ||
+      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.provider != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -394,6 +446,9 @@ jobs:
       id-token: write # a short-lived Google sign-in for this run; no key is stored anywhere
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: This very commit passed everything, now or before
+        run: python3 ci/plan.py confirm
+        env: { NEEDS: "${{ toJSON(needs) }}" }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -410,7 +465,7 @@ jobs:
       - name: Check what was built
         run: |
           OUT=apps/android/android/app/build/outputs
-          bash ci/check-app.sh $OUT/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.check.outputs.key }}" $OUT/bundle/release/app-release.aab
+          bash ci/check-app.sh $OUT/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.plan.outputs.key }}" $OUT/bundle/release/app-release.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: # kept in case Play wants the first version by hand
           name: brainy-release-bundle
@@ -419,19 +474,19 @@ jobs:
       - id: google
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
-          workload_identity_provider: ${{ needs.check.outputs.provider }}
-          service_account: ${{ needs.check.outputs.account }}
+          workload_identity_provider: ${{ needs.plan.outputs.provider }}
+          service_account: ${{ needs.plan.outputs.account }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           access_token_lifetime: 1200s
           create_credentials_file: false
       - name: Rehearsal only. Would Play take this bundle?
-        if: needs.check.outputs.release != 'on' && !inputs.upload
+        if: needs.plan.outputs.release != 'on' && !inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: python3 ci/play_upload.py --check apps/android/android/app/build/outputs/bundle/release/app-release.aab
       - name: Upload to Internal testing
-        if: needs.check.outputs.release == 'on' || inputs.upload
+        if: needs.plan.outputs.release == 'on' || inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
