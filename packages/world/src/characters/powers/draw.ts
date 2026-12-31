@@ -11,6 +11,7 @@ const TO_US = -0.5;
 
 /** Draws the very shape of a thing in the air, in light, and pushes it there. From close, the light runs around the thing. */
 export class Draw extends Move {
+  protected override free = true;
   protected send(a: Act, dt: number, go: Going, view: View): Answer | null {
     const { t } = a;
     const [turned, drawn, held, pushed, there] = SEND;
