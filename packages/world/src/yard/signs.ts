@@ -1,5 +1,5 @@
 import { LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Texture } from "three";
-import type { MarkPaint } from "../street/marks";
+import { lettering, type MarkPaint } from "../street/marks";
 import type { Pad } from "./ground";
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -39,23 +39,11 @@ export class Board {
   }
 }
 
-/** The length of a side: big, dark on light or light on dark, the same in every look. */
+/** The length of a side: big, and the same in every look. */
 export const lengthOf =
   (text: string, { sign }: MarkPaint): Draw =>
-  (c, w, h) => {
-    c.fillStyle = sign.back;
-    c.strokeStyle = sign.line ?? "rgb(255 255 255 / 0.55)";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.roundRect(6, 6, w - 12, h - 12, 22);
-    c.fill();
-    c.stroke();
-    c.font = `700 ${h * 0.68}px ${sign.font}`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = sign.text;
-    c.fillText(text, w / 2, h / 2 + h * 0.05);
-  };
+  (c, w, h) =>
+    lettering(c, text, [w / 2, h / 2, w, h], h * 0.76, sign);
 
 /** What a circle on the ground is for, painted in its middle. */
 export const padDrawing =
