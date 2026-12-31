@@ -26,6 +26,8 @@ export interface Paint {
   /** What the sun does to a colour, and what is left of it in the shade. */
   sun: string;
   shade: string;
+  /** How wide the step from light to shade is, for big and flat clothes. Without it, as sharp as it is drawn. */
+  soft?: number;
   /** The bright edge on the side of the sun. */
   edge: string;
   /** How dark the shadow on the ground is, from 0 to 1. */
@@ -78,7 +80,7 @@ void main() {
 const fragment = /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float useMap, inked, flat_, lampPower, lid, isEye;
+uniform float useMap, soft, inked, flat_, lampPower, lid, isEye;
 uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
 uniform vec2 gaze;
 varying vec4 vPaint;
@@ -106,7 +108,7 @@ void main() {
     c.rgb = vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
   } else {
     float d = dot(n, sun);
-    float w = fwidth(d) + 0.03;
+    float w = fwidth(d) + soft;
     c.rgb *= flat_ > 0.5 ? mix(shade, sunColor, 0.75) : mix(shade, sunColor, smoothstep(-0.1 - w, -0.1 + w, d));
     if (flat_ < 0.5) {
       vec3 to = lamp - vWorld;
@@ -186,6 +188,7 @@ export function dress(
     sunColor: { value: new Color(paint.sun).multiplyScalar(paint.bright ?? 1) },
     shade: { value: new Color(paint.shade).multiplyScalar(paint.bright ?? 1) },
     edge: { value: new Color(paint.edge) },
+    soft: { value: paint.soft ?? 0.03 },
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");

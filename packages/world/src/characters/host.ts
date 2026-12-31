@@ -1,4 +1,4 @@
-import { Group, Mesh, ShaderMaterial, Vector3 } from "three";
+import { type Bone, Group, Mesh, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import { clamp, ease, Motion, type Over } from "./motion";
@@ -17,6 +17,10 @@ const DEG = 180 / Math.PI;
 /** How fast he walks, in metres a second, and how near he looks at who comes. */
 const WALK = 1.25;
 const NEAR = 5;
+/** An apron is one big sheet: a sharp step from light to shade would look like a seam down its middle. */
+const SOFT = 0.24;
+/** How near each finger comes to the middle one while the hand hangs, from 0, as in the file, to 1, side by side. */
+const CLOSE = { Index: 0.9, Ring: 0.9, Pinky: 0.9, Thumb: 0.6 } as const;
 /** How long one gesture is, in seconds. */
 const SHOWS = 2.6;
 const NODS = 1.3;
@@ -39,6 +43,7 @@ export class Host {
   #sees: Vector3 | null = null;
   #nod = 9;
   #met = false;
+  readonly #fingers: { bone: Bone; turn: Quaternion }[] = [];
 
   constructor(body: Body, { tall, at }: Lives, calm: boolean) {
     this.#body = body;
@@ -51,6 +56,21 @@ export class Host {
     this.#motion = new Motion(body, tall);
     this.#motion.over = this.#nods;
     this.group.add(body.group);
+    for (const side of ["Left", "Right"]) {
+      const way = (finger: string) =>
+        body
+          .at(`${side}Hand${finger}3`)
+          .clone()
+          .sub(body.at(`${side}Hand${finger}1`))
+          .normalize();
+      for (const [finger, much] of Object.entries(CLOSE)) {
+        const turn = new Quaternion().setFromUnitVectors(way(finger), way("Middle"));
+        this.#fingers.push({
+          bone: body.joint(`${side}Hand${finger}1`),
+          turn: still.clone().slerp(turn, much),
+        });
+      }
+    }
   }
 
   /** Walks to another spot. With less motion he is there at once. */
@@ -74,7 +94,14 @@ export class Host {
   }
 
   readonly #nods: Over = {
+    // His arms hang freely all the time.
+    ease: 1,
     pose: (bend, dt) => {
+      // A hand that hangs is loose, and its fingers lie together. An open one spreads them.
+      for (const { bone, turn } of this.#fingers) {
+        const open = bone.name.startsWith("Right") ? this.#motion.reach.much : 0;
+        bone.quaternion.premultiply(q.copy(turn).slerp(still, open * 0.7));
+      }
       this.#nod += dt;
       const k = this.#nod / NODS;
       if (k >= 1) return;
@@ -153,11 +180,17 @@ export class Host {
     this.#body.dispose();
   }
 }
+const still = new Quaternion();
+const q = new Quaternion();
 /** From one direction to another, the short way round. */
 const turnTo = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export async function summonHost(lives: Lives, paint: Paint, calm: boolean, signal: AbortSignal) {
-  const body = await readBody(await bytes(lives.file, undefined, signal), paint, paint.edge);
+  const body = await readBody(
+    await bytes(lives.file, undefined, signal),
+    { soft: SOFT, ...paint },
+    paint.edge,
+  );
   body.group.traverse((o) => {
     if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
       o.visible = false;

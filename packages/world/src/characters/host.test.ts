@@ -64,6 +64,27 @@ test("he looks at whoever comes, and shows the plate with an open hand without t
   expect(hand().distanceTo(plate)).toBeCloseTo(rest, 1);
 });
 
+test("his arms hang at his sides, and the fingers of a loose hand lie together", async () => {
+  const [host, body] = await smith();
+  run(host, away, 8);
+  const at = (joint: string) => body.group.worldToLocal(body.joint(joint).getWorldPosition(new Vector3()));
+  for (const [side, out] of [
+    ["Left", 1],
+    ["Right", -1],
+  ] as const) {
+    const [arm, hand] = [at(`${side}Arm`), at(`${side}Hand`)];
+    expect(hand.y).toBeLessThan(arm.y - 0.35);
+    expect(Math.abs(hand.z - arm.z)).toBeLessThan(0.14);
+    expect(hand.x * out).toBeGreaterThan(arm.x * out - 0.06);
+    const way = (finger: string) =>
+      at(`${side}Hand${finger}2`)
+        .sub(at(`${side}Hand${finger}1`))
+        .normalize();
+    for (const finger of ["Index", "Ring", "Pinky"])
+      expect(way(finger).dot(way("Middle"))).toBeGreaterThan(0.97);
+  }
+});
+
 test("with less motion he is at once where he is needed", async () => {
   const [host] = await smith(true);
   host.go(POSTS.bench);
