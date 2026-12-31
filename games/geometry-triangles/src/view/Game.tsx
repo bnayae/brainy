@@ -1,20 +1,32 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
+import {
+  Button,
+  Frame,
+  Menu,
+  Progress,
+  SettingsButton,
+  signsOf,
+  soundTopic,
+  useBack,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
 import { has3D, Sound, type Street } from "@brainy/world/street";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { type Cue, type How, type Item, Session, type Stage, summaryOf, taskView } from "../logic";
+import { type Cue, type How, type Item, Session, summaryOf, taskView } from "../logic";
 import { Learn } from "./Learn";
 import { Play } from "./Play";
 import { Summary } from "./Summary";
 import { streetScene } from "./scene";
 import { Together } from "./Together";
+import { learnTopic } from "./topics";
 import { World } from "./World";
 import "./game.css";
 
 const HOW = "brainy.triangles.how";
-const ways: [How, string][] = [
-  ["do", "עושים"],
-  ["watch", "פותרים ורואים"],
+const ways: [How, string, string][] = [
+  ["do", "עושים", "רצים אל המשולש ופועלים"],
+  ["watch", "פותרים ורואים", "בוחרים, והדמות פועלת"],
 ];
 /** A way that isn't offered any more, such as the one on paper, becomes the first one. */
 const savedHow = (): How => ways.find((w) => w[0] === localStorage.getItem(HOW))?.[0] ?? "do";
@@ -38,9 +50,10 @@ export const forget = () => {
 export default function Game({
   content,
   look,
+  character,
   onFinish,
   onLeave,
-  settings,
+  topics,
   tips,
   ways: to,
   from,
@@ -50,7 +63,7 @@ export default function Game({
   const [away, setAway] = useState(!!way && way.id === from);
   // On the way to the gate from the summary, which then is out of the way, and through it.
   const [going, setGoing] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   const [sound] = useState(() => new Sound());
   const [session] = useState(() => {
     // Who left at the end of a round comes back to a new one.
@@ -82,7 +95,19 @@ export default function Game({
   }, [seen, look, session]);
 
   const { how, deep } = session;
-  useBack(deep, () => session.back());
+  const menu = useMenu(state.menu, () => session.back());
+  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const signs = signsOf(
+    [
+      learnTopic(session, ways),
+      soundTopic(loud, (on) => {
+        sound.on = on;
+        setLoud(on);
+      }),
+    ],
+    topics,
+    { close: () => session.back(), leave: (go) => setLeaving({ go }) },
+  );
   const task = taskView(session);
   const press = (index: number) => session.press(index);
   const { round } = state;
@@ -108,6 +133,7 @@ export default function Game({
             <World
               key={look}
               look={look}
+              character={character}
               calm={calm}
               sound={sound}
               onReady={(s) => {
@@ -121,7 +147,7 @@ export default function Game({
               gate={!!way}
               arrive={!!way && way.id === from}
               onGate={setAway}
-              onThrough={() => setLeaving(true)}
+              onThrough={() => way && setLeaving(way)}
             >
               {content.title}. תוכן: {content.credit}
             </World>
@@ -129,6 +155,7 @@ export default function Game({
           {task && (
             <Play
               task={task}
+              character={character}
               session={session}
               street={street}
               press={press}
@@ -156,62 +183,11 @@ export default function Game({
               )}
             </Summary>
           )}
-          {leaving && way && <Wash onDone={() => way.go()} />}
+          {leaving && <Wash onDone={() => leaving.go()} />}
           {state.menu && (
-            <section className="gt-sheet gt-menu" aria-label="הגדרות">
-              <div className="b-panel">
-                <Choices title="מה עושים">
-                  <Button look="quiet" onClick={() => session.learn()}>
-                    לומדים
-                  </Button>
-                  {(["practice", "test"] as Stage[]).map((stage) => (
-                    <Button
-                      key={stage}
-                      look="quiet"
-                      aria-pressed={state.screen === "play" && round.stage === stage}
-                      onClick={() => session.begin(stage)}
-                    >
-                      {stage === "test" ? "מבחן" : "מתאמנים"}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="צליל">
-                  {[true, false].map((on) => (
-                    <Button
-                      key={`${on}`}
-                      look="quiet"
-                      aria-pressed={loud === on}
-                      onClick={() => {
-                        sound.on = on;
-                        setLoud(on);
-                      }}
-                    >
-                      {on ? "פועל" : "הכול כבוי"}
-                    </Button>
-                  ))}
-                </Choices>
-                {state.flat ? (
-                  <p className="b-note">הרחוב התלת-ממדי לא נפתח במכשיר הזה, אז המשימות מופיעות בציור.</p>
-                ) : (
-                  <Choices title="איך משחקים">
-                    {ways.map(([id, title]) => (
-                      <Button
-                        key={id}
-                        look="quiet"
-                        aria-pressed={how === id}
-                        onClick={() => session.setHow(id)}
-                      >
-                        {title}
-                      </Button>
-                    ))}
-                  </Choices>
-                )}
-                {settings}
-                <p className="b-note">
-                  {content.title}. תוכן: {content.credit}
-                </p>
-              </div>
-            </section>
+            <Menu topics={signs} menu={menu}>
+              {content.title}. תוכן: {content.credit}
+            </Menu>
           )}
         </div>
       </Frame>

@@ -1,0 +1,280 @@
+import type { GameResult } from "@brainy/game-sdk";
+import { beforeEach, expect, test } from "vitest";
+import pack from "../../packs/fields.json";
+import type { Seen } from "../teach";
+import { stepOf } from "../together";
+import { stages } from "./course";
+import { area } from "./field";
+import type { FieldItem } from "./item";
+import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
+
+// The whole game in the fields with no screen: the scene here only writes down what it was asked.
+let said: string[] = [];
+let results: GameResult[] = [];
+let at: Spot | null = null;
+let ground: Ground | null = null;
+beforeEach(() => {
+  said = [];
+  results = [];
+  at = null;
+  ground = null;
+});
+const scene: Scene = {
+  show: (g) => {
+    ground = g;
+  },
+  quiet: () => {},
+  approach: (spot) => {
+    at = spot;
+  },
+  get at() {
+    return at;
+  },
+  beckon: () => said.push("beckon"),
+  perform: async (spot) => void said.push(spot),
+  pour: async (p) => {
+    // Water never comes on a field that is folded, pushed together or pointed at.
+    expect([ground?.folded, ground?.joined, ground?.shown]).toEqual([false, false, []]);
+    said.push(`water ${p.grown.length}+${p.mud.length}`);
+  },
+  celebrate: async () => void said.push("bloom"),
+  steer: () => {},
+};
+const start = (flat = false, seen?: Seen) => {
+  const s = new Session({
+    items: pack.items as FieldItem[],
+    flat,
+    onCue: (cue) => said.push(cue),
+    onFinish: (r) => results.push(r),
+    random: () => 0.5,
+    wait: () => Promise.resolve(),
+    seen,
+  });
+  if (!flat) s.attach(scene);
+  return s;
+};
+const settle = () => new Promise((done) => setTimeout(done));
+const view = (s: Session) => taskView(s) as NonNullable<ReturnType<typeof taskView>>;
+const go = async (s: Session, spot: Spot) => {
+  s.press(spot);
+  s.act();
+  await settle();
+};
+const solve = async (s: Session, n = area(s.state.item)) => {
+  if (!s.state.aiming) await go(s, "aim");
+  s.turn(n - s.state.amount);
+  s.act();
+  await settle();
+};
+
+/** Which of the ways is the right one, and one that isn't. */
+const ways = (s: Session) => {
+  const all = s.state.why?.reasons ?? [];
+  return { right: all.findIndex((r) => r.tell === null), wrong: all.findIndex((r) => r.tell !== null) };
+};
+
+test("it opens with trees across a field, and one half turns onto the other", async () => {
+  const s = start();
+  expect(s.state.course.stage).toBe("half");
+  expect(ground?.spots).toEqual(["aim", "fold"]);
+  expect(view(s).title).toBe("כמה מנות מים צריך החצי המסומן?");
+  // What is asked about stands out from the start, and the circle of the halves comes first.
+  expect(ground).toMatchObject({ marked: true, next: "fold" });
+  await go(s, "fold");
+  expect(said).toEqual(["fold", "count"]);
+  expect(ground).toMatchObject({ folded: true, next: "aim" });
+  expect(view(s).text).toMatch(/שווים בדיוק/);
+  await go(s, "fold");
+  expect(ground?.folded).toBe(false);
+});
+
+test("from the trees to the end, two of each and no more, and the road parts can be pushed together", async () => {
+  const s = start();
+  const seen: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    seen.push(s.state.course.stage);
+    if (s.state.course.stage === "road") {
+      expect(ground?.spots).toEqual(["aim", "join"]);
+      await go(s, "join");
+      expect(ground?.joined).toBe(true);
+      expect(view(s).text).toMatch(/נצמדו למלבן אחד/);
+    }
+    await solve(s);
+    // Once in each stage one tells how one knows it, after it was seen to bloom.
+    expect(s.state.phase).toBe(i % 2 ? "right" : "why");
+    if (s.state.phase === "why") s.explain(ways(s).right);
+    expect(view(s)).toMatchObject({ told: "right", replay: true });
+    expect(ground?.marked).toBe(false);
+    // Water is seen on the field as it is.
+    expect([ground?.joined, ground?.folded]).toEqual([false, false]);
+    // Every kind comes twice, also when something wasn't right at once.
+    s.goOn();
+  }
+  expect(seen).toEqual(stages.flatMap((stage) => [stage, stage]));
+  expect(s.state.screen).toBe("over");
+  expect(summaryOf(s.state)).toMatchObject({ title: "כל השדות פורחים", subject: "trees" });
+  expect(said.filter((x) => x === "bloom")).toHaveLength(9);
+});
+
+test("who waters the whole rectangle sees it behind the trees, and twice in a row it is solved together", async () => {
+  const s = start();
+  const { item } = s.state;
+  await solve(s, item.w * item.h);
+  expect(said).toContain(`water ${area(item)}+${area(item)}`);
+  expect(view(s)).toMatchObject({ told: "missed", next: "again" });
+  expect(view(s).title).toBe("המים עברו גם לחצי השני.");
+  s.goOn();
+  expect(s.state.amount).toBe(item.w * item.h);
+  await solve(s, 1);
+  expect(view(s).next).toBe("together");
+  s.goOn();
+  for (let t = s.state.together; t && stepOf(t); t = s.state.together) s.tell(stepOf(t)?.answer ?? 0);
+  s.goOn();
+  expect(s.state).toMatchObject({ phase: "ask", item });
+});
+
+test("hints point at the ground first, and never say the number", async () => {
+  const s = start();
+  s.hint();
+  expect(ground?.shown.length).toBeGreaterThan(0);
+  const first = view(s).text;
+  s.hint();
+  expect(view(s).text).not.toBe(first);
+  s.practice("cross");
+  s.hint();
+  const { down, across, w, h } = s.state.item;
+  expect(ground?.shown).toHaveLength(w + h - 1);
+  expect(ground?.shown.every(([x, y]) => x === down || y === across)).toBe(true);
+});
+
+test("a test tells nothing until its end, and then every field is watered", async () => {
+  const s = start();
+  s.examine("roads");
+  expect(ground?.spots).toEqual(["aim"]);
+  for (let i = 0; i < 5; i++) {
+    await solve(s, i ? area(s.state.item) : 1);
+    // After two of them one tells how it was calculated, and nothing is told about that either.
+    expect(s.state.phase === "why").toBe(i === 1 || i === 3);
+    if (s.state.phase === "why") {
+      expect(ground?.less).toEqual({ w: false, h: false });
+      s.explain(ways(s)[i === 1 ? "right" : "wrong"]);
+      expect(s.state).toMatchObject({ phase: "ask", why: null });
+    }
+  }
+  await settle();
+  expect(results).toMatchObject([{ correct: 4, total: 5 }]);
+  const end = summaryOf(s.state);
+  // Four are right, but only one of the two was told rightly, so there is a little more to practice.
+  expect(end).toMatchObject({ learned: false, subject: "roads" });
+  expect(end.text).toMatch(/הסברים נכונים: 1 מתוך 2/);
+  expect(end.answers.map((a) => a.right)).toEqual([false, true, true, true, true]);
+});
+
+test("water comes to the field as it really is, and after a miss the help is there again", async () => {
+  const s = start();
+  s.practice("road");
+  s.hint();
+  const roads = ground?.shown.length;
+  await go(s, "join");
+  // The road isn't there now, so the hint points at what is.
+  expect(ground?.shown.length).toBe(area(s.state.item));
+  expect(ground?.shown.length).not.toBe(roads);
+  await solve(s, area(s.state.item) - 1);
+  expect(said.some((x) => x.startsWith("water"))).toBe(true);
+  s.goOn();
+  expect(ground?.joined).toBe(true);
+});
+
+test("a wrong way to calculate is seen on the field, and another can be chosen", async () => {
+  const s = start();
+  await solve(s);
+  const { right, wrong } = ways(s);
+  s.explain(wrong);
+  expect(s.state).toMatchObject({ phase: "why", why: { wrong: [wrong] } });
+  expect(ground?.shown.length).toBeGreaterThan(0);
+  expect(ground?.whole).toBe(true);
+  // The same one again does nothing.
+  s.explain(wrong);
+  expect(s.state.why?.wrong).toEqual([wrong]);
+  s.explain(right);
+  expect(view(s).told).toBe("right");
+  expect(view(s).math).toMatch(/ : 2 = \d+$/);
+  s.goOn();
+  expect(s.state.course).toMatchObject({ stage: "half", solved: 1 });
+  // It wasn't known at once, so it is asked once more with the next field.
+  await solve(s);
+  expect(s.state.phase).toBe("why");
+});
+
+test("the same field again, and what was reached stays", async () => {
+  const s = start();
+  for (let i = 0; i < 2; i++) {
+    await solve(s);
+    if (s.state.phase === "why") s.explain(ways(s).right);
+    if (!i) s.goOn();
+  }
+  const { item, id } = s.state;
+  expect(view(s).next).toBe("stage");
+  s.replay();
+  expect(s.state).toMatchObject({ phase: "ask", item, id: id + 1, amount: 0 });
+  await solve(s, 1);
+  s.goOn();
+  await solve(s);
+  expect(view(s)).toMatchObject({ told: "right", next: "stage", replay: true });
+  s.goOn();
+  expect(s.state.course.stage).toBe("road");
+});
+
+test("a hint writes one less on the length that a road took from, and on both when there are two", async () => {
+  const s = start();
+  expect(ground?.less).toEqual({ w: false, h: false });
+  for (const stage of ["road", "cross"] as const) {
+    s.practice(stage);
+    expect(ground?.less).toEqual({ w: false, h: false });
+    s.hint();
+    const { down, across } = s.state.item;
+    expect(ground?.less).toEqual({ w: down !== undefined, h: across !== undefined });
+  }
+  expect(ground?.less).toEqual({ w: true, h: true });
+});
+
+test("the first time in a stage the explorer solves one alone, and then it is the player's turn", async () => {
+  const had = new Set<string>(["cross"]);
+  const s = start(false, { has: (x) => had.has(x), add: (x) => void had.add(x) });
+  const mine = s.state.demo?.back;
+  expect(view(s)).toMatchObject({ demo: true, next: "skip" });
+  expect(s.open).toBe(false);
+  for (let i = 0; i < 40 && !s.state.demo?.done; i++) await settle();
+  expect(said).toEqual(expect.arrayContaining(["fold", "turn", "water 10+0", "right", "bloom"]));
+  expect(view(s)).toMatchObject({ next: "start", math: "5 × 4 : 2 = 10" });
+  // Again, and then the player's own field, as it was.
+  s.watch();
+  expect(s.state.demo).toMatchObject({ done: false, back: mine });
+  s.start();
+  expect(s.state).toMatchObject({ phase: "ask", item: mine, amount: 0, demo: null });
+  expect(had.has("half")).toBe(true);
+  // One can always ask for it, and leave it with the way back.
+  s.watch();
+  expect(s.deep).toBe(true);
+  s.back();
+  expect(s.state).toMatchObject({ phase: "ask", item: mine });
+  // It was seen here, so it doesn't come by itself.
+  s.practice("cross");
+  expect(s.state.phase).toBe("ask");
+  // In a test there is none.
+  s.examine("trees");
+  expect(s.canWatch).toBe(false);
+  s.watch();
+  expect(s.state.phase).toBe("ask");
+});
+
+test("a demonstration that is cut in the middle comes again, and leaves nothing behind", async () => {
+  const s = start(false, { has: () => false, add: () => {} });
+  const mine = s.state.demo?.back;
+  s.attach(null);
+  expect(s.state).toMatchObject({ phase: "ask", item: mine });
+  s.attach(scene);
+  expect(s.state.phase).toBe("demo");
+  s.practice("road");
+  expect(s.state).toMatchObject({ phase: "demo", course: { stage: "road" } });
+});

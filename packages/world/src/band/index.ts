@@ -33,14 +33,7 @@ export const SPOTS: Spots = {
 };
 /** As big as whoever runs in the street. */
 const TALL = 1.18;
-const FILES: Record<Member, string> = {
-  decoder: characterById("decoder").file,
-  runner: new URL("../../assets/band/runner.glb", import.meta.url).href,
-  surfer: new URL("../../assets/band/surfer.glb", import.meta.url).href,
-  android: new URL("../../assets/band/android.glb", import.meta.url).href,
-  builder: new URL("../../assets/band/builder.glb", import.meta.url).href,
-};
-export const MEMBERS = Object.keys(FILES) as Member[];
+export const MEMBERS: Member[] = ["decoder", "runner", "surfer", "android", "builder"];
 const worn = (x: number, y: number, up: number, forward: number, strap: string): Worn => ({
   at: [x, y, 0.2],
   turn: [up, forward, 7],
@@ -166,7 +159,7 @@ export async function loadBand(
 ): Promise<Band> {
   const all = await Promise.all(
     members.map(async (name) => {
-      const file = await bytes(FILES[name], onBytes, signal);
+      const file = await bytes(characterById(name).file, onBytes, signal);
       return [name, await readBody(file, paint, characterById("decoder").power.color)] as const;
     }),
   );

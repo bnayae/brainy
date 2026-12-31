@@ -49,15 +49,15 @@ export const right = (f: Floor, stage: Stage | "test"): string => {
 export function told(miss: Miss): string {
   switch (miss.kind) {
     case "around":
-      return "זה האורך של כל הצלעות ביחד, כמו גדר מסביב. עכשיו ממלאים את מה שבפנים.";
+      return "זה האורך מסביב, ולא מה שבפנים.";
     case "added":
-      return "כאן חיברנו שתי צלעות. אבל כל צעד בצד הוא שורה שלמה.";
+      return "צלע ועוד צלע זה אורך. כאן כופלים.";
     case "box":
-      return "האור מילא גם את הפינה החסרה, והיא לא חלק מהרחבה.";
+      return "האור מילא גם את הפינה החסרה.";
     case "part":
-      return "מלבן אחד מואר. גם השני מחכה לאור.";
+      return "רק מלבן אחד מואר.";
     case "twice":
-      return "חלק אחד נספר פעמיים. מחלקים לשני מלבנים, וכל אריח שייך רק לאחד.";
+      return "חלק אחד נספר פעמיים.";
     case "rows":
     case "columns": {
       const n = Math.abs(miss.by);
@@ -74,7 +74,6 @@ export function told(miss: Miss): string {
     }
   }
 }
-export const missTitle = "לא הפעם, אבל רואים למה";
 
 export const stageName: Record<Stage, string> = {
   count: "סופרים אריחים",
@@ -84,9 +83,17 @@ export const stageName: Record<Stage, string> = {
 };
 export const subjectName: Record<Subject, string> = { rect: "מלבנים", corner: "פינה חסרה" };
 
+/** What is told at the end of a practice, and after a test. */
+export const over = {
+  title: "כל הרחבות מוארות",
+  text: "עברתם מספירה של אריחים עד רחבה עם פינה חסרה. אפשר לנסות מבחן: חמש רחבות חדשות, בלי עזרה.",
+  learned: "הנושא נלמד: אתם יודעים לחשב שטח בלי לספור.",
+  more: "עוד קצת אימון, ואז מבחן חדש.",
+};
+
 /** Something was tried that can't be done now. */
 export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
-export const empty = "השעון על אפס. מכוונים כמה אור לשלוח.";
+export const empty = "הכמות על אפס. מכוונים כמה אור לשלוח.";
 export const kept = "הכמות נשמרה";
 export const showing = "עכשיו יורים את הכול, ורואים";
 

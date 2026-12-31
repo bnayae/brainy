@@ -3,27 +3,23 @@ import {
   type GameDefinition,
   type GameProps,
   type GameResult,
+  type MenuTopic,
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Loading } from "@brainy/ui";
-import { skinById, skins } from "@brainy/world";
-import {
-  type ComponentType,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
+import { skinById } from "@brainy/world";
+import { characterById, characters } from "@brainy/world/characters/list";
+import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
+import { About } from "./about/About";
+import { he } from "./about/words";
 import { backend } from "./backend";
 import { gameById, games, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
+import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -38,6 +34,14 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+const WHO = "brainy.character";
+/** Every menu leads here, whatever the game. */
+const about: MenuPage = {
+  name: he.title,
+  Page: ({ inside, onInside, onBack }) => (
+    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
+  ),
+};
 const StreetCheck = lazy(() => import("./StreetCheck"));
 
 export function App() {
@@ -52,42 +56,14 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string }>({});
+  // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
+  const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
+  useEffect(() => {
+    const on = (e: StorageEvent) => e.key === WHO && setCharacter(characterById(e.newValue));
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  // What holds for every game is chosen in the settings of any of them.
-  const settings = (
-    <>
-      <Choices title="מראה">
-        {skins.map((k) => (
-          <Button
-            key={k.id}
-            look="quiet"
-            aria-pressed={k === skin}
-            onClick={() => {
-              localStorage.setItem("brainy.skin", k.id);
-              setSkinId(k.id);
-            }}
-          >
-            {k.title}
-          </Button>
-        ))}
-      </Choices>
-      <Choices title="הסברים על המסך">
-        {[true, false].map((on) => (
-          <Button
-            key={`${on}`}
-            look="quiet"
-            aria-pressed={tips === on}
-            onClick={() => {
-              localStorage.setItem("brainy.tips", on ? "on" : "off");
-              setTips(on);
-            }}
-          >
-            {on ? "פועל" : "כבוי"}
-          </Button>
-        ))}
-      </Choices>
-    </>
-  );
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -99,27 +75,48 @@ export function App() {
   const game = (screen === "game" && id && gameById(id)) || start;
   if (been.current.now !== game.id) been.current = { now: game.id, before: been.current.now };
   const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
+  const ways = games
+    .filter((g) => g !== game)
+    .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }));
+  // What holds for every game is chosen in the menu of any of them.
+  const topics = [
+    placeTopic(game, ways),
+    ...characterTopic(characters, character, (id) => {
+      localStorage.setItem(WHO, id);
+      setCharacter(characterById(id));
+    }),
+    lookTopic(skin, (id) => {
+      localStorage.setItem("brainy.skin", id);
+      setSkinId(id);
+    }),
+    tipsTopic(tips, (on) => {
+      localStorage.setItem("brainy.tips", on ? "on" : "off");
+      setTips(on);
+    }),
+  ];
   return (
-    <GameScreen
-      key={game.id}
-      game={game}
-      look={skin.id}
-      settings={settings}
-      tips={tips}
-      from={been.current.before}
-      ways={games
-        .filter((g) => g !== game)
-        .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
-      // The app opens in this one, so there is nothing before it.
-      onBack={game === start ? undefined : () => go("")}
-    />
+    <MenuPageContext value={about}>
+      <GameScreen
+        key={game.id}
+        game={game}
+        look={skin.id}
+        topics={topics}
+        character={character.id}
+        tips={tips}
+        from={been.current.before}
+        ways={ways}
+        // The app opens in this one, so there is nothing before it.
+        onBack={game === start ? undefined : () => go("")}
+      />
+    </MenuPageContext>
   );
 }
 
 function GameScreen({
   game,
   look,
-  settings,
+  topics,
+  character,
   tips,
   ways,
   from,
@@ -127,7 +124,8 @@ function GameScreen({
 }: {
   game: GameDefinition;
   look: string;
-  settings: ReactNode;
+  topics: MenuTopic[];
+  character: string;
   tips: boolean;
   ways: Way[];
   from?: string;
@@ -182,7 +180,8 @@ function GameScreen({
         <Game
           content={pack}
           look={look}
-          settings={settings}
+          topics={topics}
+          character={character}
           tips={tips}
           ways={ways}
           from={from}

@@ -1,10 +1,10 @@
 import type { ContentPack } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import game from "../index";
-import { area, type Item } from "../logic";
-import { pick, pickTest } from "../logic/course";
-import { together } from "../logic/together";
+import game from "../../index";
+import { area, type Item } from "../../logic";
+import { pick, pickTest } from "../../logic/course";
+import { together } from "../../logic/together";
 import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the stage.
@@ -68,6 +68,8 @@ test("test: no hint and no word about an answer until the end, and then the scor
   const { onFinish } = start();
   const items = pickTest(content.items, "corner", new Set(), Math.random);
   press("הגדרות");
+  press(/^לימוד/);
+  press(/^מבחן/);
   press("פינה חסרה");
   for (const [i, item] of items.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
@@ -89,7 +91,7 @@ test("test: no hint and no word about an answer until the end, and then the scor
 
 test("the street is one press away on paper too, and the floor waits until one comes back", async () => {
   const go = vi.fn();
-  const ways = [{ id: "street", title: "רחוב הגגות", summary: "", go }];
+  const ways = [{ id: "geometry-triangles", title: "רחוב הגגות", summary: "", go }];
   const play = (from?: string) =>
     render(
       <Game content={content} look="city" onFinish={vi.fn()} onLeave={vi.fn()} ways={ways} from={from} />,
@@ -101,8 +103,30 @@ test("the street is one press away on paper too, and the floor waits until one c
   press("חזרה");
   expect(go).toHaveBeenCalledOnce();
   cleanup();
-  play("street");
+  play("geometry-triangles");
   expect(screen.getByText(new RegExp(`^בול! ${area(first)}`))).toBeTruthy();
   press("חזרה");
   expect(go).toHaveBeenCalledTimes(2);
+});
+
+test("the fields are on from the stage, and the street is back", () => {
+  const go = { "geometry-triangles": vi.fn(), "geometry-fields": vi.fn() };
+  const ways = Object.entries(go).map(([id, to]) => ({ id, title: "השדות", summary: "", go: to }));
+  render(<Game content={content} look="city" onFinish={vi.fn()} ways={ways} />);
+  press("אל השדות");
+  expect(go["geometry-fields"]).toHaveBeenCalledOnce();
+  press("חזרה");
+  expect(go["geometry-triangles"]).toHaveBeenCalledOnce();
+});
+
+test("after a visit to the fields, the way back is still to where the player came from", () => {
+  const go = { "geometry-triangles": vi.fn(), "geometry-fields": vi.fn(), square: vi.fn() };
+  const ways = Object.entries(go).map(([id, to]) => ({ id, title: id, summary: "", go: to }));
+  for (const from of ["square", "geometry-fields"]) {
+    render(<Game content={content} look="city" onFinish={vi.fn()} ways={ways} from={from} />);
+    press(/חזרה/);
+    cleanup();
+  }
+  expect(go.square).toHaveBeenCalledTimes(2);
+  expect(go["geometry-fields"]).not.toHaveBeenCalled();
 });

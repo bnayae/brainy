@@ -1,4 +1,4 @@
-import type { Stage, Subject } from "./course";
+import { joined, type Stage, type Subject } from "./course";
 import { area, type Field } from "./field";
 import type { Miss } from "./miss";
 
@@ -14,15 +14,22 @@ export function described(f: Field): string {
   if (crossed(f)) return `${size}. שתי דרכים ברוחב מטר חוצות אותו ונפגשות בצומת.`;
   return `${size}. דרך ברוחב מטר עוברת בו, ואורכה ${long(f)} מטר.`;
 }
-export const question = "כמה מנות מים צריך?";
+export const question = (f: Field): string =>
+  f.peak === 0 || f.peak === f.w
+    ? "כמה מנות מים צריך החצי המסומן?"
+    : f.peak !== undefined
+      ? "כמה מנות מים צריך המשולש המסומן?"
+      : crossed(f)
+        ? "כמה מנות מים צריך בלי הדרכים?"
+        : "כמה מנות מים צריך בלי הדרך?";
 export const rule: Record<Stage, string> = {
-  half: "מנה אחת לכל מטר מרובע. מהעיגול שמשמאל מקפלים חצי על חצי.",
-  road: "הטרקטור פתח דרך ברוחב מטר, ואותה לא משקים.",
-  cross: "עכשיו יש שתי דרכים, והן נפגשות בצומת.",
-  peak: "שתי שורות עצים ומשולש אחד. כל צד שלו הוא חצי של מלבן.",
+  half: "קודם מהעיגול של החצי, ורואים כמה הוא מכל השדה.",
+  road: "קודם מהעיגול של החלקים, ורואים מה הדרך השאירה.",
+  cross: "עכשיו יש שתי דרכים. מה כל אחת מהן לקחה?",
+  peak: "קודם מהעיגול של החצי, ורואים מה קורה בכל צד.",
 };
-export const folded = "החצי השני נחת בדיוק על הראשון. הם שווים.";
-export const pushed = (w: number, h: number) => `החלקים נצמדו למלבן אחד של ${w} על ${h}`;
+const folded = "שני החצאים שווים בדיוק. כמה מנות בכל השדה, וכמה בחצי?";
+const pushed = (w: number, h: number) => `החלקים נצמדו למלבן אחד של ${w} על ${h}`;
 
 /** A hint says how to look, and never the number. */
 export const hints: Record<Stage, (f: Field) => [string, string]> = {
@@ -31,12 +38,12 @@ export const hints: Record<Stage, (f: Field) => [string, string]> = {
     `כל המלבן הוא ${f.w} כפול ${f.h}. ואנחנו צריכים רק חצי ממנו.`,
   ],
   road: (f) => [
-    `הדרך עוברת לאורך הצלע של ${long(f)}. כמה ערוגות היא לקחה?`,
-    "מחשבים את כל המלבן, ומורידים את הערוגות של הדרך.",
+    `הדרך לקחה ערוגה אחת מכל ${f.down === undefined ? "טור" : "שורה"}. לכן ליד ${f.w + f.h - long(f)} כתוב פחות 1.`,
+    "קודם מורידים 1, ורק אחר כך כופלים.",
   ],
   cross: () => [
-    "הצומת שייך לשתי הדרכים, אבל יש בו רק ערוגה אחת.",
-    "מצמידים את ארבעת החלקים, ומקבלים מלבן אחד. מה האורכים שלו?",
+    "כל דרך לקחה אחת. לכן כתוב פחות 1 על שני המספרים.",
+    "קודם מורידים 1 מכל מספר, ורק אחר כך כופלים.",
   ],
   peak: (f) => [
     "קו ישר מהקודקוד אל הבסיס מחלק את השדה לשני מלבנים. בכל אחד מהם צריך חצי.",
@@ -47,40 +54,34 @@ export const hints: Record<Stage, (f: Field) => [string, string]> = {
 export function right(f: Field): string {
   const all = f.w * f.h;
   if (f.peak !== undefined) return `בול! חצי של ${all} הוא ${area(f)}`;
-  if (crossed(f)) return `בול! ${f.w - 1} כפול ${f.h - 1} הם ${area(f)}`;
-  return `בול! ${all} פחות ${long(f)} הם ${area(f)}`;
+  const { w, h } = joined(f);
+  return `בול! ${w} כפול ${h} הם ${area(f)}`;
 }
+export const exact = (f: Field) => `בול! ${area(f)} מנות`;
+export const why = (f: Field, test: boolean) =>
+  test ? "איך חישבת את השדה הזה?" : `איך יודעים שצריך ${area(f)}?`;
 export function told(f: Field, miss: Miss): string {
   switch (miss.kind) {
     case "whole":
-      return "המים עברו את העצים והרטיבו גם את החצי השני. אנחנו צריכים רק חצי.";
+      return "המים עברו גם לחצי השני.";
     case "part":
-      return "צד אחד של המשולש גדל. הצד השני עוד מחכה למים.";
+      return "רק צד אחד של המשולש קיבל מים.";
     case "road":
-      return crossed(f) ? "גם הדרכים קיבלו מים, ועכשיו יש שם בוץ." : "גם הדרך קיבלה מים, ועכשיו יש שם בוץ.";
+      return crossed(f) ? "גם הדרכים קיבלו מים." : "גם הדרך קיבלה מים.";
     case "one":
-      return "דרך אחת ירדה מהחשבון, והשנייה מלאה בוץ. גם היא לא שדה.";
+      return "דרך אחת עוד מלאה בוץ.";
     case "twice":
-      return "ערוגה אחת ליד הצומת נשארה יבשה. אולי הצומת ירד פעמיים?";
+      return "ערוגה אחת יבשה. הצומת ירד פעמיים?";
     case "turned":
-      return `הדרך עוברת לאורך הצלע של ${long(f)}, ולכן זה מה שמורידים.`;
+      return `הדרך לקחה 1 מה-${f.w + f.h - long(f)}.`;
     case "around":
-      return "זה האורך של כל הצלעות ביחד, כמו גדר מסביב. עכשיו משקים את מה שבפנים.";
+      return "זה האורך מסביב, ולא מה שבפנים.";
     case "added":
-      return "אולי חיברנו שתי צלעות? כל צעד בצד הוא שורה שלמה של ערוגות.";
+      return "צלע ועוד צלע זה אורך. כאן כופלים.";
     case "beds": {
       const n = Math.abs(miss.by);
-      if (miss.by < 0) return `${n === 1 ? "חסרה מנה אחת" : `חסרות ${n} מנות`}, ולא הכול צמח.`;
-      // First the water gets to what isn't sown inside the field, and only then out of it.
-      const where =
-        area(f) + n > f.w * f.h
-          ? "נשפכו מסביב לשדה"
-          : f.peak !== undefined
-            ? "עברו את העצים"
-            : crossed(f)
-              ? "הגיעו לדרכים"
-              : "הגיעו לדרך";
-      return `${n === 1 ? "מנה אחת מיותרת" : `${n} מנות מיותרות`}, והמים ${where}.`;
+      if (miss.by < 0) return n === 1 ? "חסרה מנה אחת." : `חסרות ${n} מנות.`;
+      return n === 1 ? "מנה אחת מיותרת." : `${n} מנות מיותרות.`;
     }
   }
 }
@@ -92,3 +93,35 @@ export const stageName: Record<Stage, string> = {
   peak: "משולש עם גובה בפנים",
 };
 export const subjectName: Record<Subject, string> = { trees: "משולשים", roads: "דרכים בשדה" };
+
+/** Two halves on each other, or parts that were pushed together. */
+export function done(f: Field, did: { folded: boolean; joined: boolean }): string | undefined {
+  if (did.folded) return folded;
+  if (!did.joined) return undefined;
+  const { w, h } = joined(f);
+  return pushed(w, h);
+}
+export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
+export const empty = "הכמות על אפס. מכוונים כמה מים לשלוח.";
+export const kept = "הכמות נשמרה";
+export const showing = "עכשיו משקים את הכול, ורואים";
+export const howTo = {
+  go: {
+    touch: "רצים לעיגול המסומן",
+    keys: "עם החצים רצים לעיגול שעל הרצפה",
+  },
+  act: {
+    touch: "נדלק! לוחצים מימין",
+    keys: "העיגול נדלק! לוחצים על מקש הרווח",
+  },
+  set: {
+    touch: "מכוונים כמות ומשקים",
+    keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר, ורווח משקה",
+  },
+};
+export const over = {
+  title: "כל השדות פורחים",
+  text: "עברתם מחצי שדה עד משולש עם גובה בפנים. אפשר לנסות מבחן: חמישה שדות חדשים, בלי עזרה.",
+  learned: "הנושא נלמד: אתם יודעים לחשב שטח גם כשהשדה מתחלק.",
+  more: "עוד קצת אימון, ואז מבחן חדש.",
+};
