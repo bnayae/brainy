@@ -73,7 +73,7 @@ def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58"):
 
     u, gap = 2.3 / 200, 40
     wide = sum(LETTERS[c][0] for c in word) + gap * (len(word) - 1) + 66 + 144
-    W, H, z0, R = wide * u + 1.5, 3.9, 1.15, 0.6
+    W, H, z0, R = wide * u + 1.5, 3.9, 1.75, 0.6
     S = metal("#28343a", 0.5, 0.1)
     corner = lambda x, z, k: [(x + R * math.cos(TAU * (k + i / 12) / 4), z + R * math.sin(TAU * (k + i / 12) / 4)) for i in range(13)]
     X, Z0, Z1 = W / 2 - R, z0 + R, z0 + H - R
