@@ -1,7 +1,7 @@
 import type { Sound } from "@brainy/world/street";
 import type { Pad, Yard, YardOptions } from "@brainy/world/yard";
 import type { ComponentType, ReactNode } from "react";
-import type { GroundOf, Kind, Options, Round, SceneOf } from "../logic";
+import type { GroundOf, Kind, Options, Reason, Round, SceneOf } from "../logic";
 
 export interface Drawn {
   /** For a screen reader. */
@@ -40,6 +40,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
   Ground: ComponentType<{ ground: G }>;
   Step: ComponentType<{ together: K["together"] }>;
   Answer: ComponentType<{ item: K["item"] }>;
+  /** What a way to calculate counts, where one tells how one knows it. */
+  Reason?: ComponentType<{ item: K["item"]; reason: Reason }>;
   /** The explorer walks over a tile. */
   onStep?(round: Round<K, G>, x: number, y: number): void;
 }

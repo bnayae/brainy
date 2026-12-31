@@ -21,7 +21,9 @@ export async function fits(page: Page) {
     if (document.querySelector("[data-menu]")) return [];
     const seen = [
       ".ga-ask",
-      ".ga-next .b-button",
+      ".ga-why > .b-panel",
+      ".ga-reasons",
+      ".ga-next",
       ".ga-turns",
       ".ga-hint .b-button",
       ".b-tip[data-open] .b-tip-say",
@@ -52,6 +54,27 @@ export async function fits(page: Page) {
     );
   });
   expect(over).toEqual([]);
+  // The ground is what everything is about, so nothing that is told lies over it. The camera may still be on its way.
+  await expect.poll(() => page.evaluate(onGround), slow).toEqual([]);
+}
+/** What is written over the ground of the game. In a show the camera is somewhere else. */
+function onGround() {
+  const play = document.querySelector<HTMLElement>(".ga-play:not([data-show])");
+  const [left, top, right, bottom] = (play?.dataset.ground ?? "").split(" ").map(Number);
+  if (!play || bottom === undefined || document.querySelector("[data-menu]")) return [];
+  const all = play.getBoundingClientRect();
+  return [".ga-tell", ".ga-why > .b-panel", ".ga-reasons"].filter((name) => {
+    const e = play.querySelector(name);
+    const b = e?.getBoundingClientRect();
+    if (!e || !b?.width || !e.checkVisibility({ visibilityProperty: true })) return false;
+    const [x, y] = [all.left, all.top];
+    return (
+      b.left < x + (right as number) &&
+      b.right > x + (left as number) &&
+      b.top < y + bottom - 2 &&
+      b.bottom > y + (top as number) + 2
+    );
+  });
 }
 
 const watch = async (page: Page) =>

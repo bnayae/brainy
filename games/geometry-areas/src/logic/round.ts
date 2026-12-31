@@ -1,6 +1,7 @@
 import type { GameResult } from "@brainy/game-sdk";
 import type { Cell } from "./floor";
 import { type Course, type How, helped, LEARNED, missed, needsHelp } from "./ladder";
+import { type Beat, type Demo, type Point, type Reason, readingTime, type Seen } from "./teach";
 import { type Steps, tell } from "./together";
 
 /** What the player should hear or feel. How it sounds is up to the view. */
@@ -26,8 +27,13 @@ export interface GroundOf<K extends Kind> {
   /** Another number is another task. */
   id: number;
   help: K["help"];
-  /** What a hint points at. */
+  /** What a hint, a demonstration or an explanation points at. */
   shown: Cell[];
+  /** All of each bed that is shown, and where one metre less is counted. */
+  whole: boolean;
+  less: { w: boolean; h: boolean };
+  /** The circle that comes first now, for whoever is new here. */
+  next: K["spot"] | null;
   poured: K["poured"] | null;
   /** How much is set, and whether it is being set now. How that looks is up to whoever plays. */
   amount: number;
@@ -61,11 +67,14 @@ export interface SceneOf<K extends Kind, G = GroundOf<K>> {
 
 interface Both<K extends Kind> {
   screen: "play" | "over";
-  /** ask: thinking and setting. right and missed: it was poured. together: one like it is solved together. review: the end of a test. */
-  phase: "ask" | "right" | "missed" | "together" | "review";
+  /**
+   * ask: thinking and setting. right and missed: it was poured. why: how one knows it. together: one like it is solved
+   * together. review: the end of a test. demo: the explorer solves one alone.
+   */
+  phase: "ask" | "right" | "missed" | "why" | "together" | "review" | "demo";
   course: Course<K["stage"]>;
   /** In a test: its subject, its tasks and what was sent to each. */
-  test: { subject: K["subject"]; items: K["item"][]; sent: number[]; index: number } | null;
+  test: { subject: K["subject"]; items: K["item"][]; sent: number[]; index: number; whys: boolean[] } | null;
   item: K["item"];
   id: number;
   /** How much is set now. */
@@ -77,6 +86,15 @@ interface Both<K extends Kind> {
   together: K["together"] | null;
   /** The next stage, when this task was the last one here. */
   after: Course<K["stage"]> | "over" | null;
+  /** It was played again after it was right. What was reached then stays. */
+  earned: Course<K["stage"]> | "over" | null;
+  /** The ways to calculate that one chooses from, which were tried, and which one the ground shows. */
+  why: { reasons: Reason[]; wrong: number[]; picked: number | null } | null;
+  /** It is right, and how one knows it wasn't told yet. */
+  untold: boolean;
+  /** The stages where the player told at once how one knows it. */
+  clear: K["stage"][];
+  demo: { beats: Beat<K>[]; index: number; done: boolean; back: K["item"] } | null;
   busy: boolean;
   /** It is being poured now, so the ground is as it really is. */
   pouring: boolean;
@@ -97,6 +115,8 @@ export interface Options<K extends Kind> {
   /** Without it the game is the first screen, and there is nowhere to go back to. */
   onLeave?(): void;
   random?(): number;
+  /** With it, the first task of each stage comes after a demonstration, once. */
+  seen?: Seen;
   /** Waits this many seconds. */
   wait?(seconds: number): Promise<void>;
 }
@@ -126,10 +146,14 @@ export interface Lesson<K extends Kind> {
   fresh: K["did"];
   /** Some of the help was used. */
   tried(did: K["did"]): boolean;
+  /** A task of this stage that is solved from start to end by the explorer. */
+  demo?(stage: K["stage"]): Demo<K>;
+  /** The ways to calculate that one may think of, with the right one among them. */
+  why?(item: K["item"]): Reason[];
   words: Words<K>;
 }
 export interface Words<K extends Kind> {
-  question: string;
+  question: string | ((item: K["item"]) => string);
   seek: string;
   empty: string;
   kept: string;
@@ -141,9 +165,14 @@ export interface Words<K extends Kind> {
   stageName: Record<K["stage"], string>;
   described(item: K["item"]): string;
   right(item: K["item"], stage: K["stage"] | "test"): string;
+  /** That it is right, before it was told how one knows it, and the question about that. */
+  exact?(item: K["item"]): string;
+  why?(item: K["item"], test: boolean): string;
   /** Only for a number that wasn't right. */
   told(item: K["item"], poured: K["poured"]): string;
   hints(item: K["item"], stage: K["stage"]): [string, string];
+  /** How it is calculated, in digits, once that was told. */
+  math?(item: K["item"]): string;
   /** What the player just did, in words. */
   done(item: K["item"], did: K["did"]): string | undefined;
   /** What is told at the end: after a practice, and after a test that was learned or not. */
@@ -153,6 +182,8 @@ export interface Words<K extends Kind> {
 
 const KEPT_SECONDS = 0.9;
 const REVIEW_SECONDS = 1.6;
+/** In a test one tells how after some of the tasks, and not after each. */
+const TOLD_IN_TEST = [1, 3];
 const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 
 /**
@@ -182,12 +213,14 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       item: lesson.pick(options.items, course.stage, this.#used, options.random, true),
       id: 1,
       ...clean,
+      clear: [],
       busy: false,
       menu: false,
       flat: options.flat,
       note: null,
     };
     this.state = { ...state, ...lesson.fresh } as StateOf<K>;
+    if (options.flat) queueMicrotask(() => this.#meet());
   }
   readonly subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
@@ -211,6 +244,14 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   protected abstract pointed(): Cell[];
   /** What a circle changed on the ground. */
   protected abstract moved(spot: Exclude<K["spot"], "aim">): Partial<K["did"]>;
+  /** Where a hint writes one metre less. */
+  protected lessByHint(): Point["less"] {
+    return undefined;
+  }
+  /** The circle that comes first now. */
+  protected first(): K["spot"] | null {
+    return null;
+  }
 
   // ---- What can be done now
 
@@ -220,15 +261,33 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     return screen === "play" && phase === "ask" && !busy && !menu && (flat || !!this.scene);
   }
   get help(): K["help"] {
+    if (this.state.phase === "demo")
+      return this.lesson.helpOf({ ...this.lesson.enter(this.state.course.stage), eased: true });
     return this.state.test ? this.lesson.noHelp : this.lesson.helpOf(this.state.course);
   }
   get spots(): K["spot"][] {
     return this.lesson.spotsOf(this.help);
   }
   protected get base(): GroundOf<K> {
-    const { id, poured, pouring, hint, phase, amount, aiming } = this.state;
-    const shown = hint && phase === "ask" && !pouring ? this.pointed() : [];
-    return { id, help: this.help, shown, poured, amount, aiming, spots: this.spots };
+    const { id, poured, pouring, hint, phase, amount, aiming, demo, why } = this.state;
+    const hinted = !!hint && phase === "ask" && !pouring;
+    const reason = why && why.picked !== null ? why.reasons[why.picked]?.point : undefined;
+    const point: Point =
+      demo?.beats[demo.index]?.point ??
+      reason ??
+      (hinted ? { cells: this.pointed(), less: this.lessByHint() } : {});
+    return {
+      id,
+      help: this.help,
+      shown: pouring ? [] : (point.cells ?? []),
+      whole: !!point.whole,
+      less: { w: !!point.less?.w, h: !!point.less?.h },
+      next: phase === "ask" && !this.state.test && !aiming ? this.first() : null,
+      poured,
+      amount,
+      aiming,
+      spots: this.spots,
+    };
   }
 
   // ---- Between the screens
@@ -249,7 +308,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       menu: false,
       busy: false,
       note: null,
-      test: { subject, items, sent: [], index: 0 },
+      test: { subject, items, sent: [], index: 0, whys: [] },
       item: items[0] as K["item"],
       id: this.state.id + 1,
     } as Partial<Both<K>>);
@@ -260,10 +319,11 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   }
   /** Something lies over the game, and going back closes it. */
   get deep(): boolean {
-    return this.state.menu || this.state.aiming;
+    return this.state.menu || this.state.aiming || !!this.state.demo;
   }
   back() {
     if (this.state.menu) this.set({ menu: false } as Partial<Both<K>>);
+    else if (this.state.demo) this.start();
     else if (this.state.aiming) this.set({ aiming: false, note: null } as Partial<Both<K>>);
     else this.#o.onLeave?.();
   }
@@ -273,12 +333,111 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   /** The scene is there, or went away. */
   attach(scene: SceneOf<K, G> | null) {
     this.scene = scene;
+    // The place went away in the middle of a demonstration, so it begins again with the next one.
+    if (!scene && this.state.demo) this.#leaveDemo();
     this.set({});
     scene?.quiet(true);
+    this.#meet();
   }
   /** This device can't show the scene. */
   goFlat() {
     this.set({ flat: true } as Partial<Both<K>>);
+    this.#meet();
+  }
+
+  // ---- The demonstration
+
+  /** Whether the explorer can show now how it is done. */
+  get canWatch(): boolean {
+    return !!this.lesson.demo && this.open && !this.state.test;
+  }
+  /** The explorer solves one like it, from start to end. */
+  watch() {
+    if (this.canWatch || this.state.demo?.done) void this.#show();
+  }
+  /** Somebody new to this stage sees it once. */
+  #meet() {
+    const { course, id } = this.state;
+    const { seen } = this.#o;
+    if (!seen || !this.canWatch || seen.has(course.stage)) return;
+    if (course.solved || course.streak || course.wrong || this.state.amount || this.state.hint) return;
+    if (this.#met !== id) void this.#show();
+  }
+  /** The task that waits after a demonstration, so that it isn't shown again before the same one. */
+  #met = 0;
+  async #show() {
+    const { demo, course, item } = this.state;
+    const show = this.lesson.demo?.(course.stage);
+    if (!show) return;
+    const round = ++this.#round;
+    const now = { beats: show.beats, index: 0, done: false, back: demo?.back ?? item };
+    this.set({
+      ...this.#clean,
+      phase: "demo",
+      busy: false,
+      note: null,
+      item: show.item,
+      id: this.state.id + 1,
+      demo: now,
+    } as Partial<Both<K>>);
+    this.scene?.quiet(true);
+    const gone = () => round !== this.#round;
+    for (const [index, beat] of show.beats.entries()) {
+      this.set({ demo: { ...now, index } } as Partial<Both<K>>);
+      if (beat.go && this.scene) {
+        this.scene.approach(beat.go);
+        for (let i = 0; i < 60 && this.scene?.at !== beat.go && !gone(); i++) await this.#wait(0.1);
+      }
+      if (beat.act && !gone()) {
+        await this.scene?.perform(beat.act);
+        if (!gone()) this.set(this.moved(beat.act));
+      }
+      if (beat.send && !gone()) await this.#sendAlone(show.item, beat.send, gone);
+      if (!gone()) await this.#wait(readingTime(beat));
+      if (gone()) return;
+    }
+    this.#o.seen?.add(course.stage);
+    this.set({ demo: { ...now, index: show.beats.length - 1, done: true } } as Partial<Both<K>>);
+  }
+  /** Opens the watch, turns it as a finger would, and sends. */
+  async #sendAlone(item: K["item"], amount: number, gone: () => boolean) {
+    this.set({ aiming: true } as Partial<Both<K>>);
+    await this.#wait(0.5);
+    while (this.state.amount < amount && !gone()) {
+      const by = amount - this.state.amount >= 10 ? 10 : 1;
+      this.set({ amount: this.state.amount + by } as Partial<Both<K>>);
+      this.#o.onCue("turn");
+      await this.#wait(by === 10 ? 0.45 : 0.22);
+    }
+    await this.#wait(0.7);
+    if (gone()) return;
+    this.set({ aiming: false, pouring: true } as Partial<Both<K>>);
+    const poured = this.lesson.pour(item, amount, this.help);
+    await this.scene?.pour(poured);
+    if (gone()) return;
+    this.#o.onCue("right");
+    this.set({ pouring: false, poured } as Partial<Both<K>>);
+    void this.scene?.celebrate();
+  }
+  #leaveDemo() {
+    const { demo, id } = this.state;
+    if (!demo) return;
+    this.#round++;
+    this.set({
+      ...this.#clean,
+      phase: "ask",
+      busy: false,
+      item: demo.back,
+      id: id + 1,
+    } as Partial<Both<K>>);
+  }
+  /** From the demonstration to the player's own task, also before it ended. */
+  start() {
+    if (!this.state.demo) return;
+    this.#o.seen?.add(this.state.course.stage);
+    this.#leaveDemo();
+    this.#met = this.state.id;
+    this.scene?.quiet(true);
   }
 
   // ---- Playing
@@ -350,7 +509,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   }
 
   async #pour() {
-    const { item, test, course, hint, amount } = this.state;
+    const { item, test, course, hint, amount, earned, clear } = this.state;
     const { lesson } = this;
     const round = this.#round;
     if (test) return this.#keep();
@@ -367,9 +526,52 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       >);
       return;
     }
-    const after = lesson.solved(course, { alone: !hint, quick });
-    this.set({ busy: false, pouring: false, poured, phase: "right", after } as Partial<Both<K>>);
-    void this.scene?.celebrate();
+    const after = earned ?? lesson.solved(course, { alone: !hint, quick });
+    const untold = !!lesson.why && !earned && !clear.includes(course.stage);
+    this.set({ busy: false, pouring: false, poured, phase: "right", after, untold } as Partial<Both<K>>);
+    const { id } = this.state;
+    await this.scene?.celebrate();
+    // First one sees it bloom, and then tells how one knows it.
+    if (round === this.#round && this.scene && this.state.id === id && this.state.untold) this.#ask();
+  }
+
+  // ---- How one knows it
+
+  #ask() {
+    const { item, phase, test } = this.state;
+    const reasons = this.lesson.why?.(item);
+    if (reasons && (phase === "right" || test))
+      this.set({
+        phase: "why",
+        busy: false,
+        note: null,
+        why: { reasons, wrong: [], picked: null },
+      } as Partial<Both<K>>);
+  }
+  /**
+   * One of the ways to calculate. A wrong one is seen on the ground, and another can be chosen. Who knew it at once isn't
+   * asked again in this stage. In a test nothing is told.
+   */
+  explain(picked: number) {
+    const { why, phase, test, course, clear } = this.state;
+    const reason = why?.reasons[picked];
+    if (phase !== "why" || !why || !reason || why.wrong.includes(picked)) return;
+    const right = reason.tell === null;
+    if (test) {
+      this.set({ why: null } as Partial<Both<K>>);
+      this.#o.onCue("saved");
+      return void this.#next({ ...test, whys: [...test.whys, right] }, this.#round);
+    }
+    this.#o.onCue(right ? "right" : "miss");
+    if (!right)
+      return this.set({ why: { ...why, wrong: [...why.wrong, picked], picked } } as Partial<Both<K>>);
+    const known = !why.wrong.length;
+    this.set({
+      phase: "right",
+      untold: false,
+      why: { ...why, picked },
+      clear: known ? [...clear, course.stage] : clear,
+    } as Partial<Both<K>>);
   }
 
   /** In a test nothing is told until its end. */
@@ -382,13 +584,21 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     await this.#wait(KEPT_SECONDS);
     if (round !== this.#round) return;
     const done = { ...test, sent: [...test.sent, this.state.amount], index: test.index + 1 };
-    if (done.index < test.items.length)
+    if (this.lesson.why && TOLD_IN_TEST.includes(test.index)) {
+      this.set({ test: done } as Partial<Both<K>>);
+      return this.#ask();
+    }
+    await this.#next(done, round);
+  }
+  async #next(done: NonNullable<Both<K>["test"]>, round: number) {
+    if (done.index < done.items.length)
       return this.set({
         ...this.#clean,
+        phase: "ask",
         busy: false,
         note: null,
         test: done,
-        item: test.items[done.index] as K["item"],
+        item: done.items[done.index] as K["item"],
         id: this.state.id + 1,
       } as Partial<Both<K>>);
     await this.#review(done, round);
@@ -435,7 +645,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   goOn() {
     const { phase, course, after, item, together: t } = this.state;
     if (phase === "right") {
-      if (after === "over" || !after) this.#over(null);
+      if (this.state.untold) this.#ask();
+      else if (after === "over" || !after) this.#over(null);
       else this.#task(after);
     } else if (phase === "missed" && needsHelp(course)) {
       const { area, together } = this.lesson;
@@ -443,6 +654,14 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       this.set({ phase: "together", together: together(like), poured: null } as Partial<Both<K>>);
     } else if (phase === "missed") this.#again(course);
     else if (phase === "together" && t) this.#again(helped(course));
+  }
+  /** The same one from the start, after it was right, only because it is fun. */
+  replay() {
+    const { phase, after, untold, id } = this.state;
+    if (phase !== "right" || untold) return;
+    this.#round++;
+    this.set({ ...this.#clean, phase: "ask", id: id + 1, earned: after } as Partial<Both<K>>);
+    this.scene?.quiet(true);
   }
   /** The same task again. What was set stays, so one can add what is missing. */
   #again(course: Course<K["stage"]>) {
@@ -460,6 +679,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       id: this.state.id + 1,
     } as Partial<Both<K>>);
     this.scene?.quiet(true);
+    this.#meet();
   }
   /** An answer while solving together. */
   tell(answer: number) {
@@ -478,6 +698,10 @@ const clean = {
   pouring: false,
   together: null,
   after: null,
+  earned: null,
+  why: null,
+  untold: false,
+  demo: null,
 };
 const goodOf = <K extends Kind>({ area }: Lesson<K>, t: NonNullable<Both<K>["test"]>) =>
   t.items.filter((item, i) => area(item) === t.sent[i]).length;
@@ -490,7 +714,13 @@ export interface TaskView {
   text?: string;
   told: "right" | "missed" | null;
   /** Where going on leads, once something was told. */
-  next: "again" | "together" | "floor" | "stage" | "summary" | null;
+  next: "again" | "together" | "floor" | "stage" | "summary" | "why" | "start" | "skip" | null;
+  /** The calculation, in digits. */
+  math?: string;
+  /** It can be played again as it is. */
+  replay: boolean;
+  /** The explorer shows now how it is done. */
+  demo: boolean;
   /** How far one is: a stage after a stage in practice, a task after a task in a test. */
   done: number;
   total: number;
@@ -511,7 +741,22 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
     test: !!test,
     told: null,
     next: null,
+    replay: false,
+    demo: false,
   };
+  const asks = typeof w.question === "string" ? w.question : w.question(item);
+  if (s.phase === "demo") {
+    const { demo } = s as Both<K>;
+    const beat = demo?.beats[demo.index];
+    return {
+      ...base,
+      title: beat?.say ?? "",
+      math: beat?.math,
+      next: demo?.done ? "start" : "skip",
+      demo: true,
+    };
+  }
+  if (s.phase === "why") return { ...base, title: w.why?.(item, !!test) ?? asks };
   if (s.phase === "review")
     return {
       ...base,
@@ -520,14 +765,17 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
       next: "summary",
     };
   if (s.phase === "right") {
-    const { after } = s as Both<K>;
+    const { after, untold } = s as Both<K>;
+    if (untold) return { ...base, title: w.exact?.(item) ?? asks, told: "right", next: "why" };
     const stage = after && after !== "over" && after.stage !== course.stage ? after.stage : null;
     return {
       ...base,
       title: w.right(item, course.stage),
+      math: w.math?.(item),
       text: stage ? `השלב הבא: ${w.stageName[stage as K["stage"]]}` : undefined,
       told: "right",
       next: after === "over" ? "summary" : stage ? "stage" : "floor",
+      replay: true,
     };
   }
   if (s.phase === "missed" && poured?.miss)
@@ -538,7 +786,7 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
       told: "missed",
       next: needsHelp(course) ? "together" : "again",
     };
-  return { ...base, title: w.question, text: textOf(s, w) };
+  return { ...base, title: asks, text: textOf(s, w) };
 }
 /** Under the question: a hint, what was just done or asked for, or what there is to do here. */
 function textOf<K extends Kind>(s: StateOf<K>, w: Words<K>): string | undefined {
@@ -571,10 +819,14 @@ export function endOf<K extends Kind>(
       subject: w.subjectOf(course.stage),
     };
   const good = goodOf(lesson, test);
-  const learned = good >= LEARNED;
+  const told = test.whys.filter(Boolean).length;
+  const learned = good >= LEARNED && told === test.whys.length;
   return {
     title: `${good} מתוך ${test.items.length} במבחן`,
-    text: learned ? w.over.learned : w.over.more,
+    text: [
+      learned ? w.over.learned : w.over.more,
+      ...(test.whys.length ? [`הסברים נכונים: ${told} מתוך ${test.whys.length}.`] : []),
+    ].join(" "),
     answers: test.items.map((item, i) => ({
       item,
       right: area(item) === test.sent[i],

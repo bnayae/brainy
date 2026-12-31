@@ -32,7 +32,8 @@ function send(n: number) {
   expect(amount()).toBe(n);
   press("לשלוח את המים");
 }
-const start = (more = {}) => {
+const start = (more = {}, demo = false) => {
+  if (!demo) localStorage.setItem("brainy.demo.geometry-fields", fields.stages.join(" "));
   const onFinish = vi.fn();
   const { container } = render(<Game content={content} look="city" onFinish={onFinish} {...more} />);
   return { onFinish, many: (name: string) => container.querySelectorAll(`.ga-paper .${name}`).length };
@@ -42,18 +43,31 @@ test("half a field: one half lies on the other, all of it is too much, and then 
   const { many } = start();
   const first = pick(content.items, "half", new Set(), Math.random, true);
   expect(many("ga-tree")).toBe(5);
-  press("לקפל חצי על חצי");
-  expect(await screen.findByText(/נחת בדיוק על הראשון/)).toBeTruthy();
+  press("לסובב חצי על חצי");
+  expect(await screen.findByText(/שני החצאים שווים בדיוק/)).toBeTruthy();
   expect(many("ga-marked")).toBeGreaterThan(area(first));
   send(first.w * first.h);
   await screen.findByText(/הרטיבו גם את החצי השני/);
   expect(many("ga-spilled")).toBe(many("ga-lit"));
   press("לנסות שוב");
   send(area(first));
-  await screen.findByText(`בול! חצי של ${first.w * first.h} הוא ${area(first)}`);
+  await screen.findByText(`בול! ${area(first)} מנות`);
   expect(many("ga-spilled")).toBe(0);
+  // How one knows it: a wrong way first, and then the right one.
+  press("ואיך יודעים?");
+  expect(screen.getByRole("region", { name: "הסבר" }).textContent).toMatch(
+    `איך יודעים שצריך ${area(first)}?`,
+  );
+  press(new RegExp(`${first.w} × ${first.h}$`));
+  expect(screen.getByText(/ככה סופרים את כל השדה/)).toBeTruthy();
+  press(/ : 2$/);
+  await screen.findByText(`בול! חצי של ${first.w * first.h} הוא ${area(first)}`);
+  press("עוד פעם");
+  expect(screen.getByText(`שדה של ${first.w} על ${first.h} מטר`, { exact: false })).toBeTruthy();
+  send(area(first));
+  await screen.findByText(`בול! חצי של ${first.w * first.h} הוא ${area(first)}`);
   press("לשדה הבא");
-  expect(screen.getByRole("heading", { name: "כמה מנות מים צריך?" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
 });
 
 test("roads: the parts are pushed together, and a field like it is solved step after step", async () => {
@@ -78,7 +92,7 @@ test("roads: the parts are pushed together, and a field like it is solved step a
   }
   press("בחזרה לשדה");
   send(area(first));
-  await screen.findByText(new RegExp(`הם ${area(first)}$`));
+  await screen.findByText(`בול! ${area(first)} מנות`);
 });
 
 test("a test of five fields without help, and then the score", async () => {
@@ -88,9 +102,14 @@ test("a test of five fields without help, and then the score", async () => {
   press("משולשים");
   for (const [i, item] of items.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
-    expect(screen.queryByRole("button", { name: "לקפל חצי על חצי" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "לסובב חצי על חצי" })).toBeNull();
     send(i === 2 ? item.w * item.h : area(item));
     await screen.findByText("הכמות נשמרה");
+    // After two of the five one tells how it was calculated.
+    if (i === 1 || i === 3) {
+      await screen.findByRole("region", { name: "הסבר" });
+      press(/ : 2$/);
+    }
   }
   await waitFor(
     () => expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 4, total: 5 })),
@@ -98,6 +117,7 @@ test("a test of five fields without help, and then the score", async () => {
   );
   press("לסיכום");
   expect(screen.getAllByText("✓ בול")).toHaveLength(4);
+  expect(screen.getByText(/הסברים נכונים: 2 מתוך 2/)).toBeTruthy();
 }, 20_000);
 
 test("the way back leads to the stage, wherever it is on the list", () => {
@@ -126,4 +146,15 @@ test("who came from another place in the world goes back there, and not to the s
   start({ ways, from: "geometry-areas" });
   press("חזרה");
   expect(go[0]).toHaveBeenCalledOnce();
+});
+
+test("the first time there is a demonstration on paper too, and it can be left", async () => {
+  start({}, true);
+  expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
+  expect(screen.queryByRole("status", { name: "כמה מים" })).toBeNull();
+  press("לדלג");
+  expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
+  expect(localStorage.getItem("brainy.demo.geometry-fields")).toBe("half");
+  press("איך מחשבים?");
+  expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
 });

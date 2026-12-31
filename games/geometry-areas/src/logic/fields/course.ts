@@ -1,4 +1,4 @@
-import { type Course as Climb, climb, draw, drawTest, type How } from "../ladder";
+import { type Course as Climb, draw, drawTest, enter } from "../ladder";
 import type { Field } from "./field";
 import { type FieldItem, nameOf, type Use } from "./item";
 
@@ -33,7 +33,13 @@ export const joined = ({ w, h, down, across }: Field) => ({
   h: h - (across === undefined ? 0 : 1),
 });
 
-export const solved = (c: Course, how: How) => climb(c, how, stages);
+/** Every kind of field comes twice at most, and then something new comes. Who wants more plays the same one again. */
+export const TIMES = 2;
+export function solved(c: Course): Course | "over" {
+  if (c.solved + 1 < TIMES) return { ...c, streak: 0, wrong: 0, solved: c.solved + 1, eased: false };
+  const next = stages[stages.indexOf(c.stage) + 1];
+  return next ? enter(next) : "over";
+}
 export const pick = (
   pool: FieldItem[],
   use: Use,

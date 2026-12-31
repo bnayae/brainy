@@ -3,15 +3,19 @@ import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { Bulb } from "./icons";
+import { Bulb, Show } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
+import { Why } from "./Why";
 
 const goOn: Record<Exclude<NonNullable<TaskView["next"]>, "floor">, string> = {
   again: "לנסות שוב",
   together: "פותרים יחד דומה",
   stage: "לשלב הבא",
   summary: "לסיכום",
+  why: "ואיך יודעים?",
+  start: "עכשיו תורי",
+  skip: "לדלג",
 };
 /** A place that one can go on to. */
 export interface Onward {
@@ -27,29 +31,20 @@ const turns = [10, 1, -1, -10] as const;
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 const turnName = (n: number) => `${n > 0 ? "עוד" : "פחות"} ${Math.abs(n) === 1 ? "אחד" : "עשר"}`;
 
-const UPRIGHT = "(max-width: 560px)";
-/** The same width as in game.css. */
-function useUpright() {
-  const [upright, set] = useState(() => matchMedia(UPRIGHT).matches);
-  useEffect(() => {
-    const list = matchMedia(UPRIGHT);
-    const change = () => set(list.matches);
-    list.addEventListener?.("change", change);
-    return () => list.removeEventListener?.("change", change);
-  }, []);
-  return upright;
-}
-
-/** What lies over the world: the question above, the stick and the action below, and in a low window at the sides. */
+/**
+ * What lies over the world: the question above, the stick and the action below, and in a low window at the sides. `asked`
+ * is how far down the question reaches, because all of the ground stays in sight, however long it is.
+ */
 function insets(
   w: number,
   h: number,
+  asked: number,
 ): [top: number, bottom: number, left?: number, right?: number, beside?: boolean] {
   // Upright there is room under the circles for the dial, and under it are the stick and the action. When it is short, as
   // inside another app, the dial is beside the circle.
-  if (w <= 560) return h >= 740 ? [196, 300] : [172, 156, 0, 0, true];
-  if (h <= 480) return [70, 8, 136, 112];
-  return [150, 70];
+  if (w <= 560) return h >= 740 ? [Math.max(130, asked + 12), 300] : [asked + 10, 156, 0, 0, true];
+  if (h <= 480) return [Math.max(62, asked + 8), 8, 136, 112];
+  return [Math.max(130, asked + 16), 70];
 }
 
 /** One task on the screen. What is shown comes from `task`, and what is pressed goes to `session`. */
@@ -78,9 +73,11 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  /** How far down the question reaches, in pixels. */
+  const asked = useRef(0);
   const { state, open, spots } = session;
   const { aiming, flat } = state;
-  const upright = useUpright();
   // The floor where the last frame saw that the action works. A new floor may come before its first frame, and there the
   // explorer isn't in the circle yet.
   const [readyOn, setReadyOn] = useState<number | null>(null);
@@ -103,6 +100,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     [session, turner],
   );
   // The sign counts only when there is nothing else to do here.
+  const { demo } = task;
   const go = beside && !at && !aiming && open ? onward : undefined;
   const act = () => (go ? go.go() : session.act());
   useKeys(yard, move, {
@@ -119,10 +117,17 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   useEffect(() => () => turner.stop(), [turner]);
   useEffect(() => {
     if (!yard || !box.current) return;
-    const watch = new ResizeObserver(([e]) =>
-      yard.setInsets(...insets(e?.contentRect.width ?? 0, e?.contentRect.height ?? 0)),
-    );
-    watch.observe(box.current);
+    const [all, tell] = [box.current, words.current as HTMLDivElement];
+    let size = { width: 0, height: 0 };
+    const watch = new ResizeObserver((entries) => {
+      for (const e of entries) if (e.target !== tell) size = e.contentRect;
+      // What is told after something was done is below, and the ground stays where it was.
+      if (!tell.hasAttribute("data-low"))
+        asked.current = tell.getBoundingClientRect().bottom - all.getBoundingClientRect().top;
+      if (size.width) yard.setInsets(...insets(size.width, size.height, asked.current));
+    });
+    watch.observe(all);
+    watch.observe(tell);
     return () => watch.disconnect();
   }, [yard]);
   const action = go
@@ -131,11 +136,22 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   // Under the settings nobody would see it.
   const tip =
     yard && !away && !go && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
-  // Upright it is far below, or it would lie over the tiles that it is about.
+  const on = () => {
+    if (demo) session.start();
+    else if (state.phase === "review") session.skip();
+    else session.goOn();
+  };
   const next = task.next && (
-    <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>
-      {task.next === "floor" ? place.say.next : goOn[task.next]}
-    </Button>
+    <>
+      <Button autoFocus look={task.next === "skip" ? "quiet" : undefined} onClick={on}>
+        {task.next === "floor" ? place.say.next : goOn[task.next]}
+      </Button>
+      {(task.replay || task.next === "start") && (
+        <Button look="quiet" onClick={() => (demo ? session.watch() : session.replay())}>
+          עוד פעם
+        </Button>
+      )}
+    </>
   );
   const show = !!task.told && task.told === "right" && !task.test;
 
@@ -147,16 +163,23 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       data-show={show || undefined}
       data-next={!!next || undefined}
       data-away={away || undefined}
+      data-demo={demo || undefined}
+      data-why={state.phase === "why" || undefined}
     >
-      <div className="b-panel ga-ask" data-told={task.told ?? "ask"}>
-        <div aria-live="polite">
+      {/* The question is above. What is told about the ground is below it, on the pavement, and never over it. */}
+      <div className="ga-tell" ref={words} data-low={!!next || undefined}>
+        <div className="b-panel ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
           <h2>{task.title}</h2>
+          {task.math && (
+            <p className="ga-math">
+              <bdi dir="ltr">{task.math}</bdi>
+            </p>
+          )}
           {task.text && <p>{task.text}</p>}
           <p className="ga-heard">{task.heard}</p>
         </div>
-        {!upright && next}
+        {next && <div className="ga-next">{next}</div>}
       </div>
-      {upright && next && <div className="ga-next">{next}</div>}
       {flat && <Paper place={place} session={session} onward={onward} />}
       {yard && !flat && (
         <>
@@ -172,10 +195,11 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               setReadyOn(session.ready || go ? session.state.id : null);
               setAt(spotOf(place, yard));
               setBeside(yard.bySign);
+              if (box.current) box.current.dataset.ground = yard.ground().join(" ");
             }}
           />
           <Stick onMove={move} />
-          {aiming && hand === "touch" && (
+          {aiming && !demo && hand === "touch" && (
             <div className="ga-ticks" aria-hidden="true">
               {turns.map((n) => (
                 <b key={n} data-by={n}>
@@ -184,7 +208,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               ))}
             </div>
           )}
-          {aiming && hand === "keys" && <Turns session={session} />}
+          {aiming && !demo && hand === "keys" && <Turns session={session} />}
           <p className="ga-heard" aria-live="polite">
             {aiming ? `השעון על ${state.amount}` : ""}
           </p>
@@ -199,8 +223,14 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>
             <Bulb /> {task.hints === 1 ? "עוד רמז" : "רמז"}
           </Button>
+          {session.lesson.demo && (
+            <Button look="quiet" aria-disabled={!open} onClick={() => session.watch()}>
+              <Show /> איך מחשבים?
+            </Button>
+          )}
         </div>
       )}
+      {state.phase === "why" && <Why place={place} title={task.title} session={session} />}
       {children}
     </div>
   );

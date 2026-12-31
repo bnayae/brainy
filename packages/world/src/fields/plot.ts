@@ -1,18 +1,18 @@
 import {
   BoxGeometry,
+  BufferAttribute,
   Color,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   MathUtils,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   PlaneGeometry,
   ShaderMaterial,
   Shape,
-  ShapeGeometry,
   type Texture,
 } from "three";
 import type { FloorPlan, Tile, YardState } from "../yard/ground";
@@ -76,7 +76,7 @@ void main() {
   fragmentShader: /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float inked, plain, time, still;
+uniform float inked, plain, time, still, whole, dim, lifted;
 uniform vec3 mud, glow;
 varying vec4 vWet;
 varying vec3 vAt, vNormal;
@@ -89,6 +89,8 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
 void main() {
+  // The half that went over to the other one isn't here.
+  if (lifted > 0.5 && vSide < 0.0) discard;
   float n = floor(vWhich + 0.5);
   vec2 cell = vec2(mod(n, 4.0), floor(n / 4.0));
   vec2 top = vec2(vAt.x + 0.5, 0.5 - vAt.z);
@@ -117,10 +119,13 @@ void main() {
     vec3 puddle = mix(mix(c * 0.45, mud, 0.62), vec3(0.86, 0.95, 1.0), shine * 0.75);
     c = mix(c, mix(damp, mix(damp * 0.8, puddle, pool), lost), water);
   }
+  // What isn't asked about steps back: it is darker, and on paper it is lighter.
+  float back = dim * lost * (1.0 - water);
+  c = inked > 0.5 ? mix(c, vec3(1.0), 0.72 * back) : mix(c, vec3(dot(c, vec3(0.33))) * vec3(0.42, 0.46, 0.60), 0.8 * back);
   float beat = still > 0.5 ? 0.8 : 0.6 + 0.4 * sin(time * 5.0);
   vec2 d = min(top, 1.0 - top);
   float frame = vNormal.y > 0.5 ? smoothstep(0.17, 0.11, min(d.x, d.y)) : 0.0;
-  float hint = vWet.z * front * beat;
+  float hint = vWet.z * max(front, whole) * beat;
   c = inked > 0.5 ? mix(c, vec3(0.0), frame * hint) : mix(c, glow, hint * (0.28 + 0.55 * frame));
   gl_FragColor = vec4(c, 1.0);
 }`,
@@ -187,13 +192,18 @@ export class Plot {
   readonly group = new Group();
   floor: FloorPlan;
   #look: FieldLook;
+  #slab: ShaderMaterial;
   #crop: "sunflower" | "wheat";
   #beds: InstancedMesh<BoxGeometry, ShaderMaterial>;
   #plants: InstancedMesh<PlaneGeometry, ShaderMaterial>;
   #trees: InstancedMesh<PlaneGeometry, ShaderMaterial>;
   #base = new Group();
-  /** What is behind the trees, as a sheet of light that can be laid on what is in front of them. */
+  /** What is behind the trees, as a piece of the field that turns and is laid on what is in front of them. */
   #sheet = new Group();
+  /** The line around what is asked about, on every field that trees divide. */
+  #line = new Group();
+  #dim = 0;
+  #dimTo = 0;
   #now = new Map<string, Wet>();
   #to = new Map<string, Wet>();
   /** How far each bed has grown: 0 is only sprouts, and 1 is all of it. */
@@ -230,6 +240,9 @@ export class Plot {
           plain: { value: 0 },
           time: { value: 0 },
           still: { value: 0 },
+          whole: { value: 0 },
+          dim: { value: 0 },
+          lifted: { value: 0 },
           mud: { value: srgb(look.mud) },
           glow: { value: srgb(glow).lerp(new Color(1, 1, 1), 0.35) },
         },
@@ -250,16 +263,9 @@ export class Plot {
     this.#plants = cards(MOST * EACH);
     this.#trees = cards(16);
     for (const mesh of [this.#beds, this.#plants, this.#trees]) mesh.frustumCulled = false;
-    const light = new MeshBasicMaterial({
-      color: look.inked ? "#ffffff" : glow,
-      transparent: true,
-      opacity: look.inked ? 0.9 : 0.62,
-      side: DoubleSide,
-      depthWrite: false,
-    });
-    this.#sheet.userData.light = light;
+    this.#slab = slab(look, glow);
     this.#sheet.visible = false;
-    this.group.add(this.#base, this.#beds, this.#plants, this.#trees, this.#sheet);
+    this.group.add(this.#base, this.#beds, this.#plants, this.#trees, this.#sheet, this.#line);
   }
   dress(beds: Texture, plants: Texture) {
     for (const [mesh, map] of [
@@ -285,12 +291,15 @@ export class Plot {
     this.#plain = tiles === "none" ? 1 : 0;
     this.#floorOf(floor);
     this.#sheetOf(floor);
+    this.#lineOf(floor);
     this.group.position.set(leftOf(floor), 0, -1);
   }
   show(s: YardState) {
     this.#plainTo = s.tiles === "clear" ? 0 : 1;
     this.#foldTo = s.folded ? 1 : 0;
     this.#joinTo = s.joined ? 1 : 0;
+    this.#dimTo = s.marked ? 1 : 0;
+    (this.#beds.material.uniforms.whole as { value: number }).value = s.whole ? 1 : 0;
     this.#to.clear();
     for (const t of s.lit) this.#wet(t).front = 1;
     for (const t of s.spilled) this.#wet(t).back = 1;
@@ -299,7 +308,7 @@ export class Plot {
   }
   /** Another field is asked about. What bloomed here stays, and everything else is as it was. */
   rest() {
-    this.#foldTo = this.#joinTo = this.#plainTo = 0;
+    this.#foldTo = this.#joinTo = this.#plainTo = this.#dimTo = 0;
     if (!this.#bloom) this.#to.clear();
     for (const wet of this.#to.values()) wet.back = wet.shown = 0;
   }
@@ -329,6 +338,24 @@ export class Plot {
     const s = new Solid().box(road, [w / 2, BASE / 2, -h / 2], [w + 0.26, BASE, h + 0.26]);
     this.#base.add(s.done(ink, inked, inked ? 0.045 : 0.014));
   }
+  #lineOf(f: FloorPlan) {
+    disposeOfAll(this.#line);
+    this.#line.clear();
+    const { peak } = f.field ?? {};
+    if (peak === undefined) return;
+    const { inked, ink } = this.#look;
+    const s = new Solid();
+    const points = [
+      [0, 0],
+      [f.w, 0],
+      [peak, f.h],
+    ] as const;
+    points.forEach(([x, y], i) => {
+      const [u, v] = points[(i + 1) % 3] as readonly [number, number];
+      s.pipe(inked ? "#111111" : "#fffbe6", [x, 0, -y], [u, 0, -v], 0.055, 0.055, 6);
+    });
+    this.#line.add(s.done(ink, inked, inked ? 0.01 : 0.028));
+  }
   #sheetOf(f: FloorPlan) {
     disposeOfAll(this.#sheet);
     this.#sheet.clear();
@@ -351,10 +378,12 @@ export class Plot {
       shape.lineTo(...(c as [number, number])).closePath();
       const half = new Group();
       half.position.set(p.x + w / 2, 0, -f.h / 2);
-      const g = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
-      const sheet = new Mesh(g, this.#sheet.userData.light as MeshBasicMaterial);
-      sheet.renderOrder = 3;
-      half.add(sheet, this.#rim([a, b, c] as [number, number][]));
+      const g = new ExtrudeGeometry(shape, { depth: SLAB, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      // So that its beds are where the beds of the field are.
+      const { count } = g.getAttribute("position");
+      const from = new Float32Array(count * 2).map((_, i) => ((i % 2 ? f.h : w) / 2) % 1);
+      g.setAttribute("from", new BufferAttribute(from, 2));
+      half.add(new Mesh(g, this.#slab), this.#rim([a, b, c] as [number, number][]));
       this.#sheet.add(half);
     }
   }
@@ -362,9 +391,9 @@ export class Plot {
     const s = new Solid();
     points.forEach(([x, y], i) => {
       const [u, v] = points[(i + 1) % points.length] as [number, number];
-      s.pipe(this.#look.inked ? "#111111" : "#ffffff", [x, 0, -y], [u, 0, -v], 0.035, 0.035, 6);
+      s.pipe(this.#look.inked ? "#111111" : "#ffffff", [x, SLAB, -y], [u, SLAB, -v], 0.045, 0.045, 6);
     });
-    return s.done(this.#look.ink, this.#look.inked, 0.008);
+    return s.done(this.#look.ink, this.#look.inked, this.#look.inked ? 0.008 : 0.022);
   }
 
   // ---- Every frame
@@ -375,10 +404,12 @@ export class Plot {
     this.#since += dt;
     const go = (a: number, b: number, speed: number) =>
       calm ? b : a + MathUtils.clamp(b - a, -dt * speed, dt * speed);
-    this.#fold = go(this.#fold, this.#foldTo, this.#foldTo ? 0.85 : 3);
+    this.#fold = go(this.#fold, this.#foldTo, this.#foldTo ? 0.36 : 1.6);
     this.#join = go(this.#join, this.#joinTo, this.#joinTo ? 1.3 : 4);
+    this.#dim = go(this.#dim, this.#dimTo, 2.5);
     this.#plain = go(this.#plain, this.#age > 1.4 || !this.#plainTo ? this.#plainTo : this.#plain, 0.9);
     const { w, h, field } = this.floor;
+    const trees = field?.peak !== undefined;
     const { wet, cut, which } = this.#beds.geometry.attributes as Record<string, InstancedBufferAttribute>;
     const leaf = this.#plants.geometry.getAttribute("leaf") as InstancedBufferAttribute;
     const grow = this.#plants.geometry.getAttribute("grow") as InstancedBufferAttribute;
@@ -446,7 +477,14 @@ export class Plot {
       (u.time as { value: number }).value = this.#time;
       (u.still as { value: number }).value = calm ? 1 : 0;
     }
-    (this.#beds.material.uniforms.plain as { value: number }).value = this.#plain;
+    const u = this.#beds.material.uniforms as Record<string, { value: number }>;
+    (u.plain as { value: number }).value = this.#plain;
+    (u.dim as { value: number }).value = trees ? this.#dim : 0;
+    (u.lifted as { value: number }).value = trees && this.#fold > 0.001 ? 1 : 0;
+    // It breathes a little, so that the eye finds it.
+    this.#line.visible = trees && this.#dim > 0.01;
+    this.#line.position.y =
+      BASE + HIGH + 0.02 + (calm ? 0 : 0.035 * (1 + Math.sin(this.#time * 3))) - (1 - this.#dim) * 0.3;
   }
   /** The plants of one bed, and only on the side of the trees where they belong. */
   #sow(
@@ -517,15 +555,17 @@ export class Plot {
     leaf.needsUpdate = true;
     grow.needsUpdate = true;
   }
-  /** The sheet goes up, half around, and down on the other side. */
+  /** The piece goes up, half around, and down on the other side. */
   #turn() {
     const t = this.#fold;
     this.#sheet.visible = t > 0.001;
     if (!this.#sheet.visible) return;
     const up = Math.sin(Math.PI * MathUtils.clamp(t, 0, 1));
-    const turn = ease(MathUtils.clamp((t - 0.15) / 0.7, 0, 1));
+    const turn = ease(MathUtils.clamp((t - 0.22) / 0.56, 0, 1));
+    // From its own place in the ground, to on top of the other half.
+    const lies = MathUtils.lerp(BASE + HIGH - SLAB, BASE + HIGH + 0.01, turn);
     for (const half of this.#sheet.children) {
-      half.position.y = BASE + HIGH + 0.06 + up * 1.5;
+      half.position.y = lies + Math.min(1, up * 1.6) * 1.35;
       half.rotation.y = Math.PI * turn;
     }
   }
@@ -540,9 +580,43 @@ export class Plot {
     }
     disposeOfAll(this.#base);
     disposeOfAll(this.#sheet);
-    (this.#sheet.userData.light as MeshBasicMaterial).dispose();
+    disposeOfAll(this.#line);
+    this.#slab.dispose();
   }
 }
+/** How thick the piece is that turns, in metres. */
+const SLAB = 0.2;
+/** The piece that turns: earth in beds of one metre, brighter than the field, and darker on its sides. */
+const slab = ({ inked }: FieldLook, glow: string) =>
+  new ShaderMaterial({
+    uniforms: { inked: { value: inked ? 1 : 0 }, glow: { value: srgb(glow) } },
+    vertexShader: /* glsl */ `
+attribute vec2 from;
+varying vec2 vField;
+varying vec3 vNormal;
+void main() {
+  vField = vec2(position.x, -position.z) + from;
+  vNormal = normal;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: /* glsl */ `
+uniform float inked;
+uniform vec3 glow;
+varying vec2 vField;
+varying vec3 vNormal;
+void main() {
+  vec2 d = min(fract(vField), 1.0 - fract(vField));
+  float gap = smoothstep(0.03, 0.055, min(d.x, d.y));
+  float row = 0.5 + 0.5 * sin(vField.y * 31.4);
+  bool top = vNormal.y > 0.5;
+  vec3 c = inked > 0.5
+    ? vec3(top ? gap * (1.0 - 0.25 * step(0.85, row)) : step(0.4, fract((vField.x + vField.y) * 7.0)))
+    : top
+      ? mix(vec3(0.93, 0.80, 0.58), mix(mix(vec3(0.60, 0.38, 0.24), vec3(0.72, 0.48, 0.31), row), glow, 0.20), gap)
+      : vec3(0.36, 0.22, 0.15);
+  gl_FragColor = vec4(c, 1.0);
+}`,
+  });
 const disposeOfAll = (g: Group) => {
   for (const c of g.children) disposeOf(c as Group);
 };

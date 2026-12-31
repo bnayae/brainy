@@ -14,14 +14,21 @@ export function described(f: Field): string {
   if (crossed(f)) return `${size}. שתי דרכים ברוחב מטר חוצות אותו ונפגשות בצומת.`;
   return `${size}. דרך ברוחב מטר עוברת בו, ואורכה ${long(f)} מטר.`;
 }
-export const question = "כמה מנות מים צריך?";
+export const question = (f: Field): string =>
+  f.peak === 0 || f.peak === f.w
+    ? "כמה מנות מים צריך החצי המסומן?"
+    : f.peak !== undefined
+      ? "כמה מנות מים צריך המשולש המסומן?"
+      : crossed(f)
+        ? "כמה מנות מים צריך בלי הדרכים?"
+        : "כמה מנות מים צריך בלי הדרך?";
 export const rule: Record<Stage, string> = {
-  half: "מנה אחת לכל מטר מרובע. מהעיגול שמשמאל מקפלים חצי על חצי.",
-  road: "הטרקטור פתח דרך ברוחב מטר, ואותה לא משקים.",
-  cross: "עכשיו יש שתי דרכים, והן נפגשות בצומת.",
-  peak: "שתי שורות עצים ומשולש אחד. כל צד שלו הוא חצי של מלבן.",
+  half: "קודם מהעיגול של החצי, ורואים כמה הוא מכל השדה.",
+  road: "קודם מהעיגול של החלקים, ורואים מה הדרך השאירה.",
+  cross: "עכשיו יש שתי דרכים. מה כל אחת מהן לקחה?",
+  peak: "קודם מהעיגול של החצי, ורואים מה קורה בכל צד.",
 };
-const folded = "החצי השני נחת בדיוק על הראשון. הם שווים.";
+const folded = "שני החצאים שווים בדיוק. כמה מנות בכל השדה, וכמה בחצי?";
 const pushed = (w: number, h: number) => `החלקים נצמדו למלבן אחד של ${w} על ${h}`;
 
 /** A hint says how to look, and never the number. */
@@ -31,12 +38,12 @@ export const hints: Record<Stage, (f: Field) => [string, string]> = {
     `כל המלבן הוא ${f.w} כפול ${f.h}. ואנחנו צריכים רק חצי ממנו.`,
   ],
   road: (f) => [
-    `הדרך עוברת לאורך הצלע של ${long(f)}. כמה ערוגות היא לקחה?`,
-    "מחשבים את כל המלבן, ומורידים את הערוגות של הדרך.",
+    `הדרך לקחה ערוגה אחת מכל ${f.down === undefined ? "טור" : "שורה"}. לכן ליד ${f.w + f.h - long(f)} כתוב פחות 1.`,
+    "קודם מורידים 1, ורק אחר כך כופלים.",
   ],
   cross: () => [
-    "הצומת שייך לשתי הדרכים, אבל יש בו רק ערוגה אחת.",
-    "מצמידים את ארבעת החלקים, ומקבלים מלבן אחד. מה האורכים שלו?",
+    "כל דרך לקחה אחת. לכן כתוב פחות 1 על שני המספרים.",
+    "קודם מורידים 1 מכל מספר, ורק אחר כך כופלים.",
   ],
   peak: (f) => [
     "קו ישר מהקודקוד אל הבסיס מחלק את השדה לשני מלבנים. בכל אחד מהם צריך חצי.",
@@ -47,9 +54,12 @@ export const hints: Record<Stage, (f: Field) => [string, string]> = {
 export function right(f: Field): string {
   const all = f.w * f.h;
   if (f.peak !== undefined) return `בול! חצי של ${all} הוא ${area(f)}`;
-  if (crossed(f)) return `בול! ${f.w - 1} כפול ${f.h - 1} הם ${area(f)}`;
-  return `בול! ${all} פחות ${long(f)} הם ${area(f)}`;
+  const { w, h } = joined(f);
+  return `בול! ${w} כפול ${h} הם ${area(f)}`;
 }
+export const exact = (f: Field) => `בול! ${area(f)} מנות`;
+export const why = (f: Field, test: boolean) =>
+  test ? "איך חישבת את השדה הזה?" : `איך יודעים שצריך ${area(f)}?`;
 export function told(f: Field, miss: Miss): string {
   switch (miss.kind) {
     case "whole":

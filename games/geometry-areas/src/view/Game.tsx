@@ -3,7 +3,7 @@ import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from 
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { type Cue, endOf, type GroundOf, type Kind, type Round, viewOf } from "../logic";
+import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
 import { Summary } from "./Summary";
@@ -32,6 +32,28 @@ export interface Kept<K extends Kind, G extends GroundOf<K>> {
   home?: string;
   round?: Round<K, G>;
   now?: { cue(cue: Cue): void; finish: GameProps<K["item"]>["onFinish"]; leave(): void };
+}
+
+/** Which demonstrations were seen on this device, in this place. */
+function seenIn(id: string): Seen {
+  const key = `brainy.demo.${id}`;
+  const all = new Set<string>();
+  try {
+    for (const stage of (localStorage.getItem(key) ?? "").split(" ")) all.add(stage);
+  } catch {
+    // Where nothing can be kept, it is remembered until the page closes.
+  }
+  return {
+    has: (stage) => all.has(stage),
+    add: (stage) => {
+      all.add(stage);
+      try {
+        localStorage.setItem(key, [...all].join(" ").trim());
+      } catch {
+        // As above.
+      }
+    },
+  };
 }
 
 /** The whole game in one of the places. */
@@ -65,6 +87,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     kept.round ??= place.begin({
       items: content.items,
       flat: !has3D(),
+      seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),
       onFinish: (result) => kept.now?.finish(result),
       onLeave: () => kept.now?.leave(),

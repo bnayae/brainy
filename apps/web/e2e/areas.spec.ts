@@ -119,7 +119,7 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(":is(.ga-ask, .ga-next) .b-button").click();
+      await page.locator(".ga-next .b-button").first().click();
       await page.getByRole("button", { name: "חזרה" }).click();
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
