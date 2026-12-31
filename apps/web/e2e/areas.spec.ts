@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
+import { stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -81,7 +82,7 @@ test.describe("on the stage", () => {
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-3-beam`);
-      await expect(page.getByRole("heading", { name: "לא הפעם, אבל רואים למה" })).toBeVisible(slow);
+      await expect(page.locator('.ga-ask[data-told="missed"]')).toBeVisible(slow);
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);
@@ -119,7 +120,7 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(":is(.ga-ask, .ga-next) .b-button").click();
+      await page.locator(".ga-next .b-button").first().click();
       await page.getByRole("button", { name: "חזרה" }).click();
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
@@ -166,6 +167,7 @@ test.describe("on the stage", () => {
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
+    await stand(page);
     await fits(page);
     await shot(page, "settings");
     await page.goBack();

@@ -68,7 +68,8 @@ export class Yard {
   #site: Site;
   #circles!: Circles;
   #drawings: Record<Pad, Board>;
-  #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right" }[] = [];
+  /** `wide`: how much wider than high it is, when more is written on it than the length. */
+  #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
   #post?: Board;
   #who!: Player;
   /** How the one who plays sets the amount and pours it. */
@@ -95,6 +96,8 @@ export class Yard {
   /** How far the camera has gone on its way to the band. */
   #along = 0;
   #size = { w: 1, h: 1 };
+  /** The size that the camera was last set for. */
+  #set?: { w: number; h: number };
   #free = { top: 60, bottom: 60, left: 0, right: 0, beside: false };
   #raf = 0;
   #last = 0;
@@ -159,6 +162,7 @@ export class Yard {
     ]);
     if (this.#dead) return who.dispose();
     this.#circles = new Circles(this.#site.street.circles, who.color, pads.length, false);
+    this.#circles.next = this.#state?.next ? pads.indexOf(this.#state.next) : -1;
     this.#become(who);
     this.#scene.background = new Color(this.#site.haze);
     this.#scene.add(
@@ -227,6 +231,7 @@ export class Yard {
         this.#where.set(this.#outside(this.#o.arrive), 0, this.#point(this.#plan.start)[1]);
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
+    if (this.#circles) this.#circles.next = s.next ? pads.indexOf(s.next) : -1;
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
     if (this.#charge) this.#ask(s);
   }
@@ -259,11 +264,12 @@ export class Yard {
       board.dispose();
     }
     const s = this.#state;
-    this.#signs = (s?.lengths ?? []).map(({ from, to, long, face }) => {
-      const board = new Board(128, 104, 6);
-      board.draw(this.#site.length?.(`${long}`) ?? lengthOf(`${long}`, this.#site.street.marks));
+    this.#signs = (s?.lengths ?? []).map(({ from, to, long, less, face }) => {
+      const board = new Board(less ? 250 : 128, 104, 6);
+      const text = less ? `${long} − 1` : `${long}`;
+      board.draw(this.#site.length?.(text) ?? lengthOf(text, this.#site.street.marks));
       this.#scene.add(board.mesh);
-      return { board, face, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
+      return { board, face, wide: less ? 250 / 104 : 0, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
     });
     this.#lay();
   }
@@ -300,8 +306,8 @@ export class Yard {
     const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
     const [out, off, rise] = [0.16 + high * 0.62, (high * 0.5 + 0.12) / sin, ((high / 2) * cos * cos) / sin];
     for (const sign of this.#signs) {
-      const { board, face } = sign;
-      const [at, side] = this.#beside(sign, out, high);
+      const { board, face, wide } = sign;
+      const [at, side] = this.#beside(sign, out + (wide && ((wide - 1.23) / 2) * high), high);
       const [dx, dy] = { near: [0, -off], far: [0, off], left: [side, 0], right: [side, 0] }[face];
       board.mesh.scale.setScalar(high);
       board.mesh.material.opacity = 1 - this.#away;
@@ -395,6 +401,26 @@ export class Yard {
     const high = this.#project(x, z, POST.high)[1];
     return [px, (py + high) / 2, this.#project(x + POST.high * POST.wide, z)[0] - px, py - high];
   }
+  /** Where the floor and what grows on it are seen, in pixels: from the left, the top, the right and the bottom. */
+  ground(): [left: number, top: number, right: number, bottom: number] {
+    const { w, h } = this.#state?.floor ?? { w: 1, h: 1 };
+    const at = [-w / 2, w / 2].flatMap((x) =>
+      [
+        [0, 0],
+        [h, this.#site.grows ?? 0],
+      ].map(([y, up]) => {
+        const [px, pz] = this.#point([x, y as number]);
+        return this.#project(px, pz, this.#site.top + (up as number));
+      }),
+    );
+    const [xs, ys] = [at.map((p) => p[0]), at.map((p) => p[1])];
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+  }
   /** Runs out of the picture, to the right or to the left. */
   async leave(side: 1 | -1 = 1) {
     if (this.#leaving) return;
@@ -446,7 +472,8 @@ export class Yard {
     await this.#ray(from);
     const long = Math.max(1, Math.hypot(to[0] - from[0], to[1] - from[1]));
     const n = Math.ceil(long * 2);
-    for (let i = 0; i <= n && !this.#dead; i++) {
+    const mine = this.#state?.id;
+    for (let i = 0; i <= n && !this.#dead && this.#state?.id === mine; i++) {
       const at: Tile = [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n];
       this.#onto(at);
       this.#site.spark([Math.floor(at[0]), Math.floor(at[1])]);
@@ -459,6 +486,9 @@ export class Yard {
   async pour(lit: readonly Tile[], all_: readonly Tile[], around: readonly Tile[]) {
     // What doesn't fall on the ground of the game isn't seen.
     const { floor } = this.#state ?? { floor: { w: 4, h: 3 } };
+    // Another floor may come in the middle, and what was sent doesn't fall on it.
+    const mine = this.#state?.id;
+    const gone = () => this.#dead || this.#state?.id !== mine;
     const spilled = all_.filter((t) => this.#site.holds(floor, t));
     const all = [...lit.map((t) => [t, true] as const), ...spilled.map((t) => [t, false] as const)];
     const middle = ([x, y]: Tile): Tile => [x + 0.5, y + 0.5];
@@ -466,7 +496,7 @@ export class Yard {
     if (first) await this.#ray(middle(first), true);
     if (!this.#o.calm)
       for (const t of around) {
-        if (this.#dead) return;
+        if (gone()) return this.#rest();
         this.#onto(middle(t), true);
         this.#site.spark(t);
         await this.wait(0.9 / around.length);
@@ -474,7 +504,7 @@ export class Yard {
     const each = Math.min(0.085, 2.6 / all.length);
     let heard = 0;
     for (const [i, [t, inside]] of all.entries()) {
-      if (this.#dead) return;
+      if (gone()) return this.#rest();
       this.#onto(middle(t), true);
       this.#site.light(t, inside);
       if (this.#o.calm) continue;
@@ -527,7 +557,9 @@ export class Yard {
   /** What lies over the picture, in pixels. The floor and the circles stay between them. */
   setInsets(top: number, bottom: number, left = 0, right = left, beside = false) {
     this.#free = { top, bottom, left, right, beside };
-    this.#eye = this.#aim();
+    // In a picture that was already seen the camera moves softly.
+    if (this.#set !== this.#size) this.#eye = this.#aim();
+    this.#set = this.#size;
   }
   get #upright() {
     return this.#size.w < this.#size.h;

@@ -43,6 +43,7 @@ export class FieldSite implements Site {
   readonly fov = { up: 42, wide: 42 };
   readonly top = 0.28;
   readonly near = -1;
+  readonly grows = 1;
   readonly drop = { inside: "tap", outside: "place" } as const;
   readonly drawings: Record<Pad, (line: string, fill: string) => Draw> = {
     aim: (line, fill) => padDrawing("aim", line, fill),

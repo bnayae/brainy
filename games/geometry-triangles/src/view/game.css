@@ -53,25 +53,25 @@
   justify-content: center;
   gap: 0.5em;
 }
-.b-frame[data-full] .b-aside {
+.b-frame[data-full]:has(.gt) .b-aside {
   flex: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--gap-s);
 }
-.b-frame[data-full] .b-aside .b-progress {
+.b-frame[data-full]:has(.gt) .b-aside .b-progress {
   width: min(210px, 24vw);
   margin-inline-end: auto;
 }
-.b-frame[data-full] .b-aside .b-button {
+.b-frame[data-full]:has(.gt) .b-aside .b-button {
   display: grid;
   place-items: center;
   width: 48px;
   padding: 0;
   margin-inline-start: 0;
 }
-.b-frame[data-full] .b-aside .b-button:first-child {
+.b-frame[data-full]:has(.gt) .b-aside .b-button:first-child {
   margin-inline-start: auto;
 }
 
@@ -96,13 +96,6 @@
 .gt-ask p {
   color: var(--ink-soft);
   font-size: var(--text-s);
-}
-.gt-ask .b-button {
-  min-height: 48px;
-  flex: none;
-}
-.gt-ask[data-told="right"] {
-  border: calc(var(--edge) * 2) solid var(--right);
 }
 /* Only for a screen reader: what is seen in the street. */
 .gt-heard {
@@ -153,17 +146,10 @@
   .gt-ask p {
     line-height: 1.25;
   }
-  .gt-ask .b-button {
-    min-height: 48px;
-    padding-inline: 14px;
-    margin-block: 1px;
-  }
 }
 @container (max-width: 560px) {
   .gt-ask {
-    flex-direction: column;
-    gap: var(--gap-s);
-    width: calc(100cqw - 28px);
+    gap: 12px;
     margin-top: 26px;
   }
 }
@@ -196,7 +182,7 @@
   }
 }
 @media (max-width: 560px) {
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
     position: absolute;
     inset-inline: 14px;
     top: calc(env(safe-area-inset-top) + 66px);
@@ -237,14 +223,14 @@
     opacity: 0;
     pointer-events: none;
   }
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
     position: absolute;
     right: calc(env(safe-area-inset-right) + 14px);
     top: calc(env(safe-area-inset-top) + 18px);
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt):has(> header .b-arrow) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
 }
@@ -394,14 +380,7 @@
   z-index: 3;
   background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
-/* The settings: a solid panel, and what is under it is put away meanwhile. */
-.gt-menu {
-  z-index: 3;
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
-}
-.gt-menu > .b-panel {
-  background: var(--paper);
-}
+/* What is asked is put away while the menu is open, so that no words lie under words. */
 .gt[data-menu] .gt-play {
   visibility: hidden;
 }
@@ -410,16 +389,6 @@
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-}
-@container (min-width: 700px) {
-  .gt-menu > .b-panel {
-    width: min(100%, 720px);
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-  }
-  .gt-menu .b-note {
-    grid-column: 1 / -1;
-  }
 }
 .gt-sheet h2 {
   font-size: var(--text-l);

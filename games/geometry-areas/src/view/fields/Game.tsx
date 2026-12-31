@@ -14,7 +14,7 @@ const place: Place<fields.Fields, fields.Ground> = {
   site,
   scene: fieldScene,
   pads: { aim: "aim", fold: "line", join: "split" },
-  spotName: { aim: "העיגול של כמות המים", fold: "העיגול של הקיפול", join: "העיגול של ההצמדה" },
+  spotName: { aim: "העיגול של כמות המים", fold: "העיגול של החצי", join: "העיגול של החלקים" },
   actions,
   subjects: ["trees", "roads"],
   subjectName: fields.subjectName,
@@ -26,6 +26,7 @@ const place: Place<fields.Fields, fields.Ground> = {
     found: (n) => `זהו! ${n} מנות מים`,
     also: "ככה עושים גם בשדה שלנו.",
     amount: "כמה מים",
+    current: "השדה שבאמצע",
     send: "לשלוח את המים",
     flat: "השדות בתלת-ממד לא נפתחים במכשיר הזה, אז הם מופיעים בציור.",
   },
@@ -35,6 +36,9 @@ const place: Place<fields.Fields, fields.Ground> = {
       grown={g.poured?.grown.flat()}
       mud={g.poured?.mud.flat()}
       marked={g.shown}
+      whole={g.whole}
+      less={g.less}
+      asked={g.marked}
       beds={g.help.beds === "clear"}
       folded={g.folded}
       joined={g.joined}
@@ -53,12 +57,21 @@ const place: Place<fields.Fields, fields.Ground> = {
     );
   },
   Answer: ({ item }) => <FieldPlan field={item} />,
+  Reason: ({ item, reason: { point } }) => (
+    <FieldPlan
+      field={item}
+      marked={point.cells}
+      whole={point.whole}
+      less={{ w: !!point.less?.w, h: !!point.less?.h }}
+    />
+  ),
 };
 const around: Around = { back: "geometry-areas" };
 const kept: Kept<fields.Fields, fields.Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.round = undefined;
+  kept.home = undefined;
 };
 export default function Game(props: GameProps<fields.FieldItem>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;

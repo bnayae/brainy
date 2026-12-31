@@ -1,0 +1,624 @@
+/* The menu: a post in the street, a sign for each topic, and the choices that hang from it. */
+.b-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  /* Not hidden: that could still be scrolled, and the top would go out of the screen. */
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+  --end: calc(env(safe-area-inset-right) + 14px);
+  --start: calc(env(safe-area-inset-left) + 12px);
+  --high: calc(env(safe-area-inset-top) + var(--gap-s));
+  --low: calc(env(safe-area-inset-bottom) + 12px);
+  /* Where the signs begin, how big one is, and what is left of it beside its choices. */
+  --from: calc(var(--high) + 90px);
+  --sign-w: 252px;
+  --sign-h: 56px;
+  --sign-gap: 9px;
+}
+/* Over a menu of its own there is nothing of the frame. */
+.b-frame:has(.b-menu) > header {
+  visibility: hidden;
+}
+.b-menu-out {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: var(--dusk);
+  cursor: default;
+}
+.b-drawing {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- The way out, the search and the sound */
+.b-menu-top {
+  position: absolute;
+  z-index: 3;
+  top: var(--high);
+  right: calc(env(safe-area-inset-right) + 12px);
+  left: var(--start);
+  display: flex;
+  gap: var(--gap-s);
+}
+.b-menu-top .b-button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px;
+}
+.b-menu-top .b-mute {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+.b-menu-top .b-mute[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--edge) solid var(--line);
+}
+.b-menu-top > search {
+  flex: 1;
+  min-width: 0;
+}
+.b-find {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  border: var(--edge) solid var(--line);
+  border-radius: var(--radius);
+  corner-shape: var(--corner);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.b-find > .b-drawing {
+  position: absolute;
+  right: 11px;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.b-find input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 45px;
+  padding: 0 40px 0 10px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: none;
+  font: 500 var(--text-m) / 1.2 var(--font-text);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.b-find input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.b-find input:focus {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.b-find button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-block: -2px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.b-find button .b-drawing {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- The post and its signs */
+.b-post {
+  position: absolute;
+  right: calc(var(--end) + 16px);
+  top: calc(var(--from) - 22px);
+  bottom: -10px;
+  width: 16px;
+  border: 3px solid var(--sign-line);
+  border-radius: 9px 9px 0 0;
+  background: var(--post);
+}
+.b-post::before {
+  content: "";
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  translate: -50% 0;
+  border: 3px solid var(--sign-line);
+  border-radius: 50%;
+  background: var(--slat-on);
+}
+.b-signs {
+  position: absolute;
+  z-index: 2;
+  right: var(--end);
+  top: var(--from);
+  display: grid;
+  gap: var(--sign-gap);
+}
+.b-sign {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: var(--sign-w);
+  min-height: var(--sign-h);
+  padding: 0 14px 0 26px;
+  border: 0;
+  color: var(--on-paint, var(--on-sign));
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  rotate: var(--tilt, 0deg);
+  transform-origin: calc(100% - 24px) 50%;
+  transition: width var(--calm) cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.b-sign:nth-child(6n + 1) {
+  --tilt: -1.2deg;
+}
+.b-sign:nth-child(6n + 2) {
+  --tilt: 0.9deg;
+}
+.b-sign:nth-child(6n + 3) {
+  --tilt: -0.6deg;
+}
+.b-sign:nth-child(6n + 4) {
+  --tilt: 1.1deg;
+}
+.b-sign:nth-child(6n + 5) {
+  --tilt: -0.9deg;
+}
+.b-sign:nth-child(6n + 6) {
+  --tilt: 0.7deg;
+}
+.b-plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.b-plate path {
+  fill: var(--paint);
+  stroke: var(--sign-line);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.b-menu [data-topic="learn"] {
+  --paint: var(--sign-learn);
+}
+.b-menu [data-topic="place"] {
+  --paint: var(--sign-place);
+}
+.b-menu [data-topic="character"] {
+  --paint: var(--sign-character);
+}
+.b-menu [data-topic="sound"] {
+  --paint: var(--sign-sound);
+}
+.b-menu [data-topic="look"] {
+  --paint: var(--sign-look);
+}
+.b-menu [data-topic="tips"] {
+  --paint: var(--sign-tips);
+  --on-paint: var(--on-sign-tips);
+}
+.b-menu [data-topic="find"] {
+  --paint: var(--sign-find);
+}
+.b-sign span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.b-sign b {
+  font: 700 1.3125rem / 1.05 var(--font-title);
+}
+.b-sign small,
+.b-slat small,
+.b-hang h2 small {
+  font: 400 var(--text-s) / 1.2 var(--font-text);
+}
+.b-sign small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b-sign:focus-visible,
+.b-slat:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.b-menu-foot {
+  position: absolute;
+  bottom: var(--low);
+  left: var(--start);
+  right: calc(var(--end) + 48px);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--gap-s);
+  pointer-events: none;
+}
+.b-menu-foot > * {
+  pointer-events: auto;
+}
+.b-menu-foot p {
+  padding: 4px 12px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  background: var(--veil);
+  font-size: var(--text-s);
+  line-height: 1.3;
+}
+.b-menu-foot button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--over-line);
+  border-radius: 24px;
+  color: var(--over-ink);
+  background: var(--shade);
+  font: 500 var(--text-m) / 1 var(--font-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* ---- What hangs from a sign */
+.b-hang {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--end) + 90px);
+  left: var(--start);
+  top: var(--from);
+  bottom: var(--low);
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% -20px;
+  pointer-events: none;
+}
+.b-hang > * {
+  pointer-events: auto;
+}
+.b-hang h2 {
+  flex: none;
+  padding: 8px 16px;
+  border: 3px solid var(--sign-line);
+  border-radius: 8px;
+  color: var(--on-paint, var(--on-sign));
+  background: var(--paint);
+  font: 700 1.3125rem / 1.2 var(--font-title);
+}
+.b-hang h2 small {
+  display: block;
+}
+.b-hang ul {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  /* Room for the outline of what the keyboard is on. */
+  padding: 0 4px 5px;
+  margin-inline: -4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+/* What is cut at the edge fades, and an arrow says that there is more. */
+.b-hang[data-more] ul {
+  mask-image: linear-gradient(to top, transparent, #000 52px);
+}
+.b-hang::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border: solid var(--ink);
+  border-width: 0 4px 4px 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -4px) rotate(45deg);
+  transition: opacity var(--quick);
+}
+.b-hang[data-more]::after {
+  opacity: 1;
+}
+.b-hang li {
+  position: relative;
+  padding-top: 11px;
+}
+/* The two chains. */
+.b-hang li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 26px;
+  height: 12px;
+  border: 0 double var(--sign-line);
+  border-inline-width: 4px;
+}
+.b-slat,
+.b-hang-note {
+  color: var(--on-slat);
+  background: var(--slat);
+  border: 3px solid var(--sign-line);
+  border-radius: 6px;
+}
+.b-slat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 14px;
+  font: 600 var(--text-m) / 1.2 var(--font-title);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.b-slat[aria-pressed="true"] {
+  color: var(--on-slat-on);
+  background: var(--slat-on);
+}
+.b-slat span {
+  display: grid;
+  min-width: 0;
+}
+.b-slat img {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 2px solid var(--sign-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.b-slat .b-drawing {
+  margin-inline-start: auto;
+  width: 22px;
+  height: 22px;
+}
+/* A triangle like the one of the characters: only a line, and full when it is chosen. */
+.b-mark {
+  width: 14px;
+  height: 13px;
+  flex: none;
+  background: currentColor;
+  opacity: 0.75;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 34%, 24% 84%, 76% 84%, 50% 34%);
+}
+.b-slat[aria-pressed="true"] .b-mark {
+  opacity: 1;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.b-hang .b-hang-note {
+  margin-top: 11px;
+  padding: 8px 14px;
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+.b-hang .b-hang-note::before {
+  top: -14px;
+}
+/* ---- What was heard: V or X, and a line that shows how long until it says yes by itself */
+.b-heard p.b-slat {
+  cursor: default;
+  user-select: text;
+}
+.b-heard-say {
+  display: flex;
+  gap: 10px;
+}
+.b-heard-say .b-slat {
+  justify-content: center;
+  min-height: 60px;
+  overflow: hidden;
+}
+.b-heard-say .b-drawing {
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  stroke-width: 3;
+}
+.b-heard .b-yes {
+  color: var(--on-slat-on);
+  background: var(--slat-on);
+}
+.b-heard-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: currentColor;
+  transform-origin: 100% 50%;
+  animation: b-wait 4s linear both;
+}
+@keyframes b-wait {
+  from {
+    transform: scaleX(0);
+  }
+}
+.b-heard[data-step="listen"] h2 {
+  animation: b-listen 1.4s ease-in-out infinite;
+}
+@keyframes b-listen {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--slat-on) 70%, transparent);
+  }
+}
+[data-look="sketch"] .b-sign[aria-expanded="true"] {
+  color: var(--paper);
+  --paint: var(--ink);
+}
+
+/* Upright, the other signs become small beside the open one. */
+@media (max-width: 700px) and (min-height: 481px) {
+  .b-menu[data-open] .b-sign {
+    width: 62px;
+    padding-inline: 14px 6px;
+  }
+  .b-menu[data-open] .b-sign[aria-expanded="true"] {
+    width: 74px;
+  }
+  .b-menu[data-open] .b-sign span {
+    visibility: hidden;
+    width: 0;
+  }
+}
+/* A phone held sideways: the signs are lower and closer, and the choices stand beside them, under the search. */
+@media (max-height: 480px) {
+  .b-menu {
+    --sign-w: min(272px, 36vw);
+    --sign-h: 48px;
+    --sign-gap: 4px;
+    --from: calc(env(safe-area-inset-top) + 42px);
+    --column: calc(var(--end) + 108px);
+  }
+  .b-menu-top > search {
+    margin-inline-start: calc(var(--sign-w) + 6px);
+    max-width: 252px;
+  }
+  .b-mute {
+    margin-inline-start: auto;
+  }
+  .b-post {
+    right: calc(var(--column) + 16px);
+    top: calc(env(safe-area-inset-top) + 20px);
+  }
+  .b-signs {
+    right: var(--column);
+  }
+  .b-sign {
+    rotate: calc(var(--tilt) * 0.3);
+  }
+  .b-sign span {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+  .b-sign b {
+    font-size: 1.25rem;
+  }
+  .b-hang {
+    top: calc(var(--high) + 58px);
+    bottom: calc(env(safe-area-inset-bottom) + 6px);
+    right: calc(var(--column) + var(--sign-w) + 18px);
+    width: 300px;
+    left: auto;
+  }
+  .b-hang h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 3px 14px;
+    font-size: 1.1875rem;
+    white-space: nowrap;
+  }
+  .b-hang li {
+    padding-top: 6px;
+  }
+  .b-hang li::before {
+    height: 7px;
+  }
+  .b-slat {
+    min-height: 48px;
+    padding-block: 2px;
+  }
+  .b-menu-foot {
+    right: auto;
+    max-width: 30vw;
+  }
+}
+@media (min-width: 1000px) and (min-height: 481px) {
+  .b-menu {
+    --sign-w: 330px;
+    --sign-h: 64px;
+    --sign-gap: 12px;
+    --end: calc(env(safe-area-inset-right) + 34px);
+    --from: calc(var(--high) + 100px);
+  }
+  .b-menu-top > search {
+    flex: 0 1 340px;
+  }
+  .b-mute {
+    margin-inline-start: auto;
+  }
+  .b-sign b {
+    font-size: 1.5625rem;
+  }
+}
+/* Wide enough for both: the signs stay whole. */
+@media (min-width: 701px) and (min-height: 481px) {
+  .b-hang {
+    right: calc(var(--end) + var(--sign-w) + 28px);
+    left: auto;
+    width: 320px;
+    max-width: calc(100vw - var(--sign-w) - 80px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b-post {
+    animation: b-rise 0.3s;
+  }
+  .b-sign {
+    animation: b-swing 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+    animation-delay: calc(var(--n, 0) * 45ms);
+  }
+  .b-hang {
+    animation: b-drop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-heard[data-step="listen"] h2 {
+    animation: none;
+    outline: 4px solid var(--slat-on);
+  }
+}
+@keyframes b-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes b-swing {
+  from {
+    transform: perspective(500px) rotateY(88deg);
+  }
+}
+@keyframes b-drop {
+  from {
+    transform: rotate(-7deg) translateY(-12px);
+    opacity: 0;
+  }
+}

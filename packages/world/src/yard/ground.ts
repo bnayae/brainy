@@ -19,6 +19,8 @@ export interface Length {
   from: Tile;
   to: Tile;
   long: number;
+  /** One less is written beside it. */
+  less?: boolean;
   face: "near" | "far" | "left" | "right";
 }
 /** The places on the ground where one stands and does something. */
@@ -32,8 +34,11 @@ export interface YardState {
   tiles: "clear" | "fade" | "none";
   /** Softly marked: counted by walking or by a line of light. */
   counted: readonly Tile[];
-  /** What a hint points at. */
+  /** What a hint points at. `whole`: all of each tile, also on the other side of what divides it. */
   shown: readonly Tile[];
+  whole?: boolean;
+  /** The part of a divided field that is asked about stands out. */
+  marked?: boolean;
   /** Full of light, on the floor and outside of it. */
   lit: readonly Tile[];
   spilled: readonly Tile[];
@@ -47,6 +52,8 @@ export interface YardState {
   folded?: boolean;
   joined?: boolean;
   pads: readonly Pad[];
+  /** The circle that comes first now: it calls. */
+  next?: Pad | null;
 }
 export const isOn = ({ w, h, cut }: FloorPlan, x: number, y: number) =>
   x >= 0 &&

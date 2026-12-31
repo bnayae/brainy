@@ -2,13 +2,52 @@ import {
   type ButtonHTMLAttributes,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
+export type { Voice } from "./menu/Heard";
+export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
+export { signsOf, soundTopic } from "./menu/topics";
+
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
+}
+
+/** What goes on from here, each as a small drawing. On is to the left, as one reads. */
+const goes = {
+  again: "M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.800 3.500v4.300h-4.300",
+  next: "M14.500 5.500 8 12l6.500 6.500",
+  stage: "M12.500 5.500 6 12l6.500 6.500M19 5.500 12.500 12l6.500 6.500",
+  end: "M7 20.500v-16h11l-3 4 3 4H7",
+  why: "M8.800 9.200a3.300 3.300 0 1 1 5 2.800c-1.200.7-1.800 1.300-1.800 2.700M12 18.300v.1",
+  together:
+    "M8 10.500a2.700 2.700 0 1 0 0-.1M16 10.500a2.700 2.700 0 1 0 0-.1M3 19c.4-3.300 2.300-4.800 5-4.800s4.100 1.300 4 4.800c.4-3.300 1.300-4.800 4-4.800s4.600 1.500 5 4.800",
+  start: "M16 5.500v13L6 12z",
+  skip: "M18.500 6v12L10 12zM6 6v12",
+};
+/** A small round button with a drawing and no words, for trying again and for going on. */
+export function Go({
+  to,
+  name,
+  look,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> & {
+  to: keyof typeof goes;
+  /** For a screen reader. */
+  name: string;
+  look?: "quiet";
+}) {
+  return (
+    <button type="button" {...rest} className="b-button b-go" data-look={look} aria-label={name}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={goes[to]} />
+      </svg>
+    </button>
+  );
 }
 
 /** The frame around every game and screen: the way out is always in the same place. */
@@ -29,7 +68,7 @@ export function Frame({
 }) {
   return (
     <div className="b-frame" data-full={full || undefined}>
-      <header>
+      <header className={full ? "b-over" : undefined}>
         {onBack && (
           <Button look="quiet" onClick={onBack}>
             <span className="b-arrow" aria-hidden="true" />
@@ -102,7 +141,7 @@ export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
   };
   return (
     <div
-      className="b-stick"
+      className="b-stick b-over"
       aria-hidden="true"
       onPointerDown={move}
       onPointerMove={move}
@@ -133,15 +172,21 @@ export function Action({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-action" aria-label={name} aria-disabled={!ready} onClick={onPress}>
+    <button
+      type="button"
+      className="b-action b-over"
+      aria-label={name}
+      aria-disabled={!ready}
+      onClick={onPress}
+    >
       {children}
     </button>
   );
 }
 
 /**
- * The one settings button of a game. Whatever isn't part of playing is inside what it opens, such as the sound, the look
- * of the world and the way to play, so that nothing else takes room on the screen.
+ * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
+ * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
   return (
@@ -177,7 +222,7 @@ export function Signpost({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-signpost" data-side={side} aria-label={title} onClick={onPress}>
+    <button type="button" className="b-signpost b-over" data-side={side} aria-label={title} onClick={onPress}>
       <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
         <path d="M9 5 3 12l6 7" />
       </svg>
@@ -218,7 +263,7 @@ export function Tip({ text }: { text: string | null }) {
   }, [open, text, held]);
   if (!text) return null;
   return (
-    <div className="b-tip" data-open={open || undefined}>
+    <div className="b-tip b-over" data-open={open || undefined}>
       <div className="b-tip-say">
         <p role="status">{text}</p>
         <button
@@ -252,47 +297,62 @@ export function Tip({ text }: { text: string | null }) {
   );
 }
 
-/** One group in the settings: what it is about, and a few choices next to each other. */
-export function Choices({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="b-choices">
-      <legend>{title}</legend>
-      <div>{children}</div>
-    </fieldset>
-  );
-}
-
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
- * browser. Only when nothing is open does it leave.
+ * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
+ * has a place of its own in the history, so that one is closed at a time.
  */
-export function useBack(open: boolean, close: () => void) {
+export function useBack(steps: number, close: () => void) {
   const now = useRef(close);
   now.current = close;
+  const want = useRef(steps);
+  want.current = steps;
+  const kept = useRef(0);
+  /** Going back in the history by ourselves also tells that one went back. */
+  const ours = useRef(0);
+  /** A step is there at once: on a slow phone the button is pressed before anything that waits for a moment. */
+  const add = useCallback(() => {
+    // While the history still moves, a new step would be lost. It is added when that is done.
+    if (ours.current) return;
+    for (; kept.current < want.current; kept.current++) history.pushState({ open: true }, "");
+  }, []);
+  const take = useCallback(() => {
+    const over = kept.current - want.current;
+    // Whoever closed it may be on the way to another screen, and then there is nothing to take back.
+    if (over <= 0 || ours.current || !history.state?.open) return;
+    kept.current -= over;
+    ours.current++;
+    history.go(-over);
+  }, []);
+  useLayoutEffect(add);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something was opened or closed.
   useEffect(() => {
-    if (!open) return;
-    let pushed = false;
-    // A moment later, so that nothing is left behind when it closes right away.
-    const id = setTimeout(() => {
-      history.pushState({ open: true }, "");
-      pushed = true;
-    });
+    const id = setTimeout(take);
+    return () => clearTimeout(id);
+  }, [steps, take]);
+  useEffect(() => {
     const back = () => {
-      if (!pushed) return;
-      pushed = false;
-      now.current();
+      if (ours.current) {
+        ours.current--;
+        add();
+        take();
+      } else if (kept.current) {
+        kept.current--;
+        now.current();
+      }
     };
     addEventListener("popstate", back);
     return () => {
-      clearTimeout(id);
       removeEventListener("popstate", back);
-      if (pushed) history.back();
+      // Not when another screen has already opened after it.
+      if (kept.current && history.state?.open) history.go(-kept.current);
+      kept.current = 0;
     };
-  }, [open]);
+  }, [add, take]);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */
-const Word = () => (
+export const Word = () => (
   <svg className="b-word" viewBox="-20 -252 4318 1046" role="img" aria-label="Byebored">
     <path d="M0 -232L92 -232L92 370L489 226L250 100L250 266L158 266L158 -52L724 241L0 503ZM322 162L372 212L322 262L272 212ZM764 0L856 0L856 322L994 398L1132 322L1132 0L1224 0L1224 616L906 774L865 692L1132 559L1132 427L994 504L764 377ZM1530 -4L1760 123L1760 289L1392 289L1392 322L1530 398L1626 345L1670 426L1530 504L1300 377L1300 123ZM1530 102L1392 178L1392 203L1668 203L1668 178ZM1894 -232L1986 -232L1986 72L2124 -4L2354 123L2354 377L2124 504L1894 377ZM2124 102L1986 178L1986 322L2124 398L2262 322L2262 178ZM2660 -4L2890 123L2890 377L2660 504L2430 377L2430 123ZM2660 102L2522 178L2522 322L2660 398L2798 322L2798 178ZM2966 500L2966 0L3058 0L3058 41L3138 0L3308 0L3308 10L3058 145L3058 500ZM3524 -4L3754 123L3754 289L3386 289L3386 322L3524 398L3620 345L3664 426L3524 504L3294 377L3294 123ZM3524 102L3386 178L3386 203L3662 203L3662 178ZM4278 377L4048 504L3818 377L3818 123L4048 -4L4186 72L4186 -232L4278 -232ZM4048 102L3910 178L3910 322L4048 398L4186 322L4186 178Z" />
   </svg>

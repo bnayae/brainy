@@ -1,5 +1,5 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Button, Signpost, Stick, Tip } from "@brainy/ui";
+import { Action, Button, Go, Signpost, Stick, Tip } from "@brainy/ui";
 import { actionOf, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
@@ -89,7 +89,7 @@ export function Play({
 
   return (
     <div className="gt-play" ref={box} data-how={how} data-stand={task.stand}>
-      <div className="b-panel gt-ask" data-told={(!away && task.told) || "ask"}>
+      <div className="b-panel b-over gt-ask" data-told={(!away && task.told) || "ask"}>
         <div aria-live="polite">
           {away && way ? (
             <>
@@ -105,9 +105,12 @@ export function Play({
           )}
         </div>
         {task.next && !away && (
-          <Button autoFocus onClick={() => session.goOn()}>
-            {goOn[task.next]}
-          </Button>
+          <Go
+            autoFocus
+            to={task.next === "task" ? "next" : task.next === "summary" ? "end" : task.next}
+            name={goOn[task.next]}
+            onClick={() => session.goOn()}
+          />
         )}
       </div>
       {how === "solve" ? (
@@ -152,7 +155,7 @@ export function Play({
       )}
       {tips && <Tip text={tip || null} />}
       {task.hints !== null && !away && (
-        <div className="gt-hint">
+        <div className="b-over gt-hint">
           <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>
             <Bulb /> {task.hints === 1 ? "עוד רמז" : "רמז"}
           </Button>
