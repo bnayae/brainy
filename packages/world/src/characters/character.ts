@@ -3,14 +3,14 @@ import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
 import { charges } from "./charges";
-import type { Character as Listed } from "./list";
+import { Choice, type Which } from "./choice";
+import { characterById, type Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
 import { type Going, type Hands, type Power, powers, type Target, type View } from "./powers";
 import type { TrickName } from "./tricks";
 import type { Bag } from "./tricks/bag";
 import type { Mixer } from "./tricks/sound";
-import { Turns } from "./tricks/turns";
 
 /** A little bigger than life, so that a small screen shows who it is. */
 const TALL = 1.18;
@@ -50,10 +50,11 @@ export class Player {
   #skill: Skill;
   #helper?: Body;
   #hands: Hands;
-  /** Its other powers, once they have come, and which one is next. */
+  /** Its other powers, once they have come, and which one was chosen. */
   #bag: Bag | null = null;
-  readonly #turns: Turns<PowerName>;
+  readonly #turns: Which<PowerName>;
   readonly #here = new Set<PowerName>();
+  #powers: readonly PowerName[];
   #gone = false;
   /**
    * The powers are drawn for a camera that looks from the front, where 0 is towards us. In a place where the camera goes
@@ -70,7 +71,7 @@ export class Player {
     paint: Paint,
     calm: () => boolean,
     helper?: Body,
-    turns = new Turns<PowerName>(power.kind),
+    turns: Which<PowerName> = new Choice<PowerName>("", power.kind),
   ) {
     const { color } = power;
     this.#is = power;
@@ -87,6 +88,7 @@ export class Player {
     this.#hands = { body, motion, paint, color, tall: TALL, calm, hear, helper };
     this.#power = new skill.Power(this.#hands);
     this.#turns = turns;
+    this.#powers = [power.kind];
     this.group.add(body.group, this.#power.group);
   }
 
@@ -111,6 +113,10 @@ export class Player {
   get next(): PowerName {
     return this.#turns.next(this.#here);
   }
+  /** What can be chosen here now: its own, and the others once they have come. The same list until that changes. */
+  get powers() {
+    return this.#powers;
+  }
   /**
    * Its other powers come after it, so nobody waits for them: until then it uses its own. `quiet` ends in a moment when
    * there is time to get them ready, and `compile` gets the graphics chip ready.
@@ -134,6 +140,7 @@ export class Player {
     this.#bag = bag;
     this.group.add(bag.group);
     for (const name of names) this.#here.add(name);
+    this.#powers = [this.#is.kind, ...names];
   }
   /** Still busy with sending it, also a moment after it landed. */
   get sending() {
@@ -282,13 +289,18 @@ export async function summon(
   ]);
   const body = await readBody(mine, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  // From place to place the round goes on, so that whoever only passes through sees them all.
-  const turns = rounds.get(id) ?? new Turns<PowerName>(power.kind, more);
-  rounds.set(id, turns);
-  return new Player(body, power, skill, paint, calm, helper, turns);
+  return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }));
 }
-/** Whose turn it is, for each character that has played since the app opened. */
-const rounds = new Map<string, Turns<PowerName>>();
+/** What was chosen for each character. */
+const choices = new Map<string, Choice<PowerName>>();
+function choiceOf({ id, power, more }: Pick<Listed, "id" | "power" | "more">) {
+  const choice = choices.get(id) ?? new Choice<PowerName>(id, power.kind, more);
+  choices.set(id, choice);
+  return choice;
+}
+/** From now on this character uses this power, in every place, until another one is chosen. */
+export const choosePower = (character: string | undefined, power: PowerName) =>
+  choiceOf(characterById(character)).choose(power);
 const UP = new Vector3(0, 1, 0);
 const [v1, v2, v3] = [new Vector3(), new Vector3(), new Vector3()];
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

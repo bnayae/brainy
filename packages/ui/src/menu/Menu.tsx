@@ -256,7 +256,12 @@ export function Menu({
             <li key={`${hit.topic.id}/${hit.within?.id ?? ""}/${hit.item.id}`}>
               <Slat
                 item={hit.item}
-                from={hit.within ? `${hit.topic.name}, ${hit.within.name}` : hit.topic.name}
+                from={
+                  hit.within
+                    ? `${hit.topic.name}, ${hit.within.name}`
+                    : // There is no sign to name, so it says about itself, such as that it is still on its way.
+                      (hit.topic.hidden && hit.item.note) || hit.topic.name
+                }
                 onPress={() => found(hit)}
               />
             </li>

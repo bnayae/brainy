@@ -233,7 +233,7 @@
 /* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
 @media (max-width: 560px) {
   .ga-play:not(:has(> .ga-paper)) .ga-hint {
-    left: calc(50% + 10px);
+    left: calc(50% - 6px);
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     translate: -50% 0;
   }
@@ -319,7 +319,7 @@
   translate: -50% 0;
 }
 /* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint) {
+.ga-play[data-show] > :is(.b-stick, .b-action, .b-others, .ga-spot, .ga-hint) {
   visibility: hidden;
 }
 
@@ -336,7 +336,7 @@
 }
 
 /* Something was told, and there is only one thing to do: go on. */
-.ga-play[data-next] > :is(.b-stick, .b-action, .ga-spot) {
+.ga-play[data-next] > :is(.b-stick, .b-action, .b-others, .ga-spot) {
   visibility: hidden;
 }
 /* While one is told something on paper, the drawing makes room for it. */
@@ -351,7 +351,7 @@
 }
 
 /* ---- How one knows it: the field stays in sight, and the ways to calculate are under it */
-.ga-play[data-why] > :is(.ga-tell, .b-stick, .b-action, .ga-spot, .ga-hint) {
+.ga-play[data-why] > :is(.ga-tell, .b-stick, .b-action, .b-others, .ga-spot, .ga-hint) {
   visibility: hidden;
 }
 .ga-play > .ga-why {

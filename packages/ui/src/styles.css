@@ -286,6 +286,76 @@ button.b-card {
   }
 }
 
+/* What else the action can be: a small button beside it, and an arc round it. Everything is counted from its middle. */
+.b-others {
+  position: absolute;
+  z-index: 2;
+  right: calc(env(safe-area-inset-right) + 62px);
+  bottom: calc(env(safe-area-inset-bottom) + 78px);
+  width: 0;
+  height: 0;
+}
+.b-others > button {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  --to: var(--up);
+  --small: -62px -50px;
+  /* Closed, they wait under the small button, and come out of it. */
+  visibility: hidden;
+  opacity: 0;
+  translate: var(--small);
+  scale: 0.5;
+  transition:
+    translate var(--quick) ease-out,
+    scale var(--quick) ease-out,
+    opacity var(--quick),
+    visibility 0s var(--quick);
+}
+.b-others[data-open] > button {
+  visibility: inherit;
+  opacity: 1;
+  translate: var(--to);
+  scale: 1;
+  transition-delay: 0s;
+}
+.b-others > .b-change {
+  --to: var(--small);
+  visibility: inherit;
+  opacity: 1;
+  scale: 1;
+}
+.b-others[data-open] > .b-change {
+  opacity: 0;
+  scale: 0.5;
+  pointer-events: none;
+}
+.b-others svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-height: 480px) {
+  .b-others {
+    right: calc(env(safe-area-inset-right) + 54px);
+    bottom: calc(env(safe-area-inset-bottom) + 56px);
+  }
+  .b-others > button {
+    --to: var(--side);
+  }
+}
+
 /* ---- An explanation, for whoever asked for them */
 .b-tip {
   position: absolute;

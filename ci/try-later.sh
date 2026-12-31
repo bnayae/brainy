@@ -19,6 +19,10 @@ why() {
   echo "::group::What the phone says"
   # The phone itself may have stopped, and then only what started it knows.
   $adb devices || true
+  # Whether the computer ran out of memory, or the phone fell by itself.
+  pgrep -af qemu | cut -c1-120 || true
+  free -m || true
+  sudo dmesg 2>/dev/null | grep -iE "oom|killed|segfault|trap" | tail -20 || true
   tail -60 "${RUNNER_TEMP:-/tmp}/phone.log" || true
   $adb logcat -d -b crash | tail -120 || true
   $adb logcat -d -b main,system |

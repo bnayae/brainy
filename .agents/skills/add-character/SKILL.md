@@ -149,7 +149,7 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 - `face` is a square picture of the face, 128 px and under 8 KB, for the menu where one chooses.
 - A character's file is 450 KB at most, and who helps it 200 KB (`budgets.json`, checked by `npm run budget`).
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another. `helper` is the file of who helps it, like the builder's robot in `assets/helpers/`.
-- `more` is the list of its other powers, from `packages/world/src/characters/tricks/`. They take turns with its own, from one answer to the next. Leave it out for a character that has only its own.
+- `more` is the list of its other powers, from `packages/world/src/characters/tricks/`. Whoever plays chooses between them and its own in the arc round the action button, which has room for four. Leave it out for a character that has only its own.
   - A new one is one file with a class on `Trick`: when it is there and when it is over (`hit`, `end`), what the body does (`pose`), where the hands go (`hold`) and what is drawn (`draw`, with the kit, which keeps what it made). The street and the ground both use it, so try it on both. Then one line in `tricks/index.ts` and one drawing in `tricks/drawings.tsx`.
   - Import it only from `tricks/index.ts`, and there only with `import()`: the powers load after the game has opened, and only those of whoever plays.
 - The kinds that exist: `draw` (draws the shape and pushes it), `kick` (a spin and a kick), `robot` (builds a robot and sends it), `pulse` (three beats from the palm), `surf` (rides a board of light).

@@ -63,6 +63,22 @@ test("first only the topics, then only the choices of the one that was pressed",
   expect(close).toHaveBeenCalledOnce();
 });
 
+test("a hidden topic has no sign, and the search still finds what is in it", () => {
+  topics.push({
+    id: "place",
+    name: "מקום",
+    ask: "לאן?",
+    hidden: true,
+    items: [{ id: "bridge", name: "רחוב השברים", note: "בדרך לכאן", pick: () => picked("bridge") }],
+  });
+  render(<Screen />);
+  expect(screen.queryByRole("button", { name: /מקום/ })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "שברים" } });
+  press(/^רחוב השברים.*בדרך לכאן/);
+  expect(picked).toHaveBeenCalledWith("bridge");
+  topics.pop();
+});
+
 test("without a voice there is no microphone", () => {
   render(<Screen />);
   expect(screen.queryByRole("button", { name: "חיפוש בקול" })).toBeNull();

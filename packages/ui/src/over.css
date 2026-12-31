@@ -71,23 +71,13 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -18px;
-  /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. */
-  --f: min(56px, 46%);
-  --a: color-mix(in srgb, var(--over-ink) 12%, transparent);
-  --b: color-mix(in srgb, var(--over-ink) 55%, transparent);
-  --fade:
-    transparent, var(--a) calc(var(--f) * 0.3), var(--b) calc(var(--f) * 0.65), var(--over-ink) var(--f),
-    var(--over-ink) calc(100% - var(--f)), var(--b) calc(100% - var(--f) * 0.65), var(--a) calc(
-      100% -
-      var(--f) *
-      0.3
-    ),
-    transparent;
-  background: color-mix(in srgb, var(--shade) 82%, transparent);
-  mask:
-    linear-gradient(var(--fade)) intersect,
-    linear-gradient(90deg, var(--fade));
+  /* Only a shadow of a small middle, so it fades out slowly on every side, and no edge or corner of it is seen, not even
+     on a clear sky. A mask would do the same, but a weak graphics chip pays much more for it. */
+  inset: 14px 22px;
+  --dark: color-mix(in srgb, var(--shade) 82%, transparent);
+  border-radius: 24px;
+  background: var(--dark);
+  box-shadow: 0 0 40px 18px var(--dark);
   pointer-events: none;
 }
 /* Right is a sign, a colour and a word. */
@@ -128,6 +118,16 @@
   color: var(--ink);
   border: 1.5px dashed var(--line);
   box-shadow: none;
+}
+.b-others.b-over > button {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--under);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.b-others.b-over svg {
+  filter: drop-shadow(0 1px 2px var(--halo));
 }
 .b-tip.b-over {
   --back: var(--shade);

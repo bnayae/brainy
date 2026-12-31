@@ -205,7 +205,7 @@
 /* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
 @media (max-width: 560px) {
   .gt-play:not([data-how="solve"]) .gt-hint {
-    left: calc(50% + 10px);
+    left: calc(50% - 6px);
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     translate: -50% 0;
   }

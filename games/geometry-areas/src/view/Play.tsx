@@ -1,5 +1,5 @@
 import { Action, Button, Go, Stick, Tip } from "@brainy/ui";
-import { actionsOf, type PowerName, type Yard } from "@brainy/world/yard";
+import { actionsOf, changeOf, type PowerName, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
@@ -101,6 +101,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
   );
   const [power, setPower] = useState<PowerName>();
+  const [powers, setPowers] = useState<readonly PowerName[]>();
   const [turner] = useState(() => new Turner(session));
   // The same stick runs, and while the dial is open it turns it.
   const move = useCallback(
@@ -154,14 +155,15 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is asked is why it is measured again
   useEffect(measure, [measure, task.title, task.next]);
   // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
-  // The powers take turns, and the button shows the one that comes now.
+  // Which power it is was chosen, and the button shows it from the start, also where the amount is still to be set.
   const { set, pour } = actionsOf(character, power);
+  const other = pour !== actionsOf(character).pour;
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
     : aiming
       ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
       : at === null || at === "aim"
-        ? { name: set.name.he, drawing: set.drawing }
+        ? { name: set.name.he, drawing: other ? pour.drawing : set.drawing }
         : place.actions[at as Exclude<K["spot"], "aim">];
   // Under the settings nobody would see it.
   const tip =
@@ -235,6 +237,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               const go = yard.bySign && session.open && !session.state.aiming;
               setReadyOn(session.ready || go ? session.state.id : null);
               setPower(yard.next);
+              setPowers(yard.powers);
               setAt(spotOf(place, yard));
               setBeside(yard.bySign);
               if (box.current) box.current.dataset.ground = yard.ground().join(" ");
@@ -254,7 +257,12 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           <p className="ga-heard" aria-live="polite">
             {aiming ? `${place.say.amount}: ${state.amount}` : ""}
           </p>
-          <Action name={action.name} ready={ready && open} onPress={act}>
+          <Action
+            name={action.name}
+            ready={ready && open}
+            onPress={act}
+            change={go ? undefined : changeOf(character, power, powers)}
+          >
             {action.drawing}
           </Action>
         </>
