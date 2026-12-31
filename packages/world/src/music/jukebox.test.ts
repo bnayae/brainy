@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from "vitest";
-import { pack } from "./clip";
+import { type Clip, pack } from "./clip";
 import { Jukebox, type Track } from "./jukebox";
 
 const track = (id: string): Track => ({
@@ -73,22 +73,23 @@ beforeEach(() => {
   vi.stubGlobal("AudioBufferSourceNode", kind(sources));
 });
 
-test("one goes on while it plays: it is quieter, and goes on by the clock of the sound", async () => {
+test("one goes on while it plays: it stops, and never two at once", async () => {
   const box = new Jukebox([track("a"), track("b")]);
   await box.prepare();
   const now = box.play(mixer, 0.35);
   expect(now?.time).toBeCloseTo(-0.4);
   context.currentTime = 14.4;
   expect(now?.felt.beat).toBeCloseTo(8);
-  now?.leave();
-  expect(sources[0]?.stopped).toBe(false);
-  expect(gains[0]?.gain.to[0]).toBeGreaterThan(0.1);
-  expect(gains[0]?.gain.to[0]).toBeLessThan(0.4);
+  now?.stop();
+  expect(sources[0]?.stopped).toBe(true);
+  expect(gains[0]?.gain.to).toEqual([0]);
   // The next show takes its place, with another one.
   await box.prepare();
   const next = box.play(mixer);
   expect(next?.clip.id).not.toBe(now?.clip.id);
-  expect(sources[0]?.stopped).toBe(true);
+  await box.prepare();
+  box.play(mixer);
+  expect(sources.map((s) => s.stopped)).toEqual([true, true, false]);
   sources[1]?.onended?.();
   expect(next?.over).toBe(true);
   box.dispose();
@@ -130,4 +131,21 @@ test("with the sound off the band still has something to play by", async () => {
   expect(sources).toHaveLength(0);
   now?.stop();
   expect(now?.over).toBe(true);
+});
+
+test("a clip that is still on its way when one leaves is never heard", async () => {
+  let come = () => {};
+  const late = {
+    ...track("a"),
+    clip: () => new Promise<Clip>((done) => (come = async () => done(await track("a").clip()))),
+  };
+  const box = new Jukebox([late]);
+  const loading = box.prepare();
+  box.dispose();
+  come();
+  await loading;
+  expect(box.play(mixer)).toBeNull();
+  await box.prepare();
+  expect(box.play(mixer)).toBeNull();
+  expect(sources).toHaveLength(0);
 });

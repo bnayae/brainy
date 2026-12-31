@@ -19,6 +19,7 @@ import {
   pickTest,
   type Stage,
   type Subject,
+  seen,
   solved,
   stages,
 } from "./course";
@@ -65,6 +66,7 @@ const lesson: Lesson<Fields> = {
   solved,
   helpOf,
   noHelp,
+  seen,
   spotsOf: ({ fold, join }) => [
     "aim",
     ...(fold ? ["fold" as const] : []),

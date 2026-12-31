@@ -1,3 +1,4 @@
+import type { Midway } from "@brainy/game-sdk";
 import { Button, useBack } from "@brainy/ui";
 import { lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
 import {
@@ -33,6 +34,8 @@ export default function WorldMap({
   here,
   face,
   shut,
+  waits,
+  mid,
   closed,
   go,
   onClose,
@@ -44,6 +47,10 @@ export default function WorldMap({
   /** The face of whoever plays. */
   face?: string;
   shut: readonly string[];
+  /** The gates of the games that wait in the middle. */
+  waits: readonly string[];
+  /** It was opened from the middle of a game, and this waits there. */
+  mid?: Midway;
   /** What isn't on this device yet. */
   closed(to: string): boolean;
   go(to: string): void;
@@ -57,22 +64,42 @@ export default function WorldMap({
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    box.current?.querySelector("button")?.focus({ preventScroll: true });
+    const first = box.current?.querySelector<HTMLElement>(".wm-mid .b-button, button");
+    first?.focus({ preventScroll: true });
     const on = (e: KeyboardEvent) => e.code === "Escape" && close.current();
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, []);
   // Closing takes one step back in the history, and only then one goes on, or the step back would undo it.
-  const pick = (to: string) => {
+  const then = (next: () => void) => {
     const on = () => {
       clearTimeout(late);
       removeEventListener("popstate", on);
-      if (!(far === "near" && here?.run(to))) go(to);
+      next();
     };
     const late = setTimeout(on, 400);
     addEventListener("popstate", on);
     onClose();
   };
+  const pick = (to: string) =>
+    then(() => {
+      if (!(far === "near" && here?.run(to))) go(to);
+    });
+  // A place waits also when a game inside it does.
+  const waiting = (id: string) =>
+    waits.includes(id) || (id !== spot && Object.keys(mapOf(id)?.gates ?? {}).some((g) => waits.includes(g)));
+  /** How much of the bottom is taken by what waits here. */
+  const [foot, setFoot] = useState(0);
+  const strip = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const e = strip.current;
+    if (!e) return setFoot(0);
+    const measure = () => setFoot(e.offsetHeight);
+    measure();
+    const o = new ResizeObserver(measure);
+    o.observe(e);
+    return () => o.disconnect();
+  }, []);
   const pinch = usePinch((out) => setFar(out ? "wide" : "near"));
   return (
     <div
@@ -85,9 +112,26 @@ export default function WorldMap({
       {...pinch}
     >
       {far === "near" ? (
-        <Near spot={spot} at={at} here={here} face={face} shut={shut} pick={pick} />
+        <Near
+          spot={spot}
+          at={at}
+          here={here}
+          face={face}
+          shut={shut}
+          foot={foot}
+          waiting={waiting}
+          pick={pick}
+        />
       ) : (
-        <Wide spot={spot} at={at} shut={shut} closed={closed} pick={pick} onHere={() => setFar("near")} />
+        <Wide
+          spot={spot}
+          at={at}
+          shut={shut}
+          waiting={waiting}
+          closed={closed}
+          pick={pick}
+          onHere={() => setFar("near")}
+        />
       )}
       <header>
         <h2>{far === "near" ? titles[spot] : "לאן הולכים?"}</h2>
@@ -95,12 +139,29 @@ export default function WorldMap({
           <Lens out={far === "near"} />
           {far === "near" ? "כל העולם" : "מקרוב"}
         </Button>
-        <Button look="quiet" aria-label="לסגור את המפה" onClick={onClose}>
+        <Button look="quiet" aria-label={mid ? "לחזור למשחק" : "לסגור את המפה"} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
         </Button>
       </header>
+      {mid && (
+        <section className="wm-mid" ref={strip} aria-label={mid.title}>
+          <i aria-hidden="true">{mid.drawing}</i>
+          <p>
+            <b>{mid.title}</b>
+            <span>או לבחור במפה מקום אחר</span>
+          </p>
+          <div>
+            <Button onClick={onClose}>להמשיך</Button>
+            {mid.help && (
+              <Button look="quiet" onClick={() => then(() => mid.help?.())}>
+                להמשיך עם עזרה
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -117,18 +178,20 @@ const Lens = ({ out }: { out: boolean }) => (
 /** A small round window into a place. */
 function Pin({
   id,
+  waits,
   children,
   ...rest
-}: { id: string; children?: ReactNode; style: CSSProperties } & Omit<
+}: { id: string; waits?: boolean; children?: ReactNode; style: CSSProperties } & Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   "id"
 >) {
   return (
-    <button type="button" {...rest}>
+    <button type="button" data-waits={waits || undefined} {...rest}>
       <i>
         <img src={views[id]} alt="" />
       </i>
       <span>{titles[id]}</span>
+      {waits && <em>מחכה לך</em>}
       {children}
     </button>
   );
@@ -140,6 +203,8 @@ function Near({
   here,
   face,
   shut,
+  foot,
+  waiting,
   pick,
 }: {
   spot: string;
@@ -147,6 +212,9 @@ function Near({
   here?: Here;
   face?: string;
   shut: readonly string[];
+  /** How much of the bottom is taken, in pixels. */
+  foot: number;
+  waiting(id: string): boolean;
   pick(to: string): void;
 }) {
   const map = mapOf(spot);
@@ -182,6 +250,8 @@ function Near({
   if (!map) return null;
   const [w, h] = map.size;
   const gates = Object.entries(map.gates).filter(([to]) => !shut.includes(to) && to !== at);
+  // From inside a game one also gets out to the street itself.
+  if (at !== spot) gates.push([spot, map.start]);
   const small = !!seen && Math.min(...seen.screen) < 600;
   const on = ([a, b]: Spot): Spot =>
     seen ? [a * seen.all[0] - seen.off[0], b * seen.all[1] - seen.off[1]] : [0, 0];
@@ -190,7 +260,7 @@ function Near({
   const pins = seen
     ? layPins(
         spots,
-        { left: 6, top: sh < 480 ? 58 : 72, right: sw - 6, bottom: sh - 8 },
+        { left: 6, top: sh < 480 ? 58 : 72, right: sw - 6, bottom: sh - 8 - (foot && foot + 12) },
         small ? [96, 98] : [116, 118],
         [on([x, y])],
       )
@@ -227,7 +297,7 @@ function Near({
           const [gx, gy] = spots[i] as Spot;
           const away = gx < 0 || gy < 0 || gx > sw || gy > sh;
           return (
-            <Pin key={id} id={id} style={{ left, top }} onClick={() => pick(id)}>
+            <Pin key={id} id={id} waits={waiting(id)} style={{ left, top }} onClick={() => pick(id)}>
               {/* What it leads to is off the screen, on this side. */}
               {away && <s style={{ rotate: `${Math.atan2(gy - top, gx - left)}rad` }} />}
             </Pin>
@@ -242,6 +312,7 @@ function Wide({
   spot,
   at,
   shut,
+  waiting,
   closed,
   pick,
   onHere,
@@ -249,6 +320,7 @@ function Wide({
   spot: string;
   at: string;
   shut: readonly string[];
+  waiting(id: string): boolean;
   closed(to: string): boolean;
   pick(to: string): void;
   onHere(): void;
@@ -276,11 +348,24 @@ function Wide({
       </svg>
       {all.map(({ id }) =>
         id === spot ? (
-          <Pin key={id} id={id} style={place(id)} aria-current onClick={onHere}>
+          <Pin
+            key={id}
+            id={id}
+            style={place(id)}
+            aria-current
+            onClick={at === spot ? onHere : () => pick(id)}
+          >
             <em>כאן</em>
           </Pin>
         ) : (
-          <Pin key={id} id={id} style={place(id)} disabled={closed(id)} onClick={() => pick(id)}>
+          <Pin
+            key={id}
+            id={id}
+            waits={waiting(id)}
+            style={place(id)}
+            disabled={closed(id)}
+            onClick={() => pick(id)}
+          >
             {closed(id) && <em>בדרך</em>}
           </Pin>
         ),

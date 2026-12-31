@@ -9,8 +9,6 @@ export interface LessonStep {
   /** The triangle turns, and the corner with it. */
   turns?: boolean;
 }
-/** Seconds for each step, when the lesson runs by itself. */
-export const STEP_SECONDS = 7;
 export const lesson: readonly LessonStep[] = [
   {
     id: "corner",

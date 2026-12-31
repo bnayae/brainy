@@ -1,0 +1,112 @@
+/* The amount: the circle of the stick, with four numbers, and a ring around it that turns. */
+.b-amount {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: var(--under);
+  direction: ltr;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.b-amount[data-turning] {
+  cursor: grabbing;
+}
+/* The middle of the stick and the middle of this one are the same point, so the thumb stays where it is. */
+.b-amount[data-thumb] {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 10px);
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+}
+@media (max-height: 480px) {
+  .b-amount[data-thumb] {
+    left: calc(env(safe-area-inset-left) + 4px);
+    bottom: calc(env(safe-area-inset-bottom) + 4px);
+  }
+}
+.b-amount > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+  pointer-events: none;
+}
+.b-amount > svg > g {
+  transition: transform var(--quick) ease-out;
+}
+/* A tick for each one, and a longer one for each ten. The path of a circle begins at its right side. */
+.b-amount-ones {
+  stroke-width: 6;
+  stroke-linecap: butt;
+  stroke-dasharray: 2 8;
+  stroke-dashoffset: 1;
+  opacity: 0.75;
+}
+.b-amount-tens {
+  stroke-width: 9;
+  stroke-linecap: butt;
+  stroke-dasharray: 3 97;
+  stroke-dashoffset: 1.5;
+}
+.b-amount > svg > g > path {
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+.b-amount-ways {
+  opacity: 0.8;
+}
+.b-amount[data-turning] > svg {
+  stroke: var(--ink);
+}
+.b-amount > button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  font: 700 1rem / 1 var(--font-title);
+  text-shadow: 0 1px 3px var(--halo);
+  cursor: inherit;
+  touch-action: none;
+}
+.b-amount > [data-by="10"] {
+  top: 3px;
+}
+.b-amount > [data-by="-10"] {
+  bottom: 3px;
+}
+.b-amount > [data-by="1"] {
+  right: 3px;
+}
+.b-amount > [data-by="-1"] {
+  left: 3px;
+}
+.b-amount > span {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  pointer-events: none;
+}
+.b-amount > output {
+  font: 700 1.75rem / 1 var(--font-title);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-amount > svg > g {
+    transition: none;
+  }
+}

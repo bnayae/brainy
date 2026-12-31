@@ -4,6 +4,7 @@ import {
   type GameProps,
   type GameResult,
   type MenuTopic,
+  type Midway,
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
@@ -18,6 +19,7 @@ import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
 import { gameById, games, home, inGames, shut } from "./games";
+import { keep, kept, waiting } from "./kept";
 import { Lobby } from "./Lobby";
 import { usePart } from "./part";
 import { bestOf, saveResult } from "./results";
@@ -78,7 +80,7 @@ export function App() {
   const been = useRef<{ now?: string; before?: string; place?: string; origin: Record<string, string> }>({
     origin: {},
   });
-  const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here } | null>(null);
+  const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here; mid?: Midway } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
   useEffect(() => {
@@ -124,6 +126,7 @@ export function App() {
           {...mapOpen}
           face={character.face}
           shut={shut}
+          waits={Object.keys(inGames).filter((to) => waiting(inGames[to] as string))}
           closed={closed}
           go={enter}
           onClose={() => setMap(null)}
@@ -161,7 +164,6 @@ export function App() {
             why={why}
             files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
             onMap={setMap}
-            onBack={here === home ? undefined : () => go(`place/${home}`)}
           />
         </Suspense>
       </MenuPageContext>
@@ -183,7 +185,8 @@ export function App() {
       <GameScreen
         key={game.id}
         game={game}
-        onMap={() => setMap({ from: "near" })}
+        onMap={(mid) => setMap({ from: "near", mid })}
+        covered={!!mapOpen}
         look={skin.id}
         character={character.id}
         topics={topics(game.id)}
@@ -205,6 +208,7 @@ function GameScreen({
   ways,
   from,
   onMap,
+  covered,
   onBack,
 }: {
   game: GameDefinition;
@@ -214,7 +218,8 @@ function GameScreen({
   tips: boolean;
   ways: Way[];
   from?: string;
-  onMap: () => void;
+  onMap: (mid?: Midway) => void;
+  covered: boolean;
   onBack: () => void;
 }) {
   // A game with its own screen and one pack has nothing to choose before it.
@@ -223,6 +228,8 @@ function GameScreen({
   const [room, setRoom] = useState<LiveRoom | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [round, setRound] = useState(0);
+  // Read once: what the game keeps from here on is its own.
+  const [before] = useState(() => kept(game.id));
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
   useEffect(() => () => void room?.leave(), [room]);
   // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
@@ -278,6 +285,9 @@ function GameScreen({
           ways={ways}
           from={from}
           onMap={onMap}
+          covered={covered}
+          saved={before}
+          onSave={(value) => keep(game.id, value)}
           onFinish={save}
           onLeave={only ? onBack : () => setPack(null)}
         />

@@ -96,6 +96,13 @@ export function goOn(r: Round): Round {
   if (r.phase === "right") return next(r);
   return r;
 }
+/** Whoever walks away from what was told: it closes, and the next thing waits. */
+export function moveOn(r: Round): Round {
+  if (r.phase !== "shown" && r.phase !== "together") return goOn(r);
+  // After two misses only one answer would be left, so without the help the marks go too.
+  const misses = r.misses.length > 1 ? [] : r.misses;
+  return { ...r, phase: "ask", misses, chosen: null };
+}
 function next(r: Round): Round {
   if (r.index + 1 === r.items.length) return { ...r, phase: "over" };
   return { ...r, index: r.index + 1, misses: [], chosen: null, phase: "ask" };

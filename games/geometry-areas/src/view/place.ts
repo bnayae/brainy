@@ -38,6 +38,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
     current: string;
     /** What the action does with it, where it isn't the light itself that is needed. */
     send?: string;
+    /** What waits here, for the map: kind, and with no word of something that is lost. */
+    waits: string;
     /** This device can't show the place. */
     flat: string;
   };

@@ -58,7 +58,30 @@ export function layPins(spots: readonly Spot[], area: Area, size: Spot, keep: re
       for (let j = i + 1; j < at.length; j++) moved = part(at[i] as Spot, at[j] as Spot, i, 0.5) || moved;
     }
     for (let i = 0; i < at.length; i++) at[i] = inside(at[i] as Spot);
-    if (!moved) break;
+    if (!moved) return at;
   }
-  return at;
+  // They push each other in circles, as in a corner with whoever plays there. So each in turn takes the free place that is
+  // the closest to where it wants to be.
+  const on = (a: Spot, b: Spot) => w - Math.abs(a[0] - b[0]) > 0.01 && h - Math.abs(a[1] - b[1]) > 0.01;
+  const [from, to] = [inside([-1e6, -1e6]), inside([1e6, 1e6])];
+  const steps = (k: 0 | 1) => {
+    const n = Math.max(1, Math.ceil((to[k] - from[k]) / 8));
+    return Array.from({ length: n + 1 }, (_, i) => from[k] + ((to[k] - from[k]) * i) / n);
+  };
+  const free = steps(0).flatMap((x) => steps(1).map((y): Spot => [x, y]));
+  const put: Spot[] = [];
+  /** The one closest to `want` that covers none of these. */
+  const best = (want: Spot, taken: readonly Spot[]) => {
+    let [got, far]: [Spot | undefined, number] = [undefined, Number.POSITIVE_INFINITY];
+    for (const p of [want, ...free]) {
+      const d = Math.hypot(p[0] - want[0], p[1] - want[1]);
+      if (d < far && !taken.some((q) => on(p, q))) [got, far] = [p, d];
+    }
+    return got;
+  };
+  for (const spot of spots) {
+    const want = inside(spot);
+    put.push(best(want, [...put, ...keep]) ?? best(want, put) ?? want);
+  }
+  return put;
 }
