@@ -35,7 +35,7 @@ async function fits(page: Page) {
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
 async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
-  await pace(page, 2);
+  await pace(page, 1);
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
@@ -370,6 +370,8 @@ test.describe("walking between the places", () => {
     };
     const [x, y] = signs[test.info().project.name] as [number, number];
     const says = page.locator(".tw-said");
+    // The sign is pressed twice at the same place, so only a small step may come between.
+    await pace(page, 1);
     await page.mouse.click(x, y);
     await expect(says).toHaveText("רצים אל רחוב המילים");
     await shot(page, "8-sign");
@@ -378,6 +380,7 @@ test.describe("walking between the places", () => {
     await expect(says).not.toHaveText("רצים אל רחוב המילים");
     await page.mouse.click(x, y);
     await expect(says).toHaveText("רצים אל רחוב המילים");
+    await pace(page, 8);
     await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 480_000 });
     await at(page, "רחוב המילים");
   });

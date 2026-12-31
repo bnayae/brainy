@@ -326,6 +326,10 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-speed')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [open, the-rest]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -336,11 +340,11 @@ jobs:
       - name: What it costs to open, to play and to go from place to place (budgets.json)
         run: |
           npm run build
-          npm run e2e -- speed.spec --project=galaxy-a16
+          npm run e2e -- speed.spec --project=galaxy-a16 ${{ matrix.what == 'open' && '--grep' || '--grep-invert' }} "what it costs to open"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: speed
+          name: speed-${{ matrix.what }}
           path: apps/web/shots/speed-*.json
           retention-days: 90
 

@@ -43,7 +43,7 @@ async function fan(page: Page, circles: string, count: number) {
   await expect(energies(page)).toHaveCount(count);
   // A slow computer takes a while until they are in their place.
   const moving = () => page.locator(".b-others").evaluate((e) => e.getAnimations({ subtree: true }).length);
-  await expect.poll(moving).toBe(0);
+  await expect.poll(moving, slow).toBe(0);
   const boxes = (q: string) =>
     page.locator(q).evaluateAll((all) =>
       all
