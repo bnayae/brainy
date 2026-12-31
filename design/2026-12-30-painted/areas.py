@@ -275,7 +275,7 @@ CHEMISTRY = dict(
     pictures={"names": (1920, 940), "labs-1": (1920, 1080), "labs-2": (2400, 1350), "labs-3": (2400, 1350), "bench": (2048, 1152), "elements": (2400, 1350), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dusk"), bleed=("labs-1", "labs-2", "labs-3", "bench", "elements", "names"),
     floor=dict(kind="hexes", edge=-999, rise=0, size=[12.4, 6.975], side=.62, trail=[[q[0], -q[1]] for q in WAY], colours=[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PHC]),
     room=[-13.6, 13.8, -33.8, 29.6], posts=[], blocks=[],
-    mood=dict(tints=1, wash=[.60, .93, .99, 1.22], deep=.92, own=["elements"], dome=[1.02, 1.10, .84], ink=[.82, .95, 1.62], haze=[.40, .40, .50], mist=[.27, .26, .36], shade=[.92, .88, .98], dark=[.54, .51, .64], warm=[1.16, 1.0, .80], top=[.10, .12, .24], tall=84, leaf=[.80, .95, .95], key=[.92, .88, 1.02], under=[.50, .46, .74], rim=[1.3, .80, .95], rimDir=[-.6, .3, -.6]),
+    mood=dict(tints=1, mist=[.34, .28, .50], shade=[.92, .86, 1.04], dark=[.56, .50, .74], warm=[1.18, 1.0, .80], top=[.08, .10, .32], tall=84, leaf=[.80, .95, .95], key=[.92, .88, 1.02], under=[.50, .46, .74], rim=[1.3, .80, .95], rimDir=[-.6, .3, -.6]),
     start=[1.6, 25.2, 0],
     layout=dict(front=((1.9, -27.6, 2.7), (-.4, 0, 5.4), 66), pool=((3.0, -23.4, 2.3), (7.6, -14.0, 1.8), 62), inside=((3.0, -9.6, 2.2), (9.0, 6.0, 5.2), 66), high=((4, -56, 50), (0, 2, 0), 52)),
     shots=dict(front=dict(at=[1.9, 2.7, 27.6], to=[-.4, 5.4, 0], fov=66, size=[1920, 1080]), her=dict(at=[1.9, 2.7, 27.6], to=[-.4, 5.4, 0], fov=66, size=[1920, 1080], her=[1.9, 20.4, 2.8]), high=dict(at=[4, 50, 56], to=[0, 0, -2], fov=52, size=[1920, 1080]),

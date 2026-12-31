@@ -17,9 +17,14 @@ export function neon({ tubes, bubbles, out, back, time, low }) {
     const n0 = P.length / 3,
       L = list.map((p) => new T.Vector3(...p));
     // round ends: the tube goes on for half its thickness, closing
-    const way = (i) => L[Math.min(L.length - 1, i + 1)].clone().sub(L[Math.max(0, i - 1)]).normalize(),
+    const way = (i) =>
+        L[Math.min(L.length - 1, i + 1)]
+          .clone()
+          .sub(L[Math.max(0, i - 1)])
+          .normalize(),
       rings = [];
-    const cap = (p, d, sign) => [0.95, 0.6].map((a) => [p.clone().addScaledVector(d, sign * r * a), d, Math.sqrt(1 - a * a), sign * a]);
+    const cap = (p, d, sign) =>
+      [0.95, 0.6].map((a) => [p.clone().addScaledVector(d, sign * r * a), d, Math.sqrt(1 - a * a), sign * a]);
     rings.push(...cap(L[0], way(0), -1));
     L.forEach((p, i) => rings.push([p, way(i), 1, 0]));
     rings.push(...cap(L.at(-1), way(L.length - 1), 1).reverse());
@@ -27,7 +32,12 @@ export function neon({ tubes, bubbles, out, back, time, low }) {
       const side = new T.Vector3().crossVectors(d, O).normalize();
       for (let k = 0; k < SIDES; k++) {
         const t = (k / SIDES) * Math.PI * 2,
-          n = side.clone().multiplyScalar(Math.cos(t)).addScaledVector(O, Math.sin(t)).multiplyScalar(w).addScaledVector(d, a);
+          n = side
+            .clone()
+            .multiplyScalar(Math.cos(t))
+            .addScaledVector(O, Math.sin(t))
+            .multiplyScalar(w)
+            .addScaledVector(d, a);
         P.push(p.x + (n.x - d.x * a) * r, p.y + (n.y - d.y * a) * r, p.z + (n.z - d.z * a) * r);
         N.push(n.x, n.y, n.z);
         C.push(...c, own);
@@ -49,7 +59,12 @@ export function neon({ tubes, bubbles, out, back, time, low }) {
         n0 = hP.length / 3;
       d.normalize();
       const s = new T.Vector3().crossVectors(d, O);
-      for (const [u, v] of [[-wide, -wide], [long + wide, -wide], [long + wide, wide], [-wide, wide]]) {
+      for (const [u, v] of [
+        [-wide, -wide],
+        [long + wide, -wide],
+        [long + wide, wide],
+        [-wide, wide],
+      ]) {
         const p = L[i - 1].clone().addScaledVector(d, u).addScaledVector(s, v);
         hP.push(p.x, p.y, p.z);
         hQ.push(u, v, long);
@@ -66,7 +81,16 @@ export function neon({ tubes, bubbles, out, back, time, low }) {
     add(p, [r, g, b], thick, (i * 0.37) % 1);
     halo(p, [r, g, b], Math.sign(new T.Vector3(...p[0]).sub(mid).dot(O)) || 1);
   });
-  for (const [x, y, z, r] of bubbles) add([[x - 0.001, y, z], [x + 0.001, y, z]], [1, 0.74, 0.16], r, 0);
+  for (const [x, y, z, r] of bubbles)
+    add(
+      [
+        [x - 0.001, y, z],
+        [x + 0.001, y, z],
+      ],
+      [1, 0.74, 0.16],
+      r,
+      0,
+    );
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(P, 3));
   g.setAttribute("normal", new T.Float32BufferAttribute(N, 3));

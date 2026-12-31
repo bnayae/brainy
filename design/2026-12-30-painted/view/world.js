@@ -6,6 +6,7 @@ import { floorOf } from "./floors.js";
 import { glassware } from "./glassware.js";
 import { neon } from "./neon.js";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
+import { table } from "./table.js";
 import { trail } from "./trail.js";
 import { wakes } from "./wakes.js";
 
@@ -60,7 +61,11 @@ export function build({ list, bin, tex, phone = false }) {
     STALLS = list.lights,
     GLOWS = list.glows ?? [],
     M = { ...list.mood, cast: phone ? 3072 : 4096 },
-    L = { value: (list.lit ?? (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS])).map((p) => new T.Vector3(...p)) },
+    L = {
+      value: (list.lit ?? (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS])).map(
+        (p) => new T.Vector3(...p),
+      ),
+    },
     // at night every light has a colour of its own
     LC = {
       value: (list.lit ?? [...LAMPS, ...STALLS, ...GLOWS]).map(
@@ -76,7 +81,9 @@ export function build({ list, bin, tex, phone = false }) {
     castM = { value: new T.Matrix4() },
     asDepth = { value: 0 },
     litMap = { value: null },
-    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : { ...(M.night || M.tints ? { LC } : {}), ...(M.haze ? { drift: time } : {}) },
+    sky = M.sun?.cast
+      ? { shadeMap: cast, castM, asDepth }
+      : { ...(M.night || M.tints ? { LC } : {}), ...(M.haze ? { drift: time } : {}) },
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
   const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night || M.tints ? "uniform vec3 LC[NL];" : ""}${M.haze ? "uniform float drift;" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   // a part that moves, or that is round: see sway.js
@@ -93,6 +100,7 @@ export function build({ list, bin, tex, phone = false }) {
       fragmentShader: `${own ? HEAD.replace("c=wash(c);", "") : HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {},
+    solid = {},
     behind = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
   const groups = {};
@@ -145,7 +153,8 @@ export function build({ list, bin, tex, phone = false }) {
     if (W) g.setAttribute("sway", new T.BufferAttribute(W, 4));
     if (W) g.setAttribute("skin", new T.BufferAttribute(N, 3));
     mats[sheet] = painted(tex[sheet], false, !!W, M.own?.includes(sheet));
-    scene.add(new T.Mesh(g, mats[sheet]));
+    solid[sheet] = new T.Mesh(g, mats[sheet]);
+    scene.add(solid[sheet]);
   }
   // what rises far behind the houses: painted, cut out, and standing still
   for (const [sheet, u0, v0, u1, v1, x, z, turn, w, h] of list.flats ?? []) {
@@ -431,7 +440,13 @@ export function build({ list, bin, tex, phone = false }) {
   if (list.neon) scene.add(...neon({ ...list.neon, time, low }));
   // what is made of glass, and what is in it
   if (list.glass?.length) {
-    const { inside, clear } = glassware({ list: list.glass, time, low, mist: M.mist, round: phone ? 20 : 32 });
+    const { inside, clear } = glassware({
+      list: list.glass,
+      time,
+      low,
+      mist: M.mist,
+      round: phone ? 20 : 32,
+    });
     if (inside) scene.add(inside);
     scene.add(clear);
   }
@@ -614,6 +629,7 @@ export function build({ list, bin, tex, phone = false }) {
   }
   let wake = false;
   const live = (dt, her, cam, w, h, ratio) => {
+    wall?.step(dt);
     if (alive) wake = alive.step(dt, her, cam, w, h, ratio);
   };
   if (F.trail) scene.add(trail({ points: F.trail, colours: F.colours, low }));
@@ -729,5 +745,17 @@ export function build({ list, bin, tex, phone = false }) {
     }
     return { calls: info.calls + gl.info.render.calls, triangles: info.triangles + gl.info.render.triangles };
   };
-  return { scene, draw, time, live, alive };
+  // the wall of the elements answers a touch
+  const wall =
+    list.wall && table({ words: list.wall.words, mesh: solid.elements, spot: list.wall.spot, time });
+  if (wall) scene.add(wall.group);
+  const others = Object.values(solid).filter((m) => m !== solid.elements);
+  /** what is at a place of the screen: something awake, or an element of the wall */
+  const tap = (x, y, cam, aspect) => {
+    const t = alive?.tap(x, y, cam, aspect);
+    if (t) wall?.choose(null);
+    return t ?? wall?.tap(x, y, cam, others) ?? null;
+  };
+  const near = (key) => !!(alive?.near(key) || wall?.near(key));
+  return { scene, draw, time, live, alive, wall, tap, near };
 }

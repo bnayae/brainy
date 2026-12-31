@@ -113,7 +113,8 @@ export async function start(gl, { phone = false } = {}) {
     cam.lookAt(...s.to);
     cam.updateProjectionMatrix();
     // `near`: how long she has been standing there, in seconds
-    for (let i = 0; i < Math.max(1, near * 30); i++) world.live(near ? 1 / 30 : 0, s.her ? her.root.position : null, cam, w / 2, h / 2, 2);
+    for (let i = 0; i < Math.max(1, near * 30); i++)
+      world.live(near ? 1 / 30 : 0, s.her ? her.root.position : null, cam, w / 2, h / 2, 2);
     return world.draw(gl, cam, w, h, s.her ? [shadow, ...(s.phone ? [her.root] : lines)] : []);
   };
   return { world, walk: list.walk, from: list.start, her, life, cam, place, shot, shadow, lines };

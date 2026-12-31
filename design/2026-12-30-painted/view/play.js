@@ -26,8 +26,14 @@ const $ = (i) => document.getElementById(i),
   cl = (v, a, b) => Math.min(b, Math.max(a, v)),
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 (async () => {
-  for (const [k, r] of [["hebrew", "U+0590-05FF,U+20AA"], ["latin", "U+0000-00FF,U+2010-2044,U+2080-2089"]])
-    if (DATA[`rubik-${k}.woff2`]) document.fonts?.add(await new FontFace("Rubik", raw(`rubik-${k}.woff2`), { weight: "300 900", unicodeRange: r }).load());
+  for (const [k, r] of [
+    ["hebrew", "U+0590-05FF,U+20AA"],
+    ["latin", "U+0000-00FF,U+2010-2044,U+2080-2089"],
+  ])
+    if (DATA[`rubik-${k}.woff2`])
+      document.fonts?.add(
+        await new FontFace("Rubik", raw(`rubik-${k}.woff2`), { weight: "300 900", unicodeRange: r }).load(),
+      );
   const canvas = $("view"),
     gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const S = await start(gl, { phone: touch }),
@@ -69,7 +75,15 @@ const $ = (i) => document.getElementById(i),
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     $("tip").classList.add("gone");
-    if (look.id === null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
+    if (look.id === null)
+      Object.assign(look, {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        x0: e.clientX,
+        y0: e.clientY,
+        t: performance.now(),
+      });
   });
   canvas.addEventListener("pointermove", (e) => {
     if (e.pointerId === look.id) {
@@ -83,11 +97,12 @@ const $ = (i) => document.getElementById(i),
   let told = null,
     until = 0;
   const hush = () => {
+    if (told) world.wall?.choose(null);
     told = null;
     $("say").classList.add("gone");
   };
   const tell = (x, y) => {
-    const t = world.alive?.tap(x / innerWidth, y / innerHeight, cam, innerWidth / innerHeight);
+    const t = world.tap(x / innerWidth, y / innerHeight, cam, innerWidth / innerHeight);
     if (!t) return hush();
     told = t.key;
     const b = document.createElement("b");
@@ -100,7 +115,12 @@ const $ = (i) => document.getElementById(i),
   const up = (e) => {
     if (e.pointerId !== look.id) return;
     look.id = null;
-    if (e.type === "pointerup" && performance.now() - look.t < 350 && Math.hypot(e.clientX - look.x0, e.clientY - look.y0) < 12) tell(e.clientX, e.clientY);
+    if (
+      e.type === "pointerup" &&
+      performance.now() - look.t < 350 &&
+      Math.hypot(e.clientX - look.x0, e.clientY - look.y0) < 12
+    )
+      tell(e.clientX, e.clientY);
   };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
@@ -172,6 +192,8 @@ const $ = (i) => document.getElementById(i),
     life.update(dt, speed, rate, {});
     her.helpers();
     const want_ = far * (cam.aspect < 1 ? 1.15 : 0.92);
+    // a chosen element comes down from behind its words, unless a finger is turning the picture
+    if (told && look.id === null) pitch = cl(pitch - (world.wall?.rise(cam) ?? 0) * dt * 2.2, -0.55, 0.4);
     follow(walk, eye, at.x, lift, at.z, yaw, pitch, want_, dt);
     const { back } = eye,
       see = yaw + eye.aside;
@@ -184,7 +206,7 @@ const $ = (i) => document.getElementById(i),
       at.z - Math.cos(see) * 2,
     );
     world.live(calm ? 0 : dt, at, cam, innerWidth, innerHeight, scale);
-    if (told && !world.alive?.near(told)) hush();
+    if (told && !world.near(told)) hush();
     const info = world.draw(gl, cam, innerWidth * scale, innerHeight * scale, [
       shadow,
       ...(touch ? [her.root] : lines),

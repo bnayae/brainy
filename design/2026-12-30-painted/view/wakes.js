@@ -15,12 +15,31 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),
 // ---- names. No frame: white letters of the app over a soft shadow, each in the colour of its element
 const INK = { H: "#ffffff", O: "#ff8272", C: "#d3d7de", N: "#9db0ff", Au: "#ffd75e", Fe: "#ffa27a" };
 export const NAMES = {
-  water: [["H", "H"], ["2", "H"], ["O", "O"]],
-  carbon: [["C", "C"], ["O", "O"], ["2", "O"]],
-  oxygen: [["O", "O"], ["2", "O"]],
-  nitrogen: [["N", "N"], ["2", "N"]],
+  water: [
+    ["H", "H"],
+    ["2", "H"],
+    ["O", "O"],
+  ],
+  carbon: [
+    ["C", "C"],
+    ["O", "O"],
+    ["2", "O"],
+  ],
+  oxygen: [
+    ["O", "O"],
+    ["2", "O"],
+  ],
+  nitrogen: [
+    ["N", "N"],
+    ["2", "N"],
+  ],
   gold: [["Au", "Au"]],
-  rust: [["Fe", "Fe"], ["2", "Fe"], ["O", "O"], ["3", "O"]],
+  rust: [
+    ["Fe", "Fe"],
+    ["2", "Fe"],
+    ["O", "O"],
+    ["3", "O"],
+  ],
 };
 const paper = (w, h) => {
   if (globalThis.CANVAS) return globalThis.CANVAS(w, h);
@@ -81,7 +100,8 @@ class Name {
         uniforms: { map: { value: null }, show: { value: 0 } },
         vertexShader:
           "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz));gl_Position=projectionMatrix*p;}",
-        fragmentShader: "uniform sampler2D map;uniform float show;varying vec2 q;void main(){vec4 c=texture2D(map,q);gl_FragColor=vec4(c.rgb,c.a*show);}",
+        fragmentShader:
+          "uniform sampler2D map;uniform float show;varying vec2 q;void main(){vec4 c=texture2D(map,q);gl_FragColor=vec4(c.rgb,c.a*show);}",
       }),
     );
     this.o.renderOrder = 12;
@@ -144,13 +164,22 @@ const cloud = () => {
 
 // ---- the water of the pool: dark and still, and full of light when somebody is near
 const surface = ({ at: [x, y, z], r, mir, mv, low }) => {
-  const u = { mir, mv, low, time: { value: 0 }, wake: { value: 0 }, rings: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, -9, 0)) }, lit: { value: new T.Vector3() } },
+  const u = {
+      mir,
+      mv,
+      low,
+      time: { value: 0 },
+      wake: { value: 0 },
+      rings: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, -9, 0)) },
+      lit: { value: new T.Vector3() },
+    },
     m = new T.Mesh(
       new T.CircleGeometry(r, 64).rotateX(-Math.PI / 2).translate(x, y, z),
       new T.ShaderMaterial({
         uniforms: u,
         depthWrite: false,
-        vertexShader: "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        vertexShader:
+          "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader: `varying vec3 p;uniform sampler2D mir;uniform mat4 mv;uniform float time,wake,low;uniform vec4 rings[4];uniform vec3 lit;${NOISE}
  float light(vec2 p,float t){float v=1.;for(int k=0;k<2;k++){vec2 e=p*(k==0?1.7:2.6)+vec2(t*.10,-t*.07)*(k==0?1.:-1.4);e+=.35*vec2(vn(e*1.3+t*.2),vn(e*1.3-t*.17+7.));vec2 i=floor(e),f=fract(e);float d=1.,d2=1.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=vec2(h(i+g),h(i+g+31.));o=.5+.42*sin(t*.55+6.28*o);float r=length(g+o-f);if(r<d){d2=d;d=r;}else d2=min(d2,r);}v*=smoothstep(.30,.0,d2-d);}return v;}
  void main(){if(low>-1.)discard;vec2 w=p.xz-vec2(${f(x)},${f(z)});float r=length(w)/${f(r)},line=0.;vec2 bend=vec2(0.);
@@ -191,10 +220,17 @@ const flame = () => {
   return m;
 };
 
-const spin = (s, t, much = 1) => new T.Quaternion().setFromEuler(new T.Euler(0.35 * Math.sin(t * 0.5 + s), 0.9 * Math.sin(t * 0.33 + s * 2), s * 0.7 + t * 0.16 * much * (s > 2.5 ? -1 : 1)));
+const spin = (s, t, much = 1) =>
+  new T.Quaternion().setFromEuler(
+    new T.Euler(
+      0.35 * Math.sin(t * 0.5 + s),
+      0.9 * Math.sin(t * 0.33 + s * 2),
+      s * 0.7 + t * 0.16 * much * (s > 2.5 ? -1 : 1),
+    ),
+  );
 const ROUND = 15, // seconds until the pool begins again
   RISE = 3.0,
-  BIG = 0.40,
+  BIG = 0.4,
   FEW = 0.25;
 const CAST = [
   { shape: "water", x: -1.0, z: 0.35, size: BIG, from: 1.0, end: "cloud", label: true, spin: 0.2 },
@@ -212,11 +248,20 @@ const CAST = [
 // what a touch on a thing says. A sentence or two, and only when asked
 const SAY = {
   pool: {
-    water: ["H₂O", "מים. חמצן אחד ושני מימנים בכל מולקולה. כשהן עולות לאוויר ומתקררות, הן נעשות טיפות קטנות: ענן."],
+    water: [
+      "H₂O",
+      "מים. חמצן אחד ושני מימנים בכל מולקולה. כשהן עולות לאוויר ומתקררות, הן נעשות טיפות קטנות: ענן.",
+    ],
     carbon: ["CO₂", "פחמן דו-חמצני, הגז שבבועות של סודה. באוויר הוא מתפזר, ואי אפשר לראות אותו."],
   },
-  air: ["O₂", "חמצן, מה שהגוף לוקח מהאוויר. מכל חמש מולקולות באוויר רק אחת היא חמצן. כמעט כל השאר הן חנקן, N₂."],
-  candle: ["O₂ → CO₂ + H₂O", "הנר לוקח חמצן מהאוויר. מהשעווה ומהחמצן נוצרים פחמן דו-חמצני ומים, ויוצאים אור וחום."],
+  air: [
+    "O₂",
+    "חמצן, מה שהגוף לוקח מהאוויר. מכל חמש מולקולות באוויר רק אחת היא חמצן. כמעט כל השאר הן חנקן, N₂.",
+  ],
+  candle: [
+    "O₂ → CO₂ + H₂O",
+    "הנר לוקח חמצן מהאוויר. מהשעווה ומהחמצן נוצרים פחמן דו-חמצני ומים, ויוצאים אור וחום.",
+  ],
   gold: ["Au", "זהב. כל האטומים בו זהים, ומסודרים בשורות. הוא לא מחליד, ולכן תכשיטים עתיקים עוד מבריקים."],
   gate: ["Fe₂O₃", "חלודה. ברזל שפוגש חמצן ומים מחליד לאט, ולכן צובעים שערים."],
 };
@@ -232,7 +277,9 @@ export function wakes({ spots, mir, mv, low, behind }) {
     UP = new T.Vector3(0, 1, 0);
   over.add(glass.group, ...names.map((n) => n.o));
   const V = (x, y, z) => new T.Vector3(x, y, z);
-  const S = Object.fromEntries(Object.entries(spots).map(([k, s]) => [k, { ...s, on: 0, t: 0, near: false }]));
+  const S = Object.fromEntries(
+    Object.entries(spots).map(([k, s]) => [k, { ...s, on: 0, t: 0, near: false }]),
+  );
   let list, dots, tags, wide;
 
   const DO = {
@@ -261,7 +308,10 @@ export function wakes({ spots, mir, mv, low, behind }) {
         if (!s.cloud) over.add((s.cloud = cloud()));
       }
       const spread = wide ? 1 : 0.86,
-        at = (x, y, z) => V(s.at[0], s.at[1] + y, s.at[2]).addScaledVector(s.side, x).addScaledVector(s.front, z),
+        at = (x, y, z) =>
+          V(s.at[0], s.at[1] + y, s.at[2])
+            .addScaledVector(s.side, x)
+            .addScaledVector(s.front, z),
         t = s.t,
         // where in the picture a place is: -1 its left edge, 1 its right
         across = (q) => q.project(cam).x;
@@ -272,7 +322,17 @@ export function wakes({ spots, mir, mv, low, behind }) {
         inside = Math.min(edge, Math.max(-edge, is)),
         metre = across(goal.clone().add(R)) - is;
       goal.addScaledVector(R, Math.min(2.5, Math.max(-2.5, (inside - is) / Math.max(0.05, metre))));
-      for (let i = 0; i < 12 && goal.y > s.at[1] + 1.8 && goal.clone().add(V(0, 0.75, 0)).project(cam).y > 0.94; i++) goal.y -= 0.12;
+      for (
+        let i = 0;
+        i < 12 &&
+        goal.y > s.at[1] + 1.8 &&
+        goal
+          .clone()
+          .add(V(0, 0.75, 0))
+          .project(cam).y > 0.94;
+        i++
+      )
+        goal.y -= 0.12;
       s.sky ? s.sky.lerp(goal, 1 - Math.exp(-dt * 0.9)) : (s.sky = goal);
       const O = s.sky.clone().sub(V(s.at[0], s.at[1], s.at[2])),
         C = [O.dot(s.side), O.y, O.dot(s.front)],
@@ -316,7 +376,12 @@ export function wakes({ spots, mir, mv, low, behind }) {
         const b = a - RISE;
         if (!stay && b > -0.2 && b < 3 && ring < 4) {
           const q = at(x, 0, m.z);
-          u.rings.value[ring++].set(q.x - s.at[0], q.z - s.at[2], u.time.value - b - 0.12, (m.label ? 1 : 0.6) * s.on);
+          u.rings.value[ring++].set(
+            q.x - s.at[0],
+            q.z - s.at[2],
+            u.time.value - b - 0.12,
+            (m.label ? 1 : 0.6) * s.on,
+          );
           const k = ease(-0.2, 0.05, b) * (1 - ease(0.05, 0.9, b)) * (m.label ? 1 : 0.5) * s.on;
           if (k > u.lit.value.z) u.lit.value.set(q.x - s.at[0], q.z - s.at[2], k);
         }
@@ -325,7 +390,9 @@ export function wakes({ spots, mir, mv, low, behind }) {
             k = Math.min(1, b / l),
             e = k * k * (1.6 - 0.6 * k);
           if (m.end === "cloud") {
-            px = mix(px, C[0] + 0.14 * Math.sin(m.spin), ease(0.08, 1, k)) + Math.sin(k * Math.PI) * 0.22 * spread;
+            px =
+              mix(px, C[0] + 0.14 * Math.sin(m.spin), ease(0.08, 1, k)) +
+              Math.sin(k * Math.PI) * 0.22 * spread;
             y = mix(y, C[1] - 0.12, e * (2 - e) * 0.35 + e * 0.65);
             fed = Math.max(fed, ease(l - 0.5, l, b) * (1 - ease(l, l + 1.6, b)));
           } else {
@@ -339,21 +406,55 @@ export function wakes({ spots, mir, mv, low, behind }) {
           if (m.end === "air")
             for (let i = 0; i < 9; i++) {
               const g = ease(0.5 + i * 0.03, 0.72 + i * 0.02, k) * (1 - ease(0.78, 1, k));
-              if (g > 0.01) dots.push({ at: at(px + Math.sin(i * 2.4 + b * 0.3) * (0.08 + 0.3 * k) * 0.8, y + Math.cos(i * 1.9) * 0.14 + 0.25 * (k - 0.5) * (i % 3), 0), size: 0.012 + 0.006 * (i % 3), colour: [0.8, 0.95, 1], show: g * 0.8 * s.on });
+              if (g > 0.01)
+                dots.push({
+                  at: at(
+                    px + Math.sin(i * 2.4 + b * 0.3) * (0.08 + 0.3 * k) * 0.8,
+                    y + Math.cos(i * 1.9) * 0.14 + 0.25 * (k - 0.5) * (i % 3),
+                    0,
+                  ),
+                  size: 0.012 + 0.006 * (i % 3),
+                  colour: [0.8, 0.95, 1],
+                  show: g * 0.8 * s.on,
+                });
             }
-          if (m.label) tags.push([m.shape, at(px, y, z), size * 1.25, ease(0.35, 1.0, b) * (1 - ease(2.3, 3.1, b)) * s.on]);
+          if (m.label)
+            tags.push([
+              m.shape,
+              at(px, y, z),
+              size * 1.25,
+              ease(0.35, 1.0, b) * (1 - ease(2.3, 3.1, b)) * s.on,
+            ]);
         }
         // when nobody is near they sink back and fade
         const gone = 1 - s.on;
         y -= gone * (y < 0.1 ? 0.5 : 0);
         if (y < 0) y *= 0.34; // under water a thing looks less deep than it is
-        list.push({ shape: m.shape, at: at(px, y, z), turn: spin(m.spin, t), size, show: show * s.on, blur: Math.max(blur, gone * 0.8), deep, light: 1 });
+        list.push({
+          shape: m.shape,
+          at: at(px, y, z),
+          turn: spin(m.spin, t),
+          size,
+          show: show * s.on,
+          blur: Math.max(blur, gone * 0.8),
+          deep,
+          light: 1,
+        });
       }
       while (ring < 4) u.rings.value[ring++].z = -99;
       for (let i = 0; i < 20; i++) {
         const an = i * 2.399,
           q = 0.3 + 1.7 * Math.sqrt((i + 0.5) / 20);
-        dots.push({ at: V(s.at[0] + Math.cos(an) * q + 0.06 * Math.sin(t * 0.3 + i), s.at[1] - 0.16 + 0.03 * Math.sin(t * 0.4 + i * 1.7), s.at[2] + Math.sin(an) * q), size: 0.045 + 0.03 * (i % 3), colour: i % 4 ? [0.7, 0.98, 1] : [1, 0.5, 0.42], show: s.on * ease(0, 2, t) * (0.28 + 0.24 * Math.sin(t * 0.8 + i * 2.1)) });
+        dots.push({
+          at: V(
+            s.at[0] + Math.cos(an) * q + 0.06 * Math.sin(t * 0.3 + i),
+            s.at[1] - 0.16 + 0.03 * Math.sin(t * 0.4 + i * 1.7),
+            s.at[2] + Math.sin(an) * q,
+          ),
+          size: 0.045 + 0.03 * (i % 3),
+          colour: i % 4 ? [0.7, 0.98, 1] : [1, 0.5, 0.42],
+          show: s.on * ease(0, 2, t) * (0.28 + 0.24 * Math.sin(t * 0.8 + i * 2.1)),
+        });
       }
       // the first drops make it: it is not there before them
       const grow = ease(5.4, 13, t) * s.on,
@@ -367,21 +468,42 @@ export function wakes({ spots, mir, mv, low, behind }) {
       c.material.uniforms.time.value = t;
     },
     // most of the air is nitrogen: of every five molecules about one is oxygen
-    air(s) {
+    air(s, dt) {
       if (s.on <= 0) {
-        s.mid = null;
+        s.mid = s.head = null;
         return;
       }
       s.mid ??= V(s.her.x, s.at[1], s.her.z).addScaledVector(V(E.x, 0, E.z).normalize(), 0.9);
+      // the one with the name floats beside her, inside the picture, with room for its letters
+      const beside = V(s.her.x, s.at[1] + 0.35, s.her.z)
+        .addScaledVector(V(E.x, 0, E.z).normalize(), 1.0)
+        .addScaledVector(R, wide ? 1.0 : 0.62);
+      s.head ? s.head.lerp(beside, 1 - Math.exp(-dt * 1.8)) : (s.head = beside);
       for (let i = 0; i < 15; i++) {
         const an = i * 2.399 + s.t * 0.035 * (i % 2 ? 1 : -1),
           q = 0.5 + s.r * Math.sqrt((i + 0.5) / 15),
           o = i % 5 === 2,
           lead = i === 2,
           k = ease(0.1 * i, 0.1 * i + 1.6, s.t) * s.on,
-          p = V(s.mid.x + Math.cos(an) * q, s.at[1] + (lead ? 0.1 : 1.0 * Math.sin(i * 1.9)) + 0.12 * Math.sin(s.t * 0.5 + i), s.mid.z + Math.sin(an) * q),
-          far = lead ? 0 : ease(5, 11, p.distanceTo(s.eye));
-        list.push({ shape: o ? "oxygen" : "nitrogen", at: p, turn: spin(i * 1.3, s.t * 1.4, 1.6), size: lead ? 0.42 : o ? 0.3 : 0.26, show: k * (lead ? 1 : 0.95 - 0.35 * far), blur: Math.max(1 - k, 0.55 * far), deep: 0, light: 1 });
+          p = lead
+            ? s.head.clone().add(V(0.07 * Math.sin(s.t * 0.6), 0.1 * Math.sin(s.t * 0.5), 0))
+            : V(
+                s.mid.x + Math.cos(an) * q,
+                s.at[1] + 1.0 * Math.sin(i * 1.9) + 0.12 * Math.sin(s.t * 0.5 + i),
+                s.mid.z + Math.sin(an) * q,
+              ),
+          away = p.distanceTo(s.eye),
+          far = lead ? 0 : Math.max(ease(5, 11, away), 1 - ease(1.6, 3.4, away)); // very near to the eye it only softens the picture
+        list.push({
+          shape: o ? "oxygen" : "nitrogen",
+          at: p,
+          turn: spin(i * 1.3, s.t * 1.4, 1.6),
+          size: lead ? 0.42 : o ? 0.3 : 0.26,
+          show: k * (lead ? 1 : 0.95 - 0.35 * far),
+          blur: Math.max(1 - k, 0.55 * far),
+          deep: 0,
+          light: 1,
+        });
         if (lead) tags.push(["oxygen", p, 0.4, ease(1.6, 2.6, s.t) * s.on]);
       }
     },
@@ -405,13 +527,44 @@ export function wakes({ spots, mir, mv, low, behind }) {
           lead = i === 1 || i === 3;
         if (into) {
           const q = 1.35 * (1 - ease(0, 1, k)) + 0.05,
-            p = V(s.at[0] + Math.cos(an) * q, s.at[1] - 0.25 + 0.5 * Math.sin(i * 2.1) * (1 - k), s.at[2] + Math.sin(an) * q);
-          list.push({ shape: "oxygen", at: p, turn: spin(i, s.t, 2), size: lead ? 0.17 : 0.12, show: ease(0, 0.2, k) * (1 - ease(0.88, 1, k)) * s.on, blur: Math.max(1 - ease(0, 0.25, k), 0), deep: 0, light: 1 });
+            // the one with a name comes from the right, so its letters never stand on the flame
+            p = lead
+              ? V(...s.at)
+                  .addScaledVector(R, q * 0.8)
+                  .add(V(0, -0.1 + 0.45 * (1 - k), 0))
+              : V(
+                  s.at[0] + Math.cos(an) * q,
+                  s.at[1] - 0.25 + 0.5 * Math.sin(i * 2.1) * (1 - k),
+                  s.at[2] + Math.sin(an) * q,
+                );
+          list.push({
+            shape: "oxygen",
+            at: p,
+            turn: spin(i, s.t, 2),
+            size: lead ? 0.17 : 0.12,
+            show: ease(0, 0.2, k) * (1 - ease(0.88, 1, k)) * s.on,
+            blur: Math.max(1 - ease(0, 0.25, k), 0),
+            deep: 0,
+            light: 1,
+          });
           if (lead) tags.push(["oxygen", p, 0.2, ease(0.12, 0.25, k) * (1 - ease(0.7, 0.86, k)) * s.on]);
         } else {
           const shape = (i / 3 + n) % 2 ? "carbon" : "water",
-            p = V(s.at[0] + 0.22 * Math.sin(k * 5 + i), s.at[1] + 0.35 + 1.5 * k, s.at[2] + 0.18 * Math.cos(k * 4 + i));
-          list.push({ shape, at: p, turn: spin(i + n, s.t, 1), size: 0.15, show: ease(0, 0.16, k) * (1 - ease(0.7, 1, k)) * s.on, blur: Math.max(1 - ease(0, 0.2, k), ease(0.65, 1, k) * 0.8), deep: 0, light: 1 });
+            p = V(
+              s.at[0] + 0.22 * Math.sin(k * 5 + i),
+              s.at[1] + 0.35 + 1.5 * k,
+              s.at[2] + 0.18 * Math.cos(k * 4 + i),
+            );
+          list.push({
+            shape,
+            at: p,
+            turn: spin(i + n, s.t, 1),
+            size: 0.15,
+            show: ease(0, 0.16, k) * (1 - ease(0.7, 1, k)) * s.on,
+            blur: Math.max(1 - ease(0, 0.2, k), ease(0.65, 1, k) * 0.8),
+            deep: 0,
+            light: 1,
+          });
           if (lead) tags.push([shape, p, 0.22, ease(0.16, 0.3, k) * (1 - ease(0.6, 0.78, k)) * s.on]);
         }
       }
@@ -422,10 +575,15 @@ export function wakes({ spots, mir, mv, low, behind }) {
       const a = 0.235,
         turn = new T.Quaternion().setFromAxisAngle(UP, s.t * 0.22),
         P = [];
-      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if ((x + y + z + 3) % 2 === 0) P.push([x, y, z]);
+      for (let x = -1; x <= 1; x++)
+        for (let y = -1; y <= 1; y++)
+          for (let z = -1; z <= 1; z++) if ((x + y + z + 3) % 2 === 0) P.push([x, y, z]);
       P.forEach(([x, y, z], i) => {
         const k = ease(0.3 + i * 0.09, 1.8 + i * 0.09, s.t) * s.on,
-          p = V(x * a, y * a, z * a).applyQuaternion(turn).multiplyScalar(mix(0.25, 1, k)).add(V(s.at[0], s.at[1] - 0.8 * (1 - k), s.at[2]));
+          p = V(x * a, y * a, z * a)
+            .applyQuaternion(turn)
+            .multiplyScalar(mix(0.25, 1, k))
+            .add(V(s.at[0], s.at[1] - 0.8 * (1 - k), s.at[2]));
         list.push({ shape: "gold", at: p, turn, size: 1, show: k, blur: 1 - k, deep: 0, light: 1 });
       });
       tags.push(["gold", V(...s.at), 0.62, ease(2.4, 3.3, s.t) * s.on]);
@@ -435,24 +593,71 @@ export function wakes({ spots, mir, mv, low, behind }) {
       if (s.on <= 0) return;
       const side = V(...s.side),
         out = V(...s.out),
-        at = (x, y, z) => V(...s.at).addScaledVector(side, x).addScaledVector(UP, y).addScaledVector(out, z),
-        a = 0.40,
+        at = (x, y, z) =>
+          V(...s.at)
+            .addScaledVector(side, x)
+            .addScaledVector(UP, y)
+            .addScaledVector(out, z),
+        a = 0.4,
         T_ = s.t % 16,
         end = 1 - ease(14.6, 15.8, T_),
         still = new T.Quaternion();
       for (let i = 0; i < 4; i++) {
         const k = ease(0.3 + i * 0.12, 1.6 + i * 0.12, T_) * s.on * end;
-        list.push({ shape: "iron", at: at(((i % 2) - 0.5) * a * 1.9, ((i >> 1) - 0.5) * a * 1.5, 0.1), turn: still, size: 1, show: k, blur: 1 - k, deep: 0, light: 1 });
+        list.push({
+          shape: "iron",
+          at: at(((i % 2) - 0.5) * a * 1.9, ((i >> 1) - 0.5) * a * 1.5, 0.1),
+          turn: still,
+          size: 1,
+          show: k,
+          blur: 1 - k,
+          deep: 0,
+          light: 1,
+        });
       }
-      const HOME = [[[0, 0.75, 0.1], [0, -0.75, 0.1]], [[-0.95, 0, 0.1], [0.95, 0, 0.1]], [[0, 0.02, 0.34], [0, -0.02, -0.12]]];
+      const HOME = [
+        [
+          [0, 0.75, 0.1],
+          [0, -0.75, 0.1],
+        ],
+        [
+          [-0.95, 0, 0.1],
+          [0.95, 0, 0.1],
+        ],
+        [
+          [0, 0.02, 0.34],
+          [0, -0.02, -0.12],
+        ],
+      ];
       for (let i = 0; i < 3; i++) {
         const go = ease(3 + i * 1.5, 6.5 + i * 1.5, T_),
           part = ease(0.72, 1, go),
           from = [(i - 1) * 1.5 + 0.4, 0.9 + 0.3 * i + 0.06 * Math.sin(s.t + i), 1.1],
           p = at(...from.map((v, m) => mix(v, m === 2 ? 0.45 : 0, go))),
           k = ease(1.6 + i * 0.4, 2.8 + i * 0.4, T_) * s.on * end;
-        if (part < 0.02) list.push({ shape: "oxygen", at: p, turn: spin(i * 2, s.t, 1.4), size: 0.24, show: k, blur: 1 - k, deep: 0, light: 1 });
-        else for (const h of HOME[i]) list.push({ shape: "one", at: p.clone().lerp(at(h[0] * a, h[1] * a, h[2]), part), turn: still, size: 0.3, show: k, blur: 0, deep: 0, light: 1 });
+        if (part < 0.02)
+          list.push({
+            shape: "oxygen",
+            at: p,
+            turn: spin(i * 2, s.t, 1.4),
+            size: 0.24,
+            show: k,
+            blur: 1 - k,
+            deep: 0,
+            light: 1,
+          });
+        else
+          for (const h of HOME[i])
+            list.push({
+              shape: "one",
+              at: p.clone().lerp(at(h[0] * a, h[1] * a, h[2]), part),
+              turn: still,
+              size: 0.3,
+              show: k,
+              blur: 0,
+              deep: 0,
+              light: 1,
+            });
         if (i === 0) tags.push(["oxygen", p, 0.24, k * (1 - ease(0.6, 0.8, go))]);
       }
       tags.push(["rust", at(a * 1.2, 0, 0.1), 0.2, ease(10.2, 11.2, T_) * s.on * end]);

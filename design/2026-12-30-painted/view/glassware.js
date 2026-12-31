@@ -6,7 +6,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** From below to above, as [how wide, how high], for a thing as wide as r and as high as h */
 const LINE = {
   tube: (r, h) => [
-    ...Array.from({ length: 7 }, (_, i) => [Math.sin((i / 6) * (Math.PI / 2)) * r, r - Math.cos((i / 6) * (Math.PI / 2)) * r]),
+    ...Array.from({ length: 5 }, (_, i) => [
+      Math.sin((i / 4) * (Math.PI / 2)) * r,
+      r - Math.cos((i / 4) * (Math.PI / 2)) * r,
+    ]),
     [r, h * 0.5],
     [r, h - 0.16],
     [r * 1.09, h - 0.08],
@@ -54,7 +57,8 @@ const LINE = {
 };
 const wideAt = (L, y) => {
   for (let i = 1; i < L.length; i++)
-    if (L[i][1] >= y) return L[i - 1][0] + ((L[i][0] - L[i - 1][0]) * (y - L[i - 1][1])) / (L[i][1] - L[i - 1][1] || 1);
+    if (L[i][1] >= y)
+      return L[i - 1][0] + ((L[i][0] - L[i - 1][0]) * (y - L[i - 1][1])) / (L[i][1] - L[i - 1][1] || 1);
   return L.at(-1)[0];
 };
 const NOISE = `float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
@@ -68,13 +72,21 @@ export function glassware({ list, time, low, mist, round = 28 }) {
   const put = (to, L, [, x, y, z, r, h, colour, much], open) => {
     const g = new T.LatheGeometry(
         L.map(([a, b]) => new T.Vector2(Math.max(a, 0.001), b)),
-        round,
+        r > 1.4 ? round : r > 0.6 ? 20 : 14, // a thin tube needs fewer sides than a big flask
       ).translate(x, y, z),
       n = g.attributes.position.count;
     g.deleteAttribute("uv");
     g.setAttribute("tint", new T.Float32BufferAttribute(Array(n).fill(colour).flat(), 3));
     // the middle of the thing, its width, and how high the liquid stands
-    g.setAttribute("at", new T.Float32BufferAttribute(Array(n).fill([x, z, r, open ? y + h : y + h * much]).flat(), 4));
+    g.setAttribute(
+      "at",
+      new T.Float32BufferAttribute(
+        Array(n)
+          .fill([x, z, r, open ? y + h : y + h * much])
+          .flat(),
+        4,
+      ),
+    );
     to.push(g);
   };
   for (const q of list) {

@@ -23,9 +23,14 @@ const px = async (f, w = 1920, h = 1071) => {
   t.needsUpdate = true;
   return t;
 };
-const [street, asleep, awake] = await Promise.all(["chem-street-drawing", "chem-pool-asleep", "chem-pool-light"].map((n) => px(`${DIR}/${n}.jpg`)));
+const [street, asleep, awake] = await Promise.all(
+  ["chem-street-drawing", "chem-pool-asleep", "chem-pool-light"].map((n) => px(`${DIR}/${n}.jpg`)),
+);
 const context = create(W, H, { preserveDrawingBuffer: true, createWebGL2Context: true }),
-  gl = new T.WebGLRenderer({ canvas: { width: W, height: H, style: {}, addEventListener() {}, removeEventListener() {} }, context });
+  gl = new T.WebGLRenderer({
+    canvas: { width: W, height: H, style: {}, addEventListener() {}, removeEventListener() {} },
+    context,
+  });
 gl.setSize(W, H, false);
 gl.outputColorSpace = T.LinearSRGBColorSpace;
 gl.autoClear = false;
@@ -87,7 +92,7 @@ page.add(
   // a small flash where something leaves the water
   vec2 f=(s-lit.xy)/${PX}.;c+=vec3(.70,1.,.98)*lit.z*(exp(-dot(f*vec2(2.6,9.),f*vec2(2.6,9.)))*.42+exp(-dot(f*vec2(9.,26.),f*vec2(9.,26.)))*.45);
   // a thin cloud at the side. It is made by what comes up from the water, and comes apart when nobody is near
-  vec2 g=(s-cloud.xy)/vec2(178.,92.)*${phone ? .74 : "1."};float body=-1.,grow=cloud.z;
+  vec2 g=(s-cloud.xy)/vec2(178.,92.)*${phone ? 0.74 : "1."};float body=-1.,grow=cloud.z;
   body=max(body,1.-length((g-vec2(-.50,.22))*vec2(1.75,1.9)));body=max(body,1.-length((g-vec2(-.12,-.10))*vec2(1.55,1.35)));body=max(body,1.-length((g-vec2(.34,.02))*vec2(1.7,1.6)));body=max(body,1.-length((g-vec2(.66,.27))*vec2(2.1,2.3)));body=max(body,.9-length((g-vec2(.06,.30))*vec2(1.0,2.6)));
   float n=fbm(g*2.0+vec2(time*.05,time*.012)),n2=fbm(g*5.2+vec2(-time*.04,3.)),den=smoothstep(.0,.55,body*1.15+(n-.5)*1.15+(n2-.5)*.35-(1.-grow)*1.25)*smoothstep(0.,.25,grow);
   float top=clamp(.60-g.y*.95+(n-.5)*1.3+(n2-.5)*.5,0.,1.);c=mix(c,mix(vec3(.38,.44,.74),vec3(.97,.98,1.),top)*(.90+.20*cloud.w),den*(.50+.10*cloud.w));c+=vec3(.55,.92,1.)*den*(1.-den)*(.12+.40*cloud.w);
@@ -98,7 +103,10 @@ page.add(
 );
 const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
   show = new T.Scene();
-const copy = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: back.texture, depthTest: false, depthWrite: false }));
+const copy = new T.Mesh(
+  new T.PlaneGeometry(2, 2),
+  new T.MeshBasicMaterial({ map: back.texture, depthTest: false, depthWrite: false }),
+);
 show.add(copy);
 const glass = glassMolecules({ behind: back.texture }),
   room = new T.Scene().add(glass.group);
@@ -107,8 +115,26 @@ const glass = glassMolecules({ behind: back.texture }),
 const lead = 0.235,
   small = 0.15;
 const CAST = [
-  { shape: "water", x: phone ? -0.1 : -0.15, z: 0.35, size: lead, from: 4.3, end: "cloud", label: true, spin: 0.2 },
-  { shape: "carbon", x: phone ? 0.2 : 0.55, z: 0.1, size: lead * 0.92, from: 8.4, end: "air", label: true, spin: 1.7 },
+  {
+    shape: "water",
+    x: phone ? -0.1 : -0.15,
+    z: 0.35,
+    size: lead,
+    from: 4.3,
+    end: "cloud",
+    label: true,
+    spin: 0.2,
+  },
+  {
+    shape: "carbon",
+    x: phone ? 0.2 : 0.55,
+    z: 0.1,
+    size: lead * 0.92,
+    from: 8.4,
+    end: "air",
+    label: true,
+    spin: 1.7,
+  },
   { shape: "water", x: 0.85, z: -0.7, size: small * 0.9, from: 3.4, end: "cloud", spin: 3.3 },
   { shape: "water", x: -1.7, z: 0.2, size: small, from: 4.9, end: "stay", rest: -0.2, spin: 2.4 },
   { shape: "carbon", x: 1.5, z: -0.2, size: small, from: 5.6, end: "stay", rest: -0.26, spin: 0.9 },
@@ -120,7 +146,14 @@ const CAST = [
 ];
 const RISE = 3.0; // seconds from the bottom to the surface
 const surface = (m) => m.from + RISE;
-const turn = (m, t) => new T.Quaternion().setFromEuler(new T.Euler(0.35 * Math.sin(t * 0.5 + m.spin), 0.9 * Math.sin(t * 0.33 + m.spin * 2), m.spin * 0.7 + t * 0.16 * (m.spin > 2.5 ? -1 : 1)));
+const turn = (m, t) =>
+  new T.Quaternion().setFromEuler(
+    new T.Euler(
+      0.35 * Math.sin(t * 0.5 + m.spin),
+      0.9 * Math.sin(t * 0.33 + m.spin * 2),
+      m.spin * 0.7 + t * 0.16 * (m.spin > 2.5 ? -1 : 1),
+    ),
+  );
 const state = (t) => {
   const list = [],
     dots = [],
@@ -145,7 +178,9 @@ const state = (t) => {
         k = Math.min(1, b / l),
         e = k * k * (1.6 - 0.6 * k);
       if (m.end === "cloud") {
-        px_ = mix(px_, CLOUD.x - 0.05 + 0.12 * Math.sin(m.spin), ease(0.08, 1, k)) + Math.sin(k * Math.PI) * 0.22 * spread;
+        px_ =
+          mix(px_, CLOUD.x - 0.05 + 0.12 * Math.sin(m.spin), ease(0.08, 1, k)) +
+          Math.sin(k * Math.PI) * 0.22 * spread;
         y = mix(y, CLOUD.y - 0.04, e * (2 - e) * 0.35 + e * 0.65);
       } else {
         px_ += 0.14 * Math.sin(b * 0.9) * spread;
@@ -159,9 +194,26 @@ const state = (t) => {
       if (m.end === "air")
         for (let i = 0; i < 9; i++) {
           const s = ease(0.5 + i * 0.03, 0.72 + i * 0.02, k) * (1 - ease(0.78, 1, k));
-          if (s > 0.01) dots.push({ at: new T.Vector3(px_ + Math.sin(i * 2.4 + b * 0.3) * (0.08 + 0.3 * k) * 0.8, y + Math.cos(i * 1.9) * 0.14 + 0.25 * (k - 0.5) * (i % 3), 0), size: 0.012 + 0.006 * (i % 3), colour: [0.8, 0.95, 1], show: s * 0.8 });
+          if (s > 0.01)
+            dots.push({
+              at: new T.Vector3(
+                px_ + Math.sin(i * 2.4 + b * 0.3) * (0.08 + 0.3 * k) * 0.8,
+                y + Math.cos(i * 1.9) * 0.14 + 0.25 * (k - 0.5) * (i % 3),
+                0,
+              ),
+              size: 0.012 + 0.006 * (i % 3),
+              colour: [0.8, 0.95, 1],
+              show: s * 0.8,
+            });
         }
-      if (m.label) tags.push({ m, at: new T.Vector3(px_, y, z), size, show: ease(0.35, 1.0, b) * (1 - ease(m.end === "cloud" ? 2.0 : 1.9, m.end === "cloud" ? 2.8 : 2.7, b)) });
+      if (m.label)
+        tags.push({
+          m,
+          at: new T.Vector3(px_, y, z),
+          size,
+          show:
+            ease(0.35, 1.0, b) * (1 - ease(m.end === "cloud" ? 2.0 : 1.9, m.end === "cloud" ? 2.8 : 2.7, b)),
+        });
     }
     // under water a thing looks less deep than it is. When nobody is near they sink back and fade
     const gone = ease(LEAVE, LEAVE + 1.5, t);
@@ -170,21 +222,50 @@ const state = (t) => {
     show *= 1 - gone;
     blur = Math.max(blur, gone * 0.8);
     if (gone && tags.at(-1)?.m === m) tags.at(-1).show *= 1 - gone;
-    list.push({ shape: m.shape, at: new T.Vector3(px_, y, z), turn: turn(m, t), size, show, blur, deep, light: 1 });
+    list.push({
+      shape: m.shape,
+      at: new T.Vector3(px_, y, z),
+      turn: turn(m, t),
+      size,
+      show,
+      blur,
+      deep,
+      light: 1,
+    });
   }
   // the floor of the pool: only glints that come and go
   const w = ease(2.6, 4.4, t) * (1 - ease(LEAVE, LEAVE + 1.6, t));
   for (let i = 0; i < 20; i++) {
     const an = i * 2.399,
       R = 0.3 + 1.75 * Math.sqrt((i + 0.5) / 20);
-    dots.push({ at: new T.Vector3(Math.cos(an) * R * spread + 0.06 * Math.sin(t * 0.3 + i), -0.24 + 0.04 * Math.sin(t * 0.4 + i * 1.7), Math.sin(an) * R * 0.8), size: 0.03 + 0.022 * (i % 3), colour: i % 4 ? [0.7, 0.98, 1] : [1, 0.5, 0.42], show: w * (0.28 + 0.24 * Math.sin(t * 0.8 + i * 2.1)) });
+    dots.push({
+      at: new T.Vector3(
+        Math.cos(an) * R * spread + 0.06 * Math.sin(t * 0.3 + i),
+        -0.24 + 0.04 * Math.sin(t * 0.4 + i * 1.7),
+        Math.sin(an) * R * 0.8,
+      ),
+      size: 0.03 + 0.022 * (i % 3),
+      colour: i % 4 ? [0.7, 0.98, 1] : [1, 0.5, 0.42],
+      show: w * (0.28 + 0.24 * Math.sin(t * 0.8 + i * 2.1)),
+    });
   }
   return { list, dots, tags };
 };
 GlobalFonts.registerFromPath(`${DIR}/rubik.woff2`, "RubikV");
 // a label as every text over the world: no frame, a soft shadow. Every letter wears the colour of its element
 const INK = { H: "#ffffff", O: "#ff8272", C: "#d3d7de" },
-  NAME = { water: [["H", "H"], ["2", "H"], ["O", "O"]], carbon: [["C", "C"], ["O", "O"], ["2", "O"]] };
+  NAME = {
+    water: [
+      ["H", "H"],
+      ["2", "H"],
+      ["O", "O"],
+    ],
+    carbon: [
+      ["C", "C"],
+      ["O", "O"],
+      ["2", "O"],
+    ],
+  };
 const label = (x, name, X, Y, size, show) => {
   if (show < 0.01) return;
   const f = (t) => `600 ${/\d/.test(t) ? size * 0.62 : size}px RubikV`;
@@ -252,7 +333,10 @@ const frame = (t) => {
       const s = surface(m) - 0.12;
       if (t > s && t < s + 3.2 && k < 4) U.rings.value[k++].set(m.x * spread, m.z, s, m.label ? 1 : 0.6);
       const e = t - s,
-        g = e > -0.25 && e < 1.1 ? (e < 0.1 ? (e + 0.25) / 0.35 : 1 - (e - 0.1) / 1.0) * (m.label ? 1 : 0.55) : 0;
+        g =
+          e > -0.25 && e < 1.1
+            ? (e < 0.1 ? (e + 0.25) / 0.35 : 1 - (e - 0.1) / 1.0) * (m.label ? 1 : 0.55)
+            : 0;
       if (g > flash) {
         flash = g;
         U.lit.value.set(960 + m.x * spread * PX, 764 + m.z * PX * 0.252, g * g * (3 - 2 * g));
@@ -288,7 +372,14 @@ const frame = (t) => {
   for (const g of S.tags) {
     const v = g.at.clone().project(cam),
       q = (g.size * PX * W) / (V[2] - V[0]);
-    label(x, g.m.shape, (v.x * 0.5 + 0.5) * W + q * (phone ? 1.15 : 1.4), (0.5 - v.y * 0.5) * H - q * 0.75, phone ? 44 : 30, g.show);
+    label(
+      x,
+      g.m.shape,
+      (v.x * 0.5 + 0.5) * W + q * (phone ? 1.15 : 1.4),
+      (0.5 - v.y * 0.5) * H - q * 0.75,
+      phone ? 44 : 30,
+      g.show,
+    );
   }
   return c;
 };
@@ -296,10 +387,41 @@ if (only !== undefined) {
   for (const t of only.split(",")) writeFileSync(`${out}-${t}.png`, frame(+t).toBuffer("image/png"));
   process.exit(0);
 }
-const f = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", `${FPS}`, "-i", "-", "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
+const f = spawn(
+  "ffmpeg",
+  [
+    "-y",
+    "-loglevel",
+    "error",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "rgba",
+    "-s",
+    `${W}x${H}`,
+    "-r",
+    `${FPS}`,
+    "-i",
+    "-",
+    "-c:v",
+    "libx264",
+    "-crf",
+    "19",
+    "-preset",
+    "medium",
+    "-pix_fmt",
+    "yuv420p",
+    "-movflags",
+    "+faststart",
+    out,
+  ],
+  { stdio: ["pipe", "inherit", "inherit"] },
+);
 const [from, to] = (process.env.PART ?? `0,${LONG}`).split(",").map(Number);
 for (let i = Math.round(from * FPS); i < Math.round(to * FPS); i++) {
-  const d = frame(i / FPS).getContext("2d").getImageData(0, 0, W, H).data;
+  const d = frame(i / FPS)
+    .getContext("2d")
+    .getImageData(0, 0, W, H).data;
   if (!f.stdin.write(Buffer.from(d.buffer.slice(0)))) await new Promise((r) => f.stdin.once("drain", r));
 }
 f.stdin.end();

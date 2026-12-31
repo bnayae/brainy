@@ -60,7 +60,11 @@ export const SHAPE = {
 export function glassMolecules({ behind, max = 96 }) {
   const quad = new T.InstancedBufferGeometry(),
     line = new T.InstancedBufferGeometry(),
-    uniforms = { behind: { value: behind }, screen: { value: new T.Vector2(1, 1) }, water: { value: new T.Color(0.1, 0.5, 0.56) } };
+    uniforms = {
+      behind: { value: behind },
+      screen: { value: new T.Vector2(1, 1) },
+      water: { value: new T.Color(0.1, 0.5, 0.56) },
+    };
   quad.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   quad.setIndex([0, 1, 2, 0, 2, 3]);
   line.setAttribute("position", new T.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
@@ -78,7 +82,13 @@ export function glassMolecules({ behind, max = 96 }) {
     to = add(line, "to", 4), // the other end, and how much of it there is
     ca = add(line, "ca", 4), // the colour there, and how blurred
     cb = add(line, "cb", 3);
-  const blend = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
+  const blend = {
+    transparent: true,
+    depthWrite: false,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+  };
   const balls = new T.Mesh(
     quad,
     new T.ShaderMaterial({
@@ -134,7 +144,9 @@ export function glassMolecules({ behind, max = 96 }) {
     for (const m of list) {
       if (m.show <= 0.003) continue;
       const S = SHAPE[m.shape],
-        P = S.atoms.map(([, x, y, z]) => new T.Vector3(x, y, z).applyQuaternion(m.turn).multiplyScalar(m.size).add(m.at));
+        P = S.atoms.map(([, x, y, z]) =>
+          new T.Vector3(x, y, z).applyQuaternion(m.turn).multiplyScalar(m.size).add(m.at),
+        );
       S.atoms.forEach(([k], i) => {
         B.push({ p: P[i], r: SIZE[k] * m.size, g: GLASS[k], m, far: P[i].dot(eye) });
       });
@@ -153,7 +165,14 @@ export function glassMolecules({ behind, max = 96 }) {
       }
     }
     line.instanceCount = n;
-    for (const d of dots) B.push({ p: d.at, r: d.size, g: { rim: d.colour, dark: 0 }, m: { show: d.show, blur: 1, deep: 0, light: 1 }, far: d.at.dot(eye) });
+    for (const d of dots)
+      B.push({
+        p: d.at,
+        r: d.size,
+        g: { rim: d.colour, dark: 0 },
+        m: { show: d.show, blur: 1, deep: 0, light: 1 },
+        far: d.at.dot(eye),
+      });
     B.sort((x, y) => y.far - x.far);
     B.forEach((b, i) => {
       at.setXYZW(i, b.p.x, b.p.y, b.p.z, b.r);
