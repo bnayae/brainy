@@ -10,7 +10,7 @@ from kit import *
 TAU = math.tau
 LETTERS = {
     "כ": (120, ["M0 200 L52 200 Q100 200 100 152 L100 48 Q100 0 52 0 L0 0"]),
-    "י": (48, ["M0 200 L16 200 Q34 200 34 180 L34 112"]),
+    "י": (58, ["M0 200 L12 200 Q46 200 46 164 L46 104"]),
     # The leg goes over into the arch in one bend, and the short tube of the corner ends on it.
     "מ": (156, ["M0 0 Q2 78 34 140 Q62 200 98 200 Q140 200 140 152 L140 0 L74 0", "M2 200 L34 140"]),
     "ה": (124, ["M0 200 L62 200 Q104 200 104 158 L104 0", "M0 118 L0 0"]),
@@ -75,11 +75,13 @@ def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58"):
     wide = sum(LETTERS[c][0] for c in word) + gap * (len(word) - 1) + 66 + 144
     W, H, z0, R = wide * u + 1.5, 3.9, 1.15, 0.6
     S = metal("#28343a", 0.5, 0.1)
-    corner = lambda x, z, k: [(x + R * math.cos(TAU * (k + i / 6) / 4), z + R * math.sin(TAU * (k + i / 6) / 4)) for i in range(7)]
+    corner = lambda x, z, k: [(x + R * math.cos(TAU * (k + i / 12) / 4), z + R * math.sin(TAU * (k + i / 12) / 4)) for i in range(13)]
     X, Z0, Z1 = W / 2 - R, z0 + R, z0 + H - R
     edge = corner(X, Z1, 0) + corner(-X, Z1, 1) + corner(-X, Z0, 2) + corner(X, Z0, 3)
     b.prism(plain("#0a1130", 0.6), edge[::-1], -0.1, 0.1)
     b.pipe(metal("#39445e", 0.4, 0.1), [(x, 0, z) for x, z in edge + edge[:1]], 0.13, n=8)
+    for x, z in edge:
+        bead(b, metal("#39445e", 0.4, 0.1), (x, 0, z), 0.13, 8, 6)
     for s in (-1, 1):
         x = s * (W / 2 - 1.2)
         b.cyl(S, (x, 0, 0.2), (x, 0, z0), 0.17, n=12)
