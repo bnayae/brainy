@@ -9,18 +9,21 @@ export interface Step {
   /** The tiles that light up with it. */
   shows: Cell[];
 }
-/** A floor like the one in the task, solved from start to end. */
-export interface Together {
-  floor: Floor;
-  split: Split | null;
+/** Small questions, one after another. */
+export interface Steps {
   steps: Step[];
   index: number;
   /** The last answer wasn't right, so there is a word of help. */
   again: boolean;
 }
+/** A floor like the one in the task, solved from start to end. */
+export interface Together extends Steps {
+  floor: Floor;
+  split: Split | null;
+}
 
 /** Three different numbers with the answer among them, from small to big. */
-const among = (answer: number, ...others: number[]) => {
+export const among = (answer: number, ...others: number[]) => {
   const all = new Set([answer]);
   for (const n of [...others, answer + 1, answer + 2, answer + 3]) if (all.size < 3 && n > 0) all.add(n);
   return [...all].sort((a, b) => a - b);
@@ -84,8 +87,8 @@ export function together(floor: Floor): Together {
     ],
   };
 }
-export const stepOf = (t: Together): Step | null => t.steps[t.index] ?? null;
-export function tell(t: Together, answer: number): Together {
+export const stepOf = (t: Steps): Step | null => t.steps[t.index] ?? null;
+export function tell<T extends Steps>(t: T, answer: number): T {
   const step = stepOf(t);
   if (!step) return t;
   return answer === step.answer ? { ...t, index: t.index + 1, again: false } : { ...t, again: true };
