@@ -1,4 +1,4 @@
-import { Group } from "three";
+import { Group, type Object3D } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge } from "./charge";
@@ -6,12 +6,19 @@ import { charges } from "./charges";
 import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
-import { type Going, type Power, powers, type Target, type View } from "./powers";
+import { type Going, type Hands, type Power, powers, type Target, type View } from "./powers";
+import type { TrickName } from "./tricks";
+import type { Bag } from "./tricks/bag";
+import type { Mixer } from "./tricks/sound";
+import { Turns } from "./tricks/turns";
 
 /** A little bigger than life, so that a small screen shows who it is. */
 const TALL = 1.18;
 /** Which way it faces while it waits: to us, and a little to its right hand. */
 const TO_US = -0.5;
+
+/** Its own power, or another one that it has. */
+export type PowerName = keyof typeof powers | TrickName;
 
 /** A character that lives in the street: its body, how it moves, and its own power. */
 export class Player {
@@ -31,8 +38,22 @@ export class Player {
   #paint: Paint;
   #is: Listed["power"];
   #helper?: Body;
+  #hands: Hands;
+  /** Its other powers, once they have come, and which one is next. */
+  readonly #more: readonly TrickName[];
+  #bag: Bag | null = null;
+  #turns: Turns<PowerName>;
+  #gone = false;
 
-  constructor(body: Body, power: Listed["power"], paint: Paint, calm: () => boolean, helper?: Body) {
+  constructor(
+    body: Body,
+    power: Listed["power"],
+    paint: Paint,
+    calm: () => boolean,
+    helper?: Body,
+    more: readonly TrickName[] = [],
+  ) {
+    this.#more = more;
     const { kind, color } = power;
     this.#is = power;
     this.#helper = helper;
@@ -44,16 +65,50 @@ export class Player {
     motion.onStep = () => this.onSound?.("step");
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
-    this.#power = new powers[kind]({ body, motion, paint, color, tall: TALL, calm, hear, helper });
+    this.#hands = { body, motion, paint, color, tall: TALL, calm, hear, helper };
+    this.#power = new powers[kind](this.#hands);
+    this.#turns = new Turns<PowerName>(kind);
     this.group.add(body.group, this.#power.group);
   }
 
   /** Sends its power to a thing from where it stands. Ends when it lands. */
   send(target: Target): Promise<void> {
-    return this.#power.start("send", target);
+    const now = this.#turns.take();
+    if (!this.#bag || now === this.#is.kind) {
+      this.#bag?.move.rest();
+      return this.#power.start("send", target);
+    }
+    this.#power.rest();
+    this.#bag.move.rest();
+    this.#bag.use(now as TrickName, "move");
+    return this.#bag.move.start("send", target);
+  }
+  /** The power of its next answer, or of its next pour. */
+  get next(): PowerName {
+    return this.#turns.next;
+  }
+  /**
+   * Its other powers come after it, so nobody waits for them: until then it uses its own. `quiet` ends in a moment when
+   * there is time to get them ready, and `compile` gets the graphics chip ready.
+   */
+  async learn(
+    o: { mixer?: Mixer; quiet?(): Promise<void>; compile?(group: Object3D): Promise<unknown> } = {},
+  ) {
+    const names = this.#more;
+    if (!names.length || this.#bag) return;
+    const { pack } = await import("./tricks/bag");
+    const bag = await pack(this.#hands, names);
+    await bag.ready(o.quiet ?? (async () => {}));
+    if (!this.#gone) await o.compile?.(bag.group);
+    if (this.#gone) return bag.dispose();
+    if (o.mixer) bag.mixer = o.mixer;
+    this.#bag = bag;
+    this.group.add(bag.group);
+    this.#turns.learn(names);
   }
   /** Uses it on a thing that it stands next to. */
   touch(target: Target): Promise<void> {
+    this.#bag?.move.rest();
     return this.#power.start("touch", target);
   }
   /** Its colour: the light of its power. */
@@ -73,6 +128,12 @@ export class Player {
         calm: this.#calm,
         font,
         helper: this.#helper,
+        turn: () => {
+          const now = this.#turns.take();
+          if (!this.#bag || now === this.#is.kind) return null;
+          this.#bag.use(now as TrickName, "pour");
+          return this.#bag.pour;
+        },
       });
       this.group.add(this.#charge.group);
     }
@@ -99,7 +160,7 @@ export class Player {
     m.mood.lift = 0;
     this.wants = null;
     let reach = 0;
-    const answer = this.#power.act(dt, go, view);
+    const answer = this.#power.act(dt, go, view) ?? this.#bag?.move.act(dt, go, view) ?? null;
     group.position.set(go.x, go.y, go.z);
     const off = answer?.off ?? this.#charge?.off;
     if (off) group.position.add(off);
@@ -120,10 +181,15 @@ export class Player {
     // Who rides doesn't run.
     m.update(dt, off ? 0 : go.speed, off ? 0 : go.turn);
     this.#power.step(dt);
-    const ray = this.#charge?.ray;
+    this.#bag?.move.step(dt);
+    const ray = this.#charge?.shine;
     const calm = this.#calm() ? 0.12 : 0.2;
     if (ray && ray.much > 0.02) this.#body.glow(ray.from, ray.much * calm);
-    else this.#body.glow(this.#power.lamp, this.#power.bright * calm);
+    else {
+      const other = this.#bag?.move;
+      const from = other && other.bright > this.#power.bright ? other : this.#power;
+      this.#body.glow(from.lamp, from.bright * calm);
+    }
   }
 
   #waving(go: Going): number {
@@ -142,7 +208,9 @@ export class Player {
   }
 
   dispose() {
+    this.#gone = true;
     this.#charge?.dispose();
+    this.#bag?.dispose();
     this.#power.dispose();
     this.#body.dispose();
   }
@@ -150,7 +218,7 @@ export class Player {
 
 /** Reads a character and whoever helps it. Only these files are loaded, and none of the others. */
 export async function summon(
-  { file, power }: Listed,
+  { file, power, more }: Listed,
   paint: Paint,
   calm: () => boolean,
   signal: AbortSignal,
@@ -161,6 +229,6 @@ export async function summon(
   );
   const body = await readBody(mine as ArrayBuffer, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  return new Player(body, power, paint, calm, helper);
+  return new Player(body, power, paint, calm, helper, more);
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

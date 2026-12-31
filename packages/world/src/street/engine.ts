@@ -13,6 +13,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { characterById, type Player, summon } from "../characters";
+import { quiet } from "../characters/quiet";
 import { Circles, RADIUS } from "./circles";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
@@ -245,11 +246,32 @@ export class Street {
     const { people } = this.#look;
     return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
   }
+  /** Its other powers come once it is here, a little at a time, and never while an answer is on its way. */
+  #learn(who: Player) {
+    who
+      .learn({
+        mixer: () => this.#o.sound.mixer,
+        quiet: async () => {
+          await quiet();
+          while (this.#answers && !this.#dead) await this.wait(0.2);
+        },
+        compile: (group) => this.#gl.compileAsync(group, this.#camera, this.#scene),
+      })
+      .catch((e) => {
+        // It goes on with its own power.
+        if (!this.#dead) console.warn("The other powers can't come:", e);
+      });
+  }
+  /** Which power whoever plays uses next. */
+  get next() {
+    return this.#who?.next;
+  }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
     const old = this.#who as Player | undefined;
     this.#who = who;
     who.onSound = (name) => this.#o.sound.play(name);
+    this.#learn(who);
     for (const circles of Object.values(this.#circles)) circles.paint(who.color);
     this.#scene.add(who.group);
     old?.group.removeFromParent();

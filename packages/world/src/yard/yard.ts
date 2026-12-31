@@ -9,6 +9,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { type Charge, characterById, type Player, summon } from "../characters";
+import { quiet } from "../characters/quiet";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
@@ -186,12 +187,33 @@ export class Yard {
   #summon(id: string | undefined, onBytes?: (n: number) => void) {
     return summon(characterById(id), this.#site.people, () => this.#o.calm, this.#bin.signal, onBytes);
   }
+  /** Its other powers come once it is here, a little at a time, and never while an answer is on its way. */
+  #learn(who: Player) {
+    who
+      .learn({
+        mixer: () => this.#o.sound.mixer,
+        quiet: async () => {
+          await quiet();
+          while (this.#pouring && !this.#dead) await this.wait(0.2);
+        },
+        compile: (group) => this.#gl.compileAsync(group, this.#camera, this.#scene),
+      })
+      .catch((e) => {
+        // It goes on with its own power.
+        if (!this.#dead) console.warn("The other powers can't come:", e);
+      });
+  }
+  /** Which power whoever plays uses next. */
+  get next() {
+    return this.#who?.next;
+  }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
     const old = this.#who as Player | undefined;
     this.#who = who;
     this.#charge = who.charge(this.#site.street.marks.sign.font);
     who.onSound = (name) => this.#o.sound.play(name);
+    this.#learn(who);
     this.#circles.paint(who.color);
     this.#site.wear(characterById(this.#o.character).id, who.color);
     this.#scene.add(who.group);
@@ -446,20 +468,20 @@ export class Yard {
     done?.();
   }
   /** The ray falls on a tile, or anywhere between tiles. While a floor is filled it may go to where it all comes from. */
-  #onto([x, y]: Tile, filling = false) {
+  #onto([x, y]: Tile, filling = false, own = false) {
     if (filling && this.#site.source) {
       this.#aims.copy(this.#site.source);
       return this.#charge.beam(this.#aims, true);
     }
     const left = this.#state ? this.#site.leftOf(this.#state.floor) : 0;
     this.#aims.set(left + x, this.#site.top + 0.05, this.#site.near - y);
-    this.#charge.beam(this.#aims);
+    this.#charge.beam(this.#aims, false, own);
   }
   /** Gets ready to pour on a place on the ground, and turns the ray on. */
-  async #ray(first: Tile, filling = false) {
+  async #ray(first: Tile, filling = false, own = false) {
     this.#pouring = true;
     this.#o.sound.quiet(false);
-    this.#onto(first, filling);
+    this.#onto(first, filling, own);
     this.#o.sound.play("throw");
     for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
@@ -469,7 +491,8 @@ export class Yard {
   }
   /** Moves the ray along a line on the ground, and the tiles under it shine for a moment. */
   async sweep(from: Tile, to: Tile) {
-    await this.#ray(from);
+    // This one shows a line, so it is the ray.
+    await this.#ray(from, false, true);
     const long = Math.max(1, Math.hypot(to[0] - from[0], to[1] - from[1]));
     const n = Math.ceil(long * 2);
     const mine = this.#state?.id;

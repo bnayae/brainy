@@ -1,4 +1,4 @@
-export { type Action, actionOf } from "../characters";
+export { type Action, actionOf, type PowerName } from "../characters";
 export { has3D, Street, type StreetOptions, type Way } from "./engine";
 export type { Mark, Model, StreetLook } from "./looks/look";
 export type { MarkPaint } from "./marks";
