@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 
+export type { Voice } from "./menu/Heard";
 export { Menu, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
 

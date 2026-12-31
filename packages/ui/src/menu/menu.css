@@ -410,6 +410,51 @@
 .b-hang .b-hang-note::before {
   top: -14px;
 }
+/* ---- What was heard: V or X, and a line that shows how long until it says yes by itself */
+.b-heard p.b-slat {
+  cursor: default;
+  user-select: text;
+}
+.b-heard-say {
+  display: flex;
+  gap: 10px;
+}
+.b-heard-say .b-slat {
+  justify-content: center;
+  min-height: 60px;
+  overflow: hidden;
+}
+.b-heard-say .b-drawing {
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  stroke-width: 3;
+}
+.b-heard .b-yes {
+  color: var(--on-slat-on);
+  background: var(--slat-on);
+}
+.b-heard-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: currentColor;
+  transform-origin: 100% 50%;
+  animation: b-wait 4s linear both;
+}
+@keyframes b-wait {
+  from {
+    transform: scaleX(0);
+  }
+}
+.b-heard[data-step="listen"] h2 {
+  animation: b-listen 1.4s ease-in-out infinite;
+}
+@keyframes b-listen {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--slat-on) 70%, transparent);
+  }
+}
 [data-look="sketch"] .b-sign[aria-expanded="true"] {
   color: var(--paper);
   --paint: var(--ink);
@@ -531,6 +576,12 @@
   }
   .b-hang {
     animation: b-drop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-heard[data-step="listen"] h2 {
+    animation: none;
+    outline: 4px solid var(--slat-on);
   }
 }
 @keyframes b-rise {

@@ -1,6 +1,6 @@
 import type { MenuTopic } from "@brainy/game-sdk";
 
-const paths: Record<MenuTopic["id"] | "search" | "mute" | "clear" | "more", string> = {
+const paths: Record<MenuTopic["id"] | "search" | "mute" | "clear" | "more" | "voice" | "yes", string> = {
   learn: "M12 3 2.500 8 12 13l9.500-5zM6 10.500V16c3.500 2.700 8.500 2.700 12 0v-5.500",
   place:
     "M12 21c4.500-5 6.500-8.300 6.500-11.300a6.500 6.500 0 1 0-13 0C5.500 12.700 7.500 16 12 21zM12 7.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600",
@@ -14,6 +14,9 @@ const paths: Record<MenuTopic["id"] | "search" | "mute" | "clear" | "more", stri
   mute: "M20 9.500v5h-3.500L12 18.500v-13l4.500 4zM8.500 9.500l-5 5M3.500 9.500l5 5",
   clear: "M6 6l12 12M18 6 6 18",
   more: "M14.500 6l-6 6 6 6",
+  voice:
+    "M12 3a3 3 0 0 0-3 3v5.500a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3.500M8.500 21.500h7",
+  yes: "M4.500 12.500l5 5.500L19.500 6.500",
 };
 export const Drawing = ({ of }: { of: keyof typeof paths }) => (
   <svg className="b-drawing" viewBox="0 0 24 24" aria-hidden="true">

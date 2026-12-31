@@ -10,3 +10,9 @@ export async function choose(page: Page, topic: string, ...names: string[]) {
       .getByRole("button", { name: new RegExp(`^${name}`) })
       .click();
 }
+
+/** Signs swing and choices drop when they open, and only then is their size the real one. */
+export const stand = (page: Page) =>
+  page
+    .getByRole("region", { name: "הגדרות" })
+    .evaluate((m) => Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}));

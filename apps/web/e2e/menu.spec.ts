@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
-import { choose } from "./menu";
+import { choose, stand } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -13,8 +13,7 @@ const results = (page: Page) => page.getByRole("group", { name: "חיפוש" }).
 
 /** Nothing of the menu runs off the screen, is cut, lies on another part of it, or is too small for a small finger. */
 async function whole(page: Page) {
-  // Signs swing and choices drop, and then they stand.
-  await menu(page).evaluate((m) => Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await stand(page);
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const parts = [...document.querySelectorAll<HTMLElement>(".b-menu-top > *, .b-sign, .b-hang")];

@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose } from "./menu";
+import { choose, stand } from "./menu";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -356,6 +356,7 @@ test.describe("in the street", () => {
     const panel = page.getByRole("region", { name: "הגדרות" });
 
     await settings(page).click();
+    await stand(page);
     await fits(page);
     await shot(page, "settings");
     await choose(page, "צליל", "שקט");
@@ -397,6 +398,7 @@ test.describe("in the street", () => {
     });
     await fits(page);
     await settings(page).click();
+    await stand(page);
     await fits(page);
     await shot(page, "big-letters");
   });

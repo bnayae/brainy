@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose } from "./menu";
+import { choose, stand } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -262,6 +262,7 @@ test.describe("on the stage", () => {
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
+    await stand(page);
     await fits(page);
     await shot(page, "settings");
     await page.goBack();

@@ -1,12 +1,15 @@
 import { choicesOf, chosenIn, type MenuHit, type MenuItem, type MenuTopic, search } from "@brainy/game-sdk";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Drawing } from "./drawings";
+import { Heard, type Voice } from "./Heard";
 
 /** What is open in the menu: nothing, a topic, or a choice inside a topic. Or what is being looked for. */
 interface Open {
   topic?: MenuTopic["id"];
   item?: string;
   find?: string;
+  /** The menu listens, or asks about what it heard. */
+  heard?: true;
 }
 export interface MenuState {
   at: Open;
@@ -28,7 +31,7 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     if (!open && document.activeElement === document.body)
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
-  const steps = open ? 1 + (at.find !== undefined || at.topic ? 1 : 0) + (at.item ? 1 : 0) : 0;
+  const steps = open ? 1 + (at.find !== undefined || at.topic || at.heard ? 1 : 0) + (at.item ? 1 : 0) : 0;
   return {
     at,
     go,
@@ -45,10 +48,13 @@ export function useMenu(open: boolean, close: () => void): MenuState {
 export function Menu({
   topics,
   menu,
+  voice,
   children,
 }: {
   topics: MenuTopic[];
   menu: MenuState;
+  /** Without it there is no microphone, and everything else is the same. */
+  voice?: Voice;
   /** Small words at the foot of the signs, such as who made the content. */
   children?: ReactNode;
 }) {
@@ -106,7 +112,7 @@ export function Menu({
       ref={box}
       className="b-menu"
       aria-label="הגדרות"
-      data-open={topic || finding ? "" : undefined}
+      data-open={topic || finding || at.heard ? "" : undefined}
       onKeyDown={onKey}
     >
       <button type="button" className="b-menu-out" tabIndex={-1} aria-hidden="true" onClick={back} />
@@ -147,6 +153,11 @@ export function Menu({
                 }}
               >
                 <Drawing of="clear" />
+              </button>
+            )}
+            {voice && !finding && (
+              <button type="button" aria-label="חיפוש בקול" onClick={() => go({ heard: true })}>
+                <Drawing of="voice" />
               </button>
             )}
           </form>
@@ -216,7 +227,19 @@ export function Menu({
           {!hits.length && <li className="b-hang-note">אפשר לנסות: {examples.join(", ")}</li>}
         </Hang>
       )}
-      {!topic && !finding && children && <p className="b-menu-foot">{children}</p>}
+      {at.heard && voice && (
+        <Heard
+          topics={topics}
+          voice={voice}
+          onYes={found}
+          onType={(said) => {
+            go(said ? { find: said } : {});
+            field.current?.focus();
+          }}
+          onClose={() => go({})}
+        />
+      )}
+      {!topic && !finding && !at.heard && children && <p className="b-menu-foot">{children}</p>}
     </section>
   );
 }
