@@ -36,6 +36,7 @@ export default defineConfig({
         "areas.spec.ts",
         "town.spec.ts",
         "fields.spec.ts",
+        "free.spec.ts",
         "characters.spec.ts",
         "menu.spec.ts",
         "about.spec.ts",

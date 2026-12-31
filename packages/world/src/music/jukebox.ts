@@ -16,8 +16,7 @@ export interface Playing {
   /** Seconds since it began. */
   readonly time: number;
   readonly over: boolean;
-  /** One goes on to the next thing: it plays to its end, quietly, and is in nobody's way. */
-  leave(): void;
+  /** Quiet at once, and so softly that it doesn't click. */
   stop(): void;
 }
 /** What comes after what is played now. It is ready once it was loaded. */
@@ -26,9 +25,8 @@ interface Next {
   loading: Promise<void>;
 }
 const KEY = "brainy.music";
-/** How loud a clip is beside the sounds of the game, and how much of it stays when one goes on. */
+/** How loud a clip is beside the sounds of the game. */
 const LOUD = 0.8;
-const QUIET = 0.35;
 
 const remembered = () => {
   try {
@@ -135,7 +133,6 @@ function sounding(
   // What is heard now left a moment ago, and the band goes by what is heard.
   const late = context.outputLatency || context.baseLatency || 0;
   const time = () => context.currentTime - begin - late;
-  const down = (to: number, slow: number) => gain.gain.setTargetAtTime(to, context.currentTime, slow);
   return {
     clip,
     get time() {
@@ -147,11 +144,10 @@ function sounding(
     get over() {
       return over;
     },
-    leave: () => down(LOUD * QUIET, 0.25),
     stop() {
       if (over) return;
-      down(0, 0.06);
-      source.stop(context.currentTime + 0.4);
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.04);
+      source.stop(context.currentTime + 0.25);
     },
   };
 }
@@ -171,7 +167,6 @@ function silent(clip: Clip, wait: number): Playing {
     get over() {
       return stopped || time() >= clip.seconds;
     },
-    leave() {},
     stop() {
       stopped = true;
     },

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
-import { help } from "./menu";
+import { byMap, help } from "./menu";
 import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
@@ -53,7 +53,7 @@ async function needs(page: Page) {
       : w * h - road;
   return { all: w * h, area };
 }
-const goOn = (page: Page) => page.locator(".ga-next .b-button").first().click();
+const goOn = (page: Page) => page.locator(".b-next .b-button, .ga-next .b-button").first().click();
 /** Tells how one knows it: after it bloomed three drawings come, and only one of them is of this field. */
 async function tell(page: Page, wrong = false) {
   const all = page.locator(".ga-reason bdi");
@@ -176,7 +176,7 @@ test.describe("in the fields", () => {
       await act(page);
       await expect(page.getByText(new RegExp(` : 2 = ${peak.area}$`))).toBeVisible(slow);
       await goOn(page);
-      await page.getByRole("button", { name: "חזרה" }).click();
+      await byMap(page, "רחבות האור");
       await onStage(page);
       expect(errors).toEqual([]);
     });
@@ -246,7 +246,7 @@ test.describe("in the fields", () => {
     await inWorld(page);
     await fits(page);
     await shot(page, "straight");
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await page.goBack();
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/, slow);
     await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
     expect(errors).toEqual([]);

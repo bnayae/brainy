@@ -48,9 +48,10 @@ test("another place is one press away on paper too, and the round waits until on
   expect(go).toHaveBeenCalledOnce();
   cleanup();
   play("stage");
-  expect(screen.getByText(/^נכון!/)).toBeTruthy();
+  // What was told closed by itself, and the next question waits.
+  expect(screen.queryByText(/^נכון!/)).toBeNull();
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
   // Who leaves after the last one comes back to a new round.
-  press("למשימה הבאה");
   for (const [i, t] of newRound(content.items, "practice", new Set()).items.entries()) {
     if (!i) continue;
     card(answerOf(t));

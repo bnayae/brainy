@@ -4,6 +4,7 @@ import {
   Button,
   Frame,
   Loading,
+  MapButton,
   Menu,
   SettingsButton,
   Stick,
@@ -35,16 +36,6 @@ const steps: Record<string, [x: number, y: number]> = {
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
 const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
-
-function MapButton({ onPress }: { onPress(): void }) {
-  return (
-    <button type="button" className="b-button tw-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
-      </svg>
-    </button>
-  );
-}
 
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
 export default function Town({

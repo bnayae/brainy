@@ -28,8 +28,8 @@ export async function fits(page: Page) {
       ".ga-why > .b-panel",
       ".ga-reasons",
       ".ga-ask ~ .ga-next",
+      ".b-next",
       ".ga-turns",
-      ".ga-skip .b-button",
       ".b-tip[data-open] .b-tip-say",
       ".b-tip-sign",
       ".b-progress",
@@ -64,7 +64,7 @@ export async function fits(page: Page) {
 }
 /** What is written over the ground of the game. In a show the camera is somewhere else. */
 function onGround() {
-  const play = document.querySelector<HTMLElement>(".ga-play:not([data-show])");
+  const play = document.querySelector<HTMLElement>('.ga-play:not([data-told="right"])');
   const [left, top, right, bottom] = (play?.dataset.ground ?? "").split(" ").map(Number);
   if (!play || bottom === undefined || document.querySelector("[data-menu]")) return [];
   const all = play.getBoundingClientRect();
@@ -80,6 +80,22 @@ function onGround() {
       b.bottom > y + (top as number) + 2
     );
   });
+}
+
+/** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
+export async function thumb(page: Page) {
+  if (test.info().project.name === "desktop") return;
+  const under = await page.locator(".b-stick").evaluate((stick) => {
+    const { x, y, width, height } = stick.getBoundingClientRect();
+    const covered = [[0, 0]]
+      .concat(Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]))
+      .map(([a = 0, b = 0]) =>
+        document.elementFromPoint(x + width * (0.5 + a * 0.48), y + height * (0.5 + b * 0.48)),
+      )
+      .filter((e) => !stick.contains(e));
+    return { width, covered: covered.map((e) => e?.className) };
+  });
+  expect(under).toEqual({ width: 124, covered: [] });
 }
 
 const watch = async (page: Page) =>

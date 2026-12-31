@@ -110,6 +110,8 @@ export class Street {
   #built: Record<string, Group[]> = {};
   #pop = 1;
   #circles: Record<string, Circles> = {};
+  /** There is nothing to choose now, so the circles of the question are away. */
+  #settled = false;
   /** The circle that the explorer stood in a moment ago. */
   #in = -1;
   /** How long the explorer has been pushing against a thing. */
@@ -308,7 +310,9 @@ export class Street {
     });
     things.forEach((_, i) => {
       this.#circles[stand]?.shut(i, false);
+      this.#circles[stand]?.show(i, true);
     });
+    this.#settled = false;
     if (other && other !== stand) this.#rebuild(other);
     this.#rebuild(stand);
     this.#pop = this.#o.calm ? 1 : 0;
@@ -524,7 +528,7 @@ export class Street {
   }
   /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.away ? -1 : this.#inside(this.#spot);
+    return this.away || this.#settled ? -1 : this.#inside(this.#spot);
   }
   #inside(spot: string): number {
     const { x, z } = this.#where;
@@ -534,6 +538,15 @@ export class Street {
       // On the way to somewhere else it doesn't count, or the action would answer with a circle that is only passed.
       return Math.hypot(c.x - x, c.z - z) <= RADIUS && (!to || Math.hypot(c.x - to.x, c.z - to.z) <= RADIUS);
     });
+  }
+  /** Something was found, and there is nothing to choose until the next question: its circles fade away. */
+  settle(settled: boolean) {
+    this.#settled = settled;
+    const { stand } = this.#things[0] ?? {};
+    if (stand)
+      this.#things.forEach((_, i) => {
+        this.#circles[stand]?.show(i, !settled);
+      });
   }
   /** Shows where the circles are. */
   beckon() {
@@ -575,6 +588,18 @@ export class Street {
   cheer() {
     this.#who.cheer();
   }
+  /** Stands still, silent and without drawing, as long as something covers all of it, such as the map. */
+  rest(on: boolean) {
+    if (this.#rests === on) return;
+    this.#rests = on;
+    if (on) this.setStick(0, 0);
+    if (!this.#raf || this.#dead) return;
+    cancelAnimationFrame(this.#raf);
+    this.meter.rest();
+    this.#last = 0;
+    if (!on) this.#raf = requestAnimationFrame(this.#tick);
+  }
+  #rests = false;
   wait(seconds: number): Promise<void> {
     return new Promise((done) => {
       setTimeout(done, seconds * 1000);

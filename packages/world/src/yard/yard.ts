@@ -96,6 +96,8 @@ export class Yard {
   /** On the way out, to another place. */
   #leaving = false;
   #tile = "";
+  /** The circles of this floor, also those that have faded since. */
+  #painted: readonly Pad[] = [];
   #eye: Eye = [0, -4, 20, 0, 0];
   /** Seconds since the show began, and how much of the camera is there. */
   #show: number | null = null;
@@ -108,6 +110,8 @@ export class Yard {
   #free = { top: 60, bottom: 60, left: 0, right: 0, beside: false };
   #raf = 0;
   #last = 0;
+  /** Something covers all of it. */
+  #rests = false;
   #dead = false;
   #resize: ResizeObserver;
   #bin = new AbortController();
@@ -170,6 +174,9 @@ export class Yard {
     if (this.#dead) return who.dispose();
     this.#circles = new Circles(this.#site.street.circles, who.color, pads.length, false);
     this.#circles.next = this.#state?.next ? pads.indexOf(this.#state.next) : -1;
+    pads.forEach((p, i) => {
+      this.#circles.show(i, !!this.#state?.pads.includes(p), true);
+    });
     this.#become(who);
     this.#scene.background = new Color(this.#site.haze);
     this.#scene.add(
@@ -231,6 +238,10 @@ export class Yard {
     const fresh = old?.id !== s.id;
     this.#state = s;
     if (fresh) this.#endShow();
+    this.#painted = fresh ? s.pads : pads.filter((p) => this.#painted.includes(p) || s.pads.includes(p));
+    pads.forEach((p, i) => {
+      this.#circles?.show(i, s.pads.includes(p), fresh);
+    });
     this.#site.show(s, fresh);
     if (fresh) {
       this.#lay();
@@ -253,7 +264,7 @@ export class Yard {
     this.#plan = this.#site.planOf(s.floor, this.#upright);
     pads.forEach((p, i) => {
       const [x, z] = this.#point(this.#plan.pads[p]);
-      const there = s.pads.includes(p);
+      const there = this.#painted.includes(p);
       this.#circles?.place(i, x, there ? z : 1e4);
       const { mesh } = this.#drawings[p];
       mesh.position.set(x, 0.02, z);
@@ -428,6 +439,10 @@ export class Yard {
       number,
     ];
   }
+  /** Where whoever plays stands on the screen, in pixels. */
+  who(): [x: number, y: number] {
+    return this.#project(this.#where.x, this.#where.z).map(Math.round) as [number, number];
+  }
   /** Runs out of the picture, to the right or to the left. */
   async leave(side: 1 | -1 = 1) {
     if (this.#leaving) return;
@@ -495,7 +510,7 @@ export class Yard {
     const { floor } = this.#state ?? { floor: { w: 4, h: 3 } };
     // Another floor may come in the middle, and what was sent doesn't fall on it.
     const mine = this.#state?.id;
-    const gone = () => this.#dead || this.#state?.id !== mine;
+    const gone = () => this.#dead || this.#leaving || this.#state?.id !== mine;
     const spilled = all_.filter((t) => this.#site.holds(floor, t));
     const all = [...lit.map((t) => [t, true] as const), ...spilled.map((t) => [t, false] as const)];
     const middle = ([x, y]: Tile): Tile => [x + 0.5, y + 0.5];
@@ -526,6 +541,8 @@ export class Yard {
   }
   /** The show, and the camera goes down to see it. Ends when it is over, or when it is left. */
   async celebrate(): Promise<void> {
+    // Whoever left while the light still came doesn't hear a show from afar.
+    if (this.#dead || this.#leaving || this.#rests) return;
     const { before } = this.#site.party;
     this.#who?.cheer();
     this.#show = -before;
@@ -538,6 +555,24 @@ export class Yard {
       this.#site.during?.(this.#show);
       await this.wait(0.08);
     }
+  }
+  /** One goes on before the show ended: the music stops, and the camera comes back. */
+  hush() {
+    if (this.#show !== null) this.#endShow();
+  }
+  /** Stands still, silent and without drawing, as long as something covers all of it, such as the map. */
+  rest(on: boolean) {
+    if (this.#rests === on) return;
+    this.#rests = on;
+    if (on) {
+      this.hush();
+      this.#stick.set(0, 0);
+    }
+    if (!this.#raf || this.#dead) return;
+    cancelAnimationFrame(this.#raf);
+    this.meter.rest();
+    this.#last = 0;
+    if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
   /** `softly`: it came to its end, and what still sounds may ring on. */
   #endShow(softly = false) {
@@ -711,6 +746,9 @@ export class Yard {
   #feel(dt: number) {
     const { at } = this;
     this.#circles.step(dt, at ? pads.indexOf(at) : -1, this.#o.calm);
+    pads.forEach((p, i) => {
+      this.#drawings[p].mesh.material.opacity = this.#circles.seen(i);
+    });
     if (at !== this.#in && at) {
       this.#o.sound.play("tap");
       this.#o.onEnter?.(at);
@@ -846,7 +884,7 @@ export class Yard {
       this.meter.rest();
       this.#stick.set(0, 0);
       this.#o.sound.sleep();
-    }
+    } else this.#o.sound.wake();
     this.#last = 0;
   };
   dispose() {

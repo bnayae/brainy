@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose, help, stand } from "./menu";
+import { byMap, choose, help, stand } from "./menu";
+import { thumb } from "./yard";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -37,6 +38,7 @@ async function fits(page: Page) {
       ".b-settings",
       ".b-stick",
       ".b-action",
+      ".b-next",
       "header > .b-button",
     ].flatMap((name) => {
       const e = document.querySelector(name);
@@ -117,22 +119,6 @@ async function runUp(page: Page) {
   return () => page.mouse.up();
 }
 
-/** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
-async function thumb(page: Page) {
-  if (test.info().project.name === "desktop") return;
-  const under = await page.locator(".b-stick").evaluate((stick) => {
-    const { x, y, width, height } = stick.getBoundingClientRect();
-    const covered = [[0, 0]]
-      .concat(Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]))
-      .map(([a = 0, b = 0]) =>
-        document.elementFromPoint(x + width * (0.5 + a * 0.48), y + height * (0.5 + b * 0.48)),
-      )
-      .filter((e) => !stick.contains(e));
-    return { width, covered: covered.map((e) => e?.className) };
-  });
-  expect(under).toEqual({ width: 124, covered: [] });
-}
-
 test.describe("in the street", () => {
   test.setTimeout(480_000);
   test.use({ actionTimeout: 90_000 });
@@ -167,7 +153,7 @@ test.describe("in the street", () => {
     await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
     await toGate(page);
     await through(page);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "רחוב הגגות");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
     await expect(done).toHaveAttribute("aria-valuenow", "1");

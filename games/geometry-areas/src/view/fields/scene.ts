@@ -61,7 +61,10 @@ export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
       ground = g;
       yard.show(stateOf(g));
     },
-    quiet: (on) => sound.quiet(on),
+    quiet(on) {
+      sound.quiet(on);
+      if (on) yard.hush();
+    },
     approach: (spot) => yard.approach(pads[spot]),
     get at() {
       const at = yard.at;

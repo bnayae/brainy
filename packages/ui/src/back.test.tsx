@@ -61,3 +61,33 @@ test("what was closed on the screen leaves nothing behind, also when it opens ag
   expect(steps).toBe(0);
   expect(before()).toBe(true);
 });
+
+const closed: string[] = [];
+function Under({ covered }: { covered: boolean }) {
+  useBack(1, () => closed.push("under"), covered);
+  return null;
+}
+function Over() {
+  useBack(1, () => closed.push("over"));
+  return null;
+}
+test("what lies over it is closed first, and what lies under it stays", async () => {
+  const both = (over: boolean) => (
+    <>
+      <Under covered={over} />
+      {over && <Over />}
+    </>
+  );
+  const { rerender } = render(both(true));
+  await back();
+  expect(closed).toEqual(["over"]);
+  act(() => rerender(both(false)));
+  await moment();
+  // Closed on the screen, it takes its own step back, and that isn't a step of the other.
+  act(() => rerender(both(true)));
+  act(() => rerender(both(false)));
+  await moment();
+  expect(closed).toEqual(["over"]);
+  await back();
+  expect(closed).toEqual(["over", "under"]);
+});

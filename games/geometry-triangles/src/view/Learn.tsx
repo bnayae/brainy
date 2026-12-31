@@ -1,4 +1,4 @@
-import { Button, Go, Steps } from "@brainy/ui";
+import { Button, Close, Go, Steps } from "@brainy/ui";
 import { useEffect, useState } from "react";
 import { type LessonStep, lesson, onBase, type Triangle, turned } from "../logic";
 import { CornerOn, path } from "./drawing";
@@ -11,13 +11,25 @@ const draw = ({ id, angles, turns }: LessonStep) =>
   (turns ? flip(turned(angles, 0, 170), 200, 186) : flip(onBase(angles, width[id] ?? 200), 200, 196));
 
 /** How one tells the kinds apart, step after step. Each step stays until the player goes on. */
-export function Learn({ onDone, onTest }: { onDone(): void; onTest(): void }) {
+export function Learn({
+  covered,
+  onDone,
+  onSkip,
+  onTest,
+}: {
+  /** Something lies over all of it, such as the map, and takes the keys. */
+  covered?: boolean;
+  onDone(): void;
+  onSkip(): void;
+  onTest(): void;
+}) {
   const [at, setAt] = useState(0);
   const last = at === lesson.length - 1;
   const s = lesson[at] as LessonStep;
   const tri = draw(s);
   // The arrows go from step to step as one reads: to the left is on.
   useEffect(() => {
+    if (covered) return;
     const turn = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const by = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
@@ -25,10 +37,11 @@ export function Learn({ onDone, onTest }: { onDone(): void; onTest(): void }) {
     };
     addEventListener("keydown", turn);
     return () => removeEventListener("keydown", turn);
-  }, []);
+  }, [covered]);
   return (
     <section className="gt-sheet" aria-label="איך מזהים">
       <div className="b-panel gt-learn">
+        {!last && <Close name="לדלג" onPress={onSkip} />}
         <svg viewBox="0 0 400 216" className="gt-scene" aria-hidden="true" key={at}>
           {tri ? (
             <g className={s.turns ? "gt-spin" : undefined}>

@@ -21,6 +21,7 @@ export const streetScene = (street: Street, sound: Sound): Scene => ({
   quiet: (on) => sound.quiet(on),
   approach: (index) => street.approach(index),
   beckon: () => street.beckon(),
+  settle: (settled) => street.settle(settled),
   get chosen() {
     return street.chosen;
   },

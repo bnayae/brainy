@@ -225,6 +225,8 @@ export class StageSite implements Site {
     this.#film = this.#clip && new Film(this.#clip.clip, this.#band?.at ?? BAND, members, this.#order);
     this.#order = this.#film?.order ?? this.#order;
     void this.#band?.start(this.#clip);
+    this.#music?.();
+    this.#music = undefined;
     if (mixer && !this.#clip) this.#music = play(mixer.context, mixer.out, id);
   }
   film(t: number, aspect: number): View | null {
@@ -241,14 +243,15 @@ export class StageSite implements Site {
     this.#paper = t;
     this.#set.fire();
   }
-  /** Softly, the last chord rings on. When one goes on before, a clip plays to its end, quietly. */
+  /** Softly, the last chord rings on. When one goes on before, nothing is heard any more. */
   end(softly: boolean) {
+    // A clip that was held, as when the app was in the background, doesn't come back after its show.
+    this.#clip?.stop();
     if (!softly) {
       this.#music?.();
-      this.#clip?.leave();
+      this.#music = undefined;
       this.#set.quiet();
     }
-    this.#music = undefined;
     // Two of them instead of five, where five are too many.
     const { frames, seconds } = this.#seen;
     this.#seen = { frames: 0, seconds: 0 };

@@ -1,4 +1,4 @@
-import type { GameProps } from "@brainy/game-sdk";
+import type { GameProps, Midway } from "@brainy/game-sdk";
 import {
   Button,
   Frame,
@@ -14,8 +14,9 @@ import {
   Wash,
 } from "@brainy/ui";
 import { has3D, Sound, type Street } from "@brainy/world/street";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { type Cue, type How, type Item, Session, summaryOf, taskView } from "../logic";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type Cue, type How, type Item, Session, summaryOf, taskOf, taskView } from "../logic";
+import { Drawing } from "./drawing";
 import { Learn } from "./Learn";
 import { Play } from "./Play";
 import { Summary } from "./Summary";
@@ -59,6 +60,10 @@ export default function Game({
   tips,
   ways: to,
   from,
+  onMap,
+  covered,
+  saved,
+  onSave,
 }: GameProps<Item>) {
   // One gate for now. When there are more places, the world decides where each gate stands.
   const way = to?.[0];
@@ -72,6 +77,7 @@ export default function Game({
     if (kept?.state.screen === "over") kept.begin("practice");
     kept ??= new Session({
       items: content.items,
+      saved,
       how: savedHow(),
       flat: !has3D(),
       onHow: (how) => save(HOW, how),
@@ -85,9 +91,19 @@ export default function Game({
   now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave: onLeave };
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [street, setStreet] = useState<Street | null>(null);
+  // The map covers all of it: nothing moves behind it.
+  useEffect(() => street?.rest(!!covered), [street, covered]);
+  const keep = useRef(onSave);
+  keep.current = onSave;
+  const waits = JSON.stringify(session.saved);
+  useEffect(() => {
+    if (waits !== undefined) keep.current?.(JSON.parse(waits));
+  }, [waits]);
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => () => sound.close(), [sound]);
+  // Whoever left had enough of what was told here.
+  useEffect(() => () => session.moveOn(), [session]);
   // Another look builds another street, and one wants to see it.
   const [seen, setSeen] = useState(look);
   useEffect(() => {
@@ -99,11 +115,15 @@ export default function Game({
   const { how, deep } = session;
   const menu = useMenu(state.menu, () => session.back());
   const help = useHelp();
-  useBack(state.menu ? menu.steps : Number(deep) + Number(help.open), () => {
-    if (state.menu) menu.back();
-    else if (help.open) help.set(false);
-    else session.back();
-  });
+  useBack(
+    state.menu ? menu.steps : Number(deep) + Number(help.open),
+    () => {
+      if (state.menu) menu.back();
+      else if (help.open) help.set(false);
+      else session.back();
+    },
+    covered,
+  );
   const signs = signsOf(
     [
       learnTopic(session, ways),
@@ -118,6 +138,20 @@ export default function Game({
   const task = taskView(session);
   const press = (index: number) => session.press(index);
   const { round } = state;
+  const asked = taskOf(round);
+  const mid: Midway | undefined =
+    state.screen === "over"
+      ? undefined
+      : {
+          title:
+            round.stage === "test"
+              ? "המבחן מחכה בדיוק מהמקום שעצרת בו"
+              : asked?.stand === "statue"
+                ? "הפסלים שלך עוד מחכים לתשובה"
+                : "הגגות שלך עוד מחכים לתשובה",
+          drawing: asked && <Drawing shape={asked.things[0]} stand={asked.stand} index={0} />,
+          help: task?.help.steps ? () => session.learn() : undefined,
+        };
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -126,6 +160,7 @@ export default function Game({
         title="גאומטריה"
         full
         onBack={deep || onLeave ? () => session.back() : undefined}
+        onMap={onMap && (() => onMap(mid))}
         aside={
           <>
             {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
@@ -179,6 +214,7 @@ export default function Game({
               session={session}
               street={street}
               press={press}
+              covered={covered}
               tips={tips}
               way={way}
               away={away && !state.flat}
@@ -188,6 +224,8 @@ export default function Game({
           )}
           {state.screen === "learn" && (
             <Learn
+              covered={covered}
+              onSkip={() => session.back()}
               onDone={() => (state.round.phase === "over" ? session.begin("practice") : session.back())}
               onTest={() => session.begin("test")}
             />

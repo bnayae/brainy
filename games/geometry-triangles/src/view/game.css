@@ -207,7 +207,7 @@
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(.gt):has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt):has(> header > .b-button) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
 }

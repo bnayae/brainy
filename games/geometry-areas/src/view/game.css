@@ -89,7 +89,7 @@
   justify-content: center;
   gap: var(--gap-m);
 }
-/* On the pavement, so that all of the ground is seen with it. */
+/* On paper it is under the drawing. */
 .ga-tell[data-low] {
   top: auto;
   bottom: var(--safe-bottom);
@@ -113,9 +113,17 @@
 .ga-play[data-demo] .ga-ask h2 {
   font-size: clamp(1.125rem, 2.4cqw, 1.5rem);
 }
-/* The first step keeps the room of the button that leads back, so that the words don't move. */
-.ga-next .b-go:disabled {
+/* The first step keeps the room of the button that leads back. */
+.ga-play .b-go:disabled {
   visibility: hidden;
+}
+/* The words go around the X, and stay as wide from step to step. */
+.ga-play[data-demo] .ga-tell {
+  width: min(560px, 100cqw - 28px);
+}
+.ga-play[data-demo] .ga-ask {
+  display: block;
+  flex: 1;
 }
 .ga-next {
   display: flex;
@@ -147,16 +155,6 @@
   background: none;
   cursor: pointer;
   touch-action: manipulation;
-}
-.ga-skip {
-  position: absolute;
-  left: var(--safe-left);
-  bottom: var(--safe-bottom);
-}
-@media (any-pointer: coarse) {
-  .ga-play .ga-skip {
-    bottom: calc(env(safe-area-inset-bottom) + 162px);
-  }
 }
 @container (max-height: 480px) {
   /* The question takes the place of the title, or it would cover the stage. */
@@ -217,34 +215,7 @@
   }
 }
 
-/* On a phone only its drawing, or it would cover the world. */
-@media (max-height: 480px), (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-skip .b-button {
-    width: 48px;
-    min-height: 48px;
-    padding: 0;
-    font-size: 0;
-  }
-  .ga-play:not(:has(> .ga-paper)) .ga-skip .ga-icon {
-    font-size: 1.125rem;
-  }
-}
-/* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
-@media (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-skip {
-    left: calc(50% + 10px);
-    bottom: calc(env(safe-area-inset-bottom) + 14px);
-    translate: -50% 0;
-  }
-  .ga-play:not(:has(> .ga-paper)):has(> .b-tip) .ga-skip {
-    left: calc(50% - 14px);
-  }
-}
 @media (max-height: 480px) and (min-width: 561px) {
-  .ga-play .ga-skip {
-    top: calc(env(safe-area-inset-top) + 66px);
-    bottom: auto;
-  }
   .b-frame[data-full]:has(.ga-play) > header h1 {
     position: absolute;
     opacity: 0;
@@ -257,7 +228,7 @@
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(.ga):has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.ga):has(> header > .b-button) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
 }
@@ -317,50 +288,9 @@
   bottom: var(--safe-bottom);
   translate: -50% 0;
 }
-/* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-skip) {
-  visibility: hidden;
-}
-
 /* On the way to another place there is nothing to do here. */
 .ga-play[data-away] > * {
   visibility: hidden;
-}
-/* On paper there is no stick, so it is in the corner. */
-@media (min-height: 481px), (max-width: 560px) {
-  .ga-play:has(> .ga-paper) .ga-skip {
-    top: auto;
-    bottom: var(--safe-bottom);
-  }
-}
-
-/* Something was told, and there is only one thing to do: go on. */
-.ga-play[data-next] > :is(.b-stick, .b-action, .ga-spot) {
-  visibility: hidden;
-}
-/* From step to step the buttons of a demonstration stay where they are. */
-.ga-play[data-demo] > .ga-tell[data-low] {
-  width: min(720px, 100cqw - 28px);
-}
-.ga-play[data-demo] > .ga-tell > .ga-ask {
-  flex: 1;
-}
-/* Upright the words of a demonstration have the whole width. Under them are the way back, out and on, in one row. */
-@media (max-width: 560px) {
-  .ga-play[data-demo] > .ga-tell[data-low] {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px;
-    bottom: calc(env(safe-area-inset-bottom) + 14px);
-  }
-  .ga-play[data-demo] > .ga-tell > .ga-ask {
-    order: -1;
-    flex: 1 0 100%;
-  }
-  .ga-play[data-demo]:not(:has(> .ga-paper)) > .ga-skip {
-    left: 50%;
-    z-index: 2;
-  }
 }
 /* While one is told something on paper, the drawing makes room for it. */
 .ga-play[data-next] > .ga-paper {
@@ -374,7 +304,7 @@
 }
 
 /* ---- How one knows it: the field stays in sight, and the ways to calculate are under it */
-.ga-play[data-why] > :is(.ga-tell, .b-stick, .b-action, .ga-spot, .ga-skip) {
+.ga-play[data-why] > :is(.ga-tell, .b-action, .b-next) {
   visibility: hidden;
 }
 .ga-play > .ga-why {
@@ -435,7 +365,33 @@
   inset-inline-end: 8px;
   font-size: 1.4rem;
 }
+/* Upright the ways are to the right of the stick, one under the other, each a drawing and its digits. */
+@container (max-width: 560px) {
+  .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+    left: auto;
+    right: 10px;
+    translate: none;
+    width: min(200px, 100cqw - 162px);
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ga-play:not(:has(> .ga-paper)) .ga-reason {
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    min-height: 50px;
+    padding: 3px 10px;
+  }
+  .ga-play:not(:has(> .ga-paper)) .ga-reason .ga-plan {
+    height: 42px;
+  }
+}
 @container (max-height: 480px) {
+  /* Between the two thumbs. */
+  .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+    grid-template-columns: repeat(3, minmax(0, 150px));
+    max-width: calc(100cqw - 290px);
+  }
   .ga-why > .b-panel {
     top: calc(env(safe-area-inset-top) + 6px);
     z-index: 2;

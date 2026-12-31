@@ -20,7 +20,8 @@ export function useKeys(
   yard: Yard | null,
   move: (x: number, y: number) => void,
   to: {
-    open(): boolean;
+    /** Whether these keys do something now. `arrow`: it is one of the arrows, and not a letter. */
+    open(arrow: boolean): boolean;
     act(): void;
     /** The circles by their numbers, from 0. */
     press(i: number): void;
@@ -44,7 +45,7 @@ export function useKeys(
       const { to } = now.current;
       const spot = ["Digit1", "Digit2", "Digit3"].indexOf(e.code.replace("Numpad", "Digit"));
       if (spot >= 0) to.press(spot);
-      else if (steps[e.code] && to.open()) {
+      else if (steps[e.code] && to.open(e.code.startsWith("Arrow"))) {
         e.preventDefault();
         if (e.repeat) return;
         down.add(e.code);

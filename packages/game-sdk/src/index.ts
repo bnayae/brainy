@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
 import type { MenuTopic } from "./menu";
 import type { Skill } from "./skill";
@@ -55,6 +55,14 @@ export interface Way {
   go(): void;
 }
 
+/** What waits in the middle of a game, as the map tells it. */
+export interface Midway {
+  title: string;
+  /** A small drawing of the task itself. */
+  drawing: ReactNode;
+  /** Goes on with help, where there is some. */
+  help?(): void;
+}
 export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
@@ -76,8 +84,17 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
-  /** Opens the map of the places close by. For a game in the world, when a player walks on out of its place. */
-  onMap?(): void;
+  /**
+   * Opens the map over the game. In a game that draws its own frame its button stands where the way back is otherwise, so
+   * nobody has to finish anything to go elsewhere. With `mid`, the map offers to go on with what is in the middle.
+   */
+  onMap?(mid?: Midway): void;
+  /** Something lies over all of the game, such as the map: meanwhile it stands still and is silent. */
+  covered?: boolean;
+  /** What the game gave to `onSave` the last time, also after the app was closed. The game checks it, for it may be old. */
+  saved?: unknown;
+  /** Keeps on this device what waits in the middle. Null: nothing waits. */
+  onSave?(value: unknown): void;
   /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
   topics?: MenuTopic[];
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */

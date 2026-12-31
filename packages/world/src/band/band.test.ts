@@ -98,7 +98,6 @@ test("with a clip the music leads them: a loud hit brings them off the ground, a
     get over() {
       return t >= clip.seconds;
     },
-    leave() {},
     stop() {},
   };
   const hips = () => bodies.runner.joint("Hips").getWorldPosition(new Vector3()).y;

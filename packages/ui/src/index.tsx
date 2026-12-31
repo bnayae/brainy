@@ -51,16 +51,48 @@ export function Go({
   );
 }
 
+/**
+ * What goes on once something was told: under the right thumb, where the action is otherwise, so the stick stays free and one
+ * can also just walk away. The first `Go` is the big one.
+ */
+export function Next({ children }: { children: ReactNode }) {
+  return <div className="b-next b-over">{children}</div>;
+}
+/** Closes what is told, at its right corner. */
+export function Close({ name, onPress }: { name: string; onPress(): void }) {
+  return (
+    <button type="button" className="b-close" aria-label={name} onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6.500 6.500l11 11M17.500 6.500l-11 11" />
+      </svg>
+    </button>
+  );
+}
+
+/** Opens the map. The same drawing everywhere, in the world and in every game. */
+export function MapButton({ onPress }: { onPress(): void }) {
+  return (
+    <button type="button" className="b-button b-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
+      </svg>
+    </button>
+  );
+}
+
 /** The frame around every game and screen: the way out is always in the same place. */
 export function Frame({
   title,
   onBack,
+  onMap,
   full,
   aside,
   children,
 }: {
   title: string;
   onBack?: () => void;
+  /** Opens the map. Then its button stands in the place of the way back: from the map one gets anywhere, also back. */
+  onMap?: () => void;
   /** The content fills the whole screen, and the way out lies over it. For games that take place in the world. */
   full?: boolean;
   /** Stands at the other end of the header, such as the button for the sound. */
@@ -70,7 +102,8 @@ export function Frame({
   return (
     <div className="b-frame" data-full={full || undefined}>
       <header className={full ? "b-over" : undefined}>
-        {onBack && (
+        {onMap && <MapButton onPress={onMap} />}
+        {onBack && !onMap && (
           <Button look="quiet" onClick={onBack}>
             <span className="b-arrow" aria-hidden="true" />
             חזרה
@@ -298,12 +331,17 @@ export function Tip({ text }: { text: string | null }) {
   );
 }
 
+/** Something that is already gone takes its own steps back, and nobody else is meant by it. */
+let goingBack = false;
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
  * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
  * has a place of its own in the history, so that one is closed at a time.
+ * `covered`: something else lies over it, such as the map, and going back closes that first.
  */
-export function useBack(steps: number, close: () => void) {
+export function useBack(steps: number, close: () => void, covered = false) {
+  const under = useRef(covered);
+  under.current = covered;
   const now = useRef(close);
   now.current = close;
   const want = useRef(steps);
@@ -333,6 +371,8 @@ export function useBack(steps: number, close: () => void) {
   }, [steps, take]);
   useEffect(() => {
     const back = () => {
+      // Something else was closed: what lies over this, or what just went away and took its own steps back.
+      if (under.current || goingBack) return;
       if (ours.current) {
         ours.current--;
         add();
@@ -346,7 +386,12 @@ export function useBack(steps: number, close: () => void) {
     return () => {
       removeEventListener("popstate", back);
       // Not when another screen has already opened after it.
-      if (kept.current && history.state?.open) history.go(-kept.current);
+      if (kept.current && history.state?.open) {
+        goingBack = true;
+        // It is added last, so it is heard after everybody else.
+        addEventListener("popstate", () => (goingBack = false), { once: true });
+        history.go(-kept.current);
+      }
       kept.current = 0;
     };
   }, [add, take]);

@@ -75,6 +75,22 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
+.b-button.b-map {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  padding: 0;
+}
+.b-map svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* Any surface with something written on it. */
 .b-panel {
   padding: var(--gap-m);

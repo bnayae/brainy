@@ -12,6 +12,7 @@ let said: string[] = [];
 let results: GameResult[] = [];
 let reach: (() => void) | null = null;
 let stands = -1;
+let circles = true;
 beforeEach(() => {
   said = [];
   results = [];
@@ -27,6 +28,9 @@ const scene = (slow = false): Scene => ({
     return stands;
   },
   beckon: () => said.push("beckon"),
+  settle: (on) => {
+    circles = !on;
+  },
   perform: (i, act) => {
     said.push(`perform ${i} ${act ?? "any"}`);
     return slow ? new Promise((done) => (reach = done)) : Promise.resolve();
@@ -243,4 +247,74 @@ test("how to play is there for every question, and not once something was told",
   expect(view(s).howTo).toBeNull();
   s.back(); // the first screen of the app: nowhere to go
   expect(s.state.screen).toBe("play");
+});
+
+test("nobody is ever stuck: one can walk and leave after every answer", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.begin("practice");
+  const walk = () => {
+    said = [];
+    s.steer(1, 0);
+    s.steer(0, 0);
+    return said.includes("steer 1 0");
+  };
+  const answer = async (i: number) => {
+    stands = i;
+    s.act();
+    await settle();
+  };
+  const [a, b] = wrong(s);
+  await answer(a);
+  expect(view(s).told).toBe("shown");
+  expect(walk()).toBe(true);
+  expect(circles).toBe(true);
+  // Coming into another circle is another try, and what was checked stays checked.
+  s.enter();
+  expect(s.state.round).toMatchObject({ phase: "ask", misses: [a] });
+  await answer(b);
+  s.moveOn();
+  expect(s.state.round).toMatchObject({ phase: "ask", misses: [] });
+  await answer(answerOf(task(s)));
+  expect(view(s).told).toBe("right");
+  expect(circles).toBe(false);
+  expect(walk()).toBe(true);
+  expect(view(s).told).toBe("right");
+  s.moveOn();
+  expect(s.state.round).toMatchObject({ phase: "ask", index: 1 });
+  expect(circles).toBe(true);
+});
+
+test("a practice waits for another day, and what doesn't fit any more is left out", async () => {
+  const again = (saved: unknown) =>
+    new Session({
+      items: triangles.items as Item[],
+      how: "do",
+      flat: true,
+      onHow() {},
+      onCue() {},
+      onFinish() {},
+      saved,
+    });
+  const s = start("watch");
+  s.attach(scene());
+  expect(s.saved).toBeNull();
+  s.press(answerOf(task(s)));
+  await settle();
+  // Right already: the next one waits, and not the message.
+  const old = JSON.parse(JSON.stringify(s.saved));
+  expect(again(old).state.round).toMatchObject({ phase: "ask", index: 1, answers: [{ right: true }] });
+  expect(again(old).state.round.items).toEqual(s.state.round.items);
+  s.begin("test");
+  expect(s.saved).toBeUndefined();
+  for (const bad of [
+    undefined,
+    null,
+    7,
+    {},
+    { ...old, index: 9 },
+    { ...old, items: [] },
+    { ...old, answers: 1 },
+  ])
+    expect(again(bad).state.round).toMatchObject({ index: 0, answers: [] });
 });

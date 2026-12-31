@@ -20,12 +20,24 @@ beforeEach(() => {
   results = [];
   at = null;
   ground = null;
+  shows.long = false;
+  shows.end = null;
 });
+/** A show that goes on until its end, or until it is stopped. */
+const shows = {
+  long: false,
+  end: null as (() => void) | null,
+  stop() {
+    if (this.end) said.push("hush");
+    this.end?.();
+    this.end = null;
+  },
+};
 const scene: Scene = {
   show: (g) => {
     ground = g;
   },
-  quiet: () => {},
+  quiet: (on) => void (on && shows.stop()),
   approach: (spot) => {
     at = spot;
   },
@@ -35,7 +47,10 @@ const scene: Scene = {
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),
   pour: async (p) => void said.push(`pour ${p.lit.length}+${p.spilled.length}`),
-  celebrate: async () => void said.push("party"),
+  celebrate: () => {
+    said.push("party");
+    return shows.long ? new Promise((done) => (shows.end = done)) : Promise.resolve();
+  },
   steer: (x, y) => (x || y) && said.push(`steer ${x} ${y}`),
 };
 const start = (flat = false) => {
@@ -367,4 +382,109 @@ test("help is there also after an answer, and the task waits as it was", async (
   expect(s.state.course.solved).toBe(1);
   s.examine("rect");
   expect(view(s).help).toEqual({ hint: false, steps: false, alone: true, missed: false });
+});
+
+test("nobody is ever stuck: one can walk away from everything that is told, shown or celebrated", async () => {
+  shows.long = true;
+  const s = start();
+  const walk = () => {
+    said = [];
+    s.steer(1, 0);
+    s.steer(0, 0);
+    return said.includes("steer 1 0");
+  };
+  expect(walk()).toBe(true);
+  expect(ground?.spots).toContain("aim");
+  // The show goes on, and the stick ends it. What was found stays on the screen, and the circles go.
+  await solve(s);
+  expect(s.state.phase).toBe("right");
+  expect(ground?.spots).toEqual([]);
+  expect(walk()).toBe(true);
+  expect(said).toContain("hush");
+  expect(view(s).told).toBe("right");
+  // Going on in the middle of a show ends it too.
+  s.goOn();
+  await solve(s);
+  said = [];
+  s.goOn();
+  expect(ground?.spots).toContain("aim");
+  // After a miss the circles are still there, and coming into one is another try.
+  await solve(s, 1);
+  expect(s.state.phase).toBe("missed");
+  expect(walk()).toBe(true);
+  expect(s.state.phase).toBe("missed");
+  s.arrive();
+  expect(s.state).toMatchObject({ phase: "ask", poured: null, amount: 1 });
+  // In a demonstration too, and it waits where it was.
+  s.watch();
+  await settle();
+  expect(s.state.phase).toBe("demo");
+  expect(walk()).toBe(true);
+  expect(s.state.phase).toBe("demo");
+  s.start();
+  // The dial takes the stick only while it is open.
+  await go(s, "aim");
+  expect(walk()).toBe(false);
+  s.back();
+  expect(walk()).toBe(true);
+});
+
+test("a finger that still lies on the stick doesn't end the show that begins", async () => {
+  shows.long = true;
+  const s = start();
+  await set(s, area(s.state.item));
+  s.steer(1, 0);
+  s.act();
+  await settle();
+  said = [];
+  s.steer(0.9, 0);
+  expect(said).toEqual([]);
+  s.steer(0, 0);
+  s.steer(1, 0);
+  expect(said).toEqual(["hush", "steer 1 0"]);
+});
+
+test("whoever goes to another place keeps what was reached, and finds the next thing to do", async () => {
+  const s = start();
+  const { id } = s.state;
+  await solve(s);
+  const { after } = s.state;
+  s.moveOn();
+  expect(s.state).toMatchObject({ phase: "ask", poured: null, course: after });
+  expect(s.state.id).toBeGreaterThan(id);
+  await solve(s, 1);
+  s.moveOn();
+  expect(s.state).toMatchObject({ phase: "ask", poured: null, amount: 1 });
+  s.watch();
+  s.moveOn();
+  expect(s.state).toMatchObject({ phase: "ask", demo: null, amount: 1 });
+  // In the middle of a task nothing changes.
+  const before = s.state;
+  s.moveOn();
+  expect(s.state).toEqual(before);
+});
+
+test("a practice waits for another day, and what doesn't fit any more is left out", async () => {
+  const again = (saved: unknown) =>
+    new Session({ items: yards.items as Item[], flat: true, onCue() {}, onFinish() {}, saved });
+  const day = (s: Session) => JSON.parse(JSON.stringify(s.saved));
+  const s = start();
+  // Nothing was done yet, so nothing waits.
+  expect(s.saved).toBeNull();
+  await solve(s);
+  const { after } = s.state;
+  // Right already: the next one waits, and not the message.
+  expect(again(day(s)).state).toMatchObject({ phase: "ask", course: after });
+  s.goOn();
+  await solve(s, 1);
+  const { item, course } = s.state;
+  expect(again(day(s)).state).toMatchObject({ phase: "ask", poured: null, item, course });
+  // A test is done in one go. What waited before it still waits.
+  s.examine("rect");
+  expect(s.saved).toBeUndefined();
+  for (const old of [undefined, null, 7, "x", {}, { course: { stage: "gone" }, clear: [] }, { course: 3 }])
+    expect(again(old).state.course).toEqual(enter("count"));
+  const changed = again({ course, clear: ["gone"], item: { use: course.stage, w: 99, h: 99 } });
+  expect(changed.state).toMatchObject({ course, clear: [] });
+  expect(changed.state.item.w).toBeLessThan(99);
 });

@@ -22,3 +22,12 @@ export async function help(page: Page, way: string) {
   await page.getByRole("button", { name: "עזרה" }).click();
   await page.getByRole("button", { name: way, exact: true }).click();
 }
+
+/** From inside a game to another place, by the map that is there in every game. */
+export async function byMap(page: Page, title: string) {
+  await page.getByRole("button", { name: "מפה", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "מפה" })
+    .getByRole("button", { name: new RegExp(`^${title}`) })
+    .click();
+}

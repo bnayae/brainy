@@ -1,5 +1,5 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Go, Signpost, Stick, Tip } from "@brainy/ui";
+import { Action, Go, Next, Signpost, Stick, Tip } from "@brainy/ui";
 import { actionOf, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
@@ -28,6 +28,7 @@ export function Play({
   session,
   street,
   press,
+  covered,
   tips,
   way,
   away,
@@ -40,6 +41,8 @@ export function Play({
   /** Null when the round is solved on paper, or while the street is still being built. */
   street: Street | null;
   press(index: number): void;
+  /** Something lies over all of it, such as the map, and takes the keys. */
+  covered?: boolean;
   /** How to play is told on the screen. */
   tips?: boolean;
   /** Another place that one can go to, and whether the explorer stands at the gate to it now. */
@@ -49,7 +52,7 @@ export function Play({
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const { how, open } = session;
+  const { how, open, walks } = session;
   const [ready, setReady] = useState(false);
   const [hand] = useState<"touch" | "keys">(() =>
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
@@ -62,15 +65,15 @@ export function Play({
   // On paper there is no gate to walk to, so the sign is there from the start.
   const [side, setSide] = useState<"left" | "right" | null>(how === "solve" ? "left" : null);
   // Leaving is possible also between a miss or a right answer and the next task: the round waits as it is.
-  const free = !session.state.busy && !session.state.menu;
+  const free = walks || (how !== "do" && !session.state.busy && !session.state.menu);
   const goIn = () => street && free && void (street.atGate ? street.goThrough() : street.toGate());
-  const act = away ? goIn : () => session.act();
+  const act = away ? goIn : () => (task.next ? session.goOn() : session.act());
   const toWay = () => {
     if (!street) way?.go();
     // Who chooses and watches is also brought in.
     else void (how === "watch" ? street.goThrough() : street.toGate());
   };
-  useKeys(session, street, press, act);
+  useKeys(session, street, press, act, covered);
   useEffect(() => {
     if (!street || !box.current) return;
     const watch = new ResizeObserver(([e]) =>
@@ -86,6 +89,15 @@ export function Play({
       street?.sign(i, kind && i !== proven ? kind : null);
     });
   }, [street, kinds, proven]);
+
+  const next = task.next && !away && (
+    <Go
+      autoFocus
+      to={task.next === "task" ? "next" : task.next === "summary" ? "end" : task.next}
+      name={goOn[task.next]}
+      onClick={() => session.goOn()}
+    />
+  );
 
   return (
     <div className="gt-play" ref={box} data-how={how} data-stand={task.stand}>
@@ -104,14 +116,8 @@ export function Play({
             </>
           )}
         </div>
-        {task.next && !away && (
-          <Go
-            autoFocus
-            to={task.next === "task" ? "next" : task.next === "summary" ? "end" : task.next}
-            name={goOn[task.next]}
-            onClick={() => session.goOn()}
-          />
-        )}
+        {/* On paper there is no thumb to keep free. */}
+        {how === "solve" && next}
       </div>
       {how === "solve" ? (
         <Cards task={task} press={press} />
@@ -129,9 +135,11 @@ export function Play({
                 setSide(away ? "right" : street.gateSide);
               }}
             />
-            {how === "do" && (
-              <>
-                <Stick onMove={(x, y) => session.steer(x, y)} />
+            {how === "do" && <Stick onMove={(x, y) => session.steer(x, y)} />}
+            {next ? (
+              <Next>{next}</Next>
+            ) : (
+              how === "do" && (
                 <Action
                   name={away && way ? `להיכנס אל ${way.title}` : action.name.he}
                   ready={ready && (away ? free : open)}
@@ -139,7 +147,7 @@ export function Play({
                 >
                   {away ? <GoIn /> : action.drawing}
                 </Action>
-              </>
+              )
             )}
           </>
         )

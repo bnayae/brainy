@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { help, stand } from "./menu";
+import { byMap, help, stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -143,8 +143,8 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(".ga-next .b-button").first().click();
-      await page.getByRole("button", { name: "חזרה" }).click();
+      await page.locator(".b-next .b-button").first().click();
+      await byMap(page, "רחוב הגגות");
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       expect(errors).toEqual([]);

@@ -44,7 +44,10 @@ export function stageScene(yard: Yard, sound: Sound): Scene {
       ground = g;
       yard.show(stateOf(g));
     },
-    quiet: (on) => sound.quiet(on),
+    quiet(on) {
+      sound.quiet(on);
+      if (on) yard.hush();
+    },
     approach: (spot) => yard.approach(spot),
     get at() {
       return yard.at;

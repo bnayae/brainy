@@ -130,7 +130,7 @@ test("the door to help: the steps of every stage, and in a test only the way to 
   expect(screen.getByRole("button", { name: "רמז קטן" })).toBeTruthy();
 });
 
-test("the street is one press away on paper too, and the floor waits until one comes back", async () => {
+test("the street is one press away on paper too, and whoever comes back finds the next thing to do", async () => {
   const go = vi.fn();
   const ways = [{ id: "geometry-triangles", title: "רחוב הגגות", summary: "", go }];
   const play = (from?: string) =>
@@ -145,7 +145,10 @@ test("the street is one press away on paper too, and the floor waits until one c
   expect(go).toHaveBeenCalledOnce();
   cleanup();
   play("geometry-triangles");
-  expect(screen.getByText(new RegExp(`^בול! ${area(first)}`))).toBeTruthy();
+  // What was told closed by itself, and what was reached is kept.
+  expect(screen.queryByText(/^בול!/)).toBeNull();
+  expect(screen.getByText("כמה אריחים של אור צריך?")).toBeTruthy();
+  expect(amount()).toBe(0);
   press("חזרה");
   expect(go).toHaveBeenCalledTimes(2);
 });
