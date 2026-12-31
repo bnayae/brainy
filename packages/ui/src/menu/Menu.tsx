@@ -127,7 +127,7 @@ export function Menu({
   const found = (hit: MenuHit) => {
     field.current?.blur();
     // If the menu stays open, one sees what was chosen in its own sign.
-    go({ topic: hit.topic.id, item: hit.within?.id });
+    go(hit.topic.hidden ? {} : { topic: hit.topic.id, item: hit.within?.id });
     hit.item.pick?.();
   };
   const onKey = (e: KeyboardEvent) => {
@@ -212,26 +212,28 @@ export function Menu({
       </div>
       <div className="b-post" aria-hidden="true" />
       <nav className="b-signs" aria-label="נושאים">
-        {topics.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="b-sign"
-            data-topic={t.id}
-            aria-label={`${t.name}: ${chosenIn(t)}`}
-            aria-expanded={t === topic}
-            onClick={() => go(t === topic ? {} : { topic: t.id })}
-          >
-            <svg className="b-plate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M100 0V100H10L0 50 10 0z" />
-            </svg>
-            <Drawing of={t.id} />
-            <span>
-              <b>{t.name}</b>
-              <small>{chosenIn(t)}</small>
-            </span>
-          </button>
-        ))}
+        {topics
+          .filter((t) => !t.hidden)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="b-sign"
+              data-topic={t.id}
+              aria-label={`${t.name}: ${chosenIn(t)}`}
+              aria-expanded={t === topic}
+              onClick={() => go(t === topic ? {} : { topic: t.id })}
+            >
+              <svg className="b-plate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M100 0V100H10L0 50 10 0z" />
+              </svg>
+              <Drawing of={t.id} />
+              <span>
+                <b>{t.name}</b>
+                <small>{chosenIn(t)}</small>
+              </span>
+            </button>
+          ))}
       </nav>
       {topic && (
         <Hang

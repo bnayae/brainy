@@ -106,9 +106,9 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   // Every way to it says the same: the menu, the map and the gate itself.
   await page.getByRole("button", { name: "הגדרות" }).click();
-  await choose(page, "מקום");
+  await page.getByRole("textbox", { name: "חיפוש בתפריט" }).fill("שברים");
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("places", 0.6));
-  const row = page.getByRole("group", { name: "מקום" }).getByRole("button", { name: /^אזור השברים/ });
+  const row = page.getByRole("group", { name: "חיפוש" }).getByRole("button", { name: /^אזור השברים/ });
   await expect(row).toContainText("בדרך לכאן, 60%");
   await shot(page, "place-menu");
   await page.keyboard.press("Escape");
