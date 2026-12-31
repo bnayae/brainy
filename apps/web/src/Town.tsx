@@ -26,6 +26,7 @@ import {
   placeById,
   places,
   Town as Street,
+  type Task,
   type Told,
   take,
   titles,
@@ -47,6 +48,35 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyA: [-1, 0],
   KeyW: [0, 1],
   KeyS: [0, -1],
+};
+/** What the button does where one joins atoms and molecules. */
+const acts: Record<Task["act"], { name: string; drawing: string }> = {
+  // An atom that holds out its hand.
+  send: {
+    name: "לשלוח את האטום",
+    drawing:
+      "M4.600 16.800a3.400 3.400 0 1 0 6.800 0a3.400 3.400 0 1 0-6.800 0M10.500 14.300l6.700-6.700M17.100 7.100a1.500 1.500 0 1 0 2.600-1.500a1.500 1.500 0 1 0-2.600 1.500M3.200 11.200l2.200-2.200M12.800 20.800l2.200-2.200",
+  },
+  // A snowflake, and a drop.
+  cold: {
+    name: "לשלוח קור",
+    drawing:
+      "M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.600 4.300l2.400 2.200 2.400-2.200M9.600 19.700l2.400-2.200 2.400 2.200M4.500 11.200l3.100-1-.700-3.200M19.500 12.800l-3.100 1 .700 3.200M19.500 11.200l-3.100-1 .700-3.200M4.500 12.800l3.100 1-.700 3.200",
+  },
+  thaw: {
+    name: "להפשיר",
+    drawing:
+      "M12 3.200s-5.800 6.500-5.800 10.900a5.800 5.800 0 0 0 11.600 0c0-4.400-5.800-10.900-5.800-10.900zM9.200 14.600a2.900 2.900 0 0 0 2.300 2.800",
+  },
+  // Two pieces that fit, and the same two apart.
+  join: {
+    name: "לחבר את החלבונים",
+    drawing: "M3 7h6.500v3a2 2 0 1 1 0 4v3h-6.500zM21 7h-6.200v3a2 2 0 1 1 0 4v3h6.200z",
+  },
+  part: {
+    name: "להפריד את החלבונים",
+    drawing: "M9.500 5l-6 7 6 7M14.500 5l6 7-6 7",
+  },
 };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
@@ -111,6 +141,8 @@ export default function Town({
   const [told, setTold] = useState<Told | null>(null);
   /** Someone is at the globe: what it says, and what its button does. */
   const [globe, setGlobe] = useState<GlobeSays | null>(null);
+  /** Someone is where one joins atoms or molecules: what is asked, and what the button does. */
+  const [task, setTask] = useState<Task | null>(null);
   const dial = useRef<DialHandle>(null);
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
@@ -163,6 +195,7 @@ export default function Town({
         onTrip: setTrip,
         onSaid: setTold,
         onGlobe: setGlobe,
+        onTask: setTask,
         onDial: (at) => dial.current?.put(at),
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
@@ -266,6 +299,9 @@ export default function Town({
     };
   }, [street, menu, paused, atGlobe]);
 
+  /** What is asked where one stands, or else what was touched. */
+  const asked = globe ?? task;
+  const words = asked ?? told;
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
     : walked
@@ -278,12 +314,12 @@ export default function Town({
       onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
       aside={
         <>
-          {globe && !menu && (
+          {asked && !menu && (
             <Help
               help={help}
-              about={globe.asks?.id ?? ""}
-              missed={!!globe.asks?.missed}
-              hint={globe.asks && { more: globe.asks.hints > 0, go: () => street?.hint() }}
+              about={asked.asks?.id ?? ""}
+              missed={!!asked.asks?.missed}
+              hint={asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
             />
           )}
           {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
@@ -342,7 +378,14 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {gate && !globe && (
+            {task && (
+              <Action name={acts[task.act].name} ready={task.ready} onPress={() => street.enter()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
+                  <path d={acts[task.act].drawing} />
+                </svg>
+              </Action>
+            )}
+            {gate && !asked && (
               <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
                 {/* The ring of a gate, and the way into it. */}
                 <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -361,19 +404,19 @@ export default function Town({
                   : `${titles[waits]} בדרך לכאן, ${Math.floor(coming.share * 100)}%`}
               </p>
             ) : (
-              tips && !told && !globe && <Tip text={say} />
+              tips && !words && <Tip text={say} />
             )}
-            {(globe ?? told) && (
+            {words && (
               <p className="tw-told">
-                <b>{(globe ?? told)?.name}</b>
-                {(globe ?? told)?.text}
+                <b>{words.name}</b>
+                {words.text}
               </p>
             )}
           </>
         )}
         <p className="tw-said" role="status">
-          {(globe ?? told)
-            ? `${(globe ?? told)?.name} ${(globe ?? told)?.text}`
+          {words
+            ? `${words.name} ${words.text}`
             : gate
               ? `השער אל ${titles[gate]}`
               : trip

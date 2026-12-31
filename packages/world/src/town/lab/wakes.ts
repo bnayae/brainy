@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Kind, LabUniforms, Made, Spot, Three, Told } from "./data";
 import { type Dot, glassMolecules, type Molecule, type Shape } from "./glass";
+import type { Drawn } from "./joins/stage";
 import { cloud, flame, surface } from "./light";
 import { type Called, Name, type Tag } from "./names";
 
@@ -110,7 +111,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
   const over = new T.Scene();
   const under = new T.Group();
   const glass = glassMolecules({ behind, max: 110 });
-  const names = [new Name(), new Name(), new Name()];
+  const names = Array.from({ length: 6 }, () => new Name());
   /** Where the right of the picture is, and where one looks. */
   const R = new T.Vector3();
   const E = new T.Vector3();
@@ -571,7 +572,8 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
 
   /**
    * One picture on: `at` is where the player stands, `w` and `h` are the pixels of the page, and `ratio` how many real ones
-   * each of those has. For `calm` a thing wakes too, and stands still at a moment that shows it. Says whether there is anything to draw over the picture.
+   * each of those has. `more` is drawn with it, and when it is
+   * `quiet` nothing else wakes. For `calm` a thing wakes too, and stands still at a moment that shows it. Says whether there is anything to draw over the picture.
    */
   const step = (
     dt: number,
@@ -579,6 +581,8 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     cam: T.PerspectiveCamera,
     [w, h, ratio]: [w: number, h: number, ratio: number],
     calm: boolean,
+    more: Drawn,
+    quiet: boolean,
   ) => {
     list = [];
     dots = [];
@@ -592,6 +596,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     // One thing leads: only what one is nearest to wakes.
     let first: Thing | undefined;
     for (const [, s] of things) {
+      if (quiet) break;
       s.d = Math.hypot(at.x - s.at[0], at.z - s.at[2]) / (s.far + (s.near ? 0.8 : 0));
       if (s.d < (first?.d ?? 1)) first = s;
     }
@@ -603,9 +608,12 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       if (s.on > 0 || key === "pool" || key === "candle") DO[key](s, dt, cam);
       for (const m of list.slice(from)) m.key = key;
     }
-    glass.set(list, dots, cam, w * ratio, h * ratio);
-    // The clearest first, and three at most.
+    // The clearest names first, and three at most.
     tags.sort((a, b) => b.show - a.show);
+    tags = [...more.tags, ...tags.slice(0, 3)];
+    list.push(...more.list);
+    dots.push(...more.dots);
+    glass.set(list, dots, cam, w * ratio, h * ratio);
     fresh = tags.flatMap(({ name, ...rest }) =>
       rest.show > 0.01 && (name === "water" || name === "carbon" || name === "rust")
         ? [{ name, at: rest.at, far: rest.far, show: rest.show }]
@@ -630,7 +638,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     }
     if (!best?.key) return null;
     const all = SAY[best.key as Kind];
-    const said = Array.isArray(all) ? all : all[best.shape];
+    const said = Array.isArray(all) ? all : typeof best.shape === "string" ? all[best.shape] : null;
     return said ? { key: best.key, name: said[0], text: said[1] } : null;
   };
   return {

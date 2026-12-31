@@ -5,7 +5,7 @@ import { type Credit, credits, type Kind, licences } from "./credits";
 import { he, type Words } from "./words";
 import "./about.css";
 
-const KINDS: Kind[] = ["music", "world", "fonts", "code"];
+const KINDS: Kind[] = ["music", "world", "science", "fonts", "code"];
 /** An address as it is read, for the page has no links: children stay in the app. */
 const plain = (address: string) => address.replace(/^https:\/\/(www\.)?|\/$/g, "");
 
