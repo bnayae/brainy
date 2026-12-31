@@ -1,0 +1,101 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// What is the same wherever areas are learned: the watch, the circles, the action, and that nothing lies on something else.
+export const slow = { timeout: 90_000 };
+export const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-${name}.png` });
+export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+
+/** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
+export async function fits(page: Page) {
+  const size = page.viewportSize() as { width: number; height: number };
+  for (const b of await page.getByRole("button").all()) {
+    const box = await b.boundingBox();
+    if (!box) continue;
+    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
+    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
+    expect(box.x, name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+  }
+  const over = await page.evaluate(() => {
+    if (document.querySelector("[data-menu]")) return [];
+    const seen = [
+      ".ga-ask",
+      ".ga-next .b-button",
+      ".ga-turns",
+      ".ga-hint .b-button",
+      ".b-tip[data-open] .b-tip-say",
+      ".b-tip-sign",
+      ".b-progress",
+      ".b-settings",
+      ".b-stick",
+      ".b-action",
+      "header > .b-button",
+    ].flatMap((name) => {
+      const e = document.querySelector(name);
+      const b = e?.getBoundingClientRect();
+      return e && b?.width && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        ? [{ name, b }]
+        : [];
+    });
+    return seen.flatMap((x, i) =>
+      seen
+        .slice(i + 1)
+        .filter(
+          ({ b }) =>
+            x.b.left < b.right - 1 &&
+            b.left < x.b.right - 1 &&
+            x.b.top < b.bottom - 1 &&
+            b.top < x.b.bottom - 1,
+        )
+        .map((y) => `${x.name} on ${y.name}`),
+    );
+  });
+  expect(over).toEqual([]);
+}
+
+const watch = async (page: Page) =>
+  Number((await page.locator(".ga-play > .ga-heard").innerText()).match(/\d+/)?.[0] ?? 0);
+export const action = (page: Page) => page.locator(".b-action");
+export async function act(page: Page) {
+  await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
+  await action(page).click();
+}
+/** Sets the watch: with the thumb on the stick of a phone, and with the keys of a computer. */
+async function set(page: Page, n: number) {
+  const phone = test.info().project.name !== "desktop";
+  const box = phone ? await page.locator(".b-stick").boundingBox() : null;
+  for (let i = 0; i < 60; i++) {
+    const by = n - (await watch(page));
+    if (!by) return;
+    const big = Math.abs(by) >= 10;
+    if (!box) {
+      await page.keyboard.press(
+        big ? (by > 0 ? "ArrowUp" : "ArrowDown") : by > 0 ? "ArrowRight" : "ArrowLeft",
+      );
+      continue;
+    }
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (big ? 0 : Math.sign(by) * 50), y - (big ? Math.sign(by) * 50 : 0));
+    await page.mouse.up();
+  }
+  throw new Error(`the watch isn't at ${n}`);
+}
+export async function send(page: Page, n: number) {
+  if (!(await page.locator("[data-aiming]").count())) {
+    await button(page, "העיגול של השעון").click();
+    await expect(button(page, "העיגול של השעון")).toHaveAttribute("aria-pressed", "true", slow);
+    await expect(action(page)).toHaveAttribute("aria-label", "לכוון את השעון");
+    await act(page);
+    await expect(page.locator("[data-aiming]")).toHaveCount(1);
+  }
+  await set(page, n);
+}
+/** Another stage or a test, from the settings. */
+export const choose = async (page: Page, name: string) => {
+  await button(page, "הגדרות").click();
+  await button(page, name).click();
+  await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
+};
