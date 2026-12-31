@@ -119,6 +119,12 @@ async function change(page: Page, who: Who, picture?: string) {
   await expect(menu).toBeHidden();
 }
 
+/** The menu that closed takes its steps back in the history a moment later, and a reload just then would be cancelled by it. */
+async function reload(page: Page) {
+  await expect.poll(() => page.evaluate(() => !!history.state?.open)).toBe(false);
+  await page.reload();
+}
+
 test.describe("whoever plays", () => {
   test.setTimeout(480_000);
   test.use({ actionTimeout: 90_000 });
@@ -212,7 +218,7 @@ test.describe("whoever plays", () => {
     await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור");
     await fan(page, ".gt-spot", 2);
     await shot(page, "energy-3-two");
-    await page.reload();
+    await reload(page);
     await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור", slow);
     await change(page, "decoder");
     await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף", slow);
@@ -343,7 +349,7 @@ test.describe("whoever plays", () => {
     const { errors } = await open(page, "/#/game/geometry-triangles", "android");
     await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור");
     await change(page, "surfer");
-    await page.reload();
+    await reload(page);
     await expect(action(page)).toHaveAttribute("aria-label", "לגלוש על קרש של אור", slow);
     await page.evaluate(() => {
       localStorage.setItem("brainy.character", "nobody");

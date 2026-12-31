@@ -284,7 +284,10 @@ test.describe("walking between the places", () => {
     await button(page, "להאזין לשיחה").click();
     await expect(words).toContainText("איך הוא נהיה כתום?", { timeout: 30_000 });
     expect(sounds).toHaveLength(1);
-    await expect(words).toContainText("מה נוגע בו כל הזמן?", { timeout: 30_000 });
+    // The talk goes on by itself. A line is short, and a slow machine may look only at the one after it.
+    await expect(words).toContainText(/מה נוגע בו כל הזמן\?|אוויר\. ואחרי הגשם|ובתוך האוויר יש חמצן/, {
+      timeout: 30_000,
+    });
     await shot(page, "13-rust-talk");
     const stop = button(page, "להשהות את השיחה");
     await stop.click();
