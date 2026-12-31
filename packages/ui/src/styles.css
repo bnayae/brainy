@@ -400,10 +400,10 @@ p {
     right: -10px;
   }
 }
-/* Upright: between the two thumbs, with room beside its sign for the hint. */
+/* Upright: right between the ring of an amount and the action, with room beside its sign for the hint. */
 @media (max-width: 560px) {
   .b-tip {
-    left: calc(50% + 10px);
+    left: calc(50% + 20px);
     right: auto;
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     translate: -50% 0;

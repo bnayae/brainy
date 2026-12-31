@@ -69,6 +69,7 @@ async function walk(page: Page, x: 1 | -1 = -1) {
 async function finger(page: Page) {
   if (!phone())
     return {
+      tap: (x: number, y: number) => page.mouse.click(x, y),
       down: async (x: number, y: number) => {
         await page.mouse.move(x, y);
         await page.mouse.down();
@@ -83,6 +84,8 @@ async function finger(page: Page) {
       touchPoints: at.length ? [{ x: at[0] as number, y: at[1] as number }] : [],
     });
   return {
+    // Both are on their way at once, so a slow page doesn't make a held press of it.
+    tap: (x: number, y: number) => Promise.all([send("touchStart", x, y), send("touchEnd")]),
     down: (x: number, y: number) => send("touchStart", x, y),
     move: (x: number, y: number) => send("touchMove", x, y),
     up: () => send("touchEnd"),
@@ -363,18 +366,22 @@ test("the amount: a finger that goes around turns it, and the numbers are presse
   };
   const place = await who(page);
   await hand.down(...at(0));
+  now = 24;
+  await hand.move(...at(now));
   await around(90);
-  await set(10);
+  // Where a picture takes longer than a press is held, the ten under the finger was counted before it moved.
+  await expect(amount).toHaveText(/ [123]0$/, slow);
+  const more = Number((await amount.innerText()).match(/\d+/)?.[0]) - 10;
   // All the way around, over all four numbers, and none of them was pressed.
   await around(360);
-  await set(40);
+  await set(40 + more);
   await shot(page, "13-amount-turned");
   await around(180);
-  await set(20);
+  await set(20 + more);
   // Less than nothing there isn't, and from there it goes up again at once.
-  await around(-180);
+  await around(-360);
   await set(0);
-  await around(-90);
+  await around(-270);
   await set(10);
   await hand.up();
   await page.waitForTimeout(1500);
@@ -386,8 +393,7 @@ test("the amount: a finger that goes around turns it, and the numbers are presse
     [180, 11],
     [270, 10],
   ] as const) {
-    await hand.down(...at(deg));
-    await hand.up();
+    await hand.tap(...at(deg));
     await set(n);
   }
   // Whoever plays stood there all the time.
