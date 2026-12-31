@@ -108,9 +108,15 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.commits(), [])
         self.assertEqual(FakePlay.calls[-1][0], "DELETE")
 
-    def test_notes_are_one_short_line(self):
-        self.assertEqual(p.first_line("Fix the add bar\n\nCo-Authored-By: x"), "Fix the add bar")
-        self.assertEqual(p.first_line(None), "")
+    def test_notes_keep_every_line(self):
+        self.assertEqual(p.release_notes("New place\nNew menu\n"), "New place\nNew menu")
+        self.assertEqual(p.release_notes(None), "")
+
+    def test_the_text_for_testers_fits_in_play(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "store", "whats-new.txt")
+        text = open(path, encoding="utf8").read().strip()
+        self.assertTrue(text)
+        self.assertLessEqual(len(text), 500)
 
 
 if __name__ == "__main__":

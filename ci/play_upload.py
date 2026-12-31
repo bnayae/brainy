@@ -91,9 +91,9 @@ def check():
         call("DELETE", f"{app}/edits/{edit}")
 
 
-def first_line(message):
-    line = (message or "").strip().splitlines()
-    return line[0][:500] if line else ""
+def release_notes(text):
+    """All of docs/store/whats-new.txt. Play takes up to 500 characters, and a test holds the file to that."""
+    return (text or "").strip()[:500]
 
 
 def main():
@@ -110,7 +110,7 @@ def main():
             print("Play accepts a full release from here." if live else "Nothing is live yet, so a full release couldn't be tried.")
         return 0
     try:
-        code, status = publish(sys.argv[1], first_line(os.environ.get("NOTES")))
+        code, status = publish(sys.argv[1], release_notes(os.environ.get("NOTES")))
     except PlayError as e:
         print(f"::error title=Not uploaded to Play::{e}")
         return 1
