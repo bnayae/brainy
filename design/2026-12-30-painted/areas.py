@@ -233,4 +233,21 @@ COUNTRIES = dict(
 DOOR.update({"stilt-house": (0, 3.4), "mud-house": (-1.2, 0), "beam-house": (0, 1.0), "log-house": 0, "ice-station": (0, 3.4)})
 SHAPES.update({"stilt-house": dict(boxes=[[0, -3.2, 4.8, 4.4], [0, 2.1, 1.0, 1.0]], solids=[[0, -3.2, 4.7, 4.3, 2.1, 9.0], [0, 2.0, .95, 1.0, 0, 1.2]]), "mud-house": dict(boxes=[[3.4, -2.0, 1.4, 1.4]], solids=[[-1.2, -4, 3.6, 4.1, 0, 7.4], [3.4, -2.0, 1.4, 1.4, 0, 9.8]]), "beam-house": dict(boxes=[[0, .5, 1.1, .5]], solids=[[0, -4, 5.0, 4.0, 0, 10.8], [0, .2, 5.0, .4, 6.2, 10.8]]), "log-house": dict(boxes=[[3.6, .8, .95, .55]], solids=[[0, -3.8, 5.0, 3.8, 0, 10.0], [0, .4, 5.2, .5, 4.4, 10.0], [3.6, .8, .9, .5, 0, 1.2]]), "ice-station": dict(boxes=[[0, -2.6, 4.6, 3.4], [0, 2.1, .85, 1.0]], solids=[[0, -2.8, 4.6, 3.8, 2.1, 6.2], [0, 2.1, .8, .95, 0, 1.2]]),
     "globe": dict(posts=[[0, 0, 1.95]], solids=[[0, 0, 2.3, 2.3, 2.4, 7.2], [0, 0, 1.2, 1.2, 0, 2.4]]), "departures": dict(boxes=[[x, -.15, .3, .35] for x in (-4.2, 4.2)], solids=[[0, -.15, 4.7, .35, 2.3, 6.4]] + [[x, -.15, .2, .25, 0, 2.3] for x in (-4.2, 4.2)]), "balloon": dict(posts=[[0, 0, .55]], solids=[[0, 0, 1.0, 1.0, 2.5, 6.2], [0, 0, 3.4, 3.4, 6.2, 13.8]]), "sledge": dict(boxes=[[0, 0, .6, 1.45]]), **{f"lat-{d}": {} for d in (0, 15, 30, 45, 60, 75, 90)}, **{f"lat-sign-{d}": dict(posts=[[0, 0, .18]], solids=[[0, .1, 1.45, .15, 1.1, 2.4]]) for d in (0, 23, 66, 90)}})
-AREAS = dict(street=STREET, plaza=PLAZA, geometry=GEOMETRY, fractions=FRACTIONS, harbour=HARBOUR, biology=BIOLOGY, languages=LANGUAGES, countries=COUNTRIES)
+# The street of chemistry, just after sunrise. Down its middle runs a ruler from sour to its opposite, one stone for every step: 21 metres south of the middle is 0, clean water is 7 in the middle, and 14 is by the door of the elements
+WL = {"beaker-house": 9.0, "tube-house": 12.0, "still-house": 9.0, "potion-house": 9.4}
+def labs(names, at, start, turn):
+    out, q = [], start
+    for n in names: m = q + WL[n] / 2; out.append((n, *((at, m) if abs(abs(turn) - Q) < .1 else (m, at)), 0, turn, 1)); q += WL[n]
+    return out
+BK, TB, ST, PT = "beaker-house", "tube-house", "still-house", "potion-house"
+LABS = labs((ST, TB, BK, ST, TB), -14, -25.6, Q) + labs((TB, ST, PT, BK, TB), 14, -25.4, -Q) + labs((BK, TB, ST), -29.4, -15.0, PI)
+PHY = [round(-21 + 3 * n, 2) for n in range(15)]
+CHEMISTRY = dict(
+    title="Byebored: painted chemistry", name="רחוב הכימיה",
+    parts=[(n, "glassware" if n != PT else "potions", [q[1:] for q in LABS if q[0] == n]) for n in WL] + [("element-house", "elements", [(0, 28.4, 0, 0, 1)]), ("tube-sign", "lab", [(-6.0, -10.6, 0, .34, 1)]), ("goggles-post", "lab", [(9.6, -14.2, 0, -.80, 1)]), ("atom-table", "atoms", [(7.0, -6.6, 0, -.42, 1)]), ("methane-statue", "atoms", [(-7.4, 3.4, 0, .3, 1)]), ("water-statue", "atoms", [(7.2, 5.6, 0, -.2, 1)]), ("co2-bench", "atoms", [(-5.2, 9.6, 0, .9, 1), (5.4, 14.2, 0, -.7, 1)]), ("mixer", "lab", [(-7.0, 15.4, 0, .42, 1)]), ("cauldron", "potions", [(8.4, -.6, 0, -.4, 1)])]
+        + [(f"ph-stand-{k}", "things", [(s * 2.3, PHY[n], 0, 0, 1)]) for k, n, s in (("lemon", 2, -1), ("tomato", 4, 1), ("water", 7, 1), ("egg", 8, -1), ("soap", 10, 1))] + [(f"crystals-{i + 1}", "things", L) for i, L in enumerate(([(10.4, -17.6, 0, .4, 1), (-9.8, 11.2, 0, 2.0, 1)], [(-10.4, -15.4, 0, 1.0, 1), (9.8, 19.6, 0, .2, 1)], [(4.4, -13.0, 0, 0, 1), (-3.6, 20.6, 0, 1.4, 1), (10.0, 10.4, 0, 2.2, 1)]))] + [("glass-way", "lab", [(0, -8.0, 9.0, 0, 1), (0, 12.5, 9.6, PI, 1)]), ("lamp", "things", [(-9.8, -4.4, 0, 0, 1), (9.4, 2.6, 0, 0, 1), (-9.0, 7.4, 0, 0, 1)])],
+    cards=[["tree1", -9.2, 22.6, 6.8], ["tree2", 9.4, 21.4, 7.0], ["tree2", -9.2, -21.6, 7.0]], numbers=[], cables=[], lights=[],
+    towers=[[-34, -110, 18, 56], [42, -104, 20, 64], [12, -132, 20, 60], [74, -84, 18, 46], [-30, 104, 18, 50], [16, 112, 20, 60], [52, 100, 16, 46]],
+    floor=dict(kind="hexes", dry=True, edge=-999, rise=0, side=.62, ruler=[1.35, 21.6]),
+)
+AREAS = dict(chemistry=CHEMISTRY, street=STREET, plaza=PLAZA, geometry=GEOMETRY, fractions=FRACTIONS, harbour=HARBOUR, biology=BIOLOGY, languages=LANGUAGES, countries=COUNTRIES)

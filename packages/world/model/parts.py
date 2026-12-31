@@ -1068,6 +1068,188 @@ def broken_sign(b, w=7.6, h=3.0):
 
 A_ = lambda *c: ("#efe7d8",) + c
 # name: (how it is made, what it is for, its paint, how round its edges are)
+# ---- The street of chemistry. Whoever checks finds it right: 118 elements in their places, atoms with as many hands as they have, and angles as they are in nature
+GLASS = lambda: plain("#dcefee", .10, coat=1)
+def liquid(c, glow=.35): return plain(c, .12, coat=1, em=glow)
+def lathe(b, mat, P, n=36):
+    """A round thing out of its outline, from the bottom up: (radius, height), ..."""
+    for (r0, z0), (r1, z1) in zip(P, P[1:]): b.cyl(mat, (0, 0, z0), (0, 0, z1 + 1e-4), max(r0, 1e-3), max(r1, 1e-3), n=n, caps=False)
+def marks_up(b, R, z0, z1, n, mat, wide=.9):
+    """The lines on the side of a measuring glass. Every fifth one is longer."""
+    for i in range(1, n):
+        z = z0 + (z1 - z0) * i / n; a = wide * (.62 if i % 5 else 1) / R; b.pipe(mat, [(math.sin(t) * (R + .03), -math.cos(t) * (R + .03), z) for t in [-a / 2 + a * k / 6 for k in range(7)]], .045, n=5)
+ELEMENTS = ("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn "
+            "Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og").split()
+FAMILY = dict(alkali="#e4574a", earth="#ee9a3a", metal="#5b8fd0", after="#4fa9a4", half="#7f9f4a", non="#f1c944", halogen="#a7d05a", noble="#a673d8", lanth="#e27fa8", actin="#c9686a")
+def element_at(z):
+    """Where an element lives: its column 1 to 18 and row 1 to 7. The two long rows that stand below are 8 and 9."""
+    for row, (first, last) in enumerate(((1, 2), (3, 10), (11, 18), (19, 36), (37, 54), (55, 86), (87, 118)), 1):
+        if not first <= z <= last: continue
+        i = z - first
+        if row == 1: return (1 if i == 0 else 18), row
+        if row < 4: return (i + 1 if i < 2 else i + 11), row
+        if row < 6: return i + 1, row
+        return (i + 1, row) if i < 2 else (i + 1, row + 2) if i < 17 else (i - 13, row)      # La to Lu, and Ac to Lr
+def family(z):
+    c, r = element_at(z)
+    if r > 7: return "lanth" if r == 8 else "actin"
+    if z == 1 or z in (6, 7, 8, 15, 16, 34): return "non"
+    if z in (5, 14, 32, 33, 51, 52): return "half"
+    return "alkali" if c == 1 else "earth" if c == 2 else "noble" if c == 18 else "halogen" if c == 17 else "metal" if c <= 12 else "after"
+def element_house(b, cw=1.34, ch=1.52, d=7.0):
+    """A house whose front is the periodic table: every element is a window, and the roof steps down where the table does. The two long rows are the balcony below it."""
+    w = 18 * cw; g0, g1 = 3.5, 7.0; S = brick("#7c4a3a", "#5d362b", "#b39a86"); T = STONE(); F = plain("#26313a", .4, coat=.4); ink = plain("#14181d", .5); top = lambda c: 7 - (0 if c in (1, 18) else 1 if c == 2 or c >= 13 else 3)
+    for c in range(1, 19): H = g1 + ch * top(c); x = (c - 9.5) * cw; b.box(S, (x, d / 2, H / 2), (cw, d, H), skip="b"); b.box(T, (x, d / 2, H + .09), (cw + (.02 if 2 < c < 17 else .1), d + .3, .18))
+    b.box(T, (0, -.10, g1 - .12), (w + .3, .5, .24)); b.box(T, (0, -.62, g0), (w * 15 / 18 + .5, 1.5, .24)); b.box(S, (0, -.55, (g0 + g1) / 2 - .1), (w * 15 / 18 + .2, 1.1, g1 - g0 - .5))
+    for z, name in enumerate(ELEMENTS, 1):
+        c, r = element_at(z); x, y, zz = ((c - 9.5) * cw, -.04, g1 + ch * (7 - r + .5)) if r < 8 else ((c - 10) * cw, -1.14, g1 - .62 - (r - 8) * 1.42 - .28); h = ch if r < 8 else 1.34
+        b.box(F, (x, y - .02, zz), (cw * .90, .12, h * .90)); b.box(plain(FAMILY[family(z)], .3, coat=.6, em=.55), (x, y - .09, zz), (cw * .78, .05, h * .78)); text(b, name, x, y - .12, zz - .06, .56 if len(name) < 2 else .50, ink, .02); text(b, str(z), x - cw * .22, y - .12, zz + h * .27, .20, ink, .02)
+    for r, t, f in ((6, "57-71", "lanth"), (7, "89-103", "actin")): x, zz = -6.5 * cw, g1 + ch * (7 - r + .5); b.box(F, (x, -.06, zz), (cw * .90, .12, ch * .90)); b.box(plain(FAMILY[f], .3, coat=.6, em=.55), (x, -.13, zz), (cw * .78, .05, ch * .78)); text(b, t, x, -.16, zz, .25 if r == 6 else .21, ink, .02)      # whose place is on the balcony
+    for i in range(7):                                                      # the arches below, and the door in the middle one
+        x = (i - 3) * 2.9; A = [(math.cos(math.pi * k / 10) * 1.05, math.sin(math.pi * k / 10) * 1.05 + 1.9) for k in range(11)]; b.prism(plain("#ffce8a", .5, em=1.6) if i != 3 else plain("#1f5a52", .4, coat=.5), [(-1.05 + x, .02), (1.05 + x, .02)] + [(q + x, z) for q, z in A], -.06, .0); b.box(T, (x + 1.45, -.12, 1.7), (.34, .3, 3.4))
+    b.box(T, (-10.15, -.12, 1.7), (.34, .3, 3.4)); b.box(BRASS(), (.6, -.12, 1.3), (.08, .08, .4)); b.box(plain("#8fd0d0", .15, coat=1), (0, -.08, 2.2), (1.2, .04, .9))
+    for x, c in ((-3.4 * cw, "#ff8f5a"), (-.2 * cw, "#58d0c4"), (2.4 * cw, "#c58cf0")):      # what stands on the terrace in the dip
+        with b.push(x, d * .5, g1 + ch * 4 + .18, 0, sc=1.0): lathe(b, GLASS(), [(1.3, .0), (1.35, .1), (.42, 2.0), (.42, 2.9), (.55, 3.0)]); lathe(b, liquid(c), [(1.32, .02), (1.37, .1), (.90, 1.0), (.0, 1.02)])
+def lab_wall(b, w, floors, seed, a="#a86a4c", c="#8a5138", d=8.0):
+    """A plain brick house for the big glass to stand on or in front of. Two doors' width of shop below, lofts above."""
+    r = random.Random(seed); S = brick(a, c, "#d0bda6", .5); o = dict(wall=S, trim=STONE(), frame=metal("#28343a", .5, .1), win="loft", ww=.44, wh=.58, sill=.22, bay=2.9, ac=0, gh=3.9, fh=3.1, lit=.55, noshop=True)
+    H = plan(b, [(-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d)], floors, o, r); b.box(STONE(), (0, d / 2, H + .02), (w + .3, d + .4, .22)); b.box(S, (0, -.02, 1.85), (w - .1, .10, 3.7)); return H
+def lab_door(b, x, col, y=0):
+    b.box(STONE(), (x, y - .10, 1.45), (1.9, .22, 2.9)); b.box(plain(col, .4, coat=.5), (x, y - .22, 1.30), (1.44, .08, 2.5)); b.box(plain("#ffd89a", .4, em=1.4), (x, y - .27, 1.92), (.96, .03, .84)); b.box(BRASS(), (x + .52, y - .30, 1.2), (.08, .07, .34))
+def beaker_house(b, col="#ff7f6a", w=8.6):
+    """A brick house with a measuring glass for its upper floors."""
+    H = lab_wall(b, w, 1, 3); lab_door(b, 0, "#1f6f78"); R = 3.55; z = H + .13; M = plain("#f6fbfa", .4)
+    for x in (-2.75, 2.75): b.box(STONE(), (x, -.08, 1.9), (2.1, .18, 2.3)); b.box(plain("#ffd89a", .4, em=1.2), (x, -.16, 1.9), (1.8, .06, 2.0)); [b.box(metal("#28343a", .5, .1), (x + q, -.20, 1.9), (.07, .05, 2.0)) for q in (-.45, .45)]
+    with b.push(0, 4.0, z):
+        lathe(b, GLASS(), [(R - .25, 0), (R, .25), (R, 7.0), (R + .22, 7.3), (R + .22, 7.42), (R - .05, 7.42), (R - .1, 7.0)]); lathe(b, liquid(col), [(R + .015, .35), (R + .015, 4.35), (R - .2, 4.40), (0, 4.42)]); marks_up(b, R + .03, .6, 6.8, 15, M, 1.9)
+        b.prism(GLASS(), [(-.5, 7.05), (.5, 7.05), (.9, 7.42), (-.9, 7.42)], -R - .75, -R + .1)      # the lip it pours from
+        for i in range(9): a = i * 2.4; b.cyl(plain("#fff4ea", .2, coat=1), (math.sin(a) * (R + .02), -math.cos(a) * (R + .02), 1 + (i * .83) % 3.1), (math.sin(a) * (R + .06), -math.cos(a) * (R + .06), 1 + (i * .83) % 3.1), .10 + .05 * (i % 3), n=14)
+    [b.cyl(BRASS(), (s * 3.9, .4, z), (s * 3.9, .4, z + 5.4), .07, n=8) for s in (-1, 1)]; [ring(b, BRASS(), (0, 4.0), R + .06, R + .2, z + q - .08, z + q + .08, 40) for q in (.7, 5.2)]
+TUBES = (("#ff5f57", .42), ("#ffb03a", .58), ("#f4e04d", .74), ("#46c98a", .52), ("#4aa3ff", .66), ("#a06bf0", .36))
+def tube_house(b, w=11.6):
+    """A house behind a rack of test tubes. In every tube the liquid stands at another height, so with a stick each of them sounds another note."""
+    H = lab_wall(b, w, 3, 5, "#c9b79a", "#ab9674"); lab_door(b, 0, "#8a3f6a"); W_ = wood("#6b4326", "#b98253", .2); n = 6; bw = w / n; R = .70; z0 = 4.5; top = 10.6
+    for z in (4.35, 8.7): b.box(W_, (0, -.95, z), (w, 1.9, .34))
+    for x in (-w / 2 + .16, w / 2 - .16): b.box(W_, (x, -.95, 4.6), (.32, 1.9, 9.2))
+    for i, (c, f) in enumerate(TUBES):
+        with b.push(-w / 2 + (i + .5) * bw, -1.0, 0): lathe(b, GLASS(), [(R - .04, z0 + .5), (R, z0 + .8), (R, top), (R + .16, top + .08), (R + .16, top + .22), (R - .1, top + .22)], 26); k = z0 + .3 + (top - z0) * f; lathe(b, liquid(c), [(0, z0 + .17), (R * .5, z0 + .24), (R * .87, z0 + .48), (R + .012, z0 + .8), (R + .012, k), (0, k + .02)], 26)
+    for x in (-3.9, 3.9): b.box(STONE(), (x, -.08, 1.9), (2.6, .18, 2.3)); b.box(plain("#ffd89a", .4, em=1.2), (x, -.16, 1.9), (2.3, .06, 2.0)); [b.box(metal("#28343a", .5, .1), (x + q, -.20, 1.9), (.07, .05, 2.0)) for q in (-.6, 0, .6)]
+def still_house(b, w=8.6):
+    """A distillery: what boils in the round flask climbs, cools in the slanting tube, and comes down clean on the other side."""
+    H = lab_wall(b, w, 2, 8, "#8f9ea6", "#74838b"); lab_door(b, 1.9, "#d9822b"); M = BRASS(); G = GLASS(); z = 4.15; b.box(STONE(), (0, -1.0, 4.0), (w, 2.0, .3)); [b.box(STONE(), (s * (w / 2 - .2), -1.8, 1.95), (.36, .36, 3.9)) for s in (-1, 1)]
+    with b.push(-2.35, -1.0, z): lathe(b, G, [(1.0, .02)] + [(1.45 * math.sin(t), 1.75 - 1.45 * math.cos(t)) for t in [.45 + 2.35 * i / 12 for i in range(13)]] + [(.34, 3.3), (.34, 5.0), (.46, 5.1)]); lathe(b, liquid("#ff9a3c", .6), [(1.46 * math.sin(t), 1.75 - 1.46 * math.cos(t)) for t in [.45 + 1.25 * i / 8 for i in range(9)]] + [(0, 1.93)]); ring(b, M, (0, 0), .9, 1.12, 0, .34, 28); b.cyl(M, (1.75, .3, 0), (1.75, .3, 5.6), .08, n=10); b.cyl(M, (0, 0, 4.4), (1.75, .3, 4.4), .06, n=8)
+    a, q = (-2.35, -1.0, z + 4.4), (2.3, -1.0, z + 2.5); m = lambda t: tuple(u + (v - u) * t for u, v in zip(a, q)); b.cyl(G, a, m(.98), .22, n=16); b.cyl(plain("#9fe0ea", .12, coat=1), m(.2), m(.82), .46, n=20); [b.cyl(M, m(t), m(t + .03), .52, n=20) for t in (.19, .5, .8)]; b.pipe(G, [q, (2.6, -1.0, z + 2.3), (2.7, -1.0, z + 1.9)], .16, n=10)
+    with b.push(2.7, -1.0, z): lathe(b, G, [(1.0, .02), (1.05, .15), (.30, 1.45), (.30, 1.85), (.40, 1.92)]); lathe(b, liquid("#7fe6f2", .5), [(1.02, .05), (1.07, .15), (.72, .75), (0, .77)])
+    for x in (-2.2,): b.box(STONE(), (x, -.08, 1.9), (2.9, .18, 2.3)); b.box(plain("#ffd89a", .4, em=1.2), (x, -.16, 1.9), (2.6, .06, 2.0)); [b.box(metal("#28343a", .5, .1), (x + q_, -.20, 1.9), (.07, .05, 2.0)) for q_ in (-.65, 0, .65)]
+def potion_house(b):
+    """The corner of the wizards: a crooked house with a round flask for an attic. All that is brewed here is made up, and it looks nothing like the rest of the street."""
+    r = random.Random(4); W_ = plaster("#6d4a86", .5); T = wood("#3b2618", "#6b4326", .3); y0 = 3.4
+    for i, (h, w, dx) in enumerate(((3.6, 7.4, 0), (3.3, 8.1, .25), (2.9, 7.0, -.15))):
+        z = sum((3.6, 3.3, 2.9)[:i]); b.box(W_, (dx, y0, z + h / 2), (w, 6.4, h)); b.box(T, (dx, y0, z + h), (w + .5, 6.9, .26))
+        for x in (-w / 2, -w / 6, w / 6, w / 2): b.box(T, (dx + x * .985, y0 - 3.22, z + h / 2), (.26, .12, h))
+        if i:
+            for x in (-w / 3, w / 3): b.cyl(T, (dx + x, y0 - 3.22, z + h * .52), (dx + x, y0 - 3.34, z + h * .52), .92, n=8); b.cyl(plain("#ffe08a", .4, em=2.0), (dx + x, y0 - 3.3, z + h * .52), (dx + x, y0 - 3.38, z + h * .52), .74, n=8); b.box(T, (dx + x, y0 - 3.4, z + h * .52), (.07, .05, 1.5)); b.box(T, (dx + x, y0 - 3.4, z + h * .52), (1.5, .05, .07))
+    z = 9.93
+    with b.push(-.15, y0, z):
+        lathe(b, GLASS(), [(2.95 * math.sin(t), 2.75 - 2.95 * math.cos(t)) for t in [.40 + 2.40 * i / 16 for i in range(17)]] + [(.86, 6.9), (1.1, 7.05), (1.1, 7.2), (.8, 7.2)]); lathe(b, liquid("#b04fe8", .8), [(2.97 * math.sin(t), 2.75 - 2.97 * math.cos(t)) for t in [.40 + 1.36 * i / 10 for i in range(11)]] + [(0, 3.33)]); ring(b, BRASS(), (0, 0), 1.2, 1.7, -.1, .5, 32); b.cyl(wood("#a87a45", "#dcb67c", .3), (0, 0, 7.0), (0, 0, 7.9), .74, .86, n=22)
+        for i in range(7): a = i * 2.1; star = [(math.cos(math.pi * k / 5) * (.34 if k % 2 == 0 else .14), math.sin(math.pi * k / 5) * (.34 if k % 2 == 0 else .14)) for k in range(10)]; zz = 1.0 + (i * .77) % 2.1; R = 2.97 * math.sin(math.acos(max(-1, min(1, (2.75 - zz) / 2.97)))); [b.push(math.sin(a) * R, -math.cos(a) * R, zz, a), b.prism(plain("#fff0b0", .3, em=2.4), star, -.16, -.04), b.pop()]
+    b.box(T, (0, .1, 1.5), (2.0, .3, 3.0)); b.box(plain("#2f7a5a", .4, coat=.4), (0, -.08, 1.35), (1.5, .1, 2.6)); b.cyl(plain("#ffe08a", .4, em=2), (0, -.12, 2.0), (0, -.18, 2.0), .34, n=5); b.box(BRASS(), (.5, -.18, 1.2), (.08, .08, .32))
+    for s in (-1, 1):                                                       # bottles in both windows
+        b.box(T, (s * 2.35, .1, 1.95), (2.2, .24, 2.3)); b.box(plain("#ffd070", .4, em=1.6), (s * 2.35, -.04, 1.95), (1.9, .06, 2.0)); b.box(T, (s * 2.35, -.16, 1.75), (1.9, .3, .08)); b.box(T, (s * 2.35, -.16, .92), (1.9, .3, .1))
+        for i in range(6): c = ("#ff5fa8", "#5fe0c0", "#ffd23f", "#6aa8ff", "#ff8a3c", "#c07af0")[(i + (s > 0) * 2) % 6]; x, zz = s * 2.35 - .6 + (i % 3) * .6, (1.79 if i < 3 else .97); b.cyl(liquid(c), (x, -.18, zz), (x, -.18, zz + .36), .17, .15, n=12); b.cyl(GLASS(), (x, -.18, zz + .36), (x, -.18, zz + .56), .06, n=8)
+    b.cyl(BRASS(), (3.6, .1, 5.2), (4.7, -.6, 5.2), .05, n=8); b.cyl(plain("#24304a", .3, coat=.6), (4.6, -.66, 4.5), (4.68, -.72, 4.5), .62, n=24); b.cyl(plain("#ffe08a", .4, em=2), (4.52, -.60, 4.5), (4.72, -.76, 4.5), .40, n=5)
+def cauldron(b):
+    """A pot of moon drops and star dust. The steam draws a question mark: what would you put in next?"""
+    M = metal("#2a2f36", .5, .3); [b.cyl(M, (math.cos(a) * .75, math.sin(a) * .75, 0), (math.cos(a) * .95, math.sin(a) * .95, .7), .12, n=8) for a in (.5, 2.6, 4.7)]
+    lathe(b, M, [(.2, .30), (.9, .45), (1.25, .95), (1.2, 1.5), (1.0, 1.75), (1.18, 1.86), (1.18, 1.98), (.98, 1.98)]); b.cyl(liquid("#58f0c0", 1.4), (0, 0, 1.80), (0, 0, 1.88), 1.0, n=30); [bead(b, liquid("#a8ffe0", 1.2), (x, y, 1.92), q, 14, 9) for x, y, q in ((.3, -.3, .22), (-.35, .1, .30), (.1, .45, .17), (-.1, -.6, .14))]
+    S_ = plain("#bff5e6", .5, em=.9); b.pipe(S_, [(-.55 + .55 * (1 - math.cos(t)) + .0, 0, 4.25 + .62 * math.sin(t)) for t in [-.2 + 3.6 * i / 14 for i in range(15)]] + [(.42, 0, 3.75), (.10, 0, 3.45), (.02, 0, 3.05)], .15, n=10); bead(b, S_, (.02, 0, 2.55), .19, 14, 9)
+    with b.push(1.75, .5): b.box(wood(), (0, 0, .35), (.9, .7, .7)); b.cyl(liquid("#ffd23f", 1), (-.2, 0, .7), (-.2, 0, 1.15), .18, .14, n=12); b.cyl(liquid("#8ab8ff", 1), (.22, .1, .7), (.22, .1, 1.05), .2, .15, n=12); [b.cyl(GLASS(), (x, y, z), (x, y, z + .22), .07, n=8) for x, y, z in ((-.2, 0, 1.15), (.22, .1, 1.05))]
+ATOMS = dict(H=("#f7f7f2", .62), O=("#e23b32", .92), C=("#30363d", 1.0), N=("#3f6fe0", .96))
+def atom(b, k, p, s=1.0, sign=True, look=0.0):
+    c, R = ATOMS[k]; bead(b, plain(c, .22, coat=1), p, R * s, 30, 18)
+    if sign:
+        with b.push(*p, look): text(b, k, 0, -R * s * .985, 0, R * s * .78, plain("#f7f7f2" if k != "H" else "#22282c", .4), .05)
+def bond(b, p, q, s=1.0, side=0.0): b.cyl(plain("#c9ced2", .25, coat=.8), tuple(u + (0, 0, side)[i] for i, u in enumerate(p)), tuple(u + (0, 0, side)[i] for i, u in enumerate(q)), .15 * s, n=14)
+def water_statue(b):
+    """One drop of water is made of these: an oxygen with its two hands, and a hydrogen in each. Between the hands there are 104.5 degrees."""
+    ring(b, concrete("#d8d2c4"), (0, 0), 2.7, 3.2, 0, .55, 48); b.cyl(shallow("#35b7c4"), (0, 0, .05), (0, 0, .40), 2.72, n=48); b.cyl(STONE(), (0, 0, .1), (0, 0, 1.5), .75, .55, n=24); z = 3.35; a = math.radians(104.5 / 2); L = 2.15; s = 1.45
+    b.cyl(BRASS(), (0, 0, 1.4), (0, 0, z), .13, n=12); atom(b, "O", (0, 0, z), s)
+    for q in (-1, 1): p = (q * math.sin(a) * L, 0, z + math.cos(a) * L); bond(b, (0, 0, z), p, s); atom(b, "H", p, s)
+    [arc_jet(b, (math.cos(t) * 2.4, math.sin(t) * 2.4, .4), (math.cos(t) * .9, math.sin(t) * .9, .42), .5, .04) for t in [math.tau * i / 8 + .2 for i in range(8)]]
+def methane_statue(b):
+    """Carbon has four hands, and they keep as far from each other as they can."""
+    b.cyl(STONE(), (0, 0, 0), (0, 0, .5), 1.3, n=32); b.cyl(BRASS(), (0, 0, .5), (0, 0, 2.5), .11, n=10); z = 2.7; L = 1.75; atom(b, "C", (0, 0, z), 1.0); k = math.radians(109.47); D = [(0, 0, 1)] + [(math.sin(k) * math.cos(t), math.sin(k) * math.sin(t), math.cos(k)) for t in [-math.pi / 2 + math.tau * i / 3 for i in range(3)]]
+    for d in D: p = (d[0] * L, d[1] * L, z + d[2] * L); bond(b, (0, 0, z), p); atom(b, "H", p, 1.0)
+def carbon_dioxide_bench(b):
+    """A bench out of three atoms in one line. They hold on with two hands each."""
+    for x, k in ((-1.7, "O"), (0, "C"), (1.7, "O")): atom(b, k, (x, 0, .62), .66)
+    for s in (-.14, .14): bond(b, (-1.7, 0, .62), (1.7, 0, .62), .8, s)
+    b.box(wood("#8a5f3c", "#c89a66"), (0, 0, 1.24), (3.9, .8, .12))
+def atom_table(b):
+    """Where molecules are put together: a tray for every kind of atom, and each atom has as many pegs as it has hands."""
+    W_ = wood("#7a5030", "#c08a55", .3); b.box(W_, (0, 0, 1.0), (6.4, 2.2, .2)); [b.box(W_, (x, y, .45), (.24, .24, .9)) for x in (-2.9, 2.9) for y in (-.8, .8)]; b.box(W_, (0, 1.0, 2.0), (6.4, .16, 2.0)); P_ = plain("#c9ced2", .25, coat=.8); hands = dict(H=1, O=2, N=3, C=4)
+    for i, k in enumerate("HONC"):
+        x = -2.4 + i * 1.6; b.box(plain(ATOMS[k][0], .4, coat=.4), (x, .86, 2.1), (1.3, .10, 1.5)); text(b, k, x - .22, .80, 2.22, .74, plain("#f7f7f2" if k != "H" else "#22282c", .4), .03); text(b, str(hands[k]), x + .36, .80, 1.72, .36, plain("#f7f7f2" if k != "H" else "#22282c", .4), .03)
+        for j, y in enumerate((-.45, .30)):
+            R = .30 if k == "H" else .38; c = (x + (.2 if j else -.2), y, 1.12 + R); bead(b, plain(ATOMS[k][0], .22, coat=1), c, R, 20, 12)
+            for h in range(hands[k]): a = math.tau * h / hands[k] + .5 * j + .3; b.cyl(P_, (c[0] + math.cos(a) * R * .8, c[1], c[2] + math.sin(a) * R * .8), (c[0] + math.cos(a) * (R + .24), c[1], c[2] + math.sin(a) * (R + .24)), .065, n=8)
+def mixer(b):
+    """Two liquids, one tap, and two ends. With the right one the bowl fills with crystals. With another one the foam comes up as a hat, and that is a find of its own."""
+    M = BRASS(); D = metal("#28343a", .5, .1); G = GLASS(); b.box(concrete("#cfc8ba"), (0, 0, .2), (8.4, 3.0, .4))
+    for x in (-1.9, 1.9): [b.cyl(D, (x + q, y, .4), (x + q, y, 4.4), .09, n=8) for q in (-.75, .75) for y in (-.6, .6)]
+    for x, c in ((-1.9, "#ff8a3c"), (1.9, "#2fc3d6")):
+        with b.push(x, 0, 4.4): lathe(b, G, [(.35, -.75), (1.25, .15), (1.25, 2.5), (1.32, 2.6), (1.0, 2.75), (.3, 2.85)]); lathe(b, liquid(c, .5), [(.36, -.74), (1.265, .16), (1.265, 1.7), (0, 1.72)]); [ring(b, M, (0, 0), 1.27, 1.38, q - .06, q + .06, 32) for q in (.2, 2.4)]
+        b.pipe(M, [(x, 0, 3.7), (x, 0, 3.2), (x * .35, 0, 2.75), (0, 0, 2.7)], .14, n=10)
+    b.cyl(M, (0, 0, 2.9), (0, 0, 2.2), .22, n=14); b.cyl(M, (0, -.2, 2.72), (0, -.62, 2.72), .06, n=8); b.pipe(plain("#d9412f", .35, coat=.6), [(math.cos(math.tau * i / 24) * .42, -.62, 2.72 + math.sin(math.tau * i / 24) * .42) for i in range(25)], .07, n=8); [b.cyl(plain("#d9412f", .35), (-.4 * math.cos(a), -.62, 2.72 - .4 * math.sin(a)), (.4 * math.cos(a), -.62, 2.72 + .4 * math.sin(a)), .04, n=6) for a in (0, math.pi / 2)]
+    for s in (-1, 1): b.pipe(M, [(0, 0, 2.3), (s * 1.2, -.2, 2.1), (s * 2.6, -.3, 1.95), (s * 3.0, -.3, 1.75)], .12, n=10); [b.push(s * 3.0, -.3, .4), lathe(b, G, [(.5, 0), (.95, .35), (1.05, .95), (1.12, 1.0), (.98, 1.0)]), b.pop()]
+    W_ = plain("#fbf6ff", .75); b.cyl(W_, (-3.0, -.3, 1.36), (-3.0, -.3, 1.52), 1.28, n=28); b.cyl(W_, (-3.0, -.3, 1.5), (-3.0, -.3, 3.1), .70, .84, n=26); [bead(b, W_, (-3.0 + math.cos(a) * q, -.3 + math.sin(a) * q, z), k, 12, 8) for a, q, z, k in [(i * .7, 1.15, 1.45, .22) for i in range(9)] + [(i * 1.05, .52, 3.08, .26) for i in range(6)]]; ring(b, plain("#b06bd8", .5), (-3.0, -.3), .74, .82, 1.58, 1.78, 28)
+    r = random.Random(3); [crystal(b, (3.0 + r.uniform(-.5, .5), -.3 + r.uniform(-.45, .45), 1.2), .9 + r.random() * .9, .15 + r.random() * .07, r.uniform(-.5, .5), r.uniform(-.5, .5), "#58e0e8") for _ in range(9)]
+def crystal(b, p, h, R, tx, ty, col, em=.5):
+    """A stem with six sides and a point, as quartz grows."""
+    with b.push(*p, 0, ty, tx): M = plain(col, .12, coat=1, em=em); b.cyl(M, (0, 0, -.3), (0, 0, h * .76), R, R * .94, n=6, group="b"); b.cyl(M, (0, 0, h * .76), (0, 0, h), R * .94, .01, n=6, group="b")
+def crystals(b, col="#ff9ecf", seed=1, k=1.0):
+    """What grows here in place of bushes."""
+    r = random.Random(seed); [bead(b, concrete("#8d8a92"), (r.uniform(-.8, .8) * k, r.uniform(-.5, .5) * k, .05), (.35 + r.random() * .3) * k, 10, 6) for _ in range(5)]
+    for i in range(11): a = math.tau * i / 11 + r.random(); q = (.15 + .65 * r.random()) * k; crystal(b, (math.cos(a) * q, math.sin(a) * q * .7, .1), (2.4 - 1.5 * q / k + r.random() * .5) * k, (.20 + r.random() * .10) * k, math.cos(a) * q / k * .75, -math.sin(a) * q / k * .75, col)
+PH = ("#d7263d", "#e8432f", "#f26a21", "#f79320", "#fbb829", "#f7d938", "#c5d93a", "#5cb947", "#2fa56a", "#1f9a96", "#2580b8", "#2c5fae", "#3f449c", "#53338c", "#5c2478")
+def ph_stone(b, n):
+    """A stone of the ruler in the street: from 0, the most sour, over 7, clean water, to 14."""
+    b.cyl(STONE(), (0, 0, 0), (0, 0, .05), 1.02, n=44); b.cyl(plain(PH[n], .35, coat=.6, em=.25), (0, 0, .05), (0, 0, .07), .90, n=44)
+    with b.push(0, 0, .085, 0, -math.pi / 2): text(b, str(n), 0, 0, 0, 1.0 if n < 10 else .86, plain("#fbfaf4", .5) if n not in (4, 5, 6) else plain("#22282c", .5), .015)
+def ph_stand(b, kind):
+    """What people know from home, at its place along the ruler. Nothing here is a cleaner or a poison: only what stands on a table."""
+    n = dict(lemon=2, tomato=4, water=7, egg=8, soap=10)[kind]; b.cyl(STONE(), (0, 0, 0), (0, 0, .16), .74, n=32); b.cyl(plain("#f0ece2", .4, coat=.3), (0, 0, .16), (0, 0, 1.15), .46, .40, n=28); b.cyl(STONE(), (0, 0, 1.15), (0, 0, 1.28), .62, n=32); b.box(plain(PH[n], .35, coat=.6), (0, -.47, .72), (.56, .08, .44)); text(b, str(n), 0, -.51, .72, .32, plain("#fbfaf4" if n != 4 else "#22282c", .5), .02)
+    if kind == "lemon": surf(b, plain("#ffd92e", .45, coat=.4), lambda u, v: ((v - .5) * 1.25, math.cos(u * math.tau) * .43 * math.sin(math.pi * v) ** .62, 1.74 + math.sin(u * math.tau) * .43 * math.sin(math.pi * v) ** .62), 26, 18); b.box(plain("#3f8a3a", .5), (.55, 0, 2.06), (.42, .2, .03), (0, -.4, .3))
+    if kind == "tomato": surf(b, plain("#e2382a", .2, coat=1), lambda u, v: (math.cos(u * math.tau) * .56 * math.sin(math.pi * v) ** .8, math.sin(u * math.tau) * .56 * math.sin(math.pi * v) ** .8, 1.74 - .45 * math.cos(math.pi * v)), 26, 14); [b.box(plain("#3f8a3a", .6), (math.cos(a) * .2, math.sin(a) * .2, 2.2), (.36, .10, .03), (0, 0, a)) for a in [math.tau * i / 5 for i in range(5)]]; b.cyl(plain("#3f8a3a", .6), (0, 0, 2.15), (.04, 0, 2.42), .04, n=7)
+    if kind == "water": lathe(b, GLASS(), [(0, 1.29), (.34, 1.30), (.46, 2.42), (.42, 2.42)]); lathe(b, liquid("#8fe0f0", .3), [(.345, 1.36), (.425, 2.10), (0, 2.12)])
+    if kind == "egg": surf(b, plain("#f6e6d0", .5), lambda u, v: (math.cos(u * math.tau) * .44 * math.sin(math.pi * v) * (1 + .13 * math.cos(math.pi * v)), math.sin(u * math.tau) * .44 * math.sin(math.pi * v) * (1 + .13 * math.cos(math.pi * v)), 1.92 - .57 * math.cos(math.pi * v)), 26, 16); ring(b, plain("#4a7fc0", .4, coat=.6), (0, 0), .26, .40, 1.28, 1.56, 26)
+    if kind == "soap": b.box(plain("#f3a9c4", .4, coat=.5), (0, 0, 1.46), (.95, .60, .34)); [bead(b, plain("#eaf8ff", .08, coat=1), p, q, 14, 9) for p, q in (((.25, -.1, 1.80), .19), ((-.12, .1, 1.86), .26), ((.06, -.2, 2.14), .14), ((-.36, -.14, 1.76), .13))]
+STROKES = {"כ": [[(.0, .0), (.95, .0), (1.3, .3), (1.3, 1.7), (.95, 2.0), (.0, 2.0)]], "י": [[(.0, 2.0), (.45, 2.0), (.45, 1.15)]], "מ": [[(.05, 0), (.42, 1.45), (.05, 2.0)], [(.42, 1.45), (.95, 2.0), (1.5, 1.6), (1.5, .0), (.75, .0)]], "ה": [[(.0, 2.0), (1.0, 2.0), (1.35, 1.65), (1.35, .0)], [(.12, 1.25), (.12, .0)]]}
+def tube_sign(b):
+    """The name of the street, blown out of glass. What drips in at the first letter runs through all of them."""
+    M = BRASS(); C = ("#ff5f57", "#ffb03a", "#46c98a", "#4aa3ff", "#b36bf0"); wide = [max(p[0] for S_ in STROKES[c] for p in S_) for c in "כימיה"]; gap = .62; x = (sum(wide) + 4 * gap) / 2; z0 = 2.0
+    for k, (c, w) in enumerate(zip("כימיה", wide)):
+        x -= w
+        for S_ in STROKES[c]:
+            P_ = [(x + u, 0, z0 + v) for u, v in S_]; F = [P_[0]]
+            for i in range(1, len(P_) - 1): F += [tuple(a + (m - a) * t for a, m in zip(P_[i], P_[j])) for j, t in ((i - 1, .16), (i + 1, .16))]      # softer corners
+            F.append(P_[-1]); b.pipe(liquid(C[k], 1.1), F, .235, n=14); [bead(b, liquid(C[k], 1.1), p, .235, 14, 9) for p in (F[0], F[-1])]
+        b.cyl(M, (x + w / 2, .30, .2), (x + w / 2, .30, z0 + 2.35), .055, n=8); b.cyl(M, (x + w / 2, .30, z0 + (2.0 if c != "מ" else 1.72)), (x + w / 2, .0, z0 + (2.0 if c != "מ" else 1.72)), .05, n=7); x -= gap
+    L = sum(wide) + 4 * gap; b.box(wood("#6b4326", "#b98253", .2), (0, .2, .1), (L + 1.2, 1.5, .2)); b.cyl(M, (-L / 2 - .3, .30, z0 + 2.3), (L / 2 + .3, .30, z0 + 2.3), .06, n=8)
+    with b.push(L / 2 + .35, 0, z0 + 2.45): lathe(b, GLASS(), [(.08, -.45), (.10, -.1), (.48, .45), (.54, .48)], 20); lathe(b, liquid("#ff5f57", 1), [(.105, -.08), (.40, .30), (0, .31)], 20)
+    with b.push(-L / 2 - .15, -.1, .2): lathe(b, GLASS(), [(.55, 0), (.58, .1), (.18, .95), (.18, 1.3), (.25, 1.36)], 24); lathe(b, liquid("#b36bf0", 1), [(.56, .02), (.60, .1), (.36, .58), (0, .59)], 24)
+def goggles_post(b):
+    """First of all, eyes. A pair for everyone who comes in."""
+    W_ = wood("#7a5030", "#c08a55", .3); [b.box(W_, (x, .1, 1.3), (.18, .18, 2.6)) for x in (-1.5, 1.5)]; b.box(W_, (0, .1, 2.45), (3.4, .2, .9)); b.box(W_, (0, .1, 1.25), (3.2, .16, .16))
+    for i, c in enumerate(("#ff8a3c", "#2fc3d6", "#b36bf0")):
+        x = -1.0 + i; b.cyl(BRASS(), (x, .05, 1.55), (x, -.2, 1.55), .03, n=6); [goggle(b, x + s * .21, 1.34, c) for s in (-1, 1)]; b.pipe(plain("#22282c", .7), [(x - .40, -.14, 1.36), (x - .30, .0, 1.52), (x, -.04, 1.60), (x + .30, .0, 1.52), (x + .40, -.14, 1.36)], .035, n=6)
+    [goggle(b, s * .42, 2.46, "#ffd23f", 1.9) for s in (-1, 1)]; b.box(plain("#ffd23f", .4), (0, -.08, 2.46), (.2, .1, .14))
+def goggle(b, x, z, c, k=1.0): b.pipe(plain(c, .4, coat=.6), [(x + math.cos(math.tau * i / 22) * .19 * k, -.17, z + math.sin(math.tau * i / 22) * .17 * k) for i in range(23)], .05 * k, n=8); b.cyl(plain("#bfeaf2", .08, coat=1), (x, -.13, z), (x, -.17, z), .17 * k, n=20)
+def glass_way(b, L=22.0, h=.9, seed=1):
+    """A pipe over the street that brings a liquid from one house to the other, with a turn in it to cool down."""
+    c = ("#58d0c4", "#ff9a5a")[seed % 2]; P_ = [(-L / 2, 0, 0), (-3.2, 0, h * .5)] + [(-3.2 + 6.4 * t + .9 * math.sin(t * math.tau * 3), .9 * math.cos(t * math.tau * 3) - .9, h * .5 + .9 * (1 - math.cos(t * math.tau * 3)) * .5) for t in [i / 48 for i in range(1, 48)]] + [(3.2, 0, h * .5), (L / 2, 0, 0)]
+    b.pipe(liquid(c, .5), P_, .15, n=10); [b.cyl(BRASS(), (x - .1, 0, z), (x + .1, 0, z), .22, n=14) for x, z in ((-L / 2 + .2, .01), (-3.4, h * .48), (3.4, h * .48), (L / 2 - .2, .01))]
+
 PARTS = {
     # houses of the middle of the city
     "city-loft": (lambda b: city_house(b, 14, 12, 5, "loft", 3, awns=[(-4.2, 4.2, A_("#2c5d63"))]), "house", None),
@@ -1113,6 +1295,10 @@ PARTS = {
     "dna-tower": (dna_tower, "house", None), **{f"mushroom-{i + 1}": (lambda b, q=q: mushroom(b, *q), "house", None) for i, q in enumerate(((8.6, 4.2, "#6a3fc0", 1), (6.2, 3.1, "#1f9a94", 2), (4.4, 2.3, "#d2457c", 3)))}, "round-cell": (round_cell, "house", None), "leaf-cell": (leaf_cell, "house", None), "leaf-roof": (leaf_roof, "thing", None), "whale-ribs": (whale_ribs, "thing", None), "microscope": (microscope, "thing", None), "sign-grown": (grown_sign, "thing", None), "life-circle": (life_circle, "thing", None),
     # the street of words
     "word-house-1": (lambda b: word_house(b, 8.6, 2, 1, "#a5482e"), "house", None), "word-house-2": (lambda b: word_house(b, 11.6, 3, 2, "#8f4a30"), "house", None), **{f"word-{k}-{e}": (lambda b, k=k, i=i: shop_sign(b, k, i), "thing", None) for k in WORDS for i, e in enumerate(("he", "en"))}, "type-sign": (type_sign, "thing", None), "printing-press": (printing_press, "thing", None), **{f"page-line-{i + 1}": (lambda b, i=i: page_line(b, i * 2), "thing", None) for i in range(2)}, "comma-bench": (comma_bench, "thing", None), "wow-post": (wow_post, "thing", None), "brackets": (aside, "thing", None), "book-stall": (book_stall, "thing", None), "type-heap": (type_heap, "thing", None), "ladders": (ladders, "thing", None), "book-hall": (book_house, "house", None),
+    # the street of chemistry
+    "element-house": (element_house, "house", None), "beaker-house": (beaker_house, "house", None), "tube-house": (tube_house, "house", None), "still-house": (still_house, "house", None), "potion-house": (potion_house, "house", None),
+    "cauldron": (cauldron, "thing", None), "water-statue": (water_statue, "thing", None), "methane-statue": (methane_statue, "thing", None), "co2-bench": (carbon_dioxide_bench, "thing", None), "atom-table": (atom_table, "thing", None), "mixer": (mixer, "thing", None), "tube-sign": (tube_sign, "thing", None), "goggles-post": (goggles_post, "thing", None), "glass-way": (glass_way, "thing", None),
+    **{f"ph-{n}": (lambda b, n=n: ph_stone(b, n), "thing", None) for n in range(15)}, **{f"ph-stand-{k}": (lambda b, k=k: ph_stand(b, k), "thing", None) for k in ("lemon", "tomato", "water", "egg", "soap")}, **{f"crystals-{i + 1}": (lambda b, i=i: crystals(b, ("#ff8fc8", "#6fd8f0", "#b58af5")[i], i + 1, (1.0, 1.25, .8)[i]), "thing", None) for i in range(3)},
     # from the equator to the pole
     "banana": (banana, "green", None), "fern": (fern, "green", None), "fir": (fir, "green", None),
     "globe": (globe, "thing", None), "departures": (departures, "thing", None), "stilt-house": (stilt_house, "house", None), "mud-house": (mud_house, "house", None), "beam-house": (beam_house, "house", None), "log-house": (log_house, "house", None), "ice-station": (ice_station, "house", None), **{f"back-{k}": (lambda b, k=k: back_hill(b, k), "house", None) for k in ("jungle", "dune", "hill", "taiga", "ice")}, "balloon": (balloon, "thing", None), **{f"lat-{d}": (lambda b, d=d: lat_stone(b, d), "thing", None) for d in (0, 15, 30, 45, 60, 75, 90)}, **{f"lat-sign-{d}": (lambda b, d=d: lat_sign(b, d), "thing", None) for d in LATS}, "sledge": (camp, "thing", None),

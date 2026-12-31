@@ -51,6 +51,16 @@ def languages(b):
     b.box(tiles("#c9b08a", "#a98d6a", .5, .4, .5), (0, 0, -.05), (120, 140, .1), skip="b")
 def countries(b):
     C = ("#5a4a28", "#e3bd7c", "#6fa548", "#dfe8ee", "#c6e6f0"); [b.box(plain(c, .95), (0, y, -.05), (80, h, .1)) for c, y, h in ((C[0], -40, 50), (C[1], -10, 10), (C[2], 0, 10), (C[3], 10, 10), (C[4], 40, 50))]; b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (0, 0, -.04), (3.1, 90, .1), group="flat"); G = P.BRASS(); b.box(G, (0, 0, .012), (.10, 42, .012)); [b.box(G, (0, lat(e), .012), (27, .10, .012)) for e in (0, 23.44, 66.56)]
+PH = ("#d7263d", "#e8432f", "#f26a21", "#f79320", "#fbb829", "#f7d938", "#c5d93a", "#5cb947", "#2fa56a", "#1f9a96", "#2580b8", "#2c5fae", "#3f449c", "#53338c", "#5c2478")
+def chemistry(b):
+    """Six-sided stones, as in a honeycomb and in many molecules. Those along the ruler wear its colours."""
+    side = AREAS["chemistry"]["floor"]["side"]; half, end = AREAS["chemistry"]["floor"]["ruler"]; h = side * math.sqrt(3); G = [concrete(c) for c in ("#d9cfd2", "#cfc3ca", "#e2d8d6", "#c6bcc8")]; r = random.Random(2)
+    b.box(plain("#8f8590", .9), (0, 0, -.08), (160, 170, .1), skip="b")
+    for i in range(-24, 25):
+        for j in range(-32, 33):
+            x, y = i * side * 1.5, (j + .5 * (i % 2)) * h; on = abs(x) < half and abs(y) < end; n = max(0, min(14, round((y + 21) / 3)))
+            b.slab(paint(PH[n], .12) if on else r.choice(G), [(x + math.cos(k * PI / 3) * side * .965, y + math.sin(k * PI / 3) * side * .965) for k in range(6)], -.05, .012 if on else .0, group="flat")
+    [P.place(f"ph-{n}", 0, -21 + 3 * n, .01) for n in range(15)]
 def build():
     b = Build("q"); globals()[AREA](b); b.done(.02, 1); [P.place(*t) for t in THINGS]
     if AREA == "languages": P.place("ladders", 0, -9.6, .03)
@@ -62,8 +72,9 @@ SHOT = dict(fractions=dict(drawing=dict(at=(6.6, -18.6, 2.2), to=(.4, 8, 6.4), f
     harbour=dict(drawing=dict(at=(4.6, -17.0, 2.7), to=(2.6, 8, 6.2), fov=70, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080)), left=dict(at=(2, -22, 2.0), to=(-16, 4, 4.0), fov=62, size=(1920, 1080))),
     countries=dict(drawing=dict(at=(2.0, -26.2, 2.7), to=(-.1, 8, 5.2), fov=70, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))),
     languages=dict(drawing=dict(at=(2.2, -21.6, 2.4), to=(-.2, 8, 5.6), fov=68, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))),
+    chemistry=dict(drawing=dict(at=(2.6, -24.6, 2.8), to=(-.1, 8, 5.9), fov=66, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080)), left=dict(at=(4, -8, 2.2), to=(-12, 8, 3.6), fov=62, size=(1920, 1080)), right=dict(at=(-4, -10, 2.2), to=(13, 4, 4.4), fov=62, size=(1920, 1080))),
     biology=dict(drawing=dict(at=(3.4, -21.0, 2.5), to=(-.4, 8, 7.2), fov=68, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))))[AREA]
-SUN = dict(fractions=dict(el=24, off=140, s=4.8, clouds=.5, st=.17, warm="#ffd9b0"), harbour=dict(el=38, off=222, s=3.6, clouds=1.6, st=.26, warm="#fff0d8"), biology=dict(el=30, off=200, s=1.5, clouds=.4, st=.07, warm="#a9c4ff"), countries=dict(el=46, off=222, s=3.6, clouds=.6, st=.22, warm="#fff2de"), languages=dict(el=38, off=128, s=4.4, clouds=.5, st=.18, warm="#ffd090"))[AREA]
+SUN = dict(chemistry=dict(el=16, off=118, s=5.0, clouds=.8, st=.20, warm="#ffa58f"), fractions=dict(el=24, off=140, s=4.8, clouds=.5, st=.17, warm="#ffd9b0"), harbour=dict(el=38, off=222, s=3.6, clouds=1.6, st=.26, warm="#fff0d8"), biology=dict(el=30, off=200, s=1.5, clouds=.4, st=.07, warm="#a9c4ff"), countries=dict(el=46, off=222, s=3.6, clouds=.6, st=.22, warm="#fff2de"), languages=dict(el=38, off=128, s=4.4, clouds=.5, st=.18, warm="#ffd090"))[AREA]
 if __name__ == "__main__":
     q, spp, L = float(sys.argv[2]), int(sys.argv[3]), sys.argv[4].split(","); K.reset(); K.FOG.update(density=.0022, start=36); W.T[0] = (0, 0, 0, 0); build(); os.makedirs("shots/paint", exist_ok=True)
     for v in L: s = SHOT[v]; K.size(*s["size"], q); K.camera(s["at"], s["to"], s["fov"]); W.light_(0, SUN["el"], **{k: v for k, v in SUN.items() if k != "el"}); K.shoot(f"shots/paint/{AREA}-{v}.png", spp); print(v)
