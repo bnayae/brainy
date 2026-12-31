@@ -8,6 +8,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { floorOf } from "../../../design/2026-12-30-painted/view/floors.js";
+import { thin } from "./thin.mjs";
 
 /** The gates of every place: where each one leads, where it stands, and which way it looks (0 is towards us). */
 const home = (x, z) => ({ to: "square", x, z, turn: Math.PI });
@@ -322,6 +323,8 @@ function make(name) {
     slots[`U${i}`] = U.data;
     slots[`S${i}`] = Uint8Array.from(p.S);
     slots[`I${i}`] = (p.S.length > 65535 ? Uint32Array : Uint16Array).from(p.I);
+    const less = p.sheet === "gate" ? null : thin(p.P, p.I);
+    if (less) slots[`T${i}`] = slots[`I${i}`].constructor.from(less);
     return { name: p.name, sheet: p.sheet, spots: p.spots, at: [P.lo, P.step], on: [U.lo, U.step] };
   });
 

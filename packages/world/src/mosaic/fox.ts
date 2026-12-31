@@ -137,8 +137,12 @@ export class Fox {
         fragmentShader: COAT,
       }),
     );
+    // Around the skin alone: the locks of hair break its line as they are.
+    const edge = new BufferGeometry().setIndex(body.index);
+    for (const [name, points] of Object.entries(body.attributes)) edge.setAttribute(name, points);
+    edge.setDrawRange(0, blob.bare as number);
     const outline = this.#dress(
-      body,
+      edge,
       new ShaderMaterial({
         uniforms: this.u,
         side: BackSide,

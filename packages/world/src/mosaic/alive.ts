@@ -16,6 +16,7 @@ import {
   Quaternion,
   Scene,
   ShaderMaterial,
+  TetrahedronGeometry,
   Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
@@ -76,7 +77,7 @@ export class Alive {
   readonly #blob: Flying;
   readonly #count: number;
   readonly #tiles: InstancedMesh<BoxGeometry, ShaderMaterial>;
-  readonly #crumbs: InstancedMesh<BoxGeometry, MeshBasicMaterial>;
+  readonly #crumbs: InstancedMesh<TetrahedronGeometry, MeshBasicMaterial>;
   readonly #delay: Float32Array;
   readonly #shade: Mesh<PlaneGeometry, ShaderMaterial>;
   readonly #shadow = new WebGLRenderTarget(384, 384);
@@ -143,7 +144,7 @@ void main() {
       const [x, y] = [this.#body(i, 0), this.#body(i, 1)];
       return clamp((x + 61) / 104) * 0.5 + (y / 55) * 0.16 + chance(i, 1) * 0.16;
     });
-    this.#crumbs = new InstancedMesh(new BoxGeometry(1, 0.5, 1), new MeshBasicMaterial(), CRUMBS);
+    this.#crumbs = new InstancedMesh(new TetrahedronGeometry(0.8), new MeshBasicMaterial(), CRUMBS);
     this.#crumbs.frustumCulled = false;
     const colours = inked?.value ? ["#111111"] : ["#ffb347", "#ffe0a0", "#ff8a2e", "#fff3d6"];
     for (let i = 0; i < CRUMBS; i++)

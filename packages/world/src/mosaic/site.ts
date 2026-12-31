@@ -197,7 +197,8 @@ export class MosaicSite implements Site {
     data.cards = data.cards.filter(([, , z]) => z < NEAREST);
     const seen = parts.flatMap((p) => {
       const spots = p.spots.filter(([, , z = 0]) => z < NEAREST);
-      return spots.length ? [{ ...p, spots }] : [];
+      // One never leaves the mosaic here, so what is heavy stays far.
+      return spots.length ? [{ ...p, spots, index: p.thin ?? p.index }] : [];
     });
     this.#place = new PlaceScene(data, seen, pictures, max < 4096, inked);
     if (data.mood.sun) this.#sun.fromArray(data.mood.sun.dir).normalize();

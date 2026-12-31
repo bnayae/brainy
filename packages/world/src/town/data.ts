@@ -77,6 +77,8 @@ export interface Part {
   uv: Float32Array;
   shade: Uint8Array;
   index: Uint16Array | Uint32Array;
+  /** Fewer triangles, for where it is always far away (model/thin.mjs). Only what is heavy has them. */
+  thin?: Uint16Array | Uint32Array;
 }
 export interface GateSpot {
   /** The id of the place it leads to. */
@@ -171,6 +173,7 @@ export async function readPlace(
     uv: real(blob[`U${i}`] as Uint16Array, on),
     shade: blob[`S${i}`] as Uint8Array,
     index: blob[`I${i}`] as Uint16Array | Uint32Array,
+    thin: blob[`T${i}`] as Uint16Array | Uint32Array | undefined,
   }));
   return { place: place as PlaceData, parts };
 }
