@@ -123,7 +123,10 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
       ways.camera(eye);
       const { x, z } = { x: eye.position.x - w.x, z: eye.position.z - w.z };
       const ahead = x * Math.sin(w.turn) + z * Math.cos(w.turn);
-      expect(ahead).toBeCloseTo((aspect < 1 ? 5.94 : 4.75) - w.kind.beyond, 1);
+      // Where the camera of the new street stands: something behind it may bring it a little closer.
+      const back = arrivals[w.to]?.seen.back ?? 0;
+      expect(Math.abs(back - 5.9)).toBeLessThan(0.1);
+      expect(ahead).toBeCloseTo((aspect < 1 ? back : back * 0.8) - w.kind.beyond, 1);
       expect(eye.fov).toBeCloseTo(aspect < 1 ? 66 : 50, 3);
     }
   });

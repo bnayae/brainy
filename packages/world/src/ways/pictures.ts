@@ -18,6 +18,10 @@ export const arrivals: Record<string, { url: string; seen: Arrival }> = {
     url: new URL("../../assets/ways/to/countries.webp", import.meta.url).href,
     seen: seen.countries,
   },
+  forge: {
+    url: new URL("../../assets/ways/to/forge.webp", import.meta.url).href,
+    seen: seen.forge,
+  },
   fractions: {
     url: new URL("../../assets/ways/to/fractions.webp", import.meta.url).href,
     seen: seen.fractions,

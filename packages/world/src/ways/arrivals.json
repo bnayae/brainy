@@ -15,6 +15,14 @@
     "wide": 1.28,
     "deep": 18
   },
+  "forge": {
+    "high": 2.0199,
+    "back": 5.8788,
+    "tilt": -0.0061,
+    "tall": 0.9,
+    "wide": 1.28,
+    "deep": 16
+  },
   "fractions": {
     "high": 2.0247,
     "back": 5.9388,

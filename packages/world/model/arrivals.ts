@@ -1,6 +1,7 @@
 import { type Object3D, PerspectiveCamera, type WebGLRenderer } from "three";
+import { Forge, forge } from "../src/forge";
 import { Sound } from "../src/street/sound";
-import { placeById, places, Town } from "../src/town";
+import { placeById, places, type Stage, Town } from "../src/town";
 import { PlaceScene } from "../src/town/scene";
 import { spots } from "../src/ways/spots";
 
@@ -21,7 +22,12 @@ const draw = PlaceScene.prototype.draw;
 PlaceScene.prototype.draw = function (gl: WebGLRenderer, eye: PerspectiveCamera, hidden: Object3D[] = []) {
   if (!take) return draw.call(this, gl, eye, hidden);
   // From behind the gate that one came out of: it isn't in the picture, as a sideways screen doesn't see it either.
-  const wide = new PerspectiveCamera((Math.atan(TALL) * 360) / Math.PI, WIDE, from ? 0.1 : 2.3, 900);
+  const wide = new PerspectiveCamera(
+    (Math.atan(TALL) * 360) / Math.PI,
+    WIDE,
+    from ? 0.1 : Math.min(2.3, (eye.position.y / TALL) * 0.95),
+    900,
+  );
   wide.position.copy(eye.position);
   wide.quaternion.copy(eye.quaternion);
   if (from) {
@@ -38,8 +44,11 @@ PlaceScene.prototype.draw = function (gl: WebGLRenderer, eye: PerspectiveCamera,
   take(canvas.toDataURL("image/png"), [x, y, z, down]);
   take = null;
 };
+// The forge is a game, with what lives in it. Its circles wake only once one is there.
+const own = id === "forge" && { place: forge, live: (stage: Stage) => new Forge(stage) };
 const town = new Town(canvas, {
   place: placeById(id) ?? places[0],
+  ...own,
   from: "square",
   calm: false,
   adapt: false,
@@ -49,7 +58,7 @@ await town.load();
 Object.assign(window, {
   // The camera has settled behind the player by then.
   arrival: async () => {
-    await new Promise((done) => setTimeout(done, 6000));
+    await new Promise((done) => setTimeout(done, 15_000));
     return new Promise((done) => {
       take = (picture, [x = 0, y = 0, z = 0, tilt = 0]) => {
         const back = Math.hypot(x - town.at.x, z - town.at.z);
