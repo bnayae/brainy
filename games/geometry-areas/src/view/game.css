@@ -461,6 +461,14 @@
   stroke-width: 0.13;
   stroke-linejoin: round;
 }
+.ga-road {
+  fill: color-mix(in srgb, var(--ink) 22%, var(--surface));
+}
+.ga-tree {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 0.11;
+}
 .ga-split {
   fill: none;
   stroke: var(--ink);

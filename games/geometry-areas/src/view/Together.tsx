@@ -1,23 +1,27 @@
 import { Button } from "@brainy/ui";
-import { type Session, type Together as State, stepOf } from "../logic";
-import { Plan } from "./Plan";
+import { type GroundOf, type Kind, type Round, stepOf } from "../logic";
+import type { Place } from "./place";
 
-/** A floor like the one in the task, solved from start to end, one small question after another. */
-export function Together({ state, session }: { state: State; session: Session }) {
+/** One like the one in the task, solved from start to end, one small question after another. */
+export function Together<K extends Kind, G extends GroundOf<K>>({
+  place,
+  state,
+  session,
+}: {
+  place: Place<K, G>;
+  state: K["together"];
+  session: Round<K, G>;
+}) {
+  const { say } = place;
   const step = stepOf(state);
   return (
     <section className="ga-sheet" aria-label="פותרים יחד">
       <div className="b-panel ga-learn">
-        <Plan
-          floor={state.floor}
-          split={state.split}
-          marked={step?.shows}
-          lit={step ? [] : (state.steps.at(-1)?.shows ?? [])}
-        />
+        <place.Step together={state} />
         <div className="ga-words" aria-live="polite">
-          <p className="b-note">פותרים יחד רחבה דומה</p>
-          <h2>{step ? step.title : `זהו! ${state.steps.at(-1)?.answer} אריחים`}</h2>
-          <p>{step ? (state.again ? step.help : "") : "ככה עושים גם ברחבה שלנו."}</p>
+          <p className="b-note">{say.like}</p>
+          <h2>{step ? step.title : say.found(state.steps.at(-1)?.answer ?? 0)}</h2>
+          <p>{step ? (state.again ? step.help : "") : say.also}</p>
         </div>
         <div className="b-row ga-actions">
           {step ? (
@@ -27,7 +31,7 @@ export function Together({ state, session }: { state: State; session: Session })
               </Button>
             ))
           ) : (
-            <Button onClick={() => session.goOn()}>בחזרה לרחבה</Button>
+            <Button onClick={() => session.goOn()}>{say.back}</Button>
           )}
         </div>
       </div>

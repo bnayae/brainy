@@ -14,5 +14,5 @@ export default defineGame<Item>({
   ownScreen: true,
   item,
   packs: [yards] as ContentPack<unknown>[] as ContentPack<Item>[],
-  load: () => import("./view/Game"),
+  load: () => import("./view/stage/Game"),
 });

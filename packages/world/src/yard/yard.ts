@@ -15,7 +15,7 @@ import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { isOn, type Pad, type Plan, pads, type Tile, type YardState } from "./ground";
-import { Board, lengthOf } from "./signs";
+import { Board, lengthOf, postOf } from "./signs";
 import type { Site, SiteOptions } from "./site";
 
 const RUN = 5.6;
@@ -23,6 +23,8 @@ const PUSH = 34;
 const BRAKE = 26;
 /** Pixels of the page: how high the length of a side is, and the dial. */
 const SIGN = { most: 34, least: 26 };
+/** The sign to another place, in metres: how high it is, and how wide for its height. */
+const POST = { high: 1.55, wide: 0.86 };
 const DIAL = { under: 136, beside: 104 };
 const clamp = MathUtils.clamp;
 
@@ -34,8 +36,10 @@ export interface YardOptions {
   /** Less motion was asked for. */
   calm: boolean;
   sound: Sound;
-  /** One comes from another place, so the explorer runs in from the side. */
-  arrive?: boolean;
+  /** One comes from another place, so the explorer runs in from its side: 1 from the right, and -1 from the left. */
+  arrive?: 1 | -1;
+  /** The words on a sign that leads to another place, to the left. */
+  sign?: string;
   onProgress?(share: number): void;
   /** A place on the ground was pressed in the picture itself. */
   onPick?(pad: Pad): void;
@@ -66,6 +70,7 @@ export class Yard {
   #circles!: Circles;
   #drawings: Record<Pad, Board>;
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right" }[] = [];
+  #post?: Board;
   #who!: Player;
   /** Her watch, and the ray from her hand. */
   #charge!: Charge;
@@ -164,6 +169,12 @@ export class Yard {
       ...Object.values(this.#drawings).map((b) => b.mesh),
       this.#who.group,
     );
+    if (this.#o.sign) {
+      const { circles, marks } = this.#site.street;
+      this.#post = new Board(POST.wide * 320, 320, 1.8);
+      this.#post.draw(postOf(this.#o.sign, circles.inked, marks.sign.font));
+      this.#scene.add(this.#post.mesh);
+    }
     this.#fit();
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
@@ -181,7 +192,8 @@ export class Yard {
     this.#charge?.set(s.aiming);
     if (fresh) {
       this.#lay();
-      if (!old && this.#o.arrive) this.#where.set(this.#outside, 0, this.#point(this.#plan.start)[1]);
+      if (!old && this.#o.arrive)
+        this.#where.set(this.#outside(this.#o.arrive), 0, this.#point(this.#plan.start)[1]);
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
@@ -200,6 +212,10 @@ export class Yard {
       mesh.position.set(x, 0.02, z);
       mesh.visible = there;
     });
+    if (this.#post && this.#plan.sign) {
+      const [x, z] = this.#point(this.#plan.sign);
+      this.#post.mesh.position.set(x, 0, z);
+    }
   }
   /** The lengths of the sides. */
   #write() {
@@ -264,6 +280,15 @@ export class Yard {
     }
     // The dial stands under her circle. In a wide picture it is beside the floor, and in a short upright one beside her
     // circle, on the side with no other circle.
+    if (this.#post) {
+      // It stands on its foot, and turns to whoever looks.
+      const { mesh } = this.#post;
+      const near = this.bySign ? 1.08 : 1;
+      mesh.rotation.x = -tilt * 0.6;
+      mesh.scale.setScalar(POST.high * near);
+      mesh.position.y = (POST.high * near * Math.cos(tilt * 0.6)) / 2;
+      mesh.material.opacity = 1 - this.#away;
+    }
     const { watch } = this.#charge;
     const { top, bottom, left: l, right: r, beside } = this.#free;
     const size = Math.min(beside ? DIAL.beside : DIAL.under, this.#size.h * 0.36);
@@ -314,18 +339,34 @@ export class Yard {
   beckon() {
     this.#circles?.beckon();
   }
-  /** Runs out of the picture, to the side where the street is. */
-  async leave() {
+  /** Whether the explorer stands beside the sign to another place. */
+  get bySign(): boolean {
+    const { sign } = this.#plan;
+    if (!this.#post || !sign) return false;
+    const [x, z] = this.#point(sign);
+    return Math.hypot(x - this.#where.x, z - this.#where.z) <= RADIUS * 1.2;
+  }
+  /** The sign as it is seen: its middle, and how wide and high. */
+  sign(): [x: number, y: number, w: number, h: number] | null {
+    const { sign } = this.#plan;
+    if (!this.#post || !sign) return null;
+    const [x, z] = this.#point(sign);
+    const [px, py] = this.#project(x, z);
+    const high = this.#project(x, z, POST.high)[1];
+    return [px, (py + high) / 2, this.#project(x + POST.high * POST.wide, z)[0] - px, py - high];
+  }
+  /** Runs out of the picture, to the right or to the left. */
+  async leave(side: 1 | -1 = 1) {
     if (this.#leaving) return;
     this.#leaving = true;
     this.#endShow();
     this.#stick.set(0, 0);
     const z = this.#point(this.#plan.start)[1];
-    if (!this.#o.calm) await Promise.race([this.#run(this.#outside, z), this.wait(4)]);
+    if (!this.#o.calm) await Promise.race([this.#run(this.#outside(side), z), this.wait(4)]);
   }
   /** A place on the ground that is just out of the picture. */
-  get #outside() {
-    return this.#middle + this.#size.w / 2 / this.#zoom + 1.6;
+  #outside(side: 1 | -1) {
+    return this.#middle + side * (this.#size.w / 2 / this.#zoom + 1.6);
   }
   setStick(x: number, y: number) {
     if (this.#leaving) return;
@@ -475,8 +516,8 @@ export class Yard {
     ];
     return [(left + right) / 2, (top + bottom) / 2, right - left, bottom - top];
   }
-  #project(x: number, z: number): [number, number] {
-    const v = new Vector3(x, 0, z).project(this.#camera);
+  #project(x: number, z: number, y = 0): [number, number] {
+    const v = new Vector3(x, y, z).project(this.#camera);
     return [((v.x + 1) / 2) * this.#size.w, ((1 - v.y) / 2) * this.#size.h];
   }
 
@@ -548,7 +589,8 @@ export class Yard {
     const mid = this.#middle;
     // Who runs in from the side, or out to it, isn't stopped where the others are.
     const most = this.#leaving ? Infinity : Math.max(from.x, mid + x1 - 0.4);
-    const wide = clamp(from.x + v.x * dt, mid + x0 + 0.4, most);
+    const least = this.#leaving ? -Infinity : Math.min(from.x, mid + x0 + 0.4);
+    const wide = clamp(from.x + v.x * dt, least, most);
     const [x, z] = this.#site.stand(
       [from.x, from.z],
       [wide, Math.min(from.z + v.y * dt, this.#site.near - y0 - 0.2)],
@@ -718,6 +760,7 @@ export class Yard {
     this.#circles?.dispose();
     this.#endShow();
     this.#site.dispose();
+    this.#post?.dispose();
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();

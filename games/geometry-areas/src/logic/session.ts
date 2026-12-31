@@ -28,7 +28,7 @@ import {
 import { type Together, together } from "./together";
 import * as words from "./words";
 
-export { type Cue, MOST, type TaskView } from "./round";
+export { MOST } from "./round";
 
 /**
  * The places where one can do something. aim: set how much light, and send it. line: a line of light over one more row.

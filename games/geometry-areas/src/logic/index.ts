@@ -19,6 +19,18 @@ export { type Item, item } from "./item";
 export type { Pour } from "./miss";
 export {
   type Cue,
+  endOf,
+  type GroundOf,
+  type Kind,
+  type Options,
+  type Round,
+  type SceneOf,
+  type SummaryOf,
+  type TaskView,
+  viewOf,
+} from "./round";
+export {
+  type Floors,
   type Ground,
   type Scene,
   Session,
@@ -26,7 +38,6 @@ export {
   type State,
   type Summary,
   summaryOf,
-  type TaskView,
   taskView,
 } from "./session";
 export { type Step, stepOf, type Together } from "./together";

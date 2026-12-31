@@ -82,6 +82,8 @@ export interface Plan {
   /** And upright, when there is no room for it under the circle. Without it: at the side of the picture. */
   beside?: Tile;
   start: Tile;
+  /** Where a sign to another place stands, at the left side. */
+  sign?: Tile;
   /** What has to be seen: from and to. */
   view: { x0: number; x1: number; y0: number; y1: number };
 }
@@ -96,6 +98,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
       pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
       dial: [0, -6],
       start: [0, -5.4],
+      sign: [-wide + 0.55, -1.9],
       view: { x0: -wide, x1: wide, y0: -5.3, y1: h + 0.5 },
     };
   }
@@ -103,6 +106,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     pads: { aim: [0, -3.7], line: [-3.1, -3.7], split: [3.1, -3.7] },
     dial: [half + 3.1, 0.4],
     start: [1.6, -4],
+    sign: [-Math.max(half + 1.6, 4.5) - 0.6, -1.9],
     view: { x0: -Math.max(half + 1.6, 4.5), x1: half + 4.6, y0: -4.9, y1: h + 0.4 },
   };
 }
