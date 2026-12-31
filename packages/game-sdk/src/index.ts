@@ -58,6 +58,11 @@ export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
   look: string;
+  /**
+   * The id of the character that the player chose. It may change in the middle of a game, and nothing starts over. Without
+   * it the world takes its first one.
+   */
+  character?: string;
   /** Present only when the game is played with others. */
   room?: RoomSession;
   onFinish(result: GameResult): void;
@@ -72,8 +77,6 @@ export interface GameProps<Item> {
   from?: string;
   /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
   topics?: MenuTopic[];
-  /** The id of the character that the player chose. Without it the world takes its first one. */
-  character?: string;
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */
   tips?: boolean;
 }

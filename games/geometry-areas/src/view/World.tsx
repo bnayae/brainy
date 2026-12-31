@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 export function World({
   site,
   look,
+  character,
   calm,
   sound,
   arrive,
@@ -21,6 +22,8 @@ export function World({
 }: {
   site: YardOptions["site"];
   look: GameProps<never>["look"];
+  /** Who plays. Another one comes to the same place, and nothing starts over. */
+  character?: string;
   calm: boolean;
   sound: Sound;
   /** One just came from another place. It is asked once. */
@@ -38,11 +41,12 @@ export function World({
   children?: ReactNode;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  const world = useRef<Yard | null>(null);
   const [share, setShare] = useState(0);
   const now = useRef({ onReady, onPick, onEnter, onStep, onOff });
   now.current = { onReady, onPick, onEnter, onStep, onOff };
   // The look and the wish for less motion are fixed: another look is another world.
-  const first = useRef({ site, look, calm, sound, arrive, sign });
+  const first = useRef({ site, look, character, calm, sound, arrive, sign });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "ga-canvas";
@@ -66,6 +70,7 @@ export function World({
         onLost: () => off("the graphics were taken away"),
       });
       const mine = yard;
+      world.current = mine;
       mine.load().then(() => !gone && now.current.onReady(mine), off);
     } catch (e) {
       // After the effect, so that the screen isn't changed while it is being put up.
@@ -73,11 +78,18 @@ export function World({
     }
     return () => {
       gone = true;
+      world.current = null;
       yard?.dispose();
       canvas.remove();
       now.current.onReady(null);
     };
   }, []);
+  const plays = useRef(character);
+  useEffect(() => {
+    if (plays.current === character) return;
+    plays.current = character;
+    void world.current?.wear(character);
+  }, [character]);
   return (
     <div className="ga-world" ref={holder}>
       {share < 1 && <Loading share={share}>{children}</Loading>}

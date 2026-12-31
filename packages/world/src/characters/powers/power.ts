@@ -1,5 +1,6 @@
 import type { Group, Vector3 } from "three";
 import type { Point } from "../../street/scenery";
+import type { Body } from "../body";
 import type { Motion } from "../motion";
 import type { Paint } from "../paint";
 
@@ -24,11 +25,14 @@ export interface View {
 export interface Target {
   points: readonly Point[];
   at: Vector3;
+  /** How high the ground in front of it is. */
+  floor?: number;
 }
 export type Heard = "draw" | "throw" | "hit";
 
 /** What a power gets when it is made. */
 export interface Hands {
+  body: Body;
   motion: Motion;
   paint: Paint;
   color: string;
@@ -37,6 +41,17 @@ export interface Hands {
   /** Less motion was asked for: no sparks, no flash and no shaking. */
   calm(): boolean;
   hear(name: Heard): void;
+  /** Who helps this character, such as a robot. Its power dresses, moves and shows it. */
+  helper?: Body;
+}
+
+/** One frame of an answer. */
+export interface Answer {
+  /** Which way to face, and how much the right hand follows `motion.reach`. */
+  facing: number;
+  reach: number;
+  /** It rides: how far the body is from where it stands. */
+  off?: Vector3;
 }
 
 /**
@@ -51,11 +66,8 @@ export interface Power {
   readonly bright: number;
   /** From where one stands, or from next to the thing. Ends when it is there. */
   start(kind: "send" | "touch", target: Target): Promise<void>;
-  /**
-   * One frame of the answer: which way to face, and how much the hand follows `motion.reach`.
-   * Null when there is none now.
-   */
-  act(dt: number, go: Going, view: View): { facing: number; reach: number } | null;
+  /** One frame of the answer, or null when there is none now. */
+  act(dt: number, go: Going, view: View): Answer | null;
   /** Every frame, after the body has moved. */
   step(dt: number): void;
   dispose(): void;

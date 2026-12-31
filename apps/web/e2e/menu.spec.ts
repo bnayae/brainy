@@ -9,6 +9,7 @@ const menu = (page: Page) => page.getByRole("region", { name: "הגדרות" });
 const field = (page: Page) => page.getByRole("textbox", { name: "חיפוש בתפריט" });
 const sign = (page: Page, topic: string) =>
   menu(page).getByRole("button", { name: new RegExp(`^${topic}:`) });
+const topics = ["לימוד", "מקום", "דמות", "צליל", "מראה", "הסברים"];
 const results = (page: Page) => page.getByRole("group", { name: "חיפוש" }).getByRole("button");
 
 /** Nothing of the menu runs off the screen, is cut, lies on another part of it, or is too small for a small finger. */
@@ -82,14 +83,14 @@ test.describe("the signs", () => {
       const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
       await whole(page);
       await shot(page, `${at}-signs`);
-      for (const topic of ["לימוד", "מקום", "צליל", "מראה", "הסברים"]) {
+      for (const [i, topic] of topics.entries()) {
         await sign(page, topic).click();
         await expect(page.getByRole("group", { name: topic })).toBeVisible();
         // Only this one is open, and the others are still there.
         await expect(menu(page).getByRole("group")).toHaveCount(1);
-        await expect(menu(page).locator(".b-sign")).toHaveCount(5);
+        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length);
         await whole(page);
-        await shot(page, `${at}-${["לימוד", "מקום", "צליל", "מראה", "הסברים"].indexOf(topic)}`);
+        await shot(page, `${at}-${i}`);
       }
       await choose(page, "לימוד", address === "/" ? "איך עונים" : "אימון");
       await expect(page.getByRole("group", { name: /^לימוד: / })).toBeVisible();

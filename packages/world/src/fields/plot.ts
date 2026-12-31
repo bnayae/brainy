@@ -231,7 +231,7 @@ export class Plot {
           time: { value: 0 },
           still: { value: 0 },
           mud: { value: srgb(look.mud) },
-          glow: { value: srgb(glow).lerp(new Color(1, 1, 1), 0.35) },
+          glow: { value: warm(glow) },
         },
       }),
       MOST,
@@ -260,6 +260,12 @@ export class Plot {
     this.#sheet.userData.light = light;
     this.#sheet.visible = false;
     this.group.add(this.#base, this.#beds, this.#plants, this.#trees, this.#sheet);
+  }
+  /** Another colour for the light of a hint. */
+  paint(glow: string) {
+    if (this.#look.inked) return;
+    (this.#beds.material.uniforms.glow as { value: Color }).value.copy(warm(glow));
+    (this.#sheet.userData.light as MeshBasicMaterial).color.set(glow);
   }
   dress(beds: Texture, plants: Texture) {
     for (const [mesh, map] of [
@@ -548,6 +554,8 @@ const disposeOfAll = (g: Group) => {
 };
 /** The colour as it is written, for a shader that paints straight on the screen. */
 const srgb = (c: string) => new Color().setStyle(c, "srgb").convertLinearToSRGB();
+/** The energy of whoever plays, with some white in it. */
+const warm = (c: string) => srgb(c).lerp(new Color(1, 1, 1), 0.35);
 /** The middles of the two fields, and the left side of a field on one of them. */
 export const MIDDLE = { trees: -4, roads: 3.5 } as const;
 export const leftOf = ({ w, field }: FloorPlan) =>

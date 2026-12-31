@@ -126,7 +126,8 @@ export class FieldSite implements Site {
     const [near, away] = [Math.max(half + 1.1, 3.6), far + 1.5];
     return {
       pads: { aim: [side * far, -2.9], line: [-0.4, -2.9], split: [0.9, -2.9] },
-      dial: [side * (far + 2.6), 0.9],
+      // Between the two circles, where it hides neither of them nor who sets it.
+      dial: [side * (far - 2.2), -2.9],
       start: [side * (far - 1.7), -3.3],
       view: trees
         ? { x0: -near, x1: away, y0: -4.1, y1: h + 1 }
@@ -203,6 +204,9 @@ export class FieldSite implements Site {
     const [x, z] = this.#mine.at(tile[0] + 0.5, tile[1] + 0.5);
     if (!this.#o.calm) this.#water.send(x, z);
     this.#mine.pour(tile, inside);
+  }
+  wear(_who: string, light: string) {
+    for (const plot of Object.values(this.#plots)) plot.paint(light);
   }
   spark(tile: Tile) {
     if (this.#o.calm) return;

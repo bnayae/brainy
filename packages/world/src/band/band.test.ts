@@ -4,6 +4,7 @@ import { type Mesh, type Object3D, Vector3 } from "three";
 import { expect, test, vi } from "vitest";
 import { type Body, readBody } from "../characters/body";
 import { Player } from "../characters/character";
+import type { WatchCharge } from "../characters/charges/watch";
 import { characterById } from "../characters/list";
 import { Motion } from "../characters/motion";
 import { PlayDrums } from "../characters/play/drummer";
@@ -28,7 +29,7 @@ import { Band, LAST, MEMBERS, type Member, SECONDS, song } from ".";
 vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close() {} }));
 vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
 
-const file = (id: Member) => `packages/world/assets/${id === "decoder" ? "characters" : "band"}/${id}.glb`;
+const file = (id: Member) => `packages/world/assets/characters/${id}.glb`;
 async function body(id: Member, paint = city.people): Promise<Body> {
   const b = readFileSync(file(id));
   return readBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, paint, "#8b2cff");
@@ -149,11 +150,11 @@ test("the watch is seen while it is set, with the fingers on its ring, and the r
   const id = characterById("decoder");
   const b = await body("decoder");
   const who = new Player(b, id.power, city.people, () => false);
-  const charge = who.charge();
+  const charge = who.charge() as WatchCharge;
   const move = () => who.move(dt, { x: 0, y: 0, z: 0, facing: 0, speed: 0, turn: 0 }, { upright: false });
   charge.set(true);
   for (let i = 0; i < 90; i++) {
-    charge.dial(i / 5, i / 90, String(i));
+    charge.amount(i / 5, i / 90, String(i));
     move();
     if (i < 40) continue;
     const { at, out } = charge.watch;

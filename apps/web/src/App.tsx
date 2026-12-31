@@ -32,6 +32,7 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+const WHO = "brainy.character";
 const StreetCheck = lazy(() => import("./StreetCheck"));
 
 export function App() {
@@ -46,8 +47,14 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string }>({});
+  // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
+  const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
+  useEffect(() => {
+    const on = (e: StorageEvent) => e.key === WHO && setCharacter(characterById(e.newValue));
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  const [character, setCharacter] = useState(() => characterById(localStorage.getItem("brainy.character")));
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -66,7 +73,7 @@ export function App() {
   const topics = [
     placeTopic(game, ways),
     ...characterTopic(characters, character, (id) => {
-      localStorage.setItem("brainy.character", id);
+      localStorage.setItem(WHO, id);
       setCharacter(characterById(id));
     }),
     lookTopic(skin, (id) => {
