@@ -568,8 +568,8 @@ export function build({ list, bin, tex, phone = false }) {
         fragmentShader: `${HEAD}uniform sampler2D mir;uniform mat4 mv;uniform float time;
  void main(){if(vP.y<low)discard;vec2 u=vP.xz;float t=time,a=vn(u*(vP.y>0.?vec2(1.1):vec2(1.9,.8))+vec2(t*.22,t*.13)),b=vn(u*(vP.y>0.?vec2(2.3):vec2(4.4,1.7))-vec2(t*.31,-t*.17)),w=a*.62+b*.38;bool up=vP.y>0.;
  vec3 c=mix(vec3(.07,.24,.31),vec3(.09,.33,.39),smoothstep(.35,.75,w));if(up)c=mix(vec3(.08,.34,.39),vec3(.20,.58,.60),smoothstep(.35,.7,w));
- vec4 m=mv*vec4(vP.x,0.,vP.z,1.);vec2 s=m.xy/m.w+(vec2(a,b)-.5)*(up?.05:${f(F.dry ? 0.012 : 0.022)});vec3 r=texture2D(mir,s).rgb;float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.);c=mix(c,r,clamp(.16+.60*f,0.,.74));
- float line=smoothstep(.030,.0,abs(w-.56))+smoothstep(.02,.0,abs(w-.70));c+=vec3(.26,.32,.36)*line*(up?.75:.26);
+ vec4 m=mv*vec4(vP.x,0.,vP.z,1.);vec2 s=m.xy/m.w+(vec2(a,b)-.5)*(up?.05:${f(F.still ? 0.009 : F.dry ? 0.012 : 0.022)});vec3 r=texture2D(mir,s).rgb;float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.);c=mix(c,r,clamp(.16+.60*f,0.,.74));
+ float line=smoothstep(.030,.0,abs(w-.56))+smoothstep(.02,.0,abs(w-.70));c+=vec3(.26,.32,.36)*line*(up?.75:${F.still ? ".12" : ".26"});
  ${!fall ? "" : `if(up){vec2 e=vec2(max(0.,abs(vP.x-${f(fall[0])})-${f(fall[3])}),vP.z-(${f(fall[2] - 0.05)}));float d=length(e),k=vn(u*6.+vec2(0.,t*2.2))*.5+vn(u*13.-t*1.6)*.5;c=mix(c,vec3(.90,.95,1.),smoothstep(1.05,.05,d-k*.55)*step(.36,k+.32-d*.4));float q=length(u-${V([pool[0], pool[2]])});c=mix(c,vec3(.80,.88,.94),smoothstep(.10,.0,abs(q-${f(pool[3] - 0.12)}-(k-.5)*.10))*.5);}`}
  ${fall ? "" : falls.map(([x, , z, half, y]) => `if(vP.y<${f(y + 0.2)}){vec2 e=vec2(max(0.,abs(vP.x-(${f(x)}))-${f(half)}),max(0.,vP.z-(${f(z)})));float d=length(e*vec2(1.,.5)),k=vn(u*3.+vec2(0.,-t*2.4))*.5+vn(u*8.-t*1.8)*.5;c=mix(c,vec3(.92,.97,1.),smoothstep(1.7,.1,d-k*.9)*step(.30,k+.42-d*.24));}`).join("")}
  gl_FragColor=vec4(mist(lamps(c,vP,vec3(0.,1.,0.)),vP),1.);}`,
