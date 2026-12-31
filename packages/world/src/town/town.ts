@@ -295,6 +295,8 @@ export class Town {
       scene: this.#place.scene,
       camera: this.#camera,
       warm: this.#warm,
+      // One presses a sign, and is off to the next place.
+      most: 1,
       mixer: () => this.#o.sound.mixer,
       gone: () => this.#dead || this.#who !== who,
       busy: () => this.#calls !== null || who.sending,

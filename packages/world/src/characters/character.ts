@@ -51,9 +51,9 @@ export class Player {
   #helper?: Body;
   #hands: Hands;
   /** Its other powers, once they have come, and which one is next. */
-  readonly #more: readonly TrickName[];
   #bag: Bag | null = null;
-  #turns: Turns<PowerName>;
+  readonly #turns: Turns<PowerName>;
+  readonly #here = new Set<PowerName>();
   #gone = false;
   /**
    * The powers are drawn for a camera that looks from the front, where 0 is towards us. In a place where the camera goes
@@ -70,10 +70,9 @@ export class Player {
     paint: Paint,
     calm: () => boolean,
     helper?: Body,
-    more: readonly TrickName[] = [],
+    turns = new Turns<PowerName>(power.kind),
   ) {
-    this.#more = more;
-    const { kind, color } = power;
+    const { color } = power;
     this.#is = power;
     this.#skill = skill;
     this.#helper = helper;
@@ -87,7 +86,7 @@ export class Player {
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
     this.#hands = { body, motion, paint, color, tall: TALL, calm, hear, helper };
     this.#power = new skill.Power(this.#hands);
-    this.#turns = new Turns<PowerName>(kind);
+    this.#turns = turns;
     this.group.add(body.group, this.#power.group);
   }
 
@@ -101,7 +100,7 @@ export class Player {
     this.#around.copy(from);
     this.#sending = true;
     const seen = { ...target, at: this.#in(target.at.clone()), turn: (target.turn ?? 0) - side };
-    const now = this.#turns.take();
+    const now = this.#turns.take(this.#here);
     this.#bag?.move.rest();
     if (!this.#bag || now === this.#is.kind) return this.#power.start("send", seen);
     this.#power.rest();
@@ -110,16 +109,21 @@ export class Player {
   }
   /** The power of its next answer, or of its next pour. */
   get next(): PowerName {
-    return this.#turns.next;
+    return this.#turns.next(this.#here);
   }
   /**
    * Its other powers come after it, so nobody waits for them: until then it uses its own. `quiet` ends in a moment when
    * there is time to get them ready, and `compile` gets the graphics chip ready.
    */
   async learn(
-    o: { mixer?: Mixer; quiet?(): Promise<void>; compile?(group: Object3D): Promise<unknown> } = {},
+    o: {
+      most?: number;
+      mixer?: Mixer;
+      quiet?(): Promise<void>;
+      compile?(group: Object3D): Promise<unknown>;
+    } = {},
   ) {
-    const names = this.#more;
+    const names = this.#turns.coming(o.most) as TrickName[];
     if (!names.length || this.#bag) return;
     const { pack } = await import("./tricks/bag");
     const bag = await pack(this.#hands, names);
@@ -129,7 +133,7 @@ export class Player {
     if (o.mixer) bag.mixer = o.mixer;
     this.#bag = bag;
     this.group.add(bag.group);
-    this.#turns.learn(names);
+    for (const name of names) this.#here.add(name);
   }
   /** Still busy with sending it, also a moment after it landed. */
   get sending() {
@@ -165,7 +169,7 @@ export class Player {
         font,
         helper: this.#helper,
         turn: () => {
-          const now = this.#turns.take();
+          const now = this.#turns.take(this.#here);
           if (!this.#bag || now === this.#is.kind) return null;
           this.#bag.use(now as TrickName, "pour");
           return this.#bag.pour;
@@ -265,7 +269,7 @@ export class Player {
 
 /** Reads a character, its move and whoever helps it. Only these are loaded, and none of the others. */
 export async function summon(
-  { file, power, more }: Listed,
+  { id, file, power, more }: Listed,
   paint: Paint,
   calm: () => boolean,
   signal: AbortSignal,
@@ -278,8 +282,13 @@ export async function summon(
   ]);
   const body = await readBody(mine, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  return new Player(body, power, skill, paint, calm, helper, more);
+  // From place to place the round goes on, so that whoever only passes through sees them all.
+  const turns = rounds.get(id) ?? new Turns<PowerName>(power.kind, more);
+  rounds.set(id, turns);
+  return new Player(body, power, skill, paint, calm, helper, turns);
 }
+/** Whose turn it is, for each character that has played since the app opened. */
+const rounds = new Map<string, Turns<PowerName>>();
 const UP = new Vector3(0, 1, 0);
 const [v1, v2, v3] = [new Vector3(), new Vector3(), new Vector3()];
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

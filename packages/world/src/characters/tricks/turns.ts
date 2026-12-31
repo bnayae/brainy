@@ -1,37 +1,37 @@
 /**
  * Whose turn it is among the powers of a character. Its own is the first, and then all the others in a mixed order.
- * Each comes back only after all of them were used, and never twice in a row.
+ * Each comes back only after all of them were used, and never twice in a row. A round goes on from place to place.
+ * `here` is what has come in this place: what hasn't yet keeps its turn, and its own stands in for it.
  */
 export class Turns<X> {
-  readonly #all: X[];
+  readonly #own: X;
+  readonly #all: readonly X[];
   readonly #random: () => number;
   #left: X[];
   #last?: X;
 
-  constructor(own: X, random = Math.random) {
-    this.#all = [own];
-    this.#left = [own];
+  constructor(own: X, more: readonly X[] = [], random = Math.random) {
+    this.#own = own;
+    this.#all = [own, ...more];
     this.#random = random;
+    this.#left = [own, ...this.#mixed(more)];
   }
-  /** More powers have come, and wait for their turn. */
-  learn(more: readonly X[]) {
-    const first = this.#last === undefined;
-    this.#all.push(...more);
-    this.#left = first ? [this.next, ...this.#mixed(more)] : this.#mixed(more);
-    if (!this.#left.length) this.#left = [...this.#all];
+  /** The ones that are needed first, besides its own. */
+  coming(most = Number.POSITIVE_INFINITY): X[] {
+    const others = (list: readonly X[]) => list.filter((x) => x !== this.#own);
+    const left = others(this.#left);
+    return [...left, ...others(this.#all).filter((x) => !left.includes(x))].slice(0, most);
   }
   /** What the next use will be. */
-  get next(): X {
-    return this.#left[0] as X;
+  next(here: ReadonlySet<X>): X {
+    const can = this.#left.filter((x) => x === this.#own || here.has(x));
+    return can.find((x) => x !== this.#last) ?? can[0] ?? this.#own;
   }
-  take(): X {
-    const now = this.#left.shift() as X;
+  take(here: ReadonlySet<X>): X {
+    const now = this.next(here);
+    this.#left = this.#left.filter((x) => x !== now);
     this.#last = now;
-    if (!this.#left.length) {
-      this.#left = this.#mixed(this.#all);
-      // The last one of a round doesn't begin the round after it.
-      if (this.#left.length > 1 && this.next === now) this.#left.push(this.#left.shift() as X);
-    }
+    if (!this.#left.length) this.#left = this.#mixed(this.#all);
     return now;
   }
   #mixed(list: readonly X[]) {

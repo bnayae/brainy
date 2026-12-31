@@ -21,6 +21,8 @@ export async function learn(
     warm: Warm;
     /** Where they are heard. */
     mixer: Mixer;
+    /** Only this many, the ones that are needed first. */
+    most?: number;
     /** Someone else plays, or nobody does any more. */
     gone(): boolean;
     /** A power is on its way. */
@@ -30,11 +32,12 @@ export async function learn(
   const { gl, scene, camera, warm, gone, busy } = place;
   // Whoever left has nothing to get ready.
   warm.stop();
-  const own = warm.all(who.group);
   await wait(FIRST);
   if (gone()) return;
+  const own = warm.all(who.group);
   try {
     await who.learn({
+      most: place.most,
       mixer: place.mixer,
       quiet: async () => {
         await quiet();

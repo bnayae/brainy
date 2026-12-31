@@ -137,7 +137,7 @@ test.describe("whoever plays", () => {
         was = waits;
       }, 5);
     });
-    const { errors } = await open(page, "/", "decoder");
+    const { errors } = await open(page, "/#/game/geometry-triangles", "decoder");
     await expect(action(page)).toHaveAttribute("aria-label", "לזרוק אנרגיה");
     await expect.poll(() => [...loaded].sort(), slow).toEqual(["crane", "doors", "lock", "sign"]);
     expect(early).toEqual([]);

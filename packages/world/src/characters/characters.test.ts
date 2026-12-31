@@ -15,7 +15,7 @@ import { expect, test, vi } from "vitest";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
-import { Player, skillOf } from "./character";
+import { Player, type PowerName, skillOf } from "./character";
 import type { Charge } from "./charge";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
@@ -114,7 +114,7 @@ const playerOf = async (c: Character, calm = false) =>
     city.people,
     () => calm,
     await helperOf(c),
-    c.more,
+    new Turns<PowerName>(c.power.kind, c.more),
   );
 
 test("whoever answers, the energy lands as the very shape of the roof, and the body is back where it stood", async () => {
@@ -233,20 +233,36 @@ test("nobody waits for the other powers: they come later, and until then it uses
 test("every power has someone, and they take turns: each once in a round, and never twice in a row", () => {
   const all = characters.flatMap((c) => c.more ?? []);
   expect([...all].sort()).toEqual(Object.keys(tricks).sort());
+  const more = ["a", "b", "c"];
   for (let round = 0; round < 40; round++) {
-    const turns = new Turns<string>("own");
-    if (round % 2) expect(turns.take()).toBe("own");
-    turns.learn(["a", "b", "c"]);
+    const turns = new Turns<string>("own", more);
+    // Until the others have come it uses its own, as often as it takes.
+    for (let i = 0; i < round % 3; i++) expect(turns.take(new Set())).toBe("own");
+    const here = new Set(turns.coming());
+    expect([...here].sort()).toEqual(more);
     const used: string[] = [];
     for (let i = 0; i < 24; i++) {
-      const next = turns.next;
-      used.push(turns.take());
+      const next = turns.next(here);
+      used.push(turns.take(here));
       expect(used.at(-1)).toBe(next);
     }
     expect(used.some((x, i) => x === used[i + 1])).toBe(false);
-    const first = round % 2 ? 3 : 4;
+    const first = round % 3 ? 3 : 4;
     expect(new Set(used.slice(0, first)).size).toBe(first);
     expect(new Set(used.slice(first, first + 4)).size).toBe(4);
+  }
+});
+
+test("whoever goes from place to place sees them all too, although only one more power comes to each place", () => {
+  for (let round = 0; round < 40; round++) {
+    const turns = new Turns<string>("own", ["a", "b", "c"]);
+    const used: string[] = [];
+    for (let place = 0; place < 24; place++) used.push(turns.take(new Set(turns.coming(1))));
+    expect(used[0]).toBe("own");
+    expect(new Set(used.slice(0, 4)).size).toBe(4);
+    for (const power of ["own", "a", "b", "c"])
+      expect(used.filter((x) => x === power).length).toBeGreaterThanOrEqual(5);
+    expect(used.some((x, i) => x === used[i + 1])).toBe(false);
   }
 });
 
