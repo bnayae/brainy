@@ -9,14 +9,17 @@ export const button = (page: Page, name: string | RegExp) => page.getByRole("but
 /** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
 export async function fits(page: Page) {
   const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
-  }
+  // After another ground comes, the camera is still on its way for a moment, and what stands in the world with it.
+  await expect(async () => {
+    for (const b of await page.getByRole("button").all()) {
+      const box = await b.boundingBox();
+      if (!box) continue;
+      const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
+      expect(box.x, name).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+    }
+  }).toPass(slow);
   const over = await page.evaluate(() => {
     if (document.querySelector("[data-menu]")) return [];
     const seen = [
