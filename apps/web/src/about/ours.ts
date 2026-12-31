@@ -1,0 +1,27 @@
+/**
+ * The files that go out with the app and are all our own: how their paths begin. A file that somebody else made, or that
+ * carries work of somebody else, isn't here: it has a row in `credits.ts`. A new folder comes here only after its sources
+ * were checked, which is why the towns are written one by one.
+ */
+export const ours = [
+  "apps/web/public/icon.svg",
+  // The street of the roofs, its gate and the sketch.
+  "packages/world/assets/city-",
+  "packages/world/assets/gate",
+  "packages/world/assets/sketch-",
+  "packages/world/assets/street.bin",
+  "packages/world/assets/faces/",
+  "packages/world/assets/fields/",
+  "packages/world/assets/geometry/",
+  "packages/world/assets/helpers/",
+  "packages/world/assets/stage/",
+  "packages/world/assets/town/biology/",
+  "packages/world/assets/town/fractions/",
+  "packages/world/assets/town/geometry/",
+  "packages/world/assets/town/harbour/",
+  "packages/world/assets/town/languages/",
+  "packages/world/assets/town/maps/",
+  "packages/world/assets/town/square/",
+  "packages/world/assets/town/times/",
+  "packages/world/assets/town/views/",
+];

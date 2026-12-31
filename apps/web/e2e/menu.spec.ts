@@ -130,7 +130,9 @@ test.describe("the signs", () => {
       // One step at a time, on the screen and with the button of the phone.
       await menu(page).getByRole("button", { name: "חזרה" }).click();
       await expect(page.getByRole("group", { name: "לימוד", exact: true })).toBeVisible();
-      await page.goBack();
+      // The menu may still be taking its own step back. `goBack` first asks where the history is and only then moves, so
+      // between the two it can land where the menu already is. The button of the phone does both at once, as here.
+      await page.evaluate(() => history.back());
       await expect(menu(page).getByRole("group")).toHaveCount(0);
       await expect(menu(page)).toBeVisible();
       await page.goBack();

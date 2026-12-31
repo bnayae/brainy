@@ -11,7 +11,7 @@ export const he = {
   ],
   thanks: "תודה ליוצרים",
   why: "חלק ממה שיש במשחק יצרו אנשים אחרים, ונתנו לכולם להשתמש בו.",
-  kinds: { music: "מוזיקה", fonts: "גופנים", code: "קוד" } satisfies Record<Kind, string>,
+  kinds: { music: "מוזיקה", world: "עולם", fonts: "גופנים", code: "קוד" } satisfies Record<Kind, string>,
   changed: { cut: "קוצר" } satisfies Record<NonNullable<Credit["changed"]>, string>,
   texts: "הרישיונות המלאים",
   textsWait: "הטקסט נטען",

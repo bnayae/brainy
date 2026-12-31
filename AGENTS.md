@@ -64,6 +64,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 - **`main`:** updated once CI is green.
 - **Google Play, Internal testing only:** what is ready, approved and green on `main` goes up to the testers who are already there.
 - **Packages:** installed when the work needs them, if their licence is permissive, such as MIT or Apache 2.0. Check the licence first, and use the exact name from the official registry.
+- **Whatever is free, allowed for our use and asks only for credit:** used without asking, such as a font, a sound, a voice or a map under CC BY 4.0. Its row goes into `apps/web/src/about/credits.ts` in the same change, so that the About page never misses it. Any other condition, such as share-alike or non-commercial, still needs a yes.
 
 ## Where things are
 

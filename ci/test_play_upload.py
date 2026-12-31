@@ -101,6 +101,18 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.commits(), [])
         self.assertEqual(FakePlay.calls[-1][0], "DELETE")
 
+    def test_check_of_a_bundle_asks_about_that_bundle_and_publishes_nothing(self):
+        self.assertEqual(p.check(self.aab), (["4"], None))
+        self.assertEqual(FakePlay.release["releases"][0]["versionCodes"], ["111"])
+        self.assertEqual(self.commits(), [])
+        self.assertEqual(FakePlay.calls[-1][0], "DELETE")
+
+    def test_check_of_a_bundle_says_why_play_refuses_it(self):
+        FakePlay.fail_upload = "a form is missing"
+        self.assertIn("a form is missing", p.check(self.aab)[1])
+        self.assertEqual(self.commits(), [])
+        self.assertEqual(FakePlay.calls[-1][0], "DELETE")
+
     def test_check_reports_a_draft_app_and_cleans_up(self):
         FakePlay.draft_app = True
         live, refused = p.check()
@@ -108,9 +120,15 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.commits(), [])
         self.assertEqual(FakePlay.calls[-1][0], "DELETE")
 
-    def test_notes_are_one_short_line(self):
-        self.assertEqual(p.first_line("Fix the add bar\n\nCo-Authored-By: x"), "Fix the add bar")
-        self.assertEqual(p.first_line(None), "")
+    def test_notes_keep_every_line(self):
+        self.assertEqual(p.release_notes("New place\nNew menu\n"), "New place\nNew menu")
+        self.assertEqual(p.release_notes(None), "")
+
+    def test_the_text_for_testers_fits_in_play(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "store", "whats-new.txt")
+        text = open(path, encoding="utf8").read().strip()
+        self.assertTrue(text)
+        self.assertLessEqual(len(text), 500)
 
 
 if __name__ == "__main__":

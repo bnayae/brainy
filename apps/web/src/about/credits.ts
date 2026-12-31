@@ -1,6 +1,7 @@
 /**
  * Everything in the app that somebody else made, one row for each: the About page and the texts of the licences come from
- * here. A new song, font or library adds one row. The build stops when a library or a font goes out without one.
+ * here. Whatever comes in adds its row in the same change, also when its maker asks for nothing. The build stops when a
+ * library or a font goes out without one, and `npm run process` when a file or an Android library has none.
  */
 export interface Credit {
   kind: Kind;
@@ -14,21 +15,29 @@ export interface Credit {
   changed?: "cut";
   /** Which packages it comes in, or which file inside one that carries work of someone else. */
   packages?: string[];
+  /** Which files in the repository are it or carry it: how their paths begin. What is all ours is in `ours.ts`. */
+  files?: string[];
+  /** Which libraries of the Android app: how their names begin in `build.gradle`. */
+  android?: string[];
   /** Where the full text of its licence is: a file in a package, or our copy in `licences/` with the line of its maker. */
   text?: { file: string } | { copy: "MIT" | "Apache-2.0"; notice: string };
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "fonts" | "code";
-export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD";
+export type Kind = "music" | "world" | "fonts" | "code";
+export type Licence =
+  "CC BY 4.0" | "CC0 1.0" | "Public domain" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Play Core Terms";
 
-/** `shown`: the licence asks for the addresses next to the name. For the others its text is enough. */
+/** `shown`: the addresses stand next to the name, because the licence asks for them or has no text to carry. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
   "CC BY 4.0": { at: "https://creativecommons.org/licenses/by/4.0/", shown: true },
+  "CC0 1.0": { at: "https://creativecommons.org/publicdomain/zero/1.0/", shown: true },
+  "Public domain": { at: "https://www.naturalearthdata.com/about/terms-of-use/", shown: true },
   "OFL 1.1": { at: "https://openfontlicense.org" },
   MIT: { at: "https://opensource.org/license/mit" },
   "Apache 2.0": { at: "https://www.apache.org/licenses/LICENSE-2.0" },
   "0BSD": { at: "https://opensource.org/license/0bsd" },
+  "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
 
 export const credits: Credit[] = [
@@ -40,6 +49,7 @@ export const credits: Credit[] = [
     licence: "CC BY 4.0",
     at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100695",
     changed: "cut",
+    files: ["packages/world/assets/music/take-the-lead-"],
   },
   {
     kind: "music",
@@ -48,6 +58,7 @@ export const credits: Credit[] = [
     licence: "CC BY 4.0",
     at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100609",
     changed: "cut",
+    files: ["packages/world/assets/music/slow-burn-"],
   },
   {
     kind: "music",
@@ -56,6 +67,7 @@ export const credits: Credit[] = [
     licence: "CC BY 4.0",
     at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100083",
     changed: "cut",
+    files: ["packages/world/assets/music/semi-funk-"],
   },
   {
     kind: "music",
@@ -64,6 +76,24 @@ export const credits: Credit[] = [
     licence: "CC BY 4.0",
     at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058",
     changed: "cut",
+    files: ["packages/world/assets/music/spy-glass-"],
+  },
+  // These two ask for nothing. We thank them all the same.
+  {
+    kind: "world",
+    name: "MakeHuman",
+    by: "MakeHuman community",
+    licence: "CC0 1.0",
+    at: "https://static.makehumancommunity.org",
+    files: ["packages/world/assets/characters/"],
+  },
+  {
+    kind: "world",
+    name: "Natural Earth",
+    by: "Kelso and Patterson",
+    licence: "Public domain",
+    at: "https://www.naturalearthdata.com",
+    files: ["packages/world/assets/town/countries/"],
   },
   {
     kind: "fonts",
@@ -182,6 +212,7 @@ export const credits: Credit[] = [
     by: "The Android Open Source Project",
     licence: "Apache 2.0",
     at: "https://developer.android.com/jetpack/androidx",
+    android: ["androidx."],
     text: { copy: "Apache-2.0", notice: "Copyright The Android Open Source Project" },
   },
   {
@@ -210,5 +241,13 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://jspecify.dev",
     text: { copy: "Apache-2.0", notice: "Copyright The JSpecify Authors" },
+  },
+  {
+    kind: "code",
+    name: "Google Play Core",
+    by: "Google",
+    licence: "Play Core Terms",
+    at: "https://developer.android.com/guide/playcore",
+    android: ["com.google.android.play:"],
   },
 ];
