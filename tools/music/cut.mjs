@@ -2,9 +2,13 @@
 //
 //   node tools/music/cut.mjs <file> --id <short-name> --title "<title>" --by "<who made it>"
 //        --license "CC BY 4.0" --source <page> [--count 3] [--most 30] [--least 18] [--out <folder>]
+//        [--pace <beats a minute> --first <seconds>] [--parts <from>-<to>/<fade>,...]
+//
+// It finds the beats and the parts by itself. A riff can hide its beats: --pace and --first then say how fast they are
+// and where one of them falls, for a piece that keeps one pace. --parts is for choosing the parts by hand.
 //
 // It needs ffmpeg. The whole piece stays out of the repository: only the clips go in.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -14,8 +18,8 @@ import { hitsOf } from "../../packages/world/src/music/hits.ts";
 import { listen } from "../../packages/world/src/music/listen.ts";
 
 const RATE = 22_050;
-/** All clips are equally loud, so nobody has to reach for the volume. */
-const EVEN = "loudnorm=I=-16:TP=-1.5:LRA=11";
+/** All clips are equally loud, so nobody has to reach for the volume. This is in LUFS. */
+const EVEN = -16;
 const ffmpeg = (...args) =>
   execFileSync("ffmpeg", ["-v", "error", "-nostdin", "-y", ...args], { maxBuffer: 1e9 });
 
@@ -25,24 +29,47 @@ export function samplesOf(file) {
   return new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 }
 
+/** How much louder the whole part has to be. One number for all of it, so that what is quiet stays quiet until the music bursts out. */
+function louder(where) {
+  const heard = spawnSync(
+    "ffmpeg",
+    ["-nostdin", "-hide_banner", ...where, "-af", "ebur128", "-f", "null", "-"],
+    {
+      encoding: "utf8",
+    },
+  );
+  const loud = Number(heard.stderr.match(/Integrated loudness:\s+I:\s+(-?[\d.]+) LUFS/)?.[1]);
+  if (!Number.isFinite(loud)) throw new Error("No loudness was found in this part");
+  return EVEN - loud;
+}
+
 /** Cuts one piece into the folder. Returns the clips. */
-export function cut(file, { id, credit, out, ...how }) {
+export function cut(file, { id, credit, out, pace, first = 0, parts, ...how }) {
   mkdirSync(out, { recursive: true });
-  return cuts(listen(samplesOf(file), RATE), how).map(({ from, to, fade }, i) => {
+  /** The beats that are known, in a sound that begins at `from` in the piece. */
+  const on = (heard, from) => {
+    if (!pace) return heard;
+    const beat = 60 / pace;
+    const start = (((first - from) % beat) + beat) % beat;
+    const many = Math.ceil((heard.seconds - start) / beat);
+    return { ...heard, beats: Array.from({ length: many }, (_, i) => start + i * beat) };
+  };
+  return (parts ?? cuts(on(listen(samplesOf(file), RATE), 0), how)).map(({ from, to, fade }, i) => {
     const name = `${id}-${i + 1}`;
     const seconds = to - from;
+    const where = ["-ss", from.toFixed(3), "-t", seconds.toFixed(3), "-i", file];
     // A sound that begins in the middle of a wave clicks, so it comes in over a few thousandths of a second.
     const filter = [
-      EVEN,
+      `volume=${louder(where).toFixed(2)}dB`,
       "aresample=44100",
+      "alimiter=limit=0.84:level=false",
       "afade=t=in:d=0.012",
       `afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade}:curve=qsin`,
     ].join();
     const mp3 = `${out}/${name}.mp3`;
-    const where = ["-ss", from.toFixed(3), "-t", seconds.toFixed(3), "-i", file];
     ffmpeg(...where, "-vn", "-map_metadata", "-1", "-af", filter, "-c:a", "libmp3lame", "-b:a", "96k", mp3);
     // What is written is what is heard in the end: the clip itself is listened to, and not the piece.
-    const heard = listen(samplesOf(mp3), RATE);
+    const heard = on(listen(samplesOf(mp3), RATE), from);
     const short = (v) => Math.round(v * 1000) / 1000;
     const clip = {
       id: name,
@@ -63,7 +90,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(
-      ["id", "title", "by", "license", "source", "count", "most", "least", "out"].map((k) => [k, text]),
+      [
+        "id",
+        "title",
+        "by",
+        "license",
+        "source",
+        "count",
+        "most",
+        "least",
+        "out",
+        "pace",
+        "first",
+        "parts",
+      ].map((k) => [k, text]),
     ),
   });
   const missing = ["id", "title", "by", "license", "source"].filter((k) => !v[k]);
@@ -73,8 +113,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const { id, title, by, license, source, out = "packages/world/assets/music" } = v;
   const how = Object.fromEntries(
-    ["count", "most", "least"].flatMap((k) => (v[k] ? [[k, Number(v[k])]] : [])),
+    ["count", "most", "least", "pace", "first"].flatMap((k) => (v[k] ? [[k, Number(v[k])]] : [])),
   );
+  if (v.parts)
+    how.parts = v.parts.split(",").map((part) => {
+      const [from, to, fade] = part.split(/[-/]/).map(Number);
+      if (!(to > from && to - from <= 30.05 && fade > 0))
+        throw new Error(`Not a part of up to 30 seconds: ${part}`);
+      return { from, to, fade };
+    });
   for (const c of cut(positionals[0], { id, credit: { title, by, license, source }, out, ...how })) {
     const pace = (60 * (c.beats.length - 1)) / (c.beats.at(-1) - c.beats[0]);
     console.log(
