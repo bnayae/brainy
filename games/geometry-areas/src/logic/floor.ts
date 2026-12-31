@@ -45,10 +45,21 @@ export const area = ({ w, h, cut }: Floor) => w * h - (cut ? cut.w * cut.h : 0);
 /** Cutting a corner off doesn't change the way around. */
 export const around = ({ w, h }: Floor) => 2 * (w + h);
 
-/** The two rectangles of a floor with a missing corner. Both ways of dividing are right. */
+/** A side that is longer than this is divided here, because times ten is easy. */
+export const TEN = 10;
+/**
+ * The two rectangles of a floor. With a missing corner both ways of dividing are right. A long rectangle has one way:
+ * ten columns, and the rest of them.
+ */
 export function parts(f: Floor, split: Split): [Part, Part] | null {
   const m = missing(f);
-  if (!m) return null;
+  if (!m)
+    return f.w > TEN && split === "down"
+      ? [
+          { x: 0, y: 0, w: TEN, h: f.h },
+          { x: TEN, y: 0, w: f.w - TEN, h: f.h },
+        ]
+      : null;
   const left = m.x === 0;
   const rest = f.w - m.w;
   return split === "down"
@@ -121,5 +132,8 @@ export function sides(f: Floor): Side[] {
 export const written = (f: Floor): Side[] =>
   f.cut ? sides(f) : sides(f).filter((s) => s.face === "near" || s.face === "left");
 
-/** How many times one loads for a number: tens, and then ones. */
-export const throwsFor = (n: number) => Math.floor(n / 10) + (n % 10);
+/** How many times one turns the watch for a number: tens up, and then ones up or down. It ends at 99. */
+export const turnsFor = (n: number) => {
+  const [tens, ones] = [Math.floor(n / 10), n % 10];
+  return Math.min(tens + ones, tens + 1 + (tens === 9 ? 9 : 10) - ones);
+};

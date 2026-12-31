@@ -26,7 +26,8 @@ export interface MarkPaint {
   square: { fill: string; line: string; clear: number };
   /** The line around the thing that is talked about. */
   outline: string;
-  sign: { back: string; text: string; line: string | null; font: string };
+  /** Words: the shade behind them as #rrggbb, and the letters. */
+  sign: { back: string; text: string; font: string };
 }
 
 /** Metres. The square reaches past the marked corner, so one sees which of them is wider. */
@@ -151,6 +152,41 @@ export class Proof {
   }
 }
 
+/**
+ * Words and numbers in the world, like everything that lies over it: no box and no frame, only a soft shade behind them
+ * and a dark edge around each letter, so they are read over lights and over any ground.
+ */
+export function lettering(
+  c: CanvasRenderingContext2D,
+  text: string,
+  [x, y, w, h]: [x: number, y: number, w: number, h: number],
+  size: number,
+  { back, text: ink, font }: MarkPaint["sign"],
+  weight = 700,
+) {
+  c.save();
+  c.translate(x, y);
+  c.save();
+  c.scale(w / h, 1);
+  const shade = c.createRadialGradient(0, 0, 0, 0, 0, h / 2);
+  shade.addColorStop(0, `${back}b8`);
+  shade.addColorStop(0.55, `${back}80`);
+  shade.addColorStop(1, `${back}00`);
+  c.fillStyle = shade;
+  c.fillRect(-h / 2, -h / 2, h, h);
+  c.restore();
+  c.font = `${weight} ${size}px ${font}`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+  c.lineWidth = size * 0.16;
+  c.strokeStyle = `${back}d9`;
+  c.strokeText(text, 0, size * 0.06);
+  c.fillStyle = ink;
+  c.fillText(text, 0, size * 0.06);
+  c.restore();
+}
+
 /** A sign with a word on it. It is always as big on the screen as other text. */
 export class Sign {
   readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -160,29 +196,20 @@ export class Sign {
   constructor(text: string, { sign }: MarkPaint) {
     const canvas = document.createElement("canvas");
     const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    const font = `500 ${TEXT * 3}px ${sign.font}`;
-    c.font = font;
+    c.font = `600 ${TEXT * 3}px ${sign.font}`;
     this.#w = Math.ceil(c.measureText(text).width / 3) + 18;
     this.#h = TEXT + 9;
     canvas.width = this.#w * 3;
     canvas.height = this.#h * 3;
-    c.scale(3, 3);
-    c.fillStyle = sign.back;
-    c.beginPath();
-    c.roundRect(1, 1, this.#w - 2, this.#h - 2, 6);
-    c.fill();
-    if (sign.line) {
-      c.strokeStyle = sign.line;
-      c.lineWidth = 2;
-      c.stroke();
-    }
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.font = font;
     c.direction = "rtl";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = sign.text;
-    c.fillText(text, canvas.width / 2, canvas.height / 2 + 3);
+    lettering(
+      c,
+      text,
+      [canvas.width / 2, canvas.height / 2, canvas.width, canvas.height],
+      TEXT * 3,
+      sign,
+      600,
+    );
     const map = new Texture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.minFilter = LinearFilter;

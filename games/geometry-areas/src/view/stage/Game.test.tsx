@@ -40,7 +40,8 @@ function send(n: number) {
 test("practice: a hint, too much, too little, and solving together, and no score", async () => {
   const { onFinish, onLeave } = start();
   const first = pick(content.items, "count", new Set(), Math.random, true);
-  press("רמז");
+  press("עזרה");
+  press("רמז קטן");
   expect(screen.getByText(/עוד לא נספרו מהבהבים/)).toBeTruthy();
   send(area(first) + 1);
   await screen.findByText("אריח אחד גלש החוצה.");
@@ -73,7 +74,7 @@ test("test: no hint and no word about an answer until the end, and then the scor
   press("פינה חסרה");
   for (const [i, item] of items.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
-    expect(screen.queryByRole("button", { name: "רמז" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /רמז/ })).toBeNull();
     send(i === 1 ? item.w * item.h : area(item));
     await screen.findByText("הכמות נשמרה");
   }
@@ -89,7 +90,47 @@ test("test: no hint and no word about an answer until the end, and then the scor
   expect(screen.getAllByText("✓ בול")).toHaveLength(4);
 }, 20_000);
 
-test("the street is one press away on paper too, and the floor waits until one comes back", async () => {
+test("the door to help: the steps of every stage, and in a test only the way to a practice", async () => {
+  start();
+  const first = pick(content.items, "count", new Set(), Math.random, true);
+  press("עוד אחד");
+  press("עזרה");
+  expect(screen.getAllByRole("button", { name: /רמז קטן|איך מחשבים/ })).toHaveLength(2);
+  // Back closes the list, and nothing else.
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("button", { name: "רמז קטן" })).toBeNull();
+  press("עזרה");
+  press("איך מחשבים?");
+  await screen.findByRole("heading", { name: /כמה אריחים של אור צריך כדי/ });
+  expect(screen.queryByRole("button", { name: "עזרה" })).toBeNull();
+  press("הבא");
+  await screen.findByText(/סופרים שורה אחת/);
+  press("לדלג");
+  // The floor waited as it was.
+  await screen.findByText("כמה אריחים של אור צריך?");
+  expect(amount()).toBe(1);
+  // After a mistake it lights up, and also there it can be asked how it is done.
+  send(area(first) + 1);
+  await screen.findByText("אריח אחד גלש החוצה.");
+  expect(document.querySelector(".b-help")?.hasAttribute("data-calls")).toBe(true);
+  press("עזרה");
+  press("איך מחשבים?");
+  await screen.findByRole("img", { name: "צעד 1 מתוך 4" });
+  press("לדלג");
+  await screen.findByText("אריח אחד גלש החוצה.");
+  press("הגדרות");
+  press(/^לימוד/);
+  press(/^מבחן/);
+  press("מלבנים");
+  press("עזרה");
+  expect(screen.getByText(/במבחן עונים לבד/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /רמז|איך מחשבים/ })).toBeNull();
+  press("לעבור לאימון");
+  press("עזרה");
+  expect(screen.getByRole("button", { name: "רמז קטן" })).toBeTruthy();
+});
+
+test("the street is one press away on paper too, and whoever comes back finds the next thing to do", async () => {
   const go = vi.fn();
   const ways = [{ id: "geometry-triangles", title: "רחוב הגגות", summary: "", go }];
   const play = (from?: string) =>
@@ -104,7 +145,10 @@ test("the street is one press away on paper too, and the floor waits until one c
   expect(go).toHaveBeenCalledOnce();
   cleanup();
   play("geometry-triangles");
-  expect(screen.getByText(new RegExp(`^בול! ${area(first)}`))).toBeTruthy();
+  // What was told closed by itself, and what was reached is kept.
+  expect(screen.queryByText(/^בול!/)).toBeNull();
+  expect(screen.getByText("כמה אריחים של אור צריך?")).toBeTruthy();
+  expect(amount()).toBe(0);
   press("חזרה");
   expect(go).toHaveBeenCalledTimes(2);
 });

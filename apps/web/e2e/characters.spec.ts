@@ -32,9 +32,9 @@ async function open(page: Page, path: string, who: string) {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   return { errors, files };
 }
-/** Ten more: with the thumb on the stick of a phone, and with a key of a computer. */
+/** Ten more: with the thumb on the control of a phone, and with a key of a computer. */
 async function more(page: Page) {
-  const box = await page.locator(".b-stick").boundingBox();
+  const box = test.info().project.name !== "desktop" && (await page.locator(".b-amount").boundingBox());
   if (box) {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(x, y);
@@ -158,7 +158,7 @@ test.describe("whoever plays", () => {
       await page.waitForTimeout(1100);
       await shot(page, `turns-${i}`);
       await expect(told).not.toHaveAttribute("data-told", "ask", slow);
-      if (!i) await page.locator(".gt-ask .b-go").click();
+      if (!i) await page.locator(".b-next .b-go").first().click();
     }
     expect(new Set(used).size).toBe(2);
     expect(errors).toEqual([]);

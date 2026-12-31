@@ -88,12 +88,14 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 ## Adding a game
 
-1. Write its spec: what is learned, ages, how a round goes, alone or together.
+1. Write its spec: what is learned, ages, how a round goes, alone or together. The game declares its `skills`, and each skill names the skills it stands on. Levels follow that and never a school class: a class is only a place to begin from.
 2. Copy `games/quick-quiz` as the starting point, declare the game with `defineGame`, and add one line in `apps/web/src/games.ts` and the package in `apps/web/package.json`. Until an owner approved it, it stays in the `waiting` list there.
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
 5. For several players use only the `room` the game is given, and send numbers, never text.
-6. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too.
+6. Every game has the door to help beside the settings, `Help` from `packages/ui`: a hint, and guidance on the subject in steps that wait for the player.
+7. The player is never stuck. In every state, also after an answer, in guidance and in a celebration, the stick walks and every way out works. The map opens from every game (`onMap`), knows what waits there, and offers to go on with it. Leaving keeps what was reached, and no music plays on. A test goes over all the states.
+8. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too.
 
 ## Design
 

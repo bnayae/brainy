@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { stand } from "./menu";
+import { byMap, help, stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -86,6 +86,15 @@ test.describe("on the stage", () => {
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);
+      // After a mistake the door to help calls, and one can see how it is done and come back to the same floor.
+      await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+      await help(page, "איך מחשבים?");
+      await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
+      await button(page, "הבא").click();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-4-steps`);
+      await button(page, "לדלג").click();
       await button(page, "לנסות שוב").click();
       await send(page, first);
       await act(page);
@@ -109,6 +118,20 @@ test.describe("on the stage", () => {
       await fits(page);
       await shot(page, `${look}-7-lengths`);
 
+      // Fewer and fewer tiles to count, and then a side that is longer than ten.
+      await choose(page, "שורה וטור");
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-7-edge`);
+      await choose(page, "מספרים גדולים");
+      await button(page, "העיגול של החלוקה").click();
+      await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
+      await act(page);
+      await expect(page.getByText(/^מלבן של 10 על \d+, ומלבן של [12] על \d+$/)).toBeVisible(slow);
+      await page.waitForTimeout(700);
+      await fits(page);
+      await shot(page, `${look}-7-big`);
+
       await choose(page, "רחבה עם פינה חסרה");
       await button(page, "העיגול של החלוקה").click();
       await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
@@ -120,8 +143,8 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(".ga-next .b-button").first().click();
-      await page.getByRole("button", { name: "חזרה" }).click();
+      await page.locator(".b-next .b-button").first().click();
+      await byMap(page, "רחוב הגגות");
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       expect(errors).toEqual([]);
@@ -146,7 +169,7 @@ test.describe("on the stage", () => {
     await choose(page, "מלבנים");
     for (let i = 0; i < 5; i++) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(button(page, "רמז")).toHaveCount(0);
+      await expect(button(page, /רמז|איך מחשבים/)).toHaveCount(0);
       const n = await area(page);
       await send(page, i === 2 ? n - 1 : n);
       await act(page);

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { byMap } from "./menu";
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `shots/${test.info().project.name}-${name}.png`, fullPage: true });
@@ -39,22 +40,20 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the way out of a game is to where one came in from, or to the street that it is in", async ({
-  page,
-}) => {
+test("the way out of a game is the map: to the street that it is in, and to the world", async ({ page }) => {
   test.setTimeout(180_000);
   const slow = { timeout: 60_000 };
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
   const heading = (name: string) => page.getByRole("heading", { name });
   await page.goto("/#/game/geometry-triangles");
   await expect(page.locator(".b-loading")).toBeHidden(slow);
-  await page.getByRole("button", { name: "חזרה" }).click(slow);
+  await byMap(page, "שכונת הגאומטריה");
   await expect(heading("שכונת הגאומטריה")).toBeVisible(slow);
   await page.goto("/#/place/square");
   await expect(heading("כיכר המזרקה")).toBeVisible(slow);
   await page.goto("/#/game/geometry-triangles");
   await expect(heading("איזה גג הוא משולש")).toBeVisible(slow);
-  await page.getByRole("button", { name: "חזרה" }).click(slow);
+  await byMap(page, "כיכר המזרקה");
   await expect(heading("כיכר המזרקה")).toBeVisible(slow);
 });
 

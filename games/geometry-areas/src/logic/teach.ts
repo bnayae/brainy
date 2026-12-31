@@ -1,10 +1,13 @@
 import type { Cell } from "./floor";
+import type { Mark } from "./marks";
 import type { Kind } from "./round";
 
 /** What the ground points at. `whole`: all of each bed, also what is on the other side of the trees. */
 export interface Point {
   cells?: Cell[];
   whole?: boolean;
+  /** A shape is seen after so much of what moves came: with its twin, or as the rectangle that it becomes. */
+  joined?: number;
   /** One metre less is counted along the width, or along the height. It is written on the length itself. */
   less?: { w?: boolean; h?: boolean };
 }
@@ -13,6 +16,8 @@ export interface Beat<K extends Kind> {
   say: string;
   /** The calculation, in digits. */
   math?: string;
+  /** What each number of it measures. */
+  marks?: (Mark | null)[];
   point?: Point;
   /** Goes to a circle, and does there what it is for. */
   go?: K["spot"];
@@ -28,7 +33,11 @@ export interface Demo<K extends Kind> {
 /** A way to calculate, as one can choose it: what it counts on the ground, and what is told when it isn't the right one. */
 export interface Reason {
   math: string;
+  /** What each number of it measures, so one sees what comes first and what after it. */
+  marks: (Mark | null)[];
   point: Point;
+  /** What it counts, for a small drawing, where the ground points at something else. */
+  counts?: Cell[];
   /** Null for the right one. */
   tell: string | null;
 }
@@ -37,7 +46,3 @@ export interface Seen {
   has(stage: string): boolean;
   add(stage: string): void;
 }
-
-/** Seconds to read this and to look at the ground, also for whoever reads slowly. */
-export const readingTime = ({ say, math }: { say: string; math?: string }) =>
-  Math.max(2.4, 1 + say.split(" ").length * 0.34 + (math ? 0.8 : 0));
