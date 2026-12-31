@@ -90,13 +90,17 @@ export class PlaceScene {
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
   readonly #targets: T.WebGLRenderTarget[] = [];
 
-  /** `spare`: one more lamp, for something that lights up while one is there (`shine`). */
+  /**
+   * `spare`: one more lamp, for something that lights up while one is there (`shine`).
+   * `inked`: the same place as a drawing on paper.
+   */
   constructor(
     o: PlaceData,
     parts: readonly Part[],
     tex: Record<string, T.Texture>,
     light: boolean,
     spare = false,
+    readonly inked = false,
   ) {
     this.#o = o;
     this.#light = light;
@@ -106,7 +110,7 @@ export class PlaceScene {
     // By day no lamp gives light. At night each one has a colour of its own.
     const lamps: number[][] = o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])];
     if (spare) lamps.push([0, -99, 0, 0, 0, 0]);
-    const M = { ...o.mood, sharp: this.#sharp };
+    const M = { ...o.mood, sharp: this.#sharp, inked };
     this.#shared = {
       HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
       VERT,
@@ -306,14 +310,14 @@ export class PlaceScene {
   #dome(tex: Record<string, T.Texture>) {
     const M = this.#o.mood;
     const dome = new T.Mesh(
-      new T.SphereGeometry(400, 48, 24),
+      new T.SphereGeometry(380, 48, 24),
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,
         uniforms: { map: { value: tex.sky } },
         vertexShader:
           "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(${this.inked ? "mix(vec3(1.),vec3(dot(c,vec3(.3,.59,.11))),.28)" : "pow(c,vec3(1.12))*vec3(.96,.96,1.05)"},1.);}`,
       }),
     );
     dome.renderOrder = -1;
@@ -501,15 +505,24 @@ export class PlaceScene {
   }
   /** What lies flat on the ground and shows the mirror itself: the mirror doesn't see it. */
   readonly flat: T.Object3D[] = [];
+  /** What is worked out once, before the first picture. `hidden` throws no shadow. */
+  ready(gl: T.WebGLRenderer, hidden: T.Object3D[] = []) {
+    const { sun } = this.#o.mood;
+    if (sun?.cast && !this.#cast.value) this.#shadows(gl, sun, hidden);
+  }
+  /** The sky goes along with whoever looks. */
+  follow(eye: T.Camera) {
+    this.#sky.position.setFromMatrixPosition(eye.matrixWorld);
+  }
   /** One picture: the mirror first, then the place. `hidden` isn't seen in the mirror and throws no shadow. */
   draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, hidden: T.Object3D[] = []) {
-    const { floor, water: wet, mood } = this.#o;
+    const { floor, water: wet } = this.#o;
     const { low, mirrored } = this.#shared;
     const { width, height } = gl.getDrawingBufferSize(new T.Vector2());
     if (this.#glowHeight) this.#glowHeight.value = height;
-    if (mood.sun?.cast && !this.#cast.value) this.#shadows(gl, mood.sun, hidden);
+    this.ready(gl, hidden);
     eye.updateMatrixWorld(true);
-    this.#sky.position.setFromMatrixPosition(eye.matrixWorld);
+    this.follow(eye);
     if (!floor.dry || wet) {
       const k = this.#light ? 0.5 : 0.75;
       this.#mirror.setSize(Math.round(width * k), Math.round(height * k));

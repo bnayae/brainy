@@ -80,8 +80,30 @@ export function layPins(spots: readonly Spot[], area: Area, size: Spot, keep: re
     return got;
   };
   for (const spot of spots) {
-    const want = inside(spot);
-    put.push(best(want, [...put, ...keep]) ?? best(want, put) ?? want);
+    const got = best(inside(spot), [...put, ...keep]);
+    if (!got) return inRows(spots.map(inside), [from, to], size, keep);
+    put.push(got);
   }
   return put;
+}
+
+/** Where room is so tight that they fit only in rows: each in turn takes the place in the rows that is the closest to it. */
+function inRows(wants: Spot[], [from, to]: [Spot, Spot], size: Spot, keep: readonly Spot[]): Spot[] {
+  const line = (k: 0 | 1) => {
+    const n = Math.floor((to[k] - from[k]) / size[k] + 1e-6);
+    return Array.from({ length: n + 1 }, (_, i) => (n ? from[k] + ((to[k] - from[k]) * i) / n : from[k]));
+  };
+  const on = (a: Spot, b: Spot) =>
+    size[0] - Math.abs(a[0] - b[0]) > 0.01 && size[1] - Math.abs(a[1] - b[1]) > 0.01;
+  const all = line(0).flatMap((x) => line(1).map((y): Spot => [x, y]));
+  const free = all.filter((p) => !keep.some((k) => on(p, k)));
+  // Those that cover what stays come last.
+  const left = [...free, ...all.filter((p) => !free.includes(p))];
+  return wants.map((want) => {
+    const room = left.filter((p) => free.includes(p));
+    const far = (p: Spot) => Math.hypot(p[0] - want[0], p[1] - want[1]);
+    const [got = want] = (room.length ? room : [...left]).sort((a, b) => far(a) - far(b));
+    left.splice(left.indexOf(got), left.includes(got) ? 1 : 0);
+    return got;
+  });
 }

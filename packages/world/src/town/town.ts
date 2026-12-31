@@ -21,7 +21,9 @@ import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
 import { type PlaceData, readPlace } from "./data";
+import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
+import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
@@ -34,6 +36,8 @@ const RUN = 5.4;
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
 const PUSHED = 0.18;
+/** How far onto something that lies on the ground one steps until one is in it, in metres. */
+const INTO = 1.4;
 /** From how far a gate that one runs towards is fetched ahead, in metres, and how often that is looked at, in seconds. */
 const NEAR = 13;
 const LOOKS = 0.5;
@@ -104,6 +108,7 @@ export class Town {
   #held: Texture[] = [];
   /** One is in the next street already, and this place isn't drawn any more. */
   #left = false;
+  #lying?: Lying;
   #who!: Player;
   #shadow = new Mesh(
     new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
@@ -202,9 +207,12 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, tex, paints] = await Promise.all([
+    const [{ place: data, parts }, who, lies, tex, paints] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
+      place.lying && !this.#o.shut?.includes(place.lying.to)
+        ? this.#picture(lyingMap(place.lying), count)
+        : undefined,
       Promise.all(
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
@@ -234,6 +242,7 @@ export class Town {
     });
     this.#gates = new Gates(data, (to) => this.#ways.has(to));
     this.#signs = signsOf(parts, data.gates);
+    if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
@@ -241,7 +250,12 @@ export class Town {
     const back = data.gates.findIndex((g) => g.to === from);
     const [x, z, yaw] = data.start;
     const gate = data.gates[back];
-    if (gate) {
+    if (gate?.lies) {
+      // One steps off it, and looks over it.
+      [this.#at.x, this.#at.z] = this.#gates.spot(back, BEFORE + 0.9);
+      this.#turn = gate.turn + Math.PI;
+      this.#yaw = gate.turn;
+    } else if (gate) {
       // Far enough for the camera to be out of it as well, if there is room.
       // What is part of a house has no room behind it.
       const free = [...(this.#ways.has(gate.to) ? [7.2] : []), 4.7, 4.2, 3.6, BEFORE + 0.9].map((d) =>
@@ -290,7 +304,7 @@ export class Town {
       -((a - x) * Math.sin(this.#turn) + (b - z) * Math.cos(this.#turn));
     for (const { to } of [...this.#data.gates].sort((a, b) => front(a) - front(b))) {
       // Through a closed gate one sees only light.
-      if (this.#shown.has(to) || this.#o.closed?.(to)) continue;
+      if (this.#shown.has(to) || this.#o.closed?.(to) || to === this.#o.place.lying?.to) continue;
       this.#shown.add(to);
       try {
         const way = this.#ways.has(to) && viewOf(to);
@@ -398,7 +412,9 @@ export class Town {
     const way = wayTo(this.#data.walk, [x, z], wait ?? this.#gates.spot(i));
     if (!way) return false;
     this.#calls = null;
-    this.#trip = new OnFoot(to, wait ? way : [...way, [gate.x, gate.z]]);
+    // Onto what lies on the ground one steps a little further.
+    const end: [number, number] = gate.lies ? this.#gates.spot(i, -INTO) : [gate.x, gate.z];
+    this.#trip = new OnFoot(to, wait ? way : [...way, end]);
     this.#waits = wait;
     this.#gates.called = i;
     this.#o.onTrip?.(to);
@@ -635,7 +651,7 @@ export class Town {
       const ahead = dx * Math.sin(o.turn) + dz * Math.cos(o.turn);
       const aside = dx * Math.cos(o.turn) - dz * Math.sin(o.turn);
       const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
-      return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
+      return ahead > (o.lies ? -INTO : 0) && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
     });
   }
   /** Nobody runs through a closed gate: the way ends just before it, and so does the run there. */
@@ -786,6 +802,7 @@ export class Town {
     this.#pictures.dispose();
     this.#gates?.dispose();
     this.#ways?.dispose();
+    this.#lying?.dispose();
     this.#warm.stop();
     this.#who?.dispose();
     this.#place?.dispose();

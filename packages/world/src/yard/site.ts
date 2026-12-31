@@ -60,7 +60,9 @@ export interface Site {
   /** Whether a tile is still on the ground that belongs to the game. */
   holds(floor: FloorPlan, tile: Tile): boolean;
   /** How high one stands. */
-  heightAt(z: number): number;
+  heightAt(z: number, x: number): number;
+  /** Where in the world one is at first. */
+  readonly from?: Tile;
   /** Where one gets from a place that wants to go to another. */
   stand(from: Tile, to: Tile): [x: number, z: number];
   /** The next point on the way. */
@@ -68,6 +70,8 @@ export interface Site {
 
   /** `max` is the largest side of a picture, in pixels. */
   load(count: (n: number) => void, signal: AbortSignal, max: number): Promise<void>;
+  /** Before the first picture. */
+  ready?(gl: WebGLRenderer): void;
   /** Everything is there and was seen, so more can come. */
   settle?(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): Promise<void>;
   /** Shows the ground as it is. What is new comes softly, and on another floor everything is there at once. */
@@ -90,7 +94,13 @@ export interface Site {
   readonly moving?: boolean;
 
   /** The show after a success. */
-  readonly party: { seconds: number; before: number; eye: { up: Way; wide: Way } };
+  readonly party: {
+    seconds: number;
+    before: number;
+    eye: { up: Way; wide: Way };
+    /** The camera stays with whoever plays. */
+    stays?: boolean;
+  };
   begin(sound: Sound, id: number): void;
   /**
    * Where the camera is in a show that has a film of its own, `t` seconds after it began. `aspect` is how wide the

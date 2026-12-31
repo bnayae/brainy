@@ -204,6 +204,8 @@ export interface Words<K extends Kind> {
   hints(item: K["item"], stage: K["stage"]): [string, string];
   /** How it is calculated, in digits, once that was told. */
   math?(item: K["item"]): string | undefined;
+  /** What else one sees once it is right, under the calculation. */
+  also?(item: K["item"]): string | undefined;
   /** What the player just did, in words. */
   done(item: K["item"], did: K["did"]): string | undefined;
   /** What is told at the end: after a practice, and after a test that was learned or not. */
@@ -1003,11 +1005,13 @@ export function viewOf<K extends Kind>(
     };
   if (s.phase === "right") {
     const { after, untold } = s as Both<K>;
-    if (untold) return { ...base, title: w.exact?.(item) ?? asks, told: "right", next: "why" };
+    const text = w.also?.(item);
+    if (untold) return { ...base, title: w.exact?.(item) ?? asks, text, told: "right", next: "why" };
     const stage = after && after !== "over" && after.stage !== course.stage ? after.stage : null;
     return {
       ...base,
       title: math ? "בול!" : w.right(item, course.stage),
+      text,
       math: math ? tokensOf(math, chosenOf(why)?.marks) : undefined,
       stage: stage ? w.stageName[stage as K["stage"]] : undefined,
       told: "right",
