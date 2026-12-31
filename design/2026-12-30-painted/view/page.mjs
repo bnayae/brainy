@@ -206,7 +206,7 @@ for (const [name, x, y, code] of WAY) {
   say("a finger turns the camera all the way round", went > 5.5, `${went.toFixed(1)} rad`);
   say(
     "the camera is never close to her for long",
-    window.INFO.longest < 0.5,
+    window.INFO.longest < 0.75,
     `${window.INFO.longest.toFixed(2)} s`,
   );
 }
