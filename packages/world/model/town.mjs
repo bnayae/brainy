@@ -15,7 +15,7 @@ const gates = {
     { to: "times", x: 9.3, z: 0.6, turn: -0.75 },
     { to: "fractions", x: 9.0, z: -8.6, turn: -0.62 },
     { to: "geometry", x: -10.4, z: -3.2, turn: 0.7 },
-    { to: "harbour", x: -13.4, z: 8.2, turn: 1.1 },
+    { to: "harbour", x: -13.6, z: 8.4, turn: 0.8 },
     { to: "languages", x: 10.5, z: -17.5, turn: -0.55 },
     { to: "biology", x: -9.5, z: -16.5, turn: 0.5 },
     { to: "countries", x: -1.0, z: -17.5, turn: 0.05 },
@@ -140,6 +140,17 @@ for (let k = 0; k < RAYS; k++)
   }
 
 const wide = Math.max(...ring.P.filter((_, i) => i % 3 === 0));
+const STRIPS = 11;
+/** How far up and down the hole is open, so far aside from its middle. */
+const half = (aside) => {
+  let h = 0;
+  while (h < high) {
+    const k = Math.round((Math.atan2(h, aside) / (2 * Math.PI)) * RAYS + RAYS) % RAYS;
+    if (Math.hypot(aside, h) > hole[k]) return h;
+    h += 0.02;
+  }
+  return h;
+};
 const across = (P) =>
   [0, 1, 2].map((k) =>
     P.reduce(([a, b], v, i) => (i % 3 === k ? [Math.min(a, v), Math.max(b, v)] : [a, b]), [9e9, -9e9]),
@@ -151,7 +162,7 @@ const over = (part, keep, k) => {
   const move = ([a, h, c]) => [(a - mid(xs)) * k, (h - ys[0]) * k + high - 0.04, (c - mid(zs)) * k];
   return cut(part, keep, move);
 };
-/** A plank with a word on its front, from the picture of the boards. */
+/** A plank with a word on both its sides, from the picture of the boards. */
 function plank({ to: [u0, v0, u1, v1] }) {
   const [w, h, d] = [1.15, 0.29, 0.05];
   const y = high + h - 0.06;
@@ -175,7 +186,6 @@ function plank({ to: [u0, v0, u1, v1] }) {
     0.01,
     0.99,
   );
-  // Its back has no word: the end of the plank is drawn along it.
   side(
     [
       [1, -1, -1],
@@ -183,8 +193,8 @@ function plank({ to: [u0, v0, u1, v1] }) {
       [-1, 1, -1],
       [1, 1, -1],
     ],
-    0.03,
-    0.12,
+    0.01,
+    0.99,
   );
   side(
     [
@@ -228,13 +238,33 @@ function plank({ to: [u0, v0, u1, v1] }) {
   );
   return b;
 }
+/** A sign that is read from behind too: its front, turned round, takes the place of its back. */
+function both({ P, U, S, I }) {
+  const b = { P: [...P], U: [...U], S: [...S], I: [] };
+  const n = S.length;
+  for (let i = 0; i < n; i++) {
+    b.P.push(-P[i * 3], P[i * 3 + 1], -P[i * 3 + 2]);
+    b.U.push(U[i * 2], U[i * 2 + 1]);
+    b.S.push(S[i]);
+  }
+  for (let t = 0; t < I.length; t += 3) {
+    const three = [I[t], I[t + 1], I[t + 2]];
+    const [p, q, r] = three.map((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
+    const [e, f] = [q, r].map((v) => v.map((a, k) => a - p[k]));
+    const way = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const front = way[2] / (Math.hypot(...way) || 1);
+    if (front > -0.35) b.I.push(...three);
+    if (front > 0.35) b.I.push(...three.map((i) => i + n));
+  }
+  return b;
+}
 const made = {};
 /** The sign over the gate that leads to a place, and the painting it is on. */
 function sign(to) {
   if (made[to]) return made[to];
   if (own[to]) {
     const part = find(city.parts, own[to]);
-    made[to] = { sheet: part.sheet, ...over(part, () => true, 0.92) };
+    made[to] = { sheet: part.sheet, ...both(over(part, () => true, 0.92)) };
   } else if (lent[to]) {
     const { part: called, from, wide: w } = lent[to];
     const part = find(open(folder(to)).parts, called);
@@ -246,7 +276,7 @@ function sign(to) {
       const [k, t] = [i % 2, g.U[i]];
       g.U[i] = there[k] + ((t - of[k]) / (of[k + 2] - of[k])) * (there[k + 2] - there[k]);
     }
-    made[to] = { sheet: "boards", ...g };
+    made[to] = { sheet: "boards", ...both(g) };
   } else made[to] = { sheet: "boards", ...plank(boards[to]) };
   return made[to];
 }
@@ -301,7 +331,18 @@ function make(name) {
     return {
       boxes: [[x, z, turn, wide, 0.24]],
       solids: [
-        ...[-1, 1].map((s) => [...put(s * wide * 0.86, 0), turn, wide * 0.17, 0.4, 0, high]),
+        // The ring in narrow strips, each one solid under the hole and over it.
+        ...Array.from({ length: STRIPS }, (_, i) => ((i + 0.5) / STRIPS) * 2 - 1).flatMap((k) => {
+          const strip = [...put(k * wide, 0), turn, wide / STRIPS, 0.24];
+          const h = half(k * wide);
+          if (Math.abs(k) < 0.4) return [];
+          return h < 0.25
+            ? [[...strip, 0, high]]
+            : [
+                [...strip, 0, middle - h],
+                [...strip, middle + h, high],
+              ];
+        }),
         [x, z, turn, wide * 0.7, 0.4, high * 0.8, high + 1.1],
       ],
     };

@@ -43,7 +43,8 @@ class Sheet:
         s.name = name; s.w, s.size, tilt, s.h, _ = SHEETS[name]; a = math.radians(tilt); s.d = Vector((0, -math.cos(a), math.sin(a))); s.up = Vector((0, math.sin(a), math.cos(a))); s.H = s.w * s.size[1] / s.size[0]
     def uv(s, p): q = p - Vector((0, 0, s.h)); return .5 + q.x / s.w, .5 + q.dot(s.up) / s.H
 # Parts that are pictured from as many sides as they need. Every face looks for the picture that saw it best; the turn of each picture is in sheets.py
-SEEN = {f"canal-house-{i}" for i in (1, 2, 3, 4)} | {"half-house", "loose-bricks", "three-quarters", "last-quarter", "tower-slices", "crane-yellow", "bridge-quarters", "bridge-thirds", "pie-stall", "fill-tubes", "fraction-wall", "sign-broken", "pie-square", "deck-quarters", "deck-thirds", "warehouse-1", "warehouse-2", "warehouse-3", "falls-wall", "sign-crates", "bridge-iron", "deck-iron", "barge", "barrel", "crate", "hand-cart", "slate-17-5", "marble-stall", "dna-tower", "round-cell", "leaf-cell", "sign-grown", "microscope", "whale-ribs", "leaf-roof", "life-circle", "mushroom-1", "mushroom-2", "mushroom-3", "garden-house-1", "garden-house-2", "word-house-1", "word-house-2", "printing-press", "type-sign", "type-heap", "page-line-1", "page-line-2", "book-stall", "comma-bench", "wow-post", "brackets", "book-hall"} | {"globe", "departures", "stilt-house", "mud-house", "beam-house", "log-house", "ice-station", "balloon", "sledge", *(f"back-{k}" for k in ("jungle", "dune", "hill", "taiga", "ice")), *(f"lat-{d}" for d in (0, 15, 30, 45, 60, 75, 90)), *(f"lat-sign-{d}" for d in (0, 23, 66, 90))} | {f"word-{k}-{e}" for k in ("every", "word", "opens", "door", "new") for e in ("he", "en")}
+SEEN = {f"canal-house-{i}" for i in (1, 2, 3, 4)} | {"half-house", "loose-bricks", "three-quarters", "last-quarter", "tower-slices", "crane-yellow", "bridge-quarters", "bridge-thirds", "pie-stall", "fill-tubes", "fraction-wall", "sign-broken", "pie-square", "deck-quarters", "deck-thirds", "warehouse-1", "warehouse-2", "warehouse-3", "falls-wall", "sign-crates", "bridge-iron", "deck-iron", "barge", "barrel", "crate", "hand-cart", "slate-17-5", "marble-stall", "dna-tower", "round-cell", "leaf-cell", "sign-grown", "microscope", "whale-ribs", "leaf-roof", "life-circle", "mushroom-1", "mushroom-2", "mushroom-3", "garden-house-1", "garden-house-2", "word-house-1", "word-house-2", "printing-press", "type-sign", "type-heap", "page-line-1", "page-line-2", "book-stall", "comma-bench", "wow-post", "brackets", "book-hall"} | {"globe", "departures", "stilt-house", "mud-house", "beam-house", "log-house", "ice-station", "balloon", "sledge", *(f"back-{k}" for k in ("jungle", "dune", "hill", "taiga", "ice")), *(f"lat-{d}" for d in (0, 15, 30, 45, 60, 75, 90)), *(f"lat-sign-{d}" for d in (0, 23, 66, 90))} | {f"word-{k}-{e}" for k in ("every", "word", "opens", "door", "new") for e in ("he", "en")} | {"element-house", "beaker-house", "tube-house", "still-house", "potion-house", "cauldron", "water-statue", "methane-statue", "co2-bench", "atom-table", "mixer", "tube-sign", "goggles-post", "glass-way", *(f"ph-{n}" for n in range(15)), *(f"ph-stand-{k}" for k in ("lemon", "tomato", "water", "egg", "soap")), *(f"crystals-{i}" for i in (1, 2, 3))}
+LAB = ("beaker-house", "tube-house", "still-house", "potion-house")
 def small(part, m, d, co):
     """What stays only in the painting, for the parts above. d: the three sizes of the piece, from small to large."""
     if m.startswith("bulb"): return True
@@ -58,6 +59,9 @@ def small(part, m, d, co):
     if part == "stilt-house": return d[2] < .8 or m.startswith("wood") and d[1] < .11 and d[2] < 2.95 and min(v.y for v in co) > 1
     if part in ("mud-house", "beam-house", "log-house"): return d[2] < .75 or m.startswith("leaf")
     if part == "ice-station": return d[2] < .55
+    if part in LAB: return (d[1] < .13 and d[2] < 7 or d[2] < .5 or m.startswith("metal") and d[2] < 2.2 and part != "still-house" or 1e-3 < d[0] < .10 and d[2] < 2.2) and not (d[2] > 1 and d[1] > .3)
+    if part == "element-house": return d[0] < .07 and d[2] < 2.4 or d[2] < .5
+    if part.startswith("ph-stand") or part in ("atom-table", "goggles-post", "cauldron", "mixer", "tube-sign", "co2-bench", "methane-statue", "water-statue"): return d[2] < .16 or part == "ph-stand" and d[1] < .1
     if part.startswith("word-house"): return d[1] < .13 or d[2] < .5 or m.startswith("metal") and d[2] < 2 or 1e-3 < d[0] < .10 and d[2] < 2.2
     if part.startswith("page-line"): return min(v.y for v in co) < -10 or d[2] < .3 or d[1] < .06 and d[2] < 3 or abs(max(v.z for v in co) - min(v.z for v in co)) < 1.6
     if part.startswith("word-"): return d[2] < 1.1 or min(v.y for v in co) < -.13
@@ -95,6 +99,13 @@ def also(part, c, n):
     if part == "balloon" and n.y > .1: return [turn(v, math.pi) for v in c], Vector((-n.x, -n.y, n.z))
     if part.startswith("lat-sign") and n.y > .5: return [Vector((-v.x, -.24 - v.y, v.z)) for v in c], Vector((n.x, -n.y, n.z))
     if part.startswith(("back-", "lat-")) or part in ("globe", "departures", "balloon", "sledge", "mud-house"): return None
+    if part in LAB or part == "element-house":                                  # the side that is pictured is on the left. The other one is its mirror, and a back that wasn't pictured is that side again
+        if n.x > .5: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
+        if n.y > .5 and part == "still-house": return [Vector((-4.3, (v.x + 4.3) * .92, v.z)) for v in c], Vector((-1, 0, 0))
+        if n.y > .5 and part == "element-house" and m.y > 6: q = math.floor((m.x + 12.06) / 5.36) * 5.36 - 12.06; return [Vector((-12.06, .5 + v.x - q, min(v.z, 14.5))) for v in c], Vector((-1, 0, 0))
+        return None
+    if part in ("water-statue", "methane-statue", "atom-table", "cauldron", "goggles-post") and n.x > .75: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
+    if part.startswith(("ph-", "crystals")) or part in ("water-statue", "methane-statue", "atom-table", "cauldron", "goggles-post", "mixer", "tube-sign", "co2-bench", "glass-way"): return None
     if part.startswith("word-house"):
         if n.y > .5: return [Vector((-v.x, 9 - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))
         return ([Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))) if n.x > .3 else None

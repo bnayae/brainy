@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); CITY = os.environ.get("CITY",
 import random, bpy, kit as K, world as W, parts as P, square as S
 from kit import *
 Q, PI, TAU = math.pi / 2, math.pi, math.tau
-from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA, BEHIND                   # what stands where: the page takes the same numbers
+from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA, BEHIND, PHC                   # what stands where: the page takes the same numbers
 AREA = sys.argv[1]; THINGS = [(n, *q) for n, _, L in AREAS[AREA]["parts"] for q in L if not n.startswith("deck") and n != "quay"] + ([(f"back-{k}", *q) for k, *q in BEHIND] if AREA == "countries" else [])
 # the floor: warm stone, and here and there a stone that is cut into equal parts with one part in colour. The page does the same sum (view/world.js), so the same stones are cut
 CELL, SHARE, SEED, INLAY = CUT["cell"], CUT["share"], CUT["seed"], CUT["colours"]
@@ -51,7 +51,6 @@ def languages(b):
     b.box(tiles("#c9b08a", "#a98d6a", .5, .4, .5), (0, 0, -.05), (120, 140, .1), skip="b")
 def countries(b):
     C = ("#5a4a28", "#e3bd7c", "#6fa548", "#dfe8ee", "#c6e6f0"); [b.box(plain(c, .95), (0, y, -.05), (80, h, .1)) for c, y, h in ((C[0], -40, 50), (C[1], -10, 10), (C[2], 0, 10), (C[3], 10, 10), (C[4], 40, 50))]; b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (0, 0, -.04), (3.1, 90, .1), group="flat"); G = P.BRASS(); b.box(G, (0, 0, .012), (.10, 42, .012)); [b.box(G, (0, lat(e), .012), (27, .10, .012)) for e in (0, 23.44, 66.56)]
-PH = ("#d7263d", "#e8432f", "#f26a21", "#f79320", "#fbb829", "#f7d938", "#c5d93a", "#5cb947", "#2fa56a", "#1f9a96", "#2580b8", "#2c5fae", "#3f449c", "#53338c", "#5c2478")
 def chemistry(b):
     """Six-sided stones, as in a honeycomb and in many molecules. Those along the ruler wear its colours."""
     side = AREAS["chemistry"]["floor"]["side"]; half, end = AREAS["chemistry"]["floor"]["ruler"]; h = side * math.sqrt(3); G = [concrete(c) for c in ("#d9cfd2", "#cfc3ca", "#e2d8d6", "#c6bcc8")]; r = random.Random(2)
@@ -59,8 +58,7 @@ def chemistry(b):
     for i in range(-24, 25):
         for j in range(-32, 33):
             x, y = i * side * 1.5, (j + .5 * (i % 2)) * h; on = abs(x) < half and abs(y) < end; n = max(0, min(14, round((y + 21) / 3)))
-            b.slab(paint(PH[n], .12) if on else r.choice(G), [(x + math.cos(k * PI / 3) * side * .965, y + math.sin(k * PI / 3) * side * .965) for k in range(6)], -.05, .012 if on else .0, group="flat")
-    [P.place(f"ph-{n}", 0, -21 + 3 * n, .01) for n in range(15)]
+            b.slab(paint(PHC[n], .12) if on else r.choice(G), [(x + math.cos(k * PI / 3) * side * .965, y + math.sin(k * PI / 3) * side * .965) for k in range(6)], -.05, .012 if on else .0, group="flat")
 def build():
     b = Build("q"); globals()[AREA](b); b.done(.02, 1); [P.place(*t) for t in THINGS]
     if AREA == "languages": P.place("ladders", 0, -9.6, .03)

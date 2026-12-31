@@ -169,7 +169,13 @@ export class Town {
     const [x, z, yaw] = data.start;
     const gate = data.gates[back];
     if (gate) {
-      const [a, b] = this.#gates.spot(back, BEFORE + 0.9);
+      // Far enough for the camera to be out of it as well, if there is room.
+      const free = [4.7, 4.2, 3.6, BEFORE + 0.9].map((d) => this.#gates.spot(back, d));
+      const [a, b] =
+        free.find(([p, q]) => {
+          const [u, v] = stand(data.walk, p, q);
+          return Math.hypot(u - p, v - q) < 0.01;
+        }) ?? (free[3] as [number, number]);
       this.#at.set(a, 0, b);
       this.#turn = gate.turn;
       this.#yaw = gate.turn + Math.PI;

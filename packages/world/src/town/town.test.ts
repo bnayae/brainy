@@ -54,6 +54,17 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     expect(all).toBeLessThan(3_300_000);
     for (const s of sheets) expect(Object.keys(place.pictures)).toContain(s);
   });
+  test("who comes out of a gate has room, and so has the camera behind", () => {
+    for (const g of data.gates) {
+      const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
+      const [x, z] = [g.x + s * 4.7, g.z + c * 4.7];
+      const [a, b] = stand(walk, x, z);
+      expect(Math.hypot(a - x, b - z), g.to).toBeLessThan(0.01);
+      const y = height(walk, x, z);
+      for (let d = 0; d < 4.4; d += 0.1)
+        expect(clear(walk, x - s * d, y + 1.7 + d * 0.16, z - c * d), g.to).toBe(true);
+    }
+  });
   test("a gate that leads to something that isn't ready doesn't stand there at all", async () => {
     vi.stubGlobal("fetch", async () => new Response(readFileSync(path(place.file))));
     const read = await readPlace(place.file, () => {}, new AbortController().signal, waysFrom(id));
