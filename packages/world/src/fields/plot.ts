@@ -98,7 +98,7 @@ void main() {
   // Without the beds one can't count them: only raked earth is left.
   if (plain > 0.0 && vNormal.y > 0.5) {
     float rake = 0.5 + 0.5 * sin(vField.y * 23.0 + noise(vField * 1.7) * 3.0);
-    vec3 earth = inked > 0.5 ? vec3(1.0 - 0.45 * smoothstep(0.86, 0.95, rake) * step(0.35, noise(vField * vec2(1.3, 7.0)))) : mix(vec3(0.33, 0.20, 0.145), vec3(0.47, 0.30, 0.21), rake) * (0.88 + 0.24 * noise(vField * 5.0));
+    vec3 earth = inked > 0.5 ? vec3(1.0 - 0.8 * smoothstep(0.72, 0.9, rake) * step(0.28, noise(vField * vec2(1.3, 7.0)))) : mix(vec3(0.33, 0.20, 0.145), vec3(0.47, 0.30, 0.21), rake) * (0.88 + 0.24 * noise(vField * 5.0));
     c = mix(c, earth, plain);
   }
   float front = step(0.0, vSide);
@@ -151,6 +151,8 @@ void main() {
   // Wheat is green before it is gold.
   float young = vHow * (1.0 - smoothstep(0.6, 0.95, vGrown));
   if (inked < 0.5) c.rgb = mix(c.rgb, vec3(0.62, 0.92, 0.45) * dot(c.rgb, vec3(0.32, 0.60, 0.08)), young);
+  // So many ears together would be all ink.
+  if (inked > 0.5) c.rgb = mix(c.rgb, vec3(1.0), 0.5 * vHow);
   gl_FragColor = vec4(c.rgb, 1.0);
 }`,
 };
@@ -318,7 +320,7 @@ export class Plot {
     this.#base.clear();
     const { road, ink, inked } = this.#look;
     const s = new Solid().box(road, [w / 2, BASE / 2, -h / 2], [w + 0.26, BASE, h + 0.26]);
-    this.#base.add(s.done(ink, inked, 0.014));
+    this.#base.add(s.done(ink, inked, inked ? 0.045 : 0.014));
   }
   #sheetOf(f: FloorPlan) {
     disposeOfAll(this.#sheet);
