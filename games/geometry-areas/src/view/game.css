@@ -121,6 +121,23 @@
   gap: 10px;
   flex: none;
 }
+/* Small and round, with a drawing instead of words. */
+.ga .ga-next > .b-button {
+  width: var(--touch);
+  padding: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  box-shadow: none;
+}
+.ga-next .ga-icon {
+  width: 26px;
+  height: 26px;
+}
+.ga-ask[data-told="right"]:has(.ga-math) {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
 /* Only for a screen reader. */
 .ga-heard {
   position: absolute;
@@ -184,16 +201,12 @@
   .ga-tell {
     width: calc(100cqw - 28px);
   }
-  .ga-tell > .ga-ask {
+  .ga-tell:not([data-low]) > .ga-ask {
     width: 100%;
   }
   .ga-tell[data-low] {
-    display: grid;
     gap: 10px;
-  }
-  .ga-next > .b-button {
-    flex: 1;
-    padding-inline: 10px;
+    bottom: calc(env(safe-area-inset-bottom) + 34px);
   }
 }
 /* Upright the top is one row: the way back, how far one is, and the settings. */

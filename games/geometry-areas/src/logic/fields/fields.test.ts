@@ -140,16 +140,14 @@ test("what is told is what is seen", () => {
   expect(mud.filter(([c]) => !within(drawn.trees, c as Cell))).toHaveLength(2);
 });
 
-test("water that is too much is told where it is seen", () => {
+test("what is told after a miss is one short line, because the field itself shows it", () => {
   for (const f of items)
-    for (let n = area(f) + 1; n < 100; n++) {
-      const { mud, miss } = water(f, n);
-      if (miss?.kind !== "beds") continue;
-      const outside = mud.some((p) => p.some((c) => !within(f, c)));
-      expect(told(f, miss).includes("מסביב לשדה")).toBe(outside);
+    for (let n = 1; n < 100; n++) {
+      const { miss } = water(f, n);
+      if (miss) expect(told(f, miss).length, told(f, miss)).toBeLessThanOrEqual(38);
     }
-  expect(told(drawn.trees, { kind: "beds", by: 1 })).toBe("מנה אחת מיותרת, והמים עברו את העצים.");
-  expect(told(drawn.road, { kind: "beds", by: -2 })).toBe("חסרות 2 מנות, ולא הכול צמח.");
+  expect(told(drawn.trees, { kind: "beds", by: 1 })).toBe("מנה אחת מיותרת.");
+  expect(told(drawn.road, { kind: "beds", by: -2 })).toBe("חסרות 2 מנות.");
 });
 
 test("every field in the pack is good, and no way that is wrong gives the right number", () => {

@@ -158,7 +158,6 @@ export interface Words<K extends Kind> {
   empty: string;
   kept: string;
   showing: string;
-  missTitle: string;
   /** For whoever wants it on the screen. */
   howTo: Record<"go" | "act" | "set", Record<"touch" | "keys", string>>;
   rule: Record<K["stage"], string>;
@@ -717,6 +716,10 @@ export interface TaskView {
   next: "again" | "together" | "floor" | "stage" | "summary" | "why" | "start" | "skip" | null;
   /** The calculation, in digits. */
   math?: string;
+  /** The stage that comes next, when it is another one. */
+  stage?: string;
+  /** What there is to do here. The ground shows it too, so only who wants words gets it on the screen. */
+  rule?: string;
   /** It can be played again as it is. */
   replay: boolean;
   /** The explorer shows now how it is done. */
@@ -770,9 +773,9 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
     const stage = after && after !== "over" && after.stage !== course.stage ? after.stage : null;
     return {
       ...base,
-      title: w.right(item, course.stage),
+      title: w.math ? "בול!" : w.right(item, course.stage),
       math: w.math?.(item),
-      text: stage ? `השלב הבא: ${w.stageName[stage as K["stage"]]}` : undefined,
+      stage: stage ? w.stageName[stage as K["stage"]] : undefined,
       told: "right",
       next: after === "over" ? "summary" : stage ? "stage" : "floor",
       replay: true,
@@ -781,19 +784,18 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
   if (s.phase === "missed" && poured?.miss)
     return {
       ...base,
-      title: w.missTitle,
-      text: w.told(item, poured),
+      title: w.told(item, poured),
       told: "missed",
       next: needsHelp(course) ? "together" : "again",
     };
-  return { ...base, title: asks, text: textOf(s, w) };
+  return { ...base, title: asks, text: textOf(s, w), rule: w.rule[course.stage] };
 }
-/** Under the question: a hint, what was just done or asked for, or what there is to do here. */
+/** Under the question: a hint, or what was just done or asked for. */
 function textOf<K extends Kind>(s: StateOf<K>, w: Words<K>): string | undefined {
   const { note, test, hint, item, course } = s as Both<K>;
   if (note || test) return note ?? undefined;
   if (hint) return w.hints(item, course.stage)[hint - 1];
-  return w.done(item, s) ?? w.rule[course.stage as K["stage"]];
+  return w.done(item, s);
 }
 
 /** What is told at the end. */

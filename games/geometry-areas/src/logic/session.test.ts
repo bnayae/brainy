@@ -75,7 +75,9 @@ test("it opens in the first stage, and nothing happens outside of the circles", 
   expect(said).toEqual(["beckon"]);
   expect(view(s).text).toMatch(/קודם נכנסים לאחד העיגולים/);
   s.arrive();
-  expect(view(s).text).toMatch(/כל אריח שדורכים עליו/);
+  // What there is to do is told only to who asked for words.
+  expect(view(s).text).toBeUndefined();
+  expect(view(s).rule).toMatch(/כל אריח שדורכים עליו/);
 });
 
 test("tiles are counted once, and only on the floor", () => {
@@ -122,7 +124,7 @@ test("a miss keeps what was set, two in a row are solved together, and the floor
   s.practice("lengths");
   const { item, id } = s.state;
   await solve(s, area(item) - item.w);
-  expect(view(s)).toMatchObject({ told: "missed", next: "again", text: "שורה אחת נשארה חשוכה." });
+  expect(view(s)).toMatchObject({ told: "missed", next: "again", title: "שורה אחת נשארה חשוכה." });
   expect(said.at(-1)).toBe("miss");
   s.goOn();
   expect(s.state.amount).toBe(area(item) - item.w);

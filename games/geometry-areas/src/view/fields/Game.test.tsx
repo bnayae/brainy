@@ -47,7 +47,7 @@ test("half a field: one half lies on the other, all of it is too much, and then 
   expect(await screen.findByText(/שני החצאים שווים בדיוק/)).toBeTruthy();
   expect(many("ga-marked")).toBeGreaterThan(area(first));
   send(first.w * first.h);
-  await screen.findByText(/הרטיבו גם את החצי השני/);
+  await screen.findByText("המים עברו גם לחצי השני.");
   expect(many("ga-spilled")).toBe(many("ga-lit"));
   press("לנסות שוב");
   send(area(first));
@@ -61,11 +61,11 @@ test("half a field: one half lies on the other, all of it is too much, and then 
   press(new RegExp(`${first.w} × ${first.h}$`));
   expect(screen.getByText(/ככה סופרים את כל השדה/)).toBeTruthy();
   press(/ : 2$/);
-  await screen.findByText(`בול! חצי של ${first.w * first.h} הוא ${area(first)}`);
+  await screen.findByText(`${first.w} × ${first.h} : 2 = ${area(first)}`);
   press("עוד פעם");
   expect(screen.getByText(`שדה של ${first.w} על ${first.h} מטר`, { exact: false })).toBeTruthy();
   send(area(first));
-  await screen.findByText(`בול! חצי של ${first.w * first.h} הוא ${area(first)}`);
+  await screen.findByText(`${first.w} × ${first.h} : 2 = ${area(first)}`);
   press("לשדה הבא");
   expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
 });

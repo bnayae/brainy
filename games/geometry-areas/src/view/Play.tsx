@@ -3,7 +3,7 @@ import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { Bulb, Show } from "./icons";
+import { Bulb, Show, WayIcon } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
 import { Why } from "./Why";
@@ -17,6 +17,16 @@ const goOn: Record<Exclude<NonNullable<TaskView["next"]>, "floor">, string> = {
   start: "עכשיו תורי",
   skip: "לדלג",
 };
+const icons = {
+  again: "again",
+  together: "together",
+  floor: "next",
+  stage: "stage",
+  summary: "end",
+  why: "why",
+  start: "start",
+  skip: "skip",
+} as const;
 /** A place that one can go on to. */
 export interface Onward {
   title: string;
@@ -143,12 +153,21 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   };
   const next = task.next && (
     <>
-      <Button autoFocus look={task.next === "skip" ? "quiet" : undefined} onClick={on}>
-        {task.next === "floor" ? place.say.next : goOn[task.next]}
+      <Button
+        autoFocus
+        look={task.next === "skip" ? "quiet" : undefined}
+        aria-label={
+          task.next === "floor"
+            ? place.say.next
+            : `${goOn[task.next]}${task.next === "stage" ? `: ${task.stage}` : ""}`
+        }
+        onClick={on}
+      >
+        <WayIcon to={icons[task.next]} />
       </Button>
       {(task.replay || task.next === "start") && (
-        <Button look="quiet" onClick={() => (demo ? session.watch() : session.replay())}>
-          עוד פעם
+        <Button look="quiet" aria-label="עוד פעם" onClick={() => (demo ? session.watch() : session.replay())}>
+          <WayIcon to="again" />
         </Button>
       )}
     </>
@@ -175,7 +194,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               <bdi dir="ltr">{task.math}</bdi>
             </p>
           )}
-          {task.text && <p>{task.text}</p>}
+          {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
           <p className="ga-heard">{task.heard}</p>
         </div>
         {next && <div className="ga-next">{next}</div>}

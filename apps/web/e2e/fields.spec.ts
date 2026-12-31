@@ -116,7 +116,7 @@ test.describe("in the fields", () => {
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-4-water`);
-      await expect(page.getByText(/הרטיבו גם את החצי השני/)).toBeVisible(slow);
+      await expect(page.getByText("המים עברו גם לחצי השני.")).toBeVisible(slow);
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-5-too-much`);
@@ -127,7 +127,7 @@ test.describe("in the fields", () => {
       await page.waitForTimeout(1500);
       await shot(page, `${look}-6-bloom`);
       await tell(page, true);
-      await expect(page.getByText(`בול! חצי של ${all} הוא ${area}`)).toBeVisible(slow);
+      await expect(page.getByText(new RegExp(` : 2 = ${area}$`))).toBeVisible(slow);
       await fits(page);
       await shot(page, `${look}-6-told`);
       await button(page, "לשדה הבא").click();
@@ -145,7 +145,7 @@ test.describe("in the fields", () => {
       const road = await needs(page);
       await send(page, road.all);
       await act(page);
-      await expect(page.getByText(/ועכשיו יש שם בוץ/)).toBeVisible(slow);
+      await expect(page.getByText("גם הדרך קיבלה מים.")).toBeVisible(slow);
       await page.waitForTimeout(500);
       await shot(page, `${look}-8-mud`);
 
@@ -167,12 +167,12 @@ test.describe("in the fields", () => {
       await send(page, peak.area);
       await act(page);
       await tell(page);
-      await expect(page.getByText(`בול! חצי של ${peak.all} הוא ${peak.area}`)).toBeVisible(slow);
+      await expect(page.getByText(new RegExp(` : 2 = ${peak.area}$`))).toBeVisible(slow);
       // The same one again, and it is right at once.
       await button(page, "עוד פעם").click();
       await send(page, peak.area);
       await act(page);
-      await expect(page.getByText(`בול! חצי של ${peak.all} הוא ${peak.area}`)).toBeVisible(slow);
+      await expect(page.getByText(new RegExp(` : 2 = ${peak.area}$`))).toBeVisible(slow);
       await goOn(page);
       await page.getByRole("button", { name: "חזרה" }).click();
       await onStage(page);

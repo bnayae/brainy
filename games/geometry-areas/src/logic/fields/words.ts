@@ -63,34 +63,25 @@ export const why = (f: Field, test: boolean) =>
 export function told(f: Field, miss: Miss): string {
   switch (miss.kind) {
     case "whole":
-      return "המים עברו את העצים והרטיבו גם את החצי השני. אנחנו צריכים רק חצי.";
+      return "המים עברו גם לחצי השני.";
     case "part":
-      return "צד אחד של המשולש גדל. הצד השני עוד מחכה למים.";
+      return "רק צד אחד של המשולש קיבל מים.";
     case "road":
-      return crossed(f) ? "גם הדרכים קיבלו מים, ועכשיו יש שם בוץ." : "גם הדרך קיבלה מים, ועכשיו יש שם בוץ.";
+      return crossed(f) ? "גם הדרכים קיבלו מים." : "גם הדרך קיבלה מים.";
     case "one":
-      return "דרך אחת ירדה מהחשבון, והשנייה מלאה בוץ. גם היא לא שדה.";
+      return "דרך אחת עוד מלאה בוץ.";
     case "twice":
-      return "ערוגה אחת ליד הצומת נשארה יבשה. אולי הצומת ירד פעמיים?";
+      return "ערוגה אחת יבשה. הצומת ירד פעמיים?";
     case "turned":
-      return `הדרך עוברת לאורך הצלע של ${long(f)}, ולכן זה מה שמורידים.`;
+      return `הדרך לקחה 1 מה-${f.w + f.h - long(f)}.`;
     case "around":
-      return "זה האורך של כל הצלעות ביחד, כמו גדר מסביב. עכשיו משקים את מה שבפנים.";
+      return "זה האורך מסביב, ולא מה שבפנים.";
     case "added":
-      return "אולי חיברנו שתי צלעות? כל צעד בצד הוא שורה שלמה של ערוגות.";
+      return "צלע ועוד צלע זה אורך. כאן כופלים.";
     case "beds": {
       const n = Math.abs(miss.by);
-      if (miss.by < 0) return `${n === 1 ? "חסרה מנה אחת" : `חסרות ${n} מנות`}, ולא הכול צמח.`;
-      // First the water gets to what isn't sown inside the field, and only then out of it.
-      const where =
-        area(f) + n > f.w * f.h
-          ? "נשפכו מסביב לשדה"
-          : f.peak !== undefined
-            ? "עברו את העצים"
-            : crossed(f)
-              ? "הגיעו לדרכים"
-              : "הגיעו לדרך";
-      return `${n === 1 ? "מנה אחת מיותרת" : `${n} מנות מיותרות`}, והמים ${where}.`;
+      if (miss.by < 0) return n === 1 ? "חסרה מנה אחת." : `חסרות ${n} מנות.`;
+      return n === 1 ? "מנה אחת מיותרת." : `${n} מנות מיותרות.`;
     }
   }
 }
@@ -110,7 +101,6 @@ export function done(f: Field, did: { folded: boolean; joined: boolean }): strin
   const { w, h } = joined(f);
   return pushed(w, h);
 }
-export const missTitle = "לא הפעם, אבל רואים למה";
 export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
 export const empty = "השעון על אפס. מכוונים כמה מים לשלוח.";
 export const kept = "הכמות נשמרה";

@@ -81,7 +81,7 @@ test.describe("on the stage", () => {
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-3-beam`);
-      await expect(page.getByRole("heading", { name: "לא הפעם, אבל רואים למה" })).toBeVisible(slow);
+      await expect(page.locator('.ga-ask[data-told="missed"]')).toBeVisible(slow);
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);

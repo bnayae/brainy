@@ -122,7 +122,7 @@ test("who waters the whole rectangle sees it behind the trees, and twice in a ro
   await solve(s, item.w * item.h);
   expect(said).toContain(`water ${area(item)}+${area(item)}`);
   expect(view(s)).toMatchObject({ told: "missed", next: "again" });
-  expect(view(s).text).toMatch(/עברו את העצים/);
+  expect(view(s).title).toBe("המים עברו גם לחצי השני.");
   s.goOn();
   expect(s.state.amount).toBe(item.w * item.h);
   await solve(s, 1);
