@@ -203,7 +203,9 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
         onMap={onMap && (() => onMap(mid))}
         aside={
           <>
-            {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+            {task && !task.over && !task.together && (
+              <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />
+            )}
             {task && (
               <Help
                 help={help}
@@ -262,10 +264,12 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
                 other && { title: other.title, drawing: around.onward?.drawing, go: () => run(other.go, -1) }
               }
             >
-              {state.together && <Together place={place} state={state.together} session={session} />}
+              {state.flat && state.together && (
+                <Together place={place} state={state.together} session={session} />
+              )}
             </Play>
           )}
-          {state.screen === "over" && !leaving && (
+          {state.flat && state.screen === "over" && !leaving && (
             <Summary
               place={place}
               summary={endOf(state, lesson)}

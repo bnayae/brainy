@@ -6,6 +6,8 @@ import { Board } from "./signs";
 /** Metres: how wide the drawing in a circle is, and how high the letters under it are. */
 const DRAWING = 1.5;
 const LETTERS = 0.62;
+/** And a number in it. */
+const NUMBER = 0.72;
 /** Seconds: when the first one comes up, the time between two of them, one jump, and the rest until they jump again. */
 const WAIT = 0.35;
 const BETWEEN = 0.17;
@@ -23,7 +25,7 @@ export interface WayPaint {
 
 /** The ground from above, what this way counts of it, and the lines that it measures. */
 const drawingOf =
-  ({ plan }: Way, { inked, line, full, empty }: WayPaint) =>
+  (plan: NonNullable<Way["plan"]>, { inked, line, full, empty }: WayPaint) =>
   (c: CanvasRenderingContext2D, size: number) => {
     const { outline, cells, clip, twin, marks } = plan;
     const parts = twin ? [outline, twin] : [outline];
@@ -170,7 +172,8 @@ export class Ways {
     this.#idle = 0;
     ways.forEach((w, i) => {
       const drawing = new Board(320, 320, 1.6);
-      drawing.draw((c) => drawingOf(w, this.#paint)(c, 320));
+      const { plan } = w;
+      if (plan) drawing.draw((c) => drawingOf(plan, this.#paint)(c, 320));
       const words = new Board(560, 112, 1.6);
       for (const { mesh } of [drawing, words]) {
         mesh.rotation.x = -Math.PI / 2;
@@ -193,7 +196,7 @@ export class Ways {
       font();
       const wide = c.measureText(text).width;
       if (wide > w * 0.94) size *= (w * 0.94) / wide;
-      c.direction = "ltr";
+      c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
       lettering(c, text, [w / 2, h / 2, w, h], size, this.#sign, 800);
     });
   }
@@ -234,11 +237,17 @@ export class Ways {
       const big = DRAWING * size * Math.max(0.001, scale);
       drawing.mesh.scale.set(big, big * long, 1);
       drawing.mesh.material.opacity = off;
-      const high = Math.min(LETTERS, wide / 5);
+      // A number is painted into the near half of its circle, so whoever stands there doesn't hide it.
+      const number = !this.#ways[i]?.plan && /^\d+$/.test(this.#ways[i]?.text ?? "");
+      const high = number ? NUMBER * size : Math.min(LETTERS, wide / 5);
       const tall = high * long;
-      words.mesh.position.set(x, 0.022, z + 1.06 * size + 0.06 + tall / 2);
+      words.mesh.position.set(
+        x,
+        0.024 + (number ? up : 0),
+        z + (number ? 0.5 : 1.06) * size + (number ? 0 : 0.06 + tall / 2),
+      );
       words.mesh.scale.set(high, tall, 1);
-      words.mesh.material.opacity = come;
+      words.mesh.material.opacity = come * (number ? off : 1);
       return { up, scale };
     });
   }

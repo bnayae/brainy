@@ -136,22 +136,23 @@ body:has(.ab) .b-frame > header {
 .ab-kinds {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
+  margin: 12px -14px 0;
 }
+/* Only words: the one that is open is bright, with a line under it. */
 .ab-kinds button {
-  flex: 1;
   min-height: 48px;
-  padding: 0 10px;
-  border: 1px solid var(--over-line);
-  border-radius: var(--pill);
-  color: inherit;
+  padding: 0 14px;
+  border: 0;
+  color: var(--ink-soft);
   background: none;
   font: 500 var(--text-m) / 1 var(--font-text);
+  text-underline-offset: 9px;
   cursor: pointer;
 }
 .ab-kinds button[aria-pressed="true"] {
-  border: 2px solid var(--primary);
-  background: var(--go);
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline 2px var(--primary);
 }
 .ab-thanks ul {
   margin: 6px 0 0;

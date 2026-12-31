@@ -1,5 +1,5 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Close, Go, Next, Signpost, Steps, Stick, Tip } from "@brainy/ui";
+import { Action, Close, Go, Next, Signpost, Steps, Stick, Tip, Verdicts } from "@brainy/ui";
 import { actionOf, changeOf, type PowerName, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
@@ -145,7 +145,7 @@ export function Play({
               <h2>{task.title}</h2>
               {task.text && <p>{task.text}</p>}
               {steps && how !== "solve" && <Steps step={steps.step} of={steps.of} />}
-              {task.answers && <Marks answers={task.answers} />}
+              {task.answers && <Verdicts answers={task.answers} />}
               <p className="gt-heard">{task.marked}</p>
             </>
           )}
@@ -294,22 +294,4 @@ function Spots({
       />
     );
   });
-}
-
-/** The end of a test at a glance: a sign for each answer, in the order they were given. */
-function Marks({ answers }: { answers: boolean[] }) {
-  return (
-    <p
-      className="gt-marks"
-      role="img"
-      aria-label={`${answers.filter(Boolean).length} מתוך ${answers.length} נכונות`}
-    >
-      {answers.map((right, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the answers are always the same ones
-        <i key={i} data-right={right || undefined}>
-          {right ? "✓" : ""}
-        </i>
-      ))}
-    </p>
-  );
 }

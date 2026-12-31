@@ -22,6 +22,7 @@ export { type Item, isShape, item } from "./item";
 export { comesTo, type Mark, type Token, type Trace } from "./marks";
 export type { Pour } from "./miss";
 export {
+  type Choice,
   type Cue,
   endOf,
   type GroundOf,

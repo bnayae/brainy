@@ -158,7 +158,9 @@ export class Session extends Round<Floors, Ground> {
         counted: [],
         split: null,
         shape: item,
-        joined: there || (why?.seen != null ? (why.reasons[why.seen]?.point.joined ?? 0) : 0),
+        joined: this.told
+          ? (this.told.joined ?? 0)
+          : there || (why?.seen != null ? (why.reasons[why.seen]?.point.joined ?? 0) : 0),
       };
     }
     const seen = lines ? cells(item).filter(([, y]) => y < lines) : counted;
@@ -166,7 +168,7 @@ export class Session extends Round<Floors, Ground> {
       ...this.base,
       floor: item,
       counted: poured ? [] : seen,
-      split,
+      split: this.told ? (this.state.together?.split ?? null) : split,
       shape: null,
       joined: 0,
     };

@@ -345,27 +345,6 @@
   }
 }
 
-/* The end of a test at a glance. What wasn't right is an open ring, and never a cross. */
-.gt-marks {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.gt-marks i {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1.5px dashed var(--line);
-  border-radius: 50%;
-  font: 700 1rem / 1 var(--font-title);
-}
-.gt-marks i[data-right] {
-  border: 2px solid var(--right);
-  color: var(--right);
-}
-
 /* ---- Pages over the street */
 .gt-sheet {
   position: absolute;

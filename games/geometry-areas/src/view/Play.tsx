@@ -1,4 +1,4 @@
-import { Action, Amount, Button, Close, Go, Next, Repeat, Steps, Stick, Tip } from "@brainy/ui";
+import { Action, Amount, Button, Close, Go, Next, Repeat, Steps, Stick, Tip, Verdicts } from "@brainy/ui";
 import { actionsOf, changeOf, type Pad, type PowerName, wayPads, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
@@ -16,6 +16,8 @@ const goOn: Record<Exclude<NonNullable<TaskView["next"]>, "floor">, string> = {
   why: "ואיך יודעים?",
   start: "עכשיו תורי",
   step: "הבא",
+  back: "",
+  ways: "להמשיך",
 };
 const icons = {
   again: "again",
@@ -26,6 +28,8 @@ const icons = {
   why: "why",
   start: "start",
   step: "next",
+  back: "end",
+  ways: "next",
 } as const;
 /** A place that one can go on to. */
 export interface Onward {
@@ -96,7 +100,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const { spots } = session.ground;
   const { aiming, flat } = state;
   // The ways to calculate are circles on the ground too.
-  const choosing = state.phase === "why" && !flat;
+  const { choosing, ground } = session;
+  const { together, over } = task;
   // On paper they are cards, with words of their own.
   const explains = state.phase === "why" && flat;
   // The floor where the last frame saw that the action works. A new floor may come before its first frame, and there the
@@ -190,7 +195,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
     : choosing
-      ? { name: "לבחור בדרך הזאת", drawing: pick }
+      ? { name: ground.choices ? "לבחור בזה" : "לבחור בדרך הזאת", drawing: pick }
       : aiming
         ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
         : at === null || at === "aim"
@@ -207,7 +212,9 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
         name={
           task.next === "floor"
             ? place.say.next
-            : `${goOn[task.next]}${task.next === "stage" ? `: ${task.stage}` : ""}`
+            : task.next === "back"
+              ? place.say.back
+              : `${goOn[task.next]}${task.next === "stage" ? `: ${task.stage}` : ""}`
         }
         onClick={on}
       />
@@ -219,6 +226,10 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   );
   // On paper there is no stick, and the drawing is in the middle, so all of it is told under it.
   const paper = flat && !!next;
+  // The first question also says what this is.
+  const said =
+    task.text ??
+    (together && (together.found !== null ? place.say.also : together.step ? undefined : place.say.like));
 
   return (
     <div
@@ -235,7 +246,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
         <div className="ga-tell" ref={words} data-low={paper || undefined}>
           <div className="b-panel b-over ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
             {demo && task.next !== "start" && <Close name="לדלג" onPress={() => session.start()} />}
-            <h2>{task.title}</h2>
+            {together && !task.next && <Close name={place.say.back} onPress={() => session.goOn()} />}
+            <h2>{together?.found == null ? task.title : place.say.found(together.found)}</h2>
             {task.math && (
               <Sum
                 tokens={task.math}
@@ -243,8 +255,9 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
                 onAgain={demo ? undefined : () => session.retrace()}
               />
             )}
-            {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
-            {demo && <Steps {...demo} />}
+            {(said ?? (tips && task.rule)) && <p>{said ?? task.rule}</p>}
+            {(demo ?? together) && <Steps {...(demo ?? (together as NonNullable<typeof together>))} />}
+            {!!over?.answers.length && <Verdicts answers={over.answers} />}
             <p className="ga-heard">{task.heard}</p>
           </div>
           {paper && <div className="b-over ga-next">{next}</div>}
@@ -257,7 +270,12 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
             place={place}
             yard={yard}
             spots={spots}
-            ways={session.ground.ways?.reasons.map((r) => r.math)}
+            ways={ground.choices?.map((c) => c?.text ?? null) ?? ground.ways?.reasons.map((r) => r.math)}
+            words={!!ground.choices}
+            wrong={
+              ground.choices?.map((c) => !!c?.wrong) ??
+              ground.ways?.reasons.map((_, i) => !!ground.ways?.wrong.includes(i))
+            }
             choose={(way) => session.choose(way)}
             open={open}
             onward={onward}
@@ -350,6 +368,8 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   yard,
   spots,
   ways = [],
+  words,
+  wrong,
   choose,
   open,
   onward,
@@ -360,7 +380,11 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   yard: Yard;
   spots: K["spot"][];
   /** The exercises of the ways that one can go to. */
-  ways?: string[];
+  ways?: (string | null)[];
+  /** They are words or numbers, and not exercises. */
+  words: boolean;
+  /** Those that were chosen already and aren't right. */
+  wrong?: boolean[];
   choose(way: number): void;
   open: boolean;
   onward?: Onward;
@@ -411,6 +435,7 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
       {all}
       {ways.map((math, i) => {
         const pad = wayPads[i] as Pad;
+        if (math === null) return null;
         return (
           <button
             type="button"
@@ -418,10 +443,17 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
             key={pad}
             ref={hold(pad)}
             aria-pressed={chosen === pad}
+            aria-disabled={wrong?.[i] || undefined}
             onClick={() => choose(i)}
           >
             <span className="ga-heard">
-              הדרך <bdi dir="ltr">{math}</bdi>
+              {words ? (
+                math
+              ) : (
+                <>
+                  הדרך <bdi dir="ltr">{math}</bdi>
+                </>
+              )}
             </span>
           </button>
         );
