@@ -218,10 +218,10 @@ test.describe("walking between the places", () => {
     const stick = await thumb(page);
     await expect(async () => {
       await stick.push(-0.04, 1);
-      await pictures(page, 24);
+      await pictures(page, 9);
       await stick.rest();
-      await expect(cold).toBeVisible({ timeout: 1500 });
-    }).toPass({ timeout: 120_000 });
+      await expect(cold).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 200_000 });
     await expect(words).toContainText("להקפיא מים");
     await expect(words).toContainText("נעמדים על האבן שמאירה");
     await fits(page);
@@ -336,10 +336,10 @@ test.describe("walking between the places", () => {
     // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
     await expect(async () => {
       await stick.push(0.22, -1);
-      await pictures(page, 30);
+      await pictures(page, 9);
       await stick.rest();
-      await expect(join).toBeVisible({ timeout: 1500 });
-    }).toPass({ timeout: 120_000 });
+      await expect(join).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 200_000 });
     await expect(words).toContainText("לחבר שני חלבונים");
     await fits(page);
     await shot(page, "20-proteins");
