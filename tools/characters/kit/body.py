@@ -11,13 +11,14 @@ def reach(p,j,l):
     e=np.array([0,0,C.DD]); d=nz(j-e); b=(e-p)@d; c=(e-p)@(e-p)-l*l; q=b*b-c; t0=np.linalg.norm(j-e); t=[-b-np.sqrt(q),-b+np.sqrt(q)] if q>0 else [-b]
     if q<0: print('   too far by %.0f px'%(np.sqrt(-q)))
     return e+d*min(t,key=lambda x:abs(x-t0))
+NECK=.47      # how much of a neck there is between the collar and the chin. look.py measures it
 def rig(J,yaw,prop={},feet={},twist=None,headdepth=None):
     """J: joint -> (x,y,depth) in the drawing. prop: size against the decoder: torso, arm, fore, leg, shin, shoulder, hip, neck, hand"""
     global HO,HOb,HR,ANK; pr=dict(torso=1,arm=1,fore=1,leg=1,shin=1,shoulder=1,hip=1,neck=1,hand=1); pr.update(prop); o={b['n']:np.array(b['at'])/C.S for b in BASE}; gr=lambda a,b:o[b]-o[a]; C.prop=pr
     ANK=o['LeftFoot'][1]; at['LeftFoot']=np.array([o['LeftUpLeg'][0]*pr['hip'],ANK,0]); hy=ANK+pr['shin']*(o['LeftLeg'][1]-ANK)+pr['leg']*(o['LeftUpLeg'][1]-o['LeftLeg'][1])
     at['Hips']=np.array([0,hy+gr('LeftUpLeg','Hips')[1],0])
     for a,b in(('Hips','Spine'),('Spine','Spine1'),('Spine1','Spine2'),('Spine2','Neck')): at[b]=at[a]+gr(a,b)*pr['torso']
-    at['Head']=at['Neck']+gr('Neck','Head')*pr['neck']
+    at['Head']=at['Neck']+gr('Neck','Head')*pr['neck']*NECK
     for s,g in(('Left',1),('Right',-1)):
         for n in('Shoulder','Arm'): d=gr('Neck',s+n).copy(); d[0]*=pr['shoulder']; at[s+n]=at['Neck']+d
         at[s+'ForeArm']=at[s+'Arm']+gr(s+'Arm',s+'ForeArm')*pr['arm']; at[s+'Hand']=at[s+'ForeArm']+gr(s+'ForeArm',s+'Hand')*pr['fore']; at[s+'Elbow1']=at[s+'Elbow2']=at[s+'ForeArm']

@@ -21,6 +21,37 @@ def undercap(V):
 def face(skin):
     global FV,FF,FS; FV,FF,(fn,fm)=facegrid(); FV=undercap(FV); FS=Shell(FV,FF); wn=vn(FV,FF); sn=nz(FV*[1.25,.55,1]+[0,-60,330]); fk=sm((FV[:,2]+230)/120)[:,None]      # lit like a smooth ball
     ri=sorted(set(range(0,fn,2))|{fn-1}); ci=list(range(0,fm,2)); ix=np.array([[r*fm+q for q in ci] for r in ri]).ravel(); add('face','skin',FV[ix],quads(len(ri),len(ci),False),hexc(skin),n=nz(wn*(1-fk)+sn*fk)[ix]); return FS
+def skull(col,y=-40.,z=-262.):
+    """the back of the skull and behind the ears is as dark as the roots of the hair, so no skin shows between the locks"""
+    for o in OUT:
+        if o['name']!='face': continue
+        v=o['v']; b=(v[:,2]<z)&(v[:,1]>y-230); F=[f for f in o['f'] if b[f].all()]; o['f']=[f for f in o['f'] if not b[f].all()]; ix=np.unique(np.array(F).ravel()); m=np.full(len(v),-1); m[ix]=np.arange(len(ix)); add('skull','toon',v[ix],[[int(m[i]) for i in f] for f in F],hexc(col),n=o['n'][ix]); return
+def nose_lines(line,w=(3,5,7,7.5,6,3),ink='#5a2c1e',hole=None,hw=6,under=None,shade='#b07a5a',sa=.8,hi=None,light='#ffe9d0',la=.85,side=None,si=.35):
+    """the nose, as sharp as an eye: the line from the bridge round the tip (thick where it turns), the nostril, the hard shadow under the tip, the spot of light on the bridge. all of it is drawn and none of it is painted into the skin, so it stays sharp up close"""
+    P=lambda nm,g,c,a,l,o: (lambda r:add(nm,'ink',r[1],r[2],np.r_[hexc(c),a],[.5,.5,20,0],o=o))(patch(FS,closed(g,48),5,l))
+    if side is not None: P('nside',side,shade,si,1.8,1)
+    if under is not None: P('nsh',under,shade,sa,2.2,1)
+    if hi is not None: P('nhi',hi,light,la,2.6,2)
+    ribbon('nose',FS,line,list(w),ink,4,n=34)
+    if hole is not None: ribbon('nos',FS,hole,[hw*.45,hw,hw*.9,hw*.35],ink,4)
+def on_face(P,lift=3.):
+    r=[FS.b.find_nearest(Vector(p)) for p in P]; return np.array([np.array(a[0])+np.array(a[1])*(lift if np.dot(a[1],p-np.array([0,-100.,-220]))>0 else -lift) for a,p in zip(r,np.asarray(P,float))])
+def jawline(col=INK,w=12.,to=108.,lift=2.5,under='#7f5038'):
+    """the line under the cheek and the chin. from the front it is the edge of the face, and from the side it still parts the jaw from the neck. under: the colour of the shade below it"""
+    for o in OUT:
+        if o['name']=='face': y=np.array(fpt(np.radians(np.linspace(-180,180,161)),Fc.jaw(np.abs(np.linspace(-180,180,161)))))[:,1]; v=o['v']; an=np.degrees(np.arctan2(v[:,0],v[:,2]-ZC(-v[:,1]))); m=v[:,1]<np.interp(an,np.linspace(-180,180,161),y)-1.; F=[f for f in o['f'] if m[f].sum()>=3]; o['f']=[f for f in o['f'] if m[f].sum()<3]; ix=np.unique(np.array(F).ravel()); g=np.full(len(v),-1); g[ix]=np.arange(len(ix)); add('chinunder','plain',v[ix],[[int(g[i]) for i in f] for f in F],hexc(under),n=o['n'][ix]); break
+    th=np.linspace(-180,180,161); r=149; V=FV.reshape(-1,161,3); N=vn(FV,FF).reshape(-1,161,3); i=np.where(np.abs(th)<=to)[0]; N=N*np.sign((N[r]*(V[r]-[0,-100,-200])).sum()); L=V[r][i]; o=nz(N[r]+N[r-1])[i]; L=L+o*lift; a=np.abs(th[i])/to; W=w*(.85+.15*sm(a/.35))*(1-sm((a-.62)/.38)*.85); t=nz(np.gradient(L,axis=0)); b=nz(np.cross(t,o))
+    v=np.stack([L+b*(W*k)[:,None] for k in(-.5,0,.5)],1).reshape(-1,3); A=np.zeros((len(v),4)); A[:,0]=np.tile([0,.5,1],len(i)); A[:,1]=.5; A[:,2]=w; add('jaw','ink',v,face_out(v,quads(len(i),3,False),np.repeat(o,3,0)),np.r_[hexc(col),1],A,o=3)
+def roots(HL,col,a0=-86.,a1=86.,step=3.4,long=(16,46),w=19.,seed=4,up=22.):
+    """the short hairs where the hair begins, so its edge is not a straight cut. HL: the hairline, how far down it is at each angle"""
+    rng=np.random.default_rng(seed); vs=[]; fs=[]; n=6
+    for a in np.arange(a0,a1,step):
+        a=a+rng.uniform(-1.,1.); L=rng.uniform(*long); u=np.linspace(0,1,n); dr=rng.uniform(-2.5,2.5)+a*.02; dn=float(HL(a))-up+(L+up)*u; P=on_face(fpt(np.radians(a+dr*u**1.5),dn),4.); t=nz(np.gradient(P,axis=0)); o=nz(P-np.array([0,-100.,-220])); b=nz(np.cross(t,o)); W=w*rng.uniform(.7,1.3)*(1-u)**.8+.4; k=len(vs)*2*n
+        vs.append(np.stack([P-b*W[:,None]/2,P+b*W[:,None]/2],1).reshape(-1,3)); fs+=[[k+i*2,k+i*2+1,k+i*2+3,k+i*2+2] for i in range(n-1)]
+    v=np.concatenate(vs); add('roots','ink',v,face_out(v,fs,nz(v-np.array([0,-100.,-220]))),np.r_[hexc(col),1],[.5,.5,20,0],o=2)
+def hatch(lines,col,w=3.2,alpha=.7):
+    """a few short strokes of the pen, for a blush or a shadow"""
+    for l in lines: ribbon('hatch',FS,l,[w*.4,w,w*.4],col,2.8,n=8,alpha=alpha,o=1)
 def lids(E):
     G=closed(E['white'],400); x=np.linspace(G[:,0].min()+1,G[:,0].max()-1,120); return x,np.array([G[np.abs(G[:,0]-q)<4,1].min() for q in x]),np.array([G[np.abs(G[:,0]-q)<4,1].max() for q in x])
 def eye(E,s,low='#7a4632',crease='#5e2a1b',lash='#160b0c'):
@@ -56,8 +87,9 @@ class Plane:
     def __init__(s,O,n): s.O,s.n=np.asarray(O,float),nz(np.asarray(n,float))
     def hit(s,uv,lift=0): o=fromimg(np.atleast_2d(np.asarray(uv,float)),3000.); r=np.array(core.RAY); return o+r*((((s.O-o)@s.n)/(r@s.n))-lift)[:,None]
 def earplane(uv,out=.6,back=0): p=FS.hit([uv])[0]; g=np.sign(p[0]); return Plane(p-[g*back,0,0],[g,0,out])
-def ear(poly,lines=(),skin='#a96e53',ink=INK,line='#4c2116',lift=-62,mirror=True,sh=None,w=12,shade=None):
-    k0=len(OUT); E=sh or At(HS,lift); p,v,f=patch(E,closed(poly,60),14,0); add('ear','skin',v,f,hexc(skin),o=1); ribbon('earl',E,poly,w,ink,5,taper=(.7,.7))
+def ear(poly,lines=(),skin='#a96e53',ink=INK,line='#4c2116',lift=-62,mirror=True,sh=None,w=12,shade=None,rim=None):
+    """rim: the part of its edge that is drawn with a line, if not all of it: an ear has none where it grows out of the cheek"""
+    k0=len(OUT); E=sh or At(HS,lift); p,v,f=patch(E,closed(poly,60),14,0); add('ear','skin',v,f,hexc(skin),o=1); ribbon('earl',E,rim or poly,w,ink,5,n=40,taper=(.5,.5) if rim else (.7,.7))
     for P,wd in lines: ribbon('eari',E,P,wd,line,5,taper=(.4,.3))
     if mirror:
         for o in OUT[k0:]: MIR.append(dict(o,v=o['v']*[-1,1,1],n=o['n']*[-1,1,1],f=[q[::-1] for q in o['f']],name='m_'+o['name']))

@@ -24,6 +24,7 @@ function insets(w: number, h: number): [top: number, bottom: number, sides?: num
 /** One task on the screen. What is shown comes from `task`, and what is pressed goes to `session`. */
 export function Play({
   task,
+  character,
   session,
   street,
   press,
@@ -33,6 +34,8 @@ export function Play({
   children,
 }: {
   task: TaskView;
+  /** Who plays, for the drawing on the action button. */
+  character?: string;
   session: Session;
   /** Null when the round is solved on paper, or while the street is still being built. */
   street: Street | null;
@@ -53,7 +56,7 @@ export function Play({
   );
   const { proven, things } = task;
   const kinds = things.map((t) => t.kind ?? "").join("|");
-  const action = actionOf();
+  const action = actionOf(character);
   // Under the settings nobody would see it.
   const tip = street && !away && !session.state.menu && task.howTo?.[ready ? "act" : "go"][hand];
   // On paper there is no gate to walk to, so the sign is there from the start.

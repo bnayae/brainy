@@ -14,7 +14,7 @@ const place: Place<fields.Fields, fields.Ground> = {
   site,
   scene: fieldScene,
   pads: { aim: "aim", fold: "line", join: "split" },
-  spotName: { aim: "העיגול של השעון", fold: "העיגול של הקיפול", join: "העיגול של ההצמדה" },
+  spotName: { aim: "העיגול של כמות המים", fold: "העיגול של הקיפול", join: "העיגול של ההצמדה" },
   actions,
   subjects: ["trees", "roads"],
   subjectName: fields.subjectName,
@@ -26,6 +26,7 @@ const place: Place<fields.Fields, fields.Ground> = {
     found: (n) => `זהו! ${n} מנות מים`,
     also: "ככה עושים גם בשדה שלנו.",
     amount: "כמה מים",
+    send: "לשלוח את המים",
     flat: "השדות בתלת-ממד לא נפתחים במכשיר הזה, אז הם מופיעים בציור.",
   },
   Ground: ({ ground: g }) => (

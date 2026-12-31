@@ -8,9 +8,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { type Charge, characterById, Player, readBody } from "../characters";
+import { type Charge, characterById, type Player, summon } from "../characters";
 import { Circles, RADIUS } from "../street/circles";
-import { bytes } from "../street/load";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
@@ -72,8 +71,10 @@ export class Yard {
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right" }[] = [];
   #post?: Board;
   #who!: Player;
-  /** Her watch, and the ray from her hand. */
+  /** How the one who plays sets the amount and pours it. */
   #charge!: Charge;
+  /** Something is being poured, so nobody is changed now. */
+  #pouring = false;
   #aims = new Vector3();
   #state: YardState | null = null;
   #plan: Plan;
@@ -110,6 +111,7 @@ export class Yard {
     this.#site = options.site({
       look: options.look,
       light: who.power.color,
+      who: who.id,
       calm: options.calm,
       level: this.#level,
     });
@@ -150,24 +152,19 @@ export class Yard {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const { signal } = this.#bin;
-    const who = characterById(this.#o.character);
-    const [person] = await Promise.all([
-      bytes(who.file, count, signal),
+    const id = characterById(this.#o.character).id;
+    const [who] = await Promise.all([
+      this.#summon(id, count),
       this.#site.load(count, signal, qualities[this.#level].map),
     ]);
-    if (this.#dead) return;
-    const body = await readBody(person, this.#site.people, who.power.color);
-    if (this.#dead) return body.dispose();
-    this.#who = new Player(body, who.power, this.#site.people, () => this.#o.calm);
-    this.#charge = this.#who.charge(this.#site.street.marks.sign.font);
-    this.#who.onSound = (name) => this.#o.sound.play(name);
-    this.#circles = new Circles(this.#site.street.circles, who.power.color, pads.length, false);
+    if (this.#dead) return who.dispose();
+    this.#circles = new Circles(this.#site.street.circles, who.color, pads.length, false);
+    this.#become(who);
     this.#scene.background = new Color(this.#site.haze);
     this.#scene.add(
       this.#site.group,
       this.#circles.group,
       ...Object.values(this.#drawings).map((b) => b.mesh),
-      this.#who.group,
     );
     if (this.#o.sign) {
       const { circles, marks } = this.#site.street;
@@ -178,7 +175,42 @@ export class Yard {
     this.#fit();
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
+    // Someone else was chosen while this one was on the way.
+    if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
     void this.#site.settle?.(this.#gl, this.#scene, this.#camera);
+  }
+  #summon(id: string | undefined, onBytes?: (n: number) => void) {
+    return summon(characterById(id), this.#site.people, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  /** From here on this one plays, with its own light. */
+  #become(who: Player) {
+    const old = this.#who as Player | undefined;
+    this.#who = who;
+    this.#charge = who.charge(this.#site.street.marks.sign.font);
+    who.onSound = (name) => this.#o.sound.play(name);
+    this.#circles.paint(who.color);
+    this.#site.wear(characterById(this.#o.character).id, who.color);
+    this.#scene.add(who.group);
+    if (this.#state) this.#ask(this.#state);
+    old?.group.removeFromParent();
+    old?.dispose();
+  }
+  /** Another character plays, in the same place and with the same floor. The one before stays until the new one is here. */
+  async wear(id?: string): Promise<void> {
+    this.#o.character = id;
+    if (!this.#who || this.#dead) return;
+    try {
+      const who = await this.#summon(id);
+      // What it looks like is got ready now, so that nothing stops when it comes.
+      await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
+      while (this.#pouring && !this.#dead) await this.wait(0.1);
+      // Meanwhile somebody else was chosen, or one went away.
+      if (this.#dead || this.#o.character !== id) return who.dispose();
+      this.#become(who);
+      who.glad();
+    } catch (e) {
+      if (!this.#dead) console.warn("This character can't come:", e);
+    }
   }
 
   // ---- What it shows
@@ -189,7 +221,6 @@ export class Yard {
     this.#state = s;
     if (fresh) this.#endShow();
     this.#site.show(s, fresh);
-    this.#charge?.set(s.aiming);
     if (fresh) {
       this.#lay();
       if (!old && this.#o.arrive)
@@ -197,7 +228,11 @@ export class Yard {
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
-    this.#charge?.dial(s.amount, s.amount / 100, `${s.amount}`);
+    if (this.#charge) this.#ask(s);
+  }
+  #ask(s: YardState) {
+    this.#charge.set(s.aiming);
+    this.#charge.amount(s.amount, s.amount / 100, `${s.amount}`);
   }
   /** Puts everything where it belongs around this floor, for the way the picture is held now. */
   #lay() {
@@ -289,7 +324,7 @@ export class Yard {
       mesh.position.y = (POST.high * near * Math.cos(tilt * 0.6)) / 2;
       mesh.material.opacity = 1 - this.#away;
     }
-    const { watch } = this.#charge;
+    const { dial } = this.#charge;
     const { top, bottom, left: l, right: r, beside } = this.#free;
     const size = Math.min(beside ? DIAL.beside : DIAL.under, this.#size.h * 0.36);
     const { w: wide, h: tall } = this.#size;
@@ -307,14 +342,14 @@ export class Yard {
       clamp(px, l + edge + size / 2, wide - r - edge - size / 2),
       under && !beside ? py : clamp(py, top + size / 2, tall - bottom - size / 2),
     ] as const;
-    const at = v.copy(watch.at).applyMatrix4(this.#camera.matrixWorldInverse);
+    const at = v.copy(dial.at).applyMatrix4(this.#camera.matrixWorldInverse);
     const scale = tall / 2 / Math.tan(MathUtils.degToRad(this.#camera.fov / 2)) / Math.max(1, -at.z);
-    const from = w.copy(watch.at).project(this.#camera);
-    watch.beside = [
-      (to[0] - ((from.x + 1) / 2) * wide) / scale / watch.tall,
-      (((1 - from.y) / 2) * tall - to[1]) / scale / watch.tall,
+    const from = w.copy(dial.at).project(this.#camera);
+    dial.beside = [
+      (to[0] - ((from.x + 1) / 2) * wide) / scale / dial.tall,
+      (((1 - from.y) / 2) * tall - to[1]) / scale / dial.tall,
     ];
-    watch.size = size / scale / watch.tall;
+    dial.size = size / scale / dial.tall;
   }
 
   // ---- What happens
@@ -388,20 +423,22 @@ export class Yard {
   #onto([x, y]: Tile, filling = false) {
     if (filling && this.#site.source) {
       this.#aims.copy(this.#site.source);
-      return this.#charge.beam(this.#aims);
+      return this.#charge.beam(this.#aims, true);
     }
     const left = this.#state ? this.#site.leftOf(this.#state.floor) : 0;
     this.#aims.set(left + x, this.#site.top + 0.05, this.#site.near - y);
     this.#charge.beam(this.#aims);
   }
-  /** Lifts the hand to a place on the ground, and turns the ray on. */
+  /** Gets ready to pour on a place on the ground, and turns the ray on. */
   async #ray(first: Tile, filling = false) {
+    this.#pouring = true;
     this.#o.sound.quiet(false);
     this.#onto(first, filling);
     this.#o.sound.play("throw");
     for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
   #rest() {
+    this.#pouring = false;
     if (!this.#dead) this.#charge.beam(null);
   }
   /** Moves the ray along a line on the ground, and the tiles under it shine for a moment. */
@@ -567,6 +604,8 @@ export class Yard {
       if (ratio > 1) {
         this.#gl.setPixelRatio(Math.max(1, ratio * 0.8));
         this.#gl.setSize(this.#size.w, this.#size.h, false);
+        // Another size empties the picture, so it is drawn again at once.
+        this.#gl.render(this.#scene, this.#camera);
       }
     } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };

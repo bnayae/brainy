@@ -15,7 +15,7 @@ const place: Place<Floors, Ground> = {
   site: stage,
   scene: stageScene,
   pads: { aim: "aim", line: "line", split: "split" },
-  spotName: { aim: "העיגול של השעון", line: "העיגול של השורות", split: "העיגול של החלוקה" },
+  spotName: { aim: "העיגול של כמות האור", line: "העיגול של השורות", split: "העיגול של החלוקה" },
   actions,
   subjects: ["rect", "corner"],
   subjectName,

@@ -70,6 +70,8 @@ export interface Site {
   show(s: YardState, fresh: boolean): void;
   /** One more tile gets what was sent, on the floor or outside of it. */
   light(tile: Tile, inside: boolean): void;
+  /** Someone else plays from now on, with its own colour of energy. */
+  wear(who: string, light: string): void;
   /** A tile is touched for a moment. */
   spark(tile: Tile): void;
   /** What is heard for a tile. */
@@ -87,7 +89,7 @@ export interface Site {
   during?(t: number): void;
   /** `softly`: it came to its end by itself. */
   end(softly: boolean): void;
-  /** Whether someone else plays the explorer now, so they are never in two places. */
+  /** Whether whoever plays is somewhere else in the site now, such as in the band, so they are never in two places. */
   readonly replaced?: boolean;
   dispose(): void;
 }
@@ -96,6 +98,8 @@ export interface SiteOptions {
   look: string;
   /** The colour of the energy of whoever plays. */
   light: string;
+  /** Who plays: the id of a character. */
+  who: string;
   calm: boolean;
   /** How much this device can draw, from 0. */
   level: number;
