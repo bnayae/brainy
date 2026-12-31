@@ -117,7 +117,8 @@ test.describe("the signs", () => {
   }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "the same in every size");
     const errors = await open(page, "city", "/#/game/geometry-areas");
-    await page.goBack();
+    await menu(page).getByRole("button", { name: "חזרה" }).click();
+    await expect(menu(page)).toBeHidden();
     const task = () => page.locator(".ga-ask .ga-heard").innerText();
     const before = await task();
     await page.getByRole("button", { name: "הגדרות" }).click();
