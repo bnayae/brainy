@@ -260,7 +260,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           )}
         </div>
       )}
-      {state.phase === "why" && <Why place={place} title={task.title} session={session} />}
+      {state.phase === "why" && <Why place={place} title={task.title} heard={task.heard} session={session} />}
       {children}
     </div>
   );

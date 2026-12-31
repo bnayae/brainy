@@ -40,9 +40,11 @@ async function open(page: Page, look = "city", stage = false, before?: string, s
   if (seen) await inFields(page);
   return errors;
 }
+/** What a screen reader hears of the field. It is there also while the question itself is put away. */
+const described = async (page: Page) => (await page.locator(".ga-ask .ga-heard").textContent()) ?? "";
 /** How much water all of the rectangle takes, and how much this field does, from its description. */
 async function needs(page: Page) {
-  const words = await page.locator(".ga-ask .ga-heard").innerText();
+  const words = await described(page);
   const [w = 0, h = 0, road = 0] = (words.match(/\d+/g) ?? []).map(Number);
   const area = words.includes("עצים")
     ? (w * h) / 2
@@ -57,7 +59,7 @@ async function tell(page: Page, wrong = false) {
   const all = page.locator(".ga-reason bdi");
   await expect(all).toHaveCount(3, slow);
   await fits(page);
-  const words = await page.locator(".ga-ask .ga-heard").innerText();
+  const words = await described(page);
   const right = words.includes("עצים") ? / : 2$/ : words.includes("שתי דרכים") ? /− 1\) × \(/ : /− 1\)/;
   if (wrong) {
     await all.filter({ hasText: /^[^:−]* × \d+$/ }).click();
@@ -71,7 +73,7 @@ async function tell(page: Page, wrong = false) {
   await all.filter({ hasText: one }).first().click();
 }
 async function sizes(page: Page) {
-  const words = await page.locator(".ga-ask .ga-heard").innerText();
+  const words = await described(page);
   const [w = 0, h = 0, long = 0] = (words.match(/\d+/g) ?? []).map(Number);
   return { w, h, long };
 }
@@ -239,7 +241,10 @@ test.describe("in the fields", () => {
 
   test("the sign on the stage, with the keys", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "with the keys");
-    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+    await page.addInitScript((demos) => {
+      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.demo.geometry-fields", demos);
+    }, stages);
     await page.goto("/#/game/geometry-areas");
     await onStage(page);
     // To the left, past the steps of the stage, and then up. At the sign the button on the right shows where it leads.

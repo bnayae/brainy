@@ -8,10 +8,13 @@ import type { Place } from "./place";
 export function Why<K extends Kind, G extends GroundOf<K>>({
   place,
   title,
+  heard,
   session,
 }: {
   place: Place<K, G>;
   title: string;
+  /** The ground in words, for a screen reader. */
+  heard: string;
   session: Round<K, G>;
 }) {
   const { why, item, test } = session.state;
@@ -21,6 +24,7 @@ export function Why<K extends Kind, G extends GroundOf<K>>({
     <section className="ga-why" aria-label="הסבר">
       <div className="b-panel b-over" aria-live="polite">
         <h2>{title}</h2>
+        <p className="ga-heard">{heard}</p>
         {tell && <p>{tell}</p>}
       </div>
       <div className="ga-reasons">

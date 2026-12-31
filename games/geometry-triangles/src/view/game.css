@@ -53,25 +53,25 @@
   justify-content: center;
   gap: 0.5em;
 }
-.b-frame[data-full] .b-aside {
+.b-frame[data-full]:has(.gt) .b-aside {
   flex: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--gap-s);
 }
-.b-frame[data-full] .b-aside .b-progress {
+.b-frame[data-full]:has(.gt) .b-aside .b-progress {
   width: min(210px, 24vw);
   margin-inline-end: auto;
 }
-.b-frame[data-full] .b-aside .b-button {
+.b-frame[data-full]:has(.gt) .b-aside .b-button {
   display: grid;
   place-items: center;
   width: 48px;
   padding: 0;
   margin-inline-start: 0;
 }
-.b-frame[data-full] .b-aside .b-button:first-child {
+.b-frame[data-full]:has(.gt) .b-aside .b-button:first-child {
   margin-inline-start: auto;
 }
 
@@ -182,7 +182,7 @@
   }
 }
 @media (max-width: 560px) {
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
     position: absolute;
     inset-inline: 14px;
     top: calc(env(safe-area-inset-top) + 66px);
@@ -223,14 +223,14 @@
     opacity: 0;
     pointer-events: none;
   }
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
     position: absolute;
     right: calc(env(safe-area-inset-right) + 14px);
     top: calc(env(safe-area-inset-top) + 18px);
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt):has(> header .b-arrow) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
 }
