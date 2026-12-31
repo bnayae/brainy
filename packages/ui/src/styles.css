@@ -1,6 +1,7 @@
 @import "@fontsource-variable/fredoka/index.css";
 @import "@fontsource-variable/rubik/index.css";
 @import "./tokens.css";
+@import "./over.css";
 
 *,
 *::before,

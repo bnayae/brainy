@@ -43,6 +43,15 @@
 
   /* What lies over a picture of the world. */
   --veil: rgb(12 13 21 / 0.88);
+
+  /* The same, when it is almost nothing: a line, the shade behind words, and what goes on. */
+  --over: rgb(18 24 40 / 0.16);
+  --over-line: rgb(255 255 255 / 0.85);
+  --over-ink: #ffffff;
+  --over-main: #ffffff;
+  --on-over-main: #16202f;
+  --shade: rgb(14 20 34 / 0.55);
+  --halo: rgb(8 12 22 / 0.7);
   --font-title: "Rubik Variable", system-ui, sans-serif;
   --radius: 14px 5px;
   --corner: bevel round;
@@ -73,6 +82,14 @@
   --brand-back: #ffffff;
 
   --veil: rgb(255 255 255 / 0.96);
+
+  --over: rgb(255 255 255 / 0.3);
+  --over-line: #111111;
+  --over-ink: #111111;
+  --over-main: #111111;
+  --on-over-main: #ffffff;
+  --shade: rgb(255 255 255 / 0.9);
+  --halo: rgb(255 255 255 / 0.9);
   --font-title: "Fredoka Variable", system-ui, sans-serif;
   --radius: 18px 15px 20px 14px / 15px 19px 14px 18px;
   --corner: round;

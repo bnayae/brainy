@@ -97,13 +97,6 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
-.gt-ask .b-button {
-  min-height: 48px;
-  flex: none;
-}
-.gt-ask[data-told="right"] {
-  border: calc(var(--edge) * 2) solid var(--right);
-}
 /* Only for a screen reader: what is seen in the street. */
 .gt-heard {
   position: absolute;
@@ -153,17 +146,11 @@
   .gt-ask p {
     line-height: 1.25;
   }
-  .gt-ask .b-button {
-    min-height: 48px;
-    padding-inline: 14px;
-    margin-block: 1px;
-  }
 }
 @container (max-width: 560px) {
   .gt-ask {
     flex-direction: column;
     gap: var(--gap-s);
-    width: calc(100cqw - 28px);
     margin-top: 26px;
   }
 }

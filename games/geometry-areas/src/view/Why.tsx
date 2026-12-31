@@ -19,7 +19,7 @@ export function Why<K extends Kind, G extends GroundOf<K>>({
   const tell = !test && why.picked !== null ? why.reasons[why.picked]?.tell : null;
   return (
     <section className="ga-why" aria-label="הסבר">
-      <div className="b-panel" aria-live="polite">
+      <div className="b-panel b-over" aria-live="polite">
         <h2>{title}</h2>
         {tell && <p>{tell}</p>}
       </div>

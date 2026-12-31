@@ -1,9 +1,9 @@
-import { Action, Button, Stick, Tip } from "@brainy/ui";
+import { Action, Button, Go, Stick, Tip } from "@brainy/ui";
 import { actionsOf, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { Bulb, Show, WayIcon } from "./icons";
+import { Bulb, Show } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
 import { Why } from "./Why";
@@ -162,22 +162,24 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   };
   const next = task.next && (
     <>
-      <Button
+      <Go
         autoFocus
+        to={icons[task.next]}
         look={task.next === "skip" ? "quiet" : undefined}
-        aria-label={
+        name={
           task.next === "floor"
             ? place.say.next
             : `${goOn[task.next]}${task.next === "stage" ? `: ${task.stage}` : ""}`
         }
         onClick={on}
-      >
-        <WayIcon to={icons[task.next]} />
-      </Button>
+      />
       {(task.replay || task.next === "start") && (
-        <Button look="quiet" aria-label="עוד פעם" onClick={() => (demo ? session.watch() : session.replay())}>
-          <WayIcon to="again" />
-        </Button>
+        <Go
+          to="again"
+          look="quiet"
+          name="עוד פעם"
+          onClick={() => (demo ? session.watch() : session.replay())}
+        />
       )}
     </>
   );
@@ -196,7 +198,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     >
       {/* The question is above. What is told about the ground is below it, on the pavement, and never over it. */}
       <div className="ga-tell" ref={words} data-low={!!next || undefined}>
-        <div className="b-panel ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
+        <div className="b-panel b-over ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
           <h2>{task.title}</h2>
           {task.math && (
             <p className="ga-math">
@@ -206,7 +208,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
           <p className="ga-heard">{task.heard}</p>
         </div>
-        {next && <div className="ga-next">{next}</div>}
+        {next && <div className="b-over ga-next">{next}</div>}
       </div>
       {flat && <Paper place={place} session={session} onward={onward} />}
       {yard && !flat && (
@@ -228,7 +230,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           />
           <Stick onMove={move} />
           {aiming && !demo && hand === "touch" && (
-            <div className="ga-ticks" aria-hidden="true">
+            <div className="b-over ga-ticks" aria-hidden="true">
               {turns.map((n) => (
                 <b key={n} data-by={n}>
                   {signed(n)}
@@ -236,7 +238,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               ))}
             </div>
           )}
-          {aiming && !demo && hand === "keys" && <Turns session={session} />}
+          {aiming && !demo && hand === "keys" && <Turns over session={session} />}
           <p className="ga-heard" aria-live="polite">
             {aiming ? `${place.say.amount}: ${state.amount}` : ""}
           </p>
@@ -247,7 +249,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       )}
       {tips && <Tip text={tip || null} />}
       {task.hints !== null && (
-        <div className="ga-hint">
+        <div className="b-over ga-hint">
           <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>
             <Bulb /> {task.hints === 1 ? "עוד רמז" : "רמז"}
           </Button>
@@ -265,9 +267,9 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
 }
 
 /** More light or less, for a mouse and for paper. */
-function Turns({ session }: { session: { turn(by: number): void } }) {
+function Turns({ session, over }: { session: { turn(by: number): void }; over?: boolean }) {
   return (
-    <div className="ga-turns">
+    <div className={over ? "b-over ga-turns" : "ga-turns"}>
       {turns.map((n) => (
         <Button key={n} look="quiet" aria-label={turnName(n)} onClick={() => session.turn(n)}>
           {signed(n)}

@@ -105,9 +105,6 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
-.ga-ask[data-told="right"] {
-  border: calc(var(--edge) * 2) solid var(--right);
-}
 /* What is calculated, in big digits. */
 .ga-ask .ga-math {
   color: var(--ink);
@@ -120,18 +117,6 @@
   display: flex;
   gap: 10px;
   flex: none;
-}
-/* Small and round, with a drawing instead of words. */
-.ga .ga-next > .b-button {
-  width: var(--touch);
-  padding: 0;
-  border-radius: 50%;
-  corner-shape: round;
-  box-shadow: none;
-}
-.ga-next .ga-icon {
-  width: 26px;
-  height: 26px;
 }
 .ga-ask[data-told="right"]:has(.ga-math) {
   display: flex;
@@ -200,9 +185,6 @@
 @container (max-width: 560px) {
   .ga-tell {
     width: calc(100cqw - 28px);
-  }
-  .ga-tell:not([data-low]) > .ga-ask {
-    width: 100%;
   }
   .ga-tell[data-low] {
     gap: 10px;
@@ -404,10 +386,12 @@
   gap: 4px;
   justify-items: center;
   padding: 8px 6px 10px;
-  border: calc(var(--edge) * 2) solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid var(--over-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--shade) 90%, transparent);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  color: var(--over-ink);
   font: 700 clamp(0.95rem, 4.1cqw, 1.35rem) / 1.2 var(--font-title);
   cursor: pointer;
   touch-action: manipulation;
@@ -434,11 +418,6 @@
     z-index: 2;
     max-width: calc(100cqw - 270px);
     padding: 2px 16px 3px;
-  }
-}
-@container (max-width: 560px) {
-  .ga-why > .b-panel {
-    width: calc(100cqw - 28px);
   }
 }
 

@@ -1,0 +1,141 @@
+/* What lies over the world: almost nothing, so that the world is seen through it. A thin line, a soft shade behind what is
+   written or drawn, and only what goes on is full. Everything here goes by the same names, with other values, so whatever
+   stands inside `.b-over` looks right by itself. Pages, the menu and paper stay solid. */
+.b-over {
+  --ink: var(--over-ink);
+  --ink-soft: var(--over-ink);
+  --line: var(--over-line);
+  --surface: var(--over);
+  --primary: var(--over-main);
+  --on-primary: var(--on-over-main);
+  --sun: var(--over-ink);
+  --radius: 999px;
+  --corner: round;
+  --edge: 1px;
+  --lift: 0 0 0 transparent;
+  --lift-main: 0 6px 18px var(--halo);
+  --under: radial-gradient(closest-side, var(--shade) 30%, color-mix(in srgb, var(--shade) 45%, transparent));
+  color: var(--ink);
+}
+.b-over .b-button[data-look="quiet"] {
+  background: var(--under);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  text-shadow: 0 1px 3px var(--halo);
+}
+.b-over .b-button svg,
+.b-over .b-arrow {
+  filter: drop-shadow(0 1px 2px var(--halo));
+}
+.b-over .b-button:not([data-look="quiet"]) svg {
+  filter: none;
+}
+.b-over .b-arrow {
+  border-width: 2.2px 2.2px 0 0;
+}
+.b-over .b-settings svg {
+  stroke-width: 1.6;
+}
+.b-over .b-progress[data-steps] {
+  gap: 6px;
+  height: 9px;
+  filter: drop-shadow(0 0 2px var(--halo));
+}
+.b-over .b-progress[data-steps] > i {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--shade) 60%, transparent);
+}
+.b-over .b-progress[data-steps] > i[data-on] {
+  background: var(--primary);
+}
+
+/* Words: no box, and a shade with soft edges only behind them. */
+:where(.b-panel.b-over) {
+  position: relative;
+}
+.b-panel.b-over,
+.b-frame[data-full] > header.b-over > h1 {
+  isolation: isolate;
+  border-color: transparent;
+  background: none;
+  text-shadow: 0 1px 3px var(--halo);
+}
+.b-frame[data-full] > header.b-over > h1 {
+  position: relative;
+}
+.b-panel.b-over::before,
+.b-frame[data-full] > header.b-over > h1::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 30px;
+  background: var(--shade);
+  filter: blur(9px);
+}
+/* Right is a sign, a colour and a word. */
+.b-panel.b-over[data-told="right"] h2 {
+  color: var(--right);
+}
+.b-panel.b-over[data-told="right"] h2::before {
+  content: "✓ " / "";
+}
+
+/* The two thumbs. */
+.b-stick.b-over,
+.b-action.b-over[aria-disabled="true"] {
+  background: var(--under);
+}
+.b-stick.b-over {
+  border: 1px solid var(--line);
+}
+.b-stick.b-over span {
+  width: 42px;
+  height: 42px;
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+.b-action.b-over {
+  width: 88px;
+  height: 88px;
+  color: var(--on-primary);
+  border: 1px solid transparent;
+  box-shadow: var(--lift-main);
+}
+.b-action.b-over[aria-disabled="true"] {
+  color: var(--ink);
+  border: 1.5px dashed var(--line);
+  box-shadow: none;
+}
+.b-tip.b-over {
+  --back: var(--shade);
+}
+.b-tip.b-over .b-tip-say button::before {
+  background: var(--shade);
+}
+.b-signpost.b-over {
+  border-width: 1px;
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/* What goes on from here: small and round, with a drawing and no words. */
+.b-button.b-go {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  border-radius: 50%;
+  corner-shape: round;
+}
+.b-go svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
