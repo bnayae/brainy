@@ -1,7 +1,7 @@
 import type { GameProps } from "@brainy/game-sdk";
 import { Loading } from "@brainy/ui";
 import type { Sound } from "@brainy/world/street";
-import { Yard } from "@brainy/world/yard";
+import { stage, Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Spot } from "../logic";
 
@@ -55,6 +55,7 @@ export function World({
     try {
       yard = new Yard(canvas, {
         ...first.current,
+        site: stage,
         onProgress: setShare,
         onPick: (pad) => now.current.onPick(pad),
         onEnter: () => now.current.onEnter(),
