@@ -1,6 +1,7 @@
 export type { Live, Spot, Stage, View } from "./live";
 export {
   filesOf,
+  inside,
   lies,
   mapOf,
   nearTo,

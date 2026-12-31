@@ -17,6 +17,7 @@ const lights: Record<string, string> = {
   roofs: "#7fa8ff",
   stage: "#c98bff",
   fields: "#a6e06a",
+  forge: "#ff8a3c",
 };
 
 /**

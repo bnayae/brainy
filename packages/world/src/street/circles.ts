@@ -31,7 +31,7 @@ const PLATE = 1.6;
 const fragment = /* glsl */ `
 #include <common>
 uniform vec3 line, fill, light;
-uniform float lit, off, call, time, inked, still, pointer, wear;
+uniform float lit, off, call, time, inked, still, pointer, wear, seen;
 varying vec2 vAt;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 float noise(vec2 p) {
@@ -66,7 +66,7 @@ void main() {
     float ink = mix(max(max(open, hatch), ray), outer * dashes * 0.5, off);
     float paper = disc * (1.0 - off);
     float a = max(ink, paper * 0.9);
-    gl_FragColor = vec4(line * ink + vec3(1.0) * max(0.0, a - ink), a);
+    gl_FragColor = vec4(line * ink + vec3(1.0) * max(0.0, a - ink), a) * seen;
     return;
   }
   // Paint on a court: a little worn, and the ground shows through.
@@ -89,7 +89,7 @@ void main() {
   float cover = clamp(glow * 0.45 + disc * 0.6 + outer + max(edge, solid * lit), 0.0, 1.0);
   c = mix(c * a, shine, on);
   a = mix(a, cover, on);
-  gl_FragColor = vec4(sRGBTransferOETF(vec4(c / max(a, 0.001), 1.0)).rgb * a, a);
+  gl_FragColor = vec4(sRGBTransferOETF(vec4(c / max(a, 0.001), 1.0)).rgb * a, a) * seen;
 }`.replaceAll("PLATE", PLATE.toFixed(2));
 
 /** The circles in front of the things of one part of the street. Standing in one turns its light on. */
@@ -133,6 +133,7 @@ export class Circles {
             still: { value: 0 },
             pointer: { value: pointer ? 1 : 0 },
             wear: { value: paint.wear ?? 1 },
+            seen: { value: 1 },
           },
           vertexShader: /* glsl */ `
 varying vec2 vAt;
@@ -168,6 +169,11 @@ void main() {
   /** This one was checked, and can't be chosen now. */
   shut(index: number, off: boolean) {
     this.#off[index] = off;
+  }
+  /** How much of it is seen, from 0 to 1: it may wake only when one comes near. */
+  wake(index: number, seen: number) {
+    const u = this.#all[index]?.ground.material.uniforms.seen;
+    if (u) u.value = seen;
   }
   /** All of them shine for a moment: this is where to go. */
   beckon() {

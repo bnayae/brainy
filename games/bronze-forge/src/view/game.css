@@ -194,14 +194,14 @@
   inset-inline: 0;
   bottom: var(--safe-bottom);
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template: "do sum copper" auto "do sum tin" auto / auto auto auto;
   align-items: center;
   justify-content: center;
   column-gap: 28px;
   row-gap: 6px;
 }
 .bf-parts {
-  grid-column: 1;
+  grid-area: tin;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -210,8 +210,9 @@
   margin: 0;
   padding: 4px 8px;
   border: 0;
-  border-radius: 30px;
-  background: color-mix(in srgb, var(--shade) 80%, transparent);
+}
+.bf-parts:first-child {
+  grid-area: copper;
 }
 .bf-parts legend {
   float: inline-start;
@@ -240,10 +241,10 @@
   min-width: 48px;
   text-align: center;
   font: 700 1.75rem / 1 var(--font-title);
+  text-shadow: 0 1px 4px var(--halo);
 }
 .bf-sum {
-  grid-column: 2;
-  grid-row: 1 / 3;
+  grid-area: sum;
   text-align: center;
   text-shadow: 0 1px 3px var(--halo);
 }
@@ -252,8 +253,7 @@
   font: 700 2.25rem / 1 var(--font-title);
 }
 .bf-do {
-  grid-column: 3;
-  grid-row: 1 / 3;
+  grid-area: do;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -261,31 +261,23 @@
 .bf-do .b-action {
   position: static;
   translate: none;
+  order: -1;
 }
 @container (max-width: 640px) {
   .bf-mix {
-    grid-template-columns: 1fr auto;
+    grid-template: "copper copper" auto "tin tin" auto "do sum" auto / auto 1fr;
     justify-content: stretch;
     padding-inline: 14px;
     column-gap: 10px;
-  }
-  .bf-parts {
-    grid-column: 1 / -1;
   }
   .bf-parts output {
     min-width: 40px;
   }
   .bf-sum {
-    grid-column: 1;
-    grid-row: 3;
     display: flex;
     align-items: baseline;
     justify-content: center;
     gap: 8px;
-  }
-  .bf-do {
-    grid-column: 2;
-    grid-row: 3;
   }
 }
 @container (max-height: 420px) {
@@ -299,15 +291,12 @@
   }
   /* The bench is in the middle, and what one presses stands on both sides of it. */
   .bf-mix {
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: auto auto 1fr;
     padding-inline: 14px;
     column-gap: 14px;
   }
-  .bf-sum {
-    grid-column: 3;
-  }
-  .bf-do {
-    grid-column: 4;
+  .bf-mix .bf-parts {
+    justify-self: end;
   }
   .bf-do .b-action {
     width: 76px;

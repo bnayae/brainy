@@ -139,6 +139,10 @@ export default function Game({
     },
     [scene, sound],
   );
+  // Whoever comes back from another place is still at the same point, and what it leads to is there again.
+  useEffect(() => {
+    if (session.state.phase === "done") kept.now?.onMoment?.(session.state.order.id);
+  }, [session]);
   // Without the 3D what is shown there is over at once.
   useEffect(() => {
     if (flat) scene.attach(null, null);

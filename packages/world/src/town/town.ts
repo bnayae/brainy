@@ -78,6 +78,8 @@ export interface TownOptions {
 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const point = new Vector3();
+/** From how near a circle is seen, in metres. */
+const WAKES = 10;
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -541,9 +543,19 @@ export class Town {
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#live?.step(dt, this.#camera.position);
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
-    if (this.#circles) this.#circles.group.visible = !this.#view;
+    this.#wake();
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
     this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+  }
+  /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */
+  #wake() {
+    const circles = this.#circles;
+    if (!circles) return;
+    circles.group.visible = !this.#view;
+    this.#o.spots?.forEach((s, i) => {
+      const far = Math.hypot(s.x - this.#at.x, s.z - this.#at.z);
+      circles.wake(i, i === circles.next ? 1 : clamp((WAKES - far) / 3, 0, 1));
+    });
   }
   /** The camera on its way to what it was told to look at, or back. */
   #watch(dt: number) {

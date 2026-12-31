@@ -18,7 +18,10 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   const all = mix.copper + mix.tin;
   if (!verdict) return { title: "", text: "" };
   if (verdict.right)
-    return { title: "הלוח מחזיק", text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}. מכת הפטיש לא הזיזה אותו.` };
+    return {
+      title: "הלוח מחזיק",
+      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}. מכת הפטיש לא הזיזה אותו.`,
+    };
   if (verdict.size)
     return {
       title: "היחס נכון, הכמות לא",

@@ -1,5 +1,5 @@
 import { Button, useBack } from "@brainy/ui";
-import { lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
+import { inside, lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -50,8 +50,8 @@ export default function WorldMap({
   onClose(): void;
 }) {
   useBack(1, onClose);
-  // The games of the geometry street are inside it.
-  const spot = lies[at] && mapOf(at) ? at : "geometry";
+  // A game is inside the street of its gate.
+  const spot = lies[at] && mapOf(at) ? at : (inside[at] ?? "geometry");
   const [far, setFar] = useState<Far>(from);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
