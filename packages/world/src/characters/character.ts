@@ -114,6 +114,10 @@ export class Player {
   get next(): PowerName {
     return this.#turns.next(this.#here);
   }
+  /** Another one was chosen and hasn't come yet, so its own stands in for it. */
+  get waits() {
+    return !this.#bag && this.#turns.coming(1).length > 0;
+  }
   /** What can be chosen here now: its own, and the others once they have come. The same list until that changes. */
   get powers() {
     return this.#powers;
