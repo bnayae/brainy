@@ -92,7 +92,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
 5. For several players use only the `room` the game is given, and send numbers, never text.
-6. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too.
+6. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too. One exception, while only testers have the app: the search in the menu uses the recognizer of the phone, which may send the sound to its maker (`docs/release.md`).
 
 ## Design
 
@@ -106,7 +106,7 @@ Players see only what was designed and approved by an owner. Whatever isn't at t
 
 - Anyone can play without an account. An account is for grown-ups and teachers. Never ask a player for a name, age, mail, photo, school or place.
 - Players see each other only by a name the system picked. No chat, no typed text and no pictures between players.
-- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet.
+- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet, and the microphone for the search in the menu: only when a player presses it, and typing always works without it.
 - The Android app carries the games inside it. It never just opens the website: Google Play doesn't accept that in an app for children.
 
 ## Database

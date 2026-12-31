@@ -13,9 +13,10 @@ field() { sed -n "s/.*$1='\([^']*\)'.*/\1/p" <<<"$badging" | head -1; }
 check "package" "$(field 'package: name')" "com.eshet.byebored"
 [ -z "$WANT_CODE" ] || check "version code" "$(field versionCode)" "$WANT_CODE"
 
-# An app for children asks for nothing but the internet: no location, no advertising id, no phone details.
+# An app for children asks for nothing but the internet, and the microphone for whoever presses it in the search of the
+# menu (specs/2026-12-31-0821-sign-menu.md): no location, no advertising id, no phone details.
 perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | grep -v '^com.eshet.byebored\.' | sort | tr '\n' ' ')"
-check "permissions" "$perms" "android.permission.INTERNET "
+check "permissions" "$perms" "android.permission.INTERNET android.permission.RECORD_AUDIO "
 
 # Google Play doesn't accept an app for children that only shows a website, so the games must be inside.
 files="$(unzip -l "$APK")"

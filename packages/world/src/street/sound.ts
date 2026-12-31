@@ -8,6 +8,7 @@ export class Sound {
   #city?: GainNode;
   #noise?: AudioBuffer;
   #on = localStorage.getItem(KEY) !== "off";
+  #hushed = false;
 
   get on() {
     return this.#on;
@@ -19,7 +20,15 @@ export class Sound {
     } catch {
       // Private browsing: the choice holds until the game is closed.
     }
-    this.#out?.gain.setTargetAtTime(on ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
+    this.#level();
+  }
+  /** While somebody speaks to the game it says nothing, and what was chosen comes back after it. */
+  hush(hushed: boolean) {
+    this.#hushed = hushed;
+    this.#level();
+  }
+  #level() {
+    this.#out?.gain.setTargetAtTime(this.#on && !this.#hushed ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
   }
 
   /** Where another part of the world can play music of its own, or null while there is no sound. */
@@ -37,7 +46,7 @@ export class Sound {
     if (typeof AudioContext === "undefined") return;
     const c = new AudioContext();
     this.#ctx = c;
-    this.#out = new GainNode(c, { gain: this.#on ? 0.7 : 0 });
+    this.#out = new GainNode(c, { gain: this.#on && !this.#hushed ? 0.7 : 0 });
     this.#out.connect(c.destination);
     const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = n.getChannelData(0);

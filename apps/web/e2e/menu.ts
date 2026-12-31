@@ -11,8 +11,16 @@ export async function choose(page: Page, topic: string, ...names: string[]) {
       .click();
 }
 
-/** Signs swing and choices drop when they open, and only then is their size the real one. */
+/**
+ * Signs swing and choices drop when they open, and only then is their size the real one. What moves for as long as one
+ * listens is not waited for.
+ */
 export const stand = (page: Page) =>
-  page
-    .getByRole("region", { name: "הגדרות" })
-    .evaluate((m) => Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}));
+  page.getByRole("region", { name: "הגדרות" }).evaluate((m) =>
+    Promise.allSettled(
+      m
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished),
+    ).then(() => {}),
+  );

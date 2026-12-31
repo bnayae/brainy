@@ -133,6 +133,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
 
   const { deep } = session;
   const menu = useMenu(state.menu, () => session.back());
+  const listens = !!menu.at.heard;
+  useEffect(() => sound.hush(listens), [sound, listens]);
   useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
   const signs = signsOf(
     [

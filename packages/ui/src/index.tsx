@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-export type { Voice } from "./menu/Heard";
+export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
 

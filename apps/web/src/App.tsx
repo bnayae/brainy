@@ -7,7 +7,7 @@ import {
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { skinById } from "@brainy/world";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +20,7 @@ import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
 import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
+import { findVoice } from "./voice";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -63,6 +64,13 @@ export function App() {
     addEventListener("storage", on);
     return () => removeEventListener("storage", on);
   }, []);
+  // Looked for once: with it the menu has a microphone, which asks for permission only when it is pressed.
+  const [voice, setVoice] = useState<Voice>();
+  useEffect(() => {
+    void findVoice(window as unknown as Parameters<typeof findVoice>[0], !!import.meta.env.VITE_VOICE).then(
+      (found) => setVoice(found),
+    );
+  }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
@@ -95,20 +103,22 @@ export function App() {
     }),
   ];
   return (
-    <MenuPageContext value={about}>
-      <GameScreen
-        key={game.id}
-        game={game}
-        look={skin.id}
-        topics={topics}
-        character={character.id}
-        tips={tips}
-        from={been.current.before}
-        ways={ways}
-        // The app opens in this one, so there is nothing before it.
-        onBack={game === start ? undefined : () => go("")}
-      />
-    </MenuPageContext>
+    <VoiceContext value={voice}>
+      <MenuPageContext value={about}>
+        <GameScreen
+          key={game.id}
+          game={game}
+          look={skin.id}
+          topics={topics}
+          character={character.id}
+          tips={tips}
+          from={been.current.before}
+          ways={ways}
+          // The app opens in this one, so there is nothing before it.
+          onBack={game === start ? undefined : () => go("")}
+        />
+      </MenuPageContext>
+    </VoiceContext>
   );
 }
 

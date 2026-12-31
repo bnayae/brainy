@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { Drawing } from "./drawings";
-import { Heard, type Voice } from "./Heard";
+import { Heard, VoiceContext } from "./Heard";
 
 /** What is open in the menu: nothing, a topic, or a choice inside a topic. Or what is being looked for. */
 interface Open {
@@ -81,18 +81,17 @@ export function useMenu(open: boolean, close: () => void): MenuState {
 export function Menu({
   topics,
   menu,
-  voice,
   children,
 }: {
   topics: MenuTopic[];
   menu: MenuState;
-  /** Without it there is no microphone, and everything else is the same. */
-  voice?: Voice;
   /** Small words at the foot of the signs, such as who made the content. */
   children?: ReactNode;
 }) {
   const { at, go, back } = menu;
   const page = useContext(MenuPageContext);
+  // Without it there is no microphone, and everything else is the same.
+  const voice = useContext(VoiceContext);
   const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const topic = topics.find((t) => t.id === at.topic);

@@ -186,6 +186,88 @@ test.describe("the signs", () => {
     expect(errors).toEqual([]);
   });
 
+  test("said and not typed: what was understood waits for a V, and an X listens again", async ({ page }) => {
+    test.skip(!process.env.VITE_VOICE, "the site for players doesn't listen");
+    // A recognizer that says what the test tells it to, as the browser's own would.
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.SpeechRecognition = class {
+        onstart?: () => void;
+        onresult?: (e: unknown) => void;
+        onerror?: (e: { error: string }) => void;
+        onend?: () => void;
+        start() {
+          w.say = (said: string, isFinal: boolean) => {
+            this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal })] });
+            if (isFinal) this.onend?.();
+          };
+          w.fail = (error: string) => {
+            this.onerror?.({ error });
+            this.onend?.();
+          };
+          setTimeout(() => this.onstart?.());
+        }
+        abort() {}
+      };
+    });
+    const errors = await open(page);
+    const say = (said: string, last: boolean) =>
+      page.evaluate(([s, l]) => (window as unknown as { say(s: string, l: boolean): void }).say(s, l), [
+        said,
+        last,
+      ] as const);
+    const mic = page.getByRole("button", { name: "חיפוש בקול" });
+    const yes = page.getByRole("button", { name: "כן, לבצע" });
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-1-listens");
+    await say("אני רוצה את", false);
+    await expect(yes).toHaveCount(0);
+    await say("אני רוצה את הבונה", false);
+    await expect(yes).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-2-words");
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "לא, להקשיב שוב" }).click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    // Not the last words yet: after them a slow computer could wait long enough to say yes by itself.
+    await say("גולשת הגגות", false);
+    await page.waitForTimeout(400);
+    await shot(page, "voice-3-understood");
+    await yes.click();
+    await expect(sign(page, "דמות")).toHaveAccessibleName("דמות: גולשת הגגות");
+    // Waiting says yes by itself, but not to what would be lost.
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await say("מבחן", true);
+    await page.waitForTimeout(5000);
+    await expect(yes).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-4-loses");
+    await page.goBack();
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await say("בלי צליל", true);
+    await expect(sign(page, "צליל")).toHaveAccessibleName("צליל: שקט", { timeout: 6000 });
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await page.evaluate(() => (window as unknown as { fail(e: string): void }).fail("not-allowed"));
+    await expect(page.getByText(/^אין רשות למיקרופון/)).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-5-denied");
+    await page.getByRole("button", { name: "להקליד" }).click();
+    await expect(field(page)).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test("a build for players has no microphone on the site", async ({ page }) => {
+    test.skip(!!process.env.VITE_VOICE, "this build listens");
+    test.skip(test.info().project.name !== "desktop", "one screen is enough");
+    await open(page);
+    await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
+  });
+
   test("only with the keyboard", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "a keyboard belongs to a computer");
     const errors = await open(page);
