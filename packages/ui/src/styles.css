@@ -37,12 +37,12 @@ p {
 .b-button {
   min-height: var(--touch);
   padding: 0 var(--gap-l);
-  border: var(--edge) solid transparent;
+  border: calc(var(--edge) * 2) solid var(--primary);
   border-radius: var(--pill);
-  box-shadow: var(--lift);
+  box-shadow: var(--glow);
   font: 600 var(--text-m) / 1.2 var(--font-title);
-  color: var(--on-primary);
-  background: var(--primary);
+  color: var(--ink);
+  background: var(--go);
   cursor: pointer;
   transition: transform var(--quick);
 }
@@ -56,7 +56,7 @@ p {
 .b-button[data-look="quiet"] {
   color: var(--ink);
   background: none;
-  border-color: var(--line);
+  border: var(--edge) solid var(--line);
   box-shadow: none;
 }
 .b-button[aria-pressed="true"] {
@@ -253,11 +253,7 @@ button.b-card {
   padding: 0;
   display: grid;
   place-items: center;
-  border: 4px solid color-mix(in srgb, var(--on-primary) 85%, transparent);
   border-radius: 50%;
-  color: var(--on-primary);
-  background: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary);
   cursor: pointer;
   touch-action: manipulation;
   transition:

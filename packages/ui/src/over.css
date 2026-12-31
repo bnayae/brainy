@@ -1,5 +1,5 @@
 /* What lies over the world: almost nothing, so that the world is seen through it. A thin line, a soft shade behind what is
-   written or drawn, and only what goes on is full. Everything here goes by the same names, with other values, so whatever
+   written or drawn, and nothing is full. Everything here goes by the same names, with other values, so whatever
    stands inside `.b-over` looks right by itself. A lot to read lies on glass (`.b-panel`), and the menu and paper stay solid. */
 .b-over {
   --ink: var(--over-ink);
@@ -16,18 +16,18 @@
 .b-over :focus-visible {
   box-shadow: 0 0 0 7px var(--halo);
 }
-.b-over .b-button[data-look="quiet"] {
-  background: var(--under);
+.b-over .b-button {
+  background: linear-gradient(var(--go) 0 0), var(--under);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   text-shadow: 0 1px 3px var(--halo);
 }
+.b-over .b-button[data-look="quiet"] {
+  background: var(--under);
+}
 .b-over .b-button svg,
 .b-over .b-arrow {
   filter: drop-shadow(0 1px 2px var(--halo));
-}
-.b-over .b-button:not([data-look="quiet"]) svg {
-  filter: none;
 }
 .b-over .b-arrow {
   border-width: 2.2px 2.2px 0 0;
@@ -112,11 +112,17 @@
   background: color-mix(in srgb, var(--ink) 88%, transparent);
 }
 .b-action.b-over {
-  width: 88px;
-  height: 88px;
-  color: var(--on-primary);
-  border: 1px solid transparent;
-  box-shadow: var(--lift);
+  width: 80px;
+  height: 80px;
+  color: var(--ink);
+  border: 2px solid var(--primary);
+  background: linear-gradient(var(--go) 0 0), var(--under);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  box-shadow: var(--glow);
+}
+.b-action.b-over svg {
+  filter: drop-shadow(0 1px 2px var(--halo));
 }
 .b-action.b-over[aria-disabled="true"] {
   color: var(--ink);

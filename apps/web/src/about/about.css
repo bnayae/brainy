@@ -149,9 +149,8 @@ body:has(.ab) .b-frame > header {
   cursor: pointer;
 }
 .ab-kinds button[aria-pressed="true"] {
-  color: var(--on-primary);
-  border-color: var(--primary);
-  background: var(--primary);
+  border: 2px solid var(--primary);
+  background: var(--go);
 }
 .ab-thanks ul {
   margin: 6px 0 0;

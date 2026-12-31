@@ -48,12 +48,15 @@
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
 
-  /* What lies over a picture of the world is almost nothing: a line, the shade behind words, and what goes on. */
+  /* What lies over a picture of the world is almost nothing: a line and the shade behind words. */
   --over: rgb(18 24 40 / 0.16);
   --over-line: rgb(255 255 255 / 0.85);
   --over-ink: #ffffff;
   --shade: rgb(14 20 34 / 0.55);
   --halo: rgb(8 12 22 / 0.7);
+  /* What goes on from here is light too: seen through, with a fuller line and a little light around it. Never solid. */
+  --go: rgb(255 255 255 / 0.16);
+  --glow: 0 0 14px rgb(255 255 255 / 0.32);
   /* A board to read from, with the world a little behind it, and a line on it. */
   --glass: rgb(14 16 28 / 0.74);
   --thin: rgb(255 255 255 / 0.24);
@@ -104,6 +107,8 @@
   --over-ink: #111111;
   --shade: rgb(255 255 255 / 0.9);
   --halo: rgb(255 255 255 / 0.9);
+  --go: rgb(17 17 17 / 0.08);
+  --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
   --glass: rgb(255 255 255 / 0.9);
   --thin: rgb(17 17 17 / 0.5);
 
