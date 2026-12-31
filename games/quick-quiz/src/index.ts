@@ -1,5 +1,5 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
-import { type Question, question } from "./logic";
+import { type Question, question } from "./logic/question";
 import english from "./packs/english-animals.json";
 import times from "./packs/times-table.json";
 

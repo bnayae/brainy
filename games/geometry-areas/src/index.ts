@@ -1,9 +1,11 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
-import { fields as field, type Item, item } from "./logic";
+// Only what checks the content, and not through the door of the logic: the app starts with this, and the rules come with the game.
+import { type FieldItem, item as field } from "./logic/fields/item";
+import { type Item, item } from "./logic/item";
 import fieldPack from "./packs/fields.json";
 import yards from "./packs/yards.json";
 
-export type { Item } from "./logic";
+export type { Item } from "./logic/item";
 
 export default defineGame<Item>({
   id: "geometry-areas",
@@ -29,7 +31,7 @@ export default defineGame<Item>({
 });
 
 /** The second place where areas are learned: what divides a field, and how much is left. */
-export const fields = defineGame<field.FieldItem>({
+export const fields = defineGame<FieldItem>({
   id: "geometry-fields",
   title: "השדות",
   summary: "גאומטריה: משולשים ודרכים בשדה, ומשקים בדיוק כמה שצריך",
@@ -42,7 +44,7 @@ export const fields = defineGame<field.FieldItem>({
   ages: { from: 9 },
   players: { min: 1, max: 1 },
   ownScreen: true,
-  item: field.item,
-  packs: [fieldPack] as ContentPack<unknown>[] as ContentPack<field.FieldItem>[],
+  item: field,
+  packs: [fieldPack] as ContentPack<unknown>[] as ContentPack<FieldItem>[],
   load: () => import("./view/fields/Game"),
 });

@@ -1,9 +1,10 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
-import { type Item, item } from "./logic";
+// Not through the door of the logic: the app starts with this, and the rules come with the game.
+import { type Item, item } from "./logic/item";
 import triangles from "./packs/triangles.json";
 import { fits } from "./view/sizes";
 
-export type { Item } from "./logic";
+export type { Item } from "./logic/item";
 
 export default defineGame<Item>({
   id: "geometry-triangles",

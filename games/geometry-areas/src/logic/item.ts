@@ -1,6 +1,6 @@
 import { z } from "@brainy/game-sdk";
 import { area, around, type Floor, TEN, turnsFor } from "./floor";
-import { kindOf, kinds, laid, missOf, area as spread } from "./shapes";
+import { kindOf, kinds, laid, area as spread } from "./shapes/shape";
 
 const long = z.number().int().min(2).max(9);
 /** The stage has no room for a longer side. */
@@ -72,8 +72,7 @@ const shape = z
   .refine(
     (t) => [t.w + t.h, t.w + t.h + t.top, 2 * (t.w + t.h)].every((n) => n !== spread(t)),
     "the area can't be the same number as sides that are added",
-  )
-  .refine((t) => missOf(t, spread(t)) === null, "the area is right");
+  );
 export type ShapeItem = z.infer<typeof shape>;
 export type FloorItem = z.infer<typeof floor>;
 export const item = z.union([floor, shape]);
