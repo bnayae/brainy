@@ -39,7 +39,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npm run check
-        env: { MAIN_BEFORE: "${{ github.event.before }}" }
+        env: { MAIN_BEFORE: "${{ github.event.before || github.sha }}" }
       - run: python3 -m unittest discover -s ci -p 'test_*.py'
 
   play-through:
