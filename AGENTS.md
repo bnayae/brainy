@@ -79,7 +79,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
+| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -101,6 +101,14 @@ A skin changes the world between the games, never which games exist or how they 
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
+
+## Speed
+
+The owners want the app to stay as fast as it is, however much is added. `docs/speed.md` says how, and `budgets.json` holds the most that each part may weigh. CI stops what goes over it, and only an owner raises a number.
+
+- Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
+- The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
+- Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy
 
