@@ -75,10 +75,19 @@ test("all looks define the same names", () => {
   for (const look of looks) expect(names(look)).toEqual(names(looks[0] as string));
 });
 
-test.each(looks)("%s: words are readable on the glass, whatever is behind it", (look) => {
-  for (const back of [0, 1])
-    for (const ink of ["ink", "ink-soft"]) {
-      const [hi = 0, lo = 0] = [light(look, ink), over(look, "glass", back)].sort((x, y) => y - x);
-      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
-    }
+/** How light a grey becomes behind the veil. Without the blur, which only brings the lightest and the darkest closer. */
+const veiled = (look: string, back: number) => {
+  let c = back;
+  for (const [, what, much] of (block(look).match(/--veil: (.*);/)?.[1] ?? "").matchAll(/(\w+)\(([\d.]+)/g)) {
+    if (what === "brightness") c *= Number(much);
+    if (what === "contrast") c = (c - 0.5) * Number(much) + 0.5;
+    c = Math.min(1, Math.max(0, c));
+  }
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+test.each(looks)("%s: a lot to read is readable over the world, whatever is behind it", (look) => {
+  for (const back of [0, 1]) {
+    const [hi = 0, lo = 0] = [light(look, "ink"), veiled(look, back)].sort((x, y) => y - x);
+    expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
 });

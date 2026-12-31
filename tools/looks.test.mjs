@@ -3,8 +3,9 @@ import { checkLooks } from "./looks.mjs";
 
 const app = {
   "packages/ui/src/tokens.css":
-    ":root { --ink: #ffffff; --glass: rgb(0 0 0 / 0.7); --radius: 22px; --halo: #000000; }",
-  "packages/ui/src/styles.css": ".b-panel { background: var(--glass); border-radius: var(--radius); }",
+    ":root { --ink: #ffffff; --veil: rgb(0 0 0 / 0.7); --radius: 22px; --halo: #000000; }",
+  "packages/ui/src/styles.css":
+    ".b-panel { background: var(--veil); border-radius: var(--radius); backdrop-filter: var(--veil); }",
   "games/x/src/view/game.css":
     "/* #fff is a colour */ .x { color: var(--ink); width: var(--w, 3px); } @media (min-width: 1px) { .x-dot { border-radius: 50%; background: var(--ink); } }",
   "games/x/src/view/Game.tsx": 'const name = "#1";',
@@ -22,7 +23,7 @@ test.each([
   [".x { color: #ff3d8b; }", "colour"],
   [".x { background: linear-gradient(rgb(0 0 0 / 0.5), transparent); }", "colour"],
   [".x { corner-shape: bevel round; }", "panel"],
-  [".x { background: var(--glass); }", "panel"],
+  [".x { background: var(--veil); }", "panel"],
   ["@media (min-width: 1px) { .x { backdrop-filter: blur(3px); } }", "panel"],
   [".x { border-radius: var(--radius); background: var(--ink); }", "panel"],
   [".x { border-radius: 14px 5px; }", "corners"],
