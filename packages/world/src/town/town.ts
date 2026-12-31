@@ -48,6 +48,8 @@ export interface TownOptions {
   onThrough?(to: string): void;
   /** The player walks on where the place ends, out of it. */
   onOut?(): void;
+  /** Where no gate leads yet, because it isn't ready for players. */
+  shut?: readonly string[];
   /** The phone took the 3D away. */
   onLost?(): void;
 }
@@ -140,7 +142,7 @@ export class Town {
     };
     const { file, pictures, people } = place;
     const [{ place: data, parts }, person, tex] = await Promise.all([
-      readPlace(file, count, signal),
+      readPlace(file, count, signal, this.#o.shut),
       bytes(who.file, count, signal),
       Promise.all(Object.entries(pictures).map(async ([k, url]) => [k, await picture(url)] as const)).then(
         (list) => Object.fromEntries(list) as Record<string, Texture>,

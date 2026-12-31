@@ -20,7 +20,7 @@ import {
 } from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
-import { gameById, games, inGames, start } from "./games";
+import { gameById, games, inGames, shut, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -103,7 +103,7 @@ export function App() {
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
-        <WorldMap at={now} go={enter} onClose={() => setMap(false)} />
+        <WorldMap at={now} shut={shut} go={enter} onClose={() => setMap(false)} />
       </Suspense>
     );
   const at = (now: string, place = been.current.place) => {
@@ -123,6 +123,7 @@ export function App() {
           tips={tips}
           go={enter}
           paused={mapOpen}
+          shut={shut}
           onMap={() => setMap(true)}
           onBack={() => go(id === "square" ? "" : "place/square")}
         />

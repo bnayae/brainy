@@ -7,7 +7,17 @@ import "./world-map.css";
  * The map of the world around where one is: that place, and the ones close to it, each with its own picture. It opens from
  * its button, and when one walks on out of a place. A press on a place brings one there.
  */
-export default function WorldMap({ at, go, onClose }: { at: string; go(to: string): void; onClose(): void }) {
+export default function WorldMap({
+  at,
+  shut,
+  go,
+  onClose,
+}: {
+  at: string;
+  shut: readonly string[];
+  go(to: string): void;
+  onClose(): void;
+}) {
   useBack(true, onClose);
   const here = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -29,7 +39,7 @@ export default function WorldMap({ at, go, onClose }: { at: string; go(to: strin
     addEventListener("popstate", on);
     onClose();
   };
-  const near = nearTo(at).filter((id) => id !== at);
+  const near = nearTo(at).filter((id) => id !== at && !shut.includes(id));
   // One of the games in the geometry street stands where that street is.
   const spot = lies[at] ? at : "geometry";
   const all = [...new Set([spot, ...near])].map((id) => ({ id, at: lies[id] ?? [1, 1] }));

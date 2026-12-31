@@ -292,16 +292,20 @@ function make(name) {
   });
 
   // What stops one, and what the camera may not stand in. Through the ring itself it sees.
-  const walk = structuredClone(list.walk);
-  for (const { x, z, turn } of mine) {
+  // Each gate keeps its own, because one that leads to something that isn't ready doesn't stand there.
+  const stops = ({ x, z, turn }) => {
     const put = (a, b) => [
       x + a * Math.cos(turn) + b * Math.sin(turn),
       z - a * Math.sin(turn) + b * Math.cos(turn),
     ];
-    walk.boxes.push([x, z, turn, wide, 0.24]);
-    for (const s of [-1, 1]) walk.solids.push([...put(s * wide * 0.86, 0), turn, wide * 0.17, 0.4, 0, high]);
-    walk.solids.push([x, z, turn, wide * 0.7, 0.4, high * 0.8, high + 1.1]);
-  }
+    return {
+      boxes: [[x, z, turn, wide, 0.24]],
+      solids: [
+        ...[-1, 1].map((s) => [...put(s * wide * 0.86, 0), turn, wide * 0.17, 0.4, 0, high]),
+        [x, z, turn, wide * 0.7, 0.4, high * 0.8, high + 1.1],
+      ],
+    };
+  };
   const {
     parts: _parts,
     area: _area,
@@ -326,9 +330,8 @@ function make(name) {
   const place = {
     ...rest,
     floor,
-    walk,
     parts: written,
-    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn })),
+    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn, stops: stops({ x, z, turn }) })),
     hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
   };
 

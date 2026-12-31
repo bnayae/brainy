@@ -85,6 +85,8 @@ export interface GateSpot {
   z: number;
   /** Which way it looks: 0 is towards us. */
   turn: number;
+  /** What stops one there, and what the camera may not stand in. */
+  stops: Pick<Walk, "boxes" | "solids">;
 }
 /** What stands in a place of the world: written by packages/world/model/town.mjs. */
 export interface PlaceData {
@@ -135,10 +137,26 @@ type Packed = {
   at: [Three, Three];
   on: [number[], number[]];
 };
-/** Brings a place, and gives every point its true measure back. */
-export async function readPlace(url: string, count: (n: number) => void, signal: AbortSignal) {
+/**
+ * Brings a place, and gives every point its true measure back. A gate that leads to one of `shut` isn't there at all: not
+ * its ring, not its sign, and nothing stops one where it would stand.
+ */
+export async function readPlace(
+  url: string,
+  count: (n: number) => void,
+  signal: AbortSignal,
+  shut: readonly string[] = [],
+) {
   const blob: Blob3D = unpack(await bytes(url, count, signal));
   const place = blob.place as PlaceData & { parts: Packed[] };
+  const closed = place.gates.filter((g) => shut.includes(g.to));
+  place.gates = place.gates.filter((g) => !shut.includes(g.to));
+  for (const { stops } of place.gates) {
+    place.walk.boxes.push(...stops.boxes);
+    place.walk.solids.push(...stops.solids);
+  }
+  const gone = (name: string, [x, , z]: number[]) =>
+    (name === "gate" || name.startsWith("sign-to-")) && closed.some((g) => g.x === x && g.z === z);
   const real = (v: Uint16Array, [lo, step]: [number[], number[]]) => {
     const n = lo.length;
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
@@ -146,7 +164,7 @@ export async function readPlace(url: string, count: (n: number) => void, signal:
   const parts: Part[] = place.parts.map(({ name, sheet, spots, at, on }, i) => ({
     name,
     sheet,
-    spots,
+    spots: spots.filter((at) => !gone(name, at)),
     xyz: real(blob[`P${i}`] as Uint16Array, at),
     uv: real(blob[`U${i}`] as Uint16Array, on),
     shade: blob[`S${i}`] as Uint8Array,

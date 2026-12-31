@@ -47,6 +47,7 @@ export default function Town({
   tips,
   character,
   paused,
+  shut,
   go,
   onMap,
   onBack,
@@ -60,6 +61,8 @@ export default function Town({
   character?: string | null;
   /** Something lies over the place, such as the map. */
   paused: boolean;
+  /** What isn't ready for players, so no gate leads there. */
+  shut: readonly string[];
   go(to: string): void;
   /** Opens the map of the places close by. */
   onMap(): void;
@@ -81,7 +84,7 @@ export default function Town({
 
   const map = useRef(onMap);
   map.current = onMap;
-  const first = useRef({ from: gateOf(from), character });
+  const first = useRef({ from: gateOf(from), character, shut });
   useEffect(() => {
     if (flat) return;
     const canvas = document.createElement("canvas");
@@ -197,11 +200,13 @@ export default function Town({
           <section className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }}>
             <div className="b-panel">
               <h2>לאן הולכים?</h2>
-              {waysFrom(place.id).map((to) => (
-                <Button key={to} onClick={() => go(to)}>
-                  {titles[to]}
-                </Button>
-              ))}
+              {waysFrom(place.id)
+                .filter((to) => !shut.includes(to))
+                .map((to) => (
+                  <Button key={to} onClick={() => go(to)}>
+                    {titles[to]}
+                  </Button>
+                ))}
               <p className="b-note">העולם התלת-ממדי לא נפתח במכשיר הזה, אז עוברים מכאן.</p>
             </div>
           </section>

@@ -11,10 +11,13 @@ export const games = [triangles, areas, fields] as unknown as [GameDefinition, .
  */
 const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameDefinition[];
 
+export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
+
 /** The gates of the world that lead into a game, and which game it is. */
 export const inGames: Record<string, string> = { roofs: triangles.id, stage: areas.id, fields: fields.id };
 
+/** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
+export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));
+
 /** Where the app opens. When one can walk between the places, the world takes this part and a game is entered from it. */
 export const start = games[0];
-
-export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);

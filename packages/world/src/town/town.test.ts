@@ -54,6 +54,15 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     expect(all).toBeLessThan(3_300_000);
     for (const s of sheets) expect(Object.keys(place.pictures)).toContain(s);
   });
+  test("a gate that leads to something that isn't ready doesn't stand there at all", async () => {
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(path(place.file))));
+    const read = await readPlace(place.file, () => {}, new AbortController().signal, waysFrom(id));
+    vi.unstubAllGlobals();
+    expect(read.place.gates).toEqual([]);
+    for (const p of read.parts)
+      if (p.name === "gate" || p.name.startsWith("sign-to-")) expect(p.spots).toEqual([]);
+    for (const g of data.gates) expect(stand(read.place.walk, g.x, g.z)).toEqual([g.x, g.z]);
+  });
   test("its gates are the ways out of it, and each one has a picture and a name", () => {
     expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id)].sort());
     for (const g of data.gates) {
