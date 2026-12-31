@@ -1,5 +1,6 @@
 export type { Made, Told } from "./lab/data";
 export type { Live, Spot, Stage, View } from "./live";
+export { carried, carry, pass, take } from "./onward";
 export {
   aside,
   filesOf,

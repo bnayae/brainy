@@ -28,6 +28,12 @@
   pointer-events: none;
   transition: opacity 380ms ease-in-out;
 }
+/* On the way into a game, whose code comes first, there is no place to lie in yet. */
+body > .tw-canvas {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
 .tw-canvas[data-melts] {
   opacity: 0;
 }
