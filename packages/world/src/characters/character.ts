@@ -72,6 +72,7 @@ export class Player {
     calm: () => boolean,
     helper?: Body,
     turns: Which<PowerName> = new Choice<PowerName>("", power.kind),
+    stance?: Listed["stance"],
   ) {
     const { color } = power;
     this.#is = power;
@@ -81,7 +82,7 @@ export class Player {
     this.#body = body;
     this.#calm = calm;
     body.group.scale.setScalar(TALL);
-    const motion = new Motion(body, TALL);
+    const motion = new Motion(body, TALL, stance);
     motion.onStep = () => this.onSound?.("step");
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
@@ -280,7 +281,7 @@ export class Player {
 
 /** Reads a character, its move and whoever helps it. Only these are loaded, and none of the others. */
 export async function summon(
-  { id, file, power, more }: Listed,
+  { id, file, power, more, stance }: Listed,
   paint: Paint,
   calm: () => boolean,
   signal: AbortSignal,
@@ -293,7 +294,7 @@ export async function summon(
   ]);
   const body = await readBody(mine, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }));
+  return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }), stance);
 }
 /** What was chosen for each character. */
 const choices = new Map<string, Choice<PowerName>>();

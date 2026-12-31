@@ -37,6 +37,69 @@ if (lines === "own-lines")
       for (const p of m.listPrimitives()) p.dispose();
 for (const n of doc.getRoot().listNodes()) if (n.getMesh()?.listPrimitives().length === 0) n.dispose();
 
+// A black copy around the thin frame of glasses would make it heavy and hide the eyes. The copy is a shell of its own.
+const inPlace = (p) => {
+  const node = doc
+    .getRoot()
+    .listNodes()
+    .find((n) => n.getMesh()?.listPrimitives().includes(p));
+  const at = p.getAttribute("POSITION");
+  // In a light file the size of the numbers is kept with the bones. All of them agree on it while the body rests.
+  const [bone] = node.getSkin().listJoints();
+  const [m, b] = [bone.getWorldMatrix(), node.getSkin().getInverseBindMatrices().getElement(0, [])];
+  const by = (a, [x, y, z]) => [0, 1, 2].map((k) => a[k] * x + a[4 + k] * y + a[8 + k] * z + a[12 + k]);
+  return (i) => by(m, by(b, at.getElement(i, [])));
+};
+const box = (of, points) => {
+  const b = [
+    [9, 9, 9],
+    [-9, -9, -9],
+  ];
+  for (const i of points)
+    of(i).forEach((v, k) => {
+      b[0][k] = Math.min(b[0][k], v);
+      b[1][k] = Math.max(b[1][k], v);
+    });
+  return b;
+};
+const named = (name) =>
+  doc
+    .getRoot()
+    .listMeshes()
+    .filter((m) => m.getName().startsWith(name))
+    .flatMap((m) => m.listPrimitives());
+const lens = named("lens")[0];
+if (lens) {
+  const all = (p) => Array.from({ length: p.getAttribute("POSITION").getCount() }, (_, i) => i);
+  const [low, high] = box(inPlace(lens), all(lens));
+  // The arms of the glasses go back to the ears.
+  low[2] -= 0.09;
+  for (const p of [...named("hull-line")]) {
+    const index = [...p.getIndices().getArray()];
+    const root = all(p);
+    const top = (i) => {
+      while (root[i] !== i) i = root[i] = root[root[i]];
+      return i;
+    };
+    for (let i = 0; i < index.length; i += 3) {
+      root[top(index[i])] = top(index[i + 1]);
+      root[top(index[i + 1])] = top(index[i + 2]);
+    }
+    const shells = new Map();
+    for (const i of index) shells.set(top(i), [...(shells.get(top(i)) ?? []), i]);
+    const around = new Set();
+    for (const [k, points] of shells) {
+      const [a, b] = box(inPlace(p), points);
+      if ([0, 1, 2].every((j) => a[j] > low[j] - 0.035 && b[j] < high[j] + 0.035)) around.add(k);
+    }
+    const kept = index.filter((i) => !around.has(top(i)));
+    console.log(
+      `glasses: ${(index.length - kept.length) / 3} black triangles of ${index.length / 3} left out`,
+    );
+    p.getIndices().setArray(new Uint32Array(kept));
+  }
+}
+
 const triangles = (p) => p.getIndices().getCount() / 3;
 const parts = doc
   .getRoot()
