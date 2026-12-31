@@ -26,14 +26,21 @@ def halo(b, colour, P, r, y):
     b.face(m, [(p, y, q) for p, q in end(P[0], way[0] + TAU / 2)[::-1]])
 
 
-def tube(b, glow, back, P, r=0.105, out=0.3, k=0):
+def tube(b, glow, back, P, r=0.105, out=0.3, k=0, n=8):
     """One glowing tube in front of its board, with its light behind it. The ends are round. `k` keeps two bands that meet apart."""
     from parts import bead
 
     halo(b, back, P, r * 2.5, -0.106 - 0.004 * k)
     m = plain(glow, 0.25, coat=0.4, em=2.4)
-    b.pipe(m, [(x, -out, z) for x, z in P], r, n=10)
-    for x, z in P:
+    rings = []
+    for i, (x, z) in enumerate(P):
+        (a, c), (d, e) = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
+        w = math.atan2(e - c, d - a) + TAU / 4
+        rings.append([(x + r * math.cos(t) * math.cos(w), -out + r * math.sin(t), z + r * math.cos(t) * math.sin(w)) for t in [TAU * h / n for h in range(n)]])
+    for A, B in zip(rings, rings[1:]):
+        for h in range(n):
+            b.face(m, [A[h], A[(h + 1) % n], B[(h + 1) % n], B[h]], group="r")
+    for x, z in (P[0], P[-1]):
         bead(b, m, (x, -out, z), r, 10, 6)
 
 

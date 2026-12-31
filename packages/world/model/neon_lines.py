@@ -17,7 +17,7 @@ FLASK = ["M36 188 L108 188", "M50 188 L50 128 L4 32 Q-8 0 24 0 L120 0 Q152 0 140
 LEVEL = "M22 66 L122 66"
 
 
-def bend(line, step=6):
+def bend(line, step=9):
     """The points along a tube."""
     out, at = [], None
     words = line.split()

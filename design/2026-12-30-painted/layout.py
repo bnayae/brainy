@@ -4,8 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); CITY = os.environ.get("CITY",
 import random, bpy, kit as K, world as W, parts as P, square as S
 from kit import *
 Q, PI, TAU = math.pi / 2, math.pi, math.tau
-from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA, BEHIND, PHC                   # what stands where: the page takes the same numbers
-AREA = sys.argv[1]; THINGS = [(n, *q) for n, _, L in AREAS[AREA]["parts"] for q in L if not n.startswith("deck") and n != "quay"] + ([(f"back-{k}", *q) for k, *q in BEHIND] if AREA == "countries" else [])
+from areas import AREAS, lat, VEIN, POOLS, BLOOM, CANAL, WATER, CUT, FALLS, SEA, BEHIND, PHC, PHY                   # what stands where: the page takes the same numbers
+AREA = sys.argv[1]; KIND = AREA.split("-")[0]; THINGS = [(n, *q) for n, _, L in AREAS[AREA]["parts"] for q in L if not n.startswith("deck") and n != "quay"] + ([(f"back-{k}", *q) for k, *q in BEHIND] if AREA == "countries" else [])
 # the floor: warm stone, and here and there a stone that is cut into equal parts with one part in colour. The page does the same sum (view/world.js), so the same stones are cut
 CELL, SHARE, SEED, INLAY = CUT["cell"], CUT["share"], CUT["seed"], CUT["colours"]
 fr = lambda v: v - math.floor(v)
@@ -53,14 +53,14 @@ def countries(b):
     C = ("#5a4a28", "#e3bd7c", "#6fa548", "#dfe8ee", "#c6e6f0"); [b.box(plain(c, .95), (0, y, -.05), (80, h, .1)) for c, y, h in ((C[0], -40, 50), (C[1], -10, 10), (C[2], 0, 10), (C[3], 10, 10), (C[4], 40, 50))]; b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (0, 0, -.04), (3.1, 90, .1), group="flat"); G = P.BRASS(); b.box(G, (0, 0, .012), (.10, 42, .012)); [b.box(G, (0, lat(e), .012), (27, .10, .012)) for e in (0, 23.44, 66.56)]
 def chemistry(b):
     """Six-sided stones, as in a honeycomb and in many molecules. Those along the ruler wear its colours."""
-    side = AREAS["chemistry"]["floor"]["side"]; half, end = AREAS["chemistry"]["floor"]["ruler"]; h = side * math.sqrt(3); G = [concrete(c) for c in ("#d9cfd2", "#cfc3ca", "#e2d8d6", "#c6bcc8")]; r = random.Random(2)
+    side = AREAS[AREA]["floor"]["side"]; half, end = AREAS[AREA]["floor"]["ruler"]; trail = AREAS[AREA]["floor"].get("trail", [[0, y] for y in PHY]); h = side * math.sqrt(3); G = [concrete(c) for c in ("#d9cfd2", "#cfc3ca", "#e2d8d6", "#c6bcc8")]; r = random.Random(2)
     b.box(plain("#8f8590", .9), (0, 0, -.08), (160, 170, .1), skip="b")
     for i in range(-24, 25):
         for j in range(-32, 33):
-            x, y = i * side * 1.5, (j + .5 * (i % 2)) * h; on = abs(x) < half and abs(y) < end; n = max(0, min(14, round((y + 21) / 3)))
+            x, y = i * side * 1.5, (j + .5 * (i % 2)) * h; near = min((math.dist((x, y), (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)), i + t) for i, (p, q) in enumerate(zip(trail, trail[1:])) for t in [max(0, min(1, ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / math.dist(p, q) ** 2))]); on = near[0] < half; n = round(near[1])
             b.slab(paint(PHC[n], .12) if on else r.choice(G), [(x + math.cos(k * PI / 3) * side * .965, y + math.sin(k * PI / 3) * side * .965) for k in range(6)], -.05, .012 if on else .0, group="flat")
 def build():
-    b = Build("q"); globals()[AREA](b); b.done(.02, 1); [P.place(*t) for t in THINGS]
+    b = Build("q"); globals()[KIND](b); b.done(.02, 1); [P.place(*t) for t in THINGS]
     if AREA == "languages": P.place("ladders", 0, -9.6, .03)
     if AREA == "fractions": [P.place(f"tree-blossom-{i % 2 + 1}", x, y, 0, i * 1.7, s) for i, (x, y, s) in enumerate(BLOOM)]
     else: [P.place(*{"palm": ("palm",), "fir": ("fir",), "banana1": ("banana",), "banana2": ("banana",), "fern1": ("fern",), "fern2": ("fern",)}.get(k, (("tree-1", "tree-2")[i % 2],)), x, -z, 0, i * 1.7, h / {"palm": 7.2, "fir": 7.6, "bana": 4.4, "fern": 1.25}.get(k[:4], 7.4)) for i, (k, x, z, h, *_) in enumerate(AREAS[AREA]["cards"]) if k != "bush"]
@@ -71,8 +71,9 @@ SHOT = dict(fractions=dict(drawing=dict(at=(6.6, -18.6, 2.2), to=(.4, 8, 6.4), f
     countries=dict(drawing=dict(at=(2.0, -26.2, 2.7), to=(-.1, 8, 5.2), fov=70, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))),
     languages=dict(drawing=dict(at=(2.2, -21.6, 2.4), to=(-.2, 8, 5.6), fov=68, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))),
     chemistry=dict(drawing=dict(at=(2.6, -24.6, 2.8), to=(-.1, 8, 5.9), fov=66, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080)), left=dict(at=(4, -8, 2.2), to=(-12, 8, 3.6), fov=62, size=(1920, 1080)), right=dict(at=(-4, -10, 2.2), to=(13, 4, 4.4), fov=62, size=(1920, 1080))),
-    biology=dict(drawing=dict(at=(3.4, -21.0, 2.5), to=(-.4, 8, 7.2), fov=68, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))))[AREA]
-SUN = dict(chemistry=dict(el=16, off=118, s=5.0, clouds=.8, st=.20, warm="#ffa58f"), fractions=dict(el=24, off=140, s=4.8, clouds=.5, st=.17, warm="#ffd9b0"), harbour=dict(el=38, off=222, s=3.6, clouds=1.6, st=.26, warm="#fff0d8"), biology=dict(el=30, off=200, s=1.5, clouds=.4, st=.07, warm="#a9c4ff"), countries=dict(el=46, off=222, s=3.6, clouds=.6, st=.22, warm="#fff2de"), languages=dict(el=38, off=128, s=4.4, clouds=.5, st=.18, warm="#ffd090"))[AREA]
+    biology=dict(drawing=dict(at=(3.4, -21.0, 2.5), to=(-.4, 8, 7.2), fov=68, size=(1920, 1080)), high=dict(at=(2, -52, 40), to=(0, 6, 0), fov=54, size=(1920, 1080))))[KIND]
+SUN = dict(chemistry=dict(el=26, off=118, s=5.0, clouds=.8, st=.20, warm="#ffa58f"), fractions=dict(el=24, off=140, s=4.8, clouds=.5, st=.17, warm="#ffd9b0"), harbour=dict(el=38, off=222, s=3.6, clouds=1.6, st=.26, warm="#fff0d8"), biology=dict(el=30, off=200, s=1.5, clouds=.4, st=.07, warm="#a9c4ff"), countries=dict(el=46, off=222, s=3.6, clouds=.6, st=.22, warm="#fff2de"), languages=dict(el=38, off=128, s=4.4, clouds=.5, st=.18, warm="#ffd090"))[KIND]
+SHOT |= {k: dict(at=at, to=to, fov=fov, size=(1920, 1080)) for k, (at, to, fov) in AREAS[AREA].get("layout", {}).items()}
 if __name__ == "__main__":
     q, spp, L = float(sys.argv[2]), int(sys.argv[3]), sys.argv[4].split(","); K.reset(); K.FOG.update(density=.0022, start=36); W.T[0] = (0, 0, 0, 0); build(); os.makedirs("shots/paint", exist_ok=True)
     for v in L: s = SHOT[v]; K.size(*s["size"], q); K.camera(s["at"], s["to"], s["fov"]); W.light_(0, SUN["el"], **{k: v for k, v in SUN.items() if k != "el"}); K.shoot(f"shots/paint/{AREA}-{v}.png", spp); print(v)

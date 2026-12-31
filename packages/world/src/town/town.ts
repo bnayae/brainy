@@ -205,6 +205,9 @@ export class Town {
     this.#gate = this.#gates.at(this.#at.x, this.#at.z);
     this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
+    // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
+    await this.#gl.compileAsync(this.#place.scene, this.#camera);
+    if (this.#dead) return;
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
     this.#o.onProgress?.(1);
