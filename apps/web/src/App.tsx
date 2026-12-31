@@ -7,11 +7,13 @@ import {
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Frame, Loading } from "@brainy/ui";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
 import { skinById } from "@brainy/world";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
+import { About } from "./about/About";
+import { he } from "./about/words";
 import { backend } from "./backend";
 import { gameById, games, start } from "./games";
 import { Lobby } from "./Lobby";
@@ -33,6 +35,13 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const WHO = "brainy.character";
+/** Every menu leads here, whatever the game. */
+const about: MenuPage = {
+  name: he.title,
+  Page: ({ inside, onInside, onBack }) => (
+    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
+  ),
+};
 const StreetCheck = lazy(() => import("./StreetCheck"));
 
 export function App() {
@@ -86,18 +95,20 @@ export function App() {
     }),
   ];
   return (
-    <GameScreen
-      key={game.id}
-      game={game}
-      look={skin.id}
-      topics={topics}
-      character={character.id}
-      tips={tips}
-      from={been.current.before}
-      ways={ways}
-      // The app opens in this one, so there is nothing before it.
-      onBack={game === start ? undefined : () => go("")}
-    />
+    <MenuPageContext value={about}>
+      <GameScreen
+        key={game.id}
+        game={game}
+        look={skin.id}
+        topics={topics}
+        character={character.id}
+        tips={tips}
+        from={been.current.before}
+        ways={ways}
+        // The app opens in this one, so there is nothing before it.
+        onBack={game === start ? undefined : () => go("")}
+      />
+    </MenuPageContext>
   );
 }
 
