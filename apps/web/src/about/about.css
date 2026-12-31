@@ -9,13 +9,6 @@
   --start: calc(env(safe-area-inset-left) + 12px);
   --high: calc(env(safe-area-inset-top) + 8px);
   --low: calc(env(safe-area-inset-bottom) + 12px);
-  --glass: rgb(14 16 28 / 0.74);
-  --thin: rgb(255 255 255 / 0.24);
-  /* The controls: a thin ring with almost nothing in it, and full when it is chosen. */
-  --ring: rgb(255 255 255 / 0.85);
-  --in: rgb(18 24 40 / 0.16);
-  --full: rgb(255 255 255 / 0.94);
-  --on-full: #16202f;
 }
 /* Nothing of the game shows between the page and its way back. */
 body:has(.ab) .b-frame > header {
@@ -23,14 +16,6 @@ body:has(.ab) .b-frame > header {
 }
 .ab:focus {
   outline: none;
-}
-[data-look="sketch"] .ab {
-  --glass: rgb(255 255 255 / 0.9);
-  --thin: rgb(17 17 17 / 0.5);
-  --ring: #111111;
-  --in: rgb(255 255 255 / 0.86);
-  --full: #111111;
-  --on-full: #ffffff;
 }
 .ab-out {
   position: absolute;
@@ -49,10 +34,10 @@ body:has(.ab) .b-frame > header {
   width: 48px;
   height: 48px;
   padding: 0;
-  border: 1px solid var(--ring);
+  border: 1px solid var(--over-line);
   border-radius: 50%;
   color: inherit;
-  background: var(--in);
+  background: var(--over);
   cursor: pointer;
 }
 .ab-back .b-arrow {
@@ -159,7 +144,7 @@ body:has(.ab) .b-frame > header {
   flex: 1;
   min-height: 48px;
   padding: 0 10px;
-  border: 1px solid var(--ring);
+  border: 1px solid var(--over-line);
   border-radius: 24px;
   color: inherit;
   background: none;
@@ -167,9 +152,9 @@ body:has(.ab) .b-frame > header {
   cursor: pointer;
 }
 .ab-kinds button[aria-pressed="true"] {
-  color: var(--on-full);
-  border-color: var(--full);
-  background: var(--full);
+  color: var(--on-over-main);
+  border-color: var(--over-main);
+  background: var(--over-main);
 }
 .ab-thanks ul {
   margin: 6px 0 0;

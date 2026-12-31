@@ -37,6 +37,7 @@ export default defineConfig({
         "fields.spec.ts",
         "characters.spec.ts",
         "menu.spec.ts",
+        "about.spec.ts",
       ],
       use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     },

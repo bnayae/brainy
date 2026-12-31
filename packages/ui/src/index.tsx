@@ -8,7 +8,7 @@ import {
 } from "react";
 
 export type { Voice } from "./menu/Heard";
-export { Menu, type MenuState, useMenu } from "./menu/Menu";
+export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
