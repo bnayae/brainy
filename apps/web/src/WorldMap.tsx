@@ -4,11 +4,13 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { layPins, type Spot } from "./pins";
 import "./world-map.css";
 
 /** Where the player is, for the mark on the near map, and how it runs to a gate there. */
@@ -146,9 +148,20 @@ function Near({
 }) {
   const map = mapOf(spot);
   const roll = useRef<HTMLDivElement>(null);
+  /** The part of the map that is on the screen, in pixels: how big it all is, how far it was moved, and the screen. */
+  const [seen, see] = useState<{ all: Spot; off: Spot; screen: Spot }>();
   // Inside a game one stands at its gate.
   const me = map && (here && at === spot ? map.on(here.x, here.z) : (map.gates[at] ?? map.start));
   const [x, y] = me ?? [0.5, 0.5];
+  const look = useCallback(() => {
+    const r = roll.current;
+    if (r)
+      see({
+        all: [r.scrollWidth, r.scrollHeight],
+        off: [r.scrollLeft, r.scrollTop],
+        screen: [r.clientWidth, r.clientHeight],
+      });
+  }, []);
   // Whoever plays is in the middle of the screen, as far as the map goes.
   useLayoutEffect(() => {
     const r = roll.current;
@@ -156,32 +169,69 @@ function Near({
     const middle = () => {
       r.scrollLeft = x * r.scrollWidth - r.clientWidth / 2;
       r.scrollTop = y * r.scrollHeight - r.clientHeight / 2;
+      look();
     };
     middle();
     const o = new ResizeObserver(middle);
     o.observe(r);
     return () => o.disconnect();
-  }, [x, y]);
+  }, [x, y, look]);
   if (!map) return null;
   const [w, h] = map.size;
-  const put = ([a, b]: [number, number]) => ({ left: `${a * 100}%`, top: `${b * 100}%` });
+  const gates = Object.entries(map.gates).filter(([to]) => !shut.includes(to) && to !== at);
+  const small = !!seen && Math.min(...seen.screen) < 600;
+  const on = ([a, b]: Spot): Spot =>
+    seen ? [a * seen.all[0] - seen.off[0], b * seen.all[1] - seen.off[1]] : [0, 0];
+  const spots = gates.map(([, p]) => on(p));
+  const [sw, sh] = seen?.screen ?? [0, 0];
+  const pins = seen
+    ? layPins(
+        spots,
+        { left: 6, top: sh < 480 ? 58 : 72, right: sw - 6, bottom: sh - 8 },
+        small ? [96, 98] : [116, 118],
+        [on([x, y])],
+      )
+    : [];
   return (
-    <div className="wm-roll" ref={roll} dir="ltr">
-      <div
-        className="wm-near"
-        style={{ "--ratio": w / h, backgroundImage: `url("${map.url}")` } as CSSProperties}
-      >
-        <span className="wm-me" style={put([x, y])}>
-          {face && <img src={face} alt="" />}
-          <b dir="rtl">כאן</b>
-        </span>
-        {Object.entries(map.gates)
-          .filter(([to]) => !shut.includes(to) && to !== at)
-          .map(([to, p]) => (
-            <Pin key={to} id={to} style={put(p)} onClick={() => pick(to)} />
-          ))}
+    <>
+      <div className="wm-roll" ref={roll} dir="ltr" onScroll={look}>
+        <div
+          className="wm-near"
+          style={{ "--ratio": w / h, backgroundImage: `url("${map.url}")` } as CSSProperties}
+        >
+          <span className="wm-me" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+            {face && <img src={face} alt="" />}
+            <b dir="rtl">כאן</b>
+          </span>
+        </div>
       </div>
-    </div>
+      <div className="wm-pins" data-small={small || undefined}>
+        <svg aria-hidden="true">
+          {pins.map(([px, py], i) => {
+            const [gx, gy] = spots[i] as Spot;
+            if (Math.hypot(gx - px, gy - py) < 34) return null;
+            const id = (gates[i] as [string, Spot])[0];
+            return (
+              <g key={id}>
+                <path d={`M${px} ${py} ${gx} ${gy}`} />
+                <circle cx={gx} cy={gy} r="5" />
+              </g>
+            );
+          })}
+        </svg>
+        {pins.map(([left, top], i) => {
+          const [id] = gates[i] as [string, Spot];
+          const [gx, gy] = spots[i] as Spot;
+          const away = gx < 0 || gy < 0 || gx > sw || gy > sh;
+          return (
+            <Pin key={id} id={id} style={{ left, top }} onClick={() => pick(id)}>
+              {/* What it leads to is off the screen, on this side. */}
+              {away && <s style={{ rotate: `${Math.atan2(gy - top, gx - left)}rad` }} />}
+            </Pin>
+          );
+        })}
+      </div>
+    </>
   );
 }
 

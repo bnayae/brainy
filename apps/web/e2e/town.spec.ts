@@ -12,15 +12,22 @@ const at = async (page: Page, title: string) => {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
-async function fits(page: Page, whole = true) {
+async function fits(page: Page) {
+  // What is still on its way in has no size yet.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
   const size = page.viewportSize() as { width: number; height: number };
   for (const b of await page.getByRole("button").all()) {
     const box = await b.boundingBox();
     if (!box) continue;
     const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
     expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    // The near map is bigger than the screen, and one moves it.
-    if (!whole) continue;
     expect(box.x, name).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
   }
@@ -103,7 +110,7 @@ test.describe("walking between the places", () => {
     // From close: the place itself from above, and everything one gets to from it.
     await button(page, "מפה").click();
     await expect(map.getByRole("button", { name: "שכונת הגאומטריה" })).toBeVisible();
-    await fits(page, false);
+    await fits(page);
     await shot(page, "7-map-square");
     await map.getByRole("button", { name: "כל העולם" }).click();
     await fits(page);
@@ -166,7 +173,7 @@ test.describe("walking between the places", () => {
       await button(page, "מפה").click();
       await expect(map.getByRole("heading", { name: title })).toBeVisible();
       await page.waitForLoadState("networkidle");
-      await fits(page, false);
+      await fits(page);
       await shot(page, `9-near-${place}`);
       await map.getByRole("button", { name: "כל העולם" }).click();
       await fits(page);
