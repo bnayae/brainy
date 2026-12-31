@@ -71,13 +71,12 @@
   content: "";
   position: absolute;
   z-index: -1;
-  /* Only a shadow of a small middle, so it fades out slowly on every side, and no edge or corner of it is seen, not even
-     on a clear sky. A mask would do the same, but a weak graphics chip pays much more for it. */
-  inset: 14px 22px;
-  --dark: color-mix(in srgb, var(--shade) 82%, transparent);
+  /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. A mask would do the
+     same, but a weak graphics chip pays much more for it. */
+  inset: -2px 2px;
   border-radius: 24px;
-  background: var(--dark);
-  box-shadow: 0 0 40px 18px var(--dark);
+  background: color-mix(in srgb, var(--shade) 82%, transparent);
+  filter: blur(15px);
   pointer-events: none;
 }
 /* Right is a sign, a colour and a word. */
