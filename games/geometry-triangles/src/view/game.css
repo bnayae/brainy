@@ -394,14 +394,7 @@
   z-index: 3;
   background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
-/* The settings: a solid panel, and what is under it is put away meanwhile. */
-.gt-menu {
-  z-index: 3;
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
-}
-.gt-menu > .b-panel {
-  background: var(--paper);
-}
+/* What is asked is put away while the menu is open, so that no words lie under words. */
 .gt[data-menu] .gt-play {
   visibility: hidden;
 }
@@ -410,16 +403,6 @@
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-}
-@container (min-width: 700px) {
-  .gt-menu > .b-panel {
-    width: min(100%, 720px);
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-  }
-  .gt-menu .b-note {
-    grid-column: 1 / -1;
-  }
 }
 .gt-sheet h2 {
   font-size: var(--text-l);

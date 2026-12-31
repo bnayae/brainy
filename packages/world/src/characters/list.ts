@@ -6,6 +6,8 @@ export interface Character {
   name: { he: string; en: string };
   /** A glTF file with the shared skeleton, made light by packages/world/model/character.mjs. */
   file: string;
+  /** Its face for the menu: a small square picture. */
+  face?: string;
   /** Its own move: a kind from powers/, and its colour. */
   power: { kind: keyof typeof powers; color: string };
 }

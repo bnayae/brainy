@@ -324,14 +324,7 @@
   z-index: 3;
   background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
-/* The settings: a solid panel, and what is under it is put away meanwhile. */
-.ga-menu {
-  z-index: 3;
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
-}
-.ga-menu > .b-panel {
-  background: var(--paper);
-}
+/* What is asked is put away while the menu is open, so that no words lie under words. */
 .ga[data-menu] .ga-play {
   visibility: hidden;
 }
@@ -340,25 +333,11 @@
   top: var(--safe-top);
   padding-top: 0;
 }
-.ga-menu .b-choices > div:has(> :nth-child(4)) {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .ga-sheet > .b-panel {
   margin: auto;
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-}
-@container (min-width: 700px) {
-  .ga-menu > .b-panel {
-    width: min(100%, 720px);
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-  }
-  .ga-menu .b-note {
-    grid-column: 1 / -1;
-  }
 }
 .ga-sheet h2 {
   font-size: var(--text-l);

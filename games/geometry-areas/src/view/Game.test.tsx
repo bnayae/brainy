@@ -68,6 +68,8 @@ test("test: no hint and no word about an answer until the end, and then the scor
   const { onFinish } = start();
   const items = pickTest(content.items, "corner", new Set(), Math.random);
   press("הגדרות");
+  press(/^לימוד/);
+  press(/^מבחן/);
   press("פינה חסרה");
   for (const [i, item] of items.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));

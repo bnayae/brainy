@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
+import { choose } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -121,7 +122,7 @@ async function send(page: Page, n: number) {
 }
 const stage = async (page: Page, name: string) => {
   await button(page, "הגדרות").click();
-  await button(page, name).click();
+  await choose(page, "לימוד", ["מלבנים", "פינה חסרה"].includes(name) ? "מבחן" : "אימון", name);
   await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
 };
 

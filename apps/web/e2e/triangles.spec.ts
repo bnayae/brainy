@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, onStage, through, toGate } from "./gate";
+import { choose } from "./menu";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -88,7 +89,7 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
 const settings = (page: Page) => page.getByRole("button", { name: "הגדרות" });
 async function begin(page: Page, stage: Stage) {
   await settings(page).click();
-  await page.getByRole("button", { name: stage === "test" ? "מבחן" : "מתאמנים", exact: true }).click();
+  await choose(page, "לימוד", stage === "test" ? "מבחן" : "אימון");
   await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
 }
 const sides = ["השמאלי", "האמצעי", "הימני"];
@@ -251,11 +252,12 @@ test.describe("in the street", () => {
     const errors = await open(page, "do");
     const say = page.locator(".b-tip-say");
     const settings = page.getByRole("button", { name: "הגדרות" });
-    const group = page.getByRole("group", { name: "הסברים על המסך" });
     await settings.click();
-    await expect(group.getByRole("button", { name: "כבוי" })).toHaveAttribute("aria-pressed", "true");
-    await group.getByRole("button", { name: "פועל" }).click();
-    await settings.click();
+    await expect(page.getByRole("button", { name: "הסברים: כבויים" })).toBeVisible();
+    await choose(page, "הסברים", "מוצגים");
+    await expect(page.getByRole("button", { name: "הסברים: מוצגים" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await expect(say).toHaveText(/לעיגול המתאים/);
     await expect(say).toBeVisible();
     const shown = async (name: string) => {
@@ -295,12 +297,13 @@ test.describe("in the street", () => {
     test.skip(test.info().project.name !== "desktop", "a keyboard belongs to a computer");
     await page.emulateMedia({ reducedMotion: "reduce" });
     const errors = await open(page, "do");
-    const press = async (name: string) => {
-      await page.getByRole("button", { name, exact: true }).focus();
+    const press = async (name: string | RegExp) => {
+      await page.getByRole("button", { name }).focus();
       await page.keyboard.press("Enter");
     };
     await press("הגדרות");
-    await press("מבחן");
+    await press(/^לימוד:/);
+    await press(/^מבחן/);
     for (const [i, t] of tasks("test").entries()) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
       // The arrows run into a circle, and it lights up.
@@ -351,21 +354,22 @@ test.describe("in the street", () => {
     });
     await begin(page, "practice");
     const panel = page.getByRole("region", { name: "הגדרות" });
-    const pick = (name: string) => panel.getByRole("button", { name, exact: true }).click();
 
     await settings(page).click();
     await fits(page);
     await shot(page, "settings");
-    await expect(panel.getByText("רק פותרים")).toHaveCount(0);
-    await pick("הכול כבוי");
+    await choose(page, "צליל", "שקט");
     expect(await page.evaluate(() => localStorage.getItem("brainy.sound"))).toBe("off");
-    // The Back button of the phone closes what is open, and the game is still there.
+    // The Back button of the phone closes one thing at a time, and the game is still there.
+    await page.goBack();
+    await expect(page.getByRole("group", { name: "צליל" })).toBeHidden();
+    await expect(panel).toBeVisible();
     await page.goBack();
     await expect(panel).toBeHidden();
     await expect(action(page)).toBeVisible();
 
     await settings(page).click();
-    await pick("פותרים ורואים");
+    await choose(page, "לימוד", "איך עונים", "פותרים ורואים");
     await expect(panel).toBeHidden();
     await expect(action(page)).toBeHidden();
     const [first, second] = tasks("practice") as [Item, Item];
@@ -375,7 +379,7 @@ test.describe("in the street", () => {
 
     // Another look is another street, with the same task in it.
     await settings(page).click();
-    await pick("סקיצה");
+    await choose(page, "מראה", "סקיצה");
     await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
     await expect(panel).toBeHidden();
     await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
@@ -413,8 +417,9 @@ test("a phone with no 3D plays the same test on paper, after learning", async ({
   });
   const errors = await open(page, "solve");
   await settings(page).click();
+  await page.getByRole("button", { name: /^לימוד:/ }).click();
   await expect(page.getByText(/לא נפתח במכשיר הזה/)).toBeVisible();
-  await page.getByRole("button", { name: "לומדים" }).click();
+  await page.getByRole("button", { name: /^הדגמה/ }).click();
   for (let i = 0; i < 4; i++) {
     await page.waitForTimeout(900);
     await fits(page);

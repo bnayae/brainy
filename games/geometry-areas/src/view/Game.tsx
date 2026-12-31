@@ -1,23 +1,24 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
+import {
+  Frame,
+  Menu,
+  Progress,
+  SettingsButton,
+  signsOf,
+  soundTopic,
+  useBack,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  type Cue,
-  type Item,
-  Session,
-  type Subject,
-  stageName,
-  stages,
-  subjectName,
-  summaryOf,
-  taskView,
-} from "../logic";
+import { type Cue, type Item, Session, summaryOf, taskView } from "../logic";
 import { Play } from "./Play";
 import { Summary } from "./Summary";
 import { stageScene } from "./scene";
 import { Together } from "./Together";
+import { learnTopic } from "./topics";
 import { World } from "./World";
 import "./game.css";
 
@@ -28,7 +29,6 @@ const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
   count: "tap",
   turn: "tap",
 };
-const subjects: Subject[] = ["rect", "corner"];
 
 /** The floors wait here while the player is in another place, and go on when they come back. */
 let kept: Session | undefined;
@@ -43,7 +43,7 @@ export default function Game({
   look,
   onFinish,
   onLeave,
-  settings,
+  topics,
   tips,
   ways,
   from,
@@ -51,6 +51,8 @@ export default function Game({
   const way = ways?.[0];
   /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
   const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);
+  /** Where the menu leads, when it isn't the place at the side. */
+  const [to, setTo] = useState<{ go(): void } | null>(null);
   const [sound] = useState(() => new Sound());
   const [session] = useState(() => {
     // Who left at the end comes back to a new floor.
@@ -88,9 +90,26 @@ export default function Game({
   }, [seen, look, session]);
 
   const { deep } = session;
-  useBack(deep, () => session.back());
+  const menu = useMenu(state.menu, () => session.back());
+  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const signs = signsOf(
+    [
+      learnTopic(session),
+      soundTopic(loud, (on) => {
+        sound.on = on;
+        setLoud(on);
+      }),
+    ],
+    topics,
+    {
+      close: () => session.back(),
+      leave(go) {
+        setTo({ go });
+        setLeaving("gone");
+      },
+    },
+  );
   const task = taskView(session);
-  const { course, test } = state;
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -138,58 +157,11 @@ export default function Game({
               onTest={(subject) => session.examine(subject)}
             />
           )}
-          {leaving === "gone" && <Wash onDone={() => go?.()} />}
+          {leaving === "gone" && <Wash onDone={() => (to ? to.go() : go?.())} />}
           {state.menu && (
-            <section className="ga-sheet ga-menu" aria-label="הגדרות">
-              <div className="b-panel">
-                <Choices title="מתאמנים">
-                  {stages.map((stage) => (
-                    <Button
-                      key={stage}
-                      look="quiet"
-                      aria-pressed={!test && course.stage === stage}
-                      onClick={() => session.practice(stage)}
-                    >
-                      {stageName[stage]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="מבחן">
-                  {subjects.map((subject) => (
-                    <Button
-                      key={subject}
-                      look="quiet"
-                      aria-pressed={test?.subject === subject}
-                      onClick={() => session.examine(subject)}
-                    >
-                      {subjectName[subject]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="צליל">
-                  {[true, false].map((on) => (
-                    <Button
-                      key={`${on}`}
-                      look="quiet"
-                      aria-pressed={loud === on}
-                      onClick={() => {
-                        sound.on = on;
-                        setLoud(on);
-                      }}
-                    >
-                      {on ? "פועל" : "הכול כבוי"}
-                    </Button>
-                  ))}
-                </Choices>
-                {settings}
-                {state.flat && (
-                  <p className="b-note">הבמה התלת-ממדית לא נפתחת במכשיר הזה, אז הרחבות מופיעות בציור.</p>
-                )}
-                <p className="b-note">
-                  {content.title}. תוכן: {content.credit}
-                </p>
-              </div>
-            </section>
+            <Menu topics={signs} menu={menu}>
+              {content.title}. תוכן: {content.credit}
+            </Menu>
           )}
         </div>
       </Frame>
