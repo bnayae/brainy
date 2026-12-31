@@ -407,7 +407,7 @@ export class Yard {
     const at = [-w / 2, w / 2].flatMap((x) =>
       [
         [0, 0],
-        [h, 1],
+        [h, this.#site.grows ?? 0],
       ].map(([y, up]) => {
         const [px, pz] = this.#point([x, y as number]);
         return this.#project(px, pz, this.#site.top + (up as number));
