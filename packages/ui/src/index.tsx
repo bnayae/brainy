@@ -7,8 +7,45 @@ import {
   useState,
 } from "react";
 
+export type { Voice } from "./menu/Heard";
+export { Menu, type MenuState, useMenu } from "./menu/Menu";
+export { signsOf, soundTopic } from "./menu/topics";
+
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
+}
+
+/** What goes on from here, each as a small drawing. On is to the left, as one reads. */
+const goes = {
+  again: "M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.800 3.500v4.300h-4.300",
+  next: "M14.500 5.500 8 12l6.500 6.500",
+  stage: "M12.500 5.500 6 12l6.500 6.500M19 5.500 12.500 12l6.500 6.500",
+  end: "M7 20.500v-16h11l-3 4 3 4H7",
+  why: "M8.800 9.200a3.300 3.300 0 1 1 5 2.800c-1.200.7-1.800 1.300-1.800 2.700M12 18.300v.1",
+  together:
+    "M8 10.500a2.700 2.700 0 1 0 0-.1M16 10.500a2.700 2.700 0 1 0 0-.1M3 19c.4-3.300 2.300-4.800 5-4.800s4.100 1.300 4 4.800c.4-3.300 1.300-4.800 4-4.800s4.600 1.500 5 4.800",
+  start: "M16 5.500v13L6 12z",
+  skip: "M18.500 6v12L10 12zM6 6v12",
+};
+/** A small round button with a drawing and no words, for trying again and for going on. */
+export function Go({
+  to,
+  name,
+  look,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> & {
+  to: keyof typeof goes;
+  /** For a screen reader. */
+  name: string;
+  look?: "quiet";
+}) {
+  return (
+    <button type="button" {...rest} className="b-button b-go" data-look={look} aria-label={name}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={goes[to]} />
+      </svg>
+    </button>
+  );
 }
 
 /** The frame around every game and screen: the way out is always in the same place. */
@@ -29,7 +66,7 @@ export function Frame({
 }) {
   return (
     <div className="b-frame" data-full={full || undefined}>
-      <header>
+      <header className={full ? "b-over" : undefined}>
         {onBack && (
           <Button look="quiet" onClick={onBack}>
             <span className="b-arrow" aria-hidden="true" />
@@ -102,7 +139,7 @@ export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
   };
   return (
     <div
-      className="b-stick"
+      className="b-stick b-over"
       aria-hidden="true"
       onPointerDown={move}
       onPointerMove={move}
@@ -133,15 +170,21 @@ export function Action({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-action" aria-label={name} aria-disabled={!ready} onClick={onPress}>
+    <button
+      type="button"
+      className="b-action b-over"
+      aria-label={name}
+      aria-disabled={!ready}
+      onClick={onPress}
+    >
       {children}
     </button>
   );
 }
 
 /**
- * The one settings button of a game. Whatever isn't part of playing is inside what it opens, such as the sound, the look
- * of the world and the way to play, so that nothing else takes room on the screen.
+ * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
+ * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
   return (
@@ -177,7 +220,7 @@ export function Signpost({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-signpost" data-side={side} aria-label={title} onClick={onPress}>
+    <button type="button" className="b-signpost b-over" data-side={side} aria-label={title} onClick={onPress}>
       <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
         <path d="M9 5 3 12l6 7" />
       </svg>
@@ -218,7 +261,7 @@ export function Tip({ text }: { text: string | null }) {
   }, [open, text, held]);
   if (!text) return null;
   return (
-    <div className="b-tip" data-open={open || undefined}>
+    <div className="b-tip b-over" data-open={open || undefined}>
       <div className="b-tip-say">
         <p role="status">{text}</p>
         <button
@@ -252,43 +295,46 @@ export function Tip({ text }: { text: string | null }) {
   );
 }
 
-/** One group in the settings: what it is about, and a few choices next to each other. */
-export function Choices({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="b-choices">
-      <legend>{title}</legend>
-      <div>{children}</div>
-    </fieldset>
-  );
-}
-
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
- * browser. Only when nothing is open does it leave.
+ * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
+ * has a place of its own in the history, so that one is closed at a time.
  */
-export function useBack(open: boolean, close: () => void) {
+export function useBack(steps: number, close: () => void) {
   const now = useRef(close);
   now.current = close;
+  const kept = useRef(0);
+  /** Going back in the history by ourselves also tells that one went back. */
+  const ours = useRef(0);
+  const off = (n: number) => {
+    kept.current -= n;
+    ours.current++;
+    history.go(-n);
+  };
   useEffect(() => {
-    if (!open) return;
-    let pushed = false;
     // A moment later, so that nothing is left behind when it closes right away.
     const id = setTimeout(() => {
-      history.pushState({ open: true }, "");
-      pushed = true;
+      for (; kept.current < steps; kept.current++) history.pushState({ open: true }, "");
+      if (kept.current > steps) off(kept.current - steps);
     });
+    return () => clearTimeout(id);
+  });
+  useEffect(() => {
     const back = () => {
-      if (!pushed) return;
-      pushed = false;
-      now.current();
+      if (ours.current) ours.current--;
+      else if (kept.current) {
+        kept.current--;
+        now.current();
+      }
     };
     addEventListener("popstate", back);
     return () => {
-      clearTimeout(id);
       removeEventListener("popstate", back);
-      if (pushed) history.back();
+      // Not when another screen has already opened after it.
+      if (kept.current && history.state?.open) history.go(-kept.current);
+      kept.current = 0;
     };
-  }, [open]);
+  }, []);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */

@@ -15,6 +15,8 @@ export function FieldPlan({
   beds = true,
   folded = false,
   joined = false,
+  asked = false,
+  less,
 }: {
   field: fields.Field;
   grown?: readonly Cell[];
@@ -25,6 +27,10 @@ export function FieldPlan({
   beds?: boolean;
   folded?: boolean;
   joined?: boolean;
+  /** What is asked about has a line around it, and what isn't is pale. */
+  asked?: boolean;
+  /** One less is written beside a length. */
+  less?: { w: boolean; h: boolean };
 }) {
   // What the roads left, pushed together, is one rectangle.
   if (joined) return <FieldPlan field={leftOf(field)} beds={beds} />;
@@ -52,7 +58,7 @@ export function FieldPlan({
   return (
     <svg
       className="ga-plan"
-      viewBox={`-1.5 -1.4 ${w + 3} ${h + 2.8}`}
+      viewBox={`${less?.h ? -2.5 : -1.5} -1.4 ${w + (less?.h ? 4 : 3)} ${h + 2.8}`}
       aria-hidden="true"
       preserveAspectRatio="xMidYMid meet"
     >
@@ -67,7 +73,11 @@ export function FieldPlan({
           : near(c, w, h) && square(c, "ga-spilled"),
       )}
       {folded && all.filter((c) => lies(field, c) !== "behind").map((c) => shape(c, "front", "ga-marked"))}
+      {asked && lines.length > 0 && all.map((c) => shape(c, "behind", "ga-pale"))}
       <rect className="ga-outline" x="0" y="0" width={w} height={h} />
+      {asked && field.peak !== undefined && (
+        <path className="ga-asked" d={`M0 ${h}L${w} ${h}L${field.peak} 0z`} />
+      )}
       {lines.map(({ from, to }) => (
         <g key={`${from}${to}`}>
           <path className="ga-split" d={`M${from[0]} ${y(from[1])}L${to[0]} ${y(to[1])}`} />
@@ -83,10 +93,10 @@ export function FieldPlan({
         </g>
       ))}
       <text x={w / 2} y={h + 0.78}>
-        {w}
+        {less?.w ? `${w} − 1` : w}
       </text>
-      <text x={-0.72} y={h / 2}>
-        {h}
+      <text x={less?.h ? -1.2 : -0.72} y={h / 2}>
+        {less?.h ? `${h} − 1` : h}
       </text>
     </svg>
   );

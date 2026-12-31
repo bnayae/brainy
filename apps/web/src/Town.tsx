@@ -1,18 +1,22 @@
+import type { MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
-  Choices,
   Frame,
   Loading,
+  Menu,
   SettingsButton,
   Stick,
+  signsOf,
+  soundTopic,
   Tip,
   useBack,
+  useMenu,
   Wash,
 } from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { inGames } from "./games";
 import "./town.css";
 
@@ -43,7 +47,7 @@ function MapButton({ onPress }: { onPress(): void }) {
 export default function Town({
   id,
   from,
-  settings,
+  topics,
   tips,
   character,
   paused,
@@ -55,8 +59,8 @@ export default function Town({
   id: string;
   /** The place or the game that one comes from. */
   from?: string;
-  /** What holds for the whole app: its part of the settings. */
-  settings: ReactNode;
+  /** What the app adds to the menu. */
+  topics: MenuTopic[];
   tips: boolean;
   character?: string | null;
   /** Something lies over the place, such as the map. */
@@ -76,14 +80,18 @@ export default function Town({
   const [street, setStreet] = useState<Street | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [gate, setGate] = useState<string | null>(null);
-  const [through, setThrough] = useState<string | null>(null);
+  /** The way that one goes, while the light covers it. */
+  const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   const [menu, setMenu] = useState(false);
   const [walked, setWalked] = useState(false);
-  useBack(menu, () => setMenu(false));
+  const signs = useMenu(menu, () => setMenu(false));
+  useBack(signs.steps, signs.back);
   useEffect(() => () => sound.close(), [sound]);
 
   const map = useRef(onMap);
   map.current = onMap;
+  const enter = useRef(go);
+  enter.current = go;
   const first = useRef({ from: gateOf(from), character, shut });
   useEffect(() => {
     if (flat) return;
@@ -108,7 +116,7 @@ export default function Town({
         adapt: true,
         onProgress: setShare,
         onGate: setGate,
-        onThrough: setThrough,
+        onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
         onOut: () => map.current(),
         onLost: () => off("the graphics were taken away"),
       });
@@ -184,7 +192,7 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onBack={menu ? () => setMenu(false) : onBack}
+      onBack={onBack}
       aside={
         <>
           {!menu && <MapButton onPress={onMap} />}
@@ -246,28 +254,21 @@ export default function Town({
           {gate ? `השער אל ${titles[gate]}` : ""}
         </p>
         {menu && (
-          <section className="tw-menu" aria-label="הגדרות">
-            <div className="b-panel">
-              <Choices title="צליל">
-                {[true, false].map((on) => (
-                  <Button
-                    key={`${on}`}
-                    look="quiet"
-                    aria-pressed={loud === on}
-                    onClick={() => {
-                      sound.on = on;
-                      setLoud(on);
-                    }}
-                  >
-                    {on ? "פועל" : "הכול כבוי"}
-                  </Button>
-                ))}
-              </Choices>
-              {settings}
-            </div>
-          </section>
+          <Menu
+            menu={signs}
+            topics={signsOf(
+              [
+                soundTopic(loud, (on) => {
+                  sound.on = on;
+                  setLoud(on);
+                }),
+              ],
+              topics,
+              { close: () => setMenu(false), leave: (go) => setLeaving({ go }) },
+            )}
+          />
         )}
-        {through && <Wash onDone={() => go(through)} />}
+        {leaving && <Wash onDone={() => leaving.go()} />}
       </div>
     </Frame>
   );

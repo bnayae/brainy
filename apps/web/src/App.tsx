@@ -3,28 +3,22 @@ import {
   type GameDefinition,
   type GameProps,
   type GameResult,
+  type MenuTopic,
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Loading } from "@brainy/ui";
-import { skinById, skins } from "@brainy/world";
-import { placeById } from "@brainy/world/town/places";
-import {
-  type ComponentType,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Button, Frame, Loading } from "@brainy/ui";
+import { skinById } from "@brainy/world";
+import { characterById, characters } from "@brainy/world/characters/list";
+import { placeById, places } from "@brainy/world/town/places";
+import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
 import { gameById, games, inGames, shut, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
+import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -58,48 +52,13 @@ export function App() {
   const been = useRef<{ now?: string; before?: string; place?: string }>({});
   const [mapOpen, setMap] = useState(false);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
-  const [character, setCharacter] = useState(() => localStorage.getItem(WHO) ?? undefined);
+  const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
   useEffect(() => {
-    const on = (e: StorageEvent) => e.key === WHO && setCharacter(e.newValue ?? undefined);
+    const on = (e: StorageEvent) => e.key === WHO && setCharacter(characterById(e.newValue));
     addEventListener("storage", on);
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  // What holds for every game is chosen in the settings of any of them.
-  const settings = (
-    <>
-      <Choices title="מראה">
-        {skins.map((k) => (
-          <Button
-            key={k.id}
-            look="quiet"
-            aria-pressed={k === skin}
-            onClick={() => {
-              localStorage.setItem("brainy.skin", k.id);
-              setSkinId(k.id);
-            }}
-          >
-            {k.title}
-          </Button>
-        ))}
-      </Choices>
-      <Choices title="הסברים על המסך">
-        {[true, false].map((on) => (
-          <Button
-            key={`${on}`}
-            look="quiet"
-            aria-pressed={tips === on}
-            onClick={() => {
-              localStorage.setItem("brainy.tips", on ? "on" : "off");
-              setTips(on);
-            }}
-          >
-            {on ? "פועל" : "כבוי"}
-          </Button>
-        ))}
-      </Choices>
-    </>
-  );
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -108,6 +67,26 @@ export function App() {
         <StreetCheck onBack={() => go("")} />
       </Suspense>
     );
+  // What holds for the whole app is chosen in the menu of any place and any game.
+  const toGame = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
+  const topics = (here: string) => [
+    placeTopic(here, [
+      ...places.map((p) => ({ ...p, go: () => go(`place/${p.id}`) })),
+      ...games.map((g) => ({ ...g, go: toGame(g) })),
+    ]),
+    ...characterTopic(characters, character, (id) => {
+      localStorage.setItem(WHO, id);
+      setCharacter(characterById(id));
+    }),
+    lookTopic(skin, (id) => {
+      localStorage.setItem("brainy.skin", id);
+      setSkinId(id);
+    }),
+    tipsTopic(tips, (on) => {
+      localStorage.setItem("brainy.tips", on ? "on" : "off");
+      setTips(on);
+    }),
+  ];
   const enter = (to: string) => go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
   const map = (now: string) =>
     mapOpen && (
@@ -128,9 +107,9 @@ export function App() {
           key={id}
           id={id}
           from={at(id, id).before}
-          settings={settings}
+          topics={topics(id)}
           tips={tips}
-          character={character}
+          character={character.id}
           go={enter}
           paused={mapOpen}
           shut={shut}
@@ -142,7 +121,12 @@ export function App() {
   const game = (screen === "game" && id && gameById(id)) || start;
   const { before, place } = at(game.id);
   const came = placeById(place);
-  const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
+  const ways: Way[] = games
+    .filter((g) => g !== game)
+    .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: toGame(g) }));
+  // The place one came from is a way out too, so a game with its own gate back leads there.
+  if (came)
+    ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
   return (
     <>
       {map(Object.entries(inGames).find(([, g]) => g === game.id)?.[0] ?? "geometry")}
@@ -151,19 +135,11 @@ export function App() {
         game={game}
         onMap={() => setMap(true)}
         look={skin.id}
-        character={character}
-        settings={settings}
+        character={character.id}
+        topics={topics(game.id)}
         tips={tips}
         from={before}
-        ways={[
-          ...games
-            .filter((g) => g !== game)
-            .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) })),
-          // The place one came from is a way out too, so a game with its own gate back leads there.
-          ...(came
-            ? [{ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) }]
-            : []),
-        ]}
+        ways={ways}
         // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
         onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
       />
@@ -174,8 +150,8 @@ export function App() {
 function GameScreen({
   game,
   look,
+  topics,
   character,
-  settings,
   tips,
   ways,
   from,
@@ -184,8 +160,8 @@ function GameScreen({
 }: {
   game: GameDefinition;
   look: string;
-  character?: string;
-  settings: ReactNode;
+  topics: MenuTopic[];
+  character: string;
   tips: boolean;
   ways: Way[];
   from?: string;
@@ -241,8 +217,8 @@ function GameScreen({
         <Game
           content={pack}
           look={look}
+          topics={topics}
           character={character}
-          settings={settings}
           tips={tips}
           ways={ways}
           from={from}

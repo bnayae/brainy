@@ -29,8 +29,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.tw-flat,
-.tw-menu {
+.tw-flat {
   position: absolute;
   z-index: 3;
   inset: 0;
@@ -42,11 +41,7 @@
 .tw-flat {
   background: center / cover;
 }
-.tw-menu {
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
-}
-.tw-flat > .b-panel,
-.tw-menu > .b-panel {
+.tw-flat > .b-panel {
   margin: auto;
   width: min(100%, 640px);
   display: grid;
@@ -58,7 +53,7 @@
   height: 26px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.9;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

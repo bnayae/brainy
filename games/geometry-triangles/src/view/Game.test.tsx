@@ -26,7 +26,8 @@ const start = (stage: Stage) => {
   // It opens in a practice. Everything else is in the settings.
   if (stage === "test") {
     press("הגדרות");
-    press("מבחן");
+    press(/^לימוד/);
+    press(/^מבחן/);
   }
   return { onFinish, onLeave, tasks: newRound(content.items, stage, new Set()).items };
 };

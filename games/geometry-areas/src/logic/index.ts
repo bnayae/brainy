@@ -42,5 +42,6 @@ export {
   summaryOf,
   taskView,
 } from "./session";
+export type { Point, Reason, Seen } from "./teach";
 export { type Step, stepOf, type Together } from "./together";
 export { stageName, subjectName } from "./words";

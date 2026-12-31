@@ -1,26 +1,30 @@
-/* The land is a table under the pictures of the places, and roads run between them. */
+/* The places are round windows into the world, and thin roads run between them. */
 .wm {
   position: fixed;
   z-index: 10;
   inset: 0;
   display: grid;
   grid-template-rows: auto 1fr;
+  gap: 10px;
   padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
-  gap: 10px;
   overflow: hidden;
   background: var(--paper);
   animation: wm-in var(--calm) ease-out;
 }
-/* The air of the place one stands in comes through. */
-.wm::before {
+/* Behind them is the place one stands in, far out of focus. */
+.wm::before,
+.wm::after {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
+  background: var(--shade);
+}
+.wm::before {
+  inset: -40px;
   background: var(--here) center / cover;
-  opacity: 0.32;
-  filter: blur(18px);
+  filter: blur(16px);
 }
 @keyframes wm-in {
   from {
@@ -39,7 +43,9 @@
   gap: var(--gap-m);
 }
 .wm h2 {
+  padding-inline-start: 6px;
   font-size: var(--text-l);
+  text-shadow: 0 1px 3px var(--halo);
 }
 .wm .b-button {
   min-height: 48px;
@@ -49,11 +55,11 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   width: 100%;
-  max-width: 1100px;
+  height: 100%;
+  max-width: 1000px;
+  max-height: 780px;
   min-height: 0;
   margin: auto;
-  height: 100%;
-  max-height: 760px;
 }
 .wm-land > svg {
   position: absolute;
@@ -61,32 +67,33 @@
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: var(--sun);
-  stroke-width: 3px;
-  stroke-dasharray: 2 10;
+  stroke: var(--line);
+  stroke-width: 2px;
+  stroke-dasharray: 1 9;
   stroke-linecap: round;
 }
 .wm-land > svg path {
   vector-effect: non-scaling-stroke;
 }
 .wm-land > button {
+  --round: min(27vw, 19vh, 190px);
   position: relative;
   place-self: center;
-  display: flex;
-  flex-direction: column;
-  width: min(88%, 214px);
-  min-width: 48px;
-  min-height: 48px;
-  padding: 4px;
-  border: var(--edge) solid var(--line);
-  border-radius: var(--radius);
-  corner-shape: var(--corner);
-  background: var(--surface);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
   font: inherit;
   font-size: var(--text-s);
   font-weight: 600;
   line-height: 1.15;
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 8px var(--halo);
   cursor: pointer;
   transition: transform var(--quick);
 }
@@ -97,40 +104,49 @@
   transform: scale(0.97);
 }
 .wm-land > button:focus-visible {
-  outline: 3px solid var(--sun);
-  outline-offset: 2px;
+  box-shadow: none;
+  outline: none;
+}
+.wm-land i {
+  display: block;
+  width: var(--round);
+  height: var(--round);
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 8px 24px var(--halo);
+}
+.wm-land > button:focus-visible i {
+  outline: 3px solid var(--line);
+  outline-offset: 4px;
 }
 .wm-land img {
+  display: block;
   width: 100%;
-  aspect-ratio: 1;
+  height: 100%;
   object-fit: cover;
-  border-radius: 9px 3px;
 }
 .wm-land span {
-  padding: 6px 2px 4px;
   text-align: center;
   text-wrap: balance;
 }
-@media (min-width: 700px) {
-  .wm-land img {
-    aspect-ratio: 3 / 2;
-  }
-}
-/* Where one is: said in a word and with a frame, not only with a colour. */
-.wm-land > button[aria-current] {
-  border: 3px solid var(--sun);
+/* Where one is: said in a word and with a ring, not only with a colour. */
+.wm-land > button[aria-current] i {
+  border-width: 4px;
 }
 .wm-land em {
   position: absolute;
-  top: -14px;
-  inset-inline-start: 50%;
-  translate: 50% 0;
+  top: calc(var(--round) - 15px);
   padding: 2px 12px;
   border-radius: 999px;
-  background: var(--sun);
-  color: var(--on-sun);
+  background: var(--primary);
+  color: var(--on-primary);
   font-style: normal;
   font-weight: 700;
+  text-shadow: none;
+}
+.wm-land > button[aria-current] span {
+  padding-top: 8px;
 }
 /* A phone held sideways has little height, so there the name stands beside the picture. */
 @media (max-height: 480px) {
@@ -139,21 +155,22 @@
     gap: 4px;
   }
   .wm-land > button {
-    flex-direction: row;
+    --round: 66px;
+    grid-template-columns: auto auto;
     align-items: center;
-    gap: 6px;
-  }
-  .wm-land img {
-    flex: none;
-    width: 84px;
-    height: 56px;
+    text-align: start;
   }
   .wm-land span {
-    flex: 1;
-    padding: 2px;
+    max-width: 104px;
+    text-align: start;
   }
   .wm-land em {
-    top: -12px;
+    top: 50px;
+    inset-inline-start: 9px;
+    padding: 1px 10px;
     font-size: 0.85em;
+  }
+  .wm-land > button[aria-current] span {
+    padding-top: 0;
   }
 }

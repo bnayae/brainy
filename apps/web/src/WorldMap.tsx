@@ -18,7 +18,7 @@ export default function WorldMap({
   go(to: string): void;
   onClose(): void;
 }) {
-  useBack(true, onClose);
+  useBack(1, onClose);
   const here = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -54,7 +54,7 @@ export default function WorldMap({
   const [hx, hy] = lies[spot] ?? [1, 1];
   return (
     <div
-      className="wm"
+      className="wm b-over"
       role="dialog"
       aria-modal="true"
       aria-label="מפה"
@@ -87,7 +87,9 @@ export default function WorldMap({
               aria-current={now || undefined}
               onClick={() => (now ? onClose() : pick(id))}
             >
-              <img src={views[id]} alt="" />
+              <i>
+                <img src={views[id]} alt="" />
+              </i>
               <span>{titles[id]}</span>
               {now && <em>כאן</em>}
             </button>
