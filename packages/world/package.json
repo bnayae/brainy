@@ -15,6 +15,7 @@
     "./forge": "./src/forge/index.ts",
     "./fields": "./src/fields/index.ts",
     "./band": "./src/band/index.ts",
+    "./explain": "./src/explain/index.ts",
     "./music": "./src/music/index.ts",
     "./instruments": "./src/instruments/index.ts",
     "./characters": "./src/characters/index.ts",

@@ -33,7 +33,7 @@ async function fits(page: Page) {
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
-async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
+async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
@@ -233,6 +233,54 @@ test.describe("walking between the places", () => {
     await shot(page, "17-ice");
     await button(page, "להפשיר").click();
     await expect(cold).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the rust on the iron gate is explained in words and in a conversation, and one walks on meanwhile", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const sounds: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => r.url().endsWith(".mp3") && sounds.push(r.url()));
+    // With less motion the rust is there at once.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const sign = button(page, "הסבר על חלודה");
+    // Round the pool, and slowly along the wall to the gate.
+    if (test.info().project.name === "desktop") {
+      await page.keyboard.down("ArrowRight");
+      await expect(async () => {
+        await page.keyboard.press("ArrowUp", { delay: 250 });
+        await expect(sign).toBeVisible({ timeout: 700 });
+      }).toPass(slow);
+      await page.keyboard.up("ArrowRight");
+    } else await run(page, 1, 0.37, sign);
+    await fits(page);
+    await shot(page, "11-rust-sign");
+    // It goes with the picture, which still moves for a moment.
+    await sign.click({ force: true });
+    const words = page.getByRole("region", { name: "הסבר על חלודה" });
+    await expect(words).toContainText("Fe2O3");
+    await expect(words).toContainText("נוצר חומר חדש");
+    await fits(page);
+    await shot(page, "12-rust-words");
+    // Only whoever listens loads the sound.
+    expect(sounds).toEqual([]);
+    await button(page, "להאזין לשיחה").click();
+    await expect(words).toContainText("איך הוא נהיה כתום?", { timeout: 30_000 });
+    expect(sounds).toHaveLength(1);
+    await expect(words).toContainText("מה נוגע בו כל הזמן?", { timeout: 30_000 });
+    await shot(page, "13-rust-talk");
+    const stop = button(page, "להשהות את השיחה");
+    await stop.click();
+    await expect(stop).toBeHidden();
+    // The button of the phone closes it, and one is still in the street.
+    await page.goBack();
+    await expect(words).toBeHidden();
+    await expect(sign).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
     expect(errors).toEqual([]);
   });
 

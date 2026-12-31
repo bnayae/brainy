@@ -1,7 +1,7 @@
 {
   "music": { "files": ["music/*.mp3"], "stays": ["music/take-the-lead-1.mp3"] },
   "places": {
-    "files": ["town/*/*", "ways/to/*"],
+    "files": ["town/*/*", "ways/to/*", "explain/*.mp3"],
     "stays": [
       "town/square/*",
       "town/geometry/*",

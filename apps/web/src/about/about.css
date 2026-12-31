@@ -134,13 +134,12 @@ body:has(.ab) .b-frame > header {
   text-wrap: pretty;
 }
 .ab-kinds {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 12px;
 }
 .ab-kinds button {
-  flex: 1;
   min-height: 48px;
   padding: 0 10px;
   border: 1px solid var(--over-line);

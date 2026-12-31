@@ -33,11 +33,14 @@ import {
   views,
   waysFrom,
 } from "@brainy/world/town";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import type { Here } from "./WorldMap";
 import "./town.css";
+
+/** Only where something comes about that has more to say. */
+const Explained = lazy(() => import("./Explained"));
 
 const steps: Record<string, [x: number, y: number]> = {
   ArrowRight: [1, 0],
@@ -144,9 +147,16 @@ export default function Town({
   /** Someone is where one joins atoms or molecules: what is asked, and what the button does. */
   const [task, setTask] = useState<Task | null>(null);
   const dial = useRef<DialHandle>(null);
+  /** The explanation of what has come about is open. */
+  const [more, setMore] = useState(false);
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
-  useBack(menu ? signs.steps : Number(help.open), () => (menu ? signs.back() : help.set(false)));
+  // One thing is closed at a time. The menu lies over everything, and closing it leads back to what was open.
+  useBack(menu ? signs.steps : Number(help.open || more), () => {
+    if (menu) signs.back();
+    else if (help.open) help.set(false);
+    else setMore(false);
+  });
   // The microphone should hear who speaks, and not the street.
   const listens = !!signs.at.heard;
   useEffect(() => sound.hush(listens), [sound, listens]);
@@ -236,6 +246,11 @@ export default function Town({
     const late = setTimeout(() => street?.hush(), 9000);
     return () => clearTimeout(late);
   }, [told, street]);
+
+  // One thing is said at a time.
+  useEffect(() => {
+    if (told && more) street?.hush();
+  }, [told, more, street]);
 
   // Another one may be chosen in the settings at any time.
   useEffect(() => {
@@ -404,15 +419,22 @@ export default function Town({
                   : `${titles[waits]} בדרך לכאן, ${Math.floor(coming.share * 100)}%`}
               </p>
             ) : (
-              tips && !words && <Tip text={say} />
+              tips && !words && !more && <Tip text={say} />
             )}
-            {words && (
+            {words && !more && (
               <p className="tw-told">
                 <b>{words.name}</b>
                 {words.text}
               </p>
             )}
           </>
+        )}
+        {street && place.lab && !paused && (
+          <div hidden={menu}>
+            <Suspense>
+              <Explained street={street} sound={sound} loud={loud} open={more} onOpen={setMore} />
+            </Suspense>
+          </div>
         )}
         <p className="tw-said" role="status">
           {words
