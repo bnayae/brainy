@@ -82,7 +82,7 @@ const LAID = (F) => ({
  vec3 c=textureGrad(map,.5+(m+g*.97)*S,dx*S,dy*S).rgb;c*=.90+.18*hash(id+3.);vec2 ag=abs(g);float e=${f(H / 2)}-max(ag.y,ag.x*.866+ag.y*.5);
  vec2 at=p-g;float n=-1.,far=${f(F.ruler[0])};${trail.map(([x, y], i) => (i ? `{vec2 q=${V(trail[i - 1])},w=${V([x - trail[i - 1][0], y - trail[i - 1][1]])};float t=clamp(dot(at-q,w)/dot(w,w),0.,1.),d=length(at-q-w*t);if(d<far){far=d;n=${f(i - 1)}+t;}}` : "")).join("")}
  if(n>=0.){vec3 A=vec3(1.),B=A;float N=floor(n);${F.colours.map((v, i) => `if(N==${f(i)})A=${V(v)};if(N+1.==${f(i)})B=${V(v)};`).join("")}
- if(N>13.5)B=A;A=mix(A,B,n-N);c=A*A*(.40+.95*dot(c,vec3(.3,.59,.11)))+A*.12;on=.35;}
+ if(N>13.5)B=A;A=mix(A,B,n-N);float l=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(dot(A,vec3(.3,.59,.11))),A,.86)*(.34+.92*l),.80);on=.35;}
  c=mix(vec3(.30,.24,.32),c,.25+.75*smoothstep(.004,.020+fw,e));`;
   },
   // the small stones of an old street, and a painted panel laid in them
