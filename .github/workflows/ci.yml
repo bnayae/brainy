@@ -65,7 +65,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|free.spec|menu.spec|characters.spec|town.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|about.spec|speed.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -223,6 +223,28 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
+  play-mosaic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Play on the mosaic until the fox lives, on Galaxy A16 and desktop
+        run: |
+          npm run build
+          npm run e2e -- mosaic.spec
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-mosaic
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
   play-speed:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -317,6 +339,7 @@ jobs:
         play-stage,
         play-menu,
         play-fields,
+        play-mosaic,
         play-speed,
         android,
         android-later,

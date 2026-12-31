@@ -85,6 +85,8 @@ export interface GateSpot {
   z: number;
   /** Which way it looks: 0 is towards us. */
   turn: number;
+  /** It lies on the ground: there is no ring, and one steps onto it. */
+  lies?: true;
   /** What stops one there, and what the camera may not stand in. */
   stops: Pick<Walk, "boxes" | "solids">;
 }

@@ -90,6 +90,11 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
       expect(seen.some(([a, b]) => Math.hypot(a - x, b - z) < 0.3)).toBe(true);
       for (let i = 0; i < 60; i++) [x, z] = stand(walk, x - s * 0.12, z - c * 0.12);
       const ahead = (x - g.x) * s + (z - g.z) * c;
+      // What lies on the ground stops nobody: one is on it.
+      if (g.lies) {
+        expect(ahead).toBeLessThan(0);
+        continue;
+      }
       expect(ahead).toBeGreaterThan(0);
       expect(ahead).toBeLessThan(0.75);
     }

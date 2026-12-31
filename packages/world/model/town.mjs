@@ -32,6 +32,8 @@ const gates = {
     { to: "roofs", x: -11.4, z: 0.4, turn: 0.75 },
     { to: "stage", x: 13.4, z: 0.6, turn: -0.75 },
     { to: "fields", x: 19.5, z: 9.5, turn: -1.25 },
+    // The mosaic lies on the ground, so it has no ring: one steps onto it (src/town/lying.ts).
+    { to: "mosaic", x: 10.2, z: 16.8, turn: 0, lies: true },
   ],
 };
 /** The folder of an area, where it isn't called like the place. */
@@ -287,10 +289,11 @@ function make(name) {
   const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
   const { list, parts } = open(from);
   const mine = gates[name];
+  const stand = mine.filter((g) => !g.lies);
   const all = [
     ...parts,
-    { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
-    ...mine
+    { name: "gate", sheet: "gate", ...ring, spots: stand.map(({ x, z, turn }) => [x, 0, z, turn]) },
+    ...stand
       // The square's own signs are in its own painting. Elsewhere only the signs of the boards are at hand.
       .map(({ to, x, z, turn }) => ({ name: `sign-to-${to}`, ...sign(to), spots: [[x, 0, z, turn]] })),
   ];
@@ -373,7 +376,7 @@ function make(name) {
     ...rest,
     floor,
     parts: written,
-    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn, stops: stops({ x, z, turn }) })),
+    gates: mine.map((g) => ({ ...g, stops: g.lies ? { boxes: [], solids: [] } : stops(g) })),
     hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
   };
 

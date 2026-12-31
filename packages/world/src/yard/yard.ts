@@ -543,11 +543,13 @@ export class Yard {
   }
   /** Where the floor and what grows on it are seen, in pixels: from the left, the top, the right and the bottom. */
   ground(): [left: number, top: number, right: number, bottom: number] {
-    const { w, h } = this.#state?.floor ?? { w: 1, h: 1 };
-    const at = [-w / 2, w / 2].flatMap((x) =>
+    const { w, h, part, far } = this.#state?.floor ?? { w: 1, h: 1 };
+    // Of a big floor only what is asked about now.
+    const { x0, x1, y0, y1 } = (!far && part) || { x0: 0, x1: w, y0: 0, y1: h };
+    const at = [x0 - w / 2, x1 - w / 2].flatMap((x) =>
       [
-        [0, 0],
-        [h, this.#site.grows ?? 0],
+        [y0, 0],
+        [y1, this.#site.grows ?? 0],
       ].map(([y, up]) => {
         const [px, pz] = this.#point([x, y as number]);
         return this.#project(px, pz, this.#site.top + (up as number));

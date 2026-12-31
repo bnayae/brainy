@@ -17,6 +17,7 @@ import { play, SONG } from "../fields/tune";
 import { bytes, unpack } from "../street/load";
 import type { Sound } from "../street/sound";
 import { readPlace } from "../town/data";
+import { finished } from "../town/finished";
 import { PlaceScene } from "../town/scene";
 import type { View } from "../yard/film";
 import { type FloorPlan, inRow, type Plan, type Tile, toRight, type YardState } from "../yard/ground";
@@ -181,7 +182,7 @@ export class MosaicSite implements Site {
     const bring = (url: string, most = all) => picture(url, most, count, signal);
     const [{ place: data, parts }, tex, colours, turns] = await Promise.all([
       // Nobody leaves through a gate here: the map leads away. So there are none.
-      readPlace(place.file, count, signal, ["square", "roofs", "stage", "fields"]),
+      readPlace(place.file, count, signal, ["square", "roofs", "stage", "fields", "mosaic"]),
       Promise.all(Object.entries(place.pictures).map(async ([k, url]) => [k, await bring(url)] as const)),
       bring(stones),
       // What it says is about single stones, so it can't be made smaller.
@@ -273,7 +274,10 @@ export class MosaicSite implements Site {
     const stones = this.#stones as Stones | undefined;
     if (!stones) return;
     if (!s.whole) this.#lived = false;
-    else this.#wake(WAIT);
+    else {
+      finished("mosaic");
+      this.#wake(WAIT);
+    }
     for (const p of s.done) stones.set(p, 1);
     // What nobody asked about yet is bare, also when it had its colour in another round.
     const seen = new Set([...s.done, ...s.also, ...s.asked]);

@@ -18,7 +18,9 @@ import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { type PlaceData, readPlace } from "./data";
+import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
+import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
@@ -33,6 +35,8 @@ const FAR = 5.2;
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
 const PUSHED = 0.18;
+/** How far onto something that lies on the ground one steps until one is in it, in metres. */
+const INTO = 1.4;
 /** From how far a gate that one runs towards is fetched ahead, in metres, and how often that is looked at, in seconds. */
 const NEAR = 13;
 const LOOKS = 0.5;
@@ -89,6 +93,7 @@ export class Town {
   #place!: PlaceScene;
   #data!: PlaceData;
   #gates!: Gates;
+  #lying?: Lying;
   #who!: Player;
   #shadow = new Mesh(
     new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
@@ -180,9 +185,12 @@ export class Town {
       return t;
     };
     const { file, pictures } = place;
-    const [{ place: data, parts }, who, tex] = await Promise.all([
+    const [{ place: data, parts }, who, lies, tex] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut),
       this.#summon(id, count),
+      place.lying && !this.#o.shut?.includes(place.lying.to)
+        ? this.#picture(lyingMap(place.lying), count)
+        : undefined,
       Promise.all(
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
@@ -199,6 +207,7 @@ export class Town {
     this.#place = new PlaceScene(data, parts, tex, small);
     this.#gates = new Gates(data);
     this.#signs = signsOf(parts, data.gates);
+    if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#shadow);
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
@@ -206,7 +215,12 @@ export class Town {
     const back = data.gates.findIndex((g) => g.to === from);
     const [x, z, yaw] = data.start;
     const gate = data.gates[back];
-    if (gate) {
+    if (gate?.lies) {
+      // One steps off it, and looks over it.
+      [this.#at.x, this.#at.z] = this.#gates.spot(back, BEFORE + 0.9);
+      this.#turn = gate.turn + Math.PI;
+      this.#yaw = gate.turn;
+    } else if (gate) {
       // Far enough for the camera to be out of it as well, if there is room.
       const free = [4.7, 4.2, 3.6, BEFORE + 0.9].map((d) => this.#gates.spot(back, d));
       const [a, b] =
@@ -248,7 +262,7 @@ export class Town {
       -((a - x) * Math.sin(this.#turn) + (b - z) * Math.cos(this.#turn));
     for (const { to } of [...this.#data.gates].sort((a, b) => front(a) - front(b))) {
       // Through a closed gate one sees only light.
-      if (this.#shown.has(to) || this.#o.closed?.(to)) continue;
+      if (this.#shown.has(to) || this.#o.closed?.(to) || to === this.#o.place.lying?.to) continue;
       this.#shown.add(to);
       try {
         const view = await this.#picture(views[to] ?? "");
@@ -341,7 +355,7 @@ export class Town {
     if (!way) return false;
     this.#calls = null;
     // Straight into it at the end.
-    this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
+    this.#trip = new OnFoot(to, [...way, gate.lies ? this.#gates.spot(i, -INTO) : [gate.x, gate.z]]);
     this.#gates.called = i;
     this.#o.onTrip?.(to);
     this.#fetch(to);
@@ -498,7 +512,7 @@ export class Town {
       const ahead = dx * Math.sin(o.turn) + dz * Math.cos(o.turn);
       const aside = dx * Math.cos(o.turn) - dz * Math.sin(o.turn);
       const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
-      return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
+      return ahead > (o.lies ? -INTO : 0) && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
     });
     this.#look(dt, much);
     this.#leave(dt, much);
@@ -623,6 +637,7 @@ export class Town {
     c.removeEventListener("pointercancel", this.#release);
     this.#pictures.dispose();
     this.#gates?.dispose();
+    this.#lying?.dispose();
     this.#warm.stop();
     this.#who?.dispose();
     this.#place?.dispose();

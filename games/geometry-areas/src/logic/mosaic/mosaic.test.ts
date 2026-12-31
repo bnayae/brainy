@@ -193,7 +193,8 @@ test("after a mistake one sees what was counted, and the same part is asked agai
   // Now it is seen as a rectangle from the start.
   expect(now()).toMatchObject({ joined: 2, over: false });
   await send(s, 10);
-  expect(taskView(s)?.told).toBe("right");
+  // It is right, and then one is asked how one knows it.
+  expect(s.state).toMatchObject({ phase: "why", poured: { miss: null } });
 });
 
 test("a hint shows the height, and then the rectangle, and never tells the number", () => {

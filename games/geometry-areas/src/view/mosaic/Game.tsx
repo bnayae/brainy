@@ -60,7 +60,7 @@ const place: Place<mosaic.Fox, mosaic.Ground> = {
     />
   ),
 };
-const around: Around = { back: "geometry-areas" };
+const around: Around = { back: "geometry" };
 const kept: Kept<mosaic.Fox, mosaic.Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {

@@ -48,3 +48,7 @@ for _,_,p in P: q=[px(*v) for v in p]; e.line(q+q[:2],fill=255,width=13,joint='c
 c,f=px(22.14,12.06),px(22.86,11.34); e.ellipse([*c,*f],fill=255); c,f=px(22.48,11.94),px(22.7,11.72); e.ellipse([*c,*f],fill=0)
 ink=np.maximum(np.where(lab>0,g,0),np.maximum(gaussian_filter(brass.astype(float),1.6),np.asarray(l)/255.))
 save(Image.fromarray((255*(1-np.clip(ink,0,1)*.94)).astype('u1')).resize(big,Image.LANCZOS),'sketch-stones.webp',quality=74)
+# how it lies on the square, seen by who walks there: with bare stones, and once the fox was finished
+c=np.asarray(a.resize((1024,round(1024*H/W)),Image.LANCZOS)).astype(float)/255; o=np.asarray(Image.fromarray(m).resize((1024,c.shape[0]),Image.NEAREST)).astype(float); t=o[...,2]/255
+l=(c@[.30,.59,.11])/np.maximum(t,.12); bare=np.array([.40,.385,.50])*(1-t[...,None])+np.array([.56,.535,.63])*t[...,None]; bare*=(.35+.65*np.clip(l,0,1.15))[...,None]
+for name,p in (('lying',np.where(o[...,:1]>0,bare,c)),('lying-done',c)): save(Image.fromarray((np.clip(p,0,1)*255).astype('u1')),name+'.webp',quality=80)

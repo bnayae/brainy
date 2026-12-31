@@ -10,5 +10,8 @@
       "town/maps/geometry.webp"
     ]
   },
-  "sketch": { "files": ["street.bin", "sketch-*", "stage/sketch-*", "fields/sketch-*"], "stays": [] }
+  "sketch": {
+    "files": ["street.bin", "sketch-*", "stage/sketch-*", "fields/sketch-*", "mosaic/sketch-*"],
+    "stays": []
+  }
 }

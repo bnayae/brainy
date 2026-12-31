@@ -17,6 +17,7 @@ const lights: Record<string, string> = {
   roofs: "#7fa8ff",
   stage: "#c98bff",
   fields: "#a6e06a",
+  mosaic: "#ffa04a",
 };
 
 /**
@@ -46,7 +47,8 @@ export class Gates {
   readonly group = new T.Group();
   readonly #o: PlaceData;
   readonly #circles: Circles;
-  readonly #views: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
+  /** By the number of the gate. */
+  readonly #views: (T.Mesh<T.BufferGeometry, T.ShaderMaterial> | undefined)[] = [];
   #near: number[] = [];
   /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
   called = -1;
@@ -81,6 +83,10 @@ export class Gates {
     );
     this.group.add(this.#circles.group);
     o.gates.forEach((gate, i) => {
+      const [x, z] = this.spot(i);
+      this.#circles.place(i, x, z);
+      // What lies on the ground has no opening.
+      if (gate.lies) return;
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
       g.setAttribute("edge", new T.Float32BufferAttribute(edge, 1));
@@ -107,10 +113,8 @@ export class Gates {
       mesh.position.set(gate.x, 0, gate.z);
       mesh.rotation.y = gate.turn;
       mesh.updateMatrixWorld(true);
-      this.#views.push(mesh);
+      this.#views[i] = mesh;
       this.group.add(mesh);
-      const [x, z] = this.spot(i);
-      this.#circles.place(i, x, z);
     });
     this.#near = o.gates.map(() => 0);
   }
@@ -137,6 +141,7 @@ export class Gates {
   step(dt: number, inside: number, eye: T.Vector3, calm: boolean) {
     this.#circles.step(dt, inside >= 0 ? inside : this.called, calm);
     this.#views.forEach((m, i) => {
+      if (!m) return;
       const u = m.material.uniforms as Record<string, T.IUniform>;
       const near = this.#near[i] ?? 0;
       this.#near[i] = near + ((i === inside || i === this.called ? 1 : 0) - near) * (1 - Math.exp(-dt * 7));
@@ -149,6 +154,7 @@ export class Gates {
   dispose() {
     this.#circles.dispose();
     for (const m of this.#views) {
+      if (!m) continue;
       m.geometry.dispose();
       m.material.dispose();
     }

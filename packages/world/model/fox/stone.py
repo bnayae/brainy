@@ -4,7 +4,6 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.optimize import linear_sum_assignment
 from PIL import Image
-pass
 rng=np.random.default_rng(2); z=np.load('fine.npz'); V,N=z['V'],z['N']; q=np.load('pos.npz'); pos,ok=q['pos'],q['ok']; S=len(ok); coat=np.array(Image.open('coat.png').convert('RGB')).astype(float)
 T=cKDTree(V); left=np.ones(len(V),bool); seeds=[]
 for i in rng.permutation(len(V)):
