@@ -1,0 +1,229 @@
+import { type Card, type CardSet, tiesOf } from "@brainy/game-sdk";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { Go } from "../index";
+import "./cards.css";
+
+/** On a phone that lies on its side a card has no room to be turned, so both of its sides lie next to each other. */
+const LOW = "(max-height: 520px) and (orientation: landscape)";
+function useLow() {
+  const [low, setLow] = useState(() => matchMedia(LOW).matches);
+  useEffect(() => {
+    const all = matchMedia(LOW);
+    const on = () => setLow(all.matches);
+    all.addEventListener("change", on);
+    return () => all.removeEventListener("change", on);
+  }, []);
+  return low;
+}
+
+/** A card. In front is its picture, and on the back what the player did to get it, and what it belongs with. */
+export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
+  const [back, setBack] = useState(false);
+  const low = useLow();
+  const front = (
+    <span className="b-card-side" aria-hidden={!low && back}>
+      <img src={card.picture} alt="" />
+      <b>{card.title}</b>
+    </span>
+  );
+  const behind = (
+    <span className="b-card-side b-card-back" aria-hidden={!low && !back}>
+      <b>{card.title}</b>
+      <span>{card.text}</span>
+      <span className="b-card-did">{card.did}</span>
+      {ties.map((say) => (
+        <span className="b-card-tie" key={say}>
+          {say}
+        </span>
+      ))}
+    </span>
+  );
+  if (low)
+    return (
+      <div className="b-flip" data-low>
+        {front}
+        {behind}
+      </div>
+    );
+  return (
+    <button type="button" className="b-flip" data-back={back || undefined} onClick={() => setBack(!back)}>
+      {front}
+      {behind}
+    </button>
+  );
+}
+
+/** What covers the game while one looks at cards. The keyboard goes into it, and Escape is the way back. */
+function Over({
+  name,
+  look,
+  onBack,
+  children,
+}: {
+  name: string;
+  look: "found" | "sky" | "one";
+  onBack(): void;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => box.current?.focus({ preventScroll: true }), []);
+  return (
+    <section
+      ref={box}
+      className="b-cards"
+      data-look={look}
+      aria-label={name}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        onBack();
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** A card that came just now. When it belongs with one that is there already, it says so. */
+export function Found({
+  card,
+  set,
+  held,
+  onClose,
+}: {
+  card: Card;
+  set: CardSet;
+  held: readonly string[];
+  onClose(): void;
+}) {
+  const low = useLow();
+  const ties = tiesOf(set, [...held, card.id], card.id).map((t) => t.say);
+  return (
+    <Over name="קלף חדש" look="found" onBack={onClose}>
+      <Flip card={card} ties={ties} />
+      <div className="b-cards-under b-over">
+        <p>
+          {ties[0] ? `קו חדש בשמיים: ${ties[0]}.` : "קלף חדש, והוא כוכב בשמיים שלכם."}
+          {!low && " לוחצים כדי להפוך."}
+        </p>
+        <Go to="next" name="הלאה" onClick={onClose} />
+      </div>
+    </Over>
+  );
+}
+
+const middle = (a: number, b: number) => (a + b) / 2;
+const at = (name: "tall" | "wide", [x, y]: [number, number]) => ({
+  [`--${name}-x`]: `${x}%`,
+  [`--${name}-y`]: `${y}%`,
+});
+const counted = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+
+/**
+ * Everything that was collected in one subject, as a sky at night. A card is a star, and between two that belong together
+ * there is a line that says why. What isn't there yet isn't shown, and nothing says that it is missing.
+ */
+export function Sky({
+  sets,
+  held,
+  card,
+  onCard,
+  onClose,
+}: {
+  sets: readonly CardSet[];
+  held: readonly string[];
+  card: string | null;
+  onCard(id: string | null): void;
+  onClose(): void;
+}) {
+  const [now, setNow] = useState(sets[0]?.id);
+  const set = sets.find((s) => s.id === now) ?? sets[0];
+  if (!set) return null;
+  const mine = set.cards.filter((c) => held.includes(c.id));
+  const ties = tiesOf(set, held);
+  const place = (id: string) => set.cards.find((c) => c.id === id) as Card;
+  const open = mine.find((c) => c.id === card);
+  if (open)
+    return (
+      <Over key={open.id} name={open.title} look="one" onBack={() => onCard(null)}>
+        <Flip card={open} ties={tiesOf(set, held, open.id).map((t) => t.say)} />
+        <div className="b-cards-under b-over">
+          <Go to="next" name="חזרה לשמיים" onClick={() => onCard(null)} />
+        </div>
+      </Over>
+    );
+  return (
+    <Over key="sky" name="האוסף" look="sky" onBack={onClose}>
+      <div className="b-sky-words">
+        <h2>{set.title}</h2>
+        <p>
+          {counted(mine.length, "קלף אחד", "קלפים")}
+          {ties.length > 0 && `, ${counted(ties.length, "קשר אחד", "קשרים")}`}
+        </p>
+      </div>
+      <div className="b-sky">
+        {(["tall", "wide"] as const).map((way) => (
+          <svg key={way} data-way={way} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {ties.map((t) => {
+              const [a, b] = t.between.map((id) => place(id)[way]) as [[number, number], [number, number]];
+              return <path key={t.say} pathLength={1} d={`M${a.join(" ")}L${b.join(" ")}`} />;
+            })}
+          </svg>
+        ))}
+        {mine.map((c) => (
+          <button
+            type="button"
+            className="b-star"
+            key={c.id}
+            style={{ ...at("tall", c.tall), ...at("wide", c.wide) } as CSSProperties}
+            onClick={() => onCard(c.id)}
+          >
+            <span>
+              <img
+                src={c.picture}
+                alt=""
+                style={{
+                  width: `${100 * c.face.zoom}%`,
+                  left: `${50 - 100 * c.face.x * c.face.zoom}%`,
+                  top: `${50 - (400 / 3) * c.face.y * c.face.zoom}%`,
+                }}
+              />
+            </span>
+            {c.title}
+          </button>
+        ))}
+        {ties.map((t) => {
+          const [a, b] = t.between.map(place) as [Card, Card];
+          const half = (way: "tall" | "wide") =>
+            at(way, [middle(a[way][0], b[way][0]), middle(a[way][1], b[way][1])]);
+          return (
+            <p
+              className="b-sky-tie"
+              key={t.say}
+              style={{ ...half("tall"), ...half("wide") } as CSSProperties}
+            >
+              {t.say}
+            </p>
+          );
+        })}
+      </div>
+      <div className="b-cards-under b-over">
+        {sets.length > 1 &&
+          sets.map((s) => (
+            <button
+              type="button"
+              className="b-button"
+              data-look="quiet"
+              key={s.id}
+              aria-pressed={s === set}
+              onClick={() => setNow(s.id)}
+            >
+              {s.title}
+            </button>
+          ))}
+        <Go to="next" name="חזרה למשחק" onClick={onClose} />
+      </div>
+    </Over>
+  );
+}

@@ -13,5 +13,3 @@ export const story = z.object({
   think: line,
 });
 export type Story = z.infer<typeof story>;
-export const card = z.object({ id: z.string(), title: z.string(), text: line, did: line, near: line });
-export type Card = z.infer<typeof card>;

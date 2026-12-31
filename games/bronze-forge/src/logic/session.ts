@@ -1,18 +1,16 @@
 import { answer, judge, type Metal, type Mix, most, type Verdict } from "./alloy";
 import type { Order, Plate } from "./order";
 
-/** What is remembered between visits: how many plates are ready, and the cards. */
+/** What is remembered between visits: how many plates are ready. */
 export interface Kept {
   made: number;
-  cards: string[];
 }
-export const nothing: Kept = { made: 0, cards: [] };
+export const nothing: Kept = { made: 0 };
 /** Reads what was kept, whatever is there. */
 export function keptOf(value: unknown, plates: number): Kept {
   const v = (typeof value === "object" && value ? value : {}) as Partial<Kept>;
   return {
     made: Number.isInteger(v.made) ? Math.min(plates, Math.max(0, v.made as number)) : 0,
-    cards: Array.isArray(v.cards) ? v.cards.filter((c) => typeof c === "string").slice(0, 99) : [],
   };
 }
 /**
@@ -39,7 +37,6 @@ export interface State {
   why: { wrong: number[]; picked: number | null };
   test: { at: number; count: number; all: Told[] } | null;
   made: number;
-  cards: string[];
   /** A card that came just now, and wasn't looked at yet. */
   card: string | null;
 }
@@ -55,10 +52,12 @@ export interface Options {
   onFinish(result: Result): void;
   /** Something was understood. Whoever is around may have something to offer, and it isn't known here what. */
   onMoment(name: string): void;
+  /** Whether a card is in the collection already, and a new one that goes into it. */
+  has(card: string): boolean;
+  give(card: string): void;
   random?(): number;
   now?(): number;
 }
-export const CARD = "hephaestus";
 const TEST = 5;
 const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
   const a = [...all];
@@ -91,7 +90,6 @@ export class Session {
       open: false,
       test: null,
       made: o.kept.made,
-      cards: o.kept.cards,
       card: null,
     };
   }
@@ -237,14 +235,14 @@ export class Session {
     if (this.#state.phase === "why" && this.#understood) this.#set({ phase: "fit" });
   }
   fitted() {
-    const { phase, order, made, cards } = this.#state;
+    const { phase, order, made } = this.#state;
     if (phase !== "fit") return;
     const now = this.whole ? made : made + 1;
-    // The first card is a surprise. It comes once, after something was understood, and nothing was promised for it.
-    const card = cards.includes(CARD) ? null : CARD;
-    const all = card ? [...cards, card] : cards;
-    this.#set({ phase: "done", made: now, cards: all, card });
-    this.#o.keep({ made: now, cards: all });
+    // A card is a surprise. It comes once, after something was understood, and nothing was promised for it.
+    const card = order.card && !this.#o.has(order.card) ? order.card : null;
+    this.#set({ phase: "done", made: now, card });
+    this.#o.keep({ made: now });
+    if (card) this.#o.give(card);
     this.#o.onMoment(order.id);
   }
   seen() {
@@ -283,9 +281,9 @@ export class Session {
   }
   /** The giant is taken apart, and one begins with his foot. The cards stay. */
   again() {
-    const { phase, cards } = this.#state;
+    const { phase } = this.#state;
     if (phase === "pour" || phase === "fit") return;
-    this.#o.keep({ made: 0, cards });
+    this.#o.keep({ made: 0 });
     this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
   }
 }

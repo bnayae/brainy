@@ -1,7 +1,7 @@
 import type { Link } from "@brainy/game-sdk";
 import { Button, Go } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Card, Story } from "../logic";
+import type { Story } from "../logic";
 import { Close } from "./icons";
 
 /** A board to read from, over the world. The keyboard goes into it, and it closes with its X or with the way back. */
@@ -70,34 +70,6 @@ export function Tale({ story, onClose }: { story: Story; onClose(): void }) {
         )}
       </div>
     </Board>
-  );
-}
-
-const PICTURES: Record<string, string> = {
-  hephaestus: new URL("../assets/hephaestus.webp", import.meta.url).href,
-};
-/** A card that came. Its picture is in front, and on its back is what the player did to get it. */
-export function Found({ card, onClose }: { card: Card; onClose(): void }) {
-  const [back, setBack] = useState(false);
-  return (
-    <section className="bf-sheet bf-found" aria-label="קלף חדש">
-      <button type="button" className="bf-card" data-back={back || undefined} onClick={() => setBack(!back)}>
-        <span className="bf-face" aria-hidden={back}>
-          <img src={PICTURES[card.id]} alt={card.title} />
-          <b>{card.title}</b>
-        </span>
-        <span className="bf-face bf-behind" aria-hidden={!back}>
-          <b>{card.title}</b>
-          <span>{card.text}</span>
-          <span className="bf-did">{card.did}</span>
-          <span className="bf-near">קשור אל {card.near}</span>
-        </span>
-      </button>
-      <div className="bf-row b-over bf-under">
-        <p>קלף חדש לאוסף. לוחצים כדי להפוך אותו.</p>
-        <Go autoFocus to="next" name="הלאה" onClick={onClose} />
-      </div>
-    </section>
   );
 }
 

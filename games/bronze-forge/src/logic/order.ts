@@ -19,6 +19,8 @@ export const order = z
     id: z.string(),
     use: z.enum(["build", "test"]),
     plate: z.enum(plates).optional(),
+    /** The card that comes when it was understood. */
+    card: z.string().optional(),
     /** The name of the plate, as in "the plate for the shin". */
     name: line,
     /** What is given. The other numbers are up to whoever casts. */

@@ -11,5 +11,5 @@ export {
   type Verdict,
 } from "./alloy";
 export { type Order, order, type Plate, plates } from "./order";
-export { CARD, type Kept, keptOf, nothing, type Phase, Session, type State, type Told } from "./session";
-export { type Card, card, type Story, story } from "./story";
+export { type Kept, keptOf, nothing, type Phase, Session, type State, type Told } from "./session";
+export { type Story, story } from "./story";

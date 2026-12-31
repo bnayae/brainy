@@ -14,17 +14,18 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
+import { Found } from "@brainy/ui/cards";
 import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Card, keptOf, type Order, Session, type Story } from "../logic";
-import cards from "../packs/cards.json";
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { keptOf, type Order, Session, type Story } from "../logic";
 import tales from "../packs/stories.json";
 import { Bench } from "./Bench";
+import greece from "./cards";
 import { enter, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
-import { Found, Tale, Taste } from "./Pages";
+import { Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
 import { World } from "./World";
 import "./game.css";
@@ -36,16 +37,30 @@ export const files = () => [forge.file, ...Object.values(forge.pictures)];
 const BENCH = "bench";
 /** The square that the gate leads back to. */
 const HOME = "square";
+/** How long the giant is seen before a card comes over him, and how long when he is whole and waves. */
+const LOOKS = 1300;
+const WAVES = 2200;
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
-const kept: { session?: Session; now?: Pick<GameProps<Order>, "keep" | "onFinish" | "onMoment"> } = {};
+const kept: { session?: Session; now?: Pick<GameProps<Order>, "keep" | "onFinish" | "onMoment" | "cards"> } =
+  {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.session = undefined;
 };
 
-function learnTopic(session: Session, tell: (id: string) => void): MenuTopic {
+/** What to do here. Whatever is chosen starts at once, so the menu closes. */
+function learnTopic(
+  session: Session,
+  close: () => void,
+  tell: (id: string) => void,
+  collection?: () => void,
+): MenuTopic {
   const { test } = session.state;
+  const start = (begin: () => void) => () => {
+    close();
+    begin();
+  };
   return {
     id: "learn",
     name: "לימוד",
@@ -58,7 +73,7 @@ function learnTopic(session: Session, tell: (id: string) => void): MenuTopic {
         note: "עם רמזים",
         words: ["אימון", "להתאמן", "תרגול", "ברונזה"],
         on: !test,
-        pick: () => session.practise(),
+        pick: start(() => session.practise()),
       },
       {
         id: "test",
@@ -66,7 +81,7 @@ function learnTopic(session: Session, tell: (id: string) => void): MenuTopic {
         note: "חמש הזמנות, בלי רמזים",
         words: ["בחינה", "להיבחן", "test"],
         on: !!test,
-        pick: () => session.examine(),
+        pick: start(() => session.examine()),
       },
       {
         id: "stories",
@@ -75,9 +90,21 @@ function learnTopic(session: Session, tell: (id: string) => void): MenuTopic {
         words: ["סיפור", "לקרוא", "מיתולוגיה"],
         more: {
           ask: "על מי?",
-          items: stories.map((s) => ({ id: s.id, name: s.title, pick: () => tell(s.id) })),
+          items: stories.map((s) => ({ id: s.id, name: s.title, pick: start(() => tell(s.id)) })),
         },
       },
+      // It is there only once something came: until then a card is a surprise.
+      ...(collection
+        ? [
+            {
+              id: "cards",
+              name: "האוסף",
+              note: "הקלפים, והקשרים ביניהם",
+              words: ["קלפים", "קלף", "כוכבים", "שמיים", "אספתי", "cards"],
+              pick: start(collection),
+            },
+          ]
+        : []),
       ...(session.state.made
         ? [
             {
@@ -86,7 +113,7 @@ function learnTopic(session: Session, tell: (id: string) => void): MenuTopic {
               note: "מפרקים את הענק ובונים שוב",
               words: ["לאפס", "מחדש"],
               loses: "הלוחות של הענק",
-              pick: () => session.again(),
+              pick: start(() => session.again()),
             },
           ]
         : []),
@@ -101,6 +128,7 @@ export default function Game({
   onLeave,
   onMoment,
   keep,
+  cards,
   link,
   topics,
   tips,
@@ -110,7 +138,7 @@ export default function Game({
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  kept.now = { keep, onFinish, onMoment };
+  kept.now = { keep, onFinish, onMoment, cards };
   const [session] = useState(() => {
     kept.session ??= new Session({
       orders: content.items,
@@ -118,6 +146,8 @@ export default function Game({
       keep: (all) => kept.now?.keep?.write(all),
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
+      has: (c) => !kept.now?.cards || kept.now.cards.held.includes(c),
+      give: (c) => kept.now?.cards?.give(c),
     });
     return kept.session;
   });
@@ -131,6 +161,7 @@ export default function Game({
   const [menu, setMenu] = useState(false);
   const [tale, setTale] = useState<Story | null>(null);
   const [taste, setTaste] = useState(false);
+  const [sky, setSky] = useState<{ card: string | null } | null>(null);
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   useEffect(
     () => () => {
@@ -164,26 +195,41 @@ export default function Game({
     if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
   }, [gate, spot, town, session]);
   const onWalk = useCallback(() => setWalked(true), []);
-  const card = state.open && state.card ? ((cards as Card[]).find((c) => c.id === state.card) ?? null) : null;
-  const over = menu || !!tale || !!card || taste;
+  // First one sees the plate on the giant, and then the card comes.
+  const coming = state.open ? state.card : null;
+  const [came, setCame] = useState<string | null>(null);
+  useEffect(() => {
+    if (!coming) return setCame(null);
+    const id = setTimeout(() => setCame(coming), session.whole ? WAVES : LOOKS);
+    return () => clearTimeout(id);
+  }, [coming, session]);
+  const card = came && came === coming ? greece.cards.find((c) => c.id === came) : undefined;
+  const over = menu || !!tale || !!card || taste || !!sky;
   useKeys(town, !state.open && !over, act, onWalk);
   // Nothing moves behind a board that is read from, and the menu.
   const busy = state.phase === "pour" || state.phase === "fit";
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(!!tale) + Number(taste) + Number(!!card) + Number(state.open);
+  const deep =
+    Number(!!tale) +
+    Number(taste) +
+    Number(!!card) +
+    Number(!!sky) +
+    Number(!!sky?.card) +
+    Number(state.open);
   const back = () => {
     if (menu) return signs.back();
     if (taste) return setTaste(false);
     if (tale) return setTale(null);
     if (card) return session.seen();
+    if (sky) return setSky(sky.card ? { card: null } : null);
     if (state.open) return session.leave();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
   useBack(leaving ? 0 : menu ? signs.steps : deep, back);
 
-  const shown = tale || card || taste ? null : spot;
+  const shown = tale || card || taste || sky ? null : spot;
   const story = stories.find((s) => s.id === spot);
   const action = gate
     ? { name: "חזרה לכיכר", drawing: enter }
@@ -272,7 +318,7 @@ export default function Game({
               </p>
             </>
           )}
-          {state.open && (town || flat) && !menu && !tale && !taste && (
+          {state.open && (town || flat) && !menu && !tale && !taste && !card && !sky && (
             <div className="bf-bench" data-phase={state.phase}>
               <Bench session={session} onLeave={() => session.leave()} />
             </div>
@@ -294,16 +340,25 @@ export default function Game({
             />
           )}
           {tale && <Tale key={tale.id} story={tale} onClose={() => setTale(null)} />}
-          {card && !busy && <Found card={card} onClose={() => session.seen()} />}
+          {card && !busy && !menu && (
+            <Found card={card} set={greece} held={cards?.held ?? []} onClose={() => session.seen()} />
+          )}
+          {sky && cards && !menu && (
+            <Suspense>
+              <cards.Page card={sky.card} onCard={(c) => setSky({ card: c })} onClose={() => setSky(null)} />
+            </Suspense>
+          )}
           {menu && (
             <Menu
               menu={signs}
               topics={signsOf(
                 [
-                  learnTopic(session, (id) => {
-                    setMenu(false);
-                    tell(id);
-                  }),
+                  learnTopic(
+                    session,
+                    () => setMenu(false),
+                    tell,
+                    cards?.held.length ? () => setSky({ card: null }) : undefined,
+                  ),
                   soundTopic(loud, (on) => {
                     sound.on = on;
                     setLoud(on);

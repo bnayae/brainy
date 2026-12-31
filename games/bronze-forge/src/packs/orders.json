@@ -7,6 +7,7 @@
   "items": [
     {
       "id": "foot",
+      "card": "greece/hephaestus",
       "use": "build",
       "plate": "foot",
       "name": "הלוח לכף הרגל",
@@ -118,6 +119,7 @@
     },
     {
       "id": "belly",
+      "card": "greece/cyclopes",
       "use": "build",
       "plate": "belly",
       "name": "הלוח לבטן",
@@ -211,6 +213,7 @@
     },
     {
       "id": "fore",
+      "card": "greece/prometheus",
       "use": "build",
       "plate": "fore",
       "name": "הלוח ליד",
@@ -241,6 +244,7 @@
     },
     {
       "id": "face",
+      "card": "greece/talos",
       "use": "build",
       "plate": "face",
       "name": "הפנים והקסדה",

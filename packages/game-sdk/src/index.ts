@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { z } from "zod";
+import type { Cards } from "./cards";
 import type { MenuTopic } from "./menu";
 
 /** Lower-case words with dashes. The same rule is enforced in the database. */
@@ -104,6 +105,8 @@ export interface GameProps<Item> {
   onMoment?(name: string): void;
   /** What the last moment leads to, when there is something. */
   link?: Link;
+  /** The cards that were collected, in all the games. Without it nothing is collected. */
+  cards?: Cards;
   /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
   topics?: MenuTopic[];
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */
@@ -157,5 +160,6 @@ export function scoreOf({ correct, total }: GameResult): number {
   return total > 0 ? Math.round((100 * Math.min(Math.max(correct, 0), total)) / total) : 0;
 }
 
+export * from "./cards";
 export * from "./menu";
 export { z };

@@ -18,10 +18,10 @@ import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
+import { useCards } from "./cards";
 import { gameById, games, gateTo, home, inGames, partOf, shut } from "./games";
 import { keeper } from "./keep";
 import { Lobby } from "./Lobby";
-import { linkAfter } from "./links";
 import { usePart } from "./part";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -197,7 +197,9 @@ export function App() {
         tips={tips}
         from={before}
         ways={ways}
-        linkAfter={(moment) => {
+        linkAfter={async (moment) => {
+          // The web between the subjects grows, so it isn't in the first load.
+          const { linkAfter } = await import("./links");
           const link = linkAfter(
             game.id,
             moment,
@@ -239,7 +241,7 @@ function GameScreen({
   ways: Way[];
   from?: string;
   /** What a moment of the game leads to in another subject. */
-  linkAfter(moment: string): Link | undefined;
+  linkAfter(moment: string): Promise<Link | undefined>;
   onMap: () => void;
   onBack: () => void;
 }) {
@@ -249,8 +251,9 @@ function GameScreen({
   const [room, setRoom] = useState<LiveRoom | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [round, setRound] = useState(0);
-  const [moment, setMoment] = useState("");
+  const [link, setLink] = useState<Link>();
   const keep = useMemo(() => keeper(game.id), [game]);
+  const cards = useCards();
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
   useEffect(() => () => void room?.leave(), [room]);
   // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
@@ -306,8 +309,9 @@ function GameScreen({
           ways={ways}
           from={from}
           keep={keep}
-          onMoment={setMoment}
-          link={linkAfter(moment)}
+          cards={cards}
+          onMoment={(moment) => linkAfter(moment).then(setLink, () => setLink(undefined))}
+          link={link}
           onMap={onMap}
           onFinish={save}
           onLeave={only ? onBack : () => setPack(null)}

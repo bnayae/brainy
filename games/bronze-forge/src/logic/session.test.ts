@@ -1,17 +1,20 @@
+import { type CardSet, cardProblems } from "@brainy/game-sdk";
 import { describe, expect, test } from "vitest";
 import game from "../index";
 import cards from "../packs/cards.json";
 import orders from "../packs/orders.json";
 import stories from "../packs/stories.json";
-import { answer, CARD, card, judge, type Kept, keptOf, lay, nothing, plates, Session, story } from "./index";
+import { answer, judge, type Kept, keptOf, lay, nothing, plates, Session, story } from "./index";
 
-const begin = (kept: Kept = nothing) => {
-  const seen = { kept: [] as Kept[], moments: [] as string[], results: [] as unknown[] };
+const begin = (kept: Kept = nothing, had: string[] = []) => {
+  const seen = { kept: [] as Kept[], cards: [...had], moments: [] as string[], results: [] as unknown[] };
   const s = new Session({
     orders: game.packs[0]?.items ?? [],
     kept,
     keep: (k) => seen.kept.push(k),
     onMoment: (m) => seen.moments.push(m),
+    has: (c) => seen.cards.includes(c),
+    give: (c) => seen.cards.push(c),
     onFinish: (r) => seen.results.push(r),
     random: () => 0.4,
     now: () => 0,
@@ -94,13 +97,21 @@ describe("the orders", () => {
   });
   test("the stories and the cards fit their form", () => {
     expect(stories.map((s) => story.parse(s).id)).toEqual(["hephaestus", "talos", "cyclopes", "prometheus"]);
-    expect(cards.map((c) => card.parse(c).id)).toContain(CARD);
+    const set = {
+      ...cards,
+      cards: cards.cards.map((c) => ({ ...c, picture: "there" })),
+    } as unknown as CardSet;
+    expect(cardProblems(set)).toEqual([]);
+    // Every story has its card, and every card comes from one of the plates.
+    const all = cards.cards.map((c) => c.id).sort();
+    expect(stories.map((s) => `greece/${s.id}`).sort()).toEqual(all);
+    expect(orders.items.flatMap((o) => ("card" in o ? [o.card] : [])).sort()).toEqual(all);
   });
 });
 
 describe("a visit", () => {
   test("what doesn't work can be changed and tried again, and nothing is lost", () => {
-    const { s } = begin({ made: 1, cards: [CARD] });
+    const { s } = begin({ made: 1 });
     s.add("copper", 9);
     s.pour();
     expect(s.state).toMatchObject({ phase: "pour", verdict: { cast: "soft" } });
@@ -134,33 +145,46 @@ describe("a visit", () => {
     expect(s.state.know).toEqual({ at: 1, wrong: [], right: false });
   });
   test("what was given stays", () => {
-    const { s } = begin({ made: 2, cards: [] });
+    const { s } = begin({ made: 2 });
     s.add("copper", 5);
     s.add("tin", -3);
     s.add("tin", 99);
     expect(s.state.mix).toEqual({ copper: 18, tin: 12 });
   });
-  test("eight plates finish the giant, the first card comes once, and all of it is kept", () => {
+  test("eight plates finish the giant, four cards come on the way, each once, and all of it is kept", () => {
     const { s, seen } = begin();
-    make(s);
-    expect(s.state.card).toBe(CARD);
-    s.seen();
-    for (let i = 1; i < 8; i++) {
-      s.goOn();
+    const came: (string | null)[] = [];
+    for (let i = 0; i < 8; i++) {
+      if (i) s.goOn();
       make(s);
-      expect(s.state.card).toBeNull();
+      came.push(s.state.card);
+      s.seen();
     }
+    expect(came.map((c) => c?.slice(7) ?? "")).toEqual([
+      "hephaestus",
+      "",
+      "",
+      "cyclopes",
+      "",
+      "",
+      "prometheus",
+      "talos",
+    ]);
     expect(s.whole).toBe(true);
-    expect(seen.kept.at(-1)).toEqual({ made: 8, cards: [CARD] });
+    expect(seen.kept.at(-1)).toEqual({ made: 8 });
     expect(seen.moments).toEqual([...plates]);
     s.goOn();
     make(s);
     expect(s.state.made).toBe(8);
     s.again();
-    expect(seen.kept.at(-1)).toEqual({ made: 0, cards: [CARD] });
+    expect(seen.kept.at(-1)).toEqual({ made: 0 });
+    // The giant is built again, and no card comes twice.
+    make(s);
+    expect(s.state.card).toBeNull();
+    expect(seen.cards).toHaveLength(4);
   });
   test("a test has one try for each order, no hints, and changes nothing of the giant", () => {
-    const { s, seen } = begin({ made: 3, cards: [] });
+    const { s, seen } = begin({ made: 3 });
     s.examine();
     const { count } = s.state.test as { count: number };
     for (let i = 0; i < count; i++) {
@@ -181,8 +205,8 @@ describe("a visit", () => {
     expect(s.state).toMatchObject({ open: false, test: null });
   });
   test("whatever was kept on the device, the game opens", () => {
-    for (const v of [null, 3, "x", {}, { made: -4, cards: [1, "a"] }, { made: 99 }])
+    for (const v of [null, 3, "x", {}, { made: -4 }, { made: 99 }])
       expect(() => begin(keptOf(v, 8))).not.toThrow();
-    expect(keptOf({ made: 99, cards: [1, "a"] }, 8)).toEqual({ made: 8, cards: ["a"] });
+    expect(keptOf({ made: 99, old: 1 }, 8)).toEqual({ made: 8 });
   });
 });

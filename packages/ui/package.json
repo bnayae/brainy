@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./cards": "./src/cards/index.tsx",
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {

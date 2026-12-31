@@ -37,13 +37,20 @@ async function fits(page: Page) {
         ".bf-row",
         ".bf-reason",
         ".bf-link",
+        ".b-flip",
+        ".b-cards-under",
+        ".b-star",
+        ".b-sky-tie",
+        ".b-sky-words > *",
         ".b-stick",
         ".b-frame .b-action",
         ".b-tip[data-open] .b-tip-say",
         ".b-tip-sign",
       ];
       const boxes = new Map<Element, DOMRect>();
-      const board = document.querySelector(".bf-sheet");
+      const board = document.querySelector(
+        ".bf-sheet, .b-cards[data-look='found'], .b-cards[data-look='one']",
+      );
       for (const q of seen)
         for (const e of document.querySelectorAll(q)) {
           const b = e.getBoundingClientRect();
@@ -169,8 +176,11 @@ test.describe("in the forge of Hephaestus", () => {
     await page.waitForTimeout(900);
     await fits(page);
     await shot(page, "6-card");
-    await card.locator(".bf-card").click();
+    // On a phone that lies on its side both sides of it are there already.
+    const turn = card.locator("button.b-flip");
+    if (await turn.count()) await turn.click();
     await page.waitForTimeout(900);
+    await expect(card.getByText("יצקתם איתו ברונזה, והסברתם ממה היא עשויה.")).toBeInViewport({ ratio: 1 });
     await shot(page, "7-card-back");
     await button(page, "הלאה").click();
     await says(page, "הלוח במקום");
@@ -269,6 +279,49 @@ test.describe("in the forge of Hephaestus", () => {
     await expect(page.getByRole("heading", { name: "4 מתוך 5 לוחות החזיקו" })).toBeVisible(slow);
     await fits(page);
     await shot(page, "test-2");
+    expect(errors).toEqual([]);
+  });
+
+  test("the collection is a sky: every card is a star, and what belongs together is tied", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const hold = (cards: string[]) =>
+      page.addInitScript((all) => {
+        if (!sessionStorage.getItem("held")) localStorage.setItem("brainy.keep.cards", JSON.stringify(all));
+        sessionStorage.setItem("held", "yes");
+      }, cards);
+    await hold(["greece/hephaestus", "greece/talos", "greece/cyclopes", "greece/prometheus"]);
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "האוסף");
+    const sky = page.getByRole("region", { name: "האוסף" });
+    await expect(sky.getByText("4 קלפים, 3 קשרים")).toBeVisible(slow);
+    await expect(sky.getByText("הפייסטוס בנה את טאלוס")).toBeVisible();
+    await page.waitForTimeout(2200);
+    await fits(page);
+    await shot(page, "sky");
+    for (const name of ["טאלוס", "הקיקלופים", "פרומתאוס"]) {
+      await sky.getByRole("button", { name, exact: true }).click();
+      const one = page.getByRole("region", { name });
+      await expect(one).toBeVisible();
+      await page.waitForTimeout(900);
+      await fits(page);
+      await shot(
+        page,
+        `card-${name === "טאלוס" ? "talos" : name === "פרומתאוס" ? "prometheus" : "cyclopes"}`,
+      );
+      const turn = one.locator("button.b-flip");
+      if (await turn.count()) await turn.click();
+      await page.waitForTimeout(900);
+      if (name === "פרומתאוס") await shot(page, "card-back-prometheus");
+      await page.goBack();
+      await expect(sky).toBeVisible();
+    }
+    await button(page, "חזרה למשחק").click();
+    await expect(sky).toBeHidden();
     expect(errors).toEqual([]);
   });
 

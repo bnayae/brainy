@@ -1,0 +1,298 @@
+/* The collection: a card, and the sky at night where every card is a star. It is loaded only when there is a card to show. */
+.b-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 100%;
+  justify-items: center;
+  gap: 12px;
+  /* Under the header, so that the way back always works. */
+  padding: calc(env(safe-area-inset-top) + 72px) 14px calc(env(safe-area-inset-bottom) + 14px);
+  outline: none;
+  background: var(--around);
+}
+.b-cards[data-look="sky"],
+.b-cards[data-look="one"] {
+  background: var(--stars), var(--night);
+}
+.b-cards-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  max-width: 100%;
+  text-align: center;
+  text-shadow: 0 1px 3px var(--halo);
+}
+.b-cards-under p {
+  max-width: 26em;
+  text-wrap: balance;
+}
+
+/* ---- A card */
+.b-flip {
+  position: relative;
+  align-self: center;
+  height: min(100%, 520px);
+  aspect-ratio: 3 / 4;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-card);
+  perspective: 1200px;
+  animation: b-card-come 620ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+button.b-flip {
+  cursor: pointer;
+}
+.b-card-side {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  border: 3px solid var(--card-frame);
+  border-radius: 20px;
+  background: var(--card);
+  backface-visibility: hidden;
+  box-shadow: 0 0 44px var(--card-glow);
+  transition: transform 520ms;
+}
+.b-card-side img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.b-card-side > b {
+  font: 700 1.6rem / 1.2 var(--font-title);
+}
+.b-card-side:first-child > b {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 34px 12px 12px;
+  text-align: center;
+  background: var(--card-shade);
+}
+.b-card-back {
+  align-content: safe center;
+  gap: 12px;
+  padding: 20px 22px;
+  text-align: center;
+  font: 400 1.125rem / 1.45 var(--font-text);
+}
+button > .b-card-back,
+.b-flip[data-back] > .b-card-side:first-child {
+  transform: rotateY(180deg);
+}
+.b-flip[data-back] > .b-card-back {
+  transform: none;
+}
+.b-card-did {
+  padding-block: 10px;
+  border-block: 1px solid var(--card-frame);
+}
+.b-card-tie {
+  color: var(--card-near);
+  font-size: var(--text-s);
+}
+/* Both sides next to each other. */
+.b-flip[data-low] {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.b-flip[data-low] > .b-card-side {
+  position: relative;
+  inset: auto;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+}
+.b-flip[data-low] > .b-card-side:first-child > b {
+  font-size: 1.25rem;
+}
+.b-flip[data-low] > .b-card-back {
+  aspect-ratio: auto;
+  width: min(420px, 52vw);
+  overflow: auto;
+  gap: 6px;
+  padding: 10px 18px;
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+.b-flip[data-low] > .b-card-back > b {
+  display: none;
+}
+.b-flip[data-low] .b-card-did {
+  padding-block: 6px;
+}
+
+/* ---- The sky */
+.b-sky-words {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 70px);
+  inset-inline: 14px;
+  text-align: center;
+  color: var(--ink);
+  text-shadow: 0 1px 4px var(--halo);
+  pointer-events: none;
+}
+.b-sky-words h2 {
+  font-size: var(--text-l);
+}
+.b-sky {
+  position: relative;
+  width: min(100%, 980px);
+  height: 100%;
+}
+.b-sky svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px var(--card-glow));
+}
+.b-sky svg path {
+  fill: none;
+  stroke: var(--card-frame);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.b-star,
+.b-sky-tie {
+  --x: var(--tall-x);
+  --y: var(--tall-y);
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+.b-star {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  padding: 0;
+  /* The line meets the star, and the name hangs under it. */
+  margin-top: -42px;
+  translate: -50% 0;
+  color: var(--ink);
+  font: 600 var(--text-m) / 1.2 var(--font-title);
+  text-shadow: 0 1px 4px var(--halo);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  animation: b-star-come 700ms backwards;
+}
+.b-star > span {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  background: var(--card);
+  border: 2px solid var(--card-frame);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--card-frame) 22%, transparent),
+    0 0 34px 8px var(--card-glow);
+}
+.b-star img {
+  position: absolute;
+  max-width: none;
+}
+.b-star:hover > span {
+  box-shadow:
+    0 0 0 7px color-mix(in srgb, var(--card-frame) 32%, transparent),
+    0 0 44px 12px var(--card-glow);
+}
+.b-sky-tie {
+  width: 6.5em;
+  translate: -50% -50%;
+  padding: 2px 4px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: var(--text-s);
+  line-height: 1.25;
+  color: var(--card-near);
+  text-shadow:
+    0 0 6px var(--night-deep),
+    0 0 6px var(--night-deep),
+    0 0 10px var(--night-deep),
+    0 0 14px var(--night-deep);
+  pointer-events: none;
+}
+.b-sky svg[data-way="wide"] {
+  display: none;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .b-star,
+  .b-sky-tie {
+    --x: var(--wide-x);
+    --y: var(--wide-y);
+  }
+  .b-sky svg[data-way="tall"] {
+    display: none;
+  }
+  .b-sky svg[data-way="wide"] {
+    display: block;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .b-cards {
+    padding-top: calc(env(safe-area-inset-top) + 64px);
+    gap: 6px;
+  }
+  .b-sky-words {
+    top: calc(env(safe-area-inset-top) + 8px);
+    inset-inline: 30%;
+  }
+  .b-sky-words h2 {
+    font-size: var(--text-m);
+  }
+  .b-star {
+    margin-top: -34px;
+  }
+  .b-star > span {
+    width: 68px;
+    height: 68px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b-sky svg path {
+    stroke-dasharray: 1;
+    animation: b-tie-come 1.1s 500ms backwards ease-out;
+  }
+  .b-sky-tie {
+    animation: b-star-come 600ms 1.3s backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-flip,
+  .b-star {
+    animation: none;
+  }
+  .b-card-side {
+    transition: none;
+  }
+}
+@keyframes b-card-come {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7) rotate(-6deg);
+  }
+}
+@keyframes b-star-come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes b-tie-come {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
