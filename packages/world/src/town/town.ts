@@ -419,5 +419,7 @@ export class Town {
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();
+    // A phone keeps only a few of these, and frees one by itself only much later.
+    this.#gl.forceContextLoss();
   }
 }

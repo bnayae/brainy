@@ -844,5 +844,7 @@ export class Yard {
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();
+    // A phone keeps only a few of these, and frees one by itself only much later.
+    this.#gl.forceContextLoss();
   }
 }
