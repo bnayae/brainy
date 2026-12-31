@@ -1,7 +1,16 @@
 {
   "music": { "files": ["music/*.mp3"], "stays": ["music/take-the-lead-1.mp3"] },
   "places": {
-    "files": ["town/*/*", "ways/to/*", "explain/*.mp3"],
+    "files": [
+      "town/*/*",
+      "ways/to/*",
+      "explain/*.mp3",
+      "mosaic/city-*",
+      "mosaic/coat*",
+      "mosaic/eye.webp",
+      "mosaic/fox.bin",
+      "mosaic/order.webp"
+    ],
     "stays": [
       "town/square/*",
       "town/geometry/*",

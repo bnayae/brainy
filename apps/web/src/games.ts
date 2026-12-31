@@ -30,7 +30,7 @@ export const inGames: Record<string, string> = {
 /** The gate that leads into a game. */
 export const gateTo = (game?: string) => Object.keys(inGames).find((to) => inGames[to] === game);
 /** What a game needs that isn't in the install of the Android app (later.json). Its gate waits closed until it is here. */
-export const partOf: Record<string, Part> = { [forge.id]: "places" };
+export const partOf: Record<string, Part> = { [forge.id]: "places", [mosaic.id]: "places" };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
 export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));
