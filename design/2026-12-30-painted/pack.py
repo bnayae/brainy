@@ -22,6 +22,7 @@ if d["area"] == "plaza": d["doors"].append([-.6, -22.3, 0])
 d["doors"] = [q for q in d["doors"] if R[0] - .2 <= q[0] <= R[1] + .2 and R[2] - .2 <= q[1] <= R[3] + .2]           # the door of a house that only shows its corner is not in the area
 walk = d["walk"] = dict(room=R, posts=A["posts"] + [[x, z, .28 if k.startswith("tree") else round(h * .2, 2) if k == "fir" else .5] for k, x, z, h, *_ in d["cards"]], boxes=list(A["blocks"]), solids=A.get("solids", []) + [q + [0, 5.4] for q in A["blocks"] if q[3] < 1], **A.get("ways", {}))
 walk["solids"] += [[x, z, 0, h * .16, h * .16, 0, h * .6] for k, x, z, h, *_ in d["cards"] if k == "fir"]      # its branches reach the ground: the camera comes closer, so it never hides her
+walk["solids"] += [[x, z, 0, h * .30, h * .30, h * .22, h] for k, x, z, h, *_ in d["cards"] if k.startswith("banana")]      # nobody is seen behind such leaves either
 for k, x, z, h, *_ in d["cards"]:
     if k == "cafe": walk["solids"].append([x, z, 0, .4, .4, 0, h])                # behind a sunshade nobody would see her
 def solid(a, spots, y0, y1):                                                 # what the camera may not stand in: the outline of a group of points, at every spot of the part
@@ -45,6 +46,7 @@ for p in d["parts"]:
     for x, y, z, t, *_ in p["spots"]:
         if p["name"] in ("lamp", "bollard", "bin"): walk["posts"].append([x, z, .16 if p["name"] == "lamp" and "water" in A else round(float(hi[0]), 2)])
         else: cx, cz, c, s = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, np.cos(t), np.sin(t); walk["boxes"].append([round(float(v), 3) for v in (x + cx * c + cz * s, z - cx * s + cz * c, t, (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2)])
+import solids; print("read off the shapes: %d to walk round, %d for the camera" % solids.add(walk, d["parts"], raw))
 json.dump(d, open(out + "/area.json", "w"), separators=(",", ":")); shutil.copy(src + "/area.bin", out)
 print({f: os.path.getsize(f"{out}/{f}") // 1024 for f in sorted(os.listdir(out))})
 

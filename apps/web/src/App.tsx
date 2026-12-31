@@ -39,6 +39,7 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const StreetCheck = lazy(() => import("./StreetCheck"));
+const Town = lazy(() => import("./Town"));
 
 export function App() {
   const [[screen, id], go] = useRoute();
@@ -51,7 +52,7 @@ export function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
   }, [skin]);
   // Where the player was before, for the gate to come out of.
-  const been = useRef<{ now?: string; before?: string }>({});
+  const been = useRef<{ now?: string; before?: string; place?: string }>({});
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   // What holds for every game is chosen in the settings of any of them.
   const settings = (
@@ -96,8 +97,27 @@ export function App() {
         <StreetCheck onBack={() => go("")} />
       </Suspense>
     );
+  const at = (now: string, place = been.current.place) => {
+    if (been.current.now !== now) been.current = { now, before: been.current.now, place };
+    return been.current;
+  };
+  // A place of the world to walk in, such as the square. Its gates lead to the other places and to the games.
+  if (screen === "place" && id)
+    return (
+      <Suspense fallback={<Loading />}>
+        <Town
+          key={id}
+          id={id}
+          from={at(id, id).before}
+          settings={settings}
+          tips={tips}
+          go={(to) => go(to === "geometry" ? `game/${games[0].id}` : `place/${to}`)}
+          onBack={() => go(id === "square" ? "" : "place/square")}
+        />
+      </Suspense>
+    );
   const game = (screen === "game" && id && gameById(id)) || start;
-  if (been.current.now !== game.id) been.current = { now: game.id, before: been.current.now };
+  const { before, place } = at(game.id);
   const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
   return (
     <GameScreen
@@ -106,12 +126,12 @@ export function App() {
       look={skin.id}
       settings={settings}
       tips={tips}
-      from={been.current.before}
+      from={before}
       ways={games
         .filter((g) => g !== game)
         .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
-      // The app opens in this one, so there is nothing before it.
-      onBack={game === start ? undefined : () => go("")}
+      // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
+      onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
     />
   );
 }

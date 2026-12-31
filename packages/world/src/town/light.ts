@@ -1,0 +1,42 @@
+import type { DaySun, Mood } from "./data";
+
+/** Numbers as the graphics card writes them. */
+export const f = (v: number) => (Number.isInteger(v) ? `${v}.` : `${v}`);
+export const V = (a: readonly number[]) => `vec${a.length}(${a.map(f).join(",")})`;
+export const unit = (a: readonly number[]) => {
+  const l = Math.hypot(...a);
+  return a.map((v) => v / l);
+};
+
+/**
+ * The light of a place. The paintings already hold it, so nothing here is lit again: only graded for the hour, with
+ * the glow of the lamps, a little mist far away, and the sun.
+ */
+export const grade = (m: Mood & { sharp: number }) => `
+vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
+ 
+ vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=vec3(1.,.58,.24)*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
+vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
+float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+${
+  m.sun?.cast
+    ? day(m.sun, m.sharp)
+    : m.sun
+      ? `// the last sun comes in over the roofs on one side, and climbs up the walls on the other
+vec3 sunny(vec3 c,vec3 p,vec3 n){vec3 D=${V(m.sun.dir)};float t=(p.x-(${f(m.sun.wall)}))/${f(-m.sun.dir[0])};if(t<4.)return c;float h=p.y+t*D.y,z=p.z+t*D.z,H=17.;
+${m.sun.roofs.map(([a, b, h]) => ` if(z>=${f(a)}&&z<${f(b)})H=${f(h)};`).join("\n")}
+ float lit=smoothstep(-.05,.12,h-H)*smoothstep(.06,.24,dot(n,normalize(D)));return mix(c,c*${V(m.sun.colour)}+vec3(.05,.015,0.),lit);}`
+      : "vec3 sunny(vec3 c,vec3 p,vec3 n){return c;}"
+}`;
+/** By day everything throws a real shadow. Nothing moves, so the shadows are worked out once, when the place opens. */
+export const day = (s: DaySun, size: number) => `
+uniform sampler2D shadeMap;uniform mat4 castM;uniform float asDepth;
+float deep(vec4 v){return dot(v,vec4(1.,1./255.,1./65025.,1./16581375.));}
+vec4 split(float d){vec4 v=fract(d*vec4(1.,255.,65025.,16581375.));return v-v.yzww*vec4(1./255.,1./255.,1./255.,0.);}
+float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,t-i);
+#define AT(a,b) step(z,deep(texture2D(shadeMap,(i+vec2(a,b)+.5)/${f(size)})))
+ return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
+vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:(seen(q.xy,q.z-.0007)+seen(q.xy+vec2(1.3,.6)/${f(size)},q.z-.0009)+seen(q.xy-vec2(.6,1.3)/${f(size)},q.z-.0009))/3.;}
+ return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;

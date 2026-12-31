@@ -113,17 +113,22 @@ export function clear(walk, x, y, z, skip = []) {
  * and when there is almost no room it rises and looks over her shoulder.
  */
 export function camera(walk, x, y, z, yaw, pitch, far) {
+  // only what is near enough to matter: this is asked dozens of times in a picture
+  const about = walk.solids.filter((q) => Math.hypot(q[0] - x, q[1] - z) < far + Math.hypot(q[3], q[4]) + 0.5),
+    trunks = walk.posts.filter((p) => p[2] < 0.35 && Math.hypot(p[0] - x, p[1] - z) < far + 1),
+    part = { ...walk, solids: about };
   const cy = Math.cos(pitch),
     up = Math.sin(pitch + 0.06),
     low = lowest(walk, x, y, z, yaw, cy),
     at = (d) => [x + Math.sin(yaw) * d * cy, Math.max(low(d), y + 1.55 + up * d), z + Math.cos(yaw) * d * cy],
-    over = walk.solids.filter((q) => inside(q, x, y + 1.55, z, GAP));
+    over = about.filter((q) => inside(q, x, y + 1.55, z, GAP));
   let d = 0;
-  while (d + 0.06 <= far && clear(walk, ...at(d + 0.06), over)) d += 0.06;
+  while (d + 0.06 <= far && clear(part, ...at(d + 0.06), over)) d += 0.06;
   // a trunk or a lamp is thin: the camera may pass it, but not stop in it
   const thin = (e) =>
-    walk.posts.some(([px, pz, r]) => r < 0.35 && Math.hypot(e[0] - px, e[2] - pz) < r + 0.45);
-  while (d > 0.3 && thin(at(d))) d -= 0.06;
+    trunks.some(([px, pz, r]) => Math.hypot(e[0] - px, e[2] - pz) < r + 0.45);
+  // what it looks out of, such as an awning over her head, it may leave but not stay in
+  while (d > 0.3 && (thin(at(d)) || over.some((q) => inside(q, ...at(d), 0.1)))) d -= 0.06;
   return d;
 }
 /**
@@ -162,17 +167,19 @@ export function follow(walk, eye, x, y, z, yaw, pitch, far, dt) {
     eye.aside -= turned;
     eye.goal -= turned;
   }
+  const near = walk.solids.filter((q) => Math.hypot(q[0] - x, q[1] - z) < far + Math.hypot(q[3], q[4]) + 0.5);
+  const part = { ...walk, solids: near };
   // looking for room is the slow part: 20 times a second is enough
   eye.wait = (eye.wait ?? 0) - dt;
   if (eye.wait <= 0) {
-    eye.goal = round(walk, x, y, z, yaw, pitch, far, eye.goal);
+    eye.goal = round(part, x, y, z, yaw, pitch, far, eye.goal);
     eye.wait = 0.05;
   }
   // always the short way round
   eye.aside = eye.goal - short(eye.goal - eye.aside);
   const o = eye.goal - eye.aside;
   eye.aside += Math.abs(o) > 1 ? Math.sign(o) * Math.min(Math.abs(o), dt * 15) : o * (1 - Math.exp(-dt * 7));
-  const free = camera(walk, x, y, z, yaw + eye.aside, pitch, far);
+  const free = camera(part, x, y, z, yaw + eye.aside, pitch, far);
   eye.back = free < eye.back ? free : eye.back + (free - eye.back) * (1 - Math.exp(-dt * 6));
   return eye;
 }

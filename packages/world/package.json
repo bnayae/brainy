@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./street": "./src/street/index.ts",
     "./rooftops": "./src/street/rooftops/places.ts",
+    "./town": "./src/town/index.ts",
     "./yard": "./src/yard/index.ts",
     "./band": "./src/band/index.ts",
     "./instruments": "./src/instruments/index.ts",

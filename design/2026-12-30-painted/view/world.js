@@ -178,6 +178,17 @@ export function build({ list, bin, tex, phone = false }) {
     const m = painted(tex.props, true);
     m.vertexShader =
       "attribute float shade;attribute vec2 corner;uniform float time;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec2 d=normalize(cameraPosition.xz-position.xz+vec2(1e-4));float x=corner.x+corner.y*(.011*sin(time*.9+position.x)+.005*sin(time*2.3+position.z));vP=position+vec3(d.y*x,corner.y,-d.x*x);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}";
+    // the light on a flat tree is asked at its trunk, a step towards the sun, or half of it lies in the shadow of its other half
+    const sun = M.sun ? unit(M.sun.dir) : [0, 0, 0];
+    m.vertexShader = m.vertexShader
+      .replace("varying vec3 vP;", "varying vec3 vP,vT;")
+      .replace(
+        "gl_Position=",
+        `vT=vec3(position.x,vP.y,position.z)+${V([sun[0] * 0.5, 0, sun[2] * 0.5])};gl_Position=`,
+      );
+    m.fragmentShader = m.fragmentShader
+      .replace("void main(){", "varying vec3 vT;void main(){")
+      .replace("vP,n),vP,n)", "vP,n),vT,n)");
     const o = new T.Mesh(g, m);
     o.frustumCulled = false;
     scene.add(o);

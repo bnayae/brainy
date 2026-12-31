@@ -1,0 +1,369 @@
+import {
+  CircleGeometry,
+  Mesh,
+  NoColorSpace,
+  PerspectiveCamera,
+  RepeatWrapping,
+  ShaderMaterial,
+  type Texture,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { characterById, Player, readBody } from "../characters";
+import { bytes } from "../street/load";
+import { Meter, struggles } from "../street/meter";
+import { Pictures } from "../street/place/place";
+import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
+import type { Sound } from "../street/sound";
+import { type PlaceData, readPlace } from "./data";
+import { BEFORE, Gates } from "./gates";
+import { type TownPlace, views } from "./places";
+import { PlaceScene } from "./scene";
+import { type Eye, eyeAt, follow, height, stand, steer } from "./walk";
+
+const WALK = 1.7;
+const RUN = 5.4;
+/** How far behind the player the camera is, in metres. */
+const FAR = 5.2;
+/** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
+const PUSHED = 0.18;
+
+export interface TownOptions {
+  place: TownPlace;
+  /** The place one comes from: one steps out of the gate that leads there. */
+  from?: string;
+  /** Who walks: an id from characters/list.ts. */
+  character?: string | null;
+  /** Less motion: water, wind and light stand still. */
+  calm: boolean;
+  sound: Sound;
+  /** Lowers the detail by itself when the phone can't keep up. */
+  adapt: boolean;
+  onProgress?(share: number): void;
+  /** The player came to the gate that leads to a place, or left it. */
+  onGate?(to: string | null): void;
+  /** The player went into a gate. */
+  onThrough?(to: string): void;
+  /** The phone took the 3D away. */
+  onLost?(): void;
+}
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * A place of the world that one walks in freely: the camera goes behind the player, and gates lead to other places.
+ * It knows nothing about games. The street of a game, where the camera waits at a question, is street/engine.ts.
+ */
+export class Town {
+  readonly meter = new Meter();
+  #o: TownOptions;
+  #canvas: HTMLCanvasElement;
+  #gl: WebGLRenderer;
+  #camera = new PerspectiveCamera(50, 1, 0.25, 900);
+  #bin = new AbortController();
+  #pictures = new Pictures(this.#bin.signal);
+  #place!: PlaceScene;
+  #data!: PlaceData;
+  #gates!: Gates;
+  #who!: Player;
+  #shadow = new Mesh(
+    new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      vertexShader:
+        "varying vec2 q;void main(){q=position.xz/.46;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying vec2 q;void main(){gl_FragColor=vec4(.03,.03,.09,.55*smoothstep(1.,.2,length(q)));}",
+    }),
+  );
+  #level: Level = savedLevel();
+  /** Real pixels for each pixel of the page. It goes down when the phone can't keep up. */
+  #pixels = 1;
+  #at = new Vector3();
+  /** Which way the player goes, and which way the camera looks from. */
+  #turn = Math.PI;
+  #yaw = 0;
+  #pitch = 0.02;
+  #speed = 0;
+  #eye: Eye = { back: FAR, aside: 0, goal: 0 };
+  #stick = { x: 0, y: 0 };
+  #gate = -1;
+  #pushed = 0;
+  #gone = false;
+  #raf = 0;
+  #last = 0;
+  #dead = false;
+  #resize: ResizeObserver;
+
+  constructor(canvas: HTMLCanvasElement, options: TownOptions) {
+    this.#canvas = canvas;
+    this.#o = options;
+    this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    canvas.addEventListener("webglcontextlost", this.#lost);
+    canvas.addEventListener("pointerdown", this.#press);
+    canvas.addEventListener("pointermove", this.#drag);
+    canvas.addEventListener("pointerup", this.#release);
+    canvas.addEventListener("pointercancel", this.#release);
+    document.addEventListener("visibilitychange", this.#hide);
+    this.#resize = new ResizeObserver(() => this.#fit());
+    this.#resize.observe(canvas);
+  }
+  get drawn() {
+    const { calls, triangles } = this.#gl.info.render;
+    return { calls, triangles };
+  }
+
+  async load() {
+    const { place, character, calm, sound, from } = this.#o;
+    const { signal } = this.#bin;
+    const who = characterById(character);
+    const all = place.size + 520_000;
+    let have = 0;
+    const count = (n: number) => {
+      have += n;
+      this.#o.onProgress?.(Math.min(0.97, have / all));
+    };
+    const small = this.#level < 2;
+    const picture = async (url: string) => {
+      const t = await this.#pictures.get(url, 4096, count, NoColorSpace);
+      t.anisotropy = 8;
+      return t;
+    };
+    const { file, pictures, people } = place;
+    const [{ place: data, parts }, person, tex] = await Promise.all([
+      readPlace(file, count, signal),
+      bytes(who.file, count, signal),
+      Promise.all(Object.entries(pictures).map(async ([k, url]) => [k, await picture(url)] as const)).then(
+        (list) => Object.fromEntries(list) as Record<string, Texture>,
+      ),
+    ]);
+    const ways = await Promise.all(
+      data.gates.map(async ({ to }) => [to, await picture(views[to] ?? "")] as const),
+    );
+    if (this.#dead) return;
+    const { from: light, ...colours } = people;
+    // The ground is painted, and rises on steps and bridges: the shadow is a soft disc that goes along.
+    const paint = { inked: false, light: new Vector3(...light), shadow: 0, ...colours };
+    const body = await readBody(person, paint, who.power.color);
+    if (this.#dead) return body.dispose();
+    // What runs over its own edge again and again, such as paving.
+    for (const k of ["paving", "bricks", "tower", "ring"]) {
+      const t = tex[k];
+      if (!t) continue;
+      t.wrapS = RepeatWrapping;
+      if (k !== "ring") t.wrapT = RepeatWrapping;
+    }
+    this.#data = data;
+    this.#place = new PlaceScene(data, parts, tex, small);
+    this.#gates = new Gates(data, Object.fromEntries(ways));
+    this.#who = new Player(body, who.power, paint, () => this.#o.calm);
+    this.#who.onSound = (name) => sound.play(name);
+    this.#who.group.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
+        o.visible = false;
+    });
+    const { scene } = this.#place;
+    scene.add(this.#gates.group, this.#who.group, this.#shadow);
+    this.#place.glows.push(this.#gates.group);
+
+    const back = data.gates.findIndex((g) => g.to === from);
+    const [x, z, yaw] = data.start;
+    const gate = data.gates[back];
+    if (gate) {
+      const [a, b] = this.#gates.spot(back, BEFORE + 0.9);
+      this.#at.set(a, 0, b);
+      this.#turn = gate.turn;
+      this.#yaw = gate.turn + Math.PI;
+    } else {
+      this.#at.set(x, 0, z);
+      this.#yaw = yaw;
+      this.#turn = yaw + Math.PI;
+    }
+    this.#at.y = height(data.walk, this.#at.x, this.#at.z);
+    // One comes out of a gate inside its circle's reach: it calls only after one walked away from it.
+    this.#gate = this.#gates.at(this.#at.x, this.#at.z);
+    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
+    this.#fit();
+    this.#frame(0);
+    if (calm) this.#place.time.value = 0;
+    this.#o.onProgress?.(1);
+    this.#raf = requestAnimationFrame(this.#tick);
+  }
+
+  /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */
+  steer(x: number, y: number) {
+    this.#stick = { x, y };
+    if (x || y) this.#o.sound.wake();
+  }
+  /** Goes into the gate that the player stands at. */
+  enter() {
+    const gate = this.#data.gates[this.#gate];
+    if (!gate || this.#gone) return;
+    this.#gone = true;
+    this.#o.sound.play("throw");
+    this.#o.onThrough?.(gate.to);
+  }
+
+  #tick = (now: number) => {
+    if (this.#dead) return;
+    this.#raf = requestAnimationFrame(this.#tick);
+    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
+    this.#last = now;
+    this.meter.frame(now);
+    this.#frame(dt);
+    if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
+    else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+  };
+  #lighten() {
+    this.meter.reset();
+    if (this.#pixels > 1) {
+      this.#pixels = Math.max(1, this.#pixels * 0.82);
+      this.#fit();
+      return;
+    }
+    // The next place opens lighter.
+    if (this.#level > 0) saveLevel((this.#level - 1) as Level);
+    this.#o.adapt = false;
+  }
+
+  #frame(dt: number) {
+    const { walk } = this.#data;
+    const { x, y } = this.#stick;
+    const much = Math.min(1, Math.hypot(x, y));
+    const before = this.#turn;
+    const want = much > 0.12 && !this.#gone ? (much < 0.6 ? WALK : RUN) : 0;
+    this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
+    if (want) {
+      const to = steer(this.#eye, x, -y, this.#yaw);
+      this.#turn += clamp(angle(to - this.#turn) * 9, -7, 7) * dt;
+    } else this.#eye.held = undefined;
+    const at = this.#at;
+    const old = { x: at.x, z: at.z };
+    if (this.#speed > 0.05)
+      [at.x, at.z] = stand(
+        walk,
+        at.x + Math.sin(this.#turn) * this.#speed * dt,
+        at.z + Math.cos(this.#turn) * this.#speed * dt,
+      );
+    // Steps and bridges are climbed smoothly.
+    at.y += (height(walk, at.x, at.z) - at.y) * (1 - Math.exp(-dt * 14));
+    // How fast it really went: a wall in the way stops the legs too.
+    const went = dt > 0 ? Math.min(this.#speed, Math.hypot(at.x - old.x, at.z - old.z) / dt) : 0;
+    const upright = this.#camera.aspect < 1;
+    this.#who.move(
+      dt,
+      {
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        facing: this.#turn,
+        speed: went,
+        turn: dt > 0 ? (this.#turn - before) / dt : 0,
+      },
+      { upright },
+    );
+    this.#shadow.position.set(at.x, at.y + 0.02, at.z);
+    this.#feel(dt, much);
+
+    const far = FAR * (upright ? 1.15 : 0.92);
+    follow(walk, this.#eye, at.x, at.y, at.z, this.#yaw, this.#pitch, far, dt);
+    const yaw = this.#yaw + this.#eye.aside;
+    this.#camera.position.set(...eyeAt(walk, at.x, at.y, at.z, yaw, this.#pitch, this.#eye.back));
+    this.#camera.lookAt(
+      at.x - Math.sin(yaw) * 2,
+      at.y + 2.1 - Math.sin(this.#pitch) * 1.6,
+      at.z - Math.cos(yaw) * 2,
+    );
+    if (!this.#o.calm) this.#place.time.value += dt;
+    this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
+    this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+  }
+  /** The circle one stands in, and the gate one runs into. */
+  #feel(dt: number, much: number) {
+    const { x, z } = this.#at;
+    const now = this.#gates.at(x, z);
+    if (now !== this.#gate) {
+      this.#gate = now;
+      if (now >= 0) this.#o.sound.play("tap");
+      this.#o.onGate?.(this.#data.gates[now]?.to ?? null);
+    }
+    const g = this.#data.gates.find((o) => {
+      const [dx, dz] = [x - o.x, z - o.z];
+      const ahead = dx * Math.sin(o.turn) + dz * Math.cos(o.turn);
+      const aside = dx * Math.cos(o.turn) - dz * Math.sin(o.turn);
+      const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
+      return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
+    });
+    this.#pushed = g && much > 0.3 ? this.#pushed + dt : 0;
+    if (!g || this.#pushed < PUSHED || this.#gone) return;
+    this.#gate = this.#data.gates.indexOf(g);
+    this.enter();
+  }
+
+  // ---- Looking around, the size of the picture, and leaving
+
+  #finger: { id: number; x: number; y: number } | null = null;
+  #press = (e: PointerEvent) => {
+    this.#o.sound.wake();
+    if (this.#finger) return;
+    this.#canvas.setPointerCapture(e.pointerId);
+    this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  #drag = (e: PointerEvent) => {
+    const f = this.#finger;
+    if (f?.id !== e.pointerId) return;
+    this.#yaw -= (e.clientX - f.x) * 0.0052;
+    this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
+    f.x = e.clientX;
+    f.y = e.clientY;
+  };
+  #release = (e: PointerEvent) => {
+    if (this.#finger?.id === e.pointerId) this.#finger = null;
+  };
+  #fit() {
+    const w = this.#canvas.clientWidth;
+    const h = this.#canvas.clientHeight;
+    if (!w || !h) return;
+    this.#gl.setPixelRatio(this.#pixels);
+    this.#gl.setSize(w, h, false);
+    this.#camera.aspect = w / h;
+    this.#camera.fov = w < h ? 66 : 50;
+    this.#camera.updateProjectionMatrix();
+    // A new size empties the picture, so it is drawn again at once: waiting for the next frame would flash.
+    if (this.#raf) this.#frame(0);
+  }
+  #hide = () => {
+    this.meter.rest();
+    this.#last = 0;
+    if (document.hidden) this.#o.sound.sleep();
+    else this.#o.sound.wake();
+  };
+  #lost = (e: Event) => {
+    e.preventDefault();
+    if (this.#dead) return;
+    this.dispose();
+    this.#o.onLost?.();
+  };
+  dispose() {
+    if (this.#dead) return;
+    this.#dead = true;
+    this.#bin.abort();
+    cancelAnimationFrame(this.#raf);
+    this.#resize.disconnect();
+    document.removeEventListener("visibilitychange", this.#hide);
+    const c = this.#canvas;
+    c.removeEventListener("webglcontextlost", this.#lost);
+    c.removeEventListener("pointerdown", this.#press);
+    c.removeEventListener("pointermove", this.#drag);
+    c.removeEventListener("pointerup", this.#release);
+    c.removeEventListener("pointercancel", this.#release);
+    this.#pictures.dispose();
+    this.#gates?.dispose();
+    this.#who?.dispose();
+    this.#place?.dispose();
+    this.#gl.dispose();
+  }
+}
