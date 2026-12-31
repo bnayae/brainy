@@ -139,6 +139,9 @@ export class Proof {
     this.#at = calm ? 1 : 0;
     this.step(0);
   }
+  get started() {
+    return this.#at > 0;
+  }
   step(dt: number) {
     this.#at = Math.min(1, this.#at + dt / 0.8);
     const k = 1 - (1 - this.#at) ** 3;
@@ -216,7 +219,8 @@ export class Sign {
     map.generateMipmaps = false;
     map.needsUpdate = true;
     this.mesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map, transparent: true }));
-    this.mesh.renderOrder = OVER + 2;
+    // Also over the corner of a square that is laid on the thing above it.
+    this.mesh.renderOrder = OVER + 4;
   }
   /** Hangs right under a point of the street. `pixels` is how many of them a metre has there. */
   hang(x: number, top: number, z: number, pixels: number) {

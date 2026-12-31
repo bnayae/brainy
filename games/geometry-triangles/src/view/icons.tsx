@@ -24,3 +24,9 @@ export const GoIn = () => (
     <path d="M6 24h20M19 16l8 8-8 8" strokeWidth="3.6" />
   </svg>
 );
+/** This one: what the circle that one stands in stands for. */
+export const Pick = () => (
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M10 25l10 10 18-22" strokeWidth="3.6" />
+  </svg>
+);
