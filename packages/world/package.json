@@ -10,6 +10,7 @@
     "./yard": "./src/yard/index.ts",
     "./fields": "./src/fields/index.ts",
     "./band": "./src/band/index.ts",
+    "./music": "./src/music/index.ts",
     "./instruments": "./src/instruments/index.ts",
     "./characters": "./src/characters/index.ts",
     "./characters/list": "./src/characters/list.ts"
