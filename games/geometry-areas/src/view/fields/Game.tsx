@@ -1,5 +1,5 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { fields as site } from "@brainy/world/fields";
+import { fieldFiles, fields as site } from "@brainy/world/fields";
 import { fields } from "../../logic";
 import { type Around, type Kept, Screen } from "../Game";
 import type { Place } from "../place";
@@ -73,6 +73,9 @@ export const forget = () => {
   kept.round = undefined;
   kept.home = undefined;
 };
+/** What this place is made of, so that it can be brought ahead. */
+export const files = fieldFiles;
+
 export default function Game(props: GameProps<fields.FieldItem>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;
 }

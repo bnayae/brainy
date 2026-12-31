@@ -3,7 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import { type Mesh, type Object3D, Vector3 } from "three";
 import { expect, test, vi } from "vitest";
 import { type Body, readBody } from "../characters/body";
-import { Player } from "../characters/character";
+import { Player, skillOf } from "../characters/character";
 import type { WatchCharge } from "../characters/charges/watch";
 import { characterById } from "../characters/list";
 import { Motion } from "../characters/motion";
@@ -149,7 +149,7 @@ test("every stick is on its drum when the song says so", async () => {
 test("the watch is seen while it is set, with the fingers on its ring, and the ray reaches a place that moves", async () => {
   const id = characterById("decoder");
   const b = await body("decoder");
-  const who = new Player(b, id.power, city.people, () => false);
+  const who = new Player(b, id.power, await skillOf(id.power.kind), city.people, () => false);
   const charge = who.charge() as WatchCharge;
   const move = () => who.move(dt, { x: 0, y: 0, z: 0, facing: 0, speed: 0, turn: 0 }, { upright: false });
   charge.set(true);

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ahead": "./src/ahead.ts",
     "./street": "./src/street/index.ts",
     "./rooftops": "./src/street/rooftops/places.ts",
     "./yard": "./src/yard/index.ts",

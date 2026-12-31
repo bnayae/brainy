@@ -1,3 +1,5 @@
+import { take } from "../ahead";
+
 /** One file with several arrays in it, written by packages/world/model/pack.py. */
 export type Blob3D = Record<string, unknown>;
 const kinds = {
@@ -25,8 +27,16 @@ export function unpack(file: ArrayBuffer): Blob3D {
   return head;
 }
 
-/** Fetches a file and tells how many bytes have come. Inside the Android app the files are local. */
+/**
+ * Fetches a file and tells how many bytes have come, or takes it from what came ahead (ahead.ts). Inside the Android app
+ * the files are local.
+ */
 export async function bytes(url: string, onBytes?: (n: number) => void, signal?: AbortSignal) {
+  const early = await take(url)?.catch(() => undefined);
+  if (early) {
+    onBytes?.(early.byteLength);
+    return early;
+  }
   const answer = await fetch(url, { signal });
   if (!answer.ok) throw new Error(`${answer.status} ${url}`);
   if (!answer.body || !onBytes) return answer.arrayBuffer();
