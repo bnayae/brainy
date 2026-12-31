@@ -1,0 +1,286 @@
+import type { MenuTopic } from "@brainy/game-sdk";
+import {
+  Action,
+  Button,
+  Frame,
+  Loading,
+  Menu,
+  SettingsButton,
+  Stick,
+  signsOf,
+  soundTopic,
+  Tip,
+  useBack,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
+import { has3D, Sound } from "@brainy/world/street";
+import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
+import { useEffect, useRef, useState } from "react";
+import { inGames } from "./games";
+import type { Here } from "./WorldMap";
+import "./town.css";
+
+const steps: Record<string, [x: number, y: number]> = {
+  ArrowRight: [1, 0],
+  ArrowLeft: [-1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+  KeyD: [1, 0],
+  KeyA: [-1, 0],
+  KeyW: [0, 1],
+  KeyS: [0, -1],
+};
+/** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
+const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
+
+const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
+
+function MapButton({ onPress }: { onPress(): void }) {
+  return (
+    <button type="button" className="b-button tw-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
+      </svg>
+    </button>
+  );
+}
+
+/** A place of the world: one walks in it, and its gates lead to other places and to the games. */
+export default function Town({
+  id,
+  from,
+  topics,
+  tips,
+  character,
+  paused,
+  shut,
+  go,
+  onMap,
+  onBack,
+}: {
+  id: string;
+  /** The place or the game that one comes from. */
+  from?: string;
+  /** What the app adds to the menu. */
+  topics: MenuTopic[];
+  tips: boolean;
+  character?: string | null;
+  /** Something lies over the place, such as the map. */
+  paused: boolean;
+  /** What isn't ready for players, so no gate leads there. */
+  shut: readonly string[];
+  go(to: string): void;
+  /** Opens the map: this place from above, or the world around it. */
+  onMap(from: { from: "near" | "wide"; here?: Here }): void;
+  onBack?: () => void;
+}) {
+  const place = placeById(id) ?? places[0];
+  const holder = useRef<HTMLDivElement>(null);
+  const [sound] = useState(() => new Sound());
+  const [loud, setLoud] = useState(sound.on);
+  const [share, setShare] = useState(0);
+  const [street, setStreet] = useState<Street | null>(null);
+  const [flat, setFlat] = useState(() => !has3D());
+  const [gate, setGate] = useState<string | null>(null);
+  /** The way that one goes, while the light covers it. */
+  const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
+  const [menu, setMenu] = useState(false);
+  /** Where the player runs to by itself. */
+  const [trip, setTrip] = useState<string | null>(null);
+  const [walked, setWalked] = useState(false);
+  const signs = useMenu(menu, () => setMenu(false));
+  useBack(signs.steps, signs.back);
+  useEffect(() => () => sound.close(), [sound]);
+
+  const map = useRef(onMap);
+  map.current = onMap;
+  const enter = useRef(go);
+  enter.current = go;
+  const first = useRef({ from: gateOf(from), character, shut });
+  useEffect(() => {
+    if (flat) return;
+    const canvas = document.createElement("canvas");
+    canvas.className = "tw-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    holder.current?.append(canvas);
+    let mine: Street | undefined;
+    let gone = false;
+    const off = (why: unknown) => {
+      if (gone) return;
+      console.warn("The place can't be shown:", why);
+      setStreet(null);
+      setFlat(true);
+    };
+    try {
+      const made = new Street(canvas, {
+        ...first.current,
+        place,
+        sound,
+        calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        adapt: true,
+        onProgress: setShare,
+        onGate: setGate,
+        onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
+        onTrip: setTrip,
+        onOut: () => map.current({ from: "wide", here: where(made) }),
+        onLost: () => off("the graphics were taken away"),
+      });
+      mine = made;
+      made.load().then(() => !gone && setStreet(made), off);
+    } catch (e) {
+      queueMicrotask(() => off(e));
+    }
+    return () => {
+      gone = true;
+      mine?.dispose();
+      canvas.remove();
+    };
+  }, [place, sound, flat]);
+
+  // The map covers all of it, so nothing is drawn behind it.
+  useEffect(() => street?.rest(paused), [street, paused]);
+
+  // Another one may be chosen in the settings at any time.
+  useEffect(() => {
+    if (street && first.current.character !== character) {
+      first.current.character = character;
+      void street.wear(character);
+    }
+  }, [street, character]);
+
+  // Arrows or WASD to run, space or enter to go in.
+  useEffect(() => {
+    if (!street || menu || paused) return;
+    const down = new Set<string>();
+    const steer = () => {
+      let [x, y] = [0, 0];
+      for (const k of down) {
+        x += steps[k]?.[0] ?? 0;
+        y += steps[k]?.[1] ?? 0;
+      }
+      if (x || y) setWalked(true);
+      street.steer(x, y);
+    };
+    const on = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (steps[e.code]) {
+        down.add(e.code);
+        steer();
+        e.preventDefault();
+      } else if (e.code === "Space" || e.code === "Enter") {
+        if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
+        e.preventDefault();
+        street.enter();
+      }
+    };
+    const off = (e: KeyboardEvent) => {
+      if (down.delete(e.code)) steer();
+    };
+    const blur = () => {
+      down.clear();
+      steer();
+    };
+    addEventListener("keydown", on);
+    addEventListener("keyup", off);
+    addEventListener("blur", blur);
+    return () => {
+      removeEventListener("keydown", on);
+      removeEventListener("keyup", off);
+      removeEventListener("blur", blur);
+      street.steer(0, 0);
+    };
+  }, [street, menu, paused]);
+
+  const say = gate
+    ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
+    : walked
+      ? "לוחצים על שלט, והדמות רצה לשם לבד."
+      : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  return (
+    <Frame
+      title={place.title}
+      full
+      onBack={onBack}
+      aside={
+        <>
+          {!menu && (
+            <MapButton onPress={() => onMap({ from: "near", here: street ? where(street) : undefined })} />
+          )}
+          {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
+        </>
+      }
+    >
+      {/* Sound may start only after a touch or a key, wherever it is. */}
+      <div
+        className="tw"
+        data-menu={menu || undefined}
+        onPointerDownCapture={() => {
+          sound.wake();
+          sound.quiet(false);
+        }}
+      >
+        <div className="tw-world" ref={holder}>
+          {!flat && share < 1 && <Loading share={share}>{place.summary}</Loading>}
+        </div>
+        {flat && (
+          <section className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }}>
+            <div className="b-panel">
+              <h2>לאן הולכים?</h2>
+              {waysFrom(place.id)
+                .filter((to) => !shut.includes(to))
+                .map((to) => (
+                  <Button key={to} onClick={() => go(to)}>
+                    {titles[to]}
+                  </Button>
+                ))}
+              <p className="b-note">העולם התלת-ממדי לא נפתח במכשיר הזה, אז עוברים מכאן.</p>
+            </div>
+          </section>
+        )}
+        {street && !menu && !paused && (
+          <>
+            <Stick
+              onMove={(x, y) => {
+                if (x || y) setWalked(true);
+                street.steer(x, y);
+              }}
+            />
+            {gate && (
+              <Action name={`להיכנס אל ${titles[gate]}`} ready onPress={() => street.enter()}>
+                {/* The ring of a gate, and the way into it. */}
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    strokeWidth="3.4"
+                    d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
+                  />
+                  <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
+                </svg>
+              </Action>
+            )}
+            {tips && <Tip text={say} />}
+          </>
+        )}
+        <p className="tw-said" role="status">
+          {gate ? `השער אל ${titles[gate]}` : trip ? `רצים אל ${titles[trip]}` : ""}
+        </p>
+        {menu && (
+          <Menu
+            menu={signs}
+            topics={signsOf(
+              [
+                soundTopic(loud, (on) => {
+                  sound.on = on;
+                  setLoud(on);
+                }),
+              ],
+              topics,
+              { close: () => setMenu(false), leave: (go) => setLeaving({ go }) },
+            )}
+          />
+        )}
+        {leaving && <Wash onDone={() => leaving.go()} />}
+      </div>
+    </Frame>
+  );
+}

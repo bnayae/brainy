@@ -192,7 +192,7 @@ def world(filler=True, close=True, south=False, skyline=True):
     clone(bn, 9.6, 2.6, .12, -.4); clone(bi, 11.4, 3.2, .12); clone(pl, 5.7, 4.6, .12, .1); clone(pl, 9.4, 10.6, .15); clone(pl, 20.8, 10.4, .15); clone(lp, 6.3, 1.2, .12, math.pi * .75); clone(lp, -6.6, 6.3, .12, -math.pi * .8)
     s = Build("post"); s.push(-1.9, 4.2, .12); signpost(s); s.done(.006)
     s = Build("ramp"); s.push(-7.2, -3.4, .12, 0); ramp(s, 4.6, 1.5)
-    with s.push(1.2, 2.3, 0, math.pi / 2): s.pic(image("brainy", "wall", .3), (0, 0, .74), 3.3, 1.5)
+    with s.push(1.2, 2.3, 0, math.pi / 2): s.pic(image("name", "wall", .3), (0, 0, .74), 3.3, 1.5)
     s.done(.01)
     s = Build("sc"); s.push(4.6, -.6, .12, .9); scooter(s); s.pop(); s.push(5.3, -.2, .12, .75); scooter(s, "#ff4f7a"); s.done(.004)
     s = Build("str"); strings(s, (-7.4, 13, 10), (7.1, 12, 9.4), 16, .9); strings(s, (-7.4, 24, 9), (7.1, 26, 9.6), 14, .9); strings(s, (-7.4, 15, 8), (7.2, 22, 10.6), 14, .8); s.done(0)

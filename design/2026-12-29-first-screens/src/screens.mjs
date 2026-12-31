@@ -1,5 +1,11 @@
 // The nine screens. Each gets the picture, the theme and the size, and lays the same parts over it.
+import { readFileSync } from "node:fs";
+import { Path2D } from "@napi-rs/canvas";
+
 const wide = (u) => u.w > 900;
+const name = JSON.parse(
+  readFileSync(new URL("../../2026-12-30-byebored/shapes.json", import.meta.url), "utf8"),
+);
 
 /** Things to press and read, in a box at the right. Returns the inner edges. */
 function side(u, w, top, bottom) {
@@ -16,32 +22,39 @@ export const screens = {
     const c = u.x;
     const cx = big ? u.w - 260 : u.w / 2;
     // The name
-    const size = big ? 104 : 76;
     const ny = big ? 150 : 126;
-    c.save();
-    c.lineJoin = "round";
-    c.textAlign = "center";
-    c.direction = "ltr";
-    c.font = `${size}px Fh700, Fl700`;
+    const lw = big ? 470 : 322;
     if (u.sketch) {
-      c.lineWidth = 10;
-      c.strokeStyle = "#fff";
-      c.strokeText("brainy", cx, ny);
-      c.fillStyle = "#111";
-      c.fillText("brainy", cx + 3, ny + 4);
-      c.lineWidth = 3;
-      c.strokeStyle = "#111";
-      c.strokeText("brainy", cx, ny);
-      c.fillStyle = "#fff";
-      c.fillText("brainy", cx, ny);
+      // The letters of the logo, open, with a drawn shadow
+      const k = (lw * 0.94) / name.W;
+      const path = new Path2D(
+        name.letters.flatMap((l) => l.map((q) => `M${q.map((p) => p.join(" ")).join("L")}Z`)).join(""),
+      );
+      c.save();
+      c.translate(cx - (name.W * k) / 2, ny - 230 * k);
+      c.scale(k, k);
+      c.lineJoin = "round";
+      for (const [d, w, line, fill] of [
+        [10, 110, "#fff", "#fff"],
+        [34, 26, "#111", "#111"],
+        [0, 26, "#111", "#fff"],
+      ]) {
+        c.save();
+        c.translate(d, d);
+        c.lineWidth = w;
+        c.strokeStyle = line;
+        c.fillStyle = fill;
+        c.stroke(path);
+        c.fill(path);
+        c.restore();
+      }
+      c.restore();
     } else {
       // The name as a graffiti piece
-      const lw = big ? 470 : 322;
       const lh = (lw * things.logo.height) / things.logo.width;
-      c.drawImage(things.logo, cx - lw / 2, ny - lh * 0.6, lw, lh);
+      c.drawImage(things.logo, cx - lw / 2, ny - lh * 0.56, lw, lh);
     }
-    c.restore();
-    const tag = "עולם של משחקים שלומדים בו";
+    const tag = "המקום שלך ללמוד בכיף";
     const tw = u.width(tag, 20, 600, true) + 28;
     u.surface(cx - tw / 2, ny + 29, tw, 38, "panel", 14);
     u.text(tag, cx, ny + 55, { size: 20, weight: 600, head: true, align: "center" });
@@ -92,6 +105,7 @@ export const screens = {
     u.frame("העולם", { list: true, me: true });
     const place = (k, name, o) => {
       const [x, y] = at(k);
+      if (y < 60 && !big) return; // above the picture
       if (x > 20 && x < u.w - 20) u.tag(name, x, y, o);
       else if (big)
         u.tag(x < 0 ? `${name} ◂` : `▸ ${name}`, x < 0 ? 70 : u.w - 70, u.h * 0.36, { ...o, stem: false });
@@ -131,8 +145,8 @@ export const screens = {
     soon("dna", "ביולוגיה");
     soon("words", "שפות");
     soon("globe", "ארצות");
-    soon("next", "האי הבא");
-    tag("geometry", "גאומטריה", { size: 16, dx: big ? 0 : -22 });
+    soon("next", "השכונה הבאה");
+    tag("geometry", "גאומטריה", { size: 16, dx: big ? 0 : -5 });
     tag("division", "חילוק ארוך", { size: 16, dx: big ? 0 : 22 });
     tag("fractions", "שברים", { size: 16 });
     tag("tower", "לוח הכפל", { size: 16, kind: "picked" });
@@ -191,7 +205,7 @@ export const screens = {
     const p = side(u, big ? 440 : 356, top + (big ? 24 : 8), big ? 622 : u.h - 10);
     let y = p.y + (big ? 24 : 14);
     u.text("מה עושים הפעם?", p.r, y, { size: big ? 28 : 20, weight: 600, head: true });
-    if (!big) u.text("הכין: צוות brainy", p.l, y, { size: 16, align: "left", color: u.t.soft });
+    if (!big) u.text("הכין: צוות Byebored", p.l, y, { size: 16, align: "left", color: u.t.soft });
     y += big ? 20 : 12;
     const bh = big ? 82 : 56;
     for (const [n, s, i, kind] of [
@@ -213,7 +227,7 @@ export const screens = {
     });
     if (big) {
       u.text("בקרוב, עם חברים", p.r - 48, y + sh / 2 + 20, { size: 16, color: u.t.soft });
-      u.text("הכין: צוות brainy", p.r, y + sh + 34, { size: 16, color: u.t.soft });
+      u.text("הכין: צוות Byebored", p.r, y + sh + 34, { size: 16, color: u.t.soft });
     }
   },
 

@@ -1,17 +1,24 @@
-import type { GameDefinition, MenuTopic, Way } from "@brainy/game-sdk";
+import type { MenuTopic } from "@brainy/game-sdk";
 import { skins, type WorldSkin } from "@brainy/world";
 import type { Character } from "@brainy/world/characters/list";
 
-/** Where one can go from here. A new place appears here, and in the search, by itself. */
-export const placeTopic = (here: GameDefinition, ways: Way[]): MenuTopic => ({
+/** The places of the world and the games in them. A new one appears here, and in the search, by itself. */
+export const placeTopic = (
+  here: string,
+  all: { id: string; title: string; summary: string; subjects?: string[]; go(): void }[],
+): MenuTopic => ({
   id: "place",
   name: "מקום",
   ask: "לאן הולכים?",
   words: ["אזור", "משחק", "עולם", "place", "game"],
-  items: [
-    { id: here.id, name: here.title, note: here.summary, words: here.subjects, on: true },
-    ...ways.map((w) => ({ id: w.id, name: w.title, note: w.summary, pick: w.go })),
-  ],
+  items: all.map((w) => ({
+    id: w.id,
+    name: w.title,
+    note: w.summary,
+    words: w.subjects,
+    on: w.id === here,
+    pick: w.go,
+  })),
 });
 
 /** Everyone one can play as. While there is only one, there is nothing to choose. */

@@ -1,7 +1,7 @@
 // Graffiti, murals, posters and street signs for the city. Everything is drawn here, in code.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, Path2D } from "@napi-rs/canvas";
 
 const require = createRequire(import.meta.url);
 const reg = (pkg, name, w = 400, sets = ["latin"]) => {
@@ -328,16 +328,135 @@ const crown = (x, cx, cy, s, color = "#ffd21f") => {
   x.fill();
   x.restore();
 };
-piece("brainy", "brainy", {
-  grad: [
+/** The name as a graffiti piece: the letters of the logo itself, sprayed. The outlines come from the logo's own file. */
+function sprayed(name) {
+  const W = 2400;
+  const H = 1100;
+  const { letters, W: long } = JSON.parse(
+    readFileSync(new URL("../../2026-12-30-byebored/shapes.json", import.meta.url), "utf8"),
+  );
+  const [c, x] = cv(W, H);
+  const [m, mx] = cv(W, H);
+  const k = 2040 / long;
+  const cols = [
     ["#fff36b", "#ffb21f", "#ff5a3c"],
     ["#9dfff0", "#19c9d6", "#1668d8"],
     ["#ffb3ec", "#ff4fa3", "#a42bd6"],
-  ],
-  cloud: ["#1a1140", "#2b1a66"],
-  glow: "#f4fbff",
-  after: (x, W, H, l) => crown(x, l[0].x - 10, H * 0.13, 74),
-});
+  ];
+  const L = letters.map((shapes, i) => {
+    const xs = shapes.flat().map((p) => p[0]);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const path = new Path2D(
+      shapes.map((q) => `M${q.map((p) => `${p[0] - mid} ${p[1] - 250}`).join("L")}Z`).join(""),
+    );
+    return { path, x: 172 + mid * k, y: 560 + (i % 2 ? -14 : 12), r: (i % 2 ? -1 : 1) * 0.022 };
+  });
+  const each = (q, fn) => {
+    for (const l of L) {
+      q.save();
+      q.translate(l.x, l.y);
+      q.rotate(l.r);
+      q.scale(k, k);
+      q.lineJoin = "round";
+      fn(l, q);
+      q.restore();
+    }
+  };
+  x.save();
+  x.translate(W / 2, H / 2);
+  x.rotate(-0.035);
+  x.translate(-W / 2, -H / 2);
+  for (let i = 0; i < 34; i++)
+    soft(x, 200 + R() * 2000, 540 + (R() - 0.5) * 420, 170 + R() * 190, i % 2 ? "#2b1a66" : "#1a1140", 0.75);
+  mist(x, W / 2, 550, W * 0.42, "#1a1140", 2600, 3);
+  x.fillStyle = "#2b1a66";
+  for (const l of L)
+    for (let i = 0; i < 3; i++) {
+      x.beginPath();
+      x.arc(l.x + (R() - 0.5) * 300, 540 + (R() - 0.5) * 460, 60 + R() * 80, 0, 7);
+      x.fill();
+    }
+  const ring = (w, color, d = 0) =>
+    each(x, (l, q) => {
+      q.translate(d / k, d / k);
+      q.lineWidth = w / k;
+      q.strokeStyle = color;
+      q.stroke(l.path);
+    });
+  ring(128, "#f4fbff", 16);
+  for (let d = 40; d >= 0; d -= 2) ring(62, d > 34 ? "#0b0716" : "#120a2a", d);
+  for (const [i, l] of L.entries()) {
+    const one = (fn) => {
+      mx.save();
+      mx.translate(l.x, l.y);
+      mx.rotate(l.r);
+      mx.scale(k, k);
+      mx.lineJoin = "round";
+      fn(mx);
+      mx.restore();
+    };
+    mx.globalCompositeOperation = "source-over";
+    mx.clearRect(0, 0, W, H);
+    one((q) => {
+      q.fillStyle = q.strokeStyle = "#fff";
+      q.lineWidth = (i ? 26 : 5) / k; // the maze needs its way to stay open
+      q.stroke(l.path);
+      q.fill(l.path);
+    });
+    mx.globalCompositeOperation = "source-in";
+    const g = mx.createLinearGradient(l.x - 40, 300, l.x + 50, 760);
+    const t = cols[i % 3];
+    for (const [j, q] of t.entries()) g.addColorStop(j / 2, q);
+    mx.fillStyle = g;
+    mx.fillRect(0, 0, W, H);
+    mx.globalCompositeOperation = "source-atop";
+    for (let r = 0; r < 13; r++)
+      for (let n = -14; n < 15; n++) {
+        mx.fillStyle = t[2];
+        mx.globalAlpha = 0.55;
+        mx.beginPath();
+        mx.arc(l.x + (n + (r % 2) / 2) * 17, 720 - r * 15, (13 - r) * 0.75, 0, 7);
+        mx.fill();
+      }
+    for (let n = 0; n < 5; n++) {
+      const q = l.x - 200 + R() * 400;
+      mx.globalAlpha = 0.25;
+      mx.strokeStyle = "#fff";
+      mx.lineWidth = 6 + R() * 9;
+      mx.beginPath();
+      mx.moveTo(q, 200);
+      mx.lineTo(q - 170, 900);
+      mx.stroke();
+    }
+    // a light edge on the upper left
+    mx.globalAlpha = 0.9;
+    one((q) => {
+      q.strokeStyle = "#fff";
+      q.lineWidth = 9 / k;
+      q.save();
+      q.clip(l.path);
+      q.translate(5 / k, 5 / k);
+      q.stroke(l.path);
+      q.restore();
+    });
+    mx.globalAlpha = 1;
+    x.drawImage(m, 0, 0);
+  }
+  for (let i = 0; i < 10; i++) {
+    const l = L[Math.floor(R() * L.length)];
+    drip(x, l.x + (R() - 0.5) * 200, 690, 60 + R() * 130, 4 + R() * 5, i % 3 ? "#0b0716" : "#a42bd6");
+  }
+  for (let i = 0; i < 9; i++) {
+    const l = L[Math.floor(R() * L.length)];
+    star(x, l.x + (R() - 0.5) * 260, 400 + R() * 260, 26 + R() * 44);
+  }
+  x.restore();
+  mist(x, W * 0.5, H * 0.5, W * 0.42, "#f4fbff", 700, 2.4);
+  feather(c, 110);
+  crown(x, L[0].x - 90, 330, 62);
+  save(name, c);
+}
+sprayed("name");
 piece("half", "1/2", {
   W: 1700,
   H: 1150,
