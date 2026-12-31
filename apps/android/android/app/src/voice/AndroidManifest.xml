@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the search by voice adds to the app, only while byebored.voice is on in gradle.properties. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the search by voice in the menu. It is asked for when the microphone is pressed, and typing works without it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- To find the recognizer of the phone. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+</manifest>

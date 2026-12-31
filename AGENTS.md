@@ -108,7 +108,7 @@ Players see only what was designed and approved by an owner. Whatever isn't at t
 
 - Anyone can play without an account. An account is for grown-ups and teachers. Never ask a player for a name, age, mail, photo, school or place.
 - Players see each other only by a name the system picked. No chat, no typed text and no pictures between players.
-- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet, and the microphone for the search in the menu: only when a player presses it, and typing always works without it.
+- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet, and the microphone for the search in the menu: only when a player presses it, and typing always works without it. One switch takes it out of a build, permission included: `byebored.voice` in `apps/android/android/gradle.properties`. No sound is kept anywhere.
 - The Android app carries the games inside it. It never just opens the website: Google Play doesn't accept that in an app for children.
 
 ## Database

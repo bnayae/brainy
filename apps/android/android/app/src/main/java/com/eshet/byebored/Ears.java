@@ -3,6 +3,7 @@ package com.eshet.byebored;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,6 +25,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -54,9 +56,24 @@ public class Ears extends Plugin {
     @PluginMethod
     public void ready(PluginCall call) {
         Context context = getContext();
-        boolean can = SpeechRecognizer.isRecognitionAvailable(context);
-        if (!can && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) can = SpeechRecognizer.isOnDeviceRecognitionAvailable(context);
+        boolean can = mayAsk(context) && SpeechRecognizer.isRecognitionAvailable(context);
+        if (!can && mayAsk(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            can = SpeechRecognizer.isOnDeviceRecognitionAvailable(context);
+        }
         call.resolve(new JSObject().put("can", can));
+    }
+
+    /** A build without the search by voice has no permission to ask for, and then there is no microphone in the menu either. */
+    private static boolean mayAsk(Context context) {
+        try {
+            String[] asks = context
+                .getPackageManager()
+                .getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS)
+                .requestedPermissions;
+            return asks != null && Arrays.asList(asks).contains(Manifest.permission.RECORD_AUDIO);
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     @PluginMethod

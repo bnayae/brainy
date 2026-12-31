@@ -23,6 +23,13 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The switch is in gradle.properties. Ears.java sees whether the app may ask for the microphone at all.
+    if (project.findProperty("byebored.voice") == "on") {
+        sourceSets {
+            debug.manifest.srcFile "src/voice/AndroidManifest.xml"
+            release.manifest.srcFile "src/voice/AndroidManifest.xml"
+        }
+    }
     signingConfigs {
         upload {
             if (signingFile) {

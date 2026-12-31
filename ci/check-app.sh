@@ -16,7 +16,10 @@ check "package" "$(field 'package: name')" "com.eshet.byebored"
 # An app for children asks for nothing but the internet, and the microphone for whoever presses it in the search of the
 # menu (specs/2026-12-31-0821-sign-menu.md): no location, no advertising id, no phone details.
 perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | grep -v '^com.eshet.byebored\.' | sort | tr '\n' ' ')"
-check "permissions" "$perms" "android.permission.INTERNET android.permission.RECORD_AUDIO "
+VOICE="${VOICE:-$(sed -n 's/^byebored.voice=//p' "$(dirname "$0")/../apps/android/android/gradle.properties")}"
+want="android.permission.INTERNET "
+[ "$VOICE" != on ] || want+="android.permission.RECORD_AUDIO "
+check "permissions" "$perms" "$want"
 
 # Google Play doesn't accept an app for children that only shows a website, so the games must be inside.
 files="$(unzip -l "$APK")"
