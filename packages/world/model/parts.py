@@ -16,6 +16,7 @@ from future import *
 from neon import neon_sign
 import molecules as MOL
 from greek import PARTS as GREEK
+from labs import LABS as LAB_PARTS
 
 # ---- Paint that is chosen for each copy
 def _tinted(g, dirt):
@@ -1084,6 +1085,7 @@ def marks_up(b, R, z0, z1, n, mat, wide=.9):
 ELEMENTS = ("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn "
             "Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og").split()
 FAMILY = dict(alkali="#e4574a", earth="#ee9a3a", metal="#5b8fd0", after="#4fa9a4", half="#7f9f4a", non="#f1c944", halogen="#a7d05a", noble="#a673d8", lanth="#e27fa8", actin="#c9686a")
+COLOUR = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "element_colours.json")))      # one colour for an element everywhere in the street, as chemistry books and programs have it (Jmol)
 def element_at(z):
     """Where an element lives: its column 1 to 18 and row 1 to 7. The two long rows that stand below are 8 and 9."""
     for row, (first, last) in enumerate(((1, 2), (3, 10), (11, 18), (19, 36), (37, 54), (55, 86), (87, 118)), 1):
@@ -1101,18 +1103,16 @@ def family(z):
     return "alkali" if c == 1 else "earth" if c == 2 else "noble" if c == 18 else "halogen" if c == 17 else "metal" if c <= 12 else "after"
 def element_house(b, cw=1.34, ch=1.52, d=7.0):
     """A house whose front is the periodic table: every element is a window, and the roof steps down where the table does. The two long rows are the balcony below it."""
-    w = 18 * cw; g0, g1 = 3.5, 7.0; S = brick("#7c4a3a", "#5d362b", "#b39a86"); T = STONE(); F = plain("#26313a", .4, coat=.4); ink = plain("#14181d", .5); top = lambda c: 7 - (0 if c in (1, 18) else 1 if c == 2 or c >= 13 else 3)
+    w = 18 * cw; g0, g1 = 3.5, 7.0; S = brick("#6f3d31", "#542c25", "#a58c7c"); T = concrete("#a39b92"); F = plain("#26313a", .4, coat=.4); ink = plain("#14181d", .5); top = lambda c: 7 - (0 if c in (1, 18) else 1 if c == 2 or c >= 13 else 3)
     for c in range(1, 19): H = g1 + ch * top(c); x = (c - 9.5) * cw; b.box(S, (x, d / 2, H / 2), (cw, d, H), skip="b"); b.box(T, (x, d / 2, H + .09), (cw + (.02 if 2 < c < 17 else .1), d + .3, .18))
     b.box(T, (0, -.10, g1 - .12), (w + .3, .5, .24)); b.box(T, (0, -.62, g0), (w * 15 / 18 + .5, 1.5, .24)); b.box(S, (0, -.55, (g0 + g1) / 2 - .1), (w * 15 / 18 + .2, 1.1, g1 - g0 - .5))
     for z, name in enumerate(ELEMENTS, 1):
-        c, r = element_at(z); x, y, zz = ((c - 9.5) * cw, -.04, g1 + ch * (7 - r + .5)) if r < 8 else ((c - 10) * cw, -1.14, g1 - .62 - (r - 8) * 1.42 - .28); h = ch if r < 8 else 1.34
-        b.box(F, (x, y - .02, zz), (cw * .90, .12, h * .90)); b.box(plain(FAMILY[family(z)], .3, coat=.6, em=.55), (x, y - .09, zz), (cw * .78, .05, h * .78)); text(b, name, x, y - .12, zz - .06, .56 if len(name) < 2 else .50, ink, .02); text(b, str(z), x - cw * .22, y - .12, zz + h * .27, .20, ink, .02)
-    for r, t, f in ((6, "57-71", "lanth"), (7, "89-103", "actin")): x, zz = -6.5 * cw, g1 + ch * (7 - r + .5); b.box(F, (x, -.06, zz), (cw * .90, .12, ch * .90)); b.box(plain(FAMILY[f], .3, coat=.6, em=.55), (x, -.13, zz), (cw * .78, .05, ch * .78)); text(b, t, x, -.16, zz, .25 if r == 6 else .21, ink, .02)      # whose place is on the balcony
+        c, r = element_at(z); x, y, zz = ((c - 9.5) * cw, -.04, g1 + ch * (7 - r + .5)) if r < 8 else ((c - 10) * cw, -1.14, g1 - .62 - (r - 8) * 1.42 - .28); h = ch if r < 8 else 1.34; k = COLOUR[name]; on = ink if sum(int(k[i:i + 2], 16) * q for i, q in ((1, .3), (3, .59), (5, .11))) > 105 else plain("#f6f7fb", .5)
+        b.box(F, (x, y - .02, zz), (cw * .90, .12, h * .90)); b.box(plain(k, .3, coat=.6, em=.55), (x, y - .09, zz), (cw * .78, .05, h * .78)); text(b, name, x, y - .12, zz - .06, .56 if len(name) < 2 else .50, on, .02); text(b, str(z), x - cw * .22, y - .12, zz + h * .27, .20, on, .02)
+    for r, t, f in ((6, "57-71", "lanth"), (7, "89-103", "actin")): x, zz = -6.5 * cw, g1 + ch * (7 - r + .5); b.box(F, (x, -.06, zz), (cw * .90, .12, ch * .90)); b.box(plain("#5a6076", .3, coat=.6, em=.3), (x, -.13, zz), (cw * .78, .05, ch * .78)); text(b, t, x, -.16, zz, .25 if r == 6 else .21, ink, .02)      # whose place is on the balcony
     for i in range(7):                                                      # the arches below, and the door in the middle one
         x = (i - 3) * 2.9; A = [(math.cos(math.pi * k / 10) * 1.05, math.sin(math.pi * k / 10) * 1.05 + 1.9) for k in range(11)]; b.prism(plain("#ffce8a", .5, em=1.6) if i != 3 else plain("#1f5a52", .4, coat=.5), [(-1.05 + x, .02), (1.05 + x, .02)] + [(q + x, z) for q, z in A], -.06, .0); b.box(T, (x + 1.45, -.12, 1.7), (.34, .3, 3.4))
     b.box(T, (-10.15, -.12, 1.7), (.34, .3, 3.4)); b.box(BRASS(), (.6, -.12, 1.3), (.08, .08, .4)); b.box(plain("#8fd0d0", .15, coat=1), (0, -.08, 2.2), (1.2, .04, .9))
-    for x, c in ((-3.4 * cw, "#ff8f5a"), (-.2 * cw, "#58d0c4"), (2.4 * cw, "#c58cf0")):      # what stands on the terrace in the dip
-        with b.push(x, d * .5, g1 + ch * 4 + .18, 0, sc=1.0): lathe(b, GLASS(), [(1.3, .0), (1.35, .1), (.42, 2.0), (.42, 2.9), (.55, 3.0)]); lathe(b, liquid(c), [(1.32, .02), (1.37, .1), (.90, 1.0), (.0, 1.02)])
 def lab_wall(b, w, floors, seed, a="#a86a4c", c="#8a5138", d=8.0):
     """A plain brick house for the big glass to stand on or in front of. Two doors' width of shop below, lofts above."""
     r = random.Random(seed); S = brick(a, c, "#d0bda6", .5); o = dict(wall=S, trim=STONE(), frame=metal("#28343a", .5, .1), win="loft", ww=.44, wh=.58, sill=.22, bay=2.9, ac=0, gh=3.9, fh=3.1, lit=.55, noshop=True)
@@ -1301,9 +1301,10 @@ PARTS = {
     # the street of words
     "word-house-1": (lambda b: word_house(b, 8.6, 2, 1, "#a5482e"), "house", None), "word-house-2": (lambda b: word_house(b, 11.6, 3, 2, "#8f4a30"), "house", None), **{f"word-{k}-{e}": (lambda b, k=k, i=i: shop_sign(b, k, i), "thing", None) for k in WORDS for i, e in enumerate(("he", "en"))}, "type-sign": (type_sign, "thing", None), "printing-press": (printing_press, "thing", None), **{f"page-line-{i + 1}": (lambda b, i=i: page_line(b, i * 2), "thing", None) for i in range(2)}, "comma-bench": (comma_bench, "thing", None), "wow-post": (wow_post, "thing", None), "brackets": (aside, "thing", None), "book-stall": (book_stall, "thing", None), "type-heap": (type_heap, "thing", None), "ladders": (ladders, "thing", None), "book-hall": (book_house, "house", None),
     # the street of chemistry
+    **LAB_PARTS,
     "element-house": (element_house, "house", None), "beaker-house": (beaker_house, "house", None), "tube-house": (tube_house, "house", None), "still-house": (still_house, "house", None), "potion-house": (potion_house, "house", None),
     "mol-caffeine": (lambda b: MOL.stand(b, "caffeine", "קפאין", "C8H10N4O2"), "thing", None), "mol-vanilla": (lambda b: MOL.stand(b, "vanilla", "ריח הווניל", "C8H8O3"), "thing", None), "mol-orange": (lambda b: MOL.stand(b, "orange", "ריח התפוז", "C10H16"), "thing", None), "mol-sugar": (lambda b: MOL.stand(b, "sugar", "סוכר ענבים", "C6H12O6", 2.6), "thing", None),
-    "mol-ball": (MOL.ball, "thing", None), "mol-salt": (MOL.salt, "thing", None), "water-line": (MOL.water_line, "thing", None), "tube-organ": (MOL.tube_organ, "thing", None), "tube-rack": (MOL.tube_rack, "thing", None), "flasks": (MOL.flasks, "thing", None),
+    "mol-coffee": (lambda b: MOL.monument(b, "caffeine", "קפאין", "C8H10N4O2"), "thing", None), "mol-ice-cream": (lambda b: MOL.monument(b, "vanilla", "ריח הווניל", "C8H8O3"), "thing", None), "mol-giant": (lambda b: MOL.monument(b, "caffeine", "קפאין", "C8H10N4O2", 1.25, 3.4), "thing", None), "mol-ball": (MOL.ball, "thing", None), "mol-salt": (MOL.salt, "thing", None), "water-line": (MOL.water_line, "thing", None), "tube-organ": (MOL.tube_organ, "thing", None), "tube-rack": (MOL.tube_rack, "thing", None), "flasks": (MOL.flasks, "thing", None),
     "cauldron": (cauldron, "thing", None), "water-statue": (water_statue, "thing", None), "methane-statue": (methane_statue, "thing", None), "co2-bench": (carbon_dioxide_bench, "thing", None), "atom-table": (atom_table, "thing", None), "mixer": (mixer, "thing", None), "tube-sign": (tube_sign, "thing", None), "sign-neon": (neon_sign, "thing", None), "goggles-post": (goggles_post, "thing", None), "glass-way": (glass_way, "thing", None),
     **{f"ph-{n}": (lambda b, n=n: ph_stone(b, n), "thing", None) for n in range(15)}, **{f"ph-stand-{k}": (lambda b, k=k: ph_stand(b, k), "thing", None) for k in ("lemon", "tomato", "water", "egg", "soap")}, **{f"crystals-{i + 1}": (lambda b, i=i: crystals(b, ("#ff8fc8", "#6fd8f0", "#b58af5")[i], i + 1, (1.0, 1.25, .8)[i]), "thing", None) for i in range(3)},
     # from the equator to the pole

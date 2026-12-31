@@ -1,0 +1,124 @@
+import * as T from "three";
+import type { LabData, LabUniforms, Made, Three, Told } from "./data";
+import { glassware } from "./glassware";
+import { neon } from "./neon";
+import { table } from "./table";
+import { trail } from "./trail";
+import { wakes } from "./wakes";
+
+export type { LabData, Made, Told } from "./data";
+
+export interface LabOptions extends LabUniforms {
+  data: LabData;
+  scene: T.Scene;
+  /** The houses, by the painting they wear. */
+  houses: ReadonlyMap<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>;
+  /** The colour of the far air. */
+  mist: Three;
+  /** For a phone: fewer sides on what is round. */
+  light: boolean;
+}
+
+/** Rust begins in spots, joins, and leaves a paler orange where it is newest. */
+const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust.xyz);if(rust.w<.01||d>rust.w+.8)return c;
+ float n=vn(p.zy*7.+3.)*.55+vn(p.zy*17.)*.3+vn(p.zy*41.)*.15,far=rust.w-d+(n-.5)*1.1,k=smoothstep(0.,.34,far),l=dot(c,vec3(.3,.59,.11));
+ vec3 old=vec3(.36,.185,.105),fresh=vec3(.66,.34,.15);vec3 r=mix(fresh,old,smoothstep(.0,.42,far+(n-.5)*.8))*(.42+1.75*l);return mix(c,r,k*.94);}`;
+
+/**
+ * What the street of chemistry has and no other place: glass and what is in it, a sign of light, a line of light in the
+ * ground, the wall of the elements, and what wakes when somebody comes near. Its code comes only with that street.
+ */
+export class Lab {
+  readonly #wakes: ReturnType<typeof wakes>;
+  readonly #wall: ReturnType<typeof table> | null;
+  /** What may stand before the wall. */
+  readonly #rest: T.Mesh[];
+  /** The picture without the glass, because one sees through the glass what is behind it. */
+  readonly #behind = new T.FramebufferTexture(8, 8);
+  readonly #size = new T.Vector2();
+  #awake = false;
+
+  constructor({ data, scene, houses, mist, light, ...own }: LabOptions) {
+    const { time, low } = own;
+    this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
+    const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
+    if (inside) scene.add(inside);
+    scene.add(clear, ...neon({ ...data.neon, time, low }), trail({ ...data.trail, low }));
+    const rust = { value: new T.Vector4() };
+    this.#wakes = wakes({ ...own, spots: data.wakes, behind: this.#behind, rust });
+    scene.add(this.#wakes.under);
+    // The gate and the stalls share a painting, and only what is near the spot turns brown.
+    for (const m of new Set(houses.get("bench")?.map((o) => o.material))) {
+      m.uniforms.rust = rust;
+      m.fragmentShader = m.fragmentShader
+        .replace("void main(){", `${RUST}void main(){`)
+        .replace("vec4 t=texture2D(map,vU);", "vec4 t=texture2D(map,vU);t.rgb=rusted(t.rgb,vP);");
+    }
+    const [mesh] = houses.get("elements") ?? [];
+    this.#rest = [...houses.values()].flat().filter((m) => m !== mesh);
+    this.#wall = mesh ? table({ ...data.wall, mesh, time }) : null;
+    if (this.#wall) scene.add(this.#wall.group);
+  }
+  /** What is drawn over the picture. Its programs are built with those of the place. */
+  get over(): T.Scene {
+    return this.#wakes.over;
+  }
+  /** One picture on: `w` and `h` are the pixels of the page, and `ratio` how many real ones each of those has. `calm`: nothing moves. */
+  step(
+    dt: number,
+    at: T.Vector3,
+    cam: T.PerspectiveCamera,
+    [w, h, ratio]: [w: number, h: number, ratio: number],
+    calm: boolean,
+  ) {
+    this.#wall?.step(dt);
+    this.#awake = this.#wakes.step(dt, at, cam, [w, h, ratio], calm);
+  }
+  /** Draws what is awake over the finished picture. */
+  draw(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    if (!this.#awake) return;
+    const { x, y } = gl.getDrawingBufferSize(this.#size);
+    const { image } = this.#behind;
+    if (image.width !== x || image.height !== y) {
+      this.#behind.dispose();
+      Object.assign(image, { width: x, height: y });
+      this.#behind.needsUpdate = true;
+    }
+    gl.copyFramebufferToTexture(this.#behind);
+    const { autoClear } = gl;
+    gl.autoClear = false;
+    gl.render(this.#wakes.over, cam);
+    gl.autoClear = autoClear;
+  }
+  /** What a finger points at (from 0 to 1, from the left and from the top): something awake, or an element. Nothing puts the light of the wall out. */
+  tap(x: number, y: number, cam: T.PerspectiveCamera): Told | null {
+    const told = this.#wakes.tap(x, y, cam);
+    if (told) this.#wall?.choose(null);
+    return told ?? this.#wall?.tap(x, y, cam, this.#rest) ?? null;
+  }
+  hush() {
+    this.#wall?.choose(null);
+  }
+  /** What was told about is still awake, or lit. */
+  near(key: string): boolean {
+    return this.#wakes.near(key) || !!this.#wall?.near(key);
+  }
+  /** How much the eye should still rise, so that a chosen element stands under its words. */
+  rise(cam: T.PerspectiveCamera): number {
+    return this.#wall?.rise(cam) ?? 0;
+  }
+  /** What has just come about, the clearest first, for whoever wants to say more about it. */
+  made(): readonly Made[] {
+    return this.#wakes.made();
+  }
+  /** What is in the scene of the place is let go of with it. */
+  dispose() {
+    this.#behind.dispose();
+    this.#wakes.dispose();
+    this.#wakes.over.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return;
+      o.geometry.dispose();
+      o.material.dispose();
+    });
+  }
+}

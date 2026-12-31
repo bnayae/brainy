@@ -82,6 +82,35 @@ def stand(b, shape, name, formula, w=2.3, k=K):
         molecule(b, shape, k)
 
 
+def monument(b, shape, name, formula, k=0.8, under=2.9):
+    """One molecule, big and by itself: a round step of stone, one post, and the balls stand clear against the sky."""
+    from parts import BRASS, STONE, bead
+
+    m = SHAPES[shape]
+    check(m)
+    low = min(p[3] for p in m["atoms"])
+    z = under + (0.5 - low) * k
+    _, x, y, h = min((p for p in m["atoms"] if p[0] != "H"), key=lambda p: p[3] + abs(p[1]) * 0.8)
+    b.cyl(STONE(), (0, 0, 0), (0, 0, 0.22), 2.3, n=40)
+    b.cyl(STONE(), (0, 0, 0.2), (0, 0, 0.5), 1.7, 1.62, n=40)
+    b.cyl(metal("#28343a", 0.5, 0.1), (0, 0, 0.5), (0, 0, z + h * k), 0.17, 0.12, n=16)
+    b.cyl(BRASS(), (0, 0, 0.5), (0, 0, 0.72), 0.3, n=20)
+    for y in (-0.22, 0.22):  # in front of the post, on both of its sides
+        with b.push(0, y, 0):
+            plate(b, 1.35, name, formula, 2.6)
+    rod = plain("#d3d8dc", 0.25, coat=0.8)
+    at = [((p[1] - x) * k, (p[2] - y) * k, z + p[3] * k) for p in m["atoms"]]
+    for (kind, *_), p in zip(m["atoms"], at):
+        bead(b, plain(TONE[kind], 0.2, coat=1), p, SIZE[kind] * k, 20 if kind != "H" else 16, 12 if kind != "H" else 9)
+    for i, j, n in m["bonds"]:
+        p, q = at[i], at[j]
+        d = math.dist(p, q)
+        sx, sz = -(q[2] - p[2]) / d, (q[0] - p[0]) / d
+        for s in (-1, 1) if n == 2 else (0,):
+            o = 0.18 * k * s
+            b.cyl(rod, (p[0] + sx * o, p[1], p[2] + sz * o), (q[0] + sx * o, q[1], q[2] + sz * o), (0.11 if n == 2 else 0.16) * k, n=10, caps=False)
+
+
 def ball(b, R=1.25):
     """Sixty carbons in a ball: twelve faces with five sides and twenty with six, as on a football. A lamp burns in it."""
     from parts import bead

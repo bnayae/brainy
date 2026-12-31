@@ -21,6 +21,7 @@ import { type Level, qualities, savedLevel, saveLevel } from "../street/quality"
 import type { Sound } from "../street/sound";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
+import type { Made, Told } from "./lab/data";
 import type { Live, Shot, Spot, Stage, View } from "./live";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
@@ -70,6 +71,8 @@ export interface TownOptions {
   onClosed?(to: string): void;
   /** What a game behind a gate is made of. The places are known here. */
   files?(to: string): Promise<Files>;
+  /** A finger touched something that has a word to say, or it has been said: then null. */
+  onSaid?(told: Told | null): void;
   /** The phone took the 3D away. */
   onLost?(): void;
   /** What moves here, or comes and goes, for a place that belongs to a game. */
@@ -136,6 +139,8 @@ export class Town {
   #trip: Trip | null = null;
   /** Where that way ends, when it doesn't lead into a gate. */
   #ends: [number, number] | null = null;
+  /** What was touched and says its words now. */
+  #told: Told | null = null;
   #calls: Sign | null = null;
   /** For how long nobody has turned the camera. */
   #looked = 9;
@@ -201,9 +206,10 @@ export class Town {
       return t;
     };
     const { file, pictures } = place;
-    const [{ place: data, parts }, who, tex] = await Promise.all([
+    const [{ place: data, parts }, who, lab, tex] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut),
       this.#summon(id, count),
+      place.lab && import("./lab"),
       Promise.all(
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
@@ -217,7 +223,7 @@ export class Town {
       if (k !== "ring") t.wrapT = RepeatWrapping;
     }
     this.#data = data;
-    this.#place = new PlaceScene(data, parts, tex, small);
+    this.#place = new PlaceScene(data, parts, tex, small, lab?.Lab);
     this.#gates = new Gates(data);
     this.#signs = signsOf(parts, data.gates);
     this.#place.scene.add(this.#gates.group, this.#shadow);
@@ -267,6 +273,7 @@ export class Town {
     this.#fit();
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
     await this.#gl.compileAsync(this.#place.scene, this.#camera);
+    if (this.#place.lab) await this.#gl.compileAsync(this.#place.lab.over, this.#camera);
     if (this.#dead) return;
     // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
     this.#frame(0);
@@ -382,6 +389,17 @@ export class Town {
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
+  }
+  /** What has just come about in the street of chemistry, the clearest first, for whoever wants to say more about it. */
+  get made(): readonly Made[] {
+    return this.#place?.lab?.made() ?? [];
+  }
+  /** Its words go away. */
+  hush() {
+    if (!this.#told) return;
+    this.#told = null;
+    this.#place.lab?.hush();
+    this.#o.onSaid?.(null);
   }
   /** Runs by itself to the gate that leads to a place, and through it. False when there is no way. */
   goTo(to: string): boolean {
@@ -589,6 +607,10 @@ export class Town {
     this.#feel(dt, much);
 
     const far = FAR * (upright ? 1.15 : 0.92);
+    const { lab } = this.#place;
+    // A chosen element comes down from behind its words, unless a finger is turning the picture.
+    if (this.#told && !this.#finger)
+      this.#pitch = clamp(this.#pitch - (lab?.rise(this.#camera) ?? 0) * dt * 2.2, -0.55, 0.4);
     follow(walk, this.#eye, at.x, at.y, at.z, this.#yaw, this.#pitch, far, dt);
     const yaw = this.#yaw + this.#eye.aside;
     this.#camera.position.set(...eyeAt(walk, at.x, at.y, at.z, yaw, this.#pitch, this.#eye.back));
@@ -604,6 +626,9 @@ export class Town {
     this.#wake();
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
+    const { clientWidth, clientHeight } = this.#canvas;
+    lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
+    if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
   }
   /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */
@@ -753,7 +778,16 @@ export class Town {
     );
     if (sign) return void this.#call(sign);
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
-    if (spot) this.goToSpot(spot);
+    if (spot) return void this.goToSpot(spot);
+    const told = this.#place.lab?.tap(
+      (e.clientX - box.left) / box.width,
+      (e.clientY - box.top) / box.height,
+      this.#camera,
+    );
+    if (!told) return this.hush();
+    this.#told = told;
+    this.#o.sound.play("tap");
+    this.#o.onSaid?.(told);
   };
   /** The circle under a finger, if one is there. */
   #pressed(x: number, y: number, wide: number, high: number): string | null {
