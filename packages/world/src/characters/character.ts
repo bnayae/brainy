@@ -1,7 +1,7 @@
 import { Group, type Object3D } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
-import type { Charge } from "./charge";
+import type { Charge, ChargeOptions } from "./charge";
 import { charges } from "./charges";
 import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
@@ -20,6 +20,16 @@ const TO_US = -0.5;
 /** Its own power, or another one that it has. */
 export type PowerName = keyof typeof powers | TrickName;
 
+/** The code of a move: how it answers, and how it sets an amount and pours it. */
+export interface Skill {
+  Power: new (hands: Hands) => Power;
+  Charge: new (o: ChargeOptions) => Charge;
+}
+export async function skillOf(kind: Listed["power"]["kind"]): Promise<Skill> {
+  const [Power, Charge] = await Promise.all([powers[kind](), charges[kind]()]);
+  return { Power, Charge };
+}
+
 /** A character that lives in the street: its body, how it moves, and its own power. */
 export class Player {
   readonly group = new Group();
@@ -37,6 +47,7 @@ export class Player {
   #charge: Charge | null = null;
   #paint: Paint;
   #is: Listed["power"];
+  #skill: Skill;
   #helper?: Body;
   #hands: Hands;
   /** Its other powers, once they have come, and which one is next. */
@@ -48,6 +59,7 @@ export class Player {
   constructor(
     body: Body,
     power: Listed["power"],
+    skill: Skill,
     paint: Paint,
     calm: () => boolean,
     helper?: Body,
@@ -56,6 +68,7 @@ export class Player {
     this.#more = more;
     const { kind, color } = power;
     this.#is = power;
+    this.#skill = skill;
     this.#helper = helper;
     this.#paint = paint;
     this.#body = body;
@@ -66,7 +79,7 @@ export class Player {
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
     this.#hands = { body, motion, paint, color, tall: TALL, calm, hear, helper };
-    this.#power = new powers[kind](this.#hands);
+    this.#power = new skill.Power(this.#hands);
     this.#turns = new Turns<PowerName>(kind);
     this.group.add(body.group, this.#power.group);
   }
@@ -119,7 +132,7 @@ export class Player {
   charge(font?: string): Charge {
     if (!this.#charge) {
       const [body, motion, tall] = [this.#body, this.#motion, TALL];
-      this.#charge = new charges[this.#is.kind]({
+      this.#charge = new this.#skill.Charge({
         body,
         motion,
         tall,
@@ -216,7 +229,7 @@ export class Player {
   }
 }
 
-/** Reads a character and whoever helps it. Only these files are loaded, and none of the others. */
+/** Reads a character, its move and whoever helps it. Only these are loaded, and none of the others. */
 export async function summon(
   { file, power, more }: Listed,
   paint: Paint,
@@ -224,11 +237,13 @@ export async function summon(
   signal: AbortSignal,
   onBytes: (n: number) => void = () => {},
 ): Promise<Player> {
-  const [mine, other] = await Promise.all(
-    [file, power.helper].map((f) => (f ? bytes(f, onBytes, signal) : undefined)),
-  );
-  const body = await readBody(mine as ArrayBuffer, paint, power.color);
+  const [skill, mine, other] = await Promise.all([
+    skillOf(power.kind),
+    bytes(file, onBytes, signal),
+    power.helper ? bytes(power.helper, onBytes, signal) : undefined,
+  ]);
+  const body = await readBody(mine, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  return new Player(body, power, paint, calm, helper, more);
+  return new Player(body, power, skill, paint, calm, helper, more);
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

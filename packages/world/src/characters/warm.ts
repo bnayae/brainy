@@ -1,13 +1,23 @@
-import { type Camera, type InstancedBufferGeometry, type Mesh, type Object3D, Scene, Vector4 } from "three";
+import {
+  type Camera,
+  type InstancedBufferGeometry,
+  type Material,
+  type Mesh,
+  type Object3D,
+  Scene,
+  type ShaderMaterial,
+  Vector4,
+} from "three";
 
 /**
  * Whatever isn't seen yet, such as the light of a power, is drawn once ahead of time, so that the picture doesn't stop
- * when it is needed. One thing in a frame, on a single pixel, just before the real picture is drawn over it.
+ * when it is needed. One thing at a time, on a single pixel, just before the real picture is drawn over it.
  */
 export class Warm {
   #list: { mesh: Mesh; done?(): void }[] = [];
   #scene = new Scene();
   #was = new Vector4();
+  #frame = 0;
 
   constructor() {
     this.#scene.matrixWorldAutoUpdate = false;
@@ -15,10 +25,17 @@ export class Warm {
   /** Ends when everything in the group was drawn once. */
   all(group: Object3D): Promise<void> {
     return new Promise((done) => {
-      const meshes: Mesh[] = [];
-      group.traverse((o) => {
-        if ((o as Mesh).material && (o as Mesh).geometry) meshes.push(o as Mesh);
-      });
+      // What is drawn in the same way is drawn once for all of them, and what is seen was drawn already.
+      const ways = new Map<string, Mesh>();
+      const look = (o: Object3D, seen: boolean) => {
+        const now = seen && o.visible;
+        const mesh = o as Mesh;
+        if (!now && mesh.geometry && own(mesh.material) && !ways.has(wayOf(mesh)))
+          ways.set(wayOf(mesh), mesh);
+        for (const child of o.children) look(child, now);
+      };
+      look(group, true);
+      const meshes = [...ways.values()];
       if (!meshes.length) return done();
       meshes.forEach((mesh, i) => {
         this.#list.push(i === meshes.length - 1 ? { mesh, done } : { mesh });
@@ -27,6 +44,7 @@ export class Warm {
   }
   /** In a frame, before the picture. */
   step(gl: Renderer, camera: Camera) {
+    if (++this.#frame % EVERY) return;
     const next = this.#list.shift();
     if (!next) return;
     const { mesh, done } = next;
@@ -57,6 +75,24 @@ export class Warm {
   stop() {
     for (const { done } of this.#list.splice(0)) done?.();
   }
+}
+/** Not in every frame, so that a slow device keeps up. */
+const EVERY = 4;
+/** Only what needs neither the lamps nor the air of the place, because here it is drawn without them. */
+const own = (m?: Material | Material[]) => {
+  const s = m as ShaderMaterial | undefined;
+  return !!s?.isShaderMaterial && !s.lights && !s.fog;
+};
+/** How the graphics chip draws it: the program, and what it is set to. */
+function wayOf(mesh: Mesh) {
+  const m = mesh.material as ShaderMaterial;
+  const how = [m.type, m.side, m.blending, m.transparent, m.depthWrite, m.depthTest, m.stencilWrite];
+  return [
+    ...how,
+    (mesh as { isInstancedMesh?: boolean }).isInstancedMesh,
+    m.vertexShader,
+    m.fragmentShader,
+  ].join("|");
 }
 interface Renderer {
   getViewport(v: Vector4): Vector4;

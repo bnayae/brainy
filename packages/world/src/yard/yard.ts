@@ -8,6 +8,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
 import { quiet } from "../characters/quiet";
 import { Warm } from "../characters/warm";
@@ -158,6 +159,14 @@ export class Yard {
   }
 
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const all = this.#site.weight + 900_000;
     let have = 0;
     const count = (n: number) => {
@@ -187,8 +196,13 @@ export class Yard {
       this.#scene.add(this.#post.mesh);
     }
     this.#fit();
+    // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
+    await this.#gl.compileAsync(this.#scene, this.#camera);
+    if (this.#dead) return;
+    // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
+    this.#tick(performance.now());
     this.#o.onProgress?.(1);
-    this.#raf = requestAnimationFrame(this.#tick);
+    void this.#learn(who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
     void this.#site.settle?.(this.#gl, this.#scene, this.#camera);
@@ -196,13 +210,16 @@ export class Yard {
   #summon(id: string | undefined, onBytes?: (n: number) => void) {
     return summon(characterById(id), this.#site.people, () => this.#o.calm, this.#bin.signal, onBytes);
   }
-  /** Its other powers come once it is here, a little at a time, and never while an answer is on its way. */
-  #learn(who: Player) {
+  /** Its other powers come after a while, a little at a time, and never while an answer is on its way. */
+  async #learn(who: Player) {
     // Whoever left has nothing to get ready.
     this.#warm.stop();
     const own = this.#warm.all(who.group);
-    who
-      .learn({
+    // The game has just opened, and nobody needs them yet.
+    await this.wait(1.5);
+    if (this.#dead || this.#who !== who) return;
+    try {
+      await who.learn({
         mixer: () => this.#o.sound.mixer,
         quiet: async () => {
           await quiet();
@@ -213,11 +230,11 @@ export class Yard {
           await own;
           await this.#warm.all(group);
         },
-      })
-      .catch((e) => {
-        // It goes on with its own power.
-        if (!this.#dead) console.warn("The other powers can't come:", e);
       });
+    } catch (e) {
+      // It goes on with its own power.
+      if (!this.#dead) console.warn("The other powers can't come:", e);
+    }
   }
   /** Which power whoever plays uses next. */
   get next() {
@@ -229,7 +246,6 @@ export class Yard {
     this.#who = who;
     this.#charge = who.charge(this.#site.street.marks.sign.font);
     who.onSound = (name) => this.#o.sound.play(name);
-    this.#learn(who);
     this.#circles.paint(who.color);
     this.#site.wear(characterById(this.#o.character).id, who.color);
     this.#scene.add(who.group);
@@ -243,12 +259,14 @@ export class Yard {
     if (!this.#who || this.#dead) return;
     try {
       const who = await this.#summon(id);
+      who.charge(this.#site.street.marks.sign.font);
       // What it looks like is got ready now, so that nothing stops when it comes.
       await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
       while (this.#pouring && !this.#dead) await this.wait(0.1);
       // Meanwhile somebody else was chosen, or one went away.
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -673,7 +691,7 @@ export class Yard {
     });
     this.#who.group.visible = !this.#site.replaced;
     this.#hang();
-    if (!this.#pouring) this.#warm.step(this.#gl, this.#camera);
+    if (!this.#pouring && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (struggles(this.meter.times)) {
@@ -902,5 +920,7 @@ export class Yard {
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();
+    // The phone gets the memory back now, and not when the browser comes to it: the next place needs it.
+    this.#gl.forceContextLoss();
   }
 }

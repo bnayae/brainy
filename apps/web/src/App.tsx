@@ -9,6 +9,7 @@ import {
 } from "@brainy/game-sdk";
 import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
 import { skinById } from "@brainy/world";
+import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
@@ -139,6 +140,12 @@ function GameScreen({
   const [round, setRound] = useState(0);
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
   useEffect(() => () => void room?.leave(), [room]);
+  // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
+  const next = (ways.find((w) => w.id !== from) ?? ways[0])?.id;
+  useEffect(() => {
+    const load = next && gameById(next)?.load;
+    if (load) void ahead(async () => (await load()).files?.(look) ?? []);
+  }, [next, look]);
 
   if (!pack)
     return (
