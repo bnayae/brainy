@@ -152,7 +152,7 @@ export function Menu({
       onKeyDown={onKey}
     >
       <button type="button" className="b-menu-out" tabIndex={-1} aria-hidden="true" onClick={back} />
-      <div className="b-menu-top">
+      <div className="b-menu-top b-over">
         <button type="button" className="b-button" data-look="quiet" onClick={back}>
           <span className="b-arrow" aria-hidden="true" />
           חזרה
