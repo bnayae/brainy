@@ -33,7 +33,7 @@ export const city: StreetLook = {
           tower: new URL("../../../assets/geometry/tower.webp", import.meta.url).href,
         },
         cover: "homes",
-        size: 1_930_000,
+        size: 1_750_000,
         far: "#ccd9eb",
       },
       signal,

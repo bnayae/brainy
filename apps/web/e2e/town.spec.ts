@@ -207,11 +207,15 @@ test.describe("walking between the places", () => {
     await at(page, "רחוב הכימיה");
     const words = page.locator(".tw-told");
     const cold = button(page, "לשלוח קור");
-    // The place lies straight ahead, a hair to the left. There the camera turns, and the stone is to the right.
+    // The place lies straight ahead, a hair to the left. Whoever stops there has it: the camera turns, and the stone is
+    // to the right.
     const stick = await thumb(page);
-    await stick.push(-0.04, 1);
-    await expect(cold).toBeVisible({ timeout: 90_000 });
-    await stick.rest();
+    await expect(async () => {
+      await stick.push(-0.04, 1);
+      await page.waitForTimeout(700);
+      await stick.rest();
+      await expect(cold).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 120_000 });
     await expect(words).toContainText("להקפיא מים");
     await expect(words).toContainText("נעמדים על האבן שמאירה");
     await fits(page);

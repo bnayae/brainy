@@ -2,7 +2,7 @@
 
 python pack.py [near far ground decal sky mesh]      City maps are what Blender painted. Sketch maps are drawn here, from the same faces: lines on the edges, hatching in the shade.
 """
-import json, math, os, struct, sys
+import gzip, json, math, os, struct, sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as N
@@ -67,12 +67,12 @@ def sky():
         else: g = np.sqrt(sum(N.gaussian_gradient_magnitude(far[..., i] - a[..., i], .9) ** 2 for i in range(3))); save(Image.fromarray(((1 - np.clip(g / .10 - .25, 0, 1) * .9) * 255).astype(np.uint8)), "sketch-sky-far", 72)
         save(Image.fromarray((finish(a) * 255).astype(np.uint8)), "city-" + n, 82)
 def blob(parts):
-    """Several arrays in one file: how long the list is, the list, and the numbers."""
+    """Several arrays in one file: how long the list is, the list, and the numbers. All of it packed: src/street/load.ts opens it."""
     head, data, at = {}, [], 0
     for k, a in parts.items():
         if isinstance(a, (list, dict, int, float)): head[k] = a; continue
         b = a.tobytes(); head[k] = dict(at=at, type=a.dtype.name, size=list(a.shape)); b += b"\0" * (-len(b) % 4); data.append(b); at += len(b)
-    j = json.dumps(head, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); return struct.pack("<I", len(j)) + j + b"".join(data)
+    j = json.dumps(head, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); return gzip.compress(struct.pack("<I", len(j)) + j + b"".join(data), 9, mtime=0)
 def small(V): lo, hi = V.min(0), V.max(0); s = float((hi - lo).max() / 65535); c = lo + 32768 * s; return np.clip(np.round((V - c) / s), -32768, 32767).astype(np.int16), dict(scale=s, move=[float(x) for x in c])
 def y_up(V): return np.stack([V[..., 0], V[..., 2], -V[..., 1]], -1)
 def gate():

@@ -200,10 +200,6 @@ export class Town {
     this.#o = options;
     this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     canvas.addEventListener("webglcontextlost", this.#lost);
-    canvas.addEventListener("pointerdown", this.#press);
-    canvas.addEventListener("pointermove", this.#drag);
-    canvas.addEventListener("pointerup", this.#release);
-    canvas.addEventListener("pointercancel", this.#release);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
     this.#resize.observe(canvas);
@@ -343,6 +339,12 @@ export class Town {
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
     this.#raf = requestAnimationFrame(this.#tick);
+    const canvas = this.#canvas;
+    // Until now the picture of the place before may lie over this one, and a touch is meant for nothing here.
+    canvas.addEventListener("pointerdown", this.#press);
+    canvas.addEventListener("pointermove", this.#drag);
+    canvas.addEventListener("pointerup", this.#release);
+    canvas.addEventListener("pointercancel", this.#release);
     this.#o.onProgress?.(1);
     // First one can walk. What is seen through the gates comes after that.
     setTimeout(() => this.#dead || this.#views(), 600);

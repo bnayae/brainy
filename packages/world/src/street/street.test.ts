@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import type { Mesh } from "three";
 import { expect, test } from "vitest";
 import { actionOf, characters } from "../characters";
@@ -113,7 +114,9 @@ test("the houses that were drawn stand where the game puts its roofs", () => {
   expect(houses).toEqual(places.roof.map((p) => [p.x, p.width]));
 });
 
-const area = unpack(new Uint8Array(readFileSync("packages/world/assets/geometry/area.bin")).buffer);
+const area = unpack(
+  new Uint8Array(gunzipSync(readFileSync("packages/world/assets/geometry/area.bin"))).buffer,
+);
 
 test("the painted area: every painting it wears is there, and its shapes only use points that they have", () => {
   const { sheets } = area.area as Area;

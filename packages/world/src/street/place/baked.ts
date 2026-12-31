@@ -40,7 +40,7 @@ export interface Baked {
 
 /** A street whose light was printed on it beforehand, as a drawing: white, with black lines around the trees. */
 export class BakedPlace implements Place {
-  readonly size = 5_400_000;
+  readonly size = 4_360_000;
   readonly files: Files;
   readonly group = new Group();
   readonly air: Baked["air"];
