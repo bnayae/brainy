@@ -150,7 +150,8 @@ export const probe = (page: Page) => page.addInitScript(count);
 /** Until programs were built once more, and then no more of them for a while: whatever comes quietly has come. */
 export async function settled(page: Page) {
   let [was, since] = [0, Date.now()];
-  while (!was || Date.now() - since < 3000) {
+  // They may all have come before one looked.
+  while (Date.now() - since < (was ? 3000 : 20_000)) {
     await page.waitForTimeout(250);
     const now = await page.evaluate(() => (window as unknown as { probe: Probe }).probe.built());
     if (now !== was) [was, since] = [now, Date.now()];
