@@ -13,6 +13,8 @@ export interface Mood {
   /** The sky over the painting of it, and how many degrees up that painting goes. */
   top: Three;
   tall?: number;
+  /** How far the painting of the sky is turned to the left. 1 is half way round. */
+  turn?: number;
   /** What the leaves of the trees are multiplied by. */
   leaf?: Three;
   sun?: DaySun | LowSun;
@@ -47,7 +49,7 @@ export interface Floor {
   /** The paintings it is made of. */
   map: string;
   table?: string;
-  /** No puddles, and the shadows of the day lie on it. */
+  /** No puddles. By day the shadows lie on it. */
   dry?: boolean;
   /** The water next to it hardly moves. */
   still?: boolean;
@@ -77,6 +79,8 @@ export interface Part {
   uv: Float32Array;
   shade: Uint8Array;
   index: Uint16Array | Uint32Array;
+  /** It moves, comes or goes: the place doesn't draw it, whoever moves it does (live.ts). */
+  live?: boolean;
 }
 export interface GateSpot {
   /** The id of the place it leads to. */
@@ -134,6 +138,7 @@ type Packed = {
   name: string;
   sheet: string;
   spots: number[][];
+  live?: boolean;
   at: [Three, Three];
   on: [number[], number[]];
 };
@@ -161,9 +166,10 @@ export async function readPlace(
     const n = lo.length;
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
   };
-  const parts: Part[] = place.parts.map(({ name, sheet, spots, at, on }, i) => ({
+  const parts: Part[] = place.parts.map(({ name, sheet, live, spots, at, on }, i) => ({
     name,
     sheet,
+    live,
     spots: spots.filter((at) => !gone(name, at)),
     xyz: real(blob[`P${i}`] as Uint16Array, at),
     uv: real(blob[`U${i}`] as Uint16Array, on),
