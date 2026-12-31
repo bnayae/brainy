@@ -10,8 +10,8 @@ import { chromium } from "@playwright/test";
 /** What a game takes from an area, and from where it is looked at. */
 const games = {
   geometry: {
-    // They stand where one runs, or the game puts its own triangles there.
-    leave: /^(roof-\d|statue-\d|kite-stall|compass)$/,
+    // They stand where one runs, the game puts its own triangles there, or they are too busy right behind the statues.
+    leave: /^(roof-\d|statue-\d|kite-stall|compass|tent-\d)$/,
     // The gate to the next game needs its place.
     drop: (name, [x]) => name === "ruler-bench" && x < 0,
     move: {

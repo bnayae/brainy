@@ -25,7 +25,7 @@ export interface Part {
   /** Where each thing stands: the middle of its base, and how wide its place is. */
   places: readonly { x: number; y: number; z: number; width: number }[];
   /** What the camera shows: its middle, half its width, and the height of the top. */
-  view: { x: number; half: number; high: number };
+  view: { x: number; half: number; high: number; upright?: { x: number; half: number } };
   /** Where the explorer comes to. */
   start: { x: number; z: number };
   /** Where the explorer stands to touch a thing, sideways from its middle. */

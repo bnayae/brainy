@@ -359,6 +359,11 @@ export class Street {
   get #upright() {
     return this.#size.w < this.#size.h;
   }
+  /** What the camera shows of a part. On a phone held upright it comes as close as the three things let it. */
+  #view(spot: string): Part["view"] | undefined {
+    const view = this.#parts[spot]?.view;
+    return view && this.#upright ? { ...view, ...view.upright } : view;
+  }
   get spot() {
     return this.#spot;
   }
@@ -472,7 +477,8 @@ export class Street {
    * camera looks: on the screen the circle lies right below its thing.
    */
   #circle(spot: string, index: number): { x: number; z: number } {
-    const { view, foot, places } = this.#parts[spot] as Part;
+    const { foot, places } = this.#parts[spot] as Part;
+    const view = this.#view(spot) as Part["view"];
     const { x } = places[index] as Part["places"][number];
     const [z, eye] = this.#upright ? [CLOSE, EYE_UP] : [NEAR, EYE];
     return { x: view.x + ((x - view.x) * (eye - z)) / (eye - foot), z };
@@ -739,7 +745,7 @@ export class Street {
     const a = this.#size.w / this.#size.h;
     const upright = a < 1;
     const eye = new Vector3();
-    const s = this.#parts[this.#spot]?.view;
+    const s = this.#view(this.#spot);
     if (!s) {
       eye.set(this.#where.x, upright ? 3.6 : 3, this.#where.z + (upright ? 10.5 : 8.6));
       const yaw = this.#o.calm ? 0 : clamp(-this.#stick.x * 0.3, -0.3, 0.3);
@@ -750,24 +756,26 @@ export class Street {
         level: this.#size.h * 0.42,
       };
     }
-    const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 9;
+    // Farther than from the first circle to the last: on the way to another part.
+    const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 11;
     // Whoever walks out of the picture takes it along.
     const off = this.#where.x - s.x;
     const out = this.#gate && !far ? Math.sign(off) * Math.max(0, Math.abs(off) - s.half + 0.6) : 0;
-    const slide = this.#o.calm || far ? 0 : (this.#where.x - s.x) * (this.#free.sides ? 0.04 : 0.1);
+    const slide =
+      this.#o.calm || far ? 0 : (this.#where.x - s.x) * (upright ? 0.02 : this.#free.sides ? 0.04 : 0.1);
     eye.set(
       (far ? this.#where.x : s.x + out) + slide,
       upright ? 4.4 : 3.2,
       upright ? EYE_UP : EYE + clamp((this.#where.z - 1.4) * 0.12, -0.8, 0.6),
     );
-    // As big as fits: three triangles across, and from their tops down to the feet of the explorer.
+    // As big as fits: three triangles across, and from their tops down to the feet of the explorer, or upright to the front of the circles.
     const { w, h } = this.#size;
     const { top, bottom, sides } = this.#free;
-    const near = (eye.z + PLANE) / (eye.z - (upright ? 3.6 : 1.7));
+    const near = (eye.z + PLANE) / (eye.z - (upright ? CLOSE + RADIUS : 1.7));
     const tall = s.high - eye.y + eye.y * near;
     const zoom = Math.min((w - 2 * sides) / (2 * s.half), (h - top - bottom) / tall);
     const spare = Math.max(0, h - top - bottom - tall * zoom);
-    return { eye, yaw: 0, zoom, level: top + (s.high - eye.y) * zoom + spare * 0.45 };
+    return { eye, yaw: 0, zoom, level: top + (s.high - eye.y) * zoom + spare * (upright ? 0.85 : 0.45) };
   }
   #snap() {
     this.#turned = this.#facing;

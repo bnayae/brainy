@@ -221,6 +221,7 @@ test.describe("in the street", () => {
         if (i > 0) await expect(() => fits(page)).toPass(slow);
         await thing(page, answerOf(t)).click();
         await expect(thing(page, answerOf(t))).toHaveAttribute("aria-pressed", "true", slow);
+        if (i === 3) await shot(page, `${look}-5-ask`);
         // Both ways always work: from the circle, or up to it with no button at all.
         if (i % 2) {
           const stop = await runUp(page);
@@ -233,7 +234,7 @@ test.describe("in the street", () => {
         await thumb(page);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
-          await shot(page, `${look}-${i ? "5-statue" : "4-right"}`);
+          await shot(page, `${look}-${i ? "5-right" : "4-right"}`);
         }
         await page.getByRole("button", { name: i === 4 ? "לסיכום" : "למשימה הבאה" }).click();
       }

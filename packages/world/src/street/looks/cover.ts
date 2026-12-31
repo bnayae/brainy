@@ -65,7 +65,7 @@ const roofs: readonly Tin[] = [
     ],
   },
 ];
-/** Each one in another colour than what stands behind it: the pyramid and the two tents. */
+/** Each one in another colour than what stands behind it: the pyramid, the trees and the ring. */
 const statues: readonly { bar: Bar; marble: Three }[] = [
   {
     bar: { from: [771, 1740], to: [534, 1536], wide: -23 },
