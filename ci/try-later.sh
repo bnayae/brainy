@@ -14,14 +14,17 @@ bundletool build-apks --bundle "$AAB" --output "$DIR/app.apks" --local-testing -
 bundletool install-apks --apks "$DIR/app.apks"
 # When the app closes or stops answering, the reason is only in the phone's own diary.
 why() {
-  local code=$? adb="$ANDROID_HOME/platform-tools/adb"
+  local code=$? adb="timeout 20 $ANDROID_HOME/platform-tools/adb"
   [ "$code" = 0 ] && return
   echo "::group::What the phone says"
-  "$adb" logcat -d -b crash | tail -120 || true
-  "$adb" logcat -d -b main,system |
+  # The phone itself may have stopped, and then only what started it knows.
+  $adb devices || true
+  tail -60 "${RUNNER_TEMP:-/tmp}/phone.log" || true
+  $adb logcat -d -b crash | tail -120 || true
+  $adb logcat -d -b main,system |
     grep -iE "fatal|crash|died|killed|killing|lowmemory|not responding|render process|gpu process|splitcompat|ActivityManager.*byebored|chromium.*(error|console)" |
     tail -120 || true
-  "$adb" shell dumpsys meminfo com.eshet.byebored | head -40 || true
+  $adb shell dumpsys meminfo com.eshet.byebored | head -40 || true
   echo "::endgroup::"
 }
 trap why EXIT
