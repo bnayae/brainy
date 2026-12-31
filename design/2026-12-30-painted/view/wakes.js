@@ -255,26 +255,60 @@ export function wakes({ spots, mir, mv, low, behind }) {
       if (!s.side) {
         s.side = R.clone();
         s.front = V(-E.x, 0, -E.z).normalize();
-        s.off = wide ? 2.3 : 0.95;
         s.high = wide ? 3.15 : 3.35;
+        s.sky = null;
+        s.lead = {};
         if (!s.cloud) over.add((s.cloud = cloud()));
       }
       const spread = wide ? 1 : 0.86,
         at = (x, y, z) => V(s.at[0], s.at[1] + y, s.at[2]).addScaledVector(s.side, x).addScaledVector(s.front, z),
-        C = [-s.off, s.high],
-        t = s.t;
+        t = s.t,
+        // where in the picture a place is: -1 its left edge, 1 its right
+        across = (q) => q.project(cam).x;
+      // the cloud keeps to the left of the pool, whole in the picture, and drifts softly when the picture turns
+      const goal = V(s.at[0], s.at[1] + s.high, s.at[2]).addScaledVector(R, wide ? -2.3 : -0.95),
+        edge = 1 - (wide ? 0.2 : 0.5),
+        is = across(goal.clone()),
+        inside = Math.min(edge, Math.max(-edge, is)),
+        metre = across(goal.clone().add(R)) - is;
+      goal.addScaledVector(R, Math.min(2.5, Math.max(-2.5, (inside - is) / Math.max(0.05, metre))));
+      for (let i = 0; i < 12 && goal.y > s.at[1] + 1.8 && goal.clone().add(V(0, 0.75, 0)).project(cam).y > 0.94; i++) goal.y -= 0.12;
+      s.sky ? s.sky.lerp(goal, 1 - Math.exp(-dt * 0.9)) : (s.sky = goal);
+      const O = s.sky.clone().sub(V(s.at[0], s.at[1], s.at[2])),
+        C = [O.dot(s.side), O.y, O.dot(s.front)],
+        hers = s.her ? across(V(s.her.x, s.at[1] + 0.8, s.her.z)) : 9;
+      // where one of the two that lead rises: near its place, inside the picture with room for its name, and not behind her
+      const clear = (m) => {
+        let best = null;
+        for (let i = -8; i <= 8; i++) {
+          const x = i * 0.2,
+            q = across(at(x, 0.6, m.z)),
+            out = Math.max(0, -(wide ? 0.85 : 0.7) - q, q - (wide ? 0.72 : 0.42)),
+            hid = Math.max(0, (wide ? 0.13 : 0.3) - Math.abs(q - hers)),
+            cost = Math.abs(x - m.x * spread) * 0.12 + out * 9 + hid * 4;
+          if (!best || cost < best[0]) best = [cost, x];
+        }
+        return best[1];
+      };
+      const place = (m, a) => {
+        const l = (s.lead[m.shape] ??= { x: clear(m), a: 0 });
+        if (a < l.a) l.x = clear(m); // a new one begins
+        l.a = a;
+        if (a < RISE * 0.7) l.x += (clear(m) - l.x) * (1 - Math.exp(-dt * 2));
+        return l.x;
+      };
       let ring = 0,
         fed = 0;
       for (const m of CAST) {
         const stay = m.end === "stay";
         if (t < m.from) continue;
         const a = stay ? t - m.from : (t - m.from) % ROUND,
-          x = m.x * spread,
+          x = m.label ? place(m, a) : m.x * spread,
           up = ease(0, RISE * 1.12, a);
         let y = mix(-1.05, stay ? m.rest : 0.02, up),
           px = x + 0.05 * Math.sin(a * 0.9 + m.spin),
           z = m.z,
-          size = m.size * mix(0.55, 1, ease(0.3, RISE, a)),
+          size = m.size * (!m.label ? 1 : wide ? 1.1 : 1.25) * mix(0.55, 1, ease(0.3, RISE, a)),
           show = ease(0, 1.1, a) * (stay ? 0.8 : 1),
           blur = 1 - ease(0.7, RISE * 0.96, a) * (stay ? 0.86 : 1),
           deep = stay ? 0.72 : 1 - ease(RISE * 0.82, RISE * 1.12, a);
@@ -298,7 +332,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
             px += 0.14 * Math.sin(b * 0.9) * spread;
             y += 1.5 * e;
           }
-          z = mix(z, 0, ease(0, 1, k));
+          z = mix(z, m.end === "cloud" ? C[2] : 0, ease(0, 1, k));
           size *= mix(1, m.end === "cloud" ? 0.42 : 0.5, ease(0.25, 1, k));
           show *= 1 - ease(m.end === "cloud" ? 0.86 : 0.5, 1, k);
           blur = 0.75 * ease(m.end === "cloud" ? 0.84 : 0.55, 1, k);
@@ -325,7 +359,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
       const grow = ease(5.4, 13, t) * s.on,
         c = s.cloud;
       c.visible = grow > 0.005;
-      c.position.copy(at(C[0], C[1] + 0.05 * Math.sin(t * 0.4), 0));
+      c.position.copy(s.sky);
+      c.position.y += 0.05 * Math.sin(t * 0.4);
       c.scale.setScalar(wide ? 0.98 : 0.8);
       c.material.uniforms.grow.value = grow;
       c.material.uniforms.fed.value = fed;
@@ -436,7 +471,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
     // one thing leads: only what she is nearest to wakes
     let first = null;
     for (const s of Object.values(S)) {
-      s.d = her ? Math.hypot(her.x - s.at[0], her.z - s.at[2]) / (s.far + (s.near ? 1.6 : 0)) : 9;
+      s.d = her ? Math.hypot(her.x - s.at[0], her.z - s.at[2]) / (s.far + (s.near ? 0.8 : 0)) : 9;
       if (s.d < 1 && s.d < (first?.d ?? 1)) first = s;
     }
     for (const [k, s] of Object.entries(S)) {
