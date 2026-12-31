@@ -9,15 +9,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { ahead, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { learn } from "../characters/learn";
+import { Warm } from "../characters/warm";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
-import { fetchAhead } from "./ahead";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
-import { type TownPlace, views } from "./places";
+import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
@@ -59,6 +61,12 @@ export interface TownOptions {
   onOut?(): void;
   /** Where no gate leads yet, because it isn't ready for players. */
   shut?: readonly string[];
+  /** A gate that is closed for now, because the place behind it isn't on this device yet. */
+  closed?(to: string): boolean;
+  /** Someone wants to go through a closed gate. */
+  onClosed?(to: string): void;
+  /** What a game behind a gate is made of. The places are known here. */
+  files?(to: string): Promise<Files>;
   /** The phone took the 3D away. */
   onLost?(): void;
 }
@@ -77,6 +85,7 @@ export class Town {
   #camera = new PerspectiveCamera(50, 1, 0.25, 900);
   #bin = new AbortController();
   #pictures = new Pictures(this.#bin.signal);
+  readonly #warm = new Warm();
   #place!: PlaceScene;
   #data!: PlaceData;
   #gates!: Gates;
@@ -117,6 +126,10 @@ export class Town {
   /** For how long nobody has turned the camera. */
   #looked = 9;
   #ahead = 0;
+  /** What was asked for ahead, so that it isn't asked for again at every step. */
+  #next = "";
+  #picture!: (url: string, onBytes?: (n: number) => void) => Promise<Texture>;
+  #shown = new Set<string>();
   #rests = false;
   #raf = 0;
   #last = 0;
@@ -141,7 +154,16 @@ export class Town {
     return { calls, triangles };
   }
 
+  /** Nothing else comes from the network while it is built (ahead.ts). */
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const { place, calm, from } = this.#o;
     const { signal } = this.#bin;
     const { id } = characterById(this.#o.character);
@@ -152,7 +174,7 @@ export class Town {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const small = this.#level < 2;
-    const picture = async (url: string, onBytes?: (n: number) => void) => {
+    this.#picture = async (url, onBytes) => {
       const t = await this.#pictures.get(url, 4096, onBytes, NoColorSpace);
       t.anisotropy = 8;
       return t;
@@ -162,7 +184,7 @@ export class Town {
       readPlace(file, count, signal, this.#o.shut),
       this.#summon(id, count),
       Promise.all(
-        Object.entries(pictures).map(async ([k, url]) => [k, await picture(url, count)] as const),
+        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
     ]);
     if (this.#dead) return who.dispose();
@@ -205,26 +227,31 @@ export class Town {
     this.#gate = this.#gates.at(this.#at.x, this.#at.z);
     this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
-    // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
+    // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
     await this.#gl.compileAsync(this.#place.scene, this.#camera);
     if (this.#dead) return;
+    // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
-    this.#o.onProgress?.(1);
-    void this.#views(picture);
     this.#raf = requestAnimationFrame(this.#tick);
+    this.#o.onProgress?.(1);
+    void this.#views();
+    void this.#learn(this.#who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
 
   /** What is seen through the gates, those in front of the player first. One picture at a time. */
-  async #views(picture: (url: string) => Promise<Texture>) {
+  async #views() {
     const { x, z } = this.#at;
     const front = ({ x: a, z: b }: { x: number; z: number }) =>
       -((a - x) * Math.sin(this.#turn) + (b - z) * Math.cos(this.#turn));
     for (const { to } of [...this.#data.gates].sort((a, b) => front(a) - front(b))) {
+      // Through a closed gate one sees only light.
+      if (this.#shown.has(to) || this.#o.closed?.(to)) continue;
+      this.#shown.add(to);
       try {
-        const view = await picture(views[to] ?? "");
+        const view = await this.#picture(views[to] ?? "");
         if (this.#dead) return;
         this.#gates.show(to, view);
       } catch {
@@ -232,6 +259,13 @@ export class Town {
         if (this.#dead) return;
       }
     }
+  }
+
+  /** The gates may have opened: a place has come. */
+  open() {
+    if (!this.#raf || this.#dead) return;
+    this.#pushed = 0;
+    void this.#views();
   }
 
   // ---- Who walks
@@ -254,14 +288,31 @@ export class Town {
     old?.group.removeFromParent();
     old?.dispose();
   }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#place.scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      // One presses a sign, and is off to the next place.
+      most: 1,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => this.#calls !== null || who.sending,
+    });
+  }
   /** Another character walks from here on, in the same spot. The one before stays until the new one is here. */
   async wear(id?: string | null): Promise<void> {
     this.#o.character = id;
     if (!this.#raf || this.#dead) return;
     try {
       const who = await this.#summon(id);
+      // What it looks like is got ready now, so that nothing stops when it comes.
+      await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -293,7 +344,7 @@ export class Town {
     this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
     this.#gates.called = i;
     this.#o.onTrip?.(to);
-    void fetchAhead(to);
+    this.#fetch(to);
     return true;
   }
   /** Stops going by itself. */
@@ -310,7 +361,7 @@ export class Town {
     this.stay();
     this.#calls = sign;
     this.#o.onTrip?.(sign.to);
-    void fetchAhead(sign.to);
+    this.#fetch(sign.to);
     await this.#who.send({ points: outline(sign), at: sign.at, turn: sign.turn, floor: 0 }, this.#yaw);
     if (this.#dead || this.#calls !== sign) return;
     this.#gates.called = this.#data.gates.findIndex((g) => g.to === sign.to);
@@ -329,6 +380,7 @@ export class Town {
   enter() {
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
+    if (this.#o.closed?.(gate.to)) return this.#o.onClosed?.(gate.to);
     this.#gone = true;
     this.#o.sound.play("throw");
     this.#o.onThrough?.(gate.to);
@@ -429,6 +481,7 @@ export class Town {
     );
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
+    if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
     this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
   }
   /** The circle one stands in, and the gate one runs into. */
@@ -450,7 +503,17 @@ export class Town {
     this.#look(dt, much);
     this.#leave(dt, much);
     this.#pushed = g && much > 0.3 ? this.#pushed + dt : 0;
-    if (!g || this.#pushed < PUSHED || this.#gone) return;
+    if (!g || this.#gone) return;
+    // Nobody runs through a closed gate: the way ends just before it.
+    if (this.#o.closed?.(g.to)) {
+      const short = 0.6 - ((x - g.x) * Math.sin(g.turn) + (z - g.z) * Math.cos(g.turn));
+      if (short > 0) {
+        this.#at.x += Math.sin(g.turn) * short;
+        this.#at.z += Math.cos(g.turn) * short;
+      }
+    }
+    if (this.#pushed < PUSHED) return;
+    if (this.#o.closed?.(g.to)) this.#pushed = Number.NEGATIVE_INFINITY;
     this.#gate = this.#data.gates.indexOf(g);
     this.enter();
   }
@@ -464,8 +527,14 @@ export class Town {
       const [dx, dz] = [g.x - this.#at.x, g.z - this.#at.z];
       const far = Math.hypot(dx, dz);
       const towards = (dx * Math.sin(this.#turn) + dz * Math.cos(this.#turn)) / (far || 1);
-      if (far < NEAR && towards > 0.92) void fetchAhead(g.to);
+      if (far < NEAR && towards > 0.92) this.#fetch(g.to);
     }
+  }
+  #fetch(to: string) {
+    if (this.#next === to || this.#o.closed?.(to)) return;
+    this.#next = to;
+    const place = filesOf(to);
+    void ahead(async () => (place.length ? place : ((await this.#o.files?.(to)) ?? [])));
   }
   /** Out of the place, where nothing stands at its end. */
   #leave(dt: number, much: number) {
@@ -554,6 +623,7 @@ export class Town {
     c.removeEventListener("pointercancel", this.#release);
     this.#pictures.dispose();
     this.#gates?.dispose();
+    this.#warm.stop();
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();

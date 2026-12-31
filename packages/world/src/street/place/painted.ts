@@ -17,6 +17,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from "three";
+import type { Files } from "../../ahead";
 import { type Blob3D, bytes, unpack } from "../load";
 import type { Quality } from "../quality";
 import { type Area, covered, dome, ground, leafy, standing, turning } from "./area";
@@ -43,6 +44,7 @@ type Surface = Mesh<BufferGeometry, ShaderMaterial>;
  */
 export class PaintedPlace implements Place {
   readonly group = new Pile();
+  readonly files: Files;
   readonly size: number;
   readonly air: { color: string; far: number };
   cover?: ShaderMaterial;
@@ -70,6 +72,7 @@ export class PaintedPlace implements Place {
 
   constructor(options: Painted, signal: AbortSignal) {
     this.#o = options;
+    this.files = [options.area, ...Object.values(options.pictures)];
     this.size = options.size;
     this.air = { color: options.far, far: 900 };
     this.#signal = signal;

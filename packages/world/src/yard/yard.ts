@@ -8,7 +8,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
+import { learn } from "../characters/learn";
+import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
@@ -79,6 +82,7 @@ export class Yard {
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
   #post?: Board;
   #who!: Player;
+  readonly #warm = new Warm();
   /** How the one who plays sets the amount and pours it. */
   #charge!: Charge;
   /** Something is being poured, so nobody is changed now. */
@@ -155,6 +159,14 @@ export class Yard {
   }
 
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const all = this.#site.weight + 900_000;
     let have = 0;
     const count = (n: number) => {
@@ -184,14 +196,35 @@ export class Yard {
       this.#scene.add(this.#post.mesh);
     }
     this.#fit();
+    // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
+    await this.#gl.compileAsync(this.#scene, this.#camera);
+    if (this.#dead) return;
+    // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
+    this.#tick(performance.now());
     this.#o.onProgress?.(1);
-    this.#raf = requestAnimationFrame(this.#tick);
+    void this.#learn(who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
     void this.#site.settle?.(this.#gl, this.#scene, this.#camera);
   }
   #summon(id: string | undefined, onBytes?: (n: number) => void) {
     return summon(characterById(id), this.#site.people, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => !!this.#pouring,
+    });
+  }
+  /** Which power whoever plays uses next. */
+  get next() {
+    return this.#who?.next;
   }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
@@ -212,12 +245,14 @@ export class Yard {
     if (!this.#who || this.#dead) return;
     try {
       const who = await this.#summon(id);
+      who.charge(this.#site.street.marks.sign.font);
       // What it looks like is got ready now, so that nothing stops when it comes.
       await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
       while (this.#pouring && !this.#dead) await this.wait(0.1);
       // Meanwhile somebody else was chosen, or one went away.
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -453,22 +488,23 @@ export class Yard {
     done?.();
   }
   /** The ray falls on a tile, or anywhere between tiles. While a floor is filled it may go to where it all comes from. */
-  #onto([x, y]: Tile, filling = false) {
+  #onto([x, y]: Tile, filling = false, own = false) {
     if (filling && this.#site.source) {
       this.#aims.copy(this.#site.source);
       return this.#charge.beam(this.#aims, true);
     }
     const left = this.#state ? this.#site.leftOf(this.#state.floor) : 0;
     this.#aims.set(left + x, this.#site.top + 0.05, this.#site.near - y);
-    this.#charge.beam(this.#aims);
+    this.#charge.beam(this.#aims, false, own);
   }
   /** Gets ready to pour on a place on the ground, and turns the ray on. */
-  async #ray(first: Tile, filling = false) {
+  async #ray(first: Tile, filling = false, own = false) {
     this.#pouring = true;
     this.#o.sound.quiet(false);
-    this.#onto(first, filling);
+    this.#onto(first, filling, own);
     this.#o.sound.play("throw");
-    for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
+    // A slow device takes longer, and no tile lights up before the light is there.
+    for (let i = 0; i < 75 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
   #rest() {
     this.#pouring = false;
@@ -476,7 +512,8 @@ export class Yard {
   }
   /** Moves the ray along a line on the ground, and the tiles under it shine for a moment. */
   async sweep(from: Tile, to: Tile) {
-    await this.#ray(from);
+    // This one shows a line, so it is the ray.
+    await this.#ray(from, false, true);
     const long = Math.max(1, Math.hypot(to[0] - from[0], to[1] - from[1]));
     const n = Math.ceil(long * 2);
     const mine = this.#state?.id;
@@ -640,6 +677,7 @@ export class Yard {
     });
     this.#who.group.visible = !this.#site.replaced;
     this.#hang();
+    if (!this.#pouring && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (struggles(this.meter.times)) {
@@ -859,6 +897,7 @@ export class Yard {
     this.#canvas.removeEventListener("pointerdown", this.#press);
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#stop();
+    this.#warm.stop();
     this.#who?.dispose();
     this.#circles?.dispose();
     this.#endShow();
@@ -867,7 +906,7 @@ export class Yard {
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();
-    // A phone keeps only a few of these, and frees one by itself only much later.
+    // The phone gets the memory back now, and not when the browser comes to it: the next place needs it.
     this.#gl.forceContextLoss();
   }
 }

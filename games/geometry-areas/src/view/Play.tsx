@@ -1,5 +1,5 @@
 import { Action, Button, Go, Stick, Tip } from "@brainy/ui";
-import { actionsOf, type Yard } from "@brainy/world/yard";
+import { actionsOf, type PowerName, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
@@ -100,6 +100,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const [hand] = useState<"touch" | "keys">(() =>
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
   );
+  const [power, setPower] = useState<PowerName>();
   const [turner] = useState(() => new Turner(session));
   // The same stick runs, and while the dial is open it turns it.
   const move = useCallback(
@@ -153,7 +154,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is asked is why it is measured again
   useEffect(measure, [measure, task.title, task.next]);
   // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
-  const { set, pour } = actionsOf(character);
+  // The powers take turns, and the button shows the one that comes now.
+  const { set, pour } = actionsOf(character, power);
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
     : aiming
@@ -232,6 +234,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
             onFrame={() => {
               const go = yard.bySign && session.open && !session.state.aiming;
               setReadyOn(session.ready || go ? session.state.id : null);
+              setPower(yard.next);
               setAt(spotOf(place, yard));
               setBeside(yard.bySign);
               if (box.current) box.current.dataset.ground = yard.ground().join(" ");

@@ -114,6 +114,56 @@ test.describe("whoever plays", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the powers of whoever plays come after the game has opened, and take turns", async ({ page }) => {
+    const powers = "birds bow cloud crane doors lock marble plane pull rings sign stones truck wave whirl";
+    const loaded: string[] = [];
+    let opened = false;
+    const early: string[] = [];
+    page.on("request", (r) => {
+      const name = r.url().match(/([a-z]+)-[\w-]+\.js$/)?.[1];
+      if (!name || !powers.split(" ").includes(name)) return;
+      loaded.push(name);
+      if (!opened) early.push(name);
+    });
+    // The first picture of the game is when nobody is asked to wait any more.
+    await page.exposeFunction("tellOpened", () => {
+      opened = true;
+    });
+    await page.addInitScript(() => {
+      let was = false;
+      setInterval(() => {
+        const waits = !!document.querySelector(".b-loading");
+        if (was && !waits) (window as unknown as { tellOpened(): void }).tellOpened();
+        was = waits;
+      }, 5);
+    });
+    const { errors } = await open(page, "/#/game/geometry-triangles", "decoder");
+    await expect(action(page)).toHaveAttribute("aria-label", "לזרוק אנרגיה");
+    await expect.poll(() => [...loaded].sort(), slow).toEqual(["crane", "doors", "lock", "sign"]);
+    expect(early).toEqual([]);
+    const others = ["לכתוב סימן באוויר", "להושיט יד דרך הדלת", "לסובב את המנעול", "להקים מנוף"];
+    const used: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const told = page.locator(".gt-ask");
+      await expect(told).toHaveAttribute("data-told", "ask", slow);
+      // One that was a miss before is out.
+      await page.locator('.gt-spot[aria-disabled="false"]').first().click();
+      await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
+      // They are here once the button shows one of them.
+      if (i) await expect(action(page)).not.toHaveAttribute("aria-label", "לזרוק אנרגיה", slow);
+      const name = (await action(page).getAttribute("aria-label")) ?? "";
+      if (i) expect(others).toContain(name);
+      used.push(name);
+      await action(page).click();
+      await page.waitForTimeout(1100);
+      await shot(page, `turns-${i}`);
+      await expect(told).not.toHaveAttribute("data-told", "ask", slow);
+      if (!i) await page.locator(".gt-ask .b-go").click();
+    }
+    expect(new Set(used).size).toBe(2);
+    expect(errors).toEqual([]);
+  });
+
   test("on the stage another one comes while the amount is set, and the amount stays", async ({ page }) => {
     const { errors, files } = await open(page, "/#/game/geometry-areas", "runner");
     await button(page, "העיגול של כמות האור").click();

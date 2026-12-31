@@ -147,12 +147,16 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 
 - The first in the list is the default.
 - `face` is a square picture of the face, 128 px and under 8 KB, for the menu where one chooses.
+- A character's file is 450 KB at most, and who helps it 200 KB (`budgets.json`, checked by `npm run budget`).
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another. `helper` is the file of who helps it, like the builder's robot in `assets/helpers/`.
+- `more` is the list of its other powers, from `packages/world/src/characters/tricks/`. They take turns with its own, from one answer to the next. Leave it out for a character that has only its own.
+  - A new one is one file with a class on `Trick`: when it is there and when it is over (`hit`, `end`), what the body does (`pose`), where the hands go (`hold`) and what is drawn (`draw`, with the kit, which keeps what it made). The street and the ground both use it, so try it on both. Then one line in `tricks/index.ts` and one drawing in `tricks/drawings.tsx`.
+  - Import it only from `tricks/index.ts`, and there only with `import()`: the powers load after the game has opened, and only those of whoever plays.
 - The kinds that exist: `draw` (draws the shape and pushes it), `kick` (a spin and a kick), `robot` (builds a robot and sends it), `pulse` (three beats from the palm), `surf` (rides a board of light).
 - Sparks: few, thin, quick, no two alike, in uneven bunches, thrown off the running point, gone within a third of a second. `tools/characters/view/sparks.js` does it (`emit` off a point, `pull` in to a point). Many equal dashes look clumsy.
 - Only when the move is really new, four small things. The type check fails until all of them are there:
   1. One file in `powers/`, a class on `Move`. It says what happens in the air (`send`) and what the body does (`pose`, degrees over standing). `this.strokes`, or `air` in a move, draws lines, rings, balls and sparks of light. It must call `land` within about two seconds, and end by itself. With less motion asked for: no sparks, no spinning and no flying.
-  2. One line in `powers/index.ts`.
+  2. One line in `powers/index.ts`, with `import()`, so that the move is loaded only with whoever has it. The same in `charges/index.ts`.
   3. One file in `charges/`, a class on `Charge`: how the body sets an amount of light and pours it. The number, the dial and the ray are the same for everyone. When `this.stands` is true it pours on something that stands up, like the pump in the fields, so nobody goes over it.
   4. One entry in `powers/actions.tsx`: three drawings for the action button (answer, set, pour), each with a name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers.
 - The camera of a game stands still, because the angles must be seen as they are. A move happens around the character and in the air, and never turns the picture.

@@ -1,15 +1,26 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import type { Bone, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
+import type {
+  Bone,
+  Group,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector2,
+} from "three";
 import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
-import { Player } from "./character";
+import { Player, type PowerName, skillOf } from "./character";
 import type { Charge } from "./charge";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
+import { tricks } from "./tricks";
+import { Turns } from "./tricks/turns";
 
 vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close() {} }));
 
@@ -96,7 +107,15 @@ const helperOf = async (c: Character) => {
   return readBody(file, city.people, c.power.color, true);
 };
 const playerOf = async (c: Character, calm = false) =>
-  new Player(await body(c.id), c.power, city.people, () => calm, await helperOf(c));
+  new Player(
+    await body(c.id),
+    c.power,
+    await skillOf(c.power.kind),
+    city.people,
+    () => calm,
+    await helperOf(c),
+    new Turns<PowerName>(c.power.kind, c.more),
+  );
 
 test("whoever answers, the energy lands as the very shape of the roof, and the body is back where it stood", async () => {
   const points: [number, number][] = [
@@ -180,3 +199,195 @@ test("everyone sets the same number and pours on the same place, and then stands
       who.dispose();
     }
 });
+
+/** Whatever is seen now in a group, its lines of light included. */
+const seen = (g: Object3D) => {
+  let n = 0;
+  g.traverseVisible((o) => {
+    const { count, material, geometry } = o as InstancedMesh;
+    if (material && geometry && count !== 0 && o.parent?.visible) n++;
+  });
+  return n;
+};
+test("nobody waits for the other powers: they come later, and until then it uses its own", async () => {
+  for (const c of characters) {
+    expect(c.more?.length).toBeGreaterThan(1);
+    const who = await playerOf(c);
+    const mine = seen(who.group);
+    expect(who.next).toBe(c.power.kind);
+    const asked: number[] = [];
+    await who.learn({ quiet: async () => void asked.push(1), compile: async () => {} });
+    // They are got ready in quiet moments, and nothing of them is seen.
+    expect(asked.length).toBeGreaterThan(0);
+    expect(seen(who.group)).toBe(mine);
+    who.dispose();
+    // One who has gone doesn't learn.
+    const gone = await playerOf(c);
+    const late = gone.learn();
+    gone.dispose();
+    await late;
+    expect(gone.next).toBe(c.power.kind);
+  }
+}, 30_000);
+
+test("every power has someone, and they take turns: each once in a round, and never twice in a row", () => {
+  const all = characters.flatMap((c) => c.more ?? []);
+  expect([...all].sort()).toEqual(Object.keys(tricks).sort());
+  const more = ["a", "b", "c"];
+  for (let round = 0; round < 40; round++) {
+    const turns = new Turns<string>("own", more);
+    // Until the others have come it uses its own, as often as it takes.
+    for (let i = 0; i < round % 3; i++) expect(turns.take(new Set())).toBe("own");
+    const here = new Set(turns.coming());
+    expect([...here].sort()).toEqual(more);
+    const used: string[] = [];
+    for (let i = 0; i < 24; i++) {
+      const next = turns.next(here);
+      used.push(turns.take(here));
+      expect(used.at(-1)).toBe(next);
+    }
+    expect(used.some((x, i) => x === used[i + 1])).toBe(false);
+    const first = round % 3 ? 3 : 4;
+    expect(new Set(used.slice(0, first)).size).toBe(first);
+    expect(new Set(used.slice(first, first + 4)).size).toBe(4);
+  }
+});
+
+test("whoever goes from place to place sees them all too, although only one more power comes to each place", () => {
+  for (let round = 0; round < 40; round++) {
+    const turns = new Turns<string>("own", ["a", "b", "c"]);
+    const used: string[] = [];
+    for (let place = 0; place < 24; place++) used.push(turns.take(new Set(turns.coming(1))));
+    expect(used[0]).toBe("own");
+    expect(new Set(used.slice(0, 4)).size).toBe(4);
+    for (const power of ["own", "a", "b", "c"])
+      expect(used.filter((x) => x === power).length).toBeGreaterThanOrEqual(5);
+    expect(used.some((x, i) => x === used[i + 1])).toBe(false);
+  }
+});
+
+test("every power lands in time, as the shape of the thing, and leaves nothing behind", async () => {
+  const points: [number, number][] = [
+    [-3.2, 0],
+    [3.2, 0],
+    [3.2, 2.7],
+  ];
+  const at = new Vector3(6, 3.4, -5.6);
+  for (const c of characters)
+    for (const calm of [false, true]) {
+      const who = await playerOf(c, calm);
+      await who.learn();
+      const heard: string[] = [];
+      who.onSound = (name) => heard.push(name);
+      const move = () =>
+        who.move(dt, { x: 1, y: 0, z: 1.4, facing: Math.PI, speed: 0, turn: 0 }, { upright: true });
+      for (let i = 0; i < 40; i++) move();
+      const before = seen(who.group);
+      const used = new Set<string>();
+      for (let n = 0; n <= (c.more?.length ?? 0); n++) {
+        used.add(who.next);
+        heard.length = 0;
+        let landed = false;
+        void who.send({ points, at }).then(() => {
+          landed = true;
+        });
+        let seconds = 0;
+        for (; !landed && seconds < 4; seconds += dt) {
+          move();
+          await Promise.resolve();
+        }
+        expect(seconds, who.next).toBeLessThan(2.6);
+        expect(heard.at(-1)).toBe("hit");
+        for (let i = 0; i < 240; i++) move();
+        expect((who.group.children[0] as Group).position.toArray()).toEqual([1, 0, 1.4]);
+        expect(seen(who.group)).toBe(before);
+      }
+      expect(used.size).toBe((c.more?.length ?? 0) + 1);
+      // Another answer in the middle of one: the first counts as landed, and only the new one goes on.
+      let first = false;
+      void who.send({ points, at }).then(() => {
+        first = true;
+      });
+      for (let i = 0; i < 20; i++) move();
+      void who.touch({ points, at });
+      await Promise.resolve();
+      expect(first).toBe(true);
+      for (let i = 0; i < 300; i++) move();
+      expect(seen(who.group)).toBe(before);
+      who.dispose();
+    }
+}, 30_000);
+
+test("every power also finds a sign that faces another way, from any side of it, wherever the camera looks from", async () => {
+  const points: [number, number][] = [
+    [-0.8, 0],
+    [0.8, 0],
+    [0.8, 0.5],
+    [-0.8, 0.5],
+  ];
+  const where = new Vector3();
+  for (const c of characters) {
+    const who = await playerOf(c, false);
+    await who.learn();
+    const move = () => who.move(dt, { x: 8, y: 0.4, z: -3, facing: 1, speed: 0, turn: 0 }, { upright: true });
+    for (let n = 0; n <= 2 * (c.more?.length ?? 0) + 1; n++) {
+      const turn = n * 1.3;
+      const at = new Vector3(8 + Math.sin(turn) * 9, 3, -3 + Math.cos(turn) * 9);
+      const { next } = who;
+      let landed = false;
+      void who.send({ points, at, turn: turn + (n % 2 ? 0.5 : Math.PI), floor: 0 }, turn + 2.8).then(() => {
+        landed = true;
+      });
+      let seconds = 0;
+      for (; !landed && seconds < 4; seconds += dt) {
+        move();
+        await Promise.resolve();
+      }
+      expect(seconds, next).toBeLessThan(2.6);
+      // It faces the sign, and once the power is over it stands where it stood.
+      for (let i = 0; i < 240; i++) move();
+      expect(who.sending, next).toBe(false);
+      (who.group.children[0] as Group).getWorldPosition(where);
+      expect(where.distanceTo(new Vector3(8, 0.4, -3)), next).toBeLessThan(1e-6);
+    }
+    who.dispose();
+  }
+}, 30_000);
+
+test("every power also gets to a place on the ground in time, stays while the light pours, and goes", async () => {
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+  for (const c of characters)
+    for (const calm of [false, true]) {
+      const who = await playerOf(c, calm);
+      const charge = who.charge();
+      await who.learn();
+      const move = () => who.move(dt, { x: 2, y: 0, z: 0, facing: 3, speed: 0, turn: 0 }, { upright: true });
+      for (let i = 0; i < 40; i++) move();
+      const before = seen(who.group);
+      for (let n = 0; n <= (c.more?.length ?? 0); n++) {
+        const to = new Vector3(-1.5, 0.05, -4);
+        charge.set(true);
+        for (let i = 0; i < 30; i++) move();
+        charge.beam(to, n % 2 === 1);
+        let seconds = 0;
+        for (; !charge.there && seconds < 2; seconds += dt) move();
+        expect(seconds).toBeLessThan(1.2);
+        for (let i = 0; i < 90; i++) {
+          to.x += 0.03;
+          move();
+          expect(charge.there).toBe(true);
+        }
+        charge.beam(null);
+        for (let i = 0; i < 200; i++) move();
+        expect(charge.busy).toBe(false);
+        expect(seen(who.group)).toBe(before);
+      }
+      // What has to be exact is the ray, and that isn't a turn.
+      const { next } = who;
+      charge.beam(new Vector3(0, 0, -4), false, true);
+      for (let i = 0; i < 60; i++) move();
+      expect(charge.ray.there).toBe(true);
+      expect(who.next).toBe(next);
+      who.dispose();
+    }
+}, 30_000);
