@@ -23,12 +23,15 @@ export interface MenuState {
 export function useMenu(open: boolean, close: () => void): MenuState {
   const [at, go] = useState<Open>({});
   const was = useRef(open);
+  const left = useRef(false);
   useEffect(() => {
     if (was.current === open) return;
     was.current = open;
     go({});
-    // Whoever uses a keyboard goes on from the button that opened it.
-    if (!open && document.activeElement === document.body)
+    if (open) left.current = false;
+    // Whoever leaves it with the keyboard goes on from the button that opened it. After a choice one plays, and then the
+    // keys belong to the game.
+    if (!open && left.current && document.activeElement === document.body)
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
   const steps = open ? 1 + (at.find !== undefined || at.topic || at.heard ? 1 : 0) + (at.item ? 1 : 0) : 0;
@@ -36,7 +39,14 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     at,
     go,
     steps,
-    back: () => (at.item ? go({ topic: at.topic }) : steps > 1 ? go({}) : close()),
+    back() {
+      if (at.item) go({ topic: at.topic });
+      else if (steps > 1) go({});
+      else {
+        left.current = true;
+        close();
+      }
+    },
   };
 }
 
