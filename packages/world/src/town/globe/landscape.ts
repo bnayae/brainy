@@ -19,17 +19,40 @@ export interface Eye {
   side: number;
 }
 
+const TURN = 2 * Math.PI;
+
 const flat =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+const f = (v: number) => v.toFixed(4);
+const between = ([low, high]: [number, number]) => `step(v.y,${f(high)})*step(${f(low)},v.y)`;
+/** What a painting does by itself. Each part is only there where it is asked for. */
 const board = ({
   part: [a, b] = [0, 1],
   water,
+  wind,
+  falls,
+  lights,
 }: Board) => `precision highp float;varying vec2 v;uniform sampler2D t;uniform float time;
-void main(){vec2 q=vec2(mix(${a.toFixed(4)},${b.toFixed(4)},v.x),v.y);vec4 c=texture2D(t,q);
+float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+float soft(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),g.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),g.x),g.y);}
+void main(){vec2 q=vec2(mix(${f(a)},${f(b)},v.x),v.y);vec4 c=texture2D(t,q);
 ${
   water
-    ? `float sea=smoothstep(.02,.16,c.b-c.r)*step(v.y,${water[1].toFixed(4)})*step(${water[0].toFixed(4)},v.y);q.x+=sea*(sin(v.y*420.+time*2.1)*.0011+sin(v.y*170.-time*1.3+v.x*30.)*.0013);c=texture2D(t,q);vec2 cell=floor(v*vec2(260.,420.));float r=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5);c.rgb+=sea*step(.985,r)*pow(max(0.,sin(time*2.4+r*400.)),6.)*.35;`
+    ? `float sea=smoothstep(.02,.16,c.b-c.r)*${between(water)};q.x+=sea*(sin(v.y*420.+time*2.1)*.0011+sin(v.y*170.-time*1.3+v.x*30.)*.0013);c=texture2D(t,q);float r=rnd(floor(v*vec2(260.,420.)));c.rgb+=sea*step(.985,r)*pow(max(0.,sin(time*2.4+r*400.)),6.)*.35;`
     : ""
+}${
+  wind
+    ? `float field=smoothstep(${f(wind[1])},${f(wind[1] * 0.72)},v.y)*step(${f(wind[0])},v.y);float gust=soft(vec2(v.x*7.-time*.55,v.y*13.+time*.12));q.x+=field*sin(v.x*90.-time*2.4+v.y*70.)*gust*.0016;c=texture2D(t,q);c.rgb*=1.+field*smoothstep(.5,.95,gust)*.17;`
+    : ""
+}${
+  falls
+    ? `float fall=smoothstep(${f(falls[0])},${f(falls[0] + 0.02)},v.x)*smoothstep(${f(falls[2])},${f(falls[2] - 0.02)},v.x)*smoothstep(${f(falls[1])},${f(falls[1] + 0.05)},v.y)*smoothstep(${f(falls[3])},${f(falls[3] - 0.03)},v.y)*smoothstep(.42,.7,min(c.r,c.b));c.rgb*=1.+fall*(soft(vec2(v.x*150.,v.y*16.+time*2.6))-.5)*.5;`
+    : ""
+}${
+  // Curtains that hang from the sky and wander: green below, and a little violet above.
+  lights === undefined
+    ? ""
+    : `float sky=smoothstep(${f(lights - 0.03)},${f(lights + 0.1)},v.y)*smoothstep(.03,.12,c.b-c.r);vec3 glow=vec3(0.);for(int i=0;i<3;i++){float k=float(i);float line=${f(lights + 0.09)}+k*.055+(soft(vec2(v.x*3.2+k*7.,time*.05+k))-.5)*.16;float up=v.y-line;float ray=.35+.65*soft(vec2(v.x*46.+k*31.+sin(up*9.+time*.2)*.8,time*.35));float on=smoothstep(.2,.75,soft(vec2(v.x*2.3-time*.06+k*5.,time*.04)));glow+=mix(vec3(.25,.95,.62),vec3(.50,.36,.85),smoothstep(0.,.16,up))*smoothstep(-.012,.012,up)*exp(-max(up,0.)*13.)*ray*on;}c.rgb+=(1.-c.rgb)*glow*sky*.62;`
 }
 if(c.a<.35)discard;gl_FragColor=vec4(c.rgb,1.);}`;
 
@@ -51,7 +74,9 @@ export class Landscape {
   readonly #entry: Entry;
   readonly #up: boolean;
   readonly #time = { value: 0 };
-  readonly #boards: { board: Board; mesh: T.Mesh }[] = [];
+  readonly #boards: { board: Board; mesh: T.Mesh; home: T.Vector3; unit: number }[] = [];
+  readonly #falling: Falling | null = null;
+  readonly #across = new T.Vector3();
   readonly #kites: Flying[] = [];
   readonly #eye: Eye;
 
@@ -72,12 +97,14 @@ export class Landscape {
       const mesh = new T.Mesh(
         new T.PlaneGeometry(1, 1),
         new T.ShaderMaterial({
+          // What goes to and fro turns its back too.
+          side: b.goes ? T.DoubleSide : T.FrontSide,
           uniforms: { t: { value: tex(b.picture) }, time: this.#time },
           vertexShader: flat,
           fragmentShader: board(b),
         }),
       );
-      this.#boards.push({ board: b, mesh });
+      this.#boards.push({ board: b, mesh, home: new T.Vector3(), unit: 1 });
       this.scene.add(mesh);
     }
     this.scene.add(this.#ground(tex));
@@ -87,6 +114,10 @@ export class Landscape {
       const kite = new Flying(k, this.#kites.length);
       this.#kites.push(kite);
       this.scene.add(kite.group);
+    }
+    if (entry.falling) {
+      this.#falling = new Falling(entry.falling, eye);
+      this.scene.add(this.#falling.mesh);
     }
     this.lay();
   }
@@ -127,7 +158,7 @@ export class Landscape {
       new T.ShaderMaterial({
         uniforms: { t: { value: t } },
         vertexShader: flat,
-        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y)).rgb,1.);}`,
+        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y));if(c.a<.4)discard;gl_FragColor=vec4(c.rgb,1.);}`,
       }),
     );
     m.rotation.y = this.#eye.side;
@@ -156,7 +187,9 @@ export class Landscape {
         .addScaledVector(up, (high / 2 - y) * d * unit);
       return [p, d * unit] as const;
     };
-    for (const { board: b, mesh } of this.#boards) {
+    this.#across.copy(right);
+    for (const shown of this.#boards) {
+      const { board: b, mesh } = shown;
       let [x, y] = b.at;
       let [w, h] = b.size;
       if (b.fills) {
@@ -166,6 +199,8 @@ export class Landscape {
         [x, y, w, h] = [x * k, line - (line - y) * k, w * k, h * k];
       } else x += Math.sign(x + w / 2) * Math.max(0, half - HALF[which]);
       const [p, k] = at(x + w / 2, y + h / 2, b.behind);
+      shown.home.copy(p);
+      shown.unit = k;
       mesh.position.copy(p);
       mesh.quaternion.copy(camera.quaternion);
       mesh.scale.set(w * k, h * k, 1);
@@ -179,11 +214,23 @@ export class Landscape {
   step(time: number) {
     this.#time.value = time;
     for (const k of this.#kites) k.step(time);
+    this.#falling?.step(time);
+    for (const { board: b, mesh, home, unit } of this.#boards) {
+      if (!b.goes) continue;
+      const { far, high, seconds, looks } = b.goes;
+      const a = (time / seconds) * TURN;
+      mesh.position.copy(home).addScaledVector(this.#across, Math.sin(a) * far * unit);
+      mesh.position.y += Math.sin(a * 2.3) * high * unit;
+      // At each end it turns round, in a short while.
+      const to = Math.max(-1, Math.min(1, Math.cos(a) * 7)) * (looks === "right" ? 1 : -1);
+      mesh.scale.x = b.size[0] * unit * (Math.abs(to) < 0.06 ? 0.06 : to);
+    }
   }
   dispose() {
     this.guests.removeFromParent();
     this.scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
+      if (o instanceof T.InstancedMesh) o.dispose();
       // The foot of the globe belongs to the street.
       if (!o.userData.lent) o.geometry.dispose();
       o.material.dispose();
@@ -206,6 +253,49 @@ function foot(stand: T.Mesh, wears: T.Texture) {
   );
   m.userData.lent = true;
   return m;
+}
+
+/** What the wind brings: small leaves that sink, sway and turn, and begin again above. */
+class Falling {
+  readonly mesh: T.InstancedMesh;
+  readonly #o: NonNullable<Entry["falling"]>;
+  readonly #eye: Eye;
+  readonly #dummy = new T.Object3D();
+
+  constructor(o: NonNullable<Entry["falling"]>, eye: Eye) {
+    this.#o = o;
+    this.#eye = eye;
+    // Pointed at both ends, like a petal.
+    const leaf = new T.CircleGeometry(0.5, 6).scale(1, 0.62, 1);
+    this.mesh = new T.InstancedMesh(leaf, new T.MeshBasicMaterial({ side: T.DoubleSide }), o.many);
+    this.mesh.frustumCulled = false;
+    for (let i = 0; i < o.many; i++)
+      this.mesh.setColorAt(i, new T.Color(o.colours[i % o.colours.length] ?? "#ffffff"));
+    this.step(0);
+  }
+  step(time: number) {
+    const { many, size } = this.#o;
+    const { right, side } = this.#eye;
+    const d = this.#dummy;
+    const part = (v: number) => v - Math.floor(v);
+    for (let i = 0; i < many; i++) {
+      const [a, b, c] = [part(i * 0.618), part(i * 0.7549), part(i * 0.5698)];
+      const t = part(b + time * (0.035 + c * 0.03));
+      const x = (part(a + time * 0.012) - 0.5) * 22 + Math.sin(time * 0.9 + i) * 0.4;
+      // Some before the globe, most behind it.
+      const back = -2.5 + c * 12;
+      d.position.set(
+        MIDDLE.x + right.x * x - Math.sin(side) * back,
+        9.5 * (1 - t),
+        MIDDLE.z + right.z * x - Math.cos(side) * back,
+      );
+      d.rotation.set(time * (0.9 + a) + i, time * (0.6 + b) + i * 2, i);
+      d.scale.setScalar(size * (0.7 + a * 0.6) * Math.min(1, t * 12, (1 - t) * 12));
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 const TAIL = 20;

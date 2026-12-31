@@ -113,6 +113,10 @@ describe.each(lands.map((l): [string, Land] => [l.id, l]))("the entry of %s", (i
       expect(back.at[0] + back.size[0]).toBeGreaterThan(wide);
       expect(back.at[1]).toBeLessThan(0);
       expect(back.at[1] + back.size[1]).toBeGreaterThan(high * 0.6);
+      // What is near is cut at its outer side, and the picture sways: that side stays outside.
+      for (const b of land.landscape?.boards[which] ?? [])
+        if (b.part && b.part[0] > 0) expect(b.at[0] + b.size[0], which).toBeGreaterThan(wide + 20);
+        else if (b.part) expect(b.at[0], which).toBeLessThan(-wide - 20);
     }
   });
 });

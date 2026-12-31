@@ -7,6 +7,8 @@ import type { Land } from "./lands";
 const THICK = 0.19;
 /** A part smaller than this much of the largest stays on the globe: thousands of islands are too many to lift. */
 const LEAST = 0.004;
+/** And one smaller than this doesn't count for how near it comes: far islands would keep Japan small. */
+const COUNTS = 0.05;
 /** A side longer than this, in degrees, is cut in two, so that the face is bent like the globe. */
 const BEND = 2.5;
 /** From how many points the light goes up. */
@@ -14,11 +16,11 @@ const RAYS = 150;
 
 const topVertex =
   "attribute vec3 o;varying vec3 q,n,p;void main(){q=o;n=normalize(mat3(modelMatrix)*o);vec4 v=modelMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}";
-const topFragment = `precision highp float;varying vec3 q,n,p;uniform sampler2D face;uniform float own;uniform vec3 at,sun;${MAP}
+const topFragment = `precision highp float;varying vec3 q,n,p;uniform sampler2D face;uniform float own,rim;uniform vec3 at,sun;${MAP}
 void main(){vec3 O=normalize(q);vec2 t=ll(O);vec2 dx=dFdx(t),dy=dFdy(t);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);float K=smoothstep(-.25,.45,dot(normalize(n),sun)),cl=max(.2,length(O.xz));
  vec3 c=mix(textureGrad(map,t,dx,dy).rgb,vec3(1.,.80,.38),.50);vec2 l=vec2(t.x*360.-180.,t.y*180.-90.);
  c=mix(c,texture2D(face,(l-at.xy)/at.z).rgb,own);c*=mix(vec3(.80,.76,.90),vec3(1.12,1.07,.98),K);
- float px=length(vec2(dx.x*cl,dy.y*.5))+.0002;float e=0.;for(int i=0;i<12;i++){float a=float(i)*.5236;e+=IN(t+vec2(cos(a)/cl,sin(a)*2.)*max(.0009,px*2.2),dx,dy);}
+ float px=length(vec2(dx.x*cl,dy.y*.5))+.0002;float e=0.;for(int i=0;i<12;i++){float a=float(i)*.5236;e+=IN(t+vec2(cos(a)/cl,sin(a)*2.)*max(.0009*rim,px*(.8+1.4*rim)),dx,dy);}
  gl_FragColor=vec4(mix(vec3(1.,.98,.88),c,smoothstep(8.4,11.6,e)),1.);}`;
 const sideVertex =
   "attribute vec3 o;attribute float d;varying float e;varying vec3 n;void main(){e=d;n=normalize(mat3(modelMatrix)*o);gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}";
@@ -34,7 +36,7 @@ const shape = (all: Record<string, [values: number[], wide: number]>) => {
 };
 /** The parts that rise, each with the holes in it, such as Lesotho in South Africa. */
 function partsOf(rings: readonly LonLat[][]) {
-  const parts: { ring: T.Vector2[]; holes: T.Vector2[][]; as: LonLat[] }[] = [];
+  const parts: { ring: T.Vector2[]; holes: T.Vector2[][]; as: LonLat[]; counts: boolean }[] = [];
   let largest = 0;
   for (const as of rings) {
     const ring = as.map(([a, b]) => new T.Vector2(a, b));
@@ -43,7 +45,7 @@ function partsOf(rings: readonly LonLat[][]) {
     if (area < largest * LEAST) continue;
     const around = as[0] && parts.find((p) => inside(as[0] as LonLat, p.as));
     if (around) around.holes.push(ring);
-    else parts.push({ ring, holes: [], as });
+    else parts.push({ ring, holes: [], as, counts: area >= largest * COUNTS });
   }
   return parts;
 }
@@ -67,7 +69,7 @@ export class Piece {
   constructor(country: Country, uniforms: BallUniforms, land: Land | undefined, blank: T.Texture) {
     this.up = place(country.at);
     const parts = partsOf(country.rings);
-    const all = parts.flatMap((p) => p.as.map(place));
+    const all = parts.filter((p) => p.counts).flatMap((p) => p.as.map(place));
     this.size = 2 * R * Math.max(...all.map((p) => p.distanceTo(this.up)));
     this.thin = Math.min(1, this.size / 1.1);
     const thick = THICK * this.thin;
@@ -142,6 +144,8 @@ export class Piece {
           face: { value: blank },
           at: { value: new T.Vector3(face?.west ?? 0, face?.south ?? 0, face?.side ?? 1) },
           own: this.own,
+          // A small country comes nearer, so its white edge is thinner on the map.
+          rim: { value: this.thin },
         },
         vertexShader: topVertex,
         fragmentShader: topFragment,

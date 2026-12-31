@@ -97,6 +97,12 @@ interface Story {
   ready: boolean;
 }
 
+/** How far it leans towards us for whoever looks at this latitude, and away for what is far in the south. */
+const nodTo = (lat: number) =>
+  T.MathUtils.clamp(lat > 0 ? (lat - 20) * 0.75 : (lat + 25) * 0.6, lat > 0 ? 0 : -20, lat > 0 ? 34 : 0);
+const leaning = (nod: number) =>
+  new T.Quaternion().setFromAxisAngle(RIGHT, nod * T.MathUtils.DEG2RAD).multiply(LEAN);
+
 /** The globe in the street of countries. One turns it, looks for a country, and the country comes out of its place. */
 export class Globe {
   readonly #o: GlobeOptions;
@@ -122,6 +128,10 @@ export class Globe {
   #goal: number | null = null;
   /** How far north the mark is. */
   #north = 0;
+  /** The latitude to which a hint takes the mark, or null. */
+  #goes: number | null = null;
+  /** How far the globe leans towards us, in degrees: from below one wouldn't see Iceland. */
+  #nod = 0;
   #story: Story | null = null;
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
@@ -227,6 +237,7 @@ export class Globe {
     const each = 1 / (this.#dial.r * T.MathUtils.DEG2RAD || 1);
     this.#goal = null;
     this.#turn += dx * each;
+    this.#goes = null;
     this.#north = T.MathUtils.clamp(this.#north - dy * each, -58, 72);
     this.#speed = dt > 0 ? mix(this.#speed, (dx * each) / dt, 0.5) : 0;
     this.#quiet();
@@ -249,6 +260,7 @@ export class Globe {
   /** The mark goes north or south, for whoever has no finger on the globe. */
   climb(by: number) {
     if (this.#story?.far) return;
+    this.#goes = null;
     this.#north = T.MathUtils.clamp(this.#north + by, -58, 72);
   }
   /** Whoever goes on looking has read what was said. */
@@ -263,6 +275,7 @@ export class Globe {
     const hit = ray.ray.intersectSphere(new T.Sphere(MIDDLE, R), new T.Vector3());
     if (!hit) return;
     const at = this.#on3D(hit);
+    this.#goes = null;
     this.#north = T.MathUtils.clamp(at[1], -58, 72);
     this.#pick(at);
   }
@@ -283,6 +296,8 @@ export class Globe {
       if (this.#story) this.#end();
       this.#mask.draw(wanted, this.#u.box.value);
       this.#shows = this.#time + SHOWS;
+      // The mark goes there too, so that the button chooses it.
+      this.#goes = T.MathUtils.clamp(wanted.at[1], -58, 72);
     }
     this.#o.onSound("tap");
   }
@@ -333,7 +348,7 @@ export class Globe {
     const eye = this.#still.position.clone().sub(MIDDLE).normalize();
     const p = place(at);
     // On the plane that turns: the angle between where it is and where one looks from.
-    const e = eye.applyQuaternion(LEAN.clone().invert());
+    const e = eye.applyQuaternion(leaning(nodTo(at[1])).invert());
     return (Math.atan2(e.x, e.z) - Math.atan2(p.x, p.z)) * T.MathUtils.RAD2DEG;
   }
   #start(country: Country) {
@@ -352,6 +367,11 @@ export class Globe {
     this.#story = story;
     if (far) {
       this.#goal = this.#turn + half(this.#front(country.at, false) - this.#turn);
+      // The pictures of the country before are let go: all of them together would fill a phone.
+      const entry = land?.landscape;
+      const both = entry ? [...picturesOf(entry, true), ...picturesOf(entry, false)] : [];
+      const own = [...(land?.face ? [land.face.picture] : []), ...both];
+      this.#pictures.keep([[files.map, 4096], ...own.map((url): [string, number] => [url, 2048])]);
       void this.#fetch(story);
     }
   }
@@ -550,12 +570,18 @@ export class Globe {
       this.#speed *= Math.exp(-dt * 2.6);
       if (Math.abs(this.#speed) < 1) this.#speed = 0;
     }
+    if (this.#goes !== null) {
+      this.#north = mix(this.#north, this.#goes, this.#o.calm ? 1 : 1 - Math.exp(-dt * 4.2));
+      if (Math.abs(this.#goes - this.#north) < 0.05) this.#goes = null;
+    }
     // With the landscape it turns a little further, so that one sees into the empty place.
     const spin = new T.Quaternion().setFromAxisAngle(
       new T.Vector3(0, 1, 0),
       (this.#turn + (s?.far ? 17 * open : 0)) * T.MathUtils.DEG2RAD,
     );
-    this.#group.quaternion.copy(LEAN).multiply(spin);
+    const seen = s?.far ? s.country.at[1] : this.#shows && this.#wanted ? this.#wanted.at[1] : this.#north;
+    this.#nod = mix(this.#nod, nodTo(seen), this.#o.calm ? 1 : 1 - Math.exp(-dt * 3.4));
+    this.#group.quaternion.copy(leaning(this.#nod)).multiply(spin);
     this.#group.updateMatrixWorld(true);
     this.#u.turn.value.setFromMatrix4(this.#group.matrixWorld);
   }

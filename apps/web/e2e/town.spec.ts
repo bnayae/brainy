@@ -247,7 +247,7 @@ test.describe("walking between the places", () => {
     await expect(page).toHaveURL(/#\/place\/geometry$/);
   });
 
-  test("the globe asks for a country, and Brazil comes out of its place with its landscape", async ({
+  test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -271,18 +271,21 @@ test.describe("walking between the places", () => {
     // Something else is named, and the way to Brazil is told.
     await choose.click();
     await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
-    // Two hints: they turn the globe until Brazil is in front.
-    for (const name of ["רמז קטן", "עוד רמז"]) {
-      await button(page, "עזרה").click();
-      await button(page, name).click();
-    }
-    await expect
-      .poll(async () => {
-        const now = await ring.getAttribute("aria-valuenow");
-        await page.waitForTimeout(1500);
-        return now === (await ring.getAttribute("aria-valuenow"));
-      }, slow)
-      .toBe(true);
+    // Two hints: they turn the globe until the country is in front, and bring the mark to it.
+    const hinted = async () => {
+      for (const name of ["רמז קטן", "עוד רמז"]) {
+        await button(page, "עזרה").click();
+        await button(page, name).click();
+      }
+      await expect
+        .poll(async () => {
+          const now = await ring.getAttribute("aria-valuenow");
+          await page.waitForTimeout(1500);
+          return now === (await ring.getAttribute("aria-valuenow"));
+        }, slow)
+        .toBe(true);
+    };
+    await hinted();
     await shot(page, "13-globe-hint");
     await choose.click();
     const back = button(page, "לחזור לגלובוס");
@@ -292,7 +295,16 @@ test.describe("walking between the places", () => {
     await shot(page, "14-brazil");
     expect(brought("face-")).toBe(1);
     await back.click();
-    await expect(words).toHaveText("לאיזו מדינה עכשיו?", slow);
+    // The next one is asked for, and brings its own.
+    await expect(words).toHaveText("איפה יפן?", slow);
+    await hinted();
+    await choose.click();
+    await expect(words).toContainText("בנויה מארבעה איים גדולים", slow);
+    await fits(page);
+    await shot(page, "15-japan");
+    expect(brought("face-")).toBe(2);
+    await back.click();
+    await expect(words).toHaveText("איפה מצרים?", slow);
     expect(errors).toEqual([]);
   });
 });
