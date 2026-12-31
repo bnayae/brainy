@@ -221,7 +221,7 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "לקום מהשולחן").click();
     await expect(page.locator(".bf-ask")).toBeHidden();
     await expect(page.locator(".b-stick")).toBeVisible();
-    await toBench(page);
+    await button(page, "לשולחן העבודה").click();
     await expect(page.locator('.bf-part[data-metal="tin"] output')).toHaveText("5");
     await pour(page);
     await says(page, "הלוח צלצל ונסדק");

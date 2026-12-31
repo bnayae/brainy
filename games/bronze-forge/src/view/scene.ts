@@ -52,7 +52,7 @@ export class Scene {
     this.#was = now;
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
-      town?.look(now.open ? shots.bench : null);
+      town?.look(now.open ? shots.bench : null, "bench");
       if (!now.open) {
         forge?.halt();
         forge?.build(this.#session.plates);

@@ -55,6 +55,12 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   }
 }
 
+/** So many pictures of the world: on a slow machine a walk is counted in them, and not in seconds. */
+const pictures = (page: Page, many: number) =>
+  page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+  }, many);
+
 /** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
 async function thumb(page: Page) {
   await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
@@ -212,7 +218,7 @@ test.describe("walking between the places", () => {
     const stick = await thumb(page);
     await expect(async () => {
       await stick.push(-0.04, 1);
-      await page.waitForTimeout(700);
+      await pictures(page, 24);
       await stick.rest();
       await expect(cold).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 120_000 });
@@ -330,7 +336,7 @@ test.describe("walking between the places", () => {
     // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
     await expect(async () => {
       await stick.push(0.22, -1);
-      await page.waitForTimeout(900);
+      await pictures(page, 30);
       await stick.rest();
       await expect(join).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 120_000 });

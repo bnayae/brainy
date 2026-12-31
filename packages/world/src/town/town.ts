@@ -178,6 +178,8 @@ export class Town {
   #live: Live | null = null;
   #circles: Circles | null = null;
   #spot = -1;
+  /** The circle that one just got up from, and still may go back to. */
+  #back = -1;
   /** What the camera looks at instead of the player, and how far it is on its way there, from 0 to 1. */
   #view: View | null = null;
   #seen: Shot | null = null;
@@ -554,9 +556,13 @@ export class Town {
   beckon(id: string | null) {
     if (this.#circles) this.#circles.next = this.#o.spots?.findIndex((s) => s.id === id) ?? -1;
   }
-  /** The camera goes to look at something, and the player waits there. Null: back to the player. */
-  look(view: View | null) {
+  /**
+   * The camera goes to look at something, and the player waits there. Null: back to the player. `back`: the circle whose
+   * button is still there then, until one walks: whoever got up from a bench stands behind it, and may sit down again.
+   */
+  look(view: View | null, back?: string) {
     if (view === this.#view) return;
+    this.#back = view ? -1 : (this.#o.spots?.findIndex((s) => s.id === back) ?? -1);
     this.#view = view;
     this.stay();
     const stand = this.#stands();
@@ -954,7 +960,9 @@ export class Town {
       this.#o.onGate?.(this.#data.gates[now]?.to ?? null);
     }
     const spots = this.#o.spots ?? [];
-    const on = this.#view ? -1 : spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < RADIUS + 0.2);
+    if (much > 0.1 || this.#trip) this.#back = -1;
+    const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < RADIUS + 0.2);
+    const on = this.#view ? -1 : this.#back >= 0 ? this.#back : here;
     if (on !== this.#spot && !this.#view) {
       this.#spot = on;
       if (on >= 0) this.#o.sound.play("tap");
