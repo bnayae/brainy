@@ -1029,9 +1029,9 @@ def line_bridge(b, n=4, L=9.6, w=3.6, rise=1.15):
         for i in range(2, 23, 2): x, z = H[i]; zz = deck((x + L / 2) / L, rise); b.cyl(M, (x, y, zz), (x, y, z), .028, n=5)
         for i in range(n + 1):
             x = -L / 2 + L * i / n; x = max(-L / 2 + .42, min(L / 2 - .42, x)); z = deck((x + L / 2) / L, rise) + .74; e = s * .13; a, m = (i, n) if 0 < i < n else (i // n, 0); g = math.gcd(a, m) if m else 1
-            b.cyl(plain(("#1f6f78", "#c9472b")[n == 3], .35, coat=.5), (x, y - .0 * e, z), (x, y + e, z), .50, n=32); b.cyl(IVORY(), (x, y - e * .25, z), (x, y + e * 1.25, z), .42, n=32)
+            b.cyl(plain(("#1f6f78", "#c9472b")[n == 3], .35, coat=.5), (x, y - e, z), (x, y + e, z), .50, n=32); b.cyl(IVORY(), (x, y - e * 1.25, z), (x, y + e * 1.25, z), .42, n=32)
             for t in (0, math.pi):
-                with b.push(x, y, z, t): frac(b, a // g, m // g if m else 0, 0, -abs(e) * (1.25 if (t == 0) == (s < 0) else .25), 0, .62, D, .02)
+                with b.push(x, y, z, t): frac(b, a // g, m // g if m else 0, 0, -abs(e) * 1.25, 0, .62, D, .02)
 def pie_stall(b):
     """A stall of round pies, cut into halves, quarters and eighths. The slate says how much is left of each."""
     Wd = wood("#6b4a30", "#b98a5c"); M = metal("#22282c", .4, .2); S = plain("#1d2624", .85); C = plain("#f1efe6", .9); A_ = ("#efe7d8", "#d2457c"); b.box(Wd, (0, 0, .80), (4.8, 1.5, .10)); [b.box(Wd, (x, y, .39), (.12, .12, .78)) for x in (-2.25, 2.25) for y in (-.6, .6)]; b.box(Wd, (0, .1, .28), (4.5, 1.1, .06))

@@ -8,7 +8,7 @@ const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
 const grade = (m) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
- ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));` : ""}
+ ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
 vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}

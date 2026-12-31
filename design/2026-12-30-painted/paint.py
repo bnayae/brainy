@@ -118,6 +118,20 @@ def also(part, c, n):
         elif part == "fraction-wall" and .2 < m.z < 3.9: k = (1, 2, 3, 4, 6)[max(0, min(4, int((m.z - .2) / .74)))]; w = 11.4 / k; mid = -5.7 + (math.floor((m.x + 5.7) / w) + .5) * w
         return [Vector((v.x if mid is None else 2 * mid - v.x, -v.y, v.z)) for v in c], Vector((n.x, -n.y, n.z))
     return None
+def rim(part, c, n, mat):
+    """The narrow edge of a number plate on a bridge: it takes the plain ring just inside it on the front, and no part of the number."""
+    if part in ("pie-stall", "marble-stall") and abs(n.z) < .5 and max(v.z for v in c) > 2.4 and min(v.z for v in c) < .1: return [Vector((v.x, v.y, v.z * .7)) for v in c]      # a post of a stall ends behind the awning
+    if part not in ("bridge-quarters", "bridge-thirds"): return None
+    q = 4 if part.endswith("quarters") else 3; m = sum(c, Vector()) / len(c)
+    for i in range(q + 1) if abs(n.y) > .9 and 1.6 < abs(m.y) < 2 else ():        # the number itself, the same on its four sides, read the right way
+        x = max(-4.38, min(4.38, -4.8 + 9.6 * i / q)); z = P.deck((x + 4.8) / 9.6, 1.15) + .74
+        if max(math.hypot(v.x - x, v.z - z) for v in c) < .52: return [Vector((2 * x - v.x if n.y > 0 else v.x, -1.93, v.z)) for v in c]
+    if any(x.name == mat for k, x in K._m.items() if k[1][:1] == ("#f1efe8",)) and n.y * m.y < .35 * abs(m.y): return [Vector((v.x, -abs(3.6 * math.copysign(1, m.y) - v.y), v.z)) for v in c]      # the white iron from inside is the same as from outside, where the painter saw it
+    if abs(n.y) > .05: return None
+    for i in range(q + 1):
+        x = max(-4.38, min(4.38, -4.8 + 9.6 * i / q)); z = P.deck((x + 4.8) / 9.6, 1.15) + .74; R = [math.hypot(v.x - x, v.z - z) for v in c]
+        if min(R) > .38 and max(R) < .52 and all(abs(abs(v.y) - 1.8) < .2 for v in c): k = .46 if max(R) > .45 else .39; return [Vector((x + (v.x - x) / r * (k - .03 * (abs(v.y) < abs(m.y))), -1.93, z + (v.z - z) / r * (k - .03 * (abs(v.y) < abs(m.y))))) for v, r in zip(c, R)]
+    return None
 def looked(part, S, at, F):
     """For every face the picture that shows it best: [points, normal, paint, points as pictured, normal there, which picture, was it seen]."""
     lean = lambda v, a: Vector((v.x, v.y * math.cos(a) - v.z * math.sin(a), v.y * math.sin(a) + v.z * math.cos(a))); turn = lambda v, a: Vector((v.x * math.cos(a) - v.y * math.sin(a), v.x * math.sin(a) + v.y * math.cos(a), v.z)); spin = lambda v, a: lean(turn(v, a[0]), a[1]) if isinstance(a, tuple) else turn(v, a); mean = lambda c: sum(c, Vector()) / len(c); T = []; L = []
@@ -141,6 +155,8 @@ def looked(part, S, at, F):
             n = -n if best[1] is not None else n
         o = also(part, c, n) if best[0] < (.24 if part != "fill-tubes" else .01) else None; c2, n2 = (c, n) if not o else o
         if o: seen_ = lambda w, q: T[w].ray_cast(spin(mean(c2), q[4]) + S.d * .45, S.d)[0] is None; b2 = max([(spin(n2, q[4]).dot(S.d), w) for w, q in enumerate(at) if takes(w, mean(c2)) and seen_(w, q)] or [(0, None)], key=lambda b: b[0]); best = b2 if b2[0] > (.24 if part != "fill-tubes" else .05) else (0, None); c2, n2 = (c2, n2) if best[1] is not None else (c, n)
+        r = rim(part, c, n, m)
+        if r: L.append([c, n, m, [spin(v, at[0][4]) for v in r], spin(Vector((0, -1, 0)), at[0][4]), 0, True]); continue
         w = best[1] or 0; a = at[w][4]; L.append([c, n, m, [spin(v, a) for v in c2], spin(n2, a), w, best[1] is not None and best[0] > min(.05, least)])
     good = [q for q in L if q[6]]
     for q in L:
@@ -282,6 +298,8 @@ def met(part, sheet):
     for q in L:
         c, n, m, c2, n2, w = q[:6]; O, k = Vector(at[w][1:4]), at[w][5]; f = n2.dot(S.d) if part not in WHOLE or part in ("fountain-ring", "city-corner") else max(abs(n.y), abs(n.x) * .9, n.z) if part not in ("hive", "loop") else 1; l = 1.0 if f > .25 else .82 if f > -.05 else .55; k3 = at[0][5] if len(at[w]) < 7 else at[w][6]      # a smaller picture of the same thing doesn't make it smaller
         if part in BACK and n.y > -.5: x, z = BACK[part]; c2, l, q = [Vector((x, 0, z))] * len(c), .5 if n.y > .5 else .75, q[:7]
+        if part == "boat" and sheet == "bank" and m.startswith("wood"): bay = lambda x: -2.1 + abs((x + 2.5 + .909) % 1.818 - .909); c2, l, q = [Vector((bay(v.x), v.y * .45, .42)) for v in c], 1.0, q[:7]      # the deck under the glass was not seen clearly: it is the open bow again and again
+        if part == "quay" and S.d.z < .1 and n.z > .5 and m.startswith("concrete"): t = min(v.z for v in c); y0 = min(v.y for v in c); c2, l, q = [Vector((v.x, 0, t - .03 - (v.y - y0) * .36)) for v in c], 1.0, q[:7]      # the top of the wall was not pictured: it is the stone of its front edge
         if part == "sign-times" and n.y > .5: c2, l, q = [Vector((-v.x, v.y, v.z)) for v in c], .7, q[:7]      # from behind the words read the right way too
         if part == "sign-times": c2 = [v + S.up * max(0, (2.72 - (O + v * k - Vector((0, 0, S.h))).dot(S.up) - S.h * S.up.z) / k) for v in c2]     # below this line another thing is painted
         if part == "city-corner" and abs(n.z) > .7: c2, l = [Vector((v.x * .5, 0, 5.0)) for v in c2], .8 if n.z > 0 else .42

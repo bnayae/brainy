@@ -57,6 +57,42 @@ export function height(walk, x, z) {
   for (const [x0, x1, z0, z1, h] of walk.raised ?? []) if (x > x0 && x < x1 && z > z0 && z < z1) return h;
   return 0;
 }
+/** the ground as the camera feels it: the same steps and bridges without their edges, so it glides over them */
+function ground(walk, x, z) {
+  let h = 0;
+  const near = (out) => cl(1 - out / 0.4, 0, 1);
+  for (const [cx, cz, steps] of walk.rounds ?? [])
+    for (const [r, y] of steps) h = Math.max(h, y * near(Math.hypot(x - cx, z - cz) - r));
+  for (const [x0, x1, z0, z1, rise, base] of walk.arches ?? []) {
+    const k = near(Math.max(x0 - x, x - x1, z0 - z, z - z1));
+    if (k)
+      h = Math.max(
+        h,
+        k * (base + rise * Math.max(0, Math.sin((Math.PI * cl(x - x0, 0, x1 - x0)) / (x1 - x0))) ** 0.8),
+      );
+  }
+  for (const [x0, x1, z0, z1, y] of walk.raised ?? [])
+    h = Math.max(h, y * near(Math.max(x0 - x, x - x1, z0 - z, z - z1)));
+  return h;
+}
+const FEET = 0.1; // the camera sees her down to her feet, also when a bridge rises between them
+/** how low the camera may go behind her, asked for distances that only grow */
+function lowest(walk, x, y, z, yaw, cy) {
+  const bumps = walk.arches || walk.rounds || walk.raised;
+  let s = 0,
+    slope = -9,
+    g = 0;
+  return (d) => {
+    if (!bumps) return y + 0.35;
+    while (s + 0.06 <= d + 1e-6) {
+      s += 0.06;
+      g = ground(walk, x + Math.sin(yaw) * s * cy, z + Math.cos(yaw) * s * cy);
+      if (s > 0.5) slope = Math.max(slope, (g + 0.05 - y - FEET) / s);
+    }
+    // over a bridge it also keeps higher than on flat ground, or the planks fill the picture
+    return Math.max(y + 0.35, g + 0.35 + 0.6 * Math.min(1, g / 0.8), y + FEET + slope * d);
+  };
+}
 const inside = ([x, z, turn, w, d, y0, y1], px, py, pz, m) => {
   if (py < y0 - m || py > y1 + m) return false;
   const c = Math.cos(turn),
@@ -79,11 +115,8 @@ export function clear(walk, x, y, z, skip = []) {
 export function camera(walk, x, y, z, yaw, pitch, far) {
   const cy = Math.cos(pitch),
     up = Math.sin(pitch + 0.06),
-    at = (d) => [
-      x + Math.sin(yaw) * d * cy,
-      Math.max(y + 0.35, y + 1.55 + up * d),
-      z + Math.cos(yaw) * d * cy,
-    ],
+    low = lowest(walk, x, y, z, yaw, cy),
+    at = (d) => [x + Math.sin(yaw) * d * cy, Math.max(low(d), y + 1.55 + up * d), z + Math.cos(yaw) * d * cy],
     over = walk.solids.filter((q) => inside(q, x, y + 1.55, z, GAP));
   let d = 0;
   while (d + 0.06 <= far && clear(walk, ...at(d + 0.06), over)) d += 0.06;
@@ -160,7 +193,7 @@ export function eyeAt(walk, x, y, z, yaw, pitch, d) {
   const cy = Math.cos(pitch),
     e = [
       x + Math.sin(yaw) * d * cy,
-      Math.max(y + 0.35, y + 1.55 + Math.sin(pitch + 0.06) * d),
+      Math.max(lowest(walk, x, y, z, yaw, cy)(d), y + 1.55 + Math.sin(pitch + 0.06) * d),
       z + Math.cos(yaw) * d * cy,
     ],
     k = Math.min(1, Math.max(0, (2 - d) / 1.5)),

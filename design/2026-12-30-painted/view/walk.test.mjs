@@ -150,3 +150,53 @@ test("she never stands in what stops the camera, unless it is only over her head
     );
   }
 });
+// what is under a point of a bridge, without the steps
+const deck = ([x0, x1, z0, z1, rise, base], x, z) =>
+  x > x0 && x < x1 && z > z0 && z < z1
+    ? base + rise * Math.max(0, Math.sin((Math.PI * (x - x0)) / (x1 - x0))) ** 0.8
+    : 0;
+test("on a bridge and beside it the camera is always over the deck, and sees her", () => {
+  for (const arch of walk.arches ?? []) {
+    const [x0, x1, z0, z1] = arch,
+      wide = 0.37 * walk.arches.length;
+    for (let px = x0 - 7; px <= x1 + 7; px += wide)
+      for (const pz of [(z0 + z1) / 2, z0 + 0.6, z1 - 0.6]) {
+        const [x, z] = stand(walk, px, pz),
+          y = height(walk, x, z);
+        for (let a = 0; a < 6.28; a += 0.26)
+          for (const pitch of [-0.55, -0.3, 0.02, 0.4]) {
+            const yaw = a + round(walk, x, y, z, a, pitch, 5.98),
+              e = eyeAt(walk, x, y, z, yaw, pitch, camera(walk, x, y, z, yaw, pitch, 5.98)),
+              where = `she ${x.toFixed(2)}, ${z.toFixed(2)}, eye ${e.map((v) => v.toFixed(2))}, ${a.toFixed(2)} ${pitch}`;
+            assert.ok(e[1] > deck(arch, e[0], e[2]) + 0.3, `under the deck: ${where}`);
+            // from just over her shoes to the eye nothing of the deck is in the way
+            for (let k = 0.1; k < 1; k += 0.05) {
+              const at = [0, 1, 2].map((i) => [x, y + 0.3, z][i] * (1 - k) + e[i] * k);
+              assert.ok(at[1] > deck(arch, at[0], at[2]), `the deck hides her: ${where}`);
+            }
+          }
+      }
+  }
+});
+test("she crosses every bridge both ways, and the picture never jumps", () => {
+  const dt = 1 / 30;
+  for (const [x0, x1, z0, z1] of walk.arches ?? [])
+    for (const way of [1, -1])
+      for (const pitch of [-0.55, -0.2, 0.02, 0.4]) {
+        const yaw = -way * (Math.PI / 2),
+          eye = { back: 5.2, aside: 0, goal: 0 },
+          goal = way > 0 ? x1 : x0;
+        let [x, z] = [way > 0 ? x0 - 0.6 : x1 + 0.6, (z0 + z1) / 2],
+          lift = height(walk, x, z),
+          last = null;
+        for (let i = 0; i < 200 && (goal - x) * way > 0; i++) {
+          [x, z] = stand(walk, x + way * 5.2 * dt, z);
+          lift += (height(walk, x, z) - lift) * (1 - Math.exp(-dt * 14));
+          follow(walk, eye, x, lift, z, yaw, pitch, 5.98, dt);
+          const e = eyeAt(walk, x, lift, z, yaw + eye.aside, pitch, eye.back);
+          if (last && i > 3) assert.ok(Math.abs(e[1] - last) < 0.25, `a jump of ${e[1] - last} at ${x}`);
+          last = e[1];
+        }
+        assert.ok((goal - x) * way <= 0, `she stops at ${x}`);
+      }
+});
