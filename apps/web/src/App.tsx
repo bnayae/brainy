@@ -8,9 +8,9 @@ import {
   type Way,
 } from "@brainy/game-sdk";
 import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
-import { skinById } from "@brainy/world";
 import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
+import { bringQuietly } from "@brainy/world/later";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
@@ -20,6 +20,7 @@ import { gameById, games, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
+import { useSkin } from "./skin";
 import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -47,9 +48,11 @@ const StreetCheck = lazy(() => import("./StreetCheck"));
 
 export function App() {
   const [[screen, id], go] = useRoute();
-  const [skinId, setSkinId] = useState(() => localStorage.getItem("brainy.skin"));
-  const skin = skinById(skinId);
+  const [skin, setSkin, coming] = useSkin();
+  // What the install of the Android app doesn't hold, and everyone gets.
+  useEffect(() => void bringQuietly(["music"]), []);
   useEffect(() => {
+    if (!skin) return;
     const root = document.documentElement;
     root.dataset.look = skin.id;
     const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
@@ -65,6 +68,7 @@ export function App() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
+  if (!skin) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -86,10 +90,7 @@ export function App() {
       localStorage.setItem(WHO, id);
       setCharacter(characterById(id));
     }),
-    lookTopic(skin, (id) => {
-      localStorage.setItem("brainy.skin", id);
-      setSkinId(id);
-    }),
+    lookTopic(skin, setSkin, coming),
     tipsTopic(tips, (on) => {
       localStorage.setItem("brainy.tips", on ? "on" : "off");
       setTips(on);

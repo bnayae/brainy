@@ -1,6 +1,7 @@
 import type { GameDefinition, MenuTopic, Way } from "@brainy/game-sdk";
 import { skins, type WorldSkin } from "@brainy/world";
 import type { Character } from "@brainy/world/characters/list";
+import type { Coming } from "./skin";
 
 /** Where one can go from here. A new place appears here, and in the search, by itself. */
 export const placeTopic = (here: GameDefinition, ways: Way[]): MenuTopic => ({
@@ -43,7 +44,10 @@ const lookWords: Record<string, { note: string; words: string[] }> = {
   city: { note: "צבע ואור", words: ["צבעוני", "צבעים", "אמיתי", "עיר", "realistic"] },
   sketch: { note: "קווים בשחור לבן", words: ["ציור", "שרטוט", "עיפרון", "sketch"] },
 };
-export const lookTopic = (now: WorldSkin, set: (id: string) => void): MenuTopic => ({
+/** The pictures of a look that isn't in the install of the Android app, on their way. */
+const onItsWay = ({ share, failed }: Coming) =>
+  failed ? "צריך אינטרנט כדי להביא" : `בדרך לכאן, ${Math.floor(share * 100)}%`;
+export const lookTopic = (now: WorldSkin, set: (id: string) => void, coming?: Coming): MenuTopic => ({
   id: "look",
   name: "מראה",
   ask: "איך העולם נראה?",
@@ -52,6 +56,7 @@ export const lookTopic = (now: WorldSkin, set: (id: string) => void): MenuTopic 
     id: k.id,
     name: k.title,
     ...lookWords[k.id],
+    ...(coming?.id === k.id && { note: onItsWay(coming) }),
     on: k === now,
     pick: () => set(k.id),
   })),

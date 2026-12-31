@@ -4,6 +4,8 @@
 set -euo pipefail
 : "${KEYSTORE_B64:?the key is missing}" "${SIGNING_PROPS:?the key settings are missing}"
 cd "$(dirname "$0")/../apps/android/android"
+# What isn't needed at first leaves the install, and Google Play brings it later.
+node ../split.mjs
 DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/signing.XXXXXX")"
 trap 'rm -rf "$DIR"' EXIT
 printf '%s' "$KEYSTORE_B64" | base64 -d > "$DIR/upload.p12"

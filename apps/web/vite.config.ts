@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import vercel from "../../vercel.json" with { type: "json" };
+import { laterPlugin } from "./later";
 import { licencesPlugin } from "./licences";
 
 // `vite preview`, which the browser tests run on, sends the same headers as the live site,
@@ -31,7 +32,7 @@ const keepAssets = (): Plugin => ({
 // base "./": the same build also runs from inside the Android app.
 export default defineConfig({
   base: "./",
-  plugins: [react(), licencesPlugin(), keepAssets()],
+  plugins: [react(), licencesPlugin(), laterPlugin(), keepAssets()],
   // Nothing is written into the code as data: the security headers of the site don't let it load.
   build: { target: "es2022", assetsInlineLimit: 0 },
   preview: { headers },

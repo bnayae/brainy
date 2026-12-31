@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// All the songs but one. Google Play brings it by itself, right after the install.
+assetPack {
+    packName = "music"
+    dynamicDelivery {
+        deliveryType = "fast-follow"
+    }
+}
