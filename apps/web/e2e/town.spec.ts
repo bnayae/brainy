@@ -236,6 +236,58 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("in the street of chemistry one builds water, passes the proteins and stops at them", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const send = button(page, "לשלוח את האטום");
+    const join = button(page, "לחבר את החלבונים");
+    // All the way down the street, past the ice and the proteins. Whoever runs by isn't stopped there.
+    const stick = await thumb(page);
+    await stick.push(-0.079, 1);
+    await expect(send.or(join).or(button(page, "לשלוח קור"))).toBeVisible({ timeout: 120_000 });
+    await stick.rest();
+    await expect(send).toBeVisible();
+    await expect(words).toContainText("להרכיב מים");
+    await expect(words).toContainText("לחמצן יש שתי ידיים פנויות");
+    await fits(page);
+    await shot(page, "18-build");
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = width < height ? [-0.17, 0.36] : [-0.27, 0.3];
+    for (const way of [1, -1, 1, -1]) {
+      await stick.push(x * way, y * way);
+      await expect(send)
+        .toHaveAttribute("aria-disabled", "false", { timeout: 25_000 })
+        .catch(() => {});
+      await stick.rest();
+      await page.waitForTimeout(1500);
+      if ((await send.getAttribute("aria-disabled")) === "false") break;
+    }
+    await expect(words).toContainText("המימן יוצא לדרך");
+    await send.click();
+    await expect(words).toContainText("נשארה יד אחת פנויה", slow);
+    await expect(send).toHaveAttribute("aria-disabled", "false");
+    await send.click();
+    await expect(words).toContainText("H₂O", slow);
+    await fits(page);
+    await shot(page, "19-water-made");
+    // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
+    await expect(async () => {
+      await stick.push(0.22, -1);
+      await page.waitForTimeout(900);
+      await stick.rest();
+      await expect(join).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 120_000 });
+    await expect(words).toContainText("לחבר שני חלבונים");
+    await fits(page);
+    await shot(page, "20-proteins");
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {

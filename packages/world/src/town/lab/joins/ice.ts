@@ -45,6 +45,7 @@ const BLUE: Three = [0.75, 0.96, 1];
 export class Ice implements Stage {
   readonly ground = new T.Group();
   readonly quiet = "street";
+  readonly aside = true;
   readonly #sound: (name: Sounds) => void;
   readonly #stone = new Stone([0.42, 0.86, 1], ...STANDS.up);
   readonly #flake = flake();
@@ -128,7 +129,7 @@ export class Ice implements Stage {
   made() {
     return this.#made;
   }
-  step({ dt, her, up, calm, on, here }: Now, { list, dots }: Drawn) {
+  step({ dt, her, up, calm, on, here, near }: Now, { list, dots }: Drawn) {
     const [sx, sz] = STANDS[up ? "up" : "wide"];
     this.#stone.place(sx, sz);
     this.#ready = here && this.#stone.has(her);
@@ -150,11 +151,11 @@ export class Ice implements Stage {
     }
     const cold = this.#cold;
     const time = calm ? 0 : this.#time;
-    const calls = here && !this.#want && this.#way < 0 && !this.#ready;
+    const calls = (here || near) && !this.#want && this.#way < 0 && !this.#ready;
     this.#stone.set(
       this.#ready ? 1 : calls ? 0.55 + (calm ? 0.25 : 0.45 * (0.5 + 0.5 * Math.sin(time * 3.2))) : 0,
       calls && !calm ? (time * 0.55) % 1 : -1,
-      mix(0.35, calls || this.#ready || !here ? 1 : 0.6, on),
+      near ? 1 : mix(0.35, calls || this.#ready || !here ? 1 : 0.6, on),
     );
     this.#flake.set(ease(0.35, 1, cold) * mix(0, 1, on));
     if (on <= 0.003) return;
