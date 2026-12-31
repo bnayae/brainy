@@ -337,16 +337,20 @@ export class Yard {
     this.#goal = undefined;
     done?.();
   }
-  /** The ray falls on a tile, or anywhere between tiles. */
-  #onto([x, y]: Tile) {
+  /** The ray falls on a tile, or anywhere between tiles. While a floor is filled it may go to where it all comes from. */
+  #onto([x, y]: Tile, filling = false) {
+    if (filling && this.#site.source) {
+      this.#aims.copy(this.#site.source);
+      return this.#charge.beam(this.#aims);
+    }
     const left = this.#state ? this.#site.leftOf(this.#state.floor) : 0;
     this.#aims.set(left + x, this.#site.top + 0.05, this.#site.near - y);
     this.#charge.beam(this.#aims);
   }
   /** Lifts the hand to a place on the ground, and turns the ray on. */
-  async #ray(first: Tile) {
+  async #ray(first: Tile, filling = false) {
     this.#o.sound.quiet(false);
-    this.#onto(first);
+    this.#onto(first, filling);
     this.#o.sound.play("throw");
     for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
@@ -375,11 +379,11 @@ export class Yard {
     const all = [...lit.map((t) => [t, true] as const), ...spilled.map((t) => [t, false] as const)];
     const middle = ([x, y]: Tile): Tile => [x + 0.5, y + 0.5];
     const first = (this.#o.calm ? undefined : around[0]) ?? all[0]?.[0];
-    if (first) await this.#ray(middle(first));
+    if (first) await this.#ray(middle(first), true);
     if (!this.#o.calm)
       for (const t of around) {
         if (this.#dead) return;
-        this.#onto(middle(t));
+        this.#onto(middle(t), true);
         this.#site.spark(t);
         await this.wait(0.9 / around.length);
       }
@@ -387,7 +391,7 @@ export class Yard {
     let heard = 0;
     for (const [i, [t, inside]] of all.entries()) {
       if (this.#dead) return;
-      this.#onto(middle(t));
+      this.#onto(middle(t), true);
       this.#site.light(t, inside);
       if (this.#o.calm) continue;
       if (i * each >= heard) {
@@ -669,6 +673,7 @@ export class Yard {
     this.#size = { w, h };
     this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
     this.#gl.setSize(w, h, false);
+    this.#site.tall = h * this.#gl.getPixelRatio();
     if (turned) this.#lay();
     this.#eye = this.#aim();
   }

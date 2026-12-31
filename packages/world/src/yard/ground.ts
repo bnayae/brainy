@@ -8,6 +8,11 @@ export interface FloorPlan {
   w: number;
   h: number;
   cut?: { w: number; h: number; side: "left" | "right" };
+  /**
+   * What divides a field: trees from both near corners to one point on the far side, so far from the left, or roads one
+   * metre wide that go away from us or across.
+   */
+  field?: { peak?: number; down?: number; across?: number };
 }
 /** A length that is written along the floor, from one point to another, on the outer side of it. */
 export interface Length {
@@ -38,6 +43,9 @@ export interface YardState {
   /** How much light is set, and whether the dial is open now. */
   amount: number;
   aiming: boolean;
+  /** What is behind the trees lies over what is in front of them, or the parts that the roads left are together. */
+  folded?: boolean;
+  joined?: boolean;
   pads: readonly Pad[];
 }
 export const isOn = ({ w, h, cut }: FloorPlan, x: number, y: number) =>

@@ -14,6 +14,7 @@ import { type Blob3D, bytes, unpack } from "../street/load";
 import { Confetti } from "./confetti";
 import { Crowd } from "./crowd";
 import type { YardLook } from "./look";
+import { picture } from "./picture";
 import { type Ray, Rays } from "./rays";
 import { BEAT, loud, pulse } from "./shine";
 import { Rings, Smoke, Sparks, TUBES, Tubes } from "./show";
@@ -36,27 +37,6 @@ const decode = /* glsl */ `
 #include <common>
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 shown(vec3 c) { return sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb; }`;
-
-async function picture(url: string, max: number, count: (n: number) => void, signal: AbortSignal) {
-  const blob = new Blob([await bytes(url, count, signal)], { type: "image/webp" });
-  let image = await createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none" });
-  const big = Math.max(image.width, image.height);
-  if (big > max) {
-    const less = await createImageBitmap(image, {
-      resizeWidth: Math.round((image.width * max) / big),
-      resizeHeight: Math.round((image.height * max) / big),
-      resizeQuality: "medium",
-    });
-    image.close();
-    image = less;
-  }
-  const t = new Texture(image);
-  t.flipY = false;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  t.onUpdate = () => image.close();
-  return t;
-}
 
 /** What the set is told every frame. */
 export interface Moment {

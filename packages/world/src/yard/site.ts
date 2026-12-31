@@ -1,4 +1,4 @@
-import type { Camera, Group, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import type { Camera, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import type { Paint } from "../characters";
 import type { StreetLook } from "../street/looks/look";
 import type { Sound } from "../street/sound";
@@ -72,6 +72,10 @@ export interface Site {
   spark(tile: Tile): void;
   /** What is heard for a tile. */
   readonly drop: { inside: Parameters<Sound["play"]>[0]; outside: Parameters<Sound["play"]>[0] };
+  /** Where the ray of the hand goes while the floor is filled, when it isn't the tile itself. */
+  readonly source?: Vector3;
+  /** How many dots high the picture is now. */
+  tall?: number;
   step(dt: number, now: Now): void;
 
   /** The show after a success. */

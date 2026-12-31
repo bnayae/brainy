@@ -1,0 +1,75 @@
+import type { Draw } from "../yard/site";
+
+const start = (c: CanvasRenderingContext2D, w: number, line: string, fill: string) => {
+  c.scale(w / 100, w / 100);
+  c.strokeStyle = line;
+  c.fillStyle = fill;
+  c.lineCap = c.lineJoin = "round";
+  c.lineWidth = 6;
+};
+const way = (c: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], closed = false) => {
+  c.beginPath();
+  points.forEach(([x, y], i) => {
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  });
+  if (closed) c.closePath();
+};
+/** Half a rectangle that goes over to the other half. */
+export const foldDrawing =
+  (line: string, fill: string): Draw =>
+  (c, w) => {
+    start(c, w, line, fill);
+    way(
+      c,
+      [
+        [16, 74],
+        [84, 74],
+        [84, 30],
+      ],
+      true,
+    );
+    c.fill();
+    c.stroke();
+    c.setLineDash([6, 9]);
+    way(c, [
+      [16, 74],
+      [16, 30],
+      [84, 30],
+    ]);
+    c.stroke();
+    c.setLineDash([]);
+    c.beginPath();
+    c.arc(50, 50, 19, Math.PI * 1.02, Math.PI * 1.78);
+    c.stroke();
+    way(c, [
+      [53, 31],
+      [66, 38],
+      [62, 23],
+    ]);
+    c.stroke();
+  };
+/** Two parts that are pushed together. */
+export const joinDrawing =
+  (line: string, fill: string): Draw =>
+  (c, w) => {
+    start(c, w, line, fill);
+    for (const x of [12, 64]) {
+      c.beginPath();
+      c.roundRect(x, 24, 24, 52, 3);
+      c.fill();
+      c.stroke();
+    }
+    way(c, [
+      [40, 41],
+      [48, 50],
+      [40, 59],
+    ]);
+    c.stroke();
+    way(c, [
+      [60, 41],
+      [52, 50],
+      [60, 59],
+    ]);
+    c.stroke();
+  };
