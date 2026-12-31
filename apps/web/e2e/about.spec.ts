@@ -66,11 +66,14 @@ for (const [look, address, ask] of [
 
     await door.click();
     await expect(about(page).getByRole("heading", { name: "התחיל בבית, פתוח לכולם" })).toBeVisible();
-    // No song is in the game yet, so there is no music to thank for.
-    await expect(about(page).getByRole("button", { name: "מוזיקה" })).toHaveCount(0);
-    await expect(about(page).getByText("Rubik", { exact: true })).toBeVisible();
+    // The music comes first: every piece the band plays, and who made it.
+    await expect(about(page).getByText("Slow Burn", { exact: true })).toBeVisible();
+    await expect(about(page).getByText("Kevin MacLeod").first()).toBeVisible();
     await whole(page, ".ab");
     await shot(page, `${look}-page`);
+    await about(page).getByRole("button", { name: "גופנים" }).click();
+    await expect(about(page).getByText("Rubik", { exact: true })).toBeVisible();
+    await whole(page, ".ab");
     await about(page).getByRole("button", { name: "קוד" }).click();
     await expect(about(page).getByText("three.js", { exact: true })).toBeVisible();
     await whole(page, ".ab");

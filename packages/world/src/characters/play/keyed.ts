@@ -3,7 +3,7 @@ import type { Keyed } from "../../instruments/keys";
 import type { Body } from "../body";
 import { FINGERS, type Finger, Hands, newHold, type Side } from "../hands";
 import type { Bend, Motion, Over } from "../motion";
-import { ease, glide, type Music } from "./music";
+import { ease, glide, type Music, pulse } from "./music";
 import { groove, turned } from "./worn";
 
 /** What one hand plays: over which white key its middle finger is, for each part, and which fingers go down on each half beat. */
@@ -66,6 +66,7 @@ export class PlayKeys implements Over {
     const { body } = this.#who;
     const { beat, much, end } = this.#music;
     const it = this.#it;
+    const clap = this.#music.step?.clap ?? 0;
     const pressed = new Map<number, number>();
     const out = v2.set(0, 1, 0);
     for (const side of ["Left", "Right"] as const) {
@@ -83,7 +84,21 @@ export class PlayKeys implements Over {
       h.palm.set(0, -1, 0);
       h.from = [0.132, 0, 0.058];
       turned(body, h.elbow.set(0.8 * w, -0.5, -0.6));
+      if (clap > 0) {
+        // Above the head, and together on every beat.
+        const apart = 0.02 + 0.2 * (1 - pulse(beat, 0.25));
+        const to = v1.set(apart * w, body.at("Head").y + 0.34, 0.2);
+        h.at.lerp(body.group.localToWorld(to), clap);
+        h.along.normalize().lerp(turned(body, v1.set(0.1 * w, 1, 0.12)), clap);
+        h.palm.lerp(turned(body, v1.set(-w, 0, 0.1)), clap);
+        h.elbow.lerp(turned(body, v1.set(w, 0.1, 0.1)), clap);
+      }
       this.#hands.hold(side, h);
+      if (clap > 0.15) {
+        for (const f of FINGERS) this.#hands.bend(side, f, [12, 14, 8]);
+        this.#hands.thumb(side, 8, 4, 4);
+        continue;
+      }
       for (const f of FINGERS) {
         const down = taps(part, this.#music, f);
         const tip = this.#hands.touch(

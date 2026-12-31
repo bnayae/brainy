@@ -61,8 +61,9 @@ export class PlayDrums implements Over {
   }
 
   pose(bend: Bend, dt: number) {
-    const { beat, much, end, calm } = this.#music;
-    const k = (calm ? 0.2 : 1) * much;
+    const { beat, much, end, calm, step } = this.#music;
+    const { bang = 0, clap = 0 } = step ?? {};
+    const k = (calm ? 0.2 : 1) * much * (1 + 0.9 * bang);
     const down = pulse(beat) * k;
     const side = Math.sin((beat * Math.PI) / 2) * k;
     bend("Hips", 2, 0, side);
@@ -75,7 +76,8 @@ export class PlayDrums implements Over {
     // Every hit whose time has come moves its drum.
     if (beat < this.#last) this.#last = beat - dt;
     for (const s of this.#song)
-      if (s.beat > this.#last && s.beat <= beat && much > 0.3) this.#it.strike(s.what, s.much ?? 1);
+      if (s.beat > this.#last && s.beat <= beat && much > 0.3 && (clap < 0.3 || s.by === "foot"))
+        this.#it.strike(s.what, s.much ?? 1);
     this.#last = beat;
     this.#it.step(dt);
   }
@@ -126,6 +128,14 @@ export class PlayDrums implements Over {
     const hand = at.addScaledVector(land, -TIP);
     hand.y += 0.13 * lift;
     hand.addScaledVector(flat, -0.03 * lift);
+    // Both sticks above the head, one against the other on every beat.
+    const clap = this.#music.step?.clap ?? 0;
+    if (clap > 0) {
+      const open = 1 - pulse(this.#music.beat, 0.25);
+      hand.lerp(v4.set((0.2 + 0.06 * open) * w, this.#body.at("Head").y - 0.02, 0.2), clap);
+      dir.lerp(v4.set((-0.62 + 0.5 * open) * w, 0.8, 0.12), clap).normalize();
+      flat.lerp(v4.set(0, 0, 1), clap).normalize();
+    }
     const s = this.#sticks[side];
     s.position.copy(hand);
     s.quaternion.setFromUnitVectors(v4.set(0, 0, 1), dir);

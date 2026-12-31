@@ -179,6 +179,7 @@ test.describe("on the stage", () => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
     await page.addInitScript(() => localStorage.setItem("brainy.street.level", "1"));
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
+    const music = page.waitForResponse(/\.mp3$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
     await stand(page);
@@ -187,6 +188,7 @@ test.describe("on the stage", () => {
     await page.goBack();
     await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
     await band;
+    expect((await music).ok()).toBe(true);
     await page.waitForTimeout(8000);
     await send(page, await area(page));
     await act(page);
@@ -195,6 +197,8 @@ test.describe("on the stage", () => {
       await page.waitForTimeout(900);
       await shot(page, `band-${i}`);
     }
+    // What was played is kept, so that something else comes first the next time.
+    expect(await page.evaluate(() => localStorage.getItem("brainy.music"))).toMatch(/-\d$/);
     expect(errors).toEqual([]);
   });
 });
