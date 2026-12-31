@@ -104,7 +104,12 @@ export class Proof {
   #at: number;
 
   constructor(points: readonly Point[], corner: Corner, front: number, paint: MarkPaint, calm: boolean) {
-    const size = Math.min(SQUARE[1], Math.max(SQUARE[0], corner.side * 0.62));
+    const wide = Math.min(SQUARE[1], Math.max(SQUARE[0], corner.side * 0.62));
+    // Its tip stays over the lower edge of the thing, so it never lies on the word that hangs there.
+    const [sin, cos, up] = [Math.sin(corner.from), Math.cos(corner.from), Math.sign(corner.sweep)];
+    const down = -Math.min(0, sin, cos * up, sin + cos * up) * wide;
+    const room = corner.at[1] - Math.min(...points.map((p) => p[1]));
+    const size = down > room ? wide * Math.max(0.7, room / down) : wide;
     const side = corner.sweep > 0 ? size : -size;
     const box: Point[] = [
       [0, 0],

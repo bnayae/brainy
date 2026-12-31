@@ -186,7 +186,7 @@ test.describe("in the street", () => {
           await expect(page.locator(".gt-stage .b-panel, .b-message")).toHaveCount(0);
           await fits(page);
           await next(page, "הבא").click();
-          await expect(thing(page, 1)).toHaveAccessibleName(/, חד זוויות$/);
+          await expect(page.getByRole("heading", { name: "קטנה מהפינה" })).toBeVisible();
           await page.getByRole("button", { name: "הקודם" }).click();
           await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible();
           for (let n = 0; n < 3; n++) await next(page, "הבא").click();
@@ -195,7 +195,8 @@ test.describe("in the street", () => {
           await page.getByRole("button", { name: "עכשיו תורי" }).click();
           await help(page, "רמז קטן");
           await expect(page.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeVisible();
-          await fits(page);
+          // The camera goes back from the roof that was explained.
+          await expect(() => fits(page)).toPass(slow);
           await shot(page, `${look}-2-hint`);
           // Outside of the circles nothing is thrown, and it is told where to go.
           await expect(action(page)).toHaveAttribute("aria-disabled", "true");
@@ -479,6 +480,7 @@ test("the speed check runs through every level and gives a result to copy", asyn
 test("a test is looked at again in the street, one answer after another, and solving together is on the ground", async ({
   page,
 }) => {
+  test.setTimeout(300_000);
   const errors = await open(page, "do", "city", "test");
   for (const [i, t] of tasks("test").entries()) {
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);

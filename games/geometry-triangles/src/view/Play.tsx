@@ -282,7 +282,7 @@ function Spots({
       <button
         type="button"
         className="gt-spot"
-        hidden={away || (!!task.floor && !task.floor.words[i])}
+        hidden={away || (!!task.floor && !task.floor.words[i]) || (!!task.steps && !task.things[i]?.free)}
         key={i}
         ref={(e) => {
           spots.current[i] = e;
