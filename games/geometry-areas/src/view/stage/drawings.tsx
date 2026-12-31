@@ -19,8 +19,8 @@ export const actions: Record<Exclude<Spot, "aim">, Drawn> = {
     name: "לחלק לשני מלבנים",
     drawing: (
       <Big>
-        <path d="M7 6h16v16h18v20H7z" fill="currentColor" fillOpacity=".22" strokeWidth="3.4" />
-        <path d="M8 22h14" strokeWidth="3.4" strokeDasharray="4 5" />
+        <path d="M5 13h38v22H5z" fill="currentColor" fillOpacity=".22" strokeWidth="3.4" />
+        <path d="M30 14v20" strokeWidth="3.4" strokeDasharray="4 5" />
       </Big>
     ),
   },

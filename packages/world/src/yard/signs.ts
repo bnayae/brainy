@@ -103,19 +103,13 @@ export const padDrawing =
     }
     if (pad === "split") {
       c.beginPath();
-      c.moveTo(18, 14);
-      c.lineTo(46, 14);
-      c.lineTo(46, 46);
-      c.lineTo(84, 46);
-      c.lineTo(84, 84);
-      c.lineTo(18, 84);
-      c.closePath();
+      c.rect(12, 26, 76, 48);
       c.fill();
       c.stroke();
       c.setLineDash([7, 9]);
       c.beginPath();
-      c.moveTo(20, 46);
-      c.lineTo(46, 46);
+      c.moveTo(62, 28);
+      c.lineTo(62, 73);
       c.stroke();
     }
   };

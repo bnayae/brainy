@@ -109,6 +109,20 @@ test.describe("on the stage", () => {
       await fits(page);
       await shot(page, `${look}-7-lengths`);
 
+      // Fewer and fewer tiles to count, and then a side that is longer than ten.
+      await choose(page, "שורה וטור");
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-7-edge`);
+      await choose(page, "מספרים גדולים");
+      await button(page, "העיגול של החלוקה").click();
+      await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
+      await act(page);
+      await expect(page.getByText(/^מלבן של 10 על \d+, ומלבן של [12] על \d+$/)).toBeVisible(slow);
+      await page.waitForTimeout(700);
+      await fits(page);
+      await shot(page, `${look}-7-big`);
+
       await choose(page, "רחבה עם פינה חסרה");
       await button(page, "העיגול של החלוקה").click();
       await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
