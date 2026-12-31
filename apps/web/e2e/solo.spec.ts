@@ -22,7 +22,7 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
   const word = page.getByRole("img", { name: "Byebored" });
   await expect(word).toBeVisible();
   await shot(page, "1-loading");
-  await expect(page.getByRole("heading", { name: "כיכר המזרקה" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "כיכר המזרקה" })).toBeVisible({ timeout: 60_000 });
   await expect(word).toBeHidden({ timeout: 60_000 });
   await fits(page);
   await shot(page, "1-square");

@@ -1,8 +1,9 @@
-"""Letters that are built out of what they talk about: strands of DNA, flat molecules, and the ribbons of a protein.
+"""Letters that are built out of what they talk about: strands of DNA, and the ribbons of a protein.
+
+No place uses them yet. They wait for the biology area, and for two proteins that meet.
 
 What stands here is right, and not only a look:
 - DNA turns to the right, ten pairs to a turn, a wide groove beside a narrow one, and green goes only with red, yellow only with blue.
-- The molecules are rings of six that share their sides, as in graphite. All the angles are 120 degrees, and `bonds` proves that every carbon has four.
 - A protein is one chain: coils that turn to the right, flat arrows that point to its end, and loose loops between them.
 """
 import math
@@ -18,13 +19,6 @@ LINES = {
     "י": [[(0.0, 2.3), (0.5, 2.3), (0.55, 1.25)]],
     "מ": [[(0.0, 0.0), (0.12, 0.9), (0.55, 1.75), (0.1, 2.35)], [(0.75, 1.95), (1.35, 2.3), (1.95, 1.8), (1.95, 0.45), (1.6, 0.0), (0.95, 0.0)]],
     "ה": [[(0.0, 2.3), (1.0, 2.3), (1.5, 1.9), (1.5, 0.0)], [(0.12, 1.3), (0.12, 0.0)]],
-}
-# The same letters as rings of six: (column, half steps up). The two add up to an even number.
-CELLS = {
-    "כ": [(0, 8), (1, 7), (2, 8), (3, 7), (3, 5), (3, 3), (3, 1), (2, 0), (1, 1), (0, 0)],
-    "י": [(0, 8), (1, 7), (1, 5)],
-    "מ": [(0, 8), (1, 7), (2, 8), (3, 7), (4, 8), (5, 7), (5, 5), (5, 3), (5, 1), (4, 0), (3, 1), (1, 5), (0, 4), (0, 2), (0, 0)],
-    "ה": [(0, 8), (1, 7), (2, 8), (3, 7), (3, 5), (3, 3), (3, 1), (3, -1), (0, 2), (0, 0)],
 }
 # And as chains: what kind of piece, and where it starts and ends.
 CHAINS = {
@@ -92,69 +86,6 @@ def dna(b, c, step=0.05, sides=7, seed=1):
             b.cyl(plain(BASES[WITH[one]], 0.35, coat=0.5, em=0.25), mid, q, 0.036, n=5, caps=False)
 
 
-def bonds(cells):
-    """The carbons of a flat molecule: who holds whom, and which of the bonds are double. Fails when a carbon can't have its four."""
-    near = {}
-    for c, h in cells:
-        ring = [(3 * c + dx, h + dz) for dx, dz in ((2, 0), (1, 1), (-1, 1), (-2, 0), (-1, -1), (1, -1))]
-        for p, q in zip(ring, ring[1:] + ring[:1]):
-            near.setdefault(p, set()).add(q)
-            near.setdefault(q, set()).add(p)
-    # Every bond joins one of these to one of those, so the double ones are a matching between the two halves.
-    half = {}
-    for start in near:
-        todo = [] if start in half else [(start, 0)]
-        while todo:
-            p, k = todo.pop()
-            if p not in half:
-                half[p] = k
-                todo += [(q, 1 - k) for q in near[p]]
-    mate = {}
-
-    def pair(p, seen):
-        for q in sorted(near[p] - seen):
-            seen.add(q)
-            if q not in mate or pair(mate[q], seen):
-                mate[q] = p
-                return True
-        return False
-
-    assert all(pair(p, set()) for p in near if half[p] == 0) and 2 * len(mate) == len(near), "a carbon is left without its fourth bond"
-    double = {frozenset(m) for m in mate.items()}
-    for p, q in near.items():
-        hydrogen = 3 - len(q)
-        assert hydrogen in (0, 1) and len(q) + hydrogen + sum(p in d for d in double) == 4
-    return near, double
-
-
-def molecule(b, c, colour, a=0.27, grey="#2b323b"):
-    """A letter that is a flat molecule of carbon and hydrogen. A double line is a double bond."""
-    from parts import bead
-
-    u = a * math.sqrt(3) / 2
-    left = min(3 * c_ - 2 for c_, _ in CELLS[c])
-    put = lambda p, y=0.0: ((p[0] - left) * a / 2, y, (p[1] + 1) * u)
-    near, double = bonds(CELLS[c])
-    for q, h in CELLS[c]:
-        hexagon = [put((3 * q + dx, h + dz)) for dx, dz in ((2, 0), (1, 1), (-1, 1), (-2, 0), (-1, -1), (1, -1))]
-        b.prism(plain(colour, 0.3, coat=0.5, em=0.12), [(p[0], p[2]) for p in hexagon][::-1], -0.035, 0.035)
-    stick, dark = plain("#c3cad3", 0.3, coat=0.6), plain(grey, 0.25, coat=1)
-    white = plain("#ffffff", 0.25, coat=1)
-    for p in near:
-        bead(b, dark, put(p), a * 0.31, 10, 6)
-        for q in near[p]:
-            if p < q:
-                for y in (-0.055, 0.055) if frozenset((p, q)) in double else (0.0,):
-                    b.cyl(stick, put(p, y), put(q, y), a * (0.10 if y else 0.13), n=5, caps=False)
-        if len(near[p]) == 2:  # the hydrogen points away from the other two
-            x, _, z = put(p)
-            away = [2 * x - sum(put(q)[0] for q in near[p]) , 2 * z - sum(put(q)[2] for q in near[p])]
-            d = math.hypot(*away)
-            end = (x + away[0] / d * a * 0.76, 0, z + away[1] / d * a * 0.76)
-            b.cyl(stick, (x, 0, z), end, a * 0.11, n=6, caps=False)
-            bead(b, white, end, a * 0.20, 8, 5)
-
-
 RAINBOW = ("#3a6bff", "#25a7f0", "#1fc7b6", "#46cf5c", "#c3dd35", "#ffd02e", "#ff9a2b", "#ff5a3d", "#f0357c")
 
 
@@ -219,62 +150,3 @@ def protein(b, c, first=0.0, last=1.0):
                 line = [tuple((1 - s) ** 3 * u + 3 * s * (1 - s) ** 2 * v + 3 * s * s * (1 - s) * w + s**3 * x for u, v, w, x in zip(q, A, B, r)) for s in [i / 8 for i in range(9)]]
                 b.pipe(plain(span((gone + g / 2) / total), 0.35, coat=0.6, em=0.18), [(x, 0, z) for x, z in line], 0.07, n=8)
                 gone += g
-
-
-WORD, GAP, SIDE = "כימיה", 0.42, 0.16
-GLOW = ("#e8322e", "#f08a10", "#12a866", "#1c74e8", "#8a3fe0")
-
-
-def width(kind, c, a=0.27):
-    if kind == "molecule":
-        x = [q for q, _ in CELLS[c]]
-        return (1.5 * (max(x) - min(x)) + 2) * a
-    return max(p[0] for line in LINES[c] for p in line) + 2 * SIDE
-
-
-def chemistry_sign(b, kinds, big=1.25):
-    """The name of the street on a dark glass board, the same from both sides. `kinds` says what each letter is built of."""
-    from parts import BRASS, GLASS, bead, lathe, liquid
-
-    wide = [width(k, c) for k, c in zip(kinds, WORD)]
-    L = sum(wide) + GAP * 4
-    M, S = BRASS(), metal("#28343a", 0.5, 0.1)
-    w, H, z0, R = L * big + 1.9, 4.2, 1.15, 0.7
-    corner = lambda x, z, k: [(x + R * math.cos(TAU * (k + i / 6) / 4), z + R * math.sin(TAU * (k + i / 6) / 4)) for i in range(7)]
-    X, Z0, Z1 = w / 2 - R, z0 + R, z0 + H - R
-    edge = corner(X, Z1, 0) + corner(-X, Z1, 1) + corner(-X, Z0, 2) + corner(X, Z0, 3)
-    b.prism(plain("#101a3a", 0.18, coat=1), edge[::-1], -0.09, 0.09)
-    b.pipe(M, [(x, 0, z) for x, z in edge + edge[:1]], 0.13, n=8)
-    b.pipe(plain("#58e0d0", 0.4, em=1.6), [(x * (1 - 0.32 / w), s * 0.1, z + (z0 + H / 2 - z) * 0.09) for s in (-1, 1) for x, z in edge + edge[:1]], 0.035, n=5)
-    for s in (-1, 1):
-        x = s * (w / 2 - 1.1)
-        b.cyl(S, (x, 0, 0.2), (x, 0, z0), 0.17, n=12)
-        b.box(concrete("#cfc8ba"), (x, 0, 0.12), (1.3, 1.3, 0.24))
-        for side in (-1, 1):  # lamps on long necks, so that the name is lit at dusk as well
-            b.pipe(S, [(x, 0, z0 + H), (x, side * 0.35, z0 + H + 0.5), (x, side * 0.95, z0 + H + 0.55)], 0.05, n=6)
-            b.cyl(M, (x, side * 0.95, z0 + H + 0.62), (x, side * 0.90, z0 + H + 0.32), 0.08, 0.26, n=14)
-            b.cyl(plain("#ffe2a0", 0.4, em=3), (x, side * 0.90, z0 + H + 0.33), (x, side * 0.90, z0 + H + 0.29), 0.2, n=12)
-    # A rack of test tubes grows along the top, each as full as the next note of a scale.
-    n = 7
-    b.box(wood("#6b4326", "#b98253", 0.2), (0, 0, z0 + H + 0.42), (n * 0.62 + 0.3, 0.62, 0.12))
-    for s in (-1, 1):
-        b.cyl(M, (s * 2.1, 0, z0 + H), (s * 2.1, 0, z0 + H + 0.95), 0.06, n=8)
-    b.box(wood("#6b4326", "#b98253", 0.2), (0, 0, z0 + H + 0.95), (n * 0.62 + 0.3, 0.5, 0.1))
-    for k in range(n):
-        with b.push((k - (n - 1) / 2) * 0.62, 0, z0 + H + 0.08):
-            fill = 0.35 + 0.75 * k / n
-            lathe(b, GLASS(), [(0.17, fill), (0.17, 1.4), (0.22, 1.42), (0.22, 1.48), (0.12, 1.48)], 12)
-            lathe(b, liquid(RAINBOW[k + 1], 0.5), [(0.0, 0.04), (0.13, 0.1), (0.18, 0.22), (0.18, fill), (0, fill + 0.01)], 12)
-    for turn in (0, math.pi):
-        with b.push(0, 0, 0, turn):
-            x = L / 2 * big
-            for k, (kind, c, wd) in enumerate(zip(kinds, WORD, wide)):
-                x -= wd * big
-                with b.push(x + (0 if kind == "molecule" else SIDE * big), -0.56, z0 + 0.68, sc=big):
-                    if kind == "dna":
-                        dna(b, c, seed=k + 1)
-                    elif kind == "molecule":
-                        molecule(b, c, GLOW[k])
-                    else:
-                        protein(b, c)
-                x -= GAP * big

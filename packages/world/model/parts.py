@@ -13,7 +13,7 @@ import bpy
 import kit as K
 from kit import *
 from future import *
-from letters import chemistry_sign
+from neon import neon_sign
 import molecules as MOL
 
 # ---- Paint that is chosen for each copy
@@ -1301,7 +1301,7 @@ PARTS = {
     "element-house": (element_house, "house", None), "beaker-house": (beaker_house, "house", None), "tube-house": (tube_house, "house", None), "still-house": (still_house, "house", None), "potion-house": (potion_house, "house", None),
     "mol-caffeine": (lambda b: MOL.stand(b, "caffeine", "קפאין", "C8H10N4O2"), "thing", None), "mol-vanilla": (lambda b: MOL.stand(b, "vanilla", "ריח הווניל", "C8H8O3"), "thing", None), "mol-orange": (lambda b: MOL.stand(b, "orange", "ריח התפוז", "C10H16"), "thing", None), "mol-sugar": (lambda b: MOL.stand(b, "sugar", "סוכר ענבים", "C6H12O6", 2.6), "thing", None),
     "mol-ball": (MOL.ball, "thing", None), "mol-salt": (MOL.salt, "thing", None), "water-line": (MOL.water_line, "thing", None), "tube-organ": (MOL.tube_organ, "thing", None), "tube-rack": (MOL.tube_rack, "thing", None), "flasks": (MOL.flasks, "thing", None),
-    "cauldron": (cauldron, "thing", None), "water-statue": (water_statue, "thing", None), "methane-statue": (methane_statue, "thing", None), "co2-bench": (carbon_dioxide_bench, "thing", None), "atom-table": (atom_table, "thing", None), "mixer": (mixer, "thing", None), "tube-sign": (tube_sign, "thing", None), "sign-dna": (lambda b: chemistry_sign(b, ["dna"] * 5), "thing", None), "sign-molecule": (lambda b: chemistry_sign(b, ["molecule"] * 5), "thing", None), "sign-protein": (lambda b: chemistry_sign(b, ["protein"] * 5), "thing", None), "sign-mixed": (lambda b: chemistry_sign(b, ["protein", "molecule", "dna", "molecule", "protein"]), "thing", None), "goggles-post": (goggles_post, "thing", None), "glass-way": (glass_way, "thing", None),
+    "cauldron": (cauldron, "thing", None), "water-statue": (water_statue, "thing", None), "methane-statue": (methane_statue, "thing", None), "co2-bench": (carbon_dioxide_bench, "thing", None), "atom-table": (atom_table, "thing", None), "mixer": (mixer, "thing", None), "tube-sign": (tube_sign, "thing", None), "sign-neon": (neon_sign, "thing", None), "goggles-post": (goggles_post, "thing", None), "glass-way": (glass_way, "thing", None),
     **{f"ph-{n}": (lambda b, n=n: ph_stone(b, n), "thing", None) for n in range(15)}, **{f"ph-stand-{k}": (lambda b, k=k: ph_stand(b, k), "thing", None) for k in ("lemon", "tomato", "water", "egg", "soap")}, **{f"crystals-{i + 1}": (lambda b, i=i: crystals(b, ("#ff8fc8", "#6fd8f0", "#b58af5")[i], i + 1, (1.0, 1.25, .8)[i]), "thing", None) for i in range(3)},
     # from the equator to the pole
     "banana": (banana, "green", None), "fern": (fern, "green", None), "fir": (fir, "green", None),
