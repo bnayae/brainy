@@ -94,7 +94,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 5. For several players use only the `room` the game is given, and send numbers, never text.
 6. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too.
 7. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
-8. A link to another subject is a hint that the child may take, and never takes them there by itself. Whoever wants to stay focused stays.
+8. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
 
 ## Design
 
