@@ -29,6 +29,8 @@ export interface Scene {
   approach(index: number): void;
   /** The one whose circle the player stands in now, or -1. */
   readonly chosen: number;
+  /** The one that an action belongs to: also when the player left its circle just now. */
+  readonly within: number;
   /** Shows where the circles are. */
   beckon(): void;
   /** Something was found, so the circles aren't needed until the next question. */
@@ -234,7 +236,8 @@ export class Session {
   /** The action button. */
   act() {
     if (this.how !== "do" || !this.#scene || !this.open) return;
-    if (this.ready) void this.#answer(this.#scene.chosen, "send");
+    const { within } = this.#scene;
+    if (this.#free(within)) void this.#answer(within, "send");
     else {
       this.#set({ lost: true });
       this.#scene.beckon();

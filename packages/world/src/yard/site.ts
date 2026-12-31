@@ -86,6 +86,9 @@ export interface Site {
   tall?: number;
   step(dt: number, now: Now): void;
 
+  /** A part of what is on the floor is on its way now, so its lengths can't be written yet. */
+  readonly moving?: boolean;
+
   /** The show after a success. */
   readonly party: { seconds: number; before: number; eye: { up: Way; wide: Way } };
   begin(sound: Sound, id: number): void;

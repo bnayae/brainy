@@ -16,11 +16,14 @@ const area = (i: Item) => (isShape(i) ? shapes.area(i) : tiles(i));
 let said: string[] = [];
 let results: GameResult[] = [];
 let at: Spot | null = null;
+/** The circle that was left just now. */
+let left: Spot | null = null;
 let ground: Ground | null = null;
 beforeEach(() => {
   said = [];
   results = [];
   at = null;
+  left = null;
   ground = null;
   shows.long = false;
   shows.end = null;
@@ -45,6 +48,9 @@ const scene: Scene = {
   },
   get at() {
     return at;
+  },
+  get within() {
+    return at ?? left;
   },
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),
@@ -98,6 +104,10 @@ test("it opens in the first stage, and nothing happens outside of the circles", 
   // What there is to do is told only to who asked for words.
   expect(view(s).text).toBeUndefined();
   expect(view(s).rule).toMatch(/כל אריח שדורכים עליו/);
+  // The feet were faster than the hand: the press still belongs to the circle that was left just now.
+  left = "aim";
+  s.act();
+  expect(s.state.aiming).toBe(true);
 });
 
 test("tiles are counted once, and only on the floor", () => {
@@ -351,11 +361,12 @@ test("the steps of every stage are of a floor that isn't asked there, and every 
     expect(beats.at(-1)).toMatchObject({ go: "aim", send: area(item) });
     // The explorer can really do all of it with the circles that are there.
     s.practice(stage);
+    let there = s.spots;
     s.watch();
-    for (let i = 1; i < beats.length; i++) {
+    for (const { go } of beats) {
+      if (go) expect(there, stage).toContain(go);
       await settle();
-      const { go } = beats[i - 1] as (typeof beats)[number];
-      if (go) expect(s.spots, stage).toContain(go);
+      there = s.spots;
       s.turnPage(1);
     }
     await settle();
@@ -507,14 +518,14 @@ test("the twin or the part that moves shows the way, and the light is seen on th
   const s = start();
   s.practice("half");
   // The first of a kind calls to what moves, and only then to the light.
-  expect(ground).toMatchObject({ next: "twin", joined: false, help: { tiles: "clear" } });
+  expect(ground).toMatchObject({ next: "twin", joined: 0, help: { tiles: "clear" } });
   await go(s, "twin");
-  expect(ground).toMatchObject({ next: "aim", joined: true });
+  expect(ground).toMatchObject({ next: "aim", joined: 1 });
   expect(view(s).text).toMatch(/^ביחד עם התאום: מלבן/);
   const n = area(s.state.item);
   // Whoever forgets to take half sees the twin full of light too.
   await solve(s, 2 * n);
-  expect(ground).toMatchObject({ joined: true, poured: { twin: true } });
+  expect(ground).toMatchObject({ joined: 1, poured: { twin: true } });
   expect(view(s).title).toBe("האור מילא גם את התאום. צריך רק חצי.");
   s.goOn();
   for (let i = 0; i < 40 && s.state.amount !== n; i++) {
@@ -522,18 +533,29 @@ test("the twin or the part that moves shows the way, and the light is seen on th
     s.turn(s.state.amount - n >= 10 ? -10 : -1);
   }
   await solve(s, n);
-  expect(ground).toMatchObject({ joined: false, spots: [] });
+  expect(ground).toMatchObject({ joined: 0, spots: [] });
   expect(s.state.phase).toBe("why");
   const wrong = s.state.why?.reasons.findIndex((r) => r.point.whole) ?? -1;
   s.explain(wrong);
-  expect(ground?.joined).toBe(true);
+  expect(ground?.joined).toBe(1);
 
   s.practice("slant");
   expect(s.spots).toEqual(["aim", "shift"]);
   await go(s, "shift");
-  expect(ground?.joined).toBe(true);
+  expect(ground?.joined).toBe(1);
   await go(s, "shift");
-  expect(ground?.joined).toBe(false);
+  expect(ground?.joined).toBe(0);
+
+  // A parallelogram that came with a twin is calculated too: it becomes a rectangle at the same circle.
+  s.practice("triangle");
+  await go(s, "twin");
+  expect(ground).toMatchObject({ next: "shift", joined: 1, spots: ["aim", "shift"] });
+  expect(view(s).text).toMatch(/^ביחד עם התאום: מקבילית/);
+  await go(s, "shift");
+  expect(ground).toMatchObject({ next: "aim", joined: 2 });
+  expect(view(s).text).toMatch(/^המקבילית נהייתה מלבן/);
+  await go(s, "shift");
+  expect(ground).toMatchObject({ next: "twin", joined: 0, spots: ["aim", "twin"] });
   // In a test nothing helps, and also what isn't needed is written.
   s.examine("shapes");
   expect(s.spots).toEqual(["aim"]);

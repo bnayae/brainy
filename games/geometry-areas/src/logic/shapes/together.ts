@@ -10,15 +10,17 @@ export function together(s: Shape): Together {
   const long = kind === "slant" ? w : both(s);
   const whole = long * h;
   const turn = (w + h) % 2 === 0;
-  const named = kind === "half" ? "המלבן עם התאום" : kind === "slant" ? "המלבן שיוצא" : "המקבילית עם התאום";
+  const { moves } = laid(s);
+  const slid = !!moves.at(-1)?.slide;
+  const named = kind === "slant" ? "המלבן שיוצא" : slid ? "הקצה עבר לצד השני, ויצא מלבן" : "המלבן עם התאום";
   const steps: Step[] = [
     {
       title: `${named}: ${long} כפול ${h}. כמה זה?`,
       help: `${h} שורות של ${long}. אפשר לחבר ${long} ועוד ${long}, עד שיש ${h} שורות.`,
       options: among(whole, whole - long, turn ? whole + long : long + h),
       answer: whole,
-      shows,
-      joined: true,
+      shows: slid && kind !== "slant" ? [] : shows,
+      joined: moves.length,
     },
   ];
   if (kind === "trapezoid")
@@ -28,7 +30,7 @@ export function together(s: Shape): Together {
       options: among(long, long - 1, long + 1),
       answer: long,
       shows: shows.filter(([, y]) => !y),
-      joined: true,
+      joined: 1,
     });
   if (kind !== "slant")
     steps.push({

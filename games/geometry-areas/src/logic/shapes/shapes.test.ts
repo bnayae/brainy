@@ -33,8 +33,9 @@ test("every shape of the pack fits its stage, and none of them is asked twice or
 
 test("the corners hold as much as is calculated, and what moves makes a shape that one knows", () => {
   for (const s of [...items, ...kinds.map((k) => demo(k).item as ShapeItem)]) {
-    const { floor, dots, piece } = laid(s);
+    const { floor, dots, moves } = laid(s);
     expect(measured(dots)).toBeCloseTo(area(s));
+    const piece = moves[0];
     const after = moved(piece);
     for (const [x, y] of [...dots, ...after]) {
       expect(x).toBeGreaterThanOrEqual(0);
@@ -51,6 +52,21 @@ test("the corners hold as much as is calculated, and what moves makes a shape th
     const long = kindOf(s) === "slant" ? s.w : both(s);
     expect([side(0), side(s.h)]).toEqual([long, long]);
     expect(measured(stays) + measured(after)).toBeCloseTo(long * s.h);
+    // In the end there is always a rectangle, on the same floor: both sides begin and end at the same places.
+    const [last, twin] = [moves.at(-1), moves.find((m) => m.turn)];
+    const own = last?.slide ? [...(last.rest ?? []), ...moved(last)] : dots;
+    const rows = [0, s.h].map((y) => {
+      const xs = [...own, ...(twin ? moved(twin) : [])].filter((d) => d[1] === y).map((d) => d[0]);
+      return [Math.min(...xs), Math.max(...xs)];
+    });
+    expect(rows[0]).toEqual(rows[1]);
+    expect((rows[0]?.[1] ?? 0) - (rows[0]?.[0] ?? 0)).toBe(long);
+    expect(rows[0]?.[0]).toBeGreaterThanOrEqual(0);
+    expect(rows[0]?.[1]).toBeLessThanOrEqual(floor.w);
+    if (last?.slide) {
+      expect(measured(last.rest ?? []) + measured(moved(last))).toBeCloseTo(area(s));
+      expect(written(s, true, moves.length).map((l) => l.long)).toEqual([long, s.h]);
+    }
   }
 });
 
@@ -111,8 +127,8 @@ test("the lengths that are needed are always written, and a side that leans only
 
 test("a hint, a rule and what is seen never say the number", () => {
   for (const s of items) {
-    const said = [...words.hints[kindOf(s)](s), words.rule[kindOf(s)], words.done(s)];
-    const given = [s.w, s.h, s.top];
+    const said = [...words.hints[kindOf(s)](s), words.rule[kindOf(s)], words.done(s, 1), words.done(s, 2)];
+    const given = [s.w, s.h, s.top, both(s)];
     for (const text of said)
       for (const n of (text.match(/\d+/g) ?? []).map(Number))
         if (!given.includes(n)) throw new Error(`${text} says ${n}`);

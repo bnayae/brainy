@@ -49,7 +49,7 @@ test.describe("shapes on the stage", () => {
         ["משולש ישר זווית", "העיגול של התאום", /^ביחד עם התאום: מלבן/],
         ["מקבילית", "העיגול של החלק שזז", /^אותם אריחים, ועכשיו מלבן/],
         ["כל משולש", "העיגול של התאום", /^ביחד עם התאום: מקבילית/],
-        ["טרפז", "העיגול של התאום", /^ביחד עם התאום: מקבילית/],
+        ["טרפז", "העיגול של התאום", /^ביחד עם התאום: (מקבילית|מלבן)/],
       ] as const) {
         const name = `${look}-${stage.replaceAll(" ", "-")}`;
         await choose(page, stage);
@@ -64,6 +64,16 @@ test.describe("shapes on the stage", () => {
         await page.waitForTimeout(2500);
         await fits(page);
         await shot(page, `${name}-2`);
+        const slide = button(page, "העיגול של החלק שזז");
+        if (circle === "העיגול של התאום" && (await slide.count())) {
+          // The parallelogram is calculated too: its end goes to the other side, at the same circle.
+          await expect(slide).toHaveAttribute("aria-pressed", "true", slow);
+          await act(page);
+          await expect(page.getByText(/^המקבילית נהייתה מלבן/)).toBeVisible(slow);
+          await page.waitForTimeout(2500);
+          await fits(page);
+          await shot(page, `${name}-2-rectangle`);
+        }
         const n = await area(page);
         if (stage === "משולש ישר זווית") {
           // Without the half, the twin is full of light too.

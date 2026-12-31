@@ -129,6 +129,8 @@ p {
   padding: var(--gap-m);
 }
 .b-aside {
+  display: flex;
+  gap: var(--gap-s);
   margin-inline-start: auto;
 }
 .b-frame[data-full] {

@@ -12,11 +12,14 @@ import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from
 let said: string[] = [];
 let results: GameResult[] = [];
 let at: Spot | null = null;
+/** The circle that was left just now. */
+let left: Spot | null = null;
 let ground: Ground | null = null;
 beforeEach(() => {
   said = [];
   results = [];
   at = null;
+  left = null;
   ground = null;
 });
 const scene: Scene = {
@@ -29,6 +32,9 @@ const scene: Scene = {
   },
   get at() {
     return at;
+  },
+  get within() {
+    return at ?? left;
   },
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),

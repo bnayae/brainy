@@ -27,12 +27,12 @@ export interface Length {
 export interface Outline {
   dots: readonly Tile[];
   /**
-   * What moves beside it. With `turn` it is a twin, which turns around that point by half a turn. With `slide` it is a part of
-   * the shape that goes so far, and `rest` is what stays.
+   * What moves, one after another. With `turn` it is a twin, which turns around that point by half a turn. With `slide` it is
+   * a part of the shape that goes so far, and `rest` is what stays.
    */
-  piece: { dots: readonly Tile[]; turn?: Tile; slide?: Tile; rest?: readonly Tile[] };
-  /** The piece is where it goes to, and not where it comes from. */
-  there: boolean;
+  moves: readonly { dots: readonly Tile[]; turn?: Tile; slide?: Tile; rest?: readonly Tile[] }[];
+  /** How many of them are where they go to. */
+  done: number;
   /** How far from the near side the light reaches, and how far it will, while it comes. */
   full: number;
   will?: number;

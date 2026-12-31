@@ -9,8 +9,8 @@ export interface Step {
   answer: number;
   /** The tiles that light up with it. */
   shows: Cell[];
-  /** A shape is seen together with its twin, or after its part moved. */
-  joined?: boolean;
+  /** How much of what moves is where it goes to: a twin that came, and a part that slid. */
+  joined?: number;
 }
 /** Small questions, one after another. */
 export interface Steps {

@@ -7,6 +7,7 @@ export {
   type Laid,
   laid,
   moved,
+  next,
   type Piece,
   type Shape,
   type ShapeKind,

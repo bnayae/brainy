@@ -40,7 +40,8 @@ export interface Piece {
 export interface Laid {
   floor: Floor;
   dots: Dot[];
-  piece: Piece;
+  /** What moves, one after another, until there is a rectangle or its twin: first the twin comes, then a part slides. */
+  moves: [Piece, ...Piece[]];
   /** The height, from the near side to the far one. */
   height: { from: Dot; to: Dot };
 }
@@ -65,29 +66,38 @@ function lay(s: Shape): Laid {
   const [a, b] = dots as [Dot, Dot];
   const [c, d] = [dots.at(-2), dots.at(-1)] as [Dot, Dot];
   const up = (x: number) => ({ from: [x, 0] as Dot, to: [x, h] as Dot });
+  /** The triangle at the end of a parallelogram that hangs over goes to its other end. It is always a part of the shape. */
+  const slide = (long: number, right: boolean): Piece => {
+    const top = right ? d : (dots[2] as Dot);
+    const foot: Dot = [top[0], 0];
+    return right
+      ? { dots: [a, foot, d], edge: up(d[0]), slide: [long, 0], rest: [foot, ...dots.slice(1)] }
+      : { dots: [foot, b, top], edge: up(top[0]), slide: [-long, 0], rest: [a, foot, ...dots.slice(2)] };
+  };
   if (kind === "slant") {
-    // The triangle at the end that hangs over goes to the other end.
-    const right = lean > 0;
-    const height = up(right ? d[0] : c[0]);
-    return {
-      floor: { w: w + Math.abs(lean), h },
-      dots,
-      piece: right
-        ? { dots: [a, [d[0], 0], d], edge: height, slide: [w, 0], rest: [[d[0], 0], b, c, d] }
-        : { dots: [[c[0], 0], b, c], edge: height, slide: [-w, 0], rest: [a, [c[0], 0], c, d] },
-      height,
-    };
+    const part = slide(w, lean > 0);
+    return { floor: { w: w + Math.abs(lean), h }, dots, moves: [part], height: part.edge };
   }
   const far: [Dot, Dot] = left ? [a, d] : [b, top ? c : d];
   const turn: Dot = [(far[0][0] + far[1][0]) / 2, h / 2];
-  const piece: Piece = { dots, edge: { from: far[0], to: far[1] }, turn };
+  const twin: Piece = { dots, edge: { from: far[0], to: far[1] }, turn };
   return {
-    floor: { w: Math.max(...[...dots, ...moved(piece)].map((p) => p[0])), h },
+    floor: { w: Math.max(...[...dots, ...moved(twin)].map((p) => p[0])), h },
     dots,
-    piece,
+    // With a side that stands straight, both together are a rectangle already.
+    moves: kind === "half" || !lean ? [twin] : [twin, slide(both(s), !left)],
     // From the far side down, or along the side that stands straight.
     height: up(top && lean + top === w ? b[0] : d[0]),
   };
+}
+/** What moves next, or null when all of it is where it goes to. */
+export const next = (s: Shape, joined: number): Piece | null => laid(s).moves[joined] ?? null;
+/** The rectangle that is there after everything moved: where it begins, and how long its near side is. */
+function rect(s: Shape): { x: number; long: number } {
+  const { dots, moves } = laid(s);
+  const xs = [...dots, ...moves.filter((p) => p.turn).flatMap(moved)].filter((p) => p[1]).map((p) => p[0]);
+  const x = Math.min(...xs);
+  return { x, long: Math.max(...xs) - x };
 }
 /** The height is one of the sides, and has no line of its own. */
 export const upright = ({ w, top, lean }: Shape) => lean === 0 || lean + top === w;
@@ -138,9 +148,19 @@ export function leaning(s: Shape): Side[] {
     return long ? [{ ...side, long }] : [];
   });
 }
-/** The lengths that are written: both sides that lie along each other, the height, and with `all` also what isn't needed. */
-export function written(s: Shape, all: boolean): Side[] {
-  const { dots, height } = laid(s);
+/**
+ * The lengths that are written: both sides that lie along each other, the height, and with `all` also what isn't needed.
+ * After a part slid there is a rectangle, and only its two sides have a length.
+ */
+export function written(s: Shape, all: boolean, joined = 0): Side[] {
+  const { dots, height, moves } = laid(s);
+  if (moves[joined - 1]?.slide) {
+    const { x, long } = rect(s);
+    return [
+      { from: [x, 0], to: [x + long, 0], long, face: "near" },
+      { ...height, long: s.h, face: height.from[0] === x ? "left" : "right" },
+    ];
+  }
   const [a, b, c, d] = [dots[0], dots[1], dots.at(-2), dots.at(-1)] as [Dot, Dot, Dot, Dot];
   const kind = kindOf(s);
   // Inside, the number stands where there is more room for it.

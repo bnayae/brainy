@@ -185,6 +185,9 @@ export class StageSite implements Site {
   spark(tile: Tile) {
     this.#tiles.spark(tile);
   }
+  get moving() {
+    return this.#tiles.moving;
+  }
   step(dt: number, { camera, show, away, floor, calm }: Now) {
     this.#tiles.step(dt, calm);
     this.#away = away;

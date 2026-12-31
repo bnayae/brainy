@@ -17,6 +17,8 @@ export function demo(kind: ShapeKind): Demo<Floors> {
   const n = area(item);
   const all = twice(item);
   const bring = (say: string, spot: "twin" | "shift"): Beat<Floors> => ({ say, go: spot, act: spot });
+  /** Any parallelogram is calculated as the rectangle that it becomes, also when it is only on the way. */
+  const known = bring("ואיך מחשבים מקבילית? הקצה שלה עובר לצד השני, ויוצא מלבן.", "shift");
   const light = (say: string): Beat<Floors> => ({ say, math: `${mathOf(item)} = ${n}`, go: "aim", send: n });
   switch (kind) {
     case "half":
@@ -46,8 +48,9 @@ export function demo(kind: ShapeKind): Demo<Floors> {
         beats: [
           { say: "במשולש הזה אין זווית ישרה. הקו המקווקו הוא הגובה שלו." },
           bring("גם לו יש תאום. ביחד הם מקבילית.", "twin"),
-          { say: "מקבילית היא צד כפול גובה.", math: `${w} × ${h} = ${all}` },
-          { say: "המשולש הוא חצי ממנה.", math: `${all} : 2 = ${n}` },
+          known,
+          { say: "השטח לא השתנה, ואת המלבן יודעים לחשב.", math: `${w} × ${h} = ${all}` },
+          { say: "התאום הוא חצי, והמשולש שלנו הוא החצי השני.", math: `${all} : 2 = ${n}` },
           light(`מכוונים ${n} ויורים. ככה מחשבים כל משולש.`),
         ],
       };
@@ -58,8 +61,10 @@ export function demo(kind: ShapeKind): Demo<Floors> {
           { say: `בטרפז יש שני צדדים מקבילים, ${w} ו־${top}, והם לא שווים.` },
           bring("תאום הפוך נצמד אליו, וביחד הם מקבילית.", "twin"),
           { say: "הצד שלה הוא שני הצדדים ביחד.", math: `${w} + ${top} = ${both(item)}` },
-          { say: "עכשיו צד כפול גובה, כמו בכל מקבילית.", math: `${both(item)} × ${h} = ${all}` },
-          light(`הטרפז הוא חצי: מכוונים ${n} ויורים.`),
+          known,
+          { say: "השטח לא השתנה, ואת המלבן יודעים לחשב.", math: `${both(item)} × ${h} = ${all}` },
+          { say: "התאום הוא חצי, והטרפז שלנו הוא החצי השני.", math: `${all} : 2 = ${n}` },
+          light(`מכוונים ${n} ויורים. ככה מחשבים כל טרפז.`),
         ],
       };
   }

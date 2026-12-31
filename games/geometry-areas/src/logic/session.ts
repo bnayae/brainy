@@ -46,7 +46,8 @@ interface Did {
   counted: Cell[];
   lines: number;
   split: Split | null;
-  joined: boolean;
+  /** How much of what moves beside a shape is where it goes to. */
+  joined: number;
 }
 /** The rock stage: a floor of tiles, and light. */
 export interface Floors {
@@ -67,7 +68,7 @@ export interface Ground extends GroundOf<Floors> {
   split: Split | null;
   /** A shape with sides that lean, and the floor is what it and its twin need. Joined: the twin or the part is there. */
   shape: shapes.Shape | null;
-  joined: boolean;
+  joined: number;
 }
 export type Scene = SceneOf<Floors, Ground>;
 export type State = StateOf<Floors>;
@@ -97,7 +98,7 @@ const lesson: Lesson<Floors> = {
     isShape(item) ? shapes.pour(item, amount) : pour(item, amount, lengths || tiles === "edge"),
   together: (item) => (isShape(item) ? shapes.together(item) : together(item)),
   why: (item) => (isShape(item) ? shapes.why(item) : undefined),
-  fresh: { counted: [], lines: 0, split: null, joined: false },
+  fresh: { counted: [], lines: 0, split: null, joined: 0 },
   // A line that divides the floor doesn't count anything.
   tried: ({ counted, lines }) => counted.length > 0 || lines > 0,
   demo,
@@ -126,7 +127,7 @@ const lesson: Lesson<Floors> = {
     done: (item, { lines, counted, split, joined }) =>
       isShape(item)
         ? joined
-          ? shapes.words.done(item)
+          ? shapes.words.done(item, joined)
           : undefined
         : lines
           ? words.lined(lines, item.w)
@@ -149,7 +150,7 @@ export class Session extends Round<Floors, Ground> {
     if (isShape(item)) {
       const { base } = this;
       // What moved stays while the light comes, and then the shape is as it was. Only light that fell on the twin keeps it.
-      const there = poured ? !!poured.twin : joined;
+      const there = poured ? Number(!!poured.twin) : joined;
       const { floor } = shapes.laid(item);
       return {
         ...base,
@@ -157,7 +158,7 @@ export class Session extends Round<Floors, Ground> {
         counted: [],
         split: null,
         shape: item,
-        joined: there || (base.whole && !!why),
+        joined: there || Number(base.whole && !!why),
       };
     }
     const seen = lines ? cells(item).filter(([, y]) => y < lines) : counted;
@@ -167,8 +168,16 @@ export class Session extends Round<Floors, Ground> {
       counted: poured ? [] : seen,
       split,
       shape: null,
-      joined: false,
+      joined: 0,
     };
+  }
+  /** At the circle on the right there is what moves next, or what moved last, and that brings all of it back. */
+  override get spots(): Spot[] {
+    const { item, joined } = this.state;
+    if (!isShape(item)) return super.spots;
+    const { moves } = shapes.laid(item);
+    const move = moves[Math.min(joined, moves.length - 1)]?.turn ? "twin" : "shift";
+    return super.spots.map((s) => (s === "aim" ? s : move));
   }
   protected pointed(): Cell[] {
     const { item, counted, course, split, hint } = this.state;
@@ -188,14 +197,14 @@ export class Session extends Round<Floors, Ground> {
   }
   /** The first of a kind is understood by what moves, and only then comes the light. */
   protected first(): Spot | null {
-    const { course, joined } = this.state;
+    const { course, item, joined } = this.state;
     const { move } = this.help as Help;
-    if (!move || (course.solved && !course.eased)) return null;
-    return joined ? "aim" : move;
+    if (!move || (course.solved && !course.eased) || !isShape(item)) return null;
+    return shapes.next(item, joined) ? (this.spots[1] ?? null) : "aim";
   }
   protected moved(spot: Exclude<Spot, "aim">): Partial<Did> {
     const { lines, split, item, joined } = this.state;
-    if (isShape(item)) return { joined: !joined };
+    if (isShape(item)) return { joined: shapes.next(item, joined) ? joined + 1 : 0 };
     return spot === "line"
       ? { lines: lines === item.h ? 1 : lines + 1 }
       : { split: split === "across" || !item.cut ? "down" : "across" };

@@ -33,10 +33,10 @@ uniform float cut;
 uniform vec4 stage;
 uniform vec3 tubes[9];
 uniform float bright;
-/** A shape with sides that lean: its corners, how far up the light is in it, and the line of its height. */
-uniform vec2 poly[4], piece[4];
-uniform int polyN, pieceN;
-uniform float reach, own, there, over;
+/** A shape with sides that lean: its corners, a part of it that slides, its twin, how far up the light is in it, and the line of its height. */
+uniform vec2 poly[4], part[4], twin[4];
+uniform int polyN, partN, twinN;
+uniform float reach, there, over;
 uniform vec4 tall;
 varying vec2 vAt;
 #define N ${N}.0
@@ -92,11 +92,12 @@ void main() {
   vec2 cell = floor(vAt), f = vAt - cell;
   vec4 s = at(state, cell);
   vec4 m = at(more, cell);
-  float P = 1e3, Q = 1e3;
+  float P = 1e3, S = 1e3, Q = 1e3;
   if (polyN > 0) {
     P = away(vAt, poly, polyN);
-    if (pieceN > 0) Q = away(vAt, piece, pieceN);
-    s.r = step(own > 0.5 ? min(P, Q) : P, 0.0);
+    if (partN > 0) S = away(vAt, part, partN);
+    if (twinN > 0) Q = away(vAt, twin, twinN);
+    s.r = step(min(P, S), 0.0);
     s.g = s.r * smoothstep(0.05, -0.05, vAt.y - reach);
     s.b *= 1.0 - s.r;
     m.r *= s.r;
@@ -110,10 +111,10 @@ void main() {
   // On the floor itself the lines are what one counts by, so they are wider there.
   float thick = 0.018 + 0.012 * s.r;
   float seam = (1.0 - min(smoothstep(thick - px, thick + px, d.x), smoothstep(thick - py, thick + py, d.y)));
-  float line = polyN > 0 ? min(abs(P), own > 0.5 ? abs(Q) : 1e3) : outline(cell, f, s.r);
+  float line = polyN > 0 ? min(abs(P), abs(S)) : outline(cell, f, s.r);
   float border = smoothstep(0.075 + pp, 0.075 - pp, line);
-  float twin = own > 0.5 || pieceN == 0 ? 0.0 : there;
-  float high = polyN > 0 && tall.y != tall.w ? dashes(vAt, tall.xy, tall.zw, pp) * step(min(P, own > 0.5 ? Q : 1e3), 0.08) : 0.0;
+  float pair = twinN == 0 ? 0.0 : there;
+  float high = polyN > 0 && tall.y != tall.w ? dashes(vAt, tall.xy, tall.zw, pp) * step(min(P, S), 0.08) : 0.0;
   // The line that divides the floor.
   vec2 along = cutting.zw - cutting.xy;
   float part = 1e3;
@@ -139,8 +140,8 @@ void main() {
     // The twin is only a line drawing, with thin lines the other way.
     float thin = smoothstep(0.16, 0.10, abs(fract((vAt.x - vAt.y) * 2.5) - 0.5));
     float far_ = step(Q, 0.0) * step(vAt.y, over);
-    ink = max(ink, twin * step(Q, 0.0) * step(0.07, near) * max(thin * 0.45, crossed * far_));
-    ink = max(ink, twin * smoothstep(0.05 + pp, 0.05 - pp, abs(Q)));
+    ink = max(ink, pair * step(Q, 0.0) * step(0.07, near) * max(thin * 0.45, crossed * far_));
+    ink = max(ink, pair * smoothstep(0.05 + pp, 0.05 - pp, abs(Q)));
     ink = max(ink, seam * seams * 0.28 * (1.0 - s.r));
     gl_FragColor = vec4(vec3(1.0 - ink), 1.0);
     return;
@@ -188,20 +189,20 @@ void main() {
   // The line around the floor, and what falls next to it.
   float halo = exp(-line * 5.0) * 0.3 * (1.0 - s.r) * step(line, 2.0);
   float fall = around(vAt) * (1.0 - s.r) * (1.0 - s.b);
-  if (polyN > 0) fall += exp(-max(P, 0.0) * 3.4) * (1.0 - s.r) * smoothstep(0.4, -0.4, vAt.y - reach);
+  if (polyN > 0) fall += exp(-max(min(P, S), 0.0) * 3.4) * (1.0 - s.r) * smoothstep(0.4, -0.4, vAt.y - reach);
   c += color * (halo * 0.5 + fall * 0.55);
   c = mix(c, edge, border);
   float glow = exp(-part * 7.0) * step(0.001, cut);
   c += color * glow * 1.4;
   c = mix(c, vec3(1.0), max(divide, high * 0.9));
-  if (twin > 0.0) {
+  if (pair > 0.0) {
     // Pale glass without light, so nobody takes it for a part of what is asked.
-    float on = step(Q, 0.0) * twin;
+    float on = step(Q, 0.0) * pair;
     vec3 pale = vec3(0.34, 0.38, 0.56) * (0.55 + 0.6 * bead * fine) * (1.0 - 0.45 * seam * alone);
     vec3 wrong = spill * (0.55 + 0.55 * stripe) * (1.0 - 0.7 * seam);
     c = mix(c, mix(pale, wrong, step(vAt.y, over)), on * 0.88);
-    c += vec3(0.42, 0.48, 0.75) * exp(-max(Q, 0.0) * 5.0) * 0.3 * step(0.0, Q) * twin;
-    c = mix(c, vec3(0.86, 0.9, 1.0), smoothstep(0.055 + pp, 0.055 - pp, abs(Q)) * twin);
+    c += vec3(0.42, 0.48, 0.75) * exp(-max(Q, 0.0) * 5.0) * 0.3 * step(0.0, Q) * pair;
+    c = mix(c, vec3(0.86, 0.9, 1.0), smoothstep(0.055 + pp, 0.055 - pp, abs(Q)) * pair);
   }
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb, 1.0);
 }`;
@@ -212,7 +213,7 @@ const RISE = 9;
 const flat = (dots: readonly Tile[]) =>
   Array.from({ length: 4 }, (_, i) => dots[i] ?? dots[0] ?? [0, 0]).flatMap(([x, y]) => [x + FROM, y + FROM]);
 /** The piece, so much of the way: a twin turns around its point, and a part slides. */
-const onWay = ({ dots, turn, slide }: Outline["piece"], k: number): Tile[] =>
+const onWay = ({ dots, turn, slide }: Outline["moves"][number], k: number): Tile[] =>
   dots.map(([x, y]) => {
     if (!turn) return [x + (slide?.[0] ?? 0) * k, y + (slide?.[1] ?? 0) * k];
     const [dx, dy] = [x - turn[0], y - turn[1]];
@@ -220,6 +221,17 @@ const onWay = ({ dots, turn, slide }: Outline["piece"], k: number): Tile[] =>
     return [turn[0] + dx * c - dy * s, turn[1] + dx * s + dy * c];
   });
 
+/** The twin and the part that slides, if there are any, and whether each of them is where it goes to. */
+const whereTo = ({ moves, done }: Outline) =>
+  (["turn", "slide"] as const).map((how) => {
+    const i = moves.findIndex((m) => m[how]);
+    return { move: moves[i], to: i >= 0 && i < done ? 1 : 0 };
+  }) as [Move, Move];
+interface Move {
+  move?: Outline["moves"][number];
+  to: number;
+}
+const smooth = (k: number) => k * k * (3 - 2 * k);
 const toward = (now: number, to: number, by: number) =>
   now + Math.sign(to - now) * Math.min(Math.abs(to - now), by);
 
@@ -244,9 +256,10 @@ export class Tiles {
   #party = 0;
   #time = 0;
   #shape: Outline | null = null;
-  /** How far the piece has come, how far up the light is, and how far it is in the twin. */
+  /** How far the twin has come and how much it is seen, how far the part slid, how far up the light is, also in the twin. */
   #way = 0;
   #seen = 0;
+  #slid = 0;
   #reach = { now: 0, to: 0 };
   #over = { now: 0, to: 0 };
 
@@ -277,11 +290,12 @@ export class Tiles {
           edge: { value: new Color(paint.line) },
           spill: { value: new Color(paint.spill) },
           poly: { value: flat([]) },
-          piece: { value: flat([]) },
+          part: { value: flat([]) },
+          twin: { value: flat([]) },
           polyN: { value: 0 },
-          pieceN: { value: 0 },
+          partN: { value: 0 },
+          twinN: { value: 0 },
           reach: { value: 0 },
-          own: { value: 0 },
           there: { value: 0 },
           over: { value: 0 },
           tall: { value: new Vector4() },
@@ -348,8 +362,9 @@ void main() {
       this.#reach.to = full;
       this.#over.to = over && s.spilled.length ? s.floor.h : 0;
       if (fresh) {
-        this.#way = s.shape.there ? 1 : 0;
-        this.#seen = this.#way;
+        const [twin, part] = whereTo(s.shape);
+        this.#way = this.#seen = twin.to;
+        this.#slid = part.to;
         this.#reach.now = full;
         this.#over.now = this.#over.to;
       }
@@ -435,6 +450,12 @@ void main() {
     const { from, to } = this.#line ?? { from: [0, 0], to: [0, 0] };
     (u.cutting as { value: Vector4 }).value.set(from[0] + FROM, from[1] + FROM, to[0] + FROM, to[1] + FROM);
   }
+  /** A twin turns or a part slides now. */
+  get moving() {
+    if (!this.#shape) return false;
+    const [twin, part] = whereTo(this.#shape);
+    return this.#slid !== part.to || (!!twin.to && this.#way < 1);
+  }
   /** What moves beside a shape, and the light that rises in it. */
   #move(dt: number, calm: boolean) {
     const u = this.mesh.material.uniforms;
@@ -443,26 +464,30 @@ void main() {
     };
     const shape = this.#shape;
     set("polyN", shape?.dots.length ?? 0);
-    if (!shape) return set("pieceN", 0);
-    const twin = !shape.piece.rest;
+    if (!shape) {
+      set("partN", 0);
+      return set("twinN", 0);
+    }
+    const [twin, part] = whereTo(shape);
     // A twin that isn't needed any more fades where it is, and a part of the shape comes back.
-    this.#seen = toward(this.#seen, shape.there ? 1 : 0, calm ? 1 : dt * (shape.there ? 4 : 2.2));
-    if (shape.there || !twin) this.#way = toward(this.#way, shape.there ? 1 : 0, calm ? 1 : dt / MOVE);
+    this.#seen = toward(this.#seen, twin.to, calm ? 1 : dt * (twin.to ? 4 : 2.2));
+    if (twin.to) this.#way = toward(this.#way, 1, calm ? 1 : dt / MOVE);
     else if (!this.#seen) this.#way = 0;
+    this.#slid = toward(this.#slid, part.to, calm ? 1 : dt / MOVE);
     for (const l of [this.#reach, this.#over]) l.now = toward(l.now, l.to, calm ? 99 : dt * RISE);
-    const { piece, height } = shape;
-    const k = this.#way * this.#way * (3 - 2 * this.#way);
-    const own = !!piece.rest && k > 0;
-    set("poly", flat(own ? (piece.rest ?? []) : shape.dots));
-    set("polyN", own ? (piece.rest ?? []).length : shape.dots.length);
-    set("piece", flat(onWay(piece, k)));
-    set("pieceN", k > 0 ? piece.dots.length : 0);
-    set("own", own ? 1 : 0);
+    const slid = this.#slid > 0 ? part.move : undefined;
+    const stays = slid?.rest ?? shape.dots;
+    set("poly", flat(stays));
+    set("polyN", stays.length);
+    set("partN", slid?.dots.length ?? 0);
+    if (slid) set("part", flat(onWay(slid, smooth(this.#slid))));
+    set("twinN", twin.move && this.#way > 0 ? twin.move.dots.length : 0);
+    if (twin.move) set("twin", flat(onWay(twin.move, smooth(this.#way))));
     set("there", this.#seen);
     // Without any light there isn't even the soft edge of it.
     set("reach", this.#reach.now ? this.#reach.now + FROM : -9);
     set("over", this.#over.now ? this.#over.now + FROM : -9);
-    const { from, to } = height ?? { from: [0, 0], to: [0, 0] };
+    const { from, to } = shape.height ?? { from: [0, 0], to: [0, 0] };
     (u.tall as { value: Vector4 }).value.set(from[0] + FROM, from[1] + FROM, to[0] + FROM, to[1] + FROM);
   }
   dispose() {

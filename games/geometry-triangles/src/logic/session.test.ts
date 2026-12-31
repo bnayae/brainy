@@ -12,12 +12,15 @@ let said: string[] = [];
 let results: GameResult[] = [];
 let reach: (() => void) | null = null;
 let stands = -1;
+/** The circle that was left just now. */
+let left = -1;
 let circles = true;
 beforeEach(() => {
   said = [];
   results = [];
   reach = null;
   stands = -1;
+  left = -1;
 });
 const scene = (slow = false): Scene => ({
   show: (task, marks) => said.push(`show ${task.stand} ${marks.map((m) => m ?? "-").join(" ")}`),
@@ -26,6 +29,9 @@ const scene = (slow = false): Scene => ({
   approach: (i) => said.push(`approach ${i}`),
   get chosen() {
     return stands;
+  },
+  get within() {
+    return stands < 0 ? left : stands;
   },
   beckon: () => said.push("beckon"),
   settle: (on) => {
@@ -153,6 +159,15 @@ test("standing in a circle the action answers, and outside of them it is told wh
   // Still in the circle of the one that was just checked.
   expect(s.open).toBe(true);
   expect(s.ready).toBe(false);
+  // The feet were faster than the hand: the press still belongs to the circle that was left just now.
+  const late = start("do");
+  late.begin("practice");
+  late.attach(scene());
+  stands = -1;
+  left = answerOf(task(late));
+  late.act();
+  await settle();
+  expect(late.state.round.phase).toBe("right");
 });
 
 test("running up to a triangle and touching it is an answer too, only for who plays by doing", async () => {

@@ -1,5 +1,5 @@
 import type { ShapeMiss } from "./miss";
-import { area, kindOf, type Shape, type ShapeKind, twice } from "./shape";
+import { area, both, kindOf, laid, type Shape, type ShapeKind, twice } from "./shape";
 
 const name: Record<ShapeKind, string> = {
   half: "משולש ישר זווית",
@@ -29,12 +29,15 @@ export const why = (s: Shape, test: boolean) =>
 export const rule: Record<ShapeKind, string> = {
   half: "מהעיגול שמימין מגיע תאום של המשולש, וביחד הם מלבן.",
   slant: "מהעיגול שמימין המשולש שבקצה עובר לצד השני, ויוצא מלבן.",
-  triangle: "מהעיגול שמימין מגיע תאום, וביחד הם מקבילית.",
-  trapezoid: "מהעיגול שמימין מגיע תאום הפוך, וביחד הם מקבילית.",
+  triangle: "מהעיגול שמימין מגיע תאום, וביחד הם מקבילית. עוד פעם, והיא מלבן.",
+  trapezoid: "מהעיגול שמימין מגיע תאום הפוך, וביחד הם מקבילית. עוד פעם, והיא מלבן.",
 };
-/** What one sees after the piece moved. */
-export const done = (s: Shape) => {
+/** What one sees after so much of what moves is where it goes to. */
+export const done = (s: Shape, joined: number) => {
   const { w, h } = s;
+  if (joined === 2) return `המקבילית נהייתה מלבן של ${both(s)} על ${h}`;
+  if (kindOf(s) === "trapezoid" && laid(s).moves.length === 1)
+    return `ביחד עם התאום: מלבן עם צד ${w} ועוד ${s.top} וגובה ${h}`;
   switch (kindOf(s)) {
     case "half":
       return `ביחד עם התאום: מלבן של ${w} על ${h}`;

@@ -164,7 +164,6 @@ export function App() {
             why={why}
             files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
             onMap={setMap}
-            onBack={here === home ? undefined : () => go(`place/${home}`)}
           />
         </Suspense>
       </MenuPageContext>

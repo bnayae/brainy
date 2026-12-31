@@ -10,7 +10,7 @@ import {
 } from "three";
 import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
-import { Circles, RADIUS } from "../street/circles";
+import { AFTER, Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
@@ -77,6 +77,9 @@ export class Yard {
   #circles!: Circles;
   #drawings: Partial<Record<Pad, Board>>;
   /** `wide`: how much wider than high it is, when more is written on it than the length. */
+  /** The lengths are other ones now, and wait until what they belong to is there. And how much they are seen. */
+  #late = false;
+  #told = 1;
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
   #post?: Board;
   #who!: Player;
@@ -253,7 +256,10 @@ export class Yard {
     const old = this.#state;
     const fresh = old?.id !== s.id;
     this.#state = s;
-    if (fresh) this.#endShow();
+    if (fresh) {
+      this.#endShow();
+      this.#left = null;
+    }
     this.#painted = fresh ? s.pads : pads.filter((p) => this.#painted.includes(p) || s.pads.includes(p));
     pads.forEach((p, i) => {
       this.#circles?.show(i, s.pads.includes(p), fresh);
@@ -266,7 +272,11 @@ export class Yard {
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
     if (this.#circles) this.#circles.next = s.next ? pads.indexOf(s.next) : -1;
-    if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
+    if (fresh || old?.pads.length !== s.pads.length) this.#write();
+    else if (old?.lengths !== s.lengths) {
+      this.#late = !!this.#site.moving;
+      if (!this.#late) this.#write();
+    }
     if (this.#charge) this.#ask(s);
   }
   #ask(s: YardState) {
@@ -293,6 +303,7 @@ export class Yard {
   }
   /** The lengths of the sides. */
   #write() {
+    this.#late = false;
     for (const { board } of this.#signs) {
       this.#scene.remove(board.mesh);
       board.dispose();
@@ -344,8 +355,9 @@ export class Yard {
       const [at, side] = this.#beside(sign, out + (wide && ((wide - 1.23) / 2) * high), high);
       const [dx, dy] = { near: [0, -off], far: [0, off], left: [side, 0], right: [side, 0] }[face];
       board.mesh.scale.setScalar(high);
-      board.mesh.material.opacity = 1 - this.#away;
-      board.mesh.visible = this.#away < 0.98;
+      const seen = (1 - this.#away) * this.#told;
+      board.mesh.material.opacity = seen;
+      board.mesh.visible = seen > 0.02;
       board.mesh.rotation.x = -tilt;
       board.mesh.position.set(
         left + at[0] + (dx as number),
@@ -412,6 +424,15 @@ export class Yard {
         );
       }) ?? null
     );
+  }
+  /**
+   * The place where a press of the action counts: also one that the explorer ran out of just now, because a hand is slower
+   * than the feet. On the way to somewhere else it is over.
+   */
+  get within(): Pad | null {
+    const { at } = this;
+    if (at || this.#goal || !this.#left || this.#left.since > AFTER) return at;
+    return this.#state?.pads.includes(this.#left.pad) ? this.#left.pad : null;
   }
   approach(pad: Pad) {
     void this.#run(...this.#point(this.#plan.pads[pad]));
@@ -690,6 +711,8 @@ export class Yard {
       calm: this.#o.calm,
     });
     this.#who.group.visible = !this.#site.replaced;
+    if (this.#late && !this.#site.moving) this.#write();
+    this.#told = clamp(this.#told + (this.#late ? -dt * 5 : dt * 4), 0, 1);
     this.#hang();
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
@@ -759,6 +782,8 @@ export class Yard {
       { upright: this.#upright },
     );
   }
+  /** The place where the explorer stood last, and how long ago, in seconds. */
+  #left: { pad: Pad; since: number } | null = null;
   #feel(dt: number) {
     const { at } = this;
     this.#circles.step(dt, at ? pads.indexOf(at) : -1, this.#o.calm);
@@ -766,6 +791,8 @@ export class Yard {
       const mesh = this.#drawings[p]?.mesh;
       if (mesh) mesh.material.opacity = this.#circles.seen(i);
     });
+    if (at) this.#left = { pad: at, since: 0 };
+    else if (this.#left) this.#left.since += dt;
     if (at !== this.#in && at) {
       this.#o.sound.play("tap");
       this.#o.onEnter?.(at);

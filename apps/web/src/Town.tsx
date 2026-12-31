@@ -4,7 +4,6 @@ import {
   Button,
   Frame,
   Loading,
-  MapButton,
   Menu,
   SettingsButton,
   Stick,
@@ -52,7 +51,6 @@ export default function Town({
   files,
   go,
   onMap,
-  onBack,
 }: {
   id: string;
   /** The place or the game that one comes from. */
@@ -74,7 +72,6 @@ export default function Town({
   go(to: string): void;
   /** Opens the map: this place from above, or the world around it. */
   onMap(from: { from: "near" | "wide"; here?: Here }): void;
-  onBack?: () => void;
 }) {
   const place = placeById(id) ?? places[0];
   const holder = useRef<HTMLDivElement>(null);
@@ -218,15 +215,8 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onBack={onBack}
-      aside={
-        <>
-          {!menu && (
-            <MapButton onPress={() => onMap({ from: "near", here: street ? where(street) : undefined })} />
-          )}
-          {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
-        </>
-      }
+      onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
+      aside={!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
     >
       {/* Sound may start only after a touch or a key, wherever it is. */}
       <div

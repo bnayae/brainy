@@ -25,6 +25,9 @@ export const streetScene = (street: Street, sound: Sound): Scene => ({
   get chosen() {
     return street.chosen;
   },
+  get within() {
+    return street.within;
+  },
   perform: (index, act) => street.answer(index, act ?? (index % 2 ? "touch" : "send")),
   steer: (x, y) => street.setStick(x, y),
   cheer: () => street.cheer(),

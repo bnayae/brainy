@@ -80,7 +80,13 @@ const place: Place<Floors, Ground> = {
   Answer: ({ item }) => (isShape(item) ? <Outline shape={item} /> : <Plan floor={item} />),
   Reason: ({ item, reason: { point } }) =>
     isShape(item) ? (
-      <Outline shape={item} marked={point.cells} joined={point.whole} over={point.whole} lengths={false} />
+      <Outline
+        shape={item}
+        marked={point.cells}
+        joined={Number(!!point.whole)}
+        over={point.whole}
+        lengths={false}
+      />
     ) : null,
   onStep: (round, x, y) => (round as Session).step(x, y),
 };

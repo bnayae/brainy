@@ -25,6 +25,8 @@ export interface CirclePaint {
 
 /** Metres from the middle to the outer line. */
 export const RADIUS = 1.05;
+/** How long after someone ran out of a circle a press still belongs to it, in seconds. */
+export const AFTER = 0.45;
 /** The plate that a circle is painted on, in the same measure as the circle: there is room for its light around it. */
 const PLATE = 1.6;
 

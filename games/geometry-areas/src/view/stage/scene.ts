@@ -32,11 +32,11 @@ export function stateOf(g: Ground): YardState {
 /** A shape with sides that lean, with its twin or the part of it that moves. */
 function outlineOf({ shape, joined, poured }: Ground): YardState["shape"] {
   if (!shape) return;
-  const { dots, piece, height } = shapes.laid(shape);
+  const { dots, moves, height } = shapes.laid(shape);
   return {
     dots,
-    piece,
-    there: joined,
+    moves,
+    done: joined,
     full: poured?.full ?? 0,
     over: !!poured?.twin,
     height: shapes.upright(shape) ? undefined : height,
@@ -44,15 +44,16 @@ function outlineOf({ shape, joined, poured }: Ground): YardState["shape"] {
 }
 /** The same floor has the same lengths, so the signs aren't made again with every step. */
 const known = new WeakMap<object, ReturnType<typeof written>>();
-const all = new WeakMap<object, ReturnType<typeof written>>();
+const drawn = new WeakMap<object, Record<string, ReturnType<typeof written>>>();
 function sidesOf({ floor, shape, joined, help }: Ground) {
   if (shape) {
-    // After a part of it went to the other side, nothing leans there any more.
-    const more = help.all && !(joined && shapes.laid(shape).piece.slide);
-    const mine = more ? all : known;
-    const have = mine.get(shape) ?? shapes.written(shape, more);
-    mine.set(shape, have);
-    return have;
+    const mine = drawn.get(shape) ?? {};
+    drawn.set(shape, mine);
+    // A twin leaves the lengths as they are.
+    const slid = shapes.laid(shape).moves[joined - 1]?.slide ? joined : 0;
+    const name = `${help.all} ${slid}`;
+    mine[name] ??= shapes.written(shape, help.all, slid);
+    return mine[name];
   }
   const have = known.get(floor) ?? written(floor);
   known.set(floor, have);
@@ -75,15 +76,17 @@ export function stageScene(yard: Yard, sound: Sound): Scene {
     get at() {
       return yard.at;
     },
+    get within() {
+      return yard.within;
+    },
     beckon: () => yard.beckon(),
     async perform(move) {
       if (!ground) return;
       const { floor, split, counted, shape, joined } = ground;
       if (shape) {
         // Back again there is nothing to show. Else the ray goes along the side where it begins.
-        if (joined) return;
-        const { from, to } = shapes.laid(shape).piece.edge;
-        return yard.sweep(from, to);
+        const next = shapes.next(shape, joined);
+        return next ? yard.sweep(next.edge.from, next.edge.to) : undefined;
       }
       if (move === "split" && !floor.cut) {
         await yard.sweep([TEN, floor.h - 0.1], [TEN, 0.1]);
@@ -113,12 +116,11 @@ export function stageScene(yard: Yard, sound: Sound): Scene {
       if (now.shape)
         yard.show({
           ...now,
-          shape: { ...now.shape, will: full, over: !!twin, there: ground.joined || !!twin },
+          shape: { ...now.shape, will: full, over: !!twin, done: ground.joined || Number(!!twin) },
         });
       // The light goes to where the part of the shape is now.
-      const part = ground.joined && ground.shape && shapes.laid(ground.shape).piece;
-      const on =
-        part && part.rest && full ? shapes.touched([...part.rest, ...shapes.moved(part)], full) : lit;
+      const part = ground.shape && shapes.laid(ground.shape).moves[ground.joined - 1];
+      const on = part?.rest && full ? shapes.touched([...part.rest, ...shapes.moved(part)], full) : lit;
       await yard.pour(on, spilled, around ? ring(ground.floor, 1) : []);
       if (miss) await yard.wait(0.2);
     },

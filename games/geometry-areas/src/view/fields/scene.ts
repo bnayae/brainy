@@ -53,6 +53,7 @@ function lengthsOf(field: Field, less: Ground["less"]): Length[] {
   return all;
 }
 
+const spotAt = (pad: Yard["at"]) => (Object.keys(pads) as Spot[]).find((s) => pads[s] === pad) ?? null;
 /** The fields, as the place where the game happens. */
 export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
   let ground: Ground | null = null;
@@ -67,8 +68,10 @@ export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
     },
     approach: (spot) => yard.approach(pads[spot]),
     get at() {
-      const at = yard.at;
-      return (Object.keys(pads) as Spot[]).find((s) => pads[s] === at) ?? null;
+      return spotAt(yard.at);
+    },
+    get within() {
+      return spotAt(yard.within);
     },
     beckon: () => yard.beckon(),
     async perform(move) {

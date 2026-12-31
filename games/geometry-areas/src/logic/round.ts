@@ -53,6 +53,8 @@ export interface SceneOf<K extends Kind, G = GroundOf<K>> {
   approach(spot: K["spot"]): void;
   /** The place where the player stands now. */
   readonly at: K["spot"] | null;
+  /** The place that an action belongs to: also one that the player left just now. */
+  readonly within: K["spot"] | null;
   /** Shows where the places are. */
   beckon(): void;
   /** What a circle does. It ends when it is seen, and only then the ground changes. */
@@ -535,7 +537,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   /** The action button. */
   act() {
     if (!this.open || !this.scene) return;
-    const { at } = this.scene;
+    const at = this.scene.within;
     if (this.state.aiming) this.send();
     else if (at) void this.#do(at);
     else {
