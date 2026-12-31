@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
+import { stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -166,6 +167,7 @@ test.describe("on the stage", () => {
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
+    await stand(page);
     await fits(page);
     await shot(page, "settings");
     await page.goBack();

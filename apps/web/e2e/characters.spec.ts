@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { choose, stand } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -42,12 +43,47 @@ async function more(page: Page) {
     await page.mouse.up();
   } else await page.keyboard.press("ArrowUp");
 }
-/** As the menu does it: the choice is kept on the device, and the game is told. */
-const change = (page: Page, who: string) =>
-  page.evaluate((id) => {
-    localStorage.setItem("brainy.character", id);
-    dispatchEvent(new StorageEvent("storage", { key: "brainy.character", newValue: id }));
-  }, who);
+const names = {
+  decoder: "המפענחת",
+  runner: "הרצה בשלולית",
+  builder: "הבונה",
+  android: "האנדרואיד",
+  surfer: "גולשת הגגות",
+};
+type Who = keyof typeof names;
+/** What the action button says for each of them, in the street and at the circle of the amount. */
+const STREET: Record<Who, string> = {
+  decoder: "לזרוק אנרגיה",
+  runner: "לבעוט אנרגיה",
+  builder: "לשלוח את הרובוט",
+  android: "לשלוח פעימות אור",
+  surfer: "לגלוש על קרש של אור",
+};
+const STAGE: Record<Who, string> = {
+  decoder: "לכוון את השעון",
+  runner: "לצייר טבעת במים",
+  builder: "למלא את הרובוט באור",
+  android: "לאסוף אור בין הידיים",
+  surfer: "למלא את הקרש באור",
+};
+/** On the sign of the characters, and back to the game. */
+async function change(page: Page, who: Who, picture?: string) {
+  await button(page, "הגדרות").click();
+  const menu = page.getByRole("region", { name: "הגדרות" });
+  await choose(page, "דמות", names[who]);
+  await expect(menu.getByRole("group").getByRole("button", { name: names[who] })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(menu.getByRole("button", { name: /^דמות:/ })).toHaveAccessibleName(`דמות: ${names[who]}`);
+  if (picture) {
+    await stand(page);
+    await shot(page, picture);
+  }
+  await menu.getByRole("button", { name: "חזרה" }).click();
+  await menu.getByRole("button", { name: "חזרה" }).click();
+  await expect(menu).toBeHidden();
+}
 
 test.describe("whoever plays", () => {
   test.setTimeout(480_000);
@@ -107,6 +143,10 @@ test.describe("whoever plays", () => {
   });
 
   test("in the fields the energy of whoever plays starts the same water", async ({ page }) => {
+    test.skip(
+      !process.env.VITE_WAITING_GAMES,
+      "it waits for an owner, so a build for players doesn't have it",
+    );
     test.skip(test.info().project.name !== "galaxy-a16", "one screen is enough");
     const { errors, files } = await open(page, "/#/game/geometry-fields", "android");
     await button(page, "העיגול של כמות המים").click();
@@ -127,6 +167,31 @@ test.describe("whoever plays", () => {
     expect(errors).toEqual([]);
   });
 
+  for (const [place, path, ask, actions] of [
+    ["street", "/", ".gt-ask h2", STREET],
+    ["stage", "/#/game/geometry-areas", ".ga-ask .ga-heard", STAGE],
+  ] as const)
+    test(`all five come one after the other in the middle of a task, from the menu: ${place}`, async ({
+      page,
+    }) => {
+      test.skip(test.info().project.name !== "galaxy-a16", "one screen is enough");
+      const { errors, files } = await open(page, path, "decoder");
+      const task = await page.locator(ask).innerText();
+      if (place === "stage") {
+        await button(page, "העיגול של כמות האור").click();
+        await expect(button(page, "העיגול של כמות האור")).toHaveAttribute("aria-pressed", "true", slow);
+      }
+      for (const who of ["runner", "builder", "android", "surfer", "decoder"] as const) {
+        await change(page, who, `${place}-menu-${who}`);
+        await expect(action(page)).toHaveAttribute("aria-label", actions[who]);
+        await expect.poll(() => files, slow).toContain(who);
+        await page.waitForTimeout(1500);
+        await expect(page.locator(ask)).toHaveText(task);
+        await shot(page, `${place}-as-${who}`);
+      }
+      expect(errors).toEqual([]);
+    });
+
   test("the choice is still there next time, and an unknown one is the first", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "one screen is enough");
     const { errors } = await open(page, "/", "android");
@@ -134,7 +199,10 @@ test.describe("whoever plays", () => {
     await change(page, "surfer");
     await page.reload();
     await expect(action(page)).toHaveAttribute("aria-label", "לגלוש על קרש של אור", slow);
-    await change(page, "nobody");
+    await page.evaluate(() => {
+      localStorage.setItem("brainy.character", "nobody");
+      dispatchEvent(new StorageEvent("storage", { key: "brainy.character", newValue: "nobody" }));
+    });
     await expect(action(page)).toHaveAttribute("aria-label", "לזרוק אנרגיה");
     expect(errors).toEqual([]);
   });

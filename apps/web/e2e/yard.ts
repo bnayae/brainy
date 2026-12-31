@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { choose as pick } from "./menu";
 
 // What is the same wherever areas are learned: the watch, the circles, the action, and that nothing lies on something else.
 export const slow = { timeout: 90_000 };
@@ -119,9 +120,10 @@ export async function send(page: Page, n: number) {
   }
   await set(page, n);
 }
+const tests = ["מלבנים", "פינה חסרה", "משולשים", "דרכים בשדה"];
 /** Another stage or a test, from the settings. */
 export const choose = async (page: Page, name: string) => {
   await button(page, "הגדרות").click();
-  await button(page, name).click();
+  await pick(page, "לימוד", tests.includes(name) ? "מבחן" : "אימון", name);
   await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
 };

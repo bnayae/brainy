@@ -1,5 +1,15 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
+import {
+  Frame,
+  Menu,
+  Progress,
+  SettingsButton,
+  signsOf,
+  soundTopic,
+  useBack,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
@@ -8,6 +18,7 @@ import { Play } from "./Play";
 import type { Place } from "./place";
 import { Summary } from "./Summary";
 import { Together } from "./Together";
+import { learnTopic } from "./topics";
 import { World } from "./World";
 import "./game.css";
 
@@ -66,7 +77,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   character,
   onFinish,
   onLeave,
-  settings,
+  topics,
   tips,
   ways,
   from,
@@ -121,10 +132,27 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   }, [seen, look, session]);
 
   const { deep } = session;
-  useBack(deep, () => session.back());
+  const menu = useMenu(state.menu, () => session.back());
+  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const signs = signsOf(
+    [
+      learnTopic(place, session),
+      soundTopic(loud, (on) => {
+        sound.on = on;
+        setLoud(on);
+      }),
+    ],
+    topics,
+    {
+      close: () => session.back(),
+      leave(go) {
+        setTarget(() => go);
+        setLeaving("gone");
+      },
+    },
+  );
   const { lesson } = session;
   const task = viewOf(state, lesson);
-  const { course, test } = state;
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -194,54 +222,9 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
           )}
           {leaving === "gone" && <Wash onDone={() => target?.()} />}
           {state.menu && (
-            <section className="ga-sheet ga-menu" aria-label="הגדרות">
-              <div className="b-panel">
-                <Choices title="מתאמנים">
-                  {lesson.stages.map((stage) => (
-                    <Button
-                      key={stage}
-                      look="quiet"
-                      aria-pressed={!test && course.stage === stage}
-                      onClick={() => session.practice(stage)}
-                    >
-                      {lesson.words.stageName[stage]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="מבחן">
-                  {place.subjects.map((subject) => (
-                    <Button
-                      key={subject}
-                      look="quiet"
-                      aria-pressed={test?.subject === subject}
-                      onClick={() => session.examine(subject)}
-                    >
-                      {place.subjectName[subject]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="צליל">
-                  {[true, false].map((on) => (
-                    <Button
-                      key={`${on}`}
-                      look="quiet"
-                      aria-pressed={loud === on}
-                      onClick={() => {
-                        sound.on = on;
-                        setLoud(on);
-                      }}
-                    >
-                      {on ? "פועל" : "הכול כבוי"}
-                    </Button>
-                  ))}
-                </Choices>
-                {settings}
-                {state.flat && <p className="b-note">{place.say.flat}</p>}
-                <p className="b-note">
-                  {content.title}. תוכן: {content.credit}
-                </p>
-              </div>
-            </section>
+            <Menu topics={signs} menu={menu}>
+              {content.title}. תוכן: {content.credit}
+            </Menu>
           )}
         </div>
       </Frame>

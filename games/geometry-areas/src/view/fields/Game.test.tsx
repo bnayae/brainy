@@ -73,6 +73,8 @@ test("half a field: one half lies on the other, all of it is too much, and then 
 test("roads: the parts are pushed together, and a field like it is solved step after step", async () => {
   start();
   press("הגדרות");
+  press(/^לימוד/);
+  press(/^אימון/);
   press("שתי דרכים");
   const first = pick(content.items, "cross", new Set(), Math.random, true);
   press("להצמיד את החלקים");
@@ -99,6 +101,8 @@ test("a test of five fields without help, and then the score", async () => {
   const { onFinish } = start();
   const items = pickTest(content.items, "trees", new Set(), Math.random);
   press("הגדרות");
+  press(/^לימוד/);
+  press(/^מבחן/);
   press("משולשים");
   for (const [i, item] of items.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));

@@ -34,6 +34,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
     also: string;
     /** What is set. */
     amount: string;
+    /** The one that is lost when another stage is chosen in its middle. */
+    current: string;
     /** What the action does with it, where it isn't the light itself that is needed. */
     send?: string;
     /** This device can't show the place. */

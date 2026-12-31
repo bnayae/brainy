@@ -26,6 +26,7 @@ const place: Place<fields.Fields, fields.Ground> = {
     found: (n) => `זהו! ${n} מנות מים`,
     also: "ככה עושים גם בשדה שלנו.",
     amount: "כמה מים",
+    current: "השדה שבאמצע",
     send: "לשלוח את המים",
     flat: "השדות בתלת-ממד לא נפתחים במכשיר הזה, אז הם מופיעים בציור.",
   },

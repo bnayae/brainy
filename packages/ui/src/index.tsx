@@ -7,6 +7,10 @@ import {
   useState,
 } from "react";
 
+export type { Voice } from "./menu/Heard";
+export { Menu, type MenuState, useMenu } from "./menu/Menu";
+export { signsOf, soundTopic } from "./menu/topics";
+
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
 }
@@ -179,8 +183,8 @@ export function Action({
 }
 
 /**
- * The one settings button of a game. Whatever isn't part of playing is inside what it opens, such as the sound, the look
- * of the world and the way to play, so that nothing else takes room on the screen.
+ * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
+ * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
   return (
@@ -291,43 +295,46 @@ export function Tip({ text }: { text: string | null }) {
   );
 }
 
-/** One group in the settings: what it is about, and a few choices next to each other. */
-export function Choices({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="b-choices">
-      <legend>{title}</legend>
-      <div>{children}</div>
-    </fieldset>
-  );
-}
-
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
- * browser. Only when nothing is open does it leave.
+ * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
+ * has a place of its own in the history, so that one is closed at a time.
  */
-export function useBack(open: boolean, close: () => void) {
+export function useBack(steps: number, close: () => void) {
   const now = useRef(close);
   now.current = close;
+  const kept = useRef(0);
+  /** Going back in the history by ourselves also tells that one went back. */
+  const ours = useRef(0);
+  const off = (n: number) => {
+    kept.current -= n;
+    ours.current++;
+    history.go(-n);
+  };
   useEffect(() => {
-    if (!open) return;
-    let pushed = false;
     // A moment later, so that nothing is left behind when it closes right away.
     const id = setTimeout(() => {
-      history.pushState({ open: true }, "");
-      pushed = true;
+      for (; kept.current < steps; kept.current++) history.pushState({ open: true }, "");
+      if (kept.current > steps) off(kept.current - steps);
     });
+    return () => clearTimeout(id);
+  });
+  useEffect(() => {
     const back = () => {
-      if (!pushed) return;
-      pushed = false;
-      now.current();
+      if (ours.current) ours.current--;
+      else if (kept.current) {
+        kept.current--;
+        now.current();
+      }
     };
     addEventListener("popstate", back);
     return () => {
-      clearTimeout(id);
       removeEventListener("popstate", back);
-      if (pushed) history.back();
+      // Not when another screen has already opened after it.
+      if (kept.current && history.state?.open) history.go(-kept.current);
+      kept.current = 0;
     };
-  }, [open]);
+  }, []);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */
