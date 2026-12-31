@@ -233,7 +233,8 @@ export class Robot extends Move {
       this.#much = { build: 0, point: 0, up: 0 };
       return null;
     }
-    const facing = t < BUILT ? (this.#side > 0 ? 0.6 : -1.15) : Math.atan2(a.target.at.x - go.x, a.target.at.z - go.z);
+    const facing =
+      t < BUILT ? (this.#side > 0 ? 0.6 : -1.15) : Math.atan2(a.target.at.x - go.x, a.target.at.z - go.z);
     return { facing, reach: 0 };
   }
   #side = 1;

@@ -18,7 +18,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it.
 7. **Look in motion**, from all sides, eyes shut, in the light of the game.
 8. **Make the file:** a light one for close pages, and a lighter one for the game.
-9. **Add it to the list:** one line and one file. No other code changes.
+9. **Add it to the list:** one line, its file and a small picture of its face. No other code changes.
 10. **Check** on Galaxy A16 size and on a computer, then show an owner.
 
 One rule stands above all: **build onto the drawing, never build a figure and dress it to look like the drawing.** The first two versions of the first character did the second, and both looked like a doll.
@@ -69,6 +69,8 @@ A new character is one file, `people/<id>.py`. Copy the nearest one and change t
 2. **`setup`:** the crop of the head (a square), and the angle: turn `psi`, up or down `dele`, tilt `roll`. `U0` is the middle line of the face at the eyes, `V0` the height of the eyes.
 3. **`fitface`** with points along the far cheek and the near jaw, and **`fithair`** with points along the outline of the hair. The printed `miss` should be under 10 px, and under 20 at the worst point. A big miss means a wrong angle or a misread point, not a need for more points.
 4. **Eyes, brows, nose, mouth, ear.** An eye is flat shapes on the face and a shader for the iris. Set its colours in `C.look`.
+   - **Sharp at 900 px, or it isn't ready.** Read each line of the face off the drawing at 8 times its size. The nose is lines and not paint: `nose_lines` draws the bridge, the nostril, the hard shadow under the tip and a soft spot of light. Its lines are the thinnest of the face. `jawline` is the edge of the face, which still parts the jaw from the neck from the side. `roots` are short hairs where the hair begins, `skull` closes the head behind them, and `hatch` is a few strokes for a blush.
+   - A mouth that is drawn open has the shape `shut`. The game closes it a little while nothing happens, and opens it for a smile.
 5. **Hair:** big clean locks, each with its two edges traced, from the back of the head to the fringe. Then `cap` and `lockS` close the back, which the drawing doesn't show. Vary the width, the length and the tip of the back locks, or they read as straight strips.
    - `tuft` makes a volume from a traced lock, `sprig` puts one anywhere on the head, `calm` keeps the fringe close to the forehead.
    - When the drawing shows the hair from one side only, paint the hair instead of lifting it: `strips` makes ten strips from the colours of the drawing, and `lap`, `curl` and `dread` wear them. Import them by name, because `import *` hides another `paint`. Call `strips` again after `skinpaint`, which writes the same picture.
@@ -92,6 +94,7 @@ A new character is one file, `people/<id>.py`. Copy the nearest one and change t
 3. **When the pose of the drawing is wild** (a jump, a crouch), don't lift the clothes from it. Build them at rest: `coat`, `tube`, `garment` for the picture of the cloth, `legfolds` and `shirtfolds` for the folds. Folds are lines with a soft side, not dark ovals.
    - A part whose name starts with `sleeveL` or `sleeveR` shows only in the pose of the drawing. Name a sleeve at rest `slv...`.
    - Machine parts: `block`, `lathe`, `rod`, `pipe` along a bone, with `metalpic` for the paint. Clear plastic: the material `glass`.
+   - **How long the neck is** is one number for everyone, `NECK` in `kit/body.py`. `look.py` prints how many centimetres there are between the chin and the collar while standing, and warns over 4.5. `python neck.py <id> .02` lowers the head of a finished figure by 2 cm.
    - Neck: `skinband` paints the shadow of the chin and cracks of light into the skin. The shadow has to come lower than the chin, or nobody sees it.
 4. **What sits around the neck is built at rest** (`neck2`, `flap`), not lifted from the pose. Lifted ones float as soon as the character stands straight.
 5. **Never change** the names of the joints, of the moves (`idle`, `walk`, `run`) or of the face shapes (`blinkL`, `blinkR`, `smile`, `focus`, `wide`, `shut`). The game, the pages and every other character rely on them.
@@ -120,7 +123,7 @@ There are three weights of the same character, each made from the one before:
 | `work/<id>-light.glb` | `node light.mjs work/<id>.glb work/<id>-light.glb` | Pages where the character is seen up close. About 90,000 triangles with the outline, under 1 MB |
 | `packages/world/assets/characters/<id>.glb` | `packages/world/model/character.mjs` on the light one. How to run it is written at its top | The game. **About 35,000 triangles with the outline, 0.6 MB.** A test stops one that is over 55,000 with its shadow |
 
-- `character.mjs` with `own-lines` leaves out the black copy, and the game draws the line from the part itself. Better for new files: a copy that was thinned by itself cuts into the part and leaves black patches. For example `node character.mjs decoder-light.glb decoder.glb 20000 own-lines 3`: 20,000 triangles, and hands three times finer than the rest.
+- `character.mjs` with `own-lines` leaves out the black copy, and the game draws the line from the part itself. Better for new files: a copy that was thinned by itself cuts into the part and leaves black patches. For example `node character.mjs runner-light.glb runner.glb 15000 own-lines 3 2`: 15,000 triangles, hands three times finer than the rest, and hair twice as fine. Thin locks fall apart with less.
 - For a page that draws with our own shaders, `node thin.mjs work/<id>/fig.bin out.bin 85000` makes a lighter `fig.bin`. The face and the ink keep all their triangles.
 - The game's limit was measured, not guessed: beside the street, 90,000 triangles took three times as long to draw on the light level, and at the size of the game the eye sees no difference.
 - Look at the finished file in a picture too (`shot.mjs` with `glb=<id>-light.glb`). If the eyes, lashes or lines broke, ask for a larger share of triangles.
@@ -137,16 +140,24 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
   id: "android",
   name: { he: "האנדרואיד", en: "The Android" },
   file: new URL("../../assets/characters/android.glb", import.meta.url).href,
-  power: { kind: "draw", color: "#ffc457" },
+  face: new URL("../../assets/faces/android.webp", import.meta.url).href,
+  power: { kind: "pulse", color: "#ffb020" },
 },
 ```
 
 - The first in the list is the default.
-- `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another.
+- `face` is a square picture of the face, 128 px and under 8 KB, for the menu where one chooses.
+- `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another. `helper` is the file of who helps it, like the builder's robot in `assets/helpers/`.
+- The kinds that exist: `draw` (draws the shape and pushes it), `kick` (a spin and a kick), `robot` (builds a robot and sends it), `pulse` (three beats from the palm), `surf` (rides a board of light).
 - Sparks: few, thin, quick, no two alike, in uneven bunches, thrown off the running point, gone within a third of a second. `tools/characters/view/sparks.js` does it (`emit` off a point, `pull` in to a point). Many equal dashes look clumsy.
-- Only when the move is really new: one file in `powers/` that does what `powers/power.ts` asks, one line in `powers/index.ts`, and one entry in `powers/actions.tsx`: the drawing for the action button and its name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers. Without the entry the type check fails.
+- Only when the move is really new, four small things. The type check fails until all of them are there:
+  1. One file in `powers/`, a class on `Move`. It says what happens in the air (`send`) and what the body does (`pose`, degrees over standing). `this.strokes`, or `air` in a move, draws lines, rings, balls and sparks of light. It must call `land` within about two seconds, and end by itself. With less motion asked for: no sparks, no spinning and no flying.
+  2. One line in `powers/index.ts`.
+  3. One file in `charges/`, a class on `Charge`: how the body sets an amount of light and pours it. The number, the dial and the ray are the same for everyone.
+  4. One entry in `powers/actions.tsx`: three drawings for the action button (answer, set, pour), each with a name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers.
+- The camera of a game stands still, because the angles must be seen as they are. A move happens around the character and in the air, and never turns the picture.
 
-**Playing an instrument, or holding anything:** `packages/world/src/characters/hands.ts` brings a hand to a place with the way of its fingers and its palm (`hold`), closes a finger until its tip lies on a string or a key (`touch`), and lays the thumb (`lay`). The moves in `characters/play/` and the watch in `characters/charge.ts` work for everyone on the shared skeleton. A new player in the band is one entry in `packages/world/src/band/index.ts` and one small file in `assets/band/`.
+**Playing an instrument, or holding anything:** `packages/world/src/characters/hands.ts` brings a hand to a place with the way of its fingers and its palm (`hold`), closes a finger until its tip lies on a string or a key (`touch`), and lays the thumb (`lay`). The moves in `characters/play/` and the watch in `characters/charges/watch.ts` work for everyone on the shared skeleton. A new player in the band is one entry in `packages/world/src/band/index.ts`. The band uses the same file as the game.
 
 Nothing else changes. The street and the screen where one chooses read the list, and only the chosen character is loaded. If you find yourself touching the engine, the logic of a game or another character, stop: the list is missing something, and that is a change of its own. `tools/sides.mjs` keeps the looks apart from the logic.
 
@@ -178,6 +189,8 @@ Nothing else changes. The street and the screen where one chooses read the list,
 | Crooked glasses, or anything that should be even | Each side was traced on the tilted drawing and laid on the skin | Take the middle of the two sides, build one side at rest and mirror it, as real thin bars. Then check that it still sits right at the angle of the drawing |
 | Too low or too small at the back of the head, though the points are right | The picture was taken with the body's strong perspective | `look.py` shows the head from far away (`far=6`). Compare the head only so |
 | Neck like a pole | The drawing stretches or tilts the neck, and its length went into the skeleton. Hair, hood and collar only hide it | `prop` with `neck` below 1. Judge it standing straight, running, from the side and with the head turned, never only at the angle of the drawing. From chin to collar about a quarter of the head |
+| A nose that is gone, or a face that is soft up close | It was painted into the skin, and the paint is blurred | `nose_lines`, `jawline` and the other lines. Keep them thin: a nose line as thick as the lashes looks pasted on |
+| A thick black line around each lock over the eyes, in the game | The line of the body was used for the hair | `LINE.hair` in `paint.ts` |
 | Dotted noise in the hair in motion | Lines thinner than a dot | Fade fine lines by distance, as the shader does |
 | Hair like rope, or striped | Strong strands and colours far from each other | `fine` near .4, close colours, half as many locks and twice as wide |
 | Brown shade on orange or red hair | The shade only darkens | `dark` with less green and blue than red |

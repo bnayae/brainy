@@ -56,7 +56,7 @@ const BAND: Spots = {
 };
 /** Seconds after the stage is there, so that nothing stops while the first thing is read. */
 const BAND_AFTER = 2.5;
-/** Pictures a second in a show. With fewer, only the guitar and the drums play from then on. */
+/** Pictures a second in a show. With fewer, only two of the band play from then on. */
 const SMOOTH = 26;
 /** Pixels of the page: how high the length of a side is, and the dial. */
 const SIGN = { most: 34, least: 26 };
@@ -544,9 +544,9 @@ export class Yard {
       const t = this.#show;
       if (t > SHOW + 0.5) {
         this.#endShow(true);
-        // Two players instead of five, where five are too many.
+        // Two of them instead of five, where five are too many.
         const { frames, seconds } = this.#seen;
-        if (this.#band && seconds > 2 && frames / seconds < SMOOTH) await this.#call(["decoder", "builder"]);
+        if (this.#band && seconds > 2 && frames / seconds < SMOOTH) await this.#call(this.#two);
         return;
       }
       if (t >= (shots ? BEAT * LAST : 0) && shots < 2) {
@@ -663,7 +663,12 @@ export class Yard {
     } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
 
-  /** Whoever plays the game plays the guitar in the show, so they are never in two places. */
+  /** Whoever plays the game, and the drums. */
+  get #two(): Member[] {
+    const me = characterById(this.#o.character).id as Member;
+    return me === "builder" ? ["decoder", me] : [me, "builder"];
+  }
+  /** Whoever plays the game is in the band too, so in the show they are never in two places. */
   #gather(dt: number) {
     const band = this.#band;
     if (!band) return;

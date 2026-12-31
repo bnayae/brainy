@@ -5,9 +5,9 @@ import { FINGERS, Hands, newHold } from "../hands";
 import { type Bend, Motion } from "../motion";
 
 const UP = new Vector3(0, 1, 0);
-/** How high the robot is, in metres, and where it stands from him, in metres of his resting body. */
+/** How high the robot is, and where it stands from him as we see them, whichever way he was turned. In metres. */
 const TOP = 1.62;
-const BESIDE = [0.82, 0, 0.3] as const;
+const BESIDE = new Vector3(0.97, 0, 0.35);
 
 /** The builder: his robot stands beside him and fills up with light as far as the amount, and then pours it from its hands. */
 export class RobotCharge extends Charge {
@@ -61,7 +61,7 @@ export class RobotCharge extends Charge {
     const { body, tall, calm, motion } = this.o;
     const much = Math.max(w, a);
     const { group } = this.#bot;
-    const stands = this.out(...BESIDE, v1);
+    const stands = v1.copy(body.group.position).add(BESIDE);
     if (!group.visible) {
       this.#where.copy(stands);
       this.#turned = 0.1;

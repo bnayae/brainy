@@ -6,8 +6,8 @@ import { expect, test, vi } from "vitest";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
-import type { Charge } from "./charge";
 import { Player } from "./character";
+import type { Charge } from "./charge";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
 
@@ -50,43 +50,44 @@ test("everyone who can run here has a small file, a face and the shared skeleton
   }
 });
 
-test.each(
-  characters.map((c) => c.id),
-)("the shoes of the %s stay on the ground, and the body moves as fast as they push it", async (id) => {
-  const b = await body(id);
-  const m = new Motion(b);
-  const sole = (name: string, ahead: number) => new Vector3(0, -b.at(name).y, ahead);
-  const soles = ["Left", "Right"].flatMap((s): [Bone, Vector3][] => [
-    [b.joint(`${s}Foot`), sole(`${s}Foot`, -0.055)],
-    [b.joint(`${s}ToeBase`), sole(`${s}ToeBase`, 0.085)],
-  ]);
-  for (const speed of [3.4, 4.75, 5.5]) {
-    let steps = 0;
-    m.onStep = () => steps++;
-    let z = 0;
-    let past: Vector3[] = [];
-    let slid = 0;
-    let stood = 0;
-    for (let i = 0; i < 480; i++) {
-      z += speed / 120;
-      b.group.position.z = z;
-      b.group.updateMatrixWorld(true);
-      m.update(1 / 120, speed, 0);
-      const now = soles.map(([bone, at]) => bone.localToWorld(at.clone()));
-      const heights = now.map((p) => p.y);
-      const low = heights.indexOf(Math.min(...heights));
-      expect(heights[low]).toBeGreaterThan(-0.03);
-      if (i > 120 && (heights[low] as number) < 0.02) {
-        slid += (now[low] as Vector3).z - (past[low] as Vector3).z;
-        stood++;
+test.each(characters.map((c) => c.id))(
+  "the shoes of the %s stay on the ground, and the body moves as fast as they push it",
+  async (id) => {
+    const b = await body(id);
+    const m = new Motion(b);
+    const sole = (name: string, ahead: number) => new Vector3(0, -b.at(name).y, ahead);
+    const soles = ["Left", "Right"].flatMap((s): [Bone, Vector3][] => [
+      [b.joint(`${s}Foot`), sole(`${s}Foot`, -0.055)],
+      [b.joint(`${s}ToeBase`), sole(`${s}ToeBase`, 0.085)],
+    ]);
+    for (const speed of [3.4, 4.75, 5.5]) {
+      let steps = 0;
+      m.onStep = () => steps++;
+      let z = 0;
+      let past: Vector3[] = [];
+      let slid = 0;
+      let stood = 0;
+      for (let i = 0; i < 480; i++) {
+        z += speed / 120;
+        b.group.position.z = z;
+        b.group.updateMatrixWorld(true);
+        m.update(1 / 120, speed, 0);
+        const now = soles.map(([bone, at]) => bone.localToWorld(at.clone()));
+        const heights = now.map((p) => p.y);
+        const low = heights.indexOf(Math.min(...heights));
+        expect(heights[low]).toBeGreaterThan(-0.03);
+        if (i > 120 && (heights[low] as number) < 0.02) {
+          slid += (now[low] as Vector3).z - (past[low] as Vector3).z;
+          stood++;
+        }
+        past = now;
       }
-      past = now;
+      expect(Math.abs((slid / stood) * 120) / speed).toBeLessThan(0.15);
+      expect(steps / 4).toBeGreaterThan(2.5);
+      expect(steps / 4).toBeLessThan(5);
     }
-    expect(Math.abs((slid / stood) * 120) / speed).toBeLessThan(0.15);
-    expect(steps / 4).toBeGreaterThan(2.5);
-    expect(steps / 4).toBeLessThan(5);
-  }
-});
+  },
+);
 
 const helperOf = async (c: Character) => {
   if (!c.power.helper) return undefined;
@@ -152,8 +153,7 @@ test("everyone sets the same number and pours on the same place, and then stands
     for (const calm of [false, true]) {
       const who = await playerOf(c, calm);
       const charge: Charge = who.charge();
-      const move = () =>
-        who.move(dt, { x: 2, y: 0, z: 0, facing: 0, speed: 0, turn: 0 }, { upright: true });
+      const move = () => who.move(dt, { x: 2, y: 0, z: 0, facing: 0, speed: 0, turn: 0 }, { upright: true });
       charge.set(true);
       charge.amount(24, 0.24, "24");
       for (let i = 0; i < 60; i++) move();
