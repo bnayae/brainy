@@ -3,7 +3,7 @@ import { actionsOf, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { Bulb, Show } from "./icons";
+import { Bulb, Show, Skip } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
 import { Why } from "./Why";
@@ -15,7 +15,7 @@ const goOn: Record<Exclude<NonNullable<TaskView["next"]>, "floor">, string> = {
   summary: "לסיכום",
   why: "ואיך יודעים?",
   start: "עכשיו תורי",
-  skip: "לדלג",
+  step: "הבא",
 };
 const icons = {
   again: "again",
@@ -25,7 +25,7 @@ const icons = {
   summary: "end",
   why: "why",
   start: "start",
-  skip: "skip",
+  step: "next",
 } as const;
 /** A place that one can go on to. */
 export interface Onward {
@@ -128,6 +128,17 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     if (!aiming || !open) turner.stop();
   }, [aiming, open, turner]);
   useEffect(() => () => turner.stop(), [turner]);
+  // The arrows go from step to step as one reads: to the left is on.
+  useEffect(() => {
+    if (!demo) return;
+    const turn = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || session.state.menu) return;
+      if (e.key === "ArrowLeft") session.turnPage(1);
+      if (e.key === "ArrowRight") session.turnPage(-1);
+    };
+    addEventListener("keydown", turn);
+    return () => removeEventListener("keydown", turn);
+  }, [demo, session]);
   const size = useRef({ width: 0, height: 0 });
   const measure = useCallback(() => {
     const [all, tell] = [box.current, words.current];
@@ -165,7 +176,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const tip =
     yard && !away && !go && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
   const on = () => {
-    if (demo) session.start();
+    if (task.next === "step") session.turnPage(1);
+    else if (demo) session.start();
     else if (state.phase === "review") session.skip();
     else session.goOn();
   };
@@ -174,7 +186,6 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       <Go
         autoFocus
         to={icons[task.next]}
-        look={task.next === "skip" ? "quiet" : undefined}
         name={
           task.next === "floor"
             ? place.say.next
@@ -182,14 +193,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
         }
         onClick={on}
       />
-      {(task.replay || task.next === "start") && (
-        <Go
-          to="again"
-          look="quiet"
-          name="עוד פעם"
-          onClick={() => (demo ? session.watch() : session.replay())}
-        />
-      )}
+      {task.replay && <Go to="again" look="quiet" name="עוד פעם" onClick={() => session.replay()} />}
     </>
   );
   const show = !!task.told && task.told === "right" && !task.test;
@@ -202,11 +206,22 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       data-show={show || undefined}
       data-next={!!next || undefined}
       data-away={away || undefined}
-      data-demo={demo || undefined}
+      data-demo={!!demo || undefined}
       data-why={state.phase === "why" || undefined}
     >
       {/* The question is above. What is told about the ground is below it, on the pavement, and never over it. */}
       <div className="ga-tell" ref={words} data-low={!!next || undefined}>
+        {demo && (
+          <div className="b-over ga-next">
+            <Go
+              to="back"
+              look="quiet"
+              name="הקודם"
+              disabled={!demo.step}
+              onClick={() => session.turnPage(-1)}
+            />
+          </div>
+        )}
         <div className="b-panel b-over ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
           <h2>{task.title}</h2>
           {task.math && (
@@ -215,6 +230,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
             </p>
           )}
           {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
+          {demo && <Steps {...demo} />}
           <p className="ga-heard">{task.heard}</p>
         </div>
         {next && <div className="b-over ga-next">{next}</div>}
@@ -269,9 +285,28 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           )}
         </div>
       )}
+      {demo && task.next !== "start" && (
+        <div className="b-over ga-hint">
+          <Button look="quiet" onClick={() => session.start()}>
+            <Skip /> לדלג
+          </Button>
+        </div>
+      )}
       {state.phase === "why" && <Why place={place} title={task.title} heard={task.heard} session={session} />}
       {children}
     </div>
+  );
+}
+
+/** How far the demonstration is: a dot for each step. */
+function Steps({ step, of }: { step: number; of: number }) {
+  return (
+    <p className="ga-steps" role="img" aria-label={`צעד ${step + 1} מתוך ${of}`}>
+      {Array.from({ length: of }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the steps are always the same ones
+        <i key={i} data-now={i === step || undefined} />
+      ))}
+    </p>
   );
 }
 

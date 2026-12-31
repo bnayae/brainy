@@ -156,6 +156,11 @@ test("the first time there is a demonstration on paper too, and it can be left",
   start({}, true);
   expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
   expect(screen.queryByRole("status", { name: "כמה מים" })).toBeNull();
+  expect(screen.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeTruthy();
+  press("הבא");
+  expect(await screen.findByText(/^קודם כל השדה/)).toBeTruthy();
+  press("הקודם");
+  expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
   press("לדלג");
   expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
   expect(localStorage.getItem("brainy.demo.geometry-fields")).toBe("half");

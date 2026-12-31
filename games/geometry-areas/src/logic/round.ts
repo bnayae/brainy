@@ -1,7 +1,7 @@
 import type { GameResult } from "@brainy/game-sdk";
 import type { Cell } from "./floor";
 import { type Course, type How, helped, LEARNED, missed, needsHelp } from "./ladder";
-import { type Beat, type Demo, type Point, type Reason, readingTime, type Seen } from "./teach";
+import type { Beat, Demo, Point, Reason, Seen } from "./teach";
 import { type Steps, tell } from "./together";
 
 /** What the player should hear or feel. How it sounds is up to the view. */
@@ -353,9 +353,14 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   get canWatch(): boolean {
     return !!this.lesson.demo && this.open && !this.state.test;
   }
-  /** The explorer solves one like it, from start to end. */
+  /** The explorer solves one like it, one step after another. Each step stays until the player goes on. */
   watch() {
-    if (this.canWatch || this.state.demo?.done) void this.#show();
+    if (!this.canWatch) return;
+    const { course, item } = this.state;
+    const show = this.lesson.demo?.(course.stage);
+    if (!show) return;
+    this.#wanted = null;
+    void this.#step({ beats: show.beats, index: 0, done: false, back: item }, show.item);
   }
   /** Somebody new to this stage sees it once. */
   #meet() {
@@ -363,43 +368,53 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     const { seen } = this.#o;
     if (!seen || !this.canWatch || seen.has(course.stage)) return;
     if (course.solved || course.streak || course.wrong || this.state.amount || this.state.hint) return;
-    if (this.#met !== id) void this.#show();
+    if (this.#met !== id) this.watch();
   }
   /** The task that waits after a demonstration, so that it isn't shown again before the same one. */
   #met = 0;
-  async #show() {
-    const { demo, course, item } = this.state;
-    const show = this.lesson.demo?.(course.stage);
-    if (!show) return;
+  /** The step that was asked for while another one still moved. It comes when that one is seen. */
+  #wanted: number | null = null;
+  #moving = false;
+  /** Another step of the demonstration: 1 for the next one, and -1 for the one before, which is shown again. */
+  turnPage(by: 1 | -1) {
+    const { demo, item } = this.state;
+    if (!demo) return;
+    const index = (this.#wanted ?? demo.index) + by;
+    if (!demo.beats[index]) return;
+    if (this.#moving) this.#wanted = index;
+    else void this.#step({ ...demo, index }, item);
+  }
+  /** Shows one step, on the ground as the steps before it left it. */
+  async #step(demo: NonNullable<Both<K>["demo"]>, item: K["item"]) {
     const round = ++this.#round;
-    const now = { beats: show.beats, index: 0, done: false, back: demo?.back ?? item };
-    this.set({
-      ...this.#clean,
-      phase: "demo",
-      busy: false,
-      note: null,
-      item: show.item,
-      id: this.state.id + 1,
-      demo: now,
-    } as Partial<Both<K>>);
-    this.scene?.quiet(true);
     const gone = () => round !== this.#round;
-    for (const [index, beat] of show.beats.entries()) {
-      this.set({ demo: { ...now, index } } as Partial<Both<K>>);
-      if (beat.go && this.scene) {
-        this.scene.approach(beat.go);
-        for (let i = 0; i < 60 && this.scene?.at !== beat.go && !gone(); i++) await this.#wait(0.1);
-      }
-      if (beat.act && !gone()) {
-        await this.scene?.perform(beat.act);
-        if (!gone()) this.set(this.moved(beat.act));
-      }
-      if (beat.send && !gone()) await this.#sendAlone(show.item, beat.send, gone);
-      if (!gone()) await this.#wait(readingTime(beat));
-      if (gone()) return;
+    const { beats, index } = demo;
+    const beat = beats[index] as Beat<K>;
+    const before = beats.slice(0, index);
+    // What was poured stays until another ground comes, so going back from it begins with a new one.
+    const fresh = this.state.phase !== "demo" || !!this.state.poured;
+    if (fresh) this.set({ ...this.#clean, item, id: this.state.id + 1 } as Partial<Both<K>>);
+    this.set({ ...this.lesson.fresh, amount: 0, aiming: false } as Partial<Both<K>>);
+    for (const { act } of before) if (act) this.set(this.moved(act));
+    const done = index === beats.length - 1;
+    this.set({ phase: "demo", busy: false, note: null, demo: { ...demo, done } } as Partial<Both<K>>);
+    this.scene?.quiet(true);
+    this.#moving = true;
+    if (beat.go && this.scene) {
+      this.scene.approach(beat.go);
+      for (let i = 0; i < 60 && this.scene?.at !== beat.go && !gone(); i++) await this.#wait(0.1);
     }
-    this.#o.seen?.add(course.stage);
-    this.set({ demo: { ...now, index: show.beats.length - 1, done: true } } as Partial<Both<K>>);
+    if (beat.act && !gone()) {
+      await this.scene?.perform(beat.act);
+      if (!gone()) this.set(this.moved(beat.act));
+    }
+    if (beat.send && !gone()) await this.#sendAlone(item, beat.send, gone);
+    if (gone()) return;
+    this.#moving = false;
+    if (done) this.#o.seen?.add(this.state.course.stage);
+    const wanted = this.#wanted;
+    this.#wanted = null;
+    if (wanted !== null && wanted !== index) void this.#step({ ...demo, index: wanted }, item);
   }
   /** Opens the watch, turns it as a finger would, and sends. */
   async #sendAlone(item: K["item"], amount: number, gone: () => boolean) {
@@ -425,6 +440,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     const { demo, id } = this.state;
     if (!demo) return;
     this.#round++;
+    this.#moving = false;
+    this.#wanted = null;
     this.set({
       ...this.#clean,
       phase: "ask",
@@ -717,7 +734,7 @@ export interface TaskView {
   text?: string;
   told: "right" | "missed" | null;
   /** Where going on leads, once something was told. */
-  next: "again" | "together" | "floor" | "stage" | "summary" | "why" | "start" | "skip" | null;
+  next: "again" | "together" | "floor" | "stage" | "summary" | "why" | "start" | "step" | null;
   /** The calculation, in digits. */
   math?: string;
   /** The stage that comes next, when it is another one. */
@@ -726,8 +743,8 @@ export interface TaskView {
   rule?: string;
   /** It can be played again as it is. */
   replay: boolean;
-  /** The explorer shows now how it is done. */
-  demo: boolean;
+  /** The explorer shows now how it is done: which step it is, from 0, and how many there are. */
+  demo: { step: number; of: number } | null;
   /** How far one is: a stage after a stage in practice, a task after a task in a test. */
   done: number;
   total: number;
@@ -749,7 +766,7 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
     told: null,
     next: null,
     replay: false,
-    demo: false,
+    demo: null,
   };
   const asks = typeof w.question === "string" ? w.question : w.question(item);
   if (s.phase === "demo") {
@@ -759,8 +776,8 @@ export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Less
       ...base,
       title: beat?.say ?? "",
       math: beat?.math,
-      next: demo?.done ? "start" : "skip",
-      demo: true,
+      next: demo?.done ? "start" : "step",
+      demo: demo && { step: demo.index, of: demo.beats.length },
     };
   }
   if (s.phase === "why") return { ...base, title: w.why?.(item, !!test) ?? asks };

@@ -27,7 +27,7 @@ export async function fits(page: Page) {
       ".ga-ask",
       ".ga-why > .b-panel",
       ".ga-reasons",
-      ".ga-next",
+      ".ga-ask ~ .ga-next",
       ".ga-turns",
       ".ga-hint .b-button",
       ".b-tip[data-open] .b-tip-say",

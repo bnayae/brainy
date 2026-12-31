@@ -242,14 +242,44 @@ test("the first time in a stage the explorer solves one alone, and then it is th
   const had = new Set<string>(["cross"]);
   const s = start(false, { has: (x) => had.has(x), add: (x) => void had.add(x) });
   const mine = s.state.demo?.back;
-  expect(view(s)).toMatchObject({ demo: true, next: "skip" });
+  expect(view(s)).toMatchObject({ demo: { step: 0, of: 5 }, next: "step" });
   expect(s.open).toBe(false);
-  for (let i = 0; i < 40 && !s.state.demo?.done; i++) await settle();
+  // Nothing goes on by itself, however long one reads.
+  await settle();
+  await settle();
+  expect(s.state.demo?.index).toBe(0);
+  s.turnPage(-1);
+  expect(s.state.demo?.index).toBe(0);
+  s.turnPage(1);
+  await settle();
+  s.turnPage(1);
+  await settle();
+  expect([s.state.demo?.index, ground?.folded]).toEqual([2, true]);
+  // Back: the ground is as that step found it, and then it is shown again.
+  s.turnPage(-1);
+  await settle();
+  expect([s.state.demo?.index, ground?.folded]).toEqual([1, false]);
+  // Pressed twice while something still moves: it comes when that was seen.
+  s.turnPage(1);
+  s.turnPage(1);
+  expect(s.state.demo?.index).toBe(2);
+  await settle();
+  expect([s.state.demo?.index, ground?.folded]).toEqual([3, true]);
+  s.turnPage(1);
+  expect(view(s)).toMatchObject({ demo: { step: 4, of: 5 }, next: "start" });
+  await settle();
+  s.turnPage(1);
+  expect(s.state.demo?.index).toBe(4);
+  expect(ground?.poured?.grown).toHaveLength(10);
+  // Back from the water the field is dry again, and the half still lies on the other one.
+  s.turnPage(-1);
+  await settle();
+  expect([ground?.poured, ground?.folded, ground?.amount]).toEqual([null, true, 0]);
+  s.turnPage(1);
+  await settle();
   expect(said).toEqual(expect.arrayContaining(["fold", "turn", "water 10+0", "right", "bloom"]));
   expect(view(s)).toMatchObject({ next: "start", math: "5 × 4 : 2 = 10" });
-  // Again, and then the player's own field, as it was.
-  s.watch();
-  expect(s.state.demo).toMatchObject({ done: false, back: mine });
+  // Then the player's own field, as it was.
   s.start();
   expect(s.state).toMatchObject({ phase: "ask", item: mine, amount: 0, demo: null });
   expect(had.has("half")).toBe(true);

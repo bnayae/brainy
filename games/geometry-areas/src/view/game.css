@@ -113,6 +113,27 @@
 .ga-play[data-demo] .ga-ask h2 {
   font-size: clamp(1.125rem, 2.4cqw, 1.5rem);
 }
+/* A dot for each step of a demonstration, and a long one for the step that is here now. */
+.ga-ask .ga-steps {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ga-steps i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+}
+.ga-steps i[data-now] {
+  width: 20px;
+  background: var(--ink);
+}
+/* The first step keeps the room of the button that leads back, so that the words don't move. */
+.ga-next .b-go:disabled {
+  visibility: hidden;
+}
 .ga-next {
   display: flex;
   gap: 10px;
@@ -338,6 +359,30 @@
 /* Something was told, and there is only one thing to do: go on. */
 .ga-play[data-next] > :is(.b-stick, .b-action, .ga-spot) {
   visibility: hidden;
+}
+/* From step to step the buttons of a demonstration stay where they are. */
+.ga-play[data-demo] > .ga-tell[data-low] {
+  width: min(720px, 100cqw - 28px);
+}
+.ga-play[data-demo] > .ga-tell > .ga-ask {
+  flex: 1;
+}
+/* Upright the words of a demonstration have the whole width. Under them are the way back, out and on, in one row. */
+@media (max-width: 560px) {
+  .ga-play[data-demo] > .ga-tell[data-low] {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+  }
+  .ga-play[data-demo] > .ga-tell > .ga-ask {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .ga-play[data-demo]:not(:has(> .ga-paper)) > .ga-hint {
+    left: 50%;
+    z-index: 2;
+  }
 }
 /* While one is told something on paper, the drawing makes room for it. */
 .ga-play[data-next] > .ga-paper {

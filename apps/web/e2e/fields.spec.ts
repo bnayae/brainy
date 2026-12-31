@@ -207,10 +207,23 @@ test.describe("in the fields", () => {
     await inWorld(page);
     await fits(page);
     await shot(page, "demo-1");
+    // Each step waits, and one goes on and back as one likes.
+    await page.waitForTimeout(6000);
+    await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible();
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^קודם כל השדה/)).toBeVisible(slow);
+    await button(page, "הקודם").click();
+    await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible(slow);
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^קודם כל השדה/)).toBeVisible(slow);
+    await button(page, "הבא").click();
     await expect(page.getByText(/^עכשיו החצי השני מסתובב/)).toBeVisible(slow);
     await page.waitForTimeout(4000);
     await fits(page);
     await shot(page, "demo-2");
+    await button(page, "הבא").click();
+    await expect(page.getByText(/^לכן צריך רק חצי/)).toBeVisible(slow);
+    await button(page, "הבא").click();
     await expect(button(page, "עכשיו תורי")).toBeVisible(slow);
     await expect(page.getByText("5 × 4 : 2 = 10")).toBeVisible();
     await fits(page);

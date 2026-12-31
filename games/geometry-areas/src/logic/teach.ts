@@ -37,7 +37,3 @@ export interface Seen {
   has(stage: string): boolean;
   add(stage: string): void;
 }
-
-/** Seconds to read this and to look at the ground, also for whoever reads slowly. */
-export const readingTime = ({ say, math }: { say: string; math?: string }) =>
-  Math.max(2.4, 1 + say.split(" ").length * 0.34 + (math ? 0.8 : 0));
