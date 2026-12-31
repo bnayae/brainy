@@ -93,8 +93,12 @@ public class LaterPlugin extends Plugin {
         return file.isFile() ? file : null;
     }
 
+    /** All of it, and of this version: right after an update the files of the one before may still lie there. */
     private boolean isHere(String part) {
-        return !partOf.containsValue(part) || packs.getPackLocation(part) != null;
+        for (Map.Entry<String, String> file : partOf.entrySet()) {
+            if (file.getValue().equals(part) && find(file.getKey()) == null) return false;
+        }
+        return true;
     }
 
     @PluginMethod
