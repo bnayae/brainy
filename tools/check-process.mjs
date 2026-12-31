@@ -62,8 +62,8 @@ const lines = (text) => text.split("\n").filter(Boolean);
 function changedFiles() {
   try {
     const base = git("merge-base", "origin/main", "HEAD");
-    // On main itself: what the last push brought.
-    const from = base === git("rev-parse", "HEAD") ? "HEAD^" : base;
+    // On main itself: all that the last push brought, which may be several commits. CI says where main stood before it.
+    const from = base === git("rev-parse", "HEAD") ? process.env.MAIN_BEFORE || "HEAD^" : base;
     return lines(git("diff", "--name-only", "--diff-filter=d", from));
   } catch {
     return null;
