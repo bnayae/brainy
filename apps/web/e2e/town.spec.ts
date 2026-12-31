@@ -237,7 +237,9 @@ test.describe("walking between the places", () => {
         const all = window as unknown as { loadings: number };
         all.loadings = 0;
         new MutationObserver(() => {
-          if (document.querySelector(".b-loading")) all.loadings++;
+          // Under the picture that goes along into a game nobody sees it.
+          if (document.querySelector(".b-loading") && !document.querySelector("body > .tw-canvas"))
+            all.loadings++;
         }).observe(document.body, { childList: true, subtree: true });
       });
       await button(page, "מפה").click();
