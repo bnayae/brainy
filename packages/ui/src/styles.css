@@ -2,6 +2,8 @@
 @import "@fontsource-variable/rubik/index.css";
 @import "./tokens.css";
 @import "./over.css";
+@import "./help.css";
+@import "./amount/amount.css";
 @import "./menu/menu.css";
 
 *,
@@ -74,6 +76,22 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
+.b-button.b-map {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  padding: 0;
+}
+.b-map svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* Any surface with something written on it. */
 .b-panel {
   padding: var(--gap-m);
@@ -112,6 +130,8 @@ p {
   padding: var(--gap-m);
 }
 .b-aside {
+  display: flex;
+  gap: var(--gap-s);
   margin-inline-start: auto;
 }
 .b-frame[data-full] {
@@ -380,10 +400,10 @@ p {
     right: -10px;
   }
 }
-/* Upright: between the two thumbs, with room beside its sign for the hint. */
+/* Upright: right between the ring of an amount and the action, with room beside its sign for the hint. */
 @media (max-width: 560px) {
   .b-tip {
-    left: calc(50% + 10px);
+    left: calc(50% + 20px);
     right: auto;
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     translate: -50% 0;

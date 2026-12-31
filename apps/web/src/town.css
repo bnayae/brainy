@@ -112,12 +112,3 @@
   gap: 12px;
   background: var(--paper);
 }
-.tw-map svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}

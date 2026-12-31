@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { byMap } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -188,7 +189,7 @@ test.describe("walking between the places", () => {
     await at(page, "אזור השברים");
   });
 
-  test("a device without 3D gets to the same places, and the way back from a game is to its place", async ({
+  test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -223,7 +224,7 @@ test.describe("walking between the places", () => {
     await button(page, "שכונת הגאומטריה").click();
     await button(page, "רחוב הגגות").click();
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
   });
 });

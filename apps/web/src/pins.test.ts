@@ -61,3 +61,45 @@ test("a pin that has room stays on its spot, and two on one spot part", () => {
   // At the edge neither: the pin goes to the side.
   expect(near((layPins([[180, 760]], area, size, [[190, 700]]) as [Spot])[0], [190, 700])).toBe(false);
 });
+
+test("from inside a game, with what waits there below, every pin has a place of its own", () => {
+  const map = mapOf("geometry");
+  if (!map) throw new Error("no map");
+  const big: Spot = [96, 98];
+  // The whole screen, how much of its bottom is taken, and where the pins begin.
+  for (const [W, H, foot, top] of [
+    [360, 780, 190, 72],
+    [360, 553, 190, 72],
+    [780, 360, 76, 58],
+    [700, 266, 76, 58],
+    [1280, 800, 110, 72],
+  ] as const) {
+    const size = W === 1280 ? ([116, 118] as Spot) : big;
+    const ratio = map.size[0] / map.size[1];
+    const [w, h] = [Math.max(W, H * ratio), Math.max(H, W / ratio)];
+    for (const at of ["roofs", "stage", "fields"]) {
+      const me = map.gates[at] ?? map.start;
+      const off = [w, h].map((all, k) => {
+        const screen = [W, H][k] as number;
+        return Math.min(Math.max(0, (me[k] as number) * all - screen / 2), all - screen);
+      }) as Spot;
+      const on = ([a, b]: readonly [number, number]): Spot => [a * w - off[0], b * h - off[1]];
+      const gates = [
+        ...Object.entries(map.gates).filter(([g]) => g !== at),
+        ["geometry", map.start] as const,
+      ];
+      const area = { left: 6, top, right: W - 6, bottom: H - 8 - foot - 12 };
+      const pins = layPins(
+        gates.map(([, p]) => on(p)),
+        area,
+        size,
+        [on(me)],
+      );
+      for (const [i, p] of pins.entries())
+        for (const q of pins.slice(i + 1)) {
+          const over = Math.abs(p[0] - q[0]) < size[0] - 1 && Math.abs(p[1] - q[1]) < size[1] - 1;
+          expect(over, `${W} x ${H}, ${at}: ${p} ${q}`).toBe(false);
+        }
+    }
+  }
+});

@@ -1,18 +1,20 @@
-import type { GameProps } from "@brainy/game-sdk";
+import type { GameProps, Midway } from "@brainy/game-sdk";
 import {
   Frame,
+  Help,
   Menu,
   Progress,
   SettingsButton,
   signsOf,
   soundTopic,
   useBack,
+  useHelp,
   useMenu,
   Wash,
 } from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
@@ -20,6 +22,7 @@ import { Summary } from "./Summary";
 import { Together } from "./Together";
 import { learnTopic } from "./topics";
 import { World } from "./World";
+import { wayAt } from "./ways";
 import "./game.css";
 
 const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
@@ -81,6 +84,10 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   tips,
   ways,
   from,
+  onMap,
+  covered,
+  saved,
+  onSave,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
   if (from !== undefined && from !== around.onward?.id && ways?.some((w) => w.id === from)) kept.home = from;
   const way = ways?.find((w) => w.id === (kept.home ?? around.back));
@@ -98,6 +105,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
       );
     kept.round ??= place.begin({
       items: content.items,
+      saved,
       flat: !has3D(),
       seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),
@@ -108,6 +116,14 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [yard, setYard] = useState<Yard | null>(null);
+  // The map covers all of it: nothing moves behind it, and nothing is heard.
+  useEffect(() => yard?.rest(!!covered), [yard, covered]);
+  const keep = useRef(onSave);
+  keep.current = onSave;
+  const waits = JSON.stringify(session.saved);
+  useEffect(() => {
+    if (waits !== undefined) keep.current?.(JSON.parse(waits));
+  }, [waits]);
   const go = way ? way.go : onLeave;
   const run = (to: (() => void) | undefined, side: 1 | -1) => {
     if (!to || leaving) return;
@@ -123,6 +139,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => () => sound.close(), [sound]);
+  // Whoever left had enough of what was told here.
+  useEffect(() => () => session.moveOn(), [session]);
   // Another look builds another world, and one wants to see it.
   const [seen, setSeen] = useState(look);
   useEffect(() => {
@@ -133,7 +151,16 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
 
   const { deep } = session;
   const menu = useMenu(state.menu, () => session.back());
-  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const help = useHelp();
+  useBack(
+    state.menu ? menu.steps : Number(deep) + Number(help.open),
+    () => {
+      if (state.menu) menu.back();
+      else if (help.open) help.set(false);
+      else session.back();
+    },
+    covered,
+  );
   const signs = signsOf(
     [
       learnTopic(place, session),
@@ -146,6 +173,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     {
       close: () => session.back(),
       leave(go) {
+        yard?.hush();
         setTarget(() => go);
         setLeaving("gone");
       },
@@ -153,6 +181,15 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   );
   const { lesson } = session;
   const task = viewOf(state, lesson);
+  const subject = state.test?.subject ?? lesson.words.subjectOf(state.course.stage);
+
+  const mid: Midway | undefined = task
+    ? {
+        title: state.test ? "המבחן מחכה בדיוק מהמקום שעצרת בו" : place.say.waits,
+        drawing: <place.Ground ground={session.ground} />,
+        help: task.help.steps && !state.demo ? () => session.watch() : undefined,
+      }
+    : undefined;
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -161,14 +198,25 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
         title={place.title}
         full
         onBack={deep || go ? () => session.back() : undefined}
+        onMap={onMap && (() => onMap(mid))}
         aside={
           <>
             {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+            {task && (
+              <Help
+                help={help}
+                about={`${state.id} ${state.phase}`}
+                missed={task.help.missed}
+                hint={task.help.hint && { more: !!task.hints, go: () => session.hint() }}
+                steps={task.help.steps && { name: "איך מחשבים?", go: () => session.watch() }}
+                alone={task.help.alone && (() => session.practice(place.stageOf(subject)))}
+              />
+            )}
             <SettingsButton open={state.menu} onPress={() => session.toggleMenu()} />
           </>
         }
       >
-        <div className="ga" data-menu={state.menu || undefined}>
+        <div className="ga" data-menu={state.menu || undefined} data-help={help.open || undefined}>
           {!state.flat && (
             <World
               key={look}
@@ -186,6 +234,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
                 session.attach(y && place.scene(y, sound));
               }}
               onPick={(pad) => {
+                const way = wayAt(pad);
+                if (way !== null) return session.choose(way);
                 const spot = (Object.keys(place.pads) as K["spot"][]).find((s) => place.pads[s] === pad);
                 if (spot) session.press(spot);
               }}
@@ -203,6 +253,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               character={character}
               session={session}
               yard={yard}
+              covered={covered}
               tips={tips}
               away={!!leaving}
               onward={
@@ -218,6 +269,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               summary={endOf(state, lesson)}
               onPractice={(subject) => session.practice(place.stageOf(subject))}
               onTest={(subject) => session.examine(subject)}
+              ways={other ? [{ title: other.title, go: () => run(other.go, -1) }] : []}
             />
           )}
           {leaving === "gone" && <Wash onDone={() => target?.()} />}

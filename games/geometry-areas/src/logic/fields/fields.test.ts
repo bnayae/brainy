@@ -199,6 +199,10 @@ test("the trees come first, and the help is on the field", () => {
   c = missed(missed(c));
   expect(needsHelp(c)).toBe(true);
   expect(helpOf(helped(c)).beds).toBe("clear");
+  // The first of a kind has its beds, and the second one has to be calculated. A mistake brings them back.
+  const half = enter<(typeof stages)[number]>("half");
+  expect(helpOf({ ...half, solved: 1 }).beds).toBe("fade");
+  expect(helpOf({ ...half, solved: 1, wrong: 1 }).beds).toBe("clear");
 });
 
 test("a field doesn't come back before the others were played, and a test is new ones only", () => {

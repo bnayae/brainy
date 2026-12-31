@@ -47,6 +47,8 @@ export class StageSite implements Site {
     aim: (line: string, fill: string) => padDrawing("aim", line, fill),
     line: (line: string, fill: string) => padDrawing("line", line, fill),
     split: (line: string, fill: string) => padDrawing("split", line, fill),
+    twin: (line: string, fill: string) => padDrawing("twin", line, fill),
+    shift: (line: string, fill: string) => padDrawing("shift", line, fill),
   };
   #o: SiteOptions;
   #look: YardLook;
@@ -183,6 +185,9 @@ export class StageSite implements Site {
   spark(tile: Tile) {
     this.#tiles.spark(tile);
   }
+  get moving() {
+    return this.#tiles.moving;
+  }
   step(dt: number, { camera, show, away, floor, calm }: Now) {
     this.#tiles.step(dt, calm);
     this.#away = away;
@@ -225,6 +230,8 @@ export class StageSite implements Site {
     this.#film = this.#clip && new Film(this.#clip.clip, this.#band?.at ?? BAND, members, this.#order);
     this.#order = this.#film?.order ?? this.#order;
     void this.#band?.start(this.#clip);
+    this.#music?.();
+    this.#music = undefined;
     if (mixer && !this.#clip) this.#music = play(mixer.context, mixer.out, id);
   }
   film(t: number, aspect: number): View | null {
@@ -241,14 +248,15 @@ export class StageSite implements Site {
     this.#paper = t;
     this.#set.fire();
   }
-  /** Softly, the last chord rings on. When one goes on before, a clip plays to its end, quietly. */
+  /** Softly, the last chord rings on. When one goes on before, nothing is heard any more. */
   end(softly: boolean) {
+    // A clip that was held, as when the app was in the background, doesn't come back after its show.
+    this.#clip?.stop();
     if (!softly) {
       this.#music?.();
-      this.#clip?.leave();
+      this.#music = undefined;
       this.#set.quiet();
     }
-    this.#music = undefined;
     // Two of them instead of five, where five are too many.
     const { frames, seconds } = this.#seen;
     this.#seen = { frames: 0, seconds: 0 };
