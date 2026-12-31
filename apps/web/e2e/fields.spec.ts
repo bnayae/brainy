@@ -1,0 +1,200 @@
+import { expect, type Page, test } from "@playwright/test";
+import { onStage } from "./gate";
+import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
+
+const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
+const question = "כמה מנות מים צריך?";
+
+async function inFields(page: Page) {
+  await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+}
+/** The world itself is there, and not the drawing for phones that can't show it. */
+const inWorld = (page: Page) => expect(page.locator(".ga-paper")).toHaveCount(0);
+/** By its address, or from the stage as a player does. */
+async function open(page: Page, look = "city", stage = false) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript((skin) => {
+    localStorage.setItem("brainy.skin", skin);
+    if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+  }, look);
+  await page.goto(stage ? "/#/game/geometry-areas" : "/#/game/geometry-fields");
+  if (stage) {
+    await onStage(page);
+    await fits(page);
+    await shot(page, `${look}-0-sign`);
+    await button(page, "השלט אל השדות").click();
+  }
+  await inFields(page);
+  return errors;
+}
+/** How much water all of the rectangle takes, and how much this field does, from its description. */
+async function needs(page: Page) {
+  const words = await page.locator(".ga-ask .ga-heard").innerText();
+  const [w = 0, h = 0, road = 0] = (words.match(/\d+/g) ?? []).map(Number);
+  const area = words.includes("עצים")
+    ? (w * h) / 2
+    : words.includes("צומת")
+      ? (w - 1) * (h - 1)
+      : w * h - road;
+  return { all: w * h, area };
+}
+const goOn = (page: Page) => page.locator(":is(.ga-ask, .ga-next) .b-button").click();
+
+test.describe("in the fields", () => {
+  test.setTimeout(600_000);
+  test.use({ actionTimeout: 90_000 });
+
+  for (const look of ["city", "sketch"])
+    test(`from the stage, every stage: too much, just right and it blooms, and back (${look})`, async ({
+      page,
+    }) => {
+      test.skip(look === "sketch" && test.info().project.name === "desktop", "the phone is enough");
+      const errors = await open(page, look, true);
+      await page.waitForTimeout(4000);
+      await inWorld(page);
+      await fits(page);
+      await shot(page, `${look}-1-half`);
+
+      await button(page, "העיגול של הקיפול").click();
+      await expect(button(page, "העיגול של הקיפול")).toHaveAttribute("aria-pressed", "true", slow);
+      await expect(action(page)).toHaveAttribute("aria-label", "לקפל חצי על חצי");
+      await act(page);
+      await expect(page.getByText(/נחת בדיוק על הראשון/)).toBeVisible(slow);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `${look}-2-folded`);
+
+      const { all, area } = await needs(page);
+      await send(page, all);
+      await page.waitForTimeout(700);
+      await fits(page);
+      await shot(page, `${look}-3-watch`);
+      if (test.info().project.name === "galaxy-a16") {
+        const size = page.viewportSize() as { width: number; height: number };
+        await page.setViewportSize({ width: size.width, height: 592 });
+        await page.waitForTimeout(1500);
+        await fits(page);
+        await shot(page, `${look}-3-low`);
+        await page.setViewportSize(size);
+      }
+      await act(page);
+      await page.waitForTimeout(1200);
+      await shot(page, `${look}-4-water`);
+      await expect(page.getByText(/הרטיבו גם את החצי השני/)).toBeVisible(slow);
+      await page.waitForTimeout(500);
+      await fits(page);
+      await shot(page, `${look}-5-too-much`);
+      await button(page, "לנסות שוב").click();
+      await send(page, area);
+      await act(page);
+      await expect(page.getByText(`בול! חצי של ${all} הוא ${area}`)).toBeVisible(slow);
+      await page.waitForTimeout(2000);
+      await fits(page);
+      await shot(page, `${look}-6-bloom`);
+      await button(page, "לשדה הבא").click();
+      await expect(page.getByRole("heading", { name: question })).toBeVisible();
+
+      await choose(page, "דרך אחת");
+      await page.waitForTimeout(1500);
+      await shot(page, `${look}-7-tractor`);
+      await page.waitForTimeout(4000);
+      await fits(page);
+      const road = await needs(page);
+      await send(page, road.all);
+      await act(page);
+      await expect(page.getByText(/ועכשיו יש שם בוץ/)).toBeVisible(slow);
+      await page.waitForTimeout(500);
+      await shot(page, `${look}-8-mud`);
+
+      await choose(page, "שתי דרכים");
+      await page.waitForTimeout(6000);
+      await button(page, "העיגול של ההצמדה").click();
+      await expect(button(page, "העיגול של ההצמדה")).toHaveAttribute("aria-pressed", "true", slow);
+      await act(page);
+      await expect(page.getByText(/^החלקים נצמדו למלבן אחד/)).toBeVisible(slow);
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-9-joined`);
+
+      await choose(page, "משולש עם גובה בפנים");
+      await page.waitForTimeout(3000);
+      await fits(page);
+      await shot(page, `${look}-10-peak`);
+      const peak = await needs(page);
+      await send(page, peak.area);
+      await act(page);
+      await expect(page.getByText(`בול! חצי של ${peak.all} הוא ${peak.area}`)).toBeVisible(slow);
+      await goOn(page);
+      await page.getByRole("button", { name: "חזרה" }).click();
+      await onStage(page);
+      expect(errors).toEqual([]);
+    });
+
+  test("a test of five: nothing is told until the end, and then the score", async ({ page }) => {
+    test.skip(test.info().project.name !== "galaxy-a16", "one phone is enough");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page);
+    await choose(page, "דרכים בשדה");
+    for (let i = 0; i < 5; i++) {
+      await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
+      const { area } = await needs(page);
+      await send(page, i === 2 ? area - 1 : area);
+      if (i === 0) await shot(page, "test");
+      await act(page);
+    }
+    await button(page, "לסיכום").click();
+    await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "end");
+    expect(errors).toEqual([]);
+  });
+
+  test("the sign on the stage, with the keys", async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "with the keys");
+    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+    await page.goto("/#/game/geometry-areas");
+    await onStage(page);
+    // To the left, past the steps of the stage, and then up. At the sign the button on the right shows where it leads.
+    // CI draws only a few pictures a second, so the way takes longer there.
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(12_000);
+    await page.keyboard.down("ArrowUp");
+    await expect(action(page)).toHaveAttribute("aria-label", "אל השדות", slow);
+    await expect(action(page)).toHaveAttribute("aria-disabled", "false");
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("ArrowLeft");
+    await page.keyboard.press("Space");
+    await inFields(page);
+  });
+});
+
+test("a phone with no 3D plays the same fields on paper", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind.startsWith("webgl")
+        ? null
+        : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+  const errors = await open(page);
+  await fits(page);
+  await shot(page, "paper");
+  const { area } = await needs(page);
+  const amount = page.locator(".ga-set output");
+  for (let i = 0; i < 40; i++) {
+    const by = area - Number(await amount.innerText());
+    if (!by) break;
+    await button(page, by >= 10 ? "עוד עשר" : "עוד אחד").click();
+  }
+  await button(page, "לשלוח את המים").click();
+  await expect(page.getByText(/^בול!/)).toBeVisible();
+  await shot(page, "paper-right");
+  expect(errors).toEqual([]);
+});

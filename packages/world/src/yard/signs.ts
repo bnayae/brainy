@@ -119,3 +119,79 @@ export const padDrawing =
       c.stroke();
     }
   };
+
+/** A wooden post with an arrow to the left, the name of the place there, and a sunflower that grows beside it. */
+export const postOf =
+  (text: string, inked: boolean, font: string): Draw =>
+  (c, w, h) => {
+    const ink = inked ? "#111111" : "#2a180c";
+    const paint = (color: string) => (inked ? "#ffffff" : color);
+    c.lineJoin = c.lineCap = "round";
+    c.strokeStyle = ink;
+    c.lineWidth = 5;
+    const shape = (color: string, points: [number, number][]) => {
+      c.beginPath();
+      points.forEach(([x, y], i) => {
+        if (i) c.lineTo(x * w, y * h);
+        else c.moveTo(x * w, y * h);
+      });
+      c.closePath();
+      c.fillStyle = paint(color);
+      c.fill();
+      c.stroke();
+    };
+    shape("#7d5127", [
+      [0.49, 0.2],
+      [0.59, 0.19],
+      [0.6, 0.985],
+      [0.48, 0.985],
+    ]);
+    // The sunflower: a stem, two leaves and the head.
+    c.lineWidth = 9;
+    c.strokeStyle = inked ? ink : "#3f8a2c";
+    c.beginPath();
+    c.moveTo(w * 0.72, h * 0.98);
+    c.quadraticCurveTo(w * 0.84, h * 0.8, w * 0.79, h * 0.62);
+    c.stroke();
+    c.strokeStyle = ink;
+    c.lineWidth = 4;
+    for (const [x, y, turn] of [
+      [0.87, 0.82, -0.5],
+      [0.7, 0.86, 3.5],
+    ] as const) {
+      c.beginPath();
+      c.ellipse(w * x, h * y, w * 0.09, h * 0.036, turn, 0, Math.PI * 2);
+      c.fillStyle = paint("#57a83a");
+      c.fill();
+      c.stroke();
+    }
+    shape("#b57b3f", [
+      [0.02, 0.32],
+      [0.2, 0.13],
+      [0.95, 0.15],
+      [0.93, 0.49],
+      [0.21, 0.51],
+    ]);
+    const [x, y, r] = [w * 0.79, h * 0.61, w * 0.1];
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2;
+      c.beginPath();
+      c.ellipse(x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, r * 0.62, r * 0.3, a, 0, Math.PI * 2);
+      c.fillStyle = paint("#ffc51f");
+      c.fill();
+      c.lineWidth = 2.5;
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(x, y, r * 0.86, 0, Math.PI * 2);
+    c.fillStyle = inked ? "#111111" : "#5a3214";
+    c.fill();
+    c.font = `700 ${h * 0.2}px ${font}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = 9;
+    c.strokeStyle = inked ? "#ffffff" : "#3a2210";
+    c.strokeText(text, w * 0.56, h * 0.335);
+    c.fillStyle = inked ? "#111111" : "#fffaf0";
+    c.fillText(text, w * 0.56, h * 0.335);
+  };

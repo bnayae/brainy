@@ -6,7 +6,7 @@
 
 - הריפו הוא https://github.com/bnayae/brainy, פתוח לציבור. הענף הראשי הוא `main`.
 - **בעלים:** לתת גישה לריפו לכל כלי שכותב אליו: ‏Claude, ‏Codex (כשעובדים איתו בענן) ו-Vercel. מי שעוד עובד על הפרויקט מצטרף כ-collaborator.
-- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-street` בשלושת הגדלים, ‏`play-stage` ו-`android` כחובה.
+- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-street` בשלושת הגדלים, ‏`play-stage`, ‏`play-fields` ו-`android` כחובה.
 
 ## 2. האתר ב-Vercel
 
