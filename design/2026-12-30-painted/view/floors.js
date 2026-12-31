@@ -78,7 +78,7 @@ const LAID = (F) => ({
     return `vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy);
  const vec2 r=${V([F.side * 3, H])};vec2 a=mod(p+r*.5,r)-r*.5,b=mod(p,r)-r*.5,g=dot(a,a)<dot(b,b)?a:b,id=floor((p-g)/r*2.+.5);
  float I=floor(hash(id*1.7+5.)*13.)-6.,J=floor(hash(id*2.3+11.)*6.)-3.;vec2 m=vec2(I*${f(F.side * 1.5)},(J+.5*mod(abs(I),2.))*${f(H)});
- vec3 c=textureGrad(map,.5+(m+g*.97)*S,dx*S,dy*S).rgb;c*=.90+.18*hash(id+3.);vec2 q=abs(g);float e=${f(H / 2)}-max(q.y,q.x*.866+q.y*.5);
+ vec3 c=textureGrad(map,.5+(m+g*.97)*S,dx*S,dy*S).rgb;c*=.90+.18*hash(id+3.);vec2 ag=abs(g);float e=${f(H / 2)}-max(ag.y,ag.x*.866+ag.y*.5);
  vec2 at=p-g;if(abs(at.x)<${f(F.ruler[0])}&&abs(at.y)<${f(F.ruler[1])}){float n=clamp((at.y+21.)/3.,0.,14.);vec3 A=vec3(1.),B=A;float N=floor(n);${F.colours.map((v, i) => `if(N==${f(i)})A=${V(v)};if(N+1.==${f(i)})B=${V(v)};`).join("")}
  if(N>13.5)B=A;A=mix(A,B,n-N);c=A*A*(.40+.95*dot(c,vec3(.3,.59,.11)))+A*.12;on=.35;}
  c=mix(vec3(.30,.24,.32),c,.25+.75*smoothstep(.004,.020+fw,e));`;

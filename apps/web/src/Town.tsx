@@ -18,6 +18,7 @@ import { has3D, Sound } from "@brainy/world/street";
 import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 import { inGames } from "./games";
+import type { Here } from "./WorldMap";
 import "./town.css";
 
 const steps: Record<string, [x: number, y: number]> = {
@@ -32,6 +33,8 @@ const steps: Record<string, [x: number, y: number]> = {
 };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
+
+const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
 
 function MapButton({ onPress }: { onPress(): void }) {
   return (
@@ -68,8 +71,8 @@ export default function Town({
   /** What isn't ready for players, so no gate leads there. */
   shut: readonly string[];
   go(to: string): void;
-  /** Opens the map of the places close by. */
-  onMap(): void;
+  /** Opens the map: this place from above, or the world around it. */
+  onMap(from: { from: "near" | "wide"; here?: Here }): void;
   onBack?: () => void;
 }) {
   const place = placeById(id) ?? places[0];
@@ -83,6 +86,8 @@ export default function Town({
   /** The way that one goes, while the light covers it. */
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   const [menu, setMenu] = useState(false);
+  /** Where the player runs to by itself. */
+  const [trip, setTrip] = useState<string | null>(null);
   const [walked, setWalked] = useState(false);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
@@ -117,7 +122,8 @@ export default function Town({
         onProgress: setShare,
         onGate: setGate,
         onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
-        onOut: () => map.current(),
+        onTrip: setTrip,
+        onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
       mine = made;
@@ -186,7 +192,7 @@ export default function Town({
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
     : walked
-      ? "כל שער מוביל למקום אחר. נעמדים בעיגול שלפניו."
+      ? "לוחצים על שלט, והדמות רצה לשם לבד."
       : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   return (
     <Frame
@@ -195,7 +201,9 @@ export default function Town({
       onBack={onBack}
       aside={
         <>
-          {!menu && <MapButton onPress={onMap} />}
+          {!menu && (
+            <MapButton onPress={() => onMap({ from: "near", here: street ? where(street) : undefined })} />
+          )}
           {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
         </>
       }
@@ -251,7 +259,7 @@ export default function Town({
           </>
         )}
         <p className="tw-said" role="status">
-          {gate ? `השער אל ${titles[gate]}` : ""}
+          {gate ? `השער אל ${titles[gate]}` : trip ? `רצים אל ${titles[trip]}` : ""}
         </p>
         {menu && (
           <Menu

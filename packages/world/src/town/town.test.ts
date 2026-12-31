@@ -4,6 +4,7 @@ import { type PlaceData, readPlace } from "./data";
 import { BEFORE } from "./gates";
 import { places, titles, views, waysFrom } from "./places";
 import { BODY, camera, clear, type Eye, eyeAt, follow, height, round, stand, steer, type Walk } from "./walk";
+import { OnFoot, wayTo } from "./way";
 
 const path = (url: string) =>
   new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
@@ -91,6 +92,39 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
       const ahead = (x - g.x) * s + (z - g.z) * c;
       expect(ahead).toBeGreaterThan(0);
       expect(ahead).toBeLessThan(0.75);
+    }
+  });
+  test("from everywhere one runs by oneself to every gate and into it, round what stands there", () => {
+    const dt = 1 / 30;
+    for (const [i, g] of data.gates.entries()) {
+      const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
+      const step = Math.max(1, Math.floor(seen.length / 14));
+      const from = [data.start, ...seen.filter((_, k) => k % step === (i * 7) % step)];
+      for (const [px, pz] of from) {
+        const where = `${px.toFixed(1)}, ${pz.toFixed(1)} to ${g.to}`;
+        const spot: [number, number] = [g.x + s * BEFORE, g.z + c * BEFORE];
+        const way = wayTo(walk, [px, pz], spot);
+        expect(way, where).not.toBeNull();
+        const trip = new OnFoot(g.to, [...(way ?? []), [g.x, g.z]]);
+        let [x, z, turn, speed, long] = [px, pz, 0, 0, 0];
+        for (let n = 0; n < 1500; n++) {
+          const go = trip.next(x, z, turn, dt);
+          expect(go, `stuck at ${x.toFixed(1)}, ${z.toFixed(1)} from ${where}`).not.toBeNull();
+          if (!go) break;
+          speed += (1.7 + ((5.4 - 1.7) * (go.much - 0.25)) / 0.75 - speed) * (1 - Math.exp(-dt * 7));
+          const off = Math.atan2(Math.sin(go.way - turn), Math.cos(go.way - turn));
+          turn += Math.min(7, Math.max(-7, off * 9)) * dt;
+          const [a, b] = stand(walk, x + Math.sin(turn) * speed * dt, z + Math.cos(turn) * speed * dt);
+          long += Math.hypot(a - x, b - z);
+          [x, z] = [a, b];
+          const ahead = (x - g.x) * s + (z - g.z) * c;
+          if (ahead > 0 && ahead < 0.75 && Math.abs((x - g.x) * c - (z - g.z) * s) < 1.1) break;
+        }
+        expect(Math.hypot(x - g.x, z - g.z), where).toBeLessThan(1.4);
+        // The way isn't much longer than it has to be: at most round the whole place once.
+        const [x0, x1, z0, z1] = walk.room;
+        expect(long, where).toBeLessThan(1.6 * (x1 - x0 + z1 - z0));
+      }
     }
   });
   test("nobody ends up inside anything", () => {

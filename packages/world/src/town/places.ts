@@ -1,4 +1,5 @@
 import type { Paint } from "../characters/paint";
+import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
 export interface TownPlace {
@@ -256,3 +257,37 @@ export const views: Record<string, string> = {
   stage: new URL("../../assets/town/views/stage.webp", import.meta.url).href,
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
 };
+
+/** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
+export interface PlaceMap {
+  url: string;
+  size: [w: number, h: number];
+  gates: Record<string, [x: number, y: number]>;
+  start: [x: number, y: number];
+  /** Where a point of the ground is on it. */
+  on(x: number, z: number): [x: number, y: number];
+}
+const pictures: Record<string, string> = {
+  square: new URL("../../assets/town/maps/square.webp", import.meta.url).href,
+  times: new URL("../../assets/town/maps/times.webp", import.meta.url).href,
+  fractions: new URL("../../assets/town/maps/fractions.webp", import.meta.url).href,
+  harbour: new URL("../../assets/town/maps/harbour.webp", import.meta.url).href,
+  geometry: new URL("../../assets/town/maps/geometry.webp", import.meta.url).href,
+  biology: new URL("../../assets/town/maps/biology.webp", import.meta.url).href,
+  languages: new URL("../../assets/town/maps/languages.webp", import.meta.url).href,
+  countries: new URL("../../assets/town/maps/countries.webp", import.meta.url).href,
+};
+export function mapOf(id: string): PlaceMap | undefined {
+  const it = (above as unknown as Record<string, Omit<PlaceMap, "url" | "on"> & { ground: number[][] }>)[id];
+  const url = pictures[id];
+  if (!it || !url) return undefined;
+  const { ground, ...rest } = it;
+  return {
+    ...rest,
+    url,
+    on(x, z) {
+      const [a = 0, b = 0, w = 1] = ground.map(([p = 0, q = 0, r = 0]) => p * x + q * z + r);
+      return [(a / w + 1) / 2, (1 - b / w) / 2];
+    },
+  };
+}

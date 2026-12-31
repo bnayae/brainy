@@ -12,13 +12,15 @@ const at = async (page: Page, title: string) => {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
-async function fits(page: Page) {
+async function fits(page: Page, whole = true) {
   const size = page.viewportSize() as { width: number; height: number };
   for (const b of await page.getByRole("button").all()) {
     const box = await b.boundingBox();
     if (!box) continue;
     const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
     expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
+    // The near map is bigger than the screen, and one moves it.
+    if (!whole) continue;
     expect(box.x, name).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
   }
@@ -98,13 +100,50 @@ test.describe("walking between the places", () => {
     await expect(map).toBeHidden();
     await at(page, "כיכר המזרקה");
     await expect(page).toHaveURL(/#\/place\/square$/);
+    // From close: the place itself from above, and everything one gets to from it.
+    await button(page, "מפה").click();
+    await expect(map.getByRole("button", { name: "שכונת הגאומטריה" })).toBeVisible();
+    await fits(page, false);
+    await shot(page, "7-map-square");
+    await map.getByRole("button", { name: "כל העולם" }).click();
+    await fits(page);
+    await shot(page, "7-map-world");
+    // The place one is in opens from close again.
+    await map.getByRole("button", { name: /^כיכר המזרקה/ }).click();
+    await expect(map.getByRole("button", { name: "כל העולם" })).toBeVisible();
+    // A press there, and the player runs.
+    await map.getByRole("button", { name: "רחוב לוח הכפל" }).click();
+    await expect(page.locator(".tw-said")).toHaveText("רצים אל רחוב לוח הכפל");
     await button(page, "מפה").click();
     await expect(map).toBeVisible();
-    await fits(page);
-    await shot(page, "7-map-square");
     await page.goBack();
     await expect(map).toBeHidden();
     await expect(page).toHaveURL(/#\/place\/square$/);
+  });
+
+  test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
+    page,
+  }) => {
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    // Where the red sign over the gate to the fractions is, in each size.
+    const signs: Record<string, [number, number]> = {
+      desktop: [840, 349],
+      "galaxy-a16": [315, 345],
+      "galaxy-a16-sideways": [482, 151],
+    };
+    const [x, y] = signs[test.info().project.name] as [number, number];
+    const says = page.locator(".tw-said");
+    await page.mouse.click(x, y);
+    await expect(says).toHaveText("רצים אל אזור השברים");
+    await shot(page, "8-sign");
+    if (test.info().project.name === "desktop") await page.keyboard.press("ArrowDown");
+    else await page.locator(".b-stick").click({ position: { x: 90, y: 60 } });
+    await expect(says).not.toHaveText("רצים אל אזור השברים");
+    await page.mouse.click(x, y);
+    await expect(says).toHaveText("רצים אל אזור השברים");
+    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
+    await at(page, "אזור השברים");
   });
 
   test("a device without 3D gets to the same places, and the way back from a game is to its place", async ({
@@ -117,6 +156,25 @@ test.describe("walking between the places", () => {
     await expect(page.getByRole("heading", { name: "לאן הולכים?" })).toBeVisible();
     await fits(page);
     await shot(page, "5-flat");
+    const map = page.getByRole("dialog", { name: "מפה" });
+    for (const [place, title] of [
+      ["square", "כיכר המזרקה"],
+      ["geometry", "שכונת הגאומטריה"],
+      ["countries", "רחוב הארצות"],
+    ]) {
+      await page.goto(`/#/place/${place}`);
+      await button(page, "מפה").click();
+      await expect(map.getByRole("heading", { name: title })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await fits(page, false);
+      await shot(page, `9-near-${place}`);
+      await map.getByRole("button", { name: "כל העולם" }).click();
+      await fits(page);
+      await shot(page, `9-wide-${place}`);
+      await map.getByRole("button", { name: "לסגור את המפה" }).click();
+      await expect(map).toBeHidden();
+    }
+    await page.goto("/#/place/square");
     await button(page, "רחוב לוח הכפל").click();
     await expect(page.getByRole("heading", { name: "רחוב לוח הכפל" })).toBeVisible();
     await button(page, "כיכר המזרקה").click();

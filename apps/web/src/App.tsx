@@ -19,6 +19,7 @@ import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
 import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
+import type { Here } from "./WorldMap";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -50,7 +51,7 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string; place?: string }>({});
-  const [mapOpen, setMap] = useState(false);
+  const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
   useEffect(() => {
@@ -91,7 +92,14 @@ export function App() {
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
-        <WorldMap at={now} shut={shut} go={enter} onClose={() => setMap(false)} />
+        <WorldMap
+          at={now}
+          {...mapOpen}
+          face={character.face}
+          shut={shut}
+          go={enter}
+          onClose={() => setMap(null)}
+        />
       </Suspense>
     );
   const at = (now: string, place = been.current.place) => {
@@ -111,9 +119,9 @@ export function App() {
           tips={tips}
           character={character.id}
           go={enter}
-          paused={mapOpen}
+          paused={!!mapOpen}
           shut={shut}
-          onMap={() => setMap(true)}
+          onMap={setMap}
           onBack={() => go(id === "square" ? "" : "place/square")}
         />
       </Suspense>
@@ -133,7 +141,7 @@ export function App() {
       <GameScreen
         key={game.id}
         game={game}
-        onMap={() => setMap(true)}
+        onMap={() => setMap({ from: "near" })}
         look={skin.id}
         character={character.id}
         topics={topics(game.id)}

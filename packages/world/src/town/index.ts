@@ -1,2 +1,2 @@
-export { lies, nearTo, placeById, places, type TownPlace, titles, views, waysFrom } from "./places";
+export { lies, mapOf, nearTo, placeById, places, type TownPlace, titles, views, waysFrom } from "./places";
 export { Town, type TownOptions } from "./town";

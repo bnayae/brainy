@@ -9,6 +9,8 @@
   padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
   overflow: hidden;
+  /* Two fingers are ours, and one moves the near map. */
+  touch-action: pan-x pan-y;
   background: var(--paper);
   animation: wm-in var(--calm) ease-out;
 }
@@ -37,10 +39,32 @@
   }
 }
 .wm > header {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-m);
+  gap: var(--gap-s);
+}
+.wm > header h2 {
+  flex: 1;
+}
+.wm > header svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.wm > header .b-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  padding: 0 13px;
 }
 .wm h2 {
   padding-inline-start: 6px;
@@ -51,6 +75,7 @@
   min-height: 48px;
 }
 .wm-land {
+  grid-row: 2;
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -75,7 +100,7 @@
 .wm-land > svg path {
   vector-effect: non-scaling-stroke;
 }
-.wm-land > button {
+.wm button:has(> i) {
   --round: min(27vw, 19vh, 190px);
   position: relative;
   place-self: center;
@@ -97,17 +122,17 @@
   cursor: pointer;
   transition: transform var(--quick);
 }
-.wm-land > button:hover {
+.wm button:has(> i):hover {
   transform: scale(1.04);
 }
-.wm-land > button:active {
+.wm button:has(> i):active {
   transform: scale(0.97);
 }
-.wm-land > button:focus-visible {
+.wm button:has(> i):focus-visible {
   box-shadow: none;
   outline: none;
 }
-.wm-land i {
+.wm button > i {
   display: block;
   width: var(--round);
   height: var(--round);
@@ -116,22 +141,22 @@
   border-radius: 50%;
   box-shadow: 0 8px 24px var(--halo);
 }
-.wm-land > button:focus-visible i {
+.wm button:has(> i):focus-visible i {
   outline: 3px solid var(--line);
   outline-offset: 4px;
 }
-.wm-land img {
+.wm button img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.wm-land span {
+.wm button > span {
   text-align: center;
   text-wrap: balance;
 }
 /* Where one is: said in a word and with a ring, not only with a colour. */
-.wm-land > button[aria-current] i {
+.wm button:has(> i)[aria-current] i {
   border-width: 4px;
 }
 .wm-land em {
@@ -145,8 +170,67 @@
   font-weight: 700;
   text-shadow: none;
 }
-.wm-land > button[aria-current] span {
+.wm button:has(> i)[aria-current] span {
   padding-top: 8px;
+}
+/* The place from above, as big as it takes to fill the screen. One moves it with a finger. */
+.wm-roll {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.wm-roll::-webkit-scrollbar {
+  display: none;
+}
+.wm-near {
+  position: relative;
+  width: max(100vw, 100dvh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  background: var(--shade) center / 100% 100%;
+}
+/* The words over it stay readable on every ground. */
+.wm:has(.wm-roll) > header::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(env(safe-area-inset-top) + 96px);
+  background: linear-gradient(var(--shade), transparent);
+  pointer-events: none;
+}
+.wm .wm-near > button {
+  --round: 76px;
+  position: absolute;
+  direction: rtl;
+  translate: -50% -62%;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wm-me {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  font-size: var(--text-s);
+  pointer-events: none;
+}
+.wm-me img {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 6px 18px var(--halo);
+}
+.wm-me b {
+  margin-top: -9px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 /* A phone held sideways has little height, so there the name stands beside the picture. */
 @media (max-height: 480px) {
@@ -160,7 +244,7 @@
     align-items: center;
     text-align: start;
   }
-  .wm-land span {
+  .wm button > span {
     max-width: 104px;
     text-align: start;
   }
@@ -170,7 +254,7 @@
     padding: 1px 10px;
     font-size: 0.85em;
   }
-  .wm-land > button[aria-current] span {
+  .wm button:has(> i)[aria-current] span {
     padding-top: 0;
   }
 }

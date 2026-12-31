@@ -18,7 +18,9 @@ import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
 import { type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
+import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
+import { OnFoot, type Trip, wayTo } from "./way";
 
 const WALK = 1.7;
 const RUN = 5.4;
@@ -45,6 +47,8 @@ export interface TownOptions {
   onGate?(to: string | null): void;
   /** The player went into a gate. */
   onThrough?(to: string): void;
+  /** The player runs to a place by itself, because its sign was pressed. Null when that is over. */
+  onTrip?(to: string | null): void;
   /** The player walks on where the place ends, out of it. */
   onOut?(): void;
   /** Where no gate leads yet, because it isn't ready for players. */
@@ -100,6 +104,12 @@ export class Town {
   /** For how long one walks on where the place ends. */
   #out = 0;
   #gone = false;
+  #signs: Sign[] = [];
+  /** Where the player goes by itself, and the sign it still sends its power to before that. */
+  #trip: Trip | null = null;
+  #calls: Sign | null = null;
+  /** For how long nobody has turned the camera. */
+  #looked = 9;
   #raf = 0;
   #last = 0;
   #dead = false;
@@ -161,6 +171,7 @@ export class Town {
     this.#data = data;
     this.#place = new PlaceScene(data, parts, tex, small);
     this.#gates = new Gates(data, Object.fromEntries(ways));
+    this.#signs = signsOf(parts, data.gates);
     this.#place.scene.add(this.#gates.group, this.#shadow);
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
@@ -234,7 +245,47 @@ export class Town {
   /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */
   steer(x: number, y: number) {
     this.#stick = { x, y };
-    if (x || y) this.#o.sound.wake();
+    if (!x && !y) return;
+    this.#o.sound.wake();
+    // A hand on the stick always decides.
+    this.stay();
+  }
+  /** Where on the ground the player is. */
+  get at(): { x: number; z: number } {
+    return { x: this.#at.x, z: this.#at.z };
+  }
+  /** Runs by itself to the gate that leads to a place, and through it. False when there is no way. */
+  goTo(to: string): boolean {
+    const i = this.#data.gates.findIndex((g) => g.to === to);
+    const gate = this.#data.gates[i];
+    if (!gate || this.#gone) return false;
+    const { x, z } = this.#at;
+    const way = wayTo(this.#data.walk, [x, z], this.#gates.spot(i));
+    if (!way) return false;
+    this.#calls = null;
+    // Straight into it at the end.
+    this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
+    this.#gates.called = i;
+    this.#o.onTrip?.(to);
+    return true;
+  }
+  /** Stops going by itself. */
+  stay() {
+    if (!this.#trip && !this.#calls) return;
+    this.#trip = null;
+    this.#calls = null;
+    this.#gates.called = -1;
+    this.#o.onTrip?.(null);
+  }
+  /** Sends the power to a sign. Once it shines, the player sets off. */
+  async #call(sign: Sign) {
+    if (this.#gone || this.#calls === sign) return;
+    this.stay();
+    this.#calls = sign;
+    this.#o.onTrip?.(sign.to);
+    await this.#who.send({ points: outline(sign), at: sign.at, turn: sign.turn, floor: 0 }, this.#yaw);
+    if (this.#dead || this.#calls !== sign) return;
+    this.#gates.called = this.#data.gates.findIndex((g) => g.to === sign.to);
   }
   /** Goes into the gate that the player stands at. */
   enter() {
@@ -270,14 +321,37 @@ export class Town {
   #frame(dt: number) {
     const { walk } = this.#data;
     const { x, y } = this.#stick;
-    const much = Math.min(1, Math.hypot(x, y));
+    let much = Math.min(1, Math.hypot(x, y));
+    // The power is on its way, or has just arrived: then it is time to go.
+    if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
+      this.stay();
+    const trip = this.#trip?.next(this.#at.x, this.#at.z, this.#turn, dt) ?? null;
+    if (this.#trip && !trip) this.stay();
+    if (trip) much = trip.much;
     const before = this.#turn;
-    const want = much > 0.12 && !this.#gone ? (much < 0.6 ? WALK : RUN) : 0;
+    const want = trip
+      ? WALK + ((RUN - WALK) * (much - 0.25)) / 0.75
+      : much > 0.12 && !this.#gone
+        ? much < 0.6
+          ? WALK
+          : RUN
+        : 0;
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
+    this.#looked = this.#finger ? 0 : this.#looked + dt;
     if (want) {
-      const to = steer(this.#eye, x, -y, this.#yaw);
+      const to = trip ? trip.way : steer(this.#eye, x, -y, this.#yaw);
       this.#turn += clamp(angle(to - this.#turn) * 9, -7, 7) * dt;
-    } else this.#eye.held = undefined;
+      // On a trip the camera comes round behind, slowly, unless someone is looking around.
+      if (trip) {
+        const off = angle(this.#turn - Math.PI - this.#yaw);
+        this.#yaw += clamp(off * 1.5, -1.1, 1.1) * dt * Math.min(1, Math.max(0, this.#looked - 0.8));
+      }
+    } else {
+      this.#eye.held = undefined;
+      // It faces what it sends its power to.
+      if (this.#who.sending && this.#who.wants !== null)
+        this.#turn += angle(this.#who.wants - this.#turn) * (1 - Math.exp(-dt * 8));
+    }
     const at = this.#at;
     const old = { x: at.x, z: at.z };
     if (this.#speed > 0.05)
@@ -359,23 +433,36 @@ export class Town {
 
   // ---- Looking around, the size of the picture, and leaving
 
-  #finger: { id: number; x: number; y: number } | null = null;
+  #finger: { id: number; x: number; y: number; far: number; since: number } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
     if (this.#finger) return;
     this.#canvas.setPointerCapture(e.pointerId);
-    this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, since: performance.now() };
   };
   #drag = (e: PointerEvent) => {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#yaw -= (e.clientX - f.x) * 0.0052;
     this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
+    f.far += Math.hypot(e.clientX - f.x, e.clientY - f.y);
     f.x = e.clientX;
     f.y = e.clientY;
   };
   #release = (e: PointerEvent) => {
-    if (this.#finger?.id === e.pointerId) this.#finger = null;
+    const f = this.#finger;
+    if (f?.id !== e.pointerId) return;
+    this.#finger = null;
+    if (e.type !== "pointerup" || f.far > 12 || performance.now() - f.since > 500 || !this.#raf) return;
+    const box = this.#canvas.getBoundingClientRect();
+    const sign = pointedAt(
+      this.#signs,
+      this.#data,
+      this.#camera,
+      [e.clientX - box.left, e.clientY - box.top],
+      [box.width, box.height],
+    );
+    if (sign) void this.#call(sign);
   };
   #fit() {
     const w = this.#canvas.clientWidth;

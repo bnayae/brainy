@@ -46,6 +46,8 @@ export class Gates {
   readonly #circles: Circles;
   readonly #views: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
   #near: number[] = [];
+  /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
+  called = -1;
 
   constructor(o: PlaceData, views: Record<string, T.Texture>) {
     this.#o = o;
@@ -123,11 +125,11 @@ export class Gates {
     });
   }
   step(dt: number, inside: number, eye: T.Vector3, calm: boolean) {
-    this.#circles.step(dt, inside, calm);
+    this.#circles.step(dt, inside >= 0 ? inside : this.called, calm);
     this.#views.forEach((m, i) => {
       const u = m.material.uniforms as Record<string, T.IUniform>;
       const near = this.#near[i] ?? 0;
-      this.#near[i] = near + ((i === inside ? 1 : 0) - near) * (1 - Math.exp(-dt * 7));
+      this.#near[i] = near + ((i === inside || i === this.called ? 1 : 0) - near) * (1 - Math.exp(-dt * 7));
       if (u.near) u.near.value = this.#near[i];
       if (u.time && !calm) u.time.value += dt;
       if (u.eye) m.worldToLocal((u.eye.value as T.Vector3).copy(eye));
