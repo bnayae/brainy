@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { checkCredits } from "./credits.mjs";
 import { NAME, records } from "./records.mjs";
 import { checkSides } from "./sides.mjs";
 
@@ -70,7 +71,7 @@ function changedFiles() {
   }
 }
 
-function main() {
+async function main() {
   const problems = [
     ...records("specs").flatMap((r) => checkRecord("spec", r)),
     ...records("log").flatMap((r) => checkRecord("log", r)),
@@ -100,6 +101,20 @@ function main() {
       (f) => readFileSync(f, "utf8"),
     ),
   );
+  const [{ credits }, { ours }] = await Promise.all(
+    ["credits", "ours"].map((name) => import(`../apps/web/src/about/${name}.ts`)),
+  );
+  const gradle = tracked
+    .filter((f) => f.endsWith(".gradle") && existsSync(f))
+    .map((f) => readFileSync(f, "utf8"));
+  problems.push(
+    ...checkCredits(
+      tracked.filter((f) => existsSync(f)),
+      credits,
+      ours,
+      gradle.join("\n"),
+    ),
+  );
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
   else console.log("No main branch to compare with, so the spec-and-log check on this change was skipped.");
@@ -107,8 +122,8 @@ function main() {
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) process.exit(1);
   console.log(
-    "The way of working is kept: specs, log and rules are in order, and logic and looks are apart.",
+    "The way of working is kept: specs, log and rules are in order, logic and looks are apart, and nobody is missing a credit.",
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
