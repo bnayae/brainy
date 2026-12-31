@@ -215,29 +215,28 @@ test("one lands in the first task, and a round that wasn't touched gives its tas
   expect(s.state.round.items).toEqual(items);
 });
 
-test("how to play is told only until the first answer on a device", async () => {
-  let started = 0;
+test("how to play is there for every question, and not once something was told", async () => {
   const s = new Session({
     items: triangles.items as Item[],
     how: "watch",
     flat: false,
-    fresh: true,
     onHow: () => {},
-    onStarted: () => started++,
     onCue: () => {},
     onFinish: () => {},
     random: () => 0.5,
   });
   s.attach(scene());
-  expect(view(s).first?.go.touch).toMatch(/העיגול/);
+  expect(view(s).howTo?.go.touch).toMatch(/^לוחצים/);
   s.setHow("do");
-  expect(view(s).first?.go.touch).toMatch(/הג'ויסטיק/);
+  expect(view(s).howTo?.go.touch).toMatch(/^רצים/);
   stands = answerOf(task(s));
   s.act();
   await settle();
+  expect(view(s).howTo).toBeNull();
   s.goOn();
-  expect(view(s).first).toBeNull();
-  expect(started).toBe(1);
+  expect(view(s).howTo?.go.touch).toMatch(/^רצים/);
+  s.goFlat();
+  expect(view(s).howTo).toBeNull();
   s.back(); // the first screen of the app: nowhere to go
   expect(s.state.screen).toBe("play");
 });

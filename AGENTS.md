@@ -49,12 +49,20 @@ Every conversation or work session that decided or changed something ends with o
 ## 5. Git
 
 - Never work on `main`. Use a branch: `claude/<topic>` or `codex/<topic>`. The code, its spec and its log entry go in the same branch.
-- `main` is what the public gets. Merge only when CI is green and an owner said yes to this change.
+- `main` is what the public gets. Merge without asking once CI is green on exactly what goes in, and tell the owners. What a player sees still needs to be designed and approved by an owner first (see Design).
 - Commit messages: one short line in English that says what changed.
 
 ## Needs an owner's yes, every time
 
-Spending money or changing a plan. Merging to `main`. Changing or deleting data in the live database. Turning on `AUTO_RELEASE`, or any Google Play track other than Internal testing. Adding an outside service, tracker, ad or AI call. Making someone an admin. Changing these rules.
+Spending money or changing a plan. Changing or deleting data in the live database. Turning on `AUTO_RELEASE`, or any Google Play track other than Internal testing. Adding an outside service, tracker, ad or AI call. Making someone an admin. Changing these rules.
+
+## No need to ask
+
+The owners settled these on 2026-12-31. Everything in the list above still needs a yes.
+
+- **`main`:** updated once CI is green.
+- **Google Play, Internal testing only:** what is ready, approved and green on `main` goes up to the testers who are already there.
+- **Packages:** installed when the work needs them, if their licence is permissive, such as MIT or Apache 2.0. Check the licence first, and use the exact name from the official registry.
 
 ## Where things are
 

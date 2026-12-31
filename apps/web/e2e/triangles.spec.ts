@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
+import { holdTip, onStage, through, toGate } from "./gate";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -19,15 +20,18 @@ async function fits(page: Page) {
     const box = await button.boundingBox();
     const name = (await button.getAttribute("aria-label")) ?? (await button.innerText());
     expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(47.9);
-    expect(box?.x, name).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width);
+    // The round places on the ground follow the camera, so a few pixels of their margin may be out.
+    expect(box?.x, name).toBeGreaterThanOrEqual(-4);
+    expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width + 4);
   }
   // What lies on the world never lies on something else that lies on it.
   const over = await page.evaluate(() => {
     const seen = [
       ".gt-ask",
-      ".gt-first",
+      ".b-tip[data-open] .b-tip-say",
+      ".b-tip-sign",
       ".gt-hint .b-button",
+      ".b-signpost",
       ".b-progress",
       ".b-settings",
       ".b-stick",
@@ -133,6 +137,44 @@ test.describe("in the street", () => {
   test.use({ actionTimeout: 90_000 });
   const slow = { timeout: 60_000 };
 
+  test("through the gate to another place and back, and the round waits", async ({ page }) => {
+    const errors = await open(page, "do", "city", "practice");
+    const t = tasks("practice")[0] as Item;
+    await thing(page, answerOf(t)).click();
+    await act(page);
+    const next = page.getByRole("button", { name: "למשימה הבאה" });
+    await expect(next).toBeVisible(slow);
+    // Also before going on to the next task the gate is open, and "next" waits for whoever comes back.
+    const enter = page.getByRole("button", { name: "להיכנס אל רחבות האור" });
+    await toGate(page);
+    await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
+    await page.getByRole("button", { name: "חזרה אל הגגות" }).click();
+    await expect(next).toBeVisible(slow);
+    await next.click();
+    const done = page.getByRole("progressbar");
+    await expect(done).toHaveAttribute("aria-valuenow", "1", slow);
+    const question = await page.locator(".gt-ask h2").innerText();
+    // The camera is still on its way back.
+    await expect(() => fits(page)).toPass(slow);
+    await toGate(page);
+    await expect(enter).toHaveAttribute("aria-disabled", "false", slow);
+    await fits(page);
+    await thumb(page);
+    await shot(page, "gate");
+    // One can change one's mind, and the question is still there.
+    await page.getByRole("button", { name: "חזרה אל הגגות" }).click();
+    await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
+    await toGate(page);
+    await through(page);
+    await page.getByRole("button", { name: "חזרה" }).click();
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
+    await expect(done).toHaveAttribute("aria-valuenow", "1");
+    // Once the camera came back too.
+    await expect(() => fits(page)).toPass(slow);
+    expect(errors).toEqual([]);
+  });
+
   for (const look of ["city", "sketch"])
     test(`a whole practice round with a mistake, running and throwing (${look})`, async ({ page }) => {
       test.skip(
@@ -140,8 +182,8 @@ test.describe("in the street", () => {
         "one size is enough",
       );
       const errors = await open(page, "do", look);
-      // The first time it is told how to play. Nothing leads out of here, because there is nothing before it.
-      await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeVisible();
+      // No explanation lies over the street until it is asked for. Nothing leads out of here, because there is nothing before it.
+      await expect(page.locator(".b-tip")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "חזרה" })).toHaveCount(0);
       await fits(page);
       await shot(page, `${look}-1-first`);
@@ -170,14 +212,16 @@ test.describe("in the street", () => {
           // Still in the circle of the one that was checked: it is off, and a sign in the street says what was found out.
           await expect(action(page)).toHaveAttribute("aria-disabled", "true");
           await expect(thing(page, miss(t))).toHaveAccessibleName(/, (ישר|קהה) זווית$|, חד זוויות$/);
-          await expect(page.getByText(/רצים לעיגול מול הגג שמתאים/)).toBeHidden();
           await shot(page, `${look}-3-again`);
         }
         // No circle lies under the stick or the action, wherever the explorer is.
         if (i > 0) for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
         await thumb(page);
+        // From the sculptures the gate is out of sight, and the sign that points at it stands clear of the rest.
+        if (i > 0) await expect(() => fits(page)).toPass(slow);
         await thing(page, answerOf(t)).click();
         await expect(thing(page, answerOf(t))).toHaveAttribute("aria-pressed", "true", slow);
+        if (i === 3) await shot(page, `${look}-5-ask`);
         // Both ways always work: from the circle, or up to it with no button at all.
         if (i % 2) {
           const stop = await runUp(page);
@@ -190,14 +234,62 @@ test.describe("in the street", () => {
         await thumb(page);
         if (i === 0 || i === 3) {
           await page.waitForTimeout(1200);
-          await shot(page, `${look}-${i ? "5-statue" : "4-right"}`);
+          await shot(page, `${look}-${i ? "5-right" : "4-right"}`);
         }
         await page.getByRole("button", { name: i === 4 ? "לסיכום" : "למשימה הבאה" }).click();
       }
       await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
       await shot(page, `${look}-6-end`);
+      // From here one is brought through the gate, wherever in the street the round ended.
+      await page.getByRole("button", { name: "אל רחבות האור" }).click();
+      await expect(page.getByRole("region", { name: "סיכום" })).toBeHidden();
+      await onStage(page);
       expect(errors).toEqual([]);
     });
+
+  test("explanations come when they are asked for, go into their sign, and stay chosen", async ({ page }) => {
+    const errors = await open(page, "do");
+    const say = page.locator(".b-tip-say");
+    const settings = page.getByRole("button", { name: "הגדרות" });
+    const group = page.getByRole("group", { name: "הסברים על המסך" });
+    await settings.click();
+    await expect(group.getByRole("button", { name: "כבוי" })).toHaveAttribute("aria-pressed", "true");
+    await group.getByRole("button", { name: "פועל" }).click();
+    await settings.click();
+    await expect(say).toHaveText(/לעיגול המתאים/);
+    await expect(say).toBeVisible();
+    const shown = async (name: string) => {
+      await holdTip(page);
+      await expect(() => fits(page)).toPass(slow);
+      await expect(say).toBeVisible();
+      await shot(page, name);
+    };
+    await shown("tip-open");
+    // No circle lies under it.
+    for (const n of [0, 1, 2]) await thing(page, n).click({ trial: true });
+    if (test.info().project.name === "galaxy-a16") {
+      const size = page.viewportSize() as { width: number; height: number };
+      await page.setViewportSize({ width: size.width, height: 592 });
+      await page.waitForTimeout(1000);
+      await shown("tip-low");
+      await page.setViewportSize(size);
+    }
+    await page.getByRole("button", { name: "לסגור את ההסבר" }).click();
+    await expect(say).toBeHidden();
+    // By itself, a few seconds after it was opened.
+    await page.locator(".b-tip-sign").click();
+    await expect(page.locator(".b-tip-sign")).toHaveAttribute("aria-expanded", "true");
+    await expect(say).toBeHidden({ timeout: 20_000 });
+    await fits(page);
+    await shot(page, "tip-sign");
+    // The next one is about the lit circle.
+    await thing(page, 1).click();
+    await expect(say).toHaveText(/נדלק!/, slow);
+    await page.reload();
+    await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
+    await expect(page.locator(".b-tip-sign")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 
   test("only the keyboard, and less motion", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "a keyboard belongs to a computer");
@@ -348,7 +440,7 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
   await page.goto("/#/street-check");
-  await page.getByRole("button", { name: "ריצה חופשית: עיר" }).click();
+  await page.getByRole("button", { name: "ריצה חופשית: ריאליסטי" }).click();
   await expect(page.getByText(/תמונות בשנייה/)).toBeVisible({ timeout: 60_000 });
   await thumb(page);
   await fits(page);
@@ -368,9 +460,9 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
 test("the speed check runs through every level and gives a result to copy", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/#/street-check/2");
-  await page.getByRole("button", { name: "בדיקה: עיר" }).click();
+  await page.getByRole("button", { name: "בדיקה: ריאליסטי" }).click();
   const result = page.getByRole("textbox");
   await expect(result).toBeVisible({ timeout: 100_000 });
-  await expect(result).toHaveValue(/עיר, לבד, קל .*\n.*בינוני .*\n.*עשיר/);
+  await expect(result).toHaveValue(/ריאליסטי, לבד, קל .*\n.*בינוני .*\n.*עשיר/);
   await shot(page, "speed");
 });

@@ -3,7 +3,7 @@ import { answerOf, type Item, nameOf, type Shape } from "./item";
 import { choose, correct, goOn, newRound, type Round, type Stage, taskOf } from "./round";
 import { type Together, tell, together } from "./together";
 import { type Angles, type Kind, kindOf } from "./triangle";
-import { against, first, hints, kindName, marked, question, rule, seek, side, thingName } from "./words";
+import { against, hints, howTo, kindName, marked, question, rule, seek, side, thingName } from "./words";
 
 /**
  * do: run to a circle and act, or run up to a triangle and touch it. watch: choose, and it is done for you.
@@ -54,8 +54,6 @@ export interface State {
   lost: boolean;
   /** An answer of a test was just taken. */
   saved: boolean;
-  /** Nothing was answered on this device yet, so it is also told how to play. */
-  fresh: boolean;
   together: Together | null;
 }
 
@@ -63,10 +61,7 @@ export interface SessionOptions {
   items: Item[];
   how: How;
   flat: boolean;
-  fresh?: boolean;
   onHow(how: How): void;
-  /** The first answer ever on this device. */
-  onStarted?(): void;
   onCue(cue: Cue): void;
   /** Only a test is a score. Practice is for trying. */
   onFinish(result: GameResult): void;
@@ -103,7 +98,6 @@ export class Session {
       hint: 0,
       lost: false,
       saved: false,
-      fresh: !!options.fresh,
       together: null,
     };
   }
@@ -239,9 +233,8 @@ export class Session {
     return this.open && index in taskOf(round).things && !round.misses.includes(index);
   }
   async #answer(index: number, act?: Act) {
-    const { round, fresh } = this.state;
-    this.#set({ busy: true, lost: false, fresh: false });
-    if (fresh) this.#o.onStarted?.();
+    const { round } = this.state;
+    this.#set({ busy: true, lost: false });
     await this.#scene?.perform(index, act);
     // The player may have left in the meantime.
     if (this.state.round !== round) return;
@@ -312,8 +305,8 @@ export interface TaskView {
   next: "again" | "together" | "task" | "summary" | null;
   /** For whoever can't see it: the largest angle of every triangle is marked. */
   marked: string;
-  /** The first time it is also told how to play: before a circle, and in one. */
-  first: { go: Record<"touch" | "keys", string>; act: Record<"touch" | "keys", string> } | null;
+  /** How to play now, for whoever wants it on the screen: before a circle, and in one. */
+  howTo: { go: Record<"touch" | "keys", string>; act: Record<"touch" | "keys", string> } | null;
   /** The triangle that the corner of a square is laid on, to show its kind. */
   proven: number | null;
   /** Practice only: whether a hint can be asked for, and how many were. */
@@ -333,7 +326,7 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     done: round.index + (round.phase === "right" ? 1 : 0),
     total: round.items.length,
     marked: marked(task.stand),
-    first: state.fresh && !told && state.how !== "solve" && !state.flat ? first[state.how] : null,
+    howTo: !told && state.how !== "solve" && !state.flat ? howTo[state.how] : null,
     hints: round.stage === "practice" && !told ? hint : null,
     things: task.things.map((shape, i) => ({
       shape,

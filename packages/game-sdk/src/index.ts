@@ -44,6 +44,15 @@ export interface RoomSession {
   onPlayers(listener: () => void): () => void;
 }
 
+/** Another place that one can go to from a game. The game shows it as a gate in its own world, and never as a menu. */
+export interface Way {
+  id: string;
+  title: string;
+  /** What one does there, in a few words. */
+  summary: string;
+  go(): void;
+}
+
 export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
@@ -56,8 +65,14 @@ export interface GameProps<Item> {
    * shows no way back.
    */
   onLeave?(): void;
+  /** Where one can go from here. */
+  ways?: Way[];
+  /** The id of the place that one came from, so that one arrives at the gate that leads there. */
+  from?: string;
   /** What the app puts in the settings of a game that draws its own frame, such as the look of the world. */
   settings?: ReactNode;
+  /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */
+  tips?: boolean;
 }
 
 export interface GameDefinition<Item = unknown> {

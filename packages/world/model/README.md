@@ -1,11 +1,26 @@
 # המודל של רחוב הגגות
 
+## האזור המצויר: המראה הריאליסטי
+
+`area.mjs` לוקח אזור מצויר של העולם, כמו שתיקיית העיצוב `design/2026-12-30-painted` שומרת אותו, ומכין ממנו את מה שהמשחק טוען: `assets/geometry/`. הוא מסתכל מכל מקום שהמצלמה של המשחק מגיעה אליו, ומשאיר רק מה שנראה משם. למעלה בקובץ כתוב מה כל משחק לוקח מהאזור שלו: מה יורד, מה זז, ומאיפה מסתכלים.
+
+```bash
+CHROMIUM_PATH=... node packages/world/model/area.mjs geometry <התיקייה עם area.json, area.bin והציורים>
+```
+
+את האור, הצללים והרצפה מצייר המשחק עצמו: `src/street/place/`. את הגגות והפסלים הוא בונה לכל משימה מחדש, בצבע מאותם ציורים: `src/street/looks/cover.ts`.
+
+## הרחוב המודפס: הסקיצה, והשער
+
 הקוד כאן בונה את הרחוב מאותם חלקים של העיצוב שאושר (`design/2026-12-29-first-screens/city`), צובע עליו את האור מראש ושומר קבצים קלים ב-`packages/world/assets/`. המשחק טוען רק אותם. הכול מקורי.
 
 - `street.py`: הרחוב. נשאר רק מה שרואים מהמקומות שהמצלמה מגיעה אליהם.
 - `pictures/byebored.webp`: הגרפיטי של שם האפליקציה. `street.py` מצייר ממנו על הקיר.
 - `character.mjs`: מקל דמות מוכנה למשחק. הדמויות עצמן לא נבנות כאן: כל אחת היא קובץ `.glb` עם שלד משותף, ב-`packages/world/assets/characters/`.
-- `pack.py`: האריזה. גם הסקיצה מצוירת כאן, מאותם פאות: קווים על הקצוות וקווקוו בצל.
+- `court.py`: מוציא מהמפות של הרצפה את הקצוות של הצבע ואת הקווים. המשחק מצייר אותם בעצמו מ-`src/street/rooftops/court.json`, ולכן הם חדים גם ממש ליד המצלמה.
+- `gate.py`: השער שמוביל למשחק אחר, צבוע באור של אותו רחוב. מה שזז בו, הבמה שמאחורי הפתח, האלומות והאריחים של השלט, מצויר במשחק (`src/street/gate.ts`).
+- `hoop.py`: הקווים על לוח הסל.
+- `pack.py`: האריזה. המפות הצבועות של הרחוב (`city-*`) כבר לא בשימוש, חוץ מ-`city-gate`, ולא נשמרות ב-`assets/`. גם הסקיצה מצוירת כאן, מאותם פאות: קווים על הקצוות וקווקוו בצל.
 - הגגות והפסלים לא כאן. הם משתנים בכל משימה, ולכן המשחק בונה אותם מהזוויות עצמן.
 
 לבנות מחדש, על Linux, עם הכלים שב-README של תיקיית העיצוב. לוקח בערך שעה:
@@ -20,5 +35,19 @@ python3 street.py bake ground 4096 16
 python3 street.py bake far 2048 24
 python3 street.py bake decal 2048 24
 python3 street.py sky
-python3 pack.py
+python3 gate.py mesh && python3 gate.py bake && python3 gate.py shade with && python3 gate.py shade without
+python3 pack.py && python3 pack.py gate && python3 court.py && python3 hoop.py
+```
+
+## במת הרוק
+
+- `stage.py`: הבמה, הכלים, הפרוג'קטורים והכיכר, לפי הציור המאושר. מה שזז (ריבועי האור, הקרניים, צינורות האור, הניצוצות) מצויר במשחק עצמו: `packages/world/src/yard/`.
+- `pack_stage.py`: האריזה אל `assets/stage/`. האור של המופע נשמר בנפרד, שלוש קבוצות של פנסים בשלושת הצבעים של תמונה אחת.
+- `crowd.ts`: מצייר את הקהל מהדמויות שלנו, מאחור.
+
+```bash
+python3 stage.py mesh && python3 stage.py sky 3072 40
+python3 stage.py bake near house 4096 28 && python3 stage.py bake ground house 2048 28
+for l in left right back shade; do python3 stage.py bake near $l 2048 24; python3 stage.py bake ground $l 1024 20; done
+python3 pack_stage.py
 ```

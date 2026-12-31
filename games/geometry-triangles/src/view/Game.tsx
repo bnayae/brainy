@@ -1,7 +1,7 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack } from "@brainy/ui";
+import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
 import { has3D, Sound, type Street } from "@brainy/world/street";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { type Cue, type How, type Item, Session, type Stage, summaryOf, taskView } from "../logic";
 import { Learn } from "./Learn";
 import { Play } from "./Play";
@@ -12,7 +12,6 @@ import { World } from "./World";
 import "./game.css";
 
 const HOW = "brainy.triangles.how";
-const PLAYED = "brainy.triangles.played";
 const ways: [How, string][] = [
   ["do", "עושים"],
   ["watch", "פותרים ורואים"],
@@ -28,24 +27,47 @@ const save = (key: string, value: string) => {
 };
 const cues: Record<Cue, Parameters<Sound["play"]>[0]> = { right: "right", miss: "place", saved: "tap" };
 
-export default function Game({ content, look, onFinish, onLeave, settings }: GameProps<Item>) {
-  const out = useRef({ onFinish, onLeave });
-  out.current = { onFinish, onLeave };
+/** A round waits here while the player is in another place, and goes on when they come back. */
+let kept: Session | undefined;
+let now: { cue(cue: Cue): void; finish: GameProps<Item>["onFinish"]; leave?(): void };
+/** For a test: as if the app was just opened. */
+export const forget = () => {
+  kept = undefined;
+};
+
+export default function Game({
+  content,
+  look,
+  onFinish,
+  onLeave,
+  settings,
+  tips,
+  ways: to,
+  from,
+}: GameProps<Item>) {
+  // One gate for now. When there are more places, the world decides where each gate stands.
+  const way = to?.[0];
+  const [away, setAway] = useState(!!way && way.id === from);
+  // On the way to the gate from the summary, which then is out of the way, and through it.
+  const [going, setGoing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [sound] = useState(() => new Sound());
-  const [session] = useState(
-    () =>
-      new Session({
-        items: content.items,
-        how: savedHow(),
-        flat: !has3D(),
-        fresh: !localStorage.getItem(PLAYED),
-        onStarted: () => save(PLAYED, "yes"),
-        onHow: (how) => save(HOW, how),
-        onCue: (cue) => sound.play(cues[cue]),
-        onFinish: (result) => out.current.onFinish(result),
-        onLeave: () => out.current.onLeave?.(),
-      }),
-  );
+  const [session] = useState(() => {
+    // Who left at the end of a round comes back to a new one.
+    if (kept?.state.screen === "over") kept.begin("practice");
+    kept ??= new Session({
+      items: content.items,
+      how: savedHow(),
+      flat: !has3D(),
+      onHow: (how) => save(HOW, how),
+      onCue: (cue) => now.cue(cue),
+      onFinish: (result) => now.finish(result),
+      onLeave: () => now.leave?.(),
+    });
+    return kept;
+  });
+  // The session may be older than this screen, so it talks to whichever is there.
+  now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave: onLeave };
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [street, setStreet] = useState<Street | null>(null);
   const [loud, setLoud] = useState(sound.on);
@@ -96,19 +118,45 @@ export default function Game({ content, look, onFinish, onLeave, settings }: Gam
               onEnter={() => session.enter()}
               onTouch={(i) => session.touch(i)}
               onOff={() => session.goFlat()}
+              gate={!!way}
+              arrive={!!way && way.id === from}
+              onGate={setAway}
+              onThrough={() => setLeaving(true)}
             >
               {content.title}. תוכן: {content.credit}
             </World>
           )}
           {task && (
-            <Play task={task} session={session} street={street} press={press}>
+            <Play
+              task={task}
+              session={session}
+              street={street}
+              press={press}
+              tips={tips}
+              way={way}
+              away={away && !state.flat}
+            >
               {state.together && <Together state={state.together} session={session} />}
             </Play>
           )}
           {state.screen === "learn" && <Learn calm={calm} onDone={(to) => session.begin(to)} />}
-          {state.screen === "over" && (
-            <Summary summary={summaryOf(round)} onNext={(to) => session.begin(to)} />
+          {state.screen === "over" && !going && (
+            <Summary summary={summaryOf(round)} onNext={(stage) => session.begin(stage)}>
+              {way && (
+                <Button
+                  look="quiet"
+                  onClick={() => {
+                    setGoing(true);
+                    if (street) void street.goThrough();
+                    else way.go();
+                  }}
+                >
+                  אל {way.title}
+                </Button>
+              )}
+            </Summary>
           )}
+          {leaving && way && <Wash onDone={() => way.go()} />}
           {state.menu && (
             <section className="gt-sheet gt-menu" aria-label="הגדרות">
               <div className="b-panel">
