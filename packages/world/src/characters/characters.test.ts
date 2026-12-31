@@ -420,6 +420,24 @@ test("whoever stands or walks lets the shoulders and the arms hang, and is ready
     expect(stands.slope, id).toBeGreaterThan(ready.slope + 0.1);
     expect(stands.bend, id).toBeLessThan(ready.bend - 0.1);
     expect(walks.slope, id).toBeGreaterThan(ready.slope + 0.05);
+    // In a hand that hangs the fingers are side by side, and not spread like a claw.
+    m.over = null;
+    look(0);
+    for (const s of ["Left", "Right"]) {
+      const way = (f: string) => placed(b, `${s}Hand${f}2`).sub(placed(b, `${s}Hand${f}1`));
+      expect(way("Index").angleTo(way("Pinky")), id).toBeLessThan(0.3);
+    }
     b.dispose();
   }
+});
+
+test("glasses are clear, so the eyes behind them are seen", async () => {
+  const b = await body("decoder");
+  const lenses: ShaderMaterial[] = [];
+  b.group.traverse((o) => {
+    if (o.name.startsWith("lens")) lenses.push((o as Mesh).material as ShaderMaterial);
+  });
+  expect(lenses.length).toBeGreaterThan(0);
+  for (const m of lenses) expect(m.transparent && !m.depthWrite).toBe(true);
+  b.dispose();
 });

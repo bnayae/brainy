@@ -71,6 +71,7 @@ export class Player {
     calm: () => boolean,
     helper?: Body,
     turns = new Turns<PowerName>(power.kind),
+    stance?: Listed["stance"],
   ) {
     const { color } = power;
     this.#is = power;
@@ -80,7 +81,7 @@ export class Player {
     this.#body = body;
     this.#calm = calm;
     body.group.scale.setScalar(TALL);
-    const motion = new Motion(body, TALL);
+    const motion = new Motion(body, TALL, stance);
     motion.onStep = () => this.onSound?.("step");
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
@@ -269,7 +270,7 @@ export class Player {
 
 /** Reads a character, its move and whoever helps it. Only these are loaded, and none of the others. */
 export async function summon(
-  { id, file, power, more }: Listed,
+  { id, file, power, more, stance }: Listed,
   paint: Paint,
   calm: () => boolean,
   signal: AbortSignal,
@@ -285,7 +286,7 @@ export async function summon(
   // From place to place the round goes on, so that whoever only passes through sees them all.
   const turns = rounds.get(id) ?? new Turns<PowerName>(power.kind, more);
   rounds.set(id, turns);
-  return new Player(body, power, skill, paint, calm, helper, turns);
+  return new Player(body, power, skill, paint, calm, helper, turns, stance);
 }
 /** Whose turn it is, for each character that has played since the app opened. */
 const rounds = new Map<string, Turns<PowerName>>();

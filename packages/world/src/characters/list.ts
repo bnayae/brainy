@@ -1,3 +1,4 @@
+import type { Stance } from "./motion";
 import type { powers } from "./powers";
 import type { TrickName } from "./tricks";
 
@@ -13,6 +14,8 @@ export interface Character {
   power: { kind: keyof typeof powers; color: string; helper?: string };
   /** The other powers it has, from tricks/. They take turns with its own, from one answer to the next. */
   more?: readonly TrickName[];
+  /** How it stands, checked beside its drawing. */
+  stance?: Stance;
 }
 
 /** Everyone who can run in the world. The first is the default. Only the one that plays is loaded. */
@@ -24,6 +27,7 @@ export const characters: readonly [Character, ...Character[]] = [
     face: new URL("../../assets/faces/decoder.webp", import.meta.url).href,
     power: { kind: "draw", color: "#8b2cff" },
     more: ["sign", "doors", "lock", "crane"],
+    stance: { neck: 0.03, chin: 4, chest: 2, arms: -3, smile: 0.7, leg: -0.7 },
   },
   {
     id: "runner",
@@ -32,6 +36,7 @@ export const characters: readonly [Character, ...Character[]] = [
     face: new URL("../../assets/faces/runner.webp", import.meta.url).href,
     power: { kind: "kick", color: "#ff2f9e" },
     more: ["birds", "bow", "marble"],
+    stance: { neck: 0.014, chin: 3, chest: 2, smile: 0.35, leg: 0.5 },
   },
   {
     id: "builder",
@@ -44,6 +49,7 @@ export const characters: readonly [Character, ...Character[]] = [
       helper: new URL("../../assets/helpers/bot.glb", import.meta.url).href,
     },
     more: ["stones", "plane", "truck"],
+    stance: { neck: 0.004, chin: 3, chest: 2, arms: 1, smile: 0.7, leg: 0.3 },
   },
   {
     id: "android",
@@ -52,6 +58,7 @@ export const characters: readonly [Character, ...Character[]] = [
     face: new URL("../../assets/faces/android.webp", import.meta.url).href,
     power: { kind: "pulse", color: "#ffb020" },
     more: ["rings", "pull"],
+    stance: { neck: 0.022, chin: 3, chest: 2, smile: 0.4, leg: -0.4 },
   },
   {
     id: "surfer",
@@ -60,6 +67,7 @@ export const characters: readonly [Character, ...Character[]] = [
     face: new URL("../../assets/faces/surfer.webp", import.meta.url).href,
     power: { kind: "surf", color: "#12c8c0" },
     more: ["wave", "whirl", "cloud"],
+    stance: { neck: 0.014, chin: 3, chest: 2, smile: -1, leg: 0.7 },
   },
 ];
 /** The one with this id, or the default when there is none. */
