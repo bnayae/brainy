@@ -1,0 +1,32 @@
+{
+  "id": "spy-glass-3",
+  "credit": {
+    "title": "Spy Glass",
+    "by": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058"
+  },
+  "seconds": 29.65,
+  "loud": "jylghgeceddgllmkkjjihfpsmgeccccceokjifecaaa9bdb9887exvgtylhiggedcbhjhdeccdddizzlheeddbbcixnihecbccgpdcda8755chea98665548jkb7677788mpgkdaccsyojvfhheccccacjiidbbbbdbbklghcbba999cxvdhedcbbbdghihhgfedctrrnkhedbajwoggb875559ffkgeeekzskymklkjhegmzxmkhfeeca8ed9799765438feccccbkmnwvhfdbcdb98hsihd99abbhgghggfdabcjjca5449qudiighigggfdcksjlfgffedfhgdaaba99aakkjgabbccddkkkkllkjiihosrrmhfdaaapzvkiijhhgehmljhihgfhhmtmmhhgeecadcb88867bacjqommolffedrljfaaaovmohyshmiiecafhhc74789gjlnhfbaab9fijsygfedbkcctrtmnkjijfeeuzoilihgeddgkjjihggffmzojifejhgjynllhigfffffknjhgqkfbauzqi565756logea9844gijmzzzzkvjjc72200",
+  "low": "hyjeeeca765cijlkkjihgfpsmeb775448leab788555369a8876axtbqteabaaa986cdb87655559zyfb7766444evned87544dna6644333che997655447gja6666555incha89brzpkweefca86556fgfb5588766ifac66754548zwcgdcb976afhjihfeecbpnpkhecb97hwodd8653437dfkgfffjzsivfacbaa97gzthgdbab987ba6467642226a767655556prdca899876gpdfb78866ef876543333eg873228pvcki988987766fqbf889a87bec944654456hjhe779a979ghiiiihhfedkpnmgb97655mzufdfgeecadkkjhjhfecbioefb9aa96588977765447ehb77776656nhfe889nvjkdwpchdca76cghc6378778aka933333456rzhffecha9olohhedba877szlgifdc988ehhgeeddcbkzmee989a9aohge9aa98776fkgbbd9765ozof443435geaa76522fijkzzzzmufha61100",
+  "beats": [
+    0.029, 0.575, 1.12, 1.665, 2.211, 2.756, 3.302, 3.847, 4.393, 4.938, 5.484, 6.029, 6.575, 7.12, 7.665,
+    8.211, 8.756, 9.302, 9.847, 10.393, 10.938, 11.484, 12.029, 12.575, 13.12, 13.665, 14.211, 14.756, 15.302,
+    15.847, 16.393, 16.938, 17.484, 18.029, 18.575, 19.12, 19.665, 20.211, 20.756, 21.302, 21.847, 22.393,
+    22.938, 23.484, 24.029, 24.575, 25.12, 25.665, 26.211, 26.756, 27.302, 27.847, 28.393, 28.938, 29.484
+  ],
+  "hits": [
+    [1.12, 0.807],
+    [3.847, 1],
+    [6.575, 0.689],
+    [8.756, 0.97],
+    [12.029, 0.996],
+    [14.211, 0.752],
+    [16.393, 0.767],
+    [19.12, 1],
+    [21.847, 0.717],
+    [24.029, 0.989],
+    [26.211, 1],
+    [28.938, 1]
+  ]
+}

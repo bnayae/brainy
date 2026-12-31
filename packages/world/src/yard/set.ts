@@ -10,13 +10,13 @@ import {
   Texture,
   Vector3,
 } from "three";
+import type { Felt } from "../music";
 import { type Blob3D, bytes, unpack } from "../street/load";
 import { Confetti } from "./confetti";
 import { Crowd } from "./crowd";
 import type { YardLook } from "./look";
 import { picture } from "./picture";
 import { type Ray, Rays } from "./rays";
-import { BEAT, loud, pulse } from "./shine";
 import { Rings, Smoke, Sparks, TUBES, Tubes } from "./show";
 
 /** The lenses of the lamps that move (FRONT, BACK and SIDES in packages/world/model/stage.py). */
@@ -41,8 +41,8 @@ vec3 shown(vec3 c) { return sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb;
 /** What the set is told every frame. */
 export interface Moment {
   eye: Vector3;
-  /** Seconds since the show began, or null when there is none. */
-  show: number | null;
+  /** The music of the show at this moment, or null when there is none. */
+  felt: Felt | null;
   /** The middle of the floor of light, and half its size. */
   floor: { x: number; z: number; w: number; h: number };
   /** How full of light the floor is, from 0 to 1. */
@@ -53,6 +53,7 @@ export interface Moment {
 /** The rock stage: the ground and all that stands on it, its lamps and tubes, the people and the city around. */
 export class StageSet {
   readonly group = new Group();
+  #on = 0;
   #look: YardLook;
   #painted: ShaderMaterial[] = [];
   #tubes: Tubes;
@@ -222,14 +223,16 @@ void main() {
     this.#confetti.stop();
   }
 
-  step(dt: number, { eye, show: since, floor, full, calm }: Moment) {
+  step(dt: number, { eye, felt: music, floor, full, calm }: Moment) {
     // Until the first beat everything is as it was.
-    const show = since === null || since < 0 ? null : since;
+    const felt = !music || music.beat < 0 ? null : music;
     this.#time += calm ? dt * 0.12 : dt;
     const t = this.#time;
-    const on = show === null ? 0 : loud(show);
-    const beat = calm || show === null ? 0.5 : pulse(show);
-    const bar = show === null ? 0 : Math.floor(show / BEAT / 2);
+    // Quiet music has its light too.
+    this.#on += ((felt ? Math.min(1, felt.loud * 1.6) : 0) - this.#on) * (1 - Math.exp(-dt * 9));
+    const on = this.#on;
+    const beat = calm || !felt ? 0.5 : felt.hit;
+    const bar = felt ? Math.floor(felt.beat / 2) : 0;
     const pick = (i: number) => this.#colors[(i + bar) % this.#colors.length] as Color;
     // Light on what stands on the stage: a breath of it all the time, and hits with the drums.
     for (const m of this.#painted) {
@@ -244,26 +247,25 @@ void main() {
     // The city steps back into the dark while they play.
     this.#around?.color.setScalar(this.#look.tiles.inked ? 1 : 1 - 0.42 * on);
     // The tubes: the colours stand, and run outwards with the music.
-    const b = (show ?? 0) / BEAT;
+    const b = felt?.beat ?? 0;
     this.tubes.forEach((c, i) => {
       const ring = Math.abs(i - 4);
-      const step = show === null ? 0 : Math.floor(b * 2);
+      const step = Math.floor(b * 2);
       c.copy(
         this.#colors[
           (ring + 3 * this.#colors.length - (calm ? 0 : step % this.#colors.length)) % this.#colors.length
         ] as Color,
       );
       const wave = 0.86 + 0.14 * Math.sin(t * 0.9 - ring * 0.8);
-      const hit = calm ? 0.9 : 0.3 + 0.9 * pulse(Math.max(0, (show ?? 0) - ring * 0.035));
+      const hit = calm ? 0.9 : 0.3 + 0.9 * beat * (1 - ring * 0.06);
       c.multiplyScalar(MathUtils.lerp(wave, hit, on));
     });
     this.bright = 1 + on;
     this.#tubes.step(this.tubes);
     this.#rings.step(on * (calm ? 0.8 : 0.35 + 0.65 * beat));
-    // Sparks on the first hit, in the middle and at the end.
-    const bang = (at: number) =>
-      MathUtils.smoothstep(b, at, at + 0.2) * (1 - MathUtils.smoothstep(b, at + 1.6, at + 2.6));
-    this.#sparks.step(t, calm || show === null ? 0 : Math.max(bang(0), bang(8), bang(14)));
+    // Sparks on every second strong hit, so that each of them is something.
+    const since = felt && felt.last % 2 === 0 && !calm ? felt.since : 9;
+    this.#sparks.step(t, MathUtils.smoothstep(since, 0, 0.08) * (1 - MathUtils.smoothstep(since, 0.65, 1.1)));
     this.#smoke.step(t, calm ? 0 : 0.1 + 0.9 * on, pick(1), pick(2));
     // The lamps look at the floor of light, and swing over the people during the show.
     this.#lamps.forEach((r, i) => {
@@ -295,7 +297,7 @@ void main() {
       r.wide = MathUtils.lerp(high ? 0.95 : 0.8, low ? 2.2 : 1.6, on);
     });
     this.#rays.step(this.#lamps, eye, t);
-    this.#crowd.step(show === null ? t * 0.35 : b, calm ? 0 : on, pick(0), pick(3));
+    this.#crowd.step(felt ? b : t * 0.35, calm ? 0 : on, pick(0), pick(3));
     this.#confetti.step(calm ? 9 : dt);
   }
   dispose() {

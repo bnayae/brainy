@@ -47,6 +47,8 @@ void main() {
   vPaint = paint;
   vUv = uv;
   float there = step(late, t) * step(a, ${FALL.toFixed(1)}) * step(0.02, at.y);
+  // A piece right before the eye would hide the band.
+  there *= step(2.6, -(viewMatrix * vec4(at, 1.0)).z);
   gl_Position = projectionMatrix * viewMatrix * vec4(at + p * there, 1.0);
   if (there < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`,

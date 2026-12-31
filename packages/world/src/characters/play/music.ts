@@ -1,3 +1,4 @@
+import type { Step } from "../../band/dance";
 import { clamp, ease } from "../motion";
 
 /** The music as whoever plays feels it. */
@@ -12,6 +13,8 @@ export interface Music {
   air: number;
   /** Less motion was asked for: the hands play, and the body stays. */
   calm: boolean;
+  /** What the one who feels it does besides playing. */
+  step?: Step;
 }
 export const quiet = (): Music => ({ beat: -1, much: 0, end: 0, air: 0, calm: false });
 
