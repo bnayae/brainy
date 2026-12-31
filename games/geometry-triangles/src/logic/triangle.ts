@@ -69,7 +69,10 @@ export interface Corner {
 /** The corner with the largest angle: the only one that has to be checked. */
 export function largest(t: Triangle): Corner {
   const m = measure(t);
-  const i = m.indexOf(Math.max(...m));
+  return cornerOf(t, m.indexOf(Math.max(...m)));
+}
+export function cornerOf(t: Triangle, i: number): Corner {
+  const m = measure(t);
   const at = t[i] as Point;
   const a = t[(i + 1) % 3] as Point;
   const b = t[(i + 2) % 3] as Point;

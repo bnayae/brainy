@@ -8,7 +8,7 @@ import { pour } from "./miss";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
 import * as shapes from "./shapes";
 import { demo } from "./show";
-import { stepOf, together } from "./together";
+import { type Step, stepOf, together } from "./together";
 import { told } from "./words";
 
 // The whole game with no screen, no 3D and no React: the scene here only writes down what it was asked.
@@ -170,15 +170,32 @@ test("a miss keeps what was set, two in a row are solved together, and the floor
   expect(view(s).next).toBe("together");
   s.goOn();
   const t = () => s.state.together as NonNullable<typeof s.state.together>;
+  // It is on the stage itself, and the answers are circles on the ground.
   expect(t().floor).not.toBe(item);
-  s.tell(-1);
-  expect(t().again).toBe(true);
-  for (let step = stepOf(t()); step; step = stepOf(t())) {
-    expect(new Set(step.options).size).toBe(3);
-    s.tell(step.answer);
+  expect(ground).toMatchObject({ floor: t().floor, amount: 0 });
+  expect(s.walks).toBe(true);
+  const step = () => stepOf(t()) as Step;
+  const stand = (answer: number) => {
+    way = step().options.indexOf(answer);
+    s.act();
+  };
+  const wrong = step().options.find((n) => n !== step().answer) as number;
+  stand(wrong);
+  expect(view(s)).toMatchObject({ text: step().help, together: { step: 0, of: t().steps.length + 1 } });
+  expect(ground?.choices?.filter((c) => c?.wrong).map((c) => c?.text)).toEqual([`${wrong}`]);
+  // The same one isn't an answer any more.
+  expect(s.ready).toBe(false);
+  while (stepOf(t())) {
+    expect(new Set(step().options).size).toBe(3);
+    expect(ground?.shown).toEqual(step().shows);
+    stand(step().answer);
   }
+  expect(view(s)).toMatchObject({ next: "back", together: { found: area(ground?.floor as Item) } });
+  expect(ground?.choices).toBeNull();
   s.goOn();
-  expect([s.state.id, s.state.item]).toEqual([id, item]);
+  expect(s.state.item).toBe(item);
+  expect(s.state.id).toBeGreaterThan(id);
+  expect(s.state.amount).toBe(area(item) - item.w);
   expect(s.help).toMatchObject({ tiles: "clear", line: true });
   await solve(s, area(item));
   expect(view(s)).toMatchObject({ told: "right", next: "floor" });
@@ -326,6 +343,23 @@ test("a test has no help, tells nothing until its end, and then pours all of the
     expect(said).not.toContain("party 1");
     expect(results).toEqual([expect.objectContaining({ correct: 4, total: 5 })]);
     expect(summaryOf(s.state)).toMatchObject({ title: "4 מתוך 5 במבחן", learned: true, subject });
+    await settle();
+    // Where to go on is on the ground too: all of them once more, another test, or a practice.
+    expect(ground?.choices?.map((c) => c?.text)).toEqual(["עוד אימון", "מה היה במבחן", "מבחן חדש"]);
+    expect(view(s)?.over?.answers).toEqual([true, false, true, true, true]);
+    const go = (i: number) => {
+      way = i;
+      s.act();
+    };
+    go(1);
+    expect(s.state).toMatchObject({ screen: "play", phase: "review" });
+    s.skip();
+    expect(s.state.screen).toBe("over");
+    await settle();
+    expect(results).toHaveLength(1);
+    go(0);
+    expect(s.state).toMatchObject({ screen: "play", phase: "ask", test: null });
+    expect(s.lesson.words.subjectOf(s.state.course.stage)).toBe(subject);
   }
 });
 

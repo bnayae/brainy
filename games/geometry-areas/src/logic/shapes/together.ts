@@ -15,7 +15,7 @@ export function together(s: Shape): Together {
   const named = kind === "slant" ? "המלבן שיוצא" : slid ? "הקצה עבר לצד השני, ויצא מלבן" : "המלבן עם התאום";
   const steps: Step[] = [
     {
-      title: `${named}: ${long} כפול ${h}. כמה זה?`,
+      title: `${named}: ${long}\u00a0כפול\u00a0${h}. כמה זה?`,
       help: `${h} שורות של ${long}. אפשר לחבר ${long} ועוד ${long}, עד שיש ${h} שורות.`,
       options: among(whole, whole - long, turn ? whole + long : long + h),
       answer: whole,

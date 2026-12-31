@@ -54,10 +54,10 @@ export interface Mark {
   /** It cuts in two, and doesn't measure anything. */
   cut?: boolean;
 }
-/** One of the ways to choose from: a small drawing of the ground, and an exercise. */
+/** One of the ways to choose from: a small drawing of the ground and an exercise, or only a word or a number. */
 export interface Way {
   text: string;
-  plan: {
+  plan?: {
     outline: readonly Tile[];
     /** What it counts, and the lines that nothing is counted outside of. */
     cells: readonly Tile[];

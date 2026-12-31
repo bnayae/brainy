@@ -1,7 +1,7 @@
 import type { Sound } from "@brainy/world/street";
 import { type Length, type Pad, wayPads, type Yard, type YardState } from "@brainy/world/yard";
 import { fields } from "../../logic";
-import { type PlanOf, wayAt, waysOf } from "../ways";
+import { type PlanOf, padsOf, wayAt, waysOf } from "../ways";
 
 type Field = fields.Field;
 type Ground = fields.Ground;
@@ -30,7 +30,7 @@ export function stateOf(g: Ground): YardState {
     joined: g.joined,
     trace: g.trace,
     ways: waysOf(g, planOf(field)),
-    pads: g.ways ? wayPads : g.spots.map((s) => pads[s]),
+    pads: padsOf(g) ?? g.spots.map((s) => pads[s]),
     next: g.next && pads[g.next],
   };
 }

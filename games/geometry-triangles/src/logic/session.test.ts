@@ -5,6 +5,7 @@ import { answerOf, type Item, type Shape } from "./item";
 import { type Round, taskOf } from "./round";
 import { type How, type Scene, Session, taskView } from "./session";
 import { summaryOf } from "./summary";
+import { biggest, type Together } from "./together";
 import { kindOf } from "./triangle";
 
 // The whole game with no screen, no street and no React: the scene here only writes down what it was asked.
@@ -27,12 +28,16 @@ const scene = (slow = false): Scene => ({
   mark: (i, m) => m && said.push(`mark ${i} ${m}`),
   quiet: () => {},
   approach: (i) => said.push(`approach ${i}`),
+  explain: async (i) => {
+    if (i !== null) said.push(`explain ${i}`);
+  },
   get chosen() {
     return stands;
   },
   get within() {
     return stands < 0 ? left : stands;
   },
+  floor: (floor) => floor && said.push(`floor ${floor.words.map((w) => w ?? "-").join(", ")}`),
   beckon: () => said.push("beckon"),
   settle: (on) => {
     circles = !on;
@@ -214,7 +219,7 @@ test("another way of playing in the middle keeps the progress, and leaving forge
   expect(s.deep).toBe(true);
   s.back();
   s.learn();
-  expect(view(s)).toBeNull();
+  expect(view(s).steps).toMatchObject({ step: 0 });
   s.back();
   expect(s.deep).toBe(false);
   expect(s.open).toBe(true);
@@ -332,4 +337,91 @@ test("a practice waits for another day, and what doesn't fit any more is left ou
     { ...old, answers: 1 },
   ])
     expect(again(bad).state.round).toMatchObject({ index: 0, answers: [] });
+});
+
+test("what is explained stands in the street, one step after another, and the task waits behind it", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.begin("practice");
+  const asked = said.at(-1);
+  s.learn();
+  // Each step is about one roof, and whoever plays goes along to it. The circles are away, and one can walk.
+  const about = [];
+  for (let i = 0; i < 4; i++) {
+    expect(view(s).steps).toMatchObject({ step: i, of: 4, last: i === 3 ? "start" : null });
+    expect(circles).toBe(false);
+    expect(s.walks).toBe(true);
+    const { proven, things } = view(s);
+    about.push(things[proven as number]?.kind);
+    if (i === 2) {
+      s.turn(-1);
+      expect(view(s).steps?.step).toBe(1);
+      s.turn(1);
+    }
+    if (i < 3) s.turn(1);
+  }
+  expect(about).toEqual(["ישר זווית", "חד זוויות", "קהה זווית", "ישר זווית"]);
+  s.turn(1);
+  expect(view(s).steps).toBeNull();
+  expect(said.findLast((x) => x.startsWith("show"))).toBe(asked);
+  expect(circles).toBe(true);
+});
+
+test("solving together: the energy goes to the largest corner, and then one stands on what one sees", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.begin("practice");
+  const go = async (i: number) => {
+    stands = i;
+    s.enter();
+    s.act();
+    await settle();
+  };
+  for (const i of wrong(s)) {
+    await go(i);
+    s.goOn();
+  }
+  expect(view(s)).toMatchObject({ stand: "statue", steps: { step: 0, of: 3 }, floor: null });
+  const at = biggest(s.state.together as Together);
+  await go((at + 1) % 3);
+  expect(s.state.together).toMatchObject({ step: "where", again: true });
+  expect(said).toContain(`perform ${(at + 1) % 3} send`);
+  await go(at);
+  expect(view(s).floor?.words).toEqual(["קטנה מהפינה", "מתאימה בדיוק", "גדולה מהפינה"]);
+  expect(view(s).proven).toBe(at);
+  const right = ["acute", "right", "obtuse"].indexOf(task(s).ask);
+  await go((right + 1) % 3);
+  expect(s.state.together).toMatchObject({ step: "compare", again: true });
+  await go(right);
+  expect(view(s)).toMatchObject({ steps: { step: 2, last: "back" }, floor: null });
+  s.goOn();
+  expect(view(s).steps).toBeNull();
+  expect(s.state.round).toMatchObject({ phase: "ask", index: 0, misses: [] });
+});
+
+test("the end of a test is in the street: where to go on is on the ground, and so is each answer", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.begin("test");
+  for (let i = 0; i < 5; i++) {
+    stands = i === 1 ? wrong(s)[0] : answerOf(task(s));
+    s.act();
+    await settle();
+  }
+  expect(view(s)).toMatchObject({ title: "4 מתוך 5 במבחן", answers: [true, false, true, true, true] });
+  expect(view(s).floor).toEqual({ words: ["עוד אימון", "מה היה במבחן", "מבחן חדש"], next: 2 });
+  stands = 1;
+  s.act();
+  s.turn(1);
+  expect(view(s)).toMatchObject({ told: "shown", steps: { step: 1, of: 5 }, floor: null });
+  expect(
+    view(s)
+      .things.map((t) => t.mark)
+      .sort(),
+  ).toEqual([null, "right", "wrong"]);
+  for (let i = 0; i < 4; i++) s.turn(1);
+  expect(view(s).floor).not.toBeNull();
+  stands = 0;
+  s.act();
+  expect(s.state).toMatchObject({ screen: "play", round: { stage: "practice", index: 0 } });
 });
