@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
 import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
 
+test.skip(!process.env.VITE_WAITING_GAMES, "it waits for an owner, so a build for players doesn't have it");
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
 const question = "כמה מנות מים צריך?";
 

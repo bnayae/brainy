@@ -134,6 +134,7 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - name: Play in the fields, on Galaxy A16 and desktop, from the stage and back
         run: |
+          export VITE_WAITING_GAMES=1
           npm run build
           npm run e2e -- fields.spec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
