@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
-import type { Lab } from "./lab";
+import type { Lab, LabOptions } from "./lab";
 import { day, f, grade, unit, V } from "./light";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, water } from "./water";
@@ -106,6 +106,7 @@ export class PlaceScene {
     spare = false,
     /** The code of what only that street has, when this is the one. */
     Made?: typeof Lab,
+    says?: Pick<LabOptions, "onTask" | "onSound">,
   ) {
     this.#o = o;
     this.#light = light;
@@ -150,9 +151,10 @@ export class PlaceScene {
         this.glows.push(air);
         this.scene.add(air);
       }
-    if (Made && o.lab)
+    if (Made && o.lab && says)
       this.lab = new Made({
         ...this.#shared,
+        ...says,
         data: o.lab,
         scene: this.scene,
         houses: this.#painted,

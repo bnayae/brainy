@@ -1,6 +1,6 @@
 import * as T from "three";
 
-export type Called = "water" | "carbon" | "oxygen" | "nitrogen" | "gold" | "rust";
+export type Called = "water" | "carbon" | "oxygen" | "nitrogen" | "gold" | "rust" | "H" | "O" | "C";
 /** A name that is asked for: where, how wide the thing is, how much of the name is there, and how high the thing is. */
 export interface Tag {
   name: Called;
@@ -8,6 +8,8 @@ export interface Tag {
   far: number;
   show: number;
   up?: number;
+  /** Not beside it but on it, or this much above its middle. */
+  over?: number;
 }
 const INK: Record<string, string> = {
   H: "#ffffff",
@@ -38,6 +40,9 @@ const NAMES: Record<Called, [text: string, element: string][]> = {
     ["2", "N"],
   ],
   gold: [["Au", "Au"]],
+  H: [["H", "H"]],
+  O: [["O", "O"]],
+  C: [["C", "C"]],
   rust: [
     ["Fe", "Fe"],
     ["2", "Fe"],
@@ -110,7 +115,12 @@ export class Name {
    * Beside a thing: `at` is its middle, `far` how wide it is, `right` where the right of the picture is, and `tall` how
    * many pixels of the page the picture has. It is never smaller than can be read.
    */
-  set({ name, at, far, show, up = far }: Tag, right: T.Vector3, cam: T.PerspectiveCamera, tall: number) {
+  set(
+    { name, at, far, show, up = far, over }: Tag,
+    right: T.Vector3,
+    cam: T.PerspectiveCamera,
+    tall: number,
+  ) {
     this.o.visible = show > 0.01;
     if (!this.o.visible) return;
     this.#made[name] ??= written(name);
@@ -122,6 +132,7 @@ export class Name {
     u.map.value = map;
     u.show.value = show;
     this.o.scale.setScalar(size * (256 / 42));
+    if (over !== undefined) return void this.o.position.copy(at).addScaledVector(UP, over);
     this.o.position.copy(at).addScaledVector(right, far + size * 1.25);
     // a name is always whole in the picture: where there is no room beside the thing it stands over it
     const half = this.o.scale.x * 0.5 * fills,

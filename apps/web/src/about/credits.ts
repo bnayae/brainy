@@ -24,7 +24,7 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "world" | "fonts" | "code";
+export type Kind = "music" | "world" | "science" | "fonts" | "code";
 export type Licence =
   "CC BY 4.0" | "CC0 1.0" | "Public domain" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Play Core Terms";
 
@@ -94,6 +94,14 @@ export const credits: Credit[] = [
     licence: "Public domain",
     at: "https://www.naturalearthdata.com",
     files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
+  },
+  // The two proteins of the street of chemistry (packages/world/model/proteins.py).
+  {
+    kind: "science",
+    name: "PDB 2XHE: Unc18-syntaxin 1",
+    by: "Pawel Burkhardt et al., PNAS 108, 15264 (2011)",
+    licence: "CC0 1.0",
+    at: "https://doi.org/10.2210/pdb2XHE/pdb",
   },
   {
     kind: "fonts",

@@ -61,8 +61,19 @@ export interface Told {
 }
 /** What has just come about, for whoever wants to say more about it: where it is, how far it reaches, and from 0 to 1 how much of it is there. */
 export interface Made {
-  name: "water" | "carbon" | "rust";
+  name: "water" | "carbon" | "rust" | "ice" | "proteins";
   at: T.Vector3;
   far: number;
   show: number;
+}
+/** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
+export interface Task {
+  /** The aim in a few words, and what one does now. */
+  name: string;
+  text: string;
+  act: "send" | "cold" | "thaw" | "join" | "part";
+  /** The button does something now. */
+  ready: boolean;
+  /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
+  asks?: { id: string; missed: boolean; hints: number };
 }

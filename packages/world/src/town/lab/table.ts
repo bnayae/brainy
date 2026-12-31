@@ -66,6 +66,22 @@ export function table({
   group.add(lit);
   let on: number | null = null;
   let want = 0;
+  // As long as somebody builds a molecule before it the wall is darker, and only the windows of the atoms they use stay lit.
+  const calmer = {
+    quiet: { value: 0 },
+    wins: { value: [1, 8, 6].map((z) => new T.Vector4(middle(z).x, middle(z).y, CW / 2, middle(z).h / 2)) },
+    into: { value: back },
+  };
+  const painted = mesh.material;
+  if (painted instanceof T.ShaderMaterial) {
+    Object.assign(painted.uniforms, calmer);
+    painted.fragmentShader = painted.fragmentShader
+      .replace(
+        "void main(){",
+        "uniform float quiet;uniform vec4 wins[3];uniform mat4 into;vec3 lit_(vec3 p){vec3 q=(into*vec4(p,1.)).xyz;float k=0.;for(int i=0;i<3;i++){vec2 d=abs(q.xy-wins[i].xy)-wins[i].zw;k=max(k,1.-smoothstep(-.06,.02,max(d.x,d.y)));}return mix(vec3(1.),mix(p.y<4.?vec3(.34,.27,.33):vec3(.24,.25,.38),vec3(1.2),k),quiet);}void main(){",
+      )
+      .replace("vec4 t=texture2D(map,vU);", "vec4 t=texture2D(map,vU);t.rgb*=lit_(vP);");
+  }
   const choose = (z: number | null): Told | null => {
     on = z;
     want = z ? 1 : 0;
@@ -81,7 +97,9 @@ export function table({
   return {
     group,
     choose,
-    step(dt: number) {
+    /** `quiet`: how dark the rest of the wall is, from 0 to 1. */
+    step(dt: number, quiet: number) {
+      calmer.quiet.value = quiet;
       u.show.value += (want - u.show.value) * (1 - Math.exp(-dt * 7));
       lit.visible = u.show.value > 0.01;
     },
