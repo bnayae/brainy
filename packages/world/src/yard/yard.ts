@@ -492,7 +492,8 @@ export class Yard {
     this.#o.sound.quiet(false);
     this.#onto(first, filling, own);
     this.#o.sound.play("throw");
-    for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
+    // A slow device takes longer, and no tile lights up before the light is there.
+    for (let i = 0; i < 75 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
   #rest() {
     this.#pouring = false;
