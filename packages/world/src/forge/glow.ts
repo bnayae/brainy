@@ -115,7 +115,7 @@ export function daylight(time: T.IUniform<number>) {
       vertexShader:
         "varying vec3 p,n;varying vec2 q;void main(){q=uv;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}",
       fragmentShader: `precision highp float;varying vec3 p,n;varying vec2 q;uniform float time;${NOISE}
-void main(){float side=abs(dot(normalize(cameraPosition-p),normalize(n)));float ray=.62+.38*vn(vec2(q.x*26.,1.5))+.16*vn(vec2(q.x*70.,time*.05));
+void main(){float side=abs(dot(normalize(cameraPosition-p),normalize(n)));vec2 r=vec2(cos(q.x*6.2832),sin(q.x*6.2832));float ray=.62+.38*vn(r*4.+20.)+.16*vn(r*11.+vec2(40.,40.+time*.05));
  float a=pow(side,2.1)*smoothstep(0.,.42,q.y)*.17*ray;gl_FragColor=vec4(vec3(.55,.68,.98)*a,1.);}`,
     }),
   );

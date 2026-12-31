@@ -77,6 +77,17 @@ class Sheet:
                 continue
             tone = np.median(a[mine], 0)
             a[item == i] *= np.clip(first.setdefault(it[0], tone) / np.maximum(tone, 1), 0.7, 1.4)
+        # The furnace is round, and its two pictures meet in the middle of its side: the shade that was painted down each of
+        # them is taken out, so that there is no line there, and the shade of the place itself goes around it.
+        for i, it in enumerate(s.items):
+            if it[0] != "forge-furnace":
+                continue
+            mine = good & (item == i)
+            l = a @ [0.3, 0.59, 0.11]
+            wide = lambda v: gaussian_filter(v, (w * 0.012, w * 0.03))
+            mine &= l > 0.6 * np.median(l[mine])
+            flat = np.median(l[mine]) / np.maximum(wide(l * mine) / np.maximum(wide(mine * 1.0), 1e-3), 1)
+            a[item == i] *= np.clip(flat, 0.6, 1.9)[item == i][:, None]
         near = distance_transform_edt(~good, return_distances=False, return_indices=True)
         full = a[near[0], near[1]]
         soft = gaussian_filter(full, (3, 3, 0))
@@ -124,6 +135,14 @@ def dress(name, sheets):
             score = f + 2 * (s.item[r, c] >= 0).mean(1)
             better = score > best + 0.05
             best[better], uv[better] = score[better], s.uv(q)[better]
+        if name == "cave-roof":
+            # The shaft over the giant is the wall of the cave, wrapped around the hole. Its two ends meet behind whoever looks.
+            tall = np.ptp(T[..., 1], 1) > 8
+            foot = T[..., 1].min(1, keepdims=True)
+            a = np.arctan2(T[..., 0] - 3.2, -(T[..., 2] + 15.8))
+            a = np.where(a - a[:, :1] > math.pi, a - 2 * math.pi, np.where(a - a[:, :1] < -math.pi, a + 2 * math.pi, a))
+            wall = np.stack([0.48 + a / (2 * math.pi) * 0.56, 0.02 + (T[..., 1] - foot) / 12 * 0.26], -1)
+            uv[tall] = wall[tall]
         return sheet, uv
     sheet = next(k for k, v in SHEETS.items() if any(i[0] == name for i in v[2]))
     s = sheets[sheet]
@@ -311,7 +330,7 @@ vec = lambda p: "vec2(" + ",".join(g2(float(v)) if "." in g2(float(v)) else g2(f
 
 
 def floor():
-    """Flagstones, thin lines of bronze between them, and the light of the molten metal on the stones beside it."""
+    """Flagstones, and the light of the molten metal on the stones beside it."""
     a, b, m = ahead(3.1), ahead(6.6), ahead(7.15)
     door = ahead(3.4)
     return (
@@ -320,12 +339,6 @@ def floor():
         " vec2 q=u/vec2(14.4,-10.8)+.5;vec3 c=texture2D(map,1.-abs(1.-mod(q,2.))).rgb;c*=.92+.2*vn(u*.19+7.);"
         # It is darker beside and under what stands on it.
         " c*=mix(.2,1.06,smoothstep(.12,.8,texture2D(table,(u-vec2(-13.,-23.))/vec2(26.,47.)).r));"
-        # Bronze laid in the stone: a frame around the hall, and a star of lines before the furnace.
-        " vec2 k=abs(u-vec2(0.,1.5))-vec2(6.55,13.6);float fr=max(k.x,k.y),w=fwidth(fr)+.004,l=0.;"
-        " l=max(l,1.-smoothstep(.022,.022+w,abs(fr)));l=max(l,1.-smoothstep(.022,.022+w,abs(fr+.34)));"
-        f" vec2 e=u-{vec(FURNACE)};float R=length(e);l=max(l,1.-smoothstep(.022,.022+w,abs(R-5.35)));l=max(l,1.-smoothstep(.022,.022+w,abs(R-5.7)));"
-        " vec2 d=abs(u-vec2(2.6,8.));float di=(d.x+d.y)*.7071;l=max(l,(1.-smoothstep(.02,.02+w,abs(di-2.9)))*step(5.7,R));l=max(l,(1.-smoothstep(.02,.02+w,abs(di-2.62)))*step(5.7,R));"
-        " c=mix(c,vec3(.52,.35,.17)*(.75+.5*vn(u*3.)),l*.9);"
         # The light of the metal, and of the open door.
         f" vec2 A={vec(a)},B={vec(b)}-A;float t=clamp(dot(u-A,B)/dot(B,B),0.,1.),far=length(u-A-B*t);"
         f" float g=exp(-far*1.5)*.55+exp(-length(u-{vec(m)})*1.1)*.5+exp(-length(u-{vec(door)})*.62)*.4;beam=c*vec3(1.9,.86,.28)*g;"

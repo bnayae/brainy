@@ -120,4 +120,5 @@ const all = JSON.parse(readFileSync(maps, "utf8"));
 const [a, b, c] = all.square.ground.map(([q, r, s]) => q * GATE.x + r * GATE.z + s);
 all.square.gates[GATE.to] = [(a / c + 1) / 2, (1 - b / c) / 2].map((v) => Math.round(v * 1e4) / 1e4);
 writeFileSync(maps, `${JSON.stringify(all, null, 2)}\n`);
+// biome keeps the file the way it writes it: npx biome format --write packages/world/src/town/maps.json
 console.log(`${Math.round(packed.length / 1000)} KB`, all.square.gates[GATE.to]);

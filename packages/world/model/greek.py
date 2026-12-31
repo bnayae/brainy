@@ -200,7 +200,7 @@ def cave_roof(b):
     F = [[P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]] for i in range(14) for j in range(ny)]
     edge = lambda p: r + 0.5 * math.sin(3 * math.atan2(p.y - y0, p.x - x0)) + 0.25 * math.sin(7 * math.atan2(p.y - y0, p.x - x0))
     # A shaft goes up from the hole.
-    opened(b, rock(), F, lambda p: math.hypot(p.x - x0, p.y - y0) - edge(p), lambda p: Vector(((p.x - x0) * 0.12, (p.y - y0) * 0.12, 7.0)))
+    opened(b, rock(), F, lambda p: math.hypot(p.x - x0, p.y - y0) - edge(p), lambda p: Vector(((p.x - x0) * 0.05, (p.y - y0) * 0.05, 12.0)))
 
 
 def cave_end(b, far=True):

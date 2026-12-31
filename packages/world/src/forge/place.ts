@@ -21,7 +21,7 @@ export const forge: TownPlace = {
     talos: new URL("../../assets/town/forge/talos.webp", import.meta.url).href,
   },
   size: 1_300_000,
-  people: { sun: "#ffe2c4", shade: "#8d7cae", edge: "#ffb066", bright: 0.98, from: [-0.5, 0.6, 0.65] },
+  people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
 };
 
 /** Where one can do something: at the bench one casts bronze, and at the others there is a story. */
