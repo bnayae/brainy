@@ -55,6 +55,21 @@ async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
   }
 }
 
+/** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
+async function thumb(page: Page) {
+  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  const box = await page.locator(".b-stick").boundingBox();
+  const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
+  return {
+    async push(x: number, y: number) {
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + x * 40, cy - y * 40);
+    },
+    rest: () => page.mouse.up(),
+  };
+}
+
 /** From where one comes into the street of countries to the circle at the globe: another one in a picture on its side. */
 async function toGlobe(page: Page, choose: Locator) {
   // With keys one can't go a little to the side, so a computer gets the stick too.
@@ -180,6 +195,44 @@ test.describe("walking between the places", () => {
     await shot(page, "10-chemistry");
     // They go by themselves.
     await expect(told).toBeHidden({ timeout: 60_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one freezes water: the aim, the lit stone, the cold and the ice", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const cold = button(page, "לשלוח קור");
+    // The place lies straight ahead, a hair to the left. There the camera turns, and the stone is to the right.
+    const stick = await thumb(page);
+    await stick.push(-0.04, 1);
+    await expect(cold).toBeVisible({ timeout: 90_000 });
+    await stick.rest();
+    await expect(words).toContainText("להקפיא מים");
+    await expect(words).toContainText("נעמדים על האבן שמאירה");
+    await fits(page);
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = width < height ? [0.37, 0.16] : [0.1, 0.39];
+    for (const way of [1, -1, 1, -1]) {
+      await stick.push(x * way, y * way);
+      await expect(cold)
+        .toHaveAttribute("aria-disabled", "false", { timeout: 15_000 })
+        .catch(() => {});
+      await stick.rest();
+      await page.waitForTimeout(1500);
+      if ((await cold.getAttribute("aria-disabled")) === "false") break;
+    }
+    await shot(page, "16-water");
+    await cold.click();
+    await expect(words).toContainText("שש זרועות", slow);
+    await fits(page);
+    await shot(page, "17-ice");
+    await button(page, "להפשיר").click();
+    await expect(cold).toBeVisible(slow);
     expect(errors).toEqual([]);
   });
 

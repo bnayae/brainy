@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Made, Task } from "../data";
 import { Build } from "./build";
+import { Ice } from "./ice";
 import { type Drawn, ease, type Sounds, type Stage } from "./stage";
 
 const RAD = Math.PI / 180;
@@ -30,7 +31,7 @@ export class Joins {
     onSound(name: Sounds): void;
   }) {
     this.#onTask = o.onTask;
-    this.#all = [new Build(o.onSound)];
+    this.#all = [new Build(o.onSound), new Ice(o.onSound)];
     this.ground.add(...this.#all.map((s) => s.ground));
     this.over.add(...this.#all.flatMap((s) => s.over ?? []));
   }
