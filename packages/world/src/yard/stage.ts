@@ -58,6 +58,8 @@ export class StageSite implements Site {
   #music?: () => void;
   /** Other music each time. Without any there is our own short song. */
   #jukebox: Jukebox;
+  /** Everything that is seen has come, and there is time for what is only heard. */
+  #settled = false;
   #clip: Playing | null = null;
   /** When the paper was thrown. */
   #paper = Number.NEGATIVE_INFINITY;
@@ -135,9 +137,6 @@ export class StageSite implements Site {
   }
   /** Brings the band. Until it comes, and without it, the show is of light only. */
   async settle(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
-    void this.#jukebox.prepare();
-    // A phone that couldn't draw the street well has the show without the players.
-    if (this.#o.level === 0) return;
     const signal = this.#signal;
     this.#call = async (members) => {
       if (signal?.aborted) return;
@@ -160,7 +159,12 @@ export class StageSite implements Site {
       }
     };
     await new Promise((done) => setTimeout(done, BAND_AFTER * 1000));
-    await this.#call();
+    // A phone that couldn't draw the street well has the show without the players.
+    if (this.#o.level !== 0) await this.#call();
+    // The music comes last: nothing that is seen waits for it.
+    if (signal?.aborted) return;
+    this.#settled = true;
+    await this.#jukebox.prepare();
   }
   show(s: YardState, fresh: boolean) {
     this.#tiles.show(s, fresh);
@@ -249,6 +253,8 @@ export class StageSite implements Site {
     const { frames, seconds } = this.#seen;
     this.#seen = { frames: 0, seconds: 0 };
     if (softly && this.#band && seconds > 2 && frames / seconds < SMOOTH) void this.#call?.(this.#two);
+    // Another clip for the next show, while one thinks about the next floor.
+    if (this.#settled) void this.#jukebox.prepare();
   }
   dispose() {
     this.#music?.();

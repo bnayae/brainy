@@ -2,9 +2,10 @@ import { Bag } from "./bag";
 import type { Clip } from "./clip";
 import { type Felt, feel } from "./feel";
 
-/** A clip, and where its sound is. */
+/** A clip that can be got: what is known of it, and where its sound is. Neither is loaded before its turn comes. */
 export interface Track {
-  clip: Clip;
+  id: string;
+  clip: () => Promise<Clip>;
   file: string;
 }
 /** A clip that is played now. */
@@ -19,10 +20,9 @@ export interface Playing {
   leave(): void;
   stop(): void;
 }
-/** What comes after what is played now. Its sound is there once it was loaded. */
+/** What comes after what is played now. It is ready once it was loaded. */
 interface Next {
-  track: Track;
-  sound?: AudioBuffer;
+  ready?: { clip: Clip; sound: AudioBuffer };
   loading: Promise<void>;
 }
 const KEY = "brainy.music";
@@ -49,7 +49,7 @@ export class Jukebox {
   constructor(tracks: readonly Track[], random = Math.random) {
     this.#tracks = tracks;
     this.#bag = new Bag(
-      tracks.map((t) => t.clip.id),
+      tracks.map((t) => t.id),
       remembered(),
       random,
     );
@@ -63,23 +63,24 @@ export class Jukebox {
   async prepare(): Promise<void> {
     if (!this.#next && !this.#bin.signal.aborted) {
       const id = this.#bag.next();
-      const track = this.#tracks.find((t) => t.clip.id === id);
+      const track = this.#tracks.find((t) => t.id === id);
       if (!track) return;
-      const next: Next = { track, loading: Promise.resolve() };
+      const next: Next = { loading: Promise.resolve() };
       this.#next = next;
-      next.loading = this.#load(track.file).then((sound) => {
-        if (sound) next.sound = sound;
+      next.loading = this.#load(track).then((ready) => {
+        if (ready) next.ready = ready;
         else if (this.#next === next) this.#next = null;
       });
     }
     await this.#next?.loading;
   }
-  async #load(file: string): Promise<AudioBuffer | null> {
+  async #load({ clip, file }: Track): Promise<Next["ready"] | null> {
     try {
-      const got = await fetch(file, { signal: this.#bin.signal });
+      const [known, got] = await Promise.all([clip(), fetch(file, { signal: this.#bin.signal })]);
       if (!got.ok) throw new Error(`${got.status}`);
       // No sound was woken yet, and this needs none.
-      return await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(await got.arrayBuffer());
+      const sound = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(await got.arrayBuffer());
+      return { clip: known, sound };
     } catch (e) {
       if (!this.#bin.signal.aborted) console.warn("This clip can't be played:", e);
       return null;
@@ -87,24 +88,23 @@ export class Jukebox {
   }
 
   /**
-   * Plays the clip that is ready, `wait` seconds from now, and gets another one ready. Null when none is there yet: a
-   * show doesn't wait for a slow net. Without a mixer the sound is off, and the band still plays, by the usual clock.
+   * Plays the clip that is ready, `wait` seconds from now. Null when none is there yet: a show doesn't wait for a slow
+   * net. The next one is asked for with `prepare`, when there is time for it: not while the show is drawn. Without a mixer the sound is off, and the band still plays, by the usual clock.
    */
   play(mixer: { context: AudioContext; out: AudioNode } | null, wait = 0): Playing | null {
     const next = this.#next;
     this.#now?.stop();
     this.#now = null;
-    if (next?.sound) {
+    if (next?.ready) {
       this.#next = null;
-      const { clip } = next.track;
-      this.#now = mixer ? sounding(clip, next.sound, mixer, wait) : silent(clip, wait);
+      const { clip, sound } = next.ready;
+      this.#now = mixer ? sounding(clip, sound, mixer, wait) : silent(clip, wait);
       try {
         localStorage.setItem(KEY, clip.id);
       } catch {
         // Private browsing: what comes first the next time may be the same one.
       }
     }
-    void this.prepare();
     return this.#now;
   }
 

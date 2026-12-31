@@ -4,8 +4,9 @@ import { pack } from "./clip";
 import { Jukebox, type Track } from "./jukebox";
 
 const track = (id: string): Track => ({
+  id,
   file: `/${id}.mp3`,
-  clip: {
+  clip: async () => ({
     id,
     credit: { title: id, by: "Us", license: "CC0 1.0", source: "https://example.com" },
     seconds: 20,
@@ -13,7 +14,7 @@ const track = (id: string): Track => ({
     low: pack(Array.from({ length: 400 }, () => 1)),
     beats: Array.from({ length: 40 }, (_, i) => i / 2),
     hits: [[4, 1]],
-  },
+  }),
 });
 class Param {
   value = 1;

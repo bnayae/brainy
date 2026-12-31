@@ -1,4 +1,4 @@
-import { credits as music } from "@brainy/world/music";
+import { tracks } from "@brainy/world/music";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import android from "../../../android/package.json";
@@ -94,11 +94,12 @@ describe("the credits", () => {
       expect(`${own?.of.join()}${own?.text}`, c.name).toMatch(/copyright/i);
     }
   });
-  it("name every piece that the band plays, and none that it doesn't", () => {
+  it("name every piece that the band plays, and none that it doesn't", async () => {
     const rows = credits.filter((c) => c.kind === "music");
     const said = rows.map((c) => [c.name, c.by, c.licence, c.at, c.changed].join());
-    const played = music.map((c) => [c.title, c.by, c.license, c.source, "cut"].join());
-    expect(said.sort()).toEqual(played.sort());
+    const clips = await Promise.all(tracks.map((t) => t.clip()));
+    const played = clips.map(({ credit: c }) => [c.title, c.by, c.license, c.source, "cut"].join());
+    expect(said.sort()).toEqual([...new Set(played)].sort());
   });
   it("name everything that only the Android app carries", () => {
     const known = credits.flatMap((c) => c.packages ?? []);
