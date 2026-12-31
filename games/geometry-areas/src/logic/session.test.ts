@@ -18,12 +18,14 @@ let results: GameResult[] = [];
 let at: Spot | null = null;
 /** The circle that was left just now. */
 let left: Spot | null = null;
+let way: number | null = null;
 let ground: Ground | null = null;
 beforeEach(() => {
   said = [];
   results = [];
   at = null;
   left = null;
+  way = null;
   ground = null;
   shows.long = false;
   shows.end = null;
@@ -51,6 +53,12 @@ const scene: Scene = {
   },
   get within() {
     return at ?? left;
+  },
+  toWay: (i) => {
+    way = i;
+  },
+  get way() {
+    return way;
   },
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),
@@ -224,7 +232,11 @@ test("two right in a row go on by themselves to the next stage, until the summar
     await solve(s);
     expect(s.state.phase).toBe("why");
     s.explain(s.state.why?.reasons.findIndex((r) => r.tell === null) ?? -1);
-    expect(view(s).math).toMatch(/ = \d+$/);
+    expect(
+      view(s)
+        .math?.map((t) => t.text)
+        .join(""),
+    ).toMatch(/ = \d+$/);
     s.goOn();
   }
   expect(s.state.screen).toBe("over");

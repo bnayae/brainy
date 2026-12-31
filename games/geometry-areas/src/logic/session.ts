@@ -112,7 +112,7 @@ const lesson: Lesson<Floors> = {
         ? shapes.words.right(item)
         : words.right(item, stage as Parameters<typeof words.right>[1]),
     exact: (item) => shapes.words.exact(item as shapes.Shape),
-    why: (item, test) => shapes.words.why(item as shapes.Shape, test),
+    why: (item, test, flat) => shapes.words.why(item as shapes.Shape, test, flat),
     math: (item) => (isShape(item) ? shapes.words.math(item) : undefined),
     told: (item, { miss }) =>
       !miss
@@ -158,7 +158,7 @@ export class Session extends Round<Floors, Ground> {
         counted: [],
         split: null,
         shape: item,
-        joined: there || Number(base.whole && !!why),
+        joined: there || (why?.seen != null ? (why.reasons[why.seen]?.point.joined ?? 0) : 0),
       };
     }
     const seen = lines ? cells(item).filter(([, y]) => y < lines) : counted;

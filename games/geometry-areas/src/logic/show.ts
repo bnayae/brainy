@@ -1,6 +1,7 @@
 import { type FloorStage, isKind, type Stage } from "./course";
 import { area, type Cell, cells, cellsOf, type Part, parts } from "./floor";
 import type { FloorItem } from "./item";
+import type { Mark } from "./marks";
 import type { Floors } from "./session";
 import { demo as shape } from "./shapes";
 import type { Beat, Demo } from "./teach";
@@ -33,6 +34,8 @@ export function demo(stage: Stage): Demo<Floors> {
     go: "aim",
     send: n,
   });
+  const near: Mark = { lines: [{ from: [0, 0], to: [w, 0] }], side: "near" };
+  const side: Mark = { lines: [{ from: [0, 0], to: [0, h] }], side: "left" };
   /** Row after row: each one is lit, and added to what there was. */
   const line = (say: string, math: string): Beat<Floors> => ({ say, math, go: "line", act: "line" });
   const part = (say: string, p: Part): Beat<Floors> => ({
@@ -70,9 +73,19 @@ export function demo(stage: Stage): Demo<Floors> {
         item,
         beats: [
           { say: "אין צורך לספור את האמצע. מספיקים שני צדדים." },
-          { say: `בשורה הקרובה יש ${w} אריחים.`, math: `${w}`, point: { cells: row(0) } },
-          { say: `בטור שבצד יש ${h}, אז יש ${h} שורות כאלה.`, math: `${h}`, point: { cells: column } },
-          { say: `${h} שורות של ${w}.`, math: `${h} × ${w} = ${n}`, point: { cells: all } },
+          { say: `בשורה הקרובה יש ${w} אריחים.`, math: `${w}`, marks: [near], point: { cells: row(0) } },
+          {
+            say: `בטור שבצד יש ${h}, אז יש ${h} שורות כאלה.`,
+            math: `${h}`,
+            marks: [side],
+            point: { cells: column },
+          },
+          {
+            say: `${h} שורות של ${w}.`,
+            math: `${h} × ${w} = ${n}`,
+            marks: [side, near],
+            point: { cells: all },
+          },
           light(`מכוונים ${n} ויורים, והכול מתמלא.`),
         ],
       };
@@ -80,9 +93,24 @@ export function demo(stage: Stage): Demo<Floors> {
       return {
         item,
         beats: [
-          { say: `האורך ${w} אומר שבכל שורה יש ${w} אריחים.`, math: `${w}`, point: { cells: row(0) } },
-          { say: `הרוחב ${h} אומר שיש ${h} שורות כאלה.`, math: `${h}`, point: { cells: column } },
-          { say: "לכן כופלים את שני האורכים.", math: `${h} × ${w} = ${n}`, point: { cells: all } },
+          {
+            say: `האורך ${w} אומר שבכל שורה יש ${w} אריחים.`,
+            math: `${w}`,
+            marks: [near],
+            point: { cells: row(0) },
+          },
+          {
+            say: `הרוחב ${h} אומר שיש ${h} שורות כאלה.`,
+            math: `${h}`,
+            marks: [side],
+            point: { cells: column },
+          },
+          {
+            say: "לכן כופלים את שני האורכים.",
+            math: `${h} × ${w} = ${n}`,
+            marks: [side, near],
+            point: { cells: all },
+          },
           light(`מכוונים ${n} ויורים. ככה מחשבים שטח של מלבן: אורך כפול רוחב.`),
         ],
       };

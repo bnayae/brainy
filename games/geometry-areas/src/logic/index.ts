@@ -19,6 +19,7 @@ export {
   written,
 } from "./floor";
 export { type Item, isShape, item } from "./item";
+export { comesTo, type Mark, type Token, type Trace } from "./marks";
 export type { Pour } from "./miss";
 export {
   type Cue,

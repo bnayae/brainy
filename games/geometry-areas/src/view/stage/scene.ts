@@ -1,6 +1,19 @@
 import type { Sound } from "@brainy/world/street";
-import type { Yard, YardState } from "@brainy/world/yard";
-import { type Cell, type Ground, missing, parts, ring, type Scene, shapes, TEN, written } from "../../logic";
+import { wayPads, type Yard, type YardState } from "@brainy/world/yard";
+import {
+  type Cell,
+  type Ground,
+  missing,
+  parts,
+  ring,
+  type Scene,
+  type Spot,
+  shapes,
+  TEN,
+  written,
+} from "../../logic";
+
+import { type PlanOf, wayAt, waysOf } from "../ways";
 
 /** Everything the stage is told to show, from what the game knows. */
 export function stateOf(g: Ground): YardState {
@@ -26,9 +39,25 @@ export function stateOf(g: Ground): YardState {
     line,
     amount: g.amount,
     aiming: g.aiming,
-    pads: g.spots,
+    trace: g.trace,
+    ways: g.shape ? waysOf(g, planOf(g.shape)) : undefined,
+    pads: g.ways ? wayPads : g.spots,
   };
 }
+/** What a way counts of this shape, and with it the twin when it speaks of both. */
+const planOf =
+  (shape: shapes.Shape): PlanOf =>
+  ({ point, counts }) => {
+    const { dots, moves } = shapes.laid(shape);
+    const twin = point.joined ? shapes.moved(moves[0]) : undefined;
+    const both = point.whole && twin;
+    return {
+      outline: dots,
+      twin,
+      cells: counts ?? (both ? [...shapes.touched(dots), ...shapes.touched(twin)] : (point.cells ?? [])),
+      clip: counts ? undefined : both ? [dots, twin] : [dots],
+    };
+  };
 /** A shape with sides that lean, with its twin or the part of it that moves. */
 function outlineOf({ shape, joined, poured }: Ground): YardState["shape"] {
   if (!shape) return;
@@ -60,6 +89,7 @@ function sidesOf({ floor, shape, joined, help }: Ground) {
   return have;
 }
 
+const spotAt = (pad: Yard["at"]) => (pad && !pad.startsWith("way") ? (pad as Spot) : null);
 /** The rock stage, as the place where the game happens. */
 export function stageScene(yard: Yard, sound: Sound): Scene {
   let ground: Ground | null = null;
@@ -74,10 +104,14 @@ export function stageScene(yard: Yard, sound: Sound): Scene {
     },
     approach: (spot) => yard.approach(spot),
     get at() {
-      return yard.at;
+      return spotAt(yard.at);
     },
     get within() {
-      return yard.within;
+      return spotAt(yard.within);
+    },
+    toWay: (i) => wayPads[i] && yard.approach(wayPads[i]),
+    get way() {
+      return wayAt(yard.within);
     },
     beckon: () => yard.beckon(),
     async perform(move) {

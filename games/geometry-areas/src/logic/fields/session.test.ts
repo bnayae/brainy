@@ -14,12 +14,14 @@ let results: GameResult[] = [];
 let at: Spot | null = null;
 /** The circle that was left just now. */
 let left: Spot | null = null;
+let way: number | null = null;
 let ground: Ground | null = null;
 beforeEach(() => {
   said = [];
   results = [];
   at = null;
   left = null;
+  way = null;
   ground = null;
 });
 const scene: Scene = {
@@ -35,6 +37,12 @@ const scene: Scene = {
   },
   get within() {
     return at ?? left;
+  },
+  toWay: (i) => {
+    way = i;
+  },
+  get way() {
+    return way;
   },
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),
@@ -61,6 +69,10 @@ const start = (flat = false, seen?: Seen) => {
 };
 const settle = () => new Promise((done) => setTimeout(done));
 const view = (s: Session) => taskView(s) as NonNullable<ReturnType<typeof taskView>>;
+const written = (s: Session) =>
+  view(s)
+    .math?.map((t) => t.text)
+    .join("");
 const go = async (s: Session, spot: Spot) => {
   s.press(spot);
   s.act();
@@ -204,12 +216,42 @@ test("a wrong way to calculate is seen on the field, and another can be chosen",
   expect(s.state.why?.wrong).toEqual([wrong]);
   s.explain(right);
   expect(view(s).told).toBe("right");
-  expect(view(s).math).toMatch(/ : 2 = \d+$/);
+  expect(written(s)).toMatch(/ : 2 = \d+$/);
   s.goOn();
   expect(s.state.course).toMatchObject({ stage: "half", solved: 1 });
   // It wasn't known at once, so it is asked once more with the next field.
   await solve(s);
   expect(s.state.phase).toBe("why");
+});
+
+test("the ways are circles on the ground: one goes there, sees what it measures, and chooses it with the action", async () => {
+  const s = start();
+  await solve(s);
+  const { right, wrong } = ways(s);
+  expect(ground?.ways?.reasons).toHaveLength(3);
+  expect(ground?.ways?.wrong).toEqual([]);
+  // Nobody stands in one yet, so the action only shows where they are.
+  expect(s.ready).toBe(false);
+  s.act();
+  expect(said.at(-1)).toBe("beckon");
+  s.choose(wrong);
+  s.arrive();
+  expect(s.state).toMatchObject({ phase: "why", why: { seen: wrong, wrong: [] } });
+  expect(s.ready).toBe(true);
+  s.act();
+  expect(s.state.why?.wrong).toEqual([wrong]);
+  expect(written(s)).toMatch(/ = \d+$/);
+  // What was tried can't be chosen again.
+  expect(s.ready).toBe(false);
+  s.choose(right);
+  s.arrive();
+  expect(ground?.trace?.marks.length).toBeGreaterThan(1);
+  s.act();
+  expect(view(s).told).toBe("right");
+  expect(ground?.ways ?? null).toBeNull();
+  const { again } = s.state;
+  s.retrace();
+  expect(s.state.again).toBe(again + 1);
 });
 
 test("the same field again, and what was reached stays", async () => {
@@ -284,7 +326,8 @@ test("the first time in a stage the explorer solves one alone, and then it is th
   s.turnPage(1);
   await settle();
   expect(said).toEqual(expect.arrayContaining(["fold", "turn", "water 10+0", "right", "bloom"]));
-  expect(view(s)).toMatchObject({ next: "start", math: "5 × 4 : 2 = 10" });
+  expect(view(s).next).toBe("start");
+  expect(written(s)).toBe("5 × 4 : 2 = 10");
   // Then the player's own field, as it was.
   s.start();
   expect(s.state).toMatchObject({ phase: "ask", item: mine, amount: 0, demo: null });

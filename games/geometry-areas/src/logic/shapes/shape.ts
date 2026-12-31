@@ -93,7 +93,7 @@ function lay(s: Shape): Laid {
 /** What moves next, or null when all of it is where it goes to. */
 export const next = (s: Shape, joined: number): Piece | null => laid(s).moves[joined] ?? null;
 /** The rectangle that is there after everything moved: where it begins, and how long its near side is. */
-function rect(s: Shape): { x: number; long: number } {
+export function rect(s: Shape): { x: number; long: number } {
   const { dots, moves } = laid(s);
   const xs = [...dots, ...moves.filter((p) => p.turn).flatMap(moved)].filter((p) => p[1]).map((p) => p[0]);
   const x = Math.min(...xs);

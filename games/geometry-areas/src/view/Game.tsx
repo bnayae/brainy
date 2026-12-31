@@ -22,6 +22,7 @@ import { Summary } from "./Summary";
 import { Together } from "./Together";
 import { learnTopic } from "./topics";
 import { World } from "./World";
+import { wayAt } from "./ways";
 import "./game.css";
 
 const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
@@ -233,6 +234,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
                 session.attach(y && place.scene(y, sound));
               }}
               onPick={(pad) => {
+                const way = wayAt(pad);
+                if (way !== null) return session.choose(way);
                 const spot = (Object.keys(place.pads) as K["spot"][]).find((s) => place.pads[s] === pad);
                 if (spot) session.press(spot);
               }}

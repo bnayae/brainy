@@ -12,7 +12,7 @@ import {
   type Texture,
 } from "three";
 import type { Sound } from "../street/sound";
-import { type FloorPlan, type Plan, type Tile, toRight, type YardState } from "../yard/ground";
+import { type FloorPlan, inRow, type Plan, type Tile, toRight, type YardState } from "../yard/ground";
 import { picture } from "../yard/picture";
 import { padDrawing } from "../yard/signs";
 import type { Now, Site, SiteOptions, Way } from "../yard/site";
@@ -116,7 +116,12 @@ export class FieldSite implements Site {
     if (upright) {
       const wide = Math.max(half + (trees ? 1.05 : 0.75), 3.35);
       return {
-        pads: { aim: [side * 1.75, -2.75], line: [-1.75, -2.75], ...toRight([1.75, -2.75]) },
+        pads: {
+          aim: [side * 1.75, -2.75],
+          line: [-1.75, -2.75],
+          ...toRight([1.75, -2.75]),
+          ...inRow(-2.75, wide),
+        },
         dial: [side * 1.75, -5],
         beside: [-side * 1.75, -2.75],
         start: [side * 1.75, -4.6],
@@ -126,7 +131,12 @@ export class FieldSite implements Site {
     const far = trees ? 4 : 3.5;
     const [near, away] = [Math.max(half + 1.1, 3.6), far + 1.5];
     return {
-      pads: { aim: [side * far, -2.9], line: [-0.4, -2.9], ...toRight([0.9, -2.9]) },
+      pads: {
+        aim: [side * far, -2.9],
+        line: [-0.4, -2.9],
+        ...toRight([0.9, -2.9]),
+        ...inRow(-2.9, 4),
+      },
       // Between the two circles, where it hides neither of them nor who sets it.
       dial: [side * (far - 2.2), -2.9],
       start: [side * (far - 1.7), -3.3],

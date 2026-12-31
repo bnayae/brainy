@@ -1,10 +1,12 @@
 import { Action, Button, Close, Go, Next, Steps, Stick, Tip } from "@brainy/ui";
-import { actionsOf, type Yard } from "@brainy/world/yard";
+import { actionsOf, type Pad, wayPads, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
+import { pick } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
+import { Sum } from "./Sum";
 import { Why } from "./Why";
 
 const goOn: Record<Exclude<NonNullable<TaskView["next"]>, "floor">, string> = {
@@ -97,6 +99,10 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const { state, open, walks } = session;
   const { spots } = session.ground;
   const { aiming, flat } = state;
+  // The ways to calculate are circles on the ground too.
+  const choosing = state.phase === "why" && !flat;
+  // On paper they are cards, with words of their own.
+  const explains = state.phase === "why" && flat;
   // The floor where the last frame saw that the action works. A new floor may come before its first frame, and there the
   // explorer isn't in the circle yet.
   const [readyOn, setReadyOn] = useState<number | null>(null);
@@ -159,8 +165,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     const [all, tell] = [box.current, words.current];
     if (!yard || !all || !tell) return;
     // The words are always above, and all of the ground is under them.
-    const told = all.querySelector(".ga-why > .b-panel") ?? tell;
-    const low = told.getBoundingClientRect().bottom - all.getBoundingClientRect().top;
+    const low = tell.getBoundingClientRect().bottom - all.getBoundingClientRect().top;
     const about = session.state.demo ? "demo" : session.state.id;
     asked.current = { about, low: asked.current.about === about ? Math.max(asked.current.low, low) : low };
     const { width, height } = size.current;
@@ -184,11 +189,13 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const { set, pour } = actionsOf(character);
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
-    : aiming
-      ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
-      : at === null || at === "aim"
-        ? { name: set.name.he, drawing: set.drawing }
-        : place.actions[at as Exclude<K["spot"], "aim">];
+    : choosing
+      ? { name: "לבחור בדרך הזאת", drawing: pick }
+      : aiming
+        ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
+        : at === null || at === "aim"
+          ? { name: set.name.he, drawing: set.drawing }
+          : place.actions[at as Exclude<K["spot"], "aim">];
   // Under the settings nobody would see it.
   const tip =
     yard && !away && !go && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
@@ -222,24 +229,27 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       data-told={task.told ?? undefined}
       data-away={away || undefined}
       data-demo={!!demo || undefined}
-      data-why={state.phase === "why" || undefined}
     >
       {/* What is asked and what is told are above, and never over the ground. Under them the stick is always free. */}
-      <div className="ga-tell" ref={words} data-low={paper || undefined}>
-        <div className="b-panel b-over ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
-          {demo && task.next !== "start" && <Close name="לדלג" onPress={() => session.start()} />}
-          <h2>{task.title}</h2>
-          {task.math && (
-            <p className="ga-math">
-              <bdi dir="ltr">{task.math}</bdi>
-            </p>
-          )}
-          {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
-          {demo && <Steps {...demo} />}
-          <p className="ga-heard">{task.heard}</p>
+      {!explains && (
+        <div className="ga-tell" ref={words} data-low={paper || undefined}>
+          <div className="b-panel b-over ga-ask" data-told={task.told ?? "ask"} aria-live="polite">
+            {demo && task.next !== "start" && <Close name="לדלג" onPress={() => session.start()} />}
+            <h2>{task.title}</h2>
+            {task.math && (
+              <Sum
+                tokens={task.math}
+                again={state.again}
+                onAgain={demo ? undefined : () => session.retrace()}
+              />
+            )}
+            {(task.text ?? (tips && task.rule)) && <p>{task.text ?? task.rule}</p>}
+            {demo && <Steps {...demo} />}
+            <p className="ga-heard">{task.heard}</p>
+          </div>
+          {paper && <div className="b-over ga-next">{next}</div>}
         </div>
-        {paper && <div className="b-over ga-next">{next}</div>}
-      </div>
+      )}
       {flat && <Paper place={place} session={session} onward={onward} />}
       {yard && !flat && (
         <>
@@ -247,6 +257,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
             place={place}
             yard={yard}
             spots={spots}
+            ways={session.ground.ways?.reasons.map((r) => r.math)}
+            choose={(way) => session.choose(way)}
             open={open}
             onward={onward}
             press={(spot) => session.press(spot)}
@@ -278,14 +290,14 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           {next && !go ? (
             <Next>{next}</Next>
           ) : (
-            <Action name={action.name} ready={ready && (open || !!go)} onPress={act}>
+            <Action name={action.name} ready={ready && (open || choosing || !!go)} onPress={act}>
               {action.drawing}
             </Action>
           )}
         </>
       )}
       {tips && <Tip text={tip || null} />}
-      {state.phase === "why" && <Why place={place} title={task.title} heard={task.heard} session={session} />}
+      {explains && <Why place={place} title={task.title} heard={task.heard} session={session} />}
       {children}
     </div>
   );
@@ -348,6 +360,8 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   place,
   yard,
   spots,
+  ways = [],
+  choose,
   open,
   onward,
   press,
@@ -356,19 +370,22 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   place: Place<K, G>;
   yard: Yard;
   spots: K["spot"][];
+  /** The exercises of the ways that one can go to. */
+  ways?: string[];
+  choose(way: number): void;
   open: boolean;
   onward?: Onward;
   press(spot: K["spot"]): void;
   onFrame(): void;
 }) {
-  const places = useRef(new Map<K["spot"] | typeof SIGN, HTMLElement>());
-  const [chosen, setChosen] = useState<K["spot"] | null>(null);
+  const places = useRef(new Map<Pad | typeof SIGN, HTMLElement>());
+  const [chosen, setChosen] = useState<Pad | null>(null);
   const each = useRef(onFrame);
   each.current = onFrame;
   useEffect(() => {
     yard.onFrame = () => {
       for (const [spot, button] of places.current) {
-        const at = spot === SIGN ? yard.sign() : yard.circle(place.pads[spot as K["spot"]]);
+        const at = spot === SIGN ? yard.sign() : yard.circle(spot);
         // What isn't seen now can't be pressed by mistake.
         button.hidden = !at;
         if (!at) continue;
@@ -377,14 +394,14 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
         button.style.width = `${Math.max(48, Math.round(w))}px`;
         button.style.height = `${Math.max(48, Math.round(h))}px`;
       }
-      setChosen(spotOf(place, yard));
+      setChosen(yard.at);
       each.current();
     };
     return () => {
       yard.onFrame = undefined;
     };
-  }, [yard, place]);
-  const hold = (spot: K["spot"] | typeof SIGN) => (e: HTMLElement | null) => {
+  }, [yard]);
+  const hold = (spot: Pad | typeof SIGN) => (e: HTMLElement | null) => {
     if (e) places.current.set(spot, e);
     else places.current.delete(spot);
   };
@@ -393,8 +410,8 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
       type="button"
       className="ga-spot"
       key={spot}
-      ref={hold(spot)}
-      aria-pressed={chosen === spot}
+      ref={hold(place.pads[spot])}
+      aria-pressed={chosen === place.pads[spot]}
       aria-disabled={!open}
       aria-label={place.spotName[spot]}
       onClick={() => press(spot)}
@@ -403,6 +420,23 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   return (
     <>
       {all}
+      {ways.map((math, i) => {
+        const pad = wayPads[i] as Pad;
+        return (
+          <button
+            type="button"
+            className="ga-spot"
+            key={pad}
+            ref={hold(pad)}
+            aria-pressed={chosen === pad}
+            onClick={() => choose(i)}
+          >
+            <span className="ga-heard">
+              הדרך <bdi dir="ltr">{math}</bdi>
+            </span>
+          </button>
+        );
+      })}
       {onward && (
         <button
           type="button"

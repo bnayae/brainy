@@ -15,9 +15,11 @@ import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import type { View } from "./film";
-import { isOn, type Pad, type Plan, pads, type Tile, type YardState } from "./ground";
+import { isOn, type Pad, type Plan, pads, type Tile, wayPads, type YardState } from "./ground";
 import { Board, lengthOf, postOf } from "./signs";
 import type { Site, SiteOptions } from "./site";
+import { Trace } from "./trace";
+import { Ways } from "./ways";
 
 const RUN = 5.6;
 const PUSH = 34;
@@ -80,7 +82,10 @@ export class Yard {
   /** The lengths are other ones now, and wait until what they belong to is there. And how much they are seen. */
   #late = false;
   #told = 1;
-  #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
+  #trace: Trace;
+  #ways: Ways;
+  #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number; big: number }[] =
+    [];
   #post?: Board;
   #who!: Player;
   /** How the one who plays sets the amount and pours it. */
@@ -142,6 +147,14 @@ export class Yard {
     });
     this.#gl.outputColorSpace = SRGBColorSpace;
     const { line, fill } = this.#site.pad;
+    const { inked } = this.#site.street.circles;
+    this.#trace = new Trace(inked);
+    this.#ways = new Ways(
+      inked
+        ? { inked, line: "#000000", full: "#000000", empty: "#ffffff" }
+        : { inked, line: "#ffffff", full: "#f4b92f", empty: "#2a2350" },
+      this.#site.street.marks,
+    );
     this.#drawings = Object.fromEntries(
       pads.flatMap((p) => {
         const drawing = this.#site.drawings[p];
@@ -186,7 +199,12 @@ export class Yard {
       this.#site.load(count, signal, qualities[this.#level].map),
     ]);
     if (this.#dead) return who.dispose();
-    this.#circles = new Circles(this.#site.street.circles, who.color, pads.length, false);
+    const { circles } = this.#site.street;
+    // All the ways have the same colour, so none of them looks like the right one.
+    const fill = pads.map(
+      (p, i) => circles.fill[p.startsWith("way") ? 0 : i % circles.fill.length] as string,
+    );
+    this.#circles = new Circles({ ...circles, fill }, who.color, pads.length, false);
     this.#circles.next = this.#state?.next ? pads.indexOf(this.#state.next) : -1;
     pads.forEach((p, i) => {
       this.#circles.show(i, !!this.#state?.pads.includes(p), true);
@@ -197,6 +215,8 @@ export class Yard {
       this.#site.group,
       this.#circles.group,
       ...Object.values(this.#drawings).map((b) => b.mesh),
+      this.#trace.mesh,
+      this.#ways.group,
     );
     if (this.#o.sign) {
       const { circles, marks } = this.#site.street;
@@ -271,6 +291,18 @@ export class Yard {
         this.#where.set(this.#outside(this.#o.arrive), 0, this.#point(this.#plan.start)[1]);
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
+    const left = this.#site.leftOf(s.floor);
+    this.#trace.show(s.trace, ([x, y]) => [left + x, this.#site.near - y], this.#site.top + 0.03, fresh);
+    const chose = this.#ways.here;
+    this.#ways.show(s.ways ?? []);
+    s.ways?.forEach((w, i) => {
+      this.#circles?.shut(pads.indexOf(wayPads[i] as Pad), w.wrong);
+    });
+    // The ways come up around whoever plays, and one has to go to one of them.
+    if (this.#ways.here && !chose) {
+      const [a, b] = [this.#plan.pads.way1, this.#plan.pads.way2];
+      void this.#run(...this.#point([(a[0] + b[0]) / 2, a[1]]));
+    }
     if (this.#circles) this.#circles.next = s.next ? pads.indexOf(s.next) : -1;
     if (fresh || old?.pads.length !== s.pads.length) this.#write();
     else if (old?.lengths !== s.lengths) {
@@ -314,7 +346,13 @@ export class Yard {
       const text = less ? `${long} − 1` : `${long}`;
       board.draw(this.#site.length?.(text) ?? lengthOf(text, this.#site.street.marks));
       this.#scene.add(board.mesh);
-      return { board, face, wide: less ? 250 / 104 : 0, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
+      return {
+        board,
+        face,
+        wide: less ? 250 / 104 : 0,
+        big: 0,
+        at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+      };
     });
     this.#lay();
   }
@@ -353,8 +391,15 @@ export class Yard {
     for (const sign of this.#signs) {
       const { board, face, wide } = sign;
       const [at, side] = this.#beside(sign, out + (wide && ((wide - 1.23) / 2) * high), high);
-      const [dx, dy] = { near: [0, -off], far: [0, off], left: [side, 0], right: [side, 0] }[face];
-      board.mesh.scale.setScalar(high);
+      // An arrow along this side has its place between the ground and the sign.
+      const room = this.#trace.marks.some((m) => m.side === face) ? 0.28 * Math.sign(side) : 0;
+      const [dx, dy] = { near: [0, -off], far: [0, off], left: [side + room, 0], right: [side + room, 0] }[
+        face
+      ];
+      // The number of the line that is drawn now grows for that moment.
+      const now = this.#trace.marks[this.#trace.now]?.side === face ? 1 : 0;
+      sign.big += (now - sign.big) * 0.16;
+      board.mesh.scale.setScalar(high * (1 + 0.32 * sign.big));
       const seen = (1 - this.#away) * this.#told;
       board.mesh.material.opacity = seen;
       board.mesh.visible = seen > 0.02;
@@ -419,25 +464,41 @@ export class Yard {
       s?.pads.find((p) => {
         const [x, z] = this.#point(this.#plan.pads[p]);
         return (
-          Math.hypot(x - this.#where.x, z - this.#where.z) <= RADIUS &&
-          (!to || Math.hypot(x - to.x, z - to.z) <= RADIUS)
+          Math.hypot(x - this.#where.x, z - this.#where.z) <= this.#round(p) &&
+          (!to || Math.hypot(x - to.x, z - to.z) <= this.#round(p))
         );
       }) ?? null
     );
   }
   /**
    * The place where a press of the action counts: also one that the explorer ran out of just now, because a hand is slower
-   * than the feet. On the way to somewhere else it is over.
+   * than the feet. On the way to somewhere else it is over, but not while they turn around inside it to come nearer to its
+   * middle.
    */
   get within(): Pad | null {
     const { at } = this;
-    if (at || this.#goal || !this.#left || this.#left.since > AFTER) return at;
-    return this.#state?.pads.includes(this.#left.pad) ? this.#left.pad : null;
+    if (at || !this.#left || this.#left.since > AFTER) return at;
+    const { pad } = this.#left;
+    if (!this.#state?.pads.includes(pad)) return null;
+    const [x, z] = this.#point(this.#plan.pads[pad]);
+    const to = this.#goal;
+    return !to || Math.hypot(x - to.x, z - to.z) <= this.#round(pad) ? pad : null;
+  }
+  /** Metres from the middle of a circle to its line: those of the ways are bigger where there is room. */
+  #round(pad: Pad) {
+    return RADIUS * ((wayPads as readonly Pad[]).includes(pad) ? this.#big : 1);
+  }
+  get #big() {
+    const { way0, way2 } = this.#plan.pads;
+    const apart = (way2[0] - way0[0]) / 2;
+    // The other way round of `inRow`.
+    return Math.min(1.5, Math.max(1, apart / 2.3));
   }
   approach(pad: Pad) {
     void this.#run(...this.#point(this.#plan.pads[pad]));
   }
   beckon() {
+    this.#ways.beckon();
     this.#circles?.beckon();
   }
   /** Whether the explorer came to the sign to another place, and isn't only passing by. */
@@ -622,9 +683,30 @@ export class Yard {
       setTimeout(done, seconds * 1000);
     });
   }
+  /** What has to be seen now. Under the circles of the ways there are words too, and a sign with one less is wide. */
+  get #view(): Plan["view"] {
+    const { pads: at } = this.#plan;
+    let { view } = this.#plan;
+    const f = this.#state?.floor;
+    const wide = (face: string) => this.#state?.lengths.some((l) => l.less && l.face === face);
+    if (f && this.#upright) {
+      const [x0, x1] = [-f.w / 2 - 2.3, f.w / 2 + 2.3];
+      if (wide("left")) view = { ...view, x0: Math.min(view.x0, x0) };
+      if (wide("right")) view = { ...view, x1: Math.max(view.x1, x1) };
+    }
+    if (!this.#ways.here) return view;
+    const big = this.#big;
+    const [left, right] = [at.way0[0] - 1.1 * big, at.way2[0] + 1.1 * big];
+    return {
+      x0: Math.min(view.x0, left),
+      x1: Math.max(view.x1, right),
+      y0: Math.min(view.y0, at.way1[1] - 1.1 * big - 0.85),
+      y1: view.y1,
+    };
+  }
   /** As near to us as one can come. */
   get #lowest() {
-    return this.#site.near - this.#plan.view.y0 - 0.2;
+    return this.#site.near - this.#view.y0 - 0.2;
   }
   #run(x: number, z: number): Promise<void> {
     this.#goal?.done();
@@ -668,11 +750,12 @@ export class Yard {
   circle(pad: Pad): [x: number, y: number, w: number, h: number] | null {
     if (!this.#state?.pads.includes(pad)) return null;
     const [x, z] = this.#point(this.#plan.pads[pad]);
+    const round = this.#round(pad);
     const [left, right, top, bottom] = [
-      this.#project(x - RADIUS, z)[0],
-      this.#project(x + RADIUS, z)[0],
-      this.#project(x, z - RADIUS)[1],
-      this.#project(x, z + RADIUS)[1],
+      this.#project(x - round, z)[0],
+      this.#project(x + round, z)[0],
+      this.#project(x, z - round)[1],
+      this.#project(x, z + round)[1],
     ];
     return [(left + right) / 2, (top + bottom) / 2, right - left, bottom - top];
   }
@@ -711,6 +794,8 @@ export class Yard {
       calm: this.#o.calm,
     });
     this.#who.group.visible = !this.#site.replaced;
+    this.#trace.step(dt, this.#o.calm);
+    this.#offer(dt);
     if (this.#late && !this.#site.moving) this.#write();
     this.#told = clamp(this.#told + (this.#late ? -dt * 5 : dt * 4), 0, 1);
     this.#hang();
@@ -729,6 +814,22 @@ export class Yard {
     } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
 
+  /** The ways to choose from, in their circles. */
+  #offer(dt: number) {
+    if (!this.#ways.here) return;
+    const at = wayPads.map((p) => this.#point(this.#plan.pads[p]));
+    const jumps = this.#ways.step(dt, {
+      at,
+      big: this.#big,
+      wide: Math.abs((at[1]?.[0] ?? 0) - (at[0]?.[0] ?? 0)) * 0.97,
+      tilt: this.#tilt,
+      calm: this.#o.calm,
+      stands: !!this.at,
+    });
+    jumps.forEach(({ up, scale }, i) => {
+      this.#circles.jump(pads.indexOf(wayPads[i] as Pad), up, scale * this.#big);
+    });
+  }
   #walk(dt: number) {
     const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
     const v = this.#speed;
@@ -752,7 +853,7 @@ export class Yard {
     }
     const more = want.sub(v);
     v.add(more.clampLength(0, (more.dot(v) < 0 ? BRAKE : PUSH) * dt));
-    const { x0, x1 } = this.#plan.view;
+    const { x0, x1 } = this.#view;
     const from = this.#where.clone();
     const mid = this.#middle;
     // Who runs in from the side, or out to it, isn't stopped where the others are.
@@ -813,7 +914,7 @@ export class Yard {
     const { bottom, left, right } = this.#free;
     // The lengths on the far sides are above the floor.
     const top = this.#free.top + (this.#state?.lengths.some((l) => l.face === "far") ? SIGN.most + 6 : 0);
-    const { x0, x1, y0, y1 } = this.#plan.view;
+    const { x0, x1, y0, y1 } = this.#view;
     const [mx, mz] = this.#point([(x0 + x1) / 2, (y0 + y1) / 2]);
     const tilt = this.#tilt;
     const tan = Math.tan(MathUtils.degToRad(this.#fov / 2));
@@ -952,6 +1053,8 @@ export class Yard {
     this.#endShow();
     this.#site.dispose();
     this.#post?.dispose();
+    this.#trace.dispose();
+    this.#ways.dispose();
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();

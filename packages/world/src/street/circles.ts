@@ -172,6 +172,12 @@ void main() {
     c?.ground.position.set(x, 0.015, z);
     c?.beam?.position.set(x, 0, z);
   }
+  /** It jumps: how high it is over its place, in metres, and how big. */
+  jump(index: number, up: number, scale: number) {
+    const ground = this.#all[index]?.ground;
+    ground?.position.setY(0.015 + up);
+    ground?.scale.setScalar(RADIUS * Math.max(0.001, scale));
+  }
   /** This one was checked, and can't be chosen now. */
   shut(index: number, off: boolean) {
     this.#off[index] = off;

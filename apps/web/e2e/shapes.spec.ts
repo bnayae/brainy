@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
 import { help } from "./menu";
-import { act, button, choose, fits, shot as picture, send, slow, thumb } from "./yard";
+import { act, button, choose, fits, shot as picture, send, slow, take, thumb, ways } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `shapes-${name}`);
 const phone = () => test.info().project.name !== "desktop";
@@ -25,11 +25,10 @@ async function area(page: Page) {
 }
 /** Among the three ways to calculate, the one that comes to this number. */
 async function tell(page: Page, n: number) {
-  const ways = page.locator(".ga-reason");
-  await expect(ways).toHaveCount(3, slow);
-  for (const way of await ways.all()) {
-    const math = (await way.locator("bdi").innerText()).replaceAll("×", "*").replaceAll(":", "/");
-    if (/^[\d\s+*/()]+$/.test(math) && Function(`return ${math}`)() === n) return way.click();
+  await expect(ways(page)).toHaveCount(3, slow);
+  for (const way of await ways(page).all()) {
+    const math = ((await way.locator("bdi").textContent()) ?? "").replaceAll("×", "*").replaceAll(":", "/");
+    if (/^[\d\s+*/()]+$/.test(math) && Function(`return ${math}`)() === n) return take(page, way);
   }
   throw new Error(`no way comes to ${n}`);
 }
@@ -87,7 +86,8 @@ test.describe("shapes on the stage", () => {
         }
         await send(page, n);
         await act(page);
-        await expect(page.locator(".ga-reason")).toHaveCount(3, slow);
+        await button(page, "ואיך יודעים?").click(slow);
+        await expect(ways(page)).toHaveCount(3, slow);
         await page.waitForTimeout(2500);
         await fits(page);
         await thumb(page);
@@ -120,7 +120,8 @@ test.describe("shapes on the stage", () => {
     await send(page, n);
     await fits(page);
     await act(page);
-    await expect(page.locator(".ga-reason")).toHaveCount(3, slow);
+    await button(page, "ואיך יודעים?").click(slow);
+    await expect(ways(page)).toHaveCount(3, slow);
     await page.waitForTimeout(2500);
     await fits(page);
     await thumb(page);
@@ -147,6 +148,7 @@ test("a phone with no 3D plays the same shapes on paper", async ({ page }) => {
       await button(page, by >= 10 ? "עוד עשר" : "עוד אחד").click();
     }
     await button(page, "לירות את האור").click();
+    await button(page, "ואיך יודעים?").click(slow);
     await tell(page, n);
     await expect(page.locator(".ga-math")).toHaveText(new RegExp(` = ${n}$`));
   }

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
 import { help } from "./menu";
-import { act, action, button, fits, send, slow, thumb, shot as took } from "./yard";
+import { act, action, button, fits, send, slow, take, thumb, shot as took, wayOf, ways } from "./yard";
 
 // Nobody is ever stuck: from every state one can walk, and one can leave. And whoever leaves takes the music along.
 const shot = (page: Page, name: string) => took(page, `free-${name}`);
@@ -248,12 +248,12 @@ test("in a low window, as inside another app, the stick is free in every state",
   await button(page, "לנסות שוב").click();
   await send(page, (w * h) / 2);
   await act(page);
-  await expect(page.locator(".ga-reason")).toHaveCount(3, slow);
+  await expect(ways(page)).toHaveCount(3, slow);
   await page.waitForTimeout(2500);
   await fits(page);
   await shot(page, "9-low-why");
   await walk(page);
-  await page.locator(".ga-reason").filter({ hasText: / : 2$/ }).first().click();
+  await take(page, wayOf(page, / : 2$/));
   await expect(page.locator(".b-next")).toBeVisible(slow);
   await page.waitForTimeout(1500);
   await fits(page);

@@ -63,7 +63,11 @@
   isolation: isolate;
   border-color: transparent;
   background: none;
-  text-shadow: 0 1px 3px var(--halo);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
 }
 .b-frame[data-full] > header.b-over > h1 {
   position: relative;
@@ -73,10 +77,24 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0;
-  border-radius: 30px;
-  background: var(--shade);
-  filter: blur(9px);
+  inset: -18px;
+  /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. */
+  --f: min(56px, 46%);
+  --a: color-mix(in srgb, var(--over-ink) 12%, transparent);
+  --b: color-mix(in srgb, var(--over-ink) 55%, transparent);
+  --fade:
+    transparent, var(--a) calc(var(--f) * 0.3), var(--b) calc(var(--f) * 0.65), var(--over-ink) var(--f),
+    var(--over-ink) calc(100% - var(--f)), var(--b) calc(100% - var(--f) * 0.65), var(--a) calc(
+      100% -
+      var(--f) *
+      0.3
+    ),
+    transparent;
+  background: color-mix(in srgb, var(--shade) 82%, transparent);
+  mask:
+    linear-gradient(var(--fade)) intersect,
+    linear-gradient(90deg, var(--fade));
+  pointer-events: none;
 }
 /* Right is a sign, a colour and a word. */
 .b-panel.b-over[data-told="right"] h2 {

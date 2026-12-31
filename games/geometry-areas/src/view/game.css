@@ -110,6 +110,45 @@
   color: var(--ink);
   font: 700 1.5rem / 1.3 var(--font-title);
 }
+button.ga-math {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ga-math svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ga-math bdi {
+  white-space: pre;
+}
+/* Each number grows while its line is drawn on the ground (`PACE` in packages/world/src/yard/trace.ts). */
+.ga-math [data-order] {
+  display: inline-block;
+  animation: ga-count 1.15s calc(var(--order) * 1.15s) both;
+}
+@keyframes ga-count {
+  25%,
+  65% {
+    transform: scale(1.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ga-math [data-order] {
+    animation: none;
+  }
+}
 .ga-play[data-demo] .ga-ask h2 {
   font-size: clamp(1.125rem, 2.4cqw, 1.5rem);
 }
@@ -304,9 +343,6 @@
 }
 
 /* ---- How one knows it: the field stays in sight, and the ways to calculate are under it */
-.ga-play[data-why] > :is(.ga-tell, .b-action, .b-next) {
-  visibility: hidden;
-}
 .ga-play > .ga-why {
   pointer-events: none;
 }

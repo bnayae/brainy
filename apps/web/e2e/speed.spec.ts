@@ -129,7 +129,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const arrived = await m.step(`${time}: the fractions`);
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "כיכר המזרקה");
     await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await page.waitForTimeout(3000);

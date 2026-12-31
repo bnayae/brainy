@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { choose as pick } from "./menu";
 
 // What is the same wherever areas are learned: the watch, the circles, the action, and that nothing lies on something else.
@@ -96,6 +96,21 @@ export async function thumb(page: Page) {
     return { width, covered: covered.map((e) => e?.className) };
   });
   expect(under).toEqual({ width: 124, covered: [] });
+}
+
+/** The ways to calculate: circles on the ground, and cards on paper. */
+export const ways = (page: Page) => page.locator(".ga-spot:has(bdi), .ga-reason");
+export const wayOf = (page: Page, math: RegExp) =>
+  ways(page)
+    .filter({ has: page.locator("bdi", { hasText: math }) })
+    .first();
+/** Goes to this way, and chooses it there. */
+export async function take(page: Page, way: Locator) {
+  await way.click();
+  if (await page.locator(".ga-paper").count()) return;
+  await expect(way).toHaveAttribute("aria-pressed", "true", slow);
+  await expect(action(page)).toHaveAttribute("aria-label", "לבחור בדרך הזאת");
+  await act(page);
 }
 
 const watch = async (page: Page) =>

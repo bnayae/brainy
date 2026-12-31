@@ -23,8 +23,11 @@ export const math = (s: Shape) => `${mathOf(s)} = ${area(s)}`;
 export const right = (s: Shape) =>
   kindOf(s) === "slant" ? `בול! ${s.w} כפול ${s.h} הם ${area(s)}` : `בול! חצי מ־${twice(s)} זה ${area(s)}`;
 export const exact = (s: Shape) => `בול! ${area(s)} אריחים`;
-export const why = (s: Shape, test: boolean) =>
-  test ? "איך חישבת את הצורה הזאת?" : `איך יודעים שצריך ${area(s)}?`;
+export const why = (s: Shape, test: boolean, flat: boolean) => {
+  // In the place itself one walks there, and on paper one presses.
+  const go = flat ? "בוחרים את" : "הולכים אל";
+  return test ? `${go} הדרך שבה חישבת` : `${go} הדרך שמביאה ל־${area(s)}`;
+};
 
 export const rule: Record<ShapeKind, string> = {
   half: "מהעיגול שמימין מגיע תאום של המשולש, וביחד הם מלבן.",

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
 import { byMap, help } from "./menu";
-import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
+import { act, action, button, choose, fits, shot as picture, send, slow, take, wayOf, ways } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
 const question = /^כמה מנות מים צריך/;
@@ -56,21 +56,25 @@ async function needs(page: Page) {
 const goOn = (page: Page) => page.locator(".b-next .b-button, .ga-next .b-button").first().click();
 /** Tells how one knows it: after it bloomed three drawings come, and only one of them is of this field. */
 async function tell(page: Page, wrong = false) {
-  const all = page.locator(".ga-reason bdi");
-  await expect(all).toHaveCount(3, slow);
+  await expect(ways(page)).toHaveCount(3, slow);
+  // They jump up one after the other.
+  await page.waitForTimeout(2000);
   await fits(page);
   const words = await described(page);
   const right = words.includes("עצים") ? / : 2$/ : words.includes("שתי דרכים") ? /− 1\) × \(/ : /− 1\)/;
   if (wrong) {
-    await all.filter({ hasText: /^[^:−]* × \d+$/ }).click();
+    await shot(page, "ways");
+    await take(page, wayOf(page, /^[^:−]* × \d+$/));
     await expect(page.getByText(/^ככה סופרים את כל השדה/)).toBeVisible();
+    await page.waitForTimeout(3500);
     await fits(page);
+    await shot(page, "ways-wrong");
   }
   const { w, h, long } = await sizes(page);
   // Of a single road there are two that write one less, and it is taken from the side that the road crosses.
   const one = words.includes("דרך ברוחב מטר") ? (long === h ? /^\(/ : /\)$/) : right;
   expect(w * h).toBeGreaterThan(0);
-  await all.filter({ hasText: one }).first().click();
+  await take(page, wayOf(page, one));
 }
 async function sizes(page: Page) {
   const words = await described(page);
