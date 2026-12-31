@@ -28,7 +28,7 @@ export function partsOf(files) {
     } else if (folder === "characters") parts.push(["character", name, kb(bytes)]);
     else if (folder === "helpers") parts.push(["helper", name, kb(bytes)]);
     else if (folder === "faces") parts.push(["face", name, kb(bytes)]);
-    else if (folder === "music") {
+    else if (folder === "music" || folder === "explain") {
       if (!name.endsWith(".json")) parts.push(["clip", name, kb(bytes)]);
     } else {
       // Everything else is an area. Nobody loads two looks of it at once.

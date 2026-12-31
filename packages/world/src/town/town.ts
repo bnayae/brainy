@@ -484,6 +484,14 @@ export class Town {
   get made(): readonly Made[] {
     return this.#place?.lab?.made() ?? [];
   }
+  /** Where a point of the world is on the page, in pixels from the left and from the top, and how many of them a metre has there. Null when it is behind the camera. */
+  seen(at: Vector3): { x: number; y: number; metre: number } | null {
+    const { x, y, z } = at.clone().project(this.#camera);
+    if (z > 1) return null;
+    const { clientWidth: w, clientHeight: h } = this.#canvas;
+    const tall = 2 * at.distanceTo(this.#camera.position) * Math.tan((this.#camera.fov * Math.PI) / 360);
+    return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, metre: h / tall };
+  }
   /** Its words go away. */
   hush() {
     if (!this.#told) return;
