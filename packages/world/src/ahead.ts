@@ -28,6 +28,8 @@ export function build(): () => void {
 
 /** Someone who saves data, or whose net is slow, gets only what is needed now. */
 function roomy(): boolean {
+  // In the Android app the files are already on the phone.
+  if ("Capacitor" in window) return true;
   const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   return !net?.saveData && !/2g|3g/.test(net?.effectiveType ?? "");
 }

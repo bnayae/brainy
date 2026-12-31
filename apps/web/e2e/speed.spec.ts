@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { choose } from "./menu";
@@ -8,6 +8,15 @@ import { look, probe, type Seen } from "./probe";
 const NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
 const FREE = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 };
 const slow = { timeout: 90_000 };
+const budget = JSON.parse(readFileSync(new URL("../../../budgets.json", import.meta.url), "utf8")) as {
+  open: { kb: number; files: number; seconds: number };
+  arrive: { kb: number };
+  picture: { calls: number; triangles: number };
+  memory: { graphics: number; code: number; grows: number };
+};
+/** Written down for every step, and all that is too much is told at once. */
+const within = (what: string, is: number, most: number) =>
+  expect.soft(is, `${what}: ${most} is the most (budgets.json, docs/speed.md)`).toBeLessThanOrEqual(most);
 
 interface Step extends Seen {
   name: string;
@@ -48,6 +57,9 @@ async function measure(page: Page) {
         ...seen,
       };
       steps.push(step);
+      // Also when something is too much, or fails later.
+      mkdirSync("shots", { recursive: true });
+      writeFileSync("shots/speed.json", JSON.stringify(steps, null, 1));
       console.log(
         `${JSON.stringify(step)}\n    ${files.map((f) => `${f.name} ${Math.round(f.kb)}`).join(", ")}`,
       );
@@ -64,7 +76,10 @@ test("what it costs to open, to play and to go from place to place", async ({ pa
   await page.goto("/");
   await expect(page.locator(".b-loading")).toBeVisible(slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
-  await m.step("open");
+  const open = await m.step("open");
+  within("kilobytes until one can play", open.kb, budget.open.kb);
+  within("files until one can play", open.files, budget.open.files);
+  within("seconds until one can play", open.ready / 1000, budget.open.seconds);
   await m.net(false);
 
   await page.getByRole("button", { name: /^הגג האמצעי/ }).click();
@@ -72,7 +87,8 @@ test("what it costs to open, to play and to go from place to place", async ({ pa
   await page.locator(".b-action").click();
   await expect(page.getByText(/^(נכון!|לא הפעם)/)).toBeVisible(slow);
   await page.waitForTimeout(1500);
-  await m.step("first throw");
+  const thrown = await m.step("first throw");
+  within("programs of the graphics chip that the first throw waited for", thrown.built, 0);
 
   await page.getByRole("button", { name: "הגדרות" }).click();
   const robot = page.waitForResponse(/bot.*\.glb$/, slow);
@@ -83,21 +99,36 @@ test("what it costs to open, to play and to go from place to place", async ({ pa
   await page.keyboard.press("Escape");
   await m.step("another character");
 
-  await page.waitForTimeout(6000);
-  await m.step("ahead");
-  for (const time of ["first", "second", "third"]) {
+  // By now the next place came ahead by itself, while one played.
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
     await toGate(page);
     await m.step(`${time}: at the gate`);
     await through(page);
-    await m.step(`${time}: the stage`);
+    const arrived = await m.step(`${time}: the stage`);
+    within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
     await page.waitForTimeout(6000);
-    await m.step(`${time}: on the stage`);
+    const stage = await m.step(`${time}: on the stage`);
     await page.getByRole("button", { name: "חזרה" }).click();
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("button", { name: /^הגג האמצעי/ })).toBeVisible(slow);
     await page.waitForTimeout(1500);
-    await m.step(`${time}: the street again`);
+    rounds.push([stage, await m.step(`${time}: the street again`)]);
   }
-  mkdirSync("shots", { recursive: true });
-  writeFileSync("shots/speed.json", JSON.stringify(m.steps, null, 1));
+  for (const s of m.steps) {
+    within(`draw calls in one picture (${s.name})`, s.calls, budget.picture.calls);
+    within(`triangles in one picture (${s.name})`, s.triangles, budget.picture.triangles);
+    within(`megabytes on the graphics chip (${s.name})`, s.textures + s.shapes, budget.memory.graphics);
+    within(`megabytes that the code holds (${s.name})`, s.heap, budget.memory.code);
+    within(`places that are still held (${s.name})`, s.screens, 1);
+  }
+  // Whoever goes back and forth gets the memory of a place back.
+  const [first, again] = rounds as [Step[], Step[]];
+  first.forEach((s, i) => {
+    within(
+      `more megabytes the second time (${s.name})`,
+      (again[i]?.textures ?? 0) - s.textures,
+      budget.memory.grows,
+    );
+  });
 });

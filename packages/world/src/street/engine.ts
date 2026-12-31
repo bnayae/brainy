@@ -270,10 +270,12 @@ export class Street {
       if (!build || !thing) continue;
       for (const mark of [null, "right", "wrong"] as const) {
         const g = build(thing.points, 0, mark, this.#place.cover);
-        g.add(cornerMark(CORNER, this.#look.front[stand] ?? 0, this.#look.marks));
+        g.add(cornerMark(CORNER, 0, this.#look.marks));
         spare.add(g);
       }
     }
+    // The square that is laid on a corner after an answer.
+    spare.add(new Proof(SQUARE, CORNER, 0, this.#look.marks, true).group);
     return spare;
   }
 
@@ -995,6 +997,11 @@ export class Street {
 }
 
 /** Any corner will do for a thing that is never drawn. */
+const SQUARE: Point[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+];
 const CORNER: Corner = { at: [0, 0], from: 0, sweep: 1, side: 1 };
 /** How near to the gate the camera turns to it, and how far away it turns back. */
 const COME = 2.6;

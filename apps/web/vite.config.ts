@@ -27,35 +27,11 @@ const keepAssets = (): Plugin => ({
     });
   },
 });
-/**
- * Every place in the world is drawn by the same engine, and the page asks for it at once. Otherwise the phone would find
- * out about it only after the first file was read, and wait another time.
- */
-const engineFirst = (): Plugin => ({
-  name: "engine-first",
-  transformIndexHtml: {
-    order: "post",
-    handler(_, { bundle }) {
-      if (!bundle) return;
-      const engine = Object.values(bundle).find(
-        (c) => c.type === "chunk" && c.moduleIds.some((id) => /node_modules\/three\//.test(id)),
-      );
-      if (!engine) throw new Error("The engine isn't in a file of its own any more");
-      return [
-        {
-          tag: "link",
-          attrs: { rel: "modulepreload", crossorigin: true, href: `./${engine.fileName}` },
-          injectTo: "head",
-        },
-      ];
-    },
-  },
-});
 
 // base "./": the same build also runs from inside the Android app.
 export default defineConfig({
   base: "./",
-  plugins: [react(), licencesPlugin(), engineFirst(), keepAssets()],
+  plugins: [react(), licencesPlugin(), keepAssets()],
   // Nothing is written into the code as data: the security headers of the site don't let it load.
   build: { target: "es2022", assetsInlineLimit: 0 },
   preview: { headers },

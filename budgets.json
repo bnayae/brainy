@@ -1,0 +1,21 @@
+{
+  "//": "The most that each part may weigh, in kilobytes, and what a phone may be asked to do. docs/speed.md says from where these numbers are. Only an owner raises one.",
+  "files": {
+    "character": 450,
+    "helper": 200,
+    "face": 8,
+    "clip": 400,
+    "area": 4000,
+    "picture": 1500
+  },
+  "code": {
+    "first": 135,
+    "engine": 230,
+    "other": 45
+  },
+  "all": 48000,
+  "open": { "kb": 3300, "files": 40, "seconds": 9 },
+  "arrive": { "kb": 100 },
+  "picture": { "calls": 110, "triangles": 110000 },
+  "memory": { "graphics": 260, "code": 50, "grows": 5 }
+}
