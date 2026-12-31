@@ -26,6 +26,13 @@ def mix(a, b, k):
     return a + (np.asarray(b, float) - a) * np.clip(k, 0, 1)[..., None]
 
 
+def steel(a):
+    """The light in the cave is violet, and would make steel look like lilac: it is painted against it, so that one sees a
+    cool grey. Ink stays ink."""
+    much = np.clip((a.mean(2, keepdims=True) - 34) / 36, 0, 1)
+    return a * (1 + much * (np.array([0.82, 1.0, 0.8]) * 1.22 - 1))
+
+
 def side():
     """Of the head: around it from the top down, and along it from face to face."""
     _, _, w, h = SPOTS["side"]
@@ -48,7 +55,7 @@ def side():
     a = mix(a, INK, 1 - np.clip(edge - 0.9, 0, 1))
     for at in (FACE - 0.021, 0.0905, 0.0595):
         a = mix(a, INK, np.exp(-((np.abs(along) - at) / 0.0022) ** 2) * 0.95)
-    return a
+    return steel(a).clip(0, 250)
 
 
 def face():
@@ -61,7 +68,7 @@ def face():
     a *= (1 + 0.18 * noise(h, w, 4, 7, 5))[..., None]
     a = mix(a, [148, 155, 172], np.exp(-((r / 0.62) ** 2)) * (0.6 + 0.4 * noise(h, w, 3, 3, 6)))
     a = mix(a, [66, 68, 82], (noise(h, w, 1.8, 1.8, 7) > 0.5) * 0.55)
-    return mix(a, INK, np.clip((r - 0.86) / 0.05, 0, 1))
+    return steel(mix(a, INK, np.clip((r - 0.86) / 0.05, 0, 1))).clip(0, 250)
 
 
 def wood():
