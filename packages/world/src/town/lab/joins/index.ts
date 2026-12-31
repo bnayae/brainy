@@ -9,6 +9,9 @@ const RAD = Math.PI / 180;
 /** Seconds until the eye is where one sees all of a stage, and until it is back behind the player. */
 const COMES = 1.1;
 const GOES = 0.8;
+/** Slower than this, in metres a second and for so long, one has stopped. */
+const SLOW = 1.2;
+const STOPS = 0.3;
 
 /** The places in the street of chemistry where one joins things oneself. As long as one is there the camera shows all of it. */
 export class Joins {
@@ -23,6 +26,8 @@ export class Joins {
   readonly #out: Drawn = { list: [], dots: [], tags: [] };
   readonly #onTask: (task: Task | null) => void;
   #said = "";
+  readonly #was = new T.Vector3(0, -99, 0);
+  #still = 0;
 
   constructor(o: {
     /** The picture without the glass. */
@@ -74,7 +79,14 @@ export class Joins {
     out.dots = [];
     out.tags = [];
     const up = cam.aspect < 1;
-    const next = this.#all.find((s) => s.holds(her.x, her.z, s === this.#now && this.#here));
+    if (dt > 0) {
+      this.#still = her.distanceTo(this.#was) / dt < SLOW ? this.#still + dt : 0;
+      this.#was.copy(her);
+    }
+    const by = this.#all.find((s) => s.holds(her.x, her.z, s === this.#now && this.#here));
+    // Whoever only runs by keeps their own camera.
+    const goesBy = by?.aside && !(by === this.#now && this.#here) && this.#still < STOPS;
+    const next = goesBy ? undefined : by;
     if (next && (next !== this.#now || !this.#here)) {
       // Another stage waits until the one before has let go of the picture.
       if (next === this.#now || this.#look === 0) {
@@ -87,7 +99,19 @@ export class Joins {
     this.#t = this.#look > 0 ? this.#t + dt : 0;
     for (const s of this.#all) {
       const mine = s === this.#now;
-      s.step({ dt, t: this.#t, her, up, calm, on: mine ? this.look : 0, here: mine && this.#here }, out);
+      s.step(
+        {
+          dt,
+          t: this.#t,
+          her,
+          up,
+          calm,
+          on: mine ? this.look : 0,
+          here: mine && this.#here,
+          near: s === by && !(mine && this.#here),
+        },
+        out,
+      );
     }
     this.#tell();
     if (this.#now && this.#look > 0) {

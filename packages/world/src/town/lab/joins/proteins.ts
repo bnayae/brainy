@@ -111,6 +111,7 @@ export class Proteins implements Stage {
   readonly ground = new T.Group();
   readonly over = new T.Group();
   readonly quiet = "street";
+  readonly aside = true;
   readonly #sound: (name: Sounds) => void;
   readonly #stone = new Stone([0.5, 0.9, 0.95], ...STANDS.up);
   readonly #two: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[];
@@ -223,7 +224,7 @@ void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-max(0.,dot(N,V));
   made() {
     return this.#made;
   }
-  step({ dt, her, up, calm, on, here }: Now, { dots }: Drawn) {
+  step({ dt, her, up, calm, on, here, near }: Now, { dots }: Drawn) {
     const [sx, sz] = STANDS[up ? "up" : "wide"];
     this.#stone.place(sx, sz);
     this.#ready = here && this.#stone.has(her);
@@ -239,11 +240,11 @@ void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-max(0.,dot(N,V));
       this.#sound("right");
     }
     const time = this.#time;
-    const calls = here && !this.#want && !this.#ready;
+    const calls = (here || near) && !this.#want && !this.#ready;
     this.#stone.set(
       this.#ready ? 1 : calls ? 0.55 + (calm ? 0.25 : 0.45 * (0.5 + 0.5 * Math.sin(time * 3.2))) : 0,
       calls && !calm ? (time * 0.55) % 1 : -1,
-      mix(0.35, calls || this.#ready || !here ? 1 : 0.6, on),
+      near ? 1 : mix(0.35, calls || this.#ready || !here ? 1 : 0.6, on),
     );
     const k = ease(0, 1, this.#is);
     const sway = calm ? 0 : 0.22 * Math.sin(this.#clock * 0.5);

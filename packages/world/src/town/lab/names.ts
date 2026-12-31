@@ -1,4 +1,5 @@
 import * as T from "three";
+import { INK } from "./elements";
 
 export type Called = "water" | "carbon" | "oxygen" | "nitrogen" | "gold" | "rust" | "H" | "O" | "C";
 /** A name that is asked for: where, how wide the thing is, how much of the name is there, and how high the thing is. */
@@ -11,14 +12,6 @@ export interface Tag {
   /** Not beside it but on it, or this much above its middle. */
   over?: number;
 }
-const INK: Record<string, string> = {
-  H: "#ffffff",
-  O: "#ff8272",
-  C: "#d3d7de",
-  N: "#9db0ff",
-  Au: "#ffd75e",
-  Fe: "#ffa27a",
-};
 /** Each piece of a formula, and the element whose colour it has. */
 const NAMES: Record<Called, [text: string, element: string][]> = {
   water: [

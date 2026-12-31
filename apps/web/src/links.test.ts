@@ -4,7 +4,7 @@ import orders from "../../../games/bronze-forge/src/packs/orders.json" with { ty
 import { linkAfter, links } from "./links";
 
 /** Places that a link waits for. They leave this list when they come into the app. */
-const COMING = ["chemistry"];
+const COMING: string[] = [];
 
 test("every link comes after something that happens, and leads to a place that is there or on its way", () => {
   expect(new Set(links.map((l) => l.id)).size).toBe(links.length);

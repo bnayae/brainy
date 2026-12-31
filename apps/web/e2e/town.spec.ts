@@ -33,7 +33,7 @@ async function fits(page: Page) {
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
-async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
+async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
@@ -236,6 +236,106 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the rust on the iron gate is explained in words and in a conversation, and one walks on meanwhile", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const sounds: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => r.url().endsWith(".mp3") && sounds.push(r.url()));
+    // With less motion the rust is there at once.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const sign = button(page, "הסבר על חלודה");
+    // Round the pool, and slowly along the wall to the gate.
+    if (test.info().project.name === "desktop") {
+      await page.keyboard.down("ArrowRight");
+      await expect(async () => {
+        await page.keyboard.press("ArrowUp", { delay: 250 });
+        await expect(sign).toBeVisible({ timeout: 700 });
+      }).toPass(slow);
+      await page.keyboard.up("ArrowRight");
+    } else await run(page, 1, 0.37, sign);
+    await fits(page);
+    await shot(page, "11-rust-sign");
+    // It goes with the picture, which still moves for a moment.
+    await sign.click({ force: true });
+    const words = page.getByRole("region", { name: "הסבר על חלודה" });
+    await expect(words).toContainText("Fe2O3");
+    await expect(words).toContainText("נוצר חומר חדש");
+    await fits(page);
+    await shot(page, "12-rust-words");
+    // Only whoever listens loads the sound.
+    expect(sounds).toEqual([]);
+    await button(page, "להאזין לשיחה").click();
+    await expect(words).toContainText("איך הוא נהיה כתום?", { timeout: 30_000 });
+    expect(sounds).toHaveLength(1);
+    await expect(words).toContainText("מה נוגע בו כל הזמן?", { timeout: 30_000 });
+    await shot(page, "13-rust-talk");
+    const stop = button(page, "להשהות את השיחה");
+    await stop.click();
+    await expect(stop).toBeHidden();
+    // The button of the phone closes it, and one is still in the street.
+    await page.goBack();
+    await expect(words).toBeHidden();
+    await expect(sign).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one builds water, passes the proteins and stops at them", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const send = button(page, "לשלוח את האטום");
+    const join = button(page, "לחבר את החלבונים");
+    // All the way down the street, past the ice and the proteins. Whoever runs by isn't stopped there.
+    const stick = await thumb(page);
+    await stick.push(-0.079, 1);
+    await expect(send.or(join).or(button(page, "לשלוח קור"))).toBeVisible({ timeout: 120_000 });
+    await stick.rest();
+    await expect(send).toBeVisible();
+    await expect(words).toContainText("להרכיב מים");
+    await expect(words).toContainText("לחמצן יש שתי ידיים פנויות");
+    await fits(page);
+    await shot(page, "18-build");
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = width < height ? [-0.17, 0.36] : [-0.27, 0.3];
+    for (const way of [1, -1, 1, -1]) {
+      await stick.push(x * way, y * way);
+      await expect(send)
+        .toHaveAttribute("aria-disabled", "false", { timeout: 25_000 })
+        .catch(() => {});
+      await stick.rest();
+      await page.waitForTimeout(1500);
+      if ((await send.getAttribute("aria-disabled")) === "false") break;
+    }
+    await expect(words).toContainText("המימן יוצא לדרך");
+    await send.click();
+    await expect(words).toContainText("נשארה יד אחת פנויה", slow);
+    await expect(send).toHaveAttribute("aria-disabled", "false");
+    await send.click();
+    await expect(words).toContainText("H₂O", slow);
+    await fits(page);
+    await shot(page, "19-water-made");
+    // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
+    await expect(async () => {
+      await stick.push(0.22, -1);
+      await page.waitForTimeout(900);
+      await stick.rest();
+      await expect(join).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 120_000 });
+    await expect(words).toContainText("לחבר שני חלבונים");
+    await fits(page);
+    await shot(page, "20-proteins");
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
@@ -275,6 +375,7 @@ test.describe("walking between the places", () => {
     ["harbour", "נמל החילוק", "galaxy-a16-sideways"],
     ["biology", "הגן החי", "desktop"],
     ["languages", "רחוב המילים", "galaxy-a16-sideways"],
+    ["chemistry", "רחוב הכימיה", "galaxy-a16-sideways"],
     // A game, whose code comes on the way, while the picture of the cauldron stays.
     ["forge", "הנפחייה", "desktop"],
   ] as const)

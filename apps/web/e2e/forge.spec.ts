@@ -4,9 +4,6 @@ import { choose, help } from "./menu";
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `shots/${test.info().project.name}-forge-${name}.png` });
-  // For one run: the pictures in the log of the checks. Not for main.
-  const small = await page.screenshot({ type: "jpeg", quality: 55, scale: "css" });
-  console.log(`PICTURE ${test.info().project.name}-${name} ${small.toString("base64")}`);
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const says = (page: Page, title: string | RegExp) =>
@@ -135,7 +132,6 @@ async function toBench(page: Page) {
 }
 
 test.describe("in the forge of Hephaestus", () => {
-  test.skip(!process.env.VITE_WAITING_GAMES, "it waits for an owner, and is only in the build of the checks");
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
   // CI draws without a graphics chip, so it is drawn light.
@@ -166,8 +162,13 @@ test.describe("in the forge of Hephaestus", () => {
       await expect(work).toBeVisible(slow);
       await page.mouse.up();
     }
-    await fits(page);
-    await work.click();
+    // A slow machine sees late that the finger is gone, and by then one may have run past the circle.
+    await page.waitForTimeout(1200);
+    if (!(await work.isVisible())) await toBench(page);
+    else {
+      await fits(page);
+      await work.click();
+    }
 
     await says(page, /מבקש נחושת/);
     await page.waitForTimeout(2500);

@@ -53,6 +53,13 @@ describe("the About page", () => {
     ])
       expect(row).toContain(part);
   });
+  it("says that the voices were made by a computer, and whose they are", () => {
+    show();
+    press(he.kinds.voices);
+    expect(screen.getByText("הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים.")).toBeTruthy();
+    const row = screen.getByText("LibriTTS-R").closest("li")?.textContent;
+    for (const part of ["CC BY 4.0", "openslr.org/141", he.changed.voices]) expect(row).toContain(part);
+  });
   it("shows what accounts need only when the app has accounts", () => {
     show();
     press(he.kinds.code);

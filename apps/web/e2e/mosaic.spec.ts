@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { together } from "../../../games/geometry-areas/src/logic/mosaic/together";
 import { byMap, help } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow, take, thumb, wayOf, ways } from "./yard";
 
@@ -99,7 +100,43 @@ test.describe("on the mosaic", () => {
     // Whoever has seen enough goes on, also while it still runs.
     await button(page, "לסיכום").click();
     await expect(page.getByRole("heading", { name: "השועל שלם" })).toBeVisible(slow);
+    await expect(page.locator(".b-message")).toHaveCount(0);
+    // There is no test on the mosaic, so on the ground there is one way on.
+    const on = button(page, "עוד אימון");
+    await expect(on.or(button(page, "להמשיך"))).toBeVisible(slow);
+    if (!(await on.isVisible())) await button(page, "להמשיך").click();
+    await expect(on).toBeVisible(slow);
+    await fits(page);
     await shot(page, "whole");
+    await on.click();
+    await act(page);
+    await asked(page, 0);
+    expect(errors).toEqual([]);
+  });
+
+  test("after two mistakes one like it is solved together, on the mosaic itself", async ({ page }) => {
+    test.skip(test.info().project.name === "desktop", "the phone is enough");
+    const errors = await open(page);
+    await choose(page, "הירך והחזה");
+    await asked(page, 2);
+    await send(page, 20);
+    await act(page);
+    await button(page, "לנסות שוב").click();
+    await send(page, 20);
+    await act(page);
+    await button(page, "פותרים יחד דומה").click();
+    for (const [i, { title, answer }] of together("hip").steps.entries()) {
+      await expect(page.getByRole("heading", { name: title })).toBeVisible(slow);
+      const circle = page.locator(".ga-spot").filter({ hasText: new RegExp(`^${answer}$`) });
+      await expect(circle).toBeVisible(slow);
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `together-${i + 1}`);
+      await circle.click();
+      await act(page);
+    }
+    await button(page, "בחזרה לפסיפס").click();
+    await asked(page, 2);
     expect(errors).toEqual([]);
   });
 

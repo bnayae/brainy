@@ -98,15 +98,12 @@ async function main() {
   }
   const there = tracked.filter((f) => existsSync(f));
   const read = (f) => readFileSync(f, "utf8");
+  problems.push(...checkSides(there, read), ...checkLooks(there, read));
   const [{ credits }, { ours }] = await Promise.all(
     ["credits", "ours"].map((name) => import(`../apps/web/src/about/${name}.ts`)),
   );
   const gradle = there.filter((f) => f.endsWith(".gradle")).map(read);
-  problems.push(
-    ...checkSides(there, read),
-    ...checkLooks(there, read),
-    ...checkCredits(there, credits, ours, gradle.join("\n")),
-  );
+  problems.push(...checkCredits(there, credits, ours, gradle.join("\n")));
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
   else console.log("No main branch to compare with, so the spec-and-log check on this change was skipped.");

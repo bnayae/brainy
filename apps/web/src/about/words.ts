@@ -11,11 +11,19 @@ export const he = {
   ],
   thanks: "תודה ליוצרים",
   why: "חלק ממה שיש במשחק יצרו אנשים אחרים, ונתנו לכולם להשתמש בו.",
-  kinds: { music: "מוזיקה", world: "עולם", science: "מדע", fonts: "גופנים", code: "קוד" } satisfies Record<
-    Kind,
-    string
+  kinds: {
+    music: "מוזיקה",
+    voices: "קולות",
+    world: "עולם",
+    science: "מדע",
+    fonts: "גופנים",
+    code: "קוד",
+  } satisfies Record<Kind, string>,
+  /** A line over the rows of a kind. */
+  notes: { voices: "הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים." } as Partial<
+    Record<Kind, string>
   >,
-  changed: { cut: "קוצר" } satisfies Record<NonNullable<Credit["changed"]>, string>,
+  changed: { cut: "קוצר", voices: "עובד" } satisfies Record<NonNullable<Credit["changed"]>, string>,
   texts: "הרישיונות המלאים",
   textsWait: "הטקסט נטען",
   textsFail: "הטקסט לא נטען. אפשר לחזור ולנסות שוב.",

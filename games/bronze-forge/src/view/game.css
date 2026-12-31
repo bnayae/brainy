@@ -199,7 +199,7 @@
 .bf-mix {
   position: absolute;
   bottom: calc(env(safe-area-inset-bottom) + 22px);
-  left: calc(50% + 14px);
+  left: calc(50% + 24px);
   translate: -50% 0;
   display: grid;
   justify-items: center;
@@ -251,7 +251,7 @@ button.bf-part[aria-pressed="true"] {
   position: absolute;
   right: calc(env(safe-area-inset-right) + 22px);
   bottom: calc(env(safe-area-inset-bottom) + 150px);
-  width: 100px;
+  width: 80px;
   display: grid;
   justify-items: center;
 }

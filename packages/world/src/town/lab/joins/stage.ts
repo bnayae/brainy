@@ -31,6 +31,8 @@ export interface Now {
   on: number;
   /** Somebody is on it. */
   here: boolean;
+  /** Somebody walks by, and could stop: the stone calls them. */
+  near: boolean;
 }
 /** Everything that is drawn of glass, and its letters. */
 export interface Drawn {
@@ -50,6 +52,8 @@ export interface Stage {
   readonly quiet: "wall" | "street";
   /** Whether somebody at this point is on it. `was`: they were until now, and so a little further counts too. */
   holds(x: number, z: number, was: boolean): boolean;
+  /** It lies on the way, so it begins only with whoever stops there or steps on its stone. */
+  readonly aside?: boolean;
   view(up: boolean): View;
   /** Somebody came. */
   begin(): void;

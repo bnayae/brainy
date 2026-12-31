@@ -14,6 +14,10 @@ export const arrivals: Record<string, { url: string; seen: Arrival }> = {
     url: new URL("../../assets/ways/to/biology.webp", import.meta.url).href,
     seen: seen.biology,
   },
+  chemistry: {
+    url: new URL("../../assets/ways/to/chemistry.webp", import.meta.url).href,
+    seen: seen.chemistry,
+  },
   countries: {
     url: new URL("../../assets/ways/to/countries.webp", import.meta.url).href,
     seen: seen.countries,

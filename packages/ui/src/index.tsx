@@ -13,6 +13,7 @@ import {
 
 export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
+export { Explain, ExplainSign } from "./Explain";
 export { Help, Steps, useHelp, Verdicts } from "./Help";
 export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
