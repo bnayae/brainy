@@ -7,6 +7,14 @@
     "wide": 1.28,
     "deep": 16
   },
+  "chemistry": {
+    "high": 2.0247,
+    "back": 5.9388,
+    "tilt": -0.0055,
+    "tall": 0.9,
+    "wide": 1.28,
+    "deep": 16
+  },
   "countries": {
     "high": 2.0247,
     "back": 5.9388,

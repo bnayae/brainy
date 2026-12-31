@@ -64,6 +64,15 @@ class Atom implements Way {
         0.007,
         still,
       );
+    // Its sign stands behind it, on two posts of its own, further out than any ring turns.
+    for (const x of [-1.3, 1.3])
+      all.add(
+        new T.CylinderGeometry(0.045, 0.06, 4.5, 10),
+        { tint: "#2a2438", metal: 0.6, shine: 0.3 },
+        [x, 2.25, -0.93],
+        0.008,
+        still,
+      );
     RINGS.forEach((r, i) => {
       const light = rgb(LIGHTS[i] ?? "#fff");
       const none = [0, 0, 0];
@@ -185,6 +194,7 @@ export const kind: WayKind = {
   beyond: 3.4,
   least: 4.2,
   stops: [[0, 0, 0.95, 0.95, 3.2]],
+  sign: [0, -0.55, -0.85],
   step: (k, [x, z]) => {
     const far = z + (-3.4 - z) * k;
     return { x: x * (1 - soft(0, 0.45, k)), y: 0.62 * soft(1.2, 0.5, far) * soft(-1.3, -0.5, far), z: far };
