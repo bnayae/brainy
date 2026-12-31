@@ -430,7 +430,7 @@ export default function Town({
           </>
         )}
         {street && place.lab && !paused && (
-          <div hidden={menu}>
+          <div hidden={menu || (!!task && !more)}>
             <Suspense>
               <Explained street={street} sound={sound} loud={loud} open={more} onOpen={setMore} />
             </Suspense>

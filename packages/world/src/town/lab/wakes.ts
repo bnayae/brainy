@@ -73,6 +73,15 @@ const SAY: Record<Kind, Said | Partial<Record<Shape, Said>>> = {
   gate: ["Fe₂O₃", "חלודה. ברזל שפוגש חמצן ומים מחליד לאט, ולכן צובעים שערים."],
 };
 
+/** What is explained at each place, by the name that stands there: at the pool the water and the gas each have words of their own. */
+const EXPLAINED: Record<Kind, Partial<Record<Called, Made["name"]>>> = {
+  pool: { water: "water", carbon: "carbon" },
+  air: { oxygen: "air" },
+  candle: {}, // the whole flame, and not one of the molecules around it
+  gold: { gold: "gold" },
+  gate: { rust: "rust" },
+};
+
 /** A thing of the street that wakes, and what it remembers while it is awake. */
 interface Thing extends Spot {
   /** How awake it is, from 0 to 1, and for how many seconds. */
@@ -587,6 +596,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     list = [];
     dots = [];
     tags = [];
+    fresh = [];
     wide = w >= h;
     her = at;
     eye = cam.position;
@@ -605,8 +615,15 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       s.on = Math.min(1, Math.max(0, s.on + (s.near ? dt / 1.3 : -dt / 1.7)));
       s.t = s.on > 0 ? (calm ? STILL[key] : s.t + dt) : 0;
       const from = list.length;
+      const named = tags.length;
       if (s.on > 0 || key === "pool" || key === "candle") DO[key](s, dt, cam);
       for (const m of list.slice(from)) m.key = key;
+      for (const { name, at, far, show } of tags.slice(named)) {
+        const about = EXPLAINED[key][name];
+        if (about && show > 0.01) fresh.push({ name: about, at, far, show });
+      }
+      if (key === "candle" && s.on > 0)
+        fresh.push({ name: "candle", at: new T.Vector3(...s.at), far: 0.2, show: s.on });
     }
     // The clearest names first, and three at most.
     tags.sort((a, b) => b.show - a.show);
@@ -614,11 +631,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     list.push(...more.list);
     dots.push(...more.dots);
     glass.set(list, dots, cam, w * ratio, h * ratio);
-    fresh = tags.flatMap(({ name, ...rest }) =>
-      rest.show > 0.01 && (name === "water" || name === "carbon" || name === "rust")
-        ? [{ name, at: rest.at, far: rest.far, show: rest.show }]
-        : [],
-    );
+    fresh.sort((a, b) => b.show - a.show);
     names.forEach((n, i) => {
       const tag = tags[i];
       if (tag) n.set(tag, R, cam, h);

@@ -61,7 +61,7 @@ export interface Told {
 }
 /** What has just come about, for whoever wants to say more about it: where it is, how far it reaches, and from 0 to 1 how much of it is there. */
 export interface Made {
-  name: "water" | "carbon" | "rust" | "ice" | "proteins";
+  name: "water" | "carbon" | "air" | "candle" | "gold" | "rust" | "ice" | "proteins";
   at: T.Vector3;
   far: number;
   show: number;
