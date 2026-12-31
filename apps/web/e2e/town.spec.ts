@@ -126,6 +126,43 @@ test.describe("walking between the places", () => {
     await expect(page).toHaveURL(/#\/place\/square$/);
   });
 
+  test("the map of the world brings one to the street of chemistry, where a touch on what wakes says what it is", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await map.getByRole("button", { name: "כל העולם" }).click();
+    await fits(page);
+    await shot(page, "9-map-world");
+    await map.getByRole("button", { name: "רחוב הכימיה" }).click();
+    await at(page, "רחוב הכימיה");
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    await fits(page);
+    // The pool wakes by itself, because one stands close to it. Where it is, in each size.
+    const pool: Record<string, [number, number]> = {
+      desktop: [1020, 580],
+      "galaxy-a16": [312, 500],
+      "galaxy-a16-sideways": [560, 262],
+    };
+    const [x, y] = pool[test.info().project.name] as [number, number];
+    const told = page.locator(".tw-told");
+    await expect(async () => {
+      await page.mouse.click(x, y);
+      await expect(told).toBeVisible({ timeout: 2000 });
+    }).toPass(slow);
+    await expect(told).toContainText(/H₂O|CO₂/);
+    const [words, screen] = [await told.boundingBox(), page.viewportSize()];
+    expect((words?.y ?? 0) + (words?.height ?? 9e9)).toBeLessThan((screen?.height ?? 0) * 0.45);
+    await shot(page, "10-chemistry");
+    // They go by themselves.
+    await expect(told).toBeHidden({ timeout: 60_000 });
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
