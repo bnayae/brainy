@@ -130,8 +130,13 @@ test.describe("walking between the places", () => {
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
+    // A power that was chosen in a game is here before anyone can press a sign.
+    await page.addInitScript(() => localStorage.setItem("brainy.power.decoder", "crane"));
+    const powers: string[] = [];
+    page.on("requestfinished", (r) => /\/bag-[^/]*\.js/.test(r.url()) && powers.push(r.url()));
     await page.goto("/#/place/square");
     await at(page, "כיכר המזרקה");
+    expect(powers).toHaveLength(1);
     // Where the red sign over the gate to the fractions is, in each size.
     const signs: Record<string, [number, number]> = {
       desktop: [840, 349],

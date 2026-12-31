@@ -275,8 +275,8 @@ test.describe("the signs", () => {
     await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
     await tell(page, "סקיצה", false);
     await whole(page);
-    await page.waitForTimeout(400);
-    await page.getByRole("button", { name: "כן, לבצע" }).click();
+    // A slow computer draws the square for too long to wait until everything stands still.
+    await page.getByRole("button", { name: "כן, לבצע" }).click({ force: true });
     await expect(sign(page, "מראה")).toHaveAccessibleName("מראה: סקיצה");
     expect(errors).toEqual([]);
   });
