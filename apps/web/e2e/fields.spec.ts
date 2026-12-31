@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
+import { help } from "./menu";
 import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
@@ -139,7 +140,7 @@ test.describe("in the fields", () => {
       await shot(page, `${look}-7-tractor`);
       await page.waitForTimeout(4000);
       await fits(page);
-      await button(page, "רמז").click();
+      await help(page, "רמז קטן");
       await page.waitForTimeout(1500);
       await fits(page);
       await shot(page, `${look}-7-less`);
@@ -232,7 +233,7 @@ test.describe("in the fields", () => {
     await inFields(page);
     await fits(page);
     // And it is there whenever one wants it.
-    await button(page, "איך מחשבים?").click();
+    await help(page, "איך מחשבים?");
     await expect(page.getByText(/^משקים רק את החצי המסומן/)).toBeVisible(slow);
     await button(page, "לדלג").click();
     await inFields(page);

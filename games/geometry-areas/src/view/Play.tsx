@@ -1,9 +1,9 @@
-import { Action, Button, Go, Stick, Tip } from "@brainy/ui";
+import { Action, Button, Go, Steps, Stick, Tip } from "@brainy/ui";
 import { actionsOf, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
-import { Bulb, Show, Skip } from "./icons";
+import { Skip } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
 import { Why } from "./Why";
@@ -273,20 +273,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
         </>
       )}
       {tips && <Tip text={tip || null} />}
-      {task.hints !== null && (
-        <div className="b-over ga-hint">
-          <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>
-            <Bulb /> {task.hints === 1 ? "עוד רמז" : "רמז"}
-          </Button>
-          {session.lesson.demo && (
-            <Button look="quiet" aria-disabled={!open} onClick={() => session.watch()}>
-              <Show /> איך מחשבים?
-            </Button>
-          )}
-        </div>
-      )}
       {demo && task.next !== "start" && (
-        <div className="b-over ga-hint">
+        <div className="b-over ga-skip">
           <Button look="quiet" onClick={() => session.start()}>
             <Skip /> לדלג
           </Button>
@@ -295,18 +283,6 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       {state.phase === "why" && <Why place={place} title={task.title} heard={task.heard} session={session} />}
       {children}
     </div>
-  );
-}
-
-/** How far the demonstration is: a dot for each step. */
-function Steps({ step, of }: { step: number; of: number }) {
-  return (
-    <p className="ga-steps" role="img" aria-label={`צעד ${step + 1} מתוך ${of}`}>
-      {Array.from({ length: of }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the steps are always the same ones
-        <i key={i} data-now={i === step || undefined} />
-      ))}
-    </p>
   );
 }
 

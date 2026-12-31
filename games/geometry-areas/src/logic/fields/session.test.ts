@@ -241,7 +241,7 @@ test("a hint writes one less on the length that a road took from, and on both wh
 test("the first time in a stage the explorer solves one alone, and then it is the player's turn", async () => {
   const had = new Set<string>(["cross"]);
   const s = start(false, { has: (x) => had.has(x), add: (x) => void had.add(x) });
-  const mine = s.state.demo?.back;
+  const mine = s.state.demo?.back.item;
   expect(view(s)).toMatchObject({ demo: { step: 0, of: 5 }, next: "step" });
   expect(s.open).toBe(false);
   // Nothing goes on by itself, however long one reads.
@@ -300,7 +300,7 @@ test("the first time in a stage the explorer solves one alone, and then it is th
 
 test("a demonstration that is cut in the middle comes again, and leaves nothing behind", async () => {
   const s = start(false, { has: () => false, add: () => {} });
-  const mine = s.state.demo?.back;
+  const mine = s.state.demo?.back.item;
   s.attach(null);
   expect(s.state).toMatchObject({ phase: "ask", item: mine });
   s.attach(scene);

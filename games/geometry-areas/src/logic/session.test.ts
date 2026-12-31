@@ -1,11 +1,12 @@
 import type { GameResult } from "@brainy/game-sdk";
 import { beforeEach, expect, test } from "vitest";
 import yards from "../packs/yards.json";
-import { enter, missed, solved } from "./course";
+import { enter, missed, solved, stages } from "./course";
 import { area, isOn } from "./floor";
-import type { Item } from "./item";
+import { type Item, nameOf } from "./item";
 import { pour } from "./miss";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
+import { demo } from "./show";
 import { stepOf, together } from "./together";
 import { told } from "./words";
 
@@ -305,4 +306,65 @@ test("only the first floor of a stage, at once and without help, leads straight 
   expect(solved(start, how)).toMatchObject({ stage: "rows" });
   expect(solved(missed(start), how)).toMatchObject({ stage: "count" });
   expect(solved(start, { ...how, quick: false })).toMatchObject({ stage: "count", streak: 1 });
+});
+
+test("the steps of every stage are of a floor that isn't asked there, and every number in them is right", async () => {
+  const s = start();
+  for (const stage of stages) {
+    const { item, beats } = demo(stage);
+    const asked = (yards.items as Item[]).filter((i) => i.use === stage || i.use.startsWith("test"));
+    expect(asked.map(nameOf), stage).not.toContain(nameOf(item));
+    for (const { math } of beats) {
+      const [way, sum] = math?.split(" = ") ?? [];
+      const [a, sign, b] = way?.split(" ") ?? [];
+      if (sum) expect(sign === "×" ? Number(a) * Number(b) : Number(a) + Number(b), math).toBe(Number(sum));
+    }
+    expect(beats.at(-1)).toMatchObject({ go: "aim", send: area(item) });
+    // The explorer can really do all of it with the circles that are there.
+    s.practice(stage);
+    s.watch();
+    for (let i = 1; i < beats.length; i++) {
+      await settle();
+      const { go } = beats[i - 1] as (typeof beats)[number];
+      if (go) expect(s.spots, stage).toContain(go);
+      s.turnPage(1);
+    }
+    await settle();
+    expect(s.state.poured, stage).toMatchObject({ miss: null });
+    s.start();
+  }
+});
+
+test("help is there also after an answer, and the task waits as it was", async () => {
+  const s = start();
+  // It comes only to whoever asks.
+  expect(s.state.phase).toBe("ask");
+  expect(view(s).help).toEqual({ hint: true, steps: true, alone: false, missed: false });
+  const n = area(s.state.item);
+  s.step(0, 0);
+  s.watch();
+  expect(view(s).help).toMatchObject({ hint: false, steps: false });
+  await settle();
+  s.start();
+  expect(ground?.counted).toEqual([[0, 0]]);
+  await solve(s, n + 1);
+  const { item, poured } = s.state;
+  expect(view(s).help).toEqual({ hint: false, steps: true, alone: false, missed: true });
+  s.watch();
+  await settle();
+  s.back();
+  expect(s.state).toMatchObject({ phase: "missed", item, poured, amount: n + 1 });
+  s.goOn();
+  expect(view(s).help).toMatchObject({ hint: true, missed: true });
+  await go(s, "aim");
+  s.turn(-1);
+  await solve(s, n);
+  s.watch();
+  await settle();
+  s.start();
+  expect(view(s)).toMatchObject({ told: "right", next: "floor", help: { steps: true, missed: false } });
+  s.goOn();
+  expect(s.state.course.solved).toBe(1);
+  s.examine("rect");
+  expect(view(s).help).toEqual({ hint: false, steps: false, alone: true, missed: false });
 });

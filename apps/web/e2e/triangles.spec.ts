@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose, stand } from "./menu";
+import { choose, help, stand } from "./menu";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -31,9 +31,9 @@ async function fits(page: Page) {
       ".gt-ask",
       ".b-tip[data-open] .b-tip-say",
       ".b-tip-sign",
-      ".gt-hint .b-button",
       ".b-signpost",
       ".b-progress",
+      ".b-help-sign",
       ".b-settings",
       ".b-stick",
       ".b-action",
@@ -191,10 +191,15 @@ test.describe("in the street", () => {
       for (const [i, t] of tasks("practice").entries()) {
         await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
         if (i === 0) {
-          await page
-            .getByRole("button", { name: /^רמז|^$/ })
-            .last()
-            .click();
+          // One door to help, and the way to tell the kinds apart is behind it too.
+          await help(page, "איך מזהים?");
+          await expect(page.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeVisible();
+          await fits(page);
+          for (let n = 0; n < 4; n++) await page.getByRole("button", { name: "הבא" }).click();
+          await fits(page);
+          await shot(page, `${look}-2-steps`);
+          await page.getByRole("button", { name: "עכשיו תורי" }).click();
+          await help(page, "רמז קטן");
           await expect(page.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeVisible();
           await fits(page);
           await shot(page, `${look}-2-hint`);

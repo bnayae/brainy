@@ -1,12 +1,14 @@
 import type { GameProps } from "@brainy/game-sdk";
 import {
   Frame,
+  Help,
   Menu,
   Progress,
   SettingsButton,
   signsOf,
   soundTopic,
   useBack,
+  useHelp,
   useMenu,
   Wash,
 } from "@brainy/ui";
@@ -133,7 +135,12 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
 
   const { deep } = session;
   const menu = useMenu(state.menu, () => session.back());
-  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const help = useHelp();
+  useBack(state.menu ? menu.steps : Number(deep) + Number(help.open), () => {
+    if (state.menu) menu.back();
+    else if (help.open) help.set(false);
+    else session.back();
+  });
   const signs = signsOf(
     [
       learnTopic(place, session),
@@ -153,6 +160,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   );
   const { lesson } = session;
   const task = viewOf(state, lesson);
+  const subject = state.test?.subject ?? lesson.words.subjectOf(state.course.stage);
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -164,11 +172,21 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
         aside={
           <>
             {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+            {task && (
+              <Help
+                help={help}
+                about={`${state.id} ${state.phase}`}
+                missed={task.help.missed}
+                hint={task.help.hint && { more: !!task.hints, go: () => session.hint() }}
+                steps={task.help.steps && { name: "איך מחשבים?", go: () => session.watch() }}
+                alone={task.help.alone && (() => session.practice(place.stageOf(subject)))}
+              />
+            )}
             <SettingsButton open={state.menu} onPress={() => session.toggleMenu()} />
           </>
         }
       >
-        <div className="ga" data-menu={state.menu || undefined}>
+        <div className="ga" data-menu={state.menu || undefined} data-help={help.open || undefined}>
           {!state.flat && (
             <World
               key={look}

@@ -16,3 +16,9 @@ export const stand = (page: Page) =>
   page
     .getByRole("region", { name: "הגדרות" })
     .evaluate((m) => Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}));
+
+/** The door to help beside the settings, and one of the ways behind it. */
+export async function help(page: Page, way: string) {
+  await page.getByRole("button", { name: "עזרה" }).click();
+  await page.getByRole("button", { name: way, exact: true }).click();
+}

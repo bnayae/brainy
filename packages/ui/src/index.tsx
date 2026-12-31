@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+export { Help, Steps, useHelp } from "./Help";
 export type { Voice } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";

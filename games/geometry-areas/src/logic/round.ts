@@ -94,7 +94,8 @@ interface Both<K extends Kind> {
   untold: boolean;
   /** The stages where the player told at once how one knows it. */
   clear: K["stage"][];
-  demo: { beats: Beat<K>[]; index: number; done: boolean; back: K["item"] } | null;
+  /** `back` is the task as it was, with everything that was done on it. */
+  demo: { beats: Beat<K>[]; index: number; done: boolean; back: Partial<StateOf<K>> } | null;
   busy: boolean;
   /** It is being poured now, so the ground is as it really is. */
   pouring: boolean;
@@ -351,22 +352,41 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
 
   /** Whether the explorer can show now how it is done. */
   get canWatch(): boolean {
-    return !!this.lesson.demo && this.open && !this.state.test;
+    const { screen, test, busy, menu, flat, phase } = this.state;
+    return (
+      !!this.lesson.demo &&
+      screen === "play" &&
+      !test &&
+      !busy &&
+      !menu &&
+      guided(phase) &&
+      (flat || !!this.scene)
+    );
   }
-  /** The explorer solves one like it, one step after another. Each step stays until the player goes on. */
+  /**
+   * The explorer solves one like it, one step after another. Each step stays until the player goes on. The task waits as it
+   * is, also when it was asked for in the middle of it.
+   */
   watch() {
     if (!this.canWatch) return;
-    const { course, item } = this.state;
+    const { course } = this.state;
     const show = this.lesson.demo?.(course.stage);
     if (!show) return;
     this.#wanted = null;
-    void this.#step({ beats: show.beats, index: 0, done: false, back: item }, show.item);
+    const kept = [
+      ...Object.keys(clean),
+      ...Object.keys(this.lesson.fresh),
+      "item",
+      "phase",
+    ] as (keyof StateOf<K>)[];
+    const back = Object.fromEntries(kept.map((k) => [k, this.state[k]])) as unknown as Partial<StateOf<K>>;
+    void this.#step({ beats: show.beats, index: 0, done: false, back }, show.item);
   }
   /** Somebody new to this stage sees it once. */
   #meet() {
     const { course, id } = this.state;
     const { seen } = this.#o;
-    if (!seen || !this.canWatch || seen.has(course.stage)) return;
+    if (!seen || !this.open || !this.canWatch || seen.has(course.stage)) return;
     if (course.solved || course.streak || course.wrong || this.state.amount || this.state.hint) return;
     if (this.#met !== id) this.watch();
   }
@@ -443,10 +463,10 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     this.#moving = false;
     this.#wanted = null;
     this.set({
-      ...this.#clean,
-      phase: "ask",
+      ...demo.back,
+      demo: null,
+      aiming: false,
       busy: false,
-      item: demo.back,
       id: id + 1,
     } as Partial<Both<K>>);
   }
@@ -456,7 +476,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     this.#o.seen?.add(this.state.course.stage);
     this.#leaveDemo();
     this.#met = this.state.id;
-    this.scene?.quiet(true);
+    this.scene?.quiet(this.state.phase === "ask");
   }
 
   // ---- Playing
@@ -723,6 +743,9 @@ const clean = {
   untold: false,
   demo: null,
 };
+/** While one thinks, and right after an answer. Solving together is help by itself. */
+const guided = (phase: Both<Kind>["phase"]) =>
+  phase === "ask" || phase === "missed" || phase === "right" || phase === "why";
 const goodOf = <K extends Kind>({ area }: Lesson<K>, t: NonNullable<Both<K>["test"]>) =>
   t.items.filter((item, i) => area(item) === t.sent[i]).length;
 
@@ -749,18 +772,37 @@ export interface TaskView {
   done: number;
   total: number;
   hints: number | null;
+  /** What the button of help offers now. */
+  help: {
+    hint: boolean;
+    /** The steps of how it is calculated. */
+    steps: boolean;
+    /** In a test one is alone, and is told so. */
+    alone: boolean;
+    /** Something went wrong here, so the button lights up. */
+    missed: boolean;
+  };
   /** How to play now, for whoever wants it on the screen: before a circle, in one, and while the number is set. */
   howTo: Words<Kind>["howTo"] | null;
   test: boolean;
 }
-export function viewOf<K extends Kind>(s: StateOf<K>, { words: w, stages }: Lesson<K>): TaskView | null {
+export function viewOf<K extends Kind>(
+  s: StateOf<K>,
+  { words: w, stages, demo: steps }: Lesson<K>,
+): TaskView | null {
   if (s.screen !== "play") return null;
-  const { course, item, test, poured } = s as Both<K>;
+  const { course, item, test, poured, phase, why } = s as Both<K>;
   const base = {
     heard: w.described(item),
     done: test ? test.index : stages.indexOf(course.stage),
     total: test ? test.items.length : stages.length,
-    hints: !test && s.phase === "ask" ? s.hint : null,
+    hints: !test && phase === "ask" ? s.hint : null,
+    help: {
+      hint: !test && phase === "ask" && s.hint < 2,
+      steps: !test && !!steps && guided(phase),
+      alone: !!test && guided(phase),
+      missed: !test && (phase === "missed" || (phase === "ask" && course.wrong > 0) || !!why?.wrong.length),
+    },
     howTo: s.phase === "ask" && !s.flat ? w.howTo : null,
     test: !!test,
     told: null,

@@ -2,12 +2,14 @@ import type { GameProps } from "@brainy/game-sdk";
 import {
   Button,
   Frame,
+  Help,
   Menu,
   Progress,
   SettingsButton,
   signsOf,
   soundTopic,
   useBack,
+  useHelp,
   useMenu,
   Wash,
 } from "@brainy/ui";
@@ -96,7 +98,12 @@ export default function Game({
 
   const { how, deep } = session;
   const menu = useMenu(state.menu, () => session.back());
-  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const help = useHelp();
+  useBack(state.menu ? menu.steps : Number(deep) + Number(help.open), () => {
+    if (state.menu) menu.back();
+    else if (help.open) help.set(false);
+    else session.back();
+  });
   const signs = signsOf(
     [
       learnTopic(session, ways),
@@ -122,13 +129,26 @@ export default function Game({
         aside={
           <>
             {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+            {task && (
+              <Help
+                help={help}
+                about={`${state.round.index} ${state.round.phase}`}
+                missed={task.help.missed}
+                // At the gate the question isn't in the picture, and neither is what a hint speaks of.
+                hint={
+                  task.help.hint && !(away && !state.flat) && { more: !!task.hints, go: () => session.hint() }
+                }
+                steps={task.help.steps && { name: "איך מזהים?", go: () => session.learn() }}
+                alone={task.help.alone && (() => session.begin("practice"))}
+              />
+            )}
             {state.screen !== "learn" && (
               <SettingsButton open={state.menu} onPress={() => session.toggleMenu()} />
             )}
           </>
         }
       >
-        <div className="gt" data-menu={state.menu || undefined}>
+        <div className="gt" data-menu={state.menu || undefined} data-help={help.open || undefined}>
           {how !== "solve" && (
             <World
               key={look}
@@ -166,7 +186,12 @@ export default function Game({
               {state.together && <Together state={state.together} session={session} />}
             </Play>
           )}
-          {state.screen === "learn" && <Learn calm={calm} onDone={(to) => session.begin(to)} />}
+          {state.screen === "learn" && (
+            <Learn
+              onDone={() => (state.round.phase === "over" ? session.begin("practice") : session.back())}
+              onTest={() => session.begin("test")}
+            />
+          )}
           {state.screen === "over" && !going && (
             <Summary summary={summaryOf(round)} onNext={(stage) => session.begin(stage)}>
               {way && (

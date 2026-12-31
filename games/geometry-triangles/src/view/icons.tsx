@@ -24,8 +24,3 @@ export const GoIn = () => (
     <path d="M6 24h20M19 16l8 8-8 8" strokeWidth="3.6" />
   </svg>
 );
-export const Bulb = () => (
-  <Icon>
-    <path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.5 21h5" />
-  </Icon>
-);

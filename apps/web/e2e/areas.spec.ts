@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { stand } from "./menu";
+import { help, stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -86,6 +86,15 @@ test.describe("on the stage", () => {
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);
+      // After a mistake the door to help calls, and one can see how it is done and come back to the same floor.
+      await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+      await help(page, "איך מחשבים?");
+      await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
+      await button(page, "הבא").click();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-4-steps`);
+      await button(page, "לדלג").click();
       await button(page, "לנסות שוב").click();
       await send(page, first);
       await act(page);
@@ -160,7 +169,7 @@ test.describe("on the stage", () => {
     await choose(page, "מלבנים");
     for (let i = 0; i < 5; i++) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(button(page, "רמז")).toHaveCount(0);
+      await expect(button(page, /רמז|איך מחשבים/)).toHaveCount(0);
       const n = await area(page);
       await send(page, i === 2 ? n - 1 : n);
       await act(page);

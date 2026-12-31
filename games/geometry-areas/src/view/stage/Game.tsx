@@ -11,7 +11,8 @@ import { stageScene } from "./scene";
 /** The rock stage: floors of tiles, and light. */
 const place: Place<Floors, Ground> = {
   title: "רחבות האור",
-  begin: (options) => new Session(options),
+  // Here the steps are only for whoever asks for them.
+  begin: ({ seen: _, ...options }) => new Session(options),
   site: stage,
   scene: stageScene,
   pads: { aim: "aim", line: "line", split: "split" },

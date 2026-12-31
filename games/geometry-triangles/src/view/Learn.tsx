@@ -1,6 +1,6 @@
-import { Button } from "@brainy/ui";
-import { type CSSProperties, useEffect, useState } from "react";
-import { type LessonStep, lesson, onBase, STEP_SECONDS, type Triangle, turned } from "../logic";
+import { Button, Go, Steps } from "@brainy/ui";
+import { useEffect, useState } from "react";
+import { type LessonStep, lesson, onBase, type Triangle, turned } from "../logic";
 import { CornerOn, path } from "./drawing";
 
 const flip = (t: Triangle, x: number, y: number) => t.map((p) => [x + p[0], y - p[1]]) as Triangle;
@@ -10,30 +10,28 @@ const draw = ({ id, angles, turns }: LessonStep) =>
   angles &&
   (turns ? flip(turned(angles, 0, 170), 200, 186) : flip(onBase(angles, width[id] ?? 200), 200, 196));
 
-export function Learn({ calm, onDone }: { calm: boolean; onDone(to: "practice" | "test"): void }) {
+/** How one tells the kinds apart, step after step. Each step stays until the player goes on. */
+export function Learn({ onDone, onTest }: { onDone(): void; onTest(): void }) {
   const [at, setAt] = useState(0);
-  const [run, setRun] = useState(!calm);
   const last = at === lesson.length - 1;
-  useEffect(() => {
-    if (!run || last) return;
-    const id = setTimeout(() => setAt(at + 1), STEP_SECONDS * 1000);
-    return () => clearTimeout(id);
-  }, [run, at, last]);
-  const go = (to: number) => {
-    setRun(false);
-    setAt(to);
-  };
   const s = lesson[at] as LessonStep;
   const tri = draw(s);
+  // The arrows go from step to step as one reads: to the left is on.
+  useEffect(() => {
+    const turn = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const by = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
+      if (by) setAt((n) => Math.min(lesson.length - 1, Math.max(0, n + by)));
+    };
+    addEventListener("keydown", turn);
+    return () => removeEventListener("keydown", turn);
+  }, []);
   return (
-    <section className="gt-sheet" aria-label="לומדים">
+    <section className="gt-sheet" aria-label="איך מזהים">
       <div className="b-panel gt-learn">
         <svg viewBox="0 0 400 216" className="gt-scene" aria-hidden="true" key={at}>
           {tri ? (
-            <g
-              className={s.turns ? "gt-spin" : undefined}
-              style={{ "--seconds": `${STEP_SECONDS}s` } as CSSProperties}
-            >
+            <g className={s.turns ? "gt-spin" : undefined}>
               <path className="gt-tri" d={path(tri)} />
               <CornerOn points={tri} most={62} from={[330, 20]} />
             </g>
@@ -48,37 +46,23 @@ export function Learn({ calm, onDone }: { calm: boolean; onDone(to: "practice" |
           )}
         </svg>
         <div className="gt-words" aria-live="polite">
-          <p className="b-note">
-            שלב {at + 1} מתוך {lesson.length}
-          </p>
           <h2>{s.title}</h2>
           <p>{s.text}</p>
         </div>
-        <div className="b-row gt-actions">
+        <div className="gt-turn">
+          <Go to="back" look="quiet" name="הקודם" disabled={!at} onClick={() => setAt(at - 1)} />
+          <Steps step={at} of={lesson.length} />
           {last ? (
-            <>
-              <Button onClick={() => onDone("practice")}>מתאמנים</Button>
-              <Button look="quiet" onClick={() => onDone("test")}>
-                למבחן
-              </Button>
-              <Button look="quiet" onClick={() => go(0)}>
-                מההתחלה
-              </Button>
-            </>
+            <Go to="start" name="עכשיו תורי" onClick={onDone} />
           ) : (
-            <>
-              <Button onClick={() => go(at + 1)}>הבא</Button>
-              {at > 0 && (
-                <Button look="quiet" onClick={() => go(at - 1)}>
-                  הקודם
-                </Button>
-              )}
-              <Button look="quiet" onClick={() => setRun(!run)}>
-                {run ? "לעצור" : "להריץ ברצף"}
-              </Button>
-            </>
+            <Go to="next" name="הבא" onClick={() => setAt(at + 1)} />
           )}
         </div>
+        {last && (
+          <Button look="quiet" onClick={onTest}>
+            למבחן
+          </Button>
+        )}
       </div>
     </section>
   );

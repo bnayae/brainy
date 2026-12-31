@@ -164,6 +164,7 @@ test("the first time there is a demonstration on paper too, and it can be left",
   press("לדלג");
   expect(screen.getByRole("heading", { name: "כמה מנות מים צריך החצי המסומן?" })).toBeTruthy();
   expect(localStorage.getItem("brainy.demo.geometry-fields")).toBe("half");
+  press("עזרה");
   press("איך מחשבים?");
   expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
 });

@@ -153,7 +153,8 @@ export class Session {
   /** One step back. The round waits where it was. */
   back() {
     if (this.state.menu) this.#set({ menu: false });
-    else if (this.state.screen === "learn") this.#set({ screen: "play" });
+    else if (this.state.screen === "learn")
+      this.#set({ screen: this.state.round.phase === "over" ? "over" : "play" });
     else this.#o.onLeave?.();
   }
   toggleMenu() {
@@ -311,6 +312,8 @@ export interface TaskView {
   proven: number | null;
   /** Practice only: whether a hint can be asked for, and how many were. */
   hints: number | null;
+  /** What the button of help offers now: a hint, the steps of how one tells the kinds apart, or a word about a test. */
+  help: { hint: boolean; steps: boolean; alone: boolean; missed: boolean };
   things: { shape: Shape; name: string; mark: Mark; kind?: string; free: boolean }[];
 }
 export function taskView({ state, open }: Pick<Session, "state" | "open">): TaskView | null {
@@ -328,6 +331,12 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     marked: marked(task.stand),
     howTo: !told && state.how !== "solve" && !state.flat ? howTo[state.how] : null,
     hints: round.stage === "practice" && !told ? hint : null,
+    help: {
+      hint: round.stage === "practice" && round.phase === "ask" && hint < hints.length,
+      steps: round.stage === "practice" && round.phase !== "together",
+      alone: round.stage === "test",
+      missed: round.stage === "practice" && round.misses.length > 0,
+    },
     things: task.things.map((shape, i) => ({
       shape,
       name: `ה${thingName[task.stand]} ${side[i]}`,

@@ -1,10 +1,10 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Button, Go, Signpost, Stick, Tip } from "@brainy/ui";
+import { Action, Go, Signpost, Stick, Tip } from "@brainy/ui";
 import { actionOf, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
 import { Drawing } from "./drawing";
-import { Bulb, GoIn, Roofs, Stage } from "./icons";
+import { GoIn, Roofs, Stage } from "./icons";
 import { useKeys } from "./keys";
 
 const slots = [0, 1, 2] as const;
@@ -16,7 +16,7 @@ const goOn: Record<NonNullable<TaskView["next"]>, string> = {
 };
 /** What lies over the street: the question above, the stick and the action below, and in a low window at the sides. */
 function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
-  if (w <= 560) return [196, 162];
+  if (w <= 560) return [172, 162];
   if (h <= 480) return [76, 10, 112];
   return [150, 100, 60];
 }
@@ -154,13 +154,6 @@ export function Play({
         </Signpost>
       )}
       {tips && <Tip text={tip || null} />}
-      {task.hints !== null && !away && (
-        <div className="b-over gt-hint">
-          <Button look="quiet" aria-disabled={!open} onClick={() => session.hint()}>
-            <Bulb /> {task.hints === 1 ? "עוד רמז" : "רמז"}
-          </Button>
-        </div>
-      )}
       {children}
     </div>
   );

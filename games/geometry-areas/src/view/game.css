@@ -113,23 +113,6 @@
 .ga-play[data-demo] .ga-ask h2 {
   font-size: clamp(1.125rem, 2.4cqw, 1.5rem);
 }
-/* A dot for each step of a demonstration, and a long one for the step that is here now. */
-.ga-ask .ga-steps {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-.ga-steps i {
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid var(--ink);
-  border-radius: 99px;
-}
-.ga-steps i[data-now] {
-  width: 20px;
-  background: var(--ink);
-}
 /* The first step keeps the room of the button that leads back, so that the words don't move. */
 .ga-next .b-go:disabled {
   visibility: hidden;
@@ -165,18 +148,13 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.ga-hint [aria-disabled="true"] {
-  opacity: 0.55;
-}
-.ga-hint {
-  display: grid;
-  gap: 8px;
+.ga-skip {
   position: absolute;
   left: var(--safe-left);
   bottom: var(--safe-bottom);
 }
 @media (any-pointer: coarse) {
-  .ga-play .ga-hint {
+  .ga-play .ga-skip {
     bottom: calc(env(safe-area-inset-bottom) + 162px);
   }
 }
@@ -212,7 +190,7 @@
     bottom: calc(env(safe-area-inset-bottom) + 34px);
   }
 }
-/* Upright the top is one row: the way back, how far one is, and the settings. */
+/* Upright the top is one row: the way back, how far one is, the help and the settings. */
 @media (max-width: 560px) {
   .b-frame[data-full]:has(.ga) > header {
     gap: 10px;
@@ -239,31 +217,31 @@
   }
 }
 
-/* On a phone only the bulb, or it would cover the world. */
+/* On a phone only its drawing, or it would cover the world. */
 @media (max-height: 480px), (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-hint .b-button {
+  .ga-play:not(:has(> .ga-paper)) .ga-skip .b-button {
     width: 48px;
     min-height: 48px;
     padding: 0;
     font-size: 0;
   }
-  .ga-play:not(:has(> .ga-paper)) .ga-hint .ga-icon {
+  .ga-play:not(:has(> .ga-paper)) .ga-skip .ga-icon {
     font-size: 1.125rem;
   }
 }
 /* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
 @media (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-hint {
+  .ga-play:not(:has(> .ga-paper)) .ga-skip {
     left: calc(50% + 10px);
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     translate: -50% 0;
   }
-  .ga-play:not(:has(> .ga-paper)):has(> .b-tip) .ga-hint {
+  .ga-play:not(:has(> .ga-paper)):has(> .b-tip) .ga-skip {
     left: calc(50% - 14px);
   }
 }
 @media (max-height: 480px) and (min-width: 561px) {
-  .ga-play .ga-hint {
+  .ga-play .ga-skip {
     top: calc(env(safe-area-inset-top) + 66px);
     bottom: auto;
   }
@@ -340,7 +318,7 @@
   translate: -50% 0;
 }
 /* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint) {
+.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-skip) {
   visibility: hidden;
 }
 
@@ -350,7 +328,7 @@
 }
 /* On paper there is no stick, so it is in the corner. */
 @media (min-height: 481px), (max-width: 560px) {
-  .ga-play:has(> .ga-paper) .ga-hint {
+  .ga-play:has(> .ga-paper) .ga-skip {
     top: auto;
     bottom: var(--safe-bottom);
   }
@@ -379,7 +357,7 @@
     order: -1;
     flex: 1 0 100%;
   }
-  .ga-play[data-demo]:not(:has(> .ga-paper)) > .ga-hint {
+  .ga-play[data-demo]:not(:has(> .ga-paper)) > .ga-skip {
     left: 50%;
     z-index: 2;
   }
@@ -396,7 +374,7 @@
 }
 
 /* ---- How one knows it: the field stays in sight, and the ways to calculate are under it */
-.ga-play[data-why] > :is(.ga-tell, .b-stick, .b-action, .ga-spot, .ga-hint) {
+.ga-play[data-why] > :is(.ga-tell, .b-stick, .b-action, .ga-spot, .ga-skip) {
   visibility: hidden;
 }
 .ga-play > .ga-why {
@@ -479,6 +457,10 @@
 .ga-play .ga-sheet {
   z-index: 3;
   background: color-mix(in srgb, var(--paper) 55%, transparent);
+}
+/* The list of help hangs where the question is, and is read in its place. */
+.ga[data-help] .ga-tell:not([data-low]) {
+  visibility: hidden;
 }
 /* What is asked is put away while the menu is open, so that no words lie under words. */
 .ga[data-menu] .ga-play {

@@ -64,7 +64,7 @@ test("a practice from landing in it to the summary, with two misses and solving 
   s.hint();
   s.hint();
   s.hint();
-  expect(view(s)).toMatchObject({ hints: 2 });
+  expect(view(s)).toMatchObject({ hints: 2, help: { hint: false, steps: true, missed: false } });
   expect(view(s).text).toMatch(/הזווית המסומנת/);
 
   const [a, b] = wrong(s);
@@ -73,6 +73,10 @@ test("a practice from landing in it to the summary, with two misses and solving 
   await settle();
   expect(view(s)).toMatchObject({ told: "shown", next: "again", proven: a, hints: null });
   expect(view(s).things[a]).toMatchObject({ mark: "wrong", free: false });
+  // The steps of how one tells the kinds apart are always there, and the round waits.
+  expect(view(s).help).toEqual({ hint: false, steps: true, alone: false, missed: true });
+  s.learn();
+  s.back();
   s.goOn();
   s.press(a); // the marked one can't be chosen again
   expect(s.open).toBe(true);

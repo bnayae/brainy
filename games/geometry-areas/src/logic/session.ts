@@ -26,6 +26,7 @@ import {
   type SummaryOf,
   viewOf,
 } from "./round";
+import { demo } from "./show";
 import { type Together, together } from "./together";
 import * as words from "./words";
 
@@ -87,6 +88,7 @@ const lesson: Lesson<Floors> = {
   fresh: { counted: [], lines: 0, split: null },
   // A line that divides the floor doesn't count anything.
   tried: ({ counted, lines }) => counted.length > 0 || lines > 0,
+  demo,
   words: {
     ...words,
     told: (_, { miss }) => (miss ? words.told(miss) : ""),
