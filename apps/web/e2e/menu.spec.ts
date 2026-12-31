@@ -117,7 +117,8 @@ test.describe("the signs", () => {
   }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "the same in every size");
     const errors = await open(page, "city", "/#/game/geometry-areas");
-    await menu(page).getByRole("button", { name: "חזרה" }).click();
+    // At once, as a hasty finger does on a slow phone: it closes the menu, and doesn't leave the game.
+    await page.goBack();
     await expect(menu(page)).toBeHidden();
     const task = () => page.locator(".ga-ask .ga-heard").innerText();
     const before = await task();

@@ -2,7 +2,9 @@ import {
   type ButtonHTMLAttributes,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -303,26 +305,38 @@ export function Tip({ text }: { text: string | null }) {
 export function useBack(steps: number, close: () => void) {
   const now = useRef(close);
   now.current = close;
+  const want = useRef(steps);
+  want.current = steps;
   const kept = useRef(0);
   /** Going back in the history by ourselves also tells that one went back. */
   const ours = useRef(0);
-  const off = (n: number) => {
-    kept.current -= n;
+  /** A step is there at once: on a slow phone the button is pressed before anything that waits for a moment. */
+  const add = useCallback(() => {
+    // While the history still moves, a new step would be lost. It is added when that is done.
+    if (ours.current) return;
+    for (; kept.current < want.current; kept.current++) history.pushState({ open: true }, "");
+  }, []);
+  const take = useCallback(() => {
+    const over = kept.current - want.current;
+    // Whoever closed it may be on the way to another screen, and then there is nothing to take back.
+    if (over <= 0 || ours.current || !history.state?.open) return;
+    kept.current -= over;
     ours.current++;
-    history.go(-n);
-  };
+    history.go(-over);
+  }, []);
+  useLayoutEffect(add);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something was opened or closed.
   useEffect(() => {
-    // A moment later, so that nothing is left behind when it closes right away.
-    const id = setTimeout(() => {
-      for (; kept.current < steps; kept.current++) history.pushState({ open: true }, "");
-      if (kept.current > steps) off(kept.current - steps);
-    });
+    const id = setTimeout(take);
     return () => clearTimeout(id);
-  });
+  }, [steps, take]);
   useEffect(() => {
     const back = () => {
-      if (ours.current) ours.current--;
-      else if (kept.current) {
+      if (ours.current) {
+        ours.current--;
+        add();
+        take();
+      } else if (kept.current) {
         kept.current--;
         now.current();
       }
@@ -334,7 +348,7 @@ export function useBack(steps: number, close: () => void) {
       if (kept.current && history.state?.open) history.go(-kept.current);
       kept.current = 0;
     };
-  }, []);
+  }, [add, take]);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */
