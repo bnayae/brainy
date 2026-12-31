@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
-import { holdTip, onStage, through, toGate } from "./gate";
+import { holdTip, through, toGate } from "./gate";
 import { byMap, choose, help, stand } from "./menu";
 import { thumb } from "./yard";
 
@@ -245,9 +245,9 @@ test.describe("in the street", () => {
       await expect(ways).toHaveCount(2);
       await fits(page);
       await shot(page, `${look}-6-end`);
-      // From here one is brought through the gate, wherever in the street the round ended.
-      await page.getByRole("button", { name: "אל רחבות האור" }).click();
-      await onStage(page);
+      // The way to another place is open from here too, wherever in the street the round ended.
+      await toGate(page);
+      await through(page);
       expect(errors).toEqual([]);
     });
 

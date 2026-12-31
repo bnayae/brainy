@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 const slow = { timeout: 90_000 };
-const circle = (page: Page) => page.getByRole("button", { name: /^ה(גג|פסל) השמאלי/ });
+const circle = (page: Page) => page.locator(".gt-spot:not([hidden])").first();
 
 /** The camera stands: a circle is at the same place twice. */
 async function still(page: Page) {
