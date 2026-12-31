@@ -1,6 +1,6 @@
 // Runs from ci/try-later.sh, on the installed app.
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { _android } from "@playwright/test";
 
 const APP = "com.eshet.byebored";
@@ -40,7 +40,13 @@ for (const [part, files] of Object.entries(parts)) {
     assert.deepEqual(await get(file), { status: 200, bytes: statSync(`apps/web/dist/${file}`).size }, file);
   console.log(`PASS  ${part}: all ${files.length} files are on the phone`);
 }
-// A second ask is answered at once, and a part that doesn't exist doesn't stop anything.
-await page.evaluate(() => Capacitor.Plugins.Later.bring({ part: "sketch" }));
+// Whoever chose the drawn look gets it the next time the app opens, straight from the phone.
+await page.evaluate(() => {
+  localStorage.setItem("brainy.skin", "sketch");
+  location.reload();
+});
+await page.waitForFunction(() => document.documentElement.dataset.look === "sketch");
+console.log("PASS  the drawn look opens");
+mkdirSync("apps/web/shots", { recursive: true });
 await phone.screenshot({ path: "apps/web/shots/android.png" });
 await phone.close();
