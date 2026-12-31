@@ -9,6 +9,8 @@ async function inFields(page: Page) {
   await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 }
+/** The world itself is there, and not the drawing for phones that can't show it. */
+const inWorld = (page: Page) => expect(page.locator(".ga-paper")).toHaveCount(0);
 /** By its address, or from the stage as a player does. */
 async function open(page: Page, look = "city", stage = false) {
   const errors: string[] = [];
@@ -51,6 +53,7 @@ test.describe("in the fields", () => {
       test.skip(look === "sketch" && test.info().project.name === "desktop", "the phone is enough");
       const errors = await open(page, look, true);
       await page.waitForTimeout(4000);
+      await inWorld(page);
       await fits(page);
       await shot(page, `${look}-1-half`);
 
@@ -153,13 +156,13 @@ test.describe("in the fields", () => {
     await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
     await page.goto("/#/game/geometry-areas");
     await onStage(page);
-    // Along the paving and then up to the sign, and the button on the right shows where it leads.
+    // To the left and up along the paving, and at the sign the button on the right shows where it leads.
     await page.keyboard.down("ArrowLeft");
-    await page.waitForTimeout(2500);
-    await page.keyboard.up("ArrowLeft");
     await page.keyboard.down("ArrowUp");
     await expect(action(page)).toHaveAttribute("aria-label", "אל השדות", slow);
+    await expect(action(page)).toHaveAttribute("aria-disabled", "false");
     await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("ArrowLeft");
     await page.keyboard.press("Space");
     await inFields(page);
   });

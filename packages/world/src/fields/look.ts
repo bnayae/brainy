@@ -2,21 +2,21 @@ import type { Paint } from "../characters";
 import { lookOf } from "../street/looks";
 import type { StreetLook } from "../street/looks/look";
 
-const from = (name: string) => new URL(name, import.meta.url).href;
+// Each address is written whole, or the build doesn't find the file.
 const maps = {
   city: {
-    meadow: from("../../assets/fields/city-meadow.webp"),
-    near: from("../../assets/fields/city-near.webp"),
-    paving: from("../../assets/fields/city-paving.webp"),
-    beds: from("../../assets/fields/city-beds.webp"),
-    plants: from("../../assets/fields/city-plants.webp"),
+    meadow: new URL("../../assets/fields/city-meadow.webp", import.meta.url).href,
+    near: new URL("../../assets/fields/city-near.webp", import.meta.url).href,
+    paving: new URL("../../assets/fields/city-paving.webp", import.meta.url).href,
+    beds: new URL("../../assets/fields/city-beds.webp", import.meta.url).href,
+    plants: new URL("../../assets/fields/city-plants.webp", import.meta.url).href,
   },
   sketch: {
-    meadow: from("../../assets/fields/sketch-meadow.webp"),
-    near: from("../../assets/fields/sketch-near.webp"),
-    paving: from("../../assets/fields/sketch-paving.webp"),
-    beds: from("../../assets/fields/sketch-beds.webp"),
-    plants: from("../../assets/fields/sketch-plants.webp"),
+    meadow: new URL("../../assets/fields/sketch-meadow.webp", import.meta.url).href,
+    near: new URL("../../assets/fields/sketch-near.webp", import.meta.url).href,
+    paving: new URL("../../assets/fields/sketch-paving.webp", import.meta.url).href,
+    beds: new URL("../../assets/fields/sketch-beds.webp", import.meta.url).href,
+    plants: new URL("../../assets/fields/sketch-plants.webp", import.meta.url).href,
   },
 };
 
