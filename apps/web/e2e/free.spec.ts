@@ -128,8 +128,11 @@ test("the concert ends when one walks, goes on, opens the map or leaves the app"
   await page.waitForTimeout(6000);
   await hit(page);
   await expect.poll(() => playing(page), slow).toBe(1);
+  // While the camera is with the band the sign isn't there to be pressed. Whoever walks sees it again.
+  await expect(button(page, "השלט אל השדות")).toBeHidden(slow);
+  await walk(page);
+  expect(await playing(page)).toBe(0);
   await button(page, "השלט אל השדות").click();
-  await expect.poll(() => playing(page)).toBe(0);
   await expect(page).toHaveURL(/geometry-fields$/, slow);
   expect(await playing(page)).toBe(0);
   expect(errors).toEqual([]);

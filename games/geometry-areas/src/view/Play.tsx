@@ -369,6 +369,8 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
     yard.onFrame = () => {
       for (const [spot, button] of places.current) {
         const at = spot === SIGN ? yard.sign() : yard.circle(place.pads[spot as K["spot"]]);
+        // What isn't seen now can't be pressed by mistake.
+        button.hidden = !at;
         if (!at) continue;
         const [x, y, w, h] = at;
         button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;

@@ -410,10 +410,10 @@ export class Yard {
     const [x, z] = this.#point(sign);
     return Math.hypot(x - this.#where.x, z - this.#where.z) <= RADIUS * 1.2;
   }
-  /** The sign as it is seen: its middle, and how wide and high. */
+  /** The sign as it is seen: its middle, and how wide and high. Null while the camera is with the band. */
   sign(): [x: number, y: number, w: number, h: number] | null {
     const { sign } = this.#plan;
-    if (!this.#post || !sign) return null;
+    if (!this.#post || !sign || this.#away > 0.3) return null;
     const [x, z] = this.#point(sign);
     const [px, py] = this.#project(x, z);
     const high = this.#project(x, z, POST.high)[1];

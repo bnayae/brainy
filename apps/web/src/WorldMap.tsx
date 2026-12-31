@@ -239,6 +239,8 @@ function Near({
   if (!map) return null;
   const [w, h] = map.size;
   const gates = Object.entries(map.gates).filter(([to]) => !shut.includes(to) && to !== at);
+  // From inside a game one also gets out to the street itself.
+  if (at !== spot) gates.push([spot, map.start]);
   const small = !!seen && Math.min(...seen.screen) < 600;
   const on = ([a, b]: Spot): Spot =>
     seen ? [a * seen.all[0] - seen.off[0], b * seen.all[1] - seen.off[1]] : [0, 0];
@@ -333,7 +335,7 @@ function Wide({
       </svg>
       {all.map(({ id }) =>
         id === spot ? (
-          <Pin key={id} id={id} style={place(id)} aria-current onClick={onHere}>
+          <Pin key={id} id={id} style={place(id)} aria-current onClick={at === spot ? onHere : () => pick(id)}>
             <em>כאן</em>
           </Pin>
         ) : (

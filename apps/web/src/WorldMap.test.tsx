@@ -39,6 +39,12 @@ test("from the middle of a game: go on, go on with help, or go elsewhere", async
   await waitFor(() => expect(go).toHaveBeenCalledWith("fields"));
 });
 
+test("from a game one also gets out to the street that it is in", async () => {
+  const { go } = open();
+  press("שכונת הגאומטריה");
+  await waitFor(() => expect(go).toHaveBeenCalledWith("geometry"));
+});
+
 test("where nothing is in the middle it is only the map", () => {
   open({ mid: undefined, waits: [] });
   expect(screen.queryByText("להמשיך")).toBeNull();
