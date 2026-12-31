@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { onStage } from "./gate";
+import { onStage, still } from "./gate";
 import { help } from "./menu";
 import { act, action, button, fits, send, slow, take, thumb, shot as took, wayOf, ways } from "./yard";
 
@@ -74,6 +74,11 @@ async function finger(page: Page) {
         await page.mouse.move(x, y);
         await page.mouse.down();
       },
+      slide: async (from: readonly [number, number], to: readonly [number, number]) => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to);
+      },
       move: (x: number, y: number) => page.mouse.move(x, y),
       up: () => page.mouse.up(),
     };
@@ -87,6 +92,9 @@ async function finger(page: Page) {
     // Both are on their way at once, so a slow page doesn't make a held press of it.
     tap: (x: number, y: number) => Promise.all([send("touchStart", x, y), send("touchEnd")]),
     down: (x: number, y: number) => send("touchStart", x, y),
+    // A finger that is already on its way when it touches, for the same reason.
+    slide: (from: readonly [number, number], to: readonly [number, number]) =>
+      Promise.all([send("touchStart", ...from), send("touchMove", ...to)]),
     move: (x: number, y: number) => send("touchMove", x, y),
     up: () => send("touchEnd"),
   };
@@ -364,10 +372,10 @@ test("the amount: a finger that goes around turns it, and the numbers are presse
       await hand.move(...at(now));
     }
   };
+  await still(page, () => who(page));
   const place = await who(page);
-  await hand.down(...at(0));
   now = 24;
-  await hand.move(...at(now));
+  await hand.slide(at(0), at(now));
   await around(90);
   // Where a picture takes longer than a press is held, the ten under the finger was counted before it moved.
   await expect(amount).toHaveText(/ [123]0$/, slow);
