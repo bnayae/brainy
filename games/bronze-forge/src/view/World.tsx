@@ -1,7 +1,7 @@
 import { Loading } from "@brainy/ui";
 import { Forge, forge as place, spots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
-import { Town } from "@brainy/world/town";
+import { carried, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 
 interface Told {
@@ -30,6 +30,8 @@ export function World({
   const holder = useRef<HTMLDivElement>(null);
   const world = useRef<Town | null>(null);
   const [share, setShare] = useState(0);
+  /** The picture of the street before covers this place, until it is ready. */
+  const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
   const first = useRef({ character, from, calm, sound });
@@ -38,6 +40,7 @@ export function World({
     canvas.className = "bf-canvas";
     canvas.setAttribute("aria-hidden", "true");
     holder.current?.append(canvas);
+    take(holder.current);
     let gone = false;
     let forge: Forge | null = null;
     const off = (why: unknown) => {
@@ -45,6 +48,7 @@ export function World({
       console.warn("The forge can't be shown:", why);
       now.current.onReady(null, null);
       now.current.onOff();
+      pass();
     };
     let town: Town | undefined;
     try {
@@ -66,7 +70,11 @@ export function World({
       });
       const mine = town;
       world.current = mine;
-      mine.load().then(() => !gone && now.current.onReady(mine, forge), off);
+      mine.load().then(() => {
+        if (gone) return;
+        now.current.onReady(mine, forge);
+        pass();
+      }, off);
     } catch (e) {
       queueMicrotask(() => off(e));
     }
@@ -86,7 +94,7 @@ export function World({
   }, [character]);
   return (
     <div className="bf-world" ref={holder}>
-      {share < 1 && <Loading share={share}>{place.summary}</Loading>}
+      {!covered && share < 1 && <Loading share={share}>{place.summary}</Loading>}
     </div>
   );
 }

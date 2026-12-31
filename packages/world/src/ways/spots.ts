@@ -20,7 +20,7 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     biology: { x: -9.5, z: -16.5, turn: 0.5, kind: "arch" },
     languages: { x: 10.5, z: -17.5, turn: -0.55, kind: "book" },
     times: { x: 8.75, z: 24.02, turn: Math.PI, kind: "tiles" },
-    forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron", sleeps: true },
+    forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron" },
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom", sleeps: true },
   },
 };

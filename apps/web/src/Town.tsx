@@ -16,7 +16,19 @@ import {
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
-import { placeById, places, Town as Street, type Told, titles, views, waysFrom } from "@brainy/world/town";
+import {
+  carried,
+  carry,
+  pass,
+  placeById,
+  places,
+  Town as Street,
+  type Told,
+  take,
+  titles,
+  views,
+  waysFrom,
+} from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 import { inGames } from "./games";
 import type { Here } from "./WorldMap";
@@ -34,28 +46,6 @@ const steps: Record<string, [x: number, y: number]> = {
 };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
-
-/**
- * A place that one has just gone out of, whose picture already shows the next one. It stays on the screen until that one
- * is ready, and then it melts away over it, so there is no loading screen between two streets.
- */
-let passing: { canvas: HTMLCanvasElement; street: Street } | null = null;
-const MELTS = 380;
-function pass() {
-  const old = passing;
-  passing = null;
-  if (!old) return;
-  const { canvas, street } = old;
-  const melt = () => {
-    canvas.dataset.melts = "";
-    setTimeout(() => {
-      street.dispose();
-      canvas.remove();
-    }, MELTS);
-  };
-  // Not before the new one was drawn: until then there is nothing under it.
-  requestAnimationFrame(() => requestAnimationFrame(melt));
-}
 
 const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
 
@@ -104,7 +94,7 @@ export default function Town({
   const [flat, setFlat] = useState(() => !has3D());
   const [gate, setGate] = useState<string | null>(null);
   /** The picture of the place before covers this one, until it is ready. */
-  const [covered] = useState(() => !!passing);
+  const [covered] = useState(() => carried());
   /** The way that one goes, while the light covers it. */
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   const [menu, setMenu] = useState(false);
@@ -137,8 +127,7 @@ export default function Town({
     holder.current?.append(canvas);
     let mine: Street | undefined;
     let gone = false;
-    let through = false;
-    if (passing) holder.current?.append(passing.canvas);
+    take(holder.current);
     const off = (why: unknown) => {
       if (gone) return;
       console.warn("The place can't be shown:", why);
@@ -160,8 +149,7 @@ export default function Town({
         files: (to) => bar.current.files(to),
         onThrough: (to, seen) => {
           if (!seen) return setLeaving({ go: () => enter.current(to) });
-          through = true;
-          passing = { canvas, street: made };
+          carry(canvas, made);
           enter.current(to);
         },
         onTrip: setTrip,
@@ -181,7 +169,7 @@ export default function Town({
     return () => {
       gone = true;
       // Its picture goes on, over the next place.
-      if (through && passing?.canvas === canvas) return;
+      if (carried(canvas)) return;
       mine?.dispose();
       canvas.remove();
     };
