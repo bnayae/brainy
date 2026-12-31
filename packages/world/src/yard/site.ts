@@ -49,6 +49,8 @@ export interface Site {
   /** How high the floor is, and where its near side is in the world. */
   readonly top: number;
   readonly near: number;
+  /** How high grows what grows on it. */
+  readonly grows?: number;
   /** The left side of a floor in the world. */
   leftOf(floor: FloorPlan): number;
   /** Where the things around a floor are. */

@@ -1,5 +1,6 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { z } from "zod";
+import type { MenuTopic } from "./menu";
 
 /** Lower-case words with dashes. The same rule is enforced in the database. */
 export const slug = z
@@ -44,7 +45,7 @@ export interface RoomSession {
   onPlayers(listener: () => void): () => void;
 }
 
-/** Another place that one can go to from a game. The game shows it as a gate in its own world, and never as a menu. */
+/** Another place that one can go to from a game: through a gate in its own world, and from the sign of places in its menu. */
 export interface Way {
   id: string;
   title: string;
@@ -57,7 +58,10 @@ export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
   look: string;
-  /** The id of the character that the player chose. It may change in the middle of a game, and nothing starts over. */
+  /**
+   * The id of the character that the player chose. It may change in the middle of a game, and nothing starts over. Without
+   * it the world takes its first one.
+   */
   character?: string;
   /** Present only when the game is played with others. */
   room?: RoomSession;
@@ -71,8 +75,8 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
-  /** What the app puts in the settings of a game that draws its own frame, such as the look of the world. */
-  settings?: ReactNode;
+  /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
+  topics?: MenuTopic[];
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */
   tips?: boolean;
 }
@@ -121,4 +125,5 @@ export function scoreOf({ correct, total }: GameResult): number {
   return total > 0 ? Math.round((100 * Math.min(Math.max(correct, 0), total)) / total) : 0;
 }
 
+export * from "./menu";
 export { z };

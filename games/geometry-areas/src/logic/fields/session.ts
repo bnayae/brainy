@@ -25,6 +25,7 @@ import {
 import { area, type Field, halves, roads, side, sown } from "./field";
 import type { FieldItem } from "./item";
 import { type Watered, water } from "./miss";
+import { demo, mathOf, why } from "./teach";
 import { type Together, together } from "./together";
 import * as words from "./words";
 
@@ -48,6 +49,8 @@ export interface Fields {
 /** What is on the field now. */
 export interface Ground extends GroundOf<Fields>, Did {
   field: Field;
+  /** The part that is asked about stands out: it isn't blooming yet. */
+  marked: boolean;
 }
 export type Scene = SceneOf<Fields, Ground>;
 export type State = StateOf<Fields>;
@@ -70,10 +73,13 @@ const lesson: Lesson<Fields> = {
   area,
   pour: water,
   together,
+  demo,
+  why,
   fresh: { folded: false, joined: false },
   tried: ({ folded, joined }) => folded || joined,
   words: {
     ...words,
+    math: (item) => `${mathOf(item)} = ${area(item)}`,
     told: (item, { miss }) => (miss ? words.told(item, miss) : ""),
     hints: (item, stage) => words.hints[stage](item),
     subjectOf: (stage) => (stage === "half" || stage === "peak" ? "trees" : "roads"),
@@ -87,9 +93,10 @@ export class Session extends Round<Fields, Ground> {
   }
   get ground(): Ground {
     const { item, folded, joined, poured, pouring } = this.state;
+    const marked = !poured || !!poured.miss;
     const dry = !poured && !pouring;
     // Water is seen on the field as it is, and not while a part of it is folded or pushed.
-    return { ...this.base, field: item, folded: folded && dry, joined: joined && dry };
+    return { ...this.base, field: item, marked, folded: folded && dry, joined: joined && dry };
   }
   /** Half after half, or the roads and then what they left. */
   protected pointed(): Cell[] {
@@ -102,6 +109,16 @@ export class Session extends Round<Fields, Ground> {
     if (hint === 2 || joined) return sown(item).flat();
     const { down, across } = roads(item);
     return [...down, ...across.filter(([x]) => x !== item.down)];
+  }
+  protected lessByHint() {
+    const { down, across } = this.state.item;
+    return { w: down !== undefined, h: across !== undefined };
+  }
+  /** In the first field of a stage one sees first what is equal, or what is left, and then comes the water. */
+  protected first(): Spot | null {
+    const { course, folded, joined } = this.state;
+    if (course.solved && !course.eased) return null;
+    return folded || joined ? "aim" : this.help.fold ? "fold" : this.help.join ? "join" : "aim";
   }
   protected moved(spot: "fold" | "join"): Partial<Did> {
     return spot === "fold" ? { folded: !this.state.folded } : { joined: !this.state.joined };

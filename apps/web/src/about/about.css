@@ -1,0 +1,322 @@
+/* The About page: a sign on the post of the menu, and under it a board of dark glass that the world shows through. */
+.ab {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  overflow: clip;
+  color: var(--ink);
+  --end: calc(env(safe-area-inset-right) + 14px);
+  --start: calc(env(safe-area-inset-left) + 12px);
+  --high: calc(env(safe-area-inset-top) + 8px);
+  --low: calc(env(safe-area-inset-bottom) + 12px);
+}
+/* Nothing of the game shows between the page and its way back. */
+body:has(.ab) .b-frame > header {
+  visibility: hidden;
+}
+.ab:focus {
+  outline: none;
+}
+.ab-out {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: var(--dusk);
+}
+.ab-back {
+  position: absolute;
+  z-index: 2;
+  top: var(--high);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--over-line);
+  border-radius: 50%;
+  color: inherit;
+  background: var(--over);
+  cursor: pointer;
+}
+.ab-back .b-arrow {
+  margin: 0 5px 0 0;
+  width: 11px;
+  height: 11px;
+  border-width: 2px 2px 0 0;
+}
+.ab-post {
+  position: absolute;
+  right: calc(var(--end) + 18px);
+  top: calc(var(--high) + 58px);
+  bottom: -10px;
+  width: 10px;
+  border: 2px solid var(--sign-line);
+  border-radius: 6px 6px 0 0;
+  background: var(--post);
+}
+.ab-sign {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--high) + 68px);
+  right: var(--end);
+  display: grid;
+  align-items: center;
+  min-width: 176px;
+  height: 52px;
+  padding: 0 22px 2px 34px;
+  color: var(--on-sign);
+  font: 700 1.4375rem / 1 var(--font-title);
+  rotate: -1.2deg;
+  transform-origin: calc(100% - 24px) 50%;
+}
+.ab-sign svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ab-sign path {
+  fill: var(--sign-sound);
+  stroke: var(--sign-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.ab-board {
+  position: absolute;
+  top: calc(var(--high) + 134px);
+  right: var(--start);
+  left: var(--start);
+  max-height: calc(100% - var(--high) - 134px - var(--low));
+  padding: 22px 20px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--thin);
+  border-radius: 22px;
+  background: var(--glass);
+}
+.ab-board h2 {
+  text-wrap: balance;
+}
+.ab-story {
+  display: grid;
+  gap: 10px;
+}
+.ab-story .b-word {
+  height: 34px;
+  width: auto;
+  justify-self: start;
+  fill: var(--brand);
+}
+.ab-story h2 {
+  margin-top: 4px;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.ab-story p {
+  text-wrap: pretty;
+}
+.ab-thanks {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--thin);
+}
+.ab-thanks h2 {
+  font-size: 1.25rem;
+}
+.ab-thanks > p {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+.ab-kinds {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ab-kinds button {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--over-line);
+  border-radius: 24px;
+  color: inherit;
+  background: none;
+  font: 500 var(--text-m) / 1 var(--font-text);
+  cursor: pointer;
+}
+.ab-kinds button[aria-pressed="true"] {
+  color: var(--on-over-main);
+  border-color: var(--over-main);
+  background: var(--over-main);
+}
+.ab-thanks ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ab-thanks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 11px 2px;
+}
+.ab-thanks li + li {
+  border-top: 1px solid var(--thin);
+}
+.ab-thanks b {
+  font: 600 var(--text-m) / 1.3 var(--font-text);
+  text-align: right;
+}
+.ab-thanks li > span {
+  grid-row: 2;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  line-height: 1.35;
+  text-align: right;
+}
+.ab-thanks small {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+.ab-thanks .ab-at {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: right;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ab-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 0 2px;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: 500 var(--text-s) / 1 var(--font-text);
+  text-decoration: underline;
+  text-decoration-color: var(--thin);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.ab-more svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ab-texts article + article {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--thin);
+}
+.ab-texts h2 {
+  font: 600 var(--text-m) / 1.4 var(--font-text);
+}
+.ab-texts article p {
+  margin: 10px 0 12px;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Side by side: the story, and whose work it is built with. */
+@media (min-width: 701px) {
+  .ab-board:not(.ab-texts) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: 0;
+    overflow: hidden;
+  }
+  .ab-story,
+  .ab-thanks {
+    min-height: 0;
+    margin: 0;
+    padding-block: 18px;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .ab-story {
+    padding-inline-end: 24px;
+  }
+  .ab-thanks {
+    border-top: 0;
+    border-inline-start: 1px solid var(--thin);
+    padding-inline-start: 24px;
+  }
+}
+/* A phone held sideways: the sign stands beside the way back. */
+@media (max-height: 480px) {
+  .ab-post {
+    right: calc(var(--end) + 82px);
+    top: calc(env(safe-area-inset-top) + 2px);
+  }
+  .ab-sign {
+    top: var(--high);
+    right: calc(var(--end) + 62px);
+    height: 46px;
+    font-size: 1.25rem;
+    rotate: -0.6deg;
+  }
+  .ab-board {
+    top: calc(var(--high) + 58px);
+    bottom: var(--low);
+    max-height: none;
+  }
+  .ab-story h2 {
+    font-size: 1.5rem;
+  }
+}
+@media (min-width: 1000px) and (min-height: 481px) {
+  .ab {
+    --end: calc(env(safe-area-inset-right) + 34px);
+  }
+  .ab-board {
+    right: calc(var(--end) + 52px);
+    left: auto;
+    width: min(880px, 100% - 140px);
+    max-height: min(560px, 100% - var(--high) - 134px - var(--low));
+  }
+  .ab-story h2 {
+    font-size: 2.25rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ab-sign {
+    animation: ab-swing 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .ab-board {
+    animation: ab-in 0.3s ease-out;
+  }
+}
+@keyframes ab-swing {
+  from {
+    transform: perspective(500px) rotateY(80deg);
+  }
+}
+@keyframes ab-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
