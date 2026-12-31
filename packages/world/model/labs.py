@@ -171,10 +171,10 @@ def round_pool(b, R=2.7):
     from parts import ring
 
     K2 = concrete("#6d6a70"); D = concrete("#5a5860")
-    ring(b, D, (0, 0), R + 0.35, R + 0.95, 0, 0.26, 40); ring(b, D, (0, 0), R + 0.02, R + 0.50, 0, 0.74, 40)
+    ring(b, D, (0, 0), R + 0.35, R + 0.95, 0, 0.17, 40); ring(b, D, (0, 0), R + 0.02, R + 0.50, 0, 0.46, 40)
     n = 16
     for i in range(n):
-        a0, a1 = TAU * i / n + 0.008, TAU * (i + 1) / n - 0.008; P = [(math.cos(a0 + (a1 - a0) * k / 4) * r, math.sin(a0 + (a1 - a0) * k / 4) * r) for r, ks in ((R - 0.04, range(5)), (R + 0.62, range(4, -1, -1))) for k in ks]; b.slab(K2, P, 0.70, 0.92)
+        a0, a1 = TAU * i / n + 0.008, TAU * (i + 1) / n - 0.008; P = [(math.cos(a0 + (a1 - a0) * k / 4) * r, math.sin(a0 + (a1 - a0) * k / 4) * r) for r, ks in ((R - 0.04, range(5)), (R + 0.62, range(4, -1, -1))) for k in ks]; b.slab(K2, P, 0.43, 0.60)
 
 
 def candle_post(b):

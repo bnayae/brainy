@@ -3,7 +3,10 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floorOf } from "./floors.js";
+import { glassware } from "./glassware.js";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
+import { trail } from "./trail.js";
+import { wakes } from "./wakes.js";
 
 const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
@@ -11,7 +14,7 @@ const grade = (m) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
-vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night || m.tints ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -46,10 +49,10 @@ export function build({ list, bin, tex, phone = false }) {
     STALLS = list.lights,
     GLOWS = list.glows ?? [],
     M = { ...list.mood, cast: phone ? 3072 : 4096 },
-    L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS]).map((p) => new T.Vector3(...p)) },
+    L = { value: (list.lit ?? (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS])).map((p) => new T.Vector3(...p)) },
     // at night every light has a colour of its own
     LC = {
-      value: [...LAMPS, ...STALLS, ...GLOWS].map(
+      value: (list.lit ?? [...LAMPS, ...STALLS, ...GLOWS]).map(
         ([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b),
       ),
     },
@@ -62,9 +65,9 @@ export function build({ list, bin, tex, phone = false }) {
     castM = { value: new T.Matrix4() },
     asDepth = { value: 0 },
     litMap = { value: null },
-    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night ? { LC } : {},
+    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night || M.tints ? { LC } : {},
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
-  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
+  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night || M.tints ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   // a part that moves, or that is round: see sway.js
   const MOVING = VERT.replace(
     "void main(){",
@@ -413,6 +416,12 @@ export function build({ list, bin, tex, phone = false }) {
     light.push(m);
     scene.add(m);
   }
+  // what is made of glass, and what is in it
+  if (list.glass?.length) {
+    const { inside, clear } = glassware({ list: list.glass, time, low, mist: M.mist, round: phone ? 20 : 32 });
+    if (inside) scene.add(inside);
+    scene.add(clear);
+  }
   // the wet ground: paving, what is laid in it, puddles, and the street upside down in them
   const mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter }),
     mv = { value: new T.Matrix4() },
@@ -582,6 +591,19 @@ export function build({ list, bin, tex, phone = false }) {
     scene.add(lie, pour);
   }
   scene.add(ground);
+  // what wakes near the player. It is drawn over the finished picture, because glass shows what is behind it
+  const seen = list.wakes && new T.FramebufferTexture(8, 8),
+    alive = list.wakes && wakes({ spots: list.wakes, mir: { value: mirror.texture }, mv, low, behind: seen }),
+    size = new T.Vector2();
+  if (alive) {
+    seen.minFilter = seen.magFilter = T.LinearFilter;
+    scene.add(alive.under);
+  }
+  let wake = false;
+  const live = (dt, her, cam, w, h) => {
+    if (alive) wake = alive.step(dt, her, cam, w, h);
+  };
+  if (F.trail) scene.add(trail({ points: F.trail, colours: F.colours, low }));
   const mc = new T.PerspectiveCamera(),
     B = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   // the shadows of a day, once
@@ -676,7 +698,23 @@ export function build({ list, bin, tex, phone = false }) {
     });
     const info = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
     gl.render(scene, cam);
+    if (wake) {
+      const main = { ...gl.info.render };
+      gl.getDrawingBufferSize(size);
+      if (seen.image.width !== size.x || seen.image.height !== size.y) {
+        seen.dispose();
+        seen.image.width = size.x;
+        seen.image.height = size.y;
+        seen.needsUpdate = true;
+      }
+      gl.copyFramebufferToTexture(seen);
+      gl.autoClear = false;
+      gl.render(alive.over, cam);
+      gl.autoClear = true;
+      info.calls += main.calls;
+      info.triangles += main.triangles;
+    }
     return { calls: info.calls + gl.info.render.calls, triangles: info.triangles + gl.info.render.triangles };
   };
-  return { scene, draw, time };
+  return { scene, draw, time, live, alive };
 }

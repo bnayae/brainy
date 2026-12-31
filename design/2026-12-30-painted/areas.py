@@ -235,47 +235,12 @@ COUNTRIES = dict(
 DOOR.update({"stilt-house": (0, 3.4), "mud-house": (-1.2, 0), "beam-house": (0, 1.0), "log-house": 0, "ice-station": (0, 3.4)})
 SHAPES.update({"stilt-house": dict(boxes=[[0, -3.2, 4.8, 4.4], [0, 2.1, 1.0, 1.0]], solids=[[0, -3.2, 4.7, 4.3, 2.1, 9.0], [0, 2.0, .95, 1.0, 0, 1.2]]), "mud-house": dict(boxes=[[3.4, -2.0, 1.4, 1.4]], solids=[[-1.2, -4, 3.6, 4.1, 0, 7.4], [3.4, -2.0, 1.4, 1.4, 0, 9.8]]), "beam-house": dict(boxes=[[0, .5, 1.1, .5]], solids=[[0, -4, 5.0, 4.0, 0, 10.8], [0, .2, 5.0, .4, 6.2, 10.8]]), "log-house": dict(boxes=[[3.6, .8, .95, .55]], solids=[[0, -3.8, 5.0, 3.8, 0, 10.0], [0, .4, 5.2, .5, 4.4, 10.0], [3.6, .8, .9, .5, 0, 1.2]]), "ice-station": dict(boxes=[[0, -2.6, 4.6, 3.4], [0, 2.1, .85, 1.0]], solids=[[0, -2.8, 4.6, 3.8, 2.1, 6.2], [0, 2.1, .8, .95, 0, 1.2]]),
     "globe": dict(posts=[[0, 0, 1.95]], solids=[[0, 0, 2.3, 2.3, 2.4, 7.2], [0, 0, 1.2, 1.2, 0, 2.4]]), "departures": dict(boxes=[[x, -.15, .3, .35] for x in (-4.2, 4.2)], solids=[[0, -.15, 4.7, .35, 2.3, 6.4]] + [[x, -.15, .2, .25, 0, 2.3] for x in (-4.2, 4.2)]), "balloon": dict(posts=[[0, 0, .55]], solids=[[0, 0, 1.0, 1.0, 2.5, 6.2], [0, 0, 3.4, 3.4, 6.2, 13.8]]), "sledge": dict(boxes=[[0, 0, .6, 1.45]]), **{f"lat-{d}": {} for d in (0, 15, 30, 45, 60, 75, 90)}, **{f"lat-sign-{d}": dict(posts=[[0, 0, .18]], solids=[[0, .1, 1.45, .15, 1.1, 2.4]]) for d in (0, 23, 66, 90)}})
-# The street of chemistry, just after sunrise. Down its middle runs a ruler from sour to its opposite, one stone for every step: 21 metres south of the middle is 0, clean water is 7 in the middle, and 14 is by the door of the elements
-WL = {"beaker-house": 9.0, "tube-house": 12.0, "still-house": 9.0, "potion-house": 9.4}
-def labs(names, at, start, turn):
+# The street of chemistry, in the blue hour. A winding way between old laboratories of brick and steel, with a line of light in the stones that goes from sour to its opposite.
+# From far it is a quiet street. A thing wakes only when somebody comes near: `wakes` says what, where, and from how far. What is made of glass stands in `glass`, and is drawn by packages/world/src/town/glass.ts
+WL = {"lab-gallery": 12.4, "lab-flask": 6.6, "lab-beaker": 9.0, "lab-cone": 7.6, "lab-gate": 9.8}
+def labs(names, at, start, turn, gap=.5):
     out, q = [], start
-    for n in names: m = q + WL[n] / 2; out.append((n, *((at, m) if abs(abs(turn) - Q) < .1 else (m, at)), 0, turn, 1)); q += WL[n]
-    return out
-BK, TB, ST, PT = "beaker-house", "tube-house", "still-house", "potion-house"
-LABS = labs((ST, TB, BK, ST, TB), -14, -25.6, Q) + labs((TB, ST, PT, BK, TB), 14, -25.4, -Q) + labs((BK, TB, ST), -29.4, -15.0, PI)
-PHC = ("#d7263d", "#e8432f", "#f26a21", "#f79320", "#fbb829", "#f7d938", "#c5d93a", "#5cb947", "#2fa56a", "#1f9a96", "#2580b8", "#2c5fae", "#3f449c", "#53338c", "#5c2478")
-PHY = [round(-21 + 3 * n, 2) for n in range(15)]
-SIGN = "sign-neon"
-CHEMISTRY = dict(
-    title="Byebored: painted chemistry", name="רחוב הכימיה",
-    parts=[(n, "glassware" if n != PT else "potions", [q[1:] for q in LABS if q[0] == n]) for n in WL] + [("element-house", "elements", [(0, 28.4, 0, 0, 1)]), (SIGN, "names", [(-6.2, -10.8, 0, .34, 1)]), ("goggles-post", "lab", [(10.4, -12.6, 0, -.95, 1)]), ("atom-table", "atoms", [(7.0, -6.6, 0, -.42, 1)]), ("methane-statue", "atoms", [(-7.4, 3.4, 0, .3, 1)]), ("water-statue", "atoms", [(7.2, 5.6, 0, -.2, 1)]), ("co2-bench", "atoms", [(-5.2, 9.6, 0, .9, 1), (5.4, 14.2, 0, -.7, 1)]), ("mixer", "lab", [(-7.0, 15.4, 0, .42, 1)]), ("cauldron", "potions", [(8.4, -.6, 0, -.4, 1)])]
-        + [("mol-caffeine", "molecules", [(-3.0, -5.6, 0, .25, 1)]), ("mol-orange", "molecules", [(3.9, -10.4, 0, -.30, 1)]), ("mol-ball", "tubes", [(-3.6, 6.2, 0, .3, 1)]), ("mol-vanilla", "molecules", [(4.4, 1.6, 0, -.3, 1)]), ("mol-sugar", "molecules", [(3.6, 22.8, 0, -.3, 1)]), ("mol-salt", "tubes", [(4.8, 9.6, 0, -.4, 1)]), ("water-line", "tubes", [(0, 2.6, 8.4, 0, 1), (0, -18.5, 9.2, PI, 1)])]
-        + [("tube-organ", "tubes", [(-10.6, -.6, 0, Q, 1), (10.8, 14.8, 0, -Q, 1)]), ("tube-rack", "tubes", [(6.0, -14.6, 0, -.35, 1), (-9.4, 20.0, 0, .9, 1), (10.9, 5.6, 0, -Q, 1)]), ("flasks", "tubes", [(-9.6, -19.6, 0, .6, 1), (10.2, -3.6, 0, -.6, 1), (4.6, 18.4, 0, 0, 1)])]
-        + [(f"ph-stand-{k}", "ruler", [(s * 2.3, PHY[n], 0, 0, 1)]) for k, n, s in (("lemon", 2, 1), ("tomato", 4, -1), ("water", 7, 1), ("egg", 8, -1), ("soap", 10, 1))] + [(f"crystals-{i + 1}", "ruler", L) for i, L in enumerate(([(10.4, -17.6, 0, .4, 1), (-9.8, 11.2, 0, 2.0, 1)], [(-11.6, -17.2, 0, 1.0, 1), (9.8, 19.6, 0, .2, 1)], [(10.4, -22.6, 0, 0, 1), (-3.6, 20.6, 0, 1.4, 1), (10.0, 10.4, 0, 2.2, 1)]))] + [(f"ph-{n}", "ruler", [(0, y, .01, 0, 1)]) for n, y in enumerate(PHY)] + [("glass-way", "lab", [(0, -8.0, 9.0, 0, 1), (0, 12.5, 9.6, PI, 1)]), ("lamp", "things", [(-9.8, -4.4, 0, 0, 1), (9.4, 2.6, 0, 0, 1), (-9.0, 7.4, 0, 0, 1)])],
-    cards=[["tree1", -9.2, 22.6, 6.8], ["tree2", 9.4, 21.4, 7.0], ["tree2", -9.2, -21.6, 7.0]], glows=neon_glow("כימיה", -6.2, -10.8, .34), numbers=[], cables=[], lights=[],
-    towers=[[-34, -110, 18, 56], [42, -104, 20, 64], [12, -132, 20, 60], [74, -84, 18, 46], [-30, 104, 18, 50], [16, 112, 20, 60], [52, 100, 16, 46]],
-    pictures={"names": (1920, 940), "molecules": (2048, 1536), "tubes": (2048, 1536), "glassware": (2400, 1800), "elements": (2400, 1350), "potions": (2048, 1536), "lab": (2048, 1536), "atoms": (2048, 1536), "ruler": (2048, 1280), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dawn"), tone=dict(things=.7, tower=.7),
-    floor=dict(kind="hexes", dry=True, edge=-999, rise=0, size=[12.4, 6.975], side=.62, stones=[17, 11], ruler=[1.35, 21.6], colours=[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PHC]),
-    room=[-14.0, 14.0, -28.2, 29.2], posts=[], blocks=[],
-    mood=dict(day=True, leaf=[1.0, .95, .9], mist=[1.0, .80, .80], shade=[1.0, 1.0, 1.0], dark=[.82, .74, .88], warm=[1.0, 1.0, 1.0], top=[.36, .50, .80], key=[1.10, .98, .92], under=[.72, .60, .78], rim=[1.5, .95, .85], rimDir=[-.6, .30, -.6], sun=dict(cast=True, dir=[-.58, .50, .50], middle=[0, 0, 0], wide=54, colour=[1.20, 1.0, .88], shade=[.72, .66, .86])),
-    start=[1.2, 24.0, 0],
-    shots=dict(front=dict(at=[2.6, 2.8, 24.6], to=[-.1, 5.9, -8], fov=66, size=[1920, 1080]), her=dict(at=[2.6, 2.8, 24.6], to=[-.1, 5.9, -8], fov=66, size=[1920, 1080], her=[2.4, 17.4, 2.8]), high=dict(at=[2, 40, 50], to=[0, 0, -6], fov=54, size=[1920, 1080]),
-               phone=dict(at=[2.2, 2.4, 24.4], to=[.2, 4.6, -6], fov=54, size=[1560, 720], her=[1.8, 18.0, 2.9], phone=True)))
-DOOR.update({"beaker-house": (0, .1), "tube-house": (0, .1), "still-house": (1.9, .1), "potion-house": (0, .1), "element-house": (0, .1)})
-SHAPES.update({"element-house": dict(solids=[[0, .5, 10.4, .75, 3.3, 7.2]]), "still-house": dict(boxes=[[s * 4.1, 1.8, .2, .2] for s in (-1, 1)], solids=[[0, 1.0, 4.5, 1.05, 3.8, 9.4]]), "tube-house": dict(boxes=[[s * 5.64, .95, .18, .95] for s in (-1, 1)], solids=[[0, .95, 5.8, 1.0, 4.1, 11]]),
-    SIGN: dict(boxes=[[0, 0, 5.9, .62]], solids=[[0, 0, 5.8, .45, 0, 5.8]]),
-    **{f"mol-{k}": dict(posts=[[0, 0, .46]], solids=[[0, 0, 1.4, .12, 1.85, 2.9], [0, 0, 2.1, .7, 3.2, 7.2]]) for k in ("caffeine", "vanilla", "orange", "sugar")}, "mol-coffee": dict(posts=[[0, 0, 2.35]], solids=[[0, 0, 1.4, .2, .8, 1.9], [0, 0, 3.0, .9, 2.8, 8.6]]), "mol-ice-cream": dict(posts=[[0, 0, 2.35]], solids=[[0, 0, 1.4, .2, .8, 1.9], [-.8, 0, 3.0, .9, 2.8, 8.0]]), "mol-giant": dict(posts=[[0, 0, 2.35]], solids=[[0, 0, 1.4, .2, .8, 1.9], [0, 0, 4.6, 1.3, 3.4, 12.2]]), "mol-ball": dict(posts=[[0, 0, .46]], solids=[[0, 0, 1.25, .12, 1.85, 2.9], [0, 0, 1.3, 1.3, 3.2, 5.9]]), "mol-salt": dict(posts=[[0, 0, 1.35]], solids=[[0, 0, 1.1, 1.1, 0, 3.0]]),
-    "tube-organ": dict(boxes=[[0, 0, 3.05, .56]], solids=[[0, 0, 3.0, .5, 0, 3.4]]), "tube-rack": dict(boxes=[[0, 0, 2.1, .54]], solids=[[0, 0, 2.0, .48, 0, 2.9]]), "flasks": dict(posts=[[0, 0, 1.78]], solids=[[0, 0, 1.3, 1.3, 0, 3.3]]), "water-line": dict(solids=[[0, 0, 9.0, .8, -3.0, -.6]]), "goggles-post": dict(boxes=[[0, -.05, 1.7, .25]], solids=[[0, 0, 1.7, .3, .9, 2.95]]), "atom-table": dict(boxes=[[0, 0, 3.2, 1.1]], solids=[[0, 0, 3.2, 1.1, 0, 1.9], [0, -1.0, 3.2, .1, 0, 3.0]]), "methane-statue": dict(posts=[[0, 0, 1.3]], solids=[[0, 0, 1.9, 1.7, 1.3, 5.1]]), "water-statue": dict(posts=[[0, 0, 3.25]], solids=[[0, 0, 2.4, 1.3, 1.8, 5.6]]),
-    "co2-bench": dict(boxes=[[0, 0, 2.3, .65]], solids=[[0, 0, 2.3, .65, 0, 1.3]]), "mixer": dict(boxes=[[0, 0, 4.2, 1.5]], solids=[[0, 0, 4.2, 1.5, 0, 3.2], [-1.9, 0, 1.35, 1.35, 3.2, 7.3], [1.9, 0, 1.35, 1.35, 3.2, 7.3]]), "cauldron": dict(posts=[[0, 0, 1.42], [1.75, -.5, .55]], solids=[[0, 0, 1.1, 1.1, 0, 2.1], [0, 0, .7, .25, 2.1, 5.0]]), "glass-way": dict(solids=[[0, .4, 4.0, 1.2, 0, 1.6]]),
-    **{f"ph-stand-{k}": dict(posts=[[0, 0, .86]], solids=[[0, 0, .6, .6, 0, 2.3]]) for k in ("lemon", "tomato", "water", "egg", "soap")}, **{f"ph-{n}": {} for n in range(15)}, "crystals-1": dict(posts=[[0, 0, 1.0]], solids=[[0, 0, .9, .7, 0, 2.3]]), "crystals-2": dict(posts=[[0, 0, 1.3]], solids=[[0, 0, 1.2, .9, 0, 2.7]]), "crystals-3": dict(posts=[[0, 0, .8]], solids=[[0, 0, .7, .6, 0, 1.7]])})
-# Three ways to spread the street of chemistry over its ground, for the owners to choose from. In each of them one thing stands at each spot, with air around it, and the ruler from sour to its opposite is the way that leads from one to the next
-def ruler_along(points, n=15):
-    """The stones of the ruler at even steps along a line through these points."""
-    L = [math.dist(a, b) for a, b in zip(points, points[1:])]; out = []
-    for i in range(n):
-        s = sum(L) * i / (n - 1); k = 0
-        while k < len(L) - 1 and s > L[k]: s -= L[k]; k += 1
-        t = min(1, s / L[k]); (x0, y0), (x1, y1) = points[k], points[k + 1]; out.append((round(x0 + (x1 - x0) * t, 2), round(y0 + (y1 - y0) * t, 2)))
+    for n in names: m = q + WL[n] / 2; out.append((n, *((at, m) if abs(abs(turn) - Q) < .1 else (m, at)), 0, turn, 1)); q += WL[n] + gap
     return out
 def curve(points, n=8):
     """A soft line through the points."""
@@ -283,36 +248,40 @@ def curve(points, n=8):
     for a, b, c, d in zip(P_, P_[1:], P_[2:], P_[3:]):
         out += [tuple(.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t ** 3) for e in (0, 1)) for t in [i / n for i in range(n)]]
     return out + [points[-1]]
-def chemistry_option(name, houses, things, trail, taste, room, start, shots, cards, sign, towers=None):
-    """`taste`: which of the things from home stand by the ruler, at which number and on which side of it."""
-    parts = {}
-    for n, *q in houses + things + [(SIGN, *sign[:2], 0, sign[2], 1)]: parts.setdefault(n, []).append(tuple(q))
-    for i, (x, y) in enumerate(trail): parts[f"ph-{i}"] = [(x, y, .01, 0, 1)]
-    for k, i, side in taste:
-        (x0, y0), (x1, y1) = trail[max(0, i - 1)], trail[min(14, i + 1)]; d = math.dist((x0, y0), (x1, y1)); parts[f"ph-stand-{k}"] = [(round(trail[i][0] + (y1 - y0) / d * 2.4 * side, 2), round(trail[i][1] - (x1 - x0) / d * 2.4 * side, 2), 0, 0, 1)]
-    sheet = {n: s for n, s, _ in CHEMISTRY["parts"]} | {"mol-coffee": "monuments", "mol-ice-cream": "monuments", "mol-giant": "giant"}
-    P_ = {"names", *(sheet[n] for n in parts), "hexes", "things", "props", "sky", "tower"}
-    return CHEMISTRY | dict(name=name, parts=[(n, sheet[n], L) for n, L in parts.items()], cards=cards, glows=neon_glow("כימיה", *sign), room=room, start=start, towers=towers or CHEMISTRY["towers"], layout=shots,
-        pictures={k: v for k, v in (CHEMISTRY["pictures"] | dict(monuments=(2048, 1536), giant=(2048, 1152))).items() if k in P_}, floor=CHEMISTRY["floor"] | dict(trail=[list(q) for q in trail]))
-_straight = [(0, y) for y in PHY]
-CHEM_1 = chemistry_option("כימיה: שדרה", LABS + [("element-house", 0, 28.4, 0, 0, 1)],
-    [("mol-ice-cream", 7.8, -9.5, 0, -.25, 1), ("atom-table", -8.4, .4, 0, .75, 1), ("cauldron", 8.8, 1.6, 0, -.5, 1), ("mixer", 8.6, 13.0, 0, -.75, 1), ("mol-coffee", -7.8, 13.4, 0, .25, 1), ("lamp", -10.6, -5.0, 0, 0, 1), ("lamp", 10.6, 7.6, 0, 0, 1)],
-    _straight, (("lemon", 2, 1), ("water", 7, -1), ("soap", 11, 1)), [-14.0, 14.0, -28.2, 29.2], [1.2, 24.0, 0],
-    dict(front=((2.2, -25.4, 2.8), (-.2, 8, 5.6), 64), inside=((3.6, -3.6, 2.3), (-4.4, 14, 5.0), 62), high=((2, -50, 44), (0, 3, 0), 52)), [["tree1", -10.6, 22.8, 6.8], ["tree2", 10.6, 22.6, 7.0]], (-7.2, -9.6, .34))
-_ring = lambda a, r: (round(math.sin(math.radians(a)) * r, 2), round(math.cos(math.radians(a)) * r, 2))
-def ring_houses(names, a, side, R=20.0):
-    out = []
-    for n in names: h = math.degrees(math.asin(WL[n] / 2 / R)); a += h; x, y = _ring(a * side, R); out.append((n, x, y, 0, round(-math.radians(a * side), 3), 1)); a += h
+def along(points, n=15):
+    """Places at even steps on a line through these points."""
+    L = [math.dist(a, b) for a, b in zip(points, points[1:])]; out = []
+    for i in range(n):
+        s = sum(L) * i / (n - 1); k = 0
+        while k < len(L) - 1 and s > L[k]: s -= L[k]; k += 1
+        t = min(1, s / L[k]); (x0, y0), (x1, y1) = points[k], points[k + 1]; out.append((round(x0 + (x1 - x0) * t, 2), round(y0 + (y1 - y0) * t, 2)))
     return out
-CHEM_2 = chemistry_option("כימיה: כיכר", ring_houses((BK, PT, TB, ST), 20, 1) + ring_houses((ST, BK), 86, -1) + [("element-house", *_ring(-53, 20.6), 0, .925, 1)],
-    [("mol-giant", 0, 0, 0, 0, 1), ("cauldron", *_ring(60, 14.6), 0, -1.05, 1), ("atom-table", *_ring(-53, 13.6), 0, .925, 1), ("mixer", *_ring(112, 14.6), 0, -1.95, 1), ("tube-organ", *_ring(-100, 15.4), 0, 1.75, 1), ("lamp", *_ring(16, 16.0), 0, 0, 1), ("lamp", *_ring(-16, 16.0), 0, 0, 1)],
-    [_ring(-158 + 316 * i / 14, 9.0) for i in range(15)], (("lemon", 2, -1), ("water", 7, -1), ("soap", 11, -1)), [-19.6, 19.6, -20.4, 26.0], [1.0, 23.0, 0],
-    dict(front=((3.4, -26.6, 2.8), (-1.6, 2, 6.0), 68), inside=((-7.4, -8.6, 2.3), (4.4, 5.4, 6.0), 68), high=((2, -46, 44), (0, -2, 0), 52)), [["tree1", *_ring(-9, 21.0), 6.8], ["tree2", *_ring(8, 21.0), 7.0]], (-8.8, -11.6, .42), towers=[[x_, -y_, w_, h_] for a_, r_, w_, h_ in ((4, 96, 20, 58), (-14, 84, 16, 40), (22, 90, 18, 50), (44, 82, 20, 44), (76, 78, 18, 40), (104, 84, 20, 52), (134, 80, 18, 42), (-34, 100, 20, 60), (-98, 84, 18, 46), (-128, 80, 20, 40), (160, 100, 20, 56), (-160, 100, 18, 50)) for x_, y_ in [_ring(a_, r_)]])
-CHEM_2["cards"] = [[k, x, -y, h] for k, x, y, h in CHEM_2["cards"]]
-_bend = curve([(.5, -21.5), (1.0, -15.5), (5.6, -9.6), (6.6, -2.0), (1.6, 4.6), (-1.4, 11.5), (-3.2, 20.0), (-2.5, 31.0)])
-CHEM_3 = chemistry_option("כימיה: רחוב מתפתל", labs((ST, TB), -11.5, -29.0, Q) + labs((BK,), 8.0, -29.0, -Q) + [(TB, 14.0, -18.4, 0, PI, 1), (PT, -6.6, -6.0, 0, 0, 1)] + labs((TB, ST), 20.0, -17.4, -Q) + [(BK, 15.4, 5.4, 0, 0, 1), (ST, -8.6, 11.6, 0, PI, 1)] + labs((TB, BK), -13.6, 13.4, Q) + labs((ST, TB), 8.4, 14.6, -Q) + [("element-house", -2.6, 35.0, 0, 0, 1)],
-    [("mol-coffee", 13.4, -3.4, 0, -.35, 1), ("mol-ice-cream", 13.0, -12.4, 0, -.5, 1), ("mixer", -8.6, 24.0, 0, .8, 1), ("atom-table", 3.4, 25.4, 0, -.7, 1), ("cauldron", -3.0, -1.2, 0, 1.2, 1), ("tube-organ", 6.6, -23.4, 0, -Q, 1), ("lamp", 2.0, -7.6, 0, 0, 1), ("lamp", 3.6, 12.4, 0, 0, 1)],
-    ruler_along(_bend), (("lemon", 1, 1), ("water", 7, -1), ("soap", 10, 1)), [-13.6, 20.0, -35.6, 29.0], [1.0, 25.6, 0],
-    dict(front=((1.6, -27.4, 2.8), (-.6, 0, 5.2), 66), inside=((3.4, -11.6, 2.3), (13.6, -4.6, 4.8), 66), high=((6, -54, 52), (3, 4, 0), 52)), [["tree1", 17.0, 1.2, 6.8], ["tree2", -1.8, 2.6, 7.0], ["tree2", 5.8, 29.6, 7.0]], (-4.3, -13.2, .28))
-CHEM_3["cards"] = [["tree1", 17.2, 15.6, 6.8], ["tree2", .6, -8.8, 6.6], ["tree2", 6.4, -31.0, 7.0]]
-AREAS = {"chemistry-1": CHEM_1, "chemistry-2": CHEM_2, "chemistry-3": CHEM_3} | dict(chemistry=CHEMISTRY, street=STREET, plaza=PLAZA, geometry=GEOMETRY, fractions=FRACTIONS, harbour=HARBOUR, biology=BIOLOGY, languages=LANGUAGES, countries=COUNTRIES)
+PHC = ("#ff2a45", "#ff4a35", "#ff6f24", "#ff9820", "#ffbe2c", "#ffe23c", "#c9ee3e", "#4ee06a", "#2be0a0", "#22d8d0", "#27aef5", "#3f7dff", "#6a5cff", "#9a4dff", "#c645f0")
+SIGN = "sign-neon"
+GL, FL, BE, CO, GA = WL
+LABS = labs((CO, GL, CO), -11.6, -33.8, Q) + [(FL, -6.4, -5.4, 0, .06, 1)] + labs((GA, GA), 11.4, -31.4, -Q) + [(BE, 13.6, 1.2, 0, 0, 1), (CO, -8.0, 14.4, 0, PI, 1)] + labs((BE, GL), -13.8, 15.4, Q) + labs((CO, GA), 9.4, 14.6, -Q)
+GATE = (11.4 - .02, -19.6)
+WAY = along(curve([(.2, -24.5), (.6, -19.0), (3.4, -12.6), (6.6, -5.0), (3.6, 3.2), (-.8, 11.0), (-3.0, 19.5), (-2.6, 30.6)]))
+LIT = [[-7.4, 3.3, 15.2, .55, .10, .36], [-3.5, 3.3, 14.2, .55, .10, .36], [-.3, 3.3, 13.2, .10, .30, .55], [-6.4, 11.6, 2.6, .34, .14, .60], [-10.2, 6.4, 12.6, .60, .32, .12], [-10.2, 6.4, 8.6, .14, .42, .36],
+    [-.6, 4.7, 7.4, .85, .50, .20], [5.2, 4.7, -9.6, .85, .50, .20], [-6.6, 4.7, -22.0, .85, .50, .20], [9.0, 2.6, 8.4, .80, .48, .18], [6.4, .9, 18.4, .06, .26, .30]]      # what lights the street, each in its own colour: the sign, what is brewed, the lamps, the gold, the pool
+GATE_AT = [(q[1], q[2] - 2.0) for q in LABS if q[0] == GA and q[1] > 11][0]
+WAKES = dict(pool=dict(at=[6.4, .42, 18.4], r=2.69, far=6.6), air=dict(at=[1.4, 2.0, 1.0], r=2.6, far=4.6), candle=dict(at=[-3.4, 2.62, -4.6], far=3.6), gold=dict(at=[8.9, 2.35, 8.6], far=4.6), gate=dict(at=[GATE_AT[0] - .45, 1.95, -GATE_AT[1]], side=[0, 0, 1], out=[-1, 0, 0], far=4.4))      # what wakes, and from how far. y is up here, as in the page
+CHEMISTRY = dict(
+    title="Byebored: painted chemistry", name="רחוב הכימיה",
+    parts=[(n, s, [q[1:] for q in LABS if q[0] == n]) for n, s in ((GL, "labs-1"), (FL, "labs-2"), (BE, "labs-2"), (CO, "labs-3"), (GA, "labs-3"))] + [("element-house", "elements", [(-2.6, 34.6, 0, 0, 1)]), (SIGN, "names", [(-4.9, -13.0, 0, .30, 1)]),
+        ("iron-gate", "bench", [(q[1] + 0.0, q[2] - 2.0, 0, -Q, 1) for q in LABS if q[0] == GA and q[1] > 11][:1]), ("gold-stall", "bench", [(9.2, -8.2, 0, -.62, 1)]), ("round-pool", "bench", [(6.4, -18.4, 0, 0, 1)]), ("candle-post", "bench", [(-3.4, 4.6, 0, 0, 1)]), ("iron-lamp", "bench", [(-.6, -7.4, 0, .4, 1), (5.2, 9.6, 0, .4, 1), (-6.6, 22.0, 0, .4, 1)]), ("mol-stand", "bench", [(13.0, -4.6, 0, 0, 1)])],
+    cards=[["tree2", .8, -14.6, 6.4], ["tree1", 5.6, -29.2, 6.6]], glows=neon_glow("כימיה", -4.9, -13.0, .30), lit=LIT, wakes=WAKES, numbers=[], cables=[], lights=[[-.6, 4.9, 7.4], [5.2, 4.9, -9.6], [-6.6, 4.9, -22.0], [9.2, 2.7, 8.2]],
+    towers=[[-34, -110, 18, 56], [42, -104, 20, 64], [12, -132, 20, 60], [74, -84, 18, 46], [-30, 104, 18, 50], [16, 112, 20, 60], [52, 100, 16, 46]],
+    pictures={"names": (1920, 940), "labs-1": (1920, 1080), "labs-2": (2400, 1350), "labs-3": (2400, 1350), "bench": (2048, 1152), "elements": (2400, 1350), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dusk"),
+    floor=dict(kind="hexes", edge=-999, rise=0, size=[12.4, 6.975], side=.62, trail=[[q[0], -q[1]] for q in WAY], colours=[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PHC]),
+    room=[-13.6, 13.8, -33.8, 29.6], posts=[], blocks=[],
+    mood=dict(tints=1, mist=[.34, .28, .50], shade=[.92, .86, 1.04], dark=[.56, .50, .74], warm=[1.18, 1.0, .80], top=[.08, .10, .32], tall=84, leaf=[.80, .95, .95], key=[.92, .88, 1.02], under=[.50, .46, .74], rim=[1.3, .80, .95], rimDir=[-.6, .3, -.6]),
+    start=[1.6, 25.2, 0],
+    layout=dict(front=((1.9, -27.6, 2.7), (-.4, 0, 5.4), 66), pool=((3.0, -23.4, 2.3), (7.6, -14.0, 1.8), 62), inside=((3.0, -9.6, 2.2), (9.0, 6.0, 5.2), 66), high=((4, -56, 50), (0, 2, 0), 52)),
+    shots=dict(front=dict(at=[1.9, 2.7, 27.6], to=[-.4, 5.4, 0], fov=66, size=[1920, 1080]), her=dict(at=[1.9, 2.7, 27.6], to=[-.4, 5.4, 0], fov=66, size=[1920, 1080], her=[1.9, 20.4, 2.8]), high=dict(at=[4, 50, 56], to=[0, 0, -2], fov=52, size=[1920, 1080]),
+               phone=dict(at=[2.0, 2.4, 26.6], to=[.6, 4.6, 0], fov=54, size=[1560, 720], her=[2.0, 20.0, 2.9], phone=True)))
+DOOR.update({"lab-gallery": -.6, "lab-flask": 0, "lab-beaker": 2.6, "lab-cone": -2.2, "lab-gate": 2.0, "element-house": (0, .1)})
+SHAPES.update({"lab-gallery": dict(solids=[[0, .95, 6.2, 1.0, 4.2, 10.5]]), "lab-flask": {}, "lab-beaker": {}, "lab-cone": {}, "lab-gate": {}, "iron-gate": {}, "element-house": dict(solids=[[0, .5, 10.4, .75, 3.3, 7.2]]), SIGN: dict(boxes=[[0, 0, 5.9, .62]], solids=[[0, 0, 5.8, .45, 0, 5.8]]),
+    "round-pool": dict(posts=[[0, 0, 3.62]], solids=[[0, 0, 2.6, 2.6, 0, .5]]), "gold-stall": dict(boxes=[[0, 0, 2.15, 1.1]], solids=[[0, 0, 2.0, .9, 0, 1.4], [0, .3, 2.2, 1.35, 2.7, 4.1]]), "candle-post": dict(boxes=[[0, 0, .75, .75]], solids=[[0, 0, .6, .6, 0, 2.2]]), "iron-lamp": dict(posts=[[0, 0, .26]]),
+    "mol-stand": dict(posts=[[0, 0, 2.1]], solids=[[0, 0, 1.5, 1.5, 0, 3.9], [0, 0, 2.2, 2.2, 3.9, 8.6]])})
+AREAS = dict(chemistry=CHEMISTRY, street=STREET, plaza=PLAZA, geometry=GEOMETRY, fractions=FRACTIONS, harbour=HARBOUR, biology=BIOLOGY, languages=LANGUAGES, countries=COUNTRIES)

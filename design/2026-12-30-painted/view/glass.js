@@ -8,8 +8,10 @@ export const GLASS = {
   O: { rim: [1.0, 0.2, 0.13], dark: 0 },
   C: { rim: [0.6, 0.63, 0.68], dark: 0.74 },
   N: { rim: [0.25, 0.42, 1.0], dark: 0 },
+  Au: { rim: [1.0, 0.76, 0.16], dark: -1 }, // below nothing: a metal, that one doesn't see through
+  Fe: { rim: [0.88, 0.4, 0.2], dark: -1 },
 };
-const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34 };
+const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.17, Fe: 0.2 };
 const a = (104.5 / 360) * Math.PI;
 /** Atoms as [element, x, y, z] with bonds one long, and bonds as [from, to, how many]. */
 export const SHAPE = {
@@ -35,6 +37,23 @@ export const SHAPE = {
       [0, 2, 2],
     ],
   },
+  oxygen: {
+    atoms: [
+      ["O", -0.5, 0, 0],
+      ["O", 0.5, 0, 0],
+    ],
+    bonds: [[0, 1, 2]],
+  },
+  nitrogen: {
+    atoms: [
+      ["N", -0.48, 0, 0],
+      ["N", 0.48, 0, 0],
+    ],
+    bonds: [[0, 1, 3]],
+  },
+  gold: { atoms: [["Au", 0, 0, 0]], bonds: [] },
+  iron: { atoms: [["Fe", 0, 0, 0]], bonds: [] },
+  one: { atoms: [["O", 0, 0, 0]], bonds: [] },
 };
 
 /** `behind`: a picture of what stands behind the glass, as large as the screen. `max`: how many balls there may be at once. */
@@ -66,7 +85,7 @@ export function glassMolecules({ behind, max = 96 }) {
       ...blend,
       uniforms,
       vertexShader: `attribute vec4 at,rim,how;varying vec2 q;varying vec4 c,k;varying float px;uniform vec2 screen;
- void main(){q=position.xy*(1.06+how.y*2.2);c=rim;k=how;vec4 p=modelViewMatrix*vec4(at.xyz,1.);px=at.w*projectionMatrix[1][1]*screen.y*.5/(projectionMatrix[2][3]==0.?1.:-p.z);p.xy+=q*at.w;gl_Position=projectionMatrix*p;}`,
+ void main(){q=position.xy*(1.7+how.y*1.6);c=rim;k=how;vec4 p=modelViewMatrix*vec4(at.xyz,1.);px=at.w*projectionMatrix[1][1]*screen.y*.5/(projectionMatrix[2][3]==0.?1.:-p.z);p.xy+=q*at.w;gl_Position=projectionMatrix*p;}`,
       fragmentShader: `uniform sampler2D behind;uniform vec2 screen;uniform vec3 water;varying vec2 q;varying vec4 c,k;varying float px;
  void main(){float r=length(q),aa=1.4/max(px,1.);
   // far down it is only a soft glint
@@ -74,16 +93,20 @@ export function glassMolecules({ behind, max = 96 }) {
   // near, a round thin glass: the world behind it upside down, light on the rim, and the light of the water gathered low in it
   float z=sqrt(max(0.,1.-r*r)),e=1.-smoothstep(1.-aa,1.,r);vec3 n=vec3(q,z);
   vec2 s=gl_FragCoord.xy/screen;vec3 b=texture2D(behind,s-n.xy*(.55+.9*(1.-z))*px/screen).rgb;
+  float metal=step(c.a,-.5),dark=max(c.a,0.);
   // the glass itself: clear in the middle, fuller towards its edge, where its colour gathers
   float full=r*r*r,edge_=smoothstep(.62,1.,r),fine=smoothstep(1.-1.6*aa-.03,1.-aa,r);
-  vec3 x=b*mix(vec3(1.05),c.rgb*1.15,.16+.50*full)*(1.-c.a*(1.-.55*full))*(1.-.30*edge_*(1.-c.a));
-  x+=c.rgb*(edge_*edge_*.52+fine*.24)*k.w;
+  vec3 x=b*mix(vec3(1.05),c.rgb*1.15,.16+.50*full)*(1.-dark*(1.-.55*full))*(1.-.30*edge_*(1.-dark));
+  x+=c.rgb*(edge_*edge_*.72+fine*.42)*k.w;
   // the evening sky in its upper half, a small window of light, and the light of the water gathered low inside
   float sky=smoothstep(.15,.95,n.y)*smoothstep(1.,.72,r),low=pow(max(0.,dot(n,normalize(vec3(.30,-.62,.62)))),5.);
   vec2 w=(q-vec2(-.34,.44))*mat2(.88,.47,-.47,.88);float top=smoothstep(.20,.11,length(w*vec2(1.,1.75))),tail=smoothstep(.10,.03,length(q-vec2(.46,-.46)));
-  x+=vec3(.42,.46,.78)*sky*.26*k.w+mix(c.rgb,vec3(.80,1.,1.),.45)*low*(.40-.22*c.a)*k.w+vec3(1.)*(top*.78+tail*.30)*k.w;
+  x+=vec3(.42,.46,.78)*sky*.26*k.w+mix(c.rgb,vec3(.80,1.,1.),.45)*low*(.40-.22*dark)*k.w+vec3(1.)*(top*.78+tail*.30)*k.w;
+  vec3 solid=c.rgb*(.30+.75*pow(max(0.,dot(n,normalize(vec3(-.4,.7,.6)))),1.5)+.30*low)+vec3(1.,.95,.85)*(top*.9+pow(max(0.,dot(n,normalize(vec3(-.35,.55,.75)))),24.)*.6)+c.rgb*edge_*.25;x=mix(x,solid,metal*.86);
   float A=e*mix(.86,.96,full);x*=A;
   vec3 d=mix(x,mix(x,water*A*1.15,.55),k.z);A*=1.-.30*k.z;d*=1.-.12*k.z;
+  // the light it gives to the air around it
+  vec3 halo=c.rgb*exp(-max(0.,r-.9)*5.2)*smoothstep(1.7,1.2,r)*(1.-e)*.30*(1.-.6*k.z);d+=halo;
   float t=smoothstep(.15,.85,1.-k.y);gl_FragColor=vec4(mix(g,d,t),mix(soft*.16,A,t))*k.x;}`,
     }),
   );
@@ -120,7 +143,7 @@ export function glassMolecules({ behind, max = 96 }) {
           side = new T.Vector3().crossVectors(d, eye).normalize(),
           p = P[i].clone().addScaledVector(d, SIZE[S.atoms[i][0]] * m.size * 0.97),
           q = P[j].clone().addScaledVector(d, -SIZE[S.atoms[j][0]] * m.size * 0.97);
-        for (const s of many === 2 ? [-1, 1] : [0]) {
+        for (const s of many === 3 ? [-1.35, 0, 1.35] : many === 2 ? [-1, 1] : [0]) {
           const o = s * 0.085 * m.size;
           from.setXYZW(n, p.x + side.x * o, p.y + side.y * o, p.z + side.z * o, m.size * 0.026);
           to.setXYZW(n, q.x + side.x * o, q.y + side.y * o, q.z + side.z * o, m.show * (1 - 0.45 * m.deep));

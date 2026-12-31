@@ -71,19 +71,15 @@ const LAID = (F) => ({
  vec3 B=vec3(.83,.62,.28);c=mix(c,B,smoothstep(.055+fw,.05,abs(u.x))*step(-1.,G)*step(G,91.));
  ${F.lines.map(([z, dash]) => `{float e=abs(u.y-(${f(z)}));${dash ? "if(fract(u.x/1.2)<.62)" : ""}c=mix(c,B,smoothstep(.055+fw,.05,e));}`).join("")}`;
   },
-  // six-sided stones, each one of the painted ones. Along the middle they wear the colours of the ruler, from sour to its opposite
+  // dark six-sided stones, each one of the painted ones
   hexes: () => {
     const [w, h] = F.size,
-      H = F.side * Math.sqrt(3),
-      trail = F.trail ?? Array.from({ length: 15 }, (_, i) => [0, i * 3 - 21]);
-    return `vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy);
+      H = F.side * Math.sqrt(3);
+    return `vec3 c;{vec2 S=1./${V([w, h])},dx=dFdx(u)*vec2(1.,-1.),dy=dFdy(u)*vec2(1.,-1.),p=vec2(u.x,-u.y);float fw=length(dx)+length(dy);
  const vec2 r=${V([F.side * 3, H])};vec2 a=mod(p+r*.5,r)-r*.5,b=mod(p,r)-r*.5,g=dot(a,a)<dot(b,b)?a:b,id=floor((p-g)/r*2.+.5);
- float I=floor(hash(id*1.7+5.)*13.)-6.,J=floor(hash(id*2.3+11.)*6.)-3.;vec2 m=vec2(I*${f(F.side * 1.5)},(J+.5*mod(abs(I),2.))*${f(H)});
- vec3 c=textureGrad(map,.5+(m+g*.97)*S,dx*S,dy*S).rgb;c*=.90+.18*hash(id+3.);vec2 ag=abs(g);float e=${f(H / 2)}-max(ag.y,ag.x*.866+ag.y*.5);
- vec2 at=p-g;float n=-1.,far=${f(F.ruler[0])};${trail.map(([x, y], i) => (i ? `{vec2 q=${V(trail[i - 1])},w=${V([x - trail[i - 1][0], y - trail[i - 1][1]])};float t=clamp(dot(at-q,w)/dot(w,w),0.,1.),d=length(at-q-w*t);if(d<far){far=d;n=${f(i - 1)}+t;}}` : "")).join("")}
- if(n>=0.){vec3 A=vec3(1.),B=A;float N=floor(n);${F.colours.map((v, i) => `if(N==${f(i)})A=${V(v)};if(N+1.==${f(i)})B=${V(v)};`).join("")}
- if(N>13.5)B=A;A=mix(A,B,n-N);float l=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(dot(A,vec3(.3,.59,.11))),A,.86)*(.34+.92*l),.80);on=.35;}
- c=mix(vec3(.30,.24,.32),c,.25+.75*smoothstep(.004,.020+fw,e));`;
+ float I=floor(hash(id*1.7+5.)*13.)-6.,J=floor(hash(id*2.3+11.)*6.)-3.;vec2 q=vec2(I*${f(F.side * 1.5)},(J+.5*mod(abs(I),2.))*${f(H)});
+ c=textureGrad(map,.5+(q+g*.97)*S,dx*S,dy*S).rgb;c*=.82+.34*hash(id+3.);vec2 ag=abs(g);float e=${f(H / 2)}-max(ag.y,ag.x*.866+ag.y*.5);
+ c=mix(vec3(.05,.045,.075),c,.25+.75*smoothstep(.006,.026+fw,e));}`;
   },
   // the small stones of an old street, and a painted panel laid in them
   lanes: () => {
