@@ -404,12 +404,15 @@ export class Town {
     this.#o.onThrough?.(gate.to);
   }
 
+  /** How many pictures were drawn so far. */
+  #count = 0;
   #tick = (now: number) => {
     if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
     const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
     this.#last = now;
     this.meter.frame(now);
+    this.#count++;
     this.#frame(dt);
     if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
@@ -578,12 +581,19 @@ export class Town {
 
   // ---- Looking around, the size of the picture, and leaving
 
-  #finger: { id: number; x: number; y: number; far: number; since: number } | null = null;
+  #finger: { id: number; x: number; y: number; far: number; since: number; drawn: number } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
     if (this.#finger) return;
     this.#canvas.setPointerCapture(e.pointerId);
-    this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, since: performance.now() };
+    this.#finger = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      far: 0,
+      since: e.timeStamp,
+      drawn: this.#count,
+    };
   };
   #drag = (e: PointerEvent) => {
     const f = this.#finger;
@@ -598,7 +608,9 @@ export class Town {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#finger = null;
-    if (e.type !== "pointerup" || f.far > 12 || performance.now() - f.since > 500 || !this.#raf) return;
+    // On a device that draws slowly a short touch takes long, and only few pictures went by.
+    const short = e.timeStamp - f.since <= 500 || this.#count - f.drawn <= 3;
+    if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf) return;
     const box = this.#canvas.getBoundingClientRect();
     const sign = pointedAt(
       this.#signs,
