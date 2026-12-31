@@ -31,6 +31,7 @@ async function body(id: string, paint = city.people): Promise<Body> {
 }
 const shapes = ["blinkL", "blinkR", "focus", "wide"];
 const dt = 1 / 60;
+const placed = (b: Body, name: string) => b.joint(name).getWorldPosition(new Vector3());
 
 test("everyone who can run here has a small file, a face and the shared skeleton, in every look", async () => {
   expect(readdirSync("packages/world/assets/characters").sort()).toEqual(
@@ -391,3 +392,34 @@ test("every power also gets to a place on the ground in time, stays while the li
       who.dispose();
     }
 }, 30_000);
+
+test("whoever stands or walks lets the shoulders and the arms hang, and is ready again for a power", async () => {
+  for (const { id } of characters) {
+    const b = await body(id);
+    const m = new Motion(b);
+    const look = (speed: number) => {
+      let [slope, bend, n] = [0, 0, 0];
+      for (let i = 0; i < 240; i++) {
+        m.update(dt, speed, 0);
+        if (i < 60) continue;
+        b.group.updateMatrixWorld(true);
+        for (const s of ["Left", "Right"]) {
+          const [neck, arm, elbow, hand] = ["Shoulder", "Arm", "ForeArm", "Hand"].map((j) =>
+            placed(b, s + j),
+          ) as [Vector3, Vector3, Vector3, Vector3];
+          slope += (neck.y - arm.y) / neck.distanceTo(arm);
+          bend += elbow.clone().sub(arm).angleTo(hand.clone().sub(elbow));
+          n++;
+        }
+      }
+      return { slope: slope / n, bend: bend / n };
+    };
+    const [stands, walks] = [look(0), look(1.6)];
+    m.over = { pose() {}, hold() {} };
+    const ready = look(0);
+    expect(stands.slope, id).toBeGreaterThan(ready.slope + 0.1);
+    expect(stands.bend, id).toBeLessThan(ready.bend - 0.1);
+    expect(walks.slope, id).toBeGreaterThan(ready.slope + 0.05);
+    b.dispose();
+  }
+});
