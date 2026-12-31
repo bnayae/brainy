@@ -62,6 +62,7 @@ const kept: Kept<Floors, Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.round = undefined;
+  kept.home = undefined;
 };
 export default function Game(props: GameProps<Floors["item"]>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;

@@ -116,3 +116,15 @@ test("the fields are on from the stage, and the street is back", () => {
   press("חזרה");
   expect(go["geometry-triangles"]).toHaveBeenCalledOnce();
 });
+
+test("after a visit to the fields, the way back is still to where the player came from", () => {
+  const go = { "geometry-triangles": vi.fn(), "geometry-fields": vi.fn(), square: vi.fn() };
+  const ways = Object.entries(go).map(([id, to]) => ({ id, title: id, summary: "", go: to }));
+  for (const from of ["square", "geometry-fields"]) {
+    render(<Game content={content} look="city" onFinish={vi.fn()} ways={ways} from={from} />);
+    press(/חזרה/);
+    cleanup();
+  }
+  expect(go.square).toHaveBeenCalledTimes(2);
+  expect(go["geometry-fields"]).not.toHaveBeenCalled();
+});

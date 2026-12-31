@@ -21,13 +21,15 @@ const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
 
 /** What is around a place, by the ids of the games there. */
 export interface Around {
-  /** Where the way back leads. It is to the right. */
+  /** Where the way back leads, to the right, when the player didn't come from somewhere else. */
   back: string;
   /** Another place, to the left, and what is drawn for it on the action button. */
   onward?: { id: string; drawing: ReactNode };
 }
 /** What stays when the player goes to another place and comes back. */
 export interface Kept<K extends Kind, G extends GroundOf<K>> {
+  /** The place that the player came from. The way back leads there, also after a visit to the place onward. */
+  home?: string;
   round?: Round<K, G>;
   now?: { cue(cue: Cue): void; finish: GameProps<K["item"]>["onFinish"]; leave(): void };
 }
@@ -46,7 +48,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   ways,
   from,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
-  const way = ways?.find((w) => w.id === around.back);
+  if (from !== undefined && from !== around.onward?.id && ways?.some((w) => w.id === from)) kept.home = from;
+  const way = ways?.find((w) => w.id === (kept.home ?? around.back));
   const other = ways?.find((w) => w.id === around.onward?.id);
   /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
   const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);

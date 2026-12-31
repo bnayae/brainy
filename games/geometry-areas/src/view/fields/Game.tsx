@@ -58,6 +58,7 @@ const kept: Kept<fields.Fields, fields.Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.round = undefined;
+  kept.home = undefined;
 };
 export default function Game(props: GameProps<fields.FieldItem>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;
