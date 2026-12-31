@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(UpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Back closes what is open in the game, and when nothing is, it leaves the app as on any other one.

@@ -20,7 +20,7 @@ export interface Credit {
   accounts?: true;
 }
 export type Kind = "music" | "fonts" | "code";
-export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD";
+export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Play Core Terms";
 
 /** `shown`: the licence asks for the addresses next to the name. For the others its text is enough. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
@@ -29,6 +29,7 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   MIT: { at: "https://opensource.org/license/mit" },
   "Apache 2.0": { at: "https://www.apache.org/licenses/LICENSE-2.0" },
   "0BSD": { at: "https://opensource.org/license/0bsd" },
+  "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
 
 export const credits: Credit[] = [
@@ -210,5 +211,12 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://jspecify.dev",
     text: { copy: "Apache-2.0", notice: "Copyright The JSpecify Authors" },
+  },
+  {
+    kind: "code",
+    name: "Google Play Core",
+    by: "Google",
+    licence: "Play Core Terms",
+    at: "https://developer.android.com/guide/playcore",
   },
 ];
