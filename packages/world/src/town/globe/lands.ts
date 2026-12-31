@@ -1,0 +1,366 @@
+/**
+ * The countries that the globe asks about, one entry each. A new one needs its entry here and its pictures in
+ * packages/world/assets/town/globe-NAME, and no code. Its shape is there already, with that of every other country
+ * (lands.bin), and so is its name.
+ */
+export interface Land {
+  /** Its two letters, as in ISO 3166. */
+  id: string;
+  /** One thing about it, in one sentence, and where that was checked. */
+  fact: string;
+  source: string;
+  /** What it wears when it has risen, instead of its colour on the map: from which longitude and latitude, and how many degrees. */
+  face?: { picture: string; west: number; south: number; side: number };
+  /** What the place around the globe becomes. It is fetched only when the country is chosen. */
+  landscape?: Landscape;
+}
+/** Where something is in the picture: x from its middle, y from its top. An upright picture is 780 high, and one on its side 360. */
+type Spot = [x: number, y: number];
+/** Two ways to arrange a landscape: for a picture that stands upright, and for one that lies on its side. */
+interface Both<A> {
+  up: A;
+  wide: A;
+}
+/** A painting that stands somewhere behind the globe. */
+export interface Board {
+  picture: string;
+  /** Which part of the painting, from left to right, from 0 to 1. */
+  part?: [from: number, to: number];
+  /** How far behind the globe it stands, in metres. */
+  behind: number;
+  /** Its left top corner, and its size, both as in `Spot`. */
+  at: Spot;
+  size: [wide: number, high: number];
+  /** It fills the picture up to its edges, so it grows with a wider one. Otherwise it keeps to the side it is on. */
+  fills?: true;
+  /** Between these two heights of the painting, from 0 at its foot to 1, what is blue is water, and moves. */
+  water?: [low: number, high: number];
+  /** Between these two heights the wind goes over the grass. */
+  wind?: [low: number, high: number];
+  /** A waterfall: from the left bottom corner to the right top one, in parts of the painting. */
+  falls?: [left: number, low: number, right: number, high: number];
+  /** Northern lights in the sky above this height. */
+  lights?: number;
+  /** It goes to and fro, such as a boat or a bird: how far to each side and up, as in `Spot`, and how long it takes. */
+  goes?: { far: number; high: number; seconds: number; looks: "left" | "right" };
+}
+export interface Kite {
+  at: Spot;
+  size: number;
+  behind: number;
+  colours: [string, string];
+}
+export interface Landscape {
+  boards: Both<Board[]>;
+  /** What the globe stands on: a paving that goes on over its own edges, and how many metres one of it is. */
+  ground: { picture: string; tile: [wide: number, deep: number] };
+  /** The shadow of a tree on it: where its middle is, from the globe to the right and away from us, in metres. */
+  shadow?: { picture: string } & Both<Spot>;
+  /** What ends it, such as a low wall or tall grass: how far behind the globe, how high, and how many metres one of it is. */
+  wall?: { picture: string; behind: number; high: number; tile: number };
+  kites?: Both<Kite[]>;
+  /** What the wind brings, such as petals: how many, and how large, in metres. */
+  falling?: { colours: string[]; many: number; size: number };
+}
+
+const brazil = {
+  face: new URL("../../../assets/town/globe-brazil/face.webp", import.meta.url).href,
+  bay: new URL("../../../assets/town/globe-brazil/bay.webp", import.meta.url).href,
+  bayUp: new URL("../../../assets/town/globe-brazil/bay-up.webp", import.meta.url).href,
+  hills: new URL("../../../assets/town/globe-brazil/hills.webp", import.meta.url).href,
+  pave: new URL("../../../assets/town/globe-brazil/pave.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-brazil/shadow.webp", import.meta.url).href,
+  wall: new URL("../../../assets/town/globe-brazil/wall.webp", import.meta.url).href,
+};
+const japan = {
+  face: new URL("../../../assets/town/globe-japan/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-japan/far.webp", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-japan/far-up.webp", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-japan/near.webp", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-japan/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-japan/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-japan/edge.webp", import.meta.url).href,
+};
+const egypt = {
+  face: new URL("../../../assets/town/globe-egypt/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-egypt/far.webp", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-egypt/far-up.webp", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-egypt/near.webp", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-egypt/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-egypt/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-egypt/edge.webp", import.meta.url).href,
+  boat: new URL("../../../assets/town/globe-egypt/boat.webp", import.meta.url).href,
+};
+const tanzania = {
+  face: new URL("../../../assets/town/globe-tanzania/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-tanzania/far.webp", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-tanzania/far-up.webp", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-tanzania/near.webp", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-tanzania/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-tanzania/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-tanzania/edge.webp", import.meta.url).href,
+};
+const peru = {
+  face: new URL("../../../assets/town/globe-peru/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-peru/far.webp", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-peru/far-up.webp", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-peru/near.webp", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-peru/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-peru/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-peru/edge.webp", import.meta.url).href,
+  bird: new URL("../../../assets/town/globe-peru/bird.webp", import.meta.url).href,
+};
+const iceland = {
+  face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-iceland/far.webp", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-iceland/far-up.webp", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-iceland/near.webp", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-iceland/ground.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-iceland/edge.webp", import.meta.url).href,
+};
+
+/** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
+const paintings = (
+  { far, farUp, near }: { far: string; farUp: string; near: string },
+  /** How wide one side of what is near is, as a part of its height. */
+  a: number,
+  up: { far: Partial<Board>; high: number; left: Spot; right: Spot },
+  wide: { far: Partial<Board>; high: number; left: Spot; right: Spot },
+): Both<Board[]> => {
+  const sides = ({ high, left, right }: typeof up): Board[] => [
+    { picture: near, part: [0.5, 1], behind: 17, at: right, size: [high * a, high] },
+    { picture: near, part: [0, 0.5], behind: 13, at: left, size: [high * a, high] },
+  ];
+  return {
+    up: [
+      { picture: farUp, behind: 46, at: [-232, -26], size: [499, 888], fills: true, ...up.far },
+      ...sides(up),
+    ],
+    wide: [
+      { picture: far, behind: 46, at: [-436, -74], size: [962, 540], fills: true, ...wide.far },
+      ...sides(wide),
+    ],
+  };
+};
+
+/** How a boat sails, and how a large bird glides. */
+const SAILING = { far: 74, high: 0, seconds: 64, looks: "left" } as const;
+const GLIDING = { far: 120, high: 16, seconds: 40, looks: "left" } as const;
+/** Between the far painting and what is near. */
+const withMore = (
+  { up: [u, ...us], wide: [w, ...ws] }: Both<Board[]>,
+  more: Both<Board[]>,
+): Both<Board[]> => ({
+  up: [...(u ? [u] : []), ...more.up, ...us],
+  wide: [...(w ? [w] : []), ...more.wide, ...ws],
+});
+
+export const lands: readonly Land[] = [
+  {
+    id: "BR",
+    fact: "גובלת בכל מדינות דרום אמריקה, חוץ מצ'ילה ומאקוודור.",
+    source: "https://kids.nationalgeographic.com/geography/countries/article/brazil",
+    face: { picture: brazil.face, west: -75, south: -35, side: 42 },
+    // The bay of Rio de Janeiro from a terrace, between two hills with houses.
+    landscape: {
+      boards: {
+        up: [
+          {
+            picture: brazil.bayUp,
+            behind: 46,
+            at: [-232, -26],
+            size: [500, 888],
+            fills: true,
+            water: [0.15, 0.465],
+          },
+          { picture: brazil.hills, part: [0.5, 1], behind: 17, at: [28, 268], size: [290, 348] },
+          { picture: brazil.hills, part: [0, 0.5], behind: 13, at: [-326, 262], size: [290, 348] },
+        ],
+        wide: [
+          {
+            picture: brazil.bay,
+            behind: 46,
+            at: [-436, -74],
+            size: [960, 540],
+            fills: true,
+            water: [0.13, 0.457],
+          },
+          { picture: brazil.hills, part: [0.5, 1], behind: 17, at: [176, 62], size: [300, 360] },
+          { picture: brazil.hills, part: [0, 0.5], behind: 13, at: [-468, 54], size: [300, 360] },
+        ],
+      },
+      ground: { picture: brazil.pave, tile: [7.85, 7.2] },
+      shadow: { picture: brazil.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: brazil.wall, behind: 6.4, high: 0.62, tile: 5 },
+      kites: {
+        up: [
+          { at: [82, 236], size: 9, behind: 24, colours: ["#e4573d", "#ffd35a"] },
+          { at: [150, 304], size: 6.5, behind: 26, colours: ["#3f8fd0", "#fff3d6"] },
+        ],
+        wide: [
+          { at: [-270, 40], size: 9, behind: 24, colours: ["#e4573d", "#ffd35a"] },
+          { at: [282, 92], size: 7.5, behind: 26, colours: ["#3f8fd0", "#fff3d6"] },
+        ],
+      },
+    },
+  },
+  {
+    id: "JP",
+    fact: "בנויה מארבעה איים גדולים ומאלפי איים קטנים.",
+    source: "https://kids.nationalgeographic.com/explore/countries/japan/",
+    face: { picture: japan.face, west: 123, south: 24, side: 23.5 },
+    // Mount Fuji over a lake when the cherry trees bloom.
+    landscape: {
+      boards: paintings(
+        japan,
+        0.799,
+        {
+          far: { at: [-212, -60], size: [430, 765], water: [0.02, 0.35] },
+          high: 270,
+          left: [-206, 262],
+          right: [-10, 262],
+        },
+        {
+          far: { at: [-440, -70], size: [880, 494], water: [0.02, 0.35] },
+          high: 300,
+          left: [-416, 40],
+          right: [176, 42],
+        },
+      ),
+      ground: { picture: japan.ground, tile: [5.4, 6] },
+      shadow: { picture: japan.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: japan.edge, behind: 6.4, high: 0.62, tile: 5 },
+      falling: { colours: ["#ffd3e0", "#f7a8c4", "#fff0f4"], many: 70, size: 0.11 },
+    },
+  },
+  {
+    id: "EG",
+    fact: "רוב האנשים בה גרים ברצועה צרה לאורך נהר הנילוס.",
+    source: "https://kids.nationalgeographic.com/geography/countries/article/egypt",
+    face: { picture: egypt.face, west: 24, south: 21, side: 13.5 },
+    // The Nile, its green fields, and the pyramids where the desert begins.
+    landscape: {
+      boards: withMore(
+        paintings(
+          egypt,
+          0.894,
+          {
+            far: { at: [-202, -65], size: [430, 765], water: [0.02, 0.33] },
+            high: 280,
+            left: [-226, 244],
+            right: [-44, 248],
+          },
+          {
+            far: { at: [-440, -115], size: [880, 494], water: [0.02, 0.27] },
+            high: 300,
+            left: [-416, 34],
+            right: [148, 36],
+          },
+        ),
+        {
+          up: [{ picture: egypt.boat, behind: 34, at: [10, 396], size: [36, 54.5], goes: SAILING }],
+          wide: [{ picture: egypt.boat, behind: 34, at: [20, 192], size: [40, 60.5], goes: SAILING }],
+        },
+      ),
+      ground: { picture: egypt.ground, tile: [5.4, 6.6] },
+      shadow: { picture: egypt.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: egypt.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "TZ",
+    fact: "ההר הגבוה ביותר באפריקה, קילימנג'רו, נמצא בה.",
+    source: "https://kids.nationalgeographic.com/geography/countries/article/tanzania",
+    face: { picture: tanzania.face, west: 29, south: -12.2, side: 12.2 },
+    // Kilimanjaro over the savanna.
+    landscape: {
+      boards: paintings(
+        tanzania,
+        0.999,
+        {
+          far: { at: [-203, -60], size: [430, 765], wind: [0, 0.34] },
+          high: 270,
+          left: [-250, 262],
+          right: [-64, 262],
+        },
+        {
+          far: { at: [-440, -72], size: [880, 494], wind: [0, 0.34] },
+          high: 290,
+          left: [-416, 38],
+          right: [126, 42],
+        },
+      ),
+      ground: { picture: tanzania.ground, tile: [6.4, 7.4] },
+      shadow: { picture: tanzania.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: tanzania.edge, behind: 6.4, high: 0.8, tile: 4 },
+      falling: { colours: ["#f6e3a6", "#fff6da"], many: 26, size: 0.06 },
+    },
+  },
+  {
+    id: "PE",
+    fact: "באזור אגם טיטיקקה התחילו לגדל תפוחי אדמה לפני כ־8,000 שנה.",
+    source: "https://cipotato.org/potato/native-potato-varieties/",
+    face: { picture: peru.face, west: -82, south: -19, side: 19.4 },
+    // Terraces with potatoes in flower, high in the Andes, and a condor.
+    landscape: {
+      boards: withMore(
+        paintings(
+          peru,
+          0.97,
+          {
+            far: { at: [-212, -50], size: [430, 765], water: [0.02, 0.29] },
+            high: 260,
+            left: [-222, 268],
+            right: [-46, 268],
+          },
+          {
+            far: { at: [-440, -56], size: [880, 494], water: [0.02, 0.19] },
+            high: 270,
+            left: [-416, 52],
+            right: [154, 58],
+          },
+        ),
+        {
+          up: [{ picture: peru.bird, behind: 30, at: [-70, 160], size: [62, 30], goes: GLIDING }],
+          wide: [{ picture: peru.bird, behind: 30, at: [-150, 44], size: [66, 32], goes: GLIDING }],
+        },
+      ),
+      ground: { picture: peru.ground, tile: [4.6, 5.4] },
+      shadow: { picture: peru.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: peru.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "IS",
+    fact: "רוב הבתים בה מתחממים מחום שמגיע מתוך האדמה.",
+    source: "https://government.is/topics/business-and-industry/energy",
+    face: { picture: iceland.face, west: -24.8, south: 62.6, side: 11.6 },
+    // A waterfall between columns of basalt, a house with grass on its roof, and northern lights.
+    landscape: {
+      boards: paintings(
+        iceland,
+        0.967,
+        {
+          far: { at: [-203, -150], water: [0.02, 0.32], falls: [0.59, 0.36, 0.75, 0.55], lights: 0.62 },
+          high: 250,
+          left: [-212, 262],
+          right: [-36, 290],
+        },
+        {
+          far: {
+            at: [-440, -50],
+            size: [880, 494],
+            water: [0.02, 0.2],
+            falls: [0.57, 0.24, 0.71, 0.6],
+            lights: 0.7,
+          },
+          high: 270,
+          left: [-416, 34],
+          right: [155, 60],
+        },
+      ),
+      ground: { picture: iceland.ground, tile: [4.6, 5.6] },
+      wall: { picture: iceland.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+];

@@ -24,6 +24,7 @@ import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
+import type { Dial, Globe, GlobeSays } from "./globe";
 import type { Made, Told } from "./lab/data";
 import type { Live, Shot, Spot, Stage, View } from "./live";
 import { filesOf, type TownPlace, views } from "./places";
@@ -74,6 +75,10 @@ export interface TownOptions {
   files?(to: string): Promise<Files>;
   /** A finger touched something that has a word to say, or it has been said: then null. */
   onSaid?(told: Told | null): void;
+  /** Someone is at the globe: what it says, and what the button does. Null when one has left it. */
+  onGlobe?(says: GlobeSays | null): void;
+  /** Where the ring around the globe is, in every picture. It is always the same object. */
+  onDial?(dial: Dial): void;
   /** The phone took the 3D away. */
   onLost?(): void;
   /** What moves here, or comes and goes, for a place that belongs to a game. */
@@ -119,6 +124,7 @@ export class Town {
   #held: Texture[] = [];
   /** One is in the next street already, and this place isn't drawn any more. */
   #left = false;
+  #globe: Globe | null = null;
   #who!: Player;
   #shadow = new Mesh(
     new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
@@ -319,8 +325,34 @@ export class Town {
     // First one can walk. What is seen through the gates comes after that.
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
+    if (place.globe) void this.#earth(small);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  /** The globe that turns takes the place of the painted one, when it is here. Without a net the painted one stays. */
+  async #earth(light: boolean) {
+    try {
+      const { Globe } = await import("./globe");
+      const old = this.#place.apart.get("globe-ball");
+      const globe = await Globe.load({
+        gl: this.#gl,
+        scene: this.#place.scene,
+        old,
+        stand: this.#place.apart.get("globe-foot"),
+        wears: old?.material.uniforms.map?.value,
+        signal: this.#bin.signal,
+        light,
+        calm: this.#o.calm,
+        onSays: (says) => this.#o.onGlobe?.(says),
+        onDial: (dial) => this.#o.onDial?.(dial),
+        onSound: (name) => this.#o.sound.play(name),
+      });
+      if (this.#dead) return globe.dispose();
+      this.#globe = globe;
+    } catch (e) {
+      if (!this.#dead) console.warn("The globe can't come:", e);
+    }
   }
 
   /** What is seen through the gates, those in front of the player first. One picture at a time. */
@@ -554,8 +586,21 @@ export class Town {
     this.#last = 0;
     if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
-  /** Goes into the gate that the player stands at. */
+  /** The ring around the globe was turned by so many degrees. `slowly`: with an arrow, one step after the other. */
+  spin(by: number, slowly?: boolean) {
+    this.#globe?.spin(by, slowly);
+  }
+  /** The mark on the globe goes north or south. */
+  climb(by: number) {
+    this.#globe?.climb(by);
+  }
+  /** A hint about the country that the globe asks for. */
+  hint() {
+    this.#globe?.hint();
+  }
+  /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
+    if (this.#globe?.on) return this.#globe.act();
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return;
@@ -565,6 +610,8 @@ export class Town {
     this.#o.onThrough?.(gate.to);
   }
 
+  /** How many pictures were drawn so far. */
+  #count = 0;
   #tick = (now: number) => {
     if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
@@ -572,6 +619,7 @@ export class Town {
     const dt = clamp(gone, 0, 0.05);
     this.#last = now;
     this.meter.frame(now);
+    this.#count++;
     this.#frame(dt, clamp(gone, 0, 0.4));
     if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
@@ -634,9 +682,14 @@ export class Town {
         this.#at.x += (to[0] - this.#at.x) * k;
         this.#at.z += (to[1] - this.#at.z) * k;
       }
-      // It faces what it sends its power to.
-      if (this.#who.sending && this.#who.wants !== null)
-        this.#turn += angle(this.#who.wants - this.#turn) * (1 - Math.exp(-dt * 8));
+      // It faces what it sends its power to, and the globe that it turns.
+      const facing =
+        this.#who.sending && this.#who.wants !== null
+          ? this.#who.wants
+          : this.#globe?.on
+            ? this.#globe.facing(this.#at.x, this.#at.z)
+            : null;
+      if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
     const old = { x: at.x, z: at.z };
@@ -692,6 +745,16 @@ export class Town {
     // It draws small pictures of its own, so it comes before the one that is shown.
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
     const { clientWidth, clientHeight } = this.#canvas;
+    const globe = this.#globe;
+    if (globe) {
+      this.#camera.fov = upright ? 66 : 50;
+      globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
+      // The camera of the street waits on the same side.
+      if (globe.on) {
+        this.#yaw += angle(globe.side - this.#yaw) * (1 - Math.exp(-dt * 3));
+        this.#pitch += (0.02 - this.#pitch) * (1 - Math.exp(-dt * 3));
+      }
+    }
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, upright);
@@ -770,11 +833,14 @@ export class Town {
       // From here on it is drawn once more, over the street that opens.
       this.#shadow.layers.enable(1);
     }
-    if (!this.#seen) this.#camera.fov = upright ? 66 : 50;
+    const globe = this.#globe;
+    if (!this.#seen && !globe) this.#camera.fov = upright ? 66 : 50;
     ways.camera(this.#camera);
     if (!this.#left) {
       ways.before(this.#gl, this.#place.scene, this.#camera);
-      this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+      const guests = [this.#shadow, this.#who.group];
+      if (!globe?.whole) this.#place.draw(this.#gl, this.#camera, guests);
+      globe?.draw(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
     if (ways.draw(this.#gl, this.#camera)) {
       this.#gl.autoClear = false;
@@ -903,18 +969,39 @@ export class Town {
 
   // ---- Looking around, the size of the picture, and leaving
 
-  #finger: { id: number; x: number; y: number; far: number; since: number } | null = null;
+  #finger: {
+    id: number;
+    x: number;
+    y: number;
+    far: number;
+    since: number;
+    moved: number;
+    drawn: number;
+  } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
     if (this.#finger || this.#view) return;
     this.#canvas.setPointerCapture(e.pointerId);
-    this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, since: performance.now() };
+    this.#finger = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      far: 0,
+      since: e.timeStamp,
+      moved: e.timeStamp,
+      drawn: this.#count,
+    };
   };
   #drag = (e: PointerEvent) => {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
-    this.#yaw -= (e.clientX - f.x) * 0.0052;
-    this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
+    if (this.#globe?.on) {
+      this.#globe.drag(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.moved) / 1000);
+      f.moved = e.timeStamp;
+    } else {
+      this.#yaw -= (e.clientX - f.x) * 0.0052;
+      this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
+    }
     f.far += Math.hypot(e.clientX - f.x, e.clientY - f.y);
     f.x = e.clientX;
     f.y = e.clientY;
@@ -923,8 +1010,17 @@ export class Town {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#finger = null;
-    if (e.type !== "pointerup" || f.far > 12 || performance.now() - f.since > 500 || !this.#raf) return;
+    // On a device that draws slowly a short touch takes long, and only few pictures went by.
+    this.#globe?.let(e.timeStamp - f.moved > 90);
+    const short = e.timeStamp - f.since <= 500 || this.#count - f.drawn <= 3;
+    if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf) return;
     const box = this.#canvas.getBoundingClientRect();
+    if (this.#globe?.on)
+      return this.#globe.tap(
+        (e.clientX - box.left) / box.width,
+        (e.clientY - box.top) / box.height,
+        this.#camera,
+      );
     const sign = pointedAt(
       this.#signs,
       this.#data,
@@ -967,6 +1063,7 @@ export class Town {
     this.#camera.aspect = w / h;
     this.#camera.fov = w < h ? 66 : 50;
     this.#camera.updateProjectionMatrix();
+    this.#globe?.resize(w / h);
     // A new size empties the picture, so it is drawn again at once: waiting for the next frame would flash.
     if (this.#raf) this.#frame(0);
   }
@@ -1000,6 +1097,7 @@ export class Town {
     this.#ways?.dispose();
     this.#live?.dispose();
     this.#warm.stop();
+    this.#globe?.dispose();
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();

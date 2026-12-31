@@ -627,20 +627,16 @@ Q_ = math.pi / 2
 # ---- The street of words. Letters are things here: they are cast in metal, set in a row and printed
 WORDS = {"every": ("כל", "Every", "#d9482b"), "word": ("מילה", "word", "#1a8f96"), "opens": ("פותחת", "opens", "#e29a1f"), "door": ("דלת", "door", "#2c62b8"), "new": ("חדשה", "a new", "#7a3fb0")}      # the same word has the same colour in both languages
 LEAD = lambda: metal("#6f7680", .42, .3); PAPER = lambda: plain("#f7f0de", .85)
-def backwards(t, h):
-    """A letter as it is cast: the wrong way round, so that it prints the right way."""
-    from shapely import affinity
-    return affinity.scale(glyphs(t, h), -1, 1, origin=(0, 0))
 def slug(b, t, x, y, w=1.1, h=1.9, d=1.1, a=0.0, tz=0.0):
-    """One piece of type: a block of metal with a notch, and a letter that stands out of its face."""
-    with b.push(x, y, tz, a): L = LEAD(); b.box(L, (0, 0, h / 2), (w, d, h)); b.box(plain("#23272d", .7), (0, -d / 2 - .004, h * .16), (w * .98, .02, .10)); solid(b, metal("#b9bfc6", .3, .1), affinity_(backwards(t, h * .62), 0, h * .60), -d / 2 - .14, -d / 2)
+    """One piece of type: a block of metal with a notch, and a letter that stands out of its face. Real type is cast the wrong way round. Here it reads the right way, because to a player a letter turned round looks like a mistake."""
+    with b.push(x, y, tz, a): L = LEAD(); b.box(L, (0, 0, h / 2), (w, d, h)); b.box(plain("#23272d", .7), (0, -d / 2 - .004, h * .16), (w * .98, .02, .10)); solid(b, metal("#b9bfc6", .3, .1), affinity_(glyphs(t, h * .62), 0, h * .60), -d / 2 - .14, -d / 2)
 def affinity_(g, x, z):
     from shapely import affinity
     return affinity.translate(g, x, z)
 def type_sign(b):
-    """The name of the place, set in metal type in a printer's stick, and over it the sheet it printed. In the type the word runs the other way."""
-    M = metal("#c08a3a", .32, .15, 1.0); Wd = wood("#5b3a22", "#94683f"); T = "שפות"; [b.box(Wd, (x, .25, .5), (.3, .9, 1.0)) for x in (-3.4, 3.4)]; b.box(M, (0, .1, 1.08), (8.2, 1.5, .16)); b.box(M, (0, .80, 1.95), (8.2, .12, 1.9)); b.box(M, (-4.04, .1, 1.8), (.12, 1.5, 1.4)); b.box(M, (3.1, .1, 1.8), (.16, 1.5, 1.4)); b.cyl(M, (3.1, -.7, 1.8), (3.1, -.95, 1.8), .26, n=6)
-    for i, c in enumerate(T): slug(b, c, -3.05 + i * 1.72, .05, 1.62, 2.1, 1.2, 0, 1.16)      # read from left to right, because it is a mirror
+    """The name of the place, set in metal type in a printer's stick, and over it the sheet it printed."""
+    M = metal("#c08a3a", .32, .15, 1.0); Wd = wood("#5b3a22", "#94683f"); T = "שפות"; [b.box(Wd, (x, .25, .5), (.3, .9, 1.0)) for x in (-3.4, 3.4)]; b.box(M, (0, .1, 1.08), (8.2, 1.5, .16)); b.box(M, (0, .80, 1.95), (8.2, .12, 1.9)); b.box(M, (4.04, .1, 1.8), (.12, 1.5, 1.4)); b.box(M, (-3.1, .1, 1.8), (.16, 1.5, 1.4)); b.cyl(M, (-3.1, -.7, 1.8), (-3.1, -.95, 1.8), .26, n=6)
+    for i, c in enumerate(T): slug(b, c, 3.05 - i * 1.72, .05, 1.62, 2.1, 1.2, 0, 1.16)
     [b.cyl(Wd, (x, .55, 1.0), (x, .55, 6.9), .10, n=10) for x in (-3.7, 3.7)]; b.cyl(Wd, (-4.1, .55, 6.75), (4.1, .55, 6.75), .09, n=10); f = lambda u, v: ((u - .5) * 6.9, .42 - .10 * math.sin(u * 9) * (1 - v) - .16 * math.sin(v * 3.1), 4.0 + 2.66 * v); surf(b, PAPER(), f, 24, 6); surf(b, PAPER(), lambda u, v: (lambda p: (p[0], p[1] + .03, p[2]))(f(1 - u, v)), 24, 6); solid(b, plain("#b3261e", .6), affinity_(glyphs(T, 1.75), 0, 5.35), .20, .235); [b.box(plain("#b3261e", .6), (0, .22, z), (5.8, .02, .05)) for z in (4.32, 6.38)]
 def printing_press(b):
     """A hand press two floors tall. The type lies in its bed, and the sheet that hangs in front has just come out."""
@@ -649,9 +645,9 @@ def printing_press(b):
     b.box(I, (0, .4, 6.2), (5.4, 1.2, 1.0)); b.box(G, (0, -.22, 6.2), (4.4, .06, .62)); text(b, "1 2 3 A B C", 0, -.26, 6.2, .36, plain("#26313a", .6), .03); bead(b, G, (0, .4, 7.1), .46, 20, 12); b.pipe(G, [(math.cos(math.pi * i / 16) * 2.2, .4, 6.6 + math.sin(math.pi * i / 16) * 1.0) for i in range(17)], .12, n=8)
     b.cyl(plain("#c9ced4", .25, coat=.6), (0, .4, 3.7), (0, .4, 5.8), .30, n=20); [b.cyl(G, (0, .4, 3.9 + i * .26), (0, .4, 3.98 + i * .26), .37, n=20) for i in range(7)]; b.pipe(I, [(0, .4, 4.3), (1.2, -.6, 4.25), (2.6, -1.2, 4.2)], .10, n=8); b.cyl(Wd, (2.5, -1.16, 4.2), (3.4, -1.5, 4.18), .15, n=12); b.box(R_, (0, .4, 3.45), (3.0, 2.3, .5)); b.box(I, (0, .4, 3.15), (2.8, 2.1, .14))
     b.box(Wd, (0, -.6, 1.55), (3.1, 6.2, .22)); [b.box(I, (x, -.6, 1.75), (.12, 6.2, .18)) for x in (-1.3, 1.3)]; [b.box(Wd, (x, -3.4, .72), (.24, .24, 1.45)) for x in (-1.2, 1.2)]; b.box(LEAD(), (0, -2.1, 1.80), (2.4, 2.4, .26)); b.cyl(G, (1.75, -1.6, 1.5), (1.95, -1.6, 1.5), .75, n=28); b.cyl(I, (1.95, -1.6, 1.5), (2.0, -1.6, 1.5), .55, n=28)
-    L_ = ("אבגדה", "וזחטי", "כלמנס", "עפצקר", "ABCDE", "FGHIJ")      # the type in the bed, letter after letter, each the wrong way round
+    L_ = ("אבגדה", "וזחטי", "כלמנס", "עפצקר", "ABCDE", "FGHIJ")      # the type in the bed, letter after letter
     for j, row in enumerate(L_):
-        for i, c in enumerate(row): g = backwards(c, .28); x, y = -.9 + i * .45, -1.15 - j * .38; [b.face(metal("#c9ced4", .3, .1), [(x + u, y + v, 1.945) for u, v in q], group="flat") for q in tri_(g)]
+        for i, c in enumerate(row[::-1] if heb(row) else row): g = glyphs(c, .28); x, y = -.9 + i * .45, -1.15 - j * .38; [b.face(metal("#c9ced4", .3, .1), [(x + u, y + v, 1.945) for u, v in q], group="flat") for q in tri_(g)]
     b.box(Wd, (0, -4.6, 3.55), (2.9, .12, .12)); [b.cyl(Wd, (x, -4.6, 0), (x, -4.6, 3.6), .06, n=8) for x in (-1.4, 1.4)]; b.box(PAPER(), (0, -4.62, 2.45), (2.3, .03, 2.1)); T_ = plain("#26313a", .7)
     for j, row in enumerate(L_): text(b, row, 0, -4.64, 3.25 - j * .31, .21, T_ if j % 2 else plain("#b3261e", .6), .01)
     b.cyl(R_, (-3.0, -1.6, 0), (-3.0, -1.6, .9), .42, n=22); b.cyl(plain("#14181d", .2, coat=1), (-3.0, -1.6, .9), (-3.0, -1.6, .92), .36, n=22)
@@ -710,7 +706,7 @@ def book_stall(b):
     [b.cyl(M, (x, y, .8), (x, y, 2.9), .04, n=8) for x in (-2.3, 2.3) for y in (-.6, .6)]; A_ = ("#efe7d8", "#1a8f96"); [b.face(awning(*A_, axis="x") if False else plain(A_[i % 2], .8), [(-2.7 + i * .54, -1.15, 2.72), (-2.16 + i * .54, -1.15, 2.72), (-2.16 + i * .54, .85, 3.32), (-2.7 + i * .54, .85, 3.32)], group="flat") for i in range(10)]; [b.box(plain(A_[i % 2], .8), (-2.43 + i * .54, -1.16, 2.56), (.54, .03, .32)) for i in range(10)]
 def type_heap(b):
     """Loose type, waiting to be put away. Set in a row it would say something."""
-    slug(b, "א", 0, 0, 1.0, 1.5, 1.0, .25); slug(b, "R", 1.5, -.35, 1.05, 1.5, 1.0, -.2); slug(b, "ש", .55, .1, 1.15, 1.4, 1.0, .05, 1.5); slug(b, "é", -1.3, -.5, .85, 1.2, .9, .5)
+    slug(b, "א", 0, 0, 1.0, 1.5, 1.0, -.25); slug(b, "R", -1.5, -.35, 1.05, 1.5, 1.0, .2); slug(b, "ש", -.55, .1, 1.15, 1.4, 1.0, -.05, 1.5); slug(b, "é", 1.3, -.5, .85, 1.2, .9, -.5)
 def ladders(b):
     """Two ladders of words for the ground. In every line one letter changes."""
     HE, EN = ("עיר", "שיר", "שור", "אור"), ("CAT", "COT", "DOT", "DOG"); K_ = concrete("#5f5a57"); b.box(K_, (0, 0, -.03), (11.4, 6.6, .06), group="flat")

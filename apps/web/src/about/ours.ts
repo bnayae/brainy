@@ -5,6 +5,7 @@
  */
 export const ours = [
   "apps/web/public/icon.svg",
+  "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
   "packages/world/assets/city-",
   "packages/world/assets/gate",
@@ -16,12 +17,17 @@ export const ours = [
   "packages/world/assets/helpers/",
   "packages/world/assets/stage/",
   "packages/world/assets/town/biology/",
+  "packages/world/assets/town/chemistry/",
+  "packages/world/assets/town/forge/",
   "packages/world/assets/town/fractions/",
   "packages/world/assets/town/geometry/",
+  // The landscapes of the countries. The globe itself has a row, for its coasts and borders.
+  "packages/world/assets/town/globe-",
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   "packages/world/assets/town/views/",
+  "packages/world/assets/ways/",
 ];

@@ -85,6 +85,10 @@ export interface Part {
   index: Uint16Array | Uint32Array;
   /** It moves, comes or goes: the place doesn't draw it, whoever moves it does (live.ts). */
   live?: boolean;
+  /** Seen only from the side it looks to: letters without a board, whose backs would be the wrong way round. */
+  single?: boolean;
+  /** A thing for itself, that something else takes hold of by its name. */
+  apart?: boolean;
 }
 export interface GateSpot {
   /** The id of the place it leads to. */
@@ -162,6 +166,8 @@ type Packed = {
   live?: boolean;
   at: [Three, Three];
   on: [number[], number[]];
+  single?: boolean;
+  apart?: boolean;
 };
 /**
  * Brings a place, and gives every point its true measure back. A gate that leads to one of `shut` isn't there at all: not
@@ -222,7 +228,7 @@ export async function readPlace(
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
   };
   const [startX, startZ] = place.start;
-  const parts: Part[] = place.parts.map(({ name, sheet, live, spots, at, on }, i) => {
+  const parts: Part[] = place.parts.map(({ name, sheet, live, spots, at, on, single, apart }, i) => {
     const xyz = real(blob[`P${i}`] as Uint16Array, at);
     const gate = moved.find((w) => !w.sleeps && w.to === arms[name]);
     const wide = gate ? xyz.reduce((most, v, k) => (k % 3 ? most : Math.max(most, v)), 0) : 0;
@@ -230,6 +236,8 @@ export async function readPlace(
       name,
       sheet,
       live,
+      single,
+      apart,
       spots: gate
         ? spots.map((spot) => turned(spot, wide, gate, { x: startX, z: startZ }))
         : spotsOf(name, spots),
