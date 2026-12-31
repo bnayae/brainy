@@ -257,7 +257,7 @@ test.describe("the signs", () => {
     await mic.click();
     await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
     await say("בלי צליל", true);
-    await expect(sign(page, "צליל")).toHaveAccessibleName("צליל: שקט", { timeout: 6000 });
+    await expect(sign(page, "צליל")).toHaveAccessibleName("צליל: שקט", slow);
     await mic.click();
     await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
     await page.evaluate(() => (window as unknown as { fail(e: string): void }).fail("not-allowed"));
