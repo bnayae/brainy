@@ -275,6 +275,7 @@ test.describe("walking between the places", () => {
     ["harbour", "נמל החילוק", "galaxy-a16-sideways"],
     ["biology", "הגן החי", "desktop"],
     ["languages", "רחוב המילים", "galaxy-a16-sideways"],
+    ["chemistry", "רחוב הכימיה", "galaxy-a16-sideways"],
     // A game, whose code comes on the way, while the picture of the cauldron stays.
     ["forge", "הנפחייה", "desktop"],
   ] as const)

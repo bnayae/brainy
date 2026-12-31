@@ -267,7 +267,7 @@ export const titles: Record<string, string> = {
 export const waysFrom = (id: string) => {
   const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
-    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries", ...games];
+    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries", "chemistry", ...games];
   return ["square", ...games];
 };
 
