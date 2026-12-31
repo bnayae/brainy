@@ -54,6 +54,27 @@ export interface Way {
   go(): void;
 }
 
+/** What a game remembers on this device between visits. The app keeps it, and the game checks what it reads. */
+export interface Keep {
+  read(): unknown;
+  write(value: unknown): void;
+}
+/**
+ * A way to something close to it in another subject. It is only a quiet sign: nothing of the other subject is shown
+ * before the player presses it, and whoever doesn't goes on as if it wasn't there.
+ */
+export interface Link {
+  id: string;
+  /** What it is about, in a few words. */
+  title: string;
+  /** Why the two belong together, in one sentence. */
+  why: string;
+  /** What is told right here, before one decides whether to go there. */
+  taste: string[];
+  /** Goes there. The way back leads to the same point. */
+  go(): void;
+}
+
 export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
@@ -77,6 +98,12 @@ export interface GameProps<Item> {
   from?: string;
   /** Opens the map of the places close by. For a game in the world, when a player walks on out of its place. */
   onMap?(): void;
+  /** What the game remembers. Without it every visit is the first one. */
+  keep?: Keep;
+  /** Something was finished or understood in the game. It doesn't know what that may lead to. */
+  onMoment?(name: string): void;
+  /** What the last moment leads to, when there is something. */
+  link?: Link;
   /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
   topics?: MenuTopic[];
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */

@@ -85,8 +85,8 @@ export class PlaceScene {
     return this.#shared.time;
   }
 
-  /** The material of everything that wears a painting. */
-  painted(map: T.Texture | undefined, { holes = false, moves = false } = {}) {
+  /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
+  painted(map: T.Texture | undefined, { holes = false, moves = false, tint = "" } = {}) {
     const { HEAD, light, low, time } = this.#shared;
     const { leaf } = this.#o.mood;
     const vertexShader = moves
@@ -100,7 +100,7 @@ export class PlaceScene {
       uniforms: { ...light, map: { value: map }, low, time },
       vertexShader,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
   }
   /** While the shadows are worked out a thing doesn't give its colour, but how far it is from the sun. */

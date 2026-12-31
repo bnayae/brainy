@@ -1,0 +1,561 @@
+.bf-all {
+  display: contents;
+}
+.bf {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  --safe-top: calc(env(safe-area-inset-top) + 64px);
+  --safe-bottom: calc(env(safe-area-inset-bottom) + 14px);
+}
+.bf p {
+  text-wrap: pretty;
+}
+.bf-world,
+.bf-canvas,
+.bf-bench,
+.bf-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bf-flat {
+  background: var(--paper);
+}
+.bf-canvas {
+  display: block;
+  touch-action: none;
+}
+.bf-bench {
+  pointer-events: none;
+}
+.bf-bench > * {
+  pointer-events: auto;
+}
+.bf-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bf .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.bf-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.b-frame[data-full]:has(.bf) .b-aside {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gap-s);
+}
+.b-frame[data-full]:has(.bf) .b-aside .b-progress {
+  width: min(210px, 24vw);
+  margin-inline-end: auto;
+}
+.b-frame[data-full]:has(.bf) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* At the bench the name of the place gives its room to the giant's plates. */
+@media (max-width: 560px) {
+  .b-frame[data-full]:has(.bf[data-open]) > header > h1 {
+    display: none;
+  }
+}
+
+/* ---- What Hephaestus says */
+.bf-ask {
+  position: absolute;
+  z-index: 1;
+  top: var(--safe-top);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(640px, 100cqw - 24px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px 10px;
+}
+.bf-ask img {
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+}
+.bf-ask h2 {
+  font-size: clamp(1.2rem, 3cqw, 1.6rem);
+}
+.bf-ask p {
+  font-size: var(--text-s);
+}
+.bf-ask[data-told="wrong"] h2::before {
+  content: "✕ " / "";
+  color: var(--wrong);
+}
+.bf-hint {
+  margin-top: 4px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+}
+
+/* ---- What one presses at the bench: along its lower edge */
+.bf-row {
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100cqw - 16px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.bf-pick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 64px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--under);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+}
+.bf-pick span {
+  position: absolute;
+  font-size: 1.75rem;
+  color: var(--wrong);
+}
+.bf-pick[data-wrong] .bf-bar {
+  opacity: 0.35;
+}
+.bf-bar {
+  width: 52px;
+  height: 30px;
+  stroke: var(--metal-line);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.bf-bar[data-metal="copper"] {
+  --metal: var(--metal-copper);
+}
+.bf-bar[data-metal="tin"] {
+  --metal: var(--metal-tin);
+}
+.bf-bar[data-metal="bronze"] {
+  --metal: var(--metal-bronze);
+}
+.bf-bar[data-metal="gold"] {
+  --metal: var(--metal-gold);
+}
+.bf-bar-front {
+  fill: var(--metal);
+}
+.bf-bar-top {
+  fill: color-mix(in srgb, var(--metal) 70%, white);
+}
+.bf-bar-shine {
+  fill: var(--metal-shine);
+  stroke: none;
+}
+
+.bf-mix {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--safe-bottom);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: center;
+  column-gap: 28px;
+  row-gap: 6px;
+}
+.bf-parts {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 30px;
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+}
+.bf-parts legend {
+  float: inline-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  padding: 0;
+  font-weight: 600;
+  text-shadow: 0 1px 3px var(--halo);
+}
+.bf-parts .bf-bar {
+  width: 34px;
+  height: 20px;
+}
+.bf-parts .b-button {
+  min-width: 48px;
+  width: 48px;
+  min-height: 48px;
+  height: 48px;
+  padding: 0;
+  font: 600 1.125rem / 1 var(--font-title);
+  touch-action: manipulation;
+}
+.bf-parts output {
+  min-width: 48px;
+  text-align: center;
+  font: 700 1.75rem / 1 var(--font-title);
+}
+.bf-sum {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  text-align: center;
+  text-shadow: 0 1px 3px var(--halo);
+}
+.bf-sum b {
+  display: block;
+  font: 700 2.25rem / 1 var(--font-title);
+}
+.bf-do {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bf-do .b-action {
+  position: static;
+  translate: none;
+}
+@container (max-width: 640px) {
+  .bf-mix {
+    grid-template-columns: 1fr auto;
+    justify-content: stretch;
+    padding-inline: 14px;
+    column-gap: 10px;
+  }
+  .bf-parts {
+    grid-column: 1 / -1;
+  }
+  .bf-parts output {
+    min-width: 40px;
+  }
+  .bf-sum {
+    grid-column: 1;
+    grid-row: 3;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+  }
+  .bf-do {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+@container (max-height: 420px) {
+  .bf-ask {
+    top: calc(env(safe-area-inset-top) + 58px);
+    padding-block: 2px 4px;
+  }
+  .bf-ask img {
+    width: 46px;
+    height: 46px;
+  }
+  .bf-mix {
+    column-gap: 14px;
+  }
+  .bf-do .b-action {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+/* ---- Why it worked */
+.bf-reasons {
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: 50%;
+  translate: -50% 0;
+  width: min(980px, 100cqw - 24px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.bf-reason {
+  min-height: 64px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  font: 500 var(--text-s) / 1.35 var(--font-text);
+  color: var(--ink);
+  background: var(--glass);
+  border: 1px solid var(--thin);
+  border-radius: 18px;
+  cursor: pointer;
+}
+.bf-reason span {
+  color: var(--wrong);
+  font-size: 1.5rem;
+}
+.bf-reason[data-wrong] {
+  color: var(--ink-soft);
+  border-style: dashed;
+}
+@container (max-width: 640px) {
+  .bf-reasons {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- A board to read from */
+.bf-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-top) 14px var(--safe-bottom);
+  outline: none;
+  background: var(--around);
+}
+.bf-board {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px;
+  background: var(--glass);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  border: 1px solid var(--thin);
+  border-radius: 22px;
+}
+.bf .bf-close {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 48px;
+  min-height: 48px;
+  height: 48px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.bf-told {
+  color: var(--sun);
+  font-size: var(--text-s);
+  font-weight: 600;
+  padding-inline-end: 52px;
+}
+.bf-board h2 {
+  font-size: var(--text-l);
+  padding-inline-end: 52px;
+}
+.bf-page {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 7.5em;
+  font-size: 1.25rem;
+  line-height: 1.55;
+}
+.bf-think {
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+}
+.bf-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bf-back[aria-disabled="true"] {
+  opacity: 0.35;
+}
+.bf-dots {
+  display: flex;
+  gap: 8px;
+}
+.bf-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+}
+.bf-dots i[data-on] {
+  background: var(--ink);
+}
+.bf-answers {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.bf-answers li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-block: 6px;
+  border-top: 1px solid var(--thin);
+}
+.bf-answers li[data-right="true"] .bf-verdict {
+  color: var(--right);
+}
+.bf-answers li[data-right="false"] .bf-verdict {
+  color: var(--wrong);
+}
+
+/* ---- A card */
+.bf-found {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.bf-card {
+  position: relative;
+  height: min(100%, 520px);
+  aspect-ratio: 3 / 4;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-card);
+  perspective: 1200px;
+  cursor: pointer;
+  animation: bf-come 620ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.bf-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  border: 3px solid var(--card-frame);
+  border-radius: 20px;
+  background: var(--card);
+  backface-visibility: hidden;
+  box-shadow: 0 0 44px var(--card-glow);
+  transition: transform 520ms;
+}
+.bf-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bf-face > b {
+  font: 700 1.6rem / 1.2 var(--font-title);
+}
+.bf-face:first-child > b {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 34px 12px 12px;
+  text-align: center;
+  background: var(--card-shade);
+}
+.bf-behind {
+  transform: rotateY(180deg);
+  align-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  font: 400 1.125rem / 1.5 var(--font-text);
+}
+.bf-card[data-back] .bf-face:first-child {
+  transform: rotateY(-180deg);
+}
+.bf-card[data-back] .bf-behind {
+  transform: none;
+}
+.bf-did {
+  padding-block: 12px;
+  border-block: 1px solid var(--card-frame);
+}
+.bf-near {
+  color: var(--card-near);
+  font-size: var(--text-s);
+}
+.bf-under {
+  position: static;
+  translate: none;
+  text-shadow: 0 1px 3px var(--halo);
+}
+@keyframes bf-come {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7) rotate(-6deg);
+  }
+}
+
+/* ---- A quiet sign of another subject */
+.bf-link {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 16px;
+  bottom: calc(var(--safe-bottom) + 6px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--link);
+  background: var(--under);
+  border: 1px solid color-mix(in srgb, var(--link) 55%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+  animation: bf-dawn 1.6s;
+}
+@keyframes bf-dawn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bf-card,
+  .bf-link {
+    animation: none;
+  }
+  .bf-face {
+    transition: none;
+  }
+}

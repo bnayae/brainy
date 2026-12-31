@@ -72,6 +72,22 @@
   --slat-on: #ffd34d;
   --on-slat-on: #1b1626;
   --post: linear-gradient(to left, #4d4a5c, #a9a7b8 45%, #5d5a6d);
+  /* Metals have the same colours wherever they are, and so does the frame of a card. */
+  --metal-copper: #d9714f;
+  --metal-tin: #b9c4d2;
+  --metal-bronze: #b98235;
+  --metal-gold: #f0c02c;
+  --metal-line: rgb(0 0 0 / 0.55);
+  --metal-shine: rgb(255 255 255 / 0.35);
+  --card: #241a2c;
+  --on-card: #fff6e0;
+  --card-frame: #e0a94a;
+  --card-near: #f3cf8a;
+  --card-glow: rgb(255 160 60 / 0.45);
+  --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
+  /* A way to another subject. */
+  --link: #ffd68a;
+  --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
   --dusk: linear-gradient(to left, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.2));
   --font-title: "Rubik Variable", system-ui, sans-serif;
   --radius: 14px 5px;

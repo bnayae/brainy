@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { characterById, type Player, summon } from "../characters";
+import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
@@ -17,6 +18,7 @@ import type { Sound } from "../street/sound";
 import { fetchAhead } from "./ahead";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
+import type { Live, Shot, Spot, Stage, View } from "./live";
 import { type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
@@ -61,8 +63,15 @@ export interface TownOptions {
   shut?: readonly string[];
   /** The phone took the 3D away. */
   onLost?(): void;
+  /** What moves here, or comes and goes, for a place that belongs to a game. */
+  live?(stage: Stage): Live;
+  /** Circles where one can do something. */
+  spots?: readonly Spot[];
+  /** The player came to one of them, or left it. */
+  onSpot?(id: string | null): void;
 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const point = new Vector3();
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -113,10 +122,19 @@ export class Town {
   #signs: Sign[] = [];
   /** Where the player goes by itself, and the sign it still sends its power to before that. */
   #trip: Trip | null = null;
+  /** Where that way ends, when it doesn't lead into a gate. */
+  #ends: [number, number] | null = null;
   #calls: Sign | null = null;
   /** For how long nobody has turned the camera. */
   #looked = 9;
   #ahead = 0;
+  #live: Live | null = null;
+  #circles: Circles | null = null;
+  #spot = -1;
+  /** What the camera looks at instead of the player, and how far it is on its way there, from 0 to 1. */
+  #view: View | null = null;
+  #seen: Shot | null = null;
+  #there = 0;
   #rests = false;
   #raf = 0;
   #last = 0;
@@ -180,6 +198,21 @@ export class Town {
     this.#place.scene.add(this.#gates.group, this.#shadow);
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
+
+    if (this.#o.live) {
+      this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
+      this.#place.glows.push(...(this.#live.glows ?? []));
+    }
+    const { spots } = this.#o;
+    if (spots?.length) {
+      const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
+      this.#circles = new Circles(paint, "#ff9a3c", spots.length, false);
+      spots.forEach((s, i) => {
+        this.#circles?.place(i, s.x, s.z);
+      });
+      this.#place.scene.add(this.#circles.group);
+      this.#place.glows.push(this.#circles.group);
+    }
 
     const back = data.gates.findIndex((g) => g.to === from);
     const [x, z, yaw] = data.start;
@@ -286,6 +319,7 @@ export class Town {
     const way = wayTo(this.#data.walk, [x, z], this.#gates.spot(i));
     if (!way) return false;
     this.#calls = null;
+    this.#ends = null;
     // Straight into it at the end.
     this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
     this.#gates.called = i;
@@ -293,10 +327,49 @@ export class Town {
     void fetchAhead(to);
     return true;
   }
+  /** Runs by itself to one of the circles. */
+  goToSpot(id: string): boolean {
+    const spot = this.#o.spots?.find((s) => s.id === id);
+    return !!spot && this.#run(id, [spot.x, spot.z]);
+  }
+  #run(to: string, at: [number, number]): boolean {
+    const way = this.#gone ? null : wayTo(this.#data.walk, [this.#at.x, this.#at.z], at);
+    if (!way) return false;
+    this.#calls = null;
+    this.#trip = new OnFoot(to, way);
+    this.#ends = at;
+    this.#o.onTrip?.(to);
+    return true;
+  }
+  /** This circle calls, until someone stands in it. Null: none does. */
+  beckon(id: string | null) {
+    if (this.#circles) this.#circles.next = this.#o.spots?.findIndex((s) => s.id === id) ?? -1;
+  }
+  /** The camera goes to look at something, and the player waits there. Null: back to the player. */
+  look(view: View | null) {
+    if (view === this.#view) return;
+    this.#view = view;
+    this.stay();
+    const stand = view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
+    if (stand) this.#run("", [stand[0], stand[1]]);
+  }
+  /** The player sends its power to a point, around a ring that looks the way of `turn`. It is over when it landed. */
+  async power([x, y, z]: [x: number, y: number, z: number], turn = 0, wide = 0.7): Promise<void> {
+    const points = Array.from({ length: 12 }, (_, i): [number, number] => {
+      const a = (i / 12) * 2 * Math.PI;
+      return [Math.sin(a) * wide, Math.cos(a) * wide];
+    });
+    await this.#who?.send({ points, at: new Vector3(x, y, z), turn, floor: 0 }, this.#yaw);
+  }
+  /** The player is glad for a moment. */
+  glad() {
+    this.#who?.glad();
+  }
   /** Stops going by itself. */
   stay() {
     if (!this.#trip && !this.#calls) return;
     this.#trip = null;
+    this.#ends = null;
     this.#calls = null;
     this.#gates.called = -1;
     this.#o.onTrip?.(null);
@@ -355,13 +428,14 @@ export class Town {
 
   #frame(dt: number) {
     const { walk } = this.#data;
-    const { x, y } = this.#stick;
+    const { x, y } = this.#view ? { x: 0, y: 0 } : this.#stick;
     let much = Math.min(1, Math.hypot(x, y));
     // The power is on its way, or has just arrived: then it is time to go.
     if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
       this.stay();
     const trip = this.#trip?.next(this.#at.x, this.#at.z, this.#turn, dt) ?? null;
     if (this.#trip && !trip) this.stay();
+    if (this.#ends && Math.hypot(this.#ends[0] - this.#at.x, this.#ends[1] - this.#at.z) < 0.3) this.stay();
     if (trip) much = trip.much;
     const before = this.#turn;
     const want = trip
@@ -383,6 +457,8 @@ export class Town {
       }
     } else {
       this.#eye.held = undefined;
+      const stand = this.#view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
+      if (stand && !this.#who.sending) this.#turn += angle(stand[2] - this.#turn) * (1 - Math.exp(-dt * 6));
       // It faces what it sends its power to.
       if (this.#who.sending && this.#who.wants !== null)
         this.#turn += angle(this.#who.wants - this.#turn) * (1 - Math.exp(-dt * 8));
@@ -424,9 +500,43 @@ export class Town {
       at.y + 2.1 - Math.sin(this.#pitch) * 1.6,
       at.z - Math.cos(yaw) * 2,
     );
+    this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
+    this.#live?.step(dt, this.#camera.position);
+    this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
+    if (this.#circles) this.#circles.group.visible = !this.#view;
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
     this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+  }
+  /** The camera on its way to what it was told to look at, or back. */
+  #watch(dt: number) {
+    const [to, tall] = [this.#view, this.#camera.aspect < 1];
+    const goal = to?.[tall ? "tall" : "wide"];
+    if (goal) this.#seen ??= goal;
+    if (!this.#seen) return;
+    this.#there = clamp(this.#there + (to ? dt : -dt) * (this.#o.calm ? 99 : 1.25), 0, 1);
+    if (!goal && this.#there === 0) this.#seen = null;
+    // From one thing to look at to another it glides as well.
+    else if (goal) {
+      const k = 1 - Math.exp(-dt * (this.#o.calm ? 99 : 3.2));
+      const mix = (a: Shot["from"], b: Shot["from"]) =>
+        a.map((v, i) => v + ((b[i] ?? v) - v) * k) as Shot["from"];
+      const { from, to: at, fov } = this.#seen;
+      this.#seen = { from: mix(from, goal.from), to: mix(at, goal.to), fov: fov + (goal.fov - fov) * k };
+    }
+    const own = tall ? 66 : 50;
+    const k = this.#there * this.#there * (3 - 2 * this.#there);
+    if (this.#seen) {
+      const turn = this.#camera.quaternion.clone();
+      this.#camera.position.lerp(point.set(...this.#seen.from), k);
+      const at = this.#camera.position.clone();
+      this.#camera.position.set(...this.#seen.from);
+      this.#camera.lookAt(...this.#seen.to);
+      this.#camera.quaternion.slerp(turn, 1 - k);
+      this.#camera.position.copy(at);
+    }
+    this.#camera.fov = own + ((this.#seen?.fov ?? own) - own) * k;
+    this.#camera.updateProjectionMatrix();
   }
   /** The circle one stands in, and the gate one runs into. */
   #feel(dt: number, much: number) {
@@ -436,6 +546,13 @@ export class Town {
       this.#gate = now;
       if (now >= 0) this.#o.sound.play("tap");
       this.#o.onGate?.(this.#data.gates[now]?.to ?? null);
+    }
+    const spots = this.#o.spots ?? [];
+    const on = this.#view ? -1 : spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < RADIUS + 0.2);
+    if (on !== this.#spot && !this.#view) {
+      this.#spot = on;
+      if (on >= 0) this.#o.sound.play("tap");
+      this.#o.onSpot?.(spots[on]?.id ?? null);
     }
     const g = this.#data.gates.find((o) => {
       const [dx, dz] = [x - o.x, z - o.z];
@@ -484,7 +601,7 @@ export class Town {
   #finger: { id: number; x: number; y: number; far: number; since: number } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
-    if (this.#finger) return;
+    if (this.#finger || this.#view) return;
     this.#canvas.setPointerCapture(e.pointerId);
     this.#finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, since: performance.now() };
   };
@@ -510,8 +627,23 @@ export class Town {
       [e.clientX - box.left, e.clientY - box.top],
       [box.width, box.height],
     );
-    if (sign) void this.#call(sign);
+    if (sign) return void this.#call(sign);
+    const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
+    if (spot) this.goToSpot(spot);
   };
+  /** The circle under a finger, if one is there. */
+  #pressed(x: number, y: number, wide: number, high: number): string | null {
+    let best: string | null = null;
+    let near = 44;
+    for (const s of this.#o.spots ?? []) {
+      point.set(s.x, 0, s.z).project(this.#camera);
+      const far = Math.hypot(((point.x + 1) / 2) * wide - x, ((1 - point.y) / 2) * high - y);
+      if (point.z > 1 || far > near) continue;
+      near = far;
+      best = s.id;
+    }
+    return best;
+  }
   #fit() {
     const w = this.#canvas.clientWidth;
     const h = this.#canvas.clientHeight;
@@ -551,6 +683,7 @@ export class Town {
     c.removeEventListener("pointercancel", this.#release);
     this.#pictures.dispose();
     this.#gates?.dispose();
+    this.#live?.dispose();
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();

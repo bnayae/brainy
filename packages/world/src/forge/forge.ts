@@ -1,1 +1,417 @@
-export class Forge{constructor(o:any){} step(dt:number){}}
+import type { Vector3 } from "three";
+import type { Part } from "../town/data";
+import type { Live, Stage } from "../town/live";
+import { Plate as Casting } from "./cast";
+import { daylight, fire, molten, smoke, sparks } from "./glow";
+import { Heap, type Thing } from "./heap";
+import { ahead, type Cast, ELBOW, GIANT, type Metal, onBench, PLATES, type Plate, type Point } from "./site";
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const soft = (k: number) => k * k * (3 - 2 * k);
+const between = (a: Point, b: Point, k: number, high = 0): Point => [
+  mix(a[0], b[0], k),
+  mix(a[1], b[1], k) + high * 4 * k * (1 - k),
+  mix(a[2], b[2], k),
+];
+/** How much a bar of each metal weighs next to a bar of tin of the same size: 7.3, 9.0, 8.8 and 19.3 grams for each cubic centimetre. */
+const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
+const SCALE: Point = [-1.72, 0, -0.32];
+
+/** One bar on the bench: on its way there it flies in from the shelf. */
+interface Bar {
+  metal: Metal;
+  at: Point;
+  size: number;
+  turn: number;
+  /** From 0, on the shelf, to 1, in its place. */
+  here: number;
+}
+interface Move {
+  long: number;
+  gone: number;
+  each(k: number): void;
+  done(): void;
+}
+
+/**
+ * What moves in the forge: the fire and the bellows, the bars on the bench and the scales, the molten metal, the plate
+ * that is cast and tried with a hammer, and the giant. It knows nothing about right and wrong. The game says what to show.
+ */
+export class Forge implements Live {
+  readonly glows;
+  readonly #o: Stage;
+  readonly #time = { value: 0 };
+  readonly #heat = { value: 0.6 };
+  readonly #much = { value: 0.16 };
+  readonly #high = { value: 800 };
+  readonly #metal: ReturnType<typeof molten>;
+  readonly #casting: Casting;
+  /** What lies on the bench and around it, the bellows, what is ready of the giant, and the bars where it isn't. */
+  readonly #shop: Heap;
+  readonly #hearth: Heap;
+  readonly #giant: Heap;
+  readonly #frames: Heap;
+  readonly #middle: Record<Plate, Point>;
+  readonly #spots: Record<string, number[][]>;
+  #bars: Bar[] = [];
+  #pans: [Metal | null, Metal | null] = [null, null];
+  #lean = 0;
+  #ready: Plate[] = [];
+  #flies: { plate: Plate; k: number } | null = null;
+  /** Where the hammer is: null when it lies on the bench. */
+  #hammer: { up: number; there: number } | null = null;
+  #waves = 0;
+  #blow = 0;
+  /** How hot the furnace should be. */
+  #goal = 0.6;
+  #moves: Move[] = [];
+  #stale = true;
+
+  constructor(o: Stage) {
+    this.#o = o;
+    const { scene, parts, tex } = o;
+    const paint = (sheet: string, holes = false) =>
+      scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" });
+    this.#shop = new Heap(parts, paint("shop"));
+    this.#hearth = new Heap(parts, paint("hearth"));
+    this.#giant = new Heap(parts, paint("talos"));
+    this.#frames = new Heap(parts, paint("frames", true));
+    this.#casting = new Casting(scene, tex.talos);
+    this.#metal = molten(this.#time);
+    const part = (name: string) => parts.find((p) => p.name === name);
+    this.#spots = Object.fromEntries(
+      ["bellows", "wheeled-table"].map((n) => [n, part(n)?.spots ?? []] as const),
+    );
+    this.#middle = Object.fromEntries(
+      PLATES.map((p) => [p, middleOf(part(`talos-plate-${p}`))] as const),
+    ) as Record<Plate, Point>;
+    this.glows = [
+      fire(this.#time, this.#heat),
+      sparks(this.#time, this.#much, this.#high),
+      daylight(this.#time),
+      smoke(this.#time, this.#heat),
+    ];
+    scene.scene.add(
+      this.#shop.mesh,
+      this.#hearth.mesh,
+      this.#giant.mesh,
+      this.#frames.mesh,
+      this.#casting.mesh,
+      this.#metal.mesh,
+      ...this.glows,
+    );
+    this.#idle = true;
+    this.#metal.run.value = 1;
+    this.#metal.full.value = 0.75;
+    this.#lay();
+  }
+
+  // ---- What the game asks for. Each of them is over when it was seen
+
+  /** The parts of the giant that are ready. */
+  build(plates: readonly Plate[]) {
+    this.#ready = [...plates];
+    this.#stale = true;
+  }
+  /** Lays bars on the bench. Those that lie there already stay, and new ones come from the shelf. */
+  bars(all: readonly { metal: Metal; x: number; z: number; size?: number }[]) {
+    const old = new Map<Metal, Bar[]>();
+    for (const b of this.#bars) old.set(b.metal, [...(old.get(b.metal) ?? []), b]);
+    this.#bars = all.map(({ metal, x, z, size = 1 }, i) => {
+      const was = old.get(metal)?.shift();
+      const at = onBench(x, z);
+      const turn = 0.06 + ((i * 0.37) % 1) * 0.08 - 0.04;
+      return was ? { ...was, at, size, turn } : { metal, at, size, turn, here: this.#o.calm ? 1 : 0 };
+    });
+    this.#stale = true;
+  }
+  /** Puts a bar on each pan of the scales. The heavier one goes down. */
+  weigh(left: Metal | null, right: Metal | null) {
+    this.#pans = [left, right];
+    this.#stale = true;
+  }
+  /** How hot the fire burns, from 0 to 1. The bellows work for it. */
+  burn(heat: number) {
+    this.#goal = heat;
+  }
+  /** While nobody casts, the metal runs all the time, as in the drawing. */
+  idle(on: boolean) {
+    if (on === this.#idle) return;
+    this.#idle = on;
+    const { run, full, heat } = this.#metal;
+    const [a, b] = [run.value, full.value];
+    if (on) heat.value = 1;
+    this.burn(on ? 0.6 : 0.35);
+    void this.#move(on ? 1.6 : 0.8, (k) => {
+      run.value = mix(a, on ? 1 : 0, k);
+      full.value = mix(b, on ? 0.75 : 0, k);
+    });
+  }
+  #idle = false;
+  /** The bars go into the furnace, and the metal runs down the channel into the mould. */
+  async pour(cast: Cast, full = 1) {
+    this.burn(1);
+    const from = this.#bars.map((b) => b.at);
+    const door = ahead(1.9, 1.1);
+    const n = Math.max(1, from.length);
+    await this.#move(1.5, (k) => {
+      this.#bars.forEach((b, i) => {
+        const mine = soft(Math.min(1, Math.max(0, k * 1.6 - (0.6 * i) / n)));
+        b.at = between(from[i] ?? door, door, mine, 1.6);
+      });
+      this.#stale = true;
+    });
+    this.#bars = [];
+    this.#stale = true;
+    await this.#wait(0.5);
+    this.#much.value = 0.7;
+    await this.#move(1.6, (k) => {
+      this.#metal.run.value = soft(k);
+    });
+    await this.#move(1.7, (k) => {
+      this.#metal.full.value = k * full;
+    });
+    this.#much.value = 0.3;
+    // It stops running, and grows dark in the mould.
+    await this.#move(1.3, (k) => {
+      this.#metal.heat.value = 1 - k * 0.92;
+    });
+    this.burn(0.45);
+    const mould = ahead(7.15, 0.62);
+    const there = onBench(0.1, 0.12, 0.02);
+    const { mesh } = this.#casting;
+    this.#casting.fresh(cast);
+    mesh.visible = true;
+    this.#metal.full.value = 0;
+    this.#metal.run.value = 0;
+    await this.#move(1.1, (k) => {
+      mesh.position.set(...between(mould, there, soft(k), 1.3));
+      mesh.rotation.y = mix(0.95, 0.06, soft(k));
+      this.#casting.set("hot", 1 - k);
+    });
+    this.#metal.heat.value = 1;
+  }
+  /**
+   * The hammer tries it: it holds, it bends, or it rings like a bell and cracks. `much` is how far from right it is, from
+   * 0 to 1: a little too much tin rings, and doesn't crack yet. `onHit` is called at every blow.
+   */
+  async test(cast: Cast, much: number, onHit: () => void) {
+    this.#hammer = { up: 0, there: 0 };
+    const hammer = this.#hammer;
+    await this.#move(0.5, (k) => {
+      hammer.there = soft(k);
+      hammer.up = soft(k);
+      this.#stale = true;
+    });
+    for (let blow = 1; blow <= 3; blow++) {
+      await this.#move(0.16, (k) => {
+        hammer.up = 1 - k * k;
+        this.#stale = true;
+      });
+      onHit();
+      const before = (blow - 1) / 3;
+      await this.#move(cast === "brittle" ? 0.62 : 0.42, (k) => {
+        hammer.up = soft(Math.min(1, k * 1.5));
+        const shake = Math.sin(k * 60) * (1 - k) ** 2;
+        this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
+        if (cast === "soft") this.#casting.set("bend", much * mix(before, blow / 3, Math.min(1, k * 6)));
+        if (cast === "brittle" && blow === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 5));
+        this.#stale = true;
+      });
+      this.#casting.set("ring", 0);
+    }
+    await this.#move(0.45, (k) => {
+      hammer.there = 1 - soft(k);
+      hammer.up = 1 - soft(k);
+      this.#stale = true;
+    });
+    this.#hammer = null;
+    this.#stale = true;
+  }
+  /** The plate flies to the giant, and becomes a part of him. */
+  async fit(plate: Plate) {
+    if (this.#ready.includes(plate)) return this.clear();
+    const { mesh } = this.#casting;
+    const from: Point = [mesh.position.x, mesh.position.y, mesh.position.z];
+    this.#flies = { plate, k: 0 };
+    mesh.visible = false;
+    this.#from = mesh.position.y > 0.5 ? from : onBench(0.1, 0.1);
+    this.#much.value = 0.6;
+    await this.#move(2.1, (k) => {
+      if (this.#flies) this.#flies.k = soft(k);
+      this.#stale = true;
+    });
+    this.#flies = null;
+    this.#ready.push(plate);
+    this.#much.value = 0.2;
+    this.#stale = true;
+    this.wave(1.6);
+  }
+  #from: Point = [0, 0, 0];
+  /** What didn't work goes back into the fire. */
+  clear() {
+    this.#casting.mesh.visible = false;
+    this.#bars = [];
+    this.#pans = [null, null];
+    this.#stale = true;
+  }
+  /** He waves, for so many seconds. */
+  wave(long: number) {
+    this.#waves = long;
+  }
+
+  // ---- Every moment
+
+  step(dt: number, _eye?: Vector3) {
+    const { calm } = this.#o;
+    if (!calm) this.#time.value += dt;
+    for (const m of [...this.#moves]) {
+      m.gone += dt;
+      const k = calm ? 1 : Math.min(1, m.gone / m.long);
+      m.each(k);
+      // Less motion: one sees how it ends, and has time to look.
+      if (m.gone < (calm ? Math.min(0.5, m.long) : m.long)) continue;
+      this.#moves.splice(this.#moves.indexOf(m), 1);
+      m.done();
+    }
+    const heat = this.#heat.value;
+    this.#heat.value = calm ? this.#goal : heat + (this.#goal - heat) * (1 - Math.exp(-dt * 1.6));
+    this.#blow += dt * (0.5 + 1.5 * this.#heat.value);
+    for (const b of this.#bars)
+      if (b.here < 1) {
+        b.here = Math.min(1, b.here + dt * 2.6);
+        this.#stale = true;
+      }
+    const [a, b] = this.#pans.map((m) => (m ? weighs[m] : 0)) as [number, number];
+    const lean = Math.max(-0.24, Math.min(0.24, (a - b) * 0.045));
+    if (Math.abs(lean - this.#lean) > 0.001) {
+      this.#lean += (lean - this.#lean) * (calm ? 1 : 1 - Math.exp(-dt * 3.4));
+      this.#stale = true;
+    }
+    this.#waves = Math.max(0, this.#waves - dt);
+    if (!calm) this.#blowing();
+    if (this.#stale) this.#lay();
+    if (this.#waves > 0 || this.#arm) this.#body();
+    this.#stale = false;
+  }
+  #arm = 0;
+  #move(long: number, each: (k: number) => void): Promise<void> {
+    return new Promise((done) => {
+      this.#moves.push({ long, gone: 0, each, done });
+    });
+  }
+  #wait(long: number) {
+    return this.#move(long, () => {});
+  }
+
+  /** Two bellows breathe out while two breathe in. */
+  #blowing() {
+    const all = (this.#spots.bellows ?? []).map(([x = 0, y = 0, z = 0, turn = 0], i): Thing => {
+      const much = 0.1 + 0.3 * this.#heat.value;
+      return {
+        part: "bellows",
+        at: [x, y, z],
+        turn,
+        tall: 1 - much * (0.5 + 0.5 * Math.sin(this.#blow * 2.2 + (i % 4) * 1.6)),
+      };
+    });
+    this.#hearth.lay(all);
+  }
+  #lay() {
+    const things: Thing[] = [];
+    // The scales.
+    const [sx, sy, sz] = SCALE;
+    const foot = onBench(sx, sz, sy);
+    const turn = 0.06;
+    things.push({ part: "scale-post", at: foot, turn });
+    things.push({ part: "scale-beam", at: [foot[0], foot[1] + 1.16, foot[2]], turn, tilt: this.#lean });
+    [-1, 1].forEach((s, i) => {
+      const x = s * 0.77 * Math.cos(this.#lean);
+      const y = 1.13 + s * 0.77 * Math.sin(this.#lean);
+      const at = onBench(sx + x, sz, y);
+      things.push({ part: "scale-pan", at, turn });
+      const metal = this.#pans[i];
+      if (metal)
+        things.push({ part: `bar-${metal}`, at: [at[0], at[1] - 0.7, at[2]], turn: 0.5, size: 0.86 });
+    });
+    for (const b of this.#bars) {
+      const k = soft(b.here);
+      const [x, y, z] = b.at;
+      things.push({
+        part: `bar-${b.metal}`,
+        at: [
+          mix(x + 1.6, x, k),
+          y + 1.1 * (1 - k) * (1 - k) + Math.sin(k * Math.PI) * 0.2,
+          mix(z - 0.8, z, k),
+        ],
+        turn: b.turn + (1 - k) * 1.2,
+        size: b.size * (0.4 + 0.6 * k),
+      });
+    }
+    // The hammer lies beside the tongs, or beats.
+    const rest = onBench(1.98, 0.36);
+    const h = this.#hammer;
+    if (h) {
+      const [x, y, z] = onBench(0.92, 0.12, 0.17);
+      things.push({
+        part: "smith-hammer",
+        at: between(rest, [x, y + 0.16 * h.up, z], h.there),
+        turn: mix(1.25, 0.06 + Math.PI, h.there),
+        tilt: 0.85 * h.up * h.there,
+        pivot: [-0.42, 0.09, 0],
+        size: mix(1, 1.25, h.there),
+      });
+    } else things.push({ part: "smith-hammer", at: rest, turn: 1.25 });
+    things.push({ part: "smith-tongs", at: onBench(1.72, 0.3), turn: 1.1 });
+    for (const [x = 0, y = 0, z = 0, t = 0] of this.#spots["wheeled-table"] ?? [])
+      things.push({ part: "wheeled-table", at: [x, y, z], turn: t });
+    this.#shop.lay(things);
+    if (this.#o.calm) this.#blowing();
+    this.#frames.lay(
+      PLATES.filter((p) => !this.#ready.includes(p)).map((p) => ({ part: `talos-frame-${p}`, at: GIANT })),
+    );
+    this.#body();
+  }
+  #body() {
+    this.#arm = this.#waves > 0 && !this.#o.calm ? Math.min(1, this.#waves) : 0;
+    const flies = this.#flies;
+    const plates = this.#ready.map((p): Thing => ({ part: `talos-plate-${p}`, at: GIANT }));
+    if (flies) {
+      const pivot = this.#middle[flies.plate];
+      const end: Point = [GIANT[0], GIANT[1], GIANT[2]];
+      const start: Point = [this.#from[0] - pivot[0], this.#from[1] - pivot[1], this.#from[2] - pivot[2]];
+      plates.push({
+        part: `talos-plate-${flies.plate}`,
+        at: between(start, end, flies.k, 1.6),
+        pivot,
+        size: mix(0.34, 1, flies.k),
+        turn: (1 - flies.k) * 4.2,
+      });
+    }
+    this.#giant.lay([
+      ...plates,
+      {
+        part: "talos-arm",
+        at: GIANT,
+        pivot: ELBOW,
+        tilt: this.#arm * 0.42 * Math.sin(this.#time.value * 5.2),
+      },
+    ]);
+  }
+
+  dispose() {
+    for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
+    this.#casting.dispose();
+    this.#moves = [];
+  }
+}
+
+function middleOf(part?: Part): Point {
+  const lo = [9e9, 9e9, 9e9];
+  const hi = [-9e9, -9e9, -9e9];
+  part?.xyz.forEach((v, i) => {
+    lo[i % 3] = Math.min(lo[i % 3] ?? v, v);
+    hi[i % 3] = Math.max(hi[i % 3] ?? v, v);
+  });
+  return part ? ([0, 1, 2].map((k) => ((lo[k] ?? 0) + (hi[k] ?? 0)) / 2) as Point) : [0, 0, 0];
+}

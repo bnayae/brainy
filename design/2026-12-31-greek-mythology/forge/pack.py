@@ -68,11 +68,24 @@ class Sheet:
         good = binary_erosion(on & ~(plain & (distance_transform_edt(on) < 14)), iterations=2)
         frame = np.isin(s.item, [i for i, it in enumerate(s.items) if "frame" in it[0]])
         frame = np.asarray(Image.fromarray(frame.astype("uint8") * 255).resize((w, h), Image.NEAREST)) > 0
+        # The same thing from two sides was painted twice, and not in quite the same light.
+        item = np.asarray(Image.fromarray(s.item.astype("int32")).resize((w, h), Image.NEAREST))
+        first = {}
+        for i, it in enumerate(s.items):
+            mine = good & (item == i)
+            if "talos-" in it[0] or it[4] or not mine.any():
+                continue
+            tone = np.median(a[mine], 0)
+            a[item == i] *= np.clip(first.setdefault(it[0], tone) / np.maximum(tone, 1), 0.7, 1.4)
         near = distance_transform_edt(~good, return_distances=False, return_indices=True)
         full = a[near[0], near[1]]
         soft = gaussian_filter(full, (3, 3, 0))
         far = np.clip((distance_transform_edt(~good) - 3) / 8, 0, 1)[..., None]
         full = full * (1 - far) + soft * far
+        if s.name == "shop":
+            px = lambda p: (round((p[0] + s.wide / 2) / s.wide * w), round((s.high - p[1] - GOLD["side"]) / s.high * h))
+            (x0, y0), (x1, y1), n = px(GOLD["take"]), px(GOLD["put"]), round(GOLD["side"] / s.wide * w)
+            full[y1 : y1 + n, x1 : x1 + n] = full[y0 : y0 + n, x0 : x0 + n] * GOLD["colour"]
         # Between the bars of the frames one sees through.
         away = np.abs(a - grey).max(2)
         frames = np.concatenate([np.clip(a, 0, 255), np.clip((away - 26) * 9, 0, 255)[..., None]], 2)
@@ -88,8 +101,15 @@ SAMPLES = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [2, 2, 1], [1, 2
 SAMPLES /= SAMPLES.sum(1, keepdims=True)
 
 
+# There is no gold bar in the paintings. It is the one of bronze, in the colour of gold, on an empty spot of its sheet.
+GOLD = dict(take=(4.5, 4.33), put=(-0.82, 4.73), side=1.2, colour=(1.12, 0.98, 0.5))
+
+
 def dress(name, sheets):
     """Where on which sheet each triangle of a part finds its paint."""
+    gold = name == "bar-gold"
+    if gold:
+        name = "bar-bronze"
     T, C, _ = part(name)
     n = normals(T)
     if name in BORROW:
@@ -109,13 +129,20 @@ def dress(name, sheets):
     s = sheets[sheet]
     best, uv = np.zeros(len(T)), np.zeros((len(T), 3, 2))
     turnable = not name.startswith("talos")
+    # Round things are taken for smooth, or their pictures meet in a ragged line.
+    face = n
+    if name in ("forge-furnace", "greek-column", "clay-jars"):
+        out = T.mean(1) * [1, 0, 1]
+        out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
+        side = np.abs(n[:, 1:2]) < 0.75
+        face = np.where(side, out * 0.9 + n * 0.1, n)
     for i, it in enumerate(s.items):
-        if it[0] != name:
+        if it[0] != name or (gold and it[3]):
             continue
         m, _ = view(it)
         m = m / np.linalg.norm(m[0])
         q = on_sheet(it, T)
-        f = (n @ m.T)[:, 2]
+        f = (face @ m.T)[:, 2]
         p = np.einsum("kj,njd->nkd", SAMPLES, q)
         r, c = s.at(p)
         # The parts of the giant lie over each other on his picture, so what is on top may belong to another part.
@@ -154,6 +181,8 @@ def dress(name, sheets):
             _, near = cKDTree(np.hstack([mid[ok], n[ok] * 0.4])).query(np.hstack([mid, n * 0.4])[mine & lost])
             # Its neighbour's patch, but not bigger than that.
             uv[mine & lost] = uv[ok][near]
+    if gold:
+        uv = uv + (np.array(GOLD["put"]) - GOLD["take"]) / [s.wide, s.high]
     print(f"{name:22} {sheet:7} {len(T):6} triangles, {lost.mean():.0%} from a neighbour")
     return sheet, uv
 
@@ -289,6 +318,8 @@ def floor():
         "if(u.x<-12.75)discard;"
         # The painting is 14.4 metres wide here, and is turned over at its edges so that they meet.
         " vec2 q=u/vec2(14.4,-10.8)+.5;vec3 c=texture2D(map,1.-abs(1.-mod(q,2.))).rgb;c*=.92+.2*vn(u*.19+7.);"
+        # It is darker beside and under what stands on it.
+        " c*=mix(.2,1.06,smoothstep(.12,.8,texture2D(table,(u-vec2(-13.,-23.))/vec2(26.,47.)).r));"
         # Bronze laid in the stone: a frame around the hall, and a star of lines before the furnace.
         " vec2 k=abs(u-vec2(0.,1.5))-vec2(6.55,13.6);float fr=max(k.x,k.y),w=fwidth(fr)+.004,l=0.;"
         " l=max(l,1.-smoothstep(.022,.022+w,abs(fr)));l=max(l,1.-smoothstep(.022,.022+w,abs(fr+.34)));"
@@ -351,7 +382,7 @@ if __name__ == "__main__":
     place = dict(
         boxes={}, cards=[], numbers=[], cables=[], lamps=[], lights=[], mood=MOOD, glows=GLOWS,
         start=[1.6, 15.6, 0.12], walk=walk(), gates=[home], hole=hole,
-        floor=dict(paint=floor(), map="paving", side=70, dry=True),
+        floor=dict(paint=floor(), map="paving", table="ground", side=70, dry=True),
     )
     write(OUT + "/place.bin", place, parts)
     for k, s in sheets.items():
@@ -371,6 +402,13 @@ if __name__ == "__main__":
     sky = sky[lo] + (sky[lo + 1] - sky[lo]) * (rows - lo).clip(0, 1)[:, None, None]
     Image.fromarray(sky.clip(0, 255).astype("uint8")).resize((1600, 760), Image.LANCZOS).save(OUT + "/sky.webp", quality=80, method=6)
     Image.open(f"{RAW}/floor.png").convert("RGB").resize((1024, 768), Image.LANCZOS).save(OUT + "/paving.webp", quality=74, method=6)
+    # How open each point of the floor lies
+    all_ = Rays(np.concatenate([put(n, s)[0] for n, spots in SPOTS.items() for s in spots]))
+    x, z = np.meshgrid((np.arange(208) + 0.5) / 8 - 13, 24 - (np.arange(376) + 0.5) / 8)
+    p = np.stack([x.ravel(), np.full(x.size, 0.02), z.ravel()], 1)
+    up = np.tile([0, 1.0, 0], (x.size, 1))
+    a = gaussian_filter(open_sky(all_, p, up, 40, 3.2).reshape(x.shape), 0.8)
+    Image.fromarray((a * 255).clip(0, 255).astype("uint8")).save(OUT + "/ground.webp", quality=70, method=6)
     for n in ("gate", "boards"):
         with open(f"{WORLD}/times/{n}.webp", "rb") as i, open(f"{OUT}/{n}.webp", "wb") as o:
             o.write(i.read())

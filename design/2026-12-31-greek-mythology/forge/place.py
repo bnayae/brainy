@@ -56,6 +56,7 @@ LIVE = {
     "bar-copper": None,
     "bar-tin": None,
     "bar-bronze": None,
+    "bar-gold": None,
     "smith-hammer": None,
     "smith-tongs": None,
 }
