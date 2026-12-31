@@ -59,7 +59,7 @@ export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View>
   /** Whoever plays tries the plate on the anvil. From the side, so that one sees the hammer come down, and the fire behind. */
   strike: {
     wide: { from: [ax + 2.35, 1.75, az + 2.6], to: [ax + 0.16, 1.2, az - 0.35], fov: 37 },
-    tall: { from: [ax + 2.55, 1.85, az + 2.6], to: [ax + 0.34, 1.12, az - 0.44], fov: 50 },
+    tall: { from: [ax + 2.72, 1.85, az + 2.5], to: [ax + 0.5, 1.12, az - 0.56], fov: 51 },
     stand: { wide: stand, tall: stand },
   },
   giant: {

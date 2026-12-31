@@ -89,6 +89,15 @@ class Sheet:
             mine &= l > 0.6 * np.median(l[mine])
             flat = np.median(l[mine]) / np.maximum(wide(l * mine) / np.maximum(wide(mine * 1.0), 1e-3), 1)
             a[item == i] *= np.clip(flat, 0.6, 1.9)[item == i][:, None]
+        # The handle of the hammer is light ash wood, so that one sees it in the hands, in front of dark stone.
+        for i, it in enumerate(s.items):
+            if it[0] == "smith-hammer":
+                _, kinds, _ = part(it[0])
+                iron = kinds[-1]
+                wood = (s.item == i) & (np.abs(s.kind - iron).max(2) > 0.02)
+                wood = np.asarray(Image.fromarray(wood.astype("uint8") * 255).resize((w, h), Image.BILINEAR)) > 127
+                l = a[wood] @ [0.3, 0.59, 0.11]
+                a[wood] = (l / np.median(l))[:, None].clip(0.35, 1.3) * [176, 146, 128]
         near = distance_transform_edt(~good, return_distances=False, return_indices=True)
         full = a[near[0], near[1]]
         soft = gaussian_filter(full, (3, 3, 0))
