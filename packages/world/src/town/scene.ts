@@ -92,6 +92,8 @@ export class PlaceScene {
   readonly #targets: T.WebGLRenderTarget[] = [];
   /** The houses, by the painting they wear. */
   readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
+  /** What stands for itself, by its name. */
+  readonly apart = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>();
   /** What only the street of chemistry has. */
   readonly lab: Lab | null = null;
 
@@ -163,7 +165,7 @@ export class PlaceScene {
   }
 
   /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
-  painted(map: T.Texture | undefined, { holes = false, moves = false, tint = "" } = {}) {
+  painted(map: T.Texture | undefined, { holes = false, moves = false, single = false, tint = "" } = {}) {
     const { HEAD, light, low, time } = this.#shared;
     const { leaf } = this.#o.mood;
     const vertexShader = moves
@@ -176,7 +178,7 @@ export class PlaceScene {
     return new T.ShaderMaterial({
       uniforms: { ...light, map: { value: map }, low, time },
       vertexShader,
-      side: T.DoubleSide,
+      side: single ? T.FrontSide : T.DoubleSide,
       fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
   }
@@ -190,13 +192,6 @@ export class PlaceScene {
   #houses(parts: readonly Part[], tex: Record<string, T.Texture>) {
     const sheets = new Map<string, Part[]>();
     const alone: Part[] = [];
-    for (const p of parts) {
-      if (p.live) continue;
-      // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
-      if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
-        sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
-      else for (const spot of p.spots) alone.push({ ...p, spots: [spot] });
-    }
     const still = new Map<string, T.ShaderMaterial>();
     const wears = (sheet: string) => {
       const m = still.get(sheet) ?? this.painted(tex[sheet]);
@@ -207,7 +202,23 @@ export class PlaceScene {
       const mesh = new T.Mesh(shape, m);
       this.#painted.set(sheet, [...(this.#painted.get(sheet) ?? []), mesh]);
       this.scene.add(mesh);
+      return mesh;
     };
+    for (const p of parts) {
+      if (p.live) continue;
+      if (p.apart) {
+        this.apart.set(p.name, stands(p.sheet, shapeOf([p], false), wears(p.sheet)));
+        continue;
+      }
+      if (p.single) {
+        stands(p.sheet, shapeOf([p], false), this.painted(tex[p.sheet], { single: true }));
+        continue;
+      }
+      // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
+      if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
+        sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
+      else for (const spot of p.spots) alone.push({ ...p, spots: [spot] });
+    }
     for (const p of alone) stands(p.sheet, shapeOf([p], false), wears(p.sheet));
     for (const [sheet, all] of sheets) {
       const moves = all.some((p) => SWAY[p.name]);
@@ -547,7 +558,13 @@ export class PlaceScene {
       m.matrixWorldInverse.copy(m.matrixWorld).invert();
       mirrored.value.copy(HALF).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
       // Under the ground there is a canal, but a puddle doesn't show it.
-      this.#without([...hidden, ...this.flat, this.#ground, ...(this.#lying ? [this.#lying] : [])], () => {
+      const show = [
+        ...this.flat,
+        this.#ground,
+        ...(this.#lying ? [this.#lying] : []),
+        ...(this.lab?.shows ?? []),
+      ];
+      this.#without([...hidden, ...show], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();

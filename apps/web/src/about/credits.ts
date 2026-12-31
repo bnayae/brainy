@@ -93,7 +93,7 @@ export const credits: Credit[] = [
     by: "Kelso and Patterson",
     licence: "Public domain",
     at: "https://www.naturalearthdata.com",
-    files: ["packages/world/assets/town/countries/"],
+    files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
   },
   {
     kind: "fonts",

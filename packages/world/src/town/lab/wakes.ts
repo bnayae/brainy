@@ -636,6 +636,8 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
   return {
     over,
     under,
+    /** The water of the pool. It shows the mirror, so it can't be drawn into it. */
+    pond: pond.m,
     step,
     tap,
     /** What has just come about, the clearest first. */
