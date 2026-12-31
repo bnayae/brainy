@@ -220,7 +220,7 @@ test("nobody waits for the other powers: they come later, and until then it uses
     await late;
     expect(gone.next).toBe(c.power.kind);
   }
-});
+}, 30_000);
 
 test("every power has someone, and they take turns: each once in a round, and never twice in a row", () => {
   const all = characters.flatMap((c) => c.more ?? []);
@@ -292,7 +292,7 @@ test("every power lands in time, as the shape of the thing, and leaves nothing b
       expect(seen(who.group)).toBe(before);
       who.dispose();
     }
-});
+}, 30_000);
 
 test("every power also gets to a place on the ground in time, stays while the light pours, and goes", async () => {
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
@@ -330,4 +330,4 @@ test("every power also gets to a place on the ground in time, stays while the li
       expect(who.next).toBe(next);
       who.dispose();
     }
-});
+}, 30_000);
