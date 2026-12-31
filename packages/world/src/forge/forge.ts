@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
 import type { Part } from "../town/data";
 import type { Live, Stage } from "../town/live";
@@ -18,6 +19,7 @@ import {
   onBench,
   PLATES,
   type Plate,
+  POSTS,
   type Point,
   SMALL,
   STRIKES,
@@ -136,6 +138,32 @@ export class Forge implements Live {
     this.#metal.run.value = 1;
     this.#metal.full.value = 0.75;
     this.#lay();
+  }
+
+  /** The smith has come. He goes at once to where he is needed. */
+  meet(host: Host) {
+    this.#host = host;
+    this.#goes();
+  }
+  #host: Host | null = null;
+  #where: keyof typeof POSTS = "home";
+  #goes() {
+    this.#host?.go(POSTS[this.#where]);
+  }
+  /** Sends the smith to guide there. */
+  guides(where: keyof typeof POSTS) {
+    if (where === this.#where) return;
+    this.#where = where;
+    this.#goes();
+  }
+  /** He shows something with an open hand: what lies on the bench, the furnace, or the plate on the anvil. */
+  shows(what: "bars" | "furnace" | "plate") {
+    const at = { bars: onBench(0.3, 0.05), furnace: ahead(1.9, 1.2), plate: CASTS }[what];
+    this.#host?.show(at);
+  }
+  /** He nods: well done. */
+  nods() {
+    this.#host?.nod();
   }
 
   // ---- What the game asks for. Each of them is over when it was seen

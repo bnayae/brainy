@@ -1,6 +1,6 @@
 import type { Spot, View } from "../town/live";
 import type { TownPlace } from "../town/places";
-import { ANVIL, ahead, GIANT, onBench, SMITH, STRIKES } from "./site";
+import { ANVIL, ahead, GIANT, onBench, POSTS, SMITH, STRIKES } from "./site";
 
 /** The place itself. It belongs to a game, so it isn't one of the places of the world that one walks through. */
 export const forge: TownPlace = {
@@ -22,6 +22,11 @@ export const forge: TownPlace = {
   },
   size: 1_300_000,
   people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
+  lives: {
+    file: new URL("../../assets/town/forge/smith.glb", import.meta.url).href,
+    tall: 1.2,
+    at: POSTS.home,
+  },
 };
 
 /** Where one can do something: at the bench one casts bronze, and at the others there is a story. */

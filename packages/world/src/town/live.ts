@@ -1,4 +1,5 @@
 import type { Object3D, Texture, Vector3 } from "three";
+import type { Host } from "../characters/host";
 import type { Part, PlaceData } from "./data";
 import type { PlaceScene } from "./scene";
 
@@ -15,6 +16,8 @@ export interface Stage {
 /** What moves in a place, or comes and goes there. A game that has a place of its own brings it (forge/forge.ts). */
 export interface Live {
   step(dt: number, eye: Vector3): void;
+  /** Who lives here has come, a while after the place itself. */
+  meet?(host: Host): void;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
   dispose(): void;

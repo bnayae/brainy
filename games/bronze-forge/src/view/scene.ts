@@ -58,6 +58,7 @@ export class Scene {
         forge?.build(this.#session.plates);
       }
       forge?.idle(!now.open);
+      forge?.guides(now.open ? "bench" : "home");
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
     if (now.open && forge) this.#bench(forge, now, was);
@@ -70,6 +71,7 @@ export class Scene {
     ) {
       void forge.take(false);
       if (now.open) town?.look(shots.bench);
+      if (now.open) forge.guides("bench");
     }
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
@@ -97,9 +99,11 @@ export class Scene {
     if (was.phase !== "mix" || !was.open) {
       forge.weigh(null, null);
       if (was.phase !== "know") forge.clear();
+      forge.shows("bars");
     } else if (was.mix === mix && was.hints === now.hints && was.order === order) return;
     // A second hint puts them in sets.
     const sets = !test && (order.sets || now.hints > 0);
+    if (was.open && (was.hints ?? 0) < now.hints) forge.shows("bars");
     forge.bars(lay(mix, sets).map((b) => ({ ...b, x: b.x + ASIDE })));
   }
 
@@ -117,6 +121,7 @@ export class Scene {
       await Promise.race([this.#town?.power(DOOR, 0.95), wait(2600)]);
       if (!this.#still("pour")) return;
       this.#town?.look(shots.runs);
+      forge.guides("anvil");
       this.#sound.play("pour");
       const all = mix.copper + mix.tin;
       const want = order.ask.total ?? all;
@@ -125,6 +130,7 @@ export class Scene {
         if (!this.#still("pour")) return;
         this.#town?.look(shots.strike);
         void forge.take(true);
+        forge.shows("plate");
       });
       for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
       if (!this.#still("pour")) return;
@@ -135,6 +141,7 @@ export class Scene {
     if (verdict.right) {
       this.#sound.play("right");
       this.#town?.glad();
+      forge?.nods();
     }
     this.#session.cast();
   }
