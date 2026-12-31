@@ -26,8 +26,11 @@ assert.equal((await get("later.json")).status, 200);
 for (const [part, files] of Object.entries(parts)) {
   const before = await here(part);
   console.log(part, "at the start:", before);
-  // The music is brought by the game itself, so it may be here already.
-  if (!before.here) assert.equal((await get(files[0])).status, 404);
+  // The others are brought by the game itself, so they may arrive at any moment.
+  if (part === "sketch") {
+    assert.deepEqual(before, { here: false });
+    assert.equal((await get(files[0])).status, 404);
+  }
   const shares = await page.evaluate(async (part) => {
     const shares = [];
     Capacitor.Plugins.Later.addListener("share", (e) => e.part === part && shares.push(e.share));
