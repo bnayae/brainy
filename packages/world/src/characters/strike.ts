@@ -137,8 +137,8 @@ const LEFT = new Vector3(1, 0, 0);
 const UP = new Vector3(-0.1, 1, 0.1);
 /** Behind the right shoulder. */
 const OVER = new Vector3(-0.2, 0.55, -0.8);
-const HIGH = new Vector3(-0.1, 1.6, 0.2);
-const RISES = new Vector3(-0.04, 1.52, 0.46);
+const HIGH = new Vector3(-0.08, 1.5, 0.2);
+const RISES = new Vector3(-0.04, 1.46, 0.42);
 const ACROSS = new Vector3(-0.62, 0.74, 0.22);
 const CHEST = new Vector3(0, 1.02, 0.27);
 const [v1, v2, v3, v4, v5, v6, v7] = Array.from({ length: 7 }, () => new Vector3()) as [

@@ -102,7 +102,10 @@ export function sparks(time: T.IUniform<number>, much: T.IUniform<number>, high:
 /** The sparks that jump from one blow of the hammer: `at` is where, and `born` is when. */
 export function burst(time: T.IUniform<number>, high: T.IUniform<number>) {
   const COUNT = 46;
-  const seed = Array.from({ length: COUNT * 3 }, (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1);
+  const seed = Array.from(
+    { length: COUNT * 3 },
+    (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1,
+  );
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(COUNT * 3), 3));
   g.setAttribute("seed", new T.Float32BufferAttribute(seed, 3));

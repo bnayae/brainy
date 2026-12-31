@@ -53,7 +53,7 @@ export const shots: Record<"bench" | "pour" | "strike" | "giant", View> = {
   /** Whoever plays tries the plate with the hammer. */
   strike: {
     wide: { from: [sx + 1.25, 2.2, sz + 2.35], to: [sx + 0.05, 1.62, sz - 0.6], fov: 47 },
-    tall: { from: [sx + 1.2, 2.5, sz + 3.0], to: [sx - 0.05, 1.45, sz - 0.6], fov: 58 },
+    tall: { from: [sx + 0.95, 2.3, sz + 2.35], to: [sx - 0.03, 1.36, sz - 0.6], fov: 58 },
     stand: { wide: stand, tall: stand },
   },
   giant: {

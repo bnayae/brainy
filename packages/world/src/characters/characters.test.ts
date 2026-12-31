@@ -10,6 +10,7 @@ import { Player, skillOf } from "./character";
 import type { Charge } from "./charge";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
+import { type Blow, HEAD, Strike } from "./strike";
 
 vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close() {} }));
 
@@ -187,3 +188,38 @@ test("everyone sets the same number and pours on the same place, and then stands
       who.dispose();
     }
 });
+
+test.each(characters.map((c) => c.id))(
+  "the %s holds the hammer in both hands, and it lands where it should",
+  async (id) => {
+    const b = await body(id);
+    const m = new Motion(b, 1.18);
+    b.group.scale.setScalar(1.18);
+    b.group.position.set(2, 0, -3);
+    const blow: Blow = { at: new Vector3(2.02, 1.19, -2.1), there: 1, swing: 1, up: 0 };
+    const s = new Strike({ body: b, motion: m, tall: 1.18 }, blow, 0.82);
+    for (const up of [0, 0.5, 1]) {
+      blow.up = up;
+      for (let i = 0; i < 30; i++) m.update(dt, 0, 0);
+      // Along the handle, from the middle of the head.
+      const on = (x: number) =>
+        new Vector3(x - HEAD[0], 0, 0).multiplyScalar(0.82).applyQuaternion(s.turn).add(s.head);
+      for (const [hand, x] of [
+        ["RightHandMiddle1", -0.1],
+        ["LeftHandMiddle1", -0.32],
+      ] as const)
+        expect(m.at(hand, new Vector3()).distanceTo(on(x)), `${hand} ${up}`).toBeLessThan(0.1);
+      // It comes down from over the head.
+      if (up === 1) expect(s.head.y).toBeGreaterThan(2);
+      else if (!up) {
+        const face = new Vector3(0, 0, -0.21 * 0.82).applyQuaternion(s.turn);
+        const low = Math.min(s.head.y + face.y, s.head.y - face.y);
+        expect(Math.abs(low - blow.at.y)).toBeLessThan(0.02);
+        expect(Math.hypot(s.head.x - blow.at.x, s.head.z - blow.at.z)).toBeLessThan(0.02);
+      }
+    }
+    s.dispose();
+    expect(m.over).toBeNull();
+    b.dispose();
+  },
+);
