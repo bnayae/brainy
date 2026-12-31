@@ -11,7 +11,7 @@ import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/
 import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
-import { placeById, places, titles } from "@brainy/world/town/places";
+import { placeById, places } from "@brainy/world/town/places";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
@@ -64,10 +64,9 @@ export function App() {
   useEffect(() => {
     if (early) location.replace("#/");
   }, [early]);
-  const why = (to: string) =>
-    far.failed
-      ? `כדי להביא את ${titles[to]} צריך אינטרנט.`
-      : `${titles[to]} עוד בדרך לכאן. השער ייפתח כשהכול יגיע.`;
+  const why = far.failed
+    ? "הרחוב עוד לא הגיע. צריך אינטרנט כדי להביא אותו."
+    : "הרחוב עוד בדרך לכאן, ואז השער ייפתח.";
   useEffect(() => {
     if (!skin) return;
     const root = document.documentElement;

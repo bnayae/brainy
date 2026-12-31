@@ -11,7 +11,7 @@ const slow = { timeout: 90_000 };
 const budget = JSON.parse(readFileSync(new URL("../../../budgets.json", import.meta.url), "utf8")) as {
   open: { kb: number; files: number; seconds: number };
   arrive: { kb: number };
-  picture: { calls: number; triangles: number };
+  picture: { calls: number; triangles: number; world: number };
   memory: { graphics: number; code: number; grows: number };
 };
 /** Written down for every step, and all that is too much is told at once. */
@@ -26,7 +26,7 @@ interface Step extends Seen {
 }
 
 /** Goes through the app and writes down what every step costs. */
-async function measure(page: Page) {
+async function measure(page: Page, what: string) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");
   const names = new Map<string, string>();
@@ -59,7 +59,7 @@ async function measure(page: Page) {
       steps.push(step);
       // Also when something is too much, or fails later.
       mkdirSync("shots", { recursive: true });
-      writeFileSync("shots/speed.json", JSON.stringify(steps, null, 1));
+      writeFileSync(`shots/speed-${what}.json`, JSON.stringify(steps, null, 1));
       console.log(
         `${JSON.stringify(step)}\n    ${files.map((f) => `${f.name} ${Math.round(f.kb)}`).join(", ")}`,
       );
@@ -68,19 +68,84 @@ async function measure(page: Page) {
   };
 }
 
-test("what it costs to open, to play and to go from place to place", async ({ page }) => {
+/** What holds at every step. */
+function every(steps: Step[], most: number) {
+  for (const s of steps) {
+    within(`draw calls in one picture (${s.name})`, s.calls, budget.picture.calls);
+    within(`triangles in one picture (${s.name})`, s.triangles, most);
+    within(`megabytes on the graphics chip (${s.name})`, s.textures + s.shapes, budget.memory.graphics);
+    within(`megabytes that the code holds (${s.name})`, s.heap, budget.memory.code);
+    within(`places that are still held (${s.name})`, s.screens, 1);
+  }
+}
+/** Whoever goes back and forth gets the memory of a place back. */
+function returns([first, again]: [Step[], Step[]]) {
+  first.forEach((s, i) => {
+    within(
+      `more megabytes the second time (${s.name})`,
+      (again[i]?.textures ?? 0) - s.textures,
+      budget.memory.grows,
+    );
+  });
+}
+const ready = async (page: Page) => {
+  await expect(page.locator(".b-loading")).toBeVisible(slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+};
+
+test("what it costs to open, and to go from place to place", async ({ page }) => {
   test.setTimeout(400_000);
-  const m = await measure(page);
+  const m = await measure(page, "world");
   await probe(page);
   await m.net(true);
   await page.goto("/");
-  await expect(page.locator(".b-loading")).toBeVisible(slow);
-  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await ready(page);
   const open = await m.step("open");
-  within("kilobytes until one can play", open.kb, budget.open.kb);
-  within("files until one can play", open.files, budget.open.files);
+  // What one sees through the gates is asked for once one can already walk.
+  const [bytes, files] = await page.evaluate((ready) => {
+    const all = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const first = all.filter((f) => f.startTime < ready);
+    return [first.reduce((sum, f) => sum + f.transferSize, 0), first.length];
+  }, open.ready);
+  within("kilobytes until one can play", Math.round(bytes / 1000), budget.open.kb);
+  within("files until one can play", files, budget.open.files);
   within("seconds until one can play", open.ready / 1000, budget.open.seconds);
   await m.net(false);
+  // What one sees through the gates comes after one can already walk.
+  await page.waitForTimeout(6000);
+  await m.step("through the gates");
+
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
+    // The sign over the gate to the fractions. The player sends its power there, and runs.
+    await page.mouse.click(315, 345);
+    await expect(page.locator(".tw-said")).toHaveText("רצים אל אזור השברים");
+    await page.waitForTimeout(3000);
+    const sent = await m.step(`${time}: the power to a sign`);
+    if (time === "first") within("programs of the graphics chip that the power waited for", sent.built, 0);
+    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
+    // It came while the player ran.
+    await m.step(`${time}: at the gate`);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const arrived = await m.step(`${time}: the fractions`);
+    within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
+    await page.getByRole("button", { name: "חזרה" }).click();
+    await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.waitForTimeout(3000);
+    rounds.push([arrived, await m.step(`${time}: the square again`)]);
+  }
+  every(m.steps, budget.picture.world);
+  returns(rounds as [Step[], Step[]]);
+});
+
+test("what it costs to play, and to go from game to game", async ({ page }) => {
+  test.setTimeout(400_000);
+  const m = await measure(page, "games");
+  await probe(page);
+  await page.goto("/#/game/geometry-triangles");
+  await ready(page);
+  await m.step("the street");
 
   await page.getByRole("button", { name: /^הגג האמצעי/ }).click();
   await expect(page.locator(".b-action")).toHaveAttribute("aria-disabled", "false", slow);
@@ -115,20 +180,6 @@ test("what it costs to open, to play and to go from place to place", async ({ pa
     await page.waitForTimeout(1500);
     rounds.push([stage, await m.step(`${time}: the street again`)]);
   }
-  for (const s of m.steps) {
-    within(`draw calls in one picture (${s.name})`, s.calls, budget.picture.calls);
-    within(`triangles in one picture (${s.name})`, s.triangles, budget.picture.triangles);
-    within(`megabytes on the graphics chip (${s.name})`, s.textures + s.shapes, budget.memory.graphics);
-    within(`megabytes that the code holds (${s.name})`, s.heap, budget.memory.code);
-    within(`places that are still held (${s.name})`, s.screens, 1);
-  }
-  // Whoever goes back and forth gets the memory of a place back.
-  const [first, again] = rounds as [Step[], Step[]];
-  first.forEach((s, i) => {
-    within(
-      `more megabytes the second time (${s.name})`,
-      (again[i]?.textures ?? 0) - s.textures,
-      budget.memory.grows,
-    );
-  });
+  every(m.steps, budget.picture.triangles);
+  returns(rounds as [Step[], Step[]]);
 });

@@ -36,8 +36,8 @@ if [ -n "$AAB" ]; then
       ! grep -q " base/assets/public/$file\$" <<<"$inside" || echo "$file is in the install too"
     done)"
   if [ -z "$problem" ]; then ok "what comes later is in its parts"; else bad "$problem"; fi
-  # In kilobytes, as budgets.json has it. What a phone downloads is a little less.
-  size="$(awk '$4 ~ /^base\// { all += $1 } END { print int(all / 1000) }' <<<"$inside")"
+  # In kilobytes as they are packed, which is what a phone downloads, or a little more.
+  size="$(unzip -v "$AAB" | awk '$8 ~ /^base\// { all += $3 } END { print int(all / 1000) }')"
   most="$(jq .install "$(dirname "$0")/../budgets.json")"
   if [ "$size" -le "$most" ]; then ok "the install: $size of $most KB"; else bad "the install is $size KB, and $most KB is the most"; fi
 fi

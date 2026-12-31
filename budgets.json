@@ -17,6 +17,6 @@
   "install": 16000,
   "open": { "kb": 3300, "files": 40, "seconds": 9 },
   "arrive": { "kb": 100 },
-  "picture": { "calls": 110, "triangles": 110000 },
+  "picture": { "calls": 110, "triangles": 110000, "world": 340000 },
   "memory": { "graphics": 260, "code": 50, "grows": 5 }
 }

@@ -77,7 +77,7 @@ export default function Town({
   /** What isn't on this device yet: the gate is there, and it is closed for now. */
   closed(to: string): boolean;
   /** Why such a gate is closed, and what opens it. */
-  why(to: string): string;
+  why: string;
   /** What a game behind a gate is made of, so that it can come ahead. */
   files(to: string): Promise<Files>;
   go(to: string): void;
@@ -284,7 +284,7 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {still ? <Tip text={why(still)} /> : tips && <Tip text={say} />}
+            {still ? <Tip text={why} /> : tips && <Tip text={say} />}
           </>
         )}
         <p className="tw-said" role="status">
