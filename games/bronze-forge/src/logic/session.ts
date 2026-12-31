@@ -55,8 +55,16 @@ export interface Options {
   /** Whether a card is in the collection already, and a new one that goes into it. */
   has(card: string): boolean;
   give(card: string): void;
+  /** What waited in the middle the last time, from `begun`. It may be old, or of another version. */
+  saved?: unknown;
   random?(): number;
   now?(): number;
+}
+/** An order in the middle, for the next time. */
+export interface Begun {
+  order: string;
+  mix: Mix;
+  hints: number;
 }
 const TEST = 5;
 const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
@@ -92,6 +100,25 @@ export class Session {
       made: o.kept.made,
       card: null,
     };
+    this.#resume(o.saved);
+  }
+  #resume(value: unknown) {
+    const { order, mix, hints } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
+    if (order !== this.#state.order.id || this.#state.order.know || !mix) return;
+    const whole = (n: unknown, max: number) =>
+      Number.isInteger(n) ? Math.min(max, Math.max(0, n as number)) : 0;
+    this.#state.hints = whole(hints, this.#state.order.hints.length);
+    this.#state.mix = { ...this.#state.mix };
+    for (const m of ["copper", "tin"] as const)
+      if (!this.given.includes(m)) this.#state.mix[m] = whole(mix[m], most[m]);
+  }
+  /** What is in the middle now and is worth coming back to, or null. */
+  get begun(): Begun | null {
+    const { order, phase, mix, hints, test } = this.#state;
+    if (test || order.know || (phase !== "mix" && phase !== "told")) return null;
+    const { mix: first } = this.#start(order);
+    if (!hints && mix.copper === first.copper && mix.tin === first.tin) return null;
+    return { order: order.id, mix, hints };
   }
   get state() {
     return this.#state;
@@ -153,10 +180,12 @@ export class Session {
   come() {
     if (!this.#state.open) this.#set({ open: true });
   }
-  /** Goes away from it. What was begun waits there. */
+  /** Goes away from it, at any moment. What was begun waits there, and what is only being shown is over at once. */
   leave() {
+    if (!this.#state.open) return;
+    if (this.#state.phase === "pour") this.cast();
+    if (this.#state.phase === "fit") this.fitted();
     const { phase, test } = this.#state;
-    if (phase === "pour" || phase === "fit") return;
     if (phase === "over" || (test && phase === "done"))
       return this.#set({ ...this.#start(this.#next(this.#state.made)), test: null, open: false });
     if (phase === "done") this.#set(this.#start(this.#next(this.#state.made)));
@@ -182,11 +211,13 @@ export class Session {
   }
 
   // ---- The parts
-  add(metal: keyof Mix, by: number) {
+  /** Answers how much really changed, for there is a least and a most. */
+  add(metal: keyof Mix, by: number): number {
     const { phase, mix } = this.#state;
-    if (phase !== "mix" || this.given.includes(metal)) return;
+    if (phase !== "mix" || this.given.includes(metal)) return 0;
     const now = Math.min(most[metal], Math.max(0, mix[metal] + by));
     if (now !== mix[metal]) this.#set({ mix: { ...mix, [metal]: now } });
+    return now - mix[metal];
   }
   hint() {
     const { phase, hints, order, test } = this.#state;

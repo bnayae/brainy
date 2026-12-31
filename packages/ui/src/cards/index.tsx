@@ -115,10 +115,14 @@ export function Found({
 }
 
 const middle = (a: number, b: number) => (a + b) / 2;
-const at = (name: "tall" | "wide", [x, y]: [number, number]) => ({
-  [`--${name}-x`]: `${x}%`,
-  [`--${name}-y`]: `${y}%`,
-});
+/** Where something stands in the sky: upright, and lying on its side. */
+const at = (tall: readonly [number, number], wide: readonly [number, number]) =>
+  ({
+    "--tall-x": `${tall[0]}%`,
+    "--tall-y": `${tall[1]}%`,
+    "--wide-x": `${wide[0]}%`,
+    "--wide-y": `${wide[1]}%`,
+  }) as CSSProperties;
 const counted = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /**
@@ -170,7 +174,7 @@ export function Sky({
             type="button"
             className="b-star"
             key={c.id}
-            style={{ ...at("tall", c.tall), ...at("wide", c.wide) } as CSSProperties}
+            style={at(c.tall, c.wide)}
             onClick={() => onCard(c.id)}
           >
             <span>
@@ -189,14 +193,12 @@ export function Sky({
         ))}
         {ties.map((t) => {
           const [a, b] = t.between.map(place) as [Card, Card];
-          const half = (way: "tall" | "wide") =>
-            at(way, [middle(a[way][0], b[way][0]), middle(a[way][1], b[way][1])]);
+          const half = (way: "tall" | "wide"): [number, number] => [
+            middle(a[way][0], b[way][0]),
+            middle(a[way][1], b[way][1]),
+          ];
           return (
-            <p
-              className="b-sky-tie"
-              key={t.say}
-              style={{ ...half("tall"), ...half("wide") } as CSSProperties}
-            >
+            <p className="b-sky-tie" key={t.say} style={at(half("tall"), half("wide"))}>
               {t.say}
             </p>
           );

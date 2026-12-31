@@ -1,28 +1,78 @@
 import type { Link } from "@brainy/game-sdk";
-import { Button, Go } from "@brainy/ui";
+import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Story } from "../logic";
-import { Close } from "./icons";
+import guide from "../packs/guide.json";
+import { Bar } from "./icons";
 
-/** A board to read from, over the world. The keyboard goes into it, and it closes with its X or with the way back. */
+/** What is read, over the world. The keyboard goes into it, and it closes with its X or with the way back. */
 function Board({ name, onClose, children }: { name: string; onClose(): void; children: ReactNode }) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => box.current?.focus(), []);
   return (
-    <section className="bf-sheet" aria-label={name} ref={box} tabIndex={-1}>
+    <section className="b-message b-veil bf-sheet" data-long aria-label={name} ref={box} tabIndex={-1}>
       <div className="b-panel bf-board">
-        <button
-          type="button"
-          className="b-button bf-close"
-          data-look="quiet"
-          aria-label="לסגור"
-          onClick={onClose}
-        >
-          <Close />
-        </button>
+        <Close name="לסגור" onPress={onClose} />
         {children}
       </div>
     </section>
+  );
+}
+
+/** From page to page, one after the other: whoever reads turns them. */
+function Turn({
+  at,
+  of,
+  last,
+  onTurn,
+  onEnd,
+}: {
+  at: number;
+  of: number;
+  last: string;
+  onTurn(to: number): void;
+  onEnd(): void;
+}) {
+  return (
+    <div className="bf-turn">
+      <Go to="back" look="quiet" name="הקודם" disabled={!at} onClick={() => onTurn(at - 1)} />
+      <Steps step={at} of={of} />
+      {at < of - 1 ? (
+        <Go to="next" name="הבא" onClick={() => onTurn(at + 1)} />
+      ) : (
+        <Go to="end" name={last} onClick={onEnd} />
+      )}
+    </div>
+  );
+}
+
+/** How the ratio works, in steps that wait for whoever learns: whole sets of nine and one. */
+export function Guide({ onClose }: { onClose(): void }) {
+  const [at, setAt] = useState(0);
+  const step = guide[at];
+  if (!step) return null;
+  return (
+    <Board name="איך מחשבים?" onClose={onClose}>
+      <h2>איך מחשבים?</h2>
+      <div className="bf-page" aria-live="polite">
+        <p>{step.say}</p>
+        <div className="bf-sets" aria-hidden="true">
+          {Array.from({ length: step.sets }, (_, set) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a set is only its place
+            <span key={set}>
+              {Array.from({ length: 10 }, (_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: and so is a bar in it
+                <Bar key={i} metal={i < 9 ? "copper" : "tin"} />
+              ))}
+            </span>
+          ))}
+        </div>
+        <bdi className="bf-math" dir="ltr">
+          {step.math}
+        </bdi>
+      </div>
+      <Turn at={at} of={guide.length} last="הבנתי" onTurn={setAt} onEnd={onClose} />
+    </Board>
   );
 }
 
@@ -44,31 +94,7 @@ export function Tale({ story, onClose }: { story: Story; onClose(): void }) {
           </>
         )}
       </div>
-      <div className="bf-turn">
-        <button
-          type="button"
-          className="b-button b-go bf-back"
-          data-look="quiet"
-          aria-label="לדף הקודם"
-          aria-disabled={at === 0}
-          onClick={() => setAt(Math.max(0, at - 1))}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9.500 5.500 16 12l-6.500 6.500" />
-          </svg>
-        </button>
-        <span className="bf-dots" role="img" aria-label={`דף ${at + 1} מתוך ${last + 1}`}>
-          {[...story.pages, null].map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a dot is only its place
-            <i key={i} data-on={i === at || undefined} />
-          ))}
-        </span>
-        {at < last ? (
-          <Go to="next" name="לדף הבא" onClick={() => setAt(at + 1)} />
-        ) : (
-          <Go to="end" name="סיימתי לקרוא" onClick={onClose} />
-        )}
-      </div>
+      <Turn at={at} of={last + 1} last="סיימתי לקרוא" onTurn={setAt} onEnd={onClose} />
     </Board>
   );
 }

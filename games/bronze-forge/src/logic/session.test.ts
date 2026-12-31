@@ -6,11 +6,12 @@ import orders from "../packs/orders.json";
 import stories from "../packs/stories.json";
 import { answer, judge, type Kept, keptOf, lay, nothing, plates, Session, story } from "./index";
 
-const begin = (kept: Kept = nothing, had: string[] = []) => {
+const begin = (kept: Kept = nothing, had: string[] = [], saved?: unknown) => {
   const seen = { kept: [] as Kept[], cards: [...had], moments: [] as string[], results: [] as unknown[] };
   const s = new Session({
     orders: game.packs[0]?.items ?? [],
     kept,
+    saved,
     keep: (k) => seen.kept.push(k),
     onMoment: (m) => seen.moments.push(m),
     has: (c) => seen.cards.includes(c),
@@ -208,5 +209,35 @@ describe("a visit", () => {
     for (const v of [null, 3, "x", {}, { made: -4 }, { made: 99 }])
       expect(() => begin(keptOf(v, 8))).not.toThrow();
     expect(keptOf({ made: 99, old: 1 }, 8)).toEqual({ made: 8 });
+  });
+});
+
+describe("walking away", () => {
+  test("what is only being shown is over at once, and the plate isn't lost", () => {
+    const { s } = begin({ made: 1 });
+    const want = answer(s.state.order.ask);
+    s.add("copper", want.copper - s.state.mix.copper);
+    s.add("tin", want.tin - s.state.mix.tin);
+    s.pour();
+    s.leave();
+    expect(s.state).toMatchObject({ open: false, phase: "told" });
+    s.come();
+    s.goOn();
+    s.explain(s.state.order.why?.reasons.findIndex((r) => r.right) ?? -1);
+    s.fit();
+    s.leave();
+    expect(s.state).toMatchObject({ open: false, made: 2 });
+    expect(s.state.phase).not.toBe("fit");
+  });
+  test("an order in the middle waits, also after the app was closed, and only the very same one", () => {
+    const { s } = begin({ made: 1 });
+    expect(s.begun).toBeNull();
+    s.add("tin", 3);
+    s.hint();
+    const saved = JSON.parse(JSON.stringify(s.begun));
+    expect(begin({ made: 1 }, [], saved).s.state).toMatchObject({ mix: { tin: 3 }, hints: 1 });
+    expect(begin({ made: 2 }, [], saved).s.state.hints).toBe(0);
+    for (const odd of [null, 7, "x", { ...saved, mix: { copper: -4, tin: 9999 } }, { order: saved.order }])
+      expect(() => begin({ made: 1 }, [], odd)).not.toThrow();
   });
 });

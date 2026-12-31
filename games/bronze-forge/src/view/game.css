@@ -80,6 +80,9 @@
   width: 48px;
   padding: 0;
 }
+.b-frame[data-full]:has(.bf) .b-aside .b-button:first-child {
+  margin-inline-start: auto;
+}
 /* At the bench the name of the place gives its room to the giant's plates. */
 @media (max-width: 560px) {
   .b-frame[data-full]:has(.bf[data-open]) > header > h1 {
@@ -139,23 +142,25 @@
   /* Four bars stand in one row on the narrowest phone too. */
   gap: clamp(8px, 2.4cqw, 12px);
 }
+/* Each bar in a ring of its own, like a circle on the floor. */
 .bf-pick {
   position: relative;
   display: grid;
   place-items: center;
   width: 78px;
-  height: 64px;
+  height: 78px;
   padding: 0;
   color: var(--ink);
   background: var(--under);
   border: 1.5px solid var(--line);
-  border-radius: 16px;
+  border-radius: 50%;
   cursor: pointer;
 }
 .bf-pick span {
   position: absolute;
   font-size: 1.75rem;
   color: var(--wrong);
+  text-shadow: 0 1px 3px var(--halo);
 }
 .bf-pick[data-wrong] .bf-bar {
   opacity: 0.35;
@@ -190,95 +195,73 @@
   stroke: none;
 }
 
+/* How much there is of each metal: between the circle that sets it, on the left, and the fire, on the right. */
 .bf-mix {
   position: absolute;
-  inset-inline: 0;
-  bottom: var(--safe-bottom);
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
+  left: calc(50% + 14px);
+  translate: -50% 0;
   display: grid;
-  grid-template: "do sum copper" auto "do sum tin" auto / auto auto auto;
-  align-items: center;
-  justify-content: center;
-  column-gap: 28px;
-  row-gap: 6px;
-}
-.bf-parts {
-  grid-area: tin;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  justify-items: center;
   gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 4px 8px;
-  border: 0;
-}
-.bf-parts:first-child {
-  grid-area: copper;
-}
-.bf-parts legend {
-  float: inline-start;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 92px;
-  padding: 0;
-  font-weight: 600;
   text-shadow: 0 1px 3px var(--halo);
 }
-.bf-parts .bf-bar {
+.bf-part {
+  display: grid;
+  grid-template-columns: auto minmax(1.4em, auto);
+  align-items: center;
+  justify-items: center;
+  column-gap: 8px;
+  min-width: 100px;
+  min-height: 52px;
+  padding: 3px 12px;
+  color: var(--ink);
+  text-shadow: inherit;
+  font: 600 1rem / 1.1 var(--font-text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+}
+button.bf-part {
+  cursor: pointer;
+  touch-action: manipulation;
+  border-color: var(--thin);
+}
+button.bf-part[aria-pressed="true"] {
+  border: 2px solid var(--line);
+  background: var(--under);
+}
+.bf-part .bf-bar {
   width: 34px;
   height: 20px;
 }
-.bf-parts .b-button {
-  min-width: 48px;
-  width: 48px;
-  min-height: 48px;
-  height: 48px;
-  padding: 0;
-  font: 600 1.125rem / 1 var(--font-title);
-  touch-action: manipulation;
+.bf-part span {
+  grid-row: 2;
+  font-size: 0.875rem;
 }
-.bf-parts output {
-  min-width: 48px;
-  text-align: center;
+.bf-part output {
+  grid-area: 1 / 2 / 3 / 3;
   font: 700 1.75rem / 1 var(--font-title);
-  text-shadow: 0 1px 4px var(--halo);
-}
-.bf-sum {
-  grid-area: sum;
-  text-align: center;
-  text-shadow: 0 1px 3px var(--halo);
 }
 .bf-sum b {
-  display: block;
-  font: 700 2.25rem / 1 var(--font-title);
+  font: 700 1.375rem / 1 var(--font-title);
 }
-.bf-do {
-  grid-area: do;
-  display: flex;
-  align-items: center;
-  gap: 14px;
+/* Over the fire, in the middle of it. */
+.bf-up {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 22px);
+  bottom: calc(env(safe-area-inset-bottom) + 150px);
+  width: 100px;
+  display: grid;
+  justify-items: center;
 }
-.bf-do .b-action {
-  position: static;
-  translate: none;
-  order: -1;
-}
-@container (max-width: 640px) {
+/* Wide: the two metals stand side by side. */
+@container (min-width: 641px) {
   .bf-mix {
-    grid-template: "copper copper" auto "tin tin" auto "do sum" auto / auto 1fr;
-    justify-content: stretch;
-    padding-inline: 14px;
-    column-gap: 10px;
-  }
-  .bf-parts output {
-    min-width: 40px;
-  }
-  .bf-sum {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 8px;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    left: 50%;
+    gap: 16px;
   }
 }
 @container (max-height: 420px) {
@@ -290,18 +273,10 @@
     width: 46px;
     height: 46px;
   }
-  /* The bench is in the middle, and what one presses stands on both sides of it. */
-  .bf-mix {
-    grid-template-columns: auto auto 1fr;
-    padding-inline: 14px;
-    column-gap: 14px;
-  }
-  .bf-mix .bf-parts {
-    justify-self: end;
-  }
-  .bf-do .b-action {
-    width: 76px;
-    height: 76px;
+  .bf-up {
+    right: calc(env(safe-area-inset-right) + 128px);
+    bottom: calc(env(safe-area-inset-bottom) + 34px);
+    width: auto;
   }
 }
 
@@ -318,21 +293,13 @@
 }
 .bf-reason {
   min-height: 64px;
-  padding: 10px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   text-align: start;
   font: 500 var(--text-s) / 1.35 var(--font-text);
-  color: var(--over-ink);
   text-shadow: 0 1px 3px var(--halo);
-  background: var(--shade);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: 1px solid var(--over-line);
-  border-radius: 18px;
-  cursor: pointer;
 }
 .bf-reason span {
   color: var(--wrong);
@@ -347,53 +314,36 @@
     grid-template-columns: 1fr;
   }
 }
+.bf-verdict {
+  color: var(--wrong);
+}
+.bf-verdict[data-right="true"] {
+  color: var(--right);
+}
 
-/* ---- A board to read from */
+/* The stick stays free under them: one can walk away from any question. */
+@container (max-width: 640px) {
+  .bf-row,
+  .bf-reasons {
+    bottom: calc(env(safe-area-inset-bottom) + 176px);
+  }
+}
+@container (min-width: 641px) {
+  .bf-reasons {
+    width: min(980px, 100cqw - 360px);
+  }
+}
+
+/* ---- What is read */
 .bf-sheet {
-  position: absolute;
-  inset: 0;
   z-index: 3;
-  display: grid;
-  place-items: center;
-  padding: var(--safe-top) 14px var(--safe-bottom);
   outline: none;
-  /* What is read stands straight on the world: no board, only the world behind it a little out of focus and in the shade. */
-  background: var(--shade);
-  backdrop-filter: blur(9px) brightness(0.72);
-  -webkit-backdrop-filter: blur(9px) brightness(0.72);
-}
-.bf-board {
-  position: relative;
-  width: min(560px, 100%);
-  max-height: 100%;
-  overflow: auto;
-  display: grid;
-  gap: 14px;
-  padding: 22px 24px;
-  background: none;
-  border: 0;
-  text-shadow: 0 1px 4px var(--halo);
-}
-.bf .bf-close {
-  position: absolute;
-  top: 10px;
-  inset-inline-end: 10px;
-  width: 48px;
-  min-height: 48px;
-  height: 48px;
-  padding: 0;
-  border-color: transparent;
-  background: none;
+  align-content: center;
 }
 .bf-told {
-  color: var(--sun);
+  color: var(--link);
   font-size: var(--text-s);
   font-weight: 600;
-  padding-inline-end: 52px;
-}
-.bf-board h2 {
-  font-size: var(--text-l);
-  padding-inline-end: 52px;
 }
 .bf-page {
   display: grid;
@@ -413,49 +363,34 @@
   justify-content: space-between;
   gap: 12px;
 }
-.bf-back[aria-disabled="true"] {
-  opacity: 0.35;
-}
-.bf-dots {
-  display: flex;
-  gap: 8px;
-}
-.bf-dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1px solid var(--ink);
-}
-.bf-dots i[data-on] {
-  background: var(--ink);
-}
-.bf-answers {
+/* Whole sets of nine and one. */
+.bf-sets {
   display: grid;
   gap: 8px;
-  padding: 0;
-  list-style: none;
+  min-height: 118px;
+  align-content: start;
 }
-.bf-answers li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-block: 6px;
-  border-top: 1px solid var(--thin);
+.bf-sets > span {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
 }
-.bf-answers li[data-right="true"] .bf-verdict {
-  color: var(--right);
+.bf-sets .bf-bar {
+  width: 100%;
+  height: auto;
 }
-.bf-answers li[data-right="false"] .bf-verdict {
-  color: var(--wrong);
+.bf-math {
+  text-align: center;
+  font: 700 1.75rem / 1.2 var(--font-title);
 }
 
 /* ---- A quiet sign of another subject */
 .bf-link {
   position: absolute;
   z-index: 2;
-  inset-inline-start: 16px;
-  bottom: calc(var(--safe-bottom) + 6px);
+  /* Over the stick, beside nothing that goes on. */
+  left: calc(env(safe-area-inset-left) + 56px);
+  bottom: calc(env(safe-area-inset-bottom) + 178px);
   width: 48px;
   height: 48px;
   display: grid;

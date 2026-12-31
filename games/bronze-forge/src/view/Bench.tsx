@@ -1,7 +1,7 @@
-import { Action, Button, Go } from "@brainy/ui";
-import { useEffect, useRef } from "react";
+import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
+import { useState } from "react";
 import type { Metal, Mix, Session, State } from "../logic";
-import { Bar, Bulb, flame } from "./icons";
+import { Bar, flame } from "./icons";
 
 const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
 /** A bar in words, without telling which metal it is. */
@@ -38,58 +38,44 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   };
 }
 
-/** One metal and how much of it there is. Holding a button goes on by itself. */
-function Parts({ metal, session }: { metal: keyof Mix; session: Session }) {
-  const { mix } = session.state;
-  const given = session.given.includes(metal);
-  const held = useRef(0);
-  const stop = () => {
-    clearTimeout(held.current);
-    held.current = 0;
-  };
-  useEffect(() => () => clearTimeout(held.current), []);
-  const press = (by: number) => ({
-    onPointerDown: () => {
-      const again = (ms: number) => {
-        held.current = window.setTimeout(() => {
-          session.add(metal, by);
-          again(90);
-        }, ms);
-      };
-      again(420);
-    },
-    onPointerUp: stop,
-    onPointerLeave: stop,
-    onPointerCancel: stop,
-    onClick: () => session.add(metal, by),
-  });
-  const step = (by: number) => (
-    <Button
-      look="quiet"
-      data-by={by}
-      aria-label={`${by > 0 ? "עוד" : "פחות"} ${Math.abs(by) === 1 ? "חלק" : `${Math.abs(by)} חלקי`} ${nameOf[metal]}`}
-      {...press(by)}
-    >
-      <bdi dir="ltr">{by > 0 ? `+${by}` : `−${-by}`}</bdi>
-    </Button>
+const METALS = ["copper", "tin"] as const;
+
+/** One of the two metals and how much of it there is. The circle sets the one that is chosen. */
+function Part({
+  metal,
+  session,
+  chosen,
+  onChoose,
+}: {
+  metal: keyof Mix;
+  session: Session;
+  chosen: boolean;
+  onChoose(): void;
+}) {
+  const many = session.state.mix[metal];
+  const inside = (
+    <>
+      <Bar metal={metal} />
+      <span>{nameOf[metal]}</span>
+      <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{many}</output>
+    </>
   );
+  // What was given can't be changed, so it is no button.
+  if (session.given.includes(metal))
+    return (
+      <div className="bf-part" data-metal={metal} data-given>
+        {inside}
+      </div>
+    );
   return (
-    <fieldset className="bf-parts" data-given={given || undefined}>
-      <legend>
-        <Bar metal={metal} />
-        {nameOf[metal]}
-      </legend>
-      {!given && metal === "copper" && step(-5)}
-      {!given && step(-1)}
-      <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{mix[metal]}</output>
-      {!given && step(1)}
-      {!given && metal === "copper" && step(5)}
-    </fieldset>
+    <button type="button" className="bf-part" data-metal={metal} aria-pressed={chosen} onClick={onChoose}>
+      {inside}
+    </button>
   );
 }
 
 /** Everything that lies over the bench. What is shown comes from the session, and what is pressed goes to it. */
-export function Bench({ session, onLeave }: { session: Session; onLeave(): void }) {
+export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   const { state } = session;
   const { phase, order, know, hints, why, test, mix, verdict } = state;
   const ask = order.know?.[know.at];
@@ -131,22 +117,28 @@ export function Bench({ session, onLeave }: { session: Session; onLeave(): void 
       : `מוכנים ${state.made} מתוך ${session.count}.`;
     mood = "right";
   }
+  const free = METALS.filter((m) => !session.given.includes(m));
+  const [wanted, setWanted] = useState<keyof Mix>("copper");
+  const metal = free.includes(wanted) ? wanted : free[0];
+  const up = <Go to="end" look="quiet" name="לקום מהשולחן" onClick={() => session.leave()} />;
   const pick = (m: Metal) => () => session.pick(m);
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
     <>
-      <div className="b-panel b-over bf-ask" data-told={mood} aria-live="polite">
-        {phase !== "fit" && phase !== "pour" && <img src={FACE} alt="" width="72" height="72" />}
-        <div>
-          <h2>{title}</h2>
-          {text && <p>{text}</p>}
-          {wrongs.map((h) => (
-            <p key={h} className="bf-hint">
-              {h}
-            </p>
-          ))}
+      {phase !== "over" && (
+        <div className="b-panel b-over bf-ask" data-told={mood} aria-live="polite">
+          {phase !== "fit" && phase !== "pour" && <img src={FACE} alt="" width="72" height="72" />}
+          <div>
+            <h2>{title}</h2>
+            {text && <p>{text}</p>}
+            {wrongs.map((h) => (
+              <p key={h} className="bf-hint">
+                {h}
+              </p>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {phase === "know" && ask && !know.right && (
         <div className="bf-row b-over">
@@ -167,40 +159,51 @@ export function Bench({ session, onLeave }: { session: Session; onLeave(): void 
         </div>
       )}
       {phase === "know" && know.right && (
-        <div className="bf-row b-over">
+        <Next>
           <Go autoFocus to="next" name="הלאה" onClick={() => session.known()} />
-        </div>
+        </Next>
       )}
 
       {phase === "mix" && (
-        <div className="bf-mix b-over">
-          <Parts metal="copper" session={session} />
-          <Parts metal="tin" session={session} />
-          <p className="bf-sum">
-            ביחד <b>{mix.copper + mix.tin}</b>
-          </p>
-          <div className="bf-do">
-            {!test && hints < order.hints.length && (
-              <Button look="quiet" onClick={() => session.hint()}>
-                <Bulb /> {hints ? "עוד רמז" : "רמז"}
-              </Button>
-            )}
-            <Action name="ליצוק" ready={session.ready} onPress={() => session.pour()}>
-              {flame}
-            </Action>
+        <>
+          <div className="bf-mix b-over" data-flat={flat || undefined}>
+            {METALS.map((m) => (
+              <Part
+                key={m}
+                metal={m}
+                session={session}
+                chosen={free.length > 1 && m === metal}
+                onChoose={() => setWanted(m)}
+              />
+            ))}
+            <p className="bf-sum">
+              ביחד <b>{mix.copper + mix.tin}</b>
+            </p>
           </div>
-        </div>
+          {metal && (
+            <Amount
+              thumb
+              name={`כמה ${nameOf[metal]}`}
+              value={mix[metal]}
+              onTurn={(by) => session.add(metal, by)}
+            />
+          )}
+          <div className="bf-up b-over">{up}</div>
+          <Action name="ליצוק" ready={session.ready} onPress={() => session.pour()}>
+            {flame}
+          </Action>
+        </>
       )}
 
       {phase === "told" && (
-        <div className="bf-row b-over">
+        <Next>
           <Go
             autoFocus
             to={test || verdict?.right ? (test ? "next" : "why") : "again"}
             name={test ? "הלאה" : verdict?.right ? "למה זה עבד?" : "לנסות שוב"}
             onClick={() => session.goOn()}
           />
-        </div>
+        </Next>
       )}
 
       {phase === "why" && order.why && !session.understood && (
@@ -208,7 +211,7 @@ export function Bench({ session, onLeave }: { session: Session; onLeave(): void 
           {order.why.reasons.map((r, i) => (
             <button
               type="button"
-              className="bf-reason"
+              className="b-card bf-reason"
               key={r.text}
               aria-disabled={why.wrong.includes(i)}
               data-wrong={why.wrong.includes(i) || undefined}
@@ -225,15 +228,15 @@ export function Bench({ session, onLeave }: { session: Session; onLeave(): void 
         </div>
       )}
       {phase === "why" && session.understood && (
-        <div className="bf-row b-over">
+        <Next>
           <Go autoFocus to="next" name="הלוח עף אל הענק" onClick={() => session.fit()} />
-        </div>
+        </Next>
       )}
       {phase === "done" && !state.card && (
-        <div className="bf-row b-over">
+        <Next>
           <Go autoFocus to="next" name="להזמנה הבאה" onClick={() => session.goOn()} />
-          <Go to="end" look="quiet" name="לטייל בנפחייה" onClick={onLeave} />
-        </div>
+          {up}
+        </Next>
       )}
       {phase === "over" && test && <Over session={session} test={test} />}
     </>
@@ -243,34 +246,34 @@ export function Bench({ session, onLeave }: { session: Session; onLeave(): void 
 function Over({ session, test }: { session: Session; test: NonNullable<State["test"]> }) {
   const right = test.all.filter((t) => t.verdict.right).length;
   return (
-    <section className="bf-sheet" aria-label="סיכום">
-      <div className="b-panel bf-board">
-        <h2>
-          {right} מתוך {test.count} לוחות החזיקו
-        </h2>
-        <p>
-          {right === test.count
-            ? "היחס של 9 ל-1 אצלכם ביד."
-            : "על כל 9 חלקי נחושת, חלק אחד בדיל. עוד כמה לוחות, וזה יושב."}
-        </p>
-        <ol className="bf-answers">
-          {test.all.map(({ order, mix, verdict }) => (
-            <li key={order.id} data-right={verdict.right}>
-              <span>{order.say}</span>
-              <span className="bf-verdict">
-                {verdict.right ? "✓ " : "✕ "}
-                {mix.copper} נחושת, {mix.tin} בדיל
-              </span>
-            </li>
-          ))}
-        </ol>
-        <div className="b-row">
+    <Message
+      name="סיכום"
+      title={`${right} מתוך ${test.count} לוחות החזיקו`}
+      text={
+        right === test.count
+          ? "היחס של 9 ל-1 אצלכם ביד."
+          : "על כל 9 חלקי נחושת, חלק אחד בדיל. עוד כמה לוחות, וזה יושב."
+      }
+      actions={
+        <>
           <Button onClick={() => session.practise()}>{session.whole ? "עוד אימון" : "לענק"}</Button>
           <Button look="quiet" onClick={() => session.examine()}>
             מבחן חדש
           </Button>
-        </div>
-      </div>
-    </section>
+        </>
+      }
+    >
+      <Cards ordered>
+        {test.all.map(({ order, mix, verdict }) => (
+          <Card key={order.id} right={verdict.right}>
+            <span>{order.say}</span>
+            <span className="bf-verdict" data-right={verdict.right}>
+              {verdict.right ? "✓ " : "✕ "}
+              {mix.copper} נחושת, {mix.tin} בדיל
+            </span>
+          </Card>
+        ))}
+      </Cards>
+    </Message>
   );
 }

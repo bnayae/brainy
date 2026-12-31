@@ -303,6 +303,19 @@ export class Forge implements Live {
     this.#pans = [null, null];
     this.#stale = true;
   }
+  /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
+  halt() {
+    this.#moves = [];
+    this.#flies = null;
+    this.#burst.born.value = -9;
+    const { blow } = this;
+    blow.there = blow.swing = blow.up = 0;
+    this.#metal.heat.value = 1;
+    this.#metal.run.value = this.#metal.full.value = 0;
+    this.#much.value = 0.2;
+    this.burn(0.45);
+    this.clear();
+  }
   /** He waves, for so many seconds. */
   wave(long: number) {
     this.#waves = long;

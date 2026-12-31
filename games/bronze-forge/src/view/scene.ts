@@ -53,11 +53,11 @@ export class Scene {
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
       town?.look(now.open ? shots.bench : null);
-      forge?.idle(!now.open);
       if (!now.open) {
-        forge?.clear();
-        void forge?.take(false);
+        forge?.halt();
+        forge?.build(this.#session.plates);
       }
+      forge?.idle(!now.open);
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
     if (now.open && forge) this.#bench(forge, now, was);
@@ -103,6 +103,11 @@ export class Scene {
     forge.bars(lay(mix, sets).map((b) => ({ ...b, x: b.x + ASIDE })));
   }
 
+  /** Whether what is being shown is still wanted: one may walk away in the middle of it. */
+  #still(phase: State["phase"]) {
+    const { state } = this.#session;
+    return !this.#gone && state.open && state.phase === phase;
+  }
   async #pour({ verdict, order, mix }: State) {
     const forge = this.#forge;
     if (!verdict) return;
@@ -110,21 +115,23 @@ export class Scene {
       this.#town?.look(shots.pour);
       // The character lights the furnace, each in its own way.
       await Promise.race([this.#town?.power(DOOR, 0.95), wait(2600)]);
+      if (!this.#still("pour")) return;
       this.#town?.look(shots.runs);
       this.#sound.play("pour");
       const all = mix.copper + mix.tin;
       const want = order.ask.total ?? all;
       // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
       await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), () => {
+        if (!this.#still("pour")) return;
         this.#town?.look(shots.strike);
         void forge.take(true);
       });
-      for (let i = 0; i < 40 && !this.#gone && this.#town && !this.#town.stands; i++) await wait(50);
-      if (this.#gone) return;
+      for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
+      if (!this.#still("pour")) return;
       const says = { good: "clang", soft: "thud", brittle: "bell" } as const;
       await forge.test(verdict.cast, verdict.much, () => this.#sound.play(says[verdict.cast]));
     } else await wait(500);
-    if (this.#gone) return;
+    if (!this.#still("pour")) return;
     if (verdict.right) {
       this.#sound.play("right");
       this.#town?.glad();
@@ -136,16 +143,18 @@ export class Scene {
     if (forge && order.plate) {
       town?.look(shots.giant);
       await wait(700);
+      if (!this.#still("fit")) return;
       void forge.take(false);
       this.#sound.play("throw");
       await forge.fit(order.plate);
+      if (!this.#still("fit")) return;
       this.#sound.play("clang");
       const last = this.#session.state.made + 1 >= this.#session.count;
       forge.wave(last ? 6 : 1.6);
       await wait(last ? 5200 : 1500);
-      if (this.#gone) return;
+      if (!this.#still("fit")) return;
       town?.look(shots.bench);
     }
-    if (!this.#gone) this.#session.fitted();
+    if (this.#still("fit")) this.#session.fitted();
   }
 }

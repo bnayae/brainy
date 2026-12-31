@@ -43,21 +43,11 @@ export const flame = (
     />
   </Draw>
 );
-export const Bulb = () => (
-  <svg className="bf-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M9 18h6M10 21h4M8.500 15c-2-1.300-3-3.200-3-5.500a6.500 6.500 0 0 1 13 0c0 2.300-1 4.200-3 5.500z" />
-  </svg>
-);
 /** The sign of a way to another subject: two rings that hold each other. */
 export const Rings = () => (
   <svg className="bf-icon" viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="8.500" cy="12" r="5.500" />
     <circle cx="15.500" cy="12" r="5.500" />
-  </svg>
-);
-export const Close = () => (
-  <svg className="bf-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
 
