@@ -1,4 +1,4 @@
-import type { Spot } from "../../logic/fields";
+import type { fields } from "../../logic";
 import { Big, watch } from "../icons";
 import type { Drawn } from "../place";
 
@@ -22,7 +22,7 @@ export const sunflower = (
   </Big>
 );
 /** What the action button does now: a drawing for the eyes, and a name for a screen reader. */
-export const actions: Record<Spot | "send", Drawn> = {
+export const actions: Record<fields.Spot | "send", Drawn> = {
   ...watch,
   // The hand, and drops that fly from it.
   send: { ...watch.send, name: "לשלוח את המים" },

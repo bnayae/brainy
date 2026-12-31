@@ -1,6 +1,10 @@
 import type { Sound } from "@brainy/world/street";
 import type { Length, Pad, Yard, YardState } from "@brainy/world/yard";
-import { type Field, type Ground, roads, type Scene, type Spot, trees } from "../../logic/fields";
+import { fields } from "../../logic";
+
+type Field = fields.Field;
+type Ground = fields.Ground;
+type Spot = fields.Spot;
 
 const pads: Record<Spot, Pad> = { aim: "aim", fold: "line", join: "split" };
 
@@ -43,7 +47,7 @@ function lengthsOf(field: Field): Length[] {
 }
 
 /** The fields, as the place where the game happens. */
-export function fieldScene(yard: Yard, sound: Sound): Scene {
+export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
   let ground: Ground | null = null;
   return {
     show(g) {
@@ -62,8 +66,8 @@ export function fieldScene(yard: Yard, sound: Sound): Scene {
       const { field, folded, joined } = ground;
       // Back again there is nothing to show.
       if (folded || joined) return;
-      const { down } = roads(field);
-      if (move === "fold") for (const { from, to } of trees(field)) await yard.sweep(from, to);
+      const { down } = fields.roads(field);
+      if (move === "fold") for (const { from, to } of fields.trees(field)) await yard.sweep(from, to);
       else {
         const x = (field.down ?? 0) + 0.5;
         const y = (field.across ?? 0) + 0.5;

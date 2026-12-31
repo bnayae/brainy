@@ -1,6 +1,6 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { fields } from "@brainy/world/fields";
-import { type Fields, type Ground, Session, subjectName } from "../../logic/fields";
+import { fields as site } from "@brainy/world/fields";
+import { fields } from "../../logic";
 import { type Around, type Kept, Screen } from "../Game";
 import type { Place } from "../place";
 import { actions } from "./drawings";
@@ -8,16 +8,16 @@ import { FieldPlan } from "./FieldPlan";
 import { fieldScene } from "./scene";
 
 /** The fields beside the city: beds, trees, a tractor, and water. */
-const place: Place<Fields, Ground> = {
+const place: Place<fields.Fields, fields.Ground> = {
   title: "השדות",
-  begin: (options) => new Session(options),
-  site: fields,
+  begin: (options) => new fields.Session(options),
+  site,
   scene: fieldScene,
   pads: { aim: "aim", fold: "line", join: "split" },
   spotName: { aim: "העיגול של השעון", fold: "העיגול של הקיפול", join: "העיגול של ההצמדה" },
   actions,
   subjects: ["trees", "roads"],
-  subjectName,
+  subjectName: fields.subjectName,
   stageOf: (subject) => (subject === "trees" ? "half" : "road"),
   say: {
     next: "לשדה הבא",
@@ -54,11 +54,11 @@ const place: Place<Fields, Ground> = {
   Answer: ({ item }) => <FieldPlan field={item} />,
 };
 const around: Around = { back: "geometry-areas" };
-const kept: Kept<Fields, Ground> = {};
+const kept: Kept<fields.Fields, fields.Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.round = undefined;
 };
-export default function Game(props: GameProps<Fields["item"]>) {
+export default function Game(props: GameProps<fields.FieldItem>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;
 }

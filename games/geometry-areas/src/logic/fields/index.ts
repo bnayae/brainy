@@ -1,4 +1,4 @@
-// The one door between the two sides (AGENTS.md) for the fields, the second place where areas are learned.
+// What the fields show of themselves. The view takes it through the door of the game (../index.ts), as `fields`.
 export type { TaskView } from "../round";
 export { stepOf } from "../together";
 export { type Help, joined, type Stage, type Subject, stages } from "./course";

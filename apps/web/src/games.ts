@@ -1,6 +1,5 @@
 import type { GameDefinition } from "@brainy/game-sdk";
-import areas from "@brainy/geometry-areas";
-import fields from "@brainy/geometry-areas/fields";
+import areas, { fields } from "@brainy/geometry-areas";
 import triangles from "@brainy/geometry-triangles";
 import quickQuiz from "@brainy/quick-quiz";
 

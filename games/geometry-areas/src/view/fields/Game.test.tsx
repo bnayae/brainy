@@ -1,14 +1,16 @@
 import type { ContentPack } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import game from "../../fields";
-import { area, type FieldItem } from "../../logic/fields";
+import { fields as game } from "../../index";
+import { fields } from "../../logic";
 import { pick, pickTest } from "../../logic/fields/course";
 import { together } from "../../logic/fields/together";
 import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the fields.
+type FieldItem = fields.FieldItem;
 const content = game.packs[0] as ContentPack<FieldItem>;
+const { area } = fields;
 beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));

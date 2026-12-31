@@ -1,4 +1,7 @@
-import { type Field, joined as leftOf, lies, type Point, piece, roads, trees } from "../../logic/fields";
+import { fields } from "../../logic";
+
+const { joined: leftOf, lies, piece, roads, trees } = fields;
+type Point = fields.Point;
 
 type Cell = readonly [x: number, y: number];
 
@@ -13,7 +16,7 @@ export function FieldPlan({
   folded = false,
   joined = false,
 }: {
-  field: Field;
+  field: fields.Field;
   grown?: readonly Cell[];
   mud?: readonly Cell[];
   marked?: readonly Cell[];
