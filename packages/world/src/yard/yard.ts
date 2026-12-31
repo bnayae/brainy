@@ -15,6 +15,7 @@ import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
+import type { View } from "./film";
 import { isOn, type Pad, type Plan, pads, type Tile, type YardState } from "./ground";
 import { Board, lengthOf, postOf } from "./signs";
 import type { Site, SiteOptions } from "./site";
@@ -28,6 +29,12 @@ const SIGN = { most: 34, least: 26 };
 const POST = { high: 1.55, wide: 0.86 };
 const DIAL = { under: 136, beside: 104 };
 const clamp = MathUtils.clamp;
+/** How far the camera has gone to the band, from 0 to 1. In a long show it goes there, back over the people, and again. */
+const LEG = 8;
+const along = (t: number, seconds: number) =>
+  seconds <= LEG
+    ? MathUtils.smoothstep(t, 0.2, seconds - 0.6)
+    : 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, t - 0.2)) / LEG);
 
 export interface YardOptions {
   look: string;
@@ -96,8 +103,8 @@ export class Yard {
   /** Seconds since the show began, and how much of the camera is there. */
   #show: number | null = null;
   #away = 0;
-  /** How far the camera has gone on its way to the band. */
-  #along = 0;
+  /** Where the camera is in the show, or was when it ended. */
+  #film: View | null = null;
   #size = { w: 1, h: 1 };
   /** The size that the camera was last set for. */
   #set?: { w: number; h: number };
@@ -552,10 +559,12 @@ export class Yard {
   }
   /** The show, and the camera goes down to see it. Ends when it is over, or when it is left. */
   async celebrate(): Promise<void> {
-    const { seconds, before } = this.#site.party;
+    const { before } = this.#site.party;
     this.#who?.cheer();
     this.#show = -before;
     this.#site.begin(this.#o.sound, this.#state?.id ?? 0);
+    // How long it is depends on the music, so it is known only now.
+    const { seconds } = this.#site.party;
     const mine = this.#state?.id;
     while (!this.#dead && this.#show !== null && this.#state?.id === mine) {
       if (this.#show > seconds + 0.5) return this.#endShow(true);
@@ -648,7 +657,11 @@ export class Yard {
     this.#eye = this.#eye.map((v, i) => v + ((to[i] as number) - v) * k) as Eye;
     if (this.#show !== null) this.#show += dt;
     const go = this.#show === null ? 0 : 1;
-    this.#away = this.#o.calm ? 0 : this.#away + (go - this.#away) * (1 - Math.exp(-dt * (go ? 4.2 : 3)));
+    // With less motion the picture changes at once, and only when there is one that stands still.
+    const steady = go && this.#site.film?.(0, 1) ? 1 : 0;
+    this.#away = this.#o.calm
+      ? steady
+      : this.#away + (go - this.#away) * (1 - Math.exp(-dt * (go ? 4.2 : 3)));
     this.#put(this.#eye);
     const { floor } = this.#state ?? { floor: { w: 4, h: 3 } };
     this.#site.step(dt, {
@@ -798,25 +811,35 @@ export class Yard {
     if (this.#away > 0.002) this.#lower(this.#away);
     c.updateMatrixWorld();
   }
+  /** One slow way from behind the people to the band. */
+  #way(t: number): View {
+    const { eye, seconds } = this.#site.party;
+    const { from, till, look, end, fov } = this.#upright ? eye.up : eye.wide;
+    const u = along(t, seconds);
+    const at = new Vector3().fromArray(from).lerp(v.fromArray(till), u);
+    at.x += Math.sin(u * Math.PI) * 1.4;
+    return {
+      eye: at.toArray(),
+      look: new Vector3().fromArray(look).lerp(v.fromArray(end), u).toArray(),
+      fov,
+    };
+  }
   /** Brings the camera down to the people, by this much. */
   #lower(much: number) {
     const c = this.#camera;
     const k = MathUtils.smootherstep(much, 0, 1);
-    const way = this.#upright ? this.#site.party.eye.up : this.#site.party.eye.wide;
-    if (this.#show !== null)
-      this.#along = MathUtils.smoothstep(this.#show, 0.2, this.#site.party.seconds - 0.6);
-    const u = this.#along;
     const from = c.quaternion.clone();
-    const eye = new Vector3().fromArray(way.from).lerp(v.fromArray(way.till), u);
-    eye.x += Math.sin(u * Math.PI) * 1.4;
-    c.position.lerp(eye, k);
     const look = new PerspectiveCamera();
+    // When the show is over the camera leaves from where it was.
+    if (this.#show !== null) this.#film = this.#site.film?.(this.#show, c.aspect) ?? this.#way(this.#show);
+    const { eye, look: at, fov } = this.#film ?? this.#way(0);
+    c.position.lerp(v.fromArray(eye), k);
     look.position.copy(c.position);
-    look.lookAt(w.fromArray(way.look).lerp(new Vector3().fromArray(way.end), u));
+    look.lookAt(w.fromArray(at));
     c.quaternion.copy(from).slerp(look.quaternion, k);
     // The picture is no longer slid to the side of what lies over it.
     const [, , , right, up] = this.#eye;
-    c.fov = MathUtils.lerp(this.#fov, way.fov, k);
+    c.fov = MathUtils.lerp(this.#fov, fov, k);
     c.updateProjectionMatrix();
     c.projectionMatrix.elements[8] = -right * (1 - k);
     c.projectionMatrix.elements[9] = -up * (1 - k);
