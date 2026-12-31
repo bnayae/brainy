@@ -43,13 +43,12 @@ const ASIDE = [
 // how much of its width it keeps, by height: straight at the ribs, sloping from the shoulder to the neck
 const WIDTH = [
   [1.02, 1],
-  [1.12, 0.95],
-  [1.16, 0.94],
-  [1.185, 0.91],
-  [1.21, 0.85],
-  [1.235, 0.76],
-  [1.26, 0.66],
-  [1.3, 0.6],
+  [1.12, 0.96],
+  [1.16, 0.95],
+  [1.21, 0.93],
+  [1.235, 0.87],
+  [1.255, 0.77],
+  [1.3, 0.62],
 ];
 // the sleeve, from the shoulder (0) to the elbow (1): how much it grows outwards, and how thick it stays
 const OUT = [
@@ -90,8 +89,9 @@ const turned = (m) => {
 };
 const body = ([x, y, z]) => {
   const k = along(WIDTH, y);
-  // the neck of the sweater stays under the hood
-  return [(x - along(ASIDE, y)) * k, y - 0.014 * soft(1.2, 1.25, y), z < 0 ? z * (1 - (1 - k) * 0.35) : z];
+  // the neck of the sweater is narrow enough to stay inside the hood
+  const deep = (z < 0 ? 1 - (1 - k) * 0.35 : 1) * (1 - 0.3 * soft(1.2, 1.27, y));
+  return [(x - along(ASIDE, y)) * k, y, z * deep];
 };
 const sleeve = ([x, y, z]) => {
   const g = Math.sign(x);
@@ -289,5 +289,14 @@ for (const node of doc.getRoot().listNodes()) {
     }
   }
 }
+// Her shoulders themselves were too low: from the chin to the shoulder was half a head more than in the drawing. The bones
+// go up, and the arms, the sleeves and the hands with them.
+const RAISED = 0.055;
+for (const node of doc.getRoot().listNodes())
+  if (/(Left|Right)Shoulder$/.test(node.getName())) {
+    const [x, y, z] = node.getTranslation();
+    node.setTranslation([x, y + RAISED, z]);
+    console.log(node.getName(), node.getTranslation().join(" "), "turned", node.getRotation().join(" "));
+  }
 await io.write(to, doc);
 console.log(moved, "points moved");

@@ -31,6 +31,7 @@ export const characters: readonly [Character, ...Character[]] = [
       neck: 0.03,
       chin: 4,
       chest: 2,
+      down: 5,
       arms: 1.5,
       back: [9, 2],
       straight: [4, 2],

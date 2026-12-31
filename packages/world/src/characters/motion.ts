@@ -106,6 +106,8 @@ export interface Stance {
   /** How much the chin and the chest are up, in degrees. */
   chin?: number;
   chest?: number;
+  /** How far the shoulders go down when nothing has to be ready, in degrees. */
+  down?: number;
   /** How much farther from the body the arms hang, in degrees. */
   arms?: number;
   /** How much farther back the right arm and the left one hang, and how much straighter their elbows are, in degrees. */
@@ -200,6 +202,7 @@ export class Motion {
       neck: 0,
       chin: 0,
       chest: 0,
+      down: 11,
       arms: 0,
       back: [0, 0],
       straight: [0, 0],
@@ -341,7 +344,7 @@ export class Motion {
     const left = leg(p);
     const right = leg(p + 0.5);
     // Standing: the weight rests on one leg and then goes to the other, and the chest breathes.
-    const { leg: likes, chin, chest, arms, back: behind, straight } = this.#stance;
+    const { leg: likes, chin, chest, down: low, arms, back: behind, straight } = this.#stance;
     const side = mix(Math.sin(t * 0.55), Math.sign(likes), Math.abs(likes) * this.#ease);
     const sway = mix(side, 1.25 * Math.tanh(side * 2.2), this.#ease) * idle;
     const breath = Math.sin(t * 1.9);
@@ -397,7 +400,7 @@ export class Motion {
     const armL = -swing + mix(0, 8, r) * go;
     const armR = swing + mix(0, 8, r) * go;
     const elbow = mix(12, mix(20, 84, r), go) - 14 - 8.4 * idle;
-    const down = 11 * loose;
+    const down = low * loose;
     const back = 5 * loose;
     const out = 13 * idle + 10 * go - mix(0, 6, r) * go - down - (5 + arms) * loose;
     this.#bend("LeftShoulder", 0, armL * 0.12 + back, breath * 0.8 - down);
