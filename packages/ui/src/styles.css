@@ -38,9 +38,8 @@ p {
   min-height: var(--touch);
   padding: 0 var(--gap-l);
   border: var(--edge) solid transparent;
-  border-radius: var(--radius);
-  corner-shape: var(--corner);
-  box-shadow: var(--lift-main);
+  border-radius: var(--pill);
+  box-shadow: var(--lift);
   font: 600 var(--text-m) / 1.2 var(--font-title);
   color: var(--on-primary);
   background: var(--primary);
@@ -56,9 +55,9 @@ p {
 }
 .b-button[data-look="quiet"] {
   color: var(--ink);
-  background: var(--surface);
+  background: none;
   border-color: var(--line);
-  box-shadow: var(--lift);
+  box-shadow: none;
 }
 .b-button[aria-pressed="true"] {
   color: var(--picked);
@@ -74,14 +73,29 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
-/* Any surface with something written on it. */
+/* Any surface with something written on it: a board of glass, with the world a little behind it. */
 .b-panel {
-  padding: var(--gap-m);
-  border: var(--edge) solid var(--line);
+  padding: var(--gap-m) 20px;
+  border: var(--edge) solid var(--thin);
   border-radius: var(--radius);
-  corner-shape: var(--corner);
-  background: var(--veil);
-  box-shadow: var(--lift);
+  background: var(--glass);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+/* One of a few things to choose from, or one of a list on a board. */
+.b-card {
+  padding: 12px;
+  border: var(--edge) solid var(--thin);
+  border-radius: 16px;
+  color: var(--ink);
+}
+button.b-card {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--shade) 90%, transparent);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .b-frame {
@@ -138,10 +152,6 @@ p {
   align-items: center;
   min-height: 48px;
   padding: 0 14px;
-  border: var(--edge) solid var(--line);
-  border-radius: var(--radius);
-  corner-shape: var(--corner);
-  background: var(--veil);
   font-size: 1.25rem;
 }
 .b-frame[data-full] > header .b-button {
@@ -172,7 +182,7 @@ p {
 
 .b-progress {
   height: 14px;
-  border: 1.5px solid var(--line);
+  border: var(--edge) solid var(--line);
   border-radius: 7px;
   background: var(--surface);
   overflow: hidden;
@@ -192,7 +202,7 @@ p {
 }
 .b-progress[data-steps] > i {
   flex: 1;
-  border: 1.5px solid var(--ink);
+  border: var(--edge) solid var(--line);
   border-radius: 7px;
   background: var(--surface);
 }
@@ -411,6 +421,105 @@ p {
   }
 }
 
+/* ---- What is said at the end of a round, over the world */
+.b-message {
+  position: absolute;
+  z-index: 1;
+  inset: calc(env(safe-area-inset-top) + 64px) 0 0;
+  padding: 0 calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px)
+    calc(env(safe-area-inset-left) + 14px);
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.b-message > .b-panel {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 640px);
+}
+.b-message h2 {
+  font-size: var(--text-l);
+}
+.b-message h3 {
+  font-size: var(--text-m);
+}
+.b-message .b-row > .b-button {
+  flex: 1 1 auto;
+}
+/* Only a few words: they stand where the question stood, and whoever plays is seen under them. */
+.b-message:not([data-long]) {
+  overflow: visible;
+}
+.b-message:not([data-long]) > .b-panel {
+  width: min(100%, 440px);
+  gap: 4px;
+  padding: 10px 14px 14px;
+  text-align: center;
+}
+.b-message:not([data-long]) .b-row {
+  justify-content: center;
+  margin-top: 10px;
+}
+.b-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--least, 230px)), 1fr));
+  gap: 12px;
+}
+.b-list > li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.b-list > li[data-right="true"] {
+  border-color: var(--right);
+}
+@media (max-height: 480px) {
+  .b-message .b-button {
+    min-height: 48px;
+  }
+}
+/* A phone held sideways: the words take the place of the title, or they would cover what was solved. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .b-message:not([data-long]) {
+    z-index: 2;
+    top: calc(env(safe-area-inset-top) + 6px);
+    pointer-events: none;
+  }
+  .b-message:not([data-long]) > .b-panel {
+    width: max-content;
+    max-width: calc(100vw - 250px);
+    padding: 2px 14px 6px;
+    gap: 0;
+  }
+  .b-message:not([data-long]) .b-row {
+    flex-wrap: nowrap;
+    margin-top: 6px;
+    pointer-events: auto;
+  }
+  .b-message:not([data-long]) .b-row > .b-button {
+    flex: none;
+    padding: 0 18px;
+  }
+  .b-message:not([data-long]) h2 {
+    font-size: 1.25rem;
+  }
+  .b-message:not([data-long]) p {
+    font-size: var(--text-s);
+    line-height: 1.25;
+  }
+  .b-frame:has(.b-message:not([data-long])) > header h1 {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* ---- Settings: one button, and everything else inside */
 .b-settings {
   display: grid;
@@ -435,7 +544,7 @@ p {
   padding: 0 8px;
   border: calc(var(--edge) * 2) solid var(--sun);
   color: var(--ink);
-  background: var(--veil);
+  background: var(--shade);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -445,7 +554,7 @@ p {
   direction: ltr;
   padding-left: calc(env(safe-area-inset-left) + 7px);
   border-left: 0;
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: 0 var(--pill) var(--pill) 0;
 }
 .b-signpost[data-side="right"] {
   right: 0;
@@ -453,7 +562,7 @@ p {
   direction: ltr;
   padding-right: calc(env(safe-area-inset-right) + 7px);
   border-right: 0;
-  border-radius: var(--radius) 0 0 var(--radius);
+  border-radius: var(--pill) 0 0 var(--pill);
 }
 .b-signpost svg {
   width: 28px;

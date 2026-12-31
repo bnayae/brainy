@@ -53,7 +53,7 @@ body:has(.ab) .b-frame > header {
   bottom: -10px;
   width: 10px;
   border: 2px solid var(--sign-line);
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--pill) var(--pill) 0 0;
   background: var(--post);
 }
 .ab-sign {
@@ -96,9 +96,6 @@ body:has(.ab) .b-frame > header {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  border: 1px solid var(--thin);
-  border-radius: 22px;
-  background: var(--glass);
 }
 .ab-board h2 {
   text-wrap: balance;
@@ -145,16 +142,16 @@ body:has(.ab) .b-frame > header {
   min-height: 48px;
   padding: 0 10px;
   border: 1px solid var(--over-line);
-  border-radius: 24px;
+  border-radius: var(--pill);
   color: inherit;
   background: none;
   font: 500 var(--text-m) / 1 var(--font-text);
   cursor: pointer;
 }
 .ab-kinds button[aria-pressed="true"] {
-  color: var(--on-over-main);
-  border-color: var(--over-main);
-  background: var(--over-main);
+  color: var(--on-primary);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 .ab-thanks ul {
   margin: 6px 0 0;

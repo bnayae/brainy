@@ -163,7 +163,7 @@
   position: absolute;
   top: calc(var(--round) - 15px);
   padding: 2px 12px;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: var(--primary);
   color: var(--on-primary);
   font-style: normal;
@@ -269,7 +269,7 @@
 .wm-me b {
   margin-top: -9px;
   padding: 1px 10px;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: var(--primary);
   color: var(--on-primary);
 }

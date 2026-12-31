@@ -233,7 +233,7 @@ export default function Town({
               {waysFrom(place.id)
                 .filter((to) => !shut.includes(to))
                 .map((to) => (
-                  <Button key={to} onClick={() => go(to)}>
+                  <Button key={to} look="quiet" onClick={() => go(to)}>
                     {titles[to]}
                   </Button>
                 ))}

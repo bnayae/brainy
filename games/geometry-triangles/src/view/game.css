@@ -325,9 +325,7 @@
   padding: 10px;
   border: var(--edge) solid var(--line);
   border-radius: var(--radius);
-  corner-shape: var(--corner);
-  box-shadow: var(--lift);
-  background: var(--surface);
+  background: none;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
@@ -459,26 +457,7 @@
     left: calc(var(--safe-left) + 60px);
   }
 }
-.gt-answers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 12px;
-}
-.gt-answers li {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 12px;
-  border: var(--edge) solid var(--line);
-  border-radius: 10px;
-}
-.gt-answers li[data-right="true"] {
-  border-color: var(--right);
-}
-.gt-answers .gt-drawing {
+.b-list .gt-drawing {
   height: 110px;
 }
 .gt-verdict {

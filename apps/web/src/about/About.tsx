@@ -68,7 +68,7 @@ export function About({
       {texts ? (
         <Texts words={words} />
       ) : (
-        <div className="ab-board">
+        <div className="b-panel ab-board">
           <div className="ab-story">
             <Word />
             <h2>{words.headline}</h2>
@@ -142,7 +142,7 @@ function Texts({ words }: { words: Words }) {
   }, []);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
-    <section className="ab-board ab-texts" tabIndex={0} aria-label={words.texts}>
+    <section className="b-panel ab-board ab-texts" tabIndex={0} aria-label={words.texts}>
       {typeof texts === "string" ? (
         <p role="status">{texts === "wait" ? words.textsWait : words.textsFail}</p>
       ) : (

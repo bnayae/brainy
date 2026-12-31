@@ -1,5 +1,6 @@
 import {
   type ButtonHTMLAttributes,
+  Children,
   type PointerEvent,
   type ReactNode,
   useCallback,
@@ -80,6 +81,50 @@ export function Frame({
       </header>
       <main className="b-stack">{children}</main>
     </div>
+  );
+}
+
+/**
+ * What is said at the end of a round. A few words stand over the world where the question stood, with nothing behind them
+ * but a soft shade, so that whoever plays is still seen. With more to read, such as the answers of a test, all of it lies
+ * on a board of glass that is scrolled.
+ */
+export function Message({
+  name,
+  title,
+  text,
+  actions,
+  children,
+}: {
+  /** For a screen reader. */
+  name: string;
+  title: string;
+  text: string;
+  /** Where one goes from here. */
+  actions: ReactNode;
+  children?: ReactNode;
+}) {
+  const long = Children.toArray(children).length > 0;
+  return (
+    <section className="b-message" data-long={long || undefined} aria-label={name}>
+      <div className={long ? "b-panel" : "b-panel b-over"}>
+        <h2>{title}</h2>
+        <p>{text}</p>
+        <div className="b-row">{actions}</div>
+        {children}
+      </div>
+    </section>
+  );
+}
+/** A list on a board, such as the answers of a test, each on a card of its own. */
+export function Cards({ ordered, children }: { ordered?: boolean; children: ReactNode }) {
+  return ordered ? <ol className="b-list">{children}</ol> : <ul className="b-list">{children}</ul>;
+}
+export function Card({ right, children }: { right?: boolean; children: ReactNode }) {
+  return (
+    <li className="b-card" data-right={right}>
+      {children}
+    </li>
   );
 }
 

@@ -97,6 +97,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 ## Design
 
 Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
+**One look everywhere.** When an owner changes how something looks, it changes in every place at once: in `tokens.css` and the shared parts of `packages/ui`, never in one screen. A game has no colours, corners, shadows or panel of its own: a message at the end is `Message`, a board is `.b-panel`, a choice or a line in a list is `.b-card`. `tools/looks.mjs` checks it.
 A skin changes the world between the games, never which games exist or how they play.
 Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.

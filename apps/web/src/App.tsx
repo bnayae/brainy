@@ -231,7 +231,9 @@ function GameScreen({
           const best = bestOf(game.id, p.id);
           return (
             <div key={p.id} className="b-stack">
-              <Button onClick={() => setPack(p)}>{p.title}</Button>
+              <Button look="quiet" onClick={() => setPack(p)}>
+                {p.title}
+              </Button>
               <p className="b-note">
                 תוכן: {p.credit}
                 {best !== undefined && ` · השיא שלך: ${best}`}

@@ -1,0 +1,61 @@
+// Keeps one look everywhere (docs/design-guideline.md). A look is changed in packages/ui, and then it changes in every
+// place at once. So nothing outside packages/ui may have colours, corners, shadows or a panel of its own.
+const HOME = "packages/ui/";
+const TOKENS = "packages/ui/src/tokens.css";
+const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
+/** Only a panel has these, and the panel is `.b-panel`, `.b-card` or `Message` in packages/ui. */
+const PANEL = /corner-shape|backdrop-filter|var\(--glass\)/;
+const ROUND = /^(?:0|50%|var\(--(?:pill|radius)\)|\s)+$/;
+
+const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+/** Every rule without the ones that hold others, such as a media query. */
+const rules = (css) =>
+  [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(([, name, inside]) => ({
+    name: name.trim(),
+    lines: inside
+      .split(";")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]),
+  }));
+
+/** `read` gives the text of a file. Returns what is wrong, in words. */
+export function checkLooks(files, read) {
+  const problems = [];
+  const code = files.filter((f) => /^(apps|games|packages)\/.*\.(css|tsx?)$/.test(f) && !/\.test\./.test(f));
+  const known = new Set(
+    code.flatMap((f) => [...read(f).matchAll(/(--[\w-]+)["']?\]?\s*:/g)].map((m) => m[1])),
+  );
+  for (const f of code) {
+    const say = (text) => problems.push(`${f}: ${text}`);
+    if (/\.tsx$/.test(f) && /^(apps|games)\//.test(f)) {
+      const raw = read(f).match(/["'`](#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([^"'`]*)["'`]/i)?.[1];
+      if (raw) say(`"${raw}": colours come only from ${TOKENS}`);
+    }
+    if (!f.endsWith(".css")) continue;
+    const css = strip(read(f));
+    // One with a value of its own beside it, such as var(--n, 0), may be missing.
+    for (const [, name] of css.matchAll(/var\((--[\w-]+)\s*\)/g))
+      if (!known.has(name)) say(`${name} isn't in ${TOKENS} any more: use what took its place`);
+    if (f === TOKENS) continue;
+    for (const { name, lines } of rules(css)) {
+      const own = (text) => say(`"${name}" ${text}`);
+      let filled = false;
+      let soft = false;
+      for (const [what, value] of lines) {
+        if (RAW.test(value)) own(`has a colour of its own (${value}): colours come only from ${TOKENS}`);
+        if (f.startsWith(HOME)) continue;
+        if (PANEL.test(`${what}: ${value}`)) own("is a panel of its own: use Message, .b-panel or .b-card");
+        if (what === "box-shadow" && value !== "none" && !/var\(--(halo|lift)\)/.test(value))
+          own("has a shadow of its own: use var(--lift)");
+        if (/^border(-[\w-]+)?-radius$/.test(what)) {
+          if (!ROUND.test(value)) own(`has corners of its own (${value}): use var(--radius) or var(--pill)`);
+          soft ||= value.includes("--radius");
+        }
+        filled ||= /^background(-color)?$/.test(what) && !/^(none|transparent)$/.test(value);
+      }
+      if (filled && soft) own("is a panel of its own: use Message, .b-panel or .b-card");
+    }
+  }
+  return [...new Set(problems)];
+}

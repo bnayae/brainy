@@ -68,9 +68,6 @@ test.each([
   const [hi = 0, lo = 0] = [light(look, "over-ink"), over(look, "shade", back)].sort((x, y) => y - x);
   expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
 });
-test.each(looks)("%s: what goes on is readable", (look) => {
-  expect(contrast(look, "on-over-main", "over-main")).toBeGreaterThanOrEqual(4.5);
-});
 
 test("all looks define the same names", () => {
   const names = (look: string) => [...block(look).matchAll(/^\s+(--[\w-]+):/gm)].map((m) => m[1]).sort();

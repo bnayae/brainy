@@ -37,8 +37,6 @@
   display: grid;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.tw-flat {
   background: center / cover;
 }
 .tw-flat > .b-panel {
@@ -46,7 +44,6 @@
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-  background: var(--paper);
 }
 .tw-map svg {
   width: 26px;
