@@ -41,6 +41,8 @@ export const NAMES = {
     ["3", "O"],
   ],
 };
+/** the names of what is made of others, and not only there */
+const FORMED = new Set(["water", "carbon", "rust"]);
 const paper = (w, h) => {
   if (globalThis.CANVAS) return globalThis.CANVAS(w, h);
   const c = document.createElement("canvas");
@@ -292,7 +294,11 @@ export function wakes({ spots, mir, mv, low, behind, rust }) {
   const S = Object.fromEntries(
     Object.entries(spots).map(([k, s]) => [k, { ...s, on: 0, t: 0, near: false }]),
   );
-  let list, dots, tags, wide;
+  let list,
+    dots,
+    tags,
+    wide,
+    fresh = [];
 
   const DO = {
     pool(s, dt, cam) {
@@ -747,12 +753,17 @@ export function wakes({ spots, mir, mv, low, behind, rust }) {
     glass.set(list, dots, cam, w * ratio, h * ratio);
     // one name for each thing, and the nearest first
     tags.sort((a, b) => b[3] - a[3]);
+    fresh = tags
+      .filter(([name, , , show]) => FORMED.has(name) && show > 0.01)
+      .map(([name, at, far, show]) => ({ name, at: at.clone(), far, show }));
     names.forEach((n, i) => {
       if (tags[i]) n.set(tags[i][0], tags[i][1], tags[i][2], R, tags[i][3], cam, h, tags[i][4]);
       else n.o.visible = false;
     });
     return list.length + dots.length > 0;
   };
+  /** what has just come about, the clearest first: its name (water, carbon, rust), where it stands, how far it reaches, and 0 to 1 for how much of it is there. A small sign for an explanation goes by this */
+  const made = () => fresh;
   /** what stands at a place of the screen (both from 0 to 1, down from the top), if it is awake */
   const tap = (x, y, cam, aspect) => {
     let best = null;
@@ -767,5 +778,5 @@ export function wakes({ spots, mir, mv, low, behind, rust }) {
       [name, text] = Array.isArray(s) ? s : s[best.shape];
     return { key: best.key, name, text };
   };
-  return { over, under, step, tap, near: (k) => !!S[k]?.near, spots: S };
+  return { over, under, step, tap, made, near: (k) => !!S[k]?.near, spots: S };
 }
