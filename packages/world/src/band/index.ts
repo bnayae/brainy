@@ -93,7 +93,7 @@ export class Band {
       body.group.rotation.y = facing;
       body.group.scale.setScalar(TALL);
       body.group.updateMatrixWorld(true);
-      const motion = new Motion(body, TALL);
+      const motion = new Motion(body, TALL, characterById(name).stance);
       const music = quiet();
       const play = this.#give(name, { body, motion, tall: TALL }, music);
       this.#all.push({ name, body, motion, music, dispose: () => play.dispose() });
