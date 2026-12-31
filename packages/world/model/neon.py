@@ -1,41 +1,11 @@
-"""Signs of glass tubes that glow. Few parts and strong contrast, so that a sign is read from the far end of a street.
-
-Every letter is drawn as the lines of its tubes, 200 units tall, in the words that `bend` knows:
-M starts a tube, L goes straight, Q bends (the corner first, and then the end).
+"""Signs of glass tubes that glow. Few parts and strong contrast, so that a sign is read from the far end of a street. The lines are in neon_lines.py.
 """
 import math
 
 from kit import *
+from neon_lines import FLASK, LETTERS, LEVEL, bend, width
 
 TAU = math.tau
-LETTERS = {
-    "כ": (120, ["M0 200 L52 200 Q100 200 100 152 L100 48 Q100 0 52 0 L0 0"]),
-    "י": (58, ["M0 200 L12 200 Q46 200 46 164 L46 104"]),
-    # The leg goes over into the arch in one bend, and the short tube of the corner ends on it.
-    "מ": (156, ["M0 0 Q2 78 34 140 Q62 200 98 200 Q140 200 140 152 L140 0 L74 0", "M2 200 L34 140"]),
-    "ה": (124, ["M0 200 L62 200 Q104 200 104 158 L104 0", "M0 118 L0 0"]),
-}
-# A flask with flat shoulders: its lip, its outline, and the line of what is in it.
-FLASK = ["M36 188 L108 188", "M50 188 L50 128 L4 32 Q-8 0 24 0 L120 0 Q152 0 140 32 L94 128 L94 188"]
-LEVEL = "M22 66 L122 66"
-
-
-def bend(line, step=6):
-    """The points along a tube."""
-    out, at = [], None
-    words = line.split()
-    while words:
-        w = words.pop(0)
-        k, x, y = w[0], float(w[1:]), float(words.pop(0))
-        if k == "Q":
-            ex, ey = float(words.pop(0)), float(words.pop(0))
-            n = max(4, round((math.dist(at, (x, y)) + math.dist((x, y), (ex, ey))) / step / 2))
-            out += [((1 - t) ** 2 * at[0] + 2 * t * (1 - t) * x + t * t * ex, (1 - t) ** 2 * at[1] + 2 * t * (1 - t) * y + t * t * ey) for t in [i / n for i in range(1, n + 1)]]
-            x, y = ex, ey
-        else:
-            out.append((x, y))
-        at = (x, y)
-    return out
 
 
 def halo(b, colour, P, r, y):
@@ -72,7 +42,7 @@ def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58"):
     from parts import bead
 
     u, gap = 2.3 / 200, 40
-    wide = sum(LETTERS[c][0] for c in word) + gap * (len(word) - 1) + 66 + 144
+    wide = width(word, gap)
     W, H, z0, R = wide * u + 1.5, 3.9, 1.75, 0.6
     S = metal("#28343a", 0.5, 0.1)
     corner = lambda x, z, k: [(x + R * math.cos(TAU * (k + i / 12) / 4), z + R * math.sin(TAU * (k + i / 12) / 4)) for i in range(13)]

@@ -283,17 +283,18 @@ export function build({ list, bin, tex, phone = false }) {
     m.frustumCulled = false;
     scene.add(m);
   }
-  // glow, all of it in one draw
-  if (!M.day) {
-    const at = [
-        ...LAMPS,
-        ...STALLS,
+  // glow, all of it in one draw. By day only what glows by itself, such as a sign of light
+  if (!M.day || GLOWS.length) {
+    const [LAMPS_, STALLS_] = M.day ? [[], []] : [LAMPS, STALLS],
+      at = [
+        ...LAMPS_,
+        ...STALLS_,
         ...GLOWS.map((p) => p.slice(0, 3)),
         ...bulbs.map((p) => p.toArray()),
       ].flat(),
       col = [
-        ...LAMPS.map(() => [0.62, 0.38, 0.16, 2.3]),
-        ...STALLS.map(() => [0.34, 0.19, 0.07, 2.6]),
+        ...LAMPS_.map(() => [0.62, 0.38, 0.16, 2.3]),
+        ...STALLS_.map(() => [0.34, 0.19, 0.07, 2.6]),
         ...GLOWS.map((p) => [p[3] * 0.55, p[4] * 0.55, p[5] * 0.55, p[6]]),
         ...bulbs.map(() => [0.75, 0.46, 0.18, 0.42]),
       ].flat(),

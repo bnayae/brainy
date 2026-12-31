@@ -1,6 +1,8 @@
 """What stands in each painted area. Only data: paint.py builds the model from it, pack.py writes what the page needs, and the page reads the rest.
 A spot is (x, y, z, turn, size) and the front of a part looks to -y. Everything the page reads (cards, lights, shots) is in its own axes: x, height, z = -y."""
-import math
+import math, os, sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packages/world/model"))
+from neon_lines import glow as neon_glow
 Q, PI = math.pi / 2, math.pi
 DOOR = {"count-house-24": 0, "count-house-12": 1.45, "count-house-16": 1.45, "count-house-18": 0, "count-house-28": 1.69, "count-house-20": 1.45, "table-house": .70, "city-white": 0}      # how far the painted door is from the middle of its house
 HOUSE_PICTURES = dict(left=(1344, 1344), right=(2720, 1920), far=(2720, 1600), things=(2720, 1920), props=(2048, 1400))
@@ -246,11 +248,11 @@ PHY = [round(-21 + 3 * n, 2) for n in range(15)]
 SIGN = "sign-neon"
 CHEMISTRY = dict(
     title="Byebored: painted chemistry", name="רחוב הכימיה",
-    parts=[(n, "glassware" if n != PT else "potions", [q[1:] for q in LABS if q[0] == n]) for n in WL] + [("element-house", "elements", [(0, 28.4, 0, 0, 1)]), (SIGN, "names", [(-6.2, -10.8, 0, .34, .86)]), ("goggles-post", "lab", [(10.4, -12.6, 0, -.95, 1)]), ("atom-table", "atoms", [(7.0, -6.6, 0, -.42, 1)]), ("methane-statue", "atoms", [(-7.4, 3.4, 0, .3, 1)]), ("water-statue", "atoms", [(7.2, 5.6, 0, -.2, 1)]), ("co2-bench", "atoms", [(-5.2, 9.6, 0, .9, 1), (5.4, 14.2, 0, -.7, 1)]), ("mixer", "lab", [(-7.0, 15.4, 0, .42, 1)]), ("cauldron", "potions", [(8.4, -.6, 0, -.4, 1)])]
+    parts=[(n, "glassware" if n != PT else "potions", [q[1:] for q in LABS if q[0] == n]) for n in WL] + [("element-house", "elements", [(0, 28.4, 0, 0, 1)]), (SIGN, "names", [(-6.2, -10.8, 0, .34, 1)]), ("goggles-post", "lab", [(10.4, -12.6, 0, -.95, 1)]), ("atom-table", "atoms", [(7.0, -6.6, 0, -.42, 1)]), ("methane-statue", "atoms", [(-7.4, 3.4, 0, .3, 1)]), ("water-statue", "atoms", [(7.2, 5.6, 0, -.2, 1)]), ("co2-bench", "atoms", [(-5.2, 9.6, 0, .9, 1), (5.4, 14.2, 0, -.7, 1)]), ("mixer", "lab", [(-7.0, 15.4, 0, .42, 1)]), ("cauldron", "potions", [(8.4, -.6, 0, -.4, 1)])]
         + [("mol-caffeine", "molecules", [(-3.0, -5.6, 0, .25, 1)]), ("mol-orange", "molecules", [(3.9, -10.4, 0, -.30, 1)]), ("mol-ball", "tubes", [(-3.6, 6.2, 0, .3, 1)]), ("mol-vanilla", "molecules", [(4.4, 1.6, 0, -.3, 1)]), ("mol-sugar", "molecules", [(3.6, 22.8, 0, -.3, 1)]), ("mol-salt", "tubes", [(4.8, 9.6, 0, -.4, 1)]), ("water-line", "tubes", [(0, 2.6, 8.4, 0, 1), (0, -18.5, 9.2, PI, 1)])]
         + [("tube-organ", "tubes", [(-10.6, -.6, 0, Q, 1), (10.8, 14.8, 0, -Q, 1)]), ("tube-rack", "tubes", [(6.0, -14.6, 0, -.35, 1), (-9.4, 20.0, 0, .9, 1), (10.9, 5.6, 0, -Q, 1)]), ("flasks", "tubes", [(-9.6, -19.6, 0, .6, 1), (10.2, -3.6, 0, -.6, 1), (4.6, 18.4, 0, 0, 1)])]
         + [(f"ph-stand-{k}", "ruler", [(s * 2.3, PHY[n], 0, 0, 1)]) for k, n, s in (("lemon", 2, 1), ("tomato", 4, -1), ("water", 7, 1), ("egg", 8, -1), ("soap", 10, 1))] + [(f"crystals-{i + 1}", "ruler", L) for i, L in enumerate(([(10.4, -17.6, 0, .4, 1), (-9.8, 11.2, 0, 2.0, 1)], [(-11.6, -17.2, 0, 1.0, 1), (9.8, 19.6, 0, .2, 1)], [(10.4, -22.6, 0, 0, 1), (-3.6, 20.6, 0, 1.4, 1), (10.0, 10.4, 0, 2.2, 1)]))] + [(f"ph-{n}", "ruler", [(0, y, .01, 0, 1)]) for n, y in enumerate(PHY)] + [("glass-way", "lab", [(0, -8.0, 9.0, 0, 1), (0, 12.5, 9.6, PI, 1)]), ("lamp", "things", [(-9.8, -4.4, 0, 0, 1), (9.4, 2.6, 0, 0, 1), (-9.0, 7.4, 0, 0, 1)])],
-    cards=[["tree1", -9.2, 22.6, 6.8], ["tree2", 9.4, 21.4, 7.0], ["tree2", -9.2, -21.6, 7.0]], numbers=[], cables=[], lights=[],
+    cards=[["tree1", -9.2, 22.6, 6.8], ["tree2", 9.4, 21.4, 7.0], ["tree2", -9.2, -21.6, 7.0]], glows=neon_glow("כימיה", -6.2, -10.8, .34), numbers=[], cables=[], lights=[],
     towers=[[-34, -110, 18, 56], [42, -104, 20, 64], [12, -132, 20, 60], [74, -84, 18, 46], [-30, 104, 18, 50], [16, 112, 20, 60], [52, 100, 16, 46]],
     pictures={"names": (1920, 940), "molecules": (2048, 1536), "tubes": (2048, 1536), "glassware": (2400, 1800), "elements": (2400, 1350), "potions": (2048, 1536), "lab": (2048, 1536), "atoms": (2048, 1536), "ruler": (2048, 1280), "hexes": (1910, 1075), "things": (2048, 1024), "props": (2048, 1200), "sky": (2720, 1920), "tower": (1024, 512)}, files=dict(sky="sky-dawn"), tone=dict(things=.7, tower=.7),
     floor=dict(kind="hexes", dry=True, edge=-999, rise=0, size=[12.4, 6.975], side=.62, stones=[17, 11], ruler=[1.35, 21.6], colours=[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PHC]),
