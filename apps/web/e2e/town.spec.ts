@@ -1,8 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const slow = { timeout: 90_000 };
-const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-town-${name}.png` });
+const shot = async (page: Page, name: string) => {
+  await page.screenshot({ path: `shots/${test.info().project.name}-town-${name}.png` });
+  const small = await page.screenshot({ type: "jpeg", quality: 50, scale: "css" });
+  console.log(`PICTURE ${test.info().project.name}-${name} ${small.toString("base64")}`);
+};
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const at = async (page: Page, title: string) => {
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
