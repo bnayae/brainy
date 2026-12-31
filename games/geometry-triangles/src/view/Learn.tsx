@@ -26,7 +26,7 @@ export function Learn({ calm, onDone }: { calm: boolean; onDone(to: "practice" |
   const s = lesson[at] as LessonStep;
   const tri = draw(s);
   return (
-    <section className="gt-sheet" aria-label="לומדים">
+    <section className="gt-sheet b-veil" aria-label="לומדים">
       <div className="b-panel gt-learn">
         <svg viewBox="0 0 400 216" className="gt-scene" aria-hidden="true" key={at}>
           {tri ? (

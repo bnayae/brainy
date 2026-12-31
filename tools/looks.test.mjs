@@ -3,9 +3,9 @@ import { checkLooks } from "./looks.mjs";
 
 const app = {
   "packages/ui/src/tokens.css":
-    ":root { --ink: #ffffff; --glass: rgb(0 0 0 / 0.7); --radius: 22px; --halo: #000000; }",
+    ":root { --ink: #ffffff; --veil: rgb(0 0 0 / 0.7); --radius: 22px; --halo: #000000; }",
   "packages/ui/src/styles.css":
-    ".b-panel { background: var(--glass); border-radius: var(--radius); backdrop-filter: blur(5px); }",
+    ".b-panel { background: var(--veil); border-radius: var(--radius); backdrop-filter: var(--veil); }",
   "games/x/src/view/game.css":
     "/* #fff is a colour */ .x { color: var(--ink); width: var(--w, 3px); } @media (min-width: 1px) { .x-dot { border-radius: 50%; background: var(--ink); } }",
   "games/x/src/view/Game.tsx": 'const name = "#1";',
@@ -23,13 +23,13 @@ test.each([
   [".x { color: #ff3d8b; }", "colour"],
   [".x { background: linear-gradient(rgb(0 0 0 / 0.5), transparent); }", "colour"],
   [".x { corner-shape: bevel round; }", "panel"],
-  [".x { background: var(--glass); }", "panel"],
+  [".x { background: var(--veil); }", "panel"],
   ["@media (min-width: 1px) { .x { backdrop-filter: blur(3px); } }", "panel"],
   [".x { border-radius: var(--radius); background: var(--ink); }", "panel"],
   [".x { border-radius: 14px 5px; }", "corners"],
   [".x { box-shadow: 3px 4px 0 var(--ink); }", "shadow"],
   [".x { font: 600 1rem / 1 Arial; }", "font"],
-  [".x { color: var(--veil); }", "--veil isn't in"],
+  [".x { color: var(--shine); }", "--shine isn't in"],
 ])("%s is stopped", (text, why) => {
   expect(css(text)).toContain(why);
 });
@@ -43,4 +43,11 @@ test("words over the world have no box, and only write() paints what is behind t
 });
 test("the shared parts take their colours from the one place", () => {
   expect(check({ "packages/ui/src/over.css": ".b-over { color: #ffffff; }" })).toContain("tokens.css");
+});
+test("nothing lies over the world in a way that a phone can't draw or that gets lost on the way", () => {
+  const ui = (text) => check({ "packages/ui/src/over.css": text });
+  expect(ui(".b-over { mask: linear-gradient(transparent, black); }")).toContain("mask");
+  expect(css(".x { mask-image: linear-gradient(transparent, black); }")).toContain("mask");
+  expect(ui(".b-x { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }")).toContain("before");
+  expect(ui(".b-x { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }")).toBe("");
 });

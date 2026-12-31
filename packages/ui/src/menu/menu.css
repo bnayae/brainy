@@ -81,8 +81,6 @@
   border-radius: var(--radius);
   /* A little more behind it than behind a button: here one reads. */
   background: var(--shade);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
 }
 .b-find > .b-drawing {
   position: absolute;
@@ -283,7 +281,7 @@
   padding: 4px 12px;
   border-radius: 8px;
   color: var(--ink-soft);
-  background: var(--glass);
+  background: var(--shade);
   font-size: var(--text-s);
   line-height: 1.3;
 }

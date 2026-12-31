@@ -47,7 +47,7 @@ export function About({
   return (
     <section
       ref={page}
-      className="ab"
+      className="ab b-veil"
       role="dialog"
       aria-modal="true"
       aria-label={words.title}

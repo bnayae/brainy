@@ -107,7 +107,11 @@ export function Message({
 }) {
   const long = Children.toArray(children).length > 0;
   return (
-    <section className="b-message" data-long={long || undefined} aria-label={name}>
+    <section
+      className={long ? "b-message b-veil" : "b-message"}
+      data-long={long || undefined}
+      aria-label={name}
+    >
       <div className={long ? "b-panel" : "b-panel b-over"}>
         <h2>{title}</h2>
         <p>{text}</p>

@@ -425,7 +425,6 @@
 }
 .ga-play .ga-sheet {
   z-index: 3;
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
 /* What is asked is put away while the menu is open, so that no words lie under words. */
 .ga[data-menu] .ga-play {

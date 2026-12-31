@@ -1,4 +1,4 @@
-/* The About page: a sign on the post of the menu, and under it a board of dark glass that the world shows through. */
+/* The About page: a sign on the post of the menu, and under it what there is to read, over the world. */
 .ab {
   position: fixed;
   inset: 0;
@@ -22,7 +22,7 @@ body:has(.ab) .b-frame > header {
   inset: 0;
   width: 100%;
   border: 0;
-  background: var(--dusk);
+  background: none;
 }
 .ab-back {
   position: absolute;
@@ -89,10 +89,11 @@ body:has(.ab) .b-frame > header {
 .ab-board {
   position: absolute;
   top: calc(var(--high) + 134px);
-  right: var(--start);
+  /* Beside the post, and never over it. */
+  right: calc(var(--end) + 32px);
   left: var(--start);
   max-height: calc(100% - var(--high) - 134px - var(--low));
-  padding: 22px 20px 10px;
+  padding: 22px 4px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -266,6 +267,8 @@ body:has(.ab) .b-frame > header {
   .ab-post {
     right: calc(var(--end) + 82px);
     top: calc(env(safe-area-inset-top) + 2px);
+    bottom: auto;
+    height: calc(var(--high) + 58px);
   }
   .ab-sign {
     top: var(--high);
@@ -276,6 +279,7 @@ body:has(.ab) .b-frame > header {
   }
   .ab-board {
     top: calc(var(--high) + 58px);
+    right: var(--start);
     bottom: var(--low);
     max-height: none;
   }

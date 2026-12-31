@@ -4,11 +4,15 @@ const HOME = "packages/ui/";
 const TOKENS = "packages/ui/src/tokens.css";
 const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
 /** Only a panel has these, and the panel is `.b-panel`, `.b-card` or `Message` in packages/ui. */
-const PANEL = /corner-shape|backdrop-filter|var\(--glass\)/;
+const PANEL = /corner-shape|backdrop-filter|var\(--veil\)/;
 /** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `write` paints it. */
 const BOX = /\bsign\.back\b/;
 /** Where `write` is, and the lengths on the stage, which are being moved to it (specs/2026-12-31-1249-one-look.md). */
 const WRITES = ["packages/world/src/street/marks.ts", "packages/world/src/yard/signs.ts"];
+/** The fade at the end of the menu's list, which stands still and is small. */
+const MASKS = ["packages/ui/src/menu/menu.css"];
+/** The build keeps only the last of the two, and Chrome doesn't know the old name. */
+const LOST = /(?<![-\w])backdrop-filter\s*:[^;]*;\s*-webkit-backdrop-filter/;
 const ROUND = /^(?:0|50%|var\(--(?:pill|radius)\)|\s)+$/;
 
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
@@ -40,6 +44,8 @@ export function checkLooks(files, read) {
       say("words over the world have no box: use write() from packages/world/src/street/marks.ts");
     if (!f.endsWith(".css")) continue;
     const css = strip(read(f));
+    if (LOST.test(css))
+      say("write -webkit-backdrop-filter before backdrop-filter, or the build drops the blur");
     // One with a value of its own beside it, such as var(--n, 0), may be missing.
     for (const [, name] of css.matchAll(/var\((--[\w-]+)\s*\)/g))
       if (!known.has(name)) say(`${name} isn't in ${TOKENS} any more: use what took its place`);
@@ -50,6 +56,8 @@ export function checkLooks(files, read) {
       let soft = false;
       for (const [what, value] of lines) {
         if (RAW.test(value)) own(`has a colour of its own (${value}): colours come only from ${TOKENS}`);
+        if (/^(-webkit-)?mask/.test(what) && !MASKS.includes(f))
+          own("has a mask over the world, which can bring a phone down (docs/speed.md): use filter: blur()");
         if (f.startsWith(HOME)) continue;
         if (/^font(-family)?$/.test(what) && !/var\(--font-|^(inherit|0)/.test(value))
           own(`has a font of its own (${value}): use var(--font-title) or var(--font-text)`);
