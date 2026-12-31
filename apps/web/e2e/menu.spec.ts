@@ -73,12 +73,13 @@ test.describe("the signs", () => {
     ["city", "/"],
     ["sketch", "/"],
     ["city", "/#/game/geometry-areas"],
+    ["city", "/#/game/geometry-fields"],
   ] as const)
     test(`every sign opens its own choices, and all of them are whole: ${look} ${address}`, async ({
       page,
     }) => {
       const errors = await open(page, look, address);
-      const at = `${look}${address.length > 1 ? "-areas" : ""}`;
+      const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
       await whole(page);
       await shot(page, `${at}-signs`);
       for (const topic of ["לימוד", "מקום", "צליל", "מראה", "הסברים"]) {
@@ -105,6 +106,32 @@ test.describe("the signs", () => {
       await expect(page.getByRole("button", { name: "הגדרות" })).toBeVisible();
       expect(errors).toEqual([]);
     });
+
+  test("the look, the sound and the explanations change in the middle of a task, and it goes on", async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== "galaxy-a16", "the same in every size");
+    const errors = await open(page, "city", "/#/game/geometry-fields");
+    await page.goBack();
+    const task = () => page.locator(".ga-ask .ga-heard").innerText();
+    const before = await task();
+    await page.getByRole("button", { name: "הגדרות" }).click();
+    await choose(page, "צליל", "שקט");
+    await choose(page, "הסברים", "מוצגים");
+    await choose(page, "מראה", "סקיצה");
+    // Another look builds another world, and the menu makes room for it.
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    expect(await task()).toBe(before);
+    await page.getByRole("button", { name: "הגדרות" }).click();
+    for (const [topic, now] of [
+      ["צליל", "שקט"],
+      ["הסברים", "מוצגים"],
+      ["מראה", "סקיצה"],
+    ] as const)
+      await expect(sign(page, topic)).toHaveAccessibleName(`${topic}: ${now}`);
+    expect(errors).toEqual([]);
+  });
 
   test("a phone with a low screen, and one with bigger letters", async ({ page }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "a matter of an upright phone");

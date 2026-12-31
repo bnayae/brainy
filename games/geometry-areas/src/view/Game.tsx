@@ -12,11 +12,11 @@ import {
 } from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { type Cue, type Item, Session, summaryOf, taskView } from "../logic";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type Cue, endOf, type GroundOf, type Kind, type Round, viewOf } from "../logic";
 import { Play } from "./Play";
+import type { Place } from "./place";
 import { Summary } from "./Summary";
-import { stageScene } from "./scene";
 import { Together } from "./Together";
 import { learnTopic } from "./topics";
 import { World } from "./World";
@@ -30,15 +30,24 @@ const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
   turn: "tap",
 };
 
-/** The floors wait here while the player is in another place, and go on when they come back. */
-let kept: Session | undefined;
-let now: { cue(cue: Cue): void; finish: GameProps<Item>["onFinish"]; leave(): void };
-/** For a test: as if the app was just opened. */
-export const forget = () => {
-  kept = undefined;
-};
+/** What is around a place, by the ids of the games there. */
+export interface Around {
+  /** Where the way back leads. It is to the right. */
+  back: string;
+  /** Another place, to the left, and what is drawn for it on the action button. */
+  onward?: { id: string; drawing: ReactNode };
+}
+/** What stays when the player goes to another place and comes back. */
+export interface Kept<K extends Kind, G extends GroundOf<K>> {
+  round?: Round<K, G>;
+  now?: { cue(cue: Cue): void; finish: GameProps<K["item"]>["onFinish"]; leave(): void };
+}
 
-export default function Game({
+/** The whole game in one of the places. */
+export function Screen<K extends Kind, G extends GroundOf<K>>({
+  place,
+  around,
+  kept,
   content,
   look,
   onFinish,
@@ -47,41 +56,47 @@ export default function Game({
   tips,
   ways,
   from,
-}: GameProps<Item>) {
-  const way = ways?.[0];
+}: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
+  const way = ways?.find((w) => w.id === around.back);
+  const other = ways?.find((w) => w.id === around.onward?.id);
   /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
   const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);
-  /** Where the menu leads, when it isn't the place at the side. */
-  const [to, setTo] = useState<{ go(): void } | null>(null);
+  const [target, setTarget] = useState<(() => void) | undefined>();
   const [sound] = useState(() => new Sound());
   const [session] = useState(() => {
     // Who left at the end comes back to a new floor.
-    if (kept?.state.screen === "over")
-      kept.practice(kept.state.test?.subject === "corner" ? "corner" : "count");
-    kept ??= new Session({
+    const old = kept.round?.state;
+    if (old?.screen === "over")
+      kept.round?.practice(
+        old.test ? place.stageOf(old.test.subject) : (kept.round.lesson.stages[0] as K["stage"]),
+      );
+    kept.round ??= place.begin({
       items: content.items,
       flat: !has3D(),
-      onCue: (cue) => now.cue(cue),
-      onFinish: (result) => now.finish(result),
-      onLeave: () => now.leave(),
+      onCue: (cue) => kept.now?.cue(cue),
+      onFinish: (result) => kept.now?.finish(result),
+      onLeave: () => kept.now?.leave(),
     });
-    return kept;
+    return kept.round;
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [yard, setYard] = useState<Yard | null>(null);
   const go = way ? way.go : onLeave;
-  const leave = () => {
-    if (!go || leaving) return;
-    if (!yard) return go();
+  const run = (to: (() => void) | undefined, side: 1 | -1) => {
+    if (!to || leaving) return;
+    // The watch is closed first, or it would wait open when one comes back.
+    if (session.state.aiming) session.back();
+    if (!yard) return to();
+    setTarget(() => to);
     setLeaving("out");
-    void yard.leave().then(() => setLeaving("gone"));
+    void yard.leave(side).then(() => setLeaving("gone"));
   };
   // The session may be older than this screen, so it talks to whichever is there.
-  now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave };
+  kept.now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave: () => run(go, 1) };
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => () => sound.close(), [sound]);
-  // Another look builds another stage, and one wants to see it.
+  // Another look builds another world, and one wants to see it.
   const [seen, setSeen] = useState(look);
   useEffect(() => {
     if (seen === look) return;
@@ -94,7 +109,7 @@ export default function Game({
   useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
   const signs = signsOf(
     [
-      learnTopic(session),
+      learnTopic(place, session),
       soundTopic(loud, (on) => {
         sound.on = on;
         setLoud(on);
@@ -104,18 +119,19 @@ export default function Game({
     {
       close: () => session.back(),
       leave(go) {
-        setTo({ go });
+        setTarget(() => go);
         setLeaving("gone");
       },
     },
   );
-  const task = taskView(session);
+  const { lesson } = session;
+  const task = viewOf(state, lesson);
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
     <div className="ga-all" onPointerDownCapture={() => sound.wake()} onKeyDownCapture={() => sound.wake()}>
       <Frame
-        title="רחבות האור"
+        title={place.title}
         full
         onBack={deep || go ? () => session.back() : undefined}
         aside={
@@ -129,35 +145,53 @@ export default function Game({
           {!state.flat && (
             <World
               key={look}
+              site={place.site}
               look={look}
               calm={calm}
               sound={sound}
-              arrive={!!way && way.id === from}
+              arrive={
+                from === undefined ? undefined : from === way?.id ? 1 : from === other?.id ? -1 : undefined
+              }
+              sign={other?.title}
               onReady={(y) => {
                 setYard(y);
-                session.attach(y && stageScene(y, sound));
+                session.attach(y && place.scene(y, sound));
               }}
-              onPick={(spot) => session.press(spot)}
+              onPick={(pad) => {
+                const spot = (Object.keys(place.pads) as K["spot"][]).find((s) => place.pads[s] === pad);
+                if (spot) session.press(spot);
+              }}
               onEnter={() => session.arrive()}
-              onStep={(x, y) => session.step(x, y)}
+              onStep={(x, y) => place.onStep?.(session, x, y)}
               onOff={() => session.goFlat()}
             >
               {content.title}. תוכן: {content.credit}
             </World>
           )}
           {task && (
-            <Play task={task} session={session} yard={yard} tips={tips} away={!!leaving}>
-              {state.together && <Together state={state.together} session={session} />}
+            <Play
+              place={place}
+              task={task}
+              session={session}
+              yard={yard}
+              tips={tips}
+              away={!!leaving}
+              onward={
+                other && { title: other.title, drawing: around.onward?.drawing, go: () => run(other.go, -1) }
+              }
+            >
+              {state.together && <Together place={place} state={state.together} session={session} />}
             </Play>
           )}
           {state.screen === "over" && !leaving && (
             <Summary
-              summary={summaryOf(state)}
-              onPractice={(subject) => session.practice(subject === "corner" ? "corner" : "count")}
+              place={place}
+              summary={endOf(state, lesson)}
+              onPractice={(subject) => session.practice(place.stageOf(subject))}
               onTest={(subject) => session.examine(subject)}
             />
           )}
-          {leaving === "gone" && <Wash onDone={() => (to ? to.go() : go?.())} />}
+          {leaving === "gone" && <Wash onDone={() => target?.()} />}
           {state.menu && (
             <Menu topics={signs} menu={menu}>
               {content.title}. תוכן: {content.credit}

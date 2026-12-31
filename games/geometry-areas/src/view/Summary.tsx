@@ -1,15 +1,17 @@
 import { Button } from "@brainy/ui";
-import type { Summary as State, Subject } from "../logic";
-import { Plan } from "./Plan";
+import type { GroundOf, Kind, SummaryOf } from "../logic";
+import type { Place } from "./place";
 
-export function Summary({
+export function Summary<K extends Kind, G extends GroundOf<K>>({
+  place,
   summary: s,
   onPractice,
   onTest,
 }: {
-  summary: State;
-  onPractice(subject: Subject): void;
-  onTest(subject: Subject): void;
+  place: Place<K, G>;
+  summary: SummaryOf<K>;
+  onPractice(subject: K["subject"]): void;
+  onTest(subject: K["subject"]): void;
 }) {
   const tested = s.answers.length > 0;
   return (
@@ -30,7 +32,7 @@ export function Summary({
             {[...s.answers.entries()].map(([i, a]) => (
               <li key={i} data-right={a.right}>
                 <span className="ga-verdict">{a.right ? "✓ בול" : `נשלחו ${a.sent}, וצריך ${a.area}`}</span>
-                <Plan floor={a.floor} />
+                <place.Answer item={a.item} />
                 <span>{a.how}</span>
               </li>
             ))}

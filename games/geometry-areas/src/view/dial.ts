@@ -1,17 +1,19 @@
-import type { Session } from "../logic";
-
 /** How long until a direction that is held is taken again: a while at first, and then faster. */
 const AGAIN = [420, 240, 170, 130];
 
+/** What can be turned. */
+interface Dial {
+  turn(by: number): void;
+}
 /** Makes steps of the dial out of a stick: up and down is ten, right and left is one. The longer it is held, the faster. */
 export class Turner {
-  #session: Session;
+  #dial: Dial;
   #by = 0;
   #count = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(session: Session) {
-    this.#session = session;
+  constructor(dial: Dial) {
+    this.#dial = dial;
   }
   /** Where the stick is now. In the middle nothing turns. */
   move(x: number, y: number) {
@@ -24,7 +26,7 @@ export class Turner {
   }
   #step = () => {
     if (!this.#by) return;
-    this.#session.turn(this.#by);
+    this.#dial.turn(this.#by);
     this.#timer = setTimeout(this.#step, AGAIN[Math.min(this.#count++, AGAIN.length - 1)]);
   };
   stop() {

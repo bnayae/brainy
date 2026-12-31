@@ -1,59 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose, stand } from "./menu";
+import { stand } from "./menu";
+import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
-const slow = { timeout: 90_000 };
-const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-areas-${name}.png` });
-const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
-
-/** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
-async function fits(page: Page) {
-  const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
-  }
-  const over = await page.evaluate(() => {
-    if (document.querySelector("[data-menu]")) return [];
-    const seen = [
-      ".ga-ask",
-      ".ga-next .b-button",
-      ".ga-turns",
-      ".ga-hint .b-button",
-      ".b-tip[data-open] .b-tip-say",
-      ".b-tip-sign",
-      ".b-progress",
-      ".b-settings",
-      ".b-stick",
-      ".b-action",
-      "header > .b-button",
-    ].flatMap((name) => {
-      const e = document.querySelector(name);
-      const b = e?.getBoundingClientRect();
-      return e && b?.width && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-        ? [{ name, b }]
-        : [];
-    });
-    return seen.flatMap((x, i) =>
-      seen
-        .slice(i + 1)
-        .filter(
-          ({ b }) =>
-            x.b.left < b.right - 1 &&
-            b.left < x.b.right - 1 &&
-            x.b.top < b.bottom - 1 &&
-            b.top < x.b.bottom - 1,
-        )
-        .map((y) => `${x.name} on ${y.name}`),
-    );
-  });
-  expect(over).toEqual([]);
-}
+const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
 
 /** By its address, or through the street as a player does. */
 async function open(page: Page, look = "city", street = false) {
@@ -81,51 +31,6 @@ async function area(page: Page) {
   const [h = 0, w = 0, ch = 0, cw = 0] = n;
   return h * w - ch * cw;
 }
-const watch = async (page: Page) =>
-  Number((await page.locator(".ga-play > .ga-heard").innerText()).match(/\d+/)?.[0] ?? 0);
-const action = (page: Page) => page.locator(".b-action");
-async function act(page: Page) {
-  await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
-  await action(page).click();
-}
-/** Sets the watch: with the thumb on the stick of a phone, and with the keys of a computer. */
-async function set(page: Page, n: number) {
-  const phone = test.info().project.name !== "desktop";
-  const box = phone ? await page.locator(".b-stick").boundingBox() : null;
-  for (let i = 0; i < 60; i++) {
-    const by = n - (await watch(page));
-    if (!by) return;
-    const big = Math.abs(by) >= 10;
-    if (!box) {
-      await page.keyboard.press(
-        big ? (by > 0 ? "ArrowUp" : "ArrowDown") : by > 0 ? "ArrowRight" : "ArrowLeft",
-      );
-      continue;
-    }
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + (big ? 0 : Math.sign(by) * 50), y - (big ? Math.sign(by) * 50 : 0));
-    await page.mouse.up();
-  }
-  throw new Error(`the watch isn't at ${n}`);
-}
-async function send(page: Page, n: number) {
-  if (!(await page.locator("[data-aiming]").count())) {
-    await button(page, "העיגול של השעון").click();
-    await expect(button(page, "העיגול של השעון")).toHaveAttribute("aria-pressed", "true", slow);
-    await expect(action(page)).toHaveAttribute("aria-label", "לכוון את השעון");
-    await act(page);
-    await expect(page.locator("[data-aiming]")).toHaveCount(1);
-  }
-  await set(page, n);
-}
-const stage = async (page: Page, name: string) => {
-  await button(page, "הגדרות").click();
-  await choose(page, "לימוד", ["מלבנים", "פינה חסרה"].includes(name) ? "מבחן" : "אימון", name);
-  await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
-};
-
 test.describe("on the stage", () => {
   test.setTimeout(600_000);
   test.use({ actionTimeout: 90_000 });
@@ -192,19 +97,19 @@ test.describe("on the stage", () => {
       await button(page, "לרחבה הבאה").click();
       await expect(page.getByRole("heading", { name: "כמה אריחים של אור צריך?" })).toBeVisible();
 
-      await stage(page, "שורות שלמות");
+      await choose(page, "שורות שלמות");
       await button(page, "העיגול של השורות").click();
       await expect(button(page, "העיגול של השורות")).toHaveAttribute("aria-pressed", "true", slow);
       await act(page);
       await expect(page.getByText(/^שורה אחת של \d+: \d+$/)).toBeVisible(slow);
       await shot(page, `${look}-6-row`);
 
-      await stage(page, "רק האורכים");
+      await choose(page, "רק האורכים");
       await page.waitForTimeout(3000);
       await fits(page);
       await shot(page, `${look}-7-lengths`);
 
-      await stage(page, "רחבה עם פינה חסרה");
+      await choose(page, "רחבה עם פינה חסרה");
       await button(page, "העיגול של החלוקה").click();
       await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
       await act(page);
@@ -238,7 +143,7 @@ test.describe("on the stage", () => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
     await page.emulateMedia({ reducedMotion: "reduce" });
     const errors = await open(page);
-    await stage(page, "מלבנים");
+    await choose(page, "מלבנים");
     for (let i = 0; i < 5; i++) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
       await expect(button(page, "רמז")).toHaveCount(0);

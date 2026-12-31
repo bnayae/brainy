@@ -1,6 +1,6 @@
 import type { Sound } from "@brainy/world/street";
 import type { Yard, YardState } from "@brainy/world/yard";
-import { type Cell, type Ground, missing, parts, ring, type Scene, written } from "../logic";
+import { type Cell, type Ground, missing, parts, ring, type Scene, written } from "../../logic";
 
 /** Everything the stage is told to show, from what the game knows. */
 export function stateOf(g: Ground): YardState {

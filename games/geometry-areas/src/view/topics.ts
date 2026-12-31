@@ -1,17 +1,20 @@
 import type { MenuTopic } from "@brainy/game-sdk";
-import { type Session, type Subject, stageName, stages, subjectName } from "../logic";
+import type { GroundOf, Kind, Round } from "../logic";
+import type { Place } from "./place";
 
-const subjects: Subject[] = ["rect", "corner"];
-
-/** What this game adds to the menu: which step to practise, and what a test is about. */
-export function learnTopic(session: Session): MenuTopic {
+/** What a place adds to the menu: which step to practise, and what a test is about. */
+export function learnTopic<K extends Kind, G extends GroundOf<K>>(
+  place: Place<K, G>,
+  session: Round<K, G>,
+): MenuTopic {
   const { course, test, flat } = session.state;
+  const { stages, words } = session.lesson;
   return {
     id: "learn",
     name: "לימוד",
     ask: "מה עושים עכשיו?",
     words: ["ללמוד", "learn"],
-    ...(flat && { note: "הבמה התלת-ממדית לא נפתחת במכשיר הזה, אז הרחבות מופיעות בציור." }),
+    ...(flat && { note: place.say.flat }),
     items: [
       {
         id: "practice",
@@ -23,9 +26,9 @@ export function learnTopic(session: Session): MenuTopic {
           ask: "באיזה שלב?",
           items: stages.map((stage) => ({
             id: stage,
-            name: stageName[stage],
+            name: words.stageName[stage],
             on: !test && course.stage === stage,
-            loses: "הרחבה שבאמצע",
+            loses: place.say.current,
             pick: () => session.practice(stage),
           })),
         },
@@ -38,11 +41,11 @@ export function learnTopic(session: Session): MenuTopic {
         on: !!test,
         more: {
           ask: "על מה המבחן?",
-          items: subjects.map((subject) => ({
+          items: place.subjects.map((subject) => ({
             id: subject,
-            name: subjectName[subject],
+            name: place.subjectName[subject],
             on: test?.subject === subject,
-            loses: "הרחבה שבאמצע",
+            loses: place.say.current,
             pick: () => session.examine(subject),
           })),
         },

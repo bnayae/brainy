@@ -1,4 +1,4 @@
-import type { Stage, Subject } from "./course";
+import { joined, type Stage, type Subject } from "./course";
 import { area, type Field } from "./field";
 import type { Miss } from "./miss";
 
@@ -21,8 +21,8 @@ export const rule: Record<Stage, string> = {
   cross: "עכשיו יש שתי דרכים, והן נפגשות בצומת.",
   peak: "שתי שורות עצים ומשולש אחד. כל צד שלו הוא חצי של מלבן.",
 };
-export const folded = "החצי השני נחת בדיוק על הראשון. הם שווים.";
-export const pushed = (w: number, h: number) => `החלקים נצמדו למלבן אחד של ${w} על ${h}`;
+const folded = "החצי השני נחת בדיוק על הראשון. הם שווים.";
+const pushed = (w: number, h: number) => `החלקים נצמדו למלבן אחד של ${w} על ${h}`;
 
 /** A hint says how to look, and never the number. */
 export const hints: Record<Stage, (f: Field) => [string, string]> = {
@@ -92,3 +92,36 @@ export const stageName: Record<Stage, string> = {
   peak: "משולש עם גובה בפנים",
 };
 export const subjectName: Record<Subject, string> = { trees: "משולשים", roads: "דרכים בשדה" };
+
+/** Two halves on each other, or parts that were pushed together. */
+export function done(f: Field, did: { folded: boolean; joined: boolean }): string | undefined {
+  if (did.folded) return folded;
+  if (!did.joined) return undefined;
+  const { w, h } = joined(f);
+  return pushed(w, h);
+}
+export const missTitle = "לא הפעם, אבל רואים למה";
+export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
+export const empty = "השעון על אפס. מכוונים כמה מים לשלוח.";
+export const kept = "הכמות נשמרה";
+export const showing = "עכשיו משקים את הכול, ורואים";
+export const howTo = {
+  go: {
+    touch: "רצים לעיגול המסומן",
+    keys: "עם החצים רצים לעיגול שעל הרצפה",
+  },
+  act: {
+    touch: "נדלק! לוחצים מימין",
+    keys: "העיגול נדלק! לוחצים על מקש הרווח",
+  },
+  set: {
+    touch: "מכוונים כמות ומשקים",
+    keys: "חץ ימינה עוד אחד, חץ למעלה עוד עשר, ורווח משקה",
+  },
+};
+export const over = {
+  title: "כל השדות פורחים",
+  text: "עברתם מחצי שדה עד משולש עם גובה בפנים. אפשר לנסות מבחן: חמישה שדות חדשים, בלי עזרה.",
+  learned: "הנושא נלמד: אתם יודעים לחשב שטח גם כשהשדה מתחלק.",
+  more: "עוד קצת אימון, ואז מבחן חדש.",
+};
