@@ -90,7 +90,14 @@ export class PlaceScene {
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
   readonly #targets: T.WebGLRenderTarget[] = [];
 
-  constructor(o: PlaceData, parts: readonly Part[], tex: Record<string, T.Texture>, light: boolean) {
+  /** `spare`: one more lamp, for something that lights up while one is there (`shine`). */
+  constructor(
+    o: PlaceData,
+    parts: readonly Part[],
+    tex: Record<string, T.Texture>,
+    light: boolean,
+    spare = false,
+  ) {
     this.#o = o;
     this.#light = light;
     this.#sharp = light ? 3072 : 4096;
@@ -98,6 +105,7 @@ export class PlaceScene {
     this.#targets.push(this.#mirror);
     // By day no lamp gives light. At night each one has a colour of its own.
     const lamps: number[][] = o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])];
+    if (spare) lamps.push([0, -99, 0, 0, 0, 0]);
     const M = { ...o.mood, sharp: this.#sharp };
     this.#shared = {
       HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
@@ -486,6 +494,13 @@ export class PlaceScene {
     for (const o of off) o.visible = true;
   }
 
+  /** The picture that the wet ground reflects, and how a point of the place gets onto it. */
+  get wet() {
+    const { mirror, mirrored } = this.#shared;
+    return { mirror, mirrored };
+  }
+  /** What lies flat on the ground and shows the mirror itself: the mirror doesn't see it. */
+  readonly flat: T.Object3D[] = [];
   /** One picture: the mirror first, then the place. `hidden` isn't seen in the mirror and throws no shadow. */
   draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, hidden: T.Object3D[] = []) {
     const { floor, water: wet, mood } = this.#o;
@@ -510,7 +525,7 @@ export class PlaceScene {
       m.matrixWorldInverse.copy(m.matrixWorld).invert();
       mirrored.value.copy(HALF).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
       // Under the ground there is a canal, but a puddle doesn't show it.
-      this.#without([...hidden, this.#ground, ...(this.#lying ? [this.#lying] : [])], () => {
+      this.#without([...hidden, ...this.flat, this.#ground, ...(this.#lying ? [this.#lying] : [])], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();
@@ -522,9 +537,23 @@ export class PlaceScene {
     gl.render(this.scene, eye);
   }
 
+  /** Lets go of all of it but these, which are still drawn. */
+  /** The spare lamp (constructor): where it is, its colour, and how strong it is. */
+  shine(at: T.Vector3, colour: T.Color, much: number) {
+    const { L, LC } = this.#shared.light as Record<"L" | "LC", T.IUniform<T.Vector3[]>>;
+    L.value.at(-1)?.copy(at);
+    LC.value.at(-1)?.set(colour.r, colour.g, colour.b).multiplyScalar(much);
+  }
+  empty(keep: readonly T.Object3D[]) {
+    for (const t of this.#targets) t.dispose();
+    for (const o of this.scene.children) if (!keep.includes(o)) this.#drop(o);
+  }
   dispose() {
     for (const t of this.#targets) t.dispose();
-    this.scene.traverse((o) => {
+    this.#drop(this.scene);
+  }
+  #drop(all: T.Object3D) {
+    all.traverse((o) => {
       if (!(o instanceof T.Mesh || o instanceof T.Points)) return;
       o.geometry.dispose();
       for (const m of [o.material].flat()) m.dispose();

@@ -6,10 +6,11 @@ import {
   RepeatWrapping,
   ShaderMaterial,
   type Texture,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
-import { ahead, build, type Files } from "../ahead";
+import { ahead, bring, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
@@ -17,6 +18,8 @@ import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
+import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
+import { FAR } from "../ways/way";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
 import { filesOf, type TownPlace, views } from "./places";
@@ -27,8 +30,6 @@ import { OnFoot, type Trip, wayTo } from "./way";
 
 const WALK = 1.7;
 const RUN = 5.4;
-/** How far behind the player the camera is, in metres. */
-const FAR = 5.2;
 /** How long one walks on at the end of a place until the map opens, in seconds. */
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
@@ -53,8 +54,8 @@ export interface TownOptions {
   onProgress?(share: number): void;
   /** The player came to the gate that leads to a place, or left it. */
   onGate?(to: string | null): void;
-  /** The player went into a gate. */
-  onThrough?(to: string): void;
+  /** The player went into a gate. `seen`: the picture shows the new place already, and stays until that is ready. */
+  onThrough?(to: string, seen?: boolean): void;
   /** The player runs to a place by itself, because its sign was pressed. Null when that is over. */
   onTrip?(to: string | null): void;
   /** The player walks on where the place ends, out of it. */
@@ -63,13 +64,15 @@ export interface TownOptions {
   shut?: readonly string[];
   /** A gate that is closed for now, because the place behind it isn't on this device yet. */
   closed?(to: string): boolean;
-  /** Someone wants to go through a closed gate. */
-  onClosed?(to: string): void;
+  /** The player came to a closed gate, or left it. */
+  onClosed?(to: string | null): void;
   /** What a game behind a gate is made of. The places are known here. */
   files?(to: string): Promise<Files>;
   /** The phone took the 3D away. */
   onLost?(): void;
 }
+const shines = new Vector3();
+const size = new Vector2();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -89,6 +92,18 @@ export class Town {
   #place!: PlaceScene;
   #data!: PlaceData;
   #gates!: Gates;
+  /** The gates that are something else than a ring. */
+  #ways!: Ways;
+  /** How much of the street that someone waits for is here. */
+  #shares = new Map<string, number>();
+  /** How much of what comes with the app's parts is here, from 0 to 1. */
+  #share = 0;
+  #asked = "";
+  #lead: Lead | null = null;
+  /** What this place is painted with. */
+  #held: Texture[] = [];
+  /** One is in the next street already, and this place isn't drawn any more. */
+  #left = false;
   #who!: Player;
   #shadow = new Mesh(
     new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
@@ -112,7 +127,7 @@ export class Town {
   #yaw = 0;
   #pitch = 0.02;
   #speed = 0;
-  #eye: Eye = { back: FAR, aside: 0, goal: 0 };
+  #eye: Eye = { back: FAR.tall, aside: 0, goal: 0 };
   #stick = { x: 0, y: 0 };
   #gate = -1;
   #pushed = 0;
@@ -122,6 +137,8 @@ export class Town {
   #signs: Sign[] = [];
   /** Where the player goes by itself, and the sign it still sends its power to before that. */
   #trip: Trip | null = null;
+  /** Where that way ends, when it is a way through that one waits at. */
+  #waits: [number, number] | null = null;
   #calls: Sign | null = null;
   /** For how long nobody has turned the camera. */
   #looked = 9;
@@ -130,6 +147,10 @@ export class Town {
   #next = "";
   #picture!: (url: string, onBytes?: (n: number) => void) => Promise<Texture>;
   #shown = new Set<string>();
+  /** Where the closed gate leads that the player stands at. */
+  #waitsAt: string | undefined;
+  /** What the player does with its whole body for now. */
+  #doing: Parameters<Player["over"]>[0] = null;
   #rests = false;
   #raf = 0;
   #last = 0;
@@ -180,12 +201,14 @@ export class Town {
       return t;
     };
     const { file, pictures } = place;
-    const [{ place: data, parts }, who, tex] = await Promise.all([
-      readPlace(file, count, signal, this.#o.shut),
+    const ways = readyWays(place.id, this.#o.shut);
+    const [{ place: data, parts }, who, tex, paints] = await Promise.all([
+      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
       Promise.all(
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+      painted(ways, this.#pictures, count),
     ]);
     if (this.#dead) return who.dispose();
     // What runs over its own edge again and again, such as paving.
@@ -195,11 +218,23 @@ export class Town {
       t.wrapS = RepeatWrapping;
       if (k !== "ring") t.wrapT = RepeatWrapping;
     }
+    this.#held = Object.values(tex);
     this.#data = data;
-    this.#place = new PlaceScene(data, parts, tex, small);
-    this.#gates = new Gates(data);
+    this.#place = new PlaceScene(data, parts, tex, small, ways.length > 0);
+    this.#ways = new Ways({
+      scene: this.#place,
+      ways,
+      pictures: paints,
+      calm,
+      share: (to) => this.#shares.get(to) ?? 0,
+      over: (make) => {
+        this.#doing = make;
+        this.#who?.over(make);
+      },
+    });
+    this.#gates = new Gates(data, (to) => this.#ways.has(to));
     this.#signs = signsOf(parts, data.gates);
-    this.#place.scene.add(this.#gates.group, this.#shadow);
+    this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
 
@@ -208,7 +243,10 @@ export class Town {
     const gate = data.gates[back];
     if (gate) {
       // Far enough for the camera to be out of it as well, if there is room.
-      const free = [4.7, 4.2, 3.6, BEFORE + 0.9].map((d) => this.#gates.spot(back, d));
+      // What is part of a house has no room behind it.
+      const free = [...(this.#ways.has(gate.to) ? [7.2] : []), 4.7, 4.2, 3.6, BEFORE + 0.9].map((d) =>
+        this.#gates.spot(back, d),
+      );
       const [a, b] =
         free.find(([p, q]) => {
           const [u, v] = stand(data.walk, p, q);
@@ -227,15 +265,19 @@ export class Town {
     this.#gate = this.#gates.at(this.#at.x, this.#at.z);
     this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
+    this.#eye.back = this.#camera.aspect < 1 ? FAR.tall : FAR.wide;
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
-    await this.#gl.compileAsync(this.#place.scene, this.#camera);
+    await Promise.all(
+      [this.#place.scene, ...this.#ways.scenes].map((s) => this.#gl.compileAsync(s, this.#camera)),
+    );
     if (this.#dead) return;
     // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
     this.#raf = requestAnimationFrame(this.#tick);
     this.#o.onProgress?.(1);
-    void this.#views();
+    // First one can walk. What is seen through the gates comes after that.
+    setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
@@ -251,20 +293,31 @@ export class Town {
       if (this.#shown.has(to) || this.#o.closed?.(to)) continue;
       this.#shown.add(to);
       try {
-        const view = await this.#picture(views[to] ?? "");
+        const way = this.#ways.has(to) && viewOf(to);
+        const view = await this.#picture(way || (views[to] ?? ""));
         if (this.#dead) return;
-        this.#gates.show(to, view);
+        if (way) this.#ways.show(to, view);
+        else this.#gates.show(to, view);
       } catch {
         // The gate stays full of light, and works.
         if (this.#dead) return;
       }
     }
+    for (const { url, far } of this.#ways.more) {
+      const view = await this.#picture(url).catch(() => null);
+      if (this.#dead) return;
+      if (view) far.show(view);
+    }
   }
 
-  /** The gates may have opened: a place has come. */
-  open() {
+  /** How much of what comes behind the closed gates is here, from 0 to 1. Those whose place has come open. */
+  coming(share: number) {
     if (!this.#raf || this.#dead) return;
-    this.#pushed = 0;
+    this.#share = share;
+    this.#open();
+  }
+  #open() {
+    if (!this.#data.gates.some(({ to }) => !this.#shown.has(to) && !this.#o.closed?.(to))) return;
     void this.#views();
   }
 
@@ -281,10 +334,13 @@ export class Town {
     this.#who = who;
     who.onSound = (name) => this.#o.sound.play(name);
     who.group.traverse((o) => {
+      // Alone in this layer: a mirror looks only there, and so does the picture over a street that opens.
+      o.layers.enable(1);
       if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
         o.visible = false;
     });
     this.#place.scene.add(who.group);
+    who.over(this.#doing);
     old?.group.removeFromParent();
     old?.dispose();
   }
@@ -337,11 +393,13 @@ export class Town {
     const gate = this.#data.gates[i];
     if (!gate || this.#gone) return false;
     const { x, z } = this.#at;
-    const way = wayTo(this.#data.walk, [x, z], this.#gates.spot(i));
+    // Straight into a ring at the end. Before another way through one waits.
+    const wait = this.#ways.has(to) ? this.#ways.spot(to) : null;
+    const way = wayTo(this.#data.walk, [x, z], wait ?? this.#gates.spot(i));
     if (!way) return false;
     this.#calls = null;
-    // Straight into it at the end.
-    this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
+    this.#trip = new OnFoot(to, wait ? way : [...way, [gate.x, gate.z]]);
+    this.#waits = wait;
     this.#gates.called = i;
     this.#o.onTrip?.(to);
     this.#fetch(to);
@@ -351,6 +409,7 @@ export class Town {
   stay() {
     if (!this.#trip && !this.#calls) return;
     this.#trip = null;
+    this.#waits = null;
     this.#calls = null;
     this.#gates.called = -1;
     this.#o.onTrip?.(null);
@@ -380,7 +439,8 @@ export class Town {
   enter() {
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
-    if (this.#o.closed?.(gate.to)) return this.#o.onClosed?.(gate.to);
+    if (this.#o.closed?.(gate.to)) return;
+    if (this.#ways.has(gate.to)) return this.#ways.enter(gate.to);
     this.#gone = true;
     this.#o.sound.play("throw");
     this.#o.onThrough?.(gate.to);
@@ -410,7 +470,8 @@ export class Town {
 
   #frame(dt: number) {
     const { walk } = this.#data;
-    const { x, y } = this.#stick;
+    const lead = this.#lead;
+    const { x, y } = this.#ways.going ? { x: 0, y: 0 } : this.#stick;
     let much = Math.min(1, Math.hypot(x, y));
     // The power is on its way, or has just arrived: then it is time to go.
     if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
@@ -418,6 +479,11 @@ export class Town {
     const trip = this.#trip?.next(this.#at.x, this.#at.z, this.#turn, dt) ?? null;
     if (this.#trip && !trip) this.stay();
     if (trip) much = trip.much;
+    if (this.#waits && Math.hypot(this.#waits[0] - this.#at.x, this.#waits[1] - this.#at.z) < 0.4) {
+      const { to } = this.#trip ?? {};
+      this.stay();
+      if (to && !this.#o.closed?.(to)) this.#ways.enter(to);
+    }
     const before = this.#turn;
     const want = trip
       ? WALK + ((RUN - WALK) * (much - 0.25)) / 0.75
@@ -450,10 +516,14 @@ export class Town {
         at.x + Math.sin(this.#turn) * this.#speed * dt,
         at.z + Math.cos(this.#turn) * this.#speed * dt,
       );
+    if (lead && !want) this.#led(lead, dt);
+    this.#hold();
     // Steps and bridges are climbed smoothly.
-    at.y += (height(walk, at.x, at.z) - at.y) * (1 - Math.exp(-dt * 14));
+    if (this.#ways.going) at.y = lead?.y ?? at.y;
+    else at.y += (height(walk, at.x, at.z) - at.y) * (1 - Math.exp(-dt * 14));
     // How fast it really went: a wall in the way stops the legs too.
-    const went = dt > 0 ? Math.min(this.#speed, Math.hypot(at.x - old.x, at.z - old.z) / dt) : 0;
+    const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
+    const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
     const upright = this.#camera.aspect < 1;
     this.#who.move(
       dt,
@@ -470,7 +540,7 @@ export class Town {
     this.#shadow.position.set(at.x, at.y + 0.02, at.z);
     this.#feel(dt, much);
 
-    const far = FAR * (upright ? 1.15 : 0.92);
+    const far = upright ? FAR.tall : FAR.wide;
     follow(walk, this.#eye, at.x, at.y, at.z, this.#yaw, this.#pitch, far, dt);
     const yaw = this.#yaw + this.#eye.aside;
     this.#camera.position.set(...eyeAt(walk, at.x, at.y, at.z, yaw, this.#pitch, this.#eye.back));
@@ -481,39 +551,131 @@ export class Town {
     );
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
+    // It draws small pictures of its own, so it comes before the one that is shown.
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
-    this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+    this.#through(dt, trip ? 1 : much, upright);
   }
-  /** The circle one stands in, and the gate one runs into. */
-  #feel(dt: number, much: number) {
-    const { x, z } = this.#at;
-    const now = this.#gates.at(x, z);
-    if (now !== this.#gate) {
-      this.#gate = now;
-      if (now >= 0) this.#o.sound.play("tap");
-      this.#o.onGate?.(this.#data.gates[now]?.to ?? null);
+  /** What the player does by itself while it waits at a way through: it walks to where it is led, and turns there. */
+  #led({ x, z, turn, hidden }: Lead, dt: number) {
+    const at = this.#at;
+    this.#who.group.visible = !hidden;
+    if (this.#ways.going) {
+      at.x = x;
+      at.z = z;
     }
-    const g = this.#data.gates.find((o) => {
+    const [dx, dz] = [x - at.x, z - at.z];
+    const far = Math.hypot(dx, dz);
+    const to = far > 0.35 ? Math.atan2(dx, dz) : turn;
+    this.#turn += angle(to - this.#turn) * (1 - Math.exp(-dt * 9));
+    const step = Math.min(far, dt * Math.min(WALK, 0.35 + far * 4));
+    if (far > 1e-4) [at.x, at.z] = [at.x + (dx / far) * step, at.z + (dz / far) * step];
+  }
+  /** The ways through: what they show now, and the picture of all of it. */
+  #through(dt: number, much: number, upright: boolean) {
+    const ways = this.#ways;
+    const { height: pixels } = this.#gl.getDrawingBufferSize(size);
+    const { x, z } = this.#at;
+    const free = !this.#trip && !this.#calls && !this.#who.sending;
+    this.#lead = ways.step(dt, { x, z, turn: this.#turn, much: free ? much : 0, free }, pixels);
+    const { light } = ways;
+    if (light) this.#place.shine(light.at, light.colour, light.much * 1.15);
+    this.#who.beside = light && this.#shone(light);
+    const to = ways.at();
+    if (to) this.#bring(to);
+    if (ways.going && !this.#gone) {
+      this.#gone = true;
+      this.#o.sound.play("throw");
+      this.#o.onGate?.(null);
+      // From here on it is drawn once more, over the street that opens.
+      this.#shadow.layers.enable(1);
+    }
+    this.#camera.fov = upright ? 66 : 50;
+    ways.camera(this.#camera);
+    if (!this.#left) {
+      ways.before(this.#gl, this.#place.scene, this.#camera);
+      this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
+    } else this.#gl.clear();
+    if (ways.draw(this.#gl, this.#camera)) {
+      this.#gl.autoClear = false;
+      this.#gl.clearDepth();
+      this.#camera.layers.set(1);
+      this.#gl.render(this.#place.scene, this.#camera);
+      this.#camera.layers.set(0);
+      this.#gl.autoClear = true;
+    }
+    if (!ways.done || this.#left || !ways.going) return;
+    // Only the new street is on the screen now, and the player in it. All that was here makes room for it.
+    this.#left = true;
+    this.#place.empty([this.#who.group, this.#shadow]);
+    for (const t of this.#held) t.dispose();
+    this.#o.onThrough?.(ways.going, true);
+  }
+  /** How the light of a way through falls on the player: from between the two, and less from further away. */
+  #shone({ at, colour, much }: NonNullable<Ways["light"]>): Player["beside"] {
+    const { x, y, z } = this.#at;
+    const far = Math.hypot(at.x - x, at.z - z);
+    const k = Math.min(1, Math.max(0, (5 - far) / 3.4));
+    shines.set(x + (at.x - x) * 0.45, y + 1.35, z + (at.z - z) * 0.45);
+    return { at: shines, colour, much: much * 0.55 * k * k * (3 - 2 * k) };
+  }
+  /** Someone waits for this street, so it comes now and not quietly. */
+  #bring(to: string) {
+    if (this.#o.closed?.(to)) return void this.#shares.set(to, Math.min(0.95, this.#share));
+    if (this.#asked === to) return;
+    this.#asked = to;
+    const files = filesOf(to);
+    void bring(files, (share) => this.#shares.set(to, share));
+  }
+  /** The gate that one is about to run through. */
+  #into() {
+    const { x, z } = this.#at;
+    return this.#data.gates.find((o) => {
+      if (this.#ways.has(o.to)) return false;
       const [dx, dz] = [x - o.x, z - o.z];
       const ahead = dx * Math.sin(o.turn) + dz * Math.cos(o.turn);
       const aside = dx * Math.cos(o.turn) - dz * Math.sin(o.turn);
       const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
       return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
     });
+  }
+  /** Nobody runs through a closed gate: the way ends just before it, and so does the run there. */
+  #hold() {
+    const at = this.#at;
+    const g = this.#into();
+    if (!g || !this.#o.closed?.(g.to)) return;
+    const short = 0.6 - ((at.x - g.x) * Math.sin(g.turn) + (at.z - g.z) * Math.cos(g.turn));
+    if (short <= 0) return;
+    at.x += Math.sin(g.turn) * short;
+    at.z += Math.cos(g.turn) * short;
+    this.stay();
+  }
+  /** The circle one stands in, and the gate one runs into. */
+  #feel(dt: number, much: number) {
+    const { x, z } = this.#at;
+    const to = this.#ways.at();
+    const now = this.#ways.going
+      ? -1
+      : to
+        ? this.#data.gates.findIndex((g) => g.to === to)
+        : this.#gates.at(x, z);
+    if (now !== this.#gate) {
+      this.#gate = now;
+      if (now >= 0) this.#o.sound.play("tap");
+      this.#o.onGate?.(this.#data.gates[now]?.to ?? null);
+    }
+    const near = this.#data.gates.find(
+      (o) => Math.hypot(x - o.x, z - o.z) < BEFORE + 1.2 && this.#o.closed?.(o.to),
+    );
+    if (near?.to !== this.#waitsAt) {
+      this.#waitsAt = near?.to;
+      this.#o.onClosed?.(near?.to ?? null);
+    }
+    const g = this.#into();
     this.#look(dt, much);
     this.#leave(dt, much);
     this.#pushed = g && much > 0.3 ? this.#pushed + dt : 0;
     if (!g || this.#gone) return;
-    // Nobody runs through a closed gate: the way ends just before it.
-    if (this.#o.closed?.(g.to)) {
-      const short = 0.6 - ((x - g.x) * Math.sin(g.turn) + (z - g.z) * Math.cos(g.turn));
-      if (short > 0) {
-        this.#at.x += Math.sin(g.turn) * short;
-        this.#at.z += Math.cos(g.turn) * short;
-      }
-    }
     if (this.#pushed < PUSHED) return;
-    if (this.#o.closed?.(g.to)) this.#pushed = Number.NEGATIVE_INFINITY;
     this.#gate = this.#data.gates.indexOf(g);
     this.enter();
   }
@@ -623,6 +785,7 @@ export class Town {
     c.removeEventListener("pointercancel", this.#release);
     this.#pictures.dispose();
     this.#gates?.dispose();
+    this.#ways?.dispose();
     this.#warm.stop();
     this.#who?.dispose();
     this.#place?.dispose();

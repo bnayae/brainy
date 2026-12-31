@@ -1,5 +1,6 @@
 import {
   type Bone,
+  type Color,
   Group,
   LoadingManager,
   type MeshBasicMaterial,
@@ -27,6 +28,8 @@ export class Body {
   readonly rest: Record<string, Vector3> = {};
   #meshes: SkinnedMesh[] = [];
   #tones: Tones;
+  /** The colour of its own energy. */
+  readonly #own: Color;
   /** How much it smiles. */
   #open = 0;
 
@@ -43,6 +46,7 @@ export class Body {
     });
     const { meshes, tones } = dress(found, paint, glow, cut);
     this.#tones = tones;
+    this.#own = tones.energy.value.clone();
     this.#meshes = meshes;
     this.group.add(scene);
   }
@@ -75,8 +79,9 @@ export class Body {
   look(x: number, y: number) {
     this.#tones.gaze.value.set(x, y);
   }
-  /** The light of the energy on the body: where it comes from, and how strong it is. */
-  glow(at: Vector3, much: number) {
+  /** The light of the energy on the body: where it comes from, and how strong it is. Or a light of another colour. */
+  glow(at: Vector3, much: number, colour: Color = this.#own) {
+    this.#tones.energy.value.copy(colour);
     this.#tones.lamp.value.copy(at);
     this.#tones.lampPower.value = much;
   }

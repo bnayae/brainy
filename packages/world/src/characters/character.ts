@@ -1,4 +1,4 @@
-import { Group, type Object3D, Vector3 } from "three";
+import { type Color, Group, type Object3D, Vector3 } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
@@ -7,6 +7,7 @@ import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
 import { type Going, type Hands, type Power, powers, type Target, type View } from "./powers";
+import type { Doer, Doing } from "./strike";
 import type { TrickName } from "./tricks";
 import type { Bag } from "./tricks/bag";
 import type { Mixer } from "./tricks/sound";
@@ -89,6 +90,9 @@ export class Player {
     this.#turns = turns;
     this.group.add(body.group, this.#power.group);
   }
+
+  /** A light of the place that falls on it now. Its own power outshines it. */
+  beside: { at: Vector3; much: number; colour: Color } | null = null;
 
   /** Sends its power to a thing from where it stands. Ends when it lands. `side`: where the camera looks from, 0 is the front. */
   send(target: Target, side = 0): Promise<void> {
@@ -179,6 +183,12 @@ export class Player {
     }
     return this.#charge;
   }
+  /** What it does with its whole body for now, such as striking with a hammer. Null: nothing but its own moves. */
+  over(make: ((o: Doer) => Doing) | null) {
+    this.#doing?.dispose();
+    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL }) ?? null;
+  }
+  #doing: Doing | null = null;
   cheer() {
     this.#wave = 0;
     this.#glad = 0;
@@ -222,6 +232,7 @@ export class Player {
     else if (this.#still > 0.45) this.wants = TO_US;
     const ahead = angle(-go.facing);
     m.mood.look = go.speed < 0.3 && Math.abs(ahead) < 1.3 ? [(ahead * 180) / Math.PI, 2] : null;
+    if (this.#doing) m.mood.look = this.#doing.look;
     m.reach.much += (reach - m.reach.much) * (1 - Math.exp(-dt * 16));
     if (m.reach.much < 0.01) m.reach.much = 0;
     // Who rides doesn't run.
@@ -234,7 +245,10 @@ export class Player {
     else {
       const other = this.#bag?.move;
       const from = other && other.bright > this.#power.bright ? other : this.#power;
-      this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
+      const { beside } = this;
+      if (beside && from.bright < 0.02)
+        this.#body.glow(this.#out(v3.copy(beside.at)), beside.much, beside.colour);
+      else this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
     }
     if (!this.#side) return;
     if (this.wants !== null) this.wants += this.#side;
@@ -259,6 +273,7 @@ export class Player {
   }
 
   dispose() {
+    this.#doing?.dispose();
     this.#gone = true;
     this.#charge?.dispose();
     this.#bag?.dispose();

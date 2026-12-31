@@ -88,6 +88,34 @@ export async function ahead(next: () => Promise<Files>): Promise<void> {
   }
 }
 
+/**
+ * Brings files now, because someone waits for them. `onShare` tells how much is here, from 0 to 1. What fails isn't lost:
+ * the place asks for it once more when it is built.
+ */
+export async function bring(files: Files, onShare: (share: number) => void): Promise<void> {
+  wish++;
+  let have = 0;
+  onShare(files.length ? 0 : 1);
+  await Promise.all(
+    files.map(async (url) => {
+      const entry = waiting.get(url) ?? {
+        file: fetch(url).then((answer) => {
+          if (!answer.ok) throw new Error(`${answer.status} ${url}`);
+          return answer.arrayBuffer();
+        }),
+        size: 0,
+      };
+      waiting.set(url, entry);
+      try {
+        entry.size = (await entry.file).byteLength;
+      } catch {
+        waiting.delete(url);
+      }
+      onShare(++have / files.length);
+    }),
+  );
+}
+
 /** A file that came ahead, or is on its way. Whoever takes it is its only owner. */
 export function take(url: string): Promise<ArrayBuffer> | undefined {
   const it = waiting.get(url);

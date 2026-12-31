@@ -22,6 +22,15 @@
   display: block;
   touch-action: none;
 }
+/* The place before, whose picture shows this one already. It melts away once this one is ready. */
+.tw-canvas:nth-of-type(n + 2) {
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 380ms ease-in-out;
+}
+.tw-canvas[data-melts] {
+  opacity: 0;
+}
 .tw-said {
   position: absolute;
   width: 1px;
@@ -47,4 +56,17 @@
   display: grid;
   gap: 12px;
   background: var(--paper);
+}
+/* Why a gate is closed: one wide line under the name of the place, clear of the sign, the player and both thumbs. */
+.tw-wait.b-panel {
+  position: absolute;
+  z-index: 2;
+  top: var(--safe-top);
+  right: var(--safe-right);
+  max-width: calc(100% - 100px);
+  padding: 4px 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }

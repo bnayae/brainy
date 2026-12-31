@@ -35,6 +35,8 @@ export interface Paint {
 export interface Tones {
   lamp: { value: Vector3 };
   lampPower: { value: number };
+  /** The colour of that light: its own energy, or what shines beside it. */
+  energy: { value: Color };
   gaze: { value: Vector2 };
   lids: { value: Vector2 };
   /** Nothing over this height is painted. Only for a body that was asked to be cut. */
@@ -173,6 +175,7 @@ export function dress(
   const tones: Tones = {
     lamp: { value: new Vector3(0, -9, 0) },
     lampPower: { value: 0 },
+    energy: { value: new Color(glow) },
     gaze: { value: new Vector2() },
     lids: { value: new Vector2() },
     cut: { value: 99 },
@@ -184,7 +187,6 @@ export function dress(
     sunColor: { value: new Color(paint.sun).multiplyScalar(paint.bright ?? 1) },
     shade: { value: new Color(paint.shade).multiplyScalar(paint.bright ?? 1) },
     edge: { value: new Color(paint.edge) },
-    energy: { value: new Color(glow) },
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");
