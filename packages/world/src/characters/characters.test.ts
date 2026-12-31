@@ -8,6 +8,7 @@ import type {
   Object3D,
   PlaneGeometry,
   ShaderMaterial,
+  SkinnedMesh,
   Vector2,
 } from "three";
 import { Vector3 } from "three";
@@ -439,5 +440,26 @@ test("glasses are clear, so the eyes behind them are seen", async () => {
   });
   expect(lenses.length).toBeGreaterThan(0);
   for (const m of lenses) expect(m.transparent && !m.depthWrite).toBe(true);
+  b.dispose();
+});
+
+test("the decoder's sleeves make the roundness of her shoulders by themselves", async () => {
+  const b = await body("decoder");
+  b.group.updateMatrixWorld(true);
+  const cloth = b.group.getObjectByName("cloth") as SkinnedMesh;
+  const at = cloth.geometry.getAttribute("position");
+  const p = new Vector3();
+  for (const [name, side] of [
+    ["LeftArm", 1],
+    ["RightArm", -1],
+  ] as const) {
+    const joint = placed(b, name);
+    let out = 0;
+    for (let i = 0; i < at.count; i++) {
+      cloth.applyBoneTransform(i, p.fromBufferAttribute(at, i));
+      if (Math.abs(p.y - joint.y) < 0.02) out = Math.max(out, side * (p.x - joint.x));
+    }
+    expect(out).toBeGreaterThan(0.05);
+  }
   b.dispose();
 });
