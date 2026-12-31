@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { z } from "zod";
 import type { MenuTopic } from "./menu";
+import type { Skill } from "./skill";
 
 /** Lower-case words with dashes. The same rule is enforced in the database. */
 export const slug = z
@@ -89,6 +90,8 @@ export interface GameDefinition<Item = unknown> {
   summary: string;
   /** School subjects, used for finding games. */
   subjects: string[];
+  /** What is learned here, and what each skill stands on. */
+  skills: Skill[];
   ages: { from: number; to?: number };
   players: { min: number; max: number };
   /**
@@ -108,6 +111,8 @@ export function defineGame<Item>(game: GameDefinition<Item>): GameDefinition<Ite
   slug.parse(game.id);
   if (game.players.min < 1 || game.players.max < game.players.min || game.players.max > 8)
     throw new Error(`${game.id}: players must be between 1 and 8`);
+  if (game.skills.length === 0) throw new Error(`${game.id}: at least one skill is needed`);
+  for (const s of game.skills) slug.parse(s.id);
   if (game.packs.length === 0) throw new Error(`${game.id}: at least one content pack is needed`);
   const ids = new Set(game.packs.map((p) => p.id));
   if (ids.size !== game.packs.length) throw new Error(`${game.id}: two content packs share an id`);
@@ -128,4 +133,5 @@ export function scoreOf({ correct, total }: GameResult): number {
 }
 
 export * from "./menu";
+export * from "./skill";
 export { z };

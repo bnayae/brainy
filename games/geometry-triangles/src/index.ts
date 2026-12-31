@@ -10,6 +10,10 @@ export default defineGame<Item>({
   title: "רחוב הגגות",
   summary: "גאומטריה: רצים בעיר ומוצאים את המשולש הנכון",
   subjects: ["חשבון", "גאומטריה"],
+  skills: [
+    { id: "right-angle", name: "זווית ישרה", needs: [] },
+    { id: "triangle-kinds", name: "סוגי משולשים לפי הזוויות", needs: ["right-angle"], usual: 3 },
+  ],
   ages: { from: 8 },
   players: { min: 1, max: 1 },
   ownScreen: true,

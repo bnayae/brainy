@@ -87,7 +87,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 ## Adding a game
 
-1. Write its spec: what is learned, ages, how a round goes, alone or together.
+1. Write its spec: what is learned, ages, how a round goes, alone or together. The game declares its `skills`, and each skill names the skills it stands on. Levels follow that and never a school class: a class is only a place to begin from.
 2. Copy `games/quick-quiz` as the starting point, declare the game with `defineGame`, and add one line in `apps/web/src/games.ts` and the package in `apps/web/package.json`. Until an owner approved it, it stays in the `waiting` list there.
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
