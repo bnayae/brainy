@@ -40,6 +40,8 @@ async function measure(page: Page, what: string) {
     if (!kept.has(e.requestId) && e.encodedDataLength) came.push({ name, kb: e.encodedDataLength / 1000 });
   });
   const steps: Step[] = [];
+  page.on("console", (m) => m.type() !== "log" && console.log(`${m.type()}: ${m.text()}`));
+  page.on("pageerror", (e) => console.log(`error: ${e.stack}`));
   return {
     steps,
     net: async (on: boolean) => {
@@ -136,7 +138,12 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     // It is there when one can walk in it.
-    await expect(page.locator(".b-stick")).toBeVisible(slow);
+    await expect(page.locator(".b-stick"))
+      .toBeVisible(slow)
+      .catch(async (e) => {
+        console.log(page.url(), await page.locator("body").innerText());
+        throw e;
+      });
     await page.waitForTimeout(3000);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }

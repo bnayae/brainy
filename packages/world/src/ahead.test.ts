@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 type Ahead = typeof import("./ahead");
@@ -74,4 +75,18 @@ test("nothing comes for who saves data, and a net that falls breaks nothing", as
   await wish;
   expect(asked).toEqual(["a"]);
   expect(it.take("a")).toBeUndefined();
+});
+
+test("a packed file that came ahead is opened, the same as one that is fetched now", async () => {
+  const packed = gzipSync("shapes");
+  net = async () => new Response(packed);
+  const { bytes } = await import("./street/load");
+  it.build()();
+  void it.ahead(async () => ["a"]);
+  await seconds(5);
+  const text = async () => new TextDecoder().decode(await bytes("a"));
+  expect(await text()).toBe("shapes");
+  expect(asked).toEqual(["a"]);
+  expect(await text()).toBe("shapes");
+  expect(asked).toEqual(["a", "a"]);
 });

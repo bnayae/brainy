@@ -64,6 +64,8 @@ export class Finger {
   /** Where it was on the ring, in degrees, and how far it went from there and wasn't counted. */
   #angle = 0;
   #far = 0;
+  /** Which press it is, from the first one on. */
+  #press = 0;
 
   constructor(turn: Turn) {
     this.#turn = turn;
@@ -87,9 +89,14 @@ export class Finger {
       this.#does = "press";
       this.#angle = around(x, y);
       this.#far = 0;
+      const press = ++this.#press;
       this.#timer = setTimeout(() => {
-        this.#does = "held";
-        this.#repeat.move(...this.#at);
+        // On a slow phone the finger may be gone already, and that is told only with the next picture.
+        requestAnimationFrame(() => {
+          if (this.#does !== "press" || this.#press !== press) return;
+          this.#does = "held";
+          this.#repeat.move(...this.#at);
+        });
       }, HELD);
       return;
     }
