@@ -20,7 +20,7 @@ test("every link comes after something that happens, and leads to a place that i
 test("a link to a place that isn't in the app isn't shown", () => {
   const there = (to: string) => places.some((p) => p.id === to);
   expect(linkAfter("bronze-forge", "shin", there)?.to).toBe("fractions");
-  expect(linkAfter("bronze-forge", "face", there)).toBeUndefined();
+  expect(linkAfter("bronze-forge", "face", there)?.to).toBe("chemistry");
   expect(linkAfter("bronze-forge", "shin", () => false)).toBeUndefined();
   expect(linkAfter("bronze-forge", "thigh", there)).toBeUndefined();
 });

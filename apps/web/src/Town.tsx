@@ -35,6 +35,28 @@ const steps: Record<string, [x: number, y: number]> = {
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
+/**
+ * A place that one has just gone out of, whose picture already shows the next one. It stays on the screen until that one
+ * is ready, and then it melts away over it, so there is no loading screen between two streets.
+ */
+let passing: { canvas: HTMLCanvasElement; street: Street } | null = null;
+const MELTS = 380;
+function pass() {
+  const old = passing;
+  passing = null;
+  if (!old) return;
+  const { canvas, street } = old;
+  const melt = () => {
+    canvas.dataset.melts = "";
+    setTimeout(() => {
+      street.dispose();
+      canvas.remove();
+    }, MELTS);
+  };
+  // Not before the new one was drawn: until then there is nothing under it.
+  requestAnimationFrame(() => requestAnimationFrame(melt));
+}
+
 const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
 
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
@@ -47,7 +69,7 @@ export default function Town({
   paused,
   shut,
   closed,
-  why,
+  coming,
   files,
   go,
   onMap,
@@ -65,8 +87,8 @@ export default function Town({
   shut: readonly string[];
   /** What isn't on this device yet: the gate is there, and it is closed for now. */
   closed(to: string): boolean;
-  /** Why such a gate is closed, and what opens it. */
-  why: string;
+  /** How far what comes is. */
+  coming: { share: number; failed?: boolean };
   /** What a game behind a gate is made of, so that it can come ahead. */
   files(to: string): Promise<Files>;
   go(to: string): void;
@@ -81,14 +103,16 @@ export default function Town({
   const [street, setStreet] = useState<Street | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [gate, setGate] = useState<string | null>(null);
+  /** The picture of the place before covers this one, until it is ready. */
+  const [covered] = useState(() => !!passing);
   /** The way that one goes, while the light covers it. */
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   const [menu, setMenu] = useState(false);
   /** Where the player runs to by itself. */
   const [trip, setTrip] = useState<string | null>(null);
   const [walked, setWalked] = useState(false);
-  /** The closed gate that one just wanted to go through. */
-  const [barred, setBarred] = useState<string | null>(null);
+  /** The closed gate that one stands at. */
+  const [waits, setWaits] = useState<string | null>(null);
   /** What was touched, and the words it says. */
   const [told, setTold] = useState<Told | null>(null);
   const signs = useMenu(menu, () => setMenu(false));
@@ -113,11 +137,14 @@ export default function Town({
     holder.current?.append(canvas);
     let mine: Street | undefined;
     let gone = false;
+    let through = false;
+    if (passing) holder.current?.append(passing.canvas);
     const off = (why: unknown) => {
       if (gone) return;
       console.warn("The place can't be shown:", why);
       setStreet(null);
       setFlat(true);
+      pass();
     };
     try {
       const made = new Street(canvas, {
@@ -127,26 +154,34 @@ export default function Town({
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         adapt: true,
         onProgress: setShare,
-        onGate: (to) => {
-          setGate(to);
-          setBarred(null);
-        },
+        onGate: setGate,
         closed: (to) => bar.current.closed(to),
-        onClosed: setBarred,
+        onClosed: setWaits,
         files: (to) => bar.current.files(to),
-        onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
+        onThrough: (to, seen) => {
+          if (!seen) return setLeaving({ go: () => enter.current(to) });
+          through = true;
+          passing = { canvas, street: made };
+          enter.current(to);
+        },
         onTrip: setTrip,
         onSaid: setTold,
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
       mine = made;
-      made.load().then(() => !gone && setStreet(made), off);
+      made.load().then(() => {
+        if (gone) return;
+        setStreet(made);
+        pass();
+      }, off);
     } catch (e) {
       queueMicrotask(() => off(e));
     }
     return () => {
       gone = true;
+      // Its picture goes on, over the next place.
+      if (through && passing?.canvas === canvas) return;
       mine?.dispose();
       canvas.remove();
     };
@@ -155,10 +190,14 @@ export default function Town({
   // The map covers all of it, so nothing is drawn behind it.
   useEffect(() => street?.rest(paused), [street, paused]);
 
-  // What was on its way is here.
-  const barriers = waysFrom(place.id).filter(closed).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: it is told whenever something opens.
-  useEffect(() => street?.open(), [street, barriers]);
+  // The light behind the closed gates gathers as the places come, and then they open.
+  const barred = waysFrom(place.id).some(closed);
+  const held = useRef(false);
+  useEffect(() => {
+    if (!street || !(barred || held.current)) return;
+    held.current = barred;
+    street.coming(coming.share);
+  }, [street, barred, coming.share]);
 
   // Long enough to read it twice.
   useEffect(() => {
@@ -218,7 +257,6 @@ export default function Town({
     };
   }, [street, menu, paused]);
 
-  const still = [barred, gate].find((to) => to && closed(to));
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
     : walked
@@ -241,7 +279,7 @@ export default function Town({
         }}
       >
         <div className="tw-world" ref={holder}>
-          {!flat && share < 1 && <Loading share={share}>{place.summary}</Loading>}
+          {!flat && !covered && share < 1 && <Loading share={share}>{place.summary}</Loading>}
         </div>
         {flat && (
           <section className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }}>
@@ -278,7 +316,15 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {still ? <Tip text={why} /> : tips && !told && <Tip text={say} />}
+            {waits && closed(waits) ? (
+              <p className="tw-wait b-panel b-over">
+                {coming.failed
+                  ? `${titles[waits]}: צריך אינטרנט כדי להביא`
+                  : `${titles[waits]} בדרך לכאן, ${Math.floor(coming.share * 100)}%`}
+              </p>
+            ) : (
+              tips && !told && <Tip text={say} />
+            )}
             {told && (
               <p className="tw-told">
                 <b>{told.name}</b>

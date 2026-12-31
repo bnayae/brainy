@@ -1,4 +1,4 @@
-import { Group, type Object3D, Vector3 } from "three";
+import { type Color, Group, type Object3D, Vector3 } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
@@ -93,6 +93,9 @@ export class Player {
     this.#powers = [power.kind];
     this.group.add(body.group, this.#power.group);
   }
+
+  /** A light of the place that falls on it now. Its own power outshines it. */
+  beside: { at: Vector3; much: number; colour: Color } | null = null;
 
   /** Sends its power to a thing from where it stands. Ends when it lands. `side`: where the camera looks from, 0 is the front. */
   send(target: Target, side = 0): Promise<void> {
@@ -259,7 +262,10 @@ export class Player {
     else {
       const other = this.#bag?.move;
       const from = other && other.bright > this.#power.bright ? other : this.#power;
-      this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
+      const { beside } = this;
+      if (beside && from.bright < 0.02)
+        this.#body.glow(this.#out(v3.copy(beside.at)), beside.much, beside.colour);
+      else this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
     }
     if (!this.#side) return;
     if (this.wants !== null) this.wants += this.#side;

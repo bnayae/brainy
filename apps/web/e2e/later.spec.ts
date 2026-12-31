@@ -122,13 +122,17 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await shot(page, "place-map");
   await map.getByRole("button", { name: "מקרוב" }).click();
   await map.getByRole("button", { name: "אזור השברים" }).click();
-  await expect(page.getByText("הרחוב עוד בדרך לכאן, ואז השער ייפתח.")).toBeVisible({
+  await expect(page.locator(".tw-wait").getByText("אזור השברים בדרך לכאן, 60%")).toBeVisible({
     timeout: 300_000,
   });
   await shot(page, "place-gate");
   await expect(page).not.toHaveURL(/fractions/);
+  // Whoever waits there is not taken through by surprise when it opens.
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.places?.());
-  await expect(page.getByText("ואז השער ייפתח.")).toBeHidden();
+  await expect(page.locator(".tw-wait")).toBeHidden();
+  await page.waitForTimeout(3000);
+  await shot(page, "place-open");
+  await expect(page).not.toHaveURL(/fractions/);
   await page.getByRole("button", { name: "מפה", exact: true }).click();
   await map.getByRole("button", { name: "אזור השברים" }).click();
   await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });

@@ -85,9 +85,6 @@ function Screens() {
   useEffect(() => {
     if (early) location.replace("#/");
   }, [early]);
-  const why = far.failed
-    ? "הרחוב עוד לא הגיע. צריך אינטרנט כדי להביא אותו."
-    : "הרחוב עוד בדרך לכאן, ואז השער ייפתח.";
   useEffect(() => {
     if (!skin) return;
     const root = document.documentElement;
@@ -180,7 +177,7 @@ function Screens() {
             paused={!!mapOpen}
             shut={shut}
             closed={closed}
-            why={why}
+            coming={far}
             files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
             onMap={setMap}
           />
