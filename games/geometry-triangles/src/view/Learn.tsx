@@ -39,7 +39,7 @@ export function Learn({
     return () => removeEventListener("keydown", turn);
   }, [covered]);
   return (
-    <section className="gt-sheet b-veil" aria-label="איך מזהים">
+    <section className="gt-sheet" aria-label="איך מזהים">
       <div className="b-panel gt-learn">
         {!last && <Close name="לדלג" onPress={onSkip} />}
         <svg viewBox="0 0 400 216" className="gt-scene" aria-hidden="true" key={at}>

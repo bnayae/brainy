@@ -4,7 +4,7 @@ const HOME = "packages/ui/";
 const TOKENS = "packages/ui/src/tokens.css";
 const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
 /** Only a panel has these, and the panel is `.b-panel`, `.b-card` or `Message` in packages/ui. */
-const PANEL = /corner-shape|backdrop-filter|var\(--veil\)/;
+const PANEL = /corner-shape|backdrop-filter|var\(--glass\)/;
 /** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `lettering` paints it. */
 const BOX = /\bsign\.back\b/;
 /** Where `lettering` is. */

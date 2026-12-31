@@ -15,7 +15,7 @@ export function Together<K extends Kind, G extends GroundOf<K>>({
   const { say } = place;
   const step = stepOf(state);
   return (
-    <section className="ga-sheet b-veil" aria-label="פותרים יחד">
+    <section className="ga-sheet" aria-label="פותרים יחד">
       <div className="b-panel ga-learn">
         {step && <Close name={say.back} onPress={() => session.goOn()} />}
         <place.Step together={state} />

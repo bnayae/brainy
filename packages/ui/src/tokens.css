@@ -57,8 +57,8 @@
   /* What goes on from here is light too: seen through, with a fuller line and a little light around it. Never solid. */
   --go: rgb(255 255 255 / 0.16);
   --glow: 0 0 14px rgb(255 255 255 / 0.32);
-  /* What becomes of the world while there is something to read over it, and a thin line there. */
-  --veil: blur(9px) brightness(0.46);
+  /* A board to read from, with the world a little behind it, and a line on it. */
+  --glass: rgb(14 16 28 / 0.74);
   --thin: rgb(255 255 255 / 0.24);
 
   /* The signs of the menu: their paint, what hangs from them, and the post. */
@@ -109,7 +109,7 @@
   --halo: rgb(255 255 255 / 0.9);
   --go: rgb(17 17 17 / 0.08);
   --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
-  --veil: blur(6px) contrast(0.35) brightness(1.6);
+  --glass: rgb(255 255 255 / 0.9);
   --thin: rgb(17 17 17 / 0.5);
 
   --sign-learn: #ffffff;

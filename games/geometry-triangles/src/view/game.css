@@ -347,6 +347,7 @@
 }
 .gt-play .gt-sheet {
   z-index: 3;
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
 /* The list of help hangs where the question is, and is read in its place. */
 .gt[data-help] .gt-ask {
