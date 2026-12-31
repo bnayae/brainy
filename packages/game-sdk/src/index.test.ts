@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineGame, scoreOf, z } from "./index";
+import { brokenSkills, defineGame, scoreOf, z } from "./index";
 
 const pack = { id: "a", gameId: "demo", title: "א", locale: "he" as const, credit: "brainy", items: [1, 2] };
 const game = {
@@ -7,6 +7,7 @@ const game = {
   title: "הדגמה",
   summary: "",
   subjects: [],
+  skills: [{ id: "counting", name: "סופרים", needs: [] }],
   ages: { from: 5 },
   players: { min: 1, max: 2 },
   item: z.number(),
@@ -29,4 +30,11 @@ test("the score is 0 to 100", () => {
   expect(scoreOf({ correct: 2, total: 3, durationMs: 1 })).toBe(67);
   expect(scoreOf({ correct: 9, total: 3, durationMs: 1 })).toBe(100);
   expect(scoreOf({ correct: 0, total: 0, durationMs: 1 })).toBe(0);
+});
+
+test("a skill needs only what is taught somewhere, and never itself", () => {
+  const skill = (id: string, ...needs: string[]) => ({ id, name: id, needs });
+  expect(brokenSkills([skill("a"), skill("b", "a"), skill("c", "a", "b")])).toEqual([]);
+  expect(brokenSkills([skill("a", "x")])).toEqual(["a needs x, which no game teaches"]);
+  expect(brokenSkills([skill("a", "b"), skill("b", "a")])).toEqual(["a needs itself", "b needs itself"]);
 });

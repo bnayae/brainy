@@ -9,6 +9,9 @@ import {
   useState,
 } from "react";
 
+export { Amount } from "./amount/Amount";
+export { Repeat, type Turn } from "./amount/turn";
+export { Help, Steps, useHelp } from "./Help";
 export type { Voice } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
@@ -21,13 +24,13 @@ export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement
 const goes = {
   again: "M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.800 3.500v4.300h-4.300",
   next: "M14.500 5.500 8 12l6.500 6.500",
+  back: "M9.500 5.500 16 12l-6.500 6.500",
   stage: "M12.500 5.500 6 12l6.500 6.500M19 5.500 12.500 12l6.500 6.500",
   end: "M7 20.500v-16h11l-3 4 3 4H7",
   why: "M8.800 9.200a3.300 3.300 0 1 1 5 2.800c-1.200.7-1.800 1.300-1.800 2.700M12 18.300v.1",
   together:
     "M8 10.500a2.700 2.700 0 1 0 0-.1M16 10.500a2.700 2.700 0 1 0 0-.1M3 19c.4-3.300 2.300-4.800 5-4.800s4.100 1.300 4 4.800c.4-3.300 1.300-4.800 4-4.800s4.600 1.500 5 4.800",
   start: "M16 5.500v13L6 12z",
-  skip: "M18.500 6v12L10 12zM6 6v12",
 };
 /** A small round button with a drawing and no words, for trying again and for going on. */
 export function Go({
@@ -50,16 +53,48 @@ export function Go({
   );
 }
 
+/**
+ * What goes on once something was told: under the right thumb, where the action is otherwise, so the stick stays free and one
+ * can also just walk away. The first `Go` is the big one.
+ */
+export function Next({ children }: { children: ReactNode }) {
+  return <div className="b-next b-over">{children}</div>;
+}
+/** Closes what is told, at its right corner. */
+export function Close({ name, onPress }: { name: string; onPress(): void }) {
+  return (
+    <button type="button" className="b-close" aria-label={name} onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6.500 6.500l11 11M17.500 6.500l-11 11" />
+      </svg>
+    </button>
+  );
+}
+
+/** Opens the map. The same drawing everywhere, in the world and in every game. */
+export function MapButton({ onPress }: { onPress(): void }) {
+  return (
+    <button type="button" className="b-button b-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
+      </svg>
+    </button>
+  );
+}
+
 /** The frame around every game and screen: the way out is always in the same place. */
 export function Frame({
   title,
   onBack,
+  onMap,
   full,
   aside,
   children,
 }: {
   title: string;
   onBack?: () => void;
+  /** Opens the map. Then its button stands in the place of the way back: from the map one gets anywhere, also back. */
+  onMap?: () => void;
   /** The content fills the whole screen, and the way out lies over it. For games that take place in the world. */
   full?: boolean;
   /** Stands at the other end of the header, such as the button for the sound. */
@@ -69,7 +104,8 @@ export function Frame({
   return (
     <div className="b-frame" data-full={full || undefined}>
       <header className={full ? "b-over" : undefined}>
-        {onBack && (
+        {onMap && <MapButton onPress={onMap} />}
+        {onBack && !onMap && (
           <Button look="quiet" onClick={onBack}>
             <span className="b-arrow" aria-hidden="true" />
             חזרה
@@ -123,6 +159,10 @@ const TRAVEL = 36;
  */
 export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
   const knob = useRef<HTMLSpanElement>(null);
+  // Taken away under a thumb, such as when an amount is set in its place, it is let go.
+  const last = useRef(onMove);
+  last.current = onMove;
+  useEffect(() => () => last.current(0, 0), []);
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
     else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -297,12 +337,20 @@ export function Tip({ text }: { text: string | null }) {
   );
 }
 
+/** Something that is already gone takes its own steps back, and nobody else is meant by it. */
+let goingBack = false;
+/** Whose step it is in the history: several of these may be open one over the other. */
+let last = 0;
 /**
  * While something is open over the game, going back closes it: with the Back button of the phone, the swipe or the
  * browser. Only when nothing is open does it leave. `steps` says how many things are open one over the other, and each
  * has a place of its own in the history, so that one is closed at a time.
+ * `covered`: something else lies over it, such as the map, and going back closes that first.
  */
-export function useBack(steps: number, close: () => void) {
+export function useBack(steps: number, close: () => void, covered = false) {
+  const [me] = useState(() => ++last);
+  const under = useRef(covered);
+  under.current = covered;
   const now = useRef(close);
   now.current = close;
   const want = useRef(steps);
@@ -314,8 +362,8 @@ export function useBack(steps: number, close: () => void) {
   const add = useCallback(() => {
     // While the history still moves, a new step would be lost. It is added when that is done.
     if (ours.current) return;
-    while (kept.current < want.current) history.pushState({ open: true, at: ++kept.current }, "");
-  }, []);
+    while (kept.current < want.current) history.pushState({ open: true, who: me, at: ++kept.current }, "");
+  }, [me]);
   const take = useCallback(() => {
     const over = kept.current - want.current;
     // Whoever closed it may be on the way to another screen, and then there is nothing to take back.
@@ -332,14 +380,21 @@ export function useBack(steps: number, close: () => void) {
   }, [steps, take]);
   useEffect(() => {
     const back = () => {
+      const state = history.state?.open ? history.state : undefined;
+      // What lies over this has its own steps, and closes first.
+      if (under.current && state && state.who !== me) return;
+      // Where the history is now, and not where it should be: when the button is pressed while we go back by ourselves,
+      // the browser may make one move of both, and tells about it once.
+      const at: number = state?.who === me ? state.at : 0;
+      // Something else was closed: what lies over this, or what just went away and took its own steps back.
+      if ((under.current || goingBack) && at >= kept.current) return;
       const mine = ours.current > 0;
       if (mine) ours.current--;
       else if (!kept.current) return;
-      // Where the history is now, and not where it should be: when the button is pressed while we go back by ourselves,
-      // the browser may make one move of both, and tells about it once.
-      const at: number = history.state?.open ? history.state.at : 0;
+      // Further back than we went by ourselves. Whatever opened meanwhile only waits for its step.
+      const pressed = !mine || at < kept.current;
       kept.current = at;
-      if (!mine || at < want.current) return now.current();
+      if (pressed) return now.current();
       add();
       take();
     };
@@ -347,10 +402,15 @@ export function useBack(steps: number, close: () => void) {
     return () => {
       removeEventListener("popstate", back);
       // Not when another screen has already opened after it.
-      if (kept.current && history.state?.open) history.go(-kept.current);
+      if (kept.current && history.state?.open) {
+        goingBack = true;
+        // It is added last, so it is heard after everybody else.
+        addEventListener("popstate", () => (goingBack = false), { once: true });
+        history.go(-kept.current);
+      }
       kept.current = 0;
     };
-  }, [add, take]);
+  }, [add, take, me]);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */

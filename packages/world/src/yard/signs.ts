@@ -1,5 +1,5 @@
 import { LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Texture } from "three";
-import type { MarkPaint } from "../street/marks";
+import { lettering, type MarkPaint } from "../street/marks";
 import type { Pad } from "./ground";
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -39,23 +39,11 @@ export class Board {
   }
 }
 
-/** The length of a side: big, dark on light or light on dark, the same in every look. */
+/** The length of a side: big, and the same in every look. */
 export const lengthOf =
   (text: string, { sign }: MarkPaint): Draw =>
-  (c, w, h) => {
-    c.fillStyle = sign.back;
-    c.strokeStyle = sign.line ?? "rgb(255 255 255 / 0.55)";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.roundRect(6, 6, w - 12, h - 12, 22);
-    c.fill();
-    c.stroke();
-    c.font = `700 ${h * 0.68}px ${sign.font}`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = sign.text;
-    c.fillText(text, w / 2, h / 2 + h * 0.05);
-  };
+  (c, w, h) =>
+    lettering(c, text, [w / 2, h / 2, w, h], h * 0.76, sign);
 
 /** What a circle on the ground is for, painted in its middle. */
 export const padDrawing =
@@ -103,20 +91,74 @@ export const padDrawing =
     }
     if (pad === "split") {
       c.beginPath();
-      c.moveTo(18, 14);
-      c.lineTo(46, 14);
-      c.lineTo(46, 46);
-      c.lineTo(84, 46);
-      c.lineTo(84, 84);
-      c.lineTo(18, 84);
-      c.closePath();
+      c.rect(12, 26, 76, 48);
       c.fill();
       c.stroke();
       c.setLineDash([7, 9]);
       c.beginPath();
-      c.moveTo(20, 46);
-      c.lineTo(46, 46);
+      c.moveTo(62, 28);
+      c.lineTo(62, 73);
       c.stroke();
+    }
+    const shape = (dots: [number, number][], light_ = false) => {
+      c.beginPath();
+      for (const [x, y] of dots) c.lineTo(x, y);
+      c.closePath();
+      if (light_) c.fill();
+      c.stroke();
+    };
+    /** The head of an arrow that comes to this point, in this direction. */
+    const head = (x: number, y: number, a: number) => {
+      c.beginPath();
+      for (const by of [-2.5, 0, 2.5])
+        c.lineTo(x + (by ? Math.cos(a + by) * 14 : 0), y + (by ? Math.sin(a + by) * 14 : 0));
+      c.stroke();
+    };
+    if (pad === "twin") {
+      // A triangle and its twin that stands on its head, and an arrow that turns.
+      shape(
+        [
+          [12, 78],
+          [60, 78],
+          [12, 40],
+        ],
+        true,
+      );
+      c.setLineDash([7, 9]);
+      shape([
+        [74, 70],
+        [74, 32],
+        [26, 32],
+      ]);
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(56, 44, 34, -1.9, -0.35);
+      c.stroke();
+      head(88, 32, 1.35);
+    }
+    if (pad === "shift") {
+      // A parallelogram: the triangle at its end goes to the other end.
+      shape(
+        [
+          [30, 74],
+          [66, 74],
+          [88, 40],
+          [30, 40],
+        ],
+        true,
+      );
+      c.setLineDash([7, 9]);
+      shape([
+        [8, 74],
+        [30, 74],
+        [30, 40],
+      ]);
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(22, 20);
+      c.lineTo(80, 20);
+      c.stroke();
+      head(80, 20, 0);
     }
   };
 

@@ -35,7 +35,7 @@ export async function bytes(url: string, onBytes?: (n: number) => void, signal?:
   const early = await take(url)?.catch(() => undefined);
   if (early) {
     onBytes?.(early.byteLength);
-    return early;
+    return whole(early);
   }
   const answer = await fetch(url, { signal });
   if (!answer.ok) throw new Error(`${answer.status} ${url}`);

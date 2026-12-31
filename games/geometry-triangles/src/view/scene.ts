@@ -21,8 +21,12 @@ export const streetScene = (street: Street, sound: Sound): Scene => ({
   quiet: (on) => sound.quiet(on),
   approach: (index) => street.approach(index),
   beckon: () => street.beckon(),
+  settle: (settled) => street.settle(settled),
   get chosen() {
     return street.chosen;
+  },
+  get within() {
+    return street.within;
   },
   perform: (index, act) => street.answer(index, act ?? (index % 2 ? "touch" : "send")),
   steer: (x, y) => street.setStick(x, y),

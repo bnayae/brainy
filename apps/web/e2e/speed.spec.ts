@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
-import { choose } from "./menu";
+import { byMap, choose } from "./menu";
 import { look, probe, type Seen, settled } from "./probe";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
@@ -40,6 +40,8 @@ async function measure(page: Page, what: string) {
     if (!kept.has(e.requestId) && e.encodedDataLength) came.push({ name, kb: e.encodedDataLength / 1000 });
   });
   const steps: Step[] = [];
+  page.on("console", (m) => m.type() !== "log" && console.log(`${m.type()}: ${m.text()}`));
+  page.on("pageerror", (e) => console.log(`error: ${e.stack}`));
   return {
     steps,
     net: async (on: boolean) => {
@@ -132,9 +134,16 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const arrived = await m.step(`${time}: the fractions`);
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "כיכר המזרקה");
     await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // It is there when one can walk in it.
+    await expect(page.locator(".b-stick"))
+      .toBeVisible(slow)
+      .catch(async (e) => {
+        console.log(page.url(), await page.locator("body").innerText());
+        throw e;
+      });
     await page.waitForTimeout(3000);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }
@@ -180,7 +189,7 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
     await page.waitForTimeout(6000);
     const stage = await m.step(`${time}: on the stage`);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "רחוב הגגות");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("button", { name: /^הגג האמצעי/ })).toBeVisible(slow);
     await page.waitForTimeout(1500);

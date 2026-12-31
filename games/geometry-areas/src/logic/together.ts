@@ -1,4 +1,5 @@
 import { area, around, type Cell, cells, cellsOf, type Floor, type Part, parts, type Split } from "./floor";
+import type { Shape } from "./shapes";
 
 /** One small question on the way to the area. */
 export interface Step {
@@ -8,6 +9,8 @@ export interface Step {
   answer: number;
   /** The tiles that light up with it. */
   shows: Cell[];
+  /** How much of what moves is where it goes to: a twin that came, and a part that slid. */
+  joined?: number;
 }
 /** Small questions, one after another. */
 export interface Steps {
@@ -19,6 +22,7 @@ export interface Steps {
 /** A floor like the one in the task, solved from start to end. */
 export interface Together extends Steps {
   floor: Floor;
+  shape?: Shape;
   split: Split | null;
 }
 
@@ -37,21 +41,23 @@ const times = (p: Part, title: string): Step => ({
 });
 
 export function together(floor: Floor): Together {
-  const two = parts(floor, "across");
+  const split = floor.cut ? "across" : "down";
+  const two = parts(floor, split);
+  const names = floor.cut ? ["המלבן הקרוב", "המלבן הרחוק"] : ["עשרה טורים", "מה שנשאר"];
   const start = { floor, index: 0, again: false };
   if (two) {
     const [a, b] = two;
     const sum = area(floor);
     return {
       ...start,
-      split: "across",
+      split,
       steps: [
-        times(a, "המלבן הקרוב"),
-        times(b, "המלבן הרחוק"),
+        times(a, names[0] as string),
+        times(b, names[1] as string),
         {
           title: `ועכשיו מחברים: ${a.w * a.h} ועוד ${b.w * b.h}`,
           help: "קודם את העשרות, ואחר כך את היחידות.",
-          options: among(sum, sum - 1, floor.w * floor.h),
+          options: among(sum, sum - 1, floor.cut ? floor.w * floor.h : a.w * a.h + b.w),
           answer: sum,
           shows: cells(floor),
         },
