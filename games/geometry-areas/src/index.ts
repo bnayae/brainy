@@ -16,6 +16,9 @@ export default defineGame<Item>({
     { id: "area-rectangle", name: "שטח של מלבן", needs: ["area-rows", "times-table"], usual: 4 },
     { id: "area-big", name: "מחלקים מלבן גדול", needs: ["area-rectangle"] },
     { id: "area-corner", name: "שטח של צורה משני מלבנים", needs: ["area-rectangle"] },
+    // The triangles belong here too. They are declared once, by the fields below.
+    { id: "area-parallelogram", name: "שטח של מקבילית", needs: ["area-rectangle"] },
+    { id: "area-trapezoid", name: "שטח של טרפז", needs: ["area-parallelogram"] },
   ],
   ages: { from: 8 },
   players: { min: 1, max: 1 },

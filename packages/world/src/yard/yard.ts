@@ -75,7 +75,7 @@ export class Yard {
   #camera = new PerspectiveCamera(34, 1, 0.5, 400);
   #site: Site;
   #circles!: Circles;
-  #drawings: Record<Pad, Board>;
+  #drawings: Partial<Record<Pad, Board>>;
   /** `wide`: how much wider than high it is, when more is written on it than the length. */
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
   #post?: Board;
@@ -140,17 +140,19 @@ export class Yard {
     this.#gl.outputColorSpace = SRGBColorSpace;
     const { line, fill } = this.#site.pad;
     this.#drawings = Object.fromEntries(
-      pads.map((p) => {
+      pads.flatMap((p) => {
+        const drawing = this.#site.drawings[p];
+        if (!drawing) return [];
         const b = new Board(256, 256, 1.5);
-        b.draw(this.#site.drawings[p](line, fill));
+        b.draw(drawing(line, fill));
         b.mesh.rotation.x = -Math.PI / 2;
         b.mesh.scale.setScalar(1.18);
         b.mesh.material.polygonOffset = true;
         b.mesh.material.polygonOffsetFactor = -3;
         b.mesh.material.polygonOffsetUnits = -3;
-        return [p, b];
+        return [[p, b] as const];
       }),
-    ) as Record<Pad, Board>;
+    );
     canvas.addEventListener("webglcontextlost", this.#lost);
     canvas.addEventListener("pointerdown", this.#press);
     canvas.addEventListener("pointerup", this.#release);
@@ -280,9 +282,9 @@ export class Yard {
       const [x, z] = this.#point(this.#plan.pads[p]);
       const there = this.#painted.includes(p);
       this.#circles?.place(i, x, there ? z : 1e4);
-      const { mesh } = this.#drawings[p];
-      mesh.position.set(x, 0.02, z);
-      mesh.visible = there;
+      const mesh = this.#drawings[p]?.mesh;
+      mesh?.position.set(x, 0.02, z);
+      if (mesh) mesh.visible = there;
     });
     if (this.#post && this.#plan.sign) {
       const [x, z] = this.#point(this.#plan.sign);
@@ -761,7 +763,8 @@ export class Yard {
     const { at } = this;
     this.#circles.step(dt, at ? pads.indexOf(at) : -1, this.#o.calm);
     pads.forEach((p, i) => {
-      this.#drawings[p].mesh.material.opacity = this.#circles.seen(i);
+      const mesh = this.#drawings[p]?.mesh;
+      if (mesh) mesh.material.opacity = this.#circles.seen(i);
     });
     if (at !== this.#in && at) {
       this.#o.sound.play("tap");

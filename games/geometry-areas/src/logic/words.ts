@@ -1,4 +1,4 @@
-import type { Stage, Subject } from "./course";
+import type { FloorStage, Subject } from "./course";
 import { area, type Floor, parts, TEN } from "./floor";
 import type { Miss } from "./miss";
 
@@ -10,7 +10,7 @@ const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
 export const described = ({ w, h, cut }: Floor) =>
   `רחבה: ${rows(h)}, ${w} בכל שורה${cut ? `, ובלי פינה של ${cut.h} על ${cut.w}` : ""}`;
 export const question = "כמה אריחים של אור צריך?";
-export const rule: Record<Stage, string> = {
+export const rule: Record<FloorStage, string> = {
   count: "עולים לבמה במדרגות, וכל אריח שדורכים עליו נספר.",
   rows: "מהעיגול שמשמאל מאירים שורה שלמה, והיא נספרת.",
   edge: "נשארו אריחים רק לאורך שני צדדים. סופרים אותם, ולא את האמצע.",
@@ -27,7 +27,7 @@ export const divided = (f: Floor, split: "down" | "across") => {
 };
 
 /** A hint says how to look, and never the number. */
-export const hints: Record<Stage, (f: Floor) => [string, string]> = {
+export const hints: Record<FloorStage, (f: Floor) => [string, string]> = {
   count: () => ["האריחים שעוד לא נספרו מהבהבים.", "סופרים שורה, ואחריה את השורה הבאה. ככה לא מתבלבלים."],
   rows: (f) => [
     `שורה אחת נדלקה, ויש בה ${f.w}. כמה שורות כאלה יש?`,
@@ -46,7 +46,7 @@ export const hints: Record<Stage, (f: Floor) => [string, string]> = {
   corner: () => ["מלבן אחד מואר. מחשבים קודם רק אותו.", "עכשיו את המלבן השני, ומחברים את שניהם."],
 };
 
-export const right = (f: Floor, stage: Stage | "test"): string => {
+export const right = (f: Floor, stage: FloorStage | "test"): string => {
   if (stage === "count") return `בול! ${area(f)} אריחים מוארים`;
   const [a, b] = parts(f, f.cut ? "across" : "down") ?? [];
   return a && b
@@ -84,7 +84,7 @@ export function told(miss: Miss): string {
   }
 }
 
-export const stageName: Record<Stage, string> = {
+export const stageName: Record<FloorStage, string> = {
   count: "סופרים אריחים",
   rows: "שורות שלמות",
   edge: "שורה וטור",
@@ -96,12 +96,13 @@ export const subjectName: Record<Subject, string> = {
   rect: "מלבנים",
   big: "מספרים גדולים",
   corner: "פינה חסרה",
+  shapes: "משולש, מקבילית וטרפז",
 };
 
 /** What is told at the end of a practice, and after a test. */
 export const over = {
   title: "כל הרחבות מוארות",
-  text: "עברתם מספירה של אריחים עד רחבה עם פינה חסרה. אפשר לנסות מבחן: חמש רחבות חדשות, בלי עזרה.",
+  text: "עברתם מספירה של אריחים עד משולש, מקבילית וטרפז. אפשר לנסות מבחן: חמש רחבות חדשות, בלי עזרה.",
   learned: "הנושא נלמד: אתם יודעים לחשב שטח בלי לספור.",
   more: "עוד קצת אימון, ואז מבחן חדש.",
 };

@@ -100,6 +100,66 @@ export const padDrawing =
       c.lineTo(62, 73);
       c.stroke();
     }
+    const shape = (dots: [number, number][], light_ = false) => {
+      c.beginPath();
+      for (const [x, y] of dots) c.lineTo(x, y);
+      c.closePath();
+      if (light_) c.fill();
+      c.stroke();
+    };
+    /** The head of an arrow that comes to this point, in this direction. */
+    const head = (x: number, y: number, a: number) => {
+      c.beginPath();
+      for (const by of [-2.5, 0, 2.5])
+        c.lineTo(x + (by ? Math.cos(a + by) * 14 : 0), y + (by ? Math.sin(a + by) * 14 : 0));
+      c.stroke();
+    };
+    if (pad === "twin") {
+      // A triangle and its twin that stands on its head, and an arrow that turns.
+      shape(
+        [
+          [12, 78],
+          [60, 78],
+          [12, 40],
+        ],
+        true,
+      );
+      c.setLineDash([7, 9]);
+      shape([
+        [74, 70],
+        [74, 32],
+        [26, 32],
+      ]);
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(56, 44, 34, -1.9, -0.35);
+      c.stroke();
+      head(88, 32, 1.35);
+    }
+    if (pad === "shift") {
+      // A parallelogram: the triangle at its end goes to the other end.
+      shape(
+        [
+          [30, 74],
+          [66, 74],
+          [88, 40],
+          [30, 40],
+        ],
+        true,
+      );
+      c.setLineDash([7, 9]);
+      shape([
+        [8, 74],
+        [30, 74],
+        [30, 40],
+      ]);
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(22, 20);
+      c.lineTo(80, 20);
+      c.stroke();
+      head(80, 20, 0);
+    }
   };
 
 /** A wooden post with an arrow to the left, the name of the place there, and a sunflower that grows beside it. */

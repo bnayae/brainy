@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import yards from "../packs/yards.json";
 import { area, cells, isOn, parts, ring, sides, spill, turnsFor } from "./floor";
-import { type Item, item, MOST_TURNS, nameOf, uses } from "./item";
+import { type FloorItem, type Item, isShape, item, MOST_TURNS, nameOf, uses } from "./item";
 import { missOf, pour } from "./miss";
 import { hints } from "./words";
 
-const items = yards.items as Item[];
+// The shapes with sides that lean have tests of their own.
+const items = (yards.items as Item[]).filter((i) => !isShape(i)) as FloorItem[];
 const ell = { w: 5, h: 7, cut: { w: 3, h: 3, side: "right" as const } };
 
 test("the area is the number of tiles, and so is the sum of the two parts, whichever way it is divided", () => {

@@ -1,4 +1,5 @@
 import { area, around, type Cell, cells, cellsOf, type Floor, parts, spill, TEN } from "./floor";
+import type { ShapeMiss } from "./shapes";
 
 /** What a wrong number tells about how it was found. */
 export type Miss =
@@ -51,7 +52,10 @@ export interface Pour {
   spilled: Cell[];
   /** The light runs around the floor before it goes in. */
   around: boolean;
-  miss: Miss | null;
+  miss: Miss | ShapeMiss | null;
+  /** On a shape: how far from the near side the light reaches, and whether it filled the twin too. */
+  full?: number;
+  twin?: boolean;
 }
 export function pour(f: Floor, n: number, sides = true): Pour {
   const miss = missOf(f, n, sides);

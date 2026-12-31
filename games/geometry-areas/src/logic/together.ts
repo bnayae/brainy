@@ -1,4 +1,5 @@
 import { area, around, type Cell, cells, cellsOf, type Floor, type Part, parts, type Split } from "./floor";
+import type { Shape } from "./shapes";
 
 /** One small question on the way to the area. */
 export interface Step {
@@ -8,6 +9,8 @@ export interface Step {
   answer: number;
   /** The tiles that light up with it. */
   shows: Cell[];
+  /** A shape is seen together with its twin, or after its part moved. */
+  joined?: boolean;
 }
 /** Small questions, one after another. */
 export interface Steps {
@@ -19,6 +22,7 @@ export interface Steps {
 /** A floor like the one in the task, solved from start to end. */
 export interface Together extends Steps {
   floor: Floor;
+  shape?: Shape;
   split: Split | null;
 }
 

@@ -1,6 +1,6 @@
 // The one door between the two sides (AGENTS.md): the view takes everything from here,
 // and nothing in this folder knows how the game looks.
-export { type Help, type Stage, type Subject, stages } from "./course";
+export { type Help, isKind, type Stage, type Subject, stages } from "./course";
 /** The second place where areas are learned, with names of its own. */
 export * as fields from "./fields";
 export {
@@ -18,7 +18,7 @@ export {
   TEN,
   written,
 } from "./floor";
-export { type Item, item } from "./item";
+export { type Item, isShape, item } from "./item";
 export type { Pour } from "./miss";
 export {
   type Cue,
@@ -43,6 +43,8 @@ export {
   summaryOf,
   taskView,
 } from "./session";
+/** The shapes with sides that lean: where their corners are, and what moves. */
+export * as shapes from "./shapes";
 export type { Point, Reason, Seen } from "./teach";
 export { type Step, stepOf, type Together } from "./together";
-export { stageName, subjectName } from "./words";
+export { subjectName } from "./words";

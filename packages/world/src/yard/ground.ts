@@ -23,14 +23,34 @@ export interface Length {
   less?: boolean;
   face: "near" | "far" | "left" | "right";
 }
+/** A shape with straight sides that may lean, on the tiles of the floor. Its corners go around it. */
+export interface Outline {
+  dots: readonly Tile[];
+  /**
+   * What moves beside it. With `turn` it is a twin, which turns around that point by half a turn. With `slide` it is a part of
+   * the shape that goes so far, and `rest` is what stays.
+   */
+  piece: { dots: readonly Tile[]; turn?: Tile; slide?: Tile; rest?: readonly Tile[] };
+  /** The piece is where it goes to, and not where it comes from. */
+  there: boolean;
+  /** How far from the near side the light reaches, and how far it will, while it comes. */
+  full: number;
+  will?: number;
+  /** The light fills the twin too, and there it isn't wanted. */
+  over: boolean;
+  /** The height, as a line that isn't a side. */
+  height?: { from: Tile; to: Tile };
+}
 /** The places on the ground where one stands and does something. */
-export const pads = ["aim", "line", "split"] as const;
+export const pads = ["aim", "line", "split", "twin", "shift"] as const;
 export type Pad = (typeof pads)[number];
 
 export interface YardState {
   /** Another number is another floor. */
   id: number;
   floor: FloorPlan;
+  /** What is on the floor instead of all of it. */
+  shape?: Outline;
   /** All of them, or only the nearest row and the left column, or they fade away, or there are none from the start. */
   tiles: "clear" | "edge" | "fade" | "none";
   /** Softly marked: counted by walking or by a line of light. */
@@ -95,6 +115,8 @@ export interface Plan {
   /** What has to be seen: from and to. */
   view: { x0: number; x1: number; y0: number; y1: number };
 }
+/** Only one of these is on a floor, always at the same place. */
+export const toRight = (at: Tile) => ({ split: at, twin: at, shift: at });
 /** The circles are on the ground in front of the stage, and the closer together the narrower the picture is. */
 export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
   const half = w / 2;
@@ -103,7 +125,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     // The circles at the sides are seen whole.
     const wide = Math.max(half + 0.9, side + 1.35);
     return {
-      pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
+      pads: { aim: [0, -4], line: [-side, -4], ...toRight([side, -4]) },
       dial: [0, -6],
       start: [0, -5.4],
       sign: [-wide + 0.75, -1.9],
@@ -111,7 +133,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     };
   }
   return {
-    pads: { aim: [0, -3.7], line: [-3.1, -3.7], split: [3.1, -3.7] },
+    pads: { aim: [0, -3.7], line: [-3.1, -3.7], ...toRight([3.1, -3.7]) },
     dial: [half + 3.1, 0.4],
     start: [1.6, -4],
     sign: [-Math.max(half + 1.6, 4.5) + 0.35, -1.9],

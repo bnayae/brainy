@@ -545,6 +545,17 @@
   stroke-width: 0.12;
   stroke-dasharray: 0.2 0.14;
 }
+/* Another one like the shape, which isn't a part of what is asked. */
+.ga-twin {
+  fill: color-mix(in srgb, var(--surface) 45%, transparent);
+  stroke: var(--ink);
+  stroke-width: 0.1;
+  stroke-dasharray: 0.3 0.2;
+  stroke-linejoin: round;
+}
+.ga-twin.ga-spilled {
+  fill: color-mix(in srgb, var(--sun) 40%, transparent);
+}
 .ga-outline {
   fill: none;
   stroke: var(--ink);

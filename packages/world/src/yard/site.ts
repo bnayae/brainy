@@ -43,9 +43,9 @@ export interface Site {
   /** How far down the camera looks and how wide it sees, upright and in a wide picture. */
   readonly tilt: { up: number; wide: number };
   readonly fov: { up: number; wide: number };
-  /** The lines of the drawings in the circles, and the drawings. */
+  /** The lines of the drawings in the circles, and the drawings of those that this place has. */
   readonly pad: { line: string; fill: string };
-  readonly drawings: Record<Pad, (line: string, fill: string) => Draw>;
+  readonly drawings: Partial<Record<Pad, (line: string, fill: string) => Draw>>;
   /** How the length of a side is written, when it isn't as in the street. */
   length?(text: string): Draw;
   /** How high the floor is, and where its near side is in the world. */

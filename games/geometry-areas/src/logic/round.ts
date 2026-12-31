@@ -133,6 +133,8 @@ interface Saved<K extends Kind> {
 /** What one learns in a place, and how it is told. */
 export interface Lesson<K extends Kind> {
   stages: readonly K["stage"][];
+  /** Stages that belong together, when there are several kinds of them. How far one is, is told about one's own. */
+  chapters?: readonly (readonly K["stage"][])[];
   /** The first task of all. */
   first: Course<K["stage"]>;
   enter(stage: K["stage"]): Course<K["stage"]>;
@@ -159,8 +161,8 @@ export interface Lesson<K extends Kind> {
   tried(did: K["did"]): boolean;
   /** A task of this stage that is solved from start to end by the explorer. */
   demo?(stage: K["stage"]): Demo<K>;
-  /** The ways to calculate that one may think of, with the right one among them. */
-  why?(item: K["item"]): Reason[];
+  /** The ways to calculate that one may think of, with the right one among them. None where that isn't asked. */
+  why?(item: K["item"]): Reason[] | undefined;
   words: Words<K>;
 }
 export interface Words<K extends Kind> {
@@ -182,7 +184,7 @@ export interface Words<K extends Kind> {
   told(item: K["item"], poured: K["poured"]): string;
   hints(item: K["item"], stage: K["stage"]): [string, string];
   /** How it is calculated, in digits, once that was told. */
-  math?(item: K["item"]): string;
+  math?(item: K["item"]): string | undefined;
   /** What the player just did, in words. */
   done(item: K["item"], did: K["did"]): string | undefined;
   /** What is told at the end: after a practice, and after a test that was learned or not. */
@@ -645,7 +647,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       return;
     }
     const after = earned ?? lesson.solved(course, { alone: !hint, quick });
-    const untold = !!lesson.why && !earned && !clear.includes(course.stage);
+    const untold = !!lesson.why?.(item) && !earned && !clear.includes(course.stage);
     this.set({ busy: false, pouring: false, poured, phase: "right", after, untold } as Partial<Both<K>>);
     const { id } = this.state;
     // Who walks already sees it bloom on the way, without a show that takes the picture away.
@@ -706,7 +708,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     await this.#wait(KEPT_SECONDS);
     if (round !== this.#round) return;
     const done = { ...test, sent: [...test.sent, this.state.amount], index: test.index + 1 };
-    if (this.lesson.why && TOLD_IN_TEST.includes(test.index)) {
+    if (this.lesson.why?.(this.state.item) && TOLD_IN_TEST.includes(test.index)) {
       this.set({ test: done } as Partial<Both<K>>);
       return this.#ask();
     }
@@ -888,10 +890,12 @@ export interface TaskView {
 }
 export function viewOf<K extends Kind>(
   s: StateOf<K>,
-  { words: w, stages, demo: steps }: Lesson<K>,
+  { words: w, stages: all, chapters, demo: steps }: Lesson<K>,
 ): TaskView | null {
   if (s.screen !== "play") return null;
   const { course, item, test, poured, phase, why } = s as Both<K>;
+  const stages = chapters?.find((c) => c.includes(course.stage)) ?? all;
+  const math = w.math?.(item);
   const base = {
     heard: w.described(item),
     done: test ? test.index : stages.indexOf(course.stage),
@@ -936,8 +940,8 @@ export function viewOf<K extends Kind>(
     const stage = after && after !== "over" && after.stage !== course.stage ? after.stage : null;
     return {
       ...base,
-      title: w.math ? "בול!" : w.right(item, course.stage),
-      math: w.math?.(item),
+      title: math ? "בול!" : w.right(item, course.stage),
+      math,
       stage: stage ? w.stageName[stage as K["stage"]] : undefined,
       told: "right",
       next: after === "over" ? "summary" : stage ? "stage" : "floor",

@@ -1,14 +1,15 @@
-import type { Stage } from "./course";
+import { type FloorStage, isKind, type Stage } from "./course";
 import { area, type Cell, cells, cellsOf, type Part, parts } from "./floor";
-import type { Item } from "./item";
+import type { FloorItem } from "./item";
 import type { Floors } from "./session";
+import { demo as shape } from "./shapes";
 import type { Beat, Demo } from "./teach";
 
 /**
  * A floor for each stage, which isn't one that is asked there or in a test, because its answer is told. The numbers are
  * easy, because only the way is new.
  */
-const shown: Record<Stage, Item> = {
+const shown: Record<FloorStage, FloorItem> = {
   count: { use: "count", w: 3, h: 2 },
   rows: { use: "rows", w: 5, h: 3 },
   edge: { use: "edge", w: 5, h: 4 },
@@ -19,6 +20,7 @@ const shown: Record<Stage, Item> = {
 
 /** How the explorer calculates one floor of a stage, for whoever asked to see it. */
 export function demo(stage: Stage): Demo<Floors> {
+  if (isKind(stage)) return shape(stage);
   const item = shown[stage];
   const { w, h } = item;
   const n = area(item);

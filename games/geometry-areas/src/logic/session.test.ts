@@ -2,15 +2,17 @@ import type { GameResult } from "@brainy/game-sdk";
 import { beforeEach, expect, test } from "vitest";
 import yards from "../packs/yards.json";
 import { enter, missed, solved, stages } from "./course";
-import { area, isOn } from "./floor";
-import { type Item, nameOf } from "./item";
+import { isOn, area as tiles } from "./floor";
+import { type Item, isShape, nameOf } from "./item";
 import { pour } from "./miss";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
+import * as shapes from "./shapes";
 import { demo } from "./show";
 import { stepOf, together } from "./together";
 import { told } from "./words";
 
 // The whole game with no screen, no 3D and no React: the scene here only writes down what it was asked.
+const area = (i: Item) => (isShape(i) ? shapes.area(i) : tiles(i));
 let said: string[] = [];
 let results: GameResult[] = [];
 let at: Spot | null = null;
@@ -199,8 +201,20 @@ test("two right in a row go on by themselves to the next stage, until the summar
     }
     expect(s.state.course.stage).toBe(next);
   }
-  for (let i = 0; i < 2; i++) {
+  // From rectangles to what becomes one. There one also tells how one knows it, once in every kind.
+  await solve(s);
+  s.goOn();
+  for (const next of [...shapes.kinds, null]) {
     await solve(s);
+    s.goOn();
+    if (next !== "half") expect(s.state.phase).not.toBe("why");
+    if (!next) break;
+    expect(s.state.course.stage).toBe(next);
+    expect(view(s)).toMatchObject({ done: shapes.kinds.indexOf(next), total: 4 });
+    await solve(s);
+    expect(s.state.phase).toBe("why");
+    s.explain(s.state.why?.reasons.findIndex((r) => r.tell === null) ?? -1);
+    expect(view(s).math).toMatch(/ = \d+$/);
     s.goOn();
   }
   expect(s.state.screen).toBe("over");
@@ -331,8 +345,8 @@ test("the steps of every stage are of a floor that isn't asked there, and every 
     expect(asked.map(nameOf), stage).not.toContain(nameOf(item));
     for (const { math } of beats) {
       const [way, sum] = math?.split(" = ") ?? [];
-      const [a, sign, b] = way?.split(" ") ?? [];
-      if (sum) expect(sign === "×" ? Number(a) * Number(b) : Number(a) + Number(b), math).toBe(Number(sum));
+      const n = way && Function(`return ${way.replaceAll("×", "*").replaceAll(":", "/")}`)();
+      if (sum) expect(n, math).toBe(Number(sum));
     }
     expect(beats.at(-1)).toMatchObject({ go: "aim", send: area(item) });
     // The explorer can really do all of it with the circles that are there.
@@ -487,4 +501,41 @@ test("a practice waits for another day, and what doesn't fit any more is left ou
   const changed = again({ course, clear: ["gone"], item: { use: course.stage, w: 99, h: 99 } });
   expect(changed.state).toMatchObject({ course, clear: [] });
   expect(changed.state.item.w).toBeLessThan(99);
+});
+
+test("the twin or the part that moves shows the way, and the light is seen on the shape as it is", async () => {
+  const s = start();
+  s.practice("half");
+  // The first of a kind calls to what moves, and only then to the light.
+  expect(ground).toMatchObject({ next: "twin", joined: false, help: { tiles: "clear" } });
+  await go(s, "twin");
+  expect(ground).toMatchObject({ next: "aim", joined: true });
+  expect(view(s).text).toMatch(/^ביחד עם התאום: מלבן/);
+  const n = area(s.state.item);
+  // Whoever forgets to take half sees the twin full of light too.
+  await solve(s, 2 * n);
+  expect(ground).toMatchObject({ joined: true, poured: { twin: true } });
+  expect(view(s).title).toBe("האור מילא גם את התאום. צריך רק חצי.");
+  s.goOn();
+  for (let i = 0; i < 40 && s.state.amount !== n; i++) {
+    if (!s.state.aiming) await go(s, "aim");
+    s.turn(s.state.amount - n >= 10 ? -10 : -1);
+  }
+  await solve(s, n);
+  expect(ground).toMatchObject({ joined: false, spots: [] });
+  expect(s.state.phase).toBe("why");
+  const wrong = s.state.why?.reasons.findIndex((r) => r.point.whole) ?? -1;
+  s.explain(wrong);
+  expect(ground?.joined).toBe(true);
+
+  s.practice("slant");
+  expect(s.spots).toEqual(["aim", "shift"]);
+  await go(s, "shift");
+  expect(ground?.joined).toBe(true);
+  await go(s, "shift");
+  expect(ground?.joined).toBe(false);
+  // In a test nothing helps, and also what isn't needed is written.
+  s.examine("shapes");
+  expect(s.spots).toEqual(["aim"]);
+  expect(ground?.help).toMatchObject({ all: true, tiles: "none" });
 });

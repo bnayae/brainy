@@ -1,5 +1,6 @@
 import { z } from "@brainy/game-sdk";
 import { area, around, type Floor, TEN, turnsFor } from "./floor";
+import { kindOf, kinds, laid, missOf, area as spread } from "./shapes";
 
 const long = z.number().int().min(2).max(9);
 /** The stage has no room for a longer side. */
@@ -29,7 +30,7 @@ const most: Partial<Record<(typeof uses)[number], number>> = {
 };
 
 /** One floor. The numbers that a mistake leads to are never the answer, or a wrong way would look right. */
-export const item = z
+const floor = z
   .object({
     use: z.enum(uses),
     w: longest,
@@ -52,11 +53,42 @@ export const item = z
   )
   .refine((t) => turnsFor(area(t)) <= MOST_TURNS, "too many turns of the watch for one floor")
   .refine((t) => area(t) <= (most[t.use] ?? 99), "too many tiles for this stage");
-export type Item = z.infer<typeof item>;
+
+/** What a shape is for: each kind has a stage of its own, and the test has shapes of all kinds. */
+const shaped = [...kinds, "test-shapes"] as const;
+const side = z.number().int().min(0).max(12);
+/** One shape with sides that lean. */
+const shape = z
+  .object({ use: z.enum(shaped), w: longest, h: long, top: side, lean: z.number().int().min(-9).max(12) })
+  .strict()
+  .refine((t) => t.use === "test-shapes" || t.use === kindOf(t), "every kind belongs to its own stage")
+  .refine(
+    (t) => (t.top === t.w ? t.lean !== 0 && Math.abs(t.lean) < t.w : t.lean >= 0 && t.lean + t.top <= t.w),
+    "the far side is over the near one, or leans less than the near one is long",
+  )
+  .refine((t) => laid(t).floor.w <= 12, "the twin has no room on the stage")
+  .refine((t) => Number.isInteger(spread(t)), "the area is a whole number")
+  .refine((t) => turnsFor(spread(t)) <= MOST_TURNS, "too many turns of the watch for one shape")
+  .refine(
+    (t) => [t.w + t.h, t.w + t.h + t.top, 2 * (t.w + t.h)].every((n) => n !== spread(t)),
+    "the area can't be the same number as sides that are added",
+  )
+  .refine((t) => missOf(t, spread(t)) === null, "the area is right");
+export type ShapeItem = z.infer<typeof shape>;
+export type FloorItem = z.infer<typeof floor>;
+export const item = z.union([floor, shape]);
+export type Item = FloorItem | ShapeItem;
 export type Use = Item["use"];
+export const isShape = (t: object): t is ShapeItem => "top" in t;
 
 /** The same floor has the same name, also when it is turned or mirrored. */
-export const nameOf = ({ w, h, cut }: Floor) => {
+export const nameOf = (t: Item) => {
+  // The same shape in a mirror is the same one too.
+  if (isShape(t)) {
+    const { w, h, top, lean } = t;
+    return `${w}-${top}x${h}/${top === w ? Math.abs(lean) : Math.min(lean, w - top - lean)}`;
+  }
+  const { w, h, cut }: Floor = t;
   const one = cut ? `${w}x${h}-${cut.w}x${cut.h}` : `${w}x${h}`;
   const two = cut ? `${h}x${w}-${cut.h}x${cut.w}` : `${h}x${w}`;
   return [one, two].sort()[0] as string;

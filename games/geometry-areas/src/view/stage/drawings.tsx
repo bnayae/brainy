@@ -24,4 +24,26 @@ export const actions: Record<Exclude<Spot, "aim">, Drawn> = {
       </Big>
     ),
   },
+  // A triangle, and its twin that turns until both make a rectangle.
+  twin: {
+    name: "להביא תאום",
+    drawing: (
+      <Big>
+        <path d="M5 40h28L5 18z" fill="currentColor" fillOpacity=".22" strokeWidth="3.2" />
+        <path d="M41 36V14H13z" strokeWidth="3.2" strokeDasharray="4 5" />
+        <path d="M27 5c8-1 14 2 17 8M45 5l-.6 8.400L36 11.600" strokeWidth="3" />
+      </Big>
+    ),
+  },
+  // The triangle at the end of a parallelogram goes to its other end.
+  shift: {
+    name: "להזיז את המשולש",
+    drawing: (
+      <Big>
+        <path d="M16 41h17l11-19H16z" fill="currentColor" fillOpacity=".22" strokeWidth="3.2" />
+        <path d="M5 41h11V22z" strokeWidth="3.2" strokeDasharray="4 5" />
+        <path d="M11 10h28M33 4l7 6-7 6" strokeWidth="3.2" />
+      </Big>
+    ),
+  },
 };

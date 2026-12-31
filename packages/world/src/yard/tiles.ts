@@ -8,7 +8,7 @@ import {
   ShaderMaterial,
   Vector4,
 } from "three";
-import { isOn, leftOf, NEAR, STAGE, type Tile, type YardState } from "./ground";
+import { isOn, leftOf, NEAR, type Outline, STAGE, type Tile, type YardState } from "./ground";
 
 /** How many tiles the picture of the ground is wide and deep, and where the floor starts in it. */
 const N = 28;
@@ -33,8 +33,33 @@ uniform float cut;
 uniform vec4 stage;
 uniform vec3 tubes[9];
 uniform float bright;
+/** A shape with sides that lean: its corners, how far up the light is in it, and the line of its height. */
+uniform vec2 poly[4], piece[4];
+uniform int polyN, pieceN;
+uniform float reach, own, there, over;
+uniform vec4 tall;
 varying vec2 vAt;
 #define N ${N}.0
+/** How far a point is from the sides of a shape, and below 0 inside of it. */
+float away(vec2 p, vec2 dots[4], int n) {
+  float d = 1e3;
+  bool inside = false;
+  for (int i = 0; i < 4; i++) {
+    if (i >= n) break;
+    vec2 a = dots[i], b = i + 1 < n ? dots[i + 1] : dots[0];
+    vec2 e = b - a, w = p - a;
+    d = min(d, length(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)));
+    if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside ? -d : d;
+}
+/** A line of dashes that ends well on both sides. */
+float dashes(vec2 p, vec2 a, vec2 b, float soft) {
+  vec2 e = b - a;
+  float l = length(e), t = clamp(dot(p - a, e) / (l * l), 0.0, 1.0);
+  float n = floor(l * 1.6) + 0.5;
+  return smoothstep(0.045 + soft, 0.045 - soft, length(p - a - e * t)) * step(fract(t * n), 0.55);
+}
 vec4 at(sampler2D of, vec2 cell) { return texture2D(of, (cell + 0.5) / N); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 /** The distance to the nearest place where the floor ends. */
@@ -67,6 +92,15 @@ void main() {
   vec2 cell = floor(vAt), f = vAt - cell;
   vec4 s = at(state, cell);
   vec4 m = at(more, cell);
+  float P = 1e3, Q = 1e3;
+  if (polyN > 0) {
+    P = away(vAt, poly, polyN);
+    if (pieceN > 0) Q = away(vAt, piece, pieceN);
+    s.r = step(own > 0.5 ? min(P, Q) : P, 0.0);
+    s.g = s.r * smoothstep(0.05, -0.05, vAt.y - reach);
+    s.b *= 1.0 - s.r;
+    m.r *= s.r;
+  }
   float px = fwidth(vAt.x) * 0.7, py = fwidth(vAt.y) * 0.7;
   float pp = max(px, py);
   vec2 d = min(f, 1.0 - f);
@@ -76,8 +110,10 @@ void main() {
   // On the floor itself the lines are what one counts by, so they are wider there.
   float thick = 0.018 + 0.012 * s.r;
   float seam = (1.0 - min(smoothstep(thick - px, thick + px, d.x), smoothstep(thick - py, thick + py, d.y)));
-  float line = outline(cell, f, s.r);
+  float line = polyN > 0 ? min(abs(P), own > 0.5 ? abs(Q) : 1e3) : outline(cell, f, s.r);
   float border = smoothstep(0.075 + pp, 0.075 - pp, line);
+  float twin = own > 0.5 || pieceN == 0 ? 0.0 : there;
+  float high = polyN > 0 && tall.y != tall.w ? dashes(vAt, tall.xy, tall.zw, pp) * step(min(P, own > 0.5 ? Q : 1e3), 0.08) : 0.0;
   // The line that divides the floor.
   vec2 along = cutting.zw - cutting.xy;
   float part = 1e3;
@@ -99,7 +135,12 @@ void main() {
     ink = max(ink, inside * crossed * s.b);
     ink = max(ink, dot_ * s.a * (1.0 - full));
     ink = max(ink, step(near, 0.16) * step(0.07, near) * m.r * beat);
-    ink = max(ink, divide);
+    ink = max(ink, max(divide, high));
+    // The twin is only a line drawing, with thin lines the other way.
+    float thin = smoothstep(0.16, 0.10, abs(fract((vAt.x - vAt.y) * 2.5) - 0.5));
+    float far_ = step(Q, 0.0) * step(vAt.y, over);
+    ink = max(ink, twin * step(Q, 0.0) * step(0.07, near) * max(thin * 0.45, crossed * far_));
+    ink = max(ink, twin * smoothstep(0.05 + pp, 0.05 - pp, abs(Q)));
     ink = max(ink, seam * seams * 0.28 * (1.0 - s.r));
     gl_FragColor = vec4(vec3(1.0 - ink), 1.0);
     return;
@@ -147,13 +188,37 @@ void main() {
   // The line around the floor, and what falls next to it.
   float halo = exp(-line * 5.0) * 0.3 * (1.0 - s.r) * step(line, 2.0);
   float fall = around(vAt) * (1.0 - s.r) * (1.0 - s.b);
+  if (polyN > 0) fall += exp(-max(P, 0.0) * 3.4) * (1.0 - s.r) * smoothstep(0.4, -0.4, vAt.y - reach);
   c += color * (halo * 0.5 + fall * 0.55);
   c = mix(c, edge, border);
   float glow = exp(-part * 7.0) * step(0.001, cut);
   c += color * glow * 1.4;
-  c = mix(c, vec3(1.0), divide);
+  c = mix(c, vec3(1.0), max(divide, high * 0.9));
+  if (twin > 0.0) {
+    // Pale glass without light, so nobody takes it for a part of what is asked.
+    float on = step(Q, 0.0) * twin;
+    vec3 pale = vec3(0.34, 0.38, 0.56) * (0.55 + 0.6 * bead * fine) * (1.0 - 0.45 * seam * alone);
+    vec3 wrong = spill * (0.55 + 0.55 * stripe) * (1.0 - 0.7 * seam);
+    c = mix(c, mix(pale, wrong, step(vAt.y, over)), on * 0.88);
+    c += vec3(0.42, 0.48, 0.75) * exp(-max(Q, 0.0) * 5.0) * 0.3 * step(0.0, Q) * twin;
+    c = mix(c, vec3(0.86, 0.9, 1.0), smoothstep(0.055 + pp, 0.055 - pp, abs(Q)) * twin);
+  }
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb, 1.0);
 }`;
+
+/** Seconds until a twin or a part of a shape is where it goes to, and rows of light in a second. */
+const MOVE = 1.35;
+const RISE = 9;
+const flat = (dots: readonly Tile[]) =>
+  Array.from({ length: 4 }, (_, i) => dots[i] ?? dots[0] ?? [0, 0]).flatMap(([x, y]) => [x + FROM, y + FROM]);
+/** The piece, so much of the way: a twin turns around its point, and a part slides. */
+const onWay = ({ dots, turn, slide }: Outline["piece"], k: number): Tile[] =>
+  dots.map(([x, y]) => {
+    if (!turn) return [x + (slide?.[0] ?? 0) * k, y + (slide?.[1] ?? 0) * k];
+    const [dx, dy] = [x - turn[0], y - turn[1]];
+    const [c, s] = [Math.cos(Math.PI * k), Math.sin(Math.PI * k)];
+    return [turn[0] + dx * c - dy * s, turn[1] + dx * s + dy * c];
+  });
 
 const toward = (now: number, to: number, by: number) =>
   now + Math.sign(to - now) * Math.min(Math.abs(to - now), by);
@@ -178,6 +243,12 @@ export class Tiles {
   #line: YardState["line"] = null;
   #party = 0;
   #time = 0;
+  #shape: Outline | null = null;
+  /** How far the piece has come, how far up the light is, and how far it is in the twin. */
+  #way = 0;
+  #seen = 0;
+  #reach = { now: 0, to: 0 };
+  #over = { now: 0, to: 0 };
 
   constructor(paint: TilePaint, light: string) {
     const map = (data: Uint8Array) => {
@@ -205,6 +276,15 @@ export class Tiles {
           dark: { value: new Color(paint.dark) },
           edge: { value: new Color(paint.line) },
           spill: { value: new Color(paint.spill) },
+          poly: { value: flat([]) },
+          piece: { value: flat([]) },
+          polyN: { value: 0 },
+          pieceN: { value: 0 },
+          reach: { value: 0 },
+          own: { value: 0 },
+          there: { value: 0 },
+          over: { value: 0 },
+          tall: { value: new Vector4() },
           cutting: { value: new Vector4() },
           cut: { value: 0 },
           stage: { value: new Vector4() },
@@ -262,10 +342,24 @@ void main() {
         if (i >= 0) this.#to[i * 4 + channel] = 1;
       }
     };
-    for (let y = 0; y < s.floor.h; y++)
-      for (let x = 0; x < s.floor.w; x++) if (isOn(s.floor, x, y)) put([[x, y]], 0);
-    put(s.lit, 1);
-    put(s.spilled, 2);
+    this.#shape = s.shape ?? null;
+    if (s.shape) {
+      const { full, over } = s.shape;
+      this.#reach.to = full;
+      this.#over.to = over && s.spilled.length ? s.floor.h : 0;
+      if (fresh) {
+        this.#way = s.shape.there ? 1 : 0;
+        this.#seen = this.#way;
+        this.#reach.now = full;
+        this.#over.now = this.#over.to;
+      }
+      if (!over) put(s.spilled, 2);
+    } else {
+      for (let y = 0; y < s.floor.h; y++)
+        for (let x = 0; x < s.floor.w; x++) if (isOn(s.floor, x, y)) put([[x, y]], 0);
+      put(s.lit, 1);
+      put(s.spilled, 2);
+    }
     put(s.counted, 3);
     for (const t of s.shown) {
       const i = this.#index(t);
@@ -287,6 +381,13 @@ void main() {
   light(tile: Tile, inside: boolean) {
     const i = this.#index(tile);
     if (i < 0) return;
+    const shape = this.#shape;
+    if (shape && (inside || shape.over)) {
+      // In a shape the light rises, row after row.
+      const to = inside ? this.#reach : this.#over;
+      to.to = Math.max(to.to, Math.min(tile[1] + 1, inside ? (shape.will ?? Number.POSITIVE_INFINITY) : 99));
+      return;
+    }
     this.#to[i * 4 + (inside ? 1 : 2)] = 1;
     this.#flash[i] = 1;
   }
@@ -330,8 +431,39 @@ void main() {
     set("still", calm ? 1 : 0);
     set("party", calm ? 0 : this.#party);
     set("cut", this.#cut);
+    this.#move(dt, calm);
     const { from, to } = this.#line ?? { from: [0, 0], to: [0, 0] };
     (u.cutting as { value: Vector4 }).value.set(from[0] + FROM, from[1] + FROM, to[0] + FROM, to[1] + FROM);
+  }
+  /** What moves beside a shape, and the light that rises in it. */
+  #move(dt: number, calm: boolean) {
+    const u = this.mesh.material.uniforms;
+    const set = (name: string, value: number | number[]) => {
+      (u[name] as { value: number | number[] }).value = value;
+    };
+    const shape = this.#shape;
+    set("polyN", shape?.dots.length ?? 0);
+    if (!shape) return set("pieceN", 0);
+    const twin = !shape.piece.rest;
+    // A twin that isn't needed any more fades where it is, and a part of the shape comes back.
+    this.#seen = toward(this.#seen, shape.there ? 1 : 0, calm ? 1 : dt * (shape.there ? 4 : 2.2));
+    if (shape.there || !twin) this.#way = toward(this.#way, shape.there ? 1 : 0, calm ? 1 : dt / MOVE);
+    else if (!this.#seen) this.#way = 0;
+    for (const l of [this.#reach, this.#over]) l.now = toward(l.now, l.to, calm ? 99 : dt * RISE);
+    const { piece, height } = shape;
+    const k = this.#way * this.#way * (3 - 2 * this.#way);
+    const own = !!piece.rest && k > 0;
+    set("poly", flat(own ? (piece.rest ?? []) : shape.dots));
+    set("polyN", own ? (piece.rest ?? []).length : shape.dots.length);
+    set("piece", flat(onWay(piece, k)));
+    set("pieceN", k > 0 ? piece.dots.length : 0);
+    set("own", own ? 1 : 0);
+    set("there", this.#seen);
+    // Without any light there isn't even the soft edge of it.
+    set("reach", this.#reach.now ? this.#reach.now + FROM : -9);
+    set("over", this.#over.now ? this.#over.now + FROM : -9);
+    const { from, to } = height ?? { from: [0, 0], to: [0, 0] };
+    (u.tall as { value: Vector4 }).value.set(from[0] + FROM, from[1] + FROM, to[0] + FROM, to[1] + FROM);
   }
   dispose() {
     this.mesh.geometry.dispose();

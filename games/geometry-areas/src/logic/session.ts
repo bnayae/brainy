@@ -1,8 +1,10 @@
 import {
   type Course,
+  chapters,
   enter,
   type Help,
   helpOf,
+  isKind,
   noHelp,
   pick,
   pickTest,
@@ -13,8 +15,8 @@ import {
   stages,
 } from "./course";
 import { area, type Cell, cells, cellsOf, type Floor, isOn, parts, type Split } from "./floor";
-import type { Item } from "./item";
-import { type Pour, pour } from "./miss";
+import { type Item, isShape } from "./item";
+import { type Miss, type Pour, pour } from "./miss";
 import {
   endOf,
   type GroundOf,
@@ -26,6 +28,7 @@ import {
   type SummaryOf,
   viewOf,
 } from "./round";
+import * as shapes from "./shapes";
 import { demo } from "./show";
 import { type Together, together } from "./together";
 import * as words from "./words";
@@ -34,14 +37,16 @@ export { MOST } from "./round";
 
 /**
  * The places where one can do something. aim: set how much light, and send it. line: a line of light over one more row.
- * split: a line that divides the floor.
+ * split: a line that divides the floor. twin: another one like the shape comes, and turns until both make a shape that one
+ * knows. shift: a part of the shape goes to its other side.
  */
-export type Spot = "aim" | "line" | "split";
-/** What was done on the floor: tiles that were walked on, rows that were lit, and how it is divided. */
+export type Spot = "aim" | "line" | "split" | "twin" | "shift";
+/** What was done on the floor: tiles that were walked on, rows that were lit, how it is divided, and what was moved. */
 interface Did {
   counted: Cell[];
   lines: number;
   split: Split | null;
+  joined: boolean;
 }
 /** The rock stage: a floor of tiles, and light. */
 export interface Floors {
@@ -60,6 +65,9 @@ export interface Ground extends GroundOf<Floors> {
   /** The tiles that were counted by walking or by a line of light. */
   counted: Cell[];
   split: Split | null;
+  /** A shape with sides that lean, and the floor is what it and its twin need. Joined: the twin or the part is there. */
+  shape: shapes.Shape | null;
+  joined: boolean;
 }
 export type Scene = SceneOf<Floors, Ground>;
 export type State = StateOf<Floors>;
@@ -68,6 +76,7 @@ export type Summary = SummaryOf<Floors>;
 
 const lesson: Lesson<Floors> = {
   stages,
+  chapters,
   first: enter("count"),
   enter,
   pick,
@@ -76,32 +85,57 @@ const lesson: Lesson<Floors> = {
   helpOf,
   noHelp,
   seen,
-  spotsOf: ({ line, split }) => [
+  spotsOf: ({ line, split, move }) => [
     "aim",
     ...(line ? ["line" as const] : []),
     ...(split ? ["split" as const] : []),
+    ...(move ? [move] : []),
   ],
-  area,
+  area: (item) => (isShape(item) ? shapes.area(item) : area(item)),
   // While all of the tiles are counted, nobody saw the sides.
-  pour: (item, amount, { lengths, tiles }) => pour(item, amount, lengths || tiles === "edge"),
-  together,
-  fresh: { counted: [], lines: 0, split: null },
+  pour: (item, amount, { lengths, tiles }) =>
+    isShape(item) ? shapes.pour(item, amount) : pour(item, amount, lengths || tiles === "edge"),
+  together: (item) => (isShape(item) ? shapes.together(item) : together(item)),
+  why: (item) => (isShape(item) ? shapes.why(item) : undefined),
+  fresh: { counted: [], lines: 0, split: null, joined: false },
   // A line that divides the floor doesn't count anything.
   tried: ({ counted, lines }) => counted.length > 0 || lines > 0,
   demo,
   words: {
     ...words,
-    told: (_, { miss }) => (miss ? words.told(miss) : ""),
-    hints: (item, stage) => words.hints[stage](item),
-    done: (item, { lines, counted, split }) =>
-      lines
-        ? words.lined(lines, item.w)
-        : counted.length
-          ? words.counted(counted.length)
-          : split
-            ? words.divided(item, split)
-            : undefined,
-    subjectOf: (stage) => (stage === "corner" || stage === "big" ? stage : "rect"),
+    rule: { ...words.rule, ...shapes.words.rule },
+    stageName: { ...words.stageName, ...shapes.words.stageName },
+    described: (item) => (isShape(item) ? shapes.words.described(item) : words.described(item)),
+    right: (item, stage) =>
+      isShape(item)
+        ? shapes.words.right(item)
+        : words.right(item, stage as Parameters<typeof words.right>[1]),
+    exact: (item) => shapes.words.exact(item as shapes.Shape),
+    why: (item, test) => shapes.words.why(item as shapes.Shape, test),
+    math: (item) => (isShape(item) ? shapes.words.math(item) : undefined),
+    told: (item, { miss }) =>
+      !miss
+        ? ""
+        : isShape(item)
+          ? shapes.words.told(item, miss as shapes.ShapeMiss)
+          : words.told(miss as Miss),
+    hints: (item, stage) =>
+      isShape(item)
+        ? shapes.words.hints[shapes.kindOf(item)](item)
+        : words.hints[stage as keyof typeof words.hints](item),
+    done: (item, { lines, counted, split, joined }) =>
+      isShape(item)
+        ? joined
+          ? shapes.words.done(item)
+          : undefined
+        : lines
+          ? words.lined(lines, item.w)
+          : counted.length
+            ? words.counted(counted.length)
+            : split
+              ? words.divided(item, split)
+              : undefined,
+    subjectOf: (stage) => (isKind(stage) ? "shapes" : stage === "corner" || stage === "big" ? stage : "rect"),
   },
 };
 
@@ -111,12 +145,37 @@ export class Session extends Round<Floors, Ground> {
     super(options, lesson);
   }
   get ground(): Ground {
-    const { item, counted, lines, split, poured } = this.state;
+    const { item, counted, lines, split, poured, joined, why } = this.state;
+    if (isShape(item)) {
+      const { base } = this;
+      // What moved stays while the light comes, and then the shape is as it was. Only light that fell on the twin keeps it.
+      const there = poured ? !!poured.twin : joined;
+      const { floor } = shapes.laid(item);
+      return {
+        ...base,
+        floor,
+        counted: [],
+        split: null,
+        shape: item,
+        joined: there || (base.whole && !!why),
+      };
+    }
     const seen = lines ? cells(item).filter(([, y]) => y < lines) : counted;
-    return { ...this.base, floor: item, counted: poured ? [] : seen, split };
+    return {
+      ...this.base,
+      floor: item,
+      counted: poured ? [] : seen,
+      split,
+      shape: null,
+      joined: false,
+    };
   }
   protected pointed(): Cell[] {
     const { item, counted, course, split, hint } = this.state;
+    if (isShape(item)) {
+      const all = shapes.touched(shapes.laid(item).dots);
+      return hint === 1 ? all.filter(([, y]) => !y) : all;
+    }
     const all = cells(item);
     if (course.stage === "count") return all.filter((c) => !counted.some((d) => same(c, d)));
     if (course.stage === "rows") return all.filter(([, y]) => y === 0);
@@ -127,8 +186,16 @@ export class Session extends Round<Floors, Ground> {
       ],
     );
   }
-  protected moved(spot: "line" | "split"): Partial<Did> {
-    const { lines, split, item } = this.state;
+  /** The first of a kind is understood by what moves, and only then comes the light. */
+  protected first(): Spot | null {
+    const { course, joined } = this.state;
+    const { move } = this.help as Help;
+    if (!move || (course.solved && !course.eased)) return null;
+    return joined ? "aim" : move;
+  }
+  protected moved(spot: Exclude<Spot, "aim">): Partial<Did> {
+    const { lines, split, item, joined } = this.state;
+    if (isShape(item)) return { joined: !joined };
     return spot === "line"
       ? { lines: lines === item.h ? 1 : lines + 1 }
       : { split: split === "across" || !item.cut ? "down" : "across" };

@@ -469,6 +469,29 @@
         "h": 2,
         "side": "right"
       }
-    }
+    },
+    { "use": "half", "w": 4, "h": 3, "top": 0, "lean": 0 },
+    { "use": "half", "w": 6, "h": 4, "top": 0, "lean": 6 },
+    { "use": "half", "w": 5, "h": 6, "top": 0, "lean": 0 },
+    { "use": "half", "w": 8, "h": 3, "top": 0, "lean": 8 },
+    { "use": "slant", "w": 6, "h": 4, "top": 6, "lean": 3 },
+    { "use": "slant", "w": 5, "h": 3, "top": 5, "lean": -4 },
+    { "use": "slant", "w": 7, "h": 4, "top": 7, "lean": -3 },
+    { "use": "slant", "w": 4, "h": 3, "top": 4, "lean": 2 },
+    { "use": "triangle", "w": 8, "h": 3, "top": 0, "lean": 4 },
+    { "use": "triangle", "w": 5, "h": 4, "top": 0, "lean": 3 },
+    { "use": "triangle", "w": 7, "h": 6, "top": 0, "lean": 3 },
+    { "use": "triangle", "w": 8, "h": 5, "top": 0, "lean": 5 },
+    { "use": "trapezoid", "w": 7, "h": 4, "top": 3, "lean": 1 },
+    { "use": "trapezoid", "w": 8, "h": 3, "top": 4, "lean": 0 },
+    { "use": "trapezoid", "w": 5, "h": 4, "top": 3, "lean": 1 },
+    { "use": "trapezoid", "w": 6, "h": 4, "top": 3, "lean": 3 },
+    { "use": "test-shapes", "w": 8, "h": 5, "top": 0, "lean": 0 },
+    { "use": "test-shapes", "w": 7, "h": 3, "top": 7, "lean": 4 },
+    { "use": "test-shapes", "w": 8, "h": 4, "top": 8, "lean": -3 },
+    { "use": "test-shapes", "w": 7, "h": 4, "top": 0, "lean": 3 },
+    { "use": "test-shapes", "w": 6, "h": 6, "top": 0, "lean": 2 },
+    { "use": "test-shapes", "w": 6, "h": 3, "top": 4, "lean": 1 },
+    { "use": "test-shapes", "w": 5, "h": 6, "top": 2, "lean": 3 }
   ]
 }

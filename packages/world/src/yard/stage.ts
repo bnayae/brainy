@@ -47,6 +47,8 @@ export class StageSite implements Site {
     aim: (line: string, fill: string) => padDrawing("aim", line, fill),
     line: (line: string, fill: string) => padDrawing("line", line, fill),
     split: (line: string, fill: string) => padDrawing("split", line, fill),
+    twin: (line: string, fill: string) => padDrawing("twin", line, fill),
+    shift: (line: string, fill: string) => padDrawing("shift", line, fill),
   };
   #o: SiteOptions;
   #look: YardLook;
