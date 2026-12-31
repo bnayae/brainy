@@ -29,6 +29,7 @@ Every request that changes the product, the rules or the infrastructure has a sp
 - When a new spec takes the place of an old one, the old one stays, with `status: replaced` and `replaced-by:`.
 - The definition of done is a list of lines that can be checked, one for each thing that was asked, in the owner's meaning. Nothing they asked for is left out, and nothing they didn't ask for is slipped in.
 - What an owner asked for directly is approved by the asking. Whatever you add or choose yourself goes under "החלטות" with its reason, and whatever only an owner can decide goes under "פתוח". Don't build what is still open.
+- Prefer an official, proven way over one whose faults we would find as we go.
 - `status`: `draft` (not approved, don't build), `building`, `done` (every line checked), `replaced`.
 
 ## 3. Log after every conversation
@@ -79,7 +80,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
+| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -105,11 +106,20 @@ Everything in the 3D world is made once and used again: houses, bridges, trees, 
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
 
+## Speed
+
+The owners want the app to stay as fast as it is, however much is added. `docs/speed.md` says how, and `budgets.json` holds the most that each part may weigh. CI stops what goes over it, and only an owner raises a number.
+
+- Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
+- The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
+- What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
+
 ## Children and privacy
 
 - Anyone can play without an account. An account is for grown-ups and teachers. Never ask a player for a name, age, mail, photo, school or place.
 - Players see each other only by a name the system picked. No chat, no typed text and no pictures between players.
-- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet, and the microphone for the search in the menu: only when a player presses it, and typing always works without it. One switch takes it out of a build, permission included: `byebored.voice` in `apps/android/android/gradle.properties`. No sound is kept anywhere.
+- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for the internet and for the five permissions that Google's Play Asset Delivery brings (`ci/check-app.sh` names them), and none of them asks the player anything. It also has the microphone, for the search in the menu: only when a player presses it, and typing always works without it. One switch takes it out of a build, permission included: `byebored.voice` in `apps/android/android/gradle.properties`. No sound is kept anywhere. There are no other permissions.
 - The Android app carries the games inside it. It never just opens the website: Google Play doesn't accept that in an app for children.
 
 ## Database

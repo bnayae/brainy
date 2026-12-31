@@ -33,6 +33,7 @@ export default function WorldMap({
   here,
   face,
   shut,
+  closed,
   go,
   onClose,
 }: {
@@ -43,6 +44,8 @@ export default function WorldMap({
   /** The face of whoever plays. */
   face?: string;
   shut: readonly string[];
+  /** What isn't on this device yet. */
+  closed(to: string): boolean;
   go(to: string): void;
   onClose(): void;
 }) {
@@ -84,7 +87,7 @@ export default function WorldMap({
       {far === "near" ? (
         <Near spot={spot} at={at} here={here} face={face} shut={shut} pick={pick} />
       ) : (
-        <Wide spot={spot} at={at} shut={shut} pick={pick} onHere={() => setFar("near")} />
+        <Wide spot={spot} at={at} shut={shut} closed={closed} pick={pick} onHere={() => setFar("near")} />
       )}
       <header>
         <h2>{far === "near" ? titles[spot] : "לאן הולכים?"}</h2>
@@ -239,12 +242,14 @@ function Wide({
   spot,
   at,
   shut,
+  closed,
   pick,
   onHere,
 }: {
   spot: string;
   at: string;
   shut: readonly string[];
+  closed(to: string): boolean;
   pick(to: string): void;
   onHere(): void;
 }) {
@@ -275,7 +280,9 @@ function Wide({
             <em>כאן</em>
           </Pin>
         ) : (
-          <Pin key={id} id={id} style={place(id)} onClick={() => pick(id)} />
+          <Pin key={id} id={id} style={place(id)} disabled={closed(id)} onClick={() => pick(id)}>
+            {closed(id) && <em>בדרך</em>}
+          </Pin>
         ),
       )}
     </div>
