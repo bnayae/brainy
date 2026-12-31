@@ -10,6 +10,13 @@ const lights: Record<string, string> = {
   times: "#5fb6ff",
   fractions: "#ff8fb0",
   geometry: "#ffe15a",
+  harbour: "#7fd6e8",
+  biology: "#6df0a8",
+  languages: "#ffb070",
+  countries: "#8fd0ff",
+  roofs: "#7fa8ff",
+  stage: "#c98bff",
+  fields: "#a6e06a",
 };
 
 /**

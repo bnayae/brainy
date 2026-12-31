@@ -16,6 +16,9 @@ export interface Mood {
   /** What the leaves of the trees are multiplied by. */
   leaf?: Three;
   sun?: DaySun | LowSun;
+  /** At night: what a colour without light of its own is multiplied by, and white the same way. Every lamp has a colour. */
+  night?: Three;
+  white?: Three;
 }
 /** A sun that throws real shadows, worked out once when the place opens. */
 export interface DaySun {
@@ -35,31 +38,23 @@ export interface LowSun {
   wall: number;
   roofs: Three[];
 }
+type Area = [x0: number, x1: number, z0: number, z1: number];
 type Canal = [x0: number, x1: number, z0: number, z1: number];
-export type Floor =
-  | { kind: "table"; tile: number; x: number; z: number; w: number; dry?: undefined; still?: undefined }
-  | {
-      kind: "square";
-      x: number;
-      z: number;
-      rails: [number, number];
-      tram: Three;
-      canal: Canal;
-      dry?: undefined;
-      still?: undefined;
-    }
-  | {
-      kind: "cut";
-      dry: true;
-      still: true;
-      size: [number, number];
-      warm: { at: [number, number]; count: [number, number] };
-      pale: [number, number];
-      canal: Canal;
-      seed: [number, number];
-      share: number;
-      colours: Three[];
-    };
+/** The ground. How it is painted was written by design/2026-12-30-painted/view/floors.js, for the graphics card. */
+export interface Floor {
+  /** From a place `u` on the ground, in metres, to its colour `c`. */
+  paint: string;
+  /** The paintings it is made of. */
+  map: string;
+  table?: string;
+  /** No puddles, and the shadows of the day lie on it. */
+  dry?: boolean;
+  /** The water next to it hardly moves. */
+  still?: boolean;
+  side: number;
+  /** One long step across the place: at which z, and how high. */
+  step?: [z: number, high: number];
+}
 export interface Water {
   /** x, height, z, radius. */
   pool?: [number, number, number, number];
@@ -70,6 +65,8 @@ export interface Water {
   jets?: [number, number, number, number, number][];
   canal?: [...Canal, number];
   canals?: [...Canal, number][];
+  /** Falls without a pool: x, top, z, half width, foot. */
+  falls?: [number, number, number, number, number][];
 }
 export interface Part {
   name: string;
@@ -105,6 +102,25 @@ export interface PlaceData {
   floor: Floor;
   mood: Mood;
   water?: Water;
+  /** What gives light of its own at night: x, height, z, red, green, blue, and how far one sees it. */
+  glows?: [number, number, number, number, number, number, number][];
+  /** Small lights that drift over the grass. */
+  flies?: { count: number; area: Area; high: [number, number]; colour: Three };
+  /** Leaves or snow that come down slowly. */
+  leaves?: { count: number; area: Area; high: number; size?: number; colours: Three[] };
+  /** What rises far behind the houses, cut out of a painting: where it is there, and x, z, turn, width and height. */
+  flats?: [
+    sheet: string,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    x: number,
+    z: number,
+    turn: number,
+    wide: number,
+    high: number,
+  ][];
   start: [x: number, z: number, yaw: number];
   walk: Walk;
   gates: GateSpot[];

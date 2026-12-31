@@ -20,7 +20,7 @@ import {
 } from "react";
 import { Account } from "./Account";
 import { backend } from "./backend";
-import { gameById, games, start } from "./games";
+import { gameById, games, inGames, start } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -40,6 +40,7 @@ function useRoute(): [string[], (path: string) => void] {
 
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
+const WorldMap = lazy(() => import("./WorldMap"));
 
 export function App() {
   const [[screen, id], go] = useRoute();
@@ -53,6 +54,7 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string; place?: string }>({});
+  const [mapOpen, setMap] = useState(false);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   // What holds for every game is chosen in the settings of any of them.
   const settings = (
@@ -97,6 +99,13 @@ export function App() {
         <StreetCheck onBack={() => go("")} />
       </Suspense>
     );
+  const enter = (to: string) => go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  const map = (now: string) =>
+    mapOpen && (
+      <Suspense>
+        <WorldMap at={now} go={enter} onClose={() => setMap(false)} />
+      </Suspense>
+    );
   const at = (now: string, place = been.current.place) => {
     if (been.current.now !== now) been.current = { now, before: been.current.now, place };
     return been.current;
@@ -105,13 +114,16 @@ export function App() {
   if (screen === "place" && id)
     return (
       <Suspense fallback={<Loading />}>
+        {map(id)}
         <Town
           key={id}
           id={id}
           from={at(id, id).before}
           settings={settings}
           tips={tips}
-          go={(to) => go(to === "geometry" ? `game/${games[0].id}` : `place/${to}`)}
+          go={enter}
+          paused={mapOpen}
+          onMap={() => setMap(true)}
           onBack={() => go(id === "square" ? "" : "place/square")}
         />
       </Suspense>
@@ -120,19 +132,23 @@ export function App() {
   const { before, place } = at(game.id);
   const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
   return (
-    <GameScreen
-      key={game.id}
-      game={game}
-      look={skin.id}
-      settings={settings}
-      tips={tips}
-      from={before}
-      ways={games
-        .filter((g) => g !== game)
-        .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
-      // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
-      onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
-    />
+    <>
+      {map(Object.entries(inGames).find(([, g]) => g === game.id)?.[0] ?? "geometry")}
+      <GameScreen
+        key={game.id}
+        game={game}
+        onMap={() => setMap(true)}
+        look={skin.id}
+        settings={settings}
+        tips={tips}
+        from={before}
+        ways={games
+          .filter((g) => g !== game)
+          .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
+        // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
+        onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
+      />
+    </>
   );
 }
 
@@ -143,6 +159,7 @@ function GameScreen({
   tips,
   ways,
   from,
+  onMap,
   onBack,
 }: {
   game: GameDefinition;
@@ -151,6 +168,7 @@ function GameScreen({
   tips: boolean;
   ways: Way[];
   from?: string;
+  onMap: () => void;
   onBack?: () => void;
 }) {
   // A game with its own screen and one pack has nothing to choose before it.
@@ -206,6 +224,7 @@ function GameScreen({
           tips={tips}
           ways={ways}
           from={from}
+          onMap={onMap}
           onFinish={save}
           onLeave={only ? onBack : () => setPack(null)}
         />

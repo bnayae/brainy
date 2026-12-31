@@ -14,9 +14,9 @@ export const unit = (a: readonly number[]) => {
  */
 export const grade = (m: Mood & { sharp: number }) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
- 
+ ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
-vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=vec3(1.,.58,.24)*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=LC[i]*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}

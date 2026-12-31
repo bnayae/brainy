@@ -22,7 +22,7 @@ export function water(place: Water, F: Floor, { HEAD, VERT, light, low, time, mi
   const { pool, fall, slices = [], jets = [], canal } = place;
   const canals = place.canals ?? (canal ? [canal] : []);
   // x, top, z, half width, foot.
-  const falls = pool && fall ? [[...fall, pool[1]] as const] : [];
+  const falls = place.falls ?? (pool && fall ? [[...fall, pool[1]] as const] : []);
   const flat = [
     ...(pool
       ? [new T.CircleGeometry(pool[3], 64).rotateX(-Math.PI / 2).translate(pool[0], pool[1], pool[2])]
@@ -45,6 +45,7 @@ export function water(place: Water, F: Floor, { HEAD, VERT, light, low, time, mi
  vec4 m=mv*vec4(vP.x,0.,vP.z,1.);vec2 s=m.xy/m.w+(vec2(a,b)-.5)*(up?.05:${f(F.still ? 0.009 : F.dry ? 0.012 : 0.022)});vec3 r=texture2D(mir,s).rgb;float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.);c=mix(c,r,clamp(.16+.60*f,0.,.74));
  float line=smoothstep(.030,.0,abs(w-.56))+smoothstep(.02,.0,abs(w-.70));c+=vec3(.26,.32,.36)*line*(up?.75:${F.still ? ".12" : ".26"});
  ${!(pool && fall) ? "" : `if(up){vec2 e=vec2(max(0.,abs(vP.x-${f(fall[0])})-${f(fall[3])}),vP.z-(${f(fall[2] - 0.05)}));float d=length(e),k=vn(u*6.+vec2(0.,t*2.2))*.5+vn(u*13.-t*1.6)*.5;c=mix(c,vec3(.90,.95,1.),smoothstep(1.05,.05,d-k*.55)*step(.36,k+.32-d*.4));float q=length(u-${V([pool[0], pool[2]])});c=mix(c,vec3(.80,.88,.94),smoothstep(.10,.0,abs(q-${f(pool[3] - 0.12)}-(k-.5)*.10))*.5);}`}
+ ${pool ? "" : falls.map(([x, , z, half, y]) => `if(vP.y<${f(y + 0.2)}){vec2 e=vec2(max(0.,abs(vP.x-(${f(x)}))-${f(half)}),max(0.,vP.z-(${f(z)})));float d=length(e*vec2(1.,.5)),k=vn(u*3.+vec2(0.,-t*2.4))*.5+vn(u*8.-t*1.8)*.5;c=mix(c,vec3(.92,.97,1.),smoothstep(1.7,.1,d-k*.9)*step(.30,k+.42-d*.24));}`).join("")}
  gl_FragColor=vec4(mist(lamps(c,vP,vec3(0.,1.,0.)),vP),1.);}`,
     }),
   );
@@ -67,17 +68,23 @@ export function water(place: Water, F: Floor, { HEAD, VERT, light, low, time, mi
         idx.push(q, q + 1, q + nx + 1, q + 1, q + nx + 2, q + nx + 1);
       }
   };
-  for (const [x, top, z, half, foot] of falls)
+  falls.forEach(([x, top, z, half, foot], i) => {
+    // Out of the ring of a fountain the curtain bends down at its sides. From a wall it leaps a little forward.
+    const drop = (u: number, v: number) => {
+      const bend = (2 * u - 1) ** 2;
+      return pool ? top - 0.32 * bend - v * (top - foot - 0.32 * (1 - bend)) : top - v ** 1.15 * (top - foot);
+    };
     strip(
       24,
       6,
       (u, v) => [
         x + (2 * u - 1) * half * (1 + 0.05 * v),
-        top - 0.32 * (2 * u - 1) ** 2 - v * (top - foot - 0.32 * (1 - (2 * u - 1) ** 2)),
-        z + 0.1 * v + 0.05 * Math.sin(u * 40),
+        drop(u, v),
+        z + 0.1 * v + (pool ? 0 : 0.55 * Math.sqrt(v)) + 0.05 * Math.sin(u * 40),
       ],
-      0,
+      pool ? 0 : 0.1 + 0.1 * i,
     );
+  });
   const spouts = pool
     ? Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2 + 0.1).map((a) => [
         pool[0] + Math.cos(a) * 4,

@@ -14,7 +14,8 @@ const [x0, x1, z0, z1] = walk.room,
   C = 0.4,
   STEP = 0.11,
   grid = new Map();
-const key = (x, y, z) => (Math.floor(x / C) + 200) * 4e5 + (Math.floor(z / C) + 200) * 500 + Math.floor(y / C) + 9;
+const key = (x, y, z) =>
+  (Math.floor(x / C) + 200) * 4e5 + (Math.floor(z / C) + 200) * 500 + Math.floor(y / C) + 9;
 const put = (x, y, z, name) => {
   if (y < 0.25 || y > 9 || x < x0 - 0.3 || x > x1 + 0.3 || z < z0 - 0.3 || z > z1 + 0.3) return;
   const k = key(x, y, z);
@@ -29,7 +30,8 @@ const cut = (a, b, c, name) => {
     ],
     l = e.map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])),
     m = Math.max(...l);
-  if (m <= STEP) return put((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3, name);
+  if (m <= STEP)
+    return put((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3, name);
   const [p, q, r] = e[l.indexOf(m)],
     h = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
   put(...h, name);
@@ -50,7 +52,8 @@ for (const p of parts) {
       ];
     for (let i = 0; i < I.length; i += 3) {
       const v = [at(I[i]), at(I[i + 1]), at(I[i + 2])],
-        out = (k, lo, hi) => Math.max(v[0][k], v[1][k], v[2][k]) < lo || Math.min(v[0][k], v[1][k], v[2][k]) > hi;
+        out = (k, lo, hi) =>
+          Math.max(v[0][k], v[1][k], v[2][k]) < lo || Math.min(v[0][k], v[1][k], v[2][k]) > hi;
       if (!out(0, x0 - 0.3, x1 + 0.3) && !out(1, 0.25, 9) && !out(2, z0 - 0.3, z1 + 0.3)) cut(...v, p.name);
     }
   }

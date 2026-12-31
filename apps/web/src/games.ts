@@ -11,6 +11,9 @@ export const games = [triangles, areas, fields] as unknown as [GameDefinition, .
  */
 const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameDefinition[];
 
+/** The gates of the world that lead into a game, and which game it is. */
+export const inGames: Record<string, string> = { roofs: triangles.id, stage: areas.id, fields: fields.id };
+
 /** Where the app opens. When one can walk between the places, the world takes this part and a game is entered from it. */
 export const start = games[0];
 

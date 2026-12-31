@@ -17,6 +17,8 @@ export interface Walk {
   arches?: [number, number, number, number, number, number, number][];
   /** Pavements: x from and to, z from and to, height. */
   raised?: [number, number, number, number, number][];
+  /** Where a place simply ends, with nothing standing there: which side (x0, x1, z0, z1), from and to. */
+  ends?: [side: number, from: number, to: number][];
 }
 type Box = [x: number, z: number, turn: number, wide: number, deep: number];
 type Solid = [x: number, z: number, turn: number, wide: number, deep: number, from: number, to: number];

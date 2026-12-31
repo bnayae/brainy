@@ -67,3 +67,24 @@ def add(walk, parts, raw):
                     (low if kind == "low" else air).append([round(float(v), 3) for v in (at if kind == "low" else at + [y + lo[1], y + hi[1]])])
     walk["boxes"] += low; walk["solids"] += air
     return len(low), len(air)
+
+def ends(walk, parts, raw):
+    """Where the area simply ends, with nothing standing there: walking on from here leads out of it. Side, from, to: sides are x0, x1, z0, z1."""
+    x0, x1, z0, z1 = walk["room"]; near = [[], [], [], []]
+    for p in parts:
+        P = np.frombuffer(raw, "f4", p["P"][1], p["P"][0]).reshape(-1, 3); I = np.frombuffer(raw, "u4" if p["wide"] else "u2", p["I"][1], p["I"][0]).reshape(-1, 3)
+        for x, y, z, t, *_ in p["spots"]:
+            c, s = np.cos(t), np.sin(t); X, Y, Z = x + P[:, 0] * c + P[:, 2] * s, P[:, 1] + y, z - P[:, 0] * s + P[:, 2] * c
+            m = (X[I].max(1) > x0 - 1.5) & (X[I].min(1) < x1 + 1.5) & (Z[I].max(1) > z0 - 1.5) & (Z[I].min(1) < z1 + 1.5) & (Y[I].max(1) > .4) & (Y[I].min(1) < 2.6)
+            if not m.any(): continue
+            q = points(np.stack([X, Y, Z], 1), I[m], .3); q = q[(q[:, 1] > .4) & (q[:, 1] < 2.6)]
+            for k, (ax, at, way) in enumerate(((0, x0, -1), (0, x1, 1), (2, z0, -1), (2, z1, 1))): d = (q[:, ax] - at) * way; near[k].append(q[(d > -.3) & (d < 1.5), 2 - ax])
+    out = []
+    for k, (a, b) in enumerate(((z0, z1), (z0, z1), (x0, x1), (x0, x1))):
+        v = np.concatenate(near[k] or [np.zeros(0)]); n = int(b - a); full = np.histogram(v, n, (a, b))[0] > 0; i = 0
+        while i < n:
+            j = i
+            while j < n and not full[j]: j += 1
+            if j - i >= 3: out.append([k, round(float(a + (b - a) * i / n), 1), round(float(a + (b - a) * j / n), 1)])
+            i = max(j, i + 1)
+    walk["ends"] = out; return out

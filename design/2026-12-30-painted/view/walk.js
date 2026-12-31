@@ -114,7 +114,9 @@ export function clear(walk, x, y, z, skip = []) {
  */
 export function camera(walk, x, y, z, yaw, pitch, far) {
   // only what is near enough to matter: this is asked dozens of times in a picture
-  const about = walk.solids.filter((q) => Math.hypot(q[0] - x, q[1] - z) < far + Math.hypot(q[3], q[4]) + 0.5),
+  const about = walk.solids.filter(
+      (q) => Math.hypot(q[0] - x, q[1] - z) < far + Math.hypot(q[3], q[4]) + 0.5,
+    ),
     trunks = walk.posts.filter((p) => p[2] < 0.35 && Math.hypot(p[0] - x, p[1] - z) < far + 1),
     part = { ...walk, solids: about };
   const cy = Math.cos(pitch),
@@ -125,8 +127,7 @@ export function camera(walk, x, y, z, yaw, pitch, far) {
   let d = 0;
   while (d + 0.06 <= far && clear(part, ...at(d + 0.06), over)) d += 0.06;
   // a trunk or a lamp is thin: the camera may pass it, but not stop in it
-  const thin = (e) =>
-    trunks.some(([px, pz, r]) => Math.hypot(e[0] - px, e[2] - pz) < r + 0.45);
+  const thin = (e) => trunks.some(([px, pz, r]) => Math.hypot(e[0] - px, e[2] - pz) < r + 0.45);
   // what it looks out of, such as an awning over her head, it may leave but not stay in
   while (d > 0.3 && (thin(at(d)) || over.some((q) => inside(q, ...at(d), 0.1)))) d -= 0.06;
   return d;

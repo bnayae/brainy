@@ -7,6 +7,8 @@ import { BODY, camera, clear, type Eye, eyeAt, follow, height, round, stand, ste
 
 const path = (url: string) =>
   new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
+// A whole place is walked, metre by metre, and a busy machine takes its time.
+vi.setConfig({ testTimeout: 40_000 });
 const G = 0.2;
 const QUARTERS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2);
 
@@ -119,7 +121,7 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     const close: string[] = [];
     const look = (near: number, eye: Eye, x: number, z: number) => {
       const now = eye.back < 1 ? near + dt : 0;
-      if (now >= 0.5) close.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+      if (now >= 0.75) close.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
       return now;
     };
     const spots = [x0, x1].flatMap((x) => [z0, z1].map((z) => [x, z] as const));

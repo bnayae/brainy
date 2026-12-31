@@ -1,33 +1,67 @@
-// Turns a painted area of the world into a place one can walk in inside the app (packages/world/src/town).
+// Turns the painted areas of the world into places one can walk in inside the app (packages/world/src/town).
 //
-//   node packages/world/model/town.mjs NAME FROM SQUARE
+//   node packages/world/model/town.mjs DATA [NAME...]
 //
-// FROM is the folder that design/2026-12-30-painted/pack.py wrote: area.json, area.bin and the paintings. SQUARE is the
-// same for the square, because the gates are small sisters of the ring in its fountain.
+// DATA holds a folder for each area, that design/2026-12-30-painted/pack.py wrote: area.json, area.bin and the
+// paintings. DATA/boards is what boards.py made.
 // The result is packages/world/assets/town/NAME/: place.bin, in the format of src/street/load.ts, and the paintings.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { floorOf } from "../../../design/2026-12-30-painted/view/floors.js";
 
 /** The gates of every place: where each one leads, where it stands, and which way it looks (0 is towards us). */
+const home = (x, z) => ({ to: "square", x, z, turn: Math.PI });
 const gates = {
   square: [
-    { to: "times", x: 9.3, z: 0.6, turn: -0.75, board: "board-times" },
-    { to: "fractions", x: 9.0, z: -8.6, turn: -0.62, board: "board-fractions" },
-    { to: "geometry", x: -10.4, z: -3.2, turn: 0.7, board: "board-geometry" },
+    { to: "times", x: 9.3, z: 0.6, turn: -0.75 },
+    { to: "fractions", x: 9.0, z: -8.6, turn: -0.62 },
+    { to: "geometry", x: -10.4, z: -3.2, turn: 0.7 },
+    { to: "harbour", x: -13.4, z: 8.2, turn: 1.1 },
+    { to: "languages", x: 10.5, z: -17.5, turn: -0.55 },
+    { to: "biology", x: -9.5, z: -16.5, turn: 0.5 },
+    { to: "countries", x: -1.0, z: -17.5, turn: 0.05 },
   ],
-  times: [{ to: "square", x: 3.4, z: 23.2, turn: Math.PI }],
-  fractions: [{ to: "square", x: 11.4, z: 19.2, turn: Math.PI }],
+  times: [home(3.4, 23.2)],
+  fractions: [home(11.4, 19.2)],
+  harbour: [home(4.8, 23.6)],
+  biology: [home(2.2, 25.5)],
+  languages: [home(-1.2, 25.0)],
+  countries: [home(0, 24.6)],
+  geometry: [
+    home(1.2, 20),
+    { to: "roofs", x: -11.4, z: 0.4, turn: 0.75 },
+    { to: "stage", x: 13.4, z: 0.6, turn: -0.75 },
+    { to: "fields", x: 19.5, z: 9.5, turn: -1.25 },
+  ],
+};
+/** The folder of an area, where it isn't called like the place. */
+const areas = { square: "square", times: "street" };
+/**
+ * What stands over a gate. The square has signs of its own for four of them. Three places lend theirs: the part, how
+ * much of its foot stays out, and how wide it gets. The rest is a plank with a word.
+ */
+const own = {
+  times: "board-times",
+  fractions: "board-fractions",
+  geometry: "board-geometry",
+  harbour: "board-division",
+};
+const lent = {
+  biology: { part: "sign-grown", from: 0.2, wide: 3.1 },
+  languages: { part: "type-sign", from: 3.8, wide: 2.7 },
+  countries: { part: "departures", from: 2.35, wide: 2.9 },
 };
 /** How big a gate is next to the ring in the fountain, and where the foot of that ring is. */
 const SMALL = 0.52;
 const FOOT = 1.02;
 
-const [, , name, from, square] = process.argv;
-if (!gates[name] || !from || !square) throw new Error("node packages/world/model/town.mjs NAME FROM SQUARE");
-const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
+const [, , DATA, ...names] = process.argv;
+if (!DATA || names.some((n) => !gates[n]))
+  throw new Error(`node packages/world/model/town.mjs DATA [${Object.keys(gates).join(" ")}]`);
+const folder = (name) => `${DATA}/${areas[name] ?? name}`;
 const kinds = { P: Float32Array, U: Float32Array, S: Uint8Array };
-const open = (folder) => {
-  const list = JSON.parse(readFileSync(`${folder}/area.json`, "utf8"));
-  const raw = readFileSync(`${folder}/area.bin`);
+const open = (path) => {
+  const list = JSON.parse(readFileSync(`${path}/area.json`, "utf8"));
+  const raw = readFileSync(`${path}/area.bin`);
   const bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
   const parts = list.parts.map((p) => {
     const take = (k, Kind) => new Kind(bin, p[k][0], p[k][1]);
@@ -36,8 +70,8 @@ const open = (folder) => {
   });
   return { list, parts };
 };
-const { list, parts } = open(from);
-const city = name === "square" ? { parts } : open(square);
+const city = open(folder("square"));
+const boards = JSON.parse(readFileSync(`${DATA}/boards/boards.json`, "utf8"));
 
 /** The triangles of a part that `keep` wants, with their points moved. Under `floor` it is cut off, straight. */
 function cut(part, keep, move, floor = Number.NEGATIVE_INFINITY) {
@@ -105,96 +139,232 @@ for (let k = 0; k < RAYS; k++)
     hole[k] = (a + b) / 2;
   }
 
-const mine = gates[name];
 const wide = Math.max(...ring.P.filter((_, i) => i % 3 === 0));
-const all = [
-  ...parts,
-  { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
-];
-for (const { board, x, z, turn } of mine) {
-  if (!board) continue;
-  const b = find(city.parts, board);
-  const [xs, ys, zs] = [0, 1, 2].map((k) => [...b.P].filter((_, i) => i % 3 === k));
-  const mid = (v) => (Math.min(...v) + Math.max(...v)) / 2;
-  const k = 0.92;
-  // It stands on top of the ring, in its middle.
-  const whole = cut(
-    b,
-    () => true,
-    ([a, h, c]) => [(a - mid(xs)) * k, (h - Math.min(...ys)) * k + high - 0.04, (c - mid(zs)) * k],
+const across = (P) =>
+  [0, 1, 2].map((k) =>
+    P.reduce(([a, b], v, i) => (i % 3 === k ? [Math.min(a, v), Math.max(b, v)] : [a, b]), [9e9, -9e9]),
   );
-  all.push({ name: `${board}-gate`, sheet: b.sheet, ...whole, spots: [[x, 0, z, turn]] });
+/** A part on top of the ring, in its middle. */
+const over = (part, keep, k) => {
+  const [xs, ys, zs] = across(cut(part, keep, (v) => v.slice(0, 3)).P);
+  const mid = ([a, b]) => (a + b) / 2;
+  const move = ([a, h, c]) => [(a - mid(xs)) * k, (h - ys[0]) * k + high - 0.04, (c - mid(zs)) * k];
+  return cut(part, keep, move);
+};
+/** A plank with a word on its front, from the picture of the boards. */
+function plank({ to: [u0, v0, u1, v1] }) {
+  const [w, h, d] = [1.15, 0.29, 0.05];
+  const y = high + h - 0.06;
+  const b = { P: [], U: [], S: [], I: [] };
+  const side = (corners, a, c) => {
+    const n = b.S.length;
+    for (const [i, [px, py, pz]] of corners.entries()) {
+      b.P.push(px * w, y + py * h, pz * d);
+      b.U.push(u0 + (u1 - u0) * (i === 0 || i === 3 ? a : c), i < 2 ? v0 + 0.004 : v1 - 0.004);
+      b.S.push(255);
+    }
+    b.I.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  side(
+    [
+      [-1, -1, 1],
+      [1, -1, 1],
+      [1, 1, 1],
+      [-1, 1, 1],
+    ],
+    0.01,
+    0.99,
+  );
+  // Its back has no word: the end of the plank is drawn along it.
+  side(
+    [
+      [1, -1, -1],
+      [-1, -1, -1],
+      [-1, 1, -1],
+      [1, 1, -1],
+    ],
+    0.03,
+    0.12,
+  );
+  side(
+    [
+      [1, -1, 1],
+      [1, -1, -1],
+      [1, 1, -1],
+      [1, 1, 1],
+    ],
+    0.03,
+    0.05,
+  );
+  side(
+    [
+      [-1, -1, -1],
+      [-1, -1, 1],
+      [-1, 1, 1],
+      [-1, 1, -1],
+    ],
+    0.03,
+    0.05,
+  );
+  side(
+    [
+      [-1, 1, 1],
+      [1, 1, 1],
+      [1, 1, -1],
+      [-1, 1, -1],
+    ],
+    0.03,
+    0.05,
+  );
+  side(
+    [
+      [-1, -1, -1],
+      [1, -1, -1],
+      [1, -1, 1],
+      [-1, -1, 1],
+    ],
+    0.03,
+    0.05,
+  );
+  return b;
+}
+const made = {};
+/** The sign over the gate that leads to a place, and the painting it is on. */
+function sign(to) {
+  if (made[to]) return made[to];
+  if (own[to]) {
+    const part = find(city.parts, own[to]);
+    made[to] = { sheet: part.sheet, ...over(part, () => true, 0.92) };
+  } else if (lent[to]) {
+    const { part: called, from, wide: w } = lent[to];
+    const part = find(open(folder(to)).parts, called);
+    const keep = ([, y]) => y > from;
+    const [[x0, x1]] = across(cut(part, keep, (v) => v.slice(0, 3)).P);
+    const g = over(part, keep, w / (x1 - x0));
+    const { to: there, of } = boards[to];
+    for (let i = 0; i < g.U.length; i++) {
+      const [k, t] = [i % 2, g.U[i]];
+      g.U[i] = there[k] + ((t - of[k]) / (of[k + 2] - of[k])) * (there[k + 2] - there[k]);
+    }
+    made[to] = { sheet: "boards", ...g };
+  } else made[to] = { sheet: "boards", ...plank(boards[to]) };
+  return made[to];
 }
 
-// Points take two bytes and not four: finer than half a millimetre in a part of thirty metres.
-const slots = {};
-const squeeze = (v, wide_) => {
-  const lo = Array.from({ length: wide_ }, () => Infinity);
-  const hi = lo.map(() => -Infinity);
-  v.forEach((a, i) => {
-    lo[i % wide_] = Math.min(lo[i % wide_], a);
-    hi[i % wide_] = Math.max(hi[i % wide_], a);
-  });
-  const step = lo.map((a, k) => (hi[k] - a) / 65535 || 1);
-  return { lo, step, data: Uint16Array.from(v, (a, i) => Math.round((a - lo[i % wide_]) / step[i % wide_])) };
-};
-const written = all.map((p, i) => {
-  const [P, U] = [squeeze(Array.from(p.P), 3), squeeze(Array.from(p.U), 2)];
-  slots[`P${i}`] = P.data;
-  slots[`U${i}`] = U.data;
-  slots[`S${i}`] = Uint8Array.from(p.S);
-  slots[`I${i}`] = (p.S.length > 65535 ? Uint32Array : Uint16Array).from(p.I);
-  return { name: p.name, sheet: p.sheet, spots: p.spots, at: [P.lo, P.step], on: [U.lo, U.step] };
-});
-
-// What stops one, and what the camera may not stand in. Through the ring itself it sees.
-const walk = structuredClone(list.walk);
-for (const { x, z, turn } of mine) {
-  const put = (a, b) => [
-    x + a * Math.cos(turn) + b * Math.sin(turn),
-    z - a * Math.sin(turn) + b * Math.cos(turn),
+function make(name) {
+  const from = folder(name);
+  const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
+  const { list, parts } = open(from);
+  const mine = gates[name];
+  const all = [
+    ...parts,
+    { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
+    ...mine
+      // The square's own signs are in its own painting. Elsewhere only the signs of the boards are at hand.
+      .map(({ to, x, z, turn }) => ({ name: `sign-to-${to}`, ...sign(to), spots: [[x, 0, z, turn]] })),
   ];
-  walk.boxes.push([x, z, turn, wide, 0.24]);
-  for (const s of [-1, 1]) walk.solids.push([...put(s * wide * 0.86, 0), turn, wide * 0.17, 0.4, 0, high]);
-  walk.solids.push([x, z, turn, wide * 0.7, 0.4, high * 0.8, high + 1.1]);
-}
-const { parts: _parts, area: _area, shots: _shots, doors: _doors, ...rest } = list;
-const pictures = [...new Set([...list.pictures, "gate"])];
-const place = {
-  ...rest,
-  pictures,
-  walk,
-  parts: written,
-  gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn })),
-  hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
-};
+  if (list.floor.rise && mine.some(({ z }) => z < list.floor.edge))
+    throw new Error("a gate stands on a step");
 
-const NAMES = new Map([
-  [Uint8Array, "uint8"],
-  [Uint16Array, "uint16"],
-  [Uint32Array, "uint32"],
-]);
-let at = 0;
-const head = { place };
-for (const [key, v] of Object.entries(slots)) {
-  head[key] = { at, type: NAMES.get(v.constructor), size: [v.length] };
-  at += Math.ceil(v.byteLength / 4) * 4;
-}
-let text = JSON.stringify(head);
-text += " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
-const file = Buffer.alloc(4 + Buffer.byteLength(text) + at);
-file.writeUInt32LE(Buffer.byteLength(text), 0);
-file.write(text, 4);
-for (const [key, v] of Object.entries(slots))
-  Buffer.from(v.buffer, v.byteOffset, v.byteLength).copy(file, 4 + Buffer.byteLength(text) + head[key].at);
+  // Points take two bytes and not four: finer than half a millimetre in a part of thirty metres.
+  const slots = {};
+  const squeeze = (v, wide_) => {
+    const lo = Array.from({ length: wide_ }, () => Infinity);
+    const hi = lo.map(() => -Infinity);
+    v.forEach((a, i) => {
+      lo[i % wide_] = Math.min(lo[i % wide_], a);
+      hi[i % wide_] = Math.max(hi[i % wide_], a);
+    });
+    const step = lo.map((a, k) => (hi[k] - a) / 65535 || 1);
+    return {
+      lo,
+      step,
+      data: Uint16Array.from(v, (a, i) => Math.round((a - lo[i % wide_]) / step[i % wide_])),
+    };
+  };
+  const written = all.map((p, i) => {
+    const [P, U] = [squeeze(Array.from(p.P), 3), squeeze(Array.from(p.U), 2)];
+    slots[`P${i}`] = P.data;
+    slots[`U${i}`] = U.data;
+    slots[`S${i}`] = Uint8Array.from(p.S);
+    slots[`I${i}`] = (p.S.length > 65535 ? Uint32Array : Uint16Array).from(p.I);
+    return { name: p.name, sheet: p.sheet, spots: p.spots, at: [P.lo, P.step], on: [U.lo, U.step] };
+  });
 
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
-writeFileSync(`${out}place.bin`, file);
-let bytes = file.length;
-for (const p of pictures) {
-  const source = p === "gate" ? `${square}/fountain-s.webp` : `${from}/${p}-s.webp`;
-  copyFileSync(source, `${out}${p}.webp`);
-  bytes += statSync(source).size;
+  // What stops one, and what the camera may not stand in. Through the ring itself it sees.
+  const walk = structuredClone(list.walk);
+  for (const { x, z, turn } of mine) {
+    const put = (a, b) => [
+      x + a * Math.cos(turn) + b * Math.sin(turn),
+      z - a * Math.sin(turn) + b * Math.cos(turn),
+    ];
+    walk.boxes.push([x, z, turn, wide, 0.24]);
+    for (const s of [-1, 1]) walk.solids.push([...put(s * wide * 0.86, 0), turn, wide * 0.17, 0.4, 0, high]);
+    walk.solids.push([x, z, turn, wide * 0.7, 0.4, high * 0.8, high + 1.1]);
+  }
+  const {
+    parts: _parts,
+    area: _area,
+    shots: _shots,
+    doors: _doors,
+    bow: _bow,
+    pictures: _pictures,
+    floor: F,
+    ...rest
+  } = list;
+  const pictures = [...new Set([...list.pictures, ...all.map((p) => p.sheet)])];
+  const first = (...options) => options.find((o) => pictures.includes(o));
+  const floor = {
+    paint: floorOf(F),
+    map: first("paving", "bricks", "ground", "stones", "setts", "turf", "lanes", "climes"),
+    table: first("floor", "ring", "ladder", "ground"),
+    dry: F.dry,
+    still: F.still,
+    side: name === "square" ? 320 : 160,
+    step: F.kind === "shapes" ? [F.edge, F.rise] : undefined,
+  };
+  const place = {
+    ...rest,
+    floor,
+    walk,
+    parts: written,
+    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn })),
+    hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
+  };
+
+  const NAMES = new Map([
+    [Uint8Array, "uint8"],
+    [Uint16Array, "uint16"],
+    [Uint32Array, "uint32"],
+  ]);
+  let at = 0;
+  const head = { place };
+  for (const [key, v] of Object.entries(slots)) {
+    head[key] = { at, type: NAMES.get(v.constructor), size: [v.length] };
+    at += Math.ceil(v.byteLength / 4) * 4;
+  }
+  let text = JSON.stringify(head);
+  text += " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
+  const file = Buffer.alloc(4 + Buffer.byteLength(text) + at);
+  file.writeUInt32LE(Buffer.byteLength(text), 0);
+  file.write(text, 4);
+  for (const [key, v] of Object.entries(slots))
+    Buffer.from(v.buffer, v.byteOffset, v.byteLength).copy(file, 4 + Buffer.byteLength(text) + head[key].at);
+
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  writeFileSync(`${out}place.bin`, file);
+  let bytes = file.length;
+  for (const p of pictures) {
+    const source =
+      p === "gate"
+        ? `${folder("square")}/fountain-s.webp`
+        : p === "boards"
+          ? `${DATA}/boards/boards.webp`
+          : `${from}/${p}-s.webp`;
+    copyFileSync(source, `${out}${p}.webp`);
+    bytes += statSync(source).size;
+  }
+  console.log(name, `${Math.round(bytes / 1000)} KB, of it ${Math.round(file.length / 1000)} KB of shapes`);
 }
-console.log(name, `${Math.round(bytes / 1000)} KB, of it ${Math.round(file.length / 1000)} KB of shapes`);
+for (const name of names.length ? names : Object.keys(gates)) make(name);

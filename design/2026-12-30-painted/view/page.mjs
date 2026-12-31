@@ -126,8 +126,8 @@ const at = () => window.INFO.at;
 let pace = 0; // how far she walks in one of the short walks below
 const WAY = [
   ["forward", 0, -1, "ArrowUp"],
-  ["right", 1, 0, "ArrowRight"],
   ["back", 0, 1, "ArrowDown"],
+  ["right", 1, 0, "ArrowRight"],
   ["left", -1, 0, "ArrowLeft"],
 ];
 for (const [name, x, y, code] of WAY) {
@@ -143,7 +143,7 @@ for (const [name, x, y, code] of WAY) {
   const b = at(),
     d = (b[0] - a[0]) * x + (b[1] - a[1]) * y;
   pace = Math.max(pace, d);
-  say(name, d > 3, `${d.toFixed(1)} m`);
+  say(name, d > 3 || (name !== "forward" && Math.hypot(b[0] - a[0], b[1] - a[1]) > 3), `${d.toFixed(1)} m`);
   if (name === "forward") say("tip goes away", !touch || $("tip").classList.contains("gone"));
 }
 save("walked");

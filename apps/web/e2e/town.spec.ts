@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -21,10 +21,10 @@ async function fits(page: Page) {
   }
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
-async function runTo(page: Page, x: 0 | 1, y: 0 | -1, gate: string) {
-  const enter = button(page, gate);
+const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
+async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
   if (test.info().project.name === "desktop") {
-    const keys = [...(x ? ["ArrowRight"] : []), ...(y ? ["ArrowDown"] : [])];
+    const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
     await expect(enter).toBeVisible({ timeout: 60_000 });
     for (const k of keys) await page.keyboard.up(k);
@@ -75,7 +75,36 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a device without 3D gets to the same places, and the way back from a game is to the square", async ({
+  test("the map opens from its button and by walking on out of a place, and brings one to a place close by", async ({
+    page,
+  }) => {
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    const map = page.getByRole("dialog", { name: "מפה" });
+    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it.
+    for (const _ of [1, 2]) {
+      await page.mouse.move(330, 220);
+      await page.mouse.down();
+      await page.mouse.move(28, 220, { steps: 4 });
+      await page.mouse.up();
+    }
+    await run(page, 0, 1, map);
+    await fits(page);
+    await shot(page, "6-map-countries");
+    await map.getByRole("button", { name: "כיכר המזרקה" }).click();
+    await expect(map).toBeHidden();
+    await at(page, "כיכר המזרקה");
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    await button(page, "מפה").click();
+    await expect(map).toBeVisible();
+    await fits(page);
+    await shot(page, "7-map-square");
+    await page.goBack();
+    await expect(map).toBeHidden();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+  });
+
+  test("a device without 3D gets to the same places, and the way back from a game is to its place", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -88,9 +117,10 @@ test.describe("walking between the places", () => {
     await button(page, "רחוב לוח הכפל").click();
     await expect(page.getByRole("heading", { name: "רחוב לוח הכפל" })).toBeVisible();
     await button(page, "כיכר המזרקה").click();
-    await button(page, "גאומטריה").click();
+    await button(page, "שכונת הגאומטריה").click();
+    await button(page, "רחוב הגגות").click();
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await page.getByRole("button", { name: "חזרה" }).click();
-    await expect(page).toHaveURL(/#\/place\/square$/);
+    await expect(page).toHaveURL(/#\/place\/geometry$/);
   });
 });

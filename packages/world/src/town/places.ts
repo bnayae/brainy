@@ -23,6 +23,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "מכאן יוצאים לכל המקומות",
     file: new URL("../../assets/town/square/place.bin", import.meta.url).href,
     pictures: {
+      boards: new URL("../../assets/town/square/boards.webp", import.meta.url).href,
       bricks: new URL("../../assets/town/square/bricks.webp", import.meta.url).href,
       corner: new URL("../../assets/town/square/corner.webp", import.meta.url).href,
       far: new URL("../../assets/town/square/far.webp", import.meta.url).href,
@@ -39,7 +40,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/square/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
-    size: 2_600_000,
+    size: 2_810_000,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -48,6 +49,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "הבית שהוא לוח הכפל",
     file: new URL("../../assets/town/times/place.bin", import.meta.url).href,
     pictures: {
+      boards: new URL("../../assets/town/times/boards.webp", import.meta.url).href,
       far: new URL("../../assets/town/times/far.webp", import.meta.url).href,
       floor: new URL("../../assets/town/times/floor.webp", import.meta.url).href,
       gate: new URL("../../assets/town/times/gate.webp", import.meta.url).href,
@@ -60,7 +62,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       table: new URL("../../assets/town/times/table.webp", import.meta.url).href,
       things: new URL("../../assets/town/times/things.webp", import.meta.url).href,
     },
-    size: 3_050_000,
+    size: 3_120_000,
     people: { sun: "#f2e8ff", shade: "#8f8cc4", edge: "#ffab66", bright: 0.96, from: [-0.5, 0.62, 0.6] },
   },
   {
@@ -70,6 +72,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     file: new URL("../../assets/town/fractions/place.bin", import.meta.url).href,
     pictures: {
       bank: new URL("../../assets/town/fractions/bank.webp", import.meta.url).href,
+      boards: new URL("../../assets/town/fractions/boards.webp", import.meta.url).href,
       broken: new URL("../../assets/town/fractions/broken.webp", import.meta.url).href,
       gate: new URL("../../assets/town/fractions/gate.webp", import.meta.url).href,
       props: new URL("../../assets/town/fractions/props.webp", import.meta.url).href,
@@ -83,24 +86,173 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/fractions/tower.webp", import.meta.url).href,
       walls: new URL("../../assets/town/fractions/walls.webp", import.meta.url).href,
     },
-    size: 2_200_000,
+    size: 2_280_000,
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
+  },
+  {
+    id: "harbour",
+    title: "נמל החילוק",
+    summary: "נהר אחד שנופל לשלושה מפלים שווים",
+    file: new URL("../../assets/town/harbour/place.bin", import.meta.url).href,
+    pictures: {
+      boards: new URL("../../assets/town/harbour/boards.webp", import.meta.url).href,
+      dam: new URL("../../assets/town/harbour/dam.webp", import.meta.url).href,
+      dock: new URL("../../assets/town/harbour/dock.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/harbour/gate.webp", import.meta.url).href,
+      props: new URL("../../assets/town/harbour/props.webp", import.meta.url).href,
+      setts: new URL("../../assets/town/harbour/setts.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/harbour/sky.webp", import.meta.url).href,
+      stores: new URL("../../assets/town/harbour/stores.webp", import.meta.url).href,
+      "stores-tall": new URL("../../assets/town/harbour/stores-tall.webp", import.meta.url).href,
+      things: new URL("../../assets/town/harbour/things.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/harbour/tower.webp", import.meta.url).href,
+    },
+    size: 1_790_000,
+    people: { sun: "#fff4e4", shade: "#9aa2bc", edge: "#ffe2b8", bright: 1.06, from: [0.6, 0.6, 0.6] },
+  },
+  {
+    id: "geometry",
+    title: "שכונת הגאומטריה",
+    summary: "מכאן נכנסים אל הגגות, אל הבמה ואל השדות",
+    file: new URL("../../assets/town/geometry/place.bin", import.meta.url).href,
+    pictures: {
+      boards: new URL("../../assets/town/geometry/boards.webp", import.meta.url).href,
+      far: new URL("../../assets/town/geometry/far.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/geometry/gate.webp", import.meta.url).href,
+      ground: new URL("../../assets/town/geometry/ground.webp", import.meta.url).href,
+      homes: new URL("../../assets/town/geometry/homes.webp", import.meta.url).href,
+      left: new URL("../../assets/town/geometry/left.webp", import.meta.url).href,
+      marks: new URL("../../assets/town/geometry/marks.webp", import.meta.url).href,
+      play: new URL("../../assets/town/geometry/play.webp", import.meta.url).href,
+      props: new URL("../../assets/town/geometry/props.webp", import.meta.url).href,
+      right: new URL("../../assets/town/geometry/right.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/geometry/sky.webp", import.meta.url).href,
+      tall: new URL("../../assets/town/geometry/tall.webp", import.meta.url).href,
+      tents: new URL("../../assets/town/geometry/tents.webp", import.meta.url).href,
+      things: new URL("../../assets/town/geometry/things.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/geometry/tower.webp", import.meta.url).href,
+    },
+    size: 2_980_000,
+    people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
+  },
+  {
+    id: "biology",
+    title: "הגן החי",
+    summary: "גן בלילה, ובו כל מה שחי",
+    file: new URL("../../assets/town/biology/place.bin", import.meta.url).href,
+    pictures: {
+      boards: new URL("../../assets/town/biology/boards.webp", import.meta.url).href,
+      bones: new URL("../../assets/town/biology/bones.webp", import.meta.url).href,
+      caps: new URL("../../assets/town/biology/caps.webp", import.meta.url).href,
+      cells: new URL("../../assets/town/biology/cells.webp", import.meta.url).href,
+      garden: new URL("../../assets/town/biology/garden.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/biology/gate.webp", import.meta.url).href,
+      helix: new URL("../../assets/town/biology/helix.webp", import.meta.url).href,
+      props: new URL("../../assets/town/biology/props.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/biology/sky.webp", import.meta.url).href,
+      things: new URL("../../assets/town/biology/things.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/biology/tower.webp", import.meta.url).href,
+      turf: new URL("../../assets/town/biology/turf.webp", import.meta.url).href,
+    },
+    size: 2_380_000,
+    people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
+  },
+  {
+    id: "languages",
+    title: "רחוב המילים",
+    summary: "אותיות דפוס, ספרייה ומילים מכל העולם",
+    file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
+    pictures: {
+      boards: new URL("../../assets/town/languages/boards.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/languages/gate.webp", import.meta.url).href,
+      ladder: new URL("../../assets/town/languages/ladder.webp", import.meta.url).href,
+      lanes: new URL("../../assets/town/languages/lanes.webp", import.meta.url).href,
+      library: new URL("../../assets/town/languages/library.webp", import.meta.url).href,
+      old: new URL("../../assets/town/languages/old.webp", import.meta.url).href,
+      print: new URL("../../assets/town/languages/print.webp", import.meta.url).href,
+      props: new URL("../../assets/town/languages/props.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/languages/sky.webp", import.meta.url).href,
+      things: new URL("../../assets/town/languages/things.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/languages/tower.webp", import.meta.url).href,
+      words: new URL("../../assets/town/languages/words.webp", import.meta.url).href,
+    },
+    size: 1_510_000,
+    people: { sun: "#fff0dc", shade: "#ab96b4", edge: "#ffcf8a", bright: 1.08, from: [-0.6, 0.55, 0.6] },
+  },
+  {
+    id: "countries",
+    title: "רחוב הארצות",
+    summary: "מקו המשווה ועד הקוטב",
+    file: new URL("../../assets/town/countries/place.bin", import.meta.url).href,
+    pictures: {
+      backs: new URL("../../assets/town/countries/backs.webp", import.meta.url).href,
+      boards: new URL("../../assets/town/countries/boards.webp", import.meta.url).href,
+      climes: new URL("../../assets/town/countries/climes.webp", import.meta.url).href,
+      cold: new URL("../../assets/town/countries/cold.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/countries/gate.webp", import.meta.url).href,
+      props: new URL("../../assets/town/countries/props.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/countries/sky.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/countries/tower.webp", import.meta.url).href,
+      travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
+      warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
+    },
+    size: 1_590_000,
+    people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
 ];
 export const placeById = (id?: string | null) => places.find((p) => p.id === id);
 
-/** The gate to the geometry street leads to a game, so the app knows where that is. */
+/** Some gates lead into a game. Which one it is, the app knows. */
+export const intoGames = { roofs: "רחוב הגגות", stage: "רחבות האור", fields: "השדות" } as const;
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
-  geometry: "גאומטריה",
+  ...intoGames,
 };
 /** Where one can go from a place, for a device that can't show it. The same gates as in its file. */
-export const waysFrom = (id: string) => (id === "square" ? ["times", "fractions", "geometry"] : ["square"]);
+export const waysFrom = (id: string) => {
+  if (id === "square")
+    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries"];
+  return id === "geometry" ? ["square", ...Object.keys(intoGames)] : ["square"];
+};
+
+/** Where every place lies on the map: column and row. Those next to each other are close by. */
+export const lies: Record<string, [column: number, row: number]> = {
+  fields: [0, 0],
+  geometry: [0, 1],
+  harbour: [1, 1],
+  fractions: [2, 1],
+  biology: [0, 2],
+  square: [1, 2],
+  times: [2, 2],
+  countries: [0, 3],
+  languages: [2, 3],
+};
+/** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
+const roads: Record<string, string[]> = {
+  square: ["geometry", "harbour", "fractions", "times", "languages", "countries", "biology"],
+  geometry: ["square", "harbour", "biology", "fields"],
+  harbour: ["square", "geometry", "fractions"],
+  fractions: ["square", "harbour", "times"],
+  times: ["square", "fractions", "languages"],
+  languages: ["square", "times", "countries"],
+  countries: ["square", "languages", "biology"],
+  biology: ["square", "countries", "geometry"],
+  fields: ["geometry", "harbour", "square"],
+};
+/** The games in the geometry street are inside it. */
+export const nearTo = (id: string) => roads[id] ?? ["geometry", ...(roads.geometry ?? [])];
 
 /** What is seen through a gate, by the place it leads to. */
 export const views: Record<string, string> = {
   square: new URL("../../assets/town/views/square.webp", import.meta.url).href,
   times: new URL("../../assets/town/views/times.webp", import.meta.url).href,
   fractions: new URL("../../assets/town/views/fractions.webp", import.meta.url).href,
+  harbour: new URL("../../assets/town/views/harbour.webp", import.meta.url).href,
   geometry: new URL("../../assets/town/views/geometry.webp", import.meta.url).href,
+  biology: new URL("../../assets/town/views/biology.webp", import.meta.url).href,
+  languages: new URL("../../assets/town/views/languages.webp", import.meta.url).href,
+  countries: new URL("../../assets/town/views/countries.webp", import.meta.url).href,
+  roofs: new URL("../../assets/town/views/roofs.webp", import.meta.url).href,
+  stage: new URL("../../assets/town/views/stage.webp", import.meta.url).href,
+  fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
 };

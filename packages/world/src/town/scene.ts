@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
-import { floorOf } from "./grounds";
 import { day, f, grade, unit, V } from "./light";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, water } from "./water";
@@ -28,7 +28,8 @@ export class PlaceScene {
   readonly #ground: T.Mesh;
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
-  #glowHeight: T.IUniform<number> | null = null;
+  /** How many pixels high the picture is, for the size of what glows. */
+  readonly #glowHeight = { value: 1 };
   #lying: T.Mesh | null = null;
   readonly #cast: T.IUniform<T.Texture | null> = { value: null };
   readonly #castM = { value: new T.Matrix4() };
@@ -42,15 +43,15 @@ export class PlaceScene {
     this.#sharp = light ? 3072 : 4096;
     this.#mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     this.#targets.push(this.#mirror);
-    const lamps = (o.mood.day ? [[0, -99, 0] as const] : [...o.lamps, ...o.lights]).map(
-      ([x, y, z]) => new T.Vector3(x, y, z),
-    );
+    // By day no lamp gives light. At night each one has a colour of its own.
+    const lamps: number[][] = o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])];
     const M = { ...o.mood, sharp: this.#sharp };
     this.#shared = {
-      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
+      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
       VERT,
       light: {
-        L: { value: lamps },
+        L: { value: lamps.map(([x, y, z]) => new T.Vector3(x, y, z)) },
+        LC: { value: lamps.map(([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b)) },
         ...(o.mood.sun?.cast ? { shadeMap: this.#cast, castM: this.#castM, asDepth: this.#asDepth } : {}),
       },
       low: { value: -1e3 },
@@ -59,6 +60,7 @@ export class PlaceScene {
       mirrored: { value: new T.Matrix4() },
     };
     this.#houses(parts, tex);
+    this.#behind(tex);
     this.#trees(tex);
     this.#numbers(tex);
     this.#towers(tex);
@@ -70,6 +72,14 @@ export class PlaceScene {
       this.#lying = lies;
       this.scene.add(lies, pours);
     }
+    for (const air of [
+      o.flies && flies(o.flies, this.time, this.#glowHeight),
+      o.leaves && leaves(o.leaves, this.time),
+    ])
+      if (air) {
+        this.glows.push(air);
+        this.scene.add(air);
+      }
   }
   get time() {
     return this.#shared.time;
@@ -152,6 +162,23 @@ export class PlaceScene {
       }
       this.scene.add(new T.Mesh(g, this.painted(tex[sheet], { moves })));
     }
+  }
+
+  // What rises far behind the houses: painted, cut out, and standing still.
+  #behind(tex: Record<string, T.Texture>) {
+    const sheets = new Map<string, T.BufferGeometry[]>();
+    for (const [sheet, u0, v0, u1, v1, x, z, turn, wide, high] of this.#o.flats ?? []) {
+      const g = new T.PlaneGeometry(wide, high)
+        .translate(0, high / 2, 0)
+        .rotateY(turn)
+        .translate(x, 0, z);
+      const uv = g.getAttribute("uv");
+      for (let i = 0; i < 4; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
+      g.setAttribute("shade", new T.Float32BufferAttribute([1, 1, 1, 1], 1));
+      sheets.set(sheet, [...(sheets.get(sheet) ?? []), g]);
+    }
+    for (const [sheet, all] of sheets)
+      this.scene.add(new T.Mesh(mergeGeometries(all), this.painted(tex[sheet], { holes: true })));
   }
 
   // Trees and tables, cut out of one painting, always facing the player.
@@ -266,7 +293,7 @@ export class PlaceScene {
 
   // Cables with small lamps over the street, and the glow of every lamp, all of it in one draw.
   #cables() {
-    const { cables, lamps, lights, mood } = this.#o;
+    const { cables, lamps, lights, mood, glows = [] } = this.#o;
     const bulbs: T.Vector3[] = [];
     const ropes: T.BufferGeometry[] = [];
     for (const [a, b, sag, n] of cables) {
@@ -294,16 +321,21 @@ export class PlaceScene {
       this.scene.add(m);
     }
     if (mood.day) return;
-    const at = [...lamps, ...lights, ...bulbs.map((p) => p.toArray())].flat();
+    const at = [
+      ...lamps,
+      ...lights,
+      ...glows.map((p) => p.slice(0, 3)),
+      ...bulbs.map((p) => p.toArray()),
+    ].flat();
     const colour = [
       ...lamps.map(() => [0.62, 0.38, 0.16, 2.3]),
       ...lights.map(() => [0.34, 0.19, 0.07, 2.6]),
+      ...glows.map(([, , , r, g, b, far]) => [r * 0.55, g * 0.55, b * 0.55, far]),
       ...bulbs.map(() => [0.75, 0.46, 0.18, 0.42]),
     ].flat();
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
     g.setAttribute("col", new T.Float32BufferAttribute(colour, 4));
-    this.#glowHeight = { value: 1 };
     const m = new T.Points(
       g,
       new T.ShaderMaterial({
@@ -329,16 +361,24 @@ export class PlaceScene {
     const { HEAD, light, mirror, mirrored } = this.#shared;
     const sun = mood.sun?.cast ? mood.sun : null;
     const END = this.#end;
-    const side = F.kind === "square" ? 320 : 160;
+    const lie = (z = 0, y = 0, wide = F.side, deep = F.side) =>
+      new T.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(0, y, z);
+    const [edge, rise] = F.step ?? [0, 0];
     const ground = new T.Mesh(
-      new T.PlaneGeometry(side, side).rotateX(-Math.PI / 2),
+      F.step
+        ? mergeGeometries([
+            lie(100 + edge, 0, 400, 200),
+            lie(edge - 100, rise, 400, 200),
+            new T.PlaneGeometry(400, rise).translate(0, rise / 2, edge),
+          ])
+        : lie(),
       new T.ShaderMaterial({
         uniforms: {
           ...light,
           ...(F.dry ? { litMap: this.#lit } : {}),
           low: { value: 0 },
-          map: { value: tex.paving ?? tex.bricks ?? tex.stones },
-          table: { value: tex.floor ?? tex.ring },
+          map: { value: tex[F.map] },
+          table: { value: tex[F.table ?? F.map] },
           mir: mirror,
           mv: mirrored,
           wet: { value: this.#light ? 0.85 : 1 },
@@ -346,14 +386,14 @@ export class PlaceScene {
         vertexShader:
           "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
         fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2,soak=wet;vec2 u=vP.xz;${floorOf(F)}
+ void main(){float on=0.,t2,soak=wet;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
      : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;
  vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
- float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on));gl_FragColor=vec4(mist(c,vP),1.);}`
+ float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
  }`,
       }),
     );

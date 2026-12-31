@@ -13,6 +13,7 @@ import {
 import { has3D, Sound } from "@brainy/world/street";
 import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { inGames } from "./games";
 import "./town.css";
 
 const steps: Record<string, [x: number, y: number]> = {
@@ -25,8 +26,18 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
 };
-/** One is always the way in: the games of a place count as the place. */
-const gateOf = (from?: string) => (from?.startsWith("geometry") ? "geometry" : from);
+/** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
+const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
+
+function MapButton({ onPress }: { onPress(): void }) {
+  return (
+    <button type="button" className="b-button tw-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
+      </svg>
+    </button>
+  );
+}
 
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
 export default function Town({
@@ -35,7 +46,9 @@ export default function Town({
   settings,
   tips,
   character,
+  paused,
   go,
+  onMap,
   onBack,
 }: {
   id: string;
@@ -45,7 +58,11 @@ export default function Town({
   settings: ReactNode;
   tips: boolean;
   character?: string | null;
+  /** Something lies over the place, such as the map. */
+  paused: boolean;
   go(to: string): void;
+  /** Opens the map of the places close by. */
+  onMap(): void;
   onBack?: () => void;
 }) {
   const place = placeById(id) ?? places[0];
@@ -62,6 +79,8 @@ export default function Town({
   useBack(menu, () => setMenu(false));
   useEffect(() => () => sound.close(), [sound]);
 
+  const map = useRef(onMap);
+  map.current = onMap;
   const first = useRef({ from: gateOf(from), character });
   useEffect(() => {
     if (flat) return;
@@ -87,6 +106,7 @@ export default function Town({
         onProgress: setShare,
         onGate: setGate,
         onThrough: setThrough,
+        onOut: () => map.current(),
         onLost: () => off("the graphics were taken away"),
       });
       mine = made;
@@ -103,7 +123,7 @@ export default function Town({
 
   // Arrows or WASD to run, space or enter to go in.
   useEffect(() => {
-    if (!street || menu) return;
+    if (!street || menu || paused) return;
     const down = new Set<string>();
     const steer = () => {
       let [x, y] = [0, 0];
@@ -142,7 +162,7 @@ export default function Town({
       removeEventListener("blur", blur);
       street.steer(0, 0);
     };
-  }, [street, menu]);
+  }, [street, menu, paused]);
 
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
@@ -154,7 +174,12 @@ export default function Town({
       title={place.title}
       full
       onBack={menu ? () => setMenu(false) : onBack}
-      aside={!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
+      aside={
+        <>
+          {!menu && <MapButton onPress={onMap} />}
+          {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
+        </>
+      }
     >
       {/* Sound may start only after a touch or a key, wherever it is. */}
       <div
@@ -181,7 +206,7 @@ export default function Town({
             </div>
           </section>
         )}
-        {street && !menu && (
+        {street && !menu && !paused && (
           <>
             <Stick
               onMove={(x, y) => {

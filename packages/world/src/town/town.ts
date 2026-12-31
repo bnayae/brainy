@@ -19,12 +19,14 @@ import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
 import { type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
-import { type Eye, eyeAt, follow, height, stand, steer } from "./walk";
+import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
 
 const WALK = 1.7;
 const RUN = 5.4;
 /** How far behind the player the camera is, in metres. */
 const FAR = 5.2;
+/** How long one walks on at the end of a place until the map opens, in seconds. */
+const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
 const PUSHED = 0.18;
 
@@ -44,6 +46,8 @@ export interface TownOptions {
   onGate?(to: string | null): void;
   /** The player went into a gate. */
   onThrough?(to: string): void;
+  /** The player walks on where the place ends, out of it. */
+  onOut?(): void;
   /** The phone took the 3D away. */
   onLost?(): void;
 }
@@ -92,6 +96,8 @@ export class Town {
   #stick = { x: 0, y: 0 };
   #gate = -1;
   #pushed = 0;
+  /** For how long one walks on where the place ends. */
+  #out = 0;
   #gone = false;
   #raf = 0;
   #last = 0;
@@ -297,10 +303,26 @@ export class Town {
       const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
       return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
     });
+    this.#leave(dt, much);
     this.#pushed = g && much > 0.3 ? this.#pushed + dt : 0;
     if (!g || this.#pushed < PUSHED || this.#gone) return;
     this.#gate = this.#data.gates.indexOf(g);
     this.enter();
+  }
+
+  /** Out of the place, where nothing stands at its end. */
+  #leave(dt: number, much: number) {
+    const { room, ends = [] } = this.#data.walk;
+    const { x, z } = this.#at;
+    const [dx, dz] = [Math.sin(this.#turn), Math.cos(this.#turn)];
+    const over = ends.some(([side, from, to]) => {
+      const [at, along, way] = side < 2 ? [x, z, dx] : [z, x, dz];
+      const far = ((room[side] ?? 0) - at) * (side % 2 ? 1 : -1);
+      return along > from && along < to && far < BODY + 0.08 && way * (side % 2 ? 1 : -1) > 0.55;
+    });
+    this.#out = over && much > 0.3 ? this.#out + dt : 0;
+    // Once for each time one walks out.
+    if (this.#out > OUT && this.#out - dt <= OUT && !this.#gone) this.#o.onOut?.();
   }
 
   // ---- Looking around, the size of the picture, and leaving

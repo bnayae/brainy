@@ -46,7 +46,7 @@ for p in d["parts"]:
     for x, y, z, t, *_ in p["spots"]:
         if p["name"] in ("lamp", "bollard", "bin"): walk["posts"].append([x, z, .16 if p["name"] == "lamp" and "water" in A else round(float(hi[0]), 2)])
         else: cx, cz, c, s = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, np.cos(t), np.sin(t); walk["boxes"].append([round(float(v), 3) for v in (x + cx * c + cz * s, z - cx * s + cz * c, t, (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2)])
-import solids; print("read off the shapes: %d to walk round, %d for the camera" % solids.add(walk, d["parts"], raw))
+import solids; print("read off the shapes: %d to walk round, %d for the camera" % solids.add(walk, d["parts"], raw)); solids.ends(walk, d["parts"], raw)
 json.dump(d, open(out + "/area.json", "w"), separators=(",", ":")); shutil.copy(src + "/area.bin", out)
 print({f: os.path.getsize(f"{out}/{f}") // 1024 for f in sorted(os.listdir(out))})
 
