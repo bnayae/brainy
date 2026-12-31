@@ -299,13 +299,7 @@
   gap: 4px;
   min-width: 0;
   min-height: 0;
-  padding: 10px;
-  border: var(--edge) solid var(--line);
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
   font: inherit;
-  cursor: pointer;
 }
 .gt-card strong {
   display: flex;
@@ -445,7 +439,7 @@
     font-size: var(--text-s);
   }
   .gt-cards {
-    inset-block: calc(var(--safe-top) + 14px) var(--safe-bottom);
+    inset-block: calc(var(--safe-top) + 26px) var(--safe-bottom);
     left: calc(var(--safe-left) + 60px);
   }
 }

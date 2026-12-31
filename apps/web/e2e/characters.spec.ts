@@ -200,8 +200,10 @@ test.describe("whoever plays", () => {
       await page.waitForTimeout(1100);
       await shot(page, `energy-2-crane-${i}`);
       await expect(told).not.toHaveAttribute("data-told", "ask", slow);
-      // What goes on from here stands in the place of the action, and then the same one is back.
-      await page.locator(".b-next .b-go").first().click();
+      // What goes on from here stands in the place of the action, and then the same one is back. After a second miss that
+      // would be solving it together, so there it begins anew.
+      if (i) await page.reload();
+      else await page.locator(".b-next .b-go").first().click();
       await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף", slow);
     }
 

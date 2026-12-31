@@ -182,7 +182,7 @@ function Cards({ task, press }: { task: TaskView; press(index: number): void }) 
         return (
           <button
             type="button"
-            className="gt-card"
+            className="b-card gt-card"
             key={i}
             aria-disabled={!t.free}
             data-state={t.mark === "wrong" ? "missed" : (t.mark ?? undefined)}
