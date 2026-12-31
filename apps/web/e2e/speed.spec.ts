@@ -97,7 +97,7 @@ const ready = async (page: Page) => {
 };
 
 test("what it costs to open, and to go from place to place", async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_500_000);
   const m = await measure(page, "world");
   await probe(page);
   await m.net(true);
@@ -140,7 +140,8 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
       await enter.click({ timeout: 200_000 });
       await enter.click();
     }
-    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
+    // Without a graphics chip a picture takes half a second, and the four blows take many of them.
+    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 450_000 });
     // It came while the player ran.
     await m.step(`${time}: at the gate`);
     await expect(page.getByRole("heading", { name: "אזור השברים", exact: true })).toBeVisible(slow);

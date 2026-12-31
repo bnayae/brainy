@@ -379,6 +379,8 @@ test.describe("walking between the places", () => {
       test.skip(!["galaxy-a16", also].includes(test.info().project.name), "another size does it");
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      // A large picture takes long without a graphics chip, and the way there is the same in a smaller window.
+      if (test.info().project.name === "desktop") await page.setViewportSize({ width: 960, height: 600 });
       await page.goto("/#/place/square");
       await at(page, "כיכר המזרקה");
       await page.evaluate(() => {
