@@ -136,17 +136,19 @@ body:has(.ab) .b-frame > header {
 .ab-kinds {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px -14px 0;
+  gap: 0 20px;
+  margin-top: 12px;
 }
 /* Only words: the one that is open is bright, with a line under it. */
 .ab-kinds button {
+  min-width: 48px;
   min-height: 48px;
-  padding: 0 14px;
+  padding: 0;
   border: 0;
   color: var(--ink-soft);
   background: none;
   font: 500 var(--text-m) / 1 var(--font-text);
+  text-align: start;
   text-underline-offset: 9px;
   cursor: pointer;
 }
