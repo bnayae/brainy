@@ -9,6 +9,11 @@ import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
 import { trail } from "./trail.js";
 import { wakes } from "./wakes.js";
 
+// what is cold loses its violet and goes towards the ink of the drawing, so that only the light has colour. [how much, and the ink]
+const wash = (m) =>
+  m.wash
+    ? `vec3 wash(vec3 c){float l=dot(c,vec3(.3,.59,.11)),k=smoothstep(-.03,.12,c.b-c.r);return mix(c,l*${V(m.wash.slice(1))},k*${f(m.wash[0])})*${f(m.deep ?? 1)};}`
+    : "";
 const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
 const grade = (m) => `
@@ -16,9 +21,14 @@ vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
 vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night || m.tints ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
-vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+${wash(m)}
+vec3 mist(vec3 c,vec3 p){${m.wash ? "c=wash(c);" : ""}float d=distance(p,cameraPosition);${
+  m.haze
+    ? `{vec2 q=p.xz*.16+vec2(drift*.020,-drift*.012);float z=vn(q)*.6+vn(q*2.3+vec2(drift*.03,5.))*.4;c=mix(c,${V(m.haze)},smoothstep(.38,.72,z)*exp(-max(0.,p.y)*.85)*smoothstep(2.5,10.,d)*.62);}`
+    : ""
+}return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 ${
   m.sun?.cast
     ? day(m.sun, m.cast)
@@ -66,20 +76,21 @@ export function build({ list, bin, tex, phone = false }) {
     castM = { value: new T.Matrix4() },
     asDepth = { value: 0 },
     litMap = { value: null },
-    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night || M.tints ? { LC } : {},
+    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : { ...(M.night || M.tints ? { LC } : {}), ...(M.haze ? { drift: time } : {}) },
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
-  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night || M.tints ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
+  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night || M.tints ? "uniform vec3 LC[NL];" : ""}${M.haze ? "uniform float drift;" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   // a part that moves, or that is round: see sway.js
   const MOVING = VERT.replace(
     "void main(){",
     `attribute vec4 sway;attribute vec3 skin;varying vec3 vN;uniform float time;${SWAY_GLSL}void main(){vN=skin;`,
   ).replace("vec4(position,1.)", "vec4(swayed(position,sway,time),1.)");
-  const painted = (map, holes, moves) =>
+  // `own`: a painting whose colours mean something, such as those of the elements, keeps them
+  const painted = (map, holes, moves, own) =>
     new T.ShaderMaterial({
       uniforms: { L, map: { value: map }, low, time, ...sky },
       vertexShader: moves ? MOVING : VERT,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
+      fragmentShader: `${own ? HEAD.replace("c=wash(c);", "") : HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {},
     behind = {};
@@ -133,7 +144,7 @@ export function build({ list, bin, tex, phone = false }) {
     g.setIndex(new T.BufferAttribute(I, 1));
     if (W) g.setAttribute("sway", new T.BufferAttribute(W, 4));
     if (W) g.setAttribute("skin", new T.BufferAttribute(N, 3));
-    mats[sheet] = painted(tex[sheet], false, !!W);
+    mats[sheet] = painted(tex[sheet], false, !!W, M.own?.includes(sheet));
     scene.add(new T.Mesh(g, mats[sheet]));
   }
   // what rises far behind the houses: painted, cut out, and standing still
@@ -226,7 +237,7 @@ export function build({ list, bin, tex, phone = false }) {
       uniforms: { map: { value: tex.sky } },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+      fragmentShader: `varying vec3 d;uniform sampler2D map;${wash(M)}void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));c=pow(c,vec3(1.12))*vec3(.96,.96,1.05);${M.wash ? `float l=dot(c,vec3(.3,.59,.11)),k=smoothstep(.0,.16,c.b-c.r*.86);c=mix(c*${V(M.dome ?? [1, 1, 1])},l*${V(M.ink ?? [1, 1, 1])},k*${f(M.wash[0])});` : ""}gl_FragColor=vec4(c,1.);}`,
     }),
   );
   const light = []; // what throws no shadow
