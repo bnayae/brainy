@@ -11,7 +11,9 @@ import { gunzipSync } from "node:zlib";
 const [, , BIRDS] = process.argv;
 if (!BIRDS) throw new Error("node packages/world/model/maps.mjs BIRDS");
 const town = new URL("../assets/town/", import.meta.url).pathname;
-const maps = {};
+const list = new URL("../src/town/maps.json", import.meta.url).pathname;
+/** The places that have no new picture stay as they are. */
+const maps = JSON.parse(readFileSync(list, "utf8"));
 for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
   const name = file.slice(0, -5);
   const [w, h, ...m] = JSON.parse(readFileSync(`${BIRDS}/${file}`, "utf8"));
@@ -29,7 +31,4 @@ for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
     gates: Object.fromEntries(place.gates.map((g) => [g.to, on(g.x, g.z)])),
   };
 }
-writeFileSync(
-  new URL("../src/town/maps.json", import.meta.url).pathname,
-  `${JSON.stringify(Object.fromEntries(Object.entries(maps).sort()), null, 2)}\n`,
-);
+writeFileSync(list, `${JSON.stringify(Object.fromEntries(Object.entries(maps).sort()), null, 2)}\n`);

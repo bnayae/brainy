@@ -16,7 +16,7 @@ import {
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
-import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
+import { placeById, places, Town as Street, type Told, titles, views, waysFrom } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 import { inGames } from "./games";
 import type { Here } from "./WorldMap";
@@ -101,6 +101,8 @@ export default function Town({
   const [walked, setWalked] = useState(false);
   /** The closed gate that one just wanted to go through. */
   const [barred, setBarred] = useState<string | null>(null);
+  /** What was touched, and the words it says. */
+  const [told, setTold] = useState<Told | null>(null);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
   useEffect(() => () => sound.close(), [sound]);
@@ -143,6 +145,7 @@ export default function Town({
         files: (to) => bar.current.files(to),
         onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
         onTrip: setTrip,
+        onSaid: setTold,
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
@@ -165,6 +168,13 @@ export default function Town({
   const barriers = waysFrom(place.id).filter(closed).join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is told whenever something opens.
   useEffect(() => street?.open(), [street, barriers]);
+
+  // Long enough to read it twice.
+  useEffect(() => {
+    if (!told) return;
+    const late = setTimeout(() => street?.hush(), 9000);
+    return () => clearTimeout(late);
+  }, [told, street]);
 
   // Another one may be chosen in the settings at any time.
   useEffect(() => {
@@ -284,11 +294,23 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {still ? <Tip text={why} /> : tips && <Tip text={say} />}
+            {still ? <Tip text={why} /> : tips && !told && <Tip text={say} />}
+            {told && (
+              <p className="tw-told">
+                <b>{told.name}</b>
+                {told.text}
+              </p>
+            )}
           </>
         )}
         <p className="tw-said" role="status">
-          {gate ? `השער אל ${titles[gate]}` : trip ? `רצים אל ${titles[trip]}` : ""}
+          {told
+            ? `${told.name}. ${told.text}`
+            : gate
+              ? `השער אל ${titles[gate]}`
+              : trip
+                ? `רצים אל ${titles[trip]}`
+                : ""}
         </p>
         {menu && (
           <Menu

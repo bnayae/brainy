@@ -1,5 +1,5 @@
 import { Button, useBack } from "@brainy/ui";
-import { lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
+import { aside, lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { layPins, type Spot } from "./pins";
 import "./world-map.css";
@@ -254,19 +255,21 @@ function Wide({
   onHere(): void;
 }) {
   const near = nearTo(at).filter((id) => id !== at && id !== spot && !shut.includes(id));
-  const all = [spot, ...near].map((id) => ({ id, at: lies[id] ?? [1, 1] }));
+  const lying = useLying();
+  const all = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
+  const across = Math.max(3, ...all.map((p) => p.at[0] + 1));
   const rows = all.map((p) => p.at[1]);
   const first = Math.min(...rows);
   const count = Math.max(...rows) - first + 1;
   const place = (id: string) => {
-    const [x, y] = lies[id] ?? [1, 1];
+    const [x, y] = lying[id] ?? [1, 1];
     // In a language that is read from the right, the first column of a grid is on the right.
-    return { gridColumn: 3 - x, gridRow: y - first + 1 };
+    return { gridColumn: across - x, gridRow: y - first + 1 };
   };
-  const [hx, hy] = lies[spot] ?? [1, 1];
+  const [hx, hy] = lying[spot] ?? [1, 1];
   return (
-    <div className="wm-land" style={{ gridTemplateRows: `repeat(${count}, 1fr)` }}>
-      <svg viewBox={`0 0 3 ${count}`} preserveAspectRatio="none" aria-hidden="true">
+    <div className="wm-land" style={{ gridTemplate: `repeat(${count}, 1fr) / repeat(${across}, 1fr)` }}>
+      <svg viewBox={`0 0 ${across} ${count}`} preserveAspectRatio="none" aria-hidden="true">
         {all.slice(1).map(({ id, at: [x, y] }) => (
           <path
             key={id}
@@ -286,6 +289,18 @@ function Wide({
         ),
       )}
     </div>
+  );
+}
+
+/** Where the places lie on this screen. It may be turned while the map is open. */
+function useLying() {
+  const [wide] = useState(() => matchMedia("(orientation: landscape)"));
+  return useSyncExternalStore(
+    (on) => {
+      wide.addEventListener("change", on);
+      return () => wide.removeEventListener("change", on);
+    },
+    () => (wide.matches ? aside : lies),
   );
 }
 

@@ -1,4 +1,6 @@
+export type { Made, Told } from "./lab/data";
 export {
+  aside,
   filesOf,
   lies,
   mapOf,

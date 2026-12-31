@@ -1,4 +1,5 @@
 import { type Blob3D, bytes, unpack } from "../street/load";
+import type { LabData } from "./lab/data";
 import type { Walk } from "./walk";
 
 type Three = [number, number, number];
@@ -100,12 +101,16 @@ export interface PlaceData {
   cables: [Three, Three, number, number][];
   lamps: Three[];
   lights: Three[];
+  /** What lights the painted things, when it isn't every lamp: x, height, z, red, green and blue. */
+  lit?: number[][];
   towers?: [x: number, z: number, wide: number, high: number, twist?: number][];
   floor: Floor;
   mood: Mood;
   water?: Water;
   /** What gives light of its own at night: x, height, z, red, green, blue, and how far one sees it. */
   glows?: [number, number, number, number, number, number, number][];
+  /** What only the street of chemistry has. */
+  lab?: LabData;
   /** Small lights that drift over the grass. */
   flies?: { count: number; area: Area; high: [number, number]; colour: Three };
   /** Leaves or snow that come down slowly. */

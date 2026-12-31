@@ -27,6 +27,7 @@ const gates = {
   biology: [home(2.2, 25.5)],
   languages: [home(-1.2, 25.0)],
   countries: [home(0, 24.6)],
+  chemistry: [home(1.6, 27.6)],
   geometry: [
     home(1.2, 20),
     { to: "roofs", x: -11.4, z: 0.4, turn: 0.75 },
@@ -34,6 +35,10 @@ const gates = {
     { to: "fields", x: 19.5, z: 9.5, turn: -1.25 },
   ],
 };
+/** Where one begins, when it isn't where the painting was looked at from: a little before the gate. */
+const starts = { chemistry: [1.6, 21.8, 0] };
+/** Paintings that are looked at from close by, to read them. The rest are half as large. */
+const whole = { chemistry: ["elements"] };
 /** The folder of an area, where it isn't called like the place. */
 const areas = { square: "square", times: "street" };
 /**
@@ -356,6 +361,11 @@ function make(name) {
     bow: _bow,
     pictures: _pictures,
     floor: F,
+    // What only the street of chemistry has (src/town/lab).
+    glass,
+    neon,
+    wakes,
+    wall,
     ...rest
   } = list;
   const pictures = [...new Set([...list.pictures, ...all.map((p) => p.sheet)])];
@@ -371,6 +381,8 @@ function make(name) {
   };
   const place = {
     ...rest,
+    start: starts[name] ?? list.start,
+    lab: wakes && { glass, neon, trail: { points: F.trail, colours: F.colours }, wakes, wall },
     floor,
     parts: written,
     gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn, stops: stops({ x, z, turn }) })),
@@ -407,7 +419,7 @@ function make(name) {
         ? `${folder("square")}/fountain-s.webp`
         : p === "boards"
           ? `${DATA}/boards/boards.webp`
-          : `${from}/${p}-s.webp`;
+          : `${from}/${p}${whole[name]?.includes(p) ? "" : "-s"}.webp`;
     copyFileSync(source, `${out}${p}.webp`);
     bytes += statSync(source).size;
   }

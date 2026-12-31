@@ -23,6 +23,7 @@ test.each(Object.entries(screens))(
       "languages",
       "countries",
       "times",
+      "chemistry",
     ]) {
       const map = mapOf(id);
       if (!map) throw new Error(id);
