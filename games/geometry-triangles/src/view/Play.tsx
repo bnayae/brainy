@@ -1,6 +1,6 @@
 import type { Way } from "@brainy/game-sdk";
 import { Action, Button, Go, Signpost, Stick, Tip } from "@brainy/ui";
-import { actionOf, type Street } from "@brainy/world/street";
+import { actionOf, type PowerName, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
 import { Drawing } from "./drawing";
@@ -56,7 +56,9 @@ export function Play({
   );
   const { proven, things } = task;
   const kinds = things.map((t) => t.kind ?? "").join("|");
-  const action = actionOf(character);
+  /** The powers take turns, and the button shows the one that comes now. */
+  const [next, setNext] = useState<PowerName>();
+  const action = actionOf(character, next);
   // Under the settings nobody would see it.
   const tip = street && !away && !session.state.menu && task.howTo?.[ready ? "act" : "go"][hand];
   // On paper there is no gate to walk to, so the sign is there from the start.
@@ -125,6 +127,7 @@ export function Play({
               away={away}
               press={press}
               onFrame={() => {
+                setNext(street.next);
                 setReady(away ? street.atGate : session.ready);
                 setSide(away ? "right" : street.gateSide);
               }}

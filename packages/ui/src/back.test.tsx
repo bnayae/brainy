@@ -61,3 +61,32 @@ test("what was closed on the screen leaves nothing behind, also when it opens ag
   expect(steps).toBe(0);
   expect(before()).toBe(true);
 });
+
+test("the button pressed while the menu goes back by itself also counts, when the browser makes one move of both", async () => {
+  show(2);
+  const { go } = history;
+  // One move over two steps, and one word about it.
+  history.go = (n = 0) => go.call(history, n - 1);
+  show(1);
+  await act(moved);
+  history.go = go;
+  expect(steps).toBe(0);
+  await moment();
+  expect(before()).toBe(true);
+  // And the next one is whole again.
+  show(1);
+  await back();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});
+
+test("the button pressed right after something was closed on the screen closes the next thing", async () => {
+  show(2);
+  show(1);
+  // Before the history went back by itself.
+  await back();
+  // Sometimes it did meanwhile, and then there are two moves.
+  await moment();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});
