@@ -41,6 +41,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       fountain: new URL("../../assets/town/square/fountain.webp", import.meta.url).href,
       gate: new URL("../../assets/town/square/gate.webp", import.meta.url).href,
       left: new URL("../../assets/town/square/left.webp", import.meta.url).href,
+      neon: new URL("../../assets/town/square/neon.webp", import.meta.url).href,
       numbers: new URL("../../assets/town/square/numbers.webp", import.meta.url).href,
       props: new URL("../../assets/town/square/props.webp", import.meta.url).href,
       ride: new URL("../../assets/town/square/ride.webp", import.meta.url).href,
@@ -51,7 +52,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/square/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
-    size: 2_210_000,
+    size: 2_225_000,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -267,7 +268,17 @@ export const titles: Record<string, string> = {
 export const waysFrom = (id: string) => {
   const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
-    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries", "chemistry", ...games];
+    return [
+      "times",
+      "fractions",
+      "geometry",
+      "harbour",
+      "languages",
+      "biology",
+      "countries",
+      "chemistry",
+      ...games,
+    ];
   return ["square", ...games];
 };
 

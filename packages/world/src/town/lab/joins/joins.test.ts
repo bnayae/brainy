@@ -26,7 +26,7 @@ const play = (up: boolean, calm = false) => {
   const at = new T.Vector3(0, 0, 40);
   const wait = (seconds: number) => {
     let out = joins.step(0, at, cam, calm);
-    for (let i = 0; i < seconds * 30; i++) out = joins.step(1 / 30, at, cam, calm);
+    for (let i = 0; i < Math.round(seconds * 30); i++) out = joins.step(1 / 30, at, cam, calm);
     return out;
   };
   return {
@@ -141,7 +141,7 @@ describe("ice", () => {
   ] as const)
     test(`cold makes ice, and it thaws again, ${up ? "upright" : "on its side"}`, () => {
       const p = play(up);
-      p.go(1.6, 5.2, 0.1);
+      p.go(1.6, 5.2, 0.5);
       expect(p.task).toMatchObject({ name: "להקפיא מים", act: "cold" });
       p.go(x, z);
       p.joins.act();
@@ -178,6 +178,14 @@ describe("two proteins", () => {
   });
 });
 
+test("whoever runs down the street past the ice and the proteins keeps their camera, and who stops there gets it", () => {
+  const p = play(true);
+  for (let z = 12; z > -18; z -= 5.6 / 30) p.go(0.6, z, 1 / 30);
+  expect(p.task).toBeNull();
+  expect(p.joins.look).toBe(0);
+  p.go(0.6, 4.6, 1);
+  expect(p.task?.name).toBe("להקפיא מים");
+});
 test("whoever asked for less motion gets the same steps", () => {
   const p = play(true, true);
   p.go(0.93, 4.8325);
