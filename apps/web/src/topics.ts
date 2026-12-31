@@ -1,18 +1,29 @@
-import type { GameDefinition, MenuTopic, Way } from "@brainy/game-sdk";
+import type { MenuTopic } from "@brainy/game-sdk";
 import { skins, type WorldSkin } from "@brainy/world";
 import type { Character } from "@brainy/world/characters/list";
 import type { Coming } from "./skin";
 
-/** Where one can go from here. A new place appears here, and in the search, by itself. */
-export const placeTopic = (here: GameDefinition, ways: Way[]): MenuTopic => ({
+/** What isn't in the install of the Android app, on its way. */
+export const onItsWay = ({ share, failed }: { share: number; failed?: boolean }) =>
+  failed ? "צריך אינטרנט כדי להביא" : `בדרך לכאן, ${Math.floor(share * 100)}%`;
+
+/** The places of the world and the games in them. A new one appears here, and in the search, by itself. */
+export const placeTopic = (
+  here: string,
+  all: { id: string; title: string; summary: string; subjects?: string[]; go?: () => void }[],
+): MenuTopic => ({
   id: "place",
   name: "מקום",
   ask: "לאן הולכים?",
   words: ["אזור", "משחק", "עולם", "place", "game"],
-  items: [
-    { id: here.id, name: here.title, note: here.summary, words: here.subjects, on: true },
-    ...ways.map((w) => ({ id: w.id, name: w.title, note: w.summary, pick: w.go })),
-  ],
+  items: all.map((w) => ({
+    id: w.id,
+    name: w.title,
+    note: w.summary,
+    words: w.subjects,
+    on: w.id === here,
+    pick: w.go,
+  })),
 });
 
 /** Everyone one can play as. While there is only one, there is nothing to choose. */
@@ -44,9 +55,6 @@ const lookWords: Record<string, { note: string; words: string[] }> = {
   city: { note: "צבע ואור", words: ["צבעוני", "צבעים", "אמיתי", "עיר", "realistic"] },
   sketch: { note: "קווים בשחור לבן", words: ["ציור", "שרטוט", "עיפרון", "sketch"] },
 };
-/** The pictures of a look that isn't in the install of the Android app, on their way. */
-const onItsWay = ({ share, failed }: Coming) =>
-  failed ? "צריך אינטרנט כדי להביא" : `בדרך לכאן, ${Math.floor(share * 100)}%`;
 export const lookTopic = (now: WorldSkin, set: (id: string) => void, coming?: Coming): MenuTopic => ({
   id: "look",
   name: "מראה",

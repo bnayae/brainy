@@ -72,7 +72,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `games/<id>/`        | One game: `src/logic/`, `src/view/` and `src/packs/` (content)                                    |
 | `packages/game-sdk/` | The contract every game follows                                                                   |
 | `packages/ui/`       | Shared looks and parts: `tokens.css`, `Frame`, `Button`, `Progress`                               |
-| `packages/world/`    | Getting from game to game, and its skins                                                          |
+| `packages/world/`    | Getting from game to game, its skins, and the shared 3D parts (`model/parts.py`, `parts/`)        |
 | `apps/web/`          | The site: where the app opens, account, rooms, results                                            |
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
@@ -99,6 +99,8 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 A skin changes the world between the games, never which games exist or how they play.
+Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
+Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.

@@ -90,7 +90,7 @@ test.describe("whoever plays", () => {
   test.use({ actionTimeout: 90_000 });
 
   test("in the street another one comes in the middle of a question, in the same place", async ({ page }) => {
-    const { errors, files } = await open(page, "/", "decoder");
+    const { errors, files } = await open(page, "/#/game/geometry-triangles", "decoder");
     const question = await page.locator(".gt-ask h2").innerText();
     const circle = page.locator(".gt-spot").nth(1);
     await circle.click();
@@ -164,7 +164,7 @@ test.describe("whoever plays", () => {
   });
 
   for (const [place, path, ask, actions] of [
-    ["street", "/", ".gt-ask h2", STREET],
+    ["street", "/#/game/geometry-triangles", ".gt-ask h2", STREET],
     ["stage", "/#/game/geometry-areas", ".ga-ask .ga-heard", STAGE],
   ] as const)
     test(`all five come one after the other in the middle of a task, from the menu: ${place}`, async ({
@@ -190,7 +190,7 @@ test.describe("whoever plays", () => {
 
   test("the choice is still there next time, and an unknown one is the first", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "one screen is enough");
-    const { errors } = await open(page, "/", "android");
+    const { errors } = await open(page, "/#/game/geometry-triangles", "android");
     await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור");
     await change(page, "surfer");
     await page.reload();

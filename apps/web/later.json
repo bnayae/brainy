@@ -1,4 +1,14 @@
 {
   "music": { "files": ["music/*.mp3"], "stays": ["music/take-the-lead-1.mp3"] },
+  "places": {
+    "files": ["town/*/*"],
+    "stays": [
+      "town/square/*",
+      "town/geometry/*",
+      "town/views/*",
+      "town/maps/square.webp",
+      "town/maps/geometry.webp"
+    ]
+  },
   "sketch": { "files": ["street.bin", "sketch-*", "stage/sketch-*", "fields/sketch-*"], "stays": [] }
 }

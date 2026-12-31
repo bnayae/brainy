@@ -39,12 +39,19 @@ export async function bytes(url: string, onBytes?: (n: number) => void, signal?:
   }
   const answer = await fetch(url, { signal });
   if (!answer.ok) throw new Error(`${answer.status} ${url}`);
-  if (!answer.body || !onBytes) return answer.arrayBuffer();
+  if (!answer.body || !onBytes) return whole(await answer.arrayBuffer());
   const parts: Uint8Array<ArrayBuffer>[] = [];
   const reader = answer.body.getReader();
   for (let r = await reader.read(); !r.done; r = await reader.read()) {
     parts.push(r.value as Uint8Array<ArrayBuffer>);
     onBytes(r.value.length);
   }
-  return new Blob(parts).arrayBuffer();
+  return whole(await new Blob(parts).arrayBuffer());
+}
+/** Shapes are packed with gzip, which makes them half as big on the way. No server has to know of it. */
+function whole(file: ArrayBuffer): Promise<ArrayBuffer> | ArrayBuffer {
+  const [a, b] = new Uint8Array(file, 0, Math.min(2, file.byteLength));
+  if (a !== 0x1f || b !== 0x8b) return file;
+  const packed = new Response(file).body as ReadableStream<Uint8Array<ArrayBuffer>>;
+  return new Response(packed.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }

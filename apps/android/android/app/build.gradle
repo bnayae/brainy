@@ -23,7 +23,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    assetPacks = [":music", ":sketch"]
+    assetPacks = [":music", ":places", ":sketch"]
     signingConfigs {
         upload {
             if (signingFile) {
