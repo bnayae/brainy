@@ -172,7 +172,8 @@ test("every clip in the app is light, whole, and says who made it and what allow
     const clip = JSON.parse(text) as Clip;
     expect(clip.id).toBe(id);
     expect(clip.seconds, id).toBeLessThan(30.2);
-    expect(clip.loud.length, id).toBe(Math.ceil(clip.seconds * RATE));
+    // The seconds are rounded in the file, so the last number may be there or not.
+    expect(Math.abs(clip.loud.length - clip.seconds * RATE), id).toBeLessThanOrEqual(1.01);
     expect(["CC0 1.0", "CC BY 4.0", "CC BY 3.0", "Public domain"], id).toContain(clip.credit.license);
     for (const say of [clip.credit.title, clip.credit.by]) expect(say.trim(), id).not.toBe("");
     expect(clip.credit.source, id).toMatch(/^https:\/\//);

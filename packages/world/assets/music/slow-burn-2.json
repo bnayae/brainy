@@ -1,1 +1,27 @@
-{"id":"slow-burn-2","credit":{"title":"Slow Burn","by":"Kevin MacLeod","license":"CC BY 4.0","source":"https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100609"},"seconds":24.17,"loud":"hqljsokorrluvpg756pqord57pywm532ourli53iqoi732gyvmysprwrjnnoomojvrnj858ywwt856unogsruh43ijkmo76mrso5338wqowqpkpqob443433nqqjutrf633ptprc44rvwl433ntslh54ptmh522jzwpurpquolkjihmolvrqh869zxxs856tpogsqtf33kkjmsbbottmi7d99aal9gdbd8hbac8hasvqnrrson88vspkrptzvvhlgfmnmnuoprlk7334rpkfspqpqogqrqqopjzwsnnfaifiqkkepnomqropqooppmzvmprojme9fvvmzzrntzqtpnsqo9stqmopkd867txvozqnuqoknkkrrpoqljolm7333qwupxvospodtsrrrrkzxxn96agfiqnnextqqvynruptrnitnilkimmefdnknuprjmzynkijdnhplfibaa844ipvomgb85654100","low":"dmjgrnimifipogb634ekktl53esqk421fommq639jgf722bxtkymlkphhefedccavmig856ywvp654uii6lilh32fccbs84ljjg5324rljslhbmnm6323322oiferohb622flkvj52grrk411folmp639jhf521dwtmynljphhdedcccbwkjg756zwvp554thh7likg32fccaxf8mikfc7d98abn7b9ad8jcba9d8ttlhjjlmn73vtnfrqtzrqeieddccpzool755312tpg7kjljijcjjfefe8zslmmf5423nnmdhhjijngmmkigfbzzmnjf8nfa9pqesukfozovopropavrkfec77533twtlxrmjfihliihghrumjg655312qsqjsqlkgh8opnnmlaztpn966423nrncqqlonvgrvprni7wtiia6amigetjqwmnhizzpkigdifyriib98611kzzrldb85544100","beats":[0.371,1.077,1.783,2.489,3.195,3.901,4.607,5.313,6.019,6.724,7.43,8.136,8.842,9.548,10.254,10.96,11.666,12.371,13.077,13.783,14.489,15.195,15.901,16.607,17.313,18.019,18.724,19.43,20.136,20.842,21.548,22.254,22.96,23.666],"hits":[[3.195,0.89],[6.019,0.721],[8.842,0.892],[11.666,0.865],[14.489,1],[17.313,0.846],[20.136,1],[22.96,0.849]]}
+{
+  "id": "slow-burn-2",
+  "credit": {
+    "title": "Slow Burn",
+    "by": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100609"
+  },
+  "seconds": 24.17,
+  "loud": "hqljsokorrluvpg756pqord57pywm532ourli53iqoi732gyvmysprwrjnnoomojvrnj858ywwt856unogsruh43ijkmo76mrso5338wqowqpkpqob443433nqqjutrf633ptprc44rvwl433ntslh54ptmh522jzwpurpquolkjihmolvrqh869zxxs856tpogsqtf33kkjmsbbottmi7d99aal9gdbd8hbac8hasvqnrrson88vspkrptzvvhlgfmnmnuoprlk7334rpkfspqpqogqrqqopjzwsnnfaifiqkkepnomqropqooppmzvmprojme9fvvmzzrntzqtpnsqo9stqmopkd867txvozqnuqoknkkrrpoqljolm7333qwupxvospodtsrrrrkzxxn96agfiqnnextqqvynruptrnitnilkimmefdnknuprjmzynkijdnhplfibaa844ipvomgb85654100",
+  "low": "dmjgrnimifipogb634ekktl53esqk421fommq639jgf722bxtkymlkphhefedccavmig856ywvp654uii6lilh32fccbs84ljjg5324rljslhbmnm6323322oiferohb622flkvj52grrk411folmp639jhf521dwtmynljphhdedcccbwkjg756zwvp554thh7likg32fccaxf8mikfc7d98abn7b9ad8jcba9d8ttlhjjlmn73vtnfrqtzrqeieddccpzool755312tpg7kjljijcjjfefe8zslmmf5423nnmdhhjijngmmkigfbzzmnjf8nfa9pqesukfozovopropavrkfec77533twtlxrmjfihliihghrumjg655312qsqjsqlkgh8opnnmlaztpn966423nrncqqlonvgrvprni7wtiia6amigetjqwmnhizzpkigdifyriib98611kzzrldb85544100",
+  "beats": [
+    0.371, 1.077, 1.783, 2.489, 3.195, 3.901, 4.607, 5.313, 6.019, 6.724, 7.43, 8.136, 8.842, 9.548, 10.254,
+    10.96, 11.666, 12.371, 13.077, 13.783, 14.489, 15.195, 15.901, 16.607, 17.313, 18.019, 18.724, 19.43,
+    20.136, 20.842, 21.548, 22.254, 22.96, 23.666
+  ],
+  "hits": [
+    [3.195, 0.89],
+    [6.019, 0.721],
+    [8.842, 0.892],
+    [11.666, 0.865],
+    [14.489, 1],
+    [17.313, 0.846],
+    [20.136, 1],
+    [22.96, 0.849]
+  ]
+}

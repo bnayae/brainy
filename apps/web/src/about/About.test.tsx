@@ -1,9 +1,10 @@
+import { credits as music } from "@brainy/world/music";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import android from "../../../android/package.json";
 import { licenceTexts, sourceOf, withoutCredit } from "../../licences";
 import { About } from "./About";
-import { type Credit, credits } from "./credits";
+import { type Credit, credits, licences } from "./credits";
 import { he } from "./words";
 
 afterEach(cleanup);
@@ -27,14 +28,17 @@ describe("the About page", () => {
   it("tells the story, and shows one kind of credit at a time", () => {
     show();
     expect(screen.getByText(he.headline)).toBeTruthy();
+    expect(screen.getByText("Slow Burn")).toBeTruthy();
+    press(he.kinds.fonts);
     expect(screen.getByText("Rubik")).toBeTruthy();
+    expect(screen.queryByText("Slow Burn")).toBeNull();
     expect(screen.queryByText("three.js")).toBeNull();
     press(he.kinds.code);
     expect(screen.getByText("three.js")).toBeTruthy();
     expect(screen.queryByText("Rubik")).toBeNull();
   });
   it("offers no music while there is no song, and a new row is enough to show one", () => {
-    show();
+    show({ rows: credits.filter((c) => c.kind !== "music") });
     expect(screen.queryByRole("button", { name: he.kinds.music })).toBeNull();
     cleanup();
     show({ rows: [...credits, song] });
@@ -80,13 +84,21 @@ describe("the About page", () => {
 
 describe("the credits", () => {
   it("have the text of every licence that asks for it, with the line of its maker", () => {
-    for (const c of credits) expect(c.text, c.name).toBeTruthy();
+    // A licence that asks for its address instead has it on the page itself.
+    const asks = credits.filter((c) => !licences[c.licence].shown);
+    for (const c of asks) expect(c.text, c.name).toBeTruthy();
     const all = licenceTexts(credits);
-    for (const c of credits) {
+    for (const c of asks) {
       const own = all.find((t) => t.of.some((n) => n.startsWith(c.name)));
       expect(own?.text.length, c.name).toBeGreaterThan(500);
       expect(`${own?.of.join()}${own?.text}`, c.name).toMatch(/copyright/i);
     }
+  });
+  it("name every piece that the band plays, and none that it doesn't", () => {
+    const rows = credits.filter((c) => c.kind === "music");
+    const said = rows.map((c) => [c.name, c.by, c.licence, c.at, c.changed].join());
+    const played = music.map((c) => [c.title, c.by, c.license, c.source, "cut"].join());
+    expect(said.sort()).toEqual(played.sort());
   });
   it("name everything that only the Android app carries", () => {
     const known = credits.flatMap((c) => c.packages ?? []);

@@ -122,7 +122,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         throw new Error(`Not a part of up to 30 seconds: ${part}`);
       return { from, to, fade };
     });
-  for (const c of cut(positionals[0], { id, credit: { title, by, license, source }, out, ...how })) {
+  const made = cut(positionals[0], { id, credit: { title, by, license, source }, out, ...how });
+  // Written the way the check wants every file to be.
+  execFileSync("npx", ["biome", "format", "--write", out]);
+  for (const c of made) {
     const pace = (60 * (c.beats.length - 1)) / (c.beats.at(-1) - c.beats[0]);
     console.log(
       `${c.id}: ${c.from.toFixed(1)} to ${c.to.toFixed(1)}, ${c.seconds.toFixed(1)} s, fade ${c.fade} s,`,
