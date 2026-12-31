@@ -134,6 +134,7 @@ body:has(.ab) .b-frame > header {
 }
 .ab-kinds {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }

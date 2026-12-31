@@ -71,6 +71,10 @@ for (const [look, address, ask] of [
     await expect(about(page).getByText("Kevin MacLeod").first()).toBeVisible();
     await whole(page, ".ab");
     await shot(page, `${look}-page`);
+    await about(page).getByRole("button", { name: "עולם", exact: true }).click();
+    await expect(about(page).getByText("Natural Earth", { exact: true })).toBeVisible();
+    await whole(page, ".ab");
+    await shot(page, `${look}-world`);
     await about(page).getByRole("button", { name: "גופנים" }).click();
     await expect(about(page).getByText("Rubik", { exact: true })).toBeVisible();
     await whole(page, ".ab");

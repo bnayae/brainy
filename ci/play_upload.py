@@ -2,7 +2,7 @@
 """Uploads a signed bundle to Google Play Internal testing. Standard library only.
 
 Usage: PLAY_TOKEN=... play_upload.py app-release.aab
-       PLAY_TOKEN=... play_upload.py --check   tests the permission and publishes nothing
+       PLAY_TOKEN=... play_upload.py --check [app-release.aab]   asks Play what it would say, and publishes nothing
 The track is fixed to "internal" on purpose; there is no option for another one.
 """
 import hashlib, json, os, sys, urllib.error, urllib.request
@@ -48,15 +48,20 @@ def put_release(edit, code, status, notes):
          {"track": TRACK, "releases": [release]})
 
 
+def send(edit, aab):
+    """Puts the bundle in an open edit. Returns its version code."""
+    raw = open(aab, "rb").read()
+    up = call("POST", f"/upload/androidpublisher/v3/applications/{PACKAGE}/edits/{edit}/bundles?uploadType=media", raw=raw)
+    if up.get("sha256") != hashlib.sha256(raw).hexdigest():
+        raise PlayError("Play received a different file than the one built")
+    return up["versionCode"]
+
+
 def publish(aab, notes=""):
     """Returns (version code, "completed" or "draft")."""
     app = f"/androidpublisher/v3/applications/{PACKAGE}"
-    raw = open(aab, "rb").read()
     edit = call("POST", app + "/edits", {})["id"]
-    up = call("POST", f"/upload{app}/edits/{edit}/bundles?uploadType=media", raw=raw)
-    if up.get("sha256") != hashlib.sha256(raw).hexdigest():
-        raise PlayError("Play received a different file than the one built")
-    code = up["versionCode"]
+    code = send(edit, aab)
     status = "completed"
     try:
         put_release(edit, code, status, notes)
@@ -71,8 +76,9 @@ def publish(aab, notes=""):
     return code, status
 
 
-def check():
-    """Opens an edit, reads the track, asks Play to validate the release that is already live, and throws the edit away.
+def check(aab=None):
+    """Opens an edit, reads the track, asks Play to validate a release, and throws the edit away. With a bundle it is the
+    release of that bundle, so a form that Play waits for is known before the upload. Without one it is what is already live.
     An edit that is never committed changes nothing. Returns (live version codes, None or why Play would refuse)."""
     app = f"/androidpublisher/v3/applications/{PACKAGE}"
     edit = call("POST", app + "/edits", {})["id"]
@@ -80,9 +86,9 @@ def check():
         track = call("GET", f"{app}/edits/{edit}/tracks/{TRACK}")
         live = [c for r in track.get("releases", []) if r.get("status") == "completed" for c in r.get("versionCodes", [])]
         refused = None
-        if live:
+        if aab or live:
             try:
-                put_release(edit, live[0], "completed", "")
+                put_release(edit, send(edit, aab) if aab else live[0], "completed", "")
                 call("POST", f"{app}/edits/{edit}:validate")
             except PlayError as e:
                 refused = str(e)
@@ -91,15 +97,16 @@ def check():
         call("DELETE", f"{app}/edits/{edit}")
 
 
-def first_line(message):
-    line = (message or "").strip().splitlines()
-    return line[0][:500] if line else ""
+def release_notes(text):
+    """All of docs/store/whats-new.txt. Play takes up to 500 characters, and a test holds the file to that."""
+    return (text or "").strip()[:500]
 
 
 def main():
-    if sys.argv[1:] == ["--check"]:
+    if sys.argv[1:2] == ["--check"]:
+        aab = sys.argv[2] if len(sys.argv) > 2 else None
         try:
-            live, refused = check()
+            live, refused = check(aab)
         except PlayError as e:
             print(f"::error title=No access to Play::{e}")
             return 1
@@ -107,10 +114,10 @@ def main():
         if refused:
             print(f"::warning title=Play would refuse a full release::{refused}")
         else:
-            print("Play accepts a full release from here." if live else "Nothing is live yet, so a full release couldn't be tried.")
+            print("Play accepts a full release from here." if live or aab else "Nothing is live yet, so a full release couldn't be tried.")
         return 0
     try:
-        code, status = publish(sys.argv[1], first_line(os.environ.get("NOTES")))
+        code, status = publish(sys.argv[1], release_notes(os.environ.get("NOTES")))
     except PlayError as e:
         print(f"::error title=Not uploaded to Play::{e}")
         return 1

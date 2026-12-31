@@ -24,7 +24,7 @@ type Probe = { look(): Omit<Seen, "heap">; built(): number };
 /** Runs in the page before anything else. It only counts, and changes nothing that is drawn. */
 function count() {
   const mb = (n: number) => Math.round(n / 1e5) / 10;
-  const chips: { textures: Map<object, number>; shapes: Map<object, number>; dead: boolean }[] = [];
+  const chips: { textures: Map<object, number>; shapes: Map<object, number>; gl: object | null }[] = [];
   let [calls, triangles, built, ready] = [0, 0, 0, 0];
   let frames: { calls: number; triangles: number; work: number }[] = [];
 
@@ -51,11 +51,13 @@ function count() {
   } as typeof HTMLCanvasElement.prototype.getContext;
 
   function watch(gl: WebGL2RenderingContext) {
-    const chip = { textures: new Map<object, number>(), shapes: new Map<object, number>(), dead: false };
+    // It is kept until it says that it was let go. A canvas that was thrown away at once may be cleaned up before it says so,
+    // and then it would be counted as one that is still held.
+    const chip: (typeof chips)[number] = { textures: new Map(), shapes: new Map(), gl };
     chips.push(chip);
     Object.defineProperty(gl, "counted", { value: true });
     gl.canvas.addEventListener("webglcontextlost", () => {
-      chip.dead = true;
+      chip.gl = null;
     });
     // biome-ignore lint/suspicious/noExplicitAny: every function of the chip has its own arguments.
     const after = (name: keyof WebGL2RenderingContext, then: (a: any[]) => void) => {
@@ -119,7 +121,7 @@ function count() {
   const probe: Probe = {
     built: () => built,
     look() {
-      const alive = chips.filter((c) => !c.dead);
+      const alive = chips.filter((c) => c.gl);
       const was = frames;
       frames = [];
       const links = built;
