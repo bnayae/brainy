@@ -180,7 +180,8 @@ export default function Game({
     if (card) return session.seen();
     if (state.open) return session.leave();
   };
-  useBack(menu ? signs.steps : deep, back);
+  // Whoever goes away takes no steps along, so that the way back leads here and not into them.
+  useBack(leaving ? 0 : menu ? signs.steps : deep, back);
 
   const shown = tale || card || taste ? null : spot;
   const story = stories.find((s) => s.id === spot);
