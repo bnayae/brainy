@@ -19,8 +19,8 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "maps" | "fonts" | "code";
-export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Public domain";
+export type Kind = "music" | "maps" | "science" | "fonts" | "code";
+export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "CC0 1.0" | "Public domain";
 
 /** `shown`: the licence asks for the addresses next to the name. For the others its text is enough. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
@@ -29,6 +29,7 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   MIT: { at: "https://opensource.org/license/mit" },
   "Apache 2.0": { at: "https://www.apache.org/licenses/LICENSE-2.0" },
   "0BSD": { at: "https://opensource.org/license/0bsd" },
+  "CC0 1.0": { at: "https://creativecommons.org/publicdomain/zero/1.0/", shown: true },
   // Nothing is asked for, and the credit goes here all the same.
   "Public domain": { at: "https://www.naturalearthdata.com/about/terms-of-use/", shown: true },
 };
@@ -74,6 +75,14 @@ export const credits: Credit[] = [
     by: "Tom Patterson, Nathaniel Vaughn Kelso",
     licence: "Public domain",
     at: "https://www.naturalearthdata.com",
+  },
+  // The two proteins of the street of chemistry (packages/world/model/proteins.py).
+  {
+    kind: "science",
+    name: "PDB 2XHE: Unc18-syntaxin 1",
+    by: "Pawel Burkhardt et al., PNAS 108, 15264 (2011)",
+    licence: "CC0 1.0",
+    at: "https://doi.org/10.2210/pdb2XHE/pdb",
   },
   {
     kind: "fonts",
