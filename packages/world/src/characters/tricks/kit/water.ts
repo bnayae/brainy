@@ -37,7 +37,7 @@ export class Water {
           foam: { value: 0.16 },
           round: { value: 0 },
         },
-        vertexShader: `varying vec2 vU;varying vec3 vN,vV;void main(){vU=uv;vN=normal;vV=cameraPosition-position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+        vertexShader: `varying vec2 vU;varying vec3 vN,vV;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `uniform vec3 color;uniform float inked,time,much,foam,round;varying vec2 vU;varying vec3 vN,vV;${shade}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec2 u=vU;float side=round>.5?1.:min(u.x,1.-u.x);

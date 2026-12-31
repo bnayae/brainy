@@ -56,9 +56,17 @@ export class TrickMove extends Move {
     c.ground = false;
     c.stand(go.x, go.y, go.z, go.facing);
     middleOf(a.target, c.to);
-    c.n.set(0, 0, 1);
-    const { at, points } = a.target;
-    c.edge = points.map(([x, y]) => V(at.x + x, at.y + y, at.z + 0.08));
+    const { at, points, turn = 0 } = a.target;
+    // Out of the thing, and to its right as one looks at it.
+    c.n.set(Math.sin(turn), 0, Math.cos(turn));
+    c.edge = points.map(([x, y]) =>
+      V(at.x + x * c.n.z, at.y + y, at.z - x * c.n.x).addScaledVector(c.n, 0.08),
+    );
+    // A sign may be seen from its back: then that is the side it lands on.
+    if (V().subVectors(c.me, c.to).dot(c.n) < 0) {
+      for (const e of c.edge) e.addScaledVector(c.n, -0.16);
+      c.n.negate();
+    }
     c.size = Math.max(...c.edge.map((e) => e.distanceTo(c.to)));
     c.bright = 0;
 

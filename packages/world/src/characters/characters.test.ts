@@ -302,6 +302,42 @@ test("every power lands in time, as the shape of the thing, and leaves nothing b
     }
 }, 30_000);
 
+test("every power also finds a sign that faces another way, from any side of it, wherever the camera looks from", async () => {
+  const points: [number, number][] = [
+    [-0.8, 0],
+    [0.8, 0],
+    [0.8, 0.5],
+    [-0.8, 0.5],
+  ];
+  const where = new Vector3();
+  for (const c of characters) {
+    const who = await playerOf(c, false);
+    await who.learn();
+    const move = () => who.move(dt, { x: 8, y: 0.4, z: -3, facing: 1, speed: 0, turn: 0 }, { upright: true });
+    for (let n = 0; n <= 2 * (c.more?.length ?? 0) + 1; n++) {
+      const turn = n * 1.3;
+      const at = new Vector3(8 + Math.sin(turn) * 9, 3, -3 + Math.cos(turn) * 9);
+      const { next } = who;
+      let landed = false;
+      void who.send({ points, at, turn: turn + (n % 2 ? 0.5 : Math.PI), floor: 0 }, turn + 2.8).then(() => {
+        landed = true;
+      });
+      let seconds = 0;
+      for (; !landed && seconds < 4; seconds += dt) {
+        move();
+        await Promise.resolve();
+      }
+      expect(seconds, next).toBeLessThan(2.6);
+      // It faces the sign, and once the power is over it stands where it stood.
+      for (let i = 0; i < 240; i++) move();
+      expect(who.sending, next).toBe(false);
+      (who.group.children[0] as Group).getWorldPosition(where);
+      expect(where.distanceTo(new Vector3(8, 0.4, -3)), next).toBeLessThan(1e-6);
+    }
+    who.dispose();
+  }
+}, 30_000);
+
 test("every power also gets to a place on the ground in time, stays while the light pours, and goes", async () => {
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
   for (const c of characters)

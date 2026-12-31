@@ -108,7 +108,7 @@ export class Crane extends Trick {
       return;
     }
     // The arm: from the side of her, round to the thing.
-    const want = Math.atan2(c.to.x - head.x, c.to.z + c.n.z * 0.12 - head.z),
+    const want = Math.atan2(c.to.x + c.n.x * 0.12 - head.x, c.to.z + c.n.z * 0.12 - head.z),
       home = Math.atan2(c.me.x - head.x, c.me.z - head.z);
     let turn = home - want;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));

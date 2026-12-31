@@ -6,6 +6,7 @@ TEX = HERE + "/tex/"
 FOG = {"color": (0.72, 0.70, 0.74), "density": 0.0032, "start": 14.0}
 rnd = random.Random(5)
 DRY = False
+VIEW = "AgX"
 
 def rgb(h, a=1.0):
     h = h.lstrip("#"); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
@@ -516,7 +517,11 @@ def shrub(b, w, d, z, seed, n=900):
     for i in range(n):
         x, y = (r.random() - .5) * w * .95, (r.random() - .5) * d * .95; h = .42 * (1 - (abs(x) / (w * .55)) ** 3) * (.55 + r.random() * .6); one_leaf(b, L, (x, y, z + r.random() * h), .055 + r.random() * .05, r)
     for i in range(26): x, y = (r.random() - .5) * w * .9, (r.random() - .5) * d * .9; b.cyl(plain(r.choice(["#ffcf3f", "#ff5c8a", "#ffffff"]), .5), (x, y, z + .4), (x, y, z + .42), .045, .05, n=7)
+leaf_share = 1; _few = random.Random(9)             # a light model for the game keeps few leaves, and makes them larger
 def one_leaf(b, L, p, s, r):
+    if leaf_share < 1:
+        if _few.random() > leaf_share: return
+        s *= leaf_share ** -.42
     a, c, t = r.random() * 6.283, (r.random() - .3) * 1.7, r.random() * 6.283
     R = Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(c, 3, "X") @ Matrix.Rotation(t * .2, 3, "Y"); P = Vector(p); k = r.random()
     q = [P + R @ Vector(v) * s for v in ((0, 0, 0), (.42, .5, .12), (0, 1.25, 0), (-.42, .5, .12))]; b.face(L, q, win=(k, k, k, 1), group="flat")
@@ -599,7 +604,7 @@ def shoot(path, spp=48, exposure=0.0, look="AgX - Medium High Contrast", clear=F
     s = bpy.context.scene; s.render.engine = "CYCLES"; c = s.cycles; c.device = "CPU"; c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = .02; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "ACCURATE"
     c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 12; c.transmission_bounces = 3; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 6; c.use_light_tree = True
     s.render.use_persistent_data = True; s.render.film_transparent = clear
-    s.view_settings.view_transform = "AgX"
+    s.view_settings.view_transform = VIEW
     try: s.view_settings.look = look
     except Exception as e: print(e)
     s.view_settings.exposure = exposure; s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA" if clear else "RGB"; s.render.filepath = path

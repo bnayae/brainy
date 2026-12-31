@@ -34,7 +34,7 @@ export class Cord {
           tall: { value: 700 },
           inked: { value: inked ? 1 : 0 },
         },
-        vertexShader: `attribute vec3 way,k;uniform float wide,tall;varying vec2 vK;void main(){vK=vec2(k.x,k.z);vec3 s=normalize(cross(way,cameraPosition-position)+vec3(1e-6));float px=2.*-(viewMatrix*vec4(position,1.)).z/(projectionMatrix[1][1]*tall);gl_Position=projectionMatrix*viewMatrix*vec4(position+s*k.x*max(wide*2.4,px*3.2)*(.4+.6*k.z),1.);}`,
+        vertexShader: `attribute vec3 way,k;uniform float wide,tall;varying vec2 vK;void main(){vK=vec2(k.x,k.z);vec3 at=(modelMatrix*vec4(position,1.)).xyz;vec3 s=normalize(cross(mat3(modelMatrix)*way,cameraPosition-at)+vec3(1e-6));float px=2.*-(viewMatrix*vec4(at,1.)).z/(projectionMatrix[1][1]*tall);gl_Position=projectionMatrix*viewMatrix*vec4(at+s*k.x*max(wide*2.4,px*3.2)*(.4+.6*k.z),1.);}`,
         fragmentShader: `uniform vec3 color;uniform float much,inked;varying vec2 vK;void main(){float d=abs(vK.x),p=fwidth(vK.x);float a=smoothstep(1.,1.-p*1.4,d),b=smoothstep(.72,.72-p,d),c=smoothstep(.3,.3-p,d);
 vec3 col=inked>.5?mix(vec3(.04),vec3(1.),b):mix(color*color*.16+vec3(.02,.01,.04),mix(color,vec3(1.),c*.85),b);float al=a*much*min(1.,vK.y*3.);if(al<.02)discard;gl_FragColor=vec4(col,al);
 #include <colorspace_fragment>

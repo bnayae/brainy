@@ -25,6 +25,8 @@ export interface View {
 export interface Target {
   points: readonly Point[];
   at: Vector3;
+  /** Which way it looks: 0 is towards us. */
+  turn?: number;
   /** How high the ground in front of it is. */
   floor?: number;
 }

@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The places of the world that aren't close to where the app opens. Google Play brings them right after the install.
+assetPack {
+    packName = "places"
+    dynamicDelivery {
+        deliveryType = "fast-follow"
+    }
+}

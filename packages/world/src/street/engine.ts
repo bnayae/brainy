@@ -14,7 +14,7 @@ import {
 } from "three";
 import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
-import { quiet } from "../characters/quiet";
+import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
@@ -289,31 +289,17 @@ export class Street {
     const { people } = this.#look;
     return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
   }
-  /** Its other powers come after a while, a little at a time, and never while an answer is on its way. */
-  async #learn(who: Player) {
-    // Whoever left has nothing to get ready.
-    this.#warm.stop();
-    const own = this.#warm.all(who.group);
-    // The game has just opened, and nobody needs them yet.
-    await this.wait(1.5);
-    if (this.#dead || this.#who !== who) return;
-    try {
-      await who.learn({
-        mixer: () => this.#o.sound.mixer,
-        quiet: async () => {
-          await quiet();
-          while (this.#answers && !this.#dead) await this.wait(0.2);
-        },
-        compile: async (group) => {
-          await this.#gl.compileAsync(group, this.#camera, this.#scene);
-          await own;
-          await this.#warm.all(group);
-        },
-      });
-    } catch (e) {
-      // It goes on with its own power.
-      if (!this.#dead) console.warn("The other powers can't come:", e);
-    }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => this.#answers > 0,
+    });
   }
   /** Which power whoever plays uses next. */
   get next() {

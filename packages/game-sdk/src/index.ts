@@ -75,6 +75,8 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
+  /** Opens the map of the places close by. For a game in the world, when a player walks on out of its place. */
+  onMap?(): void;
   /** What the app adds to the menu of a game that draws its own frame, such as the look of the world. */
   topics?: MenuTopic[];
   /** Explanations of how to play are shown over the game. Off unless the player asked for them in the settings. */

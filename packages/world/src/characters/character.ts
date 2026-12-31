@@ -1,4 +1,4 @@
-import { Group, type Object3D } from "three";
+import { Group, type Object3D, Vector3 } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
@@ -55,6 +55,13 @@ export class Player {
   #bag: Bag | null = null;
   #turns: Turns<PowerName>;
   #gone = false;
+  /**
+   * The powers are drawn for a camera that looks from the front, where 0 is towards us. In a place where the camera goes
+   * round, everything is counted as it looks from there, and this turns it to where it really is.
+   */
+  #side = 0;
+  #around = new Vector3();
+  #sending = false;
 
   constructor(
     body: Body,
@@ -84,17 +91,22 @@ export class Player {
     this.group.add(body.group, this.#power.group);
   }
 
-  /** Sends its power to a thing from where it stands. Ends when it lands. */
-  send(target: Target): Promise<void> {
+  /** Sends its power to a thing from where it stands. Ends when it lands. `side`: where the camera looks from, 0 is the front. */
+  send(target: Target, side = 0): Promise<void> {
+    const { position } = this.#body.group;
+    const from = this.#out(v1.copy(position));
+    this.#motion.recount(position, from, this.#side - side);
+    position.copy(from);
+    this.#side = side;
+    this.#around.copy(from);
+    this.#sending = true;
+    const seen = { ...target, at: this.#in(target.at.clone()), turn: (target.turn ?? 0) - side };
     const now = this.#turns.take();
-    if (!this.#bag || now === this.#is.kind) {
-      this.#bag?.move.rest();
-      return this.#power.start("send", target);
-    }
+    this.#bag?.move.rest();
+    if (!this.#bag || now === this.#is.kind) return this.#power.start("send", seen);
     this.#power.rest();
-    this.#bag.move.rest();
     this.#bag.use(now as TrickName, "move");
-    return this.#bag.move.start("send", target);
+    return this.#bag.move.start("send", seen);
   }
   /** The power of its next answer, or of its next pour. */
   get next(): PowerName {
@@ -118,6 +130,17 @@ export class Player {
     this.#bag = bag;
     this.group.add(bag.group);
     this.#turns.learn(names);
+  }
+  /** Still busy with sending it, also a moment after it landed. */
+  get sending() {
+    return this.#sending;
+  }
+  /** From the world to how it is counted here, and back. */
+  #in(p: Vector3) {
+    return this.#side ? p.sub(this.#around).applyAxisAngle(UP, -this.#side).add(this.#around) : p;
+  }
+  #out(p: Vector3) {
+    return this.#side ? p.sub(this.#around).applyAxisAngle(UP, this.#side).add(this.#around) : p;
   }
   /** Uses it on a thing that it stands next to. */
   touch(target: Target): Promise<void> {
@@ -161,8 +184,13 @@ export class Player {
     this.#glad = 0;
   }
 
-  move(dt: number, go: Going, view: View) {
+  move(dt: number, going: Going, view: View) {
     const { group } = this.#body;
+    const { x, y, z } = this.#in(v2.set(going.x, going.y, going.z));
+    const go = { ...going, x, y, z, facing: going.facing - this.#side };
+    this.group.position.set(0, 0, 0);
+    this.group.rotation.y = 0;
+    this.group.updateMatrixWorld(true);
     const m = this.#motion;
     this.#still = go.speed > 0.3 ? 0 : this.#still + dt;
     this.#wave += dt;
@@ -174,6 +202,7 @@ export class Player {
     this.wants = null;
     let reach = 0;
     const answer = this.#power.act(dt, go, view) ?? this.#bag?.move.act(dt, go, view) ?? null;
+    if (!answer) this.#sending = false;
     group.position.set(go.x, go.y, go.z);
     const off = answer?.off ?? this.#charge?.off;
     if (off) group.position.add(off);
@@ -197,12 +226,17 @@ export class Player {
     this.#bag?.move.step(dt);
     const ray = this.#charge?.shine;
     const calm = this.#calm() ? 0.12 : 0.2;
-    if (ray && ray.much > 0.02) this.#body.glow(ray.from, ray.much * calm);
+    if (ray && ray.much > 0.02) this.#body.glow(this.#out(v3.copy(ray.from)), ray.much * calm);
     else {
       const other = this.#bag?.move;
       const from = other && other.bright > this.#power.bright ? other : this.#power;
-      this.#body.glow(from.lamp, from.bright * calm);
+      this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
     }
+    if (!this.#side) return;
+    if (this.wants !== null) this.wants += this.#side;
+    this.group.position.copy(this.#out(v3.set(0, 0, 0)));
+    this.group.rotation.y = this.#side;
+    this.group.updateMatrixWorld(true);
   }
 
   #waving(go: Going): number {
@@ -246,4 +280,6 @@ export async function summon(
   const helper = other && (await readBody(other, paint, power.color, true));
   return new Player(body, power, skill, paint, calm, helper, more);
 }
+const UP = new Vector3(0, 1, 0);
+const [v1, v2, v3] = [new Vector3(), new Vector3(), new Vector3()];
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

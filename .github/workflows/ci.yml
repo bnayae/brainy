@@ -65,7 +65,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|triangles.spec|fields.spec|menu.spec|characters.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|triangles.spec|fields.spec|menu.spec|characters.spec|about.spec|speed.spec|town.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -96,6 +96,32 @@ jobs:
         if: always()
         with:
           name: screens-street-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-town:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Walk between the places, and open the map, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- town.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-town-${{ matrix.size }}
           path: |
             apps/web/shots
             apps/web/playwright-report
@@ -188,7 +214,7 @@ jobs:
         if: always()
         with:
           name: speed
-          path: apps/web/shots/speed.json
+          path: apps/web/shots/speed-*.json
           retention-days: 90
 
   android:
@@ -227,8 +253,47 @@ jobs:
           path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+  # What isn't in the install of the Android app comes when it is asked for: on a phone that runs inside this computer.
+  android-later:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      - run: node apps/android/split.mjs
+      - run: ./gradlew --no-daemon bundleDebug
+        working-directory: apps/android/android
+      - name: A phone inside this computer
+        run: bash ci/start-phone.sh
+      - run: bash ci/try-later.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-later
+          path: |
+            apps/web/shots/android.png
+            ${{ runner.temp }}/phone.log
+          retention-days: 14
+
   release:
-    needs: [check, play-through, play-street, play-stage, play-menu, play-fields, play-speed, android]
+    needs:
+      [
+        check,
+        play-through,
+        play-street,
+        play-town,
+        play-stage,
+        play-menu,
+        play-fields,
+        play-speed,
+        android,
+        android-later,
+      ]
     if: >-
       github.ref == 'refs/heads/main' && (needs.check.outputs.release == 'on' ||
       (github.event_name == 'workflow_dispatch' && needs.check.outputs.provider != ''))

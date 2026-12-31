@@ -206,6 +206,15 @@ export class Motion {
     }
   }
 
+  /** The world is counted from another side now: turned, and what was at `from` is at `to`. What swings comes along. */
+  recount(from: Vector3, to: Vector3, by: number) {
+    const up = v3.set(0, 1, 0);
+    for (const { tip, speed } of this.#locks) {
+      tip?.sub(from).applyAxisAngle(up, by).add(to);
+      speed.applyAxisAngle(up, by);
+    }
+  }
+
   /** Where a joint is now, in the world. */
   at(joint: string, out: Vector3): Vector3 {
     return out.setFromMatrixPosition(this.#body.joint(joint).matrixWorld);

@@ -16,4 +16,4 @@ for f in sorted(glob.glob("shots/*.png")):
     y, x = np.mgrid[0:H, 0:W]; v = 1 - .16 * np.clip(np.hypot((x / W - .5) * 1.25, (y / H - .5) * 1.25) - .35, 0, 1)[..., None] * 1.6; a = a * v
     Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(1.2, 45, 2)).save(f"{OUT}/{n}.webp", quality=90)
     if os.path.exists(f[:-4] + ".json"): places[n] = json.load(open(f[:-4] + ".json"))
-json.dump(places, open(f"{OUT}/places.json", "w"), indent=1); m = Image.open("tex/brainy.png"); m = m.crop(m.getbbox()); m.thumbnail((1400, 1400)); m.save(f"{OUT}/logo.webp", quality=92)
+json.dump(places, open(f"{OUT}/places.json", "w"), indent=1); m = Image.open("tex/name.png"); m = m.crop(m.getbbox()); m.thumbnail((1400, 1400)); m.save(f"{OUT}/logo.webp", quality=92)

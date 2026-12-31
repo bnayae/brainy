@@ -19,6 +19,8 @@ export interface CirclePaint {
   fill: readonly string[];
   /** Where other colours stand in one part of the street, by its name. */
   parts?: Record<string, readonly string[]>;
+  /** How worn the paint is, from 0 to 1. On a dark ground a little is enough. */
+  wear?: number;
 }
 
 /** Metres from the middle to the outer line. */
@@ -29,7 +31,7 @@ const PLATE = 1.6;
 const fragment = /* glsl */ `
 #include <common>
 uniform vec3 line, fill, light;
-uniform float lit, off, call, time, inked, still, pointer;
+uniform float lit, off, call, time, inked, still, pointer, wear;
 varying vec2 vAt;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 float noise(vec2 p) {
@@ -70,6 +72,7 @@ void main() {
   // Paint on a court: a little worn, and the ground shows through.
   float worn = 0.8 + 0.2 * noise(vAt * 9.0);
   worn *= 1.0 - 0.5 * smoothstep(0.62, 0.8, noise(vAt * 23.0 + 7.0));
+  worn = mix(1.0, worn, wear);
   float lines = max(outer, max(inner * 0.8, edge));
   vec3 c = mix(fill, line, lines);
   float a = max(disc * 0.72, lines * 0.95) * worn;
@@ -129,6 +132,7 @@ export class Circles {
             inked: { value: paint.inked ? 1 : 0 },
             still: { value: 0 },
             pointer: { value: pointer ? 1 : 0 },
+            wear: { value: paint.wear ?? 1 },
           },
           vertexShader: /* glsl */ `
 varying vec2 vAt;

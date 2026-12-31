@@ -40,6 +40,15 @@ const idle = () =>
     else setTimeout(done, 50);
   });
 
+/** Waits until no place is being built and it has been quiet for a while. `still` ends the waiting when it says no. */
+export async function quiet(still: () => boolean = () => true): Promise<void> {
+  while (still()) {
+    while (still() && (building > 0 || !(performance.now() - rested > QUIET))) await pause(250);
+    await idle();
+    if (building === 0) break;
+  }
+}
+
 /**
  * Brings the place that comes next, quietly, while one plays: first its code, and then its files one at a time. There is
  * one next place. Another call takes the turn of the one before. Nothing is lost when it doesn't come: the place loads
@@ -49,11 +58,7 @@ export async function ahead(next: () => Promise<Files>): Promise<void> {
   const mine = ++wish;
   /** Waits for its turn. False when another wish took it. */
   const turn = async () => {
-    while (mine === wish) {
-      while (mine === wish && (building > 0 || !(performance.now() - rested > QUIET))) await pause(250);
-      await idle();
-      if (building === 0) break;
-    }
+    await quiet(() => mine === wish);
     return mine === wish;
   };
   try {
