@@ -79,3 +79,14 @@ test("the button pressed while the menu goes back by itself also counts, when th
   expect(steps).toBe(0);
   expect(before()).toBe(true);
 });
+
+test("the button pressed right after something was closed on the screen closes the next thing", async () => {
+  show(2);
+  show(1);
+  // Before the history went back by itself.
+  await back();
+  // Sometimes it did meanwhile, and then there are two moves.
+  await moment();
+  expect(steps).toBe(0);
+  expect(before()).toBe(true);
+});

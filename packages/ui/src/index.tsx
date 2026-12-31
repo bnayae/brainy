@@ -338,9 +338,8 @@ export function useBack(steps: number, close: () => void) {
       // Where the history is now, and not where it should be: when the button is pressed while we go back by ourselves,
       // the browser may make one move of both, and tells about it once.
       const at: number = history.state?.open ? history.state.at : 0;
-      const pressed = !mine || at < kept.current;
       kept.current = at;
-      if (pressed && at < want.current) return now.current();
+      if (!mine || at < want.current) return now.current();
       add();
       take();
     };
