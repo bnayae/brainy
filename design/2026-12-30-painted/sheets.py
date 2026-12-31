@@ -4,6 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); CITY = os.environ.get("CITY",
 import bpy, kit as K, world as W, parts as P
 from mathutils import Vector
 from kit import *
+from areas import SIGN
 Q, PI = math.pi / 2, math.pi
 # sheet: (width in metres, picture size, tilt from straight ahead in degrees, middle height, [part, x, y, z, turn, scale])
 SHEETS = {
@@ -64,6 +65,9 @@ SHEETS = {
     "potions": (36.0, (1920, 1440), 0, 13.0, [("potion-house", -13.0, 0, 0, 0, 1), ("potion-house", .6, 0, 0, Q, 1), ("potion-house", 7.6, 0, 0, PI, 1), ("cauldron", 14.4, 0, 0, 0, 1.4, 1), ("cauldron", 16.0, 0, 8.4, PI, 1.4, 1), ("cauldron", 14.8, 0, 16.6, Q, 1.3, 1)]),
     "lab": (30.0, (1920, 1440), 4, 10.8, [("tube-sign", -9.6, 0, .2, 0, 1.12, 1), ("tube-sign", -9.6, 0, 6.6, PI, 1.12, 1), ("goggles-post", -12.4, 0, 12.8, 0, 1.2, 1), ("goggles-post", -7.6, 0, 12.8, PI, 1.2, 1), ("mixer", 1.4, 0, .2, 0, 1), ("mixer", 10.4, 0, .2, PI, 1), ("mixer", -.6, 0, 9.4, Q, 1), ("mixer", 4.0, 0, 9.4, -Q, 1), ("glass-way", 0, 0, 18.6, 0, 1), ("glass-way", 0, 0, 21.0, (0, Q), .9, 1), ("goggles-post", 9.2, 0, 10.4, Q, 1.2, 1)]),
     "atoms": (30.0, (1920, 1440), 0, 10.9, [("atom-table", -11.0, 0, .2, 0, 1.15, 1), ("atom-table", -11.0, 0, 4.4, PI, 1.15, 1), ("methane-statue", -4.4, 0, .2, 0, 1), ("methane-statue", .2, 0, .2, PI, 1), ("methane-statue", 4.8, 0, .2, Q, 1), ("co2-bench", 10.6, 0, .2, 0, 1.4, 1), ("co2-bench", 10.6, 0, 2.6, PI, 1.4, 1), ("co2-bench", 10.6, 0, 6.6, (0, Q), 1.4, 1), ("water-statue", -11.2, 0, 8.6, 0, 1), ("water-statue", -4.0, 0, 8.6, PI, 1), ("water-statue", 3.2, 0, 8.6, Q, 1), ("water-statue", 10.4, 0, 12.4, (0, Q), 1), ("atom-table", -10.8, 0, 17.6, (0, Q), 1.15, 1), ("methane-statue", -3.0, 0, 17.8, (0, Q), 1), ("atom-table", 2.6, 0, 15.8, Q, 1.15, 1)]),
+    "names": (16.4, (1920, 900), 0, 3.6, [(SIGN, 0, 0, .1, 0, 1, 1)]),
+    "molecules": (22.4, (1920, 1440), 0, 8.2, [(f"mol-{k}", -8.3 + 5.5 * i, 0, .1 + 8.2 * (t > 0), t, 1, 1) for i, k in enumerate(("caffeine", "vanilla", "orange", "sugar")) for t in (0, PI)]),
+    "tubes": (26.0, (1920, 1440), 0, 9.6, [("tube-organ", -9.6, 0, .2, 0, 1, 1), ("tube-organ", -2.8, 0, .2, PI, 1, 1), ("tube-rack", 3.6, 0, .2, 0, 1, 1), ("tube-rack", 9.0, 0, .2, PI, 1, 1)] + [("flasks", -10.4 + 4.0 * i, 0, 4.2, Q * i, 1, 1) for i in range(4)] + [("mol-salt", 5.4, 0, 4.2, 0, 1, 1), ("mol-salt", 9.4, 0, 4.2, PI, 1, 1), ("mol-ball", -10.0, 0, 8.6, 0, 1, 1), ("mol-ball", -6.0, 0, 8.6, Q, 1, 1), ("tube-organ", 8.4, 0, 8.6, Q, 1, 1), ("tube-rack", 10.6, 0, 8.6, Q, 1, 1), ("water-line", 1.0, 0, 18.6, 0, 1, 1)]),
     "ruler": (20.0, (1920, 1200), 0, 6.3, [(f"ph-{n}", -8.6 + 2.45 * (n % 8), 0, 11.0 - 2.3 * (n // 8), (0, Q), 1) for n in range(15)] + [(f"ph-stand-{k}", -8.6 + 2.0 * i, 0, .2, 0, 1.1, 1) for i, k in enumerate(("lemon", "tomato", "water", "egg", "soap"))] + [(f"ph-stand-{k}", -8.6 + 2.0 * i, 0, 3.4, PI, 1.1, 1) for i, k in enumerate(("lemon", "tomato", "water", "egg", "soap"))] + [("crystals-1", 3.2, 0, .6, 0, 1), ("crystals-2", 7.4, 0, .7, 0, 1), ("crystals-3", 3.0, 0, 4.2, 0, 1), ("crystals-1", 6.2, 0, 4.4, PI, 1), ("crystals-3", 9.0, 0, 4.4, PI, .9)]),
     "hexes": (12.4, (1920, 1080), 90, 0, [("floor-hexes", 0, 0, 0, 0, 1)]),
     "lanes": (12.8, (1920, 1080), 90, 0, [("floor-lanes", 0, 0, 0, 0, 1)]),

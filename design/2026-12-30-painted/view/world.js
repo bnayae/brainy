@@ -441,7 +441,8 @@ export function build({ list, bin, tex, phone = false }) {
             tex.setts ??
             tex.turf ??
             tex.lanes ??
-            tex.climes,
+            tex.climes ??
+            tex.hexes,
         },
         table: { value: tex.floor ?? tex.ring ?? tex.ladder ?? tex.ground },
         mir: { value: mirror.texture },
