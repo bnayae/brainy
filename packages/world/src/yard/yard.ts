@@ -391,7 +391,8 @@ export class Yard {
   get at(): Pad | null {
     const s = this.#state;
     const to = this.#goal;
-    if (to && this.#speed.x * (to.x - this.#where.x) + this.#speed.y * (to.z - this.#where.z) < 0) return null;
+    const [dx, dz] = to ? [to.x - this.#where.x, to.z - this.#where.z] : [0, 0];
+    if (this.#speed.x * dx + this.#speed.y * dz < 0) return null;
     return (
       s?.pads.find((p) => {
         const [x, z] = this.#point(this.#plan.pads[p]);
