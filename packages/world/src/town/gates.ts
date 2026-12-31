@@ -14,6 +14,7 @@ const lights: Record<string, string> = {
   biology: "#6df0a8",
   languages: "#ffb070",
   countries: "#8fd0ff",
+  chemistry: "#ff6d9a",
   roofs: "#7fa8ff",
   stage: "#c98bff",
   fields: "#a6e06a",

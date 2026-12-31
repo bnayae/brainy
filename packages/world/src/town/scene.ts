@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
+import type { Lab } from "./lab";
 import { day, f, grade, unit, V } from "./light";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, water } from "./water";
@@ -89,15 +90,27 @@ export class PlaceScene {
   readonly #asDepth = { value: 0 };
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
   readonly #targets: T.WebGLRenderTarget[] = [];
+  /** The houses, by the painting they wear. */
+  readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
+  /** What only the street of chemistry has. */
+  readonly lab: Lab | null = null;
 
-  constructor(o: PlaceData, parts: readonly Part[], tex: Record<string, T.Texture>, light: boolean) {
+  constructor(
+    o: PlaceData,
+    parts: readonly Part[],
+    tex: Record<string, T.Texture>,
+    light: boolean,
+    /** The code of what only that street has, when this is the one. */
+    Made?: typeof Lab,
+  ) {
     this.#o = o;
     this.#light = light;
     this.#sharp = light ? 3072 : 4096;
     this.#mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     this.#targets.push(this.#mirror);
     // By day no lamp gives light. At night each one has a colour of its own.
-    const lamps: number[][] = o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])];
+    const lamps: number[][] =
+      o.lit ?? (o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])]);
     const M = { ...o.mood, sharp: this.#sharp };
     this.#shared = {
       HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
@@ -133,6 +146,15 @@ export class PlaceScene {
         this.glows.push(air);
         this.scene.add(air);
       }
+    if (Made && o.lab)
+      this.lab = new Made({
+        ...this.#shared,
+        data: o.lab,
+        scene: this.scene,
+        houses: this.#painted,
+        mist: o.mood.mist,
+        light,
+      });
   }
   get time() {
     return this.#shared.time;
@@ -179,12 +201,15 @@ export class PlaceScene {
       still.set(sheet, m);
       return m;
     };
-    for (const p of alone) this.scene.add(new T.Mesh(shapeOf([p], false), wears(p.sheet)));
+    const stands = (sheet: string, shape: T.BufferGeometry, m: T.ShaderMaterial) => {
+      const mesh = new T.Mesh(shape, m);
+      this.#painted.set(sheet, [...(this.#painted.get(sheet) ?? []), mesh]);
+      this.scene.add(mesh);
+    };
+    for (const p of alone) stands(p.sheet, shapeOf([p], false), wears(p.sheet));
     for (const [sheet, all] of sheets) {
       const moves = all.some((p) => SWAY[p.name]);
-      this.scene.add(
-        new T.Mesh(shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet)),
-      );
+      stands(sheet, shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet));
     }
   }
 
@@ -523,9 +548,11 @@ export class PlaceScene {
       });
     }
     gl.render(this.scene, eye);
+    this.lab?.draw(gl, eye);
   }
 
   dispose() {
+    this.lab?.dispose();
     for (const t of this.#targets) t.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof T.Mesh || o instanceof T.Points)) return;

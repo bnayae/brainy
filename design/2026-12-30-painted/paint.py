@@ -44,9 +44,9 @@ class Sheet:
     def uv(s, p): q = p - Vector((0, 0, s.h)); return .5 + q.x / s.w, .5 + q.dot(s.up) / s.H
 # Parts that are pictured from as many sides as they need. Every face looks for the picture that saw it best; the turn of each picture is in sheets.py
 SEEN = {f"canal-house-{i}" for i in (1, 2, 3, 4)} | {"half-house", "loose-bricks", "three-quarters", "last-quarter", "tower-slices", "crane-yellow", "bridge-quarters", "bridge-thirds", "pie-stall", "fill-tubes", "fraction-wall", "sign-broken", "pie-square", "deck-quarters", "deck-thirds", "warehouse-1", "warehouse-2", "warehouse-3", "falls-wall", "sign-crates", "bridge-iron", "deck-iron", "barge", "barrel", "crate", "hand-cart", "slate-17-5", "marble-stall", "dna-tower", "round-cell", "leaf-cell", "sign-grown", "microscope", "whale-ribs", "leaf-roof", "life-circle", "mushroom-1", "mushroom-2", "mushroom-3", "garden-house-1", "garden-house-2", "word-house-1", "word-house-2", "printing-press", "type-sign", "type-heap", "page-line-1", "page-line-2", "book-stall", "comma-bench", "wow-post", "brackets", "book-hall"} | {"globe", "departures", "stilt-house", "mud-house", "beam-house", "log-house", "ice-station", "balloon", "sledge", *(f"back-{k}" for k in ("jungle", "dune", "hill", "taiga", "ice")), *(f"lat-{d}" for d in (0, 15, 30, 45, 60, 75, 90)), *(f"lat-sign-{d}" for d in (0, 23, 66, 90))} | {f"word-{k}-{e}" for k in ("every", "word", "opens", "door", "new") for e in ("he", "en")} | {"element-house", "beaker-house", "tube-house", "still-house", "potion-house", "cauldron", "water-statue", "methane-statue", "co2-bench", "atom-table", "mixer", "tube-sign", "goggles-post", "glass-way", *(f"ph-{n}" for n in range(15)), *(f"ph-stand-{k}" for k in ("lemon", "tomato", "water", "egg", "soap")), *(f"crystals-{i}" for i in (1, 2, 3))}
-MOLS = ("mol-caffeine", "mol-vanilla", "mol-orange", "mol-sugar", "mol-ball", "mol-salt", "water-line", "tube-organ", "tube-rack", "flasks", "sign-neon")
-SEEN |= set(MOLS)
-LAB = ("beaker-house", "tube-house", "still-house", "potion-house")
+LAB = {"lab-gallery": 8.0, "lab-flask": 6.6, "lab-beaker": 8.0, "lab-cone": 6.8, "lab-gate": 8.0}      # how deep each of them is
+SEEN |= {*LAB, "sign-neon", "element-house", "iron-gate", "gold-stall", "round-pool", "candle-post", "iron-lamp", "mol-stand"}
+LAB_TOP = {"lab-gallery": 12.4, "lab-flask": 9.4, "lab-beaker": 7.4, "lab-cone": 7.0, "lab-gate": 13.2}
 def small(part, m, d, co):
     """What stays only in the painting, for the parts above. d: the three sizes of the piece, from small to large."""
     if m.startswith("bulb"): return True
@@ -61,10 +61,11 @@ def small(part, m, d, co):
     if part == "stilt-house": return d[2] < .8 or m.startswith("wood") and d[1] < .11 and d[2] < 2.95 and min(v.y for v in co) > 1
     if part in ("mud-house", "beam-house", "log-house"): return d[2] < .75 or m.startswith("leaf")
     if part == "ice-station": return d[2] < .55
-    if part in LAB: return (d[1] < .13 and d[2] < 7 or d[2] < .5 or m.startswith("metal") and d[2] < 2.2 and part != "still-house" or 1e-3 < d[0] < .10 and d[2] < 2.2) and not (d[2] > 1 and d[1] > .3)
+    if part in LAB: return d[2] < .55 or d[1] < .10 and min(v.y for v in co) > -.30 and max(v.z for v in co) < LAB_TOP[part] or m.startswith("metal") and d[2] < 1.7 and 1e-3 < d[0] < .09
     if part == "element-house": return d[0] < .07 and d[2] < 2.4 or d[2] < .5
-    if part in MOLS: return d[2] < .13 and not part.startswith("sign-") or part.startswith("sign-") and d[2] < .16
-    if part.startswith("ph-stand") or part in ("atom-table", "goggles-post", "cauldron", "mixer", "tube-sign", "co2-bench", "methane-statue", "water-statue"): return d[2] < .16 or part == "ph-stand" and d[1] < .1
+    if part == "sign-neon": return d[2] < .3
+    if part == "gold-stall": return d[2] < .36
+    if part in ("iron-gate", "candle-post"): return d[2] < .2
     if part.startswith("word-house"): return d[1] < .13 or d[2] < .5 or m.startswith("metal") and d[2] < 2 or 1e-3 < d[0] < .10 and d[2] < 2.2
     if part.startswith("page-line"): return min(v.y for v in co) < -10 or d[2] < .3 or d[1] < .06 and d[2] < 3 or abs(max(v.z for v in co) - min(v.z for v in co)) < 1.6
     if part.startswith("word-"): return d[2] < 1.1 or min(v.y for v in co) < -.13
@@ -102,14 +103,14 @@ def also(part, c, n):
     if part == "balloon" and n.y > .1: return [turn(v, math.pi) for v in c], Vector((-n.x, -n.y, n.z))
     if part.startswith("lat-sign") and n.y > .5: return [Vector((-v.x, -.24 - v.y, v.z)) for v in c], Vector((n.x, -n.y, n.z))
     if part.startswith(("back-", "lat-")) or part in ("globe", "departures", "balloon", "sledge", "mud-house"): return None
-    if part in LAB or part == "element-house":                                  # the side that is pictured is on the left. The other one is its mirror, and a back that wasn't pictured is that side again
+    if part in LAB or part == "element-house":                                  # the side that is pictured is on the left. The other one is its mirror, and behind it is that side again
         if n.x > .5: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
-        if n.y > .5 and part == "still-house": return [Vector((-4.3, (v.x + 4.3) * .92, v.z)) for v in c], Vector((-1, 0, 0))
+        if n.y > .5 and part in LAB and m.y > LAB[part] - .2: w = max(abs(v.x) for v in c); return [Vector((-w, (v.x + w) / (2 * w) * (LAB[part] - .1) + .05, v.z)) for v in c], Vector((-1, 0, 0))
         if n.y > .5 and part == "element-house" and m.y > 6: q = math.floor((m.x + 12.06) / 5.36) * 5.36 - 12.06; return [Vector((-12.06, .5 + v.x - q, min(v.z, 14.5))) for v in c], Vector((-1, 0, 0))
         return None
-    if part in ("water-statue", "methane-statue", "atom-table", "cauldron", "goggles-post") and n.x > .75: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
-    if part in MOLS and n.x > .75: return [Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))
-    if part.startswith(("ph-", "crystals")) or part in (*MOLS, "water-statue", "methane-statue", "atom-table", "cauldron", "goggles-post", "mixer", "tube-sign", "co2-bench", "glass-way"): return None
+    if part == "round-pool" and abs(n.z) < .7: a = math.atan2(m.x, -m.y); k = round(a / (math.pi / 4)); return [turn(v, -k * math.pi / 4) for v in c], turn(n, -k * math.pi / 4)      # a ring: the stones in front go all the way round
+    if part in ("candle-post", "iron-lamp", "mol-stand") and abs(n.y) < .5 and abs(n.x) > .75: return [turn(v, -math.copysign(math.pi / 2, n.x)) for v in c], Vector((0, -1, n.z))
+    if part in ("sign-neon", "iron-gate", "gold-stall", "round-pool"): return None
     if part.startswith("word-house"):
         if n.y > .5: return [Vector((-v.x, 9 - v.y, v.z)) for v in c], Vector((-n.x, -n.y, n.z))
         return ([Vector((-v.x, v.y, v.z)) for v in c], Vector((-n.x, n.y, n.z))) if n.x > .3 else None
@@ -136,6 +137,10 @@ def also(part, c, n):
 def rim(part, c, n, mat):
     """The narrow edge of a number plate on a bridge: it takes the plain ring just inside it on the front, and no part of the number."""
     if part in ("pie-stall", "marble-stall") and abs(n.z) < .5 and max(v.z for v in c) > 2.4 and min(v.z for v in c) < .1: return [Vector((v.x, v.y, v.z * .7)) for v in c]      # a post of a stall ends behind the awning
+    if part == "round-pool" and abs(n.z) < .6:                                  # a side of a stone: the two stones in the middle of the side view, again and again all the way round, without the ink of their edges
+        m = sum(c, Vector()) / len(c); a = math.atan2(m.x, -m.y); k = math.floor(a / (math.pi / 4) + .5) * math.pi / 4; z0, z1 = (.43, .60) if m.z > .43 else (.17, .43) if m.z > .17 else (0, .17); r0 = 3.32 if m.z > .43 else 3.2 if m.z > .17 else 3.65
+        def t(v): b = math.atan2(v.x, -v.y) - a; b = a - k + (b + math.pi) % math.tau - math.pi; return Vector((r0 * math.sin(b), -r0 * math.cos(b), z0 + (z1 - z0) * (.24 + .52 * max(0, min(1, (v.z - z0) / (z1 - z0))))))
+        return [t(v) for v in c]
     if part not in ("bridge-quarters", "bridge-thirds"): return None
     q = 4 if part.endswith("quarters") else 3; m = sum(c, Vector()) / len(c)
     for i in range(q + 1) if abs(n.y) > .9 and 1.6 < abs(m.y) < 2 else ():        # the number itself, the same on its four sides, read the right way
@@ -348,4 +353,8 @@ if __name__ == "__main__":
         for i, r in enumerate(np.round(np.column_stack([P0 * 500, U * 4000, S * 50])).astype(int)): idx[i] = key.setdefault(tuple(r), len(key)); len(key) > len(keep) and keep.append(i)
         T_ = idx[np.array(tri)]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]; n = len(keep)
         parts.append(dict(name=part, sheet=sheet, spots=[(x, z, -y, a, k / 1) for x, y, z, a, k in spots], scale=[1] * len(spots), P=put(P0[keep], "f4"), U=put(U[keep], "f4"), S=put(np.round(S[keep] * 255), "u1"), I=put(T_.reshape(-1), "u4" if n > 65535 else "u2"), wide=n > 65535, points=n, triangles=len(T_))); total += len(T_) * len(spots); print("part", part, n, len(T_), flush=True)
-    os.makedirs(out, exist_ok=True); open(out + "/area.bin", "wb").write(blob); json.dump(dict(parts=parts, area=area), open(out + "/area.json", "w")); print("all", total, len(blob) // 1024, "KB")
+    os.makedirs(out, exist_ok=True); open(out + "/area.bin", "wb").write(blob); 
+    try: from labs import GLASS_AT
+    except ImportError: GLASS_AT = {}
+    hue = lambda c: [round((int(c[i:i + 2], 16) / 255) ** 1.0, 3) for i in (1, 3, 5)]; glass = [[k_, *(round(q, 3) for q in (x + gx * math.cos(t) - gy * math.sin(t), z + gz, -(y + gx * math.sin(t) + gy * math.cos(t)))), r, h, hue(c), f] for n, _, L in AREAS[area]["parts"] for x, y, z, t, k in L for k_, gx, gy, gz, r, h, c, f in GLASS_AT.get(n, ())]
+    json.dump(dict(parts=parts, area=area, glass=glass), open(out + "/area.json", "w")); print("all", total, len(blob) // 1024, "KB")

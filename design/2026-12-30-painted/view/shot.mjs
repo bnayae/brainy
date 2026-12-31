@@ -1,12 +1,15 @@
 // node shot.mjs DATA OUT NAME...  Pictures of a painted area, drawn by the same three.js code as the page, without a browser.
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import create from "gl";
 import * as T from "three";
 import { start } from "./start.js";
 
+globalThis.CANVAS = createCanvas;
+
 const [dir, out, ...names] = process.argv.slice(2);
+if (process.env.FONT) GlobalFonts.registerFromPath(process.env.FONT, "RubikV");
 globalThis.PICTURE = async (name) => {
   const i = await loadImage(`${dir}/${name}`),
     c = createCanvas(i.width, i.height),
@@ -32,7 +35,7 @@ for (const n of names) {
   r.setSize(w * k, h * k, false);
   const world = await start(r, { phone: s.phone });
   world.world.time.value = +(process.env.AT ?? 0); // how things in the wind stand at another moment
-  const info = world.shot(n, w * k, h * k);
+  const info = world.shot(n, w * k, h * k, +(process.env.NEAR ?? 0));
   console.log(n, JSON.stringify(info));
   const px = new Uint8Array(w * k * h * k * 4);
   gl.readPixels(0, 0, w * k, h * k, gl.RGBA, gl.UNSIGNED_BYTE, px);
