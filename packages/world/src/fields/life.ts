@@ -1,11 +1,9 @@
 import {
-  AdditiveBlending,
   DoubleSide,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
-  NormalBlending,
   PlaneGeometry,
   RingGeometry,
   ShaderMaterial,
@@ -30,7 +28,6 @@ export class Life {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
-        blending: inked ? NormalBlending : AdditiveBlending,
         uniforms: { on: { value: 0 }, inked: { value: inked ? 1 : 0 } },
         vertexShader: /* glsl */ `
 varying vec2 vAt;
@@ -50,7 +47,7 @@ void main() {
     return;
   }
   vec3 c = clamp(abs(fract(0.78 - r * 0.78 + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-  gl_FragColor = vec4(mix(vec3(1.0), c, 0.85) * 0.62, edge * there * 0.8);
+  gl_FragColor = vec4(mix(vec3(1.0), c, 0.72) * 0.97, edge * there * 0.72);
 }`,
       }),
     );
@@ -84,7 +81,7 @@ varying float vKind;
 void main() {
   vUv = uv;
   // One of ten is a butterfly, and one of them is orange.
-  vKind = step(seed.w, 0.12) * (1.0 + step(seed.z, 0.5));
+  vKind = step(seed.w, 0.14) * (1.0 + step(seed.z, 0.35));
   float t = time * (0.18 + seed.x * 0.16) + seed.y;
   float u = fract(t);
   vec3 at = vec3(middle.x + (seed.x - 0.5) * 11.0, 0.0, middle.y + 1.5 - seed.z * 8.0);

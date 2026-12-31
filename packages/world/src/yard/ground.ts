@@ -79,6 +79,8 @@ export interface Plan {
   pads: Record<Pad, Tile>;
   /** The middle of the dial, while it is open. */
   dial: Tile;
+  /** And upright, when there is no room for it under the circle. Without it: at the side of the picture. */
+  beside?: Tile;
   start: Tile;
   /** What has to be seen: from and to. */
   view: { x0: number; x1: number; y0: number; y1: number };

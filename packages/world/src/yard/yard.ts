@@ -210,7 +210,7 @@ export class Yard {
     const s = this.#state;
     this.#signs = (s?.lengths ?? []).map(({ from, to, long, face }) => {
       const board = new Board(128, 104, 6);
-      board.draw(lengthOf(`${long}`, this.#site.street.marks));
+      board.draw(this.#site.length?.(`${long}`) ?? lengthOf(`${long}`, this.#site.street.marks));
       this.#scene.add(board.mesh);
       return { board, face, at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] };
     });
@@ -270,11 +270,12 @@ export class Yard {
     const { w: wide, h: tall } = this.#size;
     const under = this.#upright ? this.circle("aim") : null;
     const [x, z] = this.#point(this.#plan.dial);
+    const aside = this.#plan.beside && this.#project(...this.#point(this.#plan.beside));
     const other = this.#state?.pads.includes("split") ? -wide : wide;
     const [px, py] = !under
       ? this.#project(x, z)
       : beside
-        ? [other, under[1]]
+        ? (aside ?? [other, under[1]])
         : [under[0], under[1] + under[3] / 2 + size / 2 + 6];
     const edge = this.#upright ? 8 : 0;
     const to = [

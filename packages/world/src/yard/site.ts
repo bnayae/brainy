@@ -44,6 +44,8 @@ export interface Site {
   /** The lines of the drawings in the circles, and the drawings. */
   readonly pad: { line: string; fill: string };
   readonly drawings: Record<Pad, (line: string, fill: string) => Draw>;
+  /** How the length of a side is written, when it isn't as in the street. */
+  length?(text: string): Draw;
   /** How high the floor is, and where its near side is in the world. */
   readonly top: number;
   readonly near: number;

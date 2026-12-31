@@ -73,3 +73,32 @@ export const joinDrawing =
     ]);
     c.stroke();
   };
+/** How long a side is, on a small sign of two boards, like the ones in the drawing. */
+export const woodenSign =
+  (text: string, ink: string, inked: boolean, font: string): Draw =>
+  (c, w, h) => {
+    c.lineJoin = "round";
+    const board = (y: number, tall: number, lean: number, color: string) => {
+      c.beginPath();
+      c.moveTo(7, y + lean);
+      c.lineTo(w - 6, y);
+      c.lineTo(w - 8, y + tall - lean);
+      c.lineTo(9, y + tall);
+      c.closePath();
+      c.fillStyle = inked ? "#ffffff" : color;
+      c.fill();
+      c.lineWidth = 5;
+      c.strokeStyle = ink;
+      c.stroke();
+    };
+    board(8, h * 0.44, 2, "#a8743f");
+    board(h * 0.5, h * 0.44, -2, "#95632f");
+    c.font = `700 ${h * 0.8}px ${font}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = inked ? 12 : 11;
+    c.strokeStyle = inked ? "#ffffff" : "#3a2210";
+    c.strokeText(text, w / 2, h / 2 + h * 0.06);
+    c.fillStyle = inked ? "#111111" : "#fffaf0";
+    c.fillText(text, w / 2, h / 2 + h * 0.06);
+  };

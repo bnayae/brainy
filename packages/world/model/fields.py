@@ -56,7 +56,13 @@ def meadow(A):
     yy, xx = np.mgrid[:H, :W]; far = yy < 408; back = lambda a, n: np.where((xx - a) % (2 * n) < n, (xx - a) % (2 * n), 2 * n - 1 - (xx - a) % (2 * n))      # behind the barn and the trees at the sides the far trees go on
     A = fill(A, poly([(84, 222), (192, 92), (345, 92), (460, 186), (462, 272), (384, 334), (146, 334), (112, 226)], grow=2), np.where(far, yy, sy), np.where(far, 940 + back(168, 300), sx))
     A = fill(A, poly([(1275, 196), (1360, 190), (1360, 425), (1275, 420)]), np.where(far, yy, sy), np.where(far, 2360 + back(2550, 120), sx)); A = fill(A, poly([(0, 250), (120, 300), (125, 400), (0, 415)]), sy, sx)
-    w = W + 2 * PAD; x = np.arange(w) - PAD; x = np.where(x < 4, 8 - x, np.where(x > W - 5, 2 * W - 10 - x, x)); B = A[:, x]; M = np.zeros((H, w), bool); M[412:1234, :PAD - 2] = 1; M[412:1234, W + PAD - 6:] = 1; return fill(B, M, *grass(9, w, PAD))
+    w = W + 2 * PAD; x = np.arange(w) - PAD; x = np.where(x < 4, 8 - x, np.where(x > W - 5, 2 * W - 10 - x, x)); B = A[:, x]; M = np.zeros((H, w), bool); M[412:1234, :PAD - 2] = 1; M[412:1234, W + PAD - 6:] = 1; return np.concatenate([above(A)[:, x], fill(B, M, *grass(9, w, PAD))])
+UP = 400
+def above(A):
+    """The drawing cuts the towers. Here each of them ends, a little higher or lower, and over them is sky."""
+    top = np.median(A[4:12, 560:640], (0, 1)); out = np.ones((UP, W, 3)) * (top + (np.array([.42, .66, .90]) - top) * np.linspace(1, 0, UP)[:, None, None]); clouds = N.gaussian_filter(np.random.default_rng(2).standard_normal((UP, W)), (26, 90)); clouds = np.clip(clouds / clouds.std() - 1.1, 0, 1)[..., None] * .5; out += (1 - out) * clouds
+    for a, b, h in ((654, 794, 150), (898, 1052, 236), (1160, 1256, 84), (1384, 1512, 190), (1594, 1722, 268), (1880, 2024, 124)): r = A[4:4 + 90, a:b]; r = np.concatenate([r, r[::-1]]); out[UP - h:, a:b] = r[(np.arange(h) - h) % len(r)]; out[UP - h - 5:UP - h, a - 3:b + 3] = (.24, .26, .32); out[UP - h:, [a - 2, a - 1, b, b + 1]] = (.24, .26, .32)
+    return out
 
 # ---- What stands in it
 BARN = [(93, 216), (193, 97), (343, 98), (453, 186), (441, 194), (451, 268), (383, 326), (150, 326), (116, 222)]
@@ -121,7 +127,7 @@ def butterfly(col, dark):
 def plants(props):
     out = np.zeros((512, 1536, 4)); T = np.asarray(Image.open(props).convert("RGBA"), float) / 255; h, w = T.shape[:2]; k = w / 1000
     for (x0, y0, x1, y1), u in (((68, 124, 308, 445), 0), ((334, 46, 670, 526), 400)):      # the trees of the city, in the green of the meadow. The iron at the foot of the first one stays behind
-        t = T[int(y0 * k):int(y1 * k), int(x0 * k):int(x1 * k)].copy(); c, a = t[..., :3], t[..., 3]; g = c @ [.3, .6, .1]; leaf = np.clip((c[..., 1] - c[..., 0]) * 9, 0, 1)[..., None]; s = np.interp(g, [0, .2, .45, .75, 1], [0, .22, .5, .8, 1])[..., None]; green = np.clip(np.where(s < .5, s * 2 * np.array([.30, .50, .13]), np.array([.30, .50, .13]) + (s - .5) * 2 * np.array([.42, .34, .20])), 0, 1); t[..., :3] = c * (1 - leaf) + green * leaf
+        t = T[int(y0 * k):int(y1 * k), int(x0 * k):int(x1 * k)].copy(); c, a = t[..., :3], t[..., 3]; g = c @ [.3, .6, .1]; leaf = np.clip((c[..., 1] - c[..., 0]) * 9, 0, 1)[..., None]; s = np.interp(g, [0, .2, .45, .75, 1], [0, .22, .5, .8, 1])[..., None]; green = np.clip(np.where(s < .5, s * 2 * np.array([.38, .60, .16]), np.array([.38, .60, .16]) + (s - .5) * 2 * np.array([.40, .32, .22])), 0, 1); t[..., :3] = c * (1 - leaf) + green * leaf
         z = 500 / t.shape[0]; i = Image.fromarray((np.clip(t, 0, 1) * 255).astype(np.uint8)).resize((round(t.shape[1] * z), 500), Image.LANCZOS); a = np.asarray(i, float) / 255; out[6:506, u + 2:u + 2 + a.shape[1]] = a[:, :392 if u else 396]
     put = lambda a, u, v: out.__setitem__((slice(v, v + a.shape[0]), slice(u, u + a.shape[1])), a); put(sunflower(1), 800, 0); put(sunflower(5), 992, 0); put(wheat(2), 1184, 0); put(wheat(7), 1184, 256); put(butterfly((250, 250, 246), (120, 110, 100)), 800, 400); put(butterfly((246, 150, 40), (70, 40, 20)), 900, 400); put(young(1), 1440, 0); put(young(4), 1440, 256)
     a = out[..., 3]; i = N.distance_transform_edt(a < .6, return_distances=False, return_indices=True); out[..., :3] = np.where((a < .6)[..., None], out[..., :3][i[0], i[1]], out[..., :3]); return out
@@ -131,10 +137,10 @@ def ink(a, soft=1.0, much=1.0, hatch=True):
     c = a[..., :3]; e = np.sqrt(sum(N.gaussian_gradient_magnitude(c[..., i], .9 * soft) ** 2 for i in range(3))); line = np.clip(e / (.075 / much) - .45, 0, 1); yy, xx = np.mgrid[:c.shape[0], :c.shape[1]]; dark = np.clip((.36 - c @ [.3, .6, .1]) / .2, 0, 1) if hatch else 0; line = np.maximum(line, (np.abs(((xx + yy) / 7) % 1 - .5) < .17) * dark * .75); g = 1 - np.clip(line, 0, 1) * .93; return np.dstack([g, g, g] + ([a[..., 3]] if a.shape[-1] == 4 else []))
 def fade(m):
     """Far away and in the grass only a few lines."""
-    y = np.linspace(0, 1, m.shape[0])[:, None, None]; return 1 - (1 - m) * np.interp(y, [0, .24, .30, .5, 1], [.62, .62, .30, .42, .6])
+    y = np.linspace(0, 1, m.shape[0])[:, None, None]; return 1 - (1 - m) * np.interp(y, [0, .43, .47, .62, 1], [.62, .62, .30, .42, .6])
 if __name__ == "__main__":
     P = np.asarray(Image.open(sys.argv[1]).convert("RGB"), float) / 255
     for a in sys.argv[3:] or ["meadow", "paving", "near", "beds", "plants"]:
-        if a == "meadow": m = np.asarray(Image.fromarray((meadow(P)[:1236] * 255 + .5).astype(np.uint8)).resize((2560, 824), Image.LANCZOS), float) / 255; save(m, "city-meadow", 80); save(fade(ink(m, 1.2, .8, False)), "sketch-meadow", 60)
+        if a == "meadow": m = np.asarray(Image.fromarray((meadow(P)[:1236 + UP] * 255 + .5).astype(np.uint8)).resize((2560, 1090), Image.LANCZOS), float) / 255; save(m, "city-meadow", 80); save(fade(ink(m, 1.2, .8, False)), "sketch-meadow", 60)
         elif a == "plants": p = plants(sys.argv[2]); save(p, "city-plants", 84); save(ink(p, .8, .8), "sketch-plants", 74)
         else: p = dict(paving=paving, near=near, beds=beds)[a](P); save(p, "city-" + a); save(ink(p, 1.0, dict(paving=.7, near=1.1, beds=1.4)[a], a == "near"), "sketch-" + a, 72)

@@ -17,11 +17,11 @@ import type { FloorPlan, Pad, Plan, Tile, YardState } from "../yard/ground";
 import { picture } from "../yard/picture";
 import { padDrawing } from "../yard/signs";
 import type { Draw, Now, Site, SiteOptions, Way } from "../yard/site";
-import { baleShapes, barnShape, EDGE, fenceShape, meadow } from "./drawing";
+import { baleShapes, barnShape, behind, EDGE, fenceShape, meadow, NEAR_EDGE } from "./drawing";
 import { Life } from "./life";
 import { type FieldLook, fieldLook } from "./look";
 import { LEAF, leftOf, Plot } from "./plot";
-import { foldDrawing, joinDrawing } from "./signs";
+import { foldDrawing, joinDrawing, woodenSign } from "./signs";
 import { Tractor } from "./tractor";
 import { play, SONG } from "./tune";
 import { MOUTH, Water } from "./water";
@@ -40,7 +40,7 @@ const LIMIT = { x: 9, near: -0.35 };
 export class FieldSite implements Site {
   readonly group = new Group();
   readonly weight = 620_000;
-  readonly tilt = { up: 0.6, wide: 0.5 };
+  readonly tilt = { up: 0.58, wide: 0.45 };
   readonly fov = { up: 42, wide: 42 };
   readonly top = 0.28;
   readonly near = -1;
@@ -95,6 +95,10 @@ export class FieldSite implements Site {
   get street() {
     return this.#look.street;
   }
+  length(text: string) {
+    const { inked, ink } = this.#look;
+    return woodenSign(text, ink, inked, this.#look.street.marks.sign.font);
+  }
   get pad() {
     return this.#look.pad;
   }
@@ -113,6 +117,7 @@ export class FieldSite implements Site {
       return {
         pads: { aim: [side * 1.75, -2.75], line: [-1.75, -2.75], split: [1.75, -2.75] },
         dial: [side * 1.75, -5],
+        beside: [-side * 1.75, -2.75],
         start: [side * 1.75, -4.6],
         view: { x0: -wide, x1: wide, y0: -4.2, y1: h + 0.9 },
       };
@@ -121,7 +126,7 @@ export class FieldSite implements Site {
     const [near, away] = [Math.max(half + 1.1, 3.6), far + 1.5];
     return {
       pads: { aim: [side * far, -2.9], line: [-0.4, -2.9], split: [0.9, -2.9] },
-      dial: trees ? [far + 0.2, 1.4] : [-far - 0.2, 1.4],
+      dial: [side * (far + 2.6), 0.9],
       start: [side * (far - 1.7), -3.3],
       view: trees
         ? { x0: -near, x1: away, y0: -4.1, y1: h + 1 }
@@ -159,11 +164,15 @@ export class FieldSite implements Site {
       this.group.add(mesh);
     };
     lay(meadow(), far, -3);
+    lay(behind(), far, -3);
     lay(barnShape(), near);
     for (const g of baleShapes()) lay(g, near);
     for (const s of [-1, 1]) lay(fenceShape(s), near);
-    const floor = new Mesh(new PlaneGeometry(120, 30).rotateX(-Math.PI / 2), stones(paving, inked));
-    floor.position.set(0, -0.012, EDGE + 15);
+    const floor = new Mesh(
+      new PlaneGeometry(120, NEAR_EDGE - EDGE).rotateX(-Math.PI / 2),
+      stones(paving, inked),
+    );
+    floor.position.set(0, -0.012, (EDGE + NEAR_EDGE) / 2);
     floor.renderOrder = -2;
     this.#still.push(floor);
     this.group.add(floor, this.#wood(plants));
@@ -217,10 +226,10 @@ export class FieldSite implements Site {
       from: [x * 1.1, 3.4, 5.2 + back],
       till: [x * 0.75, 2.5, 2.6 + back],
       look: [x, 0.5, -h * 0.6],
-      end: [x * 0.55, 2.7, -12],
+      end: [x * 0.55, 1.9, -12],
       fov,
     });
-    return { seconds: SONG, before: 0.3, eye: { up: way(62, 1.8), wide: way(42, 0.8) } };
+    return { seconds: SONG, before: 0.3, eye: { up: way(56, 3.2), wide: way(42, 0.8) } };
   }
   begin({ mixer }: Sound, id: number) {
     const { x } = this.#mine.group.position;
@@ -283,7 +292,7 @@ uniform float inked;
 varying vec2 vAt;
 void main() {
   vec3 c = texture2D(map, vec2(vAt.x + 8.12, 0.88 - vAt.y) / 5.4).rgb;
-  float edge = vAt.y - ${EDGE.toFixed(2)};
+  float edge = min(vAt.y - ${EDGE.toFixed(2)}, ${NEAR_EDGE.toFixed(2)} - vAt.y);
   // A line of ink and a little shade beside the grass.
   c *= inked > 0.5 ? 1.0 : mix(0.86, 1.0, smoothstep(0.0, 0.5, edge));
   c = mix(vec3(inked > 0.5 ? 0.07 : 0.20), c, smoothstep(0.015, 0.03, edge));

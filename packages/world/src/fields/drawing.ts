@@ -17,7 +17,7 @@ interface Cut {
   kept: readonly [x0: number, y0: number, x1: number, y1: number];
   size: readonly [w: number, h: number];
 }
-const whole: Cut = { from: [-560, 0, 3280, 1236], kept: [0, 0, 3840, 1236], size: [3840, 1236] };
+const whole: Cut = { from: [-560, -400, 3280, 1236], kept: [0, 0, 3840, 1636], size: [3840, 1636] };
 const barn: Cut = { from: [160, 170, 930, 690], kept: [0, 0, 770, 520], size: [1024, 1024] };
 const bales: Cut = { from: [2050, 450, 2480, 820], kept: [0, 530, 430, 900], size: [1024, 1024] };
 /** The fence from the side, at the bottom of the same picture. */
@@ -59,6 +59,26 @@ function faces(all: readonly (readonly [number, number, number])[][]) {
 
 /** Where the paving ends and the grass begins. */
 export const EDGE = 0.56;
+/** Where the paving ends on our side. Behind us the meadow goes on. */
+export const NEAR_EDGE = 8.6;
+/** The grass on our side of the paving: the same meadow, as if in a mirror. */
+export const behind = () => {
+  const [wide, deep] = [40, 9];
+  const g = lay(
+    faces([
+      [
+        [-wide, 0, EDGE],
+        [wide, 0, EDGE],
+        [wide, 0, EDGE - deep],
+        [-wide, 0, EDGE - deep],
+      ],
+    ]),
+    whole,
+  );
+  const at = g.getAttribute("position");
+  for (let i = 0; i < at.count; i++) at.setZ(i, NEAR_EDGE + EDGE - at.getZ(i));
+  return g;
+};
 /** The meadow, up to the far trees, and behind them the city and the sky. */
 export const meadow = () => {
   const [far, wide, high] = [-36, 90, 60];

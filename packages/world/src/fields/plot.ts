@@ -89,7 +89,8 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
 void main() {
-  vec2 cell = vec2(mod(vWhich, 4.0), floor(vWhich / 4.0));
+  float n = floor(vWhich + 0.5);
+  vec2 cell = vec2(mod(n, 4.0), floor(n / 4.0));
   vec2 top = vec2(vAt.x + 0.5, 0.5 - vAt.z);
   vec3 c;
   if (vNormal.y > 0.5) c = texture2D(map, (vec2(cell.x, 0.0) + clamp(top, 0.01, 0.99)) * vec2(0.25, 256.0 / 576.0) + vec2(0.0, 64.0 / 576.0 + (1.0 - cell.y) * 256.0 / 576.0)).rgb;
