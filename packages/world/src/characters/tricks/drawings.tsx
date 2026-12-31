@@ -53,8 +53,10 @@ export const drawings: Record<TrickName, { name: { he: string; en: string }; lin
     name: { he: "לסובב את המנעול", en: "Turn the lock" },
     lines: (
       <g strokeWidth="3">
-        <path d="M27 7a17 17 0 1 1-6 0M26 15a9.5 9.5 0 1 1-4 0" />
-        <path d="M24 24v-8" />
+        <path d="M27 7a17 17 0 1 1-6 0" transform="rotate(55 24 24)" />
+        <path d="M26 14.5a9.7 9.7 0 1 1-4 0" transform="rotate(205 24 24)" />
+        <circle cx="24" cy="24" r="2.5" fill="currentColor" />
+        <path d="M24 2v7M20.5 6 24 9.5 27.5 6" />
       </g>
     ),
   },

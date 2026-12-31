@@ -209,8 +209,8 @@ test("nobody waits for the other powers: they come later, and until then it uses
     expect(who.next).toBe(c.power.kind);
     const asked: number[] = [];
     await who.learn({ quiet: async () => void asked.push(1), compile: async () => {} });
-    // One in each quiet moment, and nothing of them is seen.
-    expect(asked.length).toBe(c.more?.length);
+    // They are got ready in quiet moments, and nothing of them is seen.
+    expect(asked.length).toBeGreaterThan(0);
     expect(seen(who.group)).toBe(mine);
     who.dispose();
     // One who has gone doesn't learn.

@@ -14,6 +14,7 @@ import {
 } from "three";
 import { characterById, type Player, summon } from "../characters";
 import { quiet } from "../characters/quiet";
+import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "./circles";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
@@ -97,6 +98,7 @@ export class Street {
   /** Everything has come, and the street is there. */
   #ready = false;
   #who!: Player;
+  readonly #warm = new Warm();
   /** Answers on their way, so nobody is changed now. */
   #answers = 0;
   #gate?: Gate;
@@ -248,6 +250,9 @@ export class Street {
   }
   /** Its other powers come once it is here, a little at a time, and never while an answer is on its way. */
   #learn(who: Player) {
+    // Whoever left has nothing to get ready.
+    this.#warm.stop();
+    const own = this.#warm.all(who.group);
     who
       .learn({
         mixer: () => this.#o.sound.mixer,
@@ -255,7 +260,11 @@ export class Street {
           await quiet();
           while (this.#answers && !this.#dead) await this.wait(0.2);
         },
-        compile: (group) => this.#gl.compileAsync(group, this.#camera, this.#scene),
+        compile: async (group) => {
+          await this.#gl.compileAsync(group, this.#camera, this.#scene);
+          await own;
+          await this.#warm.all(group);
+        },
       })
       .catch((e) => {
         // It goes on with its own power.
@@ -652,6 +661,7 @@ export class Street {
     this.#look_(dt);
     this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
     for (const [i, s] of this.#signs) this.#hang(i, s);
+    if (!this.#answers) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (!this.#o.adapt) return;
@@ -962,6 +972,7 @@ export class Street {
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#goal?.done();
     this.#pictures.dispose();
+    this.#warm.stop();
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);

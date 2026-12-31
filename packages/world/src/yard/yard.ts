@@ -10,6 +10,7 @@ import {
 } from "three";
 import { type Charge, characterById, type Player, summon } from "../characters";
 import { quiet } from "../characters/quiet";
+import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
@@ -73,6 +74,7 @@ export class Yard {
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right"; wide: number }[] = [];
   #post?: Board;
   #who!: Player;
+  readonly #warm = new Warm();
   /** How the one who plays sets the amount and pours it. */
   #charge!: Charge;
   /** Something is being poured, so nobody is changed now. */
@@ -189,6 +191,9 @@ export class Yard {
   }
   /** Its other powers come once it is here, a little at a time, and never while an answer is on its way. */
   #learn(who: Player) {
+    // Whoever left has nothing to get ready.
+    this.#warm.stop();
+    const own = this.#warm.all(who.group);
     who
       .learn({
         mixer: () => this.#o.sound.mixer,
@@ -196,7 +201,11 @@ export class Yard {
           await quiet();
           while (this.#pouring && !this.#dead) await this.wait(0.2);
         },
-        compile: (group) => this.#gl.compileAsync(group, this.#camera, this.#scene),
+        compile: async (group) => {
+          await this.#gl.compileAsync(group, this.#camera, this.#scene);
+          await own;
+          await this.#warm.all(group);
+        },
       })
       .catch((e) => {
         // It goes on with its own power.
@@ -650,6 +659,7 @@ export class Yard {
     });
     this.#who.group.visible = !this.#site.replaced;
     this.#hang();
+    if (!this.#pouring) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (struggles(this.meter.times)) {
@@ -859,6 +869,7 @@ export class Yard {
     this.#canvas.removeEventListener("pointerdown", this.#press);
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#stop();
+    this.#warm.stop();
     this.#who?.dispose();
     this.#circles?.dispose();
     this.#endShow();

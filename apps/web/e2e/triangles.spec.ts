@@ -97,7 +97,7 @@ const sides = ["השמאלי", "האמצעי", "הימני"];
 const thing = (page: Page, i: number) =>
   page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
 /** The one button on the right. It is only on while the explorer stands in a circle. */
-const action = (page: Page) => page.getByRole("button", { name: "לזרוק אנרגיה" });
+const action = (page: Page) => page.locator(".b-action");
 async function act(page: Page) {
   await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
   await action(page).click();

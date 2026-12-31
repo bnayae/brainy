@@ -9,6 +9,8 @@ import { TrickMove } from "./street";
 /** How closely a power is looked through before its first use, and where: far under everything. */
 const LOOK = 0.12;
 const UNDER = -60;
+/** No quiet moment is used for longer than this, in milliseconds. */
+const SLICE = 3;
 
 /** The powers that a character has besides its own, ready to be used. It comes after the character, on its own. */
 export class Bag {
@@ -36,37 +38,43 @@ export class Bag {
   }
 
   /**
-   * Makes whatever the powers draw with before they are needed, one of them in each quiet moment, so that no throw has
-   * to wait for it.
+   * Makes whatever the powers draw with before they are needed, a little in each quiet moment, so that no throw has to
+   * wait for it.
    */
   async ready(quiet: () => Promise<void>) {
-    for (const kind of this.#kinds.values()) {
-      await quiet();
-      this.#look(new kind());
-    }
-  }
-  #look(trick: InstanceType<Kind>) {
+    let from = Number.NEGATIVE_INFINITY;
     const c = this.#cast;
-    for (const ground of [false, true]) {
-      c.begin();
-      c.held = false;
-      c.ground = ground;
-      c.stand(0, UNDER, 0, Math.PI);
-      c.to.set(0, UNDER + (ground ? 0 : 1.2), -4);
-      c.n.set(0, ground ? 1 : 0, ground ? 0 : 1);
-      c.size = 1;
-      c.edge = Array.from({ length: 8 }, (_, i): Vector3 => {
-        const a = (i / 8) * Math.PI * 2;
-        return V(Math.cos(a), ground ? 0 : Math.sin(a), ground ? Math.sin(a) : 0).add(c.to);
-      });
-      for (; c.t < trick.hit; c.t += LOOK) {
-        c.u = c.t;
-        c.kit.clear();
-        trick.draw(c);
+    for (const kind of this.#kinds.values())
+      for (const ground of [false, true]) {
+        const trick = new kind();
+        this.#under(ground);
+        for (; c.t < trick.hit; c.t += LOOK) {
+          if (performance.now() - from > SLICE) {
+            await quiet();
+            from = performance.now();
+          }
+          c.u = c.t;
+          c.kit.clear();
+          trick.draw(c);
+        }
       }
-    }
     c.kit.clear();
     c.bright = 0;
+  }
+  /** Where nobody sees it. */
+  #under(ground: boolean) {
+    const c = this.#cast;
+    c.begin();
+    c.held = false;
+    c.ground = ground;
+    c.stand(0, UNDER, 0, Math.PI);
+    c.to.set(0, UNDER + (ground ? 0 : 1.2), -4);
+    c.n.set(0, ground ? 1 : 0, ground ? 0 : 1);
+    c.size = 1;
+    c.edge = Array.from({ length: 8 }, (_, i): Vector3 => {
+      const a = (i / 8) * Math.PI * 2;
+      return V(Math.cos(a), ground ? 0 : Math.sin(a), ground ? Math.sin(a) : 0).add(c.to);
+    });
   }
   /** Everything that it draws with, for whoever gets the graphics chip ready. */
   get group(): Object3D {
