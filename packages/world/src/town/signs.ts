@@ -85,6 +85,8 @@ export const outline = ({ wide, high }: Sign): Point[] => [
   [-wide / 2, high],
 ];
 
+/** Who has just come out of a gate looks through its ring, which is around the picture: it isn't what one points at. */
+const THROUGH = 2.6;
 /** The sign that a finger points at, on a screen of `w` on `h`. What hides behind a house isn't pointed at. */
 export function pointedAt(
   signs: Sign[],
@@ -111,7 +113,7 @@ export function pointedAt(
   };
   for (const s of signs) {
     const far = s.at.distanceTo(camera.position);
-    if (far > near) continue;
+    if (far > near || Math.hypot(s.at.x - camera.position.x, s.at.z - camera.position.z) < THROUGH) continue;
     const foot = f.set(s.at.x, 0.4, s.at.z);
     const hit =
       box(s.at, s.turn, s.wide, s.high) || (s.gate && box(foot, s.turn, reach * 1.8, data.hole.middle * 2));
