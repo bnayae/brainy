@@ -29,6 +29,7 @@ Every request that changes the product, the rules or the infrastructure has a sp
 - When a new spec takes the place of an old one, the old one stays, with `status: replaced` and `replaced-by:`.
 - The definition of done is a list of lines that can be checked, one for each thing that was asked, in the owner's meaning. Nothing they asked for is left out, and nothing they didn't ask for is slipped in.
 - What an owner asked for directly is approved by the asking. Whatever you add or choose yourself goes under "החלטות" with its reason, and whatever only an owner can decide goes under "פתוח". Don't build what is still open.
+- Prefer an official, proven way over one whose faults we would find as we go.
 - `status`: `draft` (not approved, don't build), `building`, `done` (every line checked), `replaced`.
 
 ## 3. Log after every conversation
@@ -71,7 +72,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `games/<id>/`        | One game: `src/logic/`, `src/view/` and `src/packs/` (content)                                    |
 | `packages/game-sdk/` | The contract every game follows                                                                   |
 | `packages/ui/`       | Shared looks and parts: `tokens.css`, `Frame`, `Button`, `Progress`                               |
-| `packages/world/`    | Getting from game to game, and its skins                                                          |
+| `packages/world/`    | Getting from game to game, its skins, and the shared 3D parts (`model/parts.py`, `parts/`)        |
 | `apps/web/`          | The site: where the app opens, account, rooms, results                                            |
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
@@ -79,7 +80,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
+| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -98,15 +99,26 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 A skin changes the world between the games, never which games exist or how they play.
+Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
+Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
+
+## Speed
+
+The owners want the app to stay as fast as it is, however much is added. `docs/speed.md` says how, and `budgets.json` holds the most that each part may weigh. CI stops what goes over it, and only an owner raises a number.
+
+- Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
+- The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
+- What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy
 
 - Anyone can play without an account. An account is for grown-ups and teachers. Never ask a player for a name, age, mail, photo, school or place.
 - Players see each other only by a name the system picked. No chat, no typed text and no pictures between players.
-- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet.
+- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for the internet and for the five permissions that Google's Play Asset Delivery brings (`ci/check-app.sh` names them). None of them asks the player anything, and there are no others.
 - The Android app carries the games inside it. It never just opens the website: Google Play doesn't accept that in an app for children.
 
 ## Database

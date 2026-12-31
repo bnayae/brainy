@@ -70,6 +70,14 @@ export abstract class Move implements Power {
       this.began(kind);
     });
   }
+  rest() {
+    if (!this.#act) return;
+    this.#act.done();
+    this.#end();
+    this.air?.clear();
+    this.bright_ = 0;
+    this.light.hide();
+  }
   act(dt: number, go: Going, view: View): Answer | null {
     this.air?.clear();
     this.bright_ = 0;

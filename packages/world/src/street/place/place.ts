@@ -8,6 +8,7 @@ import {
   type Vector3,
   type WebGLRenderer,
 } from "three";
+import type { Files } from "../../ahead";
 import { bytes } from "../load";
 import type { Quality } from "../quality";
 
@@ -16,6 +17,8 @@ import type { Quality } from "../quality";
  * explorer into it, and doesn't know how it is made. There are two kinds: baked.ts and painted.ts.
  */
 export interface Place {
+  /** What it is made of, so that it can be brought ahead (../../ahead.ts). */
+  readonly files: Files;
   /** How many bytes come before it can be shown, about. */
   readonly size: number;
   readonly group: Object3D;

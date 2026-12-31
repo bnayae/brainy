@@ -1,5 +1,5 @@
 export { type Body, readBody } from "./body";
-export { Player, summon } from "./character";
+export { Player, type PowerName, summon } from "./character";
 export type { Charge } from "./charge";
 export { type Character, characterById, characters } from "./list";
 export type { Paint } from "./paint";

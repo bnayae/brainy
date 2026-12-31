@@ -1,3 +1,4 @@
+import type { Files } from "../ahead";
 import type { Paint } from "../characters";
 import { lookOf } from "../street/looks";
 import type { StreetLook } from "../street/looks/look";
@@ -65,4 +66,10 @@ export function yardLook(id: string): YardLook {
     people: { inked: false, sun: "#fff0f6", shade: "#8f86c8", edge: "#e2b0ff", shadow: 0.5 },
     pad: { line: "#fff3d6", fill: "#5b2a9e" },
   };
+}
+
+/** What the stage is made of. The band comes later by itself. */
+export function stageFiles(id: string): Files {
+  const { model, maps } = yardLook(id);
+  return [model, ...Object.values(maps).filter((url) => url !== null)];
 }

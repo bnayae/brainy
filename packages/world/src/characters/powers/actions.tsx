@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { PowerName } from "../character";
 import { characterById } from "../list";
+import { drawings } from "../tricks/drawings";
 import type { powers } from ".";
 
 /** What the action button says: a drawing for the eyes, and a name for a screen reader. */
@@ -217,7 +219,18 @@ const actions: Record<keyof typeof powers, Actions> = {
     },
   },
 };
-/** What whoever plays can do. */
-export const actionsOf = (character?: string | null) => actions[characterById(character).power.kind];
+/**
+ * What whoever plays can do. Its answer, and how it pours, are of the power that is `next`, and of its own when it isn't
+ * told.
+ */
+export const actionsOf = (character?: string | null, next?: PowerName): Actions => {
+  const { power, more } = characterById(character);
+  const own = actions[power.kind];
+  const other = more?.find((name) => name === next);
+  if (!other) return own;
+  const { name, lines } = drawings[other];
+  const now = { name, drawing: <Big>{lines}</Big> };
+  return { act: now, set: own.set, pour: now };
+};
 /** Its answer from far. */
-export const actionOf = (character?: string | null) => actionsOf(character).act;
+export const actionOf = (character?: string | null, next?: PowerName) => actionsOf(character, next).act;

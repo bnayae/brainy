@@ -75,7 +75,7 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
     [how, look],
   );
   const explorer = how === "solve" ? null : page.waitForResponse(/\.glb$/, { timeout: 60_000 });
-  await page.goto("/");
+  await page.goto("/#/game/geometry-triangles");
   await explorer;
   await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
   await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible();
@@ -97,7 +97,7 @@ const sides = ["השמאלי", "האמצעי", "הימני"];
 const thing = (page: Page, i: number) =>
   page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
 /** The one button on the right. It is only on while the explorer stands in a circle. */
-const action = (page: Page) => page.getByRole("button", { name: "לזרוק אנרגיה" });
+const action = (page: Page) => page.locator(".b-action");
 async function act(page: Page) {
   await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
   await action(page).click();
@@ -183,9 +183,8 @@ test.describe("in the street", () => {
         "one size is enough",
       );
       const errors = await open(page, "do", look);
-      // No explanation lies over the street until it is asked for. Nothing leads out of here, because there is nothing before it.
+      // No explanation lies over the street until it is asked for.
       await expect(page.locator(".b-tip")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "חזרה" })).toHaveCount(0);
       await fits(page);
       await shot(page, `${look}-1-first`);
       await begin(page, "practice");

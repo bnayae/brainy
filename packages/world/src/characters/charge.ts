@@ -6,6 +6,22 @@ import type { Paint } from "./paint";
 import { Ray } from "./powers/ray";
 import { Strokes } from "./powers/strokes";
 
+/** Another power of a character that pours: see tricks/. */
+export interface Pour {
+  /** It is still seen, and it has got to its place. */
+  readonly on: boolean;
+  readonly there: boolean;
+  /** The light that falls from it on the body. */
+  readonly lamp: Vector3;
+  readonly bright: number;
+  /** The light has been poured, so it goes away. */
+  end(): void;
+  stop(): void;
+  pose(bend: Bend): void;
+  draw(dt: number, from: Vector3, facing: number, aim: Vector3, stands: boolean): void;
+  hold(): void;
+}
+
 export interface ChargeOptions {
   body: Body;
   motion: Motion;
@@ -17,6 +33,8 @@ export interface ChargeOptions {
   font?: string;
   /** Who helps this character, such as a robot. */
   helper?: Body;
+  /** Who pours this time: another power of the character, or null for its own ray. */
+  turn?(): Pour | null;
 }
 
 /**
@@ -36,6 +54,7 @@ export abstract class Charge implements Over {
   /** What is asked for. */
   #open = false;
   #to: Vector3 | null = null;
+  #pour: Pour | null = null;
   /** How far the body is into setting and into pouring, from 0 to 1. */
   #opened = 0;
   #aimed = 0;
@@ -73,16 +92,21 @@ export abstract class Charge implements Over {
   }
   /**
    * Pours on a place in the world, for as long as it isn't called again with null. The place may move. `stands`: it
-   * isn't a place on the ground, and one doesn't go over it.
+   * isn't a place on the ground, and one doesn't go over it. `own`: it has to be exact, so it is the ray.
    */
-  beam(to: Vector3 | null, stands = false) {
+  beam(to: Vector3 | null, stands = false, own = false) {
+    if (to && !this.#to) {
+      this.#pour?.stop();
+      this.#pour = own ? null : (this.o.turn?.() ?? null);
+    } else if (!to) this.#pour?.end();
     this.#to = to;
     if (to) this.stands = stands;
     if (to) this.#open = false;
   }
   /** Which way to face for it, or null when any way will do. */
   facing(from: Vector3): number | null {
-    if (this.#to) return Math.atan2(this.#to.x - from.x, this.#to.z - from.z) + this.beside;
+    if (this.#to)
+      return Math.atan2(this.#to.x - from.x, this.#to.z - from.z) + (this.#pour ? 0 : this.beside);
     return this.#open ? this.shows : null;
   }
   /** How far to the side it stands while it pours, and which way it faces while it sets: 0 is to us. */
@@ -90,11 +114,16 @@ export abstract class Charge implements Over {
   protected readonly shows: number = 0;
   /** Busy with the amount or with the ray. */
   get busy() {
-    return this.#opened > 0.02 || this.#aimed > 0.02;
+    return this.#opened > 0.02 || this.#aimed > 0.02 || !!this.#pour?.on;
   }
-  /** The ray has got to its place. */
+  /** The light has got to its place. */
   get there() {
-    return this.ray.there;
+    return this.#pour ? this.#pour.there : this.ray.there;
+  }
+  /** The light that falls on the body: from where, and how much of it. */
+  get shine() {
+    const p = this.#pour;
+    return p?.on ? { from: p.lamp, much: p.bright } : this.ray;
   }
 
   pose(bend: Bend, dt: number) {
@@ -102,7 +131,7 @@ export abstract class Charge implements Over {
     const go = (a: number, to: number, up: number, down: number) =>
       to > a ? Math.min(to, a + dt / up) : Math.max(to, a - dt / down);
     this.#opened = go(this.#opened, this.#open ? 1 : 0, 0.32, 0.26);
-    this.#aimed = go(this.#aimed, this.#to ? 1 : 0, 0.24, 0.3);
+    this.#aimed = go(this.#aimed, this.#to && !this.#pour ? 1 : 0, 0.24, 0.3);
     this.turned += (this.#turn - this.turned) * (1 - Math.exp(-dt * 18));
     this.share += (this.#full - this.share) * (1 - Math.exp(-dt * 14));
     if (this.#to) this.aim.lerp(this.#to, this.#aimed < 0.3 ? 1 : 1 - Math.exp(-dt * 20));
@@ -114,16 +143,21 @@ export abstract class Charge implements Over {
     mood.lift = Math.max(mood.lift, calm() ? 0 : 0.55 * a);
     this.setting(bend, w);
     this.pouring(bend, a);
+    this.#pour?.pose(bend);
   }
   hold(dt: number) {
     const w = ease(0, 1, this.#opened);
     const a = ease(0, 1, this.#aimed);
     this.strokes?.clear();
     this.place(w, a, dt);
+    const { group } = this.o.body;
+    this.#pour?.draw(dt, group.position, group.rotation.y, this.aim, this.stands);
+    this.#pour?.hold();
+    if (!this.#to && this.#pour && !this.#pour.on) this.#pour = null;
     this.dial.open = w;
     this.dial.step(dt);
     this.ray.to.copy(this.aim);
-    const on = this.#to && this.#aimed > 0.85 && this.ready ? 1 : 0;
+    const on = this.#to && !this.#pour && this.#aimed > 0.85 && this.ready ? 1 : 0;
     this.ray.much += (on - this.ray.much) * (1 - Math.exp(-dt * 26));
     this.ray.step(dt);
     this.strokes?.step(dt);
@@ -147,6 +181,7 @@ export abstract class Charge implements Over {
     return v.set(x, y, z).transformDirection(this.o.body.group.matrixWorld);
   }
   dispose() {
+    this.#pour?.stop();
     if (this.o.motion.over === this) this.o.motion.over = null;
     this.dial.dispose();
     this.ray.dispose();

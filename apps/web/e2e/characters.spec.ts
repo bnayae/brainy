@@ -90,7 +90,7 @@ test.describe("whoever plays", () => {
   test.use({ actionTimeout: 90_000 });
 
   test("in the street another one comes in the middle of a question, in the same place", async ({ page }) => {
-    const { errors, files } = await open(page, "/", "decoder");
+    const { errors, files } = await open(page, "/#/game/geometry-triangles", "decoder");
     const question = await page.locator(".gt-ask h2").innerText();
     const circle = page.locator(".gt-spot").nth(1);
     await circle.click();
@@ -111,6 +111,56 @@ test.describe("whoever plays", () => {
     await page.waitForTimeout(900);
     await shot(page, "street-2-robot");
     await expect(page.locator(".gt-ask")).not.toHaveAttribute("data-told", "ask", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the powers of whoever plays come after the game has opened, and take turns", async ({ page }) => {
+    const powers = "birds bow cloud crane doors lock marble plane pull rings sign stones truck wave whirl";
+    const loaded: string[] = [];
+    let opened = false;
+    const early: string[] = [];
+    page.on("request", (r) => {
+      const name = r.url().match(/([a-z]+)-[\w-]+\.js$/)?.[1];
+      if (!name || !powers.split(" ").includes(name)) return;
+      loaded.push(name);
+      if (!opened) early.push(name);
+    });
+    // The first picture of the game is when nobody is asked to wait any more.
+    await page.exposeFunction("tellOpened", () => {
+      opened = true;
+    });
+    await page.addInitScript(() => {
+      let was = false;
+      setInterval(() => {
+        const waits = !!document.querySelector(".b-loading");
+        if (was && !waits) (window as unknown as { tellOpened(): void }).tellOpened();
+        was = waits;
+      }, 5);
+    });
+    const { errors } = await open(page, "/#/game/geometry-triangles", "decoder");
+    await expect(action(page)).toHaveAttribute("aria-label", "לזרוק אנרגיה");
+    await expect.poll(() => [...loaded].sort(), slow).toEqual(["crane", "doors", "lock", "sign"]);
+    expect(early).toEqual([]);
+    const others = ["לכתוב סימן באוויר", "להושיט יד דרך הדלת", "לסובב את המנעול", "להקים מנוף"];
+    const used: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const told = page.locator(".gt-ask");
+      await expect(told).toHaveAttribute("data-told", "ask", slow);
+      // One that was a miss before is out.
+      await page.locator('.gt-spot[aria-disabled="false"]').first().click();
+      await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
+      // They are here once the button shows one of them.
+      if (i) await expect(action(page)).not.toHaveAttribute("aria-label", "לזרוק אנרגיה", slow);
+      const name = (await action(page).getAttribute("aria-label")) ?? "";
+      if (i) expect(others).toContain(name);
+      used.push(name);
+      await action(page).click();
+      await page.waitForTimeout(1100);
+      await shot(page, `turns-${i}`);
+      await expect(told).not.toHaveAttribute("data-told", "ask", slow);
+      if (!i) await page.locator(".gt-ask .b-go").click();
+    }
+    expect(new Set(used).size).toBe(2);
     expect(errors).toEqual([]);
   });
 
@@ -164,7 +214,7 @@ test.describe("whoever plays", () => {
   });
 
   for (const [place, path, ask, actions] of [
-    ["street", "/", ".gt-ask h2", STREET],
+    ["street", "/#/game/geometry-triangles", ".gt-ask h2", STREET],
     ["stage", "/#/game/geometry-areas", ".ga-ask .ga-heard", STAGE],
   ] as const)
     test(`all five come one after the other in the middle of a task, from the menu: ${place}`, async ({
@@ -190,7 +240,7 @@ test.describe("whoever plays", () => {
 
   test("the choice is still there next time, and an unknown one is the first", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "one screen is enough");
-    const { errors } = await open(page, "/", "android");
+    const { errors } = await open(page, "/#/game/geometry-triangles", "android");
     await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור");
     await change(page, "surfer");
     await page.reload();

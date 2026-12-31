@@ -5,8 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ahead": "./src/ahead.ts",
+    "./later": "./src/later.ts",
     "./street": "./src/street/index.ts",
     "./rooftops": "./src/street/rooftops/places.ts",
+    "./town": "./src/town/index.ts",
+    "./town/places": "./src/town/places.ts",
     "./yard": "./src/yard/index.ts",
     "./fields": "./src/fields/index.ts",
     "./band": "./src/band/index.ts",

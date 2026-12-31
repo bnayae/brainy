@@ -20,7 +20,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run build -w @brainy/web",
-    "check": "npm run process && npm run lint && npm run typecheck && npm test && npm run build",
+    "budget": "node tools/budget.mjs",
+    "check": "npm run process && npm run lint && npm run typecheck && npm test && npm run build && npm run budget",
     "e2e": "npm run e2e -w @brainy/web --",
     "android:sync": "npm run build && npm run sync -w @brainy/android"
   },

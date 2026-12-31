@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The world as it is drawn in ink. It comes when someone chooses it.
+assetPack {
+    packName = "sketch"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}
