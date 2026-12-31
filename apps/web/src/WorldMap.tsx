@@ -326,7 +326,11 @@ function Wide({
   pick(to: string): void;
   onHere(): void;
 }) {
-  const near = nearTo(at).filter((id) => id !== at && id !== spot && !shut.includes(id));
+  // A game that waits in the middle has its own spot too, also when it is far from here.
+  const left = Object.keys(inside).filter((id) => lies[id] && waiting(id));
+  const near = [...new Set([...nearTo(at), ...left])].filter(
+    (id) => id !== at && id !== spot && !shut.includes(id),
+  );
   const lying = useLying();
   const all = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
   const across = Math.max(3, ...all.map((p) => p.at[0] + 1));
