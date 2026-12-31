@@ -10,9 +10,11 @@ const shot = (page: Page, name: string) =>
 /** Nothing of the page is cut, runs off the side, or is too small to read or to press. */
 async function whole(page: Page, where: string) {
   // What swings in has its real size only when it stands.
-  await page.evaluate(() =>
-    Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => {}),
-  );
+  await page
+    .locator(where)
+    .evaluate((e) =>
+      Promise.allSettled(e.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {}),
+    );
   const wrong = await page.evaluate((where) => {
     const out: string[] = [];
     for (const e of document.querySelectorAll<HTMLElement>(`${where} *`)) {
