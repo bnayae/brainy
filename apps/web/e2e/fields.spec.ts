@@ -240,13 +240,13 @@ test.describe("in the fields", () => {
   });
 
   test("straight from another place in the world, and back to that same place", async ({ page }) => {
-    const errors = await open(page, "city", false, "/");
+    const errors = await open(page, "city", false, "/#/game/geometry-triangles");
     await page.waitForTimeout(3000);
     await inWorld(page);
     await fits(page);
     await shot(page, "straight");
     await page.getByRole("button", { name: "חזרה" }).click();
-    await expect(page).toHaveURL(/#\/$/, slow);
+    await expect(page).toHaveURL(/#\/game\/geometry-triangles$/, slow);
     await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
     expect(errors).toEqual([]);
   });

@@ -8,7 +8,7 @@ const x = c.getContext("2d");
 const { width: W, height: H } = c;
 const picture = (n) => loadImage(new URL(`../city/pictures/${n}.webp`, import.meta.url).pathname);
 const high = (1440 * H) / W;
-x.drawImage(await picture("login-wide-ink"), 0, 900 * 0.12, 1440, high, 0, 0, W, H);
+x.drawImage(await picture("n_map-wide-ink"), 0, 900 * 0.1, 1440, high, 0, 0, W, H);
 const edge = [
   [W * 0.655, 0],
   [W * 0.585, H],
@@ -20,7 +20,7 @@ x.lineTo(...edge[0]);
 x.lineTo(...edge[1]);
 x.lineTo(0, H);
 x.clip();
-x.drawImage(await picture("login-wide"), 0, 900 * 0.12, 1440, high, 0, 0, W, H);
+x.drawImage(await picture("n_map-wide"), 0, 900 * 0.1, 1440, high, 0, 0, W, H);
 x.restore();
 x.strokeStyle = "#ffffff";
 x.lineWidth = 10;
