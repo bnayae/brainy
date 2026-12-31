@@ -17,6 +17,11 @@
   --under: radial-gradient(closest-side, var(--shade) 30%, color-mix(in srgb, var(--shade) 45%, transparent));
   color: var(--ink);
 }
+/* A white ring alone is lost on a light pavement. */
+.b-over:focus-visible,
+.b-over :focus-visible {
+  box-shadow: 0 0 0 7px var(--halo);
+}
 .b-over .b-button[data-look="quiet"] {
   background: var(--under);
   backdrop-filter: blur(5px);
