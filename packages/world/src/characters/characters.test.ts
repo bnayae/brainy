@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import type { Bone, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
 import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
+import { SMITH } from "../forge/site";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
@@ -196,9 +197,10 @@ test.each(characters.map((c) => c.id))(
     const m = new Motion(b, 1.18);
     b.group.scale.setScalar(1.18);
     b.group.position.set(2, 0, -3);
-    const blow: Blow = { at: new Vector3(2.02, 1.19, -2.1), there: 1, swing: 1, up: 0 };
+    const blow: Blow = { at: new Vector3(2, 1.06, -3 + SMITH.far), there: 1, swing: 1, up: 0 };
     const s = new Strike({ body: b, motion: m, tall: 1.18 }, blow, 0.82);
-    for (const up of [0, 0.5, 1]) {
+    // The handle never leaves the hands, on the whole way down.
+    for (const up of [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1]) {
       blow.up = up;
       for (let i = 0; i < 30; i++) m.update(dt, 0, 0);
       // Along the handle, from the middle of the head.
@@ -210,7 +212,7 @@ test.each(characters.map((c) => c.id))(
       ] as const)
         expect(m.at(hand, new Vector3()).distanceTo(on(x)), `${hand} ${up}`).toBeLessThan(0.1);
       // It comes down from over the head.
-      if (up === 1) expect(s.head.y).toBeGreaterThan(2);
+      if (up === 1) expect(s.head.y).toBeGreaterThan(1.9);
       else if (!up) {
         const face = new Vector3(0, 0, -0.21 * 0.82).applyQuaternion(s.turn);
         const low = Math.min(s.head.y + face.y, s.head.y - face.y);

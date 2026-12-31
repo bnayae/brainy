@@ -462,10 +462,11 @@ export class Town {
   #tick = (now: number) => {
     if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
-    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
+    const gone = (now - (this.#last || now)) / 1000;
+    const dt = clamp(gone, 0, 0.05);
     this.#last = now;
     this.meter.frame(now);
-    this.#frame(dt);
+    this.#frame(dt, clamp(gone, 0, 0.4));
     if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
@@ -481,7 +482,8 @@ export class Town {
     this.#o.adapt = false;
   }
 
-  #frame(dt: number) {
+  /** `long`: on a slow phone more time has gone by than one step may take. What is shown for a while keeps to the clock. */
+  #frame(dt: number, long = dt) {
     const { walk } = this.#data;
     const { x, y } = this.#view ? { x: 0, y: 0 } : this.#stick;
     let much = Math.min(1, Math.hypot(x, y));
@@ -563,7 +565,7 @@ export class Town {
     );
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
-    this.#live?.step(dt, this.#camera.position);
+    this.#live?.step(long, this.#camera.position);
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
     this.#wake();
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);

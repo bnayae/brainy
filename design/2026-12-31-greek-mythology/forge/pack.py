@@ -84,7 +84,8 @@ class Sheet:
                 continue
             mine = good & (item == i)
             l = a @ [0.3, 0.59, 0.11]
-            wide = lambda v: gaussian_filter(v, (w * 0.012, w * 0.03))
+            # Rows of stones lie half a stone apart, so over a few of them only the shade is left.
+            wide = lambda v: gaussian_filter(v, (w * 0.034, w * 0.009))
             mine &= l > 0.6 * np.median(l[mine])
             flat = np.median(l[mine]) / np.maximum(wide(l * mine) / np.maximum(wide(mine * 1.0), 1e-3), 1)
             a[item == i] *= np.clip(flat, 0.6, 1.9)[item == i][:, None]
@@ -169,6 +170,9 @@ def dress(name, sheets):
         seen = (mine & (np.abs(s.depth[r, c] - p[..., 2]) < 0.09 * it[5])).mean(1)
         behind = mine.mean(1)
         score = np.where(f > 0.12, f * (0.15 + 0.85 * seen) * (behind > 0.5), 0)
+        if name == "forge-furnace" and not it[3]:
+            # Where its two pictures meet lies right beside the arch of the door, and not in the middle of the dome.
+            score *= 0.8
         if turnable:
             score = np.maximum(score, np.where(f < -0.12, -f * 0.55 * (behind > 0.7), 0))
         else:

@@ -110,10 +110,11 @@ export class Scene {
       this.#town?.look(shots.pour);
       // The character lights the furnace, each in its own way.
       await Promise.race([this.#town?.power(DOOR, 0.95), wait(2600)]);
+      this.#town?.look(shots.runs);
       this.#sound.play("pour");
       const all = mix.copper + mix.tin;
       const want = order.ask.total ?? all;
-      // While the plate comes out of the mould, the player goes to it and takes the hammer.
+      // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
       await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), () => {
         this.#town?.look(shots.strike);
         void forge.take(true);

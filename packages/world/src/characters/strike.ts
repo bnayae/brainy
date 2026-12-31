@@ -9,6 +9,8 @@ export interface Doer {
   motion: Motion;
   /** How much bigger than life it is. */
   tall: number;
+  /** Its body may be counted from another side than the world (Player.send): this brings a point there, and back. */
+  counted?: { in(p: Vector3): Vector3; out(p: Vector3): Vector3; side(): number };
 }
 /** Something that a character does while it stands, and that a place brings along. */
 export interface Doing extends Over {
@@ -60,20 +62,21 @@ export class Strike implements Doing {
     const { there, swing, up } = this.#blow;
     const w = there * swing;
     const hit = 1 - up;
-    // The body winds up to its right side, and falls after the hammer.
-    bend("Hips", 6 * hit - 3 * up, -10 * up, 0, w);
-    bend("LeftUpLeg", -24 - 8 * hit, 6, 3, w);
-    bend("LeftLeg", 26 + 12 * hit, 0, 0, w);
-    bend("LeftFoot", -8 - 6 * hit, 0, 0, w);
-    bend("RightUpLeg", 6 - 12 * hit, -12, -6, w);
-    bend("RightLeg", 12 + 12 * hit, 0, 0, w);
-    bend("RightFoot", -14, -4, 5, w);
-    bend("Spine", 6 * hit - 5 * up, -6 * up, 0, w);
-    bend("Spine1", 6 * hit - 5 * up, -7 * up, 0, w);
-    bend("Spine2", 5 * hit - 4 * up, -5 * up, 0, w);
-    bend("Neck", -8 * hit + 4 * up, 12 * up, 0, w);
-    bend("Head", -8 * hit + 6 * up, 14 * up, 0, w);
-    this.look[1] = 10 * there + 12 * w;
+    // The body winds up to its right side, and falls after the hammer: the back, the shoulders and the knees go down with it.
+    bend("Hips", 15 * hit - 4 * up, -14 * up + 4 * hit, 0, w);
+    bend("LeftUpLeg", -40 * hit - 16 * up, 6, 4, w);
+    bend("LeftLeg", 40 * hit + 18 * up, 0, 0, w);
+    bend("LeftFoot", -16 * hit - 6 * up, 0, 0, w);
+    bend("RightUpLeg", 4 * up - 4 * hit, -14, -8, w);
+    bend("RightLeg", 14 * up + 26 * hit, 0, 0, w);
+    bend("RightFoot", -14 * up - 6 * hit, -4, 5, w);
+    bend("Spine", 9 * hit - 5 * up, -9 * up, 0, w);
+    bend("Spine1", 9 * hit - 5 * up, -10 * up, 0, w);
+    bend("Spine2", 8 * hit - 3 * up, -9 * up, 0, w);
+    bend("Neck", -13 * hit + 4 * up, 20 * up + 3 * hit, 0, w);
+    bend("Head", -15 * hit + 4 * up, 20 * up + 5 * hit, 0, w);
+    // The eyes stay on the metal.
+    this.look[1] = 10 * there + 6 * w;
     this.#o.motion.mood.focus = Math.max(this.#o.motion.mood.focus, 0.7 * w);
   }
 
@@ -82,7 +85,9 @@ export class Strike implements Doing {
     const { group } = this.#o.body;
     const long = (HEAD[0] - MIDDLE) * this.#size;
     // Everything is counted as the body sees it: x to its left, y up, z ahead.
-    const land = group.worldToLocal(v1.copy(at));
+    const { counted } = this.#o;
+    v1.copy(at);
+    const land = group.worldToLocal(counted?.in(v1) ?? v1);
     land.y += FACE * this.#size;
     const down = v2.set(land.x, 0.14 * land.z, land.z).normalize();
     const low = v3.copy(land).addScaledVector(down, -long);
@@ -104,6 +109,10 @@ export class Strike implements Doing {
     const facing = group.getWorldQuaternion(q);
     this.turn.setFromRotationMatrix(m).premultiply(facing);
     group.localToWorld(this.head.copy(mid).addScaledVector(way, long));
+    if (counted) {
+      counted.out(this.head);
+      this.turn.premultiply(q2.setFromAxisAngle(HIGHER, counted.side()));
+    }
     if (there <= 0) return;
     for (const side of ["Left", "Right"] as const) {
       const w = side === "Left" ? 1 : -1;
@@ -118,7 +127,7 @@ export class Strike implements Doing {
       palm.applyQuaternion(facing);
       h.from = [0.078, 0.006, 0.034];
       h.elbow
-        .set(0.75 * w, -0.7, -0.15)
+        .set(0.95 * w, -0.2, -0.1)
         .lerp(v7.set(0.95 * w, -0.1, 0.45), swing * up)
         .applyQuaternion(facing);
       this.#hands.hold(side, h, there);
@@ -132,13 +141,14 @@ export class Strike implements Doing {
     if (this.#o.motion.over === this) this.#o.motion.over = null;
   }
 }
-const OPEN = (52 * Math.PI) / 180;
+const OPEN = (42 * Math.PI) / 180;
 const LEFT = new Vector3(1, 0, 0);
 const UP = new Vector3(-0.1, 1, 0.1);
 /** Behind the right shoulder. */
-const OVER = new Vector3(-0.2, 0.55, -0.8);
-const HIGH = new Vector3(-0.08, 1.5, 0.2);
-const RISES = new Vector3(-0.04, 1.46, 0.42);
+const OVER = new Vector3(-0.16, 0.66, -0.75);
+/** Beside the right shoulder, so that the arms don't hide the face. */
+const HIGH = new Vector3(-0.24, 1.43, 0.0);
+const RISES = new Vector3(-0.12, 1.5, 0.44);
 const ACROSS = new Vector3(-0.62, 0.74, 0.22);
 const CHEST = new Vector3(0, 1.02, 0.27);
 const [v1, v2, v3, v4, v5, v6, v7] = Array.from({ length: 7 }, () => new Vector3()) as [
@@ -150,5 +160,6 @@ const [v1, v2, v3, v4, v5, v6, v7] = Array.from({ length: 7 }, () => new Vector3
   Vector3,
   Vector3,
 ];
-const q = new Quaternion();
+const [q, q2] = [new Quaternion(), new Quaternion()];
+const HIGHER = new Vector3(0, 1, 0);
 const m = new Matrix4();

@@ -6,6 +6,7 @@ import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
 import {
+  ANVIL,
   ahead,
   CASTS,
   type Cast,
@@ -16,6 +17,7 @@ import {
   PLATES,
   type Plate,
   type Point,
+  SMALL,
   STRIKES,
 } from "./site";
 
@@ -30,7 +32,8 @@ const between = (a: Point, b: Point, k: number, high = 0): Point => [
 const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
 /** How big the hammer is in the hands, next to how it was made. */
 export const HAMMER = 0.82;
-const LIES = { at: onBench(1.86, -0.5), turn: 1.25 };
+/** Where it lies while nobody holds it: on the anvil. */
+const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
 const SCALE: Point = [-1.72, 0, -0.32];
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
@@ -74,8 +77,8 @@ export class Forge implements Live {
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
-  /** What the hammer does. It is held by whoever plays (characters/strike.ts), and lies on the bench until then. */
-  readonly blow: Blow = { at: new Vector3(...onBench(...STRIKES)), there: 0, swing: 0, up: 0 };
+  /** What the hammer does. It is held by whoever plays (characters/strike.ts), and lies on the anvil until then. */
+  readonly blow: Blow = { at: new Vector3(...STRIKES), there: 0, swing: 0, up: 0 };
   held: Strike | null = null;
   readonly #burst: ReturnType<typeof burst>;
   #waves = 0;
@@ -201,7 +204,7 @@ export class Forge implements Live {
     this.burn(0.45);
     onOut?.();
     const mould = ahead(7.15, 0.62);
-    const there = onBench(...CASTS, 0.02);
+    const there = CASTS;
     const { mesh } = this.#casting;
     this.#casting.fresh(cast);
     mesh.visible = true;
@@ -209,12 +212,13 @@ export class Forge implements Live {
     this.#metal.run.value = 0;
     await this.#move(1.1, (k) => {
       mesh.position.set(...between(mould, there, soft(k), 1.3));
-      mesh.rotation.y = mix(0.95, 0.06, soft(k));
+      mesh.rotation.y = mix(0.95, ANVIL.turn, soft(k));
+      mesh.scale.setScalar(mix(1, SMALL, soft(k)));
       this.#casting.set("hot", 1 - k);
     });
     this.#metal.heat.value = 1;
   }
-  /** The hammer goes into the hands of whoever plays, and back to the bench. */
+  /** The hammer goes into the hands of whoever plays, and back to the anvil. */
   async take(on: boolean) {
     const { blow } = this;
     const was = blow.there;
@@ -263,7 +267,7 @@ export class Forge implements Live {
     const from: Point = [mesh.position.x, mesh.position.y, mesh.position.z];
     this.#flies = { plate, k: 0 };
     mesh.visible = false;
-    this.#from = mesh.position.y > 0.5 ? from : onBench(...CASTS);
+    this.#from = mesh.position.y > 0.5 ? from : CASTS;
     this.#much.value = 0.6;
     await this.#move(2.1, (k) => {
       if (this.#flies) this.#flies.k = soft(k);
@@ -387,7 +391,7 @@ export class Forge implements Live {
     );
     this.#body();
   }
-  /** On the bench, in the hands, or on the way from one to the other. */
+  /** On the anvil, in the hands, or on the way from one to the other. */
   #hammer(): Thing {
     const [x, y, z] = LIES.at;
     const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), LIES.turn);

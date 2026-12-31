@@ -130,7 +130,12 @@ export class Player {
   /** What it does with its whole body for now, such as striking with a hammer. Null: nothing but its own moves. */
   over(make: ((o: Doer) => Doing) | null) {
     this.#doing?.dispose();
-    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL }) ?? null;
+    const counted = {
+      in: (p: Vector3) => this.#in(p),
+      out: (p: Vector3) => this.#out(p),
+      side: () => this.#side,
+    };
+    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted }) ?? null;
   }
   #doing: Doing | null = null;
   cheer() {

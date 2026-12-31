@@ -1,5 +1,5 @@
 import { type Card, type CardSet, tiesOf } from "@brainy/game-sdk";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Go } from "../index";
 import "./cards.css";
 
@@ -164,14 +164,7 @@ export function Sky({
         </p>
       </div>
       <div className="b-sky">
-        {(["tall", "wide"] as const).map((way) => (
-          <svg key={way} data-way={way} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {ties.map((t) => {
-              const [a, b] = t.between.map((id) => place(id)[way]) as [[number, number], [number, number]];
-              return <path key={t.say} pathLength={1} d={`M${a.join(" ")}L${b.join(" ")}`} />;
-            })}
-          </svg>
-        ))}
+        <Ties lines={ties.map((t) => t.between.map(place) as [Card, Card])} />
         {mine.map((c) => (
           <button
             type="button"
@@ -226,5 +219,50 @@ export function Sky({
         <Go to="next" name="חזרה למשחק" onClick={onClose} />
       </div>
     </Over>
+  );
+}
+
+/** How far a line stays away from a star, from the name under it, and from the words in its middle. */
+const [STAR, NAME, WORDS] = [52, 78, { wide: 62, high: 34 }];
+/** The lines of the sky, from star to star. The words in the middle of each stand free of it. */
+function Ties({ lines }: { lines: [Card, Card][] }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [[wide, high], setSize] = useState<[number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    const e = svg.current;
+    if (!e) return;
+    const read = () => setSize([e.clientWidth, e.clientHeight]);
+    read();
+    const seen = new ResizeObserver(read);
+    seen.observe(e);
+    return () => seen.disconnect();
+  }, []);
+  const way = window.matchMedia("(min-aspect-ratio: 1 / 1)").matches ? "wide" : "tall";
+  return (
+    <svg ref={svg} aria-hidden="true">
+      {wide > 0 &&
+        lines.map((ends) => {
+          const [a, b] = ends.map((c) => [(c[way][0] * wide) / 100, (c[way][1] * high) / 100]) as [
+            [number, number],
+            [number, number],
+          ];
+          const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const [x, y] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+          const gap = 1 / Math.hypot(x / WORDS.wide, y / WORDS.high);
+          const off = (down: number) => (down > 0.35 ? NAME : STAR);
+          const on = (d: number) => `${a[0] + x * d} ${a[1] + y * d}`;
+          // Both halves grow out of their star, towards the words.
+          const halves: [number, number][] = [
+            [off(y), long / 2 - gap],
+            [long - off(-y), long / 2 + gap],
+          ];
+          return halves.map(
+            ([from, to], i) =>
+              (i ? from > to : to > from) && (
+                <path key={`${ends[0].id}-${ends[1].id}-${to}`} pathLength={1} d={`M${on(from)}L${on(to)}`} />
+              ),
+          );
+        })}
+    </svg>
   );
 }

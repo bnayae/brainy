@@ -175,8 +175,8 @@ button > .b-card-back,
 .b-sky svg path {
   fill: none;
   stroke: var(--card-frame);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 .b-star,
 .b-sky-tie {
@@ -240,20 +240,11 @@ button > .b-card-back,
     0 0 14px var(--night-deep);
   pointer-events: none;
 }
-.b-sky svg[data-way="wide"] {
-  display: none;
-}
 @media (min-aspect-ratio: 1 / 1) {
   .b-star,
   .b-sky-tie {
     --x: var(--wide-x);
     --y: var(--wide-y);
-  }
-  .b-sky svg[data-way="tall"] {
-    display: none;
-  }
-  .b-sky svg[data-way="wide"] {
-    display: block;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {

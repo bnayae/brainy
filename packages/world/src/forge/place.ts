@@ -1,6 +1,6 @@
 import type { Spot, View } from "../town/live";
 import type { TownPlace } from "../town/places";
-import { ahead, GIANT, onBench, STRIKES } from "./site";
+import { ANVIL, ahead, GIANT, onBench, SMITH, STRIKES } from "./site";
 
 /** The place itself. It belongs to a game, so it isn't one of the places of the world that one walks through. */
 export const forge: TownPlace = {
@@ -35,25 +35,31 @@ export const spots: readonly (Spot & { id: "bench" | "hephaestus" | "talos" | "c
   ];
 
 const [bx, , bz] = onBench(0, 0);
-const [sx, , sz] = onBench(STRIKES[0], STRIKES[1]);
-const stand: [number, number, number] = [sx - 0.02, sz - 0.9, 0.05];
+const { x: ax, z: az } = ANVIL;
+const stand: [number, number, number] = [
+  STRIKES[0] - SMITH.far * Math.sin(SMITH.faces),
+  STRIKES[2] - SMITH.far * Math.cos(SMITH.faces),
+  SMITH.faces,
+];
+const pour: View = {
+  wide: { from: [bx + 0.9, 3.5, bz + 2.6], to: [0.4, 0.6, 2.4], fov: 50 },
+  tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
+};
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<"bench" | "pour" | "strike" | "giant", View> = {
+export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
     // Behind the bench, so that one sees who works there, and it doesn't hide the furnace.
     stand: { wide: [bx + 2.3, bz - 1.85, 0.05], tall: [bx + 1.1, bz - 1.75, 0.05] },
   },
-  /** From the furnace to the mould, while the metal runs. */
-  pour: {
-    wide: { from: [bx + 0.9, 3.5, bz + 2.6], to: [0.4, 0.6, 2.4], fov: 50 },
-    tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
-  },
-  /** Whoever plays tries the plate with the hammer. */
+  /** From the furnace to the mould, while the metal runs. Meanwhile whoever plays goes to the anvil. */
+  pour,
+  runs: { ...pour, stand: { wide: stand, tall: stand } },
+  /** Whoever plays tries the plate on the anvil. From the side, so that one sees the hammer come down, and the fire behind. */
   strike: {
-    wide: { from: [sx + 1.25, 2.2, sz + 2.35], to: [sx + 0.05, 1.62, sz - 0.6], fov: 47 },
-    tall: { from: [sx + 0.95, 2.3, sz + 2.35], to: [sx - 0.03, 1.36, sz - 0.6], fov: 58 },
+    wide: { from: [ax + 2.35, 1.75, az + 2.6], to: [ax + 0.16, 1.2, az - 0.35], fov: 37 },
+    tall: { from: [ax + 2.55, 1.85, az + 2.6], to: [ax + 0.34, 1.12, az - 0.44], fov: 50 },
     stand: { wide: stand, tall: stand },
   },
   giant: {
