@@ -414,6 +414,8 @@ void main() {
     const others = group.children.filter((o) => o instanceof Mesh && o !== skin);
     const alone = new Scene();
     skin.material = this.#black;
+    // The locks of hair are lost in the soft edge of the shadow, so only the skin is drawn.
+    skin.geometry.setDrawRange(0, this.#blob.bare);
     for (const o of others) o.visible = false;
     alone.add(group);
     gl.setRenderTarget(this.#shadow);
@@ -424,6 +426,7 @@ void main() {
     gl.setClearColor(colour, clear);
     for (const o of others) o.visible = true;
     skin.material = was;
+    skin.geometry.setDrawRange(0, Number.POSITIVE_INFINITY);
     home?.add(group);
   }
   dispose() {

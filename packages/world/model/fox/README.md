@@ -6,7 +6,7 @@ Run in an empty work folder, with `PYTHONPATH` on this one. It needs numpy, scip
 
 ```
 python tiles.py && python paint.py                # the floor: which stone belongs to which part, and its colours
-python model.py && python coat.py 1024            # the body, and its coat
+python model.py 4600 && python coat.py 1024           # the body, and its coat
 python put.py && python rig.py && python stone.py # locks of hair and eyes, joints, and the body out of stones
 python pack.py                                    # packages/world/assets/mosaic
 ```

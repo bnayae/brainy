@@ -121,4 +121,50 @@ test.describe("on the mosaic", () => {
     await shot(page, "outside");
     expect(errors).toEqual([]);
   });
+
+  test("it lies in the square: the player runs there by the map, and steps onto it by foot", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    // It was finished once, so in the square too it has its colours.
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.done", "mosaic");
+    });
+    const outside = async () => {
+      await expect(page).toHaveURL(/#\/place\/geometry$/, slow);
+      await expect(page.getByRole("heading", { name: "שכונת הגאומטריה", exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+    };
+    const inside = async () => {
+      await expect(page).toHaveURL(/#\/game\/geometry-mosaic$/, { timeout: 200_000 });
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      await expect(page.locator(".ga-play")).toBeVisible(slow);
+    };
+    await page.goto("/#/place/geometry");
+    await outside();
+    await byMap(page, "הפסיפס");
+    await expect(page.locator(".tw-said")).toHaveText("רצים אל הפסיפס");
+    await inside();
+    await byMap(page, "שכונת הגאומטריה");
+    await outside();
+    // One stepped off it, and it is right there.
+    await page.waitForTimeout(1500);
+    await shot(page, "square");
+    if (test.info().project.name === "desktop") {
+      await page.keyboard.down("ArrowUp");
+      await inside();
+      await page.keyboard.up("ArrowUp");
+    } else {
+      const box = await page.locator(".b-stick").boundingBox();
+      const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y - 40);
+      await inside();
+      await page.mouse.up();
+    }
+    expect(errors).toEqual([]);
+  });
 });

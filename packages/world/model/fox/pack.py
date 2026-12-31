@@ -24,7 +24,9 @@ def w1(w):
     q=np.floor(w*255).astype(int); q[:,0]+=255-q.sum(1); return q.astype('u1')
 i=cKDTree(A['V']).query(fly['body'])[1]; col=lambda c:four(np.clip(np.round(c),0,255).astype('u1'))
 assert len(A['V'])<65536
+bare=int((A['F'].max(1)<int(A['skin'])).sum())*3; assert (A['F'][:bare//3]<int(A['skin'])).all()
 put('fox.bin',gzip.compress(blob(dict(
+ bare=bare, # as many corners of F are the skin without its locks: enough for the shadow
  joints=[[n,(list(J).index(q) if q else -1),[float(v) for v in h],[float(v) for v in t]] for n,(q,h,t) in J.items()],
  V=four(i2(A['V'])),N=four(i1(A['N'])),U=u2(A['UV']),F=A['F'].reshape(-1).astype('u2'),S=A['S'].astype('u1'),W=w1(A['W']),
  EV=four(i2(A['EV'])),EN=four(i1(A['EN'])),EU=u2(A['EU']),EF=A['EF'].reshape(-1).astype('u2'),ES=A['ES'].astype('u1'),EW=w1(A['EW']),
