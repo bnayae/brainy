@@ -126,22 +126,25 @@ const spoken = (say) => {
   const many = wrap(wide).length;
   while (wide > 90 && wrap(wide - 6).length === many) wide -= 6;
   const lines = wrap(wide);
-  const d = g.createLinearGradient(0, 0, 0, 200);
-  d.addColorStop(0, "rgba(8,12,22,.86)");
-  d.addColorStop(0.62, "rgba(8,12,22,.72)");
-  d.addColorStop(1, "rgba(8,12,22,0)");
-  g.fillStyle = d;
-  g.fillRect(0, 0, w, 200);
-  g.shadowColor = "rgba(8,12,22,.8)";
-  g.shadowBlur = 8 * k;
+  const write = () => {
+    g.font = "600 25px 'Rubik hebrew', 'Rubik latin'";
+    g.fillText(say.name, w / 2, h > w ? 78 : 40);
+    g.font = "600 19px 'Rubik hebrew', 'Rubik latin'";
+    lines.forEach((l, i) => {
+      g.fillText(l, w / 2, (h > w ? 108 : 68) + i * 25);
+    });
+  };
   g.fillStyle = "#fff";
-  const [sym, ...name] = say.name.split(" ");
-  g.font = "600 25px 'Rubik hebrew', 'Rubik latin'";
-  g.fillText(`${name.join(" ")}, ${sym}`, w / 2, h > w ? 78 : 40);
-  g.font = "600 19px 'Rubik hebrew', 'Rubik latin'";
-  lines.forEach((l, i) => {
-    g.fillText(l, w / 2, (h > w ? 108 : 68) + i * 25);
-  });
+  for (const [blur, much] of [
+    [34, 0.6],
+    [18, 0.75],
+    [7, 0.8],
+    [2, 0.95],
+  ]) {
+    g.shadowColor = `rgba(8,12,22,${much})`;
+    g.shadowBlur = blur * k;
+    write();
+  }
   return g.getImageData(0, 0, c.width, c.height);
 };
 let say = null,
@@ -223,7 +226,10 @@ for (let n = 0; n < (stills.length ? Math.max(...stills) + 1 : B); n++) {
       b = q.getContext("2d");
     b.imageSmoothingQuality = "high";
     b.drawImage(c, 0, 0, w, h);
-    writeFileSync(`${out}-${String(n).padStart(4, "0")}.png`, q.toBuffer("image/png"));
+    writeFileSync(
+      `${out}-${String(n).padStart(4, "0")}.png`,
+      (process.env.FULL ? c : q).toBuffer("image/png"),
+    );
   }
 }
 console.log(

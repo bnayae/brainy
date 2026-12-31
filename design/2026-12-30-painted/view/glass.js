@@ -8,10 +8,10 @@ export const GLASS = {
   O: { rim: [1.0, 0.2, 0.13], dark: 0 },
   C: { rim: [0.6, 0.63, 0.68], dark: 0.74 },
   N: { rim: [0.36, 0.54, 1.0], dark: 0 },
-  Au: { rim: [1.0, 0.76, 0.16], dark: -1 }, // below nothing: a metal, that one doesn't see through
-  Fe: { rim: [0.88, 0.4, 0.2], dark: -1 },
+  Au: { rim: [1.0, 0.76, 0.16], dark: 0 },
+  Fe: { rim: [0.98, 0.56, 0.24], dark: 0.35 },
 };
-const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.155, Fe: 0.2 };
+const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.33, Fe: 0.31 };
 const a = (104.5 / 360) * Math.PI;
 /** Atoms as [element, x, y, z] with bonds one long, and bonds as [from, to, how many]. */
 export const SHAPE = {
@@ -53,6 +53,35 @@ export const SHAPE = {
   },
   gold: { atoms: [["Au", 0, 0, 0]], bonds: [] },
   iron: { atoms: [["Fe", 0, 0, 0]], bonds: [] },
+  // four of iron and six of oxygen: two units of rust. The places are those the oxygen comes to (HOME in wakes.js)
+  rust: {
+    atoms: [
+      ["Fe", -1.25, -1.0, 0],
+      ["Fe", 1.25, -1.0, 0],
+      ["Fe", -1.25, 1.0, 0],
+      ["Fe", 1.25, 1.0, 0],
+      ["O", 0, 1.0, 0],
+      ["O", 0, -1.0, 0],
+      ["O", -1.25, 0, 0],
+      ["O", 1.25, 0, 0],
+      ["O", 0, 0, 0.45],
+      ["O", 0, 0, -0.45],
+    ],
+    bonds: [
+      [2, 4, 1],
+      [4, 3, 1],
+      [0, 5, 1],
+      [5, 1, 1],
+      [0, 6, 1],
+      [6, 2, 1],
+      [1, 7, 1],
+      [7, 3, 1],
+      [8, 0, 1],
+      [8, 3, 1],
+      [9, 1, 1],
+      [9, 2, 1],
+    ],
+  },
   one: { atoms: [["O", 0, 0, 0]], bonds: [] },
 };
 
@@ -103,7 +132,7 @@ export function glassMolecules({ behind, max = 96 }) {
   // near, a round thin glass: the world behind it upside down, light on the rim, and the light of the water gathered low in it
   float z=sqrt(max(0.,1.-r*r)),e=1.-smoothstep(1.-aa,1.,r);vec3 n=vec3(q,z);
   vec2 s=gl_FragCoord.xy/screen;vec3 b=texture2D(behind,s-n.xy*(.55+.9*(1.-z))*px/screen).rgb;
-  float metal=step(c.a,-.5),dark=max(c.a,0.);
+  float dark=c.a;
   // the glass itself: clear in the middle, fuller towards its edge, where its colour gathers
   float full=r*r*r,edge_=smoothstep(.62,1.,r),fine=smoothstep(1.-1.6*aa-.03,1.-aa,r);
   vec3 x=b*mix(vec3(1.05),c.rgb*1.15,.16+.50*full)*(1.-dark*(1.-.55*full))*(1.-.30*edge_*(1.-dark));
@@ -112,7 +141,6 @@ export function glassMolecules({ behind, max = 96 }) {
   float sky=smoothstep(.15,.95,n.y)*smoothstep(1.,.72,r),low=pow(max(0.,dot(n,normalize(vec3(.30,-.62,.62)))),5.);
   vec2 w=(q-vec2(-.34,.44))*mat2(.88,.47,-.47,.88);float top=smoothstep(.20,.11,length(w*vec2(1.,1.75))),tail=smoothstep(.10,.03,length(q-vec2(.46,-.46)));
   x+=vec3(.42,.46,.78)*sky*.26*k.w+mix(c.rgb,vec3(.80,1.,1.),.45)*low*(.40-.22*dark)*k.w+vec3(1.)*(top*.78+tail*.30)*k.w;
-  vec3 solid=c.rgb*(.30+.75*pow(max(0.,dot(n,normalize(vec3(-.4,.7,.6)))),1.5)+.30*low)+vec3(1.,.95,.85)*(top*.9+pow(max(0.,dot(n,normalize(vec3(-.35,.55,.75)))),24.)*.6)+c.rgb*edge_*.25;x=mix(x,solid,metal*.86);
   float A=e*mix(.86,.96,full);x*=A;
   vec3 d=mix(x,mix(x,water*A*1.15,.55),k.z);A*=1.-.30*k.z;d*=1.-.12*k.z;
   // the light it gives to the air around it
@@ -147,9 +175,11 @@ export function glassMolecules({ behind, max = 96 }) {
         P = S.atoms.map(([, x, y, z]) =>
           new T.Vector3(x, y, z).applyQuaternion(m.turn).multiplyScalar(m.size).add(m.at),
         );
-      S.atoms.forEach(([k], i) => {
-        B.push({ p: P[i], r: SIZE[k] * m.size, g: GLASS[k], m, far: P[i].dot(eye) });
-      });
+      // `lines`: only the bonds. The balls are there already, each on its own way
+      if (!m.lines)
+        S.atoms.forEach(([k], i) => {
+          B.push({ p: P[i], r: SIZE[k] * m.size, g: GLASS[k], m, far: P[i].dot(eye) });
+        });
       for (const [i, j, many] of S.bonds) {
         const d = v.subVectors(P[j], P[i]).normalize().clone(),
           side = new T.Vector3().crossVectors(d, eye).normalize(),

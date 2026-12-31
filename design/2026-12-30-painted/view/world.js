@@ -55,6 +55,10 @@ const unit = (a) => {
   return a.map((v) => v / l);
 };
 const VERT = `attribute float shade;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+// rust begins in spots, joins, and leaves a paler orange where it is newest
+const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust.xyz);if(rust.w<.01||d>rust.w+.8)return c;
+ float n=vn(p.zy*7.+3.)*.55+vn(p.zy*17.)*.3+vn(p.zy*41.)*.15,far=rust.w-d+(n-.5)*1.1,k=smoothstep(0.,.34,far),l=dot(c,vec3(.3,.59,.11));
+ vec3 old=vec3(.36,.185,.105),fresh=vec3(.66,.34,.15);vec3 r=mix(fresh,old,smoothstep(.0,.42,far+(n-.5)*.8))*(.42+1.75*l);return mix(c,r,k*.94);}`;
 export function build({ list, bin, tex, phone = false }) {
   const scene = new T.Scene(),
     LAMPS = list.lamps,
@@ -92,12 +96,14 @@ export function build({ list, bin, tex, phone = false }) {
     `attribute vec4 sway;attribute vec3 skin;varying vec3 vN;uniform float time;${SWAY_GLSL}void main(){vN=skin;`,
   ).replace("vec4(position,1.)", "vec4(swayed(position,sway,time),1.)");
   // `own`: a painting whose colours mean something, such as those of the elements, keeps them
-  const painted = (map, holes, moves, own) =>
+  // where iron has rusted: its middle, and how far the brown has come
+  const rust = { value: new T.Vector4(0, 0, 0, 0) };
+  const painted = (map, holes, moves, own, iron) =>
     new T.ShaderMaterial({
-      uniforms: { L, map: { value: map }, low, time, ...sky },
+      uniforms: { L, map: { value: map }, low, time, ...sky, ...(iron ? { rust } : {}) },
       vertexShader: moves ? MOVING : VERT,
       side: T.DoubleSide,
-      fragmentShader: `${own ? HEAD.replace("c=wash(c);", "") : HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
+      fragmentShader: `${own ? HEAD.replace("c=wash(c);", "") : HEAD}${moves ? "varying vec3 vN;" : ""}${iron ? RUST : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${iron ? "t.rgb=rusted(t.rgb,vP);" : ""}${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {},
     solid = {},
@@ -152,7 +158,13 @@ export function build({ list, bin, tex, phone = false }) {
     g.setIndex(new T.BufferAttribute(I, 1));
     if (W) g.setAttribute("sway", new T.BufferAttribute(W, 4));
     if (W) g.setAttribute("skin", new T.BufferAttribute(N, 3));
-    mats[sheet] = painted(tex[sheet], false, !!W, M.own?.includes(sheet));
+    mats[sheet] = painted(
+      tex[sheet],
+      false,
+      !!W,
+      M.own?.includes(sheet),
+      !!list.wakes?.gate && sheet === "bench",
+    );
     solid[sheet] = new T.Mesh(g, mats[sheet]);
     scene.add(solid[sheet]);
   }
@@ -621,7 +633,8 @@ export function build({ list, bin, tex, phone = false }) {
   scene.add(ground);
   // what wakes near the player. It is drawn over the finished picture, because glass shows what is behind it
   const seen = list.wakes && new T.FramebufferTexture(8, 8),
-    alive = list.wakes && wakes({ spots: list.wakes, mir: { value: mirror.texture }, mv, low, behind: seen }),
+    alive =
+      list.wakes && wakes({ spots: list.wakes, mir: { value: mirror.texture }, mv, low, behind: seen, rust }),
     size = new T.Vector2();
   if (alive) {
     seen.minFilter = seen.magFilter = T.LinearFilter;

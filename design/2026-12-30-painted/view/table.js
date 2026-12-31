@@ -67,7 +67,7 @@ export function table({ words, mesh, spot: [X, Y, Z, turn], time }) {
     lit.position.set(m.x, m.y, m.out);
     u.size.value.set(CW * 0.9 + 1.1, m.h * 0.9 + 1.1);
     u.tint.value.set(colour).convertLinearToSRGB();
-    return { key: `element-${z}`, name: `${symbol} ${name}`, text: where };
+    return { key: `element-${z}`, name: `${name}, ${symbol}`, text: where };
   };
   return {
     group,

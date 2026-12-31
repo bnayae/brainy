@@ -112,7 +112,7 @@ class Name {
     this.o.visible = false;
   }
   /** beside a thing: `at` its middle, `far` how wide it is, `right` the direction of the right of the picture. Never smaller than can be read */
-  set(name, at, far, right, show, cam, tall) {
+  set(name, at, far, right, show, cam, tall, up = far) {
     this.o.visible = show > 0.01;
     if (!this.o.visible) return;
     this.made ??= {};
@@ -128,7 +128,7 @@ class Name {
     const half = this.o.scale.x * 0.5 * LONG[name],
       end = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x;
     if (end > 0.95) {
-      this.o.position.copy(at).addScaledVector(UP_, far + size * 1.5);
+      this.o.position.copy(at).addScaledVector(UP_, up + size * 0.9);
       const over = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x - 0.95;
       if (over > 0)
         this.o.position.addScaledVector(right, -over * d * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
@@ -279,7 +279,7 @@ const SAY = {
 };
 
 /** `spots`: what wakes and where (areas.py). `mir`, `mv`: the street upside down, as the ground has it. `behind`: the picture without the glass */
-export function wakes({ spots, mir, mv, low, behind }) {
+export function wakes({ spots, mir, mv, low, behind, rust }) {
   const over = new T.Scene(),
     under = new T.Group(),
     glass = glassMolecules({ behind, max: 110 }),
@@ -593,7 +593,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
     // the atoms of gold stand in rows, one beside the other, as in every piece of it
     gold(s) {
       if (s.on <= 0) return;
-      const a = 0.235,
+      const a = 0.25,
         turn = new T.Quaternion().setFromAxisAngle(UP, s.t * 0.22),
         P = [];
       for (let x = -1; x <= 1; x++)
@@ -605,31 +605,52 @@ export function wakes({ spots, mir, mv, low, behind }) {
             .applyQuaternion(turn)
             .multiplyScalar(mix(0.25, 1, k))
             .add(V(s.at[0], s.at[1] - 0.8 * (1 - k), s.at[2]));
-        list.push({ shape: "gold", at: p, turn, size: 1, show: k, blur: 1 - k, deep: 0, light: 1 });
+        list.push({ shape: "gold", at: p, turn, size: 0.31, show: k, blur: 1 - k, deep: 0, light: 1 });
       });
       tags.push(["gold", V(...s.at), 0.62, ease(2.4, 3.3, s.t) * s.on]);
     },
-    // iron, and the oxygen of the air that comes to it: together they are rust
+    // iron, and the oxygen of the air that comes to it: together they are rust. Where the oxygen lands the gate itself turns brown, and the brown spreads
     gate(s) {
+      const T_ = s.t % 17;
+      // what has rusted stays until she has gone
+      s.brown =
+        s.on > 0
+          ? Math.max(s.brown ?? 0, Math.min(1.5, 1.2 * ease(5, 12.5, T_) + 0.3 * Math.floor(s.t / 17)))
+          : 0;
+      // on the bars it stands exactly behind the atoms, from wherever she looks
+      if (s.brown <= 0) s.spot = null;
+      else if (!s.spot) {
+        const eye = V(...s.eye),
+          a = V(s.at[0], s.at[1] + 0.12, s.at[2]).addScaledVector(V(...s.out), 0.16),
+          d = a.clone().sub(eye),
+          o = V(...s.out),
+          far =
+            V(...s.at)
+              .addScaledVector(o, -0.2)
+              .sub(eye)
+              .dot(o) / d.dot(o);
+        s.spot = eye.addScaledVector(d, far);
+      }
+      if (s.spot) rust?.value.set(s.spot.x, s.spot.y, s.spot.z, s.brown * ease(0, 0.8, s.on));
+      else rust?.value.setW(0);
       if (s.on <= 0) return;
       const side = V(...s.side),
         out = V(...s.out),
+        a = 0.3, // the size of everything here, as that of the molecules of the air
         at = (x, y, z) =>
           V(...s.at)
-            .addScaledVector(side, x)
-            .addScaledVector(UP, y)
-            .addScaledVector(out, z),
-        a = 0.4,
-        T_ = s.t % 16,
-        end = 1 - ease(14.6, 15.8, T_),
-        still = new T.Quaternion();
+            .addScaledVector(side, x * a)
+            .addScaledVector(UP, y * a + 0.12)
+            .addScaledVector(out, z * a + 0.16),
+        end = 1 - ease(15.6, 16.8, T_),
+        still = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), out);
       for (let i = 0; i < 4; i++) {
         const k = ease(0.3 + i * 0.12, 1.6 + i * 0.12, T_) * s.on * end;
         list.push({
           shape: "iron",
-          at: at(((i % 2) - 0.5) * a * 1.9, ((i >> 1) - 0.5) * a * 1.5, 0.1),
+          at: at((i % 2 ? 1 : -1) * 1.25, (i >> 1 ? 1 : -1) * 1.0, 0),
           turn: still,
-          size: 1,
+          size: a,
           show: k,
           blur: 1 - k,
           deep: 0,
@@ -638,23 +659,23 @@ export function wakes({ spots, mir, mv, low, behind }) {
       }
       const HOME = [
         [
-          [0, 0.75, 0.1],
-          [0, -0.75, 0.1],
+          [0, 1.0, 0],
+          [0, -1.0, 0],
         ],
         [
-          [-0.95, 0, 0.1],
-          [0.95, 0, 0.1],
+          [-1.25, 0, 0],
+          [1.25, 0, 0],
         ],
         [
-          [0, 0.02, 0.34],
-          [0, -0.02, -0.12],
+          [0, 0, 0.45],
+          [0, 0, -0.45],
         ],
       ];
       for (let i = 0; i < 3; i++) {
         const go = ease(3 + i * 1.5, 6.5 + i * 1.5, T_),
           part = ease(0.72, 1, go),
-          from = [(i - 1) * 1.5 + 0.4, 0.9 + 0.3 * i + 0.06 * Math.sin(s.t + i), 1.1],
-          p = at(...from.map((v, m) => mix(v, m === 2 ? 0.45 : 0, go))),
+          from = [(i - 1) * 4.6 + 1.2, 3.4 + i + 0.2 * Math.sin(s.t + i), 3],
+          p = at(...from.map((v, m) => mix(v, m === 2 ? 1.2 : 0, go))),
           k = ease(1.6 + i * 0.4, 2.8 + i * 0.4, T_) * s.on * end;
         if (part < 0.02)
           list.push({
@@ -671,9 +692,9 @@ export function wakes({ spots, mir, mv, low, behind }) {
           for (const h of HOME[i])
             list.push({
               shape: "one",
-              at: p.clone().lerp(at(h[0] * a, h[1] * a, h[2]), part),
+              at: p.clone().lerp(at(...h), part),
               turn: still,
-              size: 0.3,
+              size: 0.25,
               show: k,
               blur: 0,
               deep: 0,
@@ -681,7 +702,20 @@ export function wakes({ spots, mir, mv, low, behind }) {
             });
         if (i === 0) tags.push(["oxygen", p, 0.24, k * (1 - ease(0.6, 0.8, go))]);
       }
-      tags.push(["rust", at(a * 0.9, 0, 0.1), 0.42, ease(10.2, 11.2, T_) * s.on * end]);
+      const all = ease(9.4, 10.6, T_) * s.on * end;
+      if (all > 0.01)
+        list.push({
+          shape: "rust",
+          lines: true,
+          at: at(0, 0, 0),
+          turn: still,
+          size: a,
+          show: all,
+          blur: 1 - all,
+          deep: 0,
+          light: 1,
+        });
+      tags.push(["rust", at(1.25, 0, 0), 0.14, ease(10.2, 11.2, T_) * s.on * end, 0.42]);
     },
   };
 
@@ -714,7 +748,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
     // one name for each thing, and the nearest first
     tags.sort((a, b) => b[3] - a[3]);
     names.forEach((n, i) => {
-      if (tags[i]) n.set(tags[i][0], tags[i][1], tags[i][2], R, tags[i][3], cam, h);
+      if (tags[i]) n.set(tags[i][0], tags[i][1], tags[i][2], R, tags[i][3], cam, h, tags[i][4]);
       else n.o.visible = false;
     });
     return list.length + dots.length > 0;
