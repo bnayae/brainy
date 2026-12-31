@@ -30,7 +30,7 @@ export function Summary({
             {[...s.answers.entries()].map(([i, a]) => (
               <li key={i} data-right={a.right}>
                 <span className="ga-verdict">{a.right ? "✓ בול" : `נשלחו ${a.sent}, וצריך ${a.area}`}</span>
-                <Plan floor={a.floor} />
+                <Plan floor={a.item} />
                 <span>{a.how}</span>
               </li>
             ))}
