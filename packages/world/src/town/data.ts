@@ -78,6 +78,8 @@ export interface Part {
   uv: Float32Array;
   shade: Uint8Array;
   index: Uint16Array | Uint32Array;
+  /** Seen only from the side it looks to: letters without a board, whose backs would be the wrong way round. */
+  single?: boolean;
 }
 export interface GateSpot {
   /** The id of the place it leads to. */
@@ -141,6 +143,7 @@ type Packed = {
   spots: number[][];
   at: [Three, Three];
   on: [number[], number[]];
+  single?: boolean;
 };
 /**
  * Brings a place, and gives every point its true measure back. A gate that leads to one of `shut` isn't there at all: not
@@ -166,9 +169,10 @@ export async function readPlace(
     const n = lo.length;
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
   };
-  const parts: Part[] = place.parts.map(({ name, sheet, spots, at, on }, i) => ({
+  const parts: Part[] = place.parts.map(({ name, sheet, spots, at, on, single }, i) => ({
     name,
     sheet,
+    single,
     spots: spots.filter((at) => !gone(name, at)),
     xyz: real(blob[`P${i}`] as Uint16Array, at),
     uv: real(blob[`U${i}`] as Uint16Array, on),
