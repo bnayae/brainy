@@ -16,9 +16,9 @@ const goOn: Record<NonNullable<TaskView["next"]>, string> = {
 };
 /** What lies over the street: the question above, the stick and the action below, and in a low window at the sides. */
 function insets(w: number, h: number): [top: number, bottom: number, sides?: number] {
-  if (w <= 560) return [196, 250];
+  if (w <= 560) return [196, 162];
   if (h <= 480) return [76, 10, 112];
-  return [150, 84];
+  return [150, 100, 60];
 }
 
 /** One task on the screen. What is shown comes from `task`, and what is pressed goes to `session`. */

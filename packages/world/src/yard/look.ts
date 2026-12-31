@@ -62,7 +62,7 @@ export function yardLook(id: string): YardLook {
     maps: file.city,
     lamps: ["#ff4f9a", "#8a5cff", "#ffb545", "#2fd6e0"],
     haze: "#2a2450",
-    people: { ...street.people, sun: "#fff0f6", shade: "#8f86c8", edge: "#e2b0ff", shadow: 0.5 },
+    people: { inked: false, sun: "#fff0f6", shade: "#8f86c8", edge: "#e2b0ff", shadow: 0.5 },
     pad: { line: "#fff3d6", fill: "#5b2a9e" },
   };
 }

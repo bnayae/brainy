@@ -12,12 +12,42 @@ export interface Quality {
   far: boolean;
   /** Largest side of a map, in pixels. */
   map: number;
+  /** In a painted area: whether shadows fall on the walls too. The ground always has them. */
+  shadows: 0 | 1;
+  shadowMap: number;
 }
 
 export const qualities: [Quality, Quality, Quality] = [
-  { title: "קל", pixels: 1.25, leaves: 0.2, leafSize: 1.9, far: false, map: 2048 },
-  { title: "בינוני", pixels: 1.6, leaves: 0.55, leafSize: 1.28, far: true, map: 2048 },
-  { title: "עשיר", pixels: 2.2, leaves: 1, leafSize: 1, far: true, map: 4096 },
+  {
+    title: "קל",
+    pixels: 1.25,
+    leaves: 0.2,
+    leafSize: 1.9,
+    far: false,
+    map: 2048,
+    shadows: 0,
+    shadowMap: 2048,
+  },
+  {
+    title: "בינוני",
+    pixels: 1.6,
+    leaves: 0.55,
+    leafSize: 1.28,
+    far: true,
+    map: 2048,
+    shadows: 1,
+    shadowMap: 3072,
+  },
+  {
+    title: "עשיר",
+    pixels: 2.2,
+    leaves: 1,
+    leafSize: 1,
+    far: true,
+    map: 4096,
+    shadows: 1,
+    shadowMap: 4096,
+  },
 ];
 
 const KEY = "brainy.street.level";

@@ -1,0 +1,92 @@
+import {
+  type ColorSpace,
+  type Group,
+  type Material,
+  type Object3D,
+  SRGBColorSpace,
+  Texture,
+  type Vector3,
+  type WebGLRenderer,
+} from "three";
+import { bytes } from "../load";
+import type { Quality } from "../quality";
+
+/**
+ * What stands around the game: the houses, the ground and the sky. The engine puts its circles, its triangles and the
+ * explorer into it, and doesn't know how it is made. There are two kinds: baked.ts and painted.ts.
+ */
+export interface Place {
+  /** How many bytes come before it can be shown, about. */
+  readonly size: number;
+  readonly group: Object3D;
+  /** The colour far away, and how far one can see. */
+  readonly air: { color: string; far: number };
+  /** What the things that the game puts here are covered with, if they are painted like the place. */
+  readonly cover?: Material;
+  load(count: (bytes: number) => void): Promise<void>;
+  /** Brings and puts on what a level needs, and lets go of the rest. */
+  dress(quality: Quality): Promise<void>;
+  /** Before the first picture, with what stands here. */
+  open(gl: WebGLRenderer, standing: readonly Group[]): void;
+  /** The camera moved. */
+  follow(eye: Vector3): void;
+  step(dt: number, calm: boolean): void;
+  dispose(): void;
+}
+
+/** The pictures of a place or a gate. Each one is fetched once, and is on the graphics chip only as long as it is needed. */
+export class Pictures {
+  #all = new Map<string, Promise<Texture>>();
+  #signal: AbortSignal;
+  constructor(signal: AbortSignal) {
+    this.#signal = signal;
+  }
+  get(
+    url: string,
+    max: number,
+    count?: (n: number) => void,
+    space: ColorSpace = SRGBColorSpace,
+  ): Promise<Texture> {
+    const key = `${url} ${max}`;
+    const old = this.#all.get(key);
+    if (old) return old;
+    const made = (async () => {
+      const blob = new Blob([await bytes(url, count, this.#signal)], { type: "image/webp" });
+      let image = await createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none" });
+      const big = Math.max(image.width, image.height);
+      if (big > max) {
+        const k = max / big;
+        const less = await createImageBitmap(image, {
+          resizeWidth: Math.round(image.width * k),
+          resizeHeight: Math.round(image.height * k),
+          resizeQuality: "medium",
+        });
+        image.close();
+        image = less;
+      }
+      const t = new Texture(image);
+      t.flipY = false;
+      t.colorSpace = space;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+      // The picture is on the graphics chip after this, and doesn't need a second place in memory.
+      t.onUpdate = () => image.close();
+      return t;
+    })();
+    made.catch(() => this.#all.delete(key));
+    this.#all.set(key, made);
+    return made;
+  }
+  /** Lets go of every picture that isn't one of these. */
+  keep(want: readonly (readonly [url: string, max: number])[]) {
+    const keep = new Set(want.map(([url, max]) => `${url} ${max}`));
+    for (const [key, t] of this.#all)
+      if (!keep.has(key)) {
+        this.#all.delete(key);
+        t.then((old) => old.dispose()).catch(() => {});
+      }
+  }
+  dispose() {
+    this.keep([]);
+  }
+}

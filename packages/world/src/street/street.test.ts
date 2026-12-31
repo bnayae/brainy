@@ -1,16 +1,19 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { Mesh } from "three";
 import { expect, test } from "vitest";
 import { actionOf, characters } from "../characters";
 import { skins } from "../index";
-import { painted } from "./court";
+import { type CourtShapes, painted } from "./court";
 import { unpack } from "./load";
 import { looks } from "./looks";
+import { DAY } from "./looks/city";
 import type { StreetLook } from "./looks/look";
 import { grow } from "./looks/parts";
 import { cornerMark } from "./marks";
 import { Meter, read, struggles } from "./meter";
+import { type Area, towards } from "./place/area";
 import { rooftops } from "./rooftops";
+import court from "./rooftops/court.json";
 import { places } from "./rooftops/places";
 import type { Point } from "./scenery";
 
@@ -110,6 +113,47 @@ test("the houses that were drawn stand where the game puts its roofs", () => {
   expect(houses).toEqual(places.roof.map((p) => [p.x, p.width]));
 });
 
+const area = unpack(new Uint8Array(readFileSync("packages/world/assets/geometry/area.bin")).buffer);
+
+test("the painted area: every painting it wears is there, and its shapes only use points that they have", () => {
+  const { sheets } = area.area as Area;
+  for (const name of [...sheets, "props", "sky", "tower", "ground"])
+    expect(existsSync(`packages/world/assets/geometry/${name}.webp`), name).toBe(true);
+  for (const name of sheets) {
+    const points = (area[`${name}S`] as Uint8Array).length;
+    expect(Math.max(...(area[`${name}I`] as Uint16Array))).toBeLessThan(points);
+    expect((area[`${name}P`] as Int16Array).length).toBe(points * 4);
+    expect((area[`${name}U`] as Uint16Array).length).toBe(points * 2);
+  }
+});
+
+test("in the painted area the explorer and the statues get their light from the same sun as the houses", () => {
+  const { mood } = area.area as Area;
+  towards(mood.sun.dir).forEach((v, i) => {
+    expect(DAY.getComponent(i)).toBeCloseTo(v, 6);
+  });
+});
+
+test("a painted frame is equally wide on every side, so no corner looks bent", () => {
+  const points: Point[] = [
+    [-3, 0],
+    [3, 0],
+    [2.2, 1.4],
+  ];
+  const outline = (p: Point[]) =>
+    p.map(([x, y], i) => {
+      const [u, v] = p[(i + 1) % 3] as Point;
+      return Math.atan2(v - y, u - x);
+    });
+  // Everything that is drawn around the shape, from the ink to the light of the right answer, runs along its sides.
+  for (const by of [0.2, 0.06, -0.1]) {
+    const [a, b] = [outline(points), outline(grow(points, by))];
+    a.forEach((angle, i) => {
+      expect(b[i]).toBeCloseTo(angle, 9);
+    });
+  }
+});
+
 test("every power has its own drawing and a name for the action button", () => {
   for (const { id } of characters) {
     const { name, drawing } = actionOf(id);
@@ -118,7 +162,7 @@ test("every power has its own drawing and a name for the action button", () => {
 });
 
 test("the paint on the ground: every shape is turned over towards us, and two halves become one", () => {
-  const { shapes } = rooftops.ground?.court ?? { shapes: [] };
+  const { shapes } = court as Pick<CourtShapes, "shapes">;
   const all = painted({ shapes });
   const area = (p: Point[]) =>
     Math.abs(

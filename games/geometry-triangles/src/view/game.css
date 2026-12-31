@@ -171,6 +171,21 @@
 .gt-play > .b-signpost {
   top: 46%;
 }
+/* Upright the street fills the whole width, and the question grows with a hint. Its place is in the row of the settings,
+   on the side it points to, so nothing that is asked about is behind it. */
+@media (max-width: 560px) {
+  .gt-play > .b-signpost {
+    top: calc(env(safe-area-inset-top) + 184px);
+  }
+  .gt-play > .b-signpost[data-side="left"] {
+    top: calc(env(safe-area-inset-top) + 9px);
+    left: calc(env(safe-area-inset-left) + 74px);
+    height: 48px;
+    padding-left: 8px;
+    border-left: calc(var(--edge) * 2) solid var(--sun);
+    border-radius: var(--radius);
+  }
+}
 @media (max-height: 480px) and (min-width: 561px) {
   .gt-play > .b-signpost {
     top: 84px;

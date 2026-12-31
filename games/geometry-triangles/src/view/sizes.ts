@@ -4,7 +4,8 @@ import { type Angles, height, type Item, largest, onBase, type Shape, type Trian
 /** The lowest and the highest roof that fits on the screen, in metres. */
 const LOW = 0.9;
 const HIGH = 3;
-const STATUE = 3.3;
+/** How big a statue is. Two of them never touch, and on a phone held upright the marked corner reads at a glance. */
+const STATUE = 4.3;
 export const houseWidth = (index: number) => places.roof[index]?.width ?? 4;
 
 /** The points of a triangle as it stands in the street, in metres. y goes up. */

@@ -1,5 +1,3 @@
-import type { CourtShapes, GroundMap } from "./court";
-
 export type Point = [x: number, y: number];
 
 /** How far the mark of a corner reaches, in metres. The same for every thing, so it never tells which one is right. */
@@ -27,7 +25,7 @@ export interface Part {
   /** Where each thing stands: the middle of its base, and how wide its place is. */
   places: readonly { x: number; y: number; z: number; width: number }[];
   /** What the camera shows: its middle, half its width, and the height of the top. */
-  view: { x: number; half: number; high: number };
+  view: { x: number; half: number; high: number; upright?: { x: number; half: number } };
   /** Where the explorer comes to. */
   start: { x: number; z: number };
   /** Where the explorer stands to touch a thing, sideways from its middle. */
@@ -44,8 +42,6 @@ export interface Part {
 
 /** What stands where in a street, and how far one can walk. How it is painted is up to a look. */
 export interface Scenery {
-  /** What is painted on the ground, and which part of the street the map of the ground covers. */
-  ground?: { court: CourtShapes; map: GroundMap };
   parts: Record<string, Part>;
   /** The part that is shown first. */
   first: string;

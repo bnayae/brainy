@@ -17,6 +17,8 @@ export interface CirclePaint {
   line: string;
   /** One for each place in the row, like the paint of what stands there. */
   fill: readonly string[];
+  /** Where other colours stand in one part of the street, by its name. */
+  parts?: Record<string, readonly string[]>;
 }
 
 /** Metres from the middle to the outer line. */
