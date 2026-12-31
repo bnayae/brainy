@@ -314,7 +314,7 @@ export function useBack(steps: number, close: () => void) {
   const add = useCallback(() => {
     // While the history still moves, a new step would be lost. It is added when that is done.
     if (ours.current) return;
-    for (; kept.current < want.current; kept.current++) history.pushState({ open: true }, "");
+    while (kept.current < want.current) history.pushState({ open: true, at: ++kept.current }, "");
   }, []);
   const take = useCallback(() => {
     const over = kept.current - want.current;
@@ -332,14 +332,17 @@ export function useBack(steps: number, close: () => void) {
   }, [steps, take]);
   useEffect(() => {
     const back = () => {
-      if (ours.current) {
-        ours.current--;
-        add();
-        take();
-      } else if (kept.current) {
-        kept.current--;
-        now.current();
-      }
+      const mine = ours.current > 0;
+      if (mine) ours.current--;
+      else if (!kept.current) return;
+      // Where the history is now, and not where it should be: when the button is pressed while we go back by ourselves,
+      // the browser may make one move of both, and tells about it once.
+      const at: number = history.state?.open ? history.state.at : 0;
+      const pressed = !mine || at < kept.current;
+      kept.current = at;
+      if (pressed && at < want.current) return now.current();
+      add();
+      take();
     };
     addEventListener("popstate", back);
     return () => {
