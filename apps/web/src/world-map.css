@@ -8,8 +8,19 @@
   padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
   gap: 10px;
-  background: color-mix(in srgb, var(--paper) 93%, transparent);
+  overflow: hidden;
+  background: var(--paper);
   animation: wm-in var(--calm) ease-out;
+}
+/* The air of the place one stands in comes through. */
+.wm::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--here) center / cover;
+  opacity: 0.32;
+  filter: blur(18px);
 }
 @keyframes wm-in {
   from {
@@ -62,10 +73,9 @@
 .wm-land > button {
   position: relative;
   place-self: center;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: min(94%, 230px);
-  max-height: 94%;
+  display: flex;
+  flex-direction: column;
+  width: min(88%, 214px);
   min-width: 48px;
   min-height: 48px;
   padding: 4px;
@@ -93,9 +103,7 @@
 }
 .wm-land img {
   width: 100%;
-  min-height: 0;
-  height: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: 9px 3px;
 }
@@ -103,6 +111,11 @@
   padding: 6px 2px 4px;
   text-align: center;
   text-wrap: balance;
+}
+@media (min-width: 700px) {
+  .wm-land img {
+    aspect-ratio: 3 / 2;
+  }
 }
 /* Where one is: said in a word and with a frame, not only with a colour. */
 .wm-land > button[aria-current] {
@@ -120,13 +133,28 @@
   font-style: normal;
   font-weight: 700;
 }
-/* A phone held sideways: the name stands beside the picture's foot, so four rows still fit. */
+/* A phone held sideways has little height, so there the name stands beside the picture. */
 @media (max-height: 480px) {
   .wm {
     padding-top: calc(env(safe-area-inset-top) + 6px);
     gap: 4px;
   }
+  .wm-land > button {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .wm-land img {
+    flex: none;
+    width: 84px;
+    height: 56px;
+  }
   .wm-land span {
+    flex: 1;
     padding: 2px;
+  }
+  .wm-land em {
+    top: -12px;
+    font-size: 0.85em;
   }
 }

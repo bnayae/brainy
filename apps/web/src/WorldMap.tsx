@@ -1,6 +1,6 @@
 import { Button, useBack } from "@brainy/ui";
 import { lies, nearTo, titles, views } from "@brainy/world/town";
-import { useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import "./world-map.css";
 
 /**
@@ -53,7 +53,14 @@ export default function WorldMap({
   };
   const [hx, hy] = lies[spot] ?? [1, 1];
   return (
-    <div className="wm" role="dialog" aria-modal="true" aria-label="מפה" ref={here}>
+    <div
+      className="wm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="מפה"
+      ref={here}
+      style={{ "--here": `url("${views[at] ?? views[spot]}")` } as CSSProperties}
+    >
       <header>
         <h2>לאן הולכים?</h2>
         <Button look="quiet" onClick={onClose}>
