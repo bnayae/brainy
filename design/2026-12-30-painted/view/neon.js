@@ -26,7 +26,9 @@ export function neon({ tubes, bubbles, out, back, time, low }) {
     const cap = (p, d, sign) =>
       [0.95, 0.6].map((a) => [p.clone().addScaledVector(d, sign * r * a), d, Math.sqrt(1 - a * a), sign * a]);
     rings.push(...cap(L[0], way(0), -1));
-    L.forEach((p, i) => rings.push([p, way(i), 1, 0]));
+    L.forEach((p, i) => {
+      rings.push([p, way(i), 1, 0]);
+    });
     rings.push(...cap(L.at(-1), way(L.length - 1), 1).reverse());
     rings.forEach(([p, d, w, a], i) => {
       const side = new T.Vector3().crossVectors(d, O).normalize();

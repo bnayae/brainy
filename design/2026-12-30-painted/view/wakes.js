@@ -48,6 +48,8 @@ const paper = (w, h) => {
   c.height = h;
   return c;
 };
+const LONG = {}, // how much of its picture a name fills
+  UP_ = new T.Vector3(0, 1, 0);
 const written = (name) => {
   const w = 256,
     h = 96,
@@ -60,6 +62,7 @@ const written = (name) => {
     x.font = font(t);
     long += x.measureText(t).width;
   }
+  LONG[name] = long / w;
   let q = (w - long) / 2;
   x.save();
   x.translate(w / 2, h / 2);
@@ -121,6 +124,15 @@ class Name {
     this.o.material.uniforms.show.value = show;
     this.o.scale.setScalar(size * (256 / 42));
     this.o.position.copy(at).addScaledVector(right, far + size * 1.25);
+    // a name is always whole in the picture: where there is no room beside the thing it stands over it
+    const half = this.o.scale.x * 0.5 * LONG[name],
+      end = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x;
+    if (end > 0.95) {
+      this.o.position.copy(at).addScaledVector(UP_, far + size * 1.5);
+      const over = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x - 0.95;
+      if (over > 0)
+        this.o.position.addScaledVector(right, -over * d * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
+    }
   }
 }
 
@@ -305,7 +317,10 @@ export function wakes({ spots, mir, mv, low, behind }) {
         s.high = wide ? 3.15 : 3.35;
         s.sky = null;
         s.lead = {};
-        if (!s.cloud) over.add((s.cloud = cloud()));
+        if (!s.cloud) {
+          s.cloud = cloud();
+          over.add(s.cloud);
+        }
       }
       const spread = wide ? 1 : 0.86,
         at = (x, y, z) =>
@@ -333,7 +348,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
         i++
       )
         goal.y -= 0.12;
-      s.sky ? s.sky.lerp(goal, 1 - Math.exp(-dt * 0.9)) : (s.sky = goal);
+      if (s.sky) s.sky.lerp(goal, 1 - Math.exp(-dt * 0.9));
+      else s.sky = goal;
       const O = s.sky.clone().sub(V(s.at[0], s.at[1], s.at[2])),
         C = [O.dot(s.side), O.y, O.dot(s.front)],
         hers = s.her ? across(V(s.her.x, s.at[1] + 0.8, s.her.z)) : 9;
@@ -351,7 +367,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
         return best[1];
       };
       const place = (m, a) => {
-        const l = (s.lead[m.shape] ??= { x: clear(m), a: 0 });
+        s.lead[m.shape] ??= { x: clear(m), a: 0 };
+        const l = s.lead[m.shape];
         if (a < l.a) l.x = clear(m); // a new one begins
         l.a = a;
         if (a < RISE * 0.7) l.x += (clear(m) - l.x) * (1 - Math.exp(-dt * 2));
@@ -478,7 +495,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
       const beside = V(s.her.x, s.at[1] + 0.35, s.her.z)
         .addScaledVector(V(E.x, 0, E.z).normalize(), 1.0)
         .addScaledVector(R, wide ? 1.0 : 0.62);
-      s.head ? s.head.lerp(beside, 1 - Math.exp(-dt * 1.8)) : (s.head = beside);
+      if (s.head) s.head.lerp(beside, 1 - Math.exp(-dt * 1.8));
+      else s.head = beside;
       for (let i = 0; i < 15; i++) {
         const an = i * 2.399 + s.t * 0.035 * (i % 2 ? 1 : -1),
           q = 0.5 + s.r * Math.sqrt((i + 0.5) / 15),
@@ -509,7 +527,10 @@ export function wakes({ spots, mir, mv, low, behind }) {
     },
     // the flame takes oxygen from the air, and gives back carbon dioxide and water
     candle(s, dt) {
-      if (!s.fire) over.add((s.fire = flame()));
+      if (!s.fire) {
+        s.fire = flame();
+        over.add(s.fire);
+      }
       s.fire.visible = s.on > 0.01;
       s.fire.position.set(...s.at);
       s.fire.scale.setScalar(0.62);
@@ -660,7 +681,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
             });
         if (i === 0) tags.push(["oxygen", p, 0.24, k * (1 - ease(0.6, 0.8, go))]);
       }
-      tags.push(["rust", at(a * 1.2, 0, 0.1), 0.2, ease(10.2, 11.2, T_) * s.on * end]);
+      tags.push(["rust", at(a * 0.9, 0, 0.1), 0.42, ease(10.2, 11.2, T_) * s.on * end]);
     },
   };
 
@@ -693,7 +714,8 @@ export function wakes({ spots, mir, mv, low, behind }) {
     // one name for each thing, and the nearest first
     tags.sort((a, b) => b[3] - a[3]);
     names.forEach((n, i) => {
-      tags[i] ? n.set(tags[i][0], tags[i][1], tags[i][2], R, tags[i][3], cam, h) : (n.o.visible = false);
+      if (tags[i]) n.set(tags[i][0], tags[i][1], tags[i][2], R, tags[i][3], cam, h);
+      else n.o.visible = false;
     });
     return list.length + dots.length > 0;
   };

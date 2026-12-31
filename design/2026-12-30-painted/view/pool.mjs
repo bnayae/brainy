@@ -308,7 +308,7 @@ const frame = (t) => {
     near = ease(2, 9, t) * (1 - ease(LEAVE - 0.4, LONG - 0.4, t)),
     z = phone ? 1 + 0.12 * near : 1 + 0.2 * near,
     h = 1071 / z,
-    w = (h * W) / H > 1920 ? 1920 : (h * W) / H,
+    w = Math.min(1920, (h * W) / H),
     cx = 960,
     cy = phone ? 535 : mix(560, 575, near),
     box = (X, Y, w, h) => {

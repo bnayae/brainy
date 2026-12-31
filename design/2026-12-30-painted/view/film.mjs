@@ -192,7 +192,7 @@ for (let n = 0; n < (stills.length ? Math.max(...stills) + 1 : B); n++) {
     if (Math.round(q * FPS) === n) {
       const got = world.wall.choose(e || null);
       if (got) say = spoken(got);
-      say && (say.on = !!got);
+      if (say) say.on = !!got;
     }
   shown += ((say?.on ? 1 : 0) - shown) * (1 - Math.exp(-dt * 7));
   world.live(dt, at, cam, w, h, k);
