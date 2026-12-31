@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
-const GATE = { to: "forge", x: 10.4, z: 12.6, turn: -1.2 };
+const GATE = { to: "forge", x: 10.5, z: 13.9, turn: -1.3 };
 /** Where the slab is in the picture of the boards (tablet.py), and half of its width, height and depth in metres. */
 const SLAB = { u: [0.6348, 0.9941], v: [0.3164, 0.4766], half: [1.12, 0.5, 0.09] };
 
