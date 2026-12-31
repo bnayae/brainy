@@ -259,3 +259,43 @@ test("no length is written over another one", () => {
     });
   }
 });
+
+test("one like it is solved together on the mosaic itself, and at the end there is only another practice", async () => {
+  const p = place();
+  let way: number | null = null;
+  const s = new Session({ items, flat: false, onCue() {}, onFinish: vi.fn(), wait: async () => {} });
+  s.attach({
+    ...p.scene,
+    get way() {
+      return way;
+    },
+  });
+  s.practice("hip");
+  for (const _ of [1, 2]) {
+    await send(s, 20);
+    s.goOn();
+    await tick();
+  }
+  const { steps } = together("hip");
+  expect(taskView(s)?.together).toMatchObject({ step: 0, of: steps.length + 1 });
+  expect(taskView(s)?.heard).toBe("");
+  for (const step of steps) {
+    // The light draws the shape that is asked about, with what was done to it so far.
+    expect(p.now()).toMatchObject({ ghost: true, figure: like.together.hip, joined: step.joined, asked: [] });
+    way = step.options.indexOf(step.answer);
+    s.act();
+  }
+  expect(taskView(s)).toMatchObject({ next: "back", together: { found: steps.at(-1)?.answer } });
+  s.goOn();
+  expect(p.now()).toMatchObject({ ghost: false, asked: [s.state.item.about] });
+  expect(s.state).toMatchObject({ phase: "ask", amount: 20 });
+
+  s.practice("leg");
+  await send(s, 8);
+  await goOn(s);
+  await tick();
+  expect(p.now().choices?.map((c) => c?.text)).toEqual([undefined, "עוד אימון", undefined]);
+  way = 1;
+  s.act();
+  expect(s.state).toMatchObject({ screen: "play", phase: "ask", course: { stage: "body" } });
+});

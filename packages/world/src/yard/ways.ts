@@ -189,6 +189,8 @@ export class Ways {
   #write(i: number) {
     const { text } = this.#ways[i] as Way;
     this.#boards[i]?.words.draw((c, w, h) => {
+      // Where there is no circle there is no shadow of a word either.
+      if (!text) return;
       let size = h * 0.74;
       const font = () => {
         c.font = `800 ${size}px ${this.#sign.font}`;

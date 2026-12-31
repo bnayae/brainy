@@ -184,6 +184,10 @@ export interface Lesson<K extends Kind> {
   area(item: K["item"]): number;
   pour(item: K["item"], amount: number, help: K["help"]): K["poured"];
   together(item: K["item"]): K["together"];
+  /** What takes the ground while one like it is solved together, when it isn't another one of the tasks. */
+  alike?(item: K["item"]): K["item"];
+  /** There is no test, so the end leads only to another practice. */
+  untested?: true;
   /** Nothing was done yet. */
   fresh: K["did"];
   /** Some of the help was used. */
@@ -365,10 +369,14 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     const { screen, phase, test, together, flat, busy } = this.state;
     // While the place celebrates one looks at it, and then come the circles.
     if (flat || busy) return null;
-    if (screen === "over")
-      return (test ? ["עוד אימון", "מה היה במבחן", "מבחן חדש"] : ["עוד אימון", null, "למבחן"]).map((text) =>
-        text ? { text, wrong: false } : null,
-      );
+    if (screen === "over") {
+      const on = this.lesson.untested
+        ? [null, "עוד אימון", null]
+        : test
+          ? ["עוד אימון", "מה היה במבחן", "מבחן חדש"]
+          : ["עוד אימון", null, "למבחן"];
+      return on.map((text) => (text ? { text, wrong: false } : null));
+    }
     const step = phase === "together" && together ? stepOf(together) : null;
     return step?.options.map((n) => ({ text: `${n}`, wrong: !!together?.wrong?.includes(n) })) ?? null;
   }
@@ -611,7 +619,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     if (screen === "over") {
       const subject = test?.subject ?? this.lesson.words.subjectOf(course.stage);
       if (way === 1 && test) return void this.#review(test, ++this.#round, true);
-      if (way) return this.examine(subject);
+      if (way && !this.lesson.untested) return this.examine(subject);
       return this.practice(this.#stageOf(subject));
     }
     const answer = t && stepOf(t)?.options[way];
@@ -895,7 +903,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       else if (after === "over" || !after) this.#over(null);
       else this.#task(after);
     } else if (phase === "missed" && needsHelp(course)) {
-      const { area, together } = this.lesson;
+      const { area, together, alike } = this.lesson;
       const others = this.#o.items.filter((i) => i.use === course.stage && i !== item);
       const like = others.find((i) => area(i) < 40) ?? others[0] ?? item;
       const { amount, flat, id } = this.state;
@@ -907,7 +915,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       if (!flat)
         this.set({
           ...this.lesson.fresh,
-          item: like,
+          item: alike?.(like) ?? like,
           amount: 0,
           waits: { item, amount, did },
           id: id + 1,

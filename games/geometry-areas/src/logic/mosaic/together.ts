@@ -16,7 +16,7 @@ export function together(stage: Stage): Together {
   const long = kind === "trapezoid" ? w + t : w;
   const turn = (w + h) % 2 === 0;
   const rows = (title: string, w: number, h: number, joined: number): Step => ({
-    title: `${title}: ${w} כפול ${h}. כמה זה?`,
+    title: `${title}: ${w}\u00a0כפול\u00a0${h}. כמה זה?`,
     help: `${h} שורות של ${w}. אפשר לחבר ${w} ועוד ${w}, עד שיש ${h} שורות.`,
     options: among(w * h, w * h - w, turn ? w * h + w : w + h),
     answer: w * h,
@@ -34,7 +34,7 @@ export function together(stage: Stage): Together {
   const steps: Step[] = [];
   if (b) {
     const [w2, h2] = [wide(b), high(b)];
-    steps.push(rows("קודם הרגל", w, h, 0), half(`הכף היא משולש, ${w2} כפול ${h2}`, w2 * h2, 0), {
+    steps.push(rows("קודם הרגל", w, h, 0), half(`הכף היא משולש, ${w2}\u00a0כפול\u00a0${h2}`, w2 * h2, 0), {
       title: `ועכשיו מחברים: ${w * h} ועוד ${(w2 * h2) / 2}`,
       help: "מתחילים מהמספר הגדול, ומוסיפים את הקטן.",
       options: among(sum, w * h + w2 * h2, sum + (turn ? 1 : -1)),

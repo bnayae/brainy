@@ -2,7 +2,7 @@ import { onFloor, SIZE } from "@brainy/world/mosaic";
 import type { Sound } from "@brainy/world/street";
 import { type Length, type Tile, wayPads, type Yard, type YardState } from "@brainy/world/yard";
 import { type Cell, mosaic } from "../../logic";
-import { type PlanOf, wayAt, waysOf } from "../ways";
+import { type PlanOf, padsOf, wayAt, waysOf } from "../ways";
 
 type Ground = mosaic.Ground;
 const FLOOR = { w: (SIZE.x1 - SIZE.x0) * SIZE.unit, h: (SIZE.y1 - SIZE.y0) * SIZE.unit };
@@ -71,6 +71,11 @@ function around(dots: readonly Tile[]): Cell[] {
   return Array.from({ length: w * h }, (_, i) => [x0 + (i % w), y0 + Math.floor(i / w)]);
 }
 
+/** At the end one chooses where to go on, in front of the middle of the fox and near enough to press it. */
+const home = {
+  ...FLOOR,
+  part: placeOf(mosaic.figureOf({ use: "body", about: "body" } as mosaic.FoxItem), false).part,
+};
 /** Everything the mosaic is told to show, from what the game knows. */
 export function stateOf(g: Ground, full = g.poured?.full ?? null): YardState {
   const have = known.get(g.figure) ?? still(g);
@@ -79,7 +84,7 @@ export function stateOf(g: Ground, full = g.poured?.full ?? null): YardState {
   const { shapes, moves, heights } = have;
   return {
     id: g.id,
-    floor: all ? have.far : have.near,
+    floor: !all ? have.near : g.choices ? home : have.far,
     mosaic: { done, asked, also, shapes, moves, heights, ghost, joined, full, over, tall, all, whole, soon },
     tiles: "none",
     counted: [],
@@ -92,7 +97,7 @@ export function stateOf(g: Ground, full = g.poured?.full ?? null): YardState {
     aiming: g.aiming,
     trace: traceOf(g, have.on),
     ways: waysOf(g, planOf(g.figure)),
-    pads: g.ways ? wayPads : g.spots.filter((s) => s === "aim"),
+    pads: padsOf(g) ?? g.spots.filter((s) => s === "aim"),
     next: g.next === "aim" ? "aim" : null,
   };
 }

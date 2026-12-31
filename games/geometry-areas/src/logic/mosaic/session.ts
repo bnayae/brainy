@@ -27,7 +27,7 @@ interface Did {
   joined: number;
 }
 /** `ghost`: it isn't a part of the fox, but one like it that the light draws. */
-type Item = FoxItem & { ghost?: "steps" };
+type Item = FoxItem & { ghost?: keyof typeof like };
 export interface Help {
   /** The rectangle that it becomes is seen from the start. */
   moved: boolean;
@@ -69,7 +69,7 @@ export type Scene = SceneOf<Fox, Ground>;
 export type State = StateOf<Fox>;
 export type Summary = SummaryOf<Fox>;
 
-const shapeOf = (t: Item) => (t.ghost ? like.steps[t.use] : figureOf(t));
+const shapeOf = (t: Item) => (t.ghost ? like[t.ghost][t.use] : figureOf(t));
 /** Every part is asked once, and then comes the next one. */
 const solved = (c: Course<Stage>, _: How): Course<Stage> | "over" => {
   const next = stages[stages.indexOf(c.stage) + 1];
@@ -98,6 +98,8 @@ const lesson: Lesson<Fox> = {
   area: (item) => areaOf(shapeOf(item)),
   pour: (item, amount) => shine(shapeOf(item), amount),
   together: (item) => together(item.use),
+  alike: (item) => ({ ...item, ghost: "together" }),
+  untested: true,
   demo,
   why,
   fresh: { joined: 0 },
@@ -144,7 +146,7 @@ export class Session extends Round<Fox, Ground> {
     return {
       ...base,
       joined: item.ghost
-        ? joined
+        ? (this.told?.joined ?? joined)
         : pouring || over
           ? 0
           : reason
