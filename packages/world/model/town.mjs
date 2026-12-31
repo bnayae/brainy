@@ -288,13 +288,43 @@ function sign(to) {
   return made[to];
 }
 
+/**
+ * The globe of the street of countries, in two: its ball and its foot, because in the app another ball takes the place of
+ * this one, which can be turned (src/town/globe). Its ring of brass round the equator goes: there it is a line on the map.
+ */
+function globe(part) {
+  if (part.name !== "globe") return [part];
+  const far = ([x, y, z]) => Math.hypot(x, y - 4, z);
+  const ball = (v) => far(v) < 2.64;
+  const ring = (v) => far(v) > 2.66 && far(v) < 2.86;
+  return [
+    { ...part, name: "globe-ball", apart: true, ...cut(part, ball, (v) => v.slice(0, 3)) },
+    { ...part, name: "globe-foot", apart: true, ...without(part, [ball, ring]) },
+  ];
+}
+/** A part without the triangles that lie wholly in one of these. */
+function without(part, all) {
+  const { P, I } = part;
+  const at = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+  const left = [];
+  for (let t = 0; t < I.length; t += 3) {
+    const three = [I[t], I[t + 1], I[t + 2]];
+    if (!all.some((is) => three.every((i) => is(at(i))))) left.push(...three);
+  }
+  return cut(
+    { ...part, I: left },
+    () => true,
+    (v) => v.slice(0, 3),
+  );
+}
+
 function make(name) {
   const from = folder(name);
   const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
   const { list, parts } = open(from);
   const mine = gates[name];
   const all = [
-    ...parts.flatMap(readable),
+    ...parts.flatMap(readable).flatMap(globe),
     { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
     ...mine
       // The square's own signs are in its own painting. Elsewhere only the signs of the boards are at hand.
@@ -329,6 +359,7 @@ function make(name) {
       name: p.name,
       sheet: p.sheet,
       single: p.single,
+      apart: p.apart,
       spots: p.spots,
       at: [P.lo, P.step],
       on: [U.lo, U.step],

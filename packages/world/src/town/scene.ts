@@ -92,6 +92,8 @@ export class PlaceScene {
   readonly #targets: T.WebGLRenderTarget[] = [];
   /** The houses, by the painting they wear. */
   readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
+  /** What stands for itself, by its name. */
+  readonly apart = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>();
   /** What only the street of chemistry has. */
   readonly lab: Lab | null = null;
 
@@ -198,8 +200,13 @@ export class PlaceScene {
       const mesh = new T.Mesh(shape, m);
       this.#painted.set(sheet, [...(this.#painted.get(sheet) ?? []), mesh]);
       this.scene.add(mesh);
+      return mesh;
     };
     for (const p of parts) {
+      if (p.apart) {
+        this.apart.set(p.name, stands(p.sheet, shapeOf([p], false), wears(p.sheet)));
+        continue;
+      }
       if (p.single) {
         stands(p.sheet, shapeOf([p], false), this.painted(tex[p.sheet], { single: true }));
         continue;

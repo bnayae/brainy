@@ -24,7 +24,7 @@ const LOOKED: Record<string, string> = {
     "garden-house-1 garden-house-2 mushroom-1 mushroom-2 mushroom-3 dna-tower round-cell leaf-cell microscope whale-ribs leaf-roof life-circle",
   languages:
     "word-house-1 word-house-2 book-hall book-stall comma-bench brackets wow-post word-every-en word-word-en word-opens-en word-new-en word-door-en word-every-he word-word-he word-opens-he word-door-he word-new-he",
-  countries: "stilt-house mud-house beam-house log-house ice-station globe departures sledge",
+  countries: "stilt-house mud-house beam-house log-house ice-station globe-ball globe-foot departures sledge",
   chemistry:
     "lab-gallery lab-flask lab-beaker lab-cone lab-gate element-house sign-neon iron-gate gold-stall round-pool candle-post iron-lamp mol-stand",
 };

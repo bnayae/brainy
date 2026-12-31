@@ -16,8 +16,18 @@ import {
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
-import { placeById, places, Town as Street, type Told, titles, views, waysFrom } from "@brainy/world/town";
+import {
+  type GlobeSays,
+  placeById,
+  places,
+  Town as Street,
+  type Told,
+  titles,
+  views,
+  waysFrom,
+} from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
+import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import type { Here } from "./WorldMap";
 import "./town.css";
@@ -103,6 +113,9 @@ export default function Town({
   const [barred, setBarred] = useState<string | null>(null);
   /** What was touched, and the words it says. */
   const [told, setTold] = useState<Told | null>(null);
+  /** Someone is at the globe: what it says, and what its button does. */
+  const [globe, setGlobe] = useState<GlobeSays | null>(null);
+  const dial = useRef<DialHandle>(null);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
   useEffect(() => () => sound.close(), [sound]);
@@ -146,6 +159,8 @@ export default function Town({
         onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
         onTrip: setTrip,
         onSaid: setTold,
+        onGlobe: setGlobe,
+        onDial: (at) => dial.current?.put(at),
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
@@ -184,10 +199,18 @@ export default function Town({
     }
   }, [street, character]);
 
+  const atGlobe = !!globe;
   // Arrows or WASD to run, space or enter to go in.
   useEffect(() => {
     if (!street || menu || paused) return;
     const down = new Set<string>();
+    // At the globe the arrows turn it, and the letters still walk.
+    const globes: Record<string, () => void> = {
+      ArrowLeft: () => street.spin(-15, true),
+      ArrowRight: () => street.spin(15, true),
+      ArrowUp: () => street.climb(6),
+      ArrowDown: () => street.climb(-6),
+    };
     const steer = () => {
       let [x, y] = [0, 0];
       for (const k of down) {
@@ -199,7 +222,10 @@ export default function Town({
     };
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (steps[e.code]) {
+      if (atGlobe && globes[e.code]) {
+        globes[e.code]?.();
+        e.preventDefault();
+      } else if (steps[e.code]) {
         down.add(e.code);
         steer();
         e.preventDefault();
@@ -225,7 +251,7 @@ export default function Town({
       removeEventListener("blur", blur);
       street.steer(0, 0);
     };
-  }, [street, menu, paused]);
+  }, [street, menu, paused, atGlobe]);
 
   const still = [barred, gate].find((to) => to && closed(to));
   const say = gate
@@ -282,7 +308,24 @@ export default function Town({
                 street.steer(x, y);
               }}
             />
-            {gate && (
+            {place.globe && <GlobeDial handle={dial} onSpin={(by, slowly) => street.spin(by, slowly)} />}
+            {globe && (
+              <Action
+                name={globe.act === "back" ? "לחזור לגלובוס" : "לבחור את המדינה שבסימן"}
+                ready
+                onPress={() => street.enter()}
+              >
+                {/* A pin on the map, and the way back. */}
+                <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
+                  {globe.act === "back" ? (
+                    <path d="M4 12h15M13 6l6 6-6 6" />
+                  ) : (
+                    <path d="M12 21.500s-6.500-6.300-6.500-11.200a6.500 6.500 0 0 1 13 0c0 4.900-6.500 11.200-6.500 11.200zM9.700 10.200a2.300 2.300 0 1 0 4.600 0a2.300 2.300 0 1 0-4.600 0" />
+                  )}
+                </svg>
+              </Action>
+            )}
+            {gate && !globe && (
               <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
                 {/* The ring of a gate, and the way into it. */}
                 <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -294,18 +337,18 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {still ? <Tip text={why} /> : tips && !told && <Tip text={say} />}
-            {told && (
+            {still ? <Tip text={why} /> : tips && !told && !globe && <Tip text={say} />}
+            {(globe ?? told) && (
               <p className="tw-told">
-                <b>{told.name}</b>
-                {told.text}
+                <b>{(globe ?? told)?.name}</b>
+                {(globe ?? told)?.text}
               </p>
             )}
           </>
         )}
         <p className="tw-said" role="status">
-          {told
-            ? `${told.name}. ${told.text}`
+          {(globe ?? told)
+            ? `${(globe ?? told)?.name} ${(globe ?? told)?.text}`
             : gate
               ? `השער אל ${titles[gate]}`
               : trip

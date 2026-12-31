@@ -18,6 +18,8 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
+  globe?: true;
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
 }
@@ -209,7 +211,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
       warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
     },
-    size: 1_360_000,
+    size: 1_345_000,
+    globe: true,
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
   {

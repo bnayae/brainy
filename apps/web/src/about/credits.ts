@@ -19,8 +19,8 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "fonts" | "code";
-export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD";
+export type Kind = "music" | "maps" | "fonts" | "code";
+export type Licence = "CC BY 4.0" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Public domain";
 
 /** `shown`: the licence asks for the addresses next to the name. For the others its text is enough. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
@@ -29,6 +29,8 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   MIT: { at: "https://opensource.org/license/mit" },
   "Apache 2.0": { at: "https://www.apache.org/licenses/LICENSE-2.0" },
   "0BSD": { at: "https://opensource.org/license/0bsd" },
+  // Nothing is asked for, and the credit goes here all the same.
+  "Public domain": { at: "https://www.naturalearthdata.com/about/terms-of-use/", shown: true },
 };
 
 export const credits: Credit[] = [
@@ -64,6 +66,14 @@ export const credits: Credit[] = [
     licence: "CC BY 4.0",
     at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058",
     changed: "cut",
+  },
+  // The borders, the coasts and the rivers of the globe in the street of countries.
+  {
+    kind: "maps",
+    name: "Natural Earth",
+    by: "Tom Patterson, Nathaniel Vaughn Kelso",
+    licence: "Public domain",
+    at: "https://www.naturalearthdata.com",
   },
   {
     kind: "fonts",
