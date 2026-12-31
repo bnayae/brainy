@@ -138,6 +138,9 @@ export default function Town({
     };
   }, [place, sound, flat]);
 
+  // The map covers all of it, so nothing is drawn behind it.
+  useEffect(() => street?.rest(paused), [street, paused]);
+
   // Another one may be chosen in the settings at any time.
   useEffect(() => {
     if (street && first.current.character !== character) {

@@ -4,8 +4,9 @@
 //
 // DATA holds a folder for each area, that design/2026-12-30-painted/pack.py wrote: area.json, area.bin and the
 // paintings. DATA/boards is what boards.py made.
-// The result is packages/world/assets/town/NAME/: place.bin, in the format of src/street/load.ts, and the paintings.
+// The result is packages/world/assets/town/NAME/: place.bin, in the format of src/street/load.ts and packed with gzip, and the paintings.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { floorOf } from "../../../design/2026-12-30-painted/view/floors.js";
 
 /** The gates of every place: where each one leads, where it stands, and which way it looks (0 is towards us). */
@@ -361,7 +362,7 @@ function make(name) {
   const first = (...options) => options.find((o) => pictures.includes(o));
   const floor = {
     paint: floorOf(F),
-    map: first("paving", "bricks", "ground", "stones", "setts", "turf", "lanes", "climes"),
+    map: first("paving", "bricks", "ground", "stones", "setts", "turf", "lanes", "climes", "hexes"),
     table: first("floor", "ring", "ladder", "ground"),
     dry: F.dry,
     still: F.still,
@@ -397,8 +398,9 @@ function make(name) {
 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  writeFileSync(`${out}place.bin`, file);
-  let bytes = file.length;
+  const packed = gzipSync(file, { level: 9 });
+  writeFileSync(`${out}place.bin`, packed);
+  let bytes = packed.length;
   for (const p of pictures) {
     const source =
       p === "gate"
@@ -409,6 +411,6 @@ function make(name) {
     copyFileSync(source, `${out}${p}.webp`);
     bytes += statSync(source).size;
   }
-  console.log(name, `${Math.round(bytes / 1000)} KB, of it ${Math.round(file.length / 1000)} KB of shapes`);
+  console.log(name, `${Math.round(bytes / 1000)} KB, of it ${Math.round(packed.length / 1000)} KB of shapes`);
 }
 for (const name of names.length ? names : Object.keys(gates)) make(name);

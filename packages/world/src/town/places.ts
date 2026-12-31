@@ -41,7 +41,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/square/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
-    size: 2_810_000,
+    size: 2_210_000,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -63,7 +63,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       table: new URL("../../assets/town/times/table.webp", import.meta.url).href,
       things: new URL("../../assets/town/times/things.webp", import.meta.url).href,
     },
-    size: 3_120_000,
+    size: 2_400_000,
     people: { sun: "#f2e8ff", shade: "#8f8cc4", edge: "#ffab66", bright: 0.96, from: [-0.5, 0.62, 0.6] },
   },
   {
@@ -87,7 +87,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/fractions/tower.webp", import.meta.url).href,
       walls: new URL("../../assets/town/fractions/walls.webp", import.meta.url).href,
     },
-    size: 2_280_000,
+    size: 1_750_000,
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
@@ -108,7 +108,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/harbour/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/harbour/tower.webp", import.meta.url).href,
     },
-    size: 1_790_000,
+    size: 1_480_000,
     people: { sun: "#fff4e4", shade: "#9aa2bc", edge: "#ffe2b8", bright: 1.06, from: [0.6, 0.6, 0.6] },
   },
   {
@@ -133,7 +133,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/geometry/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/geometry/tower.webp", import.meta.url).href,
     },
-    size: 2_980_000,
+    size: 2_480_000,
     people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
@@ -155,7 +155,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/biology/tower.webp", import.meta.url).href,
       turf: new URL("../../assets/town/biology/turf.webp", import.meta.url).href,
     },
-    size: 2_380_000,
+    size: 1_870_000,
     people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
   },
   {
@@ -177,7 +177,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/languages/tower.webp", import.meta.url).href,
       words: new URL("../../assets/town/languages/words.webp", import.meta.url).href,
     },
-    size: 1_510_000,
+    size: 1_220_000,
     people: { sun: "#fff0dc", shade: "#ab96b4", edge: "#ffcf8a", bright: 1.08, from: [-0.6, 0.55, 0.6] },
   },
   {
@@ -197,7 +197,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
       warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
     },
-    size: 1_590_000,
+    size: 1_360_000,
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
 ];

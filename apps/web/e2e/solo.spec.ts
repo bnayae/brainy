@@ -34,12 +34,26 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
     await page.goto(`/#/${gone}`);
     await expect(page.getByRole("heading", { name: "כיכר המזרקה" })).toBeVisible();
   }
-  // A game that was opened by its address has its street behind it.
-  await page.goto("/#/game/geometry-triangles");
-  await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
-  await page.getByRole("button", { name: "חזרה" }).click();
-  await expect(page.getByRole("heading", { name: "שכונת הגאומטריה" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the way out of a game is to where one came in from, or to the street that it is in", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const slow = { timeout: 60_000 };
+  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  const heading = (name: string) => page.getByRole("heading", { name });
+  await page.goto("/#/game/geometry-triangles");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await page.getByRole("button", { name: "חזרה" }).click(slow);
+  await expect(heading("שכונת הגאומטריה")).toBeVisible(slow);
+  await page.goto("/#/place/square");
+  await expect(heading("כיכר המזרקה")).toBeVisible(slow);
+  await page.goto("/#/game/geometry-triangles");
+  await expect(heading("איזה גג הוא משולש")).toBeVisible(slow);
+  await page.getByRole("button", { name: "חזרה" }).click(slow);
+  await expect(heading("כיכר המזרקה")).toBeVisible(slow);
 });
 
 test("the look is chosen in the settings and remembered", async ({ page }) => {

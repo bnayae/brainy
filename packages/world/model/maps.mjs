@@ -6,6 +6,7 @@
 // packages/world/assets/town/maps/NAME.webp and src/town/maps.json: how big each picture is, where on it the gates stand,
 // and how a point of the ground gets onto it. After a gate has moved, this runs again.
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 
 const [, , BIRDS] = process.argv;
 if (!BIRDS) throw new Error("node packages/world/model/maps.mjs BIRDS");
@@ -14,7 +15,7 @@ const maps = {};
 for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
   const name = file.slice(0, -5);
   const [w, h, ...m] = JSON.parse(readFileSync(`${BIRDS}/${file}`, "utf8"));
-  const raw = readFileSync(`${town}${name}/place.bin`);
+  const raw = gunzipSync(readFileSync(`${town}${name}/place.bin`));
   const { place } = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0)).toString());
   const on = (x, z) => {
     const [a, b, , d] = [0, 1, 2, 3].map((i) => m[i] * x + m[8 + i] * z + m[12 + i]);

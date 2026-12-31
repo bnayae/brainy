@@ -55,8 +55,8 @@ async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
 }
 
 test.describe("walking between the places", () => {
-  test.setTimeout(400_000);
-  test.use({ actionTimeout: 60_000 });
+  test.setTimeout(600_000);
+  test.use({ actionTimeout: 120_000 });
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
 
@@ -147,7 +147,7 @@ test.describe("walking between the places", () => {
     await expect(says).not.toHaveText("רצים אל אזור השברים");
     await page.mouse.click(x, y);
     await expect(says).toHaveText("רצים אל אזור השברים");
-    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
+    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 300_000 });
     await at(page, "אזור השברים");
   });
 

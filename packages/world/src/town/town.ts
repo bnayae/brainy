@@ -14,6 +14,7 @@ import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
+import { fetchAhead } from "./ahead";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
 import { type TownPlace, views } from "./places";
@@ -30,6 +31,11 @@ const FAR = 5.2;
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
 const PUSHED = 0.18;
+/** From how far a gate that one runs towards is fetched ahead, in metres, and how often that is looked at, in seconds. */
+const NEAR = 13;
+const LOOKS = 0.5;
+/** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
+const FEWEST = 0.7;
 
 export interface TownOptions {
   place: TownPlace;
@@ -110,6 +116,8 @@ export class Town {
   #calls: Sign | null = null;
   /** For how long nobody has turned the camera. */
   #looked = 9;
+  #ahead = 0;
+  #rests = false;
   #raf = 0;
   #last = 0;
   #dead = false;
@@ -144,8 +152,8 @@ export class Town {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const small = this.#level < 2;
-    const picture = async (url: string) => {
-      const t = await this.#pictures.get(url, 4096, count, NoColorSpace);
+    const picture = async (url: string, onBytes?: (n: number) => void) => {
+      const t = await this.#pictures.get(url, 4096, onBytes, NoColorSpace);
       t.anisotropy = 8;
       return t;
     };
@@ -153,13 +161,10 @@ export class Town {
     const [{ place: data, parts }, who, tex] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut),
       this.#summon(id, count),
-      Promise.all(Object.entries(pictures).map(async ([k, url]) => [k, await picture(url)] as const)).then(
-        (list) => Object.fromEntries(list) as Record<string, Texture>,
-      ),
+      Promise.all(
+        Object.entries(pictures).map(async ([k, url]) => [k, await picture(url, count)] as const),
+      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
     ]);
-    const ways = await Promise.all(
-      data.gates.map(async ({ to }) => [to, await picture(views[to] ?? "")] as const),
-    );
     if (this.#dead) return who.dispose();
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {
@@ -170,7 +175,7 @@ export class Town {
     }
     this.#data = data;
     this.#place = new PlaceScene(data, parts, tex, small);
-    this.#gates = new Gates(data, Object.fromEntries(ways));
+    this.#gates = new Gates(data);
     this.#signs = signsOf(parts, data.gates);
     this.#place.scene.add(this.#gates.group, this.#shadow);
     this.#become(who);
@@ -203,9 +208,27 @@ export class Town {
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
     this.#o.onProgress?.(1);
+    void this.#views(picture);
     this.#raf = requestAnimationFrame(this.#tick);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  /** What is seen through the gates, those in front of the player first. One picture at a time. */
+  async #views(picture: (url: string) => Promise<Texture>) {
+    const { x, z } = this.#at;
+    const front = ({ x: a, z: b }: { x: number; z: number }) =>
+      -((a - x) * Math.sin(this.#turn) + (b - z) * Math.cos(this.#turn));
+    for (const { to } of [...this.#data.gates].sort((a, b) => front(a) - front(b))) {
+      try {
+        const view = await picture(views[to] ?? "");
+        if (this.#dead) return;
+        this.#gates.show(to, view);
+      } catch {
+        // The gate stays full of light, and works.
+        if (this.#dead) return;
+      }
+    }
   }
 
   // ---- Who walks
@@ -267,6 +290,7 @@ export class Town {
     this.#trip = new OnFoot(to, [...way, [gate.x, gate.z]]);
     this.#gates.called = i;
     this.#o.onTrip?.(to);
+    void fetchAhead(to);
     return true;
   }
   /** Stops going by itself. */
@@ -283,9 +307,20 @@ export class Town {
     this.stay();
     this.#calls = sign;
     this.#o.onTrip?.(sign.to);
+    void fetchAhead(sign.to);
     await this.#who.send({ points: outline(sign), at: sign.at, turn: sign.turn, floor: 0 }, this.#yaw);
     if (this.#dead || this.#calls !== sign) return;
     this.#gates.called = this.#data.gates.findIndex((g) => g.to === sign.to);
+  }
+  /** Stands still and draws nothing, as long as something covers all of it, such as the map. */
+  rest(on: boolean) {
+    if (this.#rests === on) return;
+    this.#rests = on;
+    if (!this.#raf || this.#dead) return;
+    cancelAnimationFrame(this.#raf);
+    this.meter.rest();
+    this.#last = 0;
+    if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
   /** Goes into the gate that the player stands at. */
   enter() {
@@ -297,7 +332,7 @@ export class Town {
   }
 
   #tick = (now: number) => {
-    if (this.#dead) return;
+    if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
     const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
     this.#last = now;
@@ -308,8 +343,8 @@ export class Town {
   };
   #lighten() {
     this.meter.reset();
-    if (this.#pixels > 1) {
-      this.#pixels = Math.max(1, this.#pixels * 0.82);
+    if (this.#pixels > FEWEST) {
+      this.#pixels = Math.max(FEWEST, this.#pixels * 0.82);
       this.#fit();
       return;
     }
@@ -409,6 +444,7 @@ export class Town {
       const to = -(Math.sin(this.#turn) * Math.sin(o.turn) + Math.cos(this.#turn) * Math.cos(o.turn));
       return ahead > 0 && ahead < 0.75 && Math.abs(aside) < 1.1 && to > 0.6;
     });
+    this.#look(dt, much);
     this.#leave(dt, much);
     this.#pushed = g && much > 0.3 ? this.#pushed + dt : 0;
     if (!g || this.#pushed < PUSHED || this.#gone) return;
@@ -416,6 +452,18 @@ export class Town {
     this.enter();
   }
 
+  /** The place behind the gate that one runs towards comes while one is on the way. */
+  #look(dt: number, much: number) {
+    this.#ahead += dt;
+    if (this.#ahead < LOOKS || much < 0.3) return;
+    this.#ahead = 0;
+    for (const g of this.#data.gates) {
+      const [dx, dz] = [g.x - this.#at.x, g.z - this.#at.z];
+      const far = Math.hypot(dx, dz);
+      const towards = (dx * Math.sin(this.#turn) + dz * Math.cos(this.#turn)) / (far || 1);
+      if (far < NEAR && towards > 0.92) void fetchAhead(g.to);
+    }
+  }
   /** Out of the place, where nothing stands at its end. */
   #leave(dt: number, much: number) {
     const { room, ends = [] } = this.#data.walk;

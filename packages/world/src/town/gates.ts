@@ -26,7 +26,7 @@ const lights: Record<string, string> = {
 const through = {
   vertex: `attribute float edge;varying float vE;varying vec3 vP,vWay;uniform vec3 eye;
 void main(){vE=edge;vP=position;vWay=position-eye;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragment: `precision highp float;varying float vE;varying vec3 vP,vWay;uniform sampler2D view;uniform vec3 glow;uniform float time,near,middle;
+  fragment: `precision highp float;varying float vE;varying vec3 vP,vWay;uniform sampler2D view;uniform vec3 glow;uniform float time,near,middle,come;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
@@ -34,6 +34,8 @@ void main(){
  float a=atan(vP.y-middle,vP.x),wave=vn(vec2(a*2.2+3.,vE*3.-time*.5))*.6+vn(vec2(a*6.,vE*7.-time*.9))*.4;
  vec2 uv=.5+vec2(at.x,at.y-middle-.7)/vec2(17.6,9.9);uv+=(wave-.5)*.03*smoothstep(.55,1.,vE);
  vec3 c=texture2D(view,1.-abs(1.-mod(uv,2.))).rgb;
+ // Until its picture is here, there is light in it.
+ c=mix(glow*(.42+.24*wave),c,come);
  float rim=smoothstep(.80,1.02,vE+(wave-.5)*.26);
  c=mix(c,glow,rim*(.66+.2*near));c*=1.+.10*near;c=mix(c,mix(glow,vec3(1.),.6),smoothstep(.955,1.,vE+(wave-.5)*.08)*(.55+.35*near));
  gl_FragColor=vec4(c,1.);}`,
@@ -49,7 +51,7 @@ export class Gates {
   /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
   called = -1;
 
-  constructor(o: PlaceData, views: Record<string, T.Texture>) {
+  constructor(o: PlaceData) {
     this.#o = o;
     const { middle, reach } = o.hole;
     // Rings of points from the middle to the edge, a little under the steel.
@@ -90,7 +92,8 @@ export class Gates {
           // Only from the front. From behind it is an empty ring, and one sees who just came out of it.
           side: T.FrontSide,
           uniforms: {
-            view: { value: views[gate.to] },
+            view: { value: null },
+            come: { value: 0 },
             glow: { value: colour },
             time: { value: 0 },
             near: { value: 0 },
@@ -110,6 +113,13 @@ export class Gates {
       this.#circles.place(i, x, z);
     });
     this.#near = o.gates.map(() => 0);
+  }
+  /** The picture of the place behind a gate. It comes after the place itself, so that one can play sooner. */
+  show(to: string, view: T.Texture) {
+    this.#o.gates.forEach((g, i) => {
+      const u = this.#views[i]?.material.uniforms.view;
+      if (g.to === to && u) u.value = view;
+    });
   }
   /** The middle of the circle in front of a gate. */
   spot(i: number, far = BEFORE): [number, number] {
@@ -131,6 +141,7 @@ export class Gates {
       const near = this.#near[i] ?? 0;
       this.#near[i] = near + ((i === inside || i === this.called ? 1 : 0) - near) * (1 - Math.exp(-dt * 7));
       if (u.near) u.near.value = this.#near[i];
+      if (u.come && u.view?.value) u.come.value = calm ? 1 : Math.min(1, u.come.value + dt * 1.6);
       if (u.time && !calm) u.time.value += dt;
       if (u.eye) m.worldToLocal((u.eye.value as T.Vector3).copy(eye));
     });
