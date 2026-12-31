@@ -384,10 +384,14 @@ export class Yard {
 
   // ---- What happens
 
-  /** The place where the explorer stands, or null. On the way to somewhere else it doesn't count. */
+  /**
+   * The place where the explorer stands, or null. On the way to somewhere else it doesn't count, and also not while they
+   * still turn around inside it: they would run out of it for a moment, and what is pressed then would be lost.
+   */
   get at(): Pad | null {
     const s = this.#state;
     const to = this.#goal;
+    if (to && this.#speed.x * (to.x - this.#where.x) + this.#speed.y * (to.z - this.#where.z) < 0) return null;
     return (
       s?.pads.find((p) => {
         const [x, z] = this.#point(this.#plan.pads[p]);
