@@ -77,7 +77,7 @@ test("from inside a game, with what waits there below, every pin has a place of 
     const size = W === 1280 ? ([116, 118] as Spot) : big;
     const ratio = map.size[0] / map.size[1];
     const [w, h] = [Math.max(W, H * ratio), Math.max(H, W / ratio)];
-    for (const at of ["roofs", "stage", "fields"]) {
+    for (const at of ["roofs", "stage", "fields", "mosaic"]) {
       const me = map.gates[at] ?? map.start;
       const off = [w, h].map((all, k) => {
         const screen = [W, H][k] as number;

@@ -14,6 +14,7 @@
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./fields": "./src/fields/index.ts",
+    "./mosaic": "./src/mosaic/index.ts",
     "./band": "./src/band/index.ts",
     "./music": "./src/music/index.ts",
     "./instruments": "./src/instruments/index.ts",

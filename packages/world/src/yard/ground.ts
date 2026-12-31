@@ -1,4 +1,5 @@
 // What a yard is told to show. Only numbers, and nothing about what is asked or how it is painted.
+import type { MosaicState } from "../mosaic/state";
 
 /** A tile of one metre, by its near left corner. Next to the floor there are tiles too, below 0 and past its sides. */
 export type Tile = readonly [x: number, y: number];
@@ -13,6 +14,9 @@ export interface FloorPlan {
    * metre wide that go away from us or across.
    */
   field?: { peak?: number; down?: number; across?: number };
+  /** The part of it that is asked about, so the camera is near to that. `far`: now all of the floor is seen. */
+  part?: { x0: number; x1: number; y0: number; y1: number };
+  far?: boolean;
 }
 /** A length that is written along the floor, from one point to another, on the outer side of it. */
 export interface Length {
@@ -96,6 +100,8 @@ export interface YardState {
   /** What is behind the trees lies over what is in front of them, or the parts that the roads left are together. */
   folded?: boolean;
   joined?: boolean;
+  /** The parts of a mosaic, and what the light draws on it. */
+  mosaic?: MosaicState;
   /** Lines that lead the eye, one after another. Another `again` begins with the first one. */
   trace?: { marks: readonly Mark[]; again: number } | null;
   /** The ways to choose from. Their circles are `wayPads`. */

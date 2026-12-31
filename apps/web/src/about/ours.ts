@@ -15,6 +15,7 @@ export const ours = [
   "packages/world/assets/fields/",
   "packages/world/assets/geometry/",
   "packages/world/assets/helpers/",
+  "packages/world/assets/mosaic/",
   "packages/world/assets/stage/",
   "packages/world/assets/town/biology/",
   "packages/world/assets/town/chemistry/",

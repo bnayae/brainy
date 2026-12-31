@@ -1,12 +1,15 @@
 import forge from "@brainy/bronze-forge";
 import type { GameDefinition } from "@brainy/game-sdk";
-import areas, { fields } from "@brainy/geometry-areas";
+import areas, { fields, mosaic } from "@brainy/geometry-areas";
 import triangles from "@brainy/geometry-triangles";
 import quickQuiz from "@brainy/quick-quiz";
 import type { Part } from "@brainy/world/later";
 
 /** Every game that a player can get to. A game comes in only after an owner approved how it looks and plays (AGENTS.md). */
-export const games = [triangles, areas, fields, forge] as unknown as [GameDefinition, ...GameDefinition[]];
+export const games = [triangles, areas, fields, mosaic, forge] as unknown as [
+  GameDefinition,
+  ...GameDefinition[],
+];
 /**
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
@@ -20,6 +23,7 @@ export const inGames: Record<string, string> = {
   roofs: triangles.id,
   stage: areas.id,
   fields: fields.id,
+  mosaic: mosaic.id,
   forge: forge.id,
 };
 

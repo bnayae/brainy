@@ -8,6 +8,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { floorOf } from "../../../design/2026-12-30-painted/view/floors.js";
+import { thin } from "./thin.mjs";
 import { readable } from "./writing.mjs";
 
 /** The gates of every place: where each one leads, where it stands, and which way it looks (0 is towards us). */
@@ -34,6 +35,8 @@ const gates = {
     { to: "roofs", x: -11.4, z: 0.4, turn: 0.75 },
     { to: "stage", x: 13.4, z: 0.6, turn: -0.75 },
     { to: "fields", x: 19.5, z: 9.5, turn: -1.25 },
+    // The mosaic lies on the ground, so it has no ring: one steps onto it (src/town/lying.ts).
+    { to: "mosaic", x: 10.2, z: 16.8, turn: 0, lies: true },
   ],
 };
 /** Where one begins, when it isn't where the painting was looked at from: a little before the gate. */
@@ -323,10 +326,11 @@ function make(name) {
   const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
   const { list, parts } = open(from);
   const mine = gates[name];
+  const stand = mine.filter((g) => !g.lies);
   const all = [
     ...parts.flatMap(readable).flatMap(globe),
-    { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
-    ...mine
+    { name: "gate", sheet: "gate", ...ring, spots: stand.map(({ x, z, turn }) => [x, 0, z, turn]) },
+    ...stand
       // The square's own signs are in its own painting. Elsewhere only the signs of the boards are at hand.
       .map(({ to, x, z, turn }) => ({ name: `sign-to-${to}`, ...sign(to), spots: [[x, 0, z, turn]] })),
   ];
@@ -355,6 +359,8 @@ function make(name) {
     slots[`U${i}`] = U.data;
     slots[`S${i}`] = Uint8Array.from(p.S);
     slots[`I${i}`] = (p.S.length > 65535 ? Uint32Array : Uint16Array).from(p.I);
+    const less = p.sheet === "gate" ? null : thin(p.P, p.I);
+    if (less) slots[`T${i}`] = slots[`I${i}`].constructor.from(less);
     return {
       name: p.name,
       sheet: p.sheet,
@@ -424,7 +430,7 @@ function make(name) {
     lab: wakes && { glass, neon, trail: { points: F.trail, colours: F.colours }, wakes, wall },
     floor,
     parts: written,
-    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn, stops: stops({ x, z, turn }) })),
+    gates: mine.map((g) => ({ ...g, stops: g.lies ? { boxes: [], solids: [] } : stops(g) })),
     hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
   };
 

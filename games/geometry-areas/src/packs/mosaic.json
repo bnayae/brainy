@@ -1,0 +1,17 @@
+{
+  "id": "fox-mosaic",
+  "gameId": "geometry-mosaic",
+  "title": "השועל",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    { "use": "body", "about": "body", "w": 8, "h": 4 },
+    { "use": "tail", "about": "tail", "w": 4, "h": 3 },
+    { "use": "hip", "about": "hip", "w": 5, "h": 4 },
+    { "use": "hip", "about": "chest", "w": 5, "h": 4 },
+    { "use": "head", "about": "head", "w": 6, "h": 3, "top": 4 },
+    { "use": "tip", "about": "tip", "w": 4, "h": 3 },
+    { "use": "tip", "about": "snout", "w": 4, "h": 3 },
+    { "use": "leg", "about": "leg", "w": 2, "h": 3 }
+  ]
+}

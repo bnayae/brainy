@@ -3,6 +3,7 @@ import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
 import { sheet } from "../ways/pictures";
 import { spots } from "../ways/spots";
+import { lyingMap } from "./finished";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
@@ -16,6 +17,8 @@ export interface TownPlace {
   part?: Part;
   /** The paintings by their name. */
   pictures: Record<string, string>;
+  /** What lies on its ground in front of a gate that has no ring (lying.ts), and how it is once it was finished. */
+  lying?: { to: string; map: string; done: string; wide: number; deep: number };
   /** How many bytes all of it is, about. */
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
@@ -146,6 +149,13 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/geometry/things.webp", import.meta.url).href,
       tower: new URL("../../assets/geometry/tower.webp", import.meta.url).href,
     },
+    lying: {
+      to: "mosaic",
+      map: new URL("../../assets/mosaic/lying.webp", import.meta.url).href,
+      done: new URL("../../assets/mosaic/lying-done.webp", import.meta.url).href,
+      wide: 14.8,
+      deep: 8.4,
+    },
     size: 2_480_000,
     people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
@@ -250,6 +260,7 @@ export const intoGames = {
   roofs: "רחוב הגגות",
   stage: "רחבות האור",
   fields: "השדות",
+  mosaic: "הפסיפס",
   forge: "הנפחייה",
 } as const;
 /** The place whose gate leads into each of them. */
@@ -257,6 +268,7 @@ export const inside: Record<string, string> = {
   roofs: "geometry",
   stage: "geometry",
   fields: "geometry",
+  mosaic: "geometry",
   forge: "square",
 };
 export const titles: Record<string, string> = {
@@ -320,7 +332,14 @@ export const nearTo = (id: string) => {
 /** What a place is made of, without whoever walks there. */
 export const filesOf = (id: string): Files => {
   const place = placeById(id);
-  return place ? [place.file, ...Object.values(place.pictures), ...(spots[id] ? [sheet.url] : [])] : [];
+  if (!place) return [];
+  const lies = place.lying && lyingMap(place.lying);
+  return [
+    place.file,
+    ...Object.values(place.pictures),
+    ...(spots[id] ? [sheet.url] : []),
+    ...(lies ? [lies] : []),
+  ];
 };
 
 /** What is seen through a gate, by the place it leads to. */
@@ -338,6 +357,7 @@ export const views: Record<string, string> = {
   stage: new URL("../../assets/town/views/stage.webp", import.meta.url).href,
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
+  mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

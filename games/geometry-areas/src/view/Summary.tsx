@@ -27,9 +27,11 @@ export function Summary<K extends Kind, G extends GroundOf<K>>({
           <Button look={tested && !s.learned ? undefined : "quiet"} onClick={() => onPractice(s.subject)}>
             עוד אימון
           </Button>
-          <Button look={tested && !s.learned ? "quiet" : undefined} onClick={() => onTest(s.subject)}>
-            {tested ? "מבחן חדש" : "למבחן"}
-          </Button>
+          {place.subjects.length > 0 && (
+            <Button look={tested && !s.learned ? "quiet" : undefined} onClick={() => onTest(s.subject)}>
+              {tested ? "מבחן חדש" : "למבחן"}
+            </Button>
+          )}
           {ways.map((w) => (
             <Button key={w.title} look="quiet" onClick={w.go}>
               אל {w.title}

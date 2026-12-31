@@ -9,15 +9,20 @@ export const unit = (a: readonly number[]) => {
 };
 
 /**
+ * The last word about a colour, as a drawing: ink where light and dark meet, a few strokes of a pencil in the shade, and
+ * white paper far away.
+ */
+const INK = `float l=dot(c,vec3(.3,.59,.11)),e=smoothstep(.035,.16,fwidth(l)),k=.5+.5*sin((p.x*.7+p.y+p.z*.5)*26.);float s=smoothstep(.52,.18,l)*mix(.35,1.,k)*.5;return vec3(mix(1.-max(e*.8,s),1.,(1.-exp(-max(0.,d-12.)*.02))*.85));`;
+/**
  * The light of a place. The paintings already hold it, so nothing here is lit again: only graded for the hour, with
  * the glow of the lamps, a little mist far away, and the sun.
  */
-export const grade = (m: Mood & { sharp: number }) => `
+export const grade = (m: Mood & { sharp: number; inked?: boolean }) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
 vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}${m.round ? `vec2 o=p.xz-${V(m.round.slice(0, 2))};float q=length(o);vec3 k=vec3(o/max(q,.01)*length(n.xz),n.y);if(q<${f(m.round[2])}&&dot(n,k)>.96)n=k;` : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=LC[i]*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
-vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
+vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);${m.inked ? INK : `return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);`}}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${

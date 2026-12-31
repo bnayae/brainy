@@ -89,6 +89,8 @@ export interface Part {
   single?: boolean;
   /** A thing for itself, that something else takes hold of by its name. */
   apart?: boolean;
+  /** Fewer triangles, for where it is always far away (model/thin.mjs). Only what is heavy has them. */
+  thin?: Uint16Array | Uint32Array;
 }
 export interface GateSpot {
   /** The id of the place it leads to. */
@@ -97,6 +99,8 @@ export interface GateSpot {
   z: number;
   /** Which way it looks: 0 is towards us. */
   turn: number;
+  /** It lies on the ground: there is no ring, and one steps onto it. */
+  lies?: true;
   /** What stops one there, and what the camera may not stand in. */
   stops: Pick<Walk, "boxes" | "solids">;
 }
@@ -245,6 +249,7 @@ export async function readPlace(
       uv: real(blob[`U${i}`] as Uint16Array, on),
       shade: blob[`S${i}`] as Uint8Array,
       index: blob[`I${i}`] as Uint16Array | Uint32Array,
+      thin: blob[`T${i}`] as Uint16Array | Uint32Array | undefined,
     };
   });
   return { place: place as PlaceData, parts };

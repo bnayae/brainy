@@ -21,6 +21,8 @@ export {
 export { type Item, isShape, item } from "./item";
 export { comesTo, type Mark, type Token, type Trace } from "./marks";
 export type { Pour } from "./miss";
+/** The third place: a fox out of shapes, on the square. */
+export * as mosaic from "./mosaic";
 export {
   type Cue,
   endOf,
