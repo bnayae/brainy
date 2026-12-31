@@ -774,12 +774,18 @@ export class Yard {
     const tilt = this.#tilt;
     const tan = Math.tan(MathUtils.degToRad(this.#fov / 2));
     const a = w / h;
-    const corners = ([x0, x1] as const).flatMap((x) => ([y0, y1] as const).map((y) => [x, y] as const));
+    const corners: [x: number, y: number, up: number][] = ([x0, x1] as const).flatMap((x) =>
+      ([y0, y1] as const).map((y): [number, number, number] => [x, y, 0]),
+    );
+    // What grows on the far side is higher than the ground behind it, and it is seen whole too.
+    const { w: wide, h: deep } = this.#state?.floor ?? { w: 1, h: 1 };
+    const grows = this.#site.grows ?? 0;
+    for (const x of [-wide / 2, wide / 2]) corners.push([x, deep, grows]);
     const seen = (far: number) => {
-      const at = corners.map(([x, y]) => {
+      const at = corners.map(([x, y, up]) => {
         const [px, pz] = this.#point([x, y]);
         const back = pz - mz;
-        const high = y > this.#site.near ? this.#site.top : 0;
+        const high = (y > this.#site.near ? this.#site.top : 0) + up;
         const deep = far - back * Math.cos(tilt) - high * Math.sin(tilt);
         return [
           (px - mx) / (deep * tan * a),

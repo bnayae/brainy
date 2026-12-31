@@ -392,6 +392,23 @@
     grid-template-columns: repeat(3, minmax(0, 150px));
     max-width: calc(100cqw - 290px);
   }
+  /* In a very low window the drawing is beside its digits, so that the ground keeps its room. */
+  @container (max-height: 320px) {
+    .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+      bottom: calc(env(safe-area-inset-bottom) + 8px);
+    }
+    .ga-play:not(:has(> .ga-paper)) .ga-reason {
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 6px;
+      align-items: center;
+      min-height: 52px;
+      padding: 3px 8px;
+      font-size: 0.95rem;
+    }
+    .ga-play:not(:has(> .ga-paper)) .ga-reason .ga-plan {
+      height: 40px;
+    }
+  }
   .ga-why > .b-panel {
     top: calc(env(safe-area-inset-top) + 6px);
     z-index: 2;
