@@ -1,4 +1,4 @@
-import type { ContentPack } from "@brainy/game-sdk";
+import type { BagPage, ContentPack, Finds, FoundThing } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fields as game } from "../../index";
@@ -170,3 +170,94 @@ test("the first time there is a demonstration on paper too, and it can be left",
   press("איך מחשבים?");
   expect(await screen.findByText(/משקים רק את החצי המסומן/)).toBeTruthy();
 });
+
+/** Plays a whole round on paper, each field right at once, and tells how one knows it. */
+async function round() {
+  for (let i = 0; i < 8; i++) {
+    const [told] = screen.getAllByText(/^שדה של \d+ על/).map((e) => e.textContent ?? "");
+    const [w, h] = (told?.match(/\d+/g) ?? []).map(Number) as [number, number];
+    const trees = /עצים/.test(told ?? "");
+    const across = Number(told?.match(/ואורכה (\d+)/)?.[1]);
+    send(trees ? (w * h) / 2 : across ? w * h - across : (w - 1) * (h - 1));
+    await screen.findByText(/^בול!/);
+    const why = screen.queryByRole("button", { name: "ואיך יודעים?" });
+    if (why) {
+      fireEvent.click(why);
+      for (const b of screen.getAllByRole("button").filter((e) => e.className.includes("ga-reason")))
+        if (screen.queryByRole("region", { name: "הסבר" })) fireEvent.click(b);
+    }
+    press(/^(לשדה הבא|לשלב הבא.*|לסיכום)$/);
+  }
+}
+
+const Thing = ({ found, onPress }: FoundThing) => (
+  <button type="button" onClick={onPress}>
+    {found.say}
+  </button>
+);
+const Page = ({ open, comes, give, onClose }: BagPage) => (
+  <section aria-label="התיק">
+    <output>{`${open} ${comes?.id}`}</output>
+    <button type="button" onClick={() => give?.go("clover")}>
+      {give?.to}
+    </button>
+    <button type="button" onClick={onClose}>
+      לסגור
+    </button>
+  </section>
+);
+
+test("at the end of a round there is what was found, the two ways on are alike, and the bag opens from it", async () => {
+  const moments: string[] = [];
+  const took = vi.fn();
+  const swapped = vi.fn(() => true);
+  const finds: Finds = {
+    held: { milk: 0, clover: 1, apple: 0 },
+    found: {
+      id: "clover",
+      say: "מצאת זר תלתן",
+      did: "הסברת למה זה עובד.",
+      first: "לפעמים מוצאים.",
+      picture: "x",
+    },
+    take: took,
+    swap: swapped,
+    Page,
+    Thing,
+  };
+  const onLeave = vi.fn();
+  start({ finds, onMoment: (m: string) => moments.push(m), onLeave });
+  await round();
+  expect(screen.getByRole("heading", { name: "כל השדות פורחים" })).toBeTruthy();
+  expect(moments).toContain("knows-why");
+  expect(screen.getByText("הסברת למה זה עובד. לפעמים מוצאים.")).toBeTruthy();
+  expect(took).toHaveBeenCalled();
+  const [again, enough] = ["עוד סיבוב", "מספיק להיום"].map((name) => screen.getByRole("button", { name }));
+  expect(again?.className).toBe(enough?.className);
+  expect(again?.dataset.look).toBe(enough?.dataset.look);
+  // The bag, and a bunch of clover for the cow: without 3D the milk is there at once.
+  press("מצאת זר תלתן");
+  expect(screen.getByRole("region", { name: "התיק" }).textContent).toContain("null undefined");
+  press("לתת לפרה");
+  await waitFor(() => expect(screen.getByRole("status", { name: "" }).textContent).toBe("null milk"));
+  expect(swapped).toHaveBeenCalledWith("clover");
+  press("לסגור");
+  expect(screen.queryByRole("region", { name: "התיק" })).toBeNull();
+}, 20_000);
+
+test("when nothing was found nothing is said about it", async () => {
+  const finds: Finds = {
+    held: {},
+    found: null,
+    take: vi.fn(),
+    swap: vi.fn(() => false),
+    Page: () => null,
+    Thing,
+  };
+  const onLeave = vi.fn();
+  start({ finds, onLeave });
+  await round();
+  expect(document.body.textContent).not.toMatch(/מצאת|תיק/);
+  press("מספיק להיום");
+  expect(onLeave).toHaveBeenCalledOnce();
+}, 20_000);

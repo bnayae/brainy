@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
 import type { Cards } from "./cards";
+import type { Finds } from "./finds";
 import type { MenuTopic } from "./menu";
 import type { Skill } from "./skill";
 
@@ -114,6 +115,8 @@ export interface GameProps<Item> {
   link?: Link;
   /** The cards that were collected, in all the games. Without it nothing is collected. */
   cards?: Cards;
+  /** What was found in the area of this game. Without it nothing is found there. */
+  finds?: Finds;
   /**
    * Opens the map over the game. In a game that draws its own frame its button stands where the way back is otherwise, so
    * nobody has to finish anything to go elsewhere. With `mid`, the map offers to go on with what is in the middle.
@@ -183,6 +186,7 @@ export function scoreOf({ correct, total }: GameResult): number {
 }
 
 export * from "./cards";
+export * from "./finds";
 export * from "./menu";
 export * from "./skill";
 export { z };

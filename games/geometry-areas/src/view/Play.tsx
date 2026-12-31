@@ -37,7 +37,16 @@ export interface Onward {
   drawing: ReactNode;
   go(): void;
 }
+/** Somebody who lives here, while there is something to give them. */
+export interface Hosted {
+  name: string;
+  give: { name: string; drawing: ReactNode };
+  /** Goes to them, and gives it. */
+  go(): void;
+  act(): void;
+}
 const SIGN = "sign";
+const HOST = "host";
 /** The spot whose circle the explorer stands in. */
 const spotOf = <K extends Kind, G extends GroundOf<K>>({ pads }: Place<K, G>, yard: Yard) =>
   (Object.keys(pads) as K["spot"][]).find((s) => pads[s] === yard.at) ?? null;
@@ -69,6 +78,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   tips,
   away,
   onward,
+  host,
   children,
 }: {
   place: Place<K, G>;
@@ -86,6 +96,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   away: boolean;
   /** Another place that a sign in this one leads to. */
   onward?: Onward;
+  host?: Hosted;
   /** What lies over the task. */
   children?: ReactNode;
 }) {
@@ -110,6 +121,9 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const ready = readyOn === state.id;
   const [at, setAt] = useState<K["spot"] | null>(null);
   const [beside, setBeside] = useState(false);
+  const [byHost, setByHost] = useState(false);
+  /** Something happens with them now, and nothing else is there to do. */
+  const [visits, setVisits] = useState(false);
   const [hand] = useState<"touch" | "keys">(() =>
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
   );
@@ -127,7 +141,13 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   );
   // The sign counts only when there is nothing else to do here.
   const { demo } = task;
-  const go = beside && !at && !aiming && walks ? onward : undefined;
+  const free = !at && !aiming && walks;
+  const go: { name: string; drawing: ReactNode; go(): void } | undefined =
+    free && beside && onward
+      ? { name: `אל ${onward.title}`, drawing: onward.drawing, go: onward.go }
+      : free && byHost && host
+        ? { ...host.give, go: host.act }
+        : undefined;
   const on = () => {
     if (task.next === "step") session.turnPage(1);
     else if (demo) session.start();
@@ -193,7 +213,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const { set, pour } = actionsOf(character, power);
   const other = pour !== actionsOf(character).pour;
   const action = go
-    ? { name: `אל ${go.title}`, drawing: go.drawing }
+    ? go
     : choosing
       ? { name: ground.choices ? "לבחור בזה" : "לבחור בדרך הזאת", drawing: pick }
       : aiming
@@ -240,6 +260,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       data-told={task.told ?? undefined}
       data-away={away || undefined}
       data-demo={!!demo || undefined}
+      data-visits={visits || undefined}
     >
       {/* What is asked and what is told are above, and never over the ground. Under them the stick is always free. */}
       {!explains && (
@@ -279,14 +300,17 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
             choose={(way) => session.choose(way)}
             open={open}
             onward={onward}
+            host={host}
             press={(spot) => session.press(spot)}
             onFrame={() => {
-              const go = yard.bySign && session.walks;
+              const go = (yard.bySign || (yard.byHost && !!host)) && session.walks;
               setReadyOn(session.ready || go ? session.state.id : null);
               setPower(yard.next);
               setPowers(yard.powers);
               setAt(spotOf(place, yard));
               setBeside(yard.bySign);
+              setByHost(yard.byHost);
+              setVisits(yard.visits);
               if (!box.current) return;
               // For the tests: where the ground is on the screen, and whoever plays.
               box.current.dataset.ground = yard.ground().join(" ");
@@ -373,6 +397,7 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   choose,
   open,
   onward,
+  host,
   press,
   onFrame,
 }: {
@@ -388,17 +413,18 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
   choose(way: number): void;
   open: boolean;
   onward?: Onward;
+  host?: Hosted;
   press(spot: K["spot"]): void;
   onFrame(): void;
 }) {
-  const places = useRef(new Map<Pad | typeof SIGN, HTMLElement>());
+  const places = useRef(new Map<Pad | typeof SIGN | typeof HOST, HTMLElement>());
   const [chosen, setChosen] = useState<Pad | null>(null);
   const each = useRef(onFrame);
   each.current = onFrame;
   useEffect(() => {
     yard.onFrame = () => {
       for (const [spot, button] of places.current) {
-        const at = spot === SIGN ? yard.sign() : yard.circle(spot);
+        const at = spot === SIGN ? yard.sign() : spot === HOST ? yard.host() : yard.circle(spot);
         // What isn't seen now can't be pressed by mistake.
         button.hidden = !at;
         if (!at) continue;
@@ -414,7 +440,7 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
       yard.onFrame = undefined;
     };
   }, [yard]);
-  const hold = (spot: Pad | typeof SIGN) => (e: HTMLElement | null) => {
+  const hold = (spot: Pad | typeof SIGN | typeof HOST) => (e: HTMLElement | null) => {
     if (e) places.current.set(spot, e);
     else places.current.delete(spot);
   };
@@ -466,6 +492,9 @@ function Spots<K extends Kind, G extends GroundOf<K>>({
           aria-label={`השלט אל ${onward.title}`}
           onClick={onward.go}
         />
+      )}
+      {host && (
+        <button type="button" className="ga-spot" ref={hold(HOST)} aria-label={host.name} onClick={host.go} />
       )}
     </>
   );

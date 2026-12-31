@@ -1,4 +1,4 @@
-import type { GameProps, Midway } from "@brainy/game-sdk";
+import type { BagPage, Found, GameProps, Midway } from "@brainy/game-sdk";
 import {
   Frame,
   Help,
@@ -18,9 +18,9 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
-import { Summary } from "./Summary";
+import { Summary, toldOf } from "./Summary";
 import { Together } from "./Together";
-import { learnTopic } from "./topics";
+import { bagTopic, learnTopic } from "./topics";
 import { World } from "./World";
 import { wayAt } from "./ways";
 import "./game.css";
@@ -45,7 +45,13 @@ export interface Kept<K extends Kind, G extends GroundOf<K>> {
   /** The place that the player came from. The way back leads there, also after a visit to the place onward. */
   home?: string;
   round?: Round<K, G>;
-  now?: { cue(cue: Cue): void; finish: GameProps<K["item"]>["onFinish"]; leave(): void };
+  now?: {
+    cue(cue: Cue): void;
+    effort(name: string): void;
+    finish: GameProps<K["item"]>["onFinish"];
+    leave(): void;
+    rounds: boolean;
+  };
 }
 
 /** Which demonstrations were seen on this device, in this place. */
@@ -88,6 +94,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   covered,
   saved,
   onSave,
+  onMoment,
+  finds,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
   if (from !== undefined && from !== around.onward?.id && ways?.some((w) => w.id === from)) kept.home = from;
   const way = ways?.find((w) => w.id === (kept.home ?? around.back));
@@ -110,14 +118,19 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
       seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),
       onFinish: (result) => kept.now?.finish(result),
+      onEffort: (name) => kept.now?.effort(name),
       onLeave: () => kept.now?.leave(),
+      rounds: () => !!kept.now?.rounds,
     });
     return kept.round;
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [yard, setYard] = useState<Yard | null>(null);
-  // The map covers all of it: nothing moves behind it, and nothing is heard.
-  useEffect(() => yard?.rest(!!covered), [yard, covered]);
+  /** The bag lies over all of it. */
+  const [bag, setBag] = useState<Pick<BagPage, "open" | "comes"> | null>(null);
+  const over = !!covered || !!bag;
+  // The map covers all of it, and so does the bag: nothing moves behind it, and nothing is heard.
+  useEffect(() => yard?.rest(over), [yard, over]);
   const keep = useRef(onSave);
   keep.current = onSave;
   const waits = JSON.stringify(session.saved);
@@ -135,7 +148,34 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     void yard.leave(side).then(() => setLeaving("gone"));
   };
   // The session may be older than this screen, so it talks to whichever is there.
-  kept.now = { cue: (cue) => sound.play(cues[cue]), finish: onFinish, leave: () => run(go, 1) };
+  kept.now = {
+    cue: (cue) => sound.play(cues[cue]),
+    effort: (name) => onMoment?.(name),
+    // What is found here may come a moment after the place.
+    rounds: !!finds,
+    finish: onFinish,
+    leave: () => run(go, 1),
+  };
+  const { host } = place;
+  const food = host?.likes.filter((id) => finds?.held[id]) ?? [];
+  /** Goes to who lives here and gives it. What comes back goes into the bag, and one sees it there. */
+  const give = async (id: string) => {
+    const had = finds?.held;
+    if (!finds || leaving) return;
+    setBag(null);
+    if (session.state.aiming) session.back();
+    // After a round nobody can walk, so another one begins.
+    if (session.state.screen === "over") session.practice(session.state.course.stage);
+    if (session.state.demo) session.start();
+    if (yard && !(await yard.toHost())) return;
+    let given = false;
+    const end = await (yard?.give(id, () => {
+      given = finds.swap(id);
+    }) ?? { whole: finds.swap(id) });
+    if (!end.whole || (yard && !given)) return;
+    const comes = Object.keys(had ?? {}).find((k) => !host?.likes.includes(k));
+    setBag({ open: null, comes: comes ? { id: comes, from: "at" in end ? end.at : undefined } : undefined });
+  };
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => () => sound.close(), [sound]);
@@ -155,9 +195,10 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   useEffect(() => sound.hush(listens), [sound, listens]);
   const help = useHelp();
   useBack(
-    state.menu ? menu.steps : Number(deep) + Number(help.open),
+    bag ? (bag.open ? 2 : 1) : state.menu ? menu.steps : Number(deep) + Number(help.open),
     () => {
-      if (state.menu) menu.back();
+      if (bag) setBag(bag.open ? { open: null } : null);
+      else if (state.menu) menu.back();
       else if (help.open) help.set(false);
       else session.back();
     },
@@ -166,6 +207,14 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   const signs = signsOf(
     [
       learnTopic(place, session),
+      ...(finds
+        ? [
+            bagTopic(() => {
+              session.back();
+              setBag({ open: null });
+            }),
+          ]
+        : []),
       soundTopic(loud, (on) => {
         sound.on = on;
         setLoud(on);
@@ -181,8 +230,18 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
       },
     },
   );
+  // What was found is shown once, and is in the bag from the moment that it is seen.
+  const ended = state.screen === "over" && !state.test;
+  const [found, setFound] = useState<Found | null>(null);
+  useEffect(() => {
+    if (!ended) return setFound(null);
+    if (!finds?.found) return;
+    setFound(finds.found);
+    finds.take();
+  }, [ended, finds]);
   const { lesson } = session;
-  const task = viewOf(state, lesson);
+  const seenNow = viewOf(state, lesson);
+  const task = seenNow && found ? { ...seenNow, text: toldOf(found) } : seenNow;
   const subject = state.test?.subject ?? lesson.words.subjectOf(state.course.stage);
 
   const mid: Midway | undefined = task
@@ -257,11 +316,16 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               character={character}
               session={session}
               yard={yard}
-              covered={covered}
+              covered={over}
               tips={tips}
               away={!!leaving}
               onward={
                 other && { title: other.title, drawing: around.onward?.drawing, go: () => run(other.go, -1) }
+              }
+              host={
+                host && food[0]
+                  ? { ...host, go: () => void yard?.toHost(), act: () => void give(food[0] as string) }
+                  : undefined
               }
             >
               {state.flat && state.together && (
@@ -275,7 +339,18 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               summary={endOf(state, lesson)}
               onPractice={(subject) => session.practice(place.stageOf(subject))}
               onTest={(subject) => session.examine(subject)}
+              rounds={!!finds}
+              found={found}
+              onEnough={() => session.back()}
               ways={other ? [{ title: other.title, go: () => run(other.go, -1) }] : []}
+            />
+          )}
+          {finds && found && !leaving && !state.menu && (
+            <finds.Thing
+              by={state.flat ? null : yard}
+              found={found}
+              words=".ga-play .ga-tell"
+              onPress={() => setBag({ open: null })}
             />
           )}
           {leaving === "gone" && <Wash onDone={() => target?.()} />}
@@ -286,6 +361,14 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
           )}
         </div>
       </Frame>
+      {bag && finds && (
+        <finds.Page
+          {...bag}
+          onOpen={(open) => setBag({ open })}
+          onClose={() => setBag(null)}
+          give={host && { to: host.give.name, what: host.likes, go: (id) => void give(id) }}
+        />
+      )}
     </div>
   );
 }

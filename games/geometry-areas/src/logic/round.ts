@@ -7,6 +7,13 @@ import { type Step, type Steps, seenOf, stepOf, tell } from "./together";
 
 /** What the player should hear or feel. How it sounds is up to the view. */
 export type Cue = "right" | "miss" | "saved" | "count" | "turn";
+/**
+ * An effort that is worth something, whatever it leads to: another way was tried and it worked, one like it was solved
+ * without the hint that was needed before, or the right way to calculate was known at once.
+ */
+export type Effort = "other-way" | "without-hint" | "knows-why";
+/** Whoever sends more wrong numbers than this to one task is only trying numbers. */
+const TRIES = 3;
 /** The most that can be set. */
 export const MOST = 99;
 
@@ -142,8 +149,12 @@ export interface Options<K extends Kind> {
   onCue(cue: Cue): void;
   /** Only a test is a score. Practice is for trying. */
   onFinish(result: GameResult): void;
+  /** Only in a practice. In a test nothing but the test counts. */
+  onEffort?(effort: Effort): void;
   /** Without it the game is the first screen, and there is nowhere to go back to. */
   onLeave?(): void;
+  /** Something may be found at the end of a round, so after it there is only another one, or enough for today. */
+  rounds?(): boolean;
   random?(): number;
   /** With it, the first task of each stage comes after a demonstration, once. */
   seen?: Seen;
@@ -244,6 +255,9 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   protected scene: SceneOf<K, G> | null = null;
   #used = new Set<string>();
   #started = 0;
+  /** The wrong numbers that were sent to this task, and the kinds of tasks where a hint was needed the last time. */
+  #wrong: { item: K["item"] | null; sent: Set<number> } = { item: null, sent: new Set() };
+  #hinted = new Set<string>();
   /** Counts the rounds, so that what was started in an old one doesn't go on in a new one. */
   #round = 0;
   #listeners = new Set<() => void>();
@@ -374,7 +388,9 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
         ? [null, "עוד אימון", null]
         : test
           ? ["עוד אימון", "מה היה במבחן", "מבחן חדש"]
-          : ["עוד אימון", null, "למבחן"];
+          : this.#o.rounds?.()
+            ? ["עוד סיבוב", null, "מספיק להיום"]
+            : ["עוד אימון", null, "למבחן"];
       return on.map((text) => (text ? { text, wrong: false } : null));
     }
     const step = phase === "together" && together ? stepOf(together) : null;
@@ -619,6 +635,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     if (screen === "over") {
       const subject = test?.subject ?? this.lesson.words.subjectOf(course.stage);
       if (way === 1 && test) return void this.#review(test, ++this.#round, true);
+      if (way && !test && this.#o.rounds?.()) return this.back();
       if (way && !this.lesson.untested) return this.examine(subject);
       return this.practice(this.#stageOf(subject));
     }
@@ -755,6 +772,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     await this.scene?.pour(poured);
     if (round !== this.#round) return;
     this.#o.onCue(poured.miss ? "miss" : "right");
+    // What was right already and is played again only because it is fun is no new effort.
+    if (!earned) this.#tried(item, amount, !!poured.miss, hint > 0 || course.eased);
     if (poured.miss) {
       this.set({ busy: false, pouring: false, poured, phase: "missed", course: missed(course) } as Partial<
         Both<K>
@@ -771,6 +790,19 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     // First one sees it bloom, and then tells how one knows it. Whoever walks is asked only when they go on.
     if (this.#strolled) return;
     if (round === this.#round && this.scene && this.state.id === id && this.state.untold) this.#ask();
+  }
+
+  /** Whether this answer took an effort. How fast it came is never looked at. */
+  #tried(item: K["item"], amount: number, miss: boolean, helped: boolean) {
+    if (this.#wrong.item !== item) this.#wrong = { item, sent: new Set() };
+    const { sent } = this.#wrong;
+    if (miss) return void sent.add(amount);
+    const before = this.#hinted.has(item.use);
+    if (helped) this.#hinted.add(item.use);
+    else this.#hinted.delete(item.use);
+    if (sent.size > TRIES) return;
+    if (sent.size) this.#o.onEffort?.("other-way");
+    else if (before && !helped) this.#o.onEffort?.("without-hint");
   }
 
   // ---- How one knows it
@@ -808,6 +840,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
         again: again + 1,
       } as Partial<Both<K>>);
     const known = !why.wrong.length;
+    if (known) this.#o.onEffort?.("knows-why");
     this.set({
       phase: "right",
       untold: false,

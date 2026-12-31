@@ -21,6 +21,19 @@ export const sunflower = (
     <path d="M14 30H4M9 25l-5 5 5 5" strokeWidth="3.4" />
   </Big>
 );
+/** A bunch of clover that is held out. */
+export const giving: Drawn = {
+  name: "לתת לפרה",
+  drawing: (
+    <Big>
+      <g fill="currentColor" fillOpacity=".22" strokeWidth="2.800">
+        <path d="M23 20C15 20 11 15 13 11c2-3 7-3 10 9zM23 20c-3-8-1-14 3-14s6 6-3 14zM23 20c5-7 12-8 13-4 2 4-5 7-13 4z" />
+      </g>
+      <path d="M23 20c0 6-1 9-3 13" strokeWidth="2.800" />
+      <path d="M5 38l8-6h14c4 0 4 5 0 5h-7M27 36l10-5c4-2 6 2 3 4L28 43H5" strokeWidth="3" />
+    </Big>
+  ),
+};
 /** What the action button does in the other circles: a drawing for the eyes, and a name for a screen reader. */
 export const actions: Record<Exclude<fields.Spot, "aim">, Drawn> = {
   // One half that goes over to the other.

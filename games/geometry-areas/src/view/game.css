@@ -287,6 +287,14 @@ button.ga-math {
 .ga-play[data-away] > * {
   visibility: hidden;
 }
+/* Between the explorer and who lives here there is only the stick, and with it one goes away in the middle. */
+.ga-play > * {
+  transition: opacity var(--calm);
+}
+.ga-play[data-visits] > :not(.b-stick) {
+  opacity: 0;
+  pointer-events: none;
+}
 /* While one is told something on paper, the drawing makes room for it. */
 .ga-play[data-next] > .ga-paper {
   bottom: calc(var(--safe-bottom) + 110px);

@@ -119,7 +119,9 @@ test.describe("the signs", () => {
         await expect(page.getByRole("group", { name: topic })).toBeVisible();
         // Only this one is open, and the others are still there.
         await expect(menu(page).getByRole("group")).toHaveCount(1);
-        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length);
+        // The bag of the fields has nothing to choose from, so it opens at once and isn't one of these.
+        const bag = address.endsWith("-fields") ? 1 : 0;
+        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + bag);
         await whole(page);
         await shot(page, `${at}-${i}`);
       }

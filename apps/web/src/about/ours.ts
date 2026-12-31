@@ -5,12 +5,16 @@
  */
 export const ours = [
   "apps/web/public/icon.svg",
+  // What is found on the way: made in code, and drawn in the look of the world.
+  "apps/web/src/bag/pictures/",
   "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
   "packages/world/assets/city-",
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",
   "packages/world/assets/street.bin",
+  // The cow of the fields (packages/world/model/cow).
+  "packages/world/assets/cow/",
   "packages/world/assets/faces/",
   "packages/world/assets/fields/",
   "packages/world/assets/geometry/",

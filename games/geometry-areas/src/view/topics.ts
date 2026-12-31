@@ -2,6 +2,15 @@ import type { MenuTopic } from "@brainy/game-sdk";
 import type { GroundOf, Kind, Round } from "../logic";
 import type { Place } from "./place";
 
+/** What was found. There is nothing to choose in it, so its sign opens it. */
+export const bagTopic = (open: () => void): MenuTopic => ({
+  id: "bag",
+  name: "התיק",
+  ask: "מה מצאת?",
+  words: ["תיק", "אוסף", "דברים", "ילקוט", "bag"],
+  items: [{ id: "open", name: "התיק שלי", note: "מה שמצאת בדרך", words: ["לראות", "open"], pick: open }],
+});
+
 /** What a place adds to the menu: which step to practise, and what a test is about. */
 export function learnTopic<K extends Kind, G extends GroundOf<K>>(
   place: Place<K, G>,

@@ -26,6 +26,7 @@ export * as mosaic from "./mosaic";
 export {
   type Choice,
   type Cue,
+  type Effort,
   endOf,
   type GroundOf,
   type Kind,
