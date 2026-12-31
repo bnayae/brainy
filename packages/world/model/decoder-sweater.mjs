@@ -79,7 +79,11 @@ const CUFF = [
 const WRIST = [0.238, 0.81, 0.138];
 
 // the hood is open in the middle already; only its far side stood out too much
-const hood = ([x, y, z]) => [x > 0 ? x * (1 - 0.2 * soft(0.06, 0.13, x)) : x, y, z];
+const hood = ([x, y, z]) => [
+  x > 0 ? x * (1 - 0.2 * soft(0.06, 0.13, x)) : x,
+  y,
+  z + 0.012 * soft(0.03, 0.09, z),
+];
 
 const by = (a, [x, y, z]) => [0, 1, 2].map((k) => a[k] * x + a[4 + k] * y + a[8 + k] * z + a[12 + k]);
 const turned = (m) => {
@@ -89,9 +93,14 @@ const turned = (m) => {
 };
 const body = ([x, y, z]) => {
   const k = along(WIDTH, y);
-  // the neck of the sweater is narrow enough to stay inside the hood
-  const deep = (z < 0 ? 1 - (1 - k) * 0.35 : 1) * (1 - 0.3 * soft(1.2, 1.27, y));
-  return [(x - along(ASIDE, y)) * k, y, z * deep];
+  // The collar stays inside the hood, and the back is full enough for the open end of the sleeve to end inside it.
+  const collar = soft(1.205, 1.25, y);
+  const full = 1 + 0.1 * soft(1.04, 1.12, y) * (1 - collar);
+  return [
+    (x - along(ASIDE, y)) * k * (1 - 0.12 * collar),
+    y,
+    z * (z < 0 ? full * (1 - 0.15 * collar) : 1 - 0.42 * collar),
+  ];
 };
 const sleeve = ([x, y, z]) => {
   const g = Math.sign(x);
@@ -105,10 +114,13 @@ const sleeve = ([x, y, z]) => {
   let s = -r[0] * dy + r[1] * dx; // outwards is more
   const k = along(THICK, t);
   s = s * k + along(OUT, t) * soft(-0.03, 0.02, s);
+  // the open end, under the arm, goes into the body
+  const hidden = soft(0.01, 0.05, -s) * (1 - soft(0.3, 0.6, t));
+  s -= 0.012 * hidden;
   const at = [
     SHOULDER[0] + dx * a - dy * s,
     SHOULDER[1] + dy * a + dx * s,
-    -0.012 + (z + 0.012) * (1 + (k - 1) * 0.7),
+    -0.012 + (z + 0.012) * (1 + (k - 1) * 0.7) * (1 - 0.6 * hidden),
   ];
   const low = [...ELBOW, -0.001];
   const f = WRIST.map((v, i) => v - low[i]);
@@ -116,6 +128,33 @@ const sleeve = ([x, y, z]) => {
   const c = along(CUFF, u);
   const [ax, ay, az] = at.map((v, i) => low[i] + f[i] * u + (v - low[i] - f[i] * u) * c);
   return [g * ax, ay, az];
+};
+// Under the arm the light file has a crumpled fold, which cuts a jagged notch into the back. It becomes a plain one.
+const smooth = (at, P, index) => {
+  const key = (i) => P[i].map((c) => c.toFixed(4)).join();
+  const spots = new Map();
+  for (const i of at.keys()) spots.set(key(i), { p: at.get(i), near: new Set(), much: 0 });
+  for (let i = 0; i < index.length; i += 3)
+    if (at.has(index[i])) {
+      const three = [0, 1, 2].map((k) => spots.get(key(index[i + k])));
+      for (const a of three) for (const b of three) if (a !== b) a.near.add(b);
+    }
+  for (const [i] of at) {
+    const [x, y] = [Math.abs(P[i][0]) - SHOULDER[0], P[i][1] - SHOULDER[1]];
+    const [dx, dy] = [ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1]];
+    const l = Math.hypot(dx, dy);
+    const [t, s] = [(x * dx + y * dy) / l / l, (y * dx - x * dy) / l];
+    spots.get(key(i)).much = (1 - soft(-0.02, 0.02, s)) * soft(0.08, 0.24, t) * (1 - soft(0.6, 0.95, t));
+  }
+  for (let n = 0; n < 14; n++) {
+    const next = [...spots.values()].map(({ p, near, much }) =>
+      p.map((v, k) => v + ([...near].reduce((a, b) => a + b.p[k], 0) / near.size - v) * 0.6 * much),
+    );
+    [...spots.values()].forEach((o, i) => {
+      o.p = next[i];
+    });
+  }
+  for (const i of at.keys()) at.set(i, spots.get(key(i)).p);
 };
 // The paint of the sleeve is a little more purple than the sweater wherever the drawing didn't show it.
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -268,6 +307,8 @@ for (const node of doc.getRoot().listNodes()) {
       );
       if (!kind) continue;
       const way = kind === "sleeve" ? sleeve : kind === "body" ? body : hood;
+      const placed = new Map(points.map((i) => [i, way(P[i])]));
+      if (kind === "sleeve") smooth(placed, P, index);
       for (const i of points) {
         if (kind === "sleeve") {
           const now = color.getElement(i, []);
@@ -283,7 +324,7 @@ for (const node of doc.getRoot().listNodes()) {
           );
         }
         if (kind === "sleeve") hold(i, P[i]);
-        at.setElement(i, back(way(P[i])));
+        at.setElement(i, back(placed.get(i)));
         moved++;
       }
     }
