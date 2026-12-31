@@ -73,6 +73,10 @@ export function useMenu(open: boolean, close: () => void): MenuState {
   };
 }
 
+/** A sign with only one thing on it, such as the bag, has nothing to choose, and a press on it is enough. */
+const onlyOf = ({ items: [first, ...rest] }: MenuTopic) =>
+  !rest.length && first && !first.more ? first : undefined;
+
 /**
  * The menu of a game: a post in the street with a sign for each topic. A press on a sign hangs its choices from it, and
  * the other signs stay. What there is to choose comes from the game and from the app, so a new topic or a new choice
@@ -220,9 +224,13 @@ export function Menu({
               type="button"
               className="b-sign"
               data-topic={t.id}
-              aria-label={`${t.name}: ${chosenIn(t)}`}
-              aria-expanded={t === topic}
-              onClick={() => go(t === topic ? {} : { topic: t.id })}
+              aria-label={onlyOf(t) ? t.name : `${t.name}: ${chosenIn(t)}`}
+              aria-expanded={onlyOf(t) ? undefined : t === topic}
+              onClick={() => {
+                const only = onlyOf(t);
+                if (only) only.pick?.();
+                else go(t === topic ? {} : { topic: t.id });
+              }}
             >
               <svg className="b-plate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M100 0V100H10L0 50 10 0z" />
@@ -230,7 +238,7 @@ export function Menu({
               <Drawing of={t.id} />
               <span>
                 <b>{t.name}</b>
-                <small>{chosenIn(t)}</small>
+                <small>{onlyOf(t)?.note ?? chosenIn(t)}</small>
               </span>
             </button>
           ))}

@@ -1,5 +1,6 @@
 import type { Files } from "../ahead";
 import type { Paint } from "../characters";
+import { cowFiles } from "../cow/look";
 import { lookOf } from "../street/looks";
 import type { StreetLook } from "../street/looks/look";
 
@@ -84,4 +85,7 @@ export function fieldLook(id: string): FieldLook {
 }
 
 /** What the fields are made of. */
-export const fieldFiles = (id: string): Files => Object.values(fieldLook(id).maps);
+export const fieldFiles = (id: string): Files => [
+  ...Object.values(fieldLook(id).maps),
+  ...Object.values(cowFiles),
+];

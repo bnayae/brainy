@@ -2,6 +2,7 @@ import type { MenuTopic } from "@brainy/game-sdk";
 
 const paths: Record<MenuTopic["id"] | "search" | "mute" | "clear" | "more" | "voice" | "yes", string> = {
   learn: "M12 3 2.500 8 12 13l9.500-5zM6 10.500V16c3.500 2.700 8.500 2.700 12 0v-5.500",
+  bag: "M7 9.500a5 5 0 0 1 10 0M5 12a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM9 5.500a3 3 0 0 1 6 0M8.500 14.500h7V21M8.500 14.500V21",
   place:
     "M12 21c4.500-5 6.500-8.300 6.500-11.300a6.500 6.500 0 1 0-13 0C5.500 12.700 7.500 16 12 21zM12 7.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600",
   character:

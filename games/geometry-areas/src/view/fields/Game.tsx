@@ -3,7 +3,7 @@ import { fieldFiles, fields as site } from "@brainy/world/fields";
 import { fields } from "../../logic";
 import { type Around, type Kept, Screen } from "../Game";
 import type { Place } from "../place";
-import { actions } from "./drawings";
+import { actions, giving } from "./drawings";
 import { FieldPlan } from "./FieldPlan";
 import { fieldScene } from "./scene";
 
@@ -57,6 +57,7 @@ const place: Place<fields.Fields, fields.Ground> = {
       />
     );
   },
+  host: { name: "הפרה", likes: ["clover", "apple"], give: giving },
   Answer: ({ item }) => <FieldPlan field={item} />,
   Reason: ({ item, reason: { point } }) => (
     <FieldPlan

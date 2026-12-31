@@ -18,6 +18,7 @@ import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import type { View } from "./film";
 import { isOn, type Pad, type Plan, pads, type Tile, wayPads, type YardState } from "./ground";
+import type { Led, Visit } from "./host";
 import { Board, lengthOf, postOf } from "./signs";
 import type { Site, SiteOptions } from "./site";
 import { Trace } from "./trace";
@@ -30,6 +31,10 @@ const BRAKE = 26;
 const SIGN = { most: 34, least: 26 };
 /** The sign to another place, in metres: how high it is, and how wide for its height. */
 const POST = { high: 1.55, wide: 0.86 };
+/** From how far somebody who lives here can be given something, in metres. */
+const BESIDE = 1.15;
+/** How close to the edge of the picture one walks before it goes along, in metres. */
+const ASIDE = 1.6;
 const DIAL = { under: 136, beside: 104 };
 const clamp = MathUtils.clamp;
 /** How far the camera has gone to the band, from 0 to 1. In a long show it goes there, back over the people, and again. */
@@ -59,6 +64,14 @@ export interface YardOptions {
   /** The explorer walks over a tile of the floor. */
   onStep?(x: number, y: number): void;
   onLost?(): void;
+}
+/**
+ * How a visit ended. `whole`: it wasn't left in the middle. `at`: where the thing that the explorer holds then is on the
+ * screen, from its middle, and how high it is, in pixels.
+ */
+export interface Given {
+  whole: boolean;
+  at?: readonly [x: number, y: number, high: number];
 }
 /** What the camera does now. It goes from one to another softly. */
 type Eye = [x: number, z: number, far: number, right: number, up: number];
@@ -117,6 +130,8 @@ export class Yard {
   /** Where the camera is in the show, or was when it ended. */
   #film: View | null = null;
   #size = { w: 1, h: 1 };
+  /** What happens now with somebody who lives here, and who waits for its end. */
+  #visit: { is: Visit; done(end: Given): void } | null = null;
   /** The size that the camera was last set for. */
   #set?: { w: number; h: number };
   #free = { top: 60, bottom: 60, left: 0, right: 0, beside: false };
@@ -285,7 +300,7 @@ export class Yard {
       who.charge(this.#site.street.marks.sign.font);
       // What it looks like is got ready now, so that nothing stops when it comes.
       await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
-      while (this.#pouring && !this.#dead) await this.wait(0.1);
+      while ((this.#pouring || this.#visit) && !this.#dead) await this.wait(0.1);
       // Meanwhile somebody else was chosen, or one went away.
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
@@ -303,6 +318,7 @@ export class Yard {
     const fresh = old?.id !== s.id;
     this.#state = s;
     if (fresh) {
+      this.#visit?.is.leave();
       this.#endShow();
       this.#left = null;
     }
@@ -545,6 +561,76 @@ export class Yard {
     const high = this.#project(x, z, POST.high)[1];
     return [px, (py + high) / 2, this.#project(x + POST.high * POST.wide, z)[0] - px, py - high];
   }
+  // ---- Somebody who lives here
+
+  /** Whether the explorer stands beside them, and isn't only passing by. */
+  get byHost(): boolean {
+    const { host } = this.#site;
+    if (!host || this.#goal || this.#visit) return false;
+    return Math.hypot(host.at[0] - this.#where.x, host.at[1] - this.#where.z) <= BESIDE;
+  }
+  /** They as they are seen: the middle, and how wide and high. Null while the camera is somewhere else. */
+  host(): [x: number, y: number, w: number, h: number] | null {
+    const { host } = this.#site;
+    if (!host || this.#away > 0.3) return null;
+    const { at, wide, high } = host.seen;
+    const [x, y] = this.#project(at[0], at[2], at[1]);
+    if (x < 0 || x > this.#size.w) return null;
+    return [x, y, wide * this.#zoom, high * this.#zoom];
+  }
+  /** Goes to them, and answers whether the explorer is there now, or went somewhere else. */
+  async toHost(): Promise<boolean> {
+    const { host } = this.#site;
+    if (this.#leaving) return false;
+    if (!host) return true;
+    await this.#run(...host.at);
+    return this.byHost;
+  }
+  /** Gives them something. `took` is said when it isn't in the hand any more. Walking away ends it. */
+  give(what: string, took: () => void): Promise<Given> {
+    const { host } = this.#site;
+    if (this.#dead || this.#leaving || this.#visit) return Promise.resolve({ whole: false });
+    // Without them, and for whoever asked for less motion, it is done at once.
+    if (!host || this.#o.calm) {
+      took();
+      return Promise.resolve({ whole: true });
+    }
+    this.hush();
+    this.#stop();
+    this.#stick.set(0, 0);
+    return new Promise((done) => {
+      this.#visit = { is: host.give(what, this.#who, took), done };
+    });
+  }
+  /** Something happens with them now. */
+  get visits() {
+    return !!this.#visit;
+  }
+  /** Leads the explorer. Null when nobody does. */
+  #lead(dt: number): Led | null {
+    const { is, done } = this.#visit ?? {};
+    const led = is?.step(dt);
+    if (led || !is) return led ?? null;
+    this.#visit = null;
+    const { holds } = is;
+    if (!holds) done?.({ whole: false });
+    else {
+      const [foot, top] = holds.map((p) => this.#project(p.x, p.z, p.y)) as [
+        [number, number],
+        [number, number],
+      ];
+      done?.({ whole: true, at: [foot[0], (foot[1] + top[1]) / 2, foot[1] - top[1]] });
+    }
+    return null;
+  }
+  #endVisit() {
+    const visit = this.#visit;
+    if (!visit) return;
+    this.#visit = null;
+    visit.is.dispose();
+    visit.done({ whole: false });
+  }
+
   /** Where the floor and what grows on it are seen, in pixels: from the left, the top, the right and the bottom. */
   ground(): [left: number, top: number, right: number, bottom: number] {
     const { w, h, part, far } = this.#state?.floor ?? { w: 1, h: 1 };
@@ -567,6 +653,10 @@ export class Yard {
       number,
     ];
   }
+  /** A place on the screen a little over the head of whoever plays, in pixels. */
+  beside(): [x: number, y: number] {
+    return this.#project(this.#where.x + 0.35, this.#where.z, this.#where.y + 2.1);
+  }
   /** Where whoever plays stands on the screen, in pixels. */
   who(): [x: number, y: number] {
     return this.#project(this.#where.x, this.#where.z).map(Math.round) as [number, number];
@@ -575,6 +665,7 @@ export class Yard {
   async leave(side: 1 | -1 = 1) {
     if (this.#leaving) return;
     this.#leaving = true;
+    this.#visit?.is.leave();
     this.#endShow();
     this.#stick.set(0, 0);
     const z = this.#point(this.#plan.start)[1];
@@ -586,6 +677,7 @@ export class Yard {
   }
   setStick(x: number, y: number) {
     if (this.#leaving) return;
+    if (this.#visit && Math.hypot(x, y) > 0.3) this.#visit.is.leave();
     this.#stick.set(x, y);
     if (this.#stick.lengthSq() > 1) this.#stick.normalize();
     if (this.#stick.lengthSq() > 0.02) this.#stop();
@@ -741,6 +833,7 @@ export class Yard {
     return this.#site.near - this.#view.y0 - 0.2;
   }
   #run(x: number, z: number): Promise<void> {
+    this.#visit?.is.leave();
     this.#goal?.done();
     return new Promise((done) => {
       this.#goal = { x, z: Math.min(z, this.#lowest), done };
@@ -807,10 +900,18 @@ export class Yard {
     this.#walk(dt);
     this.#feel(dt);
     const to = this.#aim();
+    // Whoever walks out of the picture to somebody who lives there takes it along.
+    if (this.#site.host && !this.#leaving) {
+      const left = this.#middle + this.#view.x0;
+      // At the circles nothing moves, or what is written over the last one would leave the picture.
+      const first = Math.min(...Object.values(this.#plan.pads).map((p) => this.#point(p)[0]));
+      const far = (this.#where.x - Math.min(left + ASIDE, first - 0.5)) * 1.4;
+      to[0] += Math.min(0, Math.max(far, this.#site.host.at[0] - 2.4 - left));
+    }
     const k = this.#o.calm ? 1 : 1 - Math.exp(-dt * 3.4);
     this.#eye = this.#eye.map((v, i) => v + ((to[i] as number) - v) * k) as Eye;
     if (this.#show !== null) this.#show += dt;
-    const go = this.#show === null || this.#site.party.stays ? 0 : 1;
+    const go = (this.#show === null || this.#site.party.stays) && !this.#visit ? 0 : 1;
     // With less motion the picture changes at once, and only when there is one that stands still.
     const steady = this.#o.calm && go && this.#site.film?.(0, 1) ? 1 : 0;
     this.#away = this.#o.calm
@@ -823,6 +924,7 @@ export class Yard {
       show: this.#show,
       away: this.#away,
       floor: { x: this.#middle, z: this.#site.near - floor.h / 2, w: floor.w, h: floor.h },
+      who: this.#where,
       calm: this.#o.calm,
     });
     this.#who.group.visible = !this.#site.replaced;
@@ -864,6 +966,13 @@ export class Yard {
     });
   }
   #walk(dt: number) {
+    const led = this.#lead(dt);
+    if (led) {
+      this.#where.set(led.x, 0, led.z);
+      this.#speed.set(0, 0);
+      this.#facing = led.facing;
+      return this.#step(dt, led.speed);
+    }
     const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
     const v = this.#speed;
     if (this.#goal) {
@@ -893,22 +1002,27 @@ export class Yard {
     const most = this.#leaving ? Infinity : Math.max(from.x, mid + x1 - 0.4);
     // To the sign one can always come.
     const sign = this.#post && this.#plan.sign ? this.#plan.sign[0] : x0 + 0.4;
-    const least = this.#leaving ? -Infinity : Math.min(from.x, mid + Math.min(x0 + 0.4, sign));
+    const host = this.#site.host ? this.#site.host.at[0] - 0.1 : Infinity;
+    const least = this.#leaving ? -Infinity : Math.min(from.x, mid + Math.min(x0 + 0.4, sign), host);
     const wide = clamp(from.x + v.x * dt, least, most);
     const [x, z] = this.#site.stand([from.x, from.z], [wide, Math.min(from.z + v.y * dt, this.#lowest)]);
     this.#where.set(x, this.#site.heightAt(z, x), z);
     const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
     if (speed > 0.3) this.#facing = Math.atan2(v.x, v.y);
     else if (this.#who.wants !== null) this.#facing = this.#who.wants;
+    this.#step(dt, speed);
+  }
+  /** The explorer turns to where it looks, and stands or walks there. */
+  #step(dt: number, speed: number) {
     const before = this.#turned;
     const turn = Math.atan2(Math.sin(this.#facing - this.#turned), Math.cos(this.#facing - this.#turned));
     this.#turned += turn * (1 - Math.exp(-dt * (speed > 0.3 ? 11 : 8)));
     this.#who.move(
       dt,
       {
-        x,
+        x: this.#where.x,
         y: this.#where.y,
-        z,
+        z: this.#where.z,
         facing: this.#turned,
         speed,
         turn: dt > 0 ? (this.#turned - before) / dt : 0,
@@ -1020,6 +1134,7 @@ export class Yard {
     const look = new PerspectiveCamera();
     // When the show is over the camera leaves from where it was.
     if (this.#show !== null) this.#film = this.#site.film?.(this.#show, c.aspect) ?? this.#way(this.#show);
+    else if (this.#visit) this.#film = this.#visit.is.view(c.aspect);
     const { eye, look: at, fov } = this.#film ?? this.#way(0);
     c.position.lerp(v.fromArray(eye), k);
     look.position.copy(c.position);
@@ -1044,6 +1159,10 @@ export class Yard {
     this.#site.tall = h * this.#gl.getPixelRatio();
     if (turned) this.#lay();
     this.#eye = this.#aim();
+    // Another size empties the picture, and at rest nothing else would draw it again.
+    if (!this.#rests || this.#dead) return;
+    this.#put(this.#eye);
+    this.#gl.render(this.#scene, this.#camera);
   }
 
   // ---- The page
@@ -1085,6 +1204,7 @@ export class Yard {
     this.#who?.dispose();
     this.#circles?.dispose();
     this.#endShow();
+    this.#endVisit();
     this.#site.dispose();
     this.#post?.dispose();
     this.#trace.dispose();

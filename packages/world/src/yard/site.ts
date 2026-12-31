@@ -5,6 +5,7 @@ import type { StreetLook } from "../street/looks/look";
 import type { Sound } from "../street/sound";
 import type { View } from "./film";
 import type { FloorPlan, Pad, Plan, Tile, YardState } from "./ground";
+import type { Host } from "./host";
 
 /** What a site is told every frame. */
 export interface Now {
@@ -15,6 +16,8 @@ export interface Now {
   away: number;
   /** The middle of the floor, and how big it is. */
   floor: { x: number; z: number; w: number; h: number };
+  /** Where the explorer is. */
+  who: { x: number; z: number };
   calm: boolean;
 }
 type Point = readonly [x: number, y: number, z: number];
@@ -111,6 +114,8 @@ export interface Site {
   during?(t: number): void;
   /** `softly`: it came to its end by itself. */
   end(softly: boolean): void;
+  /** Somebody who lives there, once they are loaded. */
+  readonly host?: Host;
   /** Whether whoever plays is somewhere else in the site now, such as in the band, so they are never in two places. */
   readonly replaced?: boolean;
   dispose(): void;

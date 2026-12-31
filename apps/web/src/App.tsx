@@ -1,5 +1,6 @@
 import {
   type ContentPack,
+  type Finds,
   type GameDefinition,
   type GameProps,
   type GameResult,
@@ -134,6 +135,7 @@ function Screens() {
     }),
   ];
   const enter = (to: string) => !closed(to) && go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
@@ -209,14 +211,11 @@ function Screens() {
         tips={tips}
         from={before}
         ways={ways}
+        there={there}
         linkAfter={async (moment) => {
           // The web between the subjects grows, so it isn't in the first load.
           const { linkAfter } = await import("./links");
-          const link = linkAfter(
-            game.id,
-            moment,
-            (to) => !!placeById(to) && !closed(to) && !shut.includes(to),
-          );
+          const link = linkAfter(game.id, moment, there);
           return (
             link && {
               ...link,
@@ -243,6 +242,7 @@ function GameScreen({
   ways,
   from,
   linkAfter,
+  there,
   onMap,
   covered,
   onBack,
@@ -256,6 +256,8 @@ function GameScreen({
   from?: string;
   /** What a moment of the game leads to in another subject. */
   linkAfter(moment: string): Promise<Link | undefined>;
+  /** Whether a place can be gone to now. */
+  there(place: string): boolean;
   onMap: (mid?: Midway) => void;
   covered: boolean;
   onBack: () => void;
@@ -269,6 +271,23 @@ function GameScreen({
   const [link, setLink] = useState<Link>();
   const memory = useMemo(() => keeper(game.id), [game]);
   const cards = useCards();
+  // What is found while one plays. It isn't in the first load, and most games have nothing to find yet.
+  const [finds, setFinds] = useState<Finds>();
+  const bag = useRef<{ effort(name: string): void }>(undefined);
+  const canGo = useRef(there);
+  canGo.current = there;
+  useEffect(() => {
+    let here = true;
+    import("./bag").then(
+      (m) => {
+        if (here) bag.current = m.openBag(game.id, (to) => canGo.current(to), setFinds);
+      },
+      () => {},
+    );
+    return () => {
+      here = false;
+    };
+  }, [game]);
   // Read once: what the game keeps from here on is its own.
   const [before] = useState(() => kept(game.id));
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
@@ -329,7 +348,11 @@ function GameScreen({
           from={from}
           keep={memory}
           cards={cards}
-          onMoment={(moment) => linkAfter(moment).then(setLink, () => setLink(undefined))}
+          finds={finds}
+          onMoment={(moment) => {
+            bag.current?.effort(moment);
+            linkAfter(moment).then(setLink, () => setLink(undefined));
+          }}
           link={link}
           onMap={onMap}
           covered={covered}
