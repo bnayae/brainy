@@ -77,3 +77,11 @@ test("all looks define the same names", () => {
   expect(looks.length).toBeGreaterThan(1);
   for (const look of looks) expect(names(look)).toEqual(names(looks[0] as string));
 });
+
+test.each(looks)("%s: words are readable on the glass, whatever is behind it", (look) => {
+  for (const back of [0, 1])
+    for (const ink of ["ink", "ink-soft"]) {
+      const [hi = 0, lo = 0] = [light(look, ink), over(look, "glass", back)].sort((x, y) => y - x);
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+});

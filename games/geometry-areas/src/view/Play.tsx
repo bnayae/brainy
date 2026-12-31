@@ -128,21 +128,30 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     if (!aiming || !open) turner.stop();
   }, [aiming, open, turner]);
   useEffect(() => () => turner.stop(), [turner]);
+  const size = useRef({ width: 0, height: 0 });
+  const measure = useCallback(() => {
+    const [all, tell] = [box.current, words.current];
+    if (!yard || !all || !tell) return;
+    // What is told after something was done is below, and the ground stays where it was.
+    if (!tell.hasAttribute("data-low"))
+      asked.current = tell.getBoundingClientRect().bottom - all.getBoundingClientRect().top;
+    const { width, height } = size.current;
+    if (width) yard.setInsets(...insets(width, height, asked.current));
+  }, [yard]);
   useEffect(() => {
-    if (!yard || !box.current) return;
-    const [all, tell] = [box.current, words.current as HTMLDivElement];
-    let size = { width: 0, height: 0 };
+    const [all, tell] = [box.current, words.current];
+    if (!yard || !all || !tell) return;
     const watch = new ResizeObserver((entries) => {
-      for (const e of entries) if (e.target !== tell) size = e.contentRect;
-      // What is told after something was done is below, and the ground stays where it was.
-      if (!tell.hasAttribute("data-low"))
-        asked.current = tell.getBoundingClientRect().bottom - all.getBoundingClientRect().top;
-      if (size.width) yard.setInsets(...insets(size.width, size.height, asked.current));
+      for (const e of entries) if (e.target !== tell) size.current = e.contentRect;
+      measure();
     });
     watch.observe(all);
     watch.observe(tell);
     return () => watch.disconnect();
-  }, [yard]);
+  }, [yard, measure]);
+  // Another question may be as big as what was told below, and then only its place changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is asked is why it is measured again
+  useEffect(measure, [measure, task.title, task.next]);
   // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
   const { set, pour } = actionsOf(character);
   const action = go

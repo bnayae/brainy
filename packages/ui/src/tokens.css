@@ -52,6 +52,9 @@
   --on-over-main: #16202f;
   --shade: rgb(14 20 34 / 0.55);
   --halo: rgb(8 12 22 / 0.7);
+  /* A board to read from, with the world a little behind it, and a line on it. */
+  --glass: rgb(14 16 28 / 0.74);
+  --thin: rgb(255 255 255 / 0.24);
 
   /* The signs of the menu: their paint, what hangs from them, and the post. */
   --sign-learn: #2b67a8;
@@ -108,6 +111,8 @@
   --on-over-main: #ffffff;
   --shade: rgb(255 255 255 / 0.9);
   --halo: rgb(255 255 255 / 0.9);
+  --glass: rgb(255 255 255 / 0.9);
+  --thin: rgb(17 17 17 / 0.5);
 
   --sign-learn: #ffffff;
   --sign-place: #ffffff;

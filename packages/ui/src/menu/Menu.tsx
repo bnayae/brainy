@@ -1,5 +1,15 @@
 import { choicesOf, chosenIn, type MenuHit, type MenuItem, type MenuTopic, search } from "@brainy/game-sdk";
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Drawing } from "./drawings";
 import { Heard, type Voice } from "./Heard";
 
@@ -10,7 +20,18 @@ interface Open {
   find?: string;
   /** The menu listens, or asks about what it heard. */
   heard?: true;
+  /** The page at the foot of the menu, or what is open inside it. */
+  page?: "page" | "inside";
 }
+/**
+ * A page that every menu leads to with a small button at its foot, such as the one about the app. The app gives it once,
+ * and no game has to know of it. It takes the place of the signs, and the way back from it leads to the game.
+ */
+export interface MenuPage {
+  name: string;
+  Page: ComponentType<{ inside: boolean; onInside(): void; onBack(): void }>;
+}
+export const MenuPageContext = createContext<MenuPage | undefined>(undefined);
 export interface MenuState {
   at: Open;
   go(at: Open): void;
@@ -34,13 +55,15 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     if (!open && left.current && document.activeElement === document.body)
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
-  const steps = open ? 1 + (at.find !== undefined || at.topic || at.heard ? 1 : 0) + (at.item ? 1 : 0) : 0;
+  const deeper = at.find !== undefined || at.topic || at.heard || at.page === "inside";
+  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item ? 1 : 0) : 0;
   return {
     at,
     go,
     steps,
     back() {
       if (at.item) go({ topic: at.topic });
+      else if (at.page === "inside") go({ page: "page" });
       else if (steps > 1) go({});
       else {
         left.current = true;
@@ -69,6 +92,7 @@ export function Menu({
   children?: ReactNode;
 }) {
   const { at, go, back } = menu;
+  const page = useContext(MenuPageContext);
   const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const topic = topics.find((t) => t.id === at.topic);
@@ -117,6 +141,8 @@ export function Menu({
     .slice(-3)
     .map((c) => c.item.name);
 
+  if (page && at.page)
+    return <page.Page inside={at.page === "inside"} onInside={() => go({ page: "inside" })} onBack={back} />;
   return (
     <section
       ref={box}
@@ -249,7 +275,16 @@ export function Menu({
           onClose={() => go({})}
         />
       )}
-      {!topic && !finding && !at.heard && children && <p className="b-menu-foot">{children}</p>}
+      {!topic && !finding && !at.heard && (children || page) && (
+        <div className="b-menu-foot">
+          {children && <p>{children}</p>}
+          {page && (
+            <button type="button" onClick={() => go({ page: "page" })}>
+              {page.name}
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -65,7 +65,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|triangles.spec|fields.spec|menu.spec|characters.spec|town.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|triangles.spec|fields.spec|menu.spec|characters.spec|town.spec|about.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -164,10 +164,8 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
         run: |
-          # Also the games that wait for approval, because they use the same menu and the same characters.
-          export VITE_WAITING_GAMES=1
           npm run build
-          npm run e2e -- menu.spec characters.spec --project=${{ matrix.size }}
+          npm run e2e -- menu.spec characters.spec about.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -188,7 +186,6 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - name: Play in the fields, on Galaxy A16 and desktop, from the stage and back
         run: |
-          export VITE_WAITING_GAMES=1
           npm run build
           npm run e2e -- fields.spec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

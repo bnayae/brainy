@@ -2,7 +2,7 @@ import type { MenuTopic } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Voice } from "./Heard";
-import { Menu, useMenu } from "./Menu";
+import { Menu, type MenuPage, MenuPageContext, useMenu } from "./Menu";
 
 const picked = vi.fn();
 const topics: MenuTopic[] = [
@@ -130,4 +130,36 @@ test("voice: when it can't listen, one can try again or type", async () => {
   press("שוב");
   await pass();
   expect(screen.getByText("הבנתי")).toBeTruthy();
+});
+
+const PageOfApp: MenuPage["Page"] = ({ inside, onInside, onBack }) => (
+  <div role="dialog" aria-label={inside ? "בפנים" : "הדף"}>
+    <button type="button" onClick={onInside}>
+      עוד
+    </button>
+    <button type="button" onClick={onBack}>
+      חזרה
+    </button>
+  </div>
+);
+test("a page that the app gives has a button at the foot, and the way back from it is to the game", () => {
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("אודות");
+  expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "הגדרות" })).toBeNull();
+  press("עוד");
+  expect(screen.getByRole("dialog", { name: "בפנים" })).toBeTruthy();
+  press("חזרה");
+  expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+  press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+});
+test("without such a page there is no button for it", () => {
+  render(<Screen />);
+  expect(document.querySelector(".b-menu-foot")).toBeNull();
 });

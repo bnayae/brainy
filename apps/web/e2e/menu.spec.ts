@@ -79,10 +79,6 @@ test.describe("the signs", () => {
     test(`every sign opens its own choices, and all of them are whole: ${look} ${address}`, async ({
       page,
     }) => {
-      test.skip(
-        address.endsWith("fields") && !process.env.VITE_WAITING_GAMES,
-        "it waits for an owner, so a build for players doesn't have it",
-      );
       const errors = await open(page, look, address);
       const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
       await whole(page);
@@ -117,7 +113,9 @@ test.describe("the signs", () => {
   }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "the same in every size");
     const errors = await open(page, "city", "/#/game/geometry-areas");
+    // At once, as a hasty finger does on a slow phone: it closes the menu, and doesn't leave the game.
     await page.goBack();
+    await expect(menu(page)).toBeHidden();
     const task = () => page.locator(".ga-ask .ga-heard").innerText();
     const before = await task();
     await page.getByRole("button", { name: "הגדרות" }).click();

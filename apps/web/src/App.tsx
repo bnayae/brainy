@@ -7,12 +7,14 @@ import {
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Frame, Loading } from "@brainy/ui";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
 import { skinById } from "@brainy/world";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { placeById, places } from "@brainy/world/town/places";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
+import { About } from "./about/About";
+import { he } from "./about/words";
 import { backend } from "./backend";
 import { gameById, games, inGames, shut, start } from "./games";
 import { Lobby } from "./Lobby";
@@ -35,6 +37,13 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const WHO = "brainy.character";
+/** Every menu leads here, whatever the game. */
+const about: MenuPage = {
+  name: he.title,
+  Page: ({ inside, onInside, onBack }) => (
+    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
+  ),
+};
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -109,22 +118,24 @@ export function App() {
   // A place of the world to walk in, such as the square. Its gates lead to the other places and to the games.
   if (screen === "place" && id)
     return (
-      <Suspense fallback={<Loading />}>
-        {map(id)}
-        <Town
-          key={id}
-          id={id}
-          from={at(id, id).before}
-          topics={topics(id)}
-          tips={tips}
-          character={character.id}
-          go={enter}
-          paused={!!mapOpen}
-          shut={shut}
-          onMap={setMap}
-          onBack={() => go(id === "square" ? "" : "place/square")}
-        />
-      </Suspense>
+      <MenuPageContext value={about}>
+        <Suspense fallback={<Loading />}>
+          {map(id)}
+          <Town
+            key={id}
+            id={id}
+            from={at(id, id).before}
+            topics={topics(id)}
+            tips={tips}
+            character={character.id}
+            go={enter}
+            paused={!!mapOpen}
+            shut={shut}
+            onMap={setMap}
+            onBack={() => go(id === "square" ? "" : "place/square")}
+          />
+        </Suspense>
+      </MenuPageContext>
     );
   const game = (screen === "game" && id && gameById(id)) || start;
   const { before, place } = at(game.id);
@@ -136,7 +147,7 @@ export function App() {
   if (came)
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
   return (
-    <>
+    <MenuPageContext value={about}>
       {map(Object.entries(inGames).find(([, g]) => g === game.id)?.[0] ?? "geometry")}
       <GameScreen
         key={game.id}
@@ -151,7 +162,7 @@ export function App() {
         // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
         onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
       />
-    </>
+    </MenuPageContext>
   );
 }
 

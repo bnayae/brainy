@@ -2,13 +2,15 @@ import {
   type ButtonHTMLAttributes,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
 export type { Voice } from "./menu/Heard";
-export { Menu, type MenuState, useMenu } from "./menu/Menu";
+export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
@@ -303,26 +305,38 @@ export function Tip({ text }: { text: string | null }) {
 export function useBack(steps: number, close: () => void) {
   const now = useRef(close);
   now.current = close;
+  const want = useRef(steps);
+  want.current = steps;
   const kept = useRef(0);
   /** Going back in the history by ourselves also tells that one went back. */
   const ours = useRef(0);
-  const off = (n: number) => {
-    kept.current -= n;
+  /** A step is there at once: on a slow phone the button is pressed before anything that waits for a moment. */
+  const add = useCallback(() => {
+    // While the history still moves, a new step would be lost. It is added when that is done.
+    if (ours.current) return;
+    for (; kept.current < want.current; kept.current++) history.pushState({ open: true }, "");
+  }, []);
+  const take = useCallback(() => {
+    const over = kept.current - want.current;
+    // Whoever closed it may be on the way to another screen, and then there is nothing to take back.
+    if (over <= 0 || ours.current || !history.state?.open) return;
+    kept.current -= over;
     ours.current++;
-    history.go(-n);
-  };
+    history.go(-over);
+  }, []);
+  useLayoutEffect(add);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something was opened or closed.
   useEffect(() => {
-    // A moment later, so that nothing is left behind when it closes right away.
-    const id = setTimeout(() => {
-      for (; kept.current < steps; kept.current++) history.pushState({ open: true }, "");
-      if (kept.current > steps) off(kept.current - steps);
-    });
+    const id = setTimeout(take);
     return () => clearTimeout(id);
-  });
+  }, [steps, take]);
   useEffect(() => {
     const back = () => {
-      if (ours.current) ours.current--;
-      else if (kept.current) {
+      if (ours.current) {
+        ours.current--;
+        add();
+        take();
+      } else if (kept.current) {
         kept.current--;
         now.current();
       }
@@ -334,11 +348,11 @@ export function useBack(steps: number, close: () => void) {
       if (kept.current && history.state?.open) history.go(-kept.current);
       kept.current = 0;
     };
-  }, []);
+  }, [add, take]);
 }
 
 /** The name of the app as it is drawn in the logo. The file it comes from belongs to the brand, so it isn't changed here. */
-const Word = () => (
+export const Word = () => (
   <svg className="b-word" viewBox="-20 -252 4318 1046" role="img" aria-label="Byebored">
     <path d="M0 -232L92 -232L92 370L489 226L250 100L250 266L158 266L158 -52L724 241L0 503ZM322 162L372 212L322 262L272 212ZM764 0L856 0L856 322L994 398L1132 322L1132 0L1224 0L1224 616L906 774L865 692L1132 559L1132 427L994 504L764 377ZM1530 -4L1760 123L1760 289L1392 289L1392 322L1530 398L1626 345L1670 426L1530 504L1300 377L1300 123ZM1530 102L1392 178L1392 203L1668 203L1668 178ZM1894 -232L1986 -232L1986 72L2124 -4L2354 123L2354 377L2124 504L1894 377ZM2124 102L1986 178L1986 322L2124 398L2262 322L2262 178ZM2660 -4L2890 123L2890 377L2660 504L2430 377L2430 123ZM2660 102L2522 178L2522 322L2660 398L2798 322L2798 178ZM2966 500L2966 0L3058 0L3058 41L3138 0L3308 0L3308 10L3058 145L3058 500ZM3524 -4L3754 123L3754 289L3386 289L3386 322L3524 398L3620 345L3664 426L3524 504L3294 377L3294 123ZM3524 102L3386 178L3386 203L3662 203L3662 178ZM4278 377L4048 504L3818 377L3818 123L4048 -4L4186 72L4186 -232L4278 -232ZM4048 102L3910 178L3910 322L4048 398L4186 322L4186 178Z" />
   </svg>
