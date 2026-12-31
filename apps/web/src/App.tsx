@@ -3,6 +3,7 @@ import {
   type GameDefinition,
   type GameProps,
   type GameResult,
+  type Link,
   type MenuTopic,
   type Midway,
   scoreOf,
@@ -12,13 +13,15 @@ import { Button, Frame, Loading, type MenuPage, MenuPageContext, type Voice, Voi
 import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
-import { placeById, places } from "@brainy/world/town/places";
+import { inside, placeById, places } from "@brainy/world/town/places";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
-import { gameById, games, home, inGames, shut } from "./games";
+import { useCards } from "./cards";
+import { gameById, games, gateTo, home, inGames, partOf, shut } from "./games";
+import { keeper } from "./keep";
 import { keep, kept, waiting } from "./kept";
 import { Lobby } from "./Lobby";
 import { usePart } from "./part";
@@ -76,9 +79,9 @@ function Screens() {
   const far = usePart("places");
   useEffect(() => void bringQuietly(["music"]), []);
   /** A place that isn't on this device yet. Its gate waits closed. */
-  const closed = (to: string) => !!placeById(to)?.part && !far.here;
+  const closed = (to: string) => !!(placeById(to)?.part ?? partOf[inGames[to] ?? to]) && !far.here;
   // An address of such a place leads to the square, and nobody is moved from there when it comes.
-  const early = screen === "place" && !!id && far.here === false && closed(id);
+  const early = (screen === "place" || screen === "game") && !!id && far.here === false && closed(id);
   useEffect(() => {
     if (early) location.replace("#/");
   }, [early]);
@@ -121,7 +124,7 @@ function Screens() {
       ...places.map((p) =>
         closed(p.id) ? { ...p, summary: onItsWay(far) } : { ...p, go: () => go(`place/${p.id}`) },
       ),
-      ...games.map((g) => ({ ...g, go: toGame(g) })),
+      ...games.map((g) => (closed(g.id) ? { ...g, summary: onItsWay(far) } : { ...g, go: toGame(g) })),
     ]),
     ...characterTopic(characters, character, (id) => {
       localStorage.setItem(WHO, id);
@@ -187,7 +190,7 @@ function Screens() {
   }
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
-  const out = origin[game.id] ?? (Object.values(inGames).includes(game.id) ? "geometry" : home);
+  const out = origin[game.id] ?? inside[gateTo(game.id) ?? ""] ?? home;
   const came = placeById(place);
   const ways: Way[] = games
     .filter((g) => g !== game)
@@ -197,7 +200,7 @@ function Screens() {
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
   return (
     <MenuPageContext value={about}>
-      {map(Object.entries(inGames).find(([, g]) => g === game.id)?.[0] ?? "geometry")}
+      {map(gateTo(game.id) ?? "geometry")}
       <GameScreen
         key={game.id}
         game={game}
@@ -209,6 +212,25 @@ function Screens() {
         tips={tips}
         from={before}
         ways={ways}
+        linkAfter={async (moment) => {
+          // The web between the subjects grows, so it isn't in the first load.
+          const { linkAfter } = await import("./links");
+          const link = linkAfter(
+            game.id,
+            moment,
+            (to) => !!placeById(to) && !closed(to) && !shut.includes(to),
+          );
+          return (
+            link && {
+              ...link,
+              go: () => {
+                // The map marks where one left, and leads back to the same point.
+                keep(game.id, { left: true });
+                go(`place/${link.to}`);
+              },
+            }
+          );
+        }}
         onBack={() => go(`${gameById(out) ? "game" : "place"}/${out}`)}
       />
     </MenuPageContext>
@@ -223,6 +245,7 @@ function GameScreen({
   tips,
   ways,
   from,
+  linkAfter,
   onMap,
   covered,
   onBack,
@@ -234,6 +257,8 @@ function GameScreen({
   tips: boolean;
   ways: Way[];
   from?: string;
+  /** What a moment of the game leads to in another subject. */
+  linkAfter(moment: string): Promise<Link | undefined>;
   onMap: (mid?: Midway) => void;
   covered: boolean;
   onBack: () => void;
@@ -244,6 +269,9 @@ function GameScreen({
   const [room, setRoom] = useState<LiveRoom | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [round, setRound] = useState(0);
+  const [link, setLink] = useState<Link>();
+  const memory = useMemo(() => keeper(game.id), [game]);
+  const cards = useCards();
   // Read once: what the game keeps from here on is its own.
   const [before] = useState(() => kept(game.id));
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
@@ -302,6 +330,10 @@ function GameScreen({
           tips={tips}
           ways={ways}
           from={from}
+          keep={memory}
+          cards={cards}
+          onMoment={(moment) => linkAfter(moment).then(setLink, () => setLink(undefined))}
+          link={link}
           onMap={onMap}
           covered={covered}
           saved={before}

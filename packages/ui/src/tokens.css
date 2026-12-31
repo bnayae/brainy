@@ -18,6 +18,22 @@
   --quick: 140ms;
   --calm: 260ms;
 
+  /* These are the same in both looks. A metal has the colour of the metal, wherever it is, and a card is a thing of its own. */
+  --metal-copper: #d9714f;
+  --metal-tin: #b9c4d2;
+  --metal-bronze: #b98235;
+  --metal-gold: #f0c02c;
+  --metal-line: rgb(0 0 0 / 0.55);
+  --metal-shine: rgb(255 255 255 / 0.35);
+  --card: #241a2c;
+  --on-card: #fff6e0;
+  --card-frame: #e0a94a;
+  --card-near: #f3cf8a;
+  --card-glow: rgb(255 160 60 / 0.45);
+  --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
+  /* A way to another subject. */
+  --link: #ffd68a;
+  --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
   /* The shape of everything: a thin line and round corners. What is pressed is a pill, and what is read has soft corners. */
   --edge: 1px;
   --pill: 999px;
@@ -60,6 +76,13 @@
   /* What becomes of the world while there is something to read over it, and a thin line there. */
   --veil: blur(9px) brightness(0.46);
   --thin: rgb(255 255 255 / 0.24);
+  /* The sky of the collection. */
+  --night-deep: #0d1233;
+  --night: linear-gradient(#0a0e2a, #1b1c4a 55%, #46356b 85%, #7a4a6e);
+  --stars:
+    radial-gradient(1.5px 1.5px at 20% 30%, #ffffff, transparent) 0 0 / 190px 230px,
+    radial-gradient(1px 1px at 70% 60%, rgb(255 255 255 / 0.8), transparent) 0 0 / 130px 170px,
+    radial-gradient(2px 2px at 45% 85%, rgb(255 236 200 / 0.9), transparent) 0 0 / 310px 270px;
 
   /* The signs of the menu: their paint, what hangs from them, and the post. */
   --sign-learn: #2b67a8;
@@ -111,6 +134,11 @@
   --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
   --veil: blur(6px) contrast(0.35) brightness(1.6);
   --thin: rgb(17 17 17 / 0.5);
+  --night-deep: #ffffff;
+  --night: linear-gradient(#ffffff, #ffffff);
+  --stars:
+    radial-gradient(1.5px 1.5px at 20% 30%, #111111, transparent) 0 0 / 190px 230px,
+    radial-gradient(1px 1px at 70% 60%, #3a3a3a, transparent) 0 0 / 130px 170px;
 
   --sign-learn: #ffffff;
   --sign-place: #ffffff;

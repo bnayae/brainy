@@ -15,6 +15,7 @@ from kit import *
 from future import *
 from neon import neon_sign
 import molecules as MOL
+from greek import PARTS as GREEK
 
 # ---- Paint that is chosen for each copy
 def _tinted(g, dirt):
@@ -1253,6 +1254,8 @@ def glass_way(b, L=22.0, h=.9, seed=1):
     b.pipe(liquid(c, .5), P_, .15, n=10); [b.cyl(BRASS(), (x - .1, 0, z), (x + .1, 0, z), .22, n=14) for x, z in ((-L / 2 + .2, .01), (-3.4, h * .48), (3.4, h * .48), (L / 2 - .2, .01))]
 
 PARTS = {
+    # Greek mythology: the forge and what is in it (greek.py)
+    **GREEK,
     # houses of the middle of the city
     "city-loft": (lambda b: city_house(b, 14, 12, 5, "loft", 3, awns=[(-4.2, 4.2, A_("#2c5d63"))]), "house", None),
     "city-cream": (lambda b: city_house(b, 12, 12, 4, "cream", 4, awns=[(-3, 3.4, A_("#b5532f")), (3.2, 3.4, A_("#b5532f"))]), "house", None),

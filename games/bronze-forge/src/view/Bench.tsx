@@ -1,0 +1,279 @@
+import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
+import { useState } from "react";
+import type { Metal, Mix, Session, State } from "../logic";
+import { Bar, flame } from "./icons";
+
+const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
+/** A bar in words, without telling which metal it is. */
+const looks: Record<Metal, string> = {
+  copper: "מטיל אדמדם",
+  tin: "מטיל כסוף",
+  bronze: "מטיל חום זהוב",
+  gold: "מטיל צהוב מבריק",
+};
+const FACE = new URL("../assets/face.webp", import.meta.url).href;
+
+/** What came out, and what one may understand from it. */
+function outcome({ verdict, order, mix, test }: State): { title: string; text: string } {
+  const all = mix.copper + mix.tin;
+  if (!verdict) return { title: "", text: "" };
+  if (verdict.right)
+    return {
+      title: "הלוח מחזיק",
+      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}. מכת הפטיש לא הזיזה אותו.`,
+    };
+  if (verdict.size)
+    return {
+      title: "היחס נכון, הכמות לא",
+      text: `יש כאן ${all} חלקים, והלוח צריך ${order.ask.total}. ${verdict.size === "less" ? "התבנית לא התמלאה." : "המתכת גלשה החוצה."}`,
+    };
+  if (verdict.cast === "soft")
+    return {
+      title: verdict.much > 0.5 ? "הלוח התכופף" : "הלוח קצת רך",
+      text: mix.tin === 0 ? "נחושת לבד היא רכה. חסר בה בדיל." : "חסר בו בדיל, או שיש יותר מדי נחושת.",
+    };
+  return {
+    title: verdict.much > 0.5 ? "הלוח צלצל ונסדק" : "הלוח מצלצל כמו פעמון",
+    text: test ? "יש בו יותר מדי בדיל." : "יותר מדי בדיל עושה אותו שביר. מפחיתים בדיל, או מוסיפים נחושת.",
+  };
+}
+
+const METALS = ["copper", "tin"] as const;
+
+/** One of the two metals and how much of it there is. The circle sets the one that is chosen. */
+function Part({
+  metal,
+  session,
+  chosen,
+  onChoose,
+}: {
+  metal: keyof Mix;
+  session: Session;
+  chosen: boolean;
+  onChoose(): void;
+}) {
+  const many = session.state.mix[metal];
+  const inside = (
+    <>
+      <Bar metal={metal} />
+      <span>{nameOf[metal]}</span>
+      <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{many}</output>
+    </>
+  );
+  // What was given can't be changed, so it is no button.
+  if (session.given.includes(metal))
+    return (
+      <div className="bf-part" data-metal={metal} data-given>
+        {inside}
+      </div>
+    );
+  return (
+    <button type="button" className="bf-part" data-metal={metal} aria-pressed={chosen} onClick={onChoose}>
+      {inside}
+    </button>
+  );
+}
+
+/** Everything that lies over the bench. What is shown comes from the session, and what is pressed goes to it. */
+export function Bench({ session, flat }: { session: Session; flat: boolean }) {
+  const { state } = session;
+  const { phase, order, know, hints, why, test, mix, verdict } = state;
+  const ask = order.know?.[know.at];
+  const told = outcome(state);
+  const reason = why.picked === null ? null : order.why?.reasons[why.picked];
+  const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
+
+  let title = place;
+  let text: string | null = order.say;
+  let mood: "ask" | "right" | "wrong" = "ask";
+  if (phase === "know" && ask) {
+    title = ask.ask;
+    text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע ומנסים שוב." : null;
+    if (know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
+    if (know.right) mood = "right";
+  }
+  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס, ואתם יוצקים.";
+  if (phase === "pour") {
+    title = "יוצקים";
+    text = "המתכת נמסה, זורמת לתבנית, ומתקררת.";
+  }
+  if (phase === "told") {
+    ({ title, text } = told);
+    mood = verdict?.right ? "right" : "wrong";
+  }
+  if (phase === "why" && order.why) {
+    title = order.why.ask;
+    text = reason?.tell ?? null;
+    if (reason?.right) mood = "right";
+  }
+  if (phase === "fit") {
+    title = order.name;
+    text = null;
+  }
+  if (phase === "done") {
+    title = session.whole ? "טאלוס שלם!" : "הלוח במקום";
+    text = session.whole
+      ? "שמונה לוחות, כולם מברונזה שיצקתם. הוא מנופף לכם."
+      : `מוכנים ${state.made} מתוך ${session.count}.`;
+    mood = "right";
+  }
+  const free = METALS.filter((m) => !session.given.includes(m));
+  const [wanted, setWanted] = useState<keyof Mix>("copper");
+  const metal = free.includes(wanted) ? wanted : free[0];
+  const up = <Go to="end" look="quiet" name="לקום מהשולחן" onClick={() => session.leave()} />;
+  const pick = (m: Metal) => () => session.pick(m);
+  const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
+  return (
+    <>
+      {phase !== "over" && (
+        <div className="b-panel b-over bf-ask" data-told={mood} aria-live="polite">
+          {phase !== "fit" && phase !== "pour" && <img src={FACE} alt="" width="72" height="72" />}
+          <div>
+            <h2>{title}</h2>
+            {text && <p>{text}</p>}
+            {wrongs.map((h) => (
+              <p key={h} className="bf-hint">
+                {h}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {phase === "know" && ask && !know.right && (
+        <div className="bf-row b-over">
+          {ask.of.map((m) => (
+            <button
+              type="button"
+              className="bf-pick"
+              key={m}
+              aria-label={looks[m]}
+              aria-disabled={know.wrong.includes(m)}
+              data-wrong={know.wrong.includes(m) || undefined}
+              onClick={pick(m)}
+            >
+              <Bar metal={m} />
+              {know.wrong.includes(m) && <span aria-hidden="true">✕</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase === "know" && know.right && (
+        <Next>
+          <Go autoFocus to="next" name="הלאה" onClick={() => session.known()} />
+        </Next>
+      )}
+
+      {phase === "mix" && (
+        <>
+          <div className="bf-mix b-over" data-flat={flat || undefined}>
+            {METALS.map((m) => (
+              <Part
+                key={m}
+                metal={m}
+                session={session}
+                chosen={free.length > 1 && m === metal}
+                onChoose={() => setWanted(m)}
+              />
+            ))}
+            <p className="bf-sum">
+              ביחד <b>{mix.copper + mix.tin}</b>
+            </p>
+          </div>
+          {metal && (
+            <Amount
+              thumb
+              name={`כמה ${nameOf[metal]}`}
+              value={mix[metal]}
+              onTurn={(by) => session.add(metal, by)}
+            />
+          )}
+          <div className="bf-up b-over">{up}</div>
+          <Action name="ליצוק" ready={session.ready} onPress={() => session.pour()}>
+            {flame}
+          </Action>
+        </>
+      )}
+
+      {phase === "told" && (
+        <Next>
+          <Go
+            autoFocus
+            to={test || verdict?.right ? (test ? "next" : "why") : "again"}
+            name={test ? "הלאה" : verdict?.right ? "למה זה עבד?" : "לנסות שוב"}
+            onClick={() => session.goOn()}
+          />
+        </Next>
+      )}
+
+      {phase === "why" && order.why && !session.understood && (
+        <div className="bf-reasons">
+          {order.why.reasons.map((r, i) => (
+            <button
+              type="button"
+              className="b-card bf-reason"
+              key={r.text}
+              aria-disabled={why.wrong.includes(i)}
+              data-wrong={why.wrong.includes(i) || undefined}
+              onClick={() => session.explain(i)}
+            >
+              {r.text}
+              {why.wrong.includes(i) && (
+                <span role="img" aria-label="לא מתאים">
+                  ✕
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase === "why" && session.understood && (
+        <Next>
+          <Go autoFocus to="next" name="הלוח עף אל הענק" onClick={() => session.fit()} />
+        </Next>
+      )}
+      {phase === "done" && !state.card && (
+        <Next>
+          <Go autoFocus to="next" name="להזמנה הבאה" onClick={() => session.goOn()} />
+          {up}
+        </Next>
+      )}
+      {phase === "over" && test && <Over session={session} test={test} />}
+    </>
+  );
+}
+
+function Over({ session, test }: { session: Session; test: NonNullable<State["test"]> }) {
+  const right = test.all.filter((t) => t.verdict.right).length;
+  return (
+    <Message
+      name="סיכום"
+      title={`${right} מתוך ${test.count} לוחות החזיקו`}
+      text={
+        right === test.count
+          ? "היחס של 9 ל-1 אצלכם ביד."
+          : "על כל 9 חלקי נחושת, חלק אחד בדיל. עוד כמה לוחות, וזה יושב."
+      }
+      actions={
+        <>
+          <Button onClick={() => session.practise()}>{session.whole ? "עוד אימון" : "לענק"}</Button>
+          <Button look="quiet" onClick={() => session.examine()}>
+            מבחן חדש
+          </Button>
+        </>
+      }
+    >
+      <Cards ordered>
+        {test.all.map(({ order, mix, verdict }) => (
+          <Card key={order.id} right={verdict.right}>
+            <span>{order.say}</span>
+            <span className="bf-verdict" data-right={verdict.right}>
+              {verdict.right ? "✓ " : "✕ "}
+              {mix.copper} נחושת, {mix.tin} בדיל
+            </span>
+          </Card>
+        ))}
+      </Cards>
+    </Message>
+  );
+}

@@ -1,0 +1,92 @@
+import { Loading } from "@brainy/ui";
+import { Forge, forge as place, spots } from "@brainy/world/forge";
+import type { Sound } from "@brainy/world/street";
+import { Town } from "@brainy/world/town";
+import { useEffect, useRef, useState } from "react";
+
+interface Told {
+  onReady(town: Town | null, forge: Forge | null): void;
+  onSpot(id: string | null): void;
+  onGate(to: string | null): void;
+  onThrough(to: string): void;
+  onTrip(to: string | null): void;
+  /** This device can't show it. */
+  onOff(): void;
+}
+/** The forge in 3D, behind everything else. */
+export function World({
+  character,
+  from,
+  calm,
+  sound,
+  ...told
+}: Told & {
+  character?: string;
+  /** One comes out of the gate that leads there. */
+  from?: string;
+  calm: boolean;
+  sound: Sound;
+}) {
+  const holder = useRef<HTMLDivElement>(null);
+  const world = useRef<Town | null>(null);
+  const [share, setShare] = useState(0);
+  const now = useRef(told);
+  now.current = told;
+  const first = useRef({ character, from, calm, sound });
+  useEffect(() => {
+    const canvas = document.createElement("canvas");
+    canvas.className = "bf-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    holder.current?.append(canvas);
+    let gone = false;
+    let forge: Forge | null = null;
+    const off = (why: unknown) => {
+      if (gone) return;
+      console.warn("The forge can't be shown:", why);
+      now.current.onReady(null, null);
+      now.current.onOff();
+    };
+    let town: Town | undefined;
+    try {
+      town = new Town(canvas, {
+        ...first.current,
+        place,
+        adapt: true,
+        spots,
+        live: (stage) => {
+          forge = new Forge(stage);
+          return forge;
+        },
+        onProgress: setShare,
+        onSpot: (id) => now.current.onSpot(id),
+        onGate: (to) => now.current.onGate(to),
+        onThrough: (to) => now.current.onThrough(to),
+        onTrip: (to) => now.current.onTrip(to),
+        onLost: () => off("the graphics were taken away"),
+      });
+      const mine = town;
+      world.current = mine;
+      mine.load().then(() => !gone && now.current.onReady(mine, forge), off);
+    } catch (e) {
+      queueMicrotask(() => off(e));
+    }
+    return () => {
+      gone = true;
+      world.current = null;
+      town?.dispose();
+      canvas.remove();
+      now.current.onReady(null, null);
+    };
+  }, []);
+  const plays = useRef(character);
+  useEffect(() => {
+    if (plays.current === character) return;
+    plays.current = character;
+    void world.current?.wear(character);
+  }, [character]);
+  return (
+    <div className="bf-world" ref={holder}>
+      {share < 1 && <Loading share={share}>{place.summary}</Loading>}
+    </div>
+  );
+}
