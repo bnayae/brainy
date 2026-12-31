@@ -113,7 +113,7 @@ export class FieldSite implements Site {
     // The one for the water is on the side of the pump, and the other one in front of its field.
     const side = trees ? 1 : -1;
     if (upright) {
-      const wide = Math.max(half + 0.75, 3.35);
+      const wide = Math.max(half + (trees ? 1.05 : 0.75), 3.35);
       return {
         pads: { aim: [side * 1.75, -2.75], line: [-1.75, -2.75], split: [1.75, -2.75] },
         dial: [side * 1.75, -5],

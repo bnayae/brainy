@@ -40,7 +40,8 @@ function lengthsOf(field: Field): Length[] {
     { from: [0, 0], to: [w, 0], long: w, face: "near" },
     peak === undefined
       ? { from: [w, 0], to: [w, h], long: h, face: "right" }
-      : { from: [0, 0], to: [0, h], long: h, face: "left" },
+      : // A little further out than the beds, or the first tree would hide it.
+        { from: [-0.4, 0], to: [-0.4, h], long: h, face: "left" },
   ];
   known.set(field, all);
   return all;
