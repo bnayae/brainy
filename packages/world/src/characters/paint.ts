@@ -37,10 +37,12 @@ export interface Tones {
   lampPower: { value: number };
   gaze: { value: Vector2 };
   lids: { value: Vector2 };
+  /** Nothing over this height is painted. Only for a body that was asked to be cut. */
+  cut: { value: number };
 }
 
 /** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
-const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025 };
+const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
 
 const skinned = /* glsl */ `
 #include <common>
@@ -81,7 +83,11 @@ uniform vec2 gaze;
 varying vec4 vPaint;
 varying vec2 vMap;
 varying vec3 vNormal, vWorld;
+uniform float cut;
 void main() {
+  #ifdef CUT
+  if (vWorld.y > cut) discard;
+  #endif
   vec4 c = vec4(vPaint.rgb, vPaint.a);
   if (isEye > 0.5) {
     c = vec4(texture2D(map, clamp(vMap - gaze, 0.0, 1.0)).rgb, 1.0);
@@ -116,8 +122,10 @@ void main() {
 /** The line around the body: the file brings the body once more, a little bigger and inside out. */
 const outline = /* glsl */ `${skinned}
 uniform float wide, out_;
+varying float vHigh;
 void main() {
   ${place}
+  vHigh = world.y;
   vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
@@ -126,14 +134,30 @@ void main() {
   gl_Position = projectionMatrix * view;
 }`;
 
-const inkOnly =
-  "uniform vec3 ink;\nvoid main() {\n  gl_FragColor = vec4(ink, 1.0);\n  #include <colorspace_fragment>\n}";
+/** Leaves out what is higher than the cut. */
+const lower = /* glsl */ `
+uniform float cut;
+varying float vHigh;
+#ifdef CUT
+#define LOWER if (vHigh > cut) discard;
+#else
+#define LOWER
+#endif`;
+const inkOnly = /* glsl */ `${lower}
+uniform vec3 ink;
+void main() {
+  LOWER
+  gl_FragColor = vec4(ink, 1.0);
+  #include <colorspace_fragment>
+}`;
 
 /** The same body laid flat on the ground, away from the sun. The stencil keeps it one even shade. */
 const fallen = /* glsl */ `${skinned}
 uniform vec3 sun;
+varying float vHigh;
 void main() {
   ${place}
+  vHigh = world.y;
   float ground = world.z < -1.6 ? 0.135 : 0.018;
   world.xyz -= sun * (max(0.0, world.y - ground) / sun.y);
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -144,13 +168,16 @@ export function dress(
   found: SkinnedMesh[],
   paint: Paint,
   glow: string,
+  cut = false,
 ): { meshes: SkinnedMesh[]; tones: Tones } {
   const tones: Tones = {
     lamp: { value: new Vector3(0, -9, 0) },
     lampPower: { value: 0 },
     gaze: { value: new Vector2() },
     lids: { value: new Vector2() },
+    cut: { value: 99 },
   };
+  const defines = cut ? { CUT: 1 } : {};
   const shared = {
     ...tones,
     sun: { value: (paint.light ?? SUN).clone().normalize() },
@@ -176,7 +203,9 @@ export function dress(
           wide: { value: paint.inked ? LINE.inked : LINE.painted },
           out_: { value: -1 },
           ink: { value: ink },
+          cut: tones.cut,
         },
+        defines,
         vertexShader: outline,
         fragmentShader: inkOnly,
       });
@@ -199,6 +228,7 @@ export function dress(
         lid: { value: 0 },
         lidColor: { value: new Color("#a06a4e") },
       },
+      defines,
       vertexShader: vertex,
       fragmentShader: fragment,
       side: DoubleSide,
@@ -218,15 +248,22 @@ export function dress(
     }
     m.renderOrder = n;
     // A file without a black copy of this part: the part itself draws its line, from its own back.
-    if (/^(cloth|toon|skin|metal)$/.test(kind) && !old.transparent && !names.has(`${m.name}-line`)) {
+    const copy = names.has(kind === "hair" ? "hull-line" : `${m.name}-line`);
+    if (/^(cloth|toon|skin|metal|hair)$/.test(kind) && !old.transparent && !copy) {
       const line = new SkinnedMesh(
         g,
         new ShaderMaterial({
           uniforms: {
-            wide: { value: (paint.inked ? LINE.inked : LINE.painted) + LINE.file },
+            wide: {
+              // Thin locks lie over the face, and a thick line around each of them would hide it.
+              value:
+                ((paint.inked ? LINE.inked : LINE.painted) + LINE.file) * (kind === "hair" ? LINE.hair : 1),
+            },
             out_: { value: 1 },
             ink: { value: ink },
+            cut: tones.cut,
           },
+          defines,
           vertexShader: outline,
           fragmentShader: inkOnly,
           side: BackSide,
@@ -244,10 +281,10 @@ export function dress(
       const shadow = new SkinnedMesh(
         g,
         new ShaderMaterial({
-          uniforms: { sun: { value: paint.light ?? SUN }, dark: { value: paint.shadow } },
+          uniforms: { sun: { value: paint.light ?? SUN }, dark: { value: paint.shadow }, cut: tones.cut },
+          defines,
           vertexShader: fallen,
-          fragmentShader:
-            "uniform float dark;\nvoid main() {\n  gl_FragColor = vec4(0.04, 0.05, 0.1, dark);\n}",
+          fragmentShader: `${lower}\nuniform float dark;\nvoid main() {\n  LOWER\n  gl_FragColor = vec4(0.04, 0.05, 0.1, dark);\n}`,
           transparent: true,
           depthWrite: false,
           stencilWrite: true,

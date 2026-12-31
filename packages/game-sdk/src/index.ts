@@ -57,6 +57,8 @@ export interface GameProps<Item> {
   content: ContentPack<Item>;
   /** The name of the look of the world. Only for what draws the game: the logic never sees it. */
   look: string;
+  /** The id of the character that the player chose. It may change in the middle of a game, and nothing starts over. */
+  character?: string;
   /** Present only when the game is played with others. */
   room?: RoomSession;
   onFinish(result: GameResult): void;

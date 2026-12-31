@@ -9,10 +9,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { type Band, LAST, loadBand, type Member, type Spots } from "../band";
-import { type Charge, characterById, Player, readBody } from "../characters";
+import { type Charge, characterById, type Player, summon } from "../characters";
 import { Lacquer } from "../instruments";
 import { Circles, RADIUS } from "../street/circles";
-import { bytes } from "../street/load";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
@@ -128,10 +127,11 @@ export class Yard {
   #drawings: Record<Pad, Board>;
   #signs: { board: Board; at: Tile; face: "near" | "far" | "left" | "right" }[] = [];
   #who!: Player;
-  /** Her watch, and the ray from her hand. */
+  /** How the one who plays sets the amount and pours it. */
   #charge!: Charge;
+  /** Light is being poured, so nobody is changed now. */
+  #pouring = false;
   #aims = new Vector3();
-  #light = "#ffffff";
   #state: YardState | null = null;
   #plan: Plan = planOf({ w: 4, h: 3 }, true);
   #where = new Vector3(0, 0, 4);
@@ -170,8 +170,6 @@ export class Yard {
     this.#canvas = canvas;
     this.#o = options;
     this.#look = yardLook(options.look);
-    const who = characterById(options.character);
-    this.#light = who.power.color;
     this.#gl = new WebGLRenderer({
       canvas,
       antialias: true,
@@ -181,7 +179,7 @@ export class Yard {
     this.#gl.outputColorSpace = SRGBColorSpace;
     this.#set = new StageSet(this.#look);
     this.#lacquer = new Lacquer(this.#look.people);
-    this.#tiles = new Tiles(this.#look.tiles, this.#light);
+    this.#tiles = new Tiles(this.#look.tiles, characterById(options.character).power.color);
     const { line, fill } = this.#look.pad;
     this.#drawings = Object.fromEntries(
       pads.map((p) => {
@@ -211,31 +209,62 @@ export class Yard {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const { signal } = this.#bin;
-    const who = characterById(this.#o.character);
-    const [person] = await Promise.all([
-      bytes(who.file, count, signal),
+    const id = characterById(this.#o.character).id;
+    const [who] = await Promise.all([
+      this.#summon(id, count),
       this.#set.load(count, signal, qualities[this.#level].map),
     ]);
-    if (this.#dead) return;
-    const body = await readBody(person, this.#look.people, who.power.color);
-    if (this.#dead) return body.dispose();
-    this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
-    this.#charge = this.#who.charge(this.#look.street.marks.sign.font);
-    this.#who.onSound = (name) => this.#o.sound.play(name);
-    this.#circles = new Circles(this.#look.street.circles, who.power.color, pads.length, false);
+    if (this.#dead) return who.dispose();
+    this.#circles = new Circles(this.#look.street.circles, who.color, pads.length, false);
+    this.#become(who);
     this.#scene.background = new Color(this.#look.haze);
     this.#scene.add(
       this.#set.group,
       this.#tiles.mesh,
       this.#circles.group,
       ...Object.values(this.#drawings).map((b) => b.mesh),
-      this.#who.group,
     );
     this.#fit();
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
+    // Someone else was chosen while this one was on the way.
+    if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
     // A phone that couldn't draw the street well has the show without the players.
     if (this.#level !== 0) void this.wait(BAND_AFTER).then(() => this.#call());
+  }
+  #summon(id: string | undefined, onBytes?: (n: number) => void) {
+    const { people } = this.#look;
+    return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  /** From here on this one plays, with its own light. */
+  #become(who: Player) {
+    const old = this.#who as Player | undefined;
+    this.#who = who;
+    this.#charge = who.charge(this.#look.street.marks.sign.font);
+    who.onSound = (name) => this.#o.sound.play(name);
+    this.#circles.paint(who.color);
+    this.#tiles.paint(who.color);
+    this.#scene.add(who.group);
+    if (this.#state) this.#ask(this.#state);
+    old?.group.removeFromParent();
+    old?.dispose();
+  }
+  /** Another character plays, in the same place and with the same floor. The one before stays until the new one is here. */
+  async wear(id?: string): Promise<void> {
+    this.#o.character = id;
+    if (!this.#who || this.#dead) return;
+    try {
+      const who = await this.#summon(id);
+      // What it looks like is got ready now, so that nothing stops when it comes.
+      await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
+      while (this.#pouring && !this.#dead) await this.wait(0.1);
+      // Meanwhile somebody else was chosen, or one went away.
+      if (this.#dead || this.#o.character !== id) return who.dispose();
+      this.#become(who);
+      who.glad();
+    } catch (e) {
+      if (!this.#dead) console.warn("This character can't come:", e);
+    }
   }
   /** Brings the band. Until it comes, and without it, the show is of light only. */
   async #call(members?: Member[]) {
@@ -266,7 +295,6 @@ export class Yard {
     const fresh = old?.id !== s.id;
     this.#state = s;
     this.#tiles.show(s, fresh);
-    this.#charge?.set(s.aiming);
     if (fresh) {
       this.#tiles.party(false);
       this.#endShow();
@@ -275,7 +303,11 @@ export class Yard {
       if (!this.#leaving) void this.#run(...this.#point(this.#plan.start));
     }
     if (fresh || old?.lengths !== s.lengths || old?.pads.length !== s.pads.length) this.#write();
-    this.#charge?.dial(s.amount, s.amount / 100, `${s.amount}`);
+    if (this.#charge) this.#ask(s);
+  }
+  #ask(s: YardState) {
+    this.#charge.set(s.aiming);
+    this.#charge.amount(s.amount, s.amount / 100, `${s.amount}`);
   }
   /** Puts everything where it belongs around this floor, for the way the picture is held now. */
   #lay() {
@@ -355,7 +387,7 @@ export class Yard {
     }
     // The dial stands under her circle. In a wide picture it is beside the floor, and in a short upright one beside her
     // circle, on the side with no other circle.
-    const { watch } = this.#charge;
+    const { dial } = this.#charge;
     const { top, bottom, left: l, right: r, beside } = this.#free;
     const size = Math.min(beside ? DIAL.beside : DIAL.under, this.#size.h * 0.36);
     const { w: wide, h: tall } = this.#size;
@@ -372,14 +404,14 @@ export class Yard {
       clamp(px, l + edge + size / 2, wide - r - edge - size / 2),
       under && !beside ? py : clamp(py, top + size / 2, tall - bottom - size / 2),
     ] as const;
-    const at = v.copy(watch.at).applyMatrix4(this.#camera.matrixWorldInverse);
+    const at = v.copy(dial.at).applyMatrix4(this.#camera.matrixWorldInverse);
     const scale = tall / 2 / Math.tan(MathUtils.degToRad(this.#camera.fov / 2)) / Math.max(1, -at.z);
-    const from = w.copy(watch.at).project(this.#camera);
-    watch.beside = [
-      (to[0] - ((from.x + 1) / 2) * wide) / scale / watch.tall,
-      (((1 - from.y) / 2) * tall - to[1]) / scale / watch.tall,
+    const from = w.copy(dial.at).project(this.#camera);
+    dial.beside = [
+      (to[0] - ((from.x + 1) / 2) * wide) / scale / dial.tall,
+      (((1 - from.y) / 2) * tall - to[1]) / scale / dial.tall,
     ];
-    watch.size = size / scale / watch.tall;
+    dial.size = size / scale / dial.tall;
   }
 
   // ---- What happens
@@ -439,14 +471,16 @@ export class Yard {
     this.#aims.set(left + x, STAGE.top + 0.05, NEAR - y);
     this.#charge.beam(this.#aims);
   }
-  /** Lifts the hand to a place on the ground, and turns the ray on. */
+  /** Gets ready to pour on a place on the ground, and turns the ray on. */
   async #ray(first: Tile) {
+    this.#pouring = true;
     this.#o.sound.quiet(false);
     this.#onto(first);
     this.#o.sound.play("throw");
     for (let i = 0; i < 30 && !this.#dead && !this.#charge.there; i++) await this.wait(0.04);
   }
   #rest() {
+    this.#pouring = false;
     if (!this.#dead) this.#charge.beam(null);
   }
   /** Moves the ray along a line on the ground, and the tiles under it shine for a moment. */

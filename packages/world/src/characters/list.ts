@@ -6,8 +6,10 @@ export interface Character {
   name: { he: string; en: string };
   /** A glTF file with the shared skeleton, made light by packages/world/model/character.mjs. */
   file: string;
-  /** Its own move: a kind from powers/, and its colour. */
-  power: { kind: keyof typeof powers; color: string };
+  /** A small square picture of the face, for where one chooses. */
+  face?: string;
+  /** Its own move: a kind from powers/, its colour, and the file of who helps it, such as a robot. */
+  power: { kind: keyof typeof powers; color: string; helper?: string };
 }
 
 /** Everyone who can run in the world. The first is the default. Only the one that plays is loaded. */
@@ -16,7 +18,40 @@ export const characters: readonly [Character, ...Character[]] = [
     id: "decoder",
     name: { he: "המפענחת", en: "The Decoder" },
     file: new URL("../../assets/characters/decoder.glb", import.meta.url).href,
+    face: new URL("../../assets/faces/decoder.webp", import.meta.url).href,
     power: { kind: "draw", color: "#8b2cff" },
+  },
+  {
+    id: "runner",
+    name: { he: "הרצה בשלולית", en: "The Puddle Runner" },
+    file: new URL("../../assets/characters/runner.glb", import.meta.url).href,
+    face: new URL("../../assets/faces/runner.webp", import.meta.url).href,
+    power: { kind: "kick", color: "#ff2f9e" },
+  },
+  {
+    id: "builder",
+    name: { he: "הבונה", en: "The Builder" },
+    file: new URL("../../assets/characters/builder.glb", import.meta.url).href,
+    face: new URL("../../assets/faces/builder.webp", import.meta.url).href,
+    power: {
+      kind: "robot",
+      color: "#ff7a1a",
+      helper: new URL("../../assets/helpers/bot.glb", import.meta.url).href,
+    },
+  },
+  {
+    id: "android",
+    name: { he: "האנדרואיד", en: "The Android" },
+    file: new URL("../../assets/characters/android.glb", import.meta.url).href,
+    face: new URL("../../assets/faces/android.webp", import.meta.url).href,
+    power: { kind: "pulse", color: "#ffb020" },
+  },
+  {
+    id: "surfer",
+    name: { he: "גולשת הגגות", en: "The Roof Surfer" },
+    file: new URL("../../assets/characters/surfer.glb", import.meta.url).href,
+    face: new URL("../../assets/faces/surfer.webp", import.meta.url).href,
+    power: { kind: "surf", color: "#12c8c0" },
   },
 ];
 /** The one with this id, or the default when there is none. */

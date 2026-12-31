@@ -6,14 +6,15 @@
 //   cp <here>/character.mjs . && node character.mjs full.glb decoder.glb
 // With a third number, how many triangles to keep, and with "own-lines" after it, the black copies of the parts are left
 // out: src/characters/paint.ts then draws the line from the part itself, so the two can never cut into each other.
-// Last, how much finer the skin stays than the rest: 3 for hands that are seen from near.
+// Then how many times finer than the rest the skin stays (3 for hands that are seen from near), and the hair (2 for thin
+// locks): "15000 own-lines 3 2" is about 55,000 triangles drawn, with the line and the shadow.
 import { statSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, simplifyPrimitive, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
-const [from, to, want = "32000", lines = "", skin = "1.6"] = process.argv.slice(2);
+const [from, to, want = "32000", lines = "", skin = "1.6", hair = "1"] = process.argv.slice(2);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -21,9 +22,18 @@ const io = new NodeIO()
 const doc = await io.read(from);
 await doc.transform(weld());
 
+const size = (name) =>
+  doc
+    .getRoot()
+    .listMeshes()
+    .filter((m) => m.getName() === name)
+    .flatMap((m) => m.listPrimitives())
+    .reduce((n, p) => n + p.getIndices().getCount(), 0);
+// The line of the hair is a black copy too, unless it was made as one simple hull around all of the locks.
+const copied = Math.abs(size("hull-line") - size("hair")) < size("hair") * 0.1;
 if (lines === "own-lines")
   for (const m of doc.getRoot().listMeshes())
-    if (/^(cloth|toon|skin|metal)\d*-line$/.test(m.getName()))
+    if (/^(cloth|toon|skin|metal)\d*-line$/.test(m.getName()) || (copied && m.getName() === "hull-line"))
       for (const p of m.listPrimitives()) p.dispose();
 for (const n of doc.getRoot().listNodes()) if (n.getMesh()?.listPrimitives().length === 0) n.dispose();
 
@@ -41,8 +51,8 @@ const share = (Number(want) - count(face)) / count(rest);
 for (const { name, p } of rest)
   simplifyPrimitive(p, {
     simplifier: MeshoptSimplifier,
-    // The skin has the face and the fingers, so it keeps more than the rest.
-    ratio: Math.min(1, name.startsWith("skin") ? share * Number(skin) : share),
+    // The skin has the face and the fingers, and thin locks of hair fall apart, so they keep more than the rest.
+    ratio: Math.min(1, share * (name.startsWith("skin") ? Number(skin) : name === "hair" ? Number(hair) : 1)),
     error: 0.02,
     lockBorder: false,
   });

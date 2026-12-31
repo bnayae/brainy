@@ -38,6 +38,7 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+const WHO = "brainy.character";
 const StreetCheck = lazy(() => import("./StreetCheck"));
 
 export function App() {
@@ -52,6 +53,13 @@ export function App() {
   }, [skin]);
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string }>({});
+  // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
+  const [character, setCharacter] = useState(() => localStorage.getItem(WHO) ?? undefined);
+  useEffect(() => {
+    const on = (e: StorageEvent) => e.key === WHO && setCharacter(e.newValue ?? undefined);
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   // What holds for every game is chosen in the settings of any of them.
   const settings = (
@@ -104,6 +112,7 @@ export function App() {
       key={game.id}
       game={game}
       look={skin.id}
+      character={character}
       settings={settings}
       tips={tips}
       from={been.current.before}
@@ -119,6 +128,7 @@ export function App() {
 function GameScreen({
   game,
   look,
+  character,
   settings,
   tips,
   ways,
@@ -127,6 +137,7 @@ function GameScreen({
 }: {
   game: GameDefinition;
   look: string;
+  character?: string;
   settings: ReactNode;
   tips: boolean;
   ways: Way[];
@@ -182,6 +193,7 @@ function GameScreen({
         <Game
           content={pack}
           look={look}
+          character={character}
           settings={settings}
           tips={tips}
           ways={ways}

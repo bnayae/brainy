@@ -1,5 +1,5 @@
 import { Action, Button, Stick, Tip } from "@brainy/ui";
-import type { Yard } from "@brainy/world/yard";
+import { actionsOf, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Session, Spot, TaskView } from "../logic";
 import { Turner } from "./dial";
@@ -15,7 +15,7 @@ const goOn: Record<NonNullable<TaskView["next"]>, string> = {
   summary: "לסיכום",
 };
 const spotName: Record<Spot, string> = {
-  aim: "העיגול של השעון",
+  aim: "העיגול של כמות האור",
   line: "העיגול של השורות",
   split: "העיגול של החלוקה",
 };
@@ -51,6 +51,7 @@ function insets(
 /** One floor on the screen. What is shown comes from `task`, and what is pressed goes to `session`. */
 export function Play({
   task,
+  character,
   session,
   yard,
   tips,
@@ -58,6 +59,8 @@ export function Play({
   children,
 }: {
   task: TaskView;
+  /** Who plays, for what is drawn on the action button. */
+  character?: string;
   session: Session;
   /** Null while the stage is still being built, and on a device that can't show it. */
   yard: Yard | null;
@@ -105,7 +108,10 @@ export function Play({
     watch.observe(box.current);
     return () => watch.disconnect();
   }, [yard]);
-  const action = actions[aiming ? "send" : (at ?? "aim")];
+  // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
+  const { set, pour } = actionsOf(character);
+  const mine = aiming ? pour : at === null || at === "aim" ? set : null;
+  const action = mine ? { name: mine.name.he, drawing: mine.drawing } : actions[at as Exclude<Spot, "aim">];
   // Under the settings nobody would see it.
   const tip = yard && !away && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
   // Upright it is far below, or it would lie over the tiles that it is about.
@@ -159,7 +165,7 @@ export function Play({
           )}
           {aiming && hand === "keys" && <Turns session={session} />}
           <p className="ga-heard" aria-live="polite">
-            {aiming ? `השעון על ${state.amount}` : ""}
+            {aiming ? `כמות האור: ${state.amount}` : ""}
           </p>
           <Action name={action.name} ready={ready && open} onPress={() => session.act()}>
             {action.drawing}
@@ -214,7 +220,7 @@ function Paper({ session }: { session: Session }) {
             לירות את האור
           </Button>
           {g.spots
-            .filter((s) => s !== "aim")
+            .filter((s): s is Exclude<Spot, "aim"> => s !== "aim")
             .map((s) => (
               <Button key={s} look="quiet" onClick={() => session.press(s)}>
                 {actions[s].name}

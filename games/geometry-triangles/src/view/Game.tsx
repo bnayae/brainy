@@ -38,6 +38,7 @@ export const forget = () => {
 export default function Game({
   content,
   look,
+  character,
   onFinish,
   onLeave,
   settings,
@@ -108,6 +109,7 @@ export default function Game({
             <World
               key={look}
               look={look}
+              character={character}
               calm={calm}
               sound={sound}
               onReady={(s) => {
@@ -129,6 +131,7 @@ export default function Game({
           {task && (
             <Play
               task={task}
+              character={character}
               session={session}
               street={street}
               press={press}
