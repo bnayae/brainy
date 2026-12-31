@@ -97,6 +97,9 @@ test.describe("on the mosaic", () => {
       await shot(page, `fox-${i + 1}`);
     }
     await fits(page);
+    // The words lie in lines, and not in a column of one word under the other.
+    const said = await page.locator(".ga-ask p:not(.ga-heard, .ga-math)").last().boundingBox();
+    expect(said?.width).toBeGreaterThan(said?.height ?? 0);
     // Whoever has seen enough goes on, also while it still runs.
     await button(page, "לסיכום").click();
     await expect(page.getByRole("heading", { name: "השועל שלם" })).toBeVisible(slow);

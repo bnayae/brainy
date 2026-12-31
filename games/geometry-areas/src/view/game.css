@@ -182,8 +182,11 @@ button.ga-math {
 }
 .ga-ask[data-told="right"]:has(.ga-math) {
   display: flex;
+  /* What has no room beside the calculation goes under it, and isn't squeezed into a column. */
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  justify-content: center;
+  gap: 0 12px;
 }
 /* Only for a screen reader. */
 .ga-heard {
