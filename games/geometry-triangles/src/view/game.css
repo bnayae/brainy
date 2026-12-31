@@ -97,6 +97,16 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
+/* The way out stands beside the words, so that they stay in the middle and a short line isn't broken. */
+.gt-ask .b-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+.gt-ask > div:has(> .b-close) {
+  padding-inline: 20px;
+}
 /* Only for a screen reader: what is seen in the street. */
 .gt-heard {
   position: absolute;

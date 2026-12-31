@@ -105,6 +105,17 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
+/* Beside a short question the X stands in the corner, and the words stay in the middle. */
+.ga-play:not([data-demo]) .ga-ask:has(> .b-close) {
+  position: relative;
+  padding-inline: 48px;
+}
+.ga-play:not([data-demo]) .ga-ask > .b-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
 /* What is calculated, in big digits. */
 .ga-ask .ga-math {
   color: var(--ink);

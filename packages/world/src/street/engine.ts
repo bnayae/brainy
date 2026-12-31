@@ -128,6 +128,10 @@ export class Street {
   /** The corner of a square, laid on the marked corner of one thing. */
   #proof?: Proof;
   #signs = new Map<number, Sign>();
+  /** What the circles stand for, below each of them. */
+  #floor = new Map<number, Sign>();
+  /** One of the things is looked at from closer, or none. */
+  #about: number | null = null;
   /** The part of the street that is looked at, or "free". */
   #spot: string;
   /** The part where the question stands. The gate is looked at only while the explorer is there. */
@@ -407,6 +411,18 @@ export class Street {
     this.#proof.group.position.set(x, y, z);
     this.#scene.add(this.#proof.group);
   }
+  /** What is explained is seen landing, so it waits until one looks there, and then takes its time. */
+  #lands(dt: number) {
+    const p = this.#proof;
+    if (!p) return;
+    const told = this.#about !== null && !this.#o.calm;
+    if (told && !p.started && Math.abs(this.#eye.x - this.#aim().eye.x) > 1) {
+      p.group.visible = false;
+      return;
+    }
+    p.group.visible = true;
+    p.step(told ? dt * 0.6 : dt);
+  }
   /** Hangs a sign with a word under a thing, or takes it down. */
   sign(index: number, text: string | null) {
     const old = this.#signs.get(index);
@@ -420,6 +436,47 @@ export class Street {
     this.#signs.set(index, s);
     this.#scene.add(s.mesh);
     this.#hang(index, s);
+  }
+  /**
+   * Words on the ground, one below each circle: then the circles are what one chooses from. Where there are none the
+   * circle is away. Null: they stand in front of the things again.
+   */
+  floor(words: readonly (string | null)[] | null, next = -1) {
+    for (const s of this.#floor.values()) {
+      this.#scene.remove(s.mesh);
+      s.dispose();
+    }
+    this.#floor.clear();
+    this.#hidden = words?.map((w) => !w) ?? [];
+    const circles = this.#circles[this.#things[0]?.stand ?? ""];
+    if (circles) circles.next = words ? next : -1;
+    words?.forEach((text, i) => {
+      if (!text) return;
+      const s = new Sign(text, this.#look.marks);
+      // It lies in front of the pavement, and nobody can stand on it.
+      s.mesh.material.depthTest = false;
+      this.#floor.set(i, s);
+      this.#scene.add(s.mesh);
+      this.#lay(i, s);
+    });
+  }
+  #hidden: boolean[] = [];
+  #lay(index: number, sign: Sign) {
+    const { x, z } = this.#circle(this.#home, index);
+    const front = z + RADIUS;
+    sign.hang(x, -0.06, front, (this.#zoom * (this.#eye.z + PLANE)) / Math.max(1, this.#eye.z - front));
+  }
+  /**
+   * This one is explained: whoever plays runs to stand right below it, and upright one looks at it from closer. Null
+   * when nothing is. It ends when the explorer has come there, or went somewhere else.
+   */
+  explain(index: number | null): Promise<void> {
+    this.#about = index;
+    const place = index === null ? undefined : this.#parts[this.#home]?.places[index];
+    if (index === null || !place) return Promise.resolve();
+    const { x, z } = this.#circle(this.#home, index);
+    // Right below it is where the camera looks, and that is another place once it is closer.
+    return this.#run(this.#upright ? place.x : x, z);
   }
   #hang(index: number, sign: Sign) {
     const t = this.#things[index];
@@ -595,7 +652,8 @@ export class Street {
   }
   /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.away || this.#settled ? -1 : this.#inside(this.#spot);
+    const i = this.away || this.#settled ? -1 : this.#inside(this.#spot);
+    return this.#hidden[i] ? -1 : i;
   }
   #inside(spot: string): number {
     const { x, z } = this.#where;
@@ -621,7 +679,7 @@ export class Street {
     const { stand } = this.#things[0] ?? {};
     if (stand)
       this.#things.forEach((_, i) => {
-        this.#circles[stand]?.show(i, !settled);
+        this.#circles[stand]?.show(i, !settled && !this.#hidden[i]);
       });
   }
   /** Shows where the circles are. */
@@ -725,12 +783,13 @@ export class Street {
     this.#walk(dt);
     this.#feel(dt);
     this.#rise(dt);
-    this.#proof?.step(dt);
+    this.#lands(dt);
     this.#place.step(dt, this.#o.calm);
     this.#roam();
     this.#look_(dt);
     this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
     for (const [i, s] of this.#signs) this.#hang(i, s);
+    for (const [i, s] of this.#floor) this.#lay(i, s);
     if (!this.#answers && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
@@ -896,7 +955,7 @@ export class Street {
     const a = this.#size.w / this.#size.h;
     const upright = a < 1;
     const eye = new Vector3();
-    const s = this.#view(this.#spot);
+    const s = this.#closer(this.#view(this.#spot), upright);
     if (!s) {
       eye.set(this.#where.x, upright ? 3.6 : 3, this.#where.z + (upright ? 10.5 : 8.6));
       const yaw = this.#o.calm ? 0 : clamp(-this.#stick.x * 0.3, -0.3, 0.3);
@@ -924,9 +983,18 @@ export class Street {
     const { top, bottom, sides } = this.#free;
     const near = (eye.z + PLANE) / (eye.z - (upright ? CLOSE + RADIUS : 1.7));
     const tall = s.high - eye.y + eye.y * near;
-    const zoom = Math.min((w - 2 * sides) / (2 * s.half), (h - top - bottom) / tall);
+    // What is written under the circles is nearer than the things, and all three have to be read.
+    const back = this.#floor.size ? (upright ? 0.84 : 0.9) : 1;
+    const zoom = back * Math.min((w - 2 * sides) / (2 * s.half), (h - top - bottom) / tall);
     const spare = Math.max(0, h - top - bottom - tall * zoom);
     return { eye, yaw: 0, zoom, level: top + (s.high - eye.y) * zoom + spare * (upright ? 0.85 : 0.45) };
+  }
+  /** Upright three things side by side are small, so the one that is talked about fills the picture. */
+  #closer(view: Part["view"] | undefined, upright: boolean): Part["view"] | undefined {
+    const place =
+      this.#about === null || this.away ? undefined : this.#parts[this.#spot]?.places[this.#about];
+    if (!view || !place || !upright) return view;
+    return { ...view, x: place.x, half: place.width / 2 + 1.9 };
   }
   #snap() {
     this.#turned = this.#facing;
@@ -1051,7 +1119,7 @@ export class Street {
     if (this.#spare) disposeGroup(this.#spare);
     this.#place.dispose();
     this.prove(null);
-    for (const s of this.#signs.values()) s.dispose();
+    for (const s of [...this.#signs.values(), ...this.#floor.values()]) s.dispose();
     this.#scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose();
     });

@@ -104,7 +104,12 @@ export class Proof {
   #at: number;
 
   constructor(points: readonly Point[], corner: Corner, front: number, paint: MarkPaint, calm: boolean) {
-    const size = Math.min(SQUARE[1], Math.max(SQUARE[0], corner.side * 0.62));
+    const wide = Math.min(SQUARE[1], Math.max(SQUARE[0], corner.side * 0.62));
+    // Its tip stays over the lower edge of the thing, so it never lies on the word that hangs there.
+    const [sin, cos, up] = [Math.sin(corner.from), Math.cos(corner.from), Math.sign(corner.sweep)];
+    const down = -Math.min(0, sin, cos * up, sin + cos * up) * wide;
+    const room = corner.at[1] - Math.min(...points.map((p) => p[1]));
+    const size = down > room ? wide * Math.max(0.7, room / down) : wide;
     const side = corner.sweep > 0 ? size : -size;
     const box: Point[] = [
       [0, 0],
@@ -138,6 +143,9 @@ export class Proof {
     this.#from = { x: 0, y: Math.max(...points.map((p) => p[1])) + 2.4 };
     this.#at = calm ? 1 : 0;
     this.step(0);
+  }
+  get started() {
+    return this.#at > 0;
   }
   step(dt: number) {
     this.#at = Math.min(1, this.#at + dt / 0.8);
@@ -216,7 +224,8 @@ export class Sign {
     map.generateMipmaps = false;
     map.needsUpdate = true;
     this.mesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map, transparent: true }));
-    this.mesh.renderOrder = OVER + 2;
+    // Also over the corner of a square that is laid on the thing above it.
+    this.mesh.renderOrder = OVER + 4;
   }
   /** Hangs right under a point of the street. `pixels` is how many of them a metre has there. */
   hang(x: number, top: number, z: number, pixels: number) {

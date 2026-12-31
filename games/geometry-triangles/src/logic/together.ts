@@ -1,4 +1,5 @@
-import { type Angles, type Kind, kindOf } from "./triangle";
+import type { Stood } from "./lesson";
+import { type Angles, type Kind, kindOf, turned } from "./triangle";
 import { kindName } from "./words";
 
 /** A triangle like the one in the task, solved from start to end, one small question after another. */
@@ -29,11 +30,11 @@ export const compared: readonly [Kind, string][] = [
 ];
 const ask = {
   where: "איפה הזווית הגדולה ביותר?",
-  compare: "הזווית הגדולה מול הפינה: מה רואים?",
+  compare: "מה רואים מול הפינה?",
 };
 const help = {
   where: "יש זווית גדולה יותר. מחפשים איפה המשולש נפתח הכי הרבה.",
-  compare: "מסתכלים על הצלע השנייה: היא בתוך הפינה, בדיוק עליה או מעבר לה?",
+  compare: "מסתכלים איפה עוברת הצלע השנייה.",
 };
 export function wordsOf(t: Together): { title: string; text?: string } {
   if (t.step === "done")
@@ -43,3 +44,26 @@ export function wordsOf(t: Together): { title: string; text?: string } {
     };
   return { title: ask[t.step], text: t.again ? help[t.step] : undefined };
 }
+
+// ---- The same in the street: one triangle three times, each with another corner marked, and the answers on the ground.
+
+const TURN = 14;
+/** Which corner is marked on each of the three, from left to right as the corners themselves stand. */
+export const cornersOf = (angles: Angles): number[] =>
+  turned(angles, TURN, 1)
+    .map(([x], i) => ({ x, i }))
+    .sort((a, b) => a.x - b.x)
+    .map(({ i }) => i);
+export const stoodTogether = ({ angles }: Together): Stood => ({
+  stand: "statue",
+  things: cornersOf(angles).map((corner) => ({ angles, turn: TURN, corner })),
+});
+/** The one that shows the largest angle. */
+export const biggest = ({ angles }: Together) =>
+  cornersOf(angles).indexOf(angles.indexOf(Math.max(...angles)));
+/** What lies in the three circles once the corner of a square was laid on it: from less to more. */
+export const onFloor: readonly [Kind, string][] = [
+  ["acute", "קטנה מהפינה"],
+  ["right", "מתאימה בדיוק"],
+  ["obtuse", "גדולה מהפינה"],
+];

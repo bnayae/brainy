@@ -201,8 +201,20 @@ test.describe("in the fields", () => {
     }
     await button(page, "לסיכום").click();
     await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
+    await expect(page.getByRole("img", { name: "4 מתוך 5 נכונות" })).toBeVisible();
+    await expect(page.locator(".b-message")).toHaveCount(0);
+    // Where to go on is on the ground, once the celebration is over.
+    const on = button(page, "עוד אימון");
+    await expect(on.or(button(page, "להמשיך"))).toBeVisible(slow);
+    if (!(await on.isVisible())) await button(page, "להמשיך").click();
+    await expect(on).toBeVisible(slow);
     await fits(page);
     await shot(page, "end");
+    await on.click();
+    await act(page);
+    // The practice begins with the first field of the same subject.
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1", slow);
+    await expect(page.getByRole("heading", { name: /במבחן$/ })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

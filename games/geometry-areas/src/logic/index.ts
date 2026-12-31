@@ -24,6 +24,7 @@ export type { Pour } from "./miss";
 /** The third place: a fox out of shapes, on the square. */
 export * as mosaic from "./mosaic";
 export {
+  type Choice,
   type Cue,
   endOf,
   type GroundOf,

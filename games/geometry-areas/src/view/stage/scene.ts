@@ -13,7 +13,7 @@ import {
   written,
 } from "../../logic";
 
-import { type PlanOf, wayAt, waysOf } from "../ways";
+import { type PlanOf, padsOf, wayAt, waysOf } from "../ways";
 
 /** Everything the stage is told to show, from what the game knows. */
 export function stateOf(g: Ground): YardState {
@@ -40,8 +40,8 @@ export function stateOf(g: Ground): YardState {
     amount: g.amount,
     aiming: g.aiming,
     trace: g.trace,
-    ways: g.shape ? waysOf(g, planOf(g.shape)) : undefined,
-    pads: g.ways ? wayPads : g.spots,
+    ways: waysOf(g, g.shape ? planOf(g.shape) : undefined),
+    pads: padsOf(g) ?? g.spots,
   };
 }
 /** What a way counts of this shape, and with it the twin when it speaks of both. */
