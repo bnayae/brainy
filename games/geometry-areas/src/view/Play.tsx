@@ -72,7 +72,10 @@ export function Play({
   const { state, open, spots } = session;
   const { aiming, flat } = state;
   const upright = useUpright();
-  const [ready, setReady] = useState(false);
+  // The floor where the last frame saw that the action works. A new floor may come before its first frame, and there the
+  // explorer isn't in the circle yet.
+  const [readyOn, setReadyOn] = useState<number | null>(null);
+  const ready = readyOn === state.id;
   const [at, setAt] = useState<Spot | null>(null);
   const [hand] = useState<"touch" | "keys">(() =>
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
@@ -140,7 +143,7 @@ export function Play({
             open={open}
             press={(spot) => session.press(spot)}
             onFrame={() => {
-              setReady(session.ready);
+              setReadyOn(session.ready ? session.state.id : null);
               setAt(yard.at);
             }}
           />
