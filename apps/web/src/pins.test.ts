@@ -57,4 +57,6 @@ test("a pin that has room stays on its spot, and two on one spot part", () => {
   expect(near(a, b)).toBe(false);
   // Whoever plays isn't covered.
   expect(near((layPins([[180, 300]], area, size, [[185, 310]]) as [Spot])[0], [185, 310])).toBe(false);
+  // At the edge neither: the pin goes to the side.
+  expect(near((layPins([[180, 760]], area, size, [[190, 700]]) as [Spot])[0], [190, 700])).toBe(false);
 });

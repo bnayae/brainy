@@ -19,5 +19,5 @@ export const inGames: Record<string, string> = { roofs: triangles.id, stage: are
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
 export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));
 
-/** Where the app opens. When one can walk between the places, the world takes this part and a game is entered from it. */
-export const start = games[0];
+/** The place where the app opens, and where one gets to when there is nothing else to go back to. */
+export const home = "square";

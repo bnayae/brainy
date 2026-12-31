@@ -35,10 +35,26 @@ export function layPins(spots: readonly Spot[], area: Area, size: Spot, keep: re
     b[k] += way * over * (1 - share);
     return true;
   };
+  /** Moves off what stays, to the nearest side that has room for it. */
+  const clear = (a: Spot, k: Spot) => {
+    if (w - Math.abs(k[0] - a[0]) <= 0.01 || h - Math.abs(k[1] - a[1]) <= 0.01) return false;
+    const sides: Spot[] = [
+      [k[0] - w, a[1]],
+      [k[0] + w, a[1]],
+      [a[0], k[1] - h],
+      [a[0], k[1] + h],
+    ];
+    const far = (p: Spot) => Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const free = sides.filter((p) => inside(p).every((v, i) => Math.abs(v - (p[i] as number)) < 0.01));
+    const [best] = free.sort((p, q) => far(p) - far(q));
+    if (!best) return false;
+    [a[0], a[1]] = best;
+    return true;
+  };
   for (let round = 0; round < 120; round++) {
     let moved = false;
     for (let i = 0; i < at.length; i++) {
-      for (const k of keep) moved = part(at[i] as Spot, [...k], i, 1) || moved;
+      for (const k of keep) moved = clear(at[i] as Spot, k) || moved;
       for (let j = i + 1; j < at.length; j++) moved = part(at[i] as Spot, at[j] as Spot, i, 0.5) || moved;
     }
     for (let i = 0; i < at.length; i++) at[i] = inside(at[i] as Spot);

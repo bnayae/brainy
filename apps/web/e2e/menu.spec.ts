@@ -52,7 +52,7 @@ async function whole(page: Page) {
   });
   expect(wrong).toEqual([]);
 }
-async function open(page: Page, look = "city", address = "/") {
+async function open(page: Page, look = "city", address = "/#/game/geometry-triangles") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
@@ -71,8 +71,8 @@ test.describe("the signs", () => {
   test.use({ actionTimeout: 60_000 });
 
   for (const [look, address] of [
-    ["city", "/"],
-    ["sketch", "/"],
+    ["city", "/#/game/geometry-triangles"],
+    ["sketch", "/#/game/geometry-triangles"],
     ["city", "/#/game/geometry-areas"],
     ["city", "/#/game/geometry-fields"],
   ] as const)
@@ -80,7 +80,7 @@ test.describe("the signs", () => {
       page,
     }) => {
       const errors = await open(page, look, address);
-      const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
+      const at = `${look}${address.replace("/#/game/geometry", "")}`;
       await whole(page);
       await shot(page, `${at}-signs`);
       for (const [i, topic] of topics.entries()) {
@@ -92,7 +92,7 @@ test.describe("the signs", () => {
         await whole(page);
         await shot(page, `${at}-${i}`);
       }
-      await choose(page, "לימוד", address === "/" ? "איך עונים" : "אימון");
+      await choose(page, "לימוד", address === "/#/game/geometry-triangles" ? "איך עונים" : "אימון");
       await expect(page.getByRole("group", { name: /^לימוד: / })).toBeVisible();
       await whole(page);
       await shot(page, `${at}-inside`);

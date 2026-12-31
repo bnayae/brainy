@@ -36,7 +36,7 @@ test.setTimeout(240_000);
 test.use({ actionTimeout: 60_000 });
 
 for (const [look, address, ask] of [
-  ["city", "/", ".gt-ask"],
+  ["city", "/#/game/geometry-triangles", ".gt-ask"],
   ["sketch", "/#/game/geometry-areas", ".ga-ask"],
 ] as const)
   test(`from the menu to the page and its licences, and back to the same task: ${look} ${address}`, async ({

@@ -16,7 +16,7 @@ import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
-import { gameById, games, inGames, shut, start } from "./games";
+import { gameById, games, home, inGames, shut } from "./games";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
@@ -58,8 +58,10 @@ export function App() {
     const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
   }, [skin]);
-  // Where the player was before, for the gate to come out of.
-  const been = useRef<{ now?: string; before?: string; place?: string }>({});
+  // Where the player was before, for the gate to come out of, and where each place and game was entered from.
+  const been = useRef<{ now?: string; before?: string; place?: string; origin: Record<string, string> }>({
+    origin: {},
+  });
   const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
@@ -78,7 +80,7 @@ export function App() {
       </Suspense>
     );
   // What holds for the whole app is chosen in the menu of any place and any game.
-  const toGame = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
+  const toGame = (g: GameDefinition) => () => go(`game/${g.id}`);
   const topics = (here: string) => [
     placeTopic(here, [
       ...places.map((p) => ({ ...p, go: () => go(`place/${p.id}`) })),
@@ -112,33 +114,42 @@ export function App() {
       </Suspense>
     );
   const at = (now: string, place = been.current.place) => {
-    if (been.current.now !== now) been.current = { now, before: been.current.now, place };
+    const { now: before, origin } = been.current;
+    if (before === now) return been.current;
+    // Whoever goes back to where they came from hasn't come from anywhere new.
+    if (before && origin[before] !== now) origin[now] = before;
+    been.current = { now, before, place, origin };
     return been.current;
   };
-  // A place of the world to walk in, such as the square. Its gates lead to the other places and to the games.
-  if (screen === "place" && id)
+  const game = screen === "game" && id ? gameById(id) : undefined;
+  // A place of the world to walk in. The app opens in the square, and so does an address of something that isn't there.
+  // Its gates lead to the other places and to the games.
+  if (!game) {
+    const here = screen === "place" && placeById(id) ? (id as string) : home;
     return (
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
-          {map(id)}
+          {map(here)}
           <Town
-            key={id}
-            id={id}
-            from={at(id, id).before}
-            topics={topics(id)}
+            key={here}
+            id={here}
+            from={at(here, here).before}
+            topics={topics(here)}
             tips={tips}
             character={character.id}
             go={enter}
             paused={!!mapOpen}
             shut={shut}
             onMap={setMap}
-            onBack={() => go(id === "square" ? "" : "place/square")}
+            onBack={here === home ? undefined : () => go(`place/${home}`)}
           />
         </Suspense>
       </MenuPageContext>
     );
-  const game = (screen === "game" && id && gameById(id)) || start;
-  const { before, place } = at(game.id);
+  }
+  const { before, place, origin } = at(game.id);
+  // The way out of a game is to where one came in from, or else to the street that it is in.
+  const out = origin[game.id] ?? (Object.values(inGames).includes(game.id) ? "geometry" : home);
   const came = placeById(place);
   const ways: Way[] = games
     .filter((g) => g !== game)
@@ -159,8 +170,7 @@ export function App() {
         tips={tips}
         from={before}
         ways={ways}
-        // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
-        onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
+        onBack={() => go(`${gameById(out) ? "game" : "place"}/${out}`)}
       />
     </MenuPageContext>
   );
@@ -185,7 +195,7 @@ function GameScreen({
   ways: Way[];
   from?: string;
   onMap: () => void;
-  onBack?: () => void;
+  onBack: () => void;
 }) {
   // A game with its own screen and one pack has nothing to choose before it.
   const only = game.ownScreen && game.packs.length === 1 ? game.packs[0] : undefined;
