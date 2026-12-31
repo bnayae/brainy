@@ -222,6 +222,8 @@ test.describe("walking between the places", () => {
     ["harbour", "נמל החילוק", "galaxy-a16-sideways"],
     ["biology", "הגן החי", "desktop"],
     ["languages", "רחוב המילים", "galaxy-a16-sideways"],
+    // A game, whose code comes on the way, while the picture of the cauldron stays.
+    ["forge", "הנפחייה", "desktop"],
   ] as const)
     test(`the way to the ${place} opens before the player, and leads there with no loading screen`, async ({
       page,
@@ -244,11 +246,15 @@ test.describe("walking between the places", () => {
       await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
       await page.waitForTimeout(12_000);
       await shot(page, `10-way-${place}`);
-      await expect(page).toHaveURL(new RegExp(`#/place/${place}$`), { timeout: 300_000 });
-      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
-      await expect(page.locator(".b-stick, .tw-canvas").first()).toBeAttached();
+      const game = place === "forge";
+      await expect(page).toHaveURL(game ? /#\/game\/bronze-forge$/ : new RegExp(`#/place/${place}$`), {
+        timeout: 300_000,
+      });
+      if (!game) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-stick, canvas").first()).toBeAttached();
       await page.waitForTimeout(2000);
-      await expect(page.locator(".tw-canvas")).toHaveCount(1);
+      await expect(page.locator(".tw-canvas")).toHaveCount(game ? 0 : 1, slow);
+      await expect(page.locator("canvas")).toHaveCount(1);
       await shot(page, `11-there-${place}`);
       expect(await page.evaluate(() => (window as unknown as { loadings: number }).loadings)).toBe(0);
       expect(errors).toEqual([]);
