@@ -18,6 +18,7 @@ from scipy.spatial import cKDTree
 from place import AIM, BENCH, BORROW, FURNACE, LEFT, LIVE, PLATES, RIGHT, SHEETS, SPOTS, TALOS, ahead
 from shapes import Rays, normals, open_sky, part, put, rgb, turned
 from look import on_sheet, view
+import tool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD = HERE + "/../../../packages/world/assets/town"
@@ -89,15 +90,14 @@ class Sheet:
             mine &= l > 0.6 * np.median(l[mine])
             flat = np.median(l[mine]) / np.maximum(wide(l * mine) / np.maximum(wide(mine * 1.0), 1e-3), 1)
             a[item == i] *= np.clip(flat, 0.6, 1.9)[item == i][:, None]
-        # The handle of the hammer is light ash wood, so that one sees it in the hands, in front of dark stone.
-        for i, it in enumerate(s.items):
-            if it[0] == "smith-hammer":
-                _, kinds, _ = part(it[0])
-                iron = kinds[-1]
-                wood = (s.item == i) & (np.abs(s.kind - iron).max(2) > 0.02)
-                wood = np.asarray(Image.fromarray(wood.astype("uint8") * 255).resize((w, h), Image.BILINEAR)) > 127
-                l = a[wood] @ [0.3, 0.59, 0.11]
-                a[wood] = (l / np.median(l))[:, None].clip(0.35, 1.3) * [176, 146, 128]
+            # Beside its door the stones of the two pictures lie side by side, so they get one colour.
+            y, x = np.mgrid[0:h, 0:w]
+            x, y = (x / w - 0.5) * s.wide - it[1], (1 - y / h) * s.high - it[2]
+            stone = (good & (item == i)) & (y > 1.0) & (y < 3.6) & (np.abs(x) > 1.75)
+            stone &= (a @ [0.3, 0.59, 0.11]) > 0.8 * np.median(a[stone] @ [0.3, 0.59, 0.11])
+            tone = np.median(a[stone], 0)
+            print("stones", it[3], tone.round())
+            a[item == i] *= first.setdefault("stones", tone) / tone
         near = distance_transform_edt(~good, return_distances=False, return_indices=True)
         full = a[near[0], near[1]]
         soft = gaussian_filter(full, (3, 3, 0))
@@ -107,6 +107,7 @@ class Sheet:
             px = lambda p: (round((p[0] + s.wide / 2) / s.wide * w), round((s.high - p[1] - GOLD["side"]) / s.high * h))
             (x0, y0), (x1, y1), n = px(GOLD["take"]), px(GOLD["put"]), round(GOLD["side"] / s.wide * w)
             full[y1 : y1 + n, x1 : x1 + n] = full[y0 : y0 + n, x0 : x0 + n] * GOLD["colour"]
+            tool.paint(full)
         # Between the bars of the frames one sees through.
         away = np.abs(a - grey).max(2)
         frames = np.concatenate([np.clip(a, 0, 255), np.clip((away - 26) * 9, 0, 255)[..., None]], 2)
@@ -128,6 +129,8 @@ GOLD = dict(take=(4.5, 4.33), put=(-0.82, 4.73), side=1.2, colour=(1.12, 0.98, 0
 
 def dress(name, sheets):
     """Where on which sheet each triangle of a part finds its paint."""
+    if name == "smith-hammer":
+        return "shop", tool.dress(SIZE["shop"])
     gold = name == "bar-gold"
     if gold:
         name = "bar-bronze"
@@ -379,6 +382,7 @@ MOOD = dict(
     tall=84,
     turn=0.078,
     night=[0.62, 0.58, 0.7],
+    round=[round(FURNACE[0], 3), round(FURNACE[1], 3), 3.0],
 )
 
 if __name__ == "__main__":

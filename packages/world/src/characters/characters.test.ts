@@ -20,9 +20,10 @@ import { type Body, readBody } from "./body";
 import { Player, type PowerName, skillOf } from "./character";
 import type { Charge } from "./charge";
 import { Choice } from "./choice";
+import { FINGERS } from "./hands";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
-import { type Blow, HEAD, Strike } from "./strike";
+import { type Blow, FACE, GRIPS, HEAD, Strike } from "./strike";
 import { tricks } from "./tricks";
 import { Turns } from "./tricks/turns";
 
@@ -211,7 +212,7 @@ test.each(characters.map((c) => c.id))(
     const m = new Motion(b, 1.18);
     b.group.scale.setScalar(1.18);
     b.group.position.set(2, 0, -3);
-    const blow: Blow = { at: new Vector3(2, 1.06, -3 + SMITH.far), there: 1, swing: 1, up: 0 };
+    const blow: Blow = { at: new Vector3(2, 0.86, -3 + SMITH.far), there: 1, swing: 1, up: 0, flash: 0 };
     const s = new Strike({ body: b, motion: m, tall: 1.18 }, blow, 0.82);
     // The handle never leaves the hands, on the whole way down.
     for (const up of [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1]) {
@@ -221,14 +222,21 @@ test.each(characters.map((c) => c.id))(
       const on = (x: number) =>
         new Vector3(x - HEAD[0], 0, 0).multiplyScalar(0.82).applyQuaternion(s.turn).add(s.head);
       for (const [hand, x] of [
-        ["RightHandMiddle1", -0.1],
-        ["LeftHandMiddle1", -0.32],
+        ["RightHandMiddle1", GRIPS.Right],
+        ["LeftHandMiddle1", GRIPS.Left],
       ] as const)
         expect(m.at(hand, new Vector3()).distanceTo(on(x)), `${hand} ${up}`).toBeLessThan(0.1);
+      // All the fingers are closed around it.
+      for (const side of ["Right", "Left"] as const)
+        for (const f of FINGERS) {
+          const tip = m.at(`${side}Hand${f}3`, new Vector3());
+          const off = tip.sub(s.head).applyQuaternion(s.turn.clone().invert());
+          expect(Math.hypot(off.y, off.z), `${side} ${f} ${up}`).toBeLessThan(0.045);
+        }
       // It comes down from over the head.
-      if (up === 1) expect(s.head.y).toBeGreaterThan(1.9);
+      if (up === 1) expect(s.head.y).toBeGreaterThan(1.8);
       else if (!up) {
-        const face = new Vector3(0, 0, -0.21 * 0.82).applyQuaternion(s.turn);
+        const face = new Vector3(0, 0, -FACE * 0.82).applyQuaternion(s.turn);
         const low = Math.min(s.head.y + face.y, s.head.y - face.y);
         expect(Math.abs(low - blow.at.y)).toBeLessThan(0.02);
         expect(Math.hypot(s.head.x - blow.at.x, s.head.z - blow.at.z)).toBeLessThan(0.02);

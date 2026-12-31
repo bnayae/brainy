@@ -5,9 +5,11 @@ import type { Live, Stage } from "../town/live";
 import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
+import { Ink } from "./ink";
 import {
   ANVIL,
   ahead,
+  BLOWS,
   CASTS,
   type Cast,
   ELBOW,
@@ -32,6 +34,8 @@ const between = (a: Point, b: Point, k: number, high = 0): Point => [
 const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
 /** How big the hammer is in the hands, next to how it was made. */
 export const HAMMER = 0.82;
+/** How much a plate still glows when it comes to the anvil. It cools there, under the hammer. */
+const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
 const SCALE: Point = [-1.72, 0, -0.32];
@@ -78,9 +82,10 @@ export class Forge implements Live {
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
   /** What the hammer does. It is held by whoever plays (characters/strike.ts), and lies on the anvil until then. */
-  readonly blow: Blow = { at: new Vector3(...STRIKES), there: 0, swing: 0, up: 0 };
+  readonly blow: Blow = { at: new Vector3(...STRIKES), there: 0, swing: 0, up: 0, flash: 0 };
   held: Strike | null = null;
   readonly #burst: ReturnType<typeof burst>;
+  readonly #ink: Ink;
   #waves = 0;
   #blow = 0;
   /** How hot the furnace should be. */
@@ -108,7 +113,8 @@ export class Forge implements Live {
     this.#middle = Object.fromEntries(
       PLATES.map((p) => [p, middleOf(part(`talos-plate-${p}`))] as const),
     ) as Record<Plate, Point>;
-    this.#burst = burst(this.#time, this.#high);
+    this.#ink = new Ink(part("smith-hammer"), HEAD);
+    this.#burst = burst(this.#time);
     this.glows = [
       this.#burst.mesh,
       fire(this.#time, this.#heat),
@@ -118,6 +124,7 @@ export class Forge implements Live {
     ];
     scene.scene.add(
       this.#shop.mesh,
+      this.#ink.mesh,
       this.#hearth.mesh,
       this.#giant.mesh,
       this.#frames.mesh,
@@ -214,7 +221,7 @@ export class Forge implements Live {
       mesh.position.set(...between(mould, there, soft(k), 1.3));
       mesh.rotation.y = mix(0.95, ANVIL.turn, soft(k));
       mesh.scale.setScalar(mix(1, SMALL, soft(k)));
-      this.#casting.set("hot", 1 - k);
+      this.#casting.set("hot", mix(1, WARM, k));
     });
     this.#metal.heat.value = 1;
   }
@@ -238,19 +245,28 @@ export class Forge implements Live {
       blow.swing = soft(k);
       blow.up = soft(k);
     });
+    const [c, s] = [Math.cos(ANVIL.turn) * SMALL, Math.sin(ANVIL.turn) * SMALL];
     for (let n = 1; n <= 3; n++) {
+      const [x, z] = BLOWS[n - 1] ?? [0, 0];
+      const land = new Vector3(STRIKES[0] + x * c + z * s, STRIKES[1], STRIKES[2] - x * s + z * c);
+      const from = blow.at.clone();
       await this.#move(0.2, (k) => {
         blow.up = 1 - k ** 2.2;
+        blow.at.lerpVectors(from, land, k);
       });
       onHit();
       this.#burst.at.value.copy(blow.at);
       if (!this.#o.calm) this.#burst.born.value = this.#time.value;
       const before = (n - 1) / 3;
+      const warm = WARM * (1 - before);
       await this.#move(cast === "brittle" ? 0.95 : 0.75, (k) => {
         // It stays on the metal for a moment, and is heavy on its way up.
         blow.up = n < 3 ? soft(Math.min(1, Math.max(0, (k - 0.12) / 0.8))) : 0;
         const shake = Math.sin(k * 80) * (1 - k) ** 2;
         this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
+        this.#casting.dent(n - 1, 0.5 + 0.5 * Math.exp(-k * 5));
+        this.#casting.set("flat_", mix(before, n / 3, Math.min(1, k * 12)));
+        this.#casting.set("hot", mix(warm + 0.25 * Math.exp(-k * 9), WARM * (1 - n / 3), k));
         if (cast === "soft") this.#casting.set("bend", much * mix(before, n / 3, Math.min(1, k * 9)));
         if (cast === "brittle" && n === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 7));
       });
@@ -306,6 +322,8 @@ export class Forge implements Live {
       this.#moves.splice(this.#moves.indexOf(m), 1);
       m.done();
     }
+    // The sparks light up whoever strikes, for a moment.
+    this.blow.flash = calm ? 0 : Math.exp(-(this.#time.value - this.#burst.born.value) * 11);
     const heat = this.#heat.value;
     this.#heat.value = calm ? this.#goal : heat + (this.#goal - heat) * (1 - Math.exp(-dt * 1.6));
     this.#blow += dt * (0.5 + 1.5 * this.#heat.value);
@@ -401,12 +419,14 @@ export class Forge implements Live {
       head.lerp(this.held.head, k);
       free.slerp(this.held.turn, k);
     }
+    const size = mix(1, HAMMER, k);
+    this.#ink.put(head, free, size);
     return {
       part: "smith-hammer",
       at: [head.x - HEAD[0], head.y - HEAD[1], head.z - HEAD[2]],
       pivot: [...HEAD],
       free,
-      size: mix(1, HAMMER, k),
+      size,
     };
   }
   #body() {
@@ -439,6 +459,7 @@ export class Forge implements Live {
   dispose() {
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();
+    this.#ink.dispose();
     this.#moves = [];
   }
 }

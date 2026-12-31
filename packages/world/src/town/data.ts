@@ -21,6 +21,8 @@ export interface Mood {
   /** At night: what a colour without light of its own is multiplied by, and white the same way. Every lamp has a colour. */
   night?: Three;
   white?: Three;
+  /** A round building, so that the light of the lamps goes around it with no corners: x, z, and how far it reaches. */
+  round?: Three;
 }
 /** A sun that throws real shadows, worked out once when the place opens. */
 export interface DaySun {

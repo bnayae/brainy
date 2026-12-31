@@ -29,14 +29,20 @@ export const onBench = (x: number, z: number, y = 0): Point => [
   BENCH.z - x * Math.sin(BENCH.turn) + z * Math.cos(BENCH.turn),
 ];
 /** The anvil, where what was cast is tried with the hammer: its middle, how high its top is, and which way it lies. */
-export const ANVIL = { x: 2, y: 0.98, z: 7.4, turn: 0.66 };
+export const ANVIL = { x: 2, y: 0.78, z: 7.4, turn: 0.66 };
 /** Which way whoever strikes looks there, and how far from the metal they stand. */
-export const SMITH = { faces: -0.6, far: 1.17 };
+export const SMITH = { faces: -0.6, far: 1.0 };
 /** How big the plate is while one works on it, next to when it was made. */
 export const SMALL = 0.56;
 /** Where the plate lies, and where the hammer lands on it. */
 export const CASTS: Point = [ANVIL.x + 0.05, ANVIL.y - 0.01, ANVIL.z - 0.04];
 export const STRIKES: Point = [CASTS[0], CASTS[1] + 0.09, CASTS[2]];
+/** Where on the plate each of the three blows lands: along it and across it, as it was made. */
+export const BLOWS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-0.24, 0.07],
+  [0.23, -0.06],
+];
 /** The eight parts of the giant that are missing at first, in the order that they are made. */
 export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
 export type Plate = (typeof PLATES)[number];

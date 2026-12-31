@@ -99,29 +99,55 @@ export function sparks(time: T.IUniform<number>, much: T.IUniform<number>, high:
   return m;
 }
 
-/** The sparks that jump from one blow of the hammer: `at` is where, and `born` is when. */
-export function burst(time: T.IUniform<number>, high: T.IUniform<number>) {
-  const COUNT = 46;
-  const seed = Array.from(
-    { length: COUNT * 3 },
-    (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1,
-  );
+/**
+ * What jumps from one blow of the hammer: thin sparks that fly out from under its rim, fall and die, and the light of that
+ * moment. `at` is where, and `born` is when.
+ */
+export function burst(time: T.IUniform<number>) {
+  const COUNT = 64;
   const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(COUNT * 3), 3));
-  g.setAttribute("seed", new T.Float32BufferAttribute(seed, 3));
-  const u = { time, high, at: { value: new T.Vector3() }, born: { value: -9 } };
-  const mesh = new T.Points(
+  // Each spark is a thin strip from where it is now to where it was a moment ago. The last strip is the light.
+  const seed: number[] = [];
+  const corner: number[] = [];
+  const index: number[] = [];
+  const any = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
+  for (let i = 0; i <= COUNT; i++) {
+    for (const [x, y] of [
+      [-1, 0],
+      [1, 0],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      seed.push(any(i * 3), any(i * 3 + 1), any(i * 3 + 2), i < COUNT ? 0 : 1);
+      corner.push(x, y);
+    }
+    index.push(...[0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
+  }
+  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array((COUNT + 1) * 12), 3));
+  g.setAttribute("seed", new T.Float32BufferAttribute(seed, 4));
+  g.setAttribute("corner", new T.Float32BufferAttribute(corner, 2));
+  g.setIndex(index);
+  const u = { time, at: { value: new T.Vector3() }, born: { value: -9 } };
+  const mesh = new T.Mesh(
     g,
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      side: T.DoubleSide,
       blending: T.AdditiveBlending,
       uniforms: u,
-      vertexShader: `attribute vec3 seed;uniform float time,high,born;uniform vec3 at;varying float a;void main(){float s=time-born,t=s/(.35+.4*seed.x),r=seed.y*6.2832;
- vec3 way=vec3(cos(r),.55+1.5*seed.z,sin(r))*(1.1+1.7*seed.x);vec3 p=at+way*s-vec3(0.,4.6*s*s,0.);a=step(0.,s)*max(0.,1.-t);
- vec4 v=viewMatrix*vec4(p,1.);gl_PointSize=step(.001,a)*high*(.011+.012*seed.z)*projectionMatrix[1][1]/max(.2,-v.z);gl_Position=projectionMatrix*v;}`,
-      fragmentShader:
-        "varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.74,.34)*a*pow(max(0.,1.-r),1.4)*2.4,1.);}",
+      vertexShader: `attribute vec4 seed;attribute vec2 corner;uniform float time,born;uniform vec3 at;varying float a,big;varying vec2 q;
+vec3 path(float s){float r=seed.y*6.2832;vec3 o=vec3(cos(r),0.,sin(r));float up=.12+1.25*seed.z*seed.z;vec3 way=normalize(o+vec3(0.,up,0.))*(2.6+5.2*seed.x);
+ return at+o*.07+way*(1.-exp(-s*3.4))/3.4-vec3(0.,3.4*s*s,0.);}
+void main(){float s=time-born;big=seed.w;q=corner;
+ if(big>.5){a=step(0.,s)*exp(-s*13.)*step(s,.5);vec4 v=viewMatrix*vec4(at,1.);v.xy+=vec2(corner.x,corner.y*2.-1.)*.95*step(.004,a);v.z+=.35;gl_Position=projectionMatrix*v;q.y=q.y*2.-1.;return;}
+ float t=s/(.16+.34*seed.x*seed.z+.1*seed.y);a=step(0.,s)*pow(max(0.,1.-t),.7);
+ vec4 v=viewMatrix*vec4(path(s),1.),w=viewMatrix*vec4(path(max(0.,s-.034)),1.);vec2 d=v.xy-w.xy;d=normalize(d+vec2(1e-5,0.));
+ vec4 p=mix(w,v,corner.y);p.xy+=vec2(-d.y,d.x)*corner.x*(.0026+.0024*seed.z)*step(.001,a);gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `varying float a,big;varying vec2 q;void main(){
+ if(big>.5){float r=length(q);float ray=max(exp(-abs(q.x)*46.)*max(0.,1.-abs(q.y)*2.6),exp(-abs(q.y)*46.)*max(0.,1.-abs(q.x)*2.));
+  gl_FragColor=vec4((vec3(1.,.55,.2)*.5*pow(max(0.,1.-r),2.2)+vec3(1.,.8,.45)*1.6*exp(-r*r*130.)+vec3(1.,.86,.6)*ray*.7)*a,1.);return;}
+ float w=1.-abs(q.x);gl_FragColor=vec4(mix(vec3(1.,.42,.1),vec3(1.,.93,.7),q.y*a)*(.25+q.y)*w*a*2.6,1.);}`,
     }),
   );
   mesh.frustumCulled = false;

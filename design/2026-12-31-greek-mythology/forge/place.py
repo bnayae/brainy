@@ -34,7 +34,8 @@ SPOTS = {
     "work-bench": [(BENCH[0], 0, BENCH[1], BENCH[2])],
     "metal-shelf": [(6.75, 0, 5.4, -Q)],
     "wheeled-table": [(4.5, 0, 1.2, 0.4), (3.6, 0, -2.6, 1.2)],
-    "anvil": [(2.0, 0, 7.4, 0.66)],
+    # Its block is let into the floor, so that its top is where a hand is when the arm hangs down
+    "anvil": [(2.0, -0.2, 7.4, 0.66)],
     "clay-jars": [(9.6, 0, -0.6, -1.0), (-9.6, 0, 0.9, 0.7)],
     "scaffold": [(-4.4, 0, -16.4, 0.12), (8.0, 0, -17.4, -0.12)],
     "lifting-crane": [(-3.4, 0, -11.6, 0.35)],
@@ -117,8 +118,6 @@ SHEETS = {
         ("scale-beam", 0.6, 9.4, 0, 0, 1.5),
         ("scale-pan", 0.9, 8.3, 0, 0, 1.6),
         ("scale-pan", 1.2, 5.4, 0, 1, 1.4),
-        ("smith-hammer", 3.0, 7.7, 0, 1, 1.9),
-        ("smith-hammer", 3.0, 6.7, 0, 0, 1.9),
         ("smith-tongs", 3.0, 8.9, 0, 1, 1.9),
         *(((f"bar-{k}"), 2.5 + 1.3 * i, 4.6, 0, 1, 2.4) for i, k in enumerate(("copper", "tin", "bronze"))),
         *(((f"bar-{k}"), 2.5 + 1.3 * i, 5.2, 0, 0, 2.4) for i, k in enumerate(("copper", "tin", "bronze"))),

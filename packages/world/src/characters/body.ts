@@ -1,5 +1,6 @@
 import {
   type Bone,
+  type Color,
   Group,
   LoadingManager,
   type MeshBasicMaterial,
@@ -75,11 +76,15 @@ export class Body {
   look(x: number, y: number) {
     this.#tones.gaze.value.set(x, y);
   }
-  /** The light of the energy on the body: where it comes from, and how strong it is. */
-  glow(at: Vector3, much: number) {
+  /** The light of the energy on the body: where it comes from, and how strong it is. `colour`: of another light. */
+  glow(at: Vector3, much: number, colour?: Color) {
+    this.#own ??= this.#tones.energy.value.clone();
+    this.#tones.energy.value.copy(colour ?? this.#own);
     this.#tones.lamp.value.copy(at);
     this.#tones.lampPower.value = much;
   }
+
+  #own?: Color;
 
   /** Only what is lower than this in the world is seen, for someone who is built out of light. Asked for in `readBody`. */
   cut(high: number) {

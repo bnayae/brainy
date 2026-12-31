@@ -413,10 +413,37 @@ def anvil(b):
     limb(b, I, [(-0.37, 0, 0.9), (-0.62, 0, 0.93), (-0.84, 0, 0.97)], [(0.15, 0.07), (0.1, 0.05), (0.02, 0.02)], 8, side=(0, 1, 0))
 
 
+# The hammer: from the middle of its head to the face that strikes, how high its middle lies, and where along x that is.
+HAMMER = dict(face=0.165, high=0.09, at=0.3)
+STEEL, WOOD, BRONZE = "#6f7688", "#96623a", "#be7e3c"
+
+
 def hammer(b):
-    """It lies on 0, with its handle along x. In the game it is lifted."""
-    limb(b, timber(), [(-0.42, 0, 0.09), (0.34, 0, 0.09)], [0.035, 0.03], 8, side=(0, 1, 0))
-    b.box(iron(), (0.36, 0, 0.09), (0.16, 0.42, 0.17))
+    """Heavy and short: a steel head of eight sides with two bands of bronze, on a handle of ash. It lies on 0, with its
+    handle along x and its head across it. In the game it is lifted."""
+    H, F, X = HAMMER["high"], HAMMER["face"], HAMMER["at"]
+    steel, wood, bronze = plain(STEEL, 0.3), plain(WOOD, 0.6), plain(BRONZE, 0.3)
+
+    def loft(mat, rings, n, along):
+        """Rings of `n` points: (radius, place on the axis). The first and the last are closed."""
+        rows = []
+        for r, t in rings:
+            q = [(r * math.cos(TAU * (i + 0.5) / n), r * math.sin(TAU * (i + 0.5) / n)) for i in range(n)]
+            rows.append([(X + u, t, H + v) if along == "y" else (t, u, H + v) for u, v in q])
+        for lower, upper in zip(rows, rows[1:]):
+            for k in range(n):
+                m = (k + 1) % n
+                b.face(mat, [lower[k], lower[m], upper[m], upper[k]], group="r")
+        b.face(mat, list(reversed(rows[0])), group="r")
+        b.face(mat, rows[-1], group="r")
+
+    loft(steel, [(0.071, -F), (0.09, -F + 0.02), (0.09, -0.086), (0.077, -0.064), (0.077, 0.064), (0.09, 0.086), (0.09, F - 0.02), (0.071, F)], 8, "y")
+    for s in (-1, 1):
+        loft(bronze, [(0.08, s * 0.075 - 0.014), (0.095, s * 0.075 - 0.008), (0.095, s * 0.075 + 0.008), (0.08, s * 0.075 + 0.014)], 8, "y")
+    # It is a little thicker in the hands, and at its end, so that it can't slip out.
+    loft(wood, [(0.0245, -0.165), (0.0245, -0.1), (0.0235, 0.0), (0.0225, 0.1), (0.022, 0.2)], 14, "x")
+    loft(bronze, [(0.025, 0.166), (0.031, 0.176), (0.033, 0.226)], 14, "x")
+    loft(bronze, [(0.025, -0.196), (0.033, -0.19), (0.033, -0.17), (0.026, -0.16)], 14, "x")
 
 
 def tongs(b):

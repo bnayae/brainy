@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { Color, Matrix4, Quaternion, Vector3 } from "three";
 import type { Body } from "./body";
 import { FINGERS, Hands, newHold, type Side } from "./hands";
 import type { Bend, Motion, Over } from "./motion";
@@ -28,14 +28,18 @@ export interface Blow {
   swing: number;
   /** From 0, on the metal, to 1, over the shoulder. */
   up: number;
+  /** How bright the light of the sparks is now, from 0 to 1. */
+  flash: number;
 }
 
 /** The hammer as it was made (model/greek.py): its handle is along x, and its head lies across it, along z. */
-export const HEAD: readonly [number, number, number] = [0.36, 0.09, 0];
+export const HEAD: readonly [number, number, number] = [0.3, 0.09, 0];
 /** From the middle of the head to the face that strikes. */
-const FACE = 0.21;
+export const FACE = 0.165;
 /** Where the hands are on the handle: the right one is closer to the head. */
-const GRIPS: Record<Side, number> = { Right: -0.1, Left: -0.32 };
+export const GRIPS: Record<Side, number> = { Right: 0.078, Left: -0.068 };
+/** Half as thick as the handle, there. */
+const THICK = 0.0235;
 const MIDDLE = (GRIPS.Right + GRIPS.Left) / 2;
 
 /** Both hands hold a hammer, and it comes down where it should, whoever holds it. */
@@ -114,6 +118,7 @@ export class Strike implements Doing {
       this.turn.premultiply(q2.setFromAxisAngle(HIGHER, counted.side()));
     }
     if (there <= 0) return;
+    if (this.#blow.flash > 0.01) this.#o.body.glow(at, this.#blow.flash * 1.3, WARM);
     for (const side of ["Left", "Right"] as const) {
       const w = side === "Left" ? 1 : -1;
       const h = this.#holds[side];
@@ -125,15 +130,14 @@ export class Strike implements Doing {
       const round = side === "Left" ? h.along.crossVectors(way, palm) : h.along.crossVectors(palm, way);
       round.multiplyScalar(Math.sin(OPEN)).addScaledVector(way, Math.cos(OPEN)).applyQuaternion(facing);
       palm.applyQuaternion(facing);
-      h.from = [0.078, 0.006, 0.034];
+      h.from = [0.074, 0.004, 0.028];
       h.elbow
         .set(0.95 * w, -0.2, -0.1)
         .lerp(v7.set(0.95 * w, -0.1, 0.45), swing * up)
         .applyQuaternion(facing);
       this.#hands.hold(side, h, there);
-      FINGERS.forEach((f, i) => {
-        this.#hands.bend(side, f, [48 + i * 4, 70, 44], there);
-      });
+      const rod = v7.copy(way).applyQuaternion(facing);
+      for (const f of FINGERS) this.#hands.wrap(side, f, h.at, rod, THICK * this.#size * this.#o.tall, there);
       this.#hands.lay(side, [0.62, 0.36, 0.7], [0.7, -0.35, 0.62], there);
     }
   }
@@ -141,7 +145,8 @@ export class Strike implements Doing {
     if (this.#o.motion.over === this) this.#o.motion.over = null;
   }
 }
-const OPEN = (42 * Math.PI) / 180;
+const WARM = new Color("#ffab4d");
+const OPEN = (64 * Math.PI) / 180;
 const LEFT = new Vector3(1, 0, 0);
 const UP = new Vector3(-0.1, 1, 0.1);
 /** Behind the right shoulder. */
