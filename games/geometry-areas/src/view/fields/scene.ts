@@ -19,31 +19,37 @@ export function stateOf(g: Ground): YardState {
     shown: g.shown,
     lit: poured?.grown.flat() ?? [],
     spilled: poured?.mud.flat() ?? [],
-    lengths: lengthsOf(field),
+    whole: g.whole,
+    marked: g.marked,
+    lengths: lengthsOf(field, g.less),
     line: null,
     amount: g.amount,
     aiming: g.aiming,
     folded: g.folded,
     joined: g.joined,
     pads: g.spots.map((s) => pads[s]),
+    next: g.next && pads[g.next],
   };
 }
 const floorOf = ({ w, h, peak, down, across }: Field) => ({ w, h, field: { peak, down, across } });
 /** The same field has the same lengths, so the signs aren't made again with every step. */
-const known = new WeakMap<Field, Length[]>();
+const known = new WeakMap<Field, Map<string, Length[]>>();
 /** One side along us, and one that goes away on the outer side, where the other field isn't. */
-function lengthsOf(field: Field): Length[] {
-  const have = known.get(field);
+function lengthsOf(field: Field, less: Ground["less"]): Length[] {
+  const mine = known.get(field) ?? new Map<string, Length[]>();
+  known.set(field, mine);
+  const name = `${less.w} ${less.h}`;
+  const have = mine.get(name);
   if (have) return have;
   const { w, h, peak } = field;
   const all: Length[] = [
-    { from: [0, 0], to: [w, 0], long: w, face: "near" },
+    { from: [0, 0], to: [w, 0], long: w, less: less.w, face: "near" },
     peak === undefined
-      ? { from: [w, 0], to: [w, h], long: h, face: "right" }
+      ? { from: [w, 0], to: [w, h], long: h, less: less.h, face: "right" }
       : // A little further out than the beds, or the first tree would hide it.
-        { from: [-0.4, 0], to: [-0.4, h], long: h, face: "left" },
+        { from: [-0.75, 0], to: [-0.75, h], long: h, less: less.h, face: "left" },
   ];
-  known.set(field, all);
+  mine.set(name, all);
   return all;
 }
 

@@ -96,6 +96,8 @@ export class Circles {
   #lit: number[];
   #off: boolean[];
   #call = 0;
+  /** This one goes on calling, until someone stands in it. -1: none. */
+  next = -1;
   /** All of them share it. */
   #color: Color;
   #time = 0;
@@ -186,7 +188,8 @@ void main() {
       put("still", calm ? 1 : 0);
       // Less motion: it doesn't blink, it is only bright for that moment.
       const call = this.#off[i] ? 0 : this.#call;
-      put("call", calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15)));
+      const come = i === this.next && !to ? (calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#time * 4)) : 0;
+      put("call", Math.max(come, calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15))));
       if (!beam) return;
       beam.visible = lit > 0.01;
       (beam.material.uniforms.much as { value: number }).value = lit;

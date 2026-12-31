@@ -25,7 +25,7 @@ export const sunflower = (
 export const actions: Record<Exclude<fields.Spot, "aim">, Drawn> = {
   // One half that goes over to the other.
   fold: {
-    name: "לקפל חצי על חצי",
+    name: "לסובב חצי על חצי",
     drawing: (
       <Big>
         <path d="M7 41H41V19z" fill="currentColor" fillOpacity=".22" strokeWidth="3.4" />

@@ -39,7 +39,8 @@ test("the look is chosen in the settings and remembered", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-look", "city");
   await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
   await page.getByRole("button", { name: "הגדרות" }).click();
-  await page.getByRole("button", { name: "סקיצה" }).click();
+  await page.getByRole("button", { name: /^מראה/ }).click();
+  await page.getByRole("button", { name: /^סקיצה/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");

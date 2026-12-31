@@ -1,13 +1,24 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { Button, Choices, Frame, Progress, SettingsButton, useBack, Wash } from "@brainy/ui";
+import {
+  Frame,
+  Menu,
+  Progress,
+  SettingsButton,
+  signsOf,
+  soundTopic,
+  useBack,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { type Cue, endOf, type GroundOf, type Kind, type Round, viewOf } from "../logic";
+import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
 import { Summary } from "./Summary";
 import { Together } from "./Together";
+import { learnTopic } from "./topics";
 import { World } from "./World";
 import "./game.css";
 
@@ -21,15 +32,39 @@ const cues: Record<Cue, Parameters<Sound["play"]>[0]> = {
 
 /** What is around a place, by the ids of the games there. */
 export interface Around {
-  /** Where the way back leads. It is to the right. */
+  /** Where the way back leads, to the right, when the player didn't come from somewhere else. */
   back: string;
   /** Another place, to the left, and what is drawn for it on the action button. */
   onward?: { id: string; drawing: ReactNode };
 }
 /** What stays when the player goes to another place and comes back. */
 export interface Kept<K extends Kind, G extends GroundOf<K>> {
+  /** The place that the player came from. The way back leads there, also after a visit to the place onward. */
+  home?: string;
   round?: Round<K, G>;
   now?: { cue(cue: Cue): void; finish: GameProps<K["item"]>["onFinish"]; leave(): void };
+}
+
+/** Which demonstrations were seen on this device, in this place. */
+function seenIn(id: string): Seen {
+  const key = `brainy.demo.${id}`;
+  const all = new Set<string>();
+  try {
+    for (const stage of (localStorage.getItem(key) ?? "").split(" ")) all.add(stage);
+  } catch {
+    // Where nothing can be kept, it is remembered until the page closes.
+  }
+  return {
+    has: (stage) => all.has(stage),
+    add: (stage) => {
+      all.add(stage);
+      try {
+        localStorage.setItem(key, [...all].join(" ").trim());
+      } catch {
+        // As above.
+      }
+    },
+  };
 }
 
 /** The whole game in one of the places. */
@@ -42,12 +77,13 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   character,
   onFinish,
   onLeave,
-  settings,
+  topics,
   tips,
   ways,
   from,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
-  const way = ways?.find((w) => w.id === around.back);
+  if (from !== undefined && from !== around.onward?.id && ways?.some((w) => w.id === from)) kept.home = from;
+  const way = ways?.find((w) => w.id === (kept.home ?? around.back));
   const other = ways?.find((w) => w.id === around.onward?.id);
   /** out: the explorer runs to the side. gone: the light covers the screen, and the other place opens. */
   const [leaving, setLeaving] = useState<"out" | "gone" | null>(null);
@@ -63,6 +99,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     kept.round ??= place.begin({
       items: content.items,
       flat: !has3D(),
+      seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),
       onFinish: (result) => kept.now?.finish(result),
       onLeave: () => kept.now?.leave(),
@@ -95,10 +132,27 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   }, [seen, look, session]);
 
   const { deep } = session;
-  useBack(deep, () => session.back());
+  const menu = useMenu(state.menu, () => session.back());
+  useBack(state.menu ? menu.steps : Number(deep), () => (state.menu ? menu.back() : session.back()));
+  const signs = signsOf(
+    [
+      learnTopic(place, session),
+      soundTopic(loud, (on) => {
+        sound.on = on;
+        setLoud(on);
+      }),
+    ],
+    topics,
+    {
+      close: () => session.back(),
+      leave(go) {
+        setTarget(() => go);
+        setLeaving("gone");
+      },
+    },
+  );
   const { lesson } = session;
   const task = viewOf(state, lesson);
-  const { course, test } = state;
 
   return (
     // Sound may start only after a touch or a key, wherever it is.
@@ -168,54 +222,9 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
           )}
           {leaving === "gone" && <Wash onDone={() => target?.()} />}
           {state.menu && (
-            <section className="ga-sheet ga-menu" aria-label="הגדרות">
-              <div className="b-panel">
-                <Choices title="מתאמנים">
-                  {lesson.stages.map((stage) => (
-                    <Button
-                      key={stage}
-                      look="quiet"
-                      aria-pressed={!test && course.stage === stage}
-                      onClick={() => session.practice(stage)}
-                    >
-                      {lesson.words.stageName[stage]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="מבחן">
-                  {place.subjects.map((subject) => (
-                    <Button
-                      key={subject}
-                      look="quiet"
-                      aria-pressed={test?.subject === subject}
-                      onClick={() => session.examine(subject)}
-                    >
-                      {place.subjectName[subject]}
-                    </Button>
-                  ))}
-                </Choices>
-                <Choices title="צליל">
-                  {[true, false].map((on) => (
-                    <Button
-                      key={`${on}`}
-                      look="quiet"
-                      aria-pressed={loud === on}
-                      onClick={() => {
-                        sound.on = on;
-                        setLoud(on);
-                      }}
-                    >
-                      {on ? "פועל" : "הכול כבוי"}
-                    </Button>
-                  ))}
-                </Choices>
-                {settings}
-                {state.flat && <p className="b-note">{place.say.flat}</p>}
-                <p className="b-note">
-                  {content.title}. תוכן: {content.credit}
-                </p>
-              </div>
-            </section>
+            <Menu topics={signs} menu={menu}>
+              {content.title}. תוכן: {content.credit}
+            </Menu>
           )}
         </div>
       </Frame>

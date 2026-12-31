@@ -27,6 +27,7 @@ const place: Place<Floors, Ground> = {
     found: (n) => `זהו! ${n} אריחים`,
     also: "ככה עושים גם ברחבה שלנו.",
     amount: "כמה אור",
+    current: "הרחבה שבאמצע",
     flat: "הבמה התלת-ממדית לא נפתחת במכשיר הזה, אז הרחבות מופיעות בציור.",
   },
   Ground: ({ ground: g }) => (
@@ -62,6 +63,7 @@ const kept: Kept<Floors, Ground> = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.round = undefined;
+  kept.home = undefined;
 };
 export default function Game(props: GameProps<Floors["item"]>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;
