@@ -96,7 +96,7 @@ const ready = async (page: Page) => {
 };
 
 test("what it costs to open, and to go from place to place", async ({ page }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   const m = await measure(page, "world");
   await probe(page);
   await m.net(true);

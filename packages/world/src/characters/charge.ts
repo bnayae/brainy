@@ -116,6 +116,10 @@ export abstract class Charge implements Over {
   get busy() {
     return this.#opened > 0.02 || this.#aimed > 0.02 || !!this.#pour?.on;
   }
+  /** Until there is something to set or to pour, it just stands. */
+  get ease() {
+    return this.busy ? 0 : 1;
+  }
   /** The light has got to its place. */
   get there() {
     return this.#pour ? this.#pour.there : this.ray.there;

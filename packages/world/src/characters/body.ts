@@ -4,6 +4,7 @@ import {
   LoadingManager,
   type MeshBasicMaterial,
   Quaternion,
+  type ShaderMaterial,
   SkinnedMesh,
   SRGBColorSpace,
   Texture,
@@ -70,6 +71,11 @@ export class Body {
     // Who is drawn with an open mouth smiles by opening it, and closes it a little when there is nothing to smile about.
     if (name === "smile") this.#open = much;
     if (name === "focus") this.#set("shut", Math.min(1, Math.max(0, 0.5 - 0.5 * this.#open + 0.5 * much)));
+  }
+  /** How far behind the hands their line lies, in metres. A hand that folds could show it through the fold. */
+  line(deep: number) {
+    for (const m of this.#meshes)
+      if (m.name === "toon-line") (m.material as ShaderMaterial).uniforms.deep = { value: deep };
   }
   /** Where the eyes look, in shares of an eye. */
   look(x: number, y: number) {

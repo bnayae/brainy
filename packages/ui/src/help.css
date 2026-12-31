@@ -70,7 +70,7 @@
     0 1px 3px var(--halo),
     0 0 12px var(--halo);
 }
-/* Each way looks like every other control over the world: a thin line, and nothing full. */
+/* Each way looks like every other control over the world: a thin line, and a soft shade only behind its words. */
 .b-help-ways button {
   display: flex;
   align-items: center;
@@ -80,15 +80,19 @@
   padding: 0 18px;
   border: 1px solid var(--line);
   border-radius: var(--pill);
-  background: var(--shade);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--shade) 80%, transparent), var(--over));
   color: var(--ink);
   font: 600 1.125rem / 1.2 var(--font-text);
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
   text-align: start;
   cursor: pointer;
   touch-action: manipulation;
 }
 .b-help-ways svg {
   flex: none;
+  filter: drop-shadow(0 1px 2px var(--halo));
   width: 26px;
   height: 26px;
   fill: none;

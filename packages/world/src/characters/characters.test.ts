@@ -9,6 +9,7 @@ import type {
   Object3D,
   PlaneGeometry,
   ShaderMaterial,
+  SkinnedMesh,
   Vector2,
 } from "three";
 import { Vector3 } from "three";
@@ -33,6 +34,7 @@ async function body(id: string, paint = city.people): Promise<Body> {
 }
 const shapes = ["blinkL", "blinkR", "focus", "wide"];
 const dt = 1 / 60;
+const placed = (b: Body, name: string) => b.joint(name).getWorldPosition(new Vector3());
 
 test("everyone who can run here has a small file, a face and the shared skeleton, in every look", async () => {
   expect(readdirSync("packages/world/assets/characters").sort()).toEqual(
@@ -423,3 +425,73 @@ test("every power also gets to a place on the ground in time, stays while the li
       who.dispose();
     }
 }, 30_000);
+
+test("whoever stands or walks lets the shoulders and the arms hang, and is ready again for a power", async () => {
+  for (const { id } of characters) {
+    const b = await body(id);
+    const m = new Motion(b);
+    const look = (speed: number) => {
+      let [slope, bend, n] = [0, 0, 0];
+      for (let i = 0; i < 240; i++) {
+        m.update(dt, speed, 0);
+        if (i < 60) continue;
+        b.group.updateMatrixWorld(true);
+        for (const s of ["Left", "Right"]) {
+          const [neck, arm, elbow, hand] = ["Shoulder", "Arm", "ForeArm", "Hand"].map((j) =>
+            placed(b, s + j),
+          ) as [Vector3, Vector3, Vector3, Vector3];
+          slope += (neck.y - arm.y) / neck.distanceTo(arm);
+          bend += elbow.clone().sub(arm).angleTo(hand.clone().sub(elbow));
+          n++;
+        }
+      }
+      return { slope: slope / n, bend: bend / n };
+    };
+    const [stands, walks] = [look(0), look(1.6)];
+    m.over = { pose() {}, hold() {} };
+    const ready = look(0);
+    expect(stands.slope, id).toBeGreaterThan(ready.slope + 0.1);
+    expect(stands.bend, id).toBeLessThan(ready.bend - 0.1);
+    expect(walks.slope, id).toBeGreaterThan(ready.slope + 0.05);
+    // In a hand that hangs the fingers are side by side, and not spread like a claw.
+    m.over = null;
+    look(0);
+    for (const s of ["Left", "Right"]) {
+      const way = (f: string) => placed(b, `${s}Hand${f}2`).sub(placed(b, `${s}Hand${f}1`));
+      expect(way("Index").angleTo(way("Pinky")), id).toBeLessThan(0.3);
+    }
+    b.dispose();
+  }
+});
+
+test("glasses are clear, so the eyes behind them are seen", async () => {
+  const b = await body("decoder");
+  const lenses: ShaderMaterial[] = [];
+  b.group.traverse((o) => {
+    if (o.name.startsWith("lens")) lenses.push((o as Mesh).material as ShaderMaterial);
+  });
+  expect(lenses.length).toBeGreaterThan(0);
+  for (const m of lenses) expect(m.transparent && !m.depthWrite).toBe(true);
+  b.dispose();
+});
+
+test("the decoder's sleeves make the roundness of her shoulders by themselves", async () => {
+  const b = await body("decoder");
+  b.group.updateMatrixWorld(true);
+  const cloth = b.group.getObjectByName("cloth") as SkinnedMesh;
+  const at = cloth.geometry.getAttribute("position");
+  const p = new Vector3();
+  for (const [name, side] of [
+    ["LeftArm", 1],
+    ["RightArm", -1],
+  ] as const) {
+    const joint = placed(b, name);
+    let out = 0;
+    for (let i = 0; i < at.count; i++) {
+      cloth.applyBoneTransform(i, p.fromBufferAttribute(at, i));
+      if (Math.abs(p.y - joint.y) < 0.02) out = Math.max(out, side * (p.x - joint.x));
+    }
+    expect(out).toBeGreaterThan(0.05);
+  }
+  b.dispose();
+});
