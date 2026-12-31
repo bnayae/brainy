@@ -78,11 +78,19 @@ async function thumb(page: Page) {
   };
 }
 
+/** Without a graphics chip a large picture takes long, and the way there is the same in a smaller window. */
+async function small(page: Page) {
+  if (test.info().project.name !== "desktop") return async () => {};
+  const was = page.viewportSize() as { width: number; height: number };
+  await page.setViewportSize({ width: 960, height: 600 });
+  return () => page.setViewportSize(was);
+}
 /**
  * Walks to a place in the street with the stick, as one does who sees where the feet go: it runs, and near the place it walks.
  * `near` is how close one has to come, in metres.
  */
 async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) {
+  const restore = await small(page);
   const stick = await thumb(page);
   await stick.push(0, 0);
   await expect(async () => {
@@ -103,6 +111,7 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) 
     throw new Error("the way there is too long");
   }).toPass({ timeout: 200_000 });
   await stick.rest();
+  await restore();
 }
 const upright = (page: Page) => {
   const { width, height } = page.viewportSize() as { width: number; height: number };
@@ -258,14 +267,9 @@ test.describe("walking between the places", () => {
     await at(page, "רחוב הכימיה");
     const sign = button(page, "הסבר על חלודה");
     // Round the pool, and slowly along the wall to the gate.
-    if (test.info().project.name === "desktop") {
-      await page.keyboard.down("ArrowRight");
-      await expect(async () => {
-        await page.keyboard.press("ArrowUp", { delay: 250 });
-        await expect(sign).toBeVisible({ timeout: 700 });
-      }).toPass(slow);
-      await page.keyboard.up("ArrowRight");
-    } else await run(page, 1, 0.37, sign);
+    await walk(page, [6, 23], 1);
+    await walk(page, [10.5, 19.2], 0.5);
+    await expect(sign).toBeVisible(slow);
     await fits(page);
     await shot(page, "11-rust-sign");
     // It goes with the picture, which still moves for a moment.
@@ -337,12 +341,13 @@ test.describe("walking between the places", () => {
     await page.addInitScript(() => localStorage.setItem("brainy.power.decoder", "crane"));
     const powers: string[] = [];
     page.on("requestfinished", (r) => /\/bag-[^/]*\.js/.test(r.url()) && powers.push(r.url()));
+    await small(page);
     await page.goto("/#/place/square");
     await at(page, "כיכר המזרקה");
     expect(powers).toHaveLength(1);
     // Where the sign over the gate to the words is, in each size.
     const signs: Record<string, [number, number]> = {
-      desktop: [831, 354],
+      desktop: [623, 266],
       "galaxy-a16": [311, 352],
       "galaxy-a16-sideways": [478, 160],
     };
@@ -379,8 +384,7 @@ test.describe("walking between the places", () => {
       test.skip(!["galaxy-a16", also].includes(test.info().project.name), "another size does it");
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      // A large picture takes long without a graphics chip, and the way there is the same in a smaller window.
-      if (test.info().project.name === "desktop") await page.setViewportSize({ width: 960, height: 600 });
+      await small(page);
       await page.goto("/#/place/square");
       await at(page, "כיכר המזרקה");
       await page.evaluate(() => {
