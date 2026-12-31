@@ -1,7 +1,7 @@
 import {
   Color,
   Fog,
-  type Group,
+  Group,
   Mesh,
   PerspectiveCamera,
   Plane,
@@ -12,8 +12,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { Circles, RADIUS } from "./circles";
+import { gateFiles } from "./files";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
 import { lookOf } from "./looks";
@@ -22,7 +24,7 @@ import { cornerMark, Proof, Sign } from "./marks";
 import { Meter, struggles } from "./meter";
 import { Pictures, type Place } from "./place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
-import type { Part, Point, Scenery, Thing } from "./scenery";
+import type { Corner, Part, Point, Scenery, Thing } from "./scenery";
 import type { Sound } from "./sound";
 
 const RUN = 5.6;
@@ -93,6 +95,7 @@ export class Street {
   #camera = new PerspectiveCamera(38, 1, 0.3, 900);
   #place: Place;
   #pictures: Pictures;
+  #spare?: Group;
   /** Everything has come, and the street is there. */
   #ready = false;
   #who!: Player;
@@ -188,6 +191,14 @@ export class Street {
   }
 
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const place = this.#place;
     const all = place.size + 1_000_000 + (this.#o.gate ? 270_000 : 0);
     let have = 0;
@@ -230,13 +241,42 @@ export class Street {
     this.#become(who);
     for (const stand of Object.keys(this.#parts)) this.#rebuild(stand);
     place.open(this.#gl, Object.values(this.#built).flat());
-    this.#ready = true;
     this.#fit();
     this.#snap();
+    // Every program of the graphics chip is built now, also of what is hidden, such as the light of a power. Built when
+    // it is first seen, each one would stop the game for a moment.
+    this.#spare = this.#spares();
+    await this.#gl.compileAsync(this.#scene, this.#camera);
+    await this.#gl.compileAsync(this.#spare, this.#camera, this.#scene);
+    if (this.#dead) return;
+    this.#ready = true;
+    this.#snap();
+    // The first picture takes the longest, so it is drawn before anyone is told that the street is there.
+    this.#tick(performance.now());
     this.#o.onProgress?.(1);
-    this.#raf = requestAnimationFrame(this.#tick);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  /**
+   * One of everything that a mark turns a thing into. It is never drawn. As long as it is here its programs stay on the
+   * graphics chip, and a new roof doesn't wait for them.
+   */
+  #spares() {
+    const spare = new Group();
+    for (const [stand, things] of Object.entries(this.#all)) {
+      const build = this.#look.models[stand];
+      const [thing] = things;
+      if (!build || !thing) continue;
+      for (const mark of [null, "right", "wrong"] as const) {
+        const g = build(thing.points, 0, mark, this.#place.cover);
+        g.add(cornerMark(CORNER, 0, this.#look.marks));
+        spare.add(g);
+      }
+    }
+    // The square that is laid on a corner after an answer.
+    spare.add(new Proof(SQUARE, CORNER, 0, this.#look.marks, true).group);
+    return spare;
   }
 
   // ---- Who plays
@@ -943,6 +983,7 @@ export class Street {
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
+    if (this.#spare) disposeGroup(this.#spare);
     this.#place.dispose();
     this.prove(null);
     for (const s of this.#signs.values()) s.dispose();
@@ -950,15 +991,18 @@ export class Street {
       if (o instanceof Mesh) o.geometry.dispose();
     });
     this.#gl.dispose();
-    // A phone keeps only a few of these, and frees one by itself only much later.
+    // The phone gets the memory back now, and not when the browser comes to it: the next place needs it.
     this.#gl.forceContextLoss();
   }
 }
 
-const gateFiles = {
-  model: new URL("../../assets/gate.bin", import.meta.url).href,
-  shadow: new URL("../../assets/gate-shadow.webp", import.meta.url).href,
-};
+/** Any corner will do for a thing that is never drawn. */
+const SQUARE: Point[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+];
+const CORNER: Corner = { at: [0, 0], from: 0, sweep: 1, side: 1 };
 /** How near to the gate the camera turns to it, and how far away it turns back. */
 const COME = 2.6;
 const LEAVE = 4.2;

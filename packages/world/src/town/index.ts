@@ -1,3 +1,14 @@
 export type { Live, Spot, Stage, View } from "./live";
-export { lies, mapOf, nearTo, placeById, places, type TownPlace, titles, views, waysFrom } from "./places";
+export {
+  filesOf,
+  lies,
+  mapOf,
+  nearTo,
+  placeById,
+  places,
+  type TownPlace,
+  titles,
+  views,
+  waysFrom,
+} from "./places";
 export { Town, type TownOptions } from "./town";

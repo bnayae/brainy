@@ -1,16 +1,11 @@
 import type { Charge, ChargeOptions } from "../charge";
 import type { powers } from "../powers";
-import { BoardCharge } from "./board";
-import { PalmsCharge } from "./palms";
-import { RobotCharge } from "./robot";
-import { ToeCharge } from "./toe";
-import { WatchCharge } from "./watch";
 
 /** How each power sets an amount of light and pours it. A new power can't be left without a way. */
-export const charges: Record<keyof typeof powers, new (o: ChargeOptions) => Charge> = {
-  draw: WatchCharge,
-  kick: ToeCharge,
-  pulse: PalmsCharge,
-  robot: RobotCharge,
-  surf: BoardCharge,
+export const charges: Record<keyof typeof powers, () => Promise<new (o: ChargeOptions) => Charge>> = {
+  draw: () => import("./watch").then((m) => m.WatchCharge),
+  kick: () => import("./toe").then((m) => m.ToeCharge),
+  pulse: () => import("./palms").then((m) => m.PalmsCharge),
+  robot: () => import("./robot").then((m) => m.RobotCharge),
+  surf: () => import("./board").then((m) => m.BoardCharge),
 };

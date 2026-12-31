@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from "three";
+import { skillOf } from "../src/characters/character";
 import { Player, readBody } from "../src/characters/index";
 import { yardLook } from "../src/yard/look";
 // Draws the people in front of the stage (packages/world/assets/stage/*-people.webp) from our own characters, as they
@@ -24,11 +25,13 @@ export async function crowd(
   cam.position.set(0, 3.6, 17);
   cam.lookAt(0.06, 1.2, 0);
   const people = yardLook(look).people;
+  const skill = await skillOf("draw");
   for (let k = 0; k < 5; k++) {
     const body = await readBody(files[k] as ArrayBuffer, people, "#ffffff");
     const p = new Player(
       body,
       { kind: "draw", color: "#ffffff" } as never,
+      skill,
       { ...people, shadow: 0 },
       () => false,
     );

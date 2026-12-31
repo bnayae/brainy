@@ -11,6 +11,59 @@ const VERT =
 /** From what the camera sees, -1 to 1, to a picture, 0 to 1. */
 const HALF = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
+/** From how many triangles on a thing is drawn by itself, and only while it is on the screen. */
+const HEAVY = 2500;
+/** All of these in all their spots, as one shape. */
+function shapeOf(all: readonly Part[], moves: boolean): T.BufferGeometry {
+  const count = (of: (p: Part) => number) => all.reduce((s, p) => s + of(p) * p.spots.length, 0);
+  const n = count((p) => p.shade.length);
+  const xyz = new Float32Array(n * 3);
+  const uv = new Float32Array(n * 2);
+  const shade = new Uint8Array(n);
+  const index = new Uint32Array(count((p) => p.index.length));
+  const sway = new Float32Array(moves ? n * 4 : 0);
+  const skin = new Float32Array(moves ? n * 3 : 0);
+  let v = 0;
+  let k = 0;
+  for (const p of all)
+    for (const spot of p.spots) {
+      const [x = 0, y = 0, z = 0, turn = 0] = spot;
+      const c = Math.cos(turn);
+      const s = Math.sin(turn);
+      for (let i = 0; i < p.shade.length; i++) {
+        const a = p.xyz[i * 3] ?? 0;
+        const h = p.xyz[i * 3 + 1] ?? 0;
+        const b = p.xyz[i * 3 + 2] ?? 0;
+        xyz[(v + i) * 3] = x + a * c + b * s;
+        xyz[(v + i) * 3 + 1] = y + h;
+        xyz[(v + i) * 3 + 2] = z - a * s + b * c;
+        if (!moves) continue;
+        const o = ROUND[p.name]?.(a, h, b);
+        if (o) skin.set([o[0] * c + o[2] * s, o[1], o[2] * c - o[0] * s], (v + i) * 3);
+        const w = SWAY[p.name]?.(a, h, b, [x, y, z]);
+        if (w)
+          sway.set(
+            [w[0] * c + w[2] * s, w[1], w[2] * c - w[0] * s, w[4] + (((w[3] % 1) + 1) % 1) * 0.999],
+            (v + i) * 4,
+          );
+      }
+      uv.set(p.uv, v * 2);
+      shade.set(p.shade, v);
+      for (const i of p.index) index[k++] = i + v;
+      v += p.shade.length;
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(xyz, 3));
+  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+  g.setAttribute("shade", new T.BufferAttribute(shade, 1, true));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  if (moves) {
+    g.setAttribute("sway", new T.BufferAttribute(sway, 4));
+    g.setAttribute("skin", new T.BufferAttribute(skin, 3));
+  }
+  return g;
+}
+
 /**
  * A painted place. The paintings already hold the light, so nothing is lit again: only graded, with wet ground, glow,
  * mist, moving water and the sun. What stands where, and at which hour, comes from its file: nothing here knows which
@@ -108,59 +161,30 @@ export class PlaceScene {
     return this.#o.mood.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
   }
 
-  // Everything that shares a painting becomes one mesh, so the phone draws it in one go.
+  // What shares a painting becomes one mesh, so the phone draws it in one go. But what is heavy stands for itself, once for
+  // each spot, so that the phone doesn't draw what is behind the player: of eight gates one sees one or two.
   #houses(parts: readonly Part[], tex: Record<string, T.Texture>) {
     const sheets = new Map<string, Part[]>();
-    for (const p of parts) if (!p.live) sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
+    const alone: Part[] = [];
+    for (const p of parts) {
+      if (p.live) continue;
+      // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
+      if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
+        sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
+      else for (const spot of p.spots) alone.push({ ...p, spots: [spot] });
+    }
+    const still = new Map<string, T.ShaderMaterial>();
+    const wears = (sheet: string) => {
+      const m = still.get(sheet) ?? this.painted(tex[sheet]);
+      still.set(sheet, m);
+      return m;
+    };
+    for (const p of alone) this.scene.add(new T.Mesh(shapeOf([p], false), wears(p.sheet)));
     for (const [sheet, all] of sheets) {
-      const count = (of: (p: Part) => number) => all.reduce((s, p) => s + of(p) * p.spots.length, 0);
-      const n = count((p) => p.shade.length);
-      const xyz = new Float32Array(n * 3);
-      const uv = new Float32Array(n * 2);
-      const shade = new Uint8Array(n);
-      const index = new Uint32Array(count((p) => p.index.length));
       const moves = all.some((p) => SWAY[p.name]);
-      const sway = new Float32Array(moves ? n * 4 : 0);
-      const skin = new Float32Array(moves ? n * 3 : 0);
-      let v = 0;
-      let k = 0;
-      for (const p of all)
-        for (const spot of p.spots) {
-          const [x = 0, y = 0, z = 0, turn = 0] = spot;
-          const c = Math.cos(turn);
-          const s = Math.sin(turn);
-          for (let i = 0; i < p.shade.length; i++) {
-            const a = p.xyz[i * 3] ?? 0;
-            const h = p.xyz[i * 3 + 1] ?? 0;
-            const b = p.xyz[i * 3 + 2] ?? 0;
-            xyz[(v + i) * 3] = x + a * c + b * s;
-            xyz[(v + i) * 3 + 1] = y + h;
-            xyz[(v + i) * 3 + 2] = z - a * s + b * c;
-            if (!moves) continue;
-            const o = ROUND[p.name]?.(a, h, b);
-            if (o) skin.set([o[0] * c + o[2] * s, o[1], o[2] * c - o[0] * s], (v + i) * 3);
-            const w = SWAY[p.name]?.(a, h, b, [x, y, z]);
-            if (w)
-              sway.set(
-                [w[0] * c + w[2] * s, w[1], w[2] * c - w[0] * s, w[4] + (((w[3] % 1) + 1) % 1) * 0.999],
-                (v + i) * 4,
-              );
-          }
-          uv.set(p.uv, v * 2);
-          shade.set(p.shade, v);
-          for (const i of p.index) index[k++] = i + v;
-          v += p.shade.length;
-        }
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.BufferAttribute(xyz, 3));
-      g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-      g.setAttribute("shade", new T.BufferAttribute(shade, 1, true));
-      g.setIndex(new T.BufferAttribute(index, 1));
-      if (moves) {
-        g.setAttribute("sway", new T.BufferAttribute(sway, 4));
-        g.setAttribute("skin", new T.BufferAttribute(skin, 3));
-      }
-      this.scene.add(new T.Mesh(g, this.painted(tex[sheet], { moves })));
+      this.scene.add(
+        new T.Mesh(shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet)),
+      );
     }
   }
 

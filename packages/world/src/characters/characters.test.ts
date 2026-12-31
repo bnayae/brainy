@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
-import { Player } from "./character";
+import { Player, skillOf } from "./character";
 import type { Charge } from "./charge";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
@@ -96,7 +96,14 @@ const helperOf = async (c: Character) => {
   return readBody(file, city.people, c.power.color, true);
 };
 const playerOf = async (c: Character, calm = false) =>
-  new Player(await body(c.id), c.power, city.people, () => calm, await helperOf(c));
+  new Player(
+    await body(c.id),
+    c.power,
+    await skillOf(c.power.kind),
+    city.people,
+    () => calm,
+    await helperOf(c),
+  );
 
 test("whoever answers, the energy lands as the very shape of the roof, and the body is back where it stood", async () => {
   const points: [number, number][] = [

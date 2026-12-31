@@ -1,0 +1,107 @@
+// Stops a build that is heavier than budgets.json allows (docs/speed.md). Runs in `npm run check`, after the build.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
+
+/** What was heavier than this before there were budgets: it may stay as it is, and not grow. */
+const BEFORE = { "the drawn street": 5400 };
+
+const kb = (bytes) => Math.round(bytes / 100) / 10;
+const walk = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => join(f.parentPath, f.name));
+
+/** The parts that the files of packages/world/assets belong to: [kind, name, kilobytes]. */
+export function partsOf(files) {
+  const parts = [];
+  const areas = new Map();
+  for (const { path, bytes } of files) {
+    const [folder, ...rest] = path.split("/");
+    const name = rest.join("/");
+    if (path.endsWith(".webp")) parts.push(["picture", path, kb(bytes)]);
+    if (!rest.length) {
+      // Straight in the folder: the street as it is drawn in ink. The gate belongs to every look.
+      if (/^(sketch|street)/.test(folder))
+        areas.set("the drawn street", (areas.get("the drawn street") ?? 0) + bytes);
+    } else if (folder === "characters") parts.push(["character", name, kb(bytes)]);
+    else if (folder === "helpers") parts.push(["helper", name, kb(bytes)]);
+    else if (folder === "faces") parts.push(["face", name, kb(bytes)]);
+    else if (folder === "music") {
+      if (!name.endsWith(".json")) parts.push(["clip", name, kb(bytes)]);
+    } else {
+      // Everything else is an area. Nobody loads two looks of it at once.
+      const area = [folder, ...rest.slice(0, -1)].join("/");
+      const file = rest.at(-1);
+      const looks = file.startsWith("sketch")
+        ? ["sketch"]
+        : /^(city|glow)/.test(file)
+          ? ["city"]
+          : ["city", "sketch"];
+      for (const look of looks) areas.set(`${area}, ${look}`, (areas.get(`${area}, ${look}`) ?? 0) + bytes);
+    }
+  }
+  for (const [name, bytes] of areas) parts.push(["area", name, kb(bytes)]);
+  return parts;
+}
+export function tooHeavy(parts, most) {
+  return parts
+    .filter(([kind, name, size]) => size > Math.max(most[kind], BEFORE[name] ?? 0))
+    .map(([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${most[kind]} KB is the most`);
+}
+
+function main() {
+  const budget = JSON.parse(readFileSync("budgets.json", "utf8"));
+  const from = "packages/world/assets";
+  const parts = partsOf(
+    walk(from).map((f) => ({
+      path: f
+        .slice(from.length + 1)
+        .split(sep)
+        .join("/"),
+      bytes: statSync(f).size,
+    })),
+  );
+  const problems = tooHeavy(parts, budget.files);
+
+  const dist = "apps/web/dist";
+  const page = readFileSync(join(dist, "index.html"), "utf8");
+  const first = page.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1];
+  const code = walk(dist)
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => ({
+      name: f
+        .slice(dist.length + 1)
+        .split(sep)
+        .join("/"),
+      text: readFileSync(f),
+    }))
+    .map(({ name, text }) => {
+      // three.js signs the page that it runs in.
+      const kind = name === first ? "first" : text.includes("__THREE__") ? "engine" : "other";
+      return [kind, name, kb(gzipSync(text).length)];
+    });
+  for (const kind of ["first", "engine"])
+    if (!code.some(([k]) => k === kind)) problems.push(`The ${kind} code wasn't found in ${dist}`);
+  problems.push(...tooHeavy(code, budget.code));
+  const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
+  if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
+
+  const heaviest = (list, kind) => list.filter(([k]) => k === kind).sort((a, b) => b[2] - a[2])[0];
+  for (const [list, most] of [
+    [parts, budget.files],
+    [code, budget.code],
+  ])
+    for (const [kind, limit] of Object.entries(most)) {
+      const top = heaviest(list, kind);
+      if (top) console.log(`${kind}: ${top[2]} of ${limit} KB (${top[1]})`);
+    }
+  console.log(`everything together: ${all} of ${budget.all} KB`);
+  for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
+  if (problems.length) {
+    console.error("Load it only when it is needed, or make it lighter: docs/speed.md.");
+    process.exit(1);
+  }
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
