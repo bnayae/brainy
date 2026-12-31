@@ -313,6 +313,7 @@ jobs:
         play-through,
         play-street,
         play-town,
+        play-free,
         play-stage,
         play-menu,
         play-fields,
