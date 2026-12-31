@@ -31,7 +31,8 @@ export interface YardState {
   /** Another number is another floor. */
   id: number;
   floor: FloorPlan;
-  tiles: "clear" | "fade" | "none";
+  /** All of them, or only the nearest row and the left column, or they fade away, or there are none from the start. */
+  tiles: "clear" | "edge" | "fade" | "none";
   /** Softly marked: counted by walking or by a line of light. */
   counted: readonly Tile[];
   /** What a hint points at. `whole`: all of each tile, also on the other side of what divides it. */

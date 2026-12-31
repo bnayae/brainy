@@ -72,7 +72,7 @@ void main() {
   vec2 d = min(f, 1.0 - f);
   float near = min(d.x, d.y);
   float full = max(s.g, s.b);
-  float alone = max(seams, max(full, max(m.r, s.a)));
+  float alone = max(max(seams, m.b * s.r), max(full, max(m.r, s.a)));
   // On the floor itself the lines are what one counts by, so they are wider there.
   float thick = 0.018 + 0.012 * s.r;
   float seam = (1.0 - min(smoothstep(thick - px, thick + px, d.x), smoothstep(thick - py, thick + py, d.y)));
@@ -155,6 +155,9 @@ void main() {
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb, 1.0);
 }`;
 
+const toward = (now: number, to: number, by: number) =>
+  now + Math.sign(to - now) * Math.min(Math.abs(to - now), by);
+
 /** The floor as one plane: every tile is a dot in a small picture that says how much light is in it. */
 export class Tiles {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -167,6 +170,8 @@ export class Tiles {
   #flash = new Float32Array(N * N);
   #shown = new Float32Array(N * N);
   #seams = 1;
+  /** How much the tiles of one row and one column are seen while the others aren't. */
+  #edge = 0;
   #fade: YardState["tiles"] = "clear";
   #wait = 0;
   #cut = 0;
@@ -270,6 +275,7 @@ void main() {
       this.#now.set(this.#to);
       this.#party = 0;
       this.#seams = s.tiles === "none" ? 0 : 1;
+      this.#edge = s.tiles === "edge" ? 1 : 0;
       this.#wait = 1.4;
     }
     this.#fade = s.tiles;
@@ -302,15 +308,17 @@ void main() {
       this.#now[i] = Math.abs(to - now) < 0.01 ? to : now + (to - now) * k;
       this.#state[i] = Math.round((this.#now[i] as number) * 255);
     }
+    this.#edge = toward(this.#edge, this.#fade === "edge" ? 1 : 0, dt * 0.9);
     for (let i = 0; i < N * N; i++) {
       this.#flash[i] = Math.max(0, (this.#flash[i] as number) - dt * 3.2);
       this.#more[i * 4] = (this.#shown[i] as number) * 255;
+      this.#more[i * 4 + 2] = i % N === FROM || Math.floor(i / N) === FROM ? this.#edge * 255 : 0;
       this.#more[i * 4 + 1] = calm ? 0 : (this.#flash[i] as number) ** 2 * 255;
     }
     for (const m of this.#maps) m.needsUpdate = true;
     this.#wait = Math.max(0, this.#wait - dt);
     const seams = this.#fade === "clear" ? 1 : this.#wait ? this.#seams : 0;
-    this.#seams += Math.sign(seams - this.#seams) * Math.min(Math.abs(seams - this.#seams), dt * 0.9);
+    this.#seams = toward(this.#seams, seams, dt * 0.9);
     if (this.#line) this.#cut = Math.min(1, this.#cut + dt * (calm ? 9 : 2.6));
     else this.#cut = 0;
     const u = this.mesh.material.uniforms;

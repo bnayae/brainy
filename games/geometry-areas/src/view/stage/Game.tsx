@@ -17,9 +17,9 @@ const place: Place<Floors, Ground> = {
   pads: { aim: "aim", line: "line", split: "split" },
   spotName: { aim: "העיגול של כמות האור", line: "העיגול של השורות", split: "העיגול של החלוקה" },
   actions,
-  subjects: ["rect", "corner"],
+  subjects: ["rect", "big", "corner"],
   subjectName,
-  stageOf: (subject) => (subject === "corner" ? "corner" : "count"),
+  stageOf: (subject) => (subject === "rect" ? "count" : subject),
   say: {
     next: "לרחבה הבאה",
     back: "בחזרה לרחבה",
@@ -37,7 +37,7 @@ const place: Place<Floors, Ground> = {
       spilled={g.poured?.spilled}
       marked={g.shown.length ? g.shown : g.counted}
       split={g.split}
-      tiles={g.help.tiles === "clear"}
+      tiles={g.help.tiles === "edge" ? "edge" : g.help.tiles === "clear"}
       lengths={g.help.lengths}
     />
   ),

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import yards from "../packs/yards.json";
-import { area, cells, isOn, parts, ring, sides, spill, throwsFor } from "./floor";
-import { type Item, item, MOST_THROWS, nameOf, uses } from "./item";
+import { area, cells, isOn, parts, ring, sides, spill, turnsFor } from "./floor";
+import { type Item, item, MOST_TURNS, nameOf, uses } from "./item";
 import { missOf, pour } from "./miss";
 import { hints } from "./words";
 
@@ -15,7 +15,8 @@ test("the area is the number of tiles, and so is the sum of the two parts, which
     expect(sides(f).reduce((n, s) => n + s.long, 0)).toBe(2 * (f.w + f.h));
     for (const split of ["down", "across"] as const) {
       const two = parts(f, split);
-      expect(!!two).toBe(!!f.cut);
+      // A long rectangle has one way: ten columns, and the rest.
+      expect(!!two).toBe(!!f.cut || (f.w > 10 && split === "down"));
       if (two) expect(two.reduce((n, p) => n + p.w * p.h, 0)).toBe(area(f));
     }
   }
@@ -98,20 +99,22 @@ test("a miss of whole rows is always told as rows, and never as the sides", () =
 
 test("a hint never says the number", () => {
   for (const f of items)
-    for (const list of Object.values(hints))
-      for (const text of f.cut ? [] : list(f))
+    for (const [stage, list] of Object.entries(hints))
+      for (const text of f.cut || (stage === "big" && f.w <= 10) ? [] : list(f))
         expect((text.match(/\d+/g) ?? []).map(Number).filter((n) => n > 9)).not.toContain(area(f));
 });
 
 test("every floor in the pack is fair, and the tests have floors of their own", () => {
   for (const t of items) {
     expect(item.safeParse(t).success).toBe(true);
-    expect(throwsFor(area(t))).toBeLessThanOrEqual(MOST_THROWS);
+    expect(turnsFor(area(t))).toBeLessThanOrEqual(MOST_TURNS);
   }
   expect(new Set(items.map(nameOf)).size).toBe(items.length);
   for (const use of uses) expect(items.filter((t) => t.use === use).length).toBeGreaterThanOrEqual(5);
   // A wrong way never leads to the right number.
   expect(item.safeParse({ use: "count", w: 4, h: 4 }).success).toBe(false);
   expect(item.safeParse({ use: "lengths", w: 3, h: 6 }).success).toBe(false);
-  expect(item.safeParse({ use: "lengths", w: 7, h: 7 }).success).toBe(false);
+  // A long side only where it is taught, and nobody turns the watch for too long.
+  expect(item.safeParse({ use: "lengths", w: 11, h: 3 }).success).toBe(false);
+  expect(item.safeParse({ use: "big", w: 12, h: 8 }).success).toBe(false);
 });

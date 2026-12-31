@@ -1,6 +1,6 @@
 import type { Sound } from "@brainy/world/street";
 import type { Yard, YardState } from "@brainy/world/yard";
-import { type Cell, type Ground, missing, parts, ring, type Scene, written } from "../../logic";
+import { type Cell, type Ground, missing, parts, ring, type Scene, TEN, written } from "../../logic";
 
 /** Everything the stage is told to show, from what the game knows. */
 export function stateOf(g: Ground): YardState {
@@ -53,6 +53,10 @@ export function stageScene(yard: Yard, sound: Sound): Scene {
     async perform(move) {
       if (!ground) return;
       const { floor, split, counted } = ground;
+      if (move === "split" && !floor.cut) {
+        await yard.sweep([TEN, floor.h - 0.1], [TEN, 0.1]);
+        return;
+      }
       if (move === "line") {
         // Over the middle of the next row, or the first one again.
         const lines = counted.length / floor.w;

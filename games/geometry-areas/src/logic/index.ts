@@ -15,6 +15,7 @@ export {
   ring,
   type Side,
   type Split,
+  TEN,
   written,
 } from "./floor";
 export { type Item, item } from "./item";

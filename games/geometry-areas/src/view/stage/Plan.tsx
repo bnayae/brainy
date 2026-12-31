@@ -18,7 +18,7 @@ export function Plan({
   spilled?: readonly Cell[];
   marked?: readonly Cell[];
   split?: Split | null;
-  tiles?: boolean;
+  tiles?: boolean | "edge";
   lengths?: boolean;
 }) {
   const { w, h } = floor;
@@ -49,7 +49,10 @@ export function Plan({
       preserveAspectRatio="xMidYMid meet"
     >
       <path className="ga-ground" d={outline} />
-      {tiles && cells(floor).map((c) => square(c, "ga-tile"))}
+      {tiles &&
+        cells(floor)
+          .filter(([x, y]) => tiles !== "edge" || !x || !y)
+          .map((c) => square(c, "ga-tile"))}
       {marked.map((c) => square(c, "ga-marked"))}
       {lit.map((c) => square(c, "ga-lit"))}
       {inside(floor, spilled).map((c) => square(c, "ga-spilled"))}

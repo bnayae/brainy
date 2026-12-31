@@ -1,5 +1,5 @@
 import type { Stage, Subject } from "./course";
-import { area, type Floor, parts } from "./floor";
+import { area, type Floor, parts, TEN } from "./floor";
 import type { Miss } from "./miss";
 
 const tiles = (n: number) => (n === 1 ? "אריח אחד" : `${n} אריחים`);
@@ -13,7 +13,9 @@ export const question = "כמה אריחים של אור צריך?";
 export const rule: Record<Stage, string> = {
   count: "עולים לבמה במדרגות, וכל אריח שדורכים עליו נספר.",
   rows: "מהעיגול שמשמאל מאירים שורה שלמה, והיא נספרת.",
+  edge: "נשארו אריחים רק לאורך שני צדדים. סופרים אותם, ולא את האמצע.",
   lengths: "האריחים נעלמים, ונשארים האורכים.",
+  big: "מהעיגול שמימין מחלקים את הרחבה: עשרה טורים, ומה שנשאר.",
   corner: "מהעיגול שמימין מחלקים את הרחבה לשני מלבנים.",
 };
 /** What was counted so far with the help that is on the floor. */
@@ -32,16 +34,21 @@ export const hints: Record<Stage, (f: Floor) => [string, string]> = {
     // Only as far as before the last row, so that the answer isn't written.
     `סופרים ${f.w} על כל שורה: ${Array.from({ length: Math.min(3, f.h - 1) }, (_, i) => f.w * (i + 1)).join(", ")}…`,
   ],
+  edge: () => [
+    "סופרים את השורה הקרובה, ואז את הטור שבצד.",
+    "כל האריחים חזרו. כמה יש בשורה, וכמה שורות כאלה?",
+  ],
   lengths: (f) => [
     "שורה אחת וטור אחד חזרו. מהם אפשר לדעת את כל השאר.",
     `בכל שורה יש ${f.w}, ויש ${f.h} שורות. כופלים.`,
   ],
+  big: (f) => [`קודם רק עשרה טורים: 10 כפול ${f.h}.`, `נשארו עוד ${f.w - TEN} כפול ${f.h}. מחברים את שניהם.`],
   corner: () => ["מלבן אחד מואר. מחשבים קודם רק אותו.", "עכשיו את המלבן השני, ומחברים את שניהם."],
 };
 
 export const right = (f: Floor, stage: Stage | "test"): string => {
   if (stage === "count") return `בול! ${area(f)} אריחים מוארים`;
-  const [a, b] = parts(f, "across") ?? [];
+  const [a, b] = parts(f, f.cut ? "across" : "down") ?? [];
   return a && b
     ? `בול! ${a.w * a.h} ועוד ${b.w * b.h} הם ${area(f)}`
     : `בול! ${f.h} שורות של ${f.w} הן ${area(f)}`;
@@ -56,6 +63,8 @@ export function told(miss: Miss): string {
       return "האור מילא גם את הפינה החסרה.";
     case "part":
       return "רק מלבן אחד מואר.";
+    case "rest":
+      return `גם את ה־${miss.rest} כופלים ב־${miss.rows}.`;
     case "twice":
       return "חלק אחד נספר פעמיים.";
     case "rows":
@@ -78,10 +87,16 @@ export function told(miss: Miss): string {
 export const stageName: Record<Stage, string> = {
   count: "סופרים אריחים",
   rows: "שורות שלמות",
+  edge: "שורה וטור",
   lengths: "רק האורכים",
+  big: "מספרים גדולים",
   corner: "רחבה עם פינה חסרה",
 };
-export const subjectName: Record<Subject, string> = { rect: "מלבנים", corner: "פינה חסרה" };
+export const subjectName: Record<Subject, string> = {
+  rect: "מלבנים",
+  big: "מספרים גדולים",
+  corner: "פינה חסרה",
+};
 
 /** What is told at the end of a practice, and after a test. */
 export const over = {

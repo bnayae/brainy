@@ -4,8 +4,10 @@ import yards from "../packs/yards.json";
 import { enter, missed, solved } from "./course";
 import { area, isOn } from "./floor";
 import type { Item } from "./item";
+import { pour } from "./miss";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
-import { stepOf } from "./together";
+import { stepOf, together } from "./together";
+import { told } from "./words";
 
 // The whole game with no screen, no 3D and no React: the scene here only writes down what it was asked.
 let said: string[] = [];
@@ -164,15 +166,23 @@ test("two right in a row go on by themselves to the next stage, until the summar
   expect(s.state.course.stage).toBe("rows");
   await solve(s);
   s.goOn();
+  expect(s.state.course.stage).toBe("edge");
+  expect(s.help).toMatchObject({ tiles: "edge", lengths: false });
+  await solve(s);
+  s.goOn();
+  // So the fourth floor is a smooth one already for whoever needs no help. From here on it takes two in a row.
   expect(s.state.course.stage).toBe("lengths");
   s.hint();
   await solve(s);
   s.goOn();
-  for (let i = 0; i < 2; i++) {
-    await solve(s);
-    s.goOn();
+  for (const next of ["big", "corner"]) {
+    for (let i = 0; i < 2; i++) {
+      expect(s.help).toMatchObject({ tiles: "fade", lengths: true });
+      await solve(s);
+      s.goOn();
+    }
+    expect(s.state.course.stage).toBe(next);
   }
-  expect(s.state.course.stage).toBe("corner");
   for (let i = 0; i < 2; i++) {
     await solve(s);
     s.goOn();
@@ -180,6 +190,49 @@ test("two right in a row go on by themselves to the next stage, until the summar
   expect(s.state.screen).toBe("over");
   expect(results).toEqual([]);
   expect(summaryOf(s.state).answers).toEqual([]);
+});
+
+test("on a smooth floor the tiles come back with an answer, after a mistake and with the second hint", async () => {
+  for (const stage of ["edge", "lengths", "big", "corner"] as const) {
+    const s = start();
+    s.practice(stage);
+    const own = s.help.tiles;
+    const tiles = () => ground?.help.tiles;
+    expect(tiles()).toBe(stage === "edge" ? "edge" : "fade");
+    s.hint();
+    expect(tiles()).toBe(own);
+    expect(ground?.shown.length).toBeGreaterThan(0);
+    s.hint();
+    expect(tiles()).toBe("clear");
+    s.practice(stage);
+    await solve(s, area(s.state.item) - 1);
+    expect([view(s)?.told, tiles()]).toEqual(["missed", "clear"]);
+    s.goOn();
+    expect(tiles()).toBe("edge");
+    await solve(s, area(s.state.item));
+    expect([view(s)?.told, tiles()]).toEqual(["right", "clear"]);
+    s.goOn();
+    expect(tiles()).toBe(own);
+  }
+});
+
+test("a side longer than ten is divided after ten, and one who forgot to multiply the rest hears it", async () => {
+  const s = start();
+  s.practice("big");
+  const { w, h } = s.state.item;
+  expect(w).toBeGreaterThan(10);
+  await go(s, "split");
+  await go(s, "split");
+  expect(s.state.split).toBe("down");
+  expect(view(s).text).toBe(`מלבן של 10 על ${h}, ומלבן של ${w - 10} על ${h}`);
+  const poured = pour({ w: 12, h: 6 }, 62);
+  expect(poured.miss).toEqual({ kind: "rest", rest: 2, rows: 6 });
+  expect(poured.lit).toHaveLength(62);
+  expect(told({ kind: "rest", rest: 2, rows: 6 })).toBe("גם את ה־2 כופלים ב־6.");
+  await solve(s);
+  expect(view(s).title).toBe(`בול! ${10 * h} ועוד ${(w - 10) * h} הם ${w * h}`);
+  const steps = together({ w: 12, h: 4 }).steps;
+  expect(steps.map((x) => x.answer)).toEqual([40, 8, 48]);
 });
 
 test("a line counts row after row, and another line divides both ways", async () => {
@@ -201,7 +254,7 @@ test("a line counts row after row, and another line divides both ways", async ()
 });
 
 test("a test has no help, tells nothing until its end, and then pours all of them", async () => {
-  for (const subject of ["rect", "corner"] as const) {
+  for (const subject of ["rect", "big", "corner"] as const) {
     said = [];
     results = [];
     const s = start();

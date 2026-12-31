@@ -8,6 +8,7 @@ import {
   pickTest,
   type Stage,
   type Subject,
+  seen,
   solved,
   stages,
 } from "./course";
@@ -73,13 +74,15 @@ const lesson: Lesson<Floors> = {
   solved: (course, how) => solved(course as Course, how),
   helpOf,
   noHelp,
+  seen,
   spotsOf: ({ line, split }) => [
     "aim",
     ...(line ? ["line" as const] : []),
     ...(split ? ["split" as const] : []),
   ],
   area,
-  pour: (item, amount, help) => pour(item, amount, help.lengths),
+  // While all of the tiles are counted, nobody saw the sides.
+  pour: (item, amount, { lengths, tiles }) => pour(item, amount, lengths || tiles === "edge"),
   together,
   fresh: { counted: [], lines: 0, split: null },
   // A line that divides the floor doesn't count anything.
@@ -96,7 +99,7 @@ const lesson: Lesson<Floors> = {
           : split
             ? words.divided(item, split)
             : undefined,
-    subjectOf: (stage) => (stage === "corner" ? "corner" : "rect"),
+    subjectOf: (stage) => (stage === "corner" || stage === "big" ? stage : "rect"),
   },
 };
 
@@ -115,16 +118,18 @@ export class Session extends Round<Floors, Ground> {
     const all = cells(item);
     if (course.stage === "count") return all.filter((c) => !counted.some((d) => same(c, d)));
     if (course.stage === "rows") return all.filter(([, y]) => y === 0);
-    if (course.stage === "lengths") return all.filter(([x, y]) => !x || !y);
+    if (course.stage === "edge" || course.stage === "lengths") return all.filter(([x, y]) => !x || !y);
     return cellsOf(
-      (parts(item, split ?? "across") as NonNullable<ReturnType<typeof parts>>)[hint === 1 ? 0 : 1],
+      (parts(item, split ?? (item.cut ? "across" : "down")) as NonNullable<ReturnType<typeof parts>>)[
+        hint === 1 ? 0 : 1
+      ],
     );
   }
   protected moved(spot: "line" | "split"): Partial<Did> {
     const { lines, split, item } = this.state;
     return spot === "line"
       ? { lines: lines === item.h ? 1 : lines + 1 }
-      : { split: split === "across" ? "down" : "across" };
+      : { split: split === "across" || !item.cut ? "down" : "across" };
   }
   /** The player walks over a tile. */
   step(x: number, y: number) {

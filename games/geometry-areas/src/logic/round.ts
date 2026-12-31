@@ -138,6 +138,8 @@ export interface Lesson<K extends Kind> {
   solved(course: Course<K["stage"]>, how: How): Course<K["stage"]> | "over";
   helpOf(course: Course<K["stage"]>): K["help"];
   noHelp: K["help"];
+  /** The same help with everything that can be counted on the ground. */
+  seen(help: K["help"]): K["help"];
   spotsOf(help: K["help"]): K["spot"][];
   area(item: K["item"]): number;
   pour(item: K["item"], amount: number, help: K["help"]): K["poured"];
@@ -277,7 +279,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       (hinted ? { cells: this.pointed(), less: this.lessByHint() } : {});
     return {
       id,
-      help: this.help,
+      // After an answer, and with the second hint, one can count again and see why.
+      help: poured || (hinted && hint > 1) ? this.lesson.seen(this.help) : this.help,
       shown: pouring ? [] : (point.cells ?? []),
       whole: !!point.whole,
       less: { w: !!point.less?.w, h: !!point.less?.h },
@@ -649,7 +652,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       else this.#task(after);
     } else if (phase === "missed" && needsHelp(course)) {
       const { area, together } = this.lesson;
-      const like = this.#o.items.find((i) => i.use === course.stage && i !== item && area(i) < 40) ?? item;
+      const others = this.#o.items.filter((i) => i.use === course.stage && i !== item);
+      const like = others.find((i) => area(i) < 40) ?? others[0] ?? item;
       this.set({ phase: "together", together: together(like), poured: null } as Partial<Both<K>>);
     } else if (phase === "missed") this.#again(course);
     else if (phase === "together" && t) this.#again(helped(course));
