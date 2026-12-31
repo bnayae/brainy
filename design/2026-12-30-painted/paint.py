@@ -63,7 +63,7 @@ def small(part, m, d, co):
     if part == "ice-station": return d[2] < .55
     if part in LAB: return d[2] < .55 or d[1] < .10 and min(v.y for v in co) > -.30 and max(v.z for v in co) < LAB_TOP[part] or m.startswith("metal") and d[2] < 1.7 and 1e-3 < d[0] < .09
     if part == "element-house": return d[0] < .07 and d[2] < 2.4 or d[2] < .5
-    if part == "sign-neon": return d[2] < .16
+    if part == "sign-neon": return d[2] < .3
     if part == "gold-stall": return d[2] < .36
     if part in ("iron-gate", "candle-post"): return d[2] < .2
     if part.startswith("word-house"): return d[1] < .13 or d[2] < .5 or m.startswith("metal") and d[2] < 2 or 1e-3 < d[0] < .10 and d[2] < 2.2

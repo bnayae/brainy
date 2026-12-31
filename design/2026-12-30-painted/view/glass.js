@@ -7,11 +7,11 @@ export const GLASS = {
   H: { rim: [0.93, 0.98, 1.0], dark: 0 },
   O: { rim: [1.0, 0.2, 0.13], dark: 0 },
   C: { rim: [0.6, 0.63, 0.68], dark: 0.74 },
-  N: { rim: [0.25, 0.42, 1.0], dark: 0 },
+  N: { rim: [0.36, 0.54, 1.0], dark: 0 },
   Au: { rim: [1.0, 0.76, 0.16], dark: -1 }, // below nothing: a metal, that one doesn't see through
   Fe: { rim: [0.88, 0.4, 0.2], dark: -1 },
 };
-const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.17, Fe: 0.2 };
+const SIZE = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.155, Fe: 0.2 };
 const a = (104.5 / 360) * Math.PI;
 /** Atoms as [element, x, y, z] with bonds one long, and bonds as [from, to, how many]. */
 export const SHAPE = {

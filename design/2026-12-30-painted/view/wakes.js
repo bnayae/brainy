@@ -96,7 +96,7 @@ class Name {
     this.made[name] ??= written(name);
     const d = at.distanceTo(cam.position),
       metre = tall / (2 * d * Math.tan((cam.fov * Math.PI) / 360)), // points of the screen to a metre there
-      size = Math.max(0.27, 19 / metre); // how high the letters stand
+      size = Math.min(Math.max(0.27, 19 / metre), tall * 0.052 / metre); // how high the letters stand
     this.o.material.uniforms.map.value = this.made[name];
     this.o.material.uniforms.show.value = show;
     this.o.scale.setScalar(size * (256 / 42));
@@ -321,16 +321,21 @@ export function wakes({ spots, mir, mv, low, behind }) {
     },
     // most of the air is nitrogen: of every five molecules about one is oxygen
     air(s) {
+      if (s.on <= 0) {
+        s.mid = null;
+        return;
+      }
+      s.mid ??= V(s.her.x, s.at[1], s.her.z).addScaledVector(V(E.x, 0, E.z).normalize(), 0.9);
       for (let i = 0; i < 15; i++) {
         const an = i * 2.399 + s.t * 0.035 * (i % 2 ? 1 : -1),
           q = 0.5 + s.r * Math.sqrt((i + 0.5) / 15),
           o = i % 5 === 2,
           lead = i === 2,
           k = ease(0.1 * i, 0.1 * i + 1.6, s.t) * s.on,
-          p = V(s.at[0] + Math.cos(an) * q, s.at[1] + 0.9 * Math.sin(i * 1.9) + 0.12 * Math.sin(s.t * 0.5 + i), s.at[2] + Math.sin(an) * q),
-          far = lead ? 0 : ease(3.2, 7.5, p.distanceTo(s.eye));
-        list.push({ shape: o ? "oxygen" : "nitrogen", at: p, turn: spin(i * 1.3, s.t * 1.4, 1.6), size: lead ? 0.25 : o ? 0.18 : 0.15, show: k * (lead ? 1 : 0.8 - 0.35 * far), blur: Math.max(1 - k, 0.55 * far), deep: 0, light: 1 });
-        if (lead) tags.push(["oxygen", p, 0.27, ease(1.6, 2.6, s.t) * s.on]);
+          p = V(s.mid.x + Math.cos(an) * q, s.at[1] + (lead ? 0.1 : 1.0 * Math.sin(i * 1.9)) + 0.12 * Math.sin(s.t * 0.5 + i), s.mid.z + Math.sin(an) * q),
+          far = lead ? 0 : ease(5, 11, p.distanceTo(s.eye));
+        list.push({ shape: o ? "oxygen" : "nitrogen", at: p, turn: spin(i * 1.3, s.t * 1.4, 1.6), size: lead ? 0.42 : o ? 0.3 : 0.26, show: k * (lead ? 1 : 0.95 - 0.35 * far), blur: Math.max(1 - k, 0.55 * far), deep: 0, light: 1 });
+        if (lead) tags.push(["oxygen", p, 0.4, ease(1.6, 2.6, s.t) * s.on]);
       }
     },
     // the flame takes oxygen from the air, and gives back carbon dioxide and water
@@ -367,7 +372,7 @@ export function wakes({ spots, mir, mv, low, behind }) {
     // the atoms of gold stand in rows, one beside the other, as in every piece of it
     gold(s) {
       if (s.on <= 0) return;
-      const a = 0.30,
+      const a = 0.235,
         turn = new T.Quaternion().setFromAxisAngle(UP, s.t * 0.22),
         P = [];
       for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if ((x + y + z + 3) % 2 === 0) P.push([x, y, z]);
@@ -392,16 +397,15 @@ export function wakes({ spots, mir, mv, low, behind }) {
         const k = ease(0.3 + i * 0.12, 1.6 + i * 0.12, T_) * s.on * end;
         list.push({ shape: "iron", at: at(((i % 2) - 0.5) * a * 1.9, ((i >> 1) - 0.5) * a * 1.5, 0.1), turn: still, size: 1, show: k, blur: 1 - k, deep: 0, light: 1 });
       }
+      const HOME = [[[0, 0.75, 0.1], [0, -0.75, 0.1]], [[-0.95, 0, 0.1], [0.95, 0, 0.1]], [[0, 0.02, 0.34], [0, -0.02, -0.12]]];
       for (let i = 0; i < 3; i++) {
         const go = ease(3 + i * 1.5, 6.5 + i * 1.5, T_),
           part = ease(0.72, 1, go),
-          x = (i - 1) * a * 0.98,
-          p = at(mix((i - 1) * 1.5 + 0.4, x, go), mix(0.9 + 0.3 * i, 0, go) + 0.06 * Math.sin(s.t + i) * (1 - go), mix(1.1, 0.16, go)),
+          from = [(i - 1) * 1.5 + 0.4, 0.9 + 0.3 * i + 0.06 * Math.sin(s.t + i), 1.1],
+          p = at(...from.map((v, m) => mix(v, m === 2 ? 0.45 : 0, go))),
           k = ease(1.6 + i * 0.4, 2.8 + i * 0.4, T_) * s.on * end;
-        if (part < 0.02) list.push({ shape: "oxygen", at: p, turn: spin(i * 2, s.t, 1.4), size: 0.2, show: k, blur: 1 - k, deep: 0, light: 1 });
-        else
-          for (const q of [-1, 1])
-            list.push({ shape: "one", at: p.clone().addScaledVector(UP, q * mix(0.09, a * 0.52, part)), turn: still, size: 0.2, show: k, blur: 0, deep: 0, light: 1 });
+        if (part < 0.02) list.push({ shape: "oxygen", at: p, turn: spin(i * 2, s.t, 1.4), size: 0.24, show: k, blur: 1 - k, deep: 0, light: 1 });
+        else for (const h of HOME[i]) list.push({ shape: "one", at: p.clone().lerp(at(h[0] * a, h[1] * a, h[2]), part), turn: still, size: 0.3, show: k, blur: 0, deep: 0, light: 1 });
         if (i === 0) tags.push(["oxygen", p, 0.24, k * (1 - ease(0.6, 0.8, go))]);
       }
       tags.push(["rust", at(a * 1.2, 0, 0.1), 0.2, ease(10.2, 11.2, T_) * s.on * end]);
@@ -417,12 +421,18 @@ export function wakes({ spots, mir, mv, low, behind }) {
     cam.updateMatrixWorld();
     R.setFromMatrixColumn(cam.matrixWorld, 0);
     cam.getWorldDirection(E);
+    // one thing leads: only what she is nearest to wakes
+    let first = null;
+    for (const s of Object.values(S)) {
+      s.d = her ? Math.hypot(her.x - s.at[0], her.z - s.at[2]) / (s.far + (s.near ? 1.6 : 0)) : 9;
+      if (s.d < 1 && s.d < (first?.d ?? 1)) first = s;
+    }
     for (const [k, s] of Object.entries(S)) {
-      const d = her ? Math.hypot(her.x - s.at[0], her.z - s.at[2]) : 99;
-      s.near = d < (s.near ? s.far + 1.6 : s.far);
+      s.near = s === first;
       s.on = Math.min(1, Math.max(0, s.on + (s.near ? dt / 1.3 : -dt / 1.7)));
       s.t = s.on > 0 ? s.t + dt : 0;
       s.eye = cam.position;
+      s.her = her;
       if (s.on > 0 || k === "pool" || s.fire) DO[k]?.(s, dt, cam);
     }
     glass.set(list, dots, cam, w, h);

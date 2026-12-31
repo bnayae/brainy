@@ -61,3 +61,20 @@ def glow(word, x, y, turn, up=2.47, unit=2.3 / 200, gap=40, every=34):
                     X, Y = (left + p) * unit * -side, 0.42 * side
                     out.append([round(v, 2) for v in (x + X * c - Y * s, up + q * unit, -(y + X * s + Y * c))] + [*colour, 1.15])
     return out
+
+
+def lines(word, x, y, turn, up=2.47, unit=2.3 / 200, gap=40, out_=0.27):
+    """The tubes themselves, on both sides of a sign at (x, y), as the page has them (y is up there): [red, green, blue, thickness, points], and the bubbles of the flask: [x, y, z, size]."""
+    pink, blue = (1.0, 0.16, 0.56), (0.10, 0.60, 1.0)
+    tubes, bubbles, c, s = [], [], math.cos(turn), math.sin(turn)
+    for side in (-1, 1):
+        put = lambda p, q, y_=out_: [round(v, 3) for v in (x + (p * unit * -side) * c - y_ * side * s, up + q * unit, -(y + (p * unit * -side) * s + y_ * side * c))]
+        at = width(word, gap) / 2 - 144
+        tubes += [[*blue, 0.115, [put(at + p, q) for p, q in bend(line, 12)]] for line in FLASK] + [[*blue, 0.07, [put(at + p, q) for p, q in bend(LEVEL)]]]
+        bubbles += [[*put(at + p, q), r] for p, q, r in ((52, 30, 0.10), (92, 38, 0.13), (72, 98, 0.08), (74, 146, 0.10), (60, 222, 0.12), (92, 244, 0.16), (64, 268, 0.09))]
+        at -= 66
+        for letter in word:
+            at -= LETTERS[letter][0]
+            tubes += [[*pink, 0.13, [put(at + p, q) for p, q in bend(line, 12)]] for line in LETTERS[letter][1]]
+            at -= gap
+    return dict(tubes=tubes, bubbles=bubbles, out=[round(-s, 4), 0, round(-c, 4)], back=round(out_ - 0.112, 3))

@@ -121,6 +121,8 @@ def floor_hexes(b):
     r = random.Random(4); s = .62; h = s * math.sqrt(3); G = [concrete(c) for c in ("#4b4654", "#403c4a", "#565060", "#393543", "#4a4450")]; b.box(plain("#17151e", .95), (0, 0, -.06), (16, 10, .1), group="flat")
     for i in range(-8, 9):
         for j in range(-5, 6): x, y = i * s * 1.5, (j + .5 * (i % 2)) * h; b.slab(r.choice(G), [(x + math.cos(k * PI / 3) * s * .97, y + math.sin(k * PI / 3) * s * .97) for k in range(6)], -.05, 0, group="flat")
+from neon import neon_sign
+P.PARTS.update({"sign-neon": (lambda b: neon_sign(b, tubes=False), "thing", None)})      # the tubes are light, and light is not in the painting
 P.PARTS.update({"floor-hexes": (floor_hexes, "thing", None)})
 def floor_lanes(b):
     """The stones of an old street, a hand wide, in rows that are never quite straight."""

@@ -4,6 +4,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floorOf } from "./floors.js";
 import { glassware } from "./glassware.js";
+import { neon } from "./neon.js";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
 import { trail } from "./trail.js";
 import { wakes } from "./wakes.js";
@@ -416,6 +417,7 @@ export function build({ list, bin, tex, phone = false }) {
     light.push(m);
     scene.add(m);
   }
+  if (list.neon) scene.add(...neon({ ...list.neon, time, low }));
   // what is made of glass, and what is in it
   if (list.glass?.length) {
     const { inside, clear } = glassware({ list: list.glass, time, low, mist: M.mist, round: phone ? 20 : 32 });

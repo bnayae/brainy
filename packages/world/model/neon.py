@@ -44,8 +44,9 @@ def tube(b, glow, back, P, r=0.105, out=0.3, k=0, n=8):
         bead(b, m, (x, -out, z), r, 10, 6)
 
 
-def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58"):
-    """The name of the chemistry street in pink light, after a blue flask that boils over. The same from both sides."""
+def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58", tubes=True):
+    """The name of the chemistry street in pink light, after a blue flask that boils over. The same from both sides.
+    Without `tubes` it is only the board: the page bends the tubes itself, from neon_lines.lines."""
     from parts import bead
 
     u, gap = 2.3 / 200, 40
@@ -63,6 +64,11 @@ def neon_sign(b, word="כימיה", glow="#ff3d9f", back="#7d1b58"):
         x = s * (W / 2 - 1.2)
         b.cyl(S, (x, 0, 0.2), (x, 0, z0), 0.17, n=12)
         b.box(concrete("#cfc8ba"), (x, 0, 0.12), (1.3, 1.3, 0.24))
+    if not tubes:
+        for x in (-1, 1):
+            for z in (Z0, Z1):
+                [b.cyl(metal("#4a5570", 0.4, 0.2), (x * (X + 0.1), t * 0.09, z), (x * (X + 0.1), t * 0.15, z), 0.11, n=8) for t in (-1, 1)]
+        return
     blue, sea, sun = "#22b4ff", "#103f78", plain("#ffbf00", 0.3, coat=0.4, em=1.8)
     for turn in (0, math.pi):
         with b.push(0, 0, 0, turn):
