@@ -36,12 +36,13 @@ export abstract class Charge implements Over {
   /** What is asked for. */
   #open = false;
   #to: Vector3 | null = null;
-  #strong = 1;
   /** How far the body is into setting and into pouring, from 0 to 1. */
   #opened = 0;
   #aimed = 0;
   /** Where it pours, softly. */
   protected readonly aim = new Vector3(0, 0.1, 3);
+  /** What it pours on stands up from the ground, such as a pump, so nobody goes over it. */
+  protected stands = false;
   #turn = 0;
   /** How many steps the ring was turned, softly, and how full it is. */
   protected turned = 0;
@@ -70,10 +71,13 @@ export abstract class Charge implements Over {
     this.#full = share;
     this.dial.set(this.turned / 24, share, text);
   }
-  /** Pours on a place in the world, for as long as it isn't called again with null. The place may move. */
-  beam(to: Vector3 | null, strong = 1) {
+  /**
+   * Pours on a place in the world, for as long as it isn't called again with null. The place may move. `stands`: it
+   * isn't a place on the ground, and one doesn't go over it.
+   */
+  beam(to: Vector3 | null, stands = false) {
     this.#to = to;
-    this.#strong = strong;
+    if (to) this.stands = stands;
     if (to) this.#open = false;
   }
   /** Which way to face for it, or null when any way will do. */
@@ -119,7 +123,7 @@ export abstract class Charge implements Over {
     this.dial.open = w;
     this.dial.step(dt);
     this.ray.to.copy(this.aim);
-    const on = this.#to && this.#aimed > 0.85 && this.ready ? this.#strong : 0;
+    const on = this.#to && this.#aimed > 0.85 && this.ready ? 1 : 0;
     this.ray.much += (on - this.ray.much) * (1 - Math.exp(-dt * 26));
     this.ray.step(dt);
     this.strokes?.step(dt);

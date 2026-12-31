@@ -31,7 +31,7 @@ export default defineConfig({
     // Sideways, only for the games that are played in the world.
     {
       name: "galaxy-a16-sideways",
-      testMatch: ["triangles.spec.ts", "areas.spec.ts", "characters.spec.ts"],
+      testMatch: ["triangles.spec.ts", "areas.spec.ts", "fields.spec.ts", "characters.spec.ts"],
       use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },

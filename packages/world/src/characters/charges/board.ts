@@ -8,6 +8,9 @@ const UP = new Vector3(0, 1, 0);
 const FLOATS = 0.17;
 const OVER = 1.15;
 const BEHIND = 0.95;
+/** How far from something that stands up she stops, and how high she is then. */
+const BEFORE = 4.6;
+const BY = 0.95;
 
 /** The surfer: the edge of her board fills up with light, and then she rides over the place and pours it from under the board. */
 export class BoardCharge extends Charge {
@@ -54,10 +57,14 @@ export class BoardCharge extends Charge {
     const home = v1.copy(position).sub(this.#off);
     this.#was.copy(this.#off);
     const to = v2.set(0, FLOATS * much, 0);
-    if (a > 0.05 && !calm())
-      to.set(this.aim.x - home.x, OVER + this.aim.y - home.y, this.aim.z + BEHIND - home.z).multiplyScalar(
-        ease(0, 0.6, a),
-      );
+    if (a > 0.05 && !calm()) {
+      to.copy(this.aim).sub(home);
+      if (this.stands) {
+        const far = Math.hypot(to.x, to.z);
+        to.multiplyScalar(Math.max(0, 1 - BEFORE / far)).setY(BY);
+      } else to.add(v3.set(0, OVER, BEHIND));
+      to.multiplyScalar(ease(0, 0.6, a));
+    }
     this.#off.lerp(to, 1 - Math.exp(-dt * (a > 0.05 ? 7.5 : 6)));
     if (much < 0.01 && this.#off.length() < 0.02) this.#off.set(0, 0, 0);
     const far = this.#off.distanceTo(to);

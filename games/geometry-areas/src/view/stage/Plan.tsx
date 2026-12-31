@@ -1,4 +1,4 @@
-import { type Cell, cells, type Floor, parts, type Split, written } from "../logic";
+import { type Cell, cells, type Floor, parts, type Split, written } from "../../logic";
 
 const inside = (f: Floor, list: readonly Cell[]) =>
   list.filter(([x, y]) => x > -2 && y > -2 && x < f.w + 1 && y < f.h + 1);

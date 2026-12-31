@@ -84,6 +84,14 @@ export const stageName: Record<Stage, string> = {
 };
 export const subjectName: Record<Subject, string> = { rect: "מלבנים", corner: "פינה חסרה" };
 
+/** What is told at the end of a practice, and after a test. */
+export const over = {
+  title: "כל הרחבות מוארות",
+  text: "עברתם מספירה של אריחים עד רחבה עם פינה חסרה. אפשר לנסות מבחן: חמש רחבות חדשות, בלי עזרה.",
+  learned: "הנושא נלמד: אתם יודעים לחשב שטח בלי לספור.",
+  more: "עוד קצת אימון, ואז מבחן חדש.",
+};
+
 /** Something was tried that can't be done now. */
 export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
 export const empty = "הכמות על אפס. מכוונים כמה אור לשלוח.";

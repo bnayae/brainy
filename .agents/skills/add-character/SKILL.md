@@ -153,7 +153,7 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 - Only when the move is really new, four small things. The type check fails until all of them are there:
   1. One file in `powers/`, a class on `Move`. It says what happens in the air (`send`) and what the body does (`pose`, degrees over standing). `this.strokes`, or `air` in a move, draws lines, rings, balls and sparks of light. It must call `land` within about two seconds, and end by itself. With less motion asked for: no sparks, no spinning and no flying.
   2. One line in `powers/index.ts`.
-  3. One file in `charges/`, a class on `Charge`: how the body sets an amount of light and pours it. The number, the dial and the ray are the same for everyone.
+  3. One file in `charges/`, a class on `Charge`: how the body sets an amount of light and pours it. The number, the dial and the ray are the same for everyone. When `this.stands` is true it pours on something that stands up, like the pump in the fields, so nobody goes over it.
   4. One entry in `powers/actions.tsx`: three drawings for the action button (answer, set, pour), each with a name in Hebrew and in English. The button shows only the drawing, and the name is for screen readers.
 - The camera of a game stands still, because the angles must be seen as they are. A move happens around the character and in the air, and never turns the picture.
 

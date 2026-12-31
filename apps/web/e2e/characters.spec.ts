@@ -29,6 +29,17 @@ async function open(page: Page, path: string, who: string) {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   return { errors, files };
 }
+/** Ten more: with the thumb on the stick of a phone, and with a key of a computer. */
+async function more(page: Page) {
+  const box = await page.locator(".b-stick").boundingBox();
+  if (box) {
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 50);
+    await page.mouse.up();
+  } else await page.keyboard.press("ArrowUp");
+}
 /** As the menu does it: the choice is kept on the device, and the game is told. */
 const change = (page: Page, who: string) =>
   page.evaluate((id) => {
@@ -72,15 +83,7 @@ test.describe("whoever plays", () => {
     await expect(action(page)).toHaveAttribute("aria-label", "לצייר טבעת במים");
     await act(page);
     await expect(page.locator("[data-aiming]")).toHaveCount(1);
-    // Ten more: with the thumb on the stick of a phone, and with a key of a computer.
-    const box = await page.locator(".b-stick").boundingBox();
-    if (box) {
-      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y - 50);
-      await page.mouse.up();
-    } else await page.keyboard.press("ArrowUp");
+    await more(page);
     const amount = page.locator(".ga-play > .ga-heard");
     await expect(amount).toHaveText(/\d+/);
     const set = await amount.innerText();
@@ -97,6 +100,27 @@ test.describe("whoever plays", () => {
     await act(page);
     await page.waitForTimeout(1200);
     await shot(page, "stage-3-pours");
+    await expect(page.locator(".ga-ask")).not.toHaveAttribute("data-told", "ask", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the fields the energy of whoever plays starts the same water", async ({ page }) => {
+    test.skip(test.info().project.name !== "galaxy-a16", "one screen is enough");
+    const { errors, files } = await open(page, "/#/game/geometry-fields", "android");
+    await button(page, "העיגול של כמות המים").click();
+    await expect(button(page, "העיגול של כמות המים")).toHaveAttribute("aria-pressed", "true", slow);
+    await act(page);
+    const amount = page.locator(".ga-play > .ga-heard");
+    await expect(amount).toHaveText(/\d+/);
+    await change(page, "builder");
+    await expect.poll(() => files, slow).toEqual(["android", "builder", "bot"]);
+    await page.waitForTimeout(3000);
+    await more(page);
+    await expect(action(page)).toHaveAttribute("aria-label", "לשלוח את המים");
+    await shot(page, "fields-1-builder");
+    await act(page);
+    await page.waitForTimeout(1200);
+    await shot(page, "fields-2-pours");
     await expect(page.locator(".ga-ask")).not.toHaveAttribute("data-told", "ask", slow);
     expect(errors).toEqual([]);
   });
