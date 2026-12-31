@@ -36,8 +36,11 @@ export interface CardSet {
 export interface Cards {
   held: readonly string[];
   give(id: string): void;
-  /** The whole collection. The game shows it over itself, so that the way back leads to the same point. */
-  Page: ComponentType<CardsPage>;
+  /**
+   * The whole collection. The game shows it over itself, so that the way back leads to the same point. Missing while the
+   * collection waits for an owner: then nothing leads there and nothing speaks of it.
+   */
+  Page?: ComponentType<CardsPage>;
 }
 export interface CardsPage {
   /** The card that is open in it. */

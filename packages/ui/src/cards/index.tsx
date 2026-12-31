@@ -91,11 +91,14 @@ export function Found({
   card,
   set,
   held,
+  sky,
   onClose,
 }: {
   card: Card;
   set: CardSet;
   held: readonly string[];
+  /** There is a sky to see it in. */
+  sky: boolean;
   onClose(): void;
 }) {
   const low = useLow();
@@ -105,7 +108,11 @@ export function Found({
       <Flip card={card} ties={ties} />
       <div className="b-cards-under b-over">
         <p>
-          {ties[0] ? `קו חדש בשמיים: ${ties[0]}.` : "קלף חדש, והוא כוכב בשמיים שלכם."}
+          {ties[0]
+            ? `${sky ? "קו חדש בשמיים" : "קשר חדש בין קלפים"}: ${ties[0]}.`
+            : sky
+              ? "קלף חדש, והוא כוכב בשמיים שלכם."
+              : "קלף חדש, והוא שלכם."}
           {!low && " לוחצים כדי להפוך."}
         </p>
         <Go to="next" name="הלאה" onClick={onClose} />

@@ -402,9 +402,15 @@ export default function Game({
           {guide && <Guide onClose={() => setGuide(false)} />}
           {tale && <Tale key={tale.id} story={tale} onClose={() => setTale(null)} />}
           {card && !busy && !menu && (
-            <Found card={card} set={greece} held={cards?.held ?? []} onClose={() => session.seen()} />
+            <Found
+              card={card}
+              set={greece}
+              held={cards?.held ?? []}
+              sky={!!cards?.Page}
+              onClose={() => session.seen()}
+            />
           )}
-          {sky && cards && !menu && (
+          {sky && cards?.Page && !menu && (
             <Suspense>
               <cards.Page card={sky.card} onCard={(c) => setSky({ card: c })} onClose={() => setSky(null)} />
             </Suspense>
@@ -418,7 +424,7 @@ export default function Game({
                     session,
                     () => setMenu(false),
                     tell,
-                    cards?.held.length ? () => setSky({ card: null }) : undefined,
+                    cards?.Page && cards.held.length ? () => setSky({ card: null }) : undefined,
                   ),
                   soundTopic(loud, (on) => {
                     sound.on = on;

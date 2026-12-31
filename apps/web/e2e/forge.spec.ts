@@ -4,7 +4,8 @@ import { choose, help } from "./menu";
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `shots/${test.info().project.name}-forge-${name}.png` });
-  // For one run: the pictures in the log of the checks. Not for main.
+  // On its branch the pictures are in the log of the checks too, for whoever can't open a browser.
+  if (process.env.GITHUB_REF_NAME !== "claude/project-thread-ncwu96") return;
   const small = await page.screenshot({ type: "jpeg", quality: 55, scale: "css" });
   console.log(`PICTURE ${test.info().project.name}-${name} ${small.toString("base64")}`);
 };
@@ -135,7 +136,6 @@ async function toBench(page: Page) {
 }
 
 test.describe("in the forge of Hephaestus", () => {
-  test.skip(!process.env.VITE_WAITING_GAMES, "it waits for an owner, and is only in the build of the checks");
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
   // CI draws without a graphics chip, so it is drawn light.
@@ -370,6 +370,10 @@ test.describe("in the forge of Hephaestus", () => {
   test("the collection is a sky: every card is a star, and what belongs together is tied", async ({
     page,
   }) => {
+    test.skip(
+      !process.env.VITE_WAITING_GAMES,
+      "the sky waits for an owner, and is only in the build of the checks",
+    );
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const hold = (cards: string[]) =>

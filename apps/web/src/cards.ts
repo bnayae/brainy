@@ -11,7 +11,8 @@ const read = () => {
   const all = store.read();
   return Array.isArray(all) ? all.filter((c): c is string => typeof c === "string") : [];
 };
-const Page = lazy(() => import("./Collection"));
+// The night sky waits until an owner has seen it, so only the build of the checks has it.
+const Page = import.meta.env.VITE_WAITING_GAMES ? lazy(() => import("./Collection")) : undefined;
 
 /** The one collection of the whole app, on this device. A card that is in it stays. */
 export function useCards(): Cards {

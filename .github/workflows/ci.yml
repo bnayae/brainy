@@ -225,7 +225,7 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
-  # The forge waits for an owner, so only this build and the one for playing together carry it.
+  # The collection of the cards waits for an owner, so only this build and the one for playing together carry it.
   play-forge:
     runs-on: ubuntu-24.04
     strategy:
