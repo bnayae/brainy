@@ -59,6 +59,10 @@ export class Lab {
     this.#wall = mesh ? table({ ...data.wall, mesh, time }) : null;
     if (this.#wall) scene.add(this.#wall.group);
   }
+  /** What shows the mirror of the place, and so isn't drawn into it. */
+  get shows(): T.Object3D[] {
+    return [this.#wakes.pond];
+  }
   /** What is drawn over the picture. Its programs are built with those of the place. */
   get over(): T.Scene {
     return this.#wakes.over;

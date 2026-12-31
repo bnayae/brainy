@@ -546,7 +546,8 @@ export class PlaceScene {
       m.matrixWorldInverse.copy(m.matrixWorld).invert();
       mirrored.value.copy(HALF).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
       // Under the ground there is a canal, but a puddle doesn't show it.
-      this.#without([...hidden, this.#ground, ...(this.#lying ? [this.#lying] : [])], () => {
+      const show = [this.#ground, ...(this.#lying ? [this.#lying] : []), ...(this.lab?.shows ?? [])];
+      this.#without([...hidden, ...show], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();
