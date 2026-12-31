@@ -28,6 +28,7 @@ test.each([
   [".x { border-radius: var(--radius); background: var(--ink); }", "panel"],
   [".x { border-radius: 14px 5px; }", "corners"],
   [".x { box-shadow: 3px 4px 0 var(--ink); }", "shadow"],
+  [".x { font: 600 1rem / 1 Arial; }", "font"],
   [".x { color: var(--veil); }", "--veil isn't in"],
 ])("%s is stopped", (text, why) => {
   expect(css(text)).toContain(why);
@@ -35,6 +36,10 @@ test.each([
 test("a colour inside a screen is stopped too, and one inside the 3D world is not", () => {
   expect(check({ "games/x/src/view/Game.tsx": 'const c = { background: "#2a2f40" };' })).toContain("#2a2f40");
   expect(check({ "packages/world/src/roof.ts": 'const c = "#2a2f40";' })).toBe("");
+});
+test("words over the world have no box, and only write() paints what is behind them", () => {
+  expect(check({ "packages/world/src/yard/post.ts": "c.fillStyle = sign.back;" })).toContain("no box");
+  expect(check({ "packages/world/src/street/marks.ts": "c.shadowColor = sign.back;" })).toBe("");
 });
 test("the shared parts take their colours from the one place", () => {
   expect(check({ "packages/ui/src/over.css": ".b-over { color: #ffffff; }" })).toContain("tokens.css");

@@ -5,6 +5,10 @@ const TOKENS = "packages/ui/src/tokens.css";
 const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
 /** Only a panel has these, and the panel is `.b-panel`, `.b-card` or `Message` in packages/ui. */
 const PANEL = /corner-shape|backdrop-filter|var\(--glass\)/;
+/** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `write` paints it. */
+const BOX = /\bsign\.back\b/;
+/** Where `write` is, and the lengths on the stage, which are being moved to it (specs/2026-12-31-1249-one-look.md). */
+const WRITES = ["packages/world/src/street/marks.ts", "packages/world/src/yard/signs.ts"];
 const ROUND = /^(?:0|50%|var\(--(?:pill|radius)\)|\s)+$/;
 
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
@@ -32,6 +36,8 @@ export function checkLooks(files, read) {
       const raw = read(f).match(/["'`](#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([^"'`]*)["'`]/i)?.[1];
       if (raw) say(`"${raw}": colours come only from ${TOKENS}`);
     }
+    if (/\.tsx?$/.test(f) && !WRITES.includes(f) && BOX.test(read(f)))
+      say("words over the world have no box: use write() from packages/world/src/street/marks.ts");
     if (!f.endsWith(".css")) continue;
     const css = strip(read(f));
     // One with a value of its own beside it, such as var(--n, 0), may be missing.
@@ -45,6 +51,8 @@ export function checkLooks(files, read) {
       for (const [what, value] of lines) {
         if (RAW.test(value)) own(`has a colour of its own (${value}): colours come only from ${TOKENS}`);
         if (f.startsWith(HOME)) continue;
+        if (/^font(-family)?$/.test(what) && !/var\(--font-|^(inherit|0)/.test(value))
+          own(`has a font of its own (${value}): use var(--font-title) or var(--font-text)`);
         if (PANEL.test(`${what}: ${value}`)) own("is a panel of its own: use Message, .b-panel or .b-card");
         if (what === "box-shadow" && value !== "none" && !/var\(--(halo|lift)\)/.test(value))
           own("has a shadow of its own: use var(--lift)");

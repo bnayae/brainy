@@ -151,7 +151,31 @@ export class Proof {
   }
 }
 
-/** A sign with a word on it. It is always as big on the screen as other text. */
+/**
+ * The one way to write over the world: only the words, with a soft shade behind them and no box, as in packages/ui. What
+ * is a thing of the world, such as a board of wood or neon, is painted as that thing and doesn't come here. `soft` is how
+ * far the shade goes, in the pixels of the canvas.
+ */
+export function write(
+  c: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  soft: number,
+  sign: MarkPaint["sign"],
+) {
+  c.save();
+  c.fillStyle = sign.text;
+  c.shadowColor = sign.back;
+  // Once is too weak on a light pavement.
+  for (const blur of [soft, soft, soft / 2, soft / 4]) {
+    c.shadowBlur = blur;
+    c.fillText(text, x, y);
+  }
+  c.restore();
+}
+
+/** A word over a thing. It is always as big on the screen as other text. */
 export class Sign {
   readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
   #w: number;
@@ -160,29 +184,17 @@ export class Sign {
   constructor(text: string, { sign }: MarkPaint) {
     const canvas = document.createElement("canvas");
     const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    const font = `500 ${TEXT * 3}px ${sign.font}`;
+    const font = `600 ${TEXT * 3}px ${sign.font}`;
     c.font = font;
-    this.#w = Math.ceil(c.measureText(text).width / 3) + 18;
-    this.#h = TEXT + 9;
+    this.#w = Math.ceil(c.measureText(text).width / 3) + 24;
+    this.#h = TEXT + 18;
     canvas.width = this.#w * 3;
     canvas.height = this.#h * 3;
-    c.scale(3, 3);
-    c.fillStyle = sign.back;
-    c.beginPath();
-    c.roundRect(1, 1, this.#w - 2, this.#h - 2, 6);
-    c.fill();
-    if (sign.line) {
-      c.strokeStyle = sign.line;
-      c.lineWidth = 2;
-      c.stroke();
-    }
-    c.setTransform(1, 0, 0, 1, 0, 0);
     c.font = font;
     c.direction = "rtl";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = sign.text;
-    c.fillText(text, canvas.width / 2, canvas.height / 2 + 3);
+    write(c, text, canvas.width / 2, canvas.height / 2 + 3, 24, sign);
     const map = new Texture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.minFilter = LinearFilter;
@@ -195,7 +207,7 @@ export class Sign {
   hang(x: number, top: number, z: number, pixels: number) {
     const h = this.#h / pixels;
     this.mesh.scale.set(this.#w / pixels, h, 1);
-    this.mesh.position.set(x, top - h / 2 - 4 / pixels, z);
+    this.mesh.position.set(x, top - h / 2, z);
   }
   dispose() {
     this.mesh.geometry.dispose();
