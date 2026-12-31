@@ -64,7 +64,7 @@
 }
 .b-menu-top .b-mute[aria-pressed="true"] {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--under);
   border: var(--edge) solid var(--line);
 }
 .b-menu-top > search {
@@ -80,12 +80,15 @@
   border: var(--edge) solid var(--line);
   border-radius: var(--radius);
   corner-shape: var(--corner);
-  background: var(--surface);
+  /* A little more behind it than behind a button: here one reads. */
+  background: var(--shade);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   box-shadow: var(--lift);
 }
 .b-find > .b-drawing {
   position: absolute;
-  right: 11px;
+  right: 14px;
   width: 22px;
   height: 22px;
   pointer-events: none;
@@ -95,7 +98,7 @@
   min-width: 0;
   height: 100%;
   min-height: 45px;
-  padding: 0 40px 0 10px;
+  padding: 0 44px 0 14px;
   border: 0;
   border-radius: inherit;
   color: inherit;
@@ -108,9 +111,15 @@
   color: var(--ink-soft);
   opacity: 1;
 }
+/* The ring goes round all of the search, and not through its middle. */
 .b-find input:focus {
+  outline: 0;
+  box-shadow: none;
+}
+.b-find:has(input:focus) {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--halo);
 }
 .b-find button {
   display: grid;
@@ -494,6 +503,23 @@
   .b-menu[data-open] .b-sign span {
     visibility: hidden;
     width: 0;
+  }
+}
+/* On an upright phone the way back is only the arrow, as in the games, and the search has the room. */
+@media (max-width: 560px) {
+  .b-menu-top > .b-button:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+    font-size: 0;
+  }
+  .b-menu-top > .b-button:first-child .b-arrow {
+    width: 11px;
+    height: 11px;
+    /* Only half of its square is drawn, so its middle isn't the middle of what one sees. */
+    margin: 0 6px 0 0;
   }
 }
 /* A phone held sideways: the signs are lower and closer, and the choices stand beside them, under the search. */
