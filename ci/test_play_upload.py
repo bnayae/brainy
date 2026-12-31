@@ -101,6 +101,18 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.commits(), [])
         self.assertEqual(FakePlay.calls[-1][0], "DELETE")
 
+    def test_check_of_a_bundle_asks_about_that_bundle_and_publishes_nothing(self):
+        self.assertEqual(p.check(self.aab), (["4"], None))
+        self.assertEqual(FakePlay.release["releases"][0]["versionCodes"], ["111"])
+        self.assertEqual(self.commits(), [])
+        self.assertEqual(FakePlay.calls[-1][0], "DELETE")
+
+    def test_check_of_a_bundle_says_why_play_refuses_it(self):
+        FakePlay.fail_upload = "a form is missing"
+        self.assertIn("a form is missing", p.check(self.aab)[1])
+        self.assertEqual(self.commits(), [])
+        self.assertEqual(FakePlay.calls[-1][0], "DELETE")
+
     def test_check_reports_a_draft_app_and_cleans_up(self):
         FakePlay.draft_app = True
         live, refused = p.check()

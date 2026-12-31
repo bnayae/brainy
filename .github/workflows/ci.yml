@@ -335,11 +335,11 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           access_token_lifetime: 1200s
           create_credentials_file: false
-      - name: Rehearsal only. Does Play let us in?
+      - name: Rehearsal only. Would Play take this bundle?
         if: needs.check.outputs.release != 'on' && !inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: python3 ci/play_upload.py --check
+        run: python3 ci/play_upload.py --check apps/android/android/app/build/outputs/bundle/release/app-release.aab
       - name: Upload to Internal testing
         if: needs.check.outputs.release == 'on' || inputs.upload
         env:
