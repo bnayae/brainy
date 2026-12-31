@@ -4,9 +4,9 @@ import { byMap, help } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow, take, thumb, wayOf, ways } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `mosaic-${name}`);
-const parts = ["הגוף", "הזנב", "הירך", "הראש", "קצה הזנב", "רגל אחת עם הכף שלה"];
+const parts = ["את הגוף", "את הזנב", "את הירך", "את הראש", "את קצה הזנב", "רגל אחת עם הכף שלה"];
 const asked = (page: Page, i: number) =>
-  expect(page.getByRole("heading", { name: `כמה אור צריך כדי למלא את ${parts[i]}?` })).toBeVisible(slow);
+  expect(page.getByRole("heading", { name: `כמה אור צריך כדי למלא ${parts[i]}?` })).toBeVisible(slow);
 
 async function open(page: Page, look = "city", seen = "body tail hip head tip leg") {
   const errors: string[] = [];

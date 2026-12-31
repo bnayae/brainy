@@ -266,6 +266,11 @@ button > .b-card-back,
     width: 68px;
     height: 68px;
   }
+  /* Low and wide: the words lie on two lines, and those of two lines that are near don't meet. */
+  .b-sky-tie {
+    width: 7em;
+    padding-inline: 0;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .b-sky svg path {

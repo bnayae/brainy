@@ -253,14 +253,14 @@ function Ties({ lines }: { lines: [Card, Card][] }) {
           const gap = 1 / Math.hypot(x / WORDS.wide, y / WORDS.high);
           const off = (down: number) => (down > 0.35 ? NAME : STAR);
           const on = (d: number) => `${a[0] + x * d} ${a[1] + y * d}`;
-          // Both halves grow out of their star, towards the words.
+          // Both halves grow out of their star, towards the words. A stub of a line says nothing.
           const halves: [number, number][] = [
             [off(y), long / 2 - gap],
             [long - off(-y), long / 2 + gap],
           ];
           return halves.map(
             ([from, to], i) =>
-              (i ? from > to : to > from) && (
+              (i ? from - to : to - from) > 8 && (
                 <path key={`${ends[0].id}-${ends[1].id}-${to}`} pathLength={1} d={`M${on(from)}L${on(to)}`} />
               ),
           );

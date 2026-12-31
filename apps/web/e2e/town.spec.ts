@@ -72,28 +72,42 @@ async function thumb(page: Page) {
       await page.mouse.down();
       await page.mouse.move(cx + x * 40, cy - y * 40);
     },
+    /** The other way, and the thumb stays down. */
+    lead: (x: number, y: number) => page.mouse.move(cx + x * 40, cy - y * 40),
     rest: () => page.mouse.up(),
   };
 }
 
-/** From where one comes into the street of countries to the circle at the globe: another one in a picture on its side. */
-async function toGlobe(page: Page, choose: Locator) {
-  // With keys one can't go a little to the side, so a computer gets the stick too.
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
-  const { width, height } = page.viewportSize() as { width: number; height: number };
-  const box = (await page.locator(".b-stick").boundingBox()) as {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
-  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  await page.mouse.move(cx + (width < height ? 0.195 : 0.145) * 40, cy - 40);
-  await expect(choose).toBeVisible({ timeout: 90_000 });
-  await page.mouse.up();
+/**
+ * Walks to a place in the street with the stick, as one does who sees where the feet go: it runs, and near the place it walks.
+ * `near` is how close one has to come, in metres.
+ */
+async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) {
+  const stick = await thumb(page);
+  await stick.push(0, 0);
+  await expect(async () => {
+    for (let i = 0; i < 400; i++) {
+      const at = await page.evaluate(() => {
+        type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
+        return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+      });
+      if (!at) throw new Error("nobody walks here");
+      const [dx, dz] = [x - at.x, z - at.z];
+      const far = Math.hypot(dx, dz);
+      if (far < near) return;
+      const a = at.ahead - Math.atan2(dx, dz);
+      const much = far > 2.5 ? 1 : 0.4;
+      await stick.lead(Math.sin(a) * much, Math.cos(a) * much);
+      await pictures(page, 1);
+    }
+    throw new Error("the way there is too long");
+  }).toPass({ timeout: 200_000 });
+  await stick.rest();
 }
+const upright = (page: Page) => {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  return width < height;
+};
 
 test.describe("walking between the places", () => {
   test.setTimeout(600_000);
@@ -213,29 +227,14 @@ test.describe("walking between the places", () => {
     await at(page, "רחוב הכימיה");
     const words = page.locator(".tw-told");
     const cold = button(page, "לשלוח קור");
-    // The place lies straight ahead, a hair to the left. Whoever stops there has it: the camera turns, and the stone is
-    // to the right.
-    const stick = await thumb(page);
-    await expect(async () => {
-      await stick.push(-0.04, 1);
-      await pictures(page, 9);
-      await stick.rest();
-      await expect(cold).toBeVisible({ timeout: 2000 });
-    }).toPass({ timeout: 200_000 });
+    // Whoever stops there has it: the camera turns, and the stone is to the right.
+    await walk(page, [-0.93, 3.4], 0.6);
+    await expect(cold).toBeVisible(slow);
     await expect(words).toContainText("להקפיא מים");
     await expect(words).toContainText("נעמדים על האבן שמאירה");
     await fits(page);
-    const { width, height } = page.viewportSize() as { width: number; height: number };
-    const [x, y] = width < height ? [0.37, 0.16] : [0.1, 0.39];
-    for (const way of [1, -1, 1, -1]) {
-      await stick.push(x * way, y * way);
-      await expect(cold)
-        .toHaveAttribute("aria-disabled", "false", { timeout: 15_000 })
-        .catch(() => {});
-      await stick.rest();
-      await page.waitForTimeout(1500);
-      if ((await cold.getAttribute("aria-disabled")) === "false") break;
-    }
+    await walk(page, upright(page) ? [0.93, 4.83] : [-0.93, 5.91]);
+    await expect(cold).toHaveAttribute("aria-disabled", "false", slow);
     await shot(page, "16-water");
     await cold.click();
     await expect(words).toContainText("שש זרועות", slow);
@@ -305,27 +304,16 @@ test.describe("walking between the places", () => {
     const send = button(page, "לשלוח את האטום");
     const join = button(page, "לחבר את החלבונים");
     // All the way down the street, past the ice and the proteins. Whoever runs by isn't stopped there.
-    const stick = await thumb(page);
-    await stick.push(-0.079, 1);
-    await expect(send.or(join).or(button(page, "לשלוח קור"))).toBeVisible({ timeout: 120_000 });
-    await stick.rest();
-    await expect(send).toBeVisible();
+    await walk(page, [-1.86, -20.4], 0.8);
+    await expect(join.or(button(page, "לשלוח קור"))).toHaveCount(0);
+    await expect(send).toBeVisible(slow);
     await expect(words).toContainText("להרכיב מים");
     await expect(words).toContainText("לחמצן יש שתי ידיים פנויות");
     await fits(page);
     await shot(page, "18-build");
-    const { width, height } = page.viewportSize() as { width: number; height: number };
-    const [x, y] = width < height ? [-0.17, 0.36] : [-0.27, 0.3];
-    for (const way of [1, -1, 1, -1]) {
-      await stick.push(x * way, y * way);
-      await expect(send)
-        .toHaveAttribute("aria-disabled", "false", { timeout: 25_000 })
-        .catch(() => {});
-      await stick.rest();
-      await page.waitForTimeout(1500);
-      if ((await send.getAttribute("aria-disabled")) === "false") break;
-    }
-    await expect(words).toContainText("המימן יוצא לדרך");
+    // The stone beside it is of another atom, so what is said counts, and not only the button.
+    await walk(page, [upright(page) ? -3.72 : -5.58, -23.625]);
+    await expect(words).toContainText("המימן יוצא לדרך", slow);
     await send.click();
     await expect(words).toContainText("נשארה יד אחת פנויה", slow);
     await expect(send).toHaveAttribute("aria-disabled", "false");
@@ -334,12 +322,8 @@ test.describe("walking between the places", () => {
     await fits(page);
     await shot(page, "19-water-made");
     // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
-    await expect(async () => {
-      await stick.push(0.22, -1);
-      await pictures(page, 9);
-      await stick.rest();
-      await expect(join).toBeVisible({ timeout: 2000 });
-    }).toPass({ timeout: 200_000 });
+    await walk(page, [-0.8, -10.6], 0.8);
+    await expect(join).toBeVisible(slow);
     await expect(words).toContainText("לחבר שני חלבונים");
     await fits(page);
     await shot(page, "20-proteins");
@@ -482,9 +466,9 @@ test.describe("walking between the places", () => {
     const brought = (name: string) => came.filter((p) => p.includes(name)).length;
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
-    // The circle at the globe lies straight ahead, a little to the right.
     const choose = button(page, "לבחור את המדינה שבסימן");
-    await toGlobe(page, choose);
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect(choose).toBeVisible(slow);
     const words = page.locator(".tw-told");
     await expect(words).toHaveText("איפה ברזיל?");
     const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });

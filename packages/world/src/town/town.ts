@@ -347,6 +347,8 @@ export class Town {
     canvas.addEventListener("pointermove", this.#drag);
     canvas.addEventListener("pointerup", this.#release);
     canvas.addEventListener("pointercancel", this.#release);
+    // The tests walk by it, on every screen and however slow the machine is.
+    Object.assign(canvas, { where: () => this.where });
     this.#o.onProgress?.(1);
     // First one can walk. What is seen through the gates comes after that.
     setTimeout(() => this.#dead || this.#views(), 600);
@@ -497,6 +499,11 @@ export class Town {
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
+  }
+  /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
+  get where(): { x: number; z: number; ahead: number } {
+    const { from, aside } = this.#eye;
+    return { x: this.#at.x, z: this.#at.z, ahead: this.#yaw + (from ?? aside) + Math.PI };
   }
   /** What has just come about in the street of chemistry, the clearest first, for whoever wants to say more about it. */
   get made(): readonly Made[] {

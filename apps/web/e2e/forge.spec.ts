@@ -220,7 +220,7 @@ test.describe("in the forge of Hephaestus", () => {
     await cast(page, 5, 5);
     await button(page, "לקום מהשולחן").click();
     await expect(page.locator(".bf-ask")).toBeHidden();
-    await expect(page.locator(".b-stick")).toBeVisible();
+    await expect(page.locator(".b-stick")).toBeVisible({ visible: test.info().project.name !== "desktop" });
     await button(page, "לשולחן העבודה").click();
     await expect(page.locator('.bf-part[data-metal="tin"] output')).toHaveText("5");
     await pour(page);
@@ -312,7 +312,7 @@ test.describe("in the forge of Hephaestus", () => {
     await shot(page, "guide");
     await page.goBack();
     await expect(guide).toBeHidden();
-    await expect(page.locator(".b-stick")).toBeVisible();
+    await expect(page.locator(".b-stick")).toBeVisible({ visible: test.info().project.name !== "desktop" });
     expect(errors).toEqual([]);
   });
 

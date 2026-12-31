@@ -338,7 +338,8 @@ button.bf-part[aria-pressed="true"] {
 .bf-sheet {
   z-index: 3;
   outline: none;
-  align-content: center;
+  /* What is longer than the screen begins at its top, where its X is. */
+  align-content: safe center;
 }
 .bf-told {
   color: var(--link);
@@ -362,6 +363,28 @@ button.bf-part[aria-pressed="true"] {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+/* On its side a phone is low: what is read begins at the top, between the map and the settings. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .b-frame:has(.bf-sheet) > header h1 {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .bf-sheet {
+    top: env(safe-area-inset-top);
+  }
+  .bf-sheet > .bf-board {
+    width: min(100vw - 250px, 640px);
+    gap: 4px;
+    padding-block: 10px 0;
+  }
+  .bf-page {
+    gap: 4px;
+    min-height: 6.6em;
+    font-size: 1.1rem;
+    line-height: 1.45;
+  }
 }
 /* Whole sets of nine and one. */
 .bf-sets {
