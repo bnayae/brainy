@@ -34,6 +34,38 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
   {
+    kind: "music",
+    name: "Take the Lead",
+    by: "Kevin MacLeod",
+    licence: "CC BY 4.0",
+    at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100695",
+    changed: "cut",
+  },
+  {
+    kind: "music",
+    name: "Slow Burn",
+    by: "Kevin MacLeod",
+    licence: "CC BY 4.0",
+    at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100609",
+    changed: "cut",
+  },
+  {
+    kind: "music",
+    name: "Semi-Funk",
+    by: "Kevin MacLeod",
+    licence: "CC BY 4.0",
+    at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100083",
+    changed: "cut",
+  },
+  {
+    kind: "music",
+    name: "Spy Glass",
+    by: "Kevin MacLeod",
+    licence: "CC BY 4.0",
+    at: "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058",
+    changed: "cut",
+  },
+  {
     kind: "fonts",
     name: "Rubik",
     by: "The Rubik Project Authors",

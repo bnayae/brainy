@@ -56,16 +56,20 @@ export class Rays {
 attribute vec4 paint;
 varying vec4 vPaint;
 varying vec2 vAt;
+varying float vFar;
 void main() {
   vAt = uv;
   vPaint = paint;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  vec4 at = viewMatrix * vec4(position, 1.0);
+  vFar = -at.z;
+  gl_Position = projectionMatrix * at;
 }`,
         fragmentShader: /* glsl */ `
 #include <common>
 uniform float inked, time;
 varying vec4 vPaint;
 varying vec2 vAt;
+varying float vFar;
 void main() {
   // The strip is wider at its end, and that would bend what is drawn on it.
   float r = abs(vAt.x);
@@ -81,7 +85,9 @@ void main() {
   float dust = 0.86 + 0.14 * sin(y * 23.0 - time * 1.7 + vAt.x * 3.0) * sin(y * 9.0 + time);
   float fade = mix(1.0, 0.16, smoothstep(0.0, 1.0, y)) * smoothstep(1.0, 0.86, y);
   float core = exp(-r * r * 26.0) * (1.0 - y);
-  vec3 c = (vPaint.rgb * body * 0.62 + vec3(core * 0.55)) * fade * dust * vPaint.a;
+  // Next to the eye the air is clear, or a ray would cover everything.
+  float air = smoothstep(3.0, 13.0, vFar);
+  vec3 c = (vPaint.rgb * body * 0.62 + vec3(core * 0.55)) * fade * dust * vPaint.a * air;
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c, 1.0)).rgb * 0.9, 0.0);
 }`,
       }),
