@@ -141,6 +141,10 @@ test.describe("whoever plays", () => {
   });
 
   test("in the fields the energy of whoever plays starts the same water", async ({ page }) => {
+    test.skip(
+      !process.env.VITE_WAITING_GAMES,
+      "it waits for an owner, so a build for players doesn't have it",
+    );
     test.skip(test.info().project.name !== "galaxy-a16", "one screen is enough");
     const { errors, files } = await open(page, "/#/game/geometry-fields", "android");
     await button(page, "העיגול של כמות המים").click();
@@ -168,6 +172,7 @@ test.describe("whoever plays", () => {
     test(`all five come one after the other in the middle of a task, from the menu: ${place}`, async ({
       page,
     }) => {
+      test.skip(test.info().project.name !== "galaxy-a16", "one screen is enough");
       const { errors, files } = await open(page, path, "decoder");
       const task = await page.locator(ask).innerText();
       if (place === "stage") {

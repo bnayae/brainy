@@ -117,3 +117,17 @@ test("the way back leads to the stage, wherever it is on the list", () => {
   expect(go[0]).not.toHaveBeenCalled();
   expect(go[1]).toHaveBeenCalledOnce();
 });
+
+test("who came from another place in the world goes back there, and not to the stage", () => {
+  const go = [vi.fn(), vi.fn()];
+  const ways = ["geometry-areas", "square"].map((id, i) => ({ id, title: id, summary: "", go: go[i] }));
+  start({ ways, from: "square" });
+  press("חזרה");
+  expect(go[0]).not.toHaveBeenCalled();
+  expect(go[1]).toHaveBeenCalledOnce();
+  // The next time it was the stage that led here.
+  cleanup();
+  start({ ways, from: "geometry-areas" });
+  press("חזרה");
+  expect(go[0]).toHaveBeenCalledOnce();
+});

@@ -79,6 +79,10 @@ test.describe("the signs", () => {
     test(`every sign opens its own choices, and all of them are whole: ${look} ${address}`, async ({
       page,
     }) => {
+      test.skip(
+        address.endsWith("fields") && !process.env.VITE_WAITING_GAMES,
+        "it waits for an owner, so a build for players doesn't have it",
+      );
       const errors = await open(page, look, address);
       const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
       await whole(page);
@@ -112,7 +116,7 @@ test.describe("the signs", () => {
     page,
   }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "the same in every size");
-    const errors = await open(page, "city", "/#/game/geometry-fields");
+    const errors = await open(page, "city", "/#/game/geometry-areas");
     await page.goBack();
     const task = () => page.locator(".ga-ask .ga-heard").innerText();
     const before = await task();

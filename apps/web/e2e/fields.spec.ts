@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { onStage } from "./gate";
 import { act, action, button, choose, fits, shot as picture, send, slow } from "./yard";
 
+test.skip(!process.env.VITE_WAITING_GAMES, "it waits for an owner, so a build for players doesn't have it");
 const shot = (page: Page, name: string) => picture(page, `fields-${name}`);
 const question = "כמה מנות מים צריך?";
 
@@ -11,14 +12,18 @@ async function inFields(page: Page) {
 }
 /** The world itself is there, and not the drawing for phones that can't show it. */
 const inWorld = (page: Page) => expect(page.locator(".ga-paper")).toHaveCount(0);
-/** By its address, or from the stage as a player does. */
-async function open(page: Page, look = "city", stage = false) {
+/** By its address, from the stage as a player does, or straight from another place, as a gate of the world leads. */
+async function open(page: Page, look = "city", stage = false, before?: string) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
     localStorage.setItem("brainy.skin", skin);
     if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
   }, look);
+  if (before) {
+    await page.goto(before);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+  }
   await page.goto(stage ? "/#/game/geometry-areas" : "/#/game/geometry-fields");
   if (stage) {
     await onStage(page);
@@ -148,6 +153,18 @@ test.describe("in the fields", () => {
     await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
     await fits(page);
     await shot(page, "end");
+    expect(errors).toEqual([]);
+  });
+
+  test("straight from another place in the world, and back to that same place", async ({ page }) => {
+    const errors = await open(page, "city", false, "/");
+    await page.waitForTimeout(3000);
+    await inWorld(page);
+    await fits(page);
+    await shot(page, "straight");
+    await page.getByRole("button", { name: "חזרה" }).click();
+    await expect(page).toHaveURL(/#\/$/, slow);
+    await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
     expect(errors).toEqual([]);
   });
 
