@@ -8,6 +8,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
@@ -159,6 +160,14 @@ export class Yard {
   }
 
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const all = this.#site.weight + 900_000;
     let have = 0;
     const count = (n: number) => {
@@ -191,8 +200,12 @@ export class Yard {
       this.#scene.add(this.#post.mesh);
     }
     this.#fit();
+    // Every program of the graphics chip is built now, also of what is hidden: later each one would stop the game.
+    await this.#gl.compileAsync(this.#scene, this.#camera);
+    if (this.#dead) return;
+    // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
+    this.#tick(performance.now());
     this.#o.onProgress?.(1);
-    this.#raf = requestAnimationFrame(this.#tick);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
     void this.#site.settle?.(this.#gl, this.#scene, this.#camera);
@@ -219,6 +232,7 @@ export class Yard {
     if (!this.#who || this.#dead) return;
     try {
       const who = await this.#summon(id);
+      who.charge(this.#site.street.marks.sign.font);
       // What it looks like is got ready now, so that nothing stops when it comes.
       await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
       while (this.#pouring && !this.#dead) await this.wait(0.1);
@@ -911,7 +925,7 @@ export class Yard {
     for (const b of Object.values(this.#drawings)) b.dispose();
     for (const { board } of this.#signs) board.dispose();
     this.#gl.dispose();
-    // A phone keeps only a few of these, and frees one by itself only much later.
+    // The phone gets the memory back now, and not when the browser comes to it: the next place needs it.
     this.#gl.forceContextLoss();
   }
 }

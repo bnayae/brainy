@@ -13,7 +13,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { has3D, Sound, type Street } from "@brainy/world/street";
+import { has3D, Sound, type Street, streetFiles } from "@brainy/world/street";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Cue, type How, type Item, Session, summaryOf, taskOf, taskView } from "../logic";
 import { Drawing } from "./drawing";
@@ -25,6 +25,9 @@ import { Together } from "./Together";
 import { learnTopic } from "./topics";
 import { World } from "./World";
 import "./game.css";
+
+/** What this place is made of, so that it can be brought ahead. */
+export const files = streetFiles;
 
 const HOW = "brainy.triangles.how";
 const ways: [How, string, string][] = [

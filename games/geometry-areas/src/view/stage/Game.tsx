@@ -1,5 +1,5 @@
 import type { GameProps } from "@brainy/game-sdk";
-import { stage } from "@brainy/world/yard";
+import { stage, stageFiles } from "@brainy/world/yard";
 import { type Floors, type Ground, Session, subjectName } from "../../logic";
 import { sunflower } from "../fields/drawings";
 import { type Around, type Kept, Screen } from "../Game";
@@ -67,6 +67,9 @@ export const forget = () => {
   kept.round = undefined;
   kept.home = undefined;
 };
+/** What this place is made of, so that it can be brought ahead. */
+export const files = stageFiles;
+
 export default function Game(props: GameProps<Floors["item"]>) {
   return <Screen place={place} around={around} kept={kept} {...props} />;
 }

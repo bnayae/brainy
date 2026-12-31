@@ -21,7 +21,18 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 const open = (more = {}) => {
   const [go, onClose, help] = [vi.fn(), vi.fn(), vi.fn()];
   const mid = { title: "הרחבה שלך עוד מחכה לאור", drawing: null, help };
-  render(<WorldMap at="stage" shut={[]} waits={["fields"]} mid={mid} go={go} onClose={onClose} {...more} />);
+  render(
+    <WorldMap
+      at="stage"
+      shut={[]}
+      closed={() => false}
+      waits={["fields"]}
+      mid={mid}
+      go={go}
+      onClose={onClose}
+      {...more}
+    />,
+  );
   return { go, onClose, help };
 };
 

@@ -53,7 +53,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", async (file: string) => ({
     ok: !missing.has(file),
-    status: 404,
+    status: missing.has(file) ? 404 : 200,
     arrayBuffer: async () => new ArrayBuffer(8),
   }));
   vi.stubGlobal(
@@ -111,6 +111,16 @@ test("nothing waits for a clip that isn't there, and one that is missing makes r
   await none.prepare();
   expect(none.play(mixer)).not.toBeNull();
   expect(new Jukebox([]).play(mixer)).toBeNull();
+});
+
+test("while only one clip is in the install, that one plays, whatever was drawn", async () => {
+  const names = ["a", "b", "c", "d"];
+  const box = new Jukebox(names.map(track));
+  for (const id of ["a", "b", "d"]) missing.add(`/${id}.mp3`);
+  for (let i = 0; i < 5; i++) {
+    await box.prepare();
+    expect(box.play(mixer)?.clip.id).toBe("c");
+  }
 });
 
 test("with the sound off the band still has something to play by", async () => {

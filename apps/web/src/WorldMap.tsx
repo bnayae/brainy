@@ -36,6 +36,7 @@ export default function WorldMap({
   shut,
   waits,
   mid,
+  closed,
   go,
   onClose,
 }: {
@@ -50,6 +51,8 @@ export default function WorldMap({
   waits: readonly string[];
   /** It was opened from the middle of a game, and this waits there. */
   mid?: Midway;
+  /** What isn't on this device yet. */
+  closed(to: string): boolean;
   go(to: string): void;
   onClose(): void;
 }) {
@@ -120,7 +123,15 @@ export default function WorldMap({
           pick={pick}
         />
       ) : (
-        <Wide spot={spot} at={at} shut={shut} waiting={waiting} pick={pick} onHere={() => setFar("near")} />
+        <Wide
+          spot={spot}
+          at={at}
+          shut={shut}
+          waiting={waiting}
+          closed={closed}
+          pick={pick}
+          onHere={() => setFar("near")}
+        />
       )}
       <header>
         <h2>{far === "near" ? titles[spot] : "לאן הולכים?"}</h2>
@@ -302,6 +313,7 @@ function Wide({
   at,
   shut,
   waiting,
+  closed,
   pick,
   onHere,
 }: {
@@ -309,6 +321,7 @@ function Wide({
   at: string;
   shut: readonly string[];
   waiting(id: string): boolean;
+  closed(to: string): boolean;
   pick(to: string): void;
   onHere(): void;
 }) {
@@ -335,11 +348,26 @@ function Wide({
       </svg>
       {all.map(({ id }) =>
         id === spot ? (
-          <Pin key={id} id={id} style={place(id)} aria-current onClick={at === spot ? onHere : () => pick(id)}>
+          <Pin
+            key={id}
+            id={id}
+            style={place(id)}
+            aria-current
+            onClick={at === spot ? onHere : () => pick(id)}
+          >
             <em>כאן</em>
           </Pin>
         ) : (
-          <Pin key={id} id={id} waits={waiting(id)} style={place(id)} onClick={() => pick(id)} />
+          <Pin
+            key={id}
+            id={id}
+            waits={waiting(id)}
+            style={place(id)}
+            disabled={closed(id)}
+            onClick={() => pick(id)}
+          >
+            {closed(id) && <em>בדרך</em>}
+          </Pin>
         ),
       )}
     </div>

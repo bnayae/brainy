@@ -9,8 +9,9 @@ import {
   type Way,
 } from "@brainy/game-sdk";
 import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
-import { skinById } from "@brainy/world";
+import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
+import { bringQuietly } from "@brainy/world/later";
 import { placeById, places } from "@brainy/world/town/places";
 import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Account } from "./Account";
@@ -20,9 +21,11 @@ import { backend } from "./backend";
 import { gameById, games, home, inGames, shut } from "./games";
 import { keep, kept, waiting } from "./kept";
 import { Lobby } from "./Lobby";
+import { usePart } from "./part";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
-import { characterTopic, lookTopic, placeTopic, tipsTopic } from "./topics";
+import { useSkin } from "./skin";
+import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import type { Here } from "./WorldMap";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -52,9 +55,22 @@ const WorldMap = lazy(() => import("./WorldMap"));
 
 export function App() {
   const [[screen, id], go] = useRoute();
-  const [skinId, setSkinId] = useState(() => localStorage.getItem("brainy.skin"));
-  const skin = skinById(skinId);
+  const [skin, setSkin, coming] = useSkin();
+  // What the install of the Android app doesn't hold, and everyone gets.
+  const far = usePart("places");
+  useEffect(() => void bringQuietly(["music"]), []);
+  /** A place that isn't on this device yet. Its gate waits closed. */
+  const closed = (to: string) => !!placeById(to)?.part && !far.here;
+  // An address of such a place leads to the square, and nobody is moved from there when it comes.
+  const early = screen === "place" && !!id && far.here === false && closed(id);
   useEffect(() => {
+    if (early) location.replace("#/");
+  }, [early]);
+  const why = far.failed
+    ? "הרחוב עוד לא הגיע. צריך אינטרנט כדי להביא אותו."
+    : "הרחוב עוד בדרך לכאן, ואז השער ייפתח.";
+  useEffect(() => {
+    if (!skin) return;
     const root = document.documentElement;
     root.dataset.look = skin.id;
     const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
@@ -73,6 +89,7 @@ export function App() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
+  if (!skin || far.here === undefined) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -85,23 +102,22 @@ export function App() {
   const toGame = (g: GameDefinition) => () => go(`game/${g.id}`);
   const topics = (here: string) => [
     placeTopic(here, [
-      ...places.map((p) => ({ ...p, go: () => go(`place/${p.id}`) })),
+      ...places.map((p) =>
+        closed(p.id) ? { ...p, summary: onItsWay(far) } : { ...p, go: () => go(`place/${p.id}`) },
+      ),
       ...games.map((g) => ({ ...g, go: toGame(g) })),
     ]),
     ...characterTopic(characters, character, (id) => {
       localStorage.setItem(WHO, id);
       setCharacter(characterById(id));
     }),
-    lookTopic(skin, (id) => {
-      localStorage.setItem("brainy.skin", id);
-      setSkinId(id);
-    }),
+    lookTopic(skin, setSkin, coming),
     tipsTopic(tips, (on) => {
       localStorage.setItem("brainy.tips", on ? "on" : "off");
       setTips(on);
     }),
   ];
-  const enter = (to: string) => go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  const enter = (to: string) => !closed(to) && go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
@@ -111,6 +127,7 @@ export function App() {
           face={character.face}
           shut={shut}
           waits={Object.keys(inGames).filter((to) => waiting(inGames[to] as string))}
+          closed={closed}
           go={enter}
           onClose={() => setMap(null)}
         />
@@ -128,7 +145,7 @@ export function App() {
   // A place of the world to walk in. The app opens in the square, and so does an address of something that isn't there.
   // Its gates lead to the other places and to the games.
   if (!game) {
-    const here = screen === "place" && placeById(id) ? (id as string) : home;
+    const here = screen === "place" && id && placeById(id) && !closed(id) ? id : home;
     return (
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
@@ -143,6 +160,9 @@ export function App() {
             go={enter}
             paused={!!mapOpen}
             shut={shut}
+            closed={closed}
+            why={why}
+            files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
             onMap={setMap}
             onBack={here === home ? undefined : () => go(`place/${home}`)}
           />
@@ -213,6 +233,12 @@ function GameScreen({
   const [before] = useState(() => kept(game.id));
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
   useEffect(() => () => void room?.leave(), [room]);
+  // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
+  const next = (ways.find((w) => w.id !== from) ?? ways[0])?.id;
+  useEffect(() => {
+    const load = next && gameById(next)?.load;
+    if (load) void ahead(async () => (await load()).files?.(look) ?? []);
+  }, [next, look]);
 
   if (!pack)
     return (

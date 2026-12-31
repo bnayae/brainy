@@ -60,21 +60,31 @@ export class Jukebox {
   /** Gets the next clip ready, so that it begins at once. One that can't be loaded makes room for another. */
   async prepare(): Promise<void> {
     if (!this.#next && !this.#bin.signal.aborted) {
-      const id = this.#bag.next();
-      const track = this.#tracks.find((t) => t.id === id);
-      if (!track) return;
+      if (this.empty) return;
       const next: Next = { loading: Promise.resolve() };
       this.#next = next;
-      next.loading = this.#load(track).then((ready) => {
+      next.loading = this.#any().then((ready) => {
         if (ready) next.ready = ready;
         else if (this.#next === next) this.#next = null;
       });
     }
     await this.#next?.loading;
   }
-  async #load({ clip, file }: Track): Promise<Next["ready"] | null> {
+  /** Not all of the music is in the install of the Android app (later.ts). What isn't there yet gives its turn to another. */
+  async #any(): Promise<Next["ready"] | null> {
+    // The one that is here may be first in one round and last in the next.
+    for (let i = 0; i < this.#tracks.length * 2; i++) {
+      const id = this.#bag.next();
+      const track = this.#tracks.find((t) => t.id === id);
+      const got = track && (await this.#load(track));
+      if (got !== "absent") return got ?? null;
+    }
+    return null;
+  }
+  async #load({ clip, file }: Track): Promise<Next["ready"] | "absent" | null> {
     try {
       const [known, got] = await Promise.all([clip(), fetch(file, { signal: this.#bin.signal })]);
+      if (got.status === 404) return "absent";
       if (!got.ok) throw new Error(`${got.status}`);
       // No sound was woken yet, and this needs none.
       const sound = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(await got.arrayBuffer());

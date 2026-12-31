@@ -15,6 +15,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
+import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
 import { placeById, places, Town as Street, titles, views, waysFrom } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
@@ -46,6 +47,9 @@ export default function Town({
   character,
   paused,
   shut,
+  closed,
+  why,
+  files,
   go,
   onMap,
   onBack,
@@ -61,6 +65,12 @@ export default function Town({
   paused: boolean;
   /** What isn't ready for players, so no gate leads there. */
   shut: readonly string[];
+  /** What isn't on this device yet: the gate is there, and it is closed for now. */
+  closed(to: string): boolean;
+  /** Why such a gate is closed, and what opens it. */
+  why: string;
+  /** What a game behind a gate is made of, so that it can come ahead. */
+  files(to: string): Promise<Files>;
   go(to: string): void;
   /** Opens the map: this place from above, or the world around it. */
   onMap(from: { from: "near" | "wide"; here?: Here }): void;
@@ -80,6 +90,8 @@ export default function Town({
   /** Where the player runs to by itself. */
   const [trip, setTrip] = useState<string | null>(null);
   const [walked, setWalked] = useState(false);
+  /** The closed gate that one just wanted to go through. */
+  const [barred, setBarred] = useState<string | null>(null);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
   useEffect(() => () => sound.close(), [sound]);
@@ -88,6 +100,8 @@ export default function Town({
   map.current = onMap;
   const enter = useRef(go);
   enter.current = go;
+  const bar = useRef({ closed, files });
+  bar.current = { closed, files };
   const first = useRef({ from: gateOf(from), character, shut });
   useEffect(() => {
     if (flat) return;
@@ -111,7 +125,13 @@ export default function Town({
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         adapt: true,
         onProgress: setShare,
-        onGate: setGate,
+        onGate: (to) => {
+          setGate(to);
+          setBarred(null);
+        },
+        closed: (to) => bar.current.closed(to),
+        onClosed: setBarred,
+        files: (to) => bar.current.files(to),
         onThrough: (to) => setLeaving({ go: () => enter.current(to) }),
         onTrip: setTrip,
         onOut: () => map.current({ from: "wide", here: where(made) }),
@@ -131,6 +151,11 @@ export default function Town({
 
   // The map covers all of it, so nothing is drawn behind it.
   useEffect(() => street?.rest(paused), [street, paused]);
+
+  // What was on its way is here.
+  const barriers = waysFrom(place.id).filter(closed).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it is told whenever something opens.
+  useEffect(() => street?.open(), [street, barriers]);
 
   // Another one may be chosen in the settings at any time.
   useEffect(() => {
@@ -183,6 +208,7 @@ export default function Town({
     };
   }, [street, menu, paused]);
 
+  const still = [barred, gate].find((to) => to && closed(to));
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
     : walked
@@ -221,7 +247,7 @@ export default function Town({
               {waysFrom(place.id)
                 .filter((to) => !shut.includes(to))
                 .map((to) => (
-                  <Button key={to} onClick={() => go(to)}>
+                  <Button key={to} disabled={closed(to)} onClick={() => go(to)}>
                     {titles[to]}
                   </Button>
                 ))}
@@ -238,7 +264,7 @@ export default function Town({
               }}
             />
             {gate && (
-              <Action name={`להיכנס אל ${titles[gate]}`} ready onPress={() => street.enter()}>
+              <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
                 {/* The ring of a gate, and the way into it. */}
                 <svg viewBox="0 0 48 48" aria-hidden="true">
                   <path
@@ -249,7 +275,7 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {tips && <Tip text={say} />}
+            {still ? <Tip text={why} /> : tips && <Tip text={say} />}
           </>
         )}
         <p className="tw-said" role="status">

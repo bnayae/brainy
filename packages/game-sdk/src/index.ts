@@ -119,8 +119,11 @@ export interface GameDefinition<Item = unknown> {
   /** Checks one content item. Content from outside the repository must pass it too. */
   item: z.ZodType<Item>;
   packs: ContentPack<Item>[];
-  /** Loaded only when the game is opened, so the home screen stays small. */
-  load(): Promise<{ default: ComponentType<GameProps<Item>> }>;
+  /**
+   * Loaded only when the game is opened, or quietly while another one is played, so the first screen stays small. `files`
+   * says what its place is made of in a look, so that these can come ahead too.
+   */
+  load(): Promise<{ default: ComponentType<GameProps<Item>>; files?(look: string): readonly string[] }>;
 }
 
 /** Declares a game and fails early when the declaration or its content is wrong. */

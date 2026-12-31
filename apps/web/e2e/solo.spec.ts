@@ -38,9 +38,7 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("the way out of a game is the map: to the street that it is in, and to the world", async ({
-  page,
-}) => {
+test("the way out of a game is the map: to the street that it is in, and to the world", async ({ page }) => {
   test.setTimeout(180_000);
   const slow = { timeout: 60_000 };
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
