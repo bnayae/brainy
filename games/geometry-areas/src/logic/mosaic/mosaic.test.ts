@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import pack from "../../packs/mosaic.json";
 import { comesTo } from "../marks";
-import { figureOf, like } from "./figure";
+import { figureOf, like, written } from "./figure";
 import { area, dotsOf, type Form, kindOf, movesOf, placed } from "./form";
 import { fox, frame, parts } from "./fox";
 import { type FoxItem, item, area as itemArea, lights, stages } from "./item";
@@ -243,4 +243,19 @@ test("the colours stay for another day", async () => {
   const later = begin(JSON.parse(JSON.stringify(s.saved)));
   expect(later.now().done).toEqual(["body"]);
   expect(later.s.state.item.about).toBe("tail");
+});
+
+test("no length is written over another one", () => {
+  const out = { near: [0, -0.9], far: [0, 0.9], left: [-0.8, 0], right: [0.8, 0] } as const;
+  const all = [...items.map(figureOf), ...Object.values(like.steps), ...Object.values(like.together)];
+  for (const f of all) {
+    const at = written(f).map(({ from, to, face }) => [
+      (from[0] + to[0]) / 2 + out[face][0],
+      (from[1] + to[1]) / 2 + out[face][1],
+    ]);
+    at.forEach(([x = 0, y = 0], i) => {
+      for (const [u = 0, v = 0] of at.slice(i + 1))
+        expect(Math.hypot(x - u, y - v), JSON.stringify(written(f))).toBeGreaterThan(1.3);
+    });
+  }
 });

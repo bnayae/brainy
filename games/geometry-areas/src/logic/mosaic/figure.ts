@@ -33,9 +33,11 @@ export function figureOf(t: FoxItem): Figure {
 }
 export const areaOf = (f: Figure) => f.forms.reduce((sum, one) => sum + area(one), 0);
 export const cornersOf = (f: Figure): Dot[] => f.forms.flatMap(dotsOf);
-/** The lengths that are written, each side once. */
+/** The lengths that are written, each side once. Over the side of a paw is the height of its leg, so it is written under it. */
 export const written = (f: Figure): Side[] => {
-  const all = f.forms.flatMap(lengthsOf);
+  const all = f.forms.flatMap((one, i) =>
+    lengthsOf(one).map((s): Side => (i && s.face === "far" ? { ...s, face: "near" } : s)),
+  );
   return all.filter(
     (s, i) => !all.slice(0, i).some((o) => String([o.from, o.to]) === String([s.from, s.to])),
   );
