@@ -55,6 +55,25 @@ async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
   }
 }
 
+/** From where one comes into the street of countries to the circle at the globe: another one in a picture on its side. */
+async function toGlobe(page: Page, choose: Locator) {
+  // With keys one can't go a little to the side, so a computer gets the stick too.
+  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const box = (await page.locator(".b-stick").boundingBox()) as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + (width < height ? 0.195 : 0.145) * 40, cy - 40);
+  await expect(choose).toBeVisible({ timeout: 90_000 });
+  await page.mouse.up();
+}
+
 test.describe("walking between the places", () => {
   test.setTimeout(600_000);
   test.use({ actionTimeout: 120_000 });
@@ -226,5 +245,54 @@ test.describe("walking between the places", () => {
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
+  });
+
+  test("the globe asks for a country, and Brazil comes out of its place with its landscape", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const came: string[] = [];
+    page.on("response", (r) => came.push(new URL(r.url()).pathname));
+    const brought = (name: string) => came.filter((p) => p.includes(name)).length;
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    // The circle at the globe lies straight ahead, a little to the right.
+    const choose = button(page, "לבחור את המדינה שבסימן");
+    await toGlobe(page, choose);
+    const words = page.locator(".tw-told");
+    await expect(words).toHaveText("איפה ברזיל?");
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect(ring).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "12-globe");
+    // What a country has of its own comes only with it.
+    expect(brought("face-")).toBe(0);
+    // Something else is named, and the way to Brazil is told.
+    await choose.click();
+    await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
+    // Two hints: they turn the globe until Brazil is in front.
+    for (const name of ["רמז קטן", "עוד רמז"]) {
+      await button(page, "עזרה").click();
+      await button(page, name).click();
+    }
+    await expect
+      .poll(async () => {
+        const now = await ring.getAttribute("aria-valuenow");
+        await page.waitForTimeout(1500);
+        return now === (await ring.getAttribute("aria-valuenow"));
+      }, slow)
+      .toBe(true);
+    await shot(page, "13-globe-hint");
+    await choose.click();
+    const back = button(page, "לחזור לגלובוס");
+    await expect(back).toBeVisible(slow);
+    await expect(words).toContainText("גובלת בכל מדינות דרום אמריקה", slow);
+    await fits(page);
+    await shot(page, "14-brazil");
+    expect(brought("face-")).toBe(1);
+    await back.click();
+    await expect(words).toHaveText("לאיזו מדינה עכשיו?", slow);
+    expect(errors).toEqual([]);
   });
 });

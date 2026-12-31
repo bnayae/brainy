@@ -3,6 +3,7 @@ import {
   Action,
   Button,
   Frame,
+  Help,
   Loading,
   Menu,
   SettingsButton,
@@ -11,6 +12,7 @@ import {
   soundTopic,
   Tip,
   useBack,
+  useHelp,
   useMenu,
   Wash,
 } from "@brainy/ui";
@@ -105,7 +107,8 @@ export default function Town({
   const [globe, setGlobe] = useState<GlobeSays | null>(null);
   const dial = useRef<DialHandle>(null);
   const signs = useMenu(menu, () => setMenu(false));
-  useBack(signs.steps, signs.back);
+  const help = useHelp();
+  useBack(menu ? signs.steps : Number(help.open), () => (menu ? signs.back() : help.set(false)));
   useEffect(() => () => sound.close(), [sound]);
 
   const map = useRef(onMap);
@@ -252,7 +255,19 @@ export default function Town({
       title={place.title}
       full
       onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
-      aside={!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
+      aside={
+        <>
+          {globe && !menu && (
+            <Help
+              help={help}
+              about={globe.asks?.id ?? ""}
+              missed={!!globe.asks?.missed}
+              hint={globe.asks && { more: globe.asks.hints > 0, go: () => street?.hint() }}
+            />
+          )}
+          {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
+        </>
+      }
     >
       {/* Sound may start only after a touch or a key, wherever it is. */}
       <div

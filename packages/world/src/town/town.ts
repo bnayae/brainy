@@ -434,6 +434,10 @@ export class Town {
   climb(by: number) {
     this.#globe?.climb(by);
   }
+  /** A hint about the country that the globe asks for. */
+  hint() {
+    this.#globe?.hint();
+  }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
     if (this.#globe?.on) return this.#globe.act();

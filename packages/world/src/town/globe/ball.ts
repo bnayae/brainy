@@ -45,10 +45,13 @@ export const ballUniforms = (map: T.Texture, mask: T.Texture): BallUniforms => (
   come: { value: 0 },
 });
 
-/** Points of the picture along and up, from 0 to 1, and whether the chosen country is there. */
+/**
+ * Points of the picture along and up, from 0 to 1, and whether the chosen country is there. The map ends for it on the
+ * other side of the earth, where nobody sees it.
+ */
 export const MAP = `uniform sampler2D map,mask;uniform vec4 box;
 vec2 ll(vec3 o){return vec2(atan(o.x,o.z)/6.2831853+.5,asin(clamp(o.y,-1.,1.))/3.14159265+.5);}
-float IN(vec2 q,vec2 dx,vec2 dy){return textureGrad(mask,vec2(fract(q.x-box.x),q.y-box.y)/box.zw,dx/box.zw,dy/box.zw).r;}`;
+float IN(vec2 q,vec2 dx,vec2 dy){float s=.5-.5*box.z;return textureGrad(mask,vec2(fract(q.x-box.x+s)-s,q.y-box.y)/box.zw,dx/box.zw,dy/box.zw).r;}`;
 /** Where the map meets itself again its picture would jump to the smallest one. */
 export const STEPS = "vec2 dx=dFdx(t),dy=dFdy(t);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);";
 

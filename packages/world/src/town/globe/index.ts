@@ -13,6 +13,8 @@ export interface GlobeSays {
   name: string;
   text: string;
   act: "choose" | "back";
+  /** The country that is asked for, as long as nobody found it, and how it goes: a wrong one was chosen, and how many hints were given. */
+  asks?: { id: string; missed: boolean; hints: number };
 }
 /** Where the ring lies that turns the globe, in pixels of the page, and where on it one holds it, in degrees. */
 export interface Dial {
@@ -65,6 +67,8 @@ export const spotOf = (upright: boolean): [x: number, z: number] => {
 const COMES = 1.15;
 /** How long the name of a country stays that wasn't the one that was asked for, in seconds. */
 const SAYS = 6;
+/** For how long a hint shows a country, in seconds. */
+const SHOWS = 3.5;
 /** The moments of a country that rises, in seconds after it was chosen, and of its way home. */
 const UP = { lift: 0.6, fly: 1.45, open: 1.5, end: 3.8 };
 const HOME = 2.7;
@@ -122,6 +126,10 @@ export class Globe {
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
   #asked = 0;
+  #missed = false;
+  #hints = 0;
+  /** Until when the light runs round what is asked for. */
+  #shows = 0;
   #says = "";
   #own: { name: string; text: string; until: number } | null = null;
   #dead = false;
@@ -263,6 +271,21 @@ export class Globe {
     if (this.#story?.far) return this.back();
     if (this.#look > 0.6) this.#pick(this.#marked);
   }
+  /** The first hint turns the globe to the side where the country is, and the next one shows it. */
+  hint() {
+    const wanted = this.#wanted;
+    if (!wanted || this.#story?.far) return;
+    this.#own = null;
+    this.#speed = 0;
+    const aside = this.#hints ? 0 : 28;
+    this.#goal = this.#turn + half(this.#front(wanted.at, false) + aside - this.#turn);
+    if (this.#hints++) {
+      if (this.#story) this.#end();
+      this.#mask.draw(wanted, this.#u.box.value);
+      this.#shows = this.#time + SHOWS;
+    }
+    this.#o.onSound("tap");
+  }
   back() {
     const s = this.#story;
     if (!s?.far || s.home) return;
@@ -288,6 +311,7 @@ export class Globe {
       return;
     }
     const right = country === wanted;
+    if (!right && wanted) this.#missed = true;
     if (!right) this.#tell(country.name, way(country.at) ?? this.#land(country)?.fact ?? "");
     this.#o.onSound(right ? "right" : "tap");
     if (this.#story?.country === country && !this.#story.home) return;
@@ -319,6 +343,7 @@ export class Globe {
     const piece = new Piece(country, this.#u, land, this.#blank);
     this.#first?.dispose();
     this.#first = null;
+    this.#shows = 0;
     this.#mask.draw(country, this.#u.box.value);
     this.#u.deep.value = 0.085 * piece.thin;
     this.#o.scene.add(piece.group, piece.beam);
@@ -381,6 +406,8 @@ export class Globe {
     if (s.country === this.#wanted) {
       this.#asked++;
       this.#own = null;
+      this.#missed = false;
+      this.#hints = 0;
     }
     s.piece.dispose();
     s.view?.dispose();
@@ -459,6 +486,11 @@ export class Globe {
     this.#stand(this.#eye, open, calm ? 0 : 0.55 * Math.sin(this.#time * 0.42) * open);
     this.#roll(dt, open);
     if (s) this.#raise(s);
+    else if (this.#shows) {
+      const left = this.#shows - this.#time;
+      this.#u.lit.value = calm ? Number(left > 0) : ease(SHOWS - left, 0, 0.4) * ease(left, 0, 0.5);
+      if (left <= 0) this.#shows = 0;
+    }
     const { come } = this.#u;
     if (come.value < 1) {
       come.value = calm ? 1 : Math.min(1, come.value + dt * 1.6);
@@ -610,7 +642,7 @@ export class Globe {
 
     if (this.#own && this.#time > this.#own.until) this.#own = null;
     const says = this.#look > 0.5 && this.#on ? this.#words : null;
-    const key = says ? `${says.name}|${says.text}|${says.act}` : "";
+    const key = says ? JSON.stringify(says) : "";
     if (key === this.#says) return;
     this.#says = key;
     this.#o.onSays(says);
@@ -622,11 +654,10 @@ export class Globe {
       return { name: s.country.name, text, act: "back" };
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back" };
-    if (this.#own) return { name: this.#own.name, text: this.#own.text, act: "choose" };
     const wanted = this.#wanted;
-    return wanted
-      ? { name: `איפה ${wanted.name}?`, text: "", act: "choose" }
-      : { name: "לאיזו מדינה עכשיו?", text: "", act: "choose" };
+    const says = this.#own ?? { name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?", text: "" };
+    const asks = wanted && { id: wanted.id, missed: this.#missed, hints: this.#hints };
+    return { name: says.name, text: says.text, act: "choose", asks };
   }
 
   /** Over the picture of the street, or in its place: the landscape, with the globe and whoever stands before it. */
