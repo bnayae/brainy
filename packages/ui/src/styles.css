@@ -3,6 +3,7 @@
 @import "./tokens.css";
 @import "./over.css";
 @import "./help.css";
+@import "./amount/amount.css";
 @import "./menu/menu.css";
 
 *,

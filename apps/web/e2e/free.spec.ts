@@ -65,6 +65,29 @@ async function walk(page: Page, x: 1 | -1 = -1) {
   await moved();
   await page.mouse.up();
 }
+/** One finger on the screen itself, as a hand on a phone, or the mouse of a computer. */
+async function finger(page: Page) {
+  if (!phone())
+    return {
+      down: async (x: number, y: number) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+      },
+      move: (x: number, y: number) => page.mouse.move(x, y),
+      up: () => page.mouse.up(),
+    };
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", ...at: number[]) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at.length ? [{ x: at[0] as number, y: at[1] as number }] : [],
+    });
+  return {
+    down: (x: number, y: number) => send("touchStart", x, y),
+    move: (x: number, y: number) => send("touchMove", x, y),
+    up: () => send("touchEnd"),
+  };
+}
 /** How many tiles this floor has, from its description. */
 async function area(page: Page) {
   const words = await page.locator(".ga-ask .ga-heard").innerText();
@@ -308,5 +331,75 @@ test("in the street of roofs too: after an answer one walks to the gate, and the
     .getByRole("button", { name: /^רחבות האור/ })
     .click();
   await onStage(page);
+  expect(errors).toEqual([]);
+});
+
+test("the amount: a finger that goes around turns it, and the numbers are pressed as before", async ({
+  page,
+}) => {
+  const errors = await open(page, "geometry-areas");
+  await button(page, "העיגול של כמות האור").click();
+  await expect(button(page, "העיגול של כמות האור")).toHaveAttribute("aria-pressed", "true", slow);
+  await act(page);
+  const control = page.locator(".b-amount");
+  await expect(control).toBeVisible(slow);
+  await expect(page.locator(".b-stick")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await fits(page);
+  const box = await control.boundingBox();
+  if (!box) throw new Error("no control");
+  const [cx, cy, r] = [box.x + box.width / 2, box.y + box.height / 2, box.width * 0.43];
+  const at = (deg: number) =>
+    [cx + Math.sin((deg * Math.PI) / 180) * r, cy - Math.cos((deg * Math.PI) / 180) * r] as const;
+  const amount = page.locator(".ga-play > .ga-heard");
+  const set = (n: number) => expect(amount).toHaveText(new RegExp(` ${n}$`), slow);
+  const hand = await finger(page);
+  let now = 0;
+  const around = async (to: number) => {
+    while (now !== to) {
+      now += Math.sign(to - now) * Math.min(6, Math.abs(to - now));
+      await hand.move(...at(now));
+    }
+  };
+  const place = await who(page);
+  await hand.down(...at(0));
+  await around(90);
+  await set(10);
+  // All the way around, over all four numbers, and none of them was pressed.
+  await around(360);
+  await set(40);
+  await shot(page, "13-amount-turned");
+  await around(180);
+  await set(20);
+  // Less than nothing there isn't, and from there it goes up again at once.
+  await around(-180);
+  await set(0);
+  await around(-90);
+  await set(10);
+  await hand.up();
+  await page.waitForTimeout(1500);
+  await set(10);
+  // Pressed, as before.
+  for (const [deg, n] of [
+    [0, 20],
+    [90, 21],
+    [180, 11],
+    [270, 10],
+  ] as const) {
+    await hand.down(...at(deg));
+    await hand.up();
+    await set(n);
+  }
+  // Whoever plays stood there all the time.
+  const [x = 0, y = 0] = await who(page);
+  expect(Math.hypot(x - (place[0] ?? 0), y - (place[1] ?? 0))).toBeLessThan(6);
+  await fits(page);
+  if (phone()) {
+    const up = test.info().project.name === "galaxy-a16";
+    await page.setViewportSize(up ? { width: 360, height: 553 } : { width: 700, height: 266 });
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "14-amount-low");
+  }
   expect(errors).toEqual([]);
 });

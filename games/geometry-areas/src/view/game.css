@@ -272,61 +272,6 @@ button.ga-math {
   }
 }
 
-/* While the dial is open, the stick says what each way does. */
-.ga-ticks {
-  position: absolute;
-  left: calc(env(safe-area-inset-left) + 18px);
-  bottom: calc(env(safe-area-inset-bottom) + 26px);
-  width: 124px;
-  height: 124px;
-  direction: ltr;
-}
-.ga-play > .ga-ticks {
-  pointer-events: none;
-}
-.ga-ticks b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  font: 700 1rem / 1 var(--font-title);
-  color: var(--ink);
-}
-.ga-ticks [data-by="10"] {
-  top: 15px;
-}
-.ga-ticks [data-by="-10"] {
-  top: calc(100% - 15px);
-}
-.ga-ticks [data-by="1"] {
-  left: calc(100% - 17px);
-}
-.ga-ticks [data-by="-1"] {
-  left: 17px;
-}
-@media (max-height: 480px) {
-  .ga-ticks {
-    left: calc(env(safe-area-inset-left) + 8px);
-    bottom: calc(env(safe-area-inset-bottom) + 10px);
-  }
-}
-/* The same with a mouse, and on paper. */
-.ga-turns {
-  display: flex;
-  gap: var(--gap-s);
-  direction: ltr;
-}
-.ga-turns .b-button {
-  min-width: 64px;
-  padding-inline: 10px;
-  font-weight: 700;
-}
-.ga-play > .ga-turns {
-  position: absolute;
-  left: 50%;
-  bottom: var(--safe-bottom);
-  translate: -50% 0;
-}
 /* On the way to another place there is nothing to do here. */
 .ga-play[data-away] > * {
   visibility: hidden;
@@ -640,11 +585,6 @@ button.ga-math {
   align-items: center;
   justify-content: center;
   gap: var(--gap-s);
-}
-.ga-set output {
-  min-width: 2.2em;
-  text-align: center;
-  font: 700 2rem / 1 var(--font-title);
 }
 @container (max-width: 560px) {
   .ga-paper {

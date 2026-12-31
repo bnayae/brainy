@@ -41,7 +41,8 @@ async function open(page: Page, look = "city", stage = false, before?: string, s
   return errors;
 }
 /** What a screen reader hears of the field. It is there also while the question itself is put away. */
-const described = async (page: Page) => (await page.locator(".ga-ask .ga-heard").textContent()) ?? "";
+const described = async (page: Page) =>
+  (await page.locator(".ga-ask .ga-heard, .ga-why .ga-heard").textContent()) ?? "";
 /** How much water all of the rectangle takes, and how much this field does, from its description. */
 async function needs(page: Page) {
   const words = await described(page);

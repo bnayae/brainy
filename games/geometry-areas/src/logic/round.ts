@@ -583,14 +583,15 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       this.scene.beckon();
     }
   }
-  /** More or less. */
-  turn(by: number) {
+  /** More or less. Answers how much really changed. */
+  turn(by: number): number {
     const { aiming, amount, flat } = this.state;
-    if (!this.open || !(aiming || flat)) return;
+    if (!this.open || !(aiming || flat)) return 0;
     const next = Math.min(MOST, Math.max(0, amount + by));
-    if (next === amount) return;
+    if (next === amount) return 0;
     this.set({ amount: next, note: null } as Partial<Both<K>>);
     this.#o.onCue("turn");
+    return next - amount;
   }
   /** Sends everything that was set. */
   send() {

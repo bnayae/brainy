@@ -29,13 +29,13 @@ export async function fits(page: Page) {
       ".ga-reasons",
       ".ga-ask ~ .ga-next",
       ".b-next",
-      ".ga-turns",
       ".b-tip[data-open] .b-tip-say",
       ".b-tip-sign",
       ".b-progress",
       ".b-help-sign",
       ".b-settings",
       ".b-stick",
+      ".b-amount",
       ".b-action",
       "header > .b-button",
     ].flatMap((name) => {
@@ -120,10 +120,10 @@ export async function act(page: Page) {
   await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
   await action(page).click();
 }
-/** Sets the watch: with the thumb on the stick of a phone, and with the keys of a computer. */
+/** Sets the watch: with the thumb on the control of a phone, and with the keys of a computer. */
 async function set(page: Page, n: number) {
   const phone = test.info().project.name !== "desktop";
-  const box = phone ? await page.locator(".b-stick").boundingBox() : null;
+  const box = phone ? await page.locator(".b-amount").boundingBox() : null;
   for (let i = 0; i < 60; i++) {
     const by = n - (await watch(page));
     if (!by) return;

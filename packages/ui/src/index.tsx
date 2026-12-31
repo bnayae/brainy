@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+export { Amount } from "./amount/Amount";
+export { Repeat, type Turn } from "./amount/turn";
 export { Help, Steps, useHelp } from "./Help";
 export type { Voice } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
@@ -157,6 +159,10 @@ const TRAVEL = 36;
  */
 export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
   const knob = useRef<HTMLSpanElement>(null);
+  // Taken away under a thumb, such as when an amount is set in its place, it is let go.
+  const last = useRef(onMove);
+  last.current = onMove;
+  useEffect(() => () => last.current(0, 0), []);
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
     else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;

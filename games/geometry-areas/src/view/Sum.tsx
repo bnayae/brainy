@@ -24,8 +24,7 @@ export function Sum({ tokens, again, onAgain }: { tokens: Token[]; again: number
   return (
     <button type="button" className="ga-math" onClick={onAgain}>
       {all}
-      <span className="ga-heard">להראות שוב, מספר אחרי מספר</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <svg viewBox="0 0 24 24" role="img" aria-label="להראות שוב, מספר אחרי מספר">
         <path d="M5 12a7 7 0 1 0 2.2-5.100M7 3v4.200h4.200" />
       </svg>
     </button>

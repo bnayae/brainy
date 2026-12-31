@@ -132,6 +132,8 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await byMap(page, "כיכר המזרקה");
     await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // It is there when one can walk in it.
+    await expect(page.locator(".b-stick")).toBeVisible(slow);
     await page.waitForTimeout(3000);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }

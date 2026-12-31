@@ -1,8 +1,7 @@
-import { Action, Button, Close, Go, Next, Steps, Stick, Tip } from "@brainy/ui";
+import { Action, Amount, Button, Close, Go, Next, Repeat, Steps, Stick, Tip } from "@brainy/ui";
 import { actionsOf, type Pad, wayPads, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
-import { Turner } from "./dial";
 import { pick } from "./icons";
 import { useKeys } from "./keys";
 import type { Place } from "./place";
@@ -38,9 +37,6 @@ const SIGN = "sign";
 /** The spot whose circle the explorer stands in. */
 const spotOf = <K extends Kind, G extends GroundOf<K>>({ pads }: Place<K, G>, yard: Yard) =>
   (Object.keys(pads) as K["spot"][]).find((s) => pads[s] === yard.at) ?? null;
-const turns = [10, 1, -1, -10] as const;
-const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
-const turnName = (n: number) => `${n > 0 ? "עוד" : "פחות"} ${Math.abs(n) === 1 ? "אחד" : "עשר"}`;
 
 /**
  * What lies over the world: the question above, the stick and the action below, and in a low window at the sides. `asked`
@@ -112,8 +108,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   const [hand] = useState<"touch" | "keys">(() =>
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
   );
-  const [turner] = useState(() => new Turner(session));
-  // The same stick runs, and while the dial is open it turns it.
+  const [turner] = useState(() => new Repeat((by) => session.turn(by)));
+  // The arrows run, and while the dial is open they turn it.
   const move = useCallback(
     (x: number, y: number) => {
       if (session.open && session.state.aiming) turner.move(x, y);
@@ -273,17 +269,11 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               box.current.dataset.who = yard.who().join(" ");
             }}
           />
-          <Stick onMove={move} />
-          {aiming && !demo && hand === "touch" && (
-            <div className="b-over ga-ticks" aria-hidden="true">
-              {turns.map((n) => (
-                <b key={n} data-by={n}>
-                  {signed(n)}
-                </b>
-              ))}
-            </div>
+          {aiming && !demo ? (
+            <Amount thumb name={place.say.amount} value={state.amount} onTurn={(by) => session.turn(by)} />
+          ) : (
+            <Stick onMove={move} />
           )}
-          {aiming && !demo && hand === "keys" && <Turns over session={session} />}
           <p className="ga-heard" aria-live="polite">
             {aiming ? `${place.say.amount}: ${state.amount}` : ""}
           </p>
@@ -299,19 +289,6 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       {tips && <Tip text={tip || null} />}
       {explains && <Why place={place} title={task.title} heard={task.heard} session={session} />}
       {children}
-    </div>
-  );
-}
-
-/** More light or less, for a mouse and for paper. */
-function Turns({ session, over }: { session: { turn(by: number): void }; over?: boolean }) {
-  return (
-    <div className={over ? "b-over ga-turns" : "ga-turns"}>
-      {turns.map((n) => (
-        <Button key={n} look="quiet" aria-label={turnName(n)} onClick={() => session.turn(n)}>
-          {signed(n)}
-        </Button>
-      ))}
     </div>
   );
 }
@@ -332,8 +309,9 @@ function Paper<K extends Kind, G extends GroundOf<K>>({
       <place.Ground ground={g} />
       {state.phase === "ask" && (
         <div className="ga-set">
-          <output aria-label={place.say.amount}>{g.amount}</output>
-          <Turns session={session} />
+          <Amount name={place.say.amount} value={g.amount} onTurn={(by) => session.turn(by)}>
+            <output aria-label={place.say.amount}>{g.amount}</output>
+          </Amount>
           <Button aria-disabled={!open} onClick={() => session.send()}>
             {place.say.send ?? "לירות את האור"}
           </Button>
