@@ -54,7 +54,10 @@ export interface Ground {
   half: number;
 }
 /** Where each stone lies, and where it is on the body, as it is packed. */
-type Flying = Record<"floor" | "body" | "bodyN" | "tS" | "tW", ArrayLike<number>>;
+type Flying = Record<"floor" | "body" | "bodyN" | "tS" | "tW", ArrayLike<number>> & {
+  /** How many corners of the shape are the skin alone, without the locks of hair. */
+  bare: number;
+};
 /** Always the same number for the same `i` and `k`, from 0 to 1. */
 const chance = (i: number, k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
