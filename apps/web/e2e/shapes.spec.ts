@@ -34,7 +34,8 @@ async function tell(page: Page, n: number) {
 }
 
 test.describe("shapes on the stage", () => {
-  test.setTimeout(600_000);
+  // A big window without a graphics chip draws slowly: it has taken from 7 to 10 minutes.
+  test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
 
   for (const look of ["city", "sketch"])
