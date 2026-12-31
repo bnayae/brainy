@@ -343,10 +343,10 @@ export class Yard {
   beckon() {
     this.#circles?.beckon();
   }
-  /** Whether the explorer stands beside the sign to another place. */
+  /** Whether the explorer came to the sign to another place, and isn't only passing by. */
   get bySign(): boolean {
     const { sign } = this.#plan;
-    if (!this.#post || !sign) return false;
+    if (!this.#post || !sign || this.#goal) return false;
     const [x, z] = this.#point(sign);
     return Math.hypot(x - this.#where.x, z - this.#where.z) <= RADIUS * 1.2;
   }
