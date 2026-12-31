@@ -19,6 +19,12 @@ export interface Playing {
   leave(): void;
   stop(): void;
 }
+/** What comes after what is played now. Its sound is there once it was loaded. */
+interface Next {
+  track: Track;
+  sound?: AudioBuffer;
+  loading: Promise<void>;
+}
 const KEY = "brainy.music";
 /** How loud a clip is beside the sounds of the game, and how much of it stays when one goes on. */
 const LOUD = 0.8;
@@ -36,7 +42,7 @@ const remembered = () => {
 export class Jukebox {
   #tracks: readonly Track[];
   #bag: Bag;
-  #next: { track: Track; sound: Promise<AudioBuffer | null> } | null = null;
+  #next: Next | null = null;
   #now: Playing | null = null;
   #bin = new AbortController();
 
@@ -53,14 +59,20 @@ export class Jukebox {
     return !this.#tracks.length;
   }
 
-  /** Gets the next clip ready, so that it begins at once. */
+  /** Gets the next clip ready, so that it begins at once. One that can't be loaded makes room for another. */
   async prepare(): Promise<void> {
     if (!this.#next && !this.#bin.signal.aborted) {
       const id = this.#bag.next();
       const track = this.#tracks.find((t) => t.clip.id === id);
-      if (track) this.#next = { track, sound: this.#load(track.file) };
+      if (!track) return;
+      const next: Next = { track, loading: Promise.resolve() };
+      this.#next = next;
+      next.loading = this.#load(track.file).then((sound) => {
+        if (sound) next.sound = sound;
+        else if (this.#next === next) this.#next = null;
+      });
     }
-    await this.#next?.sound;
+    await this.#next?.loading;
   }
   async #load(file: string): Promise<AudioBuffer | null> {
     try {
@@ -78,25 +90,19 @@ export class Jukebox {
    * Plays the clip that is ready, `wait` seconds from now, and gets another one ready. Null when none is there yet: a
    * show doesn't wait for a slow net. Without a mixer the sound is off, and the band still plays, by the usual clock.
    */
-  async play(mixer: { context: AudioContext; out: AudioNode } | null, wait = 0): Promise<Playing | null> {
+  play(mixer: { context: AudioContext; out: AudioNode } | null, wait = 0): Playing | null {
     const next = this.#next;
-    const sound = next && (await Promise.race([next.sound, null]));
-    if (!next || !sound) {
-      // One that can't be loaded makes room for another.
-      void next?.sound.then((s) => {
-        if (!s && this.#next === next) this.#next = null;
-      });
-      if (!next) void this.prepare();
-      return null;
-    }
-    this.#next = null;
     this.#now?.stop();
-    const { clip } = next.track;
-    this.#now = mixer ? sounding(clip, sound, mixer, wait) : silent(clip, wait);
-    try {
-      localStorage.setItem(KEY, clip.id);
-    } catch {
-      // Private browsing: what comes first the next time may be the same one.
+    this.#now = null;
+    if (next?.sound) {
+      this.#next = null;
+      const { clip } = next.track;
+      this.#now = mixer ? sounding(clip, next.sound, mixer, wait) : silent(clip, wait);
+      try {
+        localStorage.setItem(KEY, clip.id);
+      } catch {
+        // Private browsing: what comes first the next time may be the same one.
+      }
     }
     void this.prepare();
     return this.#now;
