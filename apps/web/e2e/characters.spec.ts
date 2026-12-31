@@ -27,6 +27,8 @@ async function open(page: Page, path: string, who: string) {
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
     // CI draws without a graphics chip.
     localStorage.setItem("brainy.street.level", "0");
+    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+    Object.assign(window, { brainySteps: 4 });
   }, who);
   await page.goto(path);
   await expect(page.locator(".b-loading")).toBeHidden(slow);

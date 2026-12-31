@@ -19,6 +19,8 @@ async function open(page: Page, { held, last = false }: { held?: Record<string, 
       if (localStorage.getItem("brainy.skin")) return;
       localStorage.setItem("brainy.skin", "city");
       localStorage.setItem("brainy.street.level", "0");
+      // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+      Object.assign(window, { brainySteps: 4 });
       localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
       if (held) localStorage.setItem("brainy.keep.bag", JSON.stringify({ held, areas: {} }));
       if (last)

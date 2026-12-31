@@ -13,6 +13,8 @@ async function open(page: Page, game: string) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem("brainy.street.level", "0");
+    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+    Object.assign(window, { brainySteps: 4 });
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
     // What is heard: the clips of the band are long, and the sounds of the game are made on the spot.
     const all = { playing: new Set<unknown>(), contexts: new Set<AudioContext>() };

@@ -13,6 +13,8 @@ async function open(page: Page, look = "city", street = false) {
     localStorage.setItem("brainy.skin", skin);
     // CI draws without a graphics chip, so the show is of light only, and without the band.
     if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+    Object.assign(window, { brainySteps: 4 });
   }, look);
   await page.goto(street ? "/#/game/geometry-triangles" : "/#/game/geometry-areas");
   if (street) {

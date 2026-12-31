@@ -38,8 +38,8 @@ export async function toGate(page: Page) {
     await still(page);
     if (await sign.count()) await sign.click();
     else await page.mouse.click(75, 160);
-    await expect(page.getByRole("heading", { name: "רחבות האור" })).toBeVisible({ timeout: 30_000 });
-  }).toPass(slow);
+    await expect(page.getByRole("heading", { name: "רחבות האור" })).toBeVisible({ timeout: 60_000 });
+  }).toPass({ timeout: 240_000 });
 }
 /** Through it, onto the stage. */
 export async function through(page: Page) {

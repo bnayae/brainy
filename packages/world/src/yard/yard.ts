@@ -12,6 +12,7 @@ import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
+import { steps } from "../pace";
 import { AFTER, Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
@@ -894,9 +895,29 @@ export class Yard {
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
-    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
+    const gone = (now - (this.#last || now)) / 1000;
     this.#last = now;
     this.meter.frame(now);
+    steps(gone, (dt) => {
+      if (!this.#dead) this.#moves(dt);
+    });
+    if (this.#dead) return;
+    if (!this.#pouring && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
+    this.#gl.render(this.#scene, this.#camera);
+    this.onFrame?.();
+    if (struggles(this.meter.times)) {
+      // Fewer pixels, and the same yard.
+      this.meter.reset();
+      const ratio = this.#gl.getPixelRatio();
+      if (ratio > 1) {
+        this.#gl.setPixelRatio(Math.max(1, ratio * 0.8));
+        this.#gl.setSize(this.#size.w, this.#size.h, false);
+        // Another size empties the picture, so it is drawn again at once.
+        this.#gl.render(this.#scene, this.#camera);
+      }
+    } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+  };
+  #moves(dt: number) {
     this.#walk(dt);
     this.#feel(dt);
     const to = this.#aim();
@@ -933,21 +954,7 @@ export class Yard {
     if (this.#late && !this.#site.moving) this.#write();
     this.#told = clamp(this.#told + (this.#late ? -dt * 5 : dt * 4), 0, 1);
     this.#hang();
-    if (!this.#pouring && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
-    this.#gl.render(this.#scene, this.#camera);
-    this.onFrame?.();
-    if (struggles(this.meter.times)) {
-      // Fewer pixels, and the same yard.
-      this.meter.reset();
-      const ratio = this.#gl.getPixelRatio();
-      if (ratio > 1) {
-        this.#gl.setPixelRatio(Math.max(1, ratio * 0.8));
-        this.#gl.setSize(this.#size.w, this.#size.h, false);
-        // Another size empties the picture, so it is drawn again at once.
-        this.#gl.render(this.#scene, this.#camera);
-      }
-    } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
-  };
+  }
 
   /** The ways to choose from, in their circles. */
   #offer(dt: number) {

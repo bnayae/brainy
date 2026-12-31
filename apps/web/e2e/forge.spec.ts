@@ -135,7 +135,12 @@ test.describe("in the forge of Hephaestus", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
   // CI draws without a graphics chip, so it is drawn light.
-  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      localStorage.setItem("brainy.street.level", "0");
+      Object.assign(window, { brainySteps: 4 });
+    }),
+  );
 
   test("from the first bar to a plate on the giant, a mistake, a card, and a quiet way to the fractions and back", async ({
     page,

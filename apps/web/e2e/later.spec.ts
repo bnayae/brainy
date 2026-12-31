@@ -14,6 +14,8 @@ async function phone(page: Page, here: string[]) {
   const asked: string[] = [];
   await page.addInitScript((here) => {
     localStorage.setItem("brainy.street.level", "0");
+    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+    Object.assign(window, { brainySteps: 4 });
     const fake: Fake = { here, good: {}, bad: {} };
     const Later = {
       here: async ({ part }: { part: string }) => ({ here: fake.here.includes(part) }),
@@ -135,7 +137,7 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await expect(page).not.toHaveURL(/fractions/);
   await page.getByRole("button", { name: "מפה", exact: true }).click();
   await map.getByRole("button", { name: "אזור השברים" }).click();
-  await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 200_000 });
+  await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 400_000 });
   await expect(page.getByRole("heading", { name: "אזור השברים", exact: true })).toBeVisible(slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   expect(missing).toEqual([]);

@@ -15,6 +15,7 @@ import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
+import { steps } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
@@ -670,11 +671,12 @@ export class Town {
     if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
     const gone = (now - (this.#last || now)) / 1000;
-    const dt = clamp(gone, 0, 0.05);
     this.#last = now;
     this.meter.frame(now);
     this.#count++;
-    this.#frame(dt, clamp(gone, 0, 0.4));
+    steps(gone, (dt, drawn) => {
+      if (!this.#dead && !this.#rests) this.#frame(dt, drawn ? clamp(gone, 0, 0.4) : 0, drawn);
+    });
     if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
@@ -691,7 +693,7 @@ export class Town {
   }
 
   /** `long`: on a slow phone more time has gone by than one step may take. What is shown for a while keeps to the clock. */
-  #frame(dt: number, long = dt) {
+  #frame(dt: number, long = dt, drawn = true) {
     const { walk } = this.#data;
     const lead = this.#lead;
     const { x, y } = this.#ways.going || this.#view ? { x: 0, y: 0 } : this.#stick;
@@ -809,7 +811,7 @@ export class Town {
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
-    this.#through(dt, trip ? 1 : much);
+    this.#through(dt, trip ? 1 : much, drawn);
   }
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
@@ -872,7 +874,7 @@ export class Town {
     if (far > 1e-4) [at.x, at.z] = [at.x + (dx / far) * step, at.z + (dz / far) * step];
   }
   /** The ways through: what they show now, and the picture of all of it. */
-  #through(dt: number, much: number) {
+  #through(dt: number, much: number, drawn: boolean) {
     const ways = this.#ways;
     const { height: pixels } = this.#gl.getDrawingBufferSize(size);
     const { x, z } = this.#at;
@@ -890,6 +892,7 @@ export class Town {
       // From here on it is drawn once more, over the street that opens.
       this.#shadow.layers.enable(1);
     }
+    if (!drawn) return;
     const globe = this.#globe;
     ways.camera(this.#camera);
     if (!this.#left) {

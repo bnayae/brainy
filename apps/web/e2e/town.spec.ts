@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
+import { pace, quick } from "./pace";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -34,6 +35,7 @@ async function fits(page: Page) {
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
 async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
+  await pace(page, 2);
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
@@ -53,6 +55,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
     await expect(enter).toBeVisible({ timeout: 60_000 });
     await page.mouse.up();
   }
+  await pace(page, 8);
 }
 
 /** So many pictures of the world: on a slow machine a walk is counted in them, and not in seconds. */
@@ -95,10 +98,17 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) 
   await stick.push(0, 0);
   await expect(async () => {
     for (let i = 0; i < 400; i++) {
-      const at = await page.evaluate(() => {
-        type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
-        return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
-      });
+      const at = await page.evaluate(
+        ([x, z]) => {
+          type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
+          const at = [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+          // Big strides from afar, and close by one small step at a time.
+          const far = at ? Math.hypot(x - at.x, z - at.z) : 0;
+          Object.assign(window, { brainySteps: far > 6 ? 6 : far > 3 ? 3 : 1 });
+          return at;
+        },
+        [x, z] as const,
+      );
       if (!at) throw new Error("nobody walks here");
       const [dx, dz] = [x - at.x, z - at.z];
       const far = Math.hypot(dx, dz);
@@ -111,6 +121,7 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) 
     throw new Error("the way there is too long");
   }).toPass({ timeout: 200_000 });
   await stick.rest();
+  await pace(page, 8);
   await restore();
 }
 const upright = (page: Page) => {
@@ -122,7 +133,10 @@ test.describe("walking between the places", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 120_000 });
   // CI draws without a graphics chip, so it is drawn light.
-  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+    await quick(page);
+  });
 
   test("from the fractions through the gate to the square, and out by the same gate", async ({ page }) => {
     const errors: string[] = [];
@@ -403,7 +417,7 @@ test.describe("walking between the places", () => {
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
       await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
-      await page.waitForTimeout(12_000);
+      await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
       await expect(page).toHaveURL(game ? /#\/game\/bronze-forge$/ : new RegExp(`#/place/${place}$`), {

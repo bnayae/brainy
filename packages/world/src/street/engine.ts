@@ -16,6 +16,7 @@ import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
+import { steps } from "../pace";
 import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
@@ -777,17 +778,13 @@ export class Street {
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
-    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
+    const gone = (now - (this.#last || now)) / 1000;
     this.#last = now;
     this.meter.frame(now);
-    this.#walk(dt);
-    this.#feel(dt);
-    this.#rise(dt);
-    this.#lands(dt);
-    this.#place.step(dt, this.#o.calm);
-    this.#roam();
-    this.#look_(dt);
-    this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
+    steps(gone, (dt) => {
+      if (!this.#dead) this.#step(dt);
+    });
+    if (this.#dead) return;
     for (const [i, s] of this.#signs) this.#hang(i, s);
     for (const [i, s] of this.#floor) this.#lay(i, s);
     if (!this.#answers && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
@@ -797,6 +794,16 @@ export class Street {
     if (struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
+  #step(dt: number) {
+    this.#walk(dt);
+    this.#feel(dt);
+    this.#rise(dt);
+    this.#lands(dt);
+    this.#place.step(dt, this.#o.calm);
+    this.#roam();
+    this.#look_(dt);
+    this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
+  }
   #lighten() {
     this.meter.reset();
     const max = this.#gl.getPixelRatio();

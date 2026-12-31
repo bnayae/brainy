@@ -4,6 +4,7 @@ import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, through, toGate } from "./gate";
 import { byMap, choose, help, stand } from "./menu";
+import { pace } from "./pace";
 import { thumb } from "./yard";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
@@ -73,6 +74,8 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
       localStorage.setItem("brainy.skin", skin as string);
       // CI draws without a graphics chip, so it gets the light street.
       localStorage.setItem("brainy.street.level", "0");
+      // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+      Object.assign(window, { brainySteps: 4 });
     },
     [how, look],
   );
@@ -311,9 +314,12 @@ test.describe("in the street", () => {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
       // The arrows run into a circle, and it lights up.
       if (i === 0) {
+        // One small step in a picture, or one runs past it before the key is up.
+        await pace(page, 1);
         await page.keyboard.down("ArrowLeft");
         await expect(thing(page, 1)).toHaveAttribute("aria-pressed", "true", slow);
         await page.keyboard.up("ArrowLeft");
+        await pace(page, 4);
       }
       const to = i === 2 ? miss(t) : answerOf(t);
       await expect(thing(page, to)).toHaveAttribute("aria-disabled", "false", slow);
@@ -448,7 +454,10 @@ test("a phone with no 3D plays the same test on paper, after learning", async ({
 test("the free run has the same stick, and it moves the explorer", async ({ page }) => {
   test.skip(test.info().project.name === "desktop", "a stick belongs to a phone");
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
   await page.goto("/#/street-check");
   await page.getByRole("button", { name: "ריצה חופשית: ריאליסטי" }).click();
   await expect(page.getByText(/תמונות בשנייה/)).toBeVisible({ timeout: 60_000 });

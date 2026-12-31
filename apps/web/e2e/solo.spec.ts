@@ -19,7 +19,10 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
   await page.goto("/");
   // The name is whole while it loads, with the tail of its y.
   const word = page.getByRole("img", { name: "Byebored" });
@@ -43,7 +46,10 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
 test("the way out of a game is the map: to the street that it is in, and to the world", async ({ page }) => {
   test.setTimeout(180_000);
   const slow = { timeout: 60_000 };
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
   const heading = (name: string) => page.getByRole("heading", { name });
   await page.goto("/#/game/geometry-triangles");
   await expect(page.locator(".b-loading")).toBeHidden(slow);
@@ -58,7 +64,10 @@ test("the way out of a game is the map: to the street that it is in, and to the 
 });
 
 test("the look is chosen in the settings and remembered", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
   await page.goto("/#/game/geometry-triangles");
   await expect(page.locator("html")).toHaveAttribute("data-look", "city");
   await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
