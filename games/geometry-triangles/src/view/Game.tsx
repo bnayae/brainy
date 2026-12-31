@@ -116,6 +116,8 @@ export default function Game({
   }, [seen, look, session]);
 
   const { how, deep } = session;
+  /** There is no street, so what is explained is on paper. */
+  const flat = how === "solve";
   const menu = useMenu(state.menu, () => session.back());
   const listens = !!menu.at.heard;
   useEffect(() => sound.hush(listens), [sound, listens]);
@@ -168,7 +170,9 @@ export default function Game({
         onMap={onMap && (() => onMap(mid))}
         aside={
           <>
-            {task && <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />}
+            {task && !task.steps && !task.answers && (
+              <Progress steps label="ההתקדמות שלי" value={task.done} max={task.total} />
+            )}
             {task && (
               <Help
                 help={help}
@@ -182,7 +186,7 @@ export default function Game({
                 alone={task.help.alone && (() => session.begin("practice"))}
               />
             )}
-            {state.screen !== "learn" && (
+            {!(flat && state.screen === "learn") && (
               <SettingsButton open={state.menu} onPress={() => session.toggleMenu()} />
             )}
           </>
@@ -224,10 +228,10 @@ export default function Game({
               way={way}
               away={away && !state.flat}
             >
-              {state.together && <Together state={state.together} session={session} />}
+              {flat && state.together && <Together state={state.together} session={session} />}
             </Play>
           )}
-          {state.screen === "learn" && (
+          {flat && state.screen === "learn" && (
             <Learn
               covered={covered}
               onSkip={() => session.back()}
@@ -235,7 +239,7 @@ export default function Game({
               onTest={() => session.begin("test")}
             />
           )}
-          {state.screen === "over" && !going && (
+          {flat && state.screen === "over" && !going && (
             <Summary summary={summaryOf(round)} onNext={(stage) => session.begin(stage)}>
               {way && (
                 <Button

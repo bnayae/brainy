@@ -1,5 +1,11 @@
+export type { Dial, GlobeSays } from "./globe";
+export type { Made, Task, Told } from "./lab/data";
+export type { Live, Spot, Stage, View } from "./live";
+export { carried, carry, pass, take } from "./onward";
 export {
+  aside,
   filesOf,
+  inside,
   lies,
   mapOf,
   nearTo,

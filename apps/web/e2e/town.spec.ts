@@ -33,7 +33,7 @@ async function fits(page: Page) {
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
-async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
+async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
@@ -54,6 +54,69 @@ async function run(page: Page, x: 0 | 1, y: 0 | 1 | -1, enter: Locator) {
     await page.mouse.up();
   }
 }
+
+/** So many pictures of the world: on a slow machine a walk is counted in them, and not in seconds. */
+const pictures = (page: Page, many: number) =>
+  page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+  }, many);
+
+/** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
+async function thumb(page: Page) {
+  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  const box = await page.locator(".b-stick").boundingBox();
+  const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
+  return {
+    async push(x: number, y: number) {
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + x * 40, cy - y * 40);
+    },
+    /** The other way, and the thumb stays down. */
+    lead: (x: number, y: number) => page.mouse.move(cx + x * 40, cy - y * 40),
+    rest: () => page.mouse.up(),
+  };
+}
+
+/** Without a graphics chip a large picture takes long, and the way there is the same in a smaller window. */
+async function small(page: Page) {
+  if (test.info().project.name !== "desktop") return async () => {};
+  const was = page.viewportSize() as { width: number; height: number };
+  await page.setViewportSize({ width: 960, height: 600 });
+  return () => page.setViewportSize(was);
+}
+/**
+ * Walks to a place in the street with the stick, as one does who sees where the feet go: it runs, and near the place it walks.
+ * `near` is how close one has to come, in metres.
+ */
+async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) {
+  const restore = await small(page);
+  const stick = await thumb(page);
+  await stick.push(0, 0);
+  await expect(async () => {
+    for (let i = 0; i < 400; i++) {
+      const at = await page.evaluate(() => {
+        type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
+        return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+      });
+      if (!at) throw new Error("nobody walks here");
+      const [dx, dz] = [x - at.x, z - at.z];
+      const far = Math.hypot(dx, dz);
+      if (far < near) return;
+      const a = at.ahead - Math.atan2(dx, dz);
+      const much = far > 2.5 ? 1 : 0.4;
+      await stick.lead(Math.sin(a) * much, Math.cos(a) * much);
+      await pictures(page, 1);
+    }
+    throw new Error("the way there is too long");
+  }).toPass({ timeout: 200_000 });
+  await stick.rest();
+  await restore();
+}
+const upright = (page: Page) => {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  return width < height;
+};
 
 test.describe("walking between the places", () => {
   test.setTimeout(600_000);
@@ -127,6 +190,150 @@ test.describe("walking between the places", () => {
     await expect(page).toHaveURL(/#\/place\/square$/);
   });
 
+  test("the map of the world brings one to the street of chemistry, where a touch on what wakes says what it is", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await map.getByRole("button", { name: "כל העולם" }).click();
+    await fits(page);
+    await shot(page, "9-map-world");
+    await map.getByRole("button", { name: "רחוב הכימיה" }).click();
+    await at(page, "רחוב הכימיה");
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    await fits(page);
+    // The pool wakes by itself, because one stands close to it. Where it is, in each size.
+    const pool: Record<string, [number, number]> = {
+      desktop: [1020, 580],
+      "galaxy-a16": [312, 500],
+      "galaxy-a16-sideways": [560, 262],
+    };
+    const [x, y] = pool[test.info().project.name] as [number, number];
+    const told = page.locator(".tw-told");
+    await expect(async () => {
+      await page.mouse.click(x, y);
+      await expect(told).toBeVisible({ timeout: 2000 });
+    }).toPass(slow);
+    await expect(told).toContainText(/H₂O|CO₂/);
+    const [words, screen] = [await told.boundingBox(), page.viewportSize()];
+    expect((words?.y ?? 0) + (words?.height ?? 9e9)).toBeLessThan((screen?.height ?? 0) * 0.45);
+    await shot(page, "10-chemistry");
+    // They go by themselves.
+    await expect(told).toBeHidden({ timeout: 60_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one freezes water: the aim, the lit stone, the cold and the ice", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const cold = button(page, "לשלוח קור");
+    // Whoever stops there has it: the camera turns, and the stone is to the right.
+    await walk(page, [-0.93, 3.4], 0.6);
+    await expect(cold).toBeVisible(slow);
+    await expect(words).toContainText("להקפיא מים");
+    await expect(words).toContainText("נעמדים על האבן שמאירה");
+    await fits(page);
+    await walk(page, upright(page) ? [0.93, 4.83] : [-0.93, 5.91]);
+    await expect(cold).toHaveAttribute("aria-disabled", "false", slow);
+    await shot(page, "16-water");
+    await cold.click();
+    await expect(words).toContainText("שש זרועות", slow);
+    await fits(page);
+    await shot(page, "17-ice");
+    await button(page, "להפשיר").click();
+    await expect(cold).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the rust on the iron gate is explained in words and in a conversation, and one walks on meanwhile", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const sounds: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => r.url().endsWith(".mp3") && sounds.push(r.url()));
+    // With less motion the rust is there at once.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const sign = button(page, "הסבר על חלודה");
+    // Round the pool, and slowly along the wall to the gate.
+    await walk(page, [6, 23], 1);
+    await walk(page, [10.5, 19.2], 0.5);
+    await expect(sign).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "11-rust-sign");
+    // It goes with the picture, which still moves for a moment.
+    await sign.click({ force: true });
+    const words = page.getByRole("region", { name: "הסבר על חלודה" });
+    await expect(words).toContainText("Fe2O3");
+    await expect(words).toContainText("נוצר חומר חדש");
+    await fits(page);
+    await shot(page, "12-rust-words");
+    // Only whoever listens loads the sound.
+    expect(sounds).toEqual([]);
+    await button(page, "להאזין לשיחה").click();
+    await expect(words).toContainText("איך הוא נהיה כתום?", { timeout: 30_000 });
+    expect(sounds).toHaveLength(1);
+    await expect(words).toContainText("מה נוגע בו כל הזמן?", { timeout: 30_000 });
+    await shot(page, "13-rust-talk");
+    const stop = button(page, "להשהות את השיחה");
+    await stop.click();
+    await expect(stop).toBeHidden();
+    // The button of the phone closes it, and one is still in the street.
+    await page.goBack();
+    await expect(words).toBeHidden();
+    await expect(sign).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one builds water, passes the proteins and stops at them", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const send = button(page, "לשלוח את האטום");
+    const join = button(page, "לחבר את החלבונים");
+    // All the way down the street, past the ice and the proteins. Whoever runs by isn't stopped there.
+    await walk(page, [-1.86, -20.4], 0.8);
+    await expect(join.or(button(page, "לשלוח קור"))).toHaveCount(0);
+    await expect(send).toBeVisible(slow);
+    await expect(words).toContainText("להרכיב מים");
+    await expect(words).toContainText("לחמצן יש שתי ידיים פנויות");
+    await fits(page);
+    await shot(page, "18-build");
+    // The stone beside it is of another atom, so what is said counts, and not only the button.
+    await walk(page, [upright(page) ? -3.72 : -5.58, -23.625]);
+    await expect(words).toContainText("המימן יוצא לדרך", slow);
+    await send.click();
+    await expect(words).toContainText("נשארה יד אחת פנויה", slow);
+    await expect(send).toHaveAttribute("aria-disabled", "false");
+    await send.click();
+    await expect(words).toContainText("H₂O", slow);
+    await fits(page);
+    await shot(page, "19-water-made");
+    // One leaves in the middle, and nothing holds one back. A little later the proteins wait for whoever stops.
+    await walk(page, [-0.8, -10.6], 0.8);
+    await expect(join).toBeVisible(slow);
+    await expect(words).toContainText("לחבר שני חלבונים");
+    await fits(page);
+    await shot(page, "20-proteins");
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
@@ -134,28 +341,80 @@ test.describe("walking between the places", () => {
     await page.addInitScript(() => localStorage.setItem("brainy.power.decoder", "crane"));
     const powers: string[] = [];
     page.on("requestfinished", (r) => /\/bag-[^/]*\.js/.test(r.url()) && powers.push(r.url()));
+    await small(page);
     await page.goto("/#/place/square");
     await at(page, "כיכר המזרקה");
     expect(powers).toHaveLength(1);
-    // Where the red sign over the gate to the fractions is, in each size.
+    // Where the sign over the gate to the words is, in each size.
     const signs: Record<string, [number, number]> = {
-      desktop: [840, 349],
-      "galaxy-a16": [315, 345],
-      "galaxy-a16-sideways": [482, 151],
+      desktop: [623, 266],
+      "galaxy-a16": [311, 352],
+      "galaxy-a16-sideways": [478, 160],
     };
     const [x, y] = signs[test.info().project.name] as [number, number];
     const says = page.locator(".tw-said");
     await page.mouse.click(x, y);
-    await expect(says).toHaveText("רצים אל אזור השברים");
+    await expect(says).toHaveText("רצים אל רחוב המילים");
     await shot(page, "8-sign");
     if (test.info().project.name === "desktop") await page.keyboard.press("ArrowDown");
     else await page.locator(".b-stick").click({ position: { x: 90, y: 60 } });
-    await expect(says).not.toHaveText("רצים אל אזור השברים");
+    await expect(says).not.toHaveText("רצים אל רחוב המילים");
     await page.mouse.click(x, y);
-    await expect(says).toHaveText("רצים אל אזור השברים");
-    await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 300_000 });
-    await at(page, "אזור השברים");
+    await expect(says).toHaveText("רצים אל רחוב המילים");
+    await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 300_000 });
+    await at(page, "רחוב המילים");
   });
+
+  // The phone upright goes through all of them, and the two other sizes share them.
+  for (const [place, title, also] of [
+    ["fractions", "אזור השברים", "galaxy-a16-sideways"],
+    ["countries", "רחוב הארצות", "desktop"],
+    ["times", "רחוב לוח הכפל", "galaxy-a16-sideways"],
+    ["geometry", "שכונת הגאומטריה", "desktop"],
+    ["harbour", "נמל החילוק", "galaxy-a16-sideways"],
+    ["biology", "הגן החי", "desktop"],
+    ["languages", "רחוב המילים", "galaxy-a16-sideways"],
+    ["chemistry", "רחוב הכימיה", "galaxy-a16-sideways"],
+    // A game, whose code comes on the way, while the picture of the cauldron stays.
+    ["forge", "הנפחייה", "desktop"],
+  ] as const)
+    test(`the way to the ${place} opens before the player, and leads there with no loading screen`, async ({
+      page,
+    }) => {
+      test.skip(!["galaxy-a16", also].includes(test.info().project.name), "another size does it");
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await small(page);
+      await page.goto("/#/place/square");
+      await at(page, "כיכר המזרקה");
+      await page.evaluate(() => {
+        const all = window as unknown as { loadings: number };
+        all.loadings = 0;
+        new MutationObserver(() => {
+          // Under the picture that goes along into a game nobody sees it.
+          if (document.querySelector(".b-loading") && !document.querySelector("body > .tw-canvas"))
+            all.loadings++;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await button(page, "מפה").click();
+      const map = page.getByRole("dialog", { name: "מפה" });
+      await map.getByRole("button", { name: title }).click();
+      await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
+      await page.waitForTimeout(12_000);
+      await shot(page, `10-way-${place}`);
+      const game = place === "forge";
+      await expect(page).toHaveURL(game ? /#\/game\/bronze-forge$/ : new RegExp(`#/place/${place}$`), {
+        timeout: 300_000,
+      });
+      if (!game) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-stick, canvas").first()).toBeAttached();
+      await page.waitForTimeout(2000);
+      await expect(page.locator(".tw-canvas")).toHaveCount(game ? 0 : 1, slow);
+      await expect(page.locator("canvas")).toHaveCount(1);
+      await shot(page, `11-there-${place}`);
+      expect(await page.evaluate(() => (window as unknown as { loadings: number }).loadings)).toBe(0);
+      expect(errors).toEqual([]);
+    });
 
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
@@ -201,5 +460,66 @@ test.describe("walking between the places", () => {
     await page.getByRole("button", { name: "הגדרות" }).click();
     await expect(page.getByRole("textbox", { name: "חיפוש בתפריט" })).toBeVisible();
     await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
+  });
+
+  test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const came: string[] = [];
+    page.on("response", (r) => came.push(new URL(r.url()).pathname));
+    const brought = (name: string) => came.filter((p) => p.includes(name)).length;
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    const choose = button(page, "לבחור את המדינה שבסימן");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect(choose).toBeVisible(slow);
+    const words = page.locator(".tw-told");
+    await expect(words).toHaveText("איפה ברזיל?");
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect(ring).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "12-globe");
+    // What a country has of its own comes only with it.
+    expect(brought("face-")).toBe(0);
+    // Something else is named, and the way to Brazil is told.
+    await choose.click();
+    await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
+    // Two hints: they turn the globe until the country is in front, and bring the mark to it.
+    const hinted = async () => {
+      for (const name of ["רמז קטן", "עוד רמז"]) {
+        await button(page, "עזרה").click();
+        await button(page, name).click();
+      }
+      await expect
+        .poll(async () => {
+          const now = await ring.getAttribute("aria-valuenow");
+          await page.waitForTimeout(1500);
+          return now === (await ring.getAttribute("aria-valuenow"));
+        }, slow)
+        .toBe(true);
+    };
+    await hinted();
+    await shot(page, "13-globe-hint");
+    await choose.click();
+    const back = button(page, "לחזור לגלובוס");
+    await expect(back).toBeVisible(slow);
+    await expect(words).toContainText("גובלת בכל מדינות דרום אמריקה", slow);
+    await fits(page);
+    await shot(page, "14-brazil");
+    expect(brought("face-")).toBe(1);
+    await back.click();
+    // The next one is asked for, and brings its own.
+    await expect(words).toHaveText("איפה יפן?", slow);
+    await hinted();
+    await choose.click();
+    await expect(words).toContainText("בנויה מארבעה איים גדולים", slow);
+    await fits(page);
+    await shot(page, "15-japan");
+    expect(brought("face-")).toBe(2);
+    await back.click();
+    await expect(words).toHaveText("איפה מצרים?", slow);
+    expect(errors).toEqual([]);
   });
 });

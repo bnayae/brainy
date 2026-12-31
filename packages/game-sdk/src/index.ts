@@ -1,5 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
+import type { Cards } from "./cards";
+import type { Finds } from "./finds";
 import type { MenuTopic } from "./menu";
 import type { Skill } from "./skill";
 
@@ -55,6 +57,27 @@ export interface Way {
   go(): void;
 }
 
+/** What a game remembers on this device between visits. The app keeps it, and the game checks what it reads. */
+export interface Keep {
+  read(): unknown;
+  write(value: unknown): void;
+}
+/**
+ * A way to something close to it in another subject. It is only a quiet sign: nothing of the other subject is shown
+ * before the player presses it, and whoever doesn't goes on as if it wasn't there.
+ */
+export interface Link {
+  id: string;
+  /** What it is about, in a few words. */
+  title: string;
+  /** Why the two belong together, in one sentence. */
+  why: string;
+  /** What is told right here, before one decides whether to go there. */
+  taste: string[];
+  /** Goes there. The way back leads to the same point. */
+  go(): void;
+}
+
 /** What waits in the middle of a game, as the map tells it. */
 export interface Midway {
   title: string;
@@ -84,6 +107,16 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
+  /** What the game remembers for good, such as what was built. What waits in the middle goes to `onSave`. */
+  keep?: Keep;
+  /** Something was finished or understood in the game. It doesn't know what that may lead to. */
+  onMoment?(name: string): void;
+  /** What the last moment leads to, when there is something. */
+  link?: Link;
+  /** The cards that were collected, in all the games. Without it nothing is collected. */
+  cards?: Cards;
+  /** What was found in the area of this game. Without it nothing is found there. */
+  finds?: Finds;
   /**
    * Opens the map over the game. In a game that draws its own frame its button stands where the way back is otherwise, so
    * nobody has to finish anything to go elsewhere. With `mid`, the map offers to go on with what is in the middle.
@@ -152,6 +185,8 @@ export function scoreOf({ correct, total }: GameResult): number {
   return total > 0 ? Math.round((100 * Math.min(Math.max(correct, 0), total)) / total) : 0;
 }
 
+export * from "./cards";
+export * from "./finds";
 export * from "./menu";
 export * from "./skill";
 export { z };

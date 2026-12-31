@@ -12,7 +12,7 @@ export interface Credit {
   /** Its own page. */
   at: string;
   /** It isn't as its maker made it. Some licences ask to say so. */
-  changed?: "cut";
+  changed?: "cut" | "voices";
   /** Which packages it comes in, or which file inside one that carries work of someone else. */
   packages?: string[];
   /** Which files in the repository are it or carry it: how their paths begin. What is all ours is in `ours.ts`. */
@@ -24,9 +24,17 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "world" | "fonts" | "code";
+export type Kind = "music" | "voices" | "world" | "science" | "fonts" | "code";
 export type Licence =
-  "CC BY 4.0" | "CC0 1.0" | "Public domain" | "OFL 1.1" | "MIT" | "Apache 2.0" | "0BSD" | "Play Core Terms";
+  | "CC BY 4.0"
+  | "CC0 1.0"
+  | "Public domain"
+  | "OFL 1.1"
+  | "MIT"
+  | "Apache 2.0"
+  | "0BSD"
+  | "OpenRAIL-M"
+  | "Play Core Terms";
 
 /** `shown`: the addresses stand next to the name, because the licence asks for them or has no text to carry. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
@@ -37,6 +45,7 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   MIT: { at: "https://opensource.org/license/mit" },
   "Apache 2.0": { at: "https://www.apache.org/licenses/LICENSE-2.0" },
   "0BSD": { at: "https://opensource.org/license/0bsd" },
+  "OpenRAIL-M": { at: "https://huggingface.co/spaces/bigscience/license", shown: true },
   "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
 
@@ -78,6 +87,24 @@ export const credits: Credit[] = [
     changed: "cut",
     files: ["packages/world/assets/music/spy-glass-"],
   },
+  // The voices of the explanations (tools/explain). Each is blended from two readers of this collection.
+  {
+    kind: "voices",
+    name: "LibriTTS-R",
+    by: "Y. Koizumi et al., LibriVox",
+    licence: "CC BY 4.0",
+    at: "https://www.openslr.org/141/",
+    changed: "voices",
+    files: ["packages/world/assets/explain/"],
+  },
+  {
+    kind: "voices",
+    name: "BlueTTS",
+    by: "Maxim Melichov, Supertone Inc.",
+    licence: "OpenRAIL-M",
+    at: "https://huggingface.co/notmax123/BlueV3-onnx",
+    files: ["packages/world/assets/explain/"],
+  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",
@@ -93,7 +120,15 @@ export const credits: Credit[] = [
     by: "Kelso and Patterson",
     licence: "Public domain",
     at: "https://www.naturalearthdata.com",
-    files: ["packages/world/assets/town/countries/"],
+    files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
+  },
+  // The two proteins of the street of chemistry (packages/world/model/proteins.py).
+  {
+    kind: "science",
+    name: "PDB 2XHE: Unc18-syntaxin 1",
+    by: "Pawel Burkhardt et al., PNAS 108, 15264 (2011)",
+    licence: "CC0 1.0",
+    at: "https://doi.org/10.2210/pdb2XHE/pdb",
   },
   {
     kind: "fonts",

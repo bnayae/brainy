@@ -1,6 +1,9 @@
 import type { Files } from "../ahead";
 import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
+import { sheet } from "../ways/pictures";
+import { spots } from "../ways/spots";
+import { lyingMap } from "./finished";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
@@ -14,8 +17,14 @@ export interface TownPlace {
   part?: Part;
   /** The paintings by their name. */
   pictures: Record<string, string>;
+  /** What lies on its ground in front of a gate that has no ring (lying.ts), and how it is once it was finished. */
+  lying?: { to: string; map: string; done: string; wide: number; deep: number };
   /** How many bytes all of it is, about. */
   size: number;
+  /** It has things of its own, whose code comes with it (lab/index.ts). */
+  lab?: true;
+  /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
+  globe?: true;
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
 }
@@ -35,6 +44,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       fountain: new URL("../../assets/town/square/fountain.webp", import.meta.url).href,
       gate: new URL("../../assets/town/square/gate.webp", import.meta.url).href,
       left: new URL("../../assets/town/square/left.webp", import.meta.url).href,
+      neon: new URL("../../assets/town/square/neon.webp", import.meta.url).href,
       numbers: new URL("../../assets/town/square/numbers.webp", import.meta.url).href,
       props: new URL("../../assets/town/square/props.webp", import.meta.url).href,
       ride: new URL("../../assets/town/square/ride.webp", import.meta.url).href,
@@ -45,7 +55,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/square/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
-    size: 2_210_000,
+    size: 2_140_000,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -68,7 +78,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       table: new URL("../../assets/town/times/table.webp", import.meta.url).href,
       things: new URL("../../assets/town/times/things.webp", import.meta.url).href,
     },
-    size: 2_400_000,
+    size: 2_360_000,
     people: { sun: "#f2e8ff", shade: "#8f8cc4", edge: "#ffab66", bright: 0.96, from: [-0.5, 0.62, 0.6] },
   },
   {
@@ -93,7 +103,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/fractions/tower.webp", import.meta.url).href,
       walls: new URL("../../assets/town/fractions/walls.webp", import.meta.url).href,
     },
-    size: 1_750_000,
+    size: 1_700_000,
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
@@ -115,7 +125,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/harbour/things.webp", import.meta.url).href,
       tower: new URL("../../assets/town/harbour/tower.webp", import.meta.url).href,
     },
-    size: 1_480_000,
+    size: 1_450_000,
     people: { sun: "#fff4e4", shade: "#9aa2bc", edge: "#ffe2b8", bright: 1.06, from: [0.6, 0.6, 0.6] },
   },
   {
@@ -140,6 +150,13 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/geometry/things.webp", import.meta.url).href,
       tower: new URL("../../assets/geometry/tower.webp", import.meta.url).href,
     },
+    lying: {
+      to: "mosaic",
+      map: new URL("../../assets/mosaic/lying.webp", import.meta.url).href,
+      done: new URL("../../assets/mosaic/lying-done.webp", import.meta.url).href,
+      wide: 14.8,
+      deep: 8.4,
+    },
     size: 2_480_000,
     people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
@@ -163,7 +180,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/biology/tower.webp", import.meta.url).href,
       turf: new URL("../../assets/town/biology/turf.webp", import.meta.url).href,
     },
-    size: 1_870_000,
+    size: 1_810_000,
     people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
   },
   {
@@ -186,7 +203,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/languages/tower.webp", import.meta.url).href,
       words: new URL("../../assets/town/languages/words.webp", import.meta.url).href,
     },
-    size: 1_220_000,
+    size: 1_200_000,
     people: { sun: "#fff0dc", shade: "#ab96b4", edge: "#ffcf8a", bright: 1.08, from: [-0.6, 0.55, 0.6] },
   },
   {
@@ -207,27 +224,79 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
       warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
     },
-    size: 1_360_000,
+    size: 1_310_000,
+    globe: true,
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
+  },
+  {
+    id: "chemistry",
+    title: "רחוב הכימיה",
+    summary: "מולקולות שמתעוררות, וקיר של כל היסודות",
+    file: new URL("../../assets/town/chemistry/place.bin", import.meta.url).href,
+    part: "places",
+    pictures: {
+      bench: new URL("../../assets/town/chemistry/bench.webp", import.meta.url).href,
+      boards: new URL("../../assets/town/chemistry/boards.webp", import.meta.url).href,
+      elements: new URL("../../assets/town/chemistry/elements.webp", import.meta.url).href,
+      gate: new URL("../../assets/town/chemistry/gate.webp", import.meta.url).href,
+      hexes: new URL("../../assets/town/chemistry/hexes.webp", import.meta.url).href,
+      "labs-1": new URL("../../assets/town/chemistry/labs-1.webp", import.meta.url).href,
+      "labs-2": new URL("../../assets/town/chemistry/labs-2.webp", import.meta.url).href,
+      "labs-3": new URL("../../assets/town/chemistry/labs-3.webp", import.meta.url).href,
+      names: new URL("../../assets/town/chemistry/names.webp", import.meta.url).href,
+      props: new URL("../../assets/town/chemistry/props.webp", import.meta.url).href,
+      sky: new URL("../../assets/town/chemistry/sky.webp", import.meta.url).href,
+      things: new URL("../../assets/town/chemistry/things.webp", import.meta.url).href,
+      tower: new URL("../../assets/town/chemistry/tower.webp", import.meta.url).href,
+    },
+    size: 1_180_000,
+    lab: true,
+    people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
 ];
 export const placeById = (id?: string | null) => places.find((p) => p.id === id);
 
 /** Some gates lead into a game. Which one it is, the app knows. */
-export const intoGames = { roofs: "רחוב הגגות", stage: "רחבות האור", fields: "השדות" } as const;
+export const intoGames = {
+  roofs: "רחוב הגגות",
+  stage: "רחבות האור",
+  fields: "השדות",
+  mosaic: "הפסיפס",
+  forge: "הנפחייה",
+} as const;
+/** The place whose gate leads into each of them. */
+export const inside: Record<string, string> = {
+  roofs: "geometry",
+  stage: "geometry",
+  fields: "geometry",
+  mosaic: "geometry",
+  forge: "square",
+};
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
   ...intoGames,
 };
 /** Where one can go from a place, for a device that can't show it. The same gates as in its file. */
 export const waysFrom = (id: string) => {
+  const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
-    return ["times", "fractions", "geometry", "harbour", "languages", "biology", "countries"];
-  return id === "geometry" ? ["square", ...Object.keys(intoGames)] : ["square"];
+    return [
+      "times",
+      "fractions",
+      "geometry",
+      "harbour",
+      "languages",
+      "biology",
+      "countries",
+      "chemistry",
+      ...games,
+    ];
+  return ["square", ...games];
 };
 
 /** Where every place lies on the map: column and row. Those next to each other are close by. */
 export const lies: Record<string, [column: number, row: number]> = {
+  chemistry: [1, 0],
   fields: [0, 0],
   geometry: [0, 1],
   harbour: [1, 1],
@@ -237,26 +306,51 @@ export const lies: Record<string, [column: number, row: number]> = {
   times: [2, 2],
   countries: [0, 3],
   languages: [2, 3],
+  forge: [1, 3],
 };
+/** The same on a screen that is wider than high, where a fourth row has no room: it stands beside the others. */
+export const aside: Record<string, [column: number, row: number]> = { ...lies, chemistry: [3, 2] };
 /** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
 const roads: Record<string, string[]> = {
-  square: ["geometry", "harbour", "fractions", "times", "languages", "countries", "biology"],
+  square: [
+    "geometry",
+    "harbour",
+    "fractions",
+    "times",
+    "languages",
+    "countries",
+    "biology",
+    "chemistry",
+    "forge",
+  ],
   geometry: ["square", "harbour", "biology", "fields"],
   harbour: ["square", "geometry", "fractions"],
   fractions: ["square", "harbour", "times"],
   times: ["square", "fractions", "languages"],
-  languages: ["square", "times", "countries"],
-  countries: ["square", "languages", "biology"],
-  biology: ["square", "countries", "geometry"],
+  languages: ["square", "times", "countries", "forge"],
+  countries: ["square", "languages", "biology", "forge"],
+  biology: ["square", "countries", "geometry", "chemistry"],
+  chemistry: ["square", "biology"],
   fields: ["geometry", "harbour", "square"],
+  forge: ["square", "languages", "countries"],
 };
-/** The games in the geometry street are inside it. */
-export const nearTo = (id: string) => roads[id] ?? ["geometry", ...(roads.geometry ?? [])];
+/** A game that has no place of its own on the map is inside the street of its gate. */
+export const nearTo = (id: string) => {
+  const street = inside[id] ?? "geometry";
+  return roads[id] ?? [street, ...(roads[street] ?? [])];
+};
 
 /** What a place is made of, without whoever walks there. */
 export const filesOf = (id: string): Files => {
   const place = placeById(id);
-  return place ? [place.file, ...Object.values(place.pictures)] : [];
+  if (!place) return [];
+  const lies = place.lying && lyingMap(place.lying);
+  return [
+    place.file,
+    ...Object.values(place.pictures),
+    ...(spots[id] ? [sheet.url] : []),
+    ...(lies ? [lies] : []),
+  ];
 };
 
 /** What is seen through a gate, by the place it leads to. */
@@ -269,9 +363,12 @@ export const views: Record<string, string> = {
   biology: new URL("../../assets/town/views/biology.webp", import.meta.url).href,
   languages: new URL("../../assets/town/views/languages.webp", import.meta.url).href,
   countries: new URL("../../assets/town/views/countries.webp", import.meta.url).href,
+  chemistry: new URL("../../assets/town/views/chemistry.webp", import.meta.url).href,
   roofs: new URL("../../assets/town/views/roofs.webp", import.meta.url).href,
   stage: new URL("../../assets/town/views/stage.webp", import.meta.url).href,
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
+  forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
+  mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
@@ -292,6 +389,7 @@ const pictures: Record<string, string> = {
   biology: new URL("../../assets/town/maps/biology.webp", import.meta.url).href,
   languages: new URL("../../assets/town/maps/languages.webp", import.meta.url).href,
   countries: new URL("../../assets/town/maps/countries.webp", import.meta.url).href,
+  chemistry: new URL("../../assets/town/maps/chemistry.webp", import.meta.url).href,
 };
 export function mapOf(id: string): PlaceMap | undefined {
   const it = (above as unknown as Record<string, Omit<PlaceMap, "url" | "on"> & { ground: number[][] }>)[id];

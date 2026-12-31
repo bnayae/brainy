@@ -5,23 +5,34 @@
  */
 export const ours = [
   "apps/web/public/icon.svg",
+  // What is found on the way: made in code, and drawn in the look of the world.
+  "apps/web/src/bag/pictures/",
+  "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
   "packages/world/assets/city-",
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",
   "packages/world/assets/street.bin",
+  // The cow of the fields (packages/world/model/cow).
+  "packages/world/assets/cow/",
   "packages/world/assets/faces/",
   "packages/world/assets/fields/",
   "packages/world/assets/geometry/",
   "packages/world/assets/helpers/",
+  "packages/world/assets/mosaic/",
   "packages/world/assets/stage/",
   "packages/world/assets/town/biology/",
+  "packages/world/assets/town/chemistry/",
+  "packages/world/assets/town/forge/",
   "packages/world/assets/town/fractions/",
   "packages/world/assets/town/geometry/",
+  // The landscapes of the countries. The globe itself has a row, for its coasts and borders.
+  "packages/world/assets/town/globe-",
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   "packages/world/assets/town/views/",
+  "packages/world/assets/ways/",
 ];

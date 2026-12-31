@@ -7,11 +7,14 @@
 // and how a point of the ground gets onto it. After a gate has moved, this runs again.
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { spots } from "../src/ways/spots.ts";
 
 const [, , BIRDS] = process.argv;
 if (!BIRDS) throw new Error("node packages/world/model/maps.mjs BIRDS");
 const town = new URL("../assets/town/", import.meta.url).pathname;
-const maps = {};
+const list = new URL("../src/town/maps.json", import.meta.url).pathname;
+/** The places that have no new picture stay as they are. */
+const maps = JSON.parse(readFileSync(list, "utf8"));
 for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
   const name = file.slice(0, -5);
   const [w, h, ...m] = JSON.parse(readFileSync(`${BIRDS}/${file}`, "utf8"));
@@ -26,10 +29,18 @@ for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
     size: [w, h],
     ground: [0, 1, 3].map((i) => [m[i], m[8 + i], m[12 + i]]),
     start: on(place.start[0], place.start[1]),
-    gates: Object.fromEntries(place.gates.map((g) => [g.to, on(g.x, g.z)])),
+    gates: Object.fromEntries(
+      place.gates.map(({ to, x, z }) => {
+        // Where one stands before it: some of them are part of a house.
+        const way = spots[name]?.[to];
+        return [
+          to,
+          way && !way.sleeps
+            ? on(way.x + 1.6 * Math.sin(way.turn), way.z + 1.6 * Math.cos(way.turn))
+            : on(x, z),
+        ];
+      }),
+    ),
   };
 }
-writeFileSync(
-  new URL("../src/town/maps.json", import.meta.url).pathname,
-  `${JSON.stringify(Object.fromEntries(Object.entries(maps).sort()), null, 2)}\n`,
-);
+writeFileSync(list, `${JSON.stringify(Object.fromEntries(Object.entries(maps).sort()), null, 2)}\n`);

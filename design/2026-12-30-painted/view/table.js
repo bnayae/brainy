@@ -1,0 +1,100 @@
+// The house that is the periodic table: a touch on an element lights it and says its name and where one meets it in life.
+// The words are in packages/world/model/elements_he.json, the colours in element_colours.json beside it.
+import * as T from "three";
+
+const CW = 1.34,
+  CH = 1.52,
+  BASE = 7; // the measures of element_house in packages/world/model/parts.py
+/** its column and its row, as element_at in parts.py. The two long rows below are 8 and 9 */
+export const placeOf = (z) => {
+  const ROWS = [
+      [1, 2],
+      [3, 10],
+      [11, 18],
+      [19, 36],
+      [37, 54],
+      [55, 86],
+      [87, 118],
+    ],
+    row = ROWS.findIndex(([a, b]) => z >= a && z <= b) + 1,
+    i = z - ROWS[row - 1][0];
+  if (row === 1) return [i ? 18 : 1, 1];
+  if (row < 4) return [i < 2 ? i + 1 : i + 11, row];
+  if (row < 6) return [i + 1, row];
+  return i < 2 ? [i + 1, row] : i < 17 ? [i + 1, row + 2] : [i - 13, row];
+};
+const middle = (z) => {
+  const [c, r] = placeOf(z);
+  return r < 8
+    ? { x: (c - 9.5) * CW, y: BASE + CH * (7 - r + 0.5), h: CH, out: 0.16 }
+    : { x: (c - 10) * CW, y: BASE - 0.62 - (r - 8) * 1.42 - 0.28, h: 1.34, out: 1.26 };
+};
+
+/** `words`: [symbol, name, where, colour] by atomic number. `mesh`: the painted house, at `spot` */
+export function table({ words, mesh, spot: [X, Y, Z, turn], time }) {
+  const ray = new T.Raycaster(),
+    group = new T.Group(),
+    u = { tint: { value: new T.Color() }, show: { value: 0 }, time, size: { value: new T.Vector2() } };
+  group.position.set(X, Y, Z);
+  group.rotation.y = turn;
+  group.updateMatrixWorld(true);
+  const back = group.matrixWorld.clone().invert(),
+    lit = new T.Mesh(
+      new T.PlaneGeometry(1, 1),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        uniforms: u,
+        vertexShader:
+          "uniform vec2 size;varying vec2 q;void main(){q=position.xy*size;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy*size,0.,1.);}",
+        // a line of light round the tile, and its glow on the wall
+        fragmentShader: `uniform vec3 tint;uniform float show,time;uniform vec2 size;varying vec2 q;void main(){vec2 half_=size*.5-.55,d=abs(q)-half_;float e=length(max(d,0.))+min(max(d.x,d.y),0.);
+ float line=smoothstep(.05,.015,abs(e)),glow=exp(-abs(e)*(e>0.?6.5:9.))*.55,edge=smoothstep(.55,.30,e);gl_FragColor=vec4((mix(tint,vec3(1.),.55)*line+tint*glow*(.9+.1*sin(time*2.4)))*show*edge,1.);}`,
+      }),
+    );
+  lit.visible = false;
+  lit.renderOrder = 3;
+  group.add(lit);
+  let on = null,
+    want = 0;
+  const choose = (z) => {
+    on = z;
+    want = z ? 1 : 0;
+    if (!z) return null;
+    const m = middle(z),
+      [symbol, name, where, colour] = words[z - 1];
+    lit.position.set(m.x, m.y, m.out);
+    u.size.value.set(CW * 0.9 + 1.1, m.h * 0.9 + 1.1);
+    u.tint.value.set(colour).convertLinearToSRGB();
+    return { key: `element-${z}`, name: `${name}, ${symbol}`, text: where };
+  };
+  return {
+    group,
+    choose,
+    step(dt) {
+      u.show.value += (want - u.show.value) * (1 - Math.exp(-dt * 7));
+      lit.visible = u.show.value > 0.01;
+    },
+    /** what stands at a place of the screen (0 to 1, down from the top), if it is an element that nothing hides. `rest`: what else is painted there */
+    tap(x, y, cam, rest) {
+      ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam);
+      const hit = ray.intersectObjects([mesh, ...rest], false)[0];
+      if (hit?.object !== mesh || hit.distance > 34) return choose(null);
+      const p = hit.point.clone().applyMatrix4(back);
+      if (p.z < -0.3) return choose(null);
+      for (let z = 1; z <= 118; z++) {
+        const m = middle(z);
+        if (Math.abs(p.x - m.x) < CW / 2 && Math.abs(p.y - m.y) < m.h / 2) return choose(z);
+      }
+      return choose(null);
+    },
+    /** how much the eye should still rise, so that the chosen tile stands under its words and not behind them */
+    rise(cam) {
+      if (!on || !want) return 0;
+      const p = lit.getWorldPosition(new T.Vector3()).project(cam);
+      return Math.max(0, p.y * 0.5 - 0.02 + (cam.aspect < 1 ? 0 : 0.02));
+    },
+    near: (k) => k === `element-${on}`,
+  };
+}

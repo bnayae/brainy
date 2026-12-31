@@ -11,6 +11,7 @@ import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from
 // The whole game in the fields with no screen: the scene here only writes down what it was asked.
 let said: string[] = [];
 let results: GameResult[] = [];
+let efforts: string[] = [];
 let at: Spot | null = null;
 /** The circle that was left just now. */
 let left: Spot | null = null;
@@ -19,6 +20,7 @@ let ground: Ground | null = null;
 beforeEach(() => {
   said = [];
   results = [];
+  efforts = [];
   at = null;
   left = null;
   way = null;
@@ -60,6 +62,7 @@ const start = (flat = false, seen?: Seen) => {
     flat,
     onCue: (cue) => said.push(cue),
     onFinish: (r) => results.push(r),
+    onEffort: (name) => efforts.push(name),
     random: () => 0.5,
     wait: () => Promise.resolve(),
     seen,
@@ -356,4 +359,56 @@ test("a demonstration that is cut in the middle comes again, and leaves nothing 
   expect(s.state.phase).toBe("demo");
   s.practice("road");
   expect(s.state).toMatchObject({ phase: "demo", course: { stage: "road" } });
+});
+
+test("an effort is another way that worked, one without the hint, or knowing why, and never a number by luck", async () => {
+  const s = start();
+  const { item } = s.state;
+  // The same wrong number twice is one try, and the right one after it is another way.
+  await solve(s, item.w * item.h);
+  s.goOn();
+  await solve(s, item.w * item.h);
+  s.goOn();
+  for (let t = s.state.together; t && stepOf(t); t = s.state.together) s.tell(stepOf(t)?.answer ?? 0);
+  s.goOn();
+  expect(efforts).toEqual([]);
+  await solve(s);
+  expect(efforts).toEqual(["other-way"]);
+  // The wrong way first tells nothing, and the right one at once does.
+  const { right, wrong } = ways(s);
+  s.explain(wrong);
+  s.explain(right);
+  expect(efforts).toEqual(["other-way"]);
+  // It was solved with help before, and now it is solved alone.
+  s.goOn();
+  expect(s.state.course.stage).toBe("half");
+  await solve(s);
+  expect(efforts).toEqual(["other-way", "without-hint"]);
+  s.explain(ways(s).right);
+  expect(efforts).toEqual(["other-way", "without-hint", "knows-why"]);
+  // Once more only because it is fun is no new effort.
+  s.replay();
+  await solve(s);
+  expect(efforts).toHaveLength(3);
+});
+
+test("whoever only tries number after number made no effort, and neither is there one in a test", async () => {
+  const s = start();
+  for (const n of [1, 2, 3, 4]) {
+    await solve(s, n);
+    s.goOn();
+    for (let t = s.state.together; t && stepOf(t); t = s.state.together) s.tell(stepOf(t)?.answer ?? 0);
+    if (s.state.phase === "together") s.goOn();
+  }
+  await solve(s);
+  expect(s.state.phase).toBe("why");
+  expect(efforts).toEqual([]);
+  s.examine("trees");
+  for (let i = 0; i < 5; i++) {
+    await solve(s, i ? area(s.state.item) : 1);
+    if (s.state.phase === "why") s.explain(ways(s).right);
+    await settle();
+  }
+  expect(results).toHaveLength(1);
+  expect(efforts).toEqual([]);
 });

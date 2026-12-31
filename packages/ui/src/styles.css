@@ -91,12 +91,26 @@ p {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Any surface with something written on it: a board of glass, with the world a little behind it. */
+/* Something to read, over the world: nothing is behind the words but the world itself, soft and a little further away. */
+.b-veil {
+  --ink-soft: var(--ink);
+  color: var(--ink);
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 14px var(--halo);
+}
+.b-veil::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  /* The old name first: the other way round the build keeps only that one, and Chrome does not know it. */
+  -webkit-backdrop-filter: var(--veil);
+  backdrop-filter: var(--veil);
+}
+/* What belongs together to read. It has no fill and no frame of its own. */
 .b-panel {
   padding: var(--gap-m) 20px;
-  border: var(--edge) solid var(--thin);
-  border-radius: var(--radius);
-  background: var(--glass);
 }
 /* One of a few things to choose from, or one of a list on a board. */
 .b-card {

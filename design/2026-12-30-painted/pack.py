@@ -3,9 +3,17 @@ import sys, json, os, shutil
 from PIL import Image
 import numpy as np
 from areas import AREAS, DOOR, SHAPES
+def bleed(im, whole=False):
+    """The plain ground of a sheet goes, and what stands on it grows over it: no pale line is left where a painted edge meets the edge of a part."""
+    from scipy import ndimage as N
+    a = np.asarray(im.convert("RGB")).astype(int); h, w, _ = a.shape; g = np.median(a[4:max(8, h // 40), w // 4:w * 3 // 4].reshape(-1, 3), 0); plain = np.abs(a - g).max(-1) < 15
+    plain = N.binary_opening(plain, iterations=2); plain = N.binary_dilation(plain, iterations=3) | (a.max(-1) < 6); plain[:4] = plain[-4:] = True; plain[:, :4] = plain[:, -4:] = True
+    if whole: L, _ = N.label(plain); plain = np.isin(L, np.unique(np.concatenate([L[0], L[-1], L[:, 0], L[:, -1]]))[1:])     # a pale tile inside a house is not ground: only what the edge of the sheet reaches
+    i = N.distance_transform_edt(plain, return_distances=False, return_indices=True); return Image.fromarray(a[i[0], i[1]].astype("uint8"))
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); d = json.load(open(src + "/area.json")); A = AREAS[d["area"]]
 for n, (a, b) in A["pictures"].items():
     im = Image.open(f"painted/{A.get('files', {}).get(n, n)}.webp")
+    if n in A.get("bleed", ()): im = bleed(im, n == "elements")
     k = A.get("tone", {}).get(n, 0)                                               # a house that was painted at dusk, in an area where it is day: the blue goes, and the dark parts open
     if k: q = np.asarray(im.convert("RGB")).astype(float) / 255; t = (q * [1.26, 1.14, .93]) ** .84; g = t.mean(2, keepdims=True); t = g + (t - g) * 1.12; t = Image.fromarray(((q * (1 - k) + t * k).clip(0, 1) * 255).astype("uint8")); t.putalpha(im.getchannel("A")) if im.mode == "RGBA" else 0; im = t
     for x0, y0, x1, y1, c, least in A.get("shine", {}).get(n, []):                  # what gives light of its own at night: a sign, a glass roof
@@ -13,7 +21,7 @@ for n, (a, b) in A["pictures"].items():
     if n == "tower" and A["mood"].get("day"): q = np.asarray(im.convert("RGB")).astype(float); m = np.clip((q[..., 0] - q[..., 2] - 30) / 40, 0, 1)[..., None]; im = Image.fromarray((q * (1 - m) + (q.mean(2, keepdims=True) * [.80, .98, 1.16]) * m).clip(0, 255).astype("uint8"))      # by day no window is lit
     for w, e in ((a, ""), (b, "-s")): i = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w != im.width else im; i.save(f"{out}/{n}{e}.webp", quality=86 if not e else 82, method=6)
 d["pictures"] = list(A["pictures"]); d["boxes"] = dict(tree1=[.0673, .0605, .3114, .7784, .5998], tree2=[.3320, .0605, .6724, .9216, .7026], bush=[.0673, .42, .3114, .7784, 1.21], cafe=[.6952, .0605, .9051, .5987, .6888]) | A.get("boxes", {})
-d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "flies", "leaves", "bow", "flats") if k in A})
+d.update({k: A[k] for k in ("cards", "numbers", "cables", "floor", "mood", "start", "shots", "water", "towers", "glows", "lit", "wakes", "neon", "flies", "leaves", "bow", "flats") if k in A})
 d["lamps"] = [[round(float(v), 3) for v in (x + 1.45 * np.sin(t), 5.45, z + 1.45 * np.cos(t))] for p in d["parts"] if p["name"] == "lamp" for x, y, z, t, *_ in p["spots"]] if "water" in A else [[x, 5.45, z + 1.4] for p in d["parts"] if p["name"] == "lamp" for x, y, z, *_ in p["spots"]]; d["lights"] = A["lights"]; d["lamps"] = [] if A["mood"].get("day") else d["lamps"]      # by day no lamp is lit
 # where a player may stand: up to the house fronts, and round everything that stands in the area. The rules that use it are in view/walk.js
 raw = open(src + "/area.bin", "rb").read(); R = A["room"]
@@ -47,6 +55,10 @@ for p in d["parts"]:
         if p["name"] in ("lamp", "bollard", "bin"): walk["posts"].append([x, z, .16 if p["name"] == "lamp" and "water" in A else round(float(hi[0]), 2)])
         else: cx, cz, c, s = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, np.cos(t), np.sin(t); walk["boxes"].append([round(float(v), 3) for v in (x + cx * c + cz * s, z - cx * s + cz * c, t, (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2)])
 import solids; print("read off the shapes: %d to walk round, %d for the camera" % solids.add(walk, d["parts"], raw)); solids.ends(walk, d["parts"], raw)
+house = next((q for q in d["parts"] if q["name"] == "element-house"), None)
+if house:                                                                   # what a touch on an element says
+    M = os.path.dirname(os.path.abspath(__file__)) + "/../../packages/world/model/"; he, hue = json.load(open(M + "elements_he.json")), json.load(open(M + "element_colours.json"))
+    d["wall"] = dict(spot=house["spots"][0][:4], words=[[k, *v, hue[k]] for k, v in he.items()])
 json.dump(d, open(out + "/area.json", "w"), separators=(",", ":")); shutil.copy(src + "/area.bin", out)
 print({f: os.path.getsize(f"{out}/{f}") // 1024 for f in sorted(os.listdir(out))})
 
@@ -54,6 +66,7 @@ for n in ("body", "hair", "skin"): Image.open(f"{out}/paint-{n}.png").save(f"{ou
 if len(sys.argv) > 3:                                                           # the page may not fetch, so its files travel as text
     import base64, zlib; web = sys.argv[3]; os.makedirs(web, exist_ok=True); z = lambda x: x if x[:1] == b"\x78" else zlib.compress(x, 9)     # her file comes already compressed
     b = lambda f: base64.b64encode((z if f.endswith(".bin") else bytes)(open(f"{out}/{f}", "rb").read())).decode()
-    for name, files in (("base", ["area.json", "area.bin", "fig.bin", "paint-body.webp", "paint-hair.webp", "paint-skin.webp"]), ("small", [f"{n}-s.webp" for n in A["pictures"]]), ("large", [f"{n}.webp" for n in A["pictures"]])):
+    G = "../../node_modules/@fontsource-variable/rubik/files/rubik-%s-wght-normal.woff2"; [shutil.copy(G % k, f"{out}/rubik-{k}.woff2") for k in ("hebrew", "latin")]
+    for name, files in (("base", ["area.json", "area.bin", "fig.bin", "paint-body.webp", "paint-hair.webp", "paint-skin.webp", "rubik-hebrew.woff2", "rubik-latin.woff2"]), ("small", [f"{n}-s.webp" for n in A["pictures"]]), ("large", [f"{n}.webp" for n in A["pictures"]])):
         open(f"{web}/{name}.js", "w").write("Object.assign(globalThis.DATA??={}," + json.dumps({f: b(f) for f in files}) + ");\n"); print(name, os.path.getsize(f"{web}/{name}.js") // 1024, "KB")
     page = open("view/index.html").read().replace("TITLE", A["title"]).replace("NAME", A["name"]); open(f"{web}/index.html", "w").write(page)

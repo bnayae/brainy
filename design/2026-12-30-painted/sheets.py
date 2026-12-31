@@ -60,15 +60,12 @@ SHEETS = {
     "words": (23.0, (1920, 1440), 0, 8.4, [(f"word-{k}-{e}", -9.4 + 4.1 * i, 0, 15.4 - 1.5 * j, 0, 1, 1) for i, k in enumerate(("every", "word", "opens", "new", "door")) for j, e in enumerate(("he", "en"))] + [("page-line-1", 0, 0, 12.9, 0, 1), ("page-line-2", 0, 0, 9.0, 0, 1), ("book-stall", -8.2, 0, .1, 0, 1.15, 1), ("book-stall", -1.8, 0, .1, PI, 1.0, 1), ("comma-bench", 3.0, 0, 3.2, (0, Q), 1.0, 1), ("comma-bench", 3.2, 0, .1, 0, 1.0, 1), ("wow-post", 5.2, 0, .1, 0, 1.6, 1), ("brackets", 8.6, 0, .1, 0, .9, 1), ("brackets", 8.6, 0, 3.8, Q, .8, 1)]),
     "library": (52.0, (1920, 1080), 0, 9.4, [("book-hall", -13.6, 0, 0, 0, 1), ("book-hall", 5.4, 0, 0, Q, 1), ("book-hall", -13.6, 0, 17.6, (0, Q), .8), ("book-hall", 17.8, 0, 0, PI, .5)]),
     # the street of chemistry
-    "glassware": (47.0, (1920, 1440), 0, 16.9, [("beaker-house", -18.6, 0, 0, 0, 1), ("beaker-house", -4.2, 0, 0, Q, 1), ("tube-house", 4.0, 0, 0, 0, 1), ("tube-house", 21.4, 0, 0, Q, 1), ("still-house", -18.6, 0, 16.2, 0, 1), ("still-house", -4.4, 0, 16.2, Q, 1), ("beaker-house", 4.0, 0, 16.2, PI, 1), ("tube-house", 16.0, 0, 16.2, PI, 1)]),
+    "labs-1": (24.6, (1920, 1080), 0, 6.75, [("lab-gallery", -5.9, 0, 0, 0, 1), ("lab-gallery", 9.0, 0, 0, Q, 1)]),
+    "labs-2": (35.0, (1920, 1080), 0, 9.7, [("lab-flask", -13.7, 0, 0, 0, 1), ("lab-flask", -3.0, 0, 0, Q, 1), ("lab-beaker", 3.0, 0, 0, 0, 1), ("lab-beaker", 16.4, 0, 0, Q, 1)]),
+    "labs-3": (38.6, (1920, 1080), 0, 10.7, [("lab-gate", -14.1, 0, 0, 0, 1), ("lab-gate", -.4, 0, 0, Q, 1), ("lab-cone", 7.2, 0, 0, 0, 1), ("lab-cone", 18.5, 0, 0, Q, 1)]),
+    "bench": (26.0, (1920, 1080), 0, 7.2, [("round-pool", -9.0, 0, 9.4, 0, 1), ("round-pool", -9.0, 0, 4.0, (0, Q), 1), ("gold-stall", -2.4, 0, .2, 0, 1), ("gold-stall", 3.2, 0, .2, PI, 1), ("gold-stall", 8.4, 0, .2, Q, 1), ("iron-gate", -2.6, 0, 6.4, 0, 1), ("iron-lamp", 1.4, 0, 6.2, 0, 1), ("candle-post", 3.8, 0, 6.2, 0, 1), ("candle-post", 6.0, 0, 6.2, PI, 1), ("mol-stand", 9.6, 0, 6.2, 0, 1)]),
     "elements": (36.0, (1920, 1080), 0, 9.6, [("element-house", -5.2, 0, 0, 0, 1), ("element-house", 14.4, 0, 0, Q, .92)]),
-    "potions": (36.0, (1920, 1440), 0, 13.0, [("potion-house", -13.0, 0, 0, 0, 1), ("potion-house", .6, 0, 0, Q, 1), ("potion-house", 7.6, 0, 0, PI, 1), ("cauldron", 14.4, 0, 0, 0, 1.4, 1), ("cauldron", 16.0, 0, 8.4, PI, 1.4, 1), ("cauldron", 14.8, 0, 16.6, Q, 1.3, 1)]),
-    "lab": (30.0, (1920, 1440), 4, 10.8, [("tube-sign", -9.6, 0, .2, 0, 1.12, 1), ("tube-sign", -9.6, 0, 6.6, PI, 1.12, 1), ("goggles-post", -12.4, 0, 12.8, 0, 1.2, 1), ("goggles-post", -7.6, 0, 12.8, PI, 1.2, 1), ("mixer", 1.4, 0, .2, 0, 1), ("mixer", 10.4, 0, .2, PI, 1), ("mixer", -.6, 0, 9.4, Q, 1), ("mixer", 4.0, 0, 9.4, -Q, 1), ("glass-way", 0, 0, 18.6, 0, 1), ("glass-way", 0, 0, 21.0, (0, Q), .9, 1), ("goggles-post", 9.2, 0, 10.4, Q, 1.2, 1)]),
-    "atoms": (30.0, (1920, 1440), 0, 10.9, [("atom-table", -11.0, 0, .2, 0, 1.15, 1), ("atom-table", -11.0, 0, 4.4, PI, 1.15, 1), ("methane-statue", -4.4, 0, .2, 0, 1), ("methane-statue", .2, 0, .2, PI, 1), ("methane-statue", 4.8, 0, .2, Q, 1), ("co2-bench", 10.6, 0, .2, 0, 1.4, 1), ("co2-bench", 10.6, 0, 2.6, PI, 1.4, 1), ("co2-bench", 10.6, 0, 6.6, (0, Q), 1.4, 1), ("water-statue", -11.2, 0, 8.6, 0, 1), ("water-statue", -4.0, 0, 8.6, PI, 1), ("water-statue", 3.2, 0, 8.6, Q, 1), ("water-statue", 10.4, 0, 12.4, (0, Q), 1), ("atom-table", -10.8, 0, 17.6, (0, Q), 1.15, 1), ("methane-statue", -3.0, 0, 17.8, (0, Q), 1), ("atom-table", 2.6, 0, 15.8, Q, 1.15, 1)]),
-    "names": (12.6, (1920, 900), 0, 2.6, [(SIGN, 0, 0, .1, 0, 1, 1)]),
-    "molecules": (22.4, (1920, 1440), 0, 8.2, [(f"mol-{k}", -8.3 + 5.5 * i, 0, .1 + 8.2 * (t > 0), t, 1, 1) for i, k in enumerate(("caffeine", "vanilla", "orange", "sugar")) for t in (0, PI)]),
-    "tubes": (26.0, (1920, 1440), 0, 9.6, [("tube-organ", -9.6, 0, .2, 0, 1, 1), ("tube-organ", -2.8, 0, .2, PI, 1, 1), ("tube-rack", 3.6, 0, .2, 0, 1, 1), ("tube-rack", 9.0, 0, .2, PI, 1, 1)] + [("flasks", -10.4 + 4.0 * i, 0, 4.2, Q * i, 1, 1) for i in range(4)] + [("mol-salt", 5.4, 0, 4.2, 0, 1, 1), ("mol-salt", 9.4, 0, 4.2, PI, 1, 1), ("mol-ball", -10.0, 0, 8.6, 0, 1, 1), ("mol-ball", -6.0, 0, 8.6, Q, 1, 1), ("tube-organ", 8.4, 0, 8.6, Q, 1, 1), ("tube-rack", 10.6, 0, 8.6, Q, 1, 1), ("water-line", 1.0, 0, 18.6, 0, 1, 1)]),
-    "ruler": (20.0, (1920, 1200), 0, 6.3, [(f"ph-{n}", -8.6 + 2.45 * (n % 8), 0, 11.0 - 2.3 * (n // 8), (0, Q), 1) for n in range(15)] + [(f"ph-stand-{k}", -8.6 + 2.0 * i, 0, .2, 0, 1.1, 1) for i, k in enumerate(("lemon", "tomato", "water", "egg", "soap"))] + [(f"ph-stand-{k}", -8.6 + 2.0 * i, 0, 3.4, PI, 1.1, 1) for i, k in enumerate(("lemon", "tomato", "water", "egg", "soap"))] + [("crystals-1", 3.2, 0, .6, 0, 1), ("crystals-2", 7.4, 0, .7, 0, 1), ("crystals-3", 3.0, 0, 4.2, 0, 1), ("crystals-1", 6.2, 0, 4.4, PI, 1), ("crystals-3", 9.0, 0, 4.4, PI, .9)]),
+    "names": (12.6, (1920, 940), 0, 2.95, [(SIGN, 0, 0, .1, 0, 1, 1)]),
     "hexes": (12.4, (1920, 1080), 90, 0, [("floor-hexes", 0, 0, 0, 0, 1)]),
     "lanes": (12.8, (1920, 1080), 90, 0, [("floor-lanes", 0, 0, 0, 0, 1)]),
     "ladder": (11.6, (1920, 1120), 90, 0, [("ladders", 0, 0, 0, 0, 1)]),
@@ -120,10 +117,12 @@ def floor_climes(b):
     b.box(tiles("#d8cfbc", "#c4b9a2", 1.25, .62, .5), (6.25, 0, -.045), (2.5, 7.6, .1), group="flat")
 P.PARTS.update({"floor-climes": (floor_climes, "thing", None)})
 def floor_hexes(b):
-    """Six-sided stones, a pale one beside a grey one. Every stone of the street is one of these."""
-    r = random.Random(4); s = .62; h = s * math.sqrt(3); G = [concrete(c) for c in ("#d9cfd2", "#cfc3ca", "#e2d8d6", "#c6bcc8", "#d3c6bf")]; b.box(plain("#7f7583", .95), (0, 0, -.06), (16, 10, .1), group="flat")
+    """Dark six-sided stones, no two alike. Every stone of the street is one of these."""
+    r = random.Random(4); s = .62; h = s * math.sqrt(3); G = [concrete(c) for c in ("#4b4654", "#403c4a", "#565060", "#393543", "#4a4450")]; b.box(plain("#17151e", .95), (0, 0, -.06), (16, 10, .1), group="flat")
     for i in range(-8, 9):
         for j in range(-5, 6): x, y = i * s * 1.5, (j + .5 * (i % 2)) * h; b.slab(r.choice(G), [(x + math.cos(k * PI / 3) * s * .97, y + math.sin(k * PI / 3) * s * .97) for k in range(6)], -.05, 0, group="flat")
+from neon import neon_sign
+P.PARTS.update({"sign-neon": (lambda b: neon_sign(b, tubes=False), "thing", None)})      # the tubes are light, and light is not in the painting
 P.PARTS.update({"floor-hexes": (floor_hexes, "thing", None)})
 def floor_lanes(b):
     """The stones of an old street, a hand wide, in rows that are never quite straight."""

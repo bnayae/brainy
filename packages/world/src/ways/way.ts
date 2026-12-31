@@ -1,0 +1,101 @@
+import type * as T from "three";
+import type { Doer, Doing } from "../characters/strike";
+import type { Far } from "./far";
+import type { Kit } from "./kit";
+
+/**
+ * A way through to another street: an ordinary thing that stands in this one, and wakes when somebody comes close. All
+ * lengths are seen from it: x to the right of whoever stands before it, y up, and z towards them.
+ */
+export interface Way {
+  group: T.Group;
+  /** One more picture that it shows. It comes once one can already walk. */
+  readonly shows?: { url: string; far: Far };
+  /** While somebody is near, before the picture: a mirror looks at the player, who is alone in layer 1 of the scene. */
+  look?(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera): void;
+  /** Lets go of what only `look` needs. */
+  forget?(): void;
+  /** Moves it to where the show is now. */
+  step(s: Show): void;
+  /** What the player does with its whole body while it waits there. */
+  act?(o: Doer): Doing;
+  /** Where the player walks to by itself while it waits. Without it, it goes straight to `stand`. */
+  lead?(s: Show): readonly [x: number, z: number] | null;
+  /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
+  ready?(): boolean;
+}
+/** What a way through is told, picture by picture. */
+export interface Show {
+  /** Seconds, and how many since the last picture. */
+  t: number;
+  dt: number;
+  /** From 0, asleep, to 1, somebody is close. */
+  near: number;
+  /** How much of the wait is over, from 0 to 1. It never runs ahead of the street that is on its way. */
+  load: number;
+  /** From 0 to 1 once everything is here: now one can step through. */
+  open: number;
+  /** From 0 to 1 while one goes through. */
+  through: number;
+  /** Someone stands there, and leaves it to the player to act. */
+  acts: boolean;
+  /** Everything is here, and someone wants to go in now. */
+  hurry: boolean;
+  /** Less motion. */
+  calm: boolean;
+  /** How many pixels high the picture is. */
+  pixels: number;
+  /** Where the player is, seen from the way. */
+  who: { x: number; z: number };
+}
+export interface Shot {
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  fov: number;
+}
+/** Where the player is on the way through, at `k` from 0 to 1. */
+export interface Step {
+  x: number;
+  y: number;
+  z: number;
+  hidden?: boolean;
+}
+export interface WayKind {
+  /** The pictures that it is painted with, from assets/ways/. */
+  pictures: readonly string[];
+  /** Its light, as it falls on the stones and on whoever stands there. */
+  light: string;
+  /** The middle of its opening: how high, and how far from there the edge is. */
+  hole: readonly [high: number, wide: number];
+  /** Where one waits. */
+  stand: readonly [x: number, z: number];
+  /** What the camera sees meanwhile, in a tall picture and in a wide one. */
+  tall: Shot;
+  wide: Shot;
+  /** How far behind it one arrives. */
+  beyond: number;
+  /** The shortest wait, in seconds. */
+  least: number;
+  /** What stops one there: x, z, half width, half depth, and how high it is. */
+  stops: readonly (readonly [number, number, number, number, number])[];
+  /** Where the sign with its name hangs, if the place has one. */
+  sign?: readonly [number, number, number];
+  /** Otherwise one walks straight through. */
+  step?(k: number, from: readonly [number, number]): Step;
+  /** `place`: from the way to the world. */
+  build(kit: Kit, far: Far, place: T.Matrix4): Way;
+}
+/** How far the camera follows behind the player in a tall picture and in a wide one, in metres. */
+export const FAR = { tall: 5.98, wide: 4.784 };
+/** Where the camera stands once one has arrived in a street, from the feet of the player, and what it sees from there. */
+export interface Arrival {
+  high: number;
+  back: number;
+  /** How far down it looks, in radians. */
+  tilt: number;
+  /** How far away the houses are. */
+  deep: number;
+  /** The picture: the tangent of half its height, and how wide it is next to that. */
+  tall: number;
+  wide: number;
+}

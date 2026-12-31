@@ -3,18 +3,33 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floorOf } from "./floors.js";
+import { glassware } from "./glassware.js";
+import { neon } from "./neon.js";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway.js";
+import { table } from "./table.js";
+import { trail } from "./trail.js";
+import { wakes } from "./wakes.js";
 
+// what is cold loses its violet and goes towards the ink of the drawing, so that only the light has colour. [how much, and the ink]
+const wash = (m) =>
+  m.wash
+    ? `vec3 wash(vec3 c){float l=dot(c,vec3(.3,.59,.11)),k=smoothstep(-.03,.12,c.b-c.r);return mix(c,l*${V(m.wash.slice(1))},k*${f(m.wash[0])})*${f(m.deep ?? 1)};}`
+    : "";
 const f = (v) => (Number.isInteger(v) ? `${v}.` : `${v}`),
   V = (a) => `vec${a.length}(${a.map(f).join(",")})`;
 const grade = (m) => `
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
-vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
-vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
+vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=${m.night || m.tints ? "LC[i]" : "vec3(1.,.58,.24)"}*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+${wash(m)}
+vec3 mist(vec3 c,vec3 p){${m.wash ? "c=wash(c);" : ""}float d=distance(p,cameraPosition);${
+  m.haze
+    ? `{vec2 q=p.xz*.16+vec2(drift*.020,-drift*.012);float z=vn(q)*.6+vn(q*2.3+vec2(drift*.03,5.))*.4;c=mix(c,${V(m.haze)},smoothstep(.38,.72,z)*exp(-max(0.,p.y)*.85)*smoothstep(2.5,10.,d)*.62);}`
+    : ""
+}return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);}
 ${
   m.sun?.cast
     ? day(m.sun, m.cast)
@@ -40,16 +55,24 @@ const unit = (a) => {
   return a.map((v) => v / l);
 };
 const VERT = `attribute float shade;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+// rust begins in spots, joins, and leaves a paler orange where it is newest
+const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust.xyz);if(rust.w<.01||d>rust.w+.8)return c;
+ float n=vn(p.zy*7.+3.)*.55+vn(p.zy*17.)*.3+vn(p.zy*41.)*.15,far=rust.w-d+(n-.5)*1.1,k=smoothstep(0.,.34,far),l=dot(c,vec3(.3,.59,.11));
+ vec3 old=vec3(.36,.185,.105),fresh=vec3(.66,.34,.15);vec3 r=mix(fresh,old,smoothstep(.0,.42,far+(n-.5)*.8))*(.42+1.75*l);return mix(c,r,k*.94);}`;
 export function build({ list, bin, tex, phone = false }) {
   const scene = new T.Scene(),
     LAMPS = list.lamps,
     STALLS = list.lights,
     GLOWS = list.glows ?? [],
     M = { ...list.mood, cast: phone ? 3072 : 4096 },
-    L = { value: (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS]).map((p) => new T.Vector3(...p)) },
+    L = {
+      value: (list.lit ?? (M.day ? [[0, -99, 0]] : [...LAMPS, ...STALLS, ...GLOWS])).map(
+        (p) => new T.Vector3(...p),
+      ),
+    },
     // at night every light has a colour of its own
     LC = {
-      value: [...LAMPS, ...STALLS, ...GLOWS].map(
+      value: (list.lit ?? [...LAMPS, ...STALLS, ...GLOWS]).map(
         ([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b),
       ),
     },
@@ -62,22 +85,28 @@ export function build({ list, bin, tex, phone = false }) {
     castM = { value: new T.Matrix4() },
     asDepth = { value: 0 },
     litMap = { value: null },
-    sky = M.sun?.cast ? { shadeMap: cast, castM, asDepth } : M.night ? { LC } : {},
+    sky = M.sun?.cast
+      ? { shadeMap: cast, castM, asDepth }
+      : { ...(M.night || M.tints ? { LC } : {}), ...(M.haze ? { drift: time } : {}) },
     END = M.sun?.cast ? "if(asDepth>.5)gl_FragColor=split(gl_FragCoord.z);" : "";
-  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night ? "uniform vec3 LC[NL];" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
+  const HEAD = `precision highp float;\n#define NL ${NL}\nuniform vec3 L[NL];${M.night || M.tints ? "uniform vec3 LC[NL];" : ""}${M.haze ? "uniform float drift;" : ""}varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`;
   // a part that moves, or that is round: see sway.js
   const MOVING = VERT.replace(
     "void main(){",
     `attribute vec4 sway;attribute vec3 skin;varying vec3 vN;uniform float time;${SWAY_GLSL}void main(){vN=skin;`,
   ).replace("vec4(position,1.)", "vec4(swayed(position,sway,time),1.)");
-  const painted = (map, holes, moves) =>
+  // `own`: a painting whose colours mean something, such as those of the elements, keeps them
+  // where iron has rusted: its middle, and how far the brown has come
+  const rust = { value: new T.Vector4(0, 0, 0, 0) };
+  const painted = (map, holes, moves, own, iron) =>
     new T.ShaderMaterial({
-      uniforms: { L, map: { value: map }, low, time, ...sky },
+      uniforms: { L, map: { value: map }, low, time, ...sky, ...(iron ? { rust } : {}) },
       vertexShader: moves ? MOVING : VERT,
       side: T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
+      fragmentShader: `${own ? HEAD.replace("c=wash(c);", "") : HEAD}${moves ? "varying vec3 vN;" : ""}${iron ? RUST : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${iron ? "t.rgb=rusted(t.rgb,vP);" : ""}${holes ? `if(t.a<.5)discard;${M.leaf ? `if(t.g>t.r*.98)t.rgb*=${V(M.leaf)};` : ""}` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${END}}`,
     });
   const mats = {},
+    solid = {},
     behind = {};
   // everything that shares a painting becomes one mesh, so the phone draws it in one go
   const groups = {};
@@ -129,8 +158,15 @@ export function build({ list, bin, tex, phone = false }) {
     g.setIndex(new T.BufferAttribute(I, 1));
     if (W) g.setAttribute("sway", new T.BufferAttribute(W, 4));
     if (W) g.setAttribute("skin", new T.BufferAttribute(N, 3));
-    mats[sheet] = painted(tex[sheet], false, !!W);
-    scene.add(new T.Mesh(g, mats[sheet]));
+    mats[sheet] = painted(
+      tex[sheet],
+      false,
+      !!W,
+      M.own?.includes(sheet),
+      !!list.wakes?.gate && sheet === "bench",
+    );
+    solid[sheet] = new T.Mesh(g, mats[sheet]);
+    scene.add(solid[sheet]);
   }
   // what rises far behind the houses: painted, cut out, and standing still
   for (const [sheet, u0, v0, u1, v1, x, z, turn, w, h] of list.flats ?? []) {
@@ -222,7 +258,7 @@ export function build({ list, bin, tex, phone = false }) {
       uniforms: { map: { value: tex.sky } },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+      fragmentShader: `varying vec3 d;uniform sampler2D map;${wash(M)}void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));c=pow(c,vec3(1.12))*vec3(.96,.96,1.05);${M.wash ? `float l=dot(c,vec3(.3,.59,.11)),k=smoothstep(.0,.16,c.b-c.r*.86);c=mix(c*${V(M.dome ?? [1, 1, 1])},l*${V(M.ink ?? [1, 1, 1])},k*${f(M.wash[0])});` : ""}gl_FragColor=vec4(c,1.);}`,
     }),
   );
   const light = []; // what throws no shadow
@@ -283,17 +319,18 @@ export function build({ list, bin, tex, phone = false }) {
     m.frustumCulled = false;
     scene.add(m);
   }
-  // glow, all of it in one draw
-  if (!M.day) {
-    const at = [
-        ...LAMPS,
-        ...STALLS,
+  // glow, all of it in one draw. By day only what glows by itself, such as a sign of light
+  if (!M.day || GLOWS.length) {
+    const [LAMPS_, STALLS_] = M.day ? [[], []] : [LAMPS, STALLS],
+      at = [
+        ...LAMPS_,
+        ...STALLS_,
         ...GLOWS.map((p) => p.slice(0, 3)),
         ...bulbs.map((p) => p.toArray()),
       ].flat(),
       col = [
-        ...LAMPS.map(() => [0.62, 0.38, 0.16, 2.3]),
-        ...STALLS.map(() => [0.34, 0.19, 0.07, 2.6]),
+        ...LAMPS_.map(() => [0.62, 0.38, 0.16, 2.3]),
+        ...STALLS_.map(() => [0.34, 0.19, 0.07, 2.6]),
         ...GLOWS.map((p) => [p[3] * 0.55, p[4] * 0.55, p[5] * 0.55, p[6]]),
         ...bulbs.map(() => [0.75, 0.46, 0.18, 0.42]),
       ].flat(),
@@ -411,6 +448,19 @@ export function build({ list, bin, tex, phone = false }) {
     m.frustumCulled = false;
     light.push(m);
     scene.add(m);
+  }
+  if (list.neon) scene.add(...neon({ ...list.neon, time, low }));
+  // what is made of glass, and what is in it
+  if (list.glass?.length) {
+    const { inside, clear } = glassware({
+      list: list.glass,
+      time,
+      low,
+      mist: M.mist,
+      round: phone ? 20 : 32,
+    });
+    if (inside) scene.add(inside);
+    scene.add(clear);
   }
   // the wet ground: paving, what is laid in it, puddles, and the street upside down in them
   const mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter }),
@@ -581,6 +631,21 @@ export function build({ list, bin, tex, phone = false }) {
     scene.add(lie, pour);
   }
   scene.add(ground);
+  // what wakes near the player. It is drawn over the finished picture, because glass shows what is behind it
+  const seen = list.wakes && new T.FramebufferTexture(8, 8),
+    alive =
+      list.wakes && wakes({ spots: list.wakes, mir: { value: mirror.texture }, mv, low, behind: seen, rust }),
+    size = new T.Vector2();
+  if (alive) {
+    seen.minFilter = seen.magFilter = T.LinearFilter;
+    scene.add(alive.under);
+  }
+  let wake = false;
+  const live = (dt, her, cam, w, h, ratio) => {
+    wall?.step(dt);
+    if (alive) wake = alive.step(dt, her, cam, w, h, ratio);
+  };
+  if (F.trail) scene.add(trail({ points: F.trail, colours: F.colours, low }));
   const mc = new T.PerspectiveCamera(),
     B = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   // the shadows of a day, once
@@ -675,7 +740,35 @@ export function build({ list, bin, tex, phone = false }) {
     });
     const info = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
     gl.render(scene, cam);
+    if (wake) {
+      const main = { ...gl.info.render };
+      gl.getDrawingBufferSize(size);
+      if (seen.image.width !== size.x || seen.image.height !== size.y) {
+        seen.dispose();
+        seen.image.width = size.x;
+        seen.image.height = size.y;
+        seen.needsUpdate = true;
+      }
+      gl.copyFramebufferToTexture(seen);
+      gl.autoClear = false;
+      gl.render(alive.over, cam);
+      gl.autoClear = true;
+      info.calls += main.calls;
+      info.triangles += main.triangles;
+    }
     return { calls: info.calls + gl.info.render.calls, triangles: info.triangles + gl.info.render.triangles };
   };
-  return { scene, draw, time };
+  // the wall of the elements answers a touch
+  const wall =
+    list.wall && table({ words: list.wall.words, mesh: solid.elements, spot: list.wall.spot, time });
+  if (wall) scene.add(wall.group);
+  const others = Object.values(solid).filter((m) => m !== solid.elements);
+  /** what is at a place of the screen: something awake, or an element of the wall */
+  const tap = (x, y, cam, aspect) => {
+    const t = alive?.tap(x, y, cam, aspect);
+    if (t) wall?.choose(null);
+    return t ?? wall?.tap(x, y, cam, others) ?? null;
+  };
+  const near = (key) => !!(alive?.near(key) || wall?.near(key));
+  return { scene, draw, time, live, alive, wall, tap, near };
 }

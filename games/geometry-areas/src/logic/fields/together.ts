@@ -10,11 +10,12 @@ export interface Together extends Steps {
 const flat = (all: readonly Portion[]): Cell[] => all.flat();
 /** All of the rectangle, before the trees or the road. */
 const all = ({ w, h }: Field, turn: boolean): Step => ({
-  title: `קודם כל המלבן: ${w} כפול ${h}. כמה זה?`,
+  title: `קודם כל המלבן: ${w}\u00a0כפול\u00a0${h}. כמה זה?`,
   help: `${h} שורות של ${w}. אפשר לחבר ${w} ועוד ${w}, עד שיש ${h} שורות.`,
   options: among(w * h, w * h - w, turn ? w * h + w : w + h),
   answer: w * h,
   shows: cellsOf({ x: 0, y: 0, w, h }),
+  whole: true,
 });
 const half = (p: Part, turn: boolean, title: string, shows: Cell[]): Step => {
   const n = p.w * p.h;
@@ -42,8 +43,8 @@ export function together(field: Field): Together {
     return {
       ...start,
       steps: [
-        half(a, turn, `משמאל, ${a.w} כפול ${a.h}`, flat(side(field, a, "front"))),
-        half(b, !turn, `מימין, ${b.w} כפול ${b.h}`, flat(side(field, b, "front"))),
+        half(a, turn, `משמאל, ${a.w}\u00a0כפול\u00a0${a.h}`, flat(side(field, a, "front"))),
+        half(b, !turn, `מימין, ${b.w}\u00a0כפול\u00a0${b.h}`, flat(side(field, b, "front"))),
         {
           title: `ועכשיו מחברים: ${(a.w * a.h) / 2} ועוד ${(b.w * b.h) / 2}`,
           help: "מתחילים מהמספר הגדול, ומוסיפים את הקטן.",
@@ -71,7 +72,7 @@ export function together(field: Field): Together {
       ...(down.length ? [less(w, down, both ? "דרך אחת" : "הדרך")] : []),
       ...(across.length ? [less(h, across, both ? "הדרך השנייה" : "הדרך")] : []),
       {
-        title: `ועכשיו כופלים: ${left.w} כפול ${left.h}. כמה זה?`,
+        title: `ועכשיו כופלים: ${left.w}\u00a0כפול\u00a0${left.h}. כמה זה?`,
         help: `${left.h} שורות של ${left.w}. אפשר לחבר ${left.w} ועוד ${left.w}, עד שיש ${left.h} שורות.`,
         options: among(sum, turn ? w * h : left.w + left.h, turn ? sum - left.w : sum + left.w),
         answer: sum,

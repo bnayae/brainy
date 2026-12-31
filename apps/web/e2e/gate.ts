@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 const slow = { timeout: 90_000 };
-const circle = (page: Page) => page.getByRole("button", { name: /^ה(גג|פסל) השמאלי/ });
+const circle = (page: Page) => page.locator(".gt-spot:not([hidden])").first();
 
 /** New pictures were drawn. On a slow computer one alone may take a second. */
 const drawn = (page: Page, pictures: number) =>
@@ -31,11 +31,15 @@ export async function still(page: Page, place: () => Promise<unknown> = () => ci
 }
 /** The explorer comes to the gate of the street: by the sign at the edge, or by a press on the gate where one sees it. */
 export async function toGate(page: Page) {
-  await still(page);
   const sign = page.getByRole("button", { name: "אל רחבות האור", exact: true });
-  if (await sign.count()) await sign.click();
-  else await page.mouse.click(75, 160);
-  await expect(page.getByRole("heading", { name: "רחבות האור" })).toBeVisible(slow);
+  // Where few pictures are drawn in a second, two of them may be the same while the camera is still on its way. Then the
+  // press misses the gate, and it is pressed again.
+  await expect(async () => {
+    await still(page);
+    if (await sign.count()) await sign.click();
+    else await page.mouse.click(75, 160);
+    await expect(page.getByRole("heading", { name: "רחבות האור" })).toBeVisible({ timeout: 30_000 });
+  }).toPass(slow);
 }
 /** Through it, onto the stage. */
 export async function through(page: Page) {

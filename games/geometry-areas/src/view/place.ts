@@ -49,6 +49,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
   Answer: ComponentType<{ item: K["item"] }>;
   /** What a way to calculate counts, where one tells how one knows it. */
   Reason?: ComponentType<{ item: K["item"]; reason: Reason }>;
+  /** Somebody who lives here and likes some of what is found here: who it is, what is done, and with what. */
+  host?: { name: string; likes: readonly string[]; give: Drawn };
   /** The explorer walks over a tile. */
   onStep?(round: Round<K, G>, x: number, y: number): void;
 }

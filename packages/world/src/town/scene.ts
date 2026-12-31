@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
+import type { Lab, LabOptions } from "./lab";
 import { day, f, grade, unit, V } from "./light";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, water } from "./water";
@@ -89,16 +90,37 @@ export class PlaceScene {
   readonly #asDepth = { value: 0 };
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
   readonly #targets: T.WebGLRenderTarget[] = [];
+  /** The houses, by the painting they wear. */
+  readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
+  /** What stands for itself, by its name. */
+  readonly apart = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>();
+  /** What only the street of chemistry has. */
+  readonly lab: Lab | null = null;
 
-  constructor(o: PlaceData, parts: readonly Part[], tex: Record<string, T.Texture>, light: boolean) {
+  /**
+   * `spare`: one more lamp, for something that lights up while one is there (`shine`).
+   * `inked`: the same place as a drawing on paper.
+   */
+  constructor(
+    o: PlaceData,
+    parts: readonly Part[],
+    tex: Record<string, T.Texture>,
+    light: boolean,
+    spare = false,
+    /** The code of what only that street has, when this is the one. */
+    Made?: typeof Lab,
+    says?: Pick<LabOptions, "onTask" | "onSound">,
+    readonly inked = false,
+  ) {
     this.#o = o;
     this.#light = light;
     this.#sharp = light ? 3072 : 4096;
     this.#mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     this.#targets.push(this.#mirror);
     // By day no lamp gives light. At night each one has a colour of its own.
-    const lamps: number[][] = o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])];
-    const M = { ...o.mood, sharp: this.#sharp };
+    const lit = o.lit ?? (o.mood.day ? [[0, -99, 0]] : [...o.lamps, ...o.lights, ...(o.glows ?? [])]);
+    const lamps: number[][] = spare ? [...lit, [0, -99, 0, 0, 0, 0]] : lit;
+    const M = { ...o.mood, sharp: this.#sharp, inked };
     this.#shared = {
       HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
       VERT,
@@ -133,13 +155,23 @@ export class PlaceScene {
         this.glows.push(air);
         this.scene.add(air);
       }
+    if (Made && o.lab && says)
+      this.lab = new Made({
+        ...this.#shared,
+        ...says,
+        data: o.lab,
+        scene: this.scene,
+        houses: this.#painted,
+        mist: o.mood.mist,
+        light,
+      });
   }
   get time() {
     return this.#shared.time;
   }
 
-  /** The material of everything that wears a painting. */
-  painted(map: T.Texture | undefined, { holes = false, moves = false } = {}) {
+  /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
+  painted(map: T.Texture | undefined, { holes = false, moves = false, single = false, tint = "" } = {}) {
     const { HEAD, light, low, time } = this.#shared;
     const { leaf } = this.#o.mood;
     const vertexShader = moves
@@ -152,8 +184,8 @@ export class PlaceScene {
     return new T.ShaderMaterial({
       uniforms: { ...light, map: { value: map }, low, time },
       vertexShader,
-      side: T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      side: single ? T.FrontSide : T.DoubleSide,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
   }
   /** While the shadows are worked out a thing doesn't give its colour, but how far it is from the sun. */
@@ -166,24 +198,37 @@ export class PlaceScene {
   #houses(parts: readonly Part[], tex: Record<string, T.Texture>) {
     const sheets = new Map<string, Part[]>();
     const alone: Part[] = [];
-    for (const p of parts) {
-      // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
-      if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
-        sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
-      else for (const spot of p.spots) alone.push({ ...p, spots: [spot] });
-    }
     const still = new Map<string, T.ShaderMaterial>();
     const wears = (sheet: string) => {
       const m = still.get(sheet) ?? this.painted(tex[sheet]);
       still.set(sheet, m);
       return m;
     };
-    for (const p of alone) this.scene.add(new T.Mesh(shapeOf([p], false), wears(p.sheet)));
+    const stands = (sheet: string, shape: T.BufferGeometry, m: T.ShaderMaterial) => {
+      const mesh = new T.Mesh(shape, m);
+      this.#painted.set(sheet, [...(this.#painted.get(sheet) ?? []), mesh]);
+      this.scene.add(mesh);
+      return mesh;
+    };
+    for (const p of parts) {
+      if (p.live) continue;
+      if (p.apart) {
+        this.apart.set(p.name, stands(p.sheet, shapeOf([p], false), wears(p.sheet)));
+        continue;
+      }
+      if (p.single) {
+        stands(p.sheet, shapeOf([p], false), this.painted(tex[p.sheet], { single: true }));
+        continue;
+      }
+      // What sways may reach out of its own bounds, and a round thing is lit with the rest of its painting.
+      if (p.index.length / 3 < HEAVY || SWAY[p.name] || ROUND[p.name])
+        sheets.set(p.sheet, [...(sheets.get(p.sheet) ?? []), p]);
+      else for (const spot of p.spots) alone.push({ ...p, spots: [spot] });
+    }
+    for (const p of alone) stands(p.sheet, shapeOf([p], false), wears(p.sheet));
     for (const [sheet, all] of sheets) {
       const moves = all.some((p) => SWAY[p.name]);
-      this.scene.add(
-        new T.Mesh(shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet)),
-      );
+      stands(sheet, shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet));
     }
   }
 
@@ -298,14 +343,14 @@ export class PlaceScene {
   #dome(tex: Record<string, T.Texture>) {
     const M = this.#o.mood;
     const dome = new T.Mesh(
-      new T.SphereGeometry(400, 48, 24),
+      new T.SphereGeometry(380, 48, 24),
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,
         uniforms: { map: { value: tex.sky } },
         vertexShader:
           "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+.5,m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(pow(c,vec3(1.12))*vec3(.96,.96,1.05),1.);}`,
+        fragmentShader: `varying vec3 d;uniform sampler2D map;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265+${f(0.5 + (M.turn ?? 0))},m=abs(mod(a+1.,2.)-1.);float e=asin(n.y)/3.14159*180.;float v=(e+5.)/${f(M.tall ?? 62)};vec3 c=texture2D(map,vec2(m,clamp(v,.004,.996))).rgb;float s=min(m,1.-m);c=mix(c,texture2D(map,vec2(abs(mod(a+1.37,2.)-1.),clamp(v,.004,.996))).rgb,(1.-smoothstep(.11,.21,s))*smoothstep(.17,.25,v));c=mix(c,${V(M.top)},smoothstep(.86,1.05,v));gl_FragColor=vec4(${this.inked ? "mix(vec3(1.),vec3(dot(c,vec3(.3,.59,.11))),.28)" : "pow(c,vec3(1.12))*vec3(.96,.96,1.05)"},1.);}`,
       }),
     );
     dome.renderOrder = -1;
@@ -413,7 +458,9 @@ export class PlaceScene {
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
-     : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
+     : F.dry
+       ? "c=lamps(grade(c,1.),vP,vec3(0.,1.,0.))+beam;gl_FragColor=vec4(mist(c,vP),1.);}"
+       : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;
  vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
  float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
@@ -486,15 +533,31 @@ export class PlaceScene {
     for (const o of off) o.visible = true;
   }
 
+  /** The picture that the wet ground reflects, and how a point of the place gets onto it. */
+  get wet() {
+    const { mirror, mirrored } = this.#shared;
+    return { mirror, mirrored };
+  }
+  /** What lies flat on the ground and shows the mirror itself: the mirror doesn't see it. */
+  readonly flat: T.Object3D[] = [];
+  /** What is worked out once, before the first picture. `hidden` throws no shadow. */
+  ready(gl: T.WebGLRenderer, hidden: T.Object3D[] = []) {
+    const { sun } = this.#o.mood;
+    if (sun?.cast && !this.#cast.value) this.#shadows(gl, sun, hidden);
+  }
+  /** The sky goes along with whoever looks. */
+  follow(eye: T.Camera) {
+    this.#sky.position.setFromMatrixPosition(eye.matrixWorld);
+  }
   /** One picture: the mirror first, then the place. `hidden` isn't seen in the mirror and throws no shadow. */
   draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, hidden: T.Object3D[] = []) {
-    const { floor, water: wet, mood } = this.#o;
+    const { floor, water: wet } = this.#o;
     const { low, mirrored } = this.#shared;
     const { width, height } = gl.getDrawingBufferSize(new T.Vector2());
     if (this.#glowHeight) this.#glowHeight.value = height;
-    if (mood.sun?.cast && !this.#cast.value) this.#shadows(gl, mood.sun, hidden);
+    this.ready(gl, hidden);
     eye.updateMatrixWorld(true);
-    this.#sky.position.setFromMatrixPosition(eye.matrixWorld);
+    this.follow(eye);
     if (!floor.dry || wet) {
       const k = this.#light ? 0.5 : 0.75;
       this.#mirror.setSize(Math.round(width * k), Math.round(height * k));
@@ -510,7 +573,13 @@ export class PlaceScene {
       m.matrixWorldInverse.copy(m.matrixWorld).invert();
       mirrored.value.copy(HALF).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
       // Under the ground there is a canal, but a puddle doesn't show it.
-      this.#without([...hidden, this.#ground, ...(this.#lying ? [this.#lying] : [])], () => {
+      const show = [
+        ...this.flat,
+        this.#ground,
+        ...(this.#lying ? [this.#lying] : []),
+        ...(this.lab?.shows ?? []),
+      ];
+      this.#without([...hidden, ...show], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();
@@ -520,11 +589,27 @@ export class PlaceScene {
       });
     }
     gl.render(this.scene, eye);
+    this.lab?.draw(gl, eye);
   }
 
-  dispose() {
+  /** The spare lamp (constructor): where it is, its colour, and how strong it is. */
+  shine(at: T.Vector3, colour: T.Color, much: number) {
+    const { L, LC } = this.#shared.light as Record<"L" | "LC", T.IUniform<T.Vector3[]>>;
+    L.value.at(-1)?.copy(at);
+    LC.value.at(-1)?.set(colour.r, colour.g, colour.b).multiplyScalar(much);
+  }
+  /** Lets go of all of it but these, which are still drawn. */
+  empty(keep: readonly T.Object3D[]) {
     for (const t of this.#targets) t.dispose();
-    this.scene.traverse((o) => {
+    for (const o of this.scene.children) if (!keep.includes(o)) this.#drop(o);
+  }
+  dispose() {
+    this.lab?.dispose();
+    for (const t of this.#targets) t.dispose();
+    this.#drop(this.scene);
+  }
+  #drop(all: T.Object3D) {
+    all.traverse((o) => {
       if (!(o instanceof T.Mesh || o instanceof T.Points)) return;
       o.geometry.dispose();
       for (const m of [o.material].flat()) m.dispose();

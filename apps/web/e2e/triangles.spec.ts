@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
-import { holdTip, onStage, through, toGate } from "./gate";
+import { holdTip, through, toGate } from "./gate";
 import { byMap, choose, help, stand } from "./menu";
 import { thumb } from "./yard";
 
@@ -100,6 +100,9 @@ const thing = (page: Page, i: number) =>
   page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
 /** The one button on the right. It is only on while the explorer stands in a circle. */
 const action = (page: Page) => page.locator(".b-action");
+const slow = { timeout: 60_000 };
+/** A step on in what is explained. */
+const next = (page: Page, name: string) => page.locator(".b-next").getByRole("button", { name });
 async function act(page: Page) {
   await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
   await action(page).click();
@@ -122,7 +125,6 @@ async function runUp(page: Page) {
 test.describe("in the street", () => {
   test.setTimeout(480_000);
   test.use({ actionTimeout: 90_000 });
-  const slow = { timeout: 60_000 };
 
   test("through the gate to another place and back, and the round waits", async ({ page }) => {
     const errors = await open(page, "do", "city", "practice");
@@ -179,15 +181,22 @@ test.describe("in the street", () => {
         if (i === 0) {
           // One door to help, and the way to tell the kinds apart is behind it too.
           await help(page, "איך מזהים?");
-          await expect(page.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeVisible();
+          // It is told in the street, on the roofs themselves, and nothing lies over it.
+          await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible();
+          await expect(page.locator(".gt-stage .b-panel, .b-message")).toHaveCount(0);
           await fits(page);
-          for (let n = 0; n < 4; n++) await page.getByRole("button", { name: "הבא" }).click();
+          await next(page, "הבא").click();
+          await expect(page.getByRole("heading", { name: "קטנה מהפינה" })).toBeVisible();
+          await page.getByRole("button", { name: "הקודם" }).click();
+          await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible();
+          for (let n = 0; n < 3; n++) await next(page, "הבא").click();
           await fits(page);
           await shot(page, `${look}-2-steps`);
           await page.getByRole("button", { name: "עכשיו תורי" }).click();
           await help(page, "רמז קטן");
           await expect(page.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeVisible();
-          await fits(page);
+          // The camera goes back from the roof that was explained.
+          await expect(() => fits(page)).toPass(slow);
           await shot(page, `${look}-2-hint`);
           // Outside of the circles nothing is thrown, and it is told where to go.
           await expect(action(page)).toHaveAttribute("aria-disabled", "true");
@@ -229,16 +238,16 @@ test.describe("in the street", () => {
         }
         await page.getByRole("button", { name: i === 4 ? "לסיכום" : "למשימה הבאה" }).click();
       }
-      await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
-      // What is said at the end stands in the upper part, and whoever plays is seen under it.
-      const said = await page.locator(".b-message > .b-panel").boundingBox();
-      expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThan((page.viewportSize()?.height ?? 0) * 0.45);
+      // The end is told in the street too: where to go on is on the ground, one circle for each way.
+      await expect(page.getByText("4 מהן כבר בניסיון הראשון.")).toBeVisible();
+      await expect(page.locator(".b-message")).toHaveCount(0);
+      const ways = page.locator(".gt-spot:not([hidden])");
+      await expect(ways).toHaveCount(2);
       await fits(page);
       await shot(page, `${look}-6-end`);
-      // From here one is brought through the gate, wherever in the street the round ended.
-      await page.getByRole("button", { name: "אל רחבות האור" }).click();
-      await expect(page.getByRole("region", { name: "סיכום" })).toBeHidden();
-      await onStage(page);
+      // The way to another place is open from here too, wherever in the street the round ended.
+      await toGate(page);
+      await through(page);
       expect(errors).toEqual([]);
     });
 
@@ -466,4 +475,33 @@ test("the speed check runs through every level and gives a result to copy", asyn
   await expect(result).toBeVisible({ timeout: 100_000 });
   await expect(result).toHaveValue(/ריאליסטי, לבד, קל .*\n.*בינוני .*\n.*עשיר/);
   await shot(page, "speed");
+});
+
+test("a test is looked at again in the street, one answer after another, and solving together is on the ground", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = await open(page, "do", "city", "test");
+  for (const [i, t] of tasks("test").entries()) {
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
+    await thing(page, i ? answerOf(t) : miss(t)).click();
+    await act(page);
+  }
+  await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
+  await expect(page.getByRole("img", { name: "4 מתוך 5 נכונות" })).toBeVisible();
+  await fits(page);
+  // The circles are the ways on. One stands in one of them and says yes.
+  await page.getByRole("button", { name: "מה היה במבחן" }).click();
+  await act(page);
+  await expect(page.getByText(/^לא הפעם\. ה(גג|פסל)/)).toBeVisible();
+  await fits(page);
+  await next(page, "הבא").click();
+  await expect(page.getByRole("img", { name: "צעד 2 מתוך 5" })).toBeVisible();
+  await page.getByRole("button", { name: "לסגור", exact: true }).click();
+  await page.getByRole("button", { name: "עוד אימון" }).click();
+  await act(page);
+  const [first] = tasks("practice");
+  if (!first) throw new Error("no tasks");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0", slow);
+  expect(errors).toEqual([]);
 });

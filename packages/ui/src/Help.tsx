@@ -132,3 +132,21 @@ export function Steps({ step, of }: { step: number; of: number }) {
     </p>
   );
 }
+
+/** The end of a test at a glance: a sign for each answer, in the order they were given. */
+export function Verdicts({ answers }: { answers: boolean[] }) {
+  return (
+    <p
+      className="b-verdicts"
+      role="img"
+      aria-label={`${answers.filter(Boolean).length} מתוך ${answers.length} נכונות`}
+    >
+      {answers.map((right, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the answers are always the same ones
+        <i key={i} data-right={right || undefined}>
+          {right ? "✓" : ""}
+        </i>
+      ))}
+    </p>
+  );
+}

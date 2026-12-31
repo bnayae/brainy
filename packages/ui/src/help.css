@@ -119,3 +119,24 @@
   width: 20px;
   background: var(--ink);
 }
+
+/* The end of a test at a glance. What wasn't right is an open ring, and never a cross. */
+.b-verdicts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.b-verdicts i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px dashed var(--line);
+  border-radius: 50%;
+  font: 700 1rem / 1 var(--font-title);
+}
+.b-verdicts i[data-right] {
+  border: 2px solid var(--right);
+  color: var(--right);
+}

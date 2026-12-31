@@ -1,14 +1,27 @@
 {
   "music": { "files": ["music/*.mp3"], "stays": ["music/take-the-lead-1.mp3"] },
   "places": {
-    "files": ["town/*/*"],
+    "files": [
+      "town/*/*",
+      "ways/to/*",
+      "explain/*.mp3",
+      "mosaic/city-*",
+      "mosaic/coat*",
+      "mosaic/eye.webp",
+      "mosaic/fox.bin",
+      "mosaic/order.webp"
+    ],
     "stays": [
       "town/square/*",
       "town/geometry/*",
+      "ways/to/geometry.webp",
       "town/views/*",
       "town/maps/square.webp",
       "town/maps/geometry.webp"
     ]
   },
-  "sketch": { "files": ["street.bin", "sketch-*", "stage/sketch-*", "fields/sketch-*"], "stays": [] }
+  "sketch": {
+    "files": ["street.bin", "sketch-*", "stage/sketch-*", "fields/sketch-*", "mosaic/sketch-*"],
+    "stays": []
+  }
 }

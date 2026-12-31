@@ -13,7 +13,8 @@ import {
 
 export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
-export { Help, Steps, useHelp } from "./Help";
+export { Explain, ExplainSign } from "./Explain";
+export { Help, Steps, useHelp, Verdicts } from "./Help";
 export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
@@ -143,7 +144,11 @@ export function Message({
 }) {
   const long = Children.toArray(children).length > 0;
   return (
-    <section className="b-message" data-long={long || undefined} aria-label={name}>
+    <section
+      className={long ? "b-message b-veil" : "b-message"}
+      data-long={long || undefined}
+      aria-label={name}
+    >
       <div className={long ? "b-panel" : "b-panel b-over"}>
         <h2>{title}</h2>
         <p>{text}</p>

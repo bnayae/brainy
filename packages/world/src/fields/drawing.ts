@@ -142,9 +142,9 @@ export const baleShapes = () =>
       ),
     ),
   );
-/** A fence along the side of the fields. It has a picture of its own, so its points are as in any other picture. */
+/** A fence along the side of the fields, a little further on the left, where the cow stands. It has a picture of its own, so its points are as in any other picture. */
 export const fenceShape = (side: number) => {
-  const g = new PlaneGeometry(10, 1.2).rotateY(Math.PI / 2).translate(side * 9.6, 0.52, -4.55);
+  const g = new PlaneGeometry(10, 1.2).rotateY(Math.PI / 2).translate(side < 0 ? -10.35 : 9.6, 0.52, -4.55);
   const uv = g.getAttribute("uv");
   const seen = new Float32Array(uv.count * 3);
   for (let i = 0; i < uv.count; i++) {

@@ -294,9 +294,12 @@ test.describe("whoever plays", () => {
     const { errors, files } = await open(page, "/#/game/geometry-fields", "android");
     await button(page, "העיגול של כמות המים").click();
     await expect(button(page, "העיגול של כמות המים")).toHaveAttribute("aria-pressed", "true", slow);
-    await act(page);
     const amount = page.locator(".ga-play > .ga-heard");
-    await expect(amount).toHaveText(/\d+/);
+    // On a slow computer the player may still slide over the edge of the circle, and then one presses again.
+    await expect(async () => {
+      if (!(await amount.innerText())) await act(page);
+      await expect(amount).toHaveText(/\d+/, { timeout: 3000 });
+    }).toPass(slow);
     await change(page, "builder");
     await expect.poll(() => files, slow).toEqual(["android", "builder", "bot"]);
     await page.waitForTimeout(3000);

@@ -8,6 +8,8 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { floorOf } from "../../../design/2026-12-30-painted/view/floors.js";
+import { thin } from "./thin.mjs";
+import { readable } from "./writing.mjs";
 
 /** The gates of every place: where each one leads, where it stands, and which way it looks (0 is towards us). */
 const home = (x, z) => ({ to: "square", x, z, turn: Math.PI });
@@ -27,13 +29,20 @@ const gates = {
   biology: [home(2.2, 25.5)],
   languages: [home(-1.2, 25.0)],
   countries: [home(0, 24.6)],
+  chemistry: [home(1.6, 27.6)],
   geometry: [
     home(1.2, 20),
     { to: "roofs", x: -11.4, z: 0.4, turn: 0.75 },
     { to: "stage", x: 13.4, z: 0.6, turn: -0.75 },
     { to: "fields", x: 19.5, z: 9.5, turn: -1.25 },
+    // The mosaic lies on the ground, so it has no ring: one steps onto it (src/town/lying.ts).
+    { to: "mosaic", x: 10.2, z: 16.8, turn: 0, lies: true },
   ],
 };
+/** Where one begins, when it isn't where the painting was looked at from: a little before the gate. */
+const starts = { chemistry: [1.6, 21.8, 0] };
+/** Paintings that are looked at from close by, to read them. The rest are half as large. */
+const whole = { chemistry: ["elements"] };
 /** The folder of an area, where it isn't called like the place. */
 const areas = { square: "square", times: "street" };
 /**
@@ -282,15 +291,46 @@ function sign(to) {
   return made[to];
 }
 
+/**
+ * The globe of the street of countries, in two: its ball and its foot, because in the app another ball takes the place of
+ * this one, which can be turned (src/town/globe). Its ring of brass round the equator goes: there it is a line on the map.
+ */
+function globe(part) {
+  if (part.name !== "globe") return [part];
+  const far = ([x, y, z]) => Math.hypot(x, y - 4, z);
+  const ball = (v) => far(v) < 2.64;
+  const ring = (v) => far(v) > 2.66 && far(v) < 2.86;
+  return [
+    { ...part, name: "globe-ball", apart: true, ...cut(part, ball, (v) => v.slice(0, 3)) },
+    { ...part, name: "globe-foot", apart: true, ...without(part, [ball, ring]) },
+  ];
+}
+/** A part without the triangles that lie wholly in one of these. */
+function without(part, all) {
+  const { P, I } = part;
+  const at = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+  const left = [];
+  for (let t = 0; t < I.length; t += 3) {
+    const three = [I[t], I[t + 1], I[t + 2]];
+    if (!all.some((is) => three.every((i) => is(at(i))))) left.push(...three);
+  }
+  return cut(
+    { ...part, I: left },
+    () => true,
+    (v) => v.slice(0, 3),
+  );
+}
+
 function make(name) {
   const from = folder(name);
   const out = new URL(`../assets/town/${name}/`, import.meta.url).pathname;
   const { list, parts } = open(from);
   const mine = gates[name];
+  const stand = mine.filter((g) => !g.lies);
   const all = [
-    ...parts,
-    { name: "gate", sheet: "gate", ...ring, spots: mine.map(({ x, z, turn }) => [x, 0, z, turn]) },
-    ...mine
+    ...parts.flatMap(readable).flatMap(globe),
+    { name: "gate", sheet: "gate", ...ring, spots: stand.map(({ x, z, turn }) => [x, 0, z, turn]) },
+    ...stand
       // The square's own signs are in its own painting. Elsewhere only the signs of the boards are at hand.
       .map(({ to, x, z, turn }) => ({ name: `sign-to-${to}`, ...sign(to), spots: [[x, 0, z, turn]] })),
   ];
@@ -319,7 +359,17 @@ function make(name) {
     slots[`U${i}`] = U.data;
     slots[`S${i}`] = Uint8Array.from(p.S);
     slots[`I${i}`] = (p.S.length > 65535 ? Uint32Array : Uint16Array).from(p.I);
-    return { name: p.name, sheet: p.sheet, spots: p.spots, at: [P.lo, P.step], on: [U.lo, U.step] };
+    const less = p.sheet === "gate" ? null : thin(p.P, p.I);
+    if (less) slots[`T${i}`] = slots[`I${i}`].constructor.from(less);
+    return {
+      name: p.name,
+      sheet: p.sheet,
+      single: p.single,
+      apart: p.apart,
+      spots: p.spots,
+      at: [P.lo, P.step],
+      on: [U.lo, U.step],
+    };
   });
 
   // What stops one, and what the camera may not stand in. Through the ring itself it sees.
@@ -356,6 +406,11 @@ function make(name) {
     bow: _bow,
     pictures: _pictures,
     floor: F,
+    // What only the street of chemistry has (src/town/lab).
+    glass,
+    neon,
+    wakes,
+    wall,
     ...rest
   } = list;
   const pictures = [...new Set([...list.pictures, ...all.map((p) => p.sheet)])];
@@ -371,9 +426,11 @@ function make(name) {
   };
   const place = {
     ...rest,
+    start: starts[name] ?? list.start,
+    lab: wakes && { glass, neon, trail: { points: F.trail, colours: F.colours }, wakes, wall },
     floor,
     parts: written,
-    gates: mine.map(({ to, x, z, turn }) => ({ to, x, z, turn, stops: stops({ x, z, turn }) })),
+    gates: mine.map((g) => ({ ...g, stops: g.lies ? { boxes: [], solids: [] } : stops(g) })),
     hole: { middle, reach: hole.map((v) => Math.round(v * 1000) / 1000) },
   };
 
@@ -407,7 +464,7 @@ function make(name) {
         ? `${folder("square")}/fountain-s.webp`
         : p === "boards"
           ? `${DATA}/boards/boards.webp`
-          : `${from}/${p}-s.webp`;
+          : `${from}/${p}${whole[name]?.includes(p) ? "" : "-s"}.webp`;
     copyFileSync(source, `${out}${p}.webp`);
     bytes += statSync(source).size;
   }

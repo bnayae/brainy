@@ -52,3 +52,20 @@ python3 stage.py bake near house 4096 28 && python3 stage.py bake ground house 2
 for l in left right back shade; do python3 stage.py bake near $l 2048 24; python3 stage.py bake ground $l 1024 20; done
 python3 pack_stage.py
 ```
+
+## הפרה של השדות
+
+`cow/`: הפרה בנויה ממספרים, בלי קובץ מבחוץ. הצורה היא שדות מרחק (`cow.py`, `sdf.py`), והיא נצבעת בקוד (`bake.js`). מה שהיא עושה בכל שנייה כתוב במשחק עצמו: `packages/world/src/cow/act.ts`.
+
+- `rig.py`: הצורה במנוחה, ואיזה פרק מחזיק כל נקודה.
+- `low.py`: מקל מ-220 אלף משולשים ל-11 אלף, ופורש אותה על תמונה אחת. ספריות: `fast-simplification` ו-`xatlas`, שתיהן ברישיון MIT.
+- `bake.mjs`: צובע את הפרווה לתמונה, בדפדפן בלי מסך.
+- `pack.py`: אורז ל-`assets/cow/`: הצורה 168 KB, והצבע 178 KB.
+
+```bash
+mkdir /tmp/cow && cd /tmp/cow && M=<הריפו>/packages/world/model/cow
+python3 $M/rig.py round r-round
+python3 $M/low.py r-round 4096
+CHROMIUM_PATH=... node $M/bake.mjs 4096
+python3 $M/pack.py <הריפו>/packages/world/assets/cow/cow 1280 82
+```

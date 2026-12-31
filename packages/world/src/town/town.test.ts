@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { type PlaceData, readPlace } from "./data";
+import { movedBy, type Ready, readyWays } from "../ways";
+import { type GateSpot, type PlaceData, readPlace } from "./data";
 import { BEFORE } from "./gates";
 import { places, titles, views, waysFrom } from "./places";
 import { BODY, camera, clear, type Eye, eyeAt, follow, height, round, stand, steer, type Walk } from "./walk";
@@ -17,6 +18,15 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   let data: PlaceData;
   let sheets: Set<string>;
   let walk: Walk;
+  /** The gates that are something else than a ring: one waits before them, and nobody runs into them. */
+  let ways: Ready[];
+  const wayOf = (g: GateSpot) => ways.find((w) => w.to === g.to);
+  /** Where one stands before a gate. */
+  const before = (g: GateSpot): [number, number] => {
+    const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
+    const [aside, ahead] = wayOf(g)?.kind.stand ?? [0, BEFORE];
+    return [g.x + s * ahead + c * aside, g.z + c * ahead - s * aside];
+  };
   /** Every spot on the ground that can be reached on foot from where the player starts. */
   let seen: [number, number][];
   const free = (x: number, z: number) => {
@@ -30,7 +40,8 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   };
   beforeAll(async () => {
     vi.stubGlobal("fetch", async () => new Response(readFileSync(path(place.file))));
-    const read = await readPlace(place.file, () => {}, new AbortController().signal);
+    ways = readyWays(id);
+    const read = await readPlace(place.file, () => {}, new AbortController().signal, [], movedBy(ways));
     vi.unstubAllGlobals();
     data = read.place;
     sheets = new Set(read.parts.map((p) => p.sheet));
@@ -58,11 +69,12 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   test("who comes out of a gate has room, and so has the camera behind", () => {
     for (const g of data.gates) {
       const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
-      const [x, z] = [g.x + s * 4.7, g.z + c * 4.7];
+      const [out, back] = wayOf(g) ? [7.2, 6] : [4.7, 4.4];
+      const [x, z] = [g.x + s * out, g.z + c * out];
       const [a, b] = stand(walk, x, z);
       expect(Math.hypot(a - x, b - z), g.to).toBeLessThan(0.01);
       const y = height(walk, x, z);
-      for (let d = 0; d < 4.4; d += 0.1)
+      for (let d = 0; d < back; d += 0.1)
         expect(clear(walk, x - s * d, y + 1.7 + d * 0.16, z - c * d), g.to).toBe(true);
     }
   });
@@ -73,7 +85,8 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     expect(read.place.gates).toEqual([]);
     for (const p of read.parts)
       if (p.name === "gate" || p.name.startsWith("sign-to-")) expect(p.spots).toEqual([]);
-    for (const g of data.gates) expect(stand(read.place.walk, g.x, g.z)).toEqual([g.x, g.z]);
+    for (const g of data.gates.filter((g) => !wayOf(g)))
+      expect(stand(read.place.walk, g.x, g.z)).toEqual([g.x, g.z]);
   });
   test("its gates are the ways out of it, and each one has a picture and a name", () => {
     expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id)].sort());
@@ -85,11 +98,17 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   test("one walks to the circle of every gate, stands in it, and runs from it into the gate", () => {
     for (const g of data.gates) {
       const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
-      let [x, z] = [g.x + s * BEFORE, g.z + c * BEFORE];
+      let [x, z] = before(g);
       expect(free(x, z), g.to).toBe(true);
       expect(seen.some(([a, b]) => Math.hypot(a - x, b - z) < 0.3)).toBe(true);
+      if (wayOf(g)) continue;
       for (let i = 0; i < 60; i++) [x, z] = stand(walk, x - s * 0.12, z - c * 0.12);
       const ahead = (x - g.x) * s + (z - g.z) * c;
+      // What lies on the ground stops nobody: one is on it.
+      if (g.lies) {
+        expect(ahead).toBeLessThan(0);
+        continue;
+      }
       expect(ahead).toBeGreaterThan(0);
       expect(ahead).toBeLessThan(0.75);
     }
@@ -102,15 +121,16 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
       const from = [data.start, ...seen.filter((_, k) => k % step === (i * 7) % step)];
       for (const [px, pz] of from) {
         const where = `${px.toFixed(1)}, ${pz.toFixed(1)} to ${g.to}`;
-        const spot: [number, number] = [g.x + s * BEFORE, g.z + c * BEFORE];
+        const spot = before(g);
         const way = wayTo(walk, [px, pz], spot);
         expect(way, where).not.toBeNull();
-        const trip = new OnFoot(g.to, [...(way ?? []), [g.x, g.z]]);
+        const trip = new OnFoot(g.to, wayOf(g) ? (way ?? []) : [...(way ?? []), [g.x, g.z]]);
         let [x, z, turn, speed, long] = [px, pz, 0, 0, 0];
         for (let n = 0; n < 1500; n++) {
           const go = trip.next(x, z, turn, dt);
           expect(go, `stuck at ${x.toFixed(1)}, ${z.toFixed(1)} from ${where}`).not.toBeNull();
           if (!go) break;
+          if (wayOf(g) && Math.hypot(x - spot[0], z - spot[1]) < 0.4) break;
           speed += (1.7 + ((5.4 - 1.7) * (go.much - 0.25)) / 0.75 - speed) * (1 - Math.exp(-dt * 7));
           const off = Math.atan2(Math.sin(go.way - turn), Math.cos(go.way - turn));
           turn += Math.min(7, Math.max(-7, off * 9)) * dt;
@@ -118,9 +138,10 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
           long += Math.hypot(a - x, b - z);
           [x, z] = [a, b];
           const ahead = (x - g.x) * s + (z - g.z) * c;
-          if (ahead > 0 && ahead < 0.75 && Math.abs((x - g.x) * c - (z - g.z) * s) < 1.1) break;
+          if (!wayOf(g) && ahead > 0 && ahead < 0.75 && Math.abs((x - g.x) * c - (z - g.z) * s) < 1.1) break;
         }
-        expect(Math.hypot(x - g.x, z - g.z), where).toBeLessThan(1.4);
+        const [ex, ez] = wayOf(g) ? spot : [g.x, g.z];
+        expect(Math.hypot(x - ex, z - ez), where).toBeLessThan(1.4);
         // The way isn't much longer than it has to be: at most round the whole place once.
         const [x0, x1, z0, z1] = walk.room;
         expect(long, where).toBeLessThan(1.6 * (x1 - x0 + z1 - z0));

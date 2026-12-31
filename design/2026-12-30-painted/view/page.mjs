@@ -32,6 +32,7 @@ const dom = new JSDOM(readFileSync(`${web}/index.html`, "utf8"), {
     for (const k of Object.getOwnPropertyNames(globalThis))
       if (/^(ArrayBuffer|DataView|Blob|TextDecoder|\w+Array)$/.test(k)) w[k] = globalThis[k];
     Object.assign(w, {
+      CANVAS: createCanvas,
       innerWidth: W,
       innerHeight: H,
       devicePixelRatio: touch ? 3 : 1,

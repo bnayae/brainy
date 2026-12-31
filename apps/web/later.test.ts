@@ -7,6 +7,10 @@ const file = (name: string) => `../../packages/world/assets/${name}`;
 test("what isn't needed at first is in a part, and everything else is in the install", () => {
   expect(partOf([file("music/slow-burn-1.mp3")])).toBe("music");
   expect(partOf([file("music/take-the-lead-1.mp3")])).toBeUndefined();
+  // What lies in the square of the geometry is in the install, and what the mosaic itself is made of isn't.
+  expect(partOf([file("mosaic/lying.webp")])).toBeUndefined();
+  expect(partOf([file("mosaic/fox.bin")])).toBe("places");
+  expect(partOf([file("mosaic/sketch-stones.webp")])).toBe("sketch");
   expect(partOf([file("street.bin")])).toBe("sketch");
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
