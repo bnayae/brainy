@@ -2,6 +2,7 @@ import { Word } from "@brainy/ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { LicenceText } from "../../licences";
 import { type Credit, credits, type Kind, licences } from "./credits";
+import { useVersion } from "./version";
 import { he, type Words } from "./words";
 import "./about.css";
 
@@ -34,6 +35,7 @@ export function About({
   const out = rows.filter((c) => accounts || !c.accounts);
   const kinds = KINDS.filter((k) => out.some((c) => c.kind === k));
   const [kind, setKind] = useState(kinds[0]);
+  const { name, build, update } = useVersion();
   const page = useRef<HTMLElement>(null);
   // The keyboard and a screen reader begin at the page itself, and again when the licences open or close.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when another thing is open.
@@ -70,7 +72,23 @@ export function About({
       ) : (
         <div className="ab-board">
           <div className="ab-story">
-            <Word />
+            <div className="ab-version">
+              <Word />
+              <p>
+                {words.version} <bdi>{name}</bdi>
+                {build && (
+                  <small>
+                    {" "}
+                    <bdi>({build})</bdi>
+                  </small>
+                )}
+              </p>
+            </div>
+            {update && (
+              <button type="button" className="ab-update" onClick={update}>
+                {words.update}
+              </button>
+            )}
             <h2>{words.headline}</h2>
             {words.story.map((line) => (
               <p key={line}>{line}</p>

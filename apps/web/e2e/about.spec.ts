@@ -66,6 +66,9 @@ for (const [look, address, ask] of [
 
     await door.click();
     await expect(about(page).getByRole("heading", { name: "התחיל בבית, פתוח לכולם" })).toBeVisible();
+    // In a browser there is only the number.
+    await expect(about(page).getByText(/^גרסה \d+\.\d+\.\d+$/)).toBeVisible();
+    await expect(about(page).getByRole("button", { name: /לעדכון/ })).toHaveCount(0);
     // The music comes first: every piece the band plays, and who made it.
     await expect(about(page).getByText("Slow Burn", { exact: true })).toBeVisible();
     await expect(about(page).getByText("Kevin MacLeod").first()).toBeVisible();
@@ -112,4 +115,35 @@ for (const [look, address, ask] of [
     await expect(menu(page).locator(".b-sign")).toHaveCount(6);
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);
+  });
+
+for (const look of ["city", "sketch"])
+  test(`in the Android app: the number of the build, and the way to a newer version: ${look}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((skin) => {
+      localStorage.setItem("brainy.skin", skin);
+      const calls: string[] = [];
+      Object.assign(window, {
+        calls,
+        Capacitor: {
+          Plugins: {
+            App: { getInfo: async () => ({ version: "0.6.0", build: "2801" }) },
+            Updates: { newer: async () => ({ newer: true }), open: async () => void calls.push("open") },
+          },
+        },
+      });
+    }, look);
+    await page.goto("/#/game/geometry-triangles");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.getByRole("button", { name: "הגדרות" }).click();
+    await stand(page);
+    await menu(page).getByRole("button", { name: "אודות" }).click();
+    await expect(about(page).getByText("גרסה 0.6.0 (2801)")).toBeInViewport({ ratio: 1 });
+    const update = about(page).getByRole("button", { name: /לעדכון/ });
+    await expect(update).toBeInViewport({ ratio: 1 });
+    await whole(page, ".ab");
+    await shot(page, `${look}-newer`);
+    await update.click();
+    expect(await page.evaluate(() => (window as unknown as { calls: string[] }).calls)).toEqual(["open"]);
   });
