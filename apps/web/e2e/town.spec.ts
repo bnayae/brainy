@@ -81,11 +81,11 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const map = page.getByRole("dialog", { name: "מפה" });
-    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it.
+    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it, a little past the gate.
     for (const _ of [1, 2]) {
-      await page.mouse.move(330, 220);
+      await page.mouse.move(344, 220);
       await page.mouse.down();
-      await page.mouse.move(28, 220, { steps: 4 });
+      await page.mouse.move(17, 220, { steps: 4 });
       await page.mouse.up();
     }
     await run(page, 0, 1, map);

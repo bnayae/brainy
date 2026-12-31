@@ -124,6 +124,14 @@ export default function Town({
     };
   }, [place, sound, flat]);
 
+  // Another one may be chosen in the settings at any time.
+  useEffect(() => {
+    if (street && first.current.character !== character) {
+      first.current.character = character;
+      void street.wear(character);
+    }
+  }, [street, character]);
+
   // Arrows or WASD to run, space or enter to go in.
   useEffect(() => {
     if (!street || menu || paused) return;

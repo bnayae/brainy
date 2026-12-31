@@ -8,6 +8,7 @@ import {
 } from "@brainy/game-sdk";
 import { Button, Choices, Frame, Loading } from "@brainy/ui";
 import { skinById, skins } from "@brainy/world";
+import { placeById } from "@brainy/world/town/places";
 import {
   type ComponentType,
   lazy,
@@ -38,6 +39,7 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+const WHO = "brainy.character";
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -55,6 +57,13 @@ export function App() {
   // Where the player was before, for the gate to come out of.
   const been = useRef<{ now?: string; before?: string; place?: string }>({});
   const [mapOpen, setMap] = useState(false);
+  // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
+  const [character, setCharacter] = useState(() => localStorage.getItem(WHO) ?? undefined);
+  useEffect(() => {
+    const on = (e: StorageEvent) => e.key === WHO && setCharacter(e.newValue ?? undefined);
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   // What holds for every game is chosen in the settings of any of them.
   const settings = (
@@ -121,6 +130,7 @@ export function App() {
           from={at(id, id).before}
           settings={settings}
           tips={tips}
+          character={character}
           go={enter}
           paused={mapOpen}
           shut={shut}
@@ -131,6 +141,7 @@ export function App() {
     );
   const game = (screen === "game" && id && gameById(id)) || start;
   const { before, place } = at(game.id);
+  const came = placeById(place);
   const to = (g: GameDefinition) => () => go(g === start ? "" : `game/${g.id}`);
   return (
     <>
@@ -140,12 +151,19 @@ export function App() {
         game={game}
         onMap={() => setMap(true)}
         look={skin.id}
+        character={character}
         settings={settings}
         tips={tips}
         from={before}
-        ways={games
-          .filter((g) => g !== game)
-          .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) }))}
+        ways={[
+          ...games
+            .filter((g) => g !== game)
+            .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: to(g) })),
+          // The place one came from is a way out too, so a game with its own gate back leads there.
+          ...(came
+            ? [{ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) }]
+            : []),
+        ]}
         // The way out is to the place that one came from. The app opens in this game, so then there is nothing before it.
         onBack={place ? () => go(`place/${place}`) : game === start ? undefined : () => go("")}
       />
@@ -156,6 +174,7 @@ export function App() {
 function GameScreen({
   game,
   look,
+  character,
   settings,
   tips,
   ways,
@@ -165,6 +184,7 @@ function GameScreen({
 }: {
   game: GameDefinition;
   look: string;
+  character?: string;
   settings: ReactNode;
   tips: boolean;
   ways: Way[];
@@ -221,6 +241,7 @@ function GameScreen({
         <Game
           content={pack}
           look={look}
+          character={character}
           settings={settings}
           tips={tips}
           ways={ways}

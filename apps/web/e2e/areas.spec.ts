@@ -48,7 +48,7 @@ test.describe("on the stage", () => {
       await shot(page, `tip-${name}`);
     };
     await seen(/^רצים|^עם החצים/, "1-go");
-    await button(page, "העיגול של השעון").click();
+    await button(page, "העיגול של כמות האור").click();
     await seen(/נדלק!/, "2-act");
     await act(page);
     await seen(/^מכוונים|^חץ/, "3-set");
@@ -129,8 +129,8 @@ test.describe("on the stage", () => {
   test("walking up the steps counts the tiles", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "with the keys");
     const errors = await open(page);
-    await button(page, "העיגול של השעון").click();
-    await expect(button(page, "העיגול של השעון")).toHaveAttribute("aria-pressed", "true", slow);
+    await button(page, "העיגול של כמות האור").click();
+    await expect(button(page, "העיגול של כמות האור")).toHaveAttribute("aria-pressed", "true", slow);
     await page.keyboard.down("ArrowUp");
     await expect(page.getByText(/^\d+ אריחים נספרו$/)).toBeVisible(slow);
     await page.keyboard.up("ArrowUp");

@@ -12,7 +12,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { characterById, Player, readBody } from "../characters";
+import { characterById, type Player, summon } from "../characters";
 import { Circles, RADIUS } from "./circles";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
@@ -39,6 +39,8 @@ const EYE = 12.6;
 const EYE_UP = 20;
 /** How long one pushes against a thing until that is a touch, in seconds. Running past it isn't one. */
 const PUSHED = 0.12;
+/** How high the pavement is. */
+const STEP = 0.12;
 /** An arm reaches a little past the edge of a thing, in metres. */
 const BESIDE = 0.3;
 
@@ -94,6 +96,8 @@ export class Street {
   /** Everything has come, and the street is there. */
   #ready = false;
   #who!: Player;
+  /** Answers on their way, so nobody is changed now. */
+  #answers = 0;
   #gate?: Gate;
   /** Going through the gate, and coming out of it. */
   #through = false;
@@ -192,17 +196,15 @@ export class Street {
       this.#o.onProgress?.(Math.min(0.97, have / all));
     };
     const { signal } = this.#bin;
-    const who = characterById(this.#o.character);
-    const [person, gate, gateMap, gateShadow] = await Promise.all([
-      bytes(who.file, count, signal),
+    const { id } = characterById(this.#o.character);
+    const [who, gate, gateMap, gateShadow] = await Promise.all([
+      this.#summon(id, count),
       this.#o.gate ? bytes(gateFiles.model, count, signal) : null,
       this.#o.gate ? this.#pictures.get(this.#look.gateMap, 2048, count) : null,
       this.#o.gate ? this.#pictures.get(gateFiles.shadow, 512, count) : null,
       place.load(count).then(() => place.dress(qualities[this.#level])),
     ]);
-    if (this.#dead) return;
-    const body = await readBody(person, this.#look.people, who.power.color);
-    if (this.#dead) return body.dispose();
+    if (this.#dead) return who.dispose();
     this.#scene.add(place.group);
     this.#scene.background = new Color(place.air.color);
     this.#scene.fog = new Fog(place.air.color, 70, place.air.far);
@@ -217,17 +219,15 @@ export class Street {
       if (this.#o.arrive) this.#arrive();
     }
 
-    this.#who = new Player(body, who.power, this.#look.people, () => this.#o.calm);
-    this.#who.onSound = (name) => this.#o.sound.play(name);
-    this.#scene.add(this.#who.group);
     for (const [stand, part] of Object.entries(this.#parts)) {
       if (part === this.#gatePart && !this.#gate) continue;
       const paint = this.#look.circles;
       const fill = paint.parts?.[stand] ?? paint.fill;
-      const circles = new Circles({ ...paint, fill }, who.power.color, part.places.length);
+      const circles = new Circles({ ...paint, fill }, who.color, part.places.length);
       this.#circles[stand] = circles;
       this.#scene.add(circles.group);
     }
+    this.#become(who);
     for (const stand of Object.keys(this.#parts)) this.#rebuild(stand);
     place.open(this.#gl, Object.values(this.#built).flat());
     this.#ready = true;
@@ -235,6 +235,45 @@ export class Street {
     this.#snap();
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
+    // Someone else was chosen while this one was on the way.
+    if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  // ---- Who plays
+
+  #summon(id: string | undefined, onBytes?: (n: number) => void) {
+    const { people } = this.#look;
+    return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  /** From here on this one plays, with its own light. */
+  #become(who: Player) {
+    const old = this.#who as Player | undefined;
+    this.#who = who;
+    who.onSound = (name) => this.#o.sound.play(name);
+    for (const circles of Object.values(this.#circles)) circles.paint(who.color);
+    this.#scene.add(who.group);
+    old?.group.removeFromParent();
+    old?.dispose();
+  }
+  /**
+   * Another character plays, in the same place and with the same question. The one before stays until the new one is
+   * here and until an answer that is on its way has landed.
+   */
+  async wear(id?: string): Promise<void> {
+    this.#o.character = id;
+    if (!this.#ready || this.#dead) return;
+    try {
+      const who = await this.#summon(id);
+      // What it looks like is got ready now, so that nothing stops when it comes.
+      await this.#gl.compileAsync(who.group, this.#camera, this.#scene);
+      while (this.#answers && !this.#dead) await this.wait(0.1);
+      // Meanwhile somebody else was chosen, or one went away.
+      if (this.#dead || this.#o.character !== id) return who.dispose();
+      this.#become(who);
+      who.glad();
+    } catch (e) {
+      if (!this.#dead) console.warn("This character can't come:", e);
+    }
   }
 
   // ---- What stands in the street
@@ -503,10 +542,18 @@ export class Street {
 
   /** Runs up to a thing and lights it up from close, or sends the energy to it from its circle. Ends when it was reached. */
   async answer(index: number, way: Way): Promise<void> {
+    this.#answers++;
+    try {
+      await this.#answer(index, way);
+    } finally {
+      this.#answers--;
+    }
+  }
+  async #answer(index: number, way: Way): Promise<void> {
     const thing = this.#things[index];
     if (!thing) return;
     const { x, y, z } = this.#at(thing, index);
-    const target = { points: thing.points, at: new Vector3(x, y, z + 0.22) };
+    const target = { points: thing.points, at: new Vector3(x, y, z + 0.22), floor: STEP };
     this.#o.sound.quiet(false);
     if (way === "touch") {
       const { touch } = this.#part(thing);
@@ -663,7 +710,7 @@ export class Street {
         x,
         // Up on the pavement, one low step, and another one into the gate.
         y:
-          clamp((-1.55 - z) / 0.25, 0, 1) * 0.12 +
+          clamp((-1.55 - z) / 0.25, 0, 1) * STEP +
           (this.#through ? clamp((-4.3 - z) / 0.25, 0, 1) * 0.16 : 0),
         z,
         facing: this.#turned,

@@ -1,10 +1,9 @@
 import type { Spot } from "../../logic";
-import { Big, watch } from "../icons";
+import { Big } from "../icons";
 import type { Drawn } from "../place";
 
-/** What the action button does now: a drawing for the eyes, and a name for a screen reader. */
-export const actions: Record<Spot | "send", Drawn> = {
-  ...watch,
+/** What the action button does in the other circles: a drawing for the eyes, and a name for a screen reader. */
+export const actions: Record<Exclude<Spot, "aim">, Drawn> = {
   // One whole row.
   line: {
     name: "להאיר שורה שלמה",

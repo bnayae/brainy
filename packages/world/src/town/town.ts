@@ -9,8 +9,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { characterById, Player, readBody } from "../characters";
-import { bytes } from "../street/load";
+import { characterById, type Player, summon } from "../characters";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
@@ -125,9 +124,9 @@ export class Town {
   }
 
   async load() {
-    const { place, character, calm, sound, from } = this.#o;
+    const { place, calm, from } = this.#o;
     const { signal } = this.#bin;
-    const who = characterById(character);
+    const { id } = characterById(this.#o.character);
     const all = place.size + 520_000;
     let have = 0;
     const count = (n: number) => {
@@ -140,10 +139,10 @@ export class Town {
       t.anisotropy = 8;
       return t;
     };
-    const { file, pictures, people } = place;
-    const [{ place: data, parts }, person, tex] = await Promise.all([
+    const { file, pictures } = place;
+    const [{ place: data, parts }, who, tex] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut),
-      bytes(who.file, count, signal),
+      this.#summon(id, count),
       Promise.all(Object.entries(pictures).map(async ([k, url]) => [k, await picture(url)] as const)).then(
         (list) => Object.fromEntries(list) as Record<string, Texture>,
       ),
@@ -151,12 +150,7 @@ export class Town {
     const ways = await Promise.all(
       data.gates.map(async ({ to }) => [to, await picture(views[to] ?? "")] as const),
     );
-    if (this.#dead) return;
-    const { from: light, ...colours } = people;
-    // The ground is painted, and rises on steps and bridges: the shadow is a soft disc that goes along.
-    const paint = { inked: false, light: new Vector3(...light), shadow: 0, ...colours };
-    const body = await readBody(person, paint, who.power.color);
-    if (this.#dead) return body.dispose();
+    if (this.#dead) return who.dispose();
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {
       const t = tex[k];
@@ -167,14 +161,8 @@ export class Town {
     this.#data = data;
     this.#place = new PlaceScene(data, parts, tex, small);
     this.#gates = new Gates(data, Object.fromEntries(ways));
-    this.#who = new Player(body, who.power, paint, () => this.#o.calm);
-    this.#who.onSound = (name) => sound.play(name);
-    this.#who.group.traverse((o) => {
-      if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
-        o.visible = false;
-    });
-    const { scene } = this.#place;
-    scene.add(this.#gates.group, this.#who.group, this.#shadow);
+    this.#place.scene.add(this.#gates.group, this.#shadow);
+    this.#become(who);
     this.#place.glows.push(this.#gates.group);
 
     const back = data.gates.findIndex((g) => g.to === from);
@@ -199,6 +187,42 @@ export class Town {
     if (calm) this.#place.time.value = 0;
     this.#o.onProgress?.(1);
     this.#raf = requestAnimationFrame(this.#tick);
+    // Someone else was chosen while this one was on the way.
+    if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  // ---- Who walks
+
+  #summon(id: string | null | undefined, onBytes?: (n: number) => void) {
+    const { from, ...colours } = this.#o.place.people;
+    // The ground is painted, and rises on steps and bridges: the shadow is a soft disc that goes along.
+    const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
+    return summon(characterById(id), paint, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  #become(who: Player) {
+    const old = this.#who as Player | undefined;
+    this.#who = who;
+    who.onSound = (name) => this.#o.sound.play(name);
+    who.group.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
+        o.visible = false;
+    });
+    this.#place.scene.add(who.group);
+    old?.group.removeFromParent();
+    old?.dispose();
+  }
+  /** Another character walks from here on, in the same spot. The one before stays until the new one is here. */
+  async wear(id?: string | null): Promise<void> {
+    this.#o.character = id;
+    if (!this.#raf || this.#dead) return;
+    try {
+      const who = await this.#summon(id);
+      if (this.#dead || this.#o.character !== id) return who.dispose();
+      this.#become(who);
+      who.glad();
+    } catch (e) {
+      if (!this.#dead) console.warn("This character can't come:", e);
+    }
   }
 
   /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */

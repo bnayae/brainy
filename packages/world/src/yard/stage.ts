@@ -26,7 +26,7 @@ const BAND: Spots = {
 };
 /** Seconds after the stage is there, so that nothing stops while the first thing is read. */
 const BAND_AFTER = 2.5;
-/** Pictures a second in a show. With fewer, only the guitar and the drums play from then on. */
+/** Pictures a second in a show. With fewer, only two of the band play from then on. */
 const SMOOTH = 26;
 const clamp = MathUtils.clamp;
 
@@ -60,9 +60,11 @@ export class StageSite implements Site {
   #lit = false;
   #away = 0;
   #signal?: AbortSignal;
+  #who: string;
 
   constructor(options: SiteOptions) {
     this.#o = options;
+    this.#who = options.who;
     this.#look = yardLook(options.look);
     this.#set = new StageSet(this.#look);
     this.#tiles = new Tiles(this.#look.tiles, options.light);
@@ -154,6 +156,10 @@ export class StageSite implements Site {
   light(tile: Tile, inside: boolean) {
     this.#tiles.light(tile, inside);
   }
+  wear(who: string, light: string) {
+    this.#who = who;
+    this.#tiles.paint(light);
+  }
   spark(tile: Tile) {
     this.#tiles.spark(tile);
   }
@@ -168,7 +174,11 @@ export class StageSite implements Site {
 
   // ---- The show: music, lamps and people
 
-  /** Whoever plays the game plays the guitar in the show, so they are never in two places. */
+  /** Whoever plays the game, and the drums. */
+  get #two(): Member[] {
+    return this.#who === "builder" ? ["decoder", "builder"] : [this.#who as Member, "builder"];
+  }
+  /** Whoever plays the game is in the band too, so in the show they are never in two places. */
   get replaced() {
     return !!this.#band && this.#away > 0.42;
   }
@@ -204,11 +214,10 @@ export class StageSite implements Site {
       this.#set.quiet();
     }
     this.#music = undefined;
-    // Two players instead of five, where five are too many.
+    // Two of them instead of five, where five are too many.
     const { frames, seconds } = this.#seen;
     this.#seen = { frames: 0, seconds: 0 };
-    if (softly && this.#band && seconds > 2 && frames / seconds < SMOOTH)
-      void this.#call?.(["decoder", "builder"]);
+    if (softly && this.#band && seconds > 2 && frames / seconds < SMOOTH) void this.#call?.(this.#two);
   }
   dispose() {
     this.#music?.();

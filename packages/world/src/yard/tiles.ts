@@ -219,6 +219,10 @@ void main() {
     this.mesh.renderOrder = 0.5;
     this.mesh.frustumCulled = false;
   }
+  /** Another colour of light. */
+  paint(light: string) {
+    (this.mesh.material.uniforms.color as { value: Color }).value.set(light);
+  }
   #index([x, y]: Tile) {
     const [i, j] = [x + FROM, y + FROM];
     return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;

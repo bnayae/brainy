@@ -27,8 +27,10 @@ export class Body {
   readonly rest: Record<string, Vector3> = {};
   #meshes: SkinnedMesh[] = [];
   #tones: Tones;
+  /** How much it smiles. */
+  #open = 0;
 
-  constructor(scene: Group, paint: Paint, glow: string) {
+  constructor(scene: Group, paint: Paint, glow: string, cut = false) {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!(o as Bone).isBone) return;
@@ -39,7 +41,7 @@ export class Body {
     scene.traverse((o) => {
       if (o instanceof SkinnedMesh) found.push(o);
     });
-    const { meshes, tones } = dress(found, paint, glow);
+    const { meshes, tones } = dress(found, paint, glow, cut);
     this.#tones = tones;
     this.#meshes = meshes;
     this.group.add(scene);
@@ -55,13 +57,19 @@ export class Body {
     return this.rest[name] as Vector3;
   }
 
-  shape(name: Shape, much: number) {
-    if (name === "blinkL") this.#tones.lids.value.x = much;
-    if (name === "blinkR") this.#tones.lids.value.y = much;
+  #set(name: string, much: number) {
     for (const m of this.#meshes) {
       const i = m.morphTargetDictionary?.[name];
       if (i !== undefined && m.morphTargetInfluences) m.morphTargetInfluences[i] = much;
     }
+  }
+  shape(name: Shape, much: number) {
+    if (name === "blinkL") this.#tones.lids.value.x = much;
+    if (name === "blinkR") this.#tones.lids.value.y = much;
+    this.#set(name, much);
+    // Who is drawn with an open mouth smiles by opening it, and closes it a little when there is nothing to smile about.
+    if (name === "smile") this.#open = much;
+    if (name === "focus") this.#set("shut", Math.min(1, Math.max(0, 0.5 - 0.5 * this.#open + 0.5 * much)));
   }
   /** Where the eyes look, in shares of an eye. */
   look(x: number, y: number) {
@@ -71,6 +79,11 @@ export class Body {
   glow(at: Vector3, much: number) {
     this.#tones.lamp.value.copy(at);
     this.#tones.lampPower.value = much;
+  }
+
+  /** Only what is lower than this in the world is seen, for someone who is built out of light. Asked for in `readBody`. */
+  cut(high: number) {
+    this.#tones.cut.value = high;
   }
 
   /** The elbows and knees have small joints between, which take a part of the bend so that the cloth stays full. */
@@ -100,9 +113,9 @@ const still = new Quaternion();
 /**
  * Reads a glTF file. The pictures inside it are opened straight from its bytes: the usual way asks the page for an
  * address of each one, and the site lets a page talk only to itself.
- * `glow` is the colour of the light that its power throws on it.
+ * `glow` is the colour of the light that its power throws on it, and with `cut` it can be shown only up to a height.
  */
-export async function readBody(file: ArrayBuffer, paint: Paint, glow: string): Promise<Body> {
+export async function readBody(file: ArrayBuffer, paint: Paint, glow: string, cut = false): Promise<Body> {
   const loader = new GLTFLoader(new LoadingManager());
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((parser: GLTFParser) => ({
@@ -127,5 +140,5 @@ export async function readBody(file: ArrayBuffer, paint: Paint, glow: string): P
     },
   }));
   const { scene } = await loader.parseAsync(file, "");
-  return new Body(scene, paint, glow);
+  return new Body(scene, paint, glow, cut);
 }

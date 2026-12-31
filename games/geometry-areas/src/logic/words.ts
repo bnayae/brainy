@@ -94,7 +94,7 @@ export const over = {
 
 /** Something was tried that can't be done now. */
 export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
-export const empty = "השעון על אפס. מכוונים כמה אור לשלוח.";
+export const empty = "הכמות על אפס. מכוונים כמה אור לשלוח.";
 export const kept = "הכמות נשמרה";
 export const showing = "עכשיו יורים את הכול, ורואים";
 
