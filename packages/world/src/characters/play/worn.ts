@@ -20,10 +20,12 @@ export class Hung {
   #holder = new Group();
   #strap: Strap;
   #rest: Matrix4;
+  #at: readonly [number, number, number];
   #body: Body;
 
   constructor(body: Body, it: { group: Object3D; strap: [Vector3, Vector3] }, worn: Worn, lacquer: Lacquer) {
     this.#body = body;
+    this.#at = worn.at;
     const [up, forward, back] = worn.turn;
     this.#rest = new Matrix4()
       .makeTranslation(...worn.at)
@@ -35,12 +37,15 @@ export class Hung {
     this.#strap = new Strap(body, this.#holder, it.strap, lacquer, worn.strap);
     this.group.add(this.#holder, this.#strap.mesh);
   }
-  /** Puts it where the body is now. The strap comes after the arms. */
-  step() {
+  /** Puts it where the body is now, with the neck so many degrees higher. The strap comes after the arms. */
+  step(up = 0) {
     const r = this.#body.at("Spine");
     this.#holder.matrix
       .copy(this.#body.joint("Spine").matrixWorld)
       .multiply(m1.makeTranslation(-r.x, -r.y, -r.z))
+      .multiply(m2.makeTranslation(...this.#at))
+      .multiply(m2.makeRotationZ(up * DEG))
+      .multiply(m2.makeTranslation(...(this.#at.map((v) => -v) as [number, number, number])))
       .multiply(this.#rest);
     this.#holder.updateMatrixWorld(true);
   }
@@ -69,34 +74,51 @@ export function groove(
   music: Music,
   { apart = 1, turn = -14, watch = [24, 6] as readonly [number, number], bounce = 1, lag = 0 },
 ) {
-  const { much, end, calm } = music;
+  const { much, end, calm, step } = music;
+  const { side: to = 0, lean = 0, bang = 0, kick = 0, speed = 0 } = step ?? {};
+  // Whoever walks has the legs for walking.
+  const still = 1 - ease(0.1, 0.6, speed);
   const beat = music.beat - lag;
   const k = (calm ? 0.2 : 1) * much;
   const down = pulse(beat) * k * bounce;
-  const side = Math.sin((beat * Math.PI) / 2) * k * bounce;
+  const side = step ? to * k : Math.sin((beat * Math.PI) / 2) * k * bounce;
   bend("Hips", 3 * down - 5 * end, turn + 5 * side, 2.4 * side);
   for (const [s, w] of [
     ["Left", 1],
     ["Right", -1],
   ] as const) {
     // In the air the knees come up, one more than the other.
-    const give = 9 * down + 5 * Math.max(0, side * w) + 6 * end + music.air * (w > 0 ? 150 : 95);
-    bend(`${s}UpLeg`, -give - (w < 0 ? 5 : 1), 10 * w * apart, 9.5 * w * apart - 2.4 * side);
-    bend(`${s}Leg`, give * 2 + 3, 0, 0);
-    bend(`${s}Foot`, -give, 4 * w * apart, -8.5 * w * apart);
+    // The leg without the weight comes close and only touches the ground.
+    const free = step ? Math.max(0, -side * w) : 0;
+    const give =
+      (9 * down + 5 * Math.max(0, side * w) + 6 * end + 11 * free + 13 * lean) * still +
+      music.air * (w > 0 ? 150 : 95);
+    const up = w < 0 ? kick : 0;
+    const wide = w * apart * still * (1 - 0.55 * free + 0.35 * lean);
+    bend(`${s}UpLeg`, -give - (w < 0 ? 5 : 1) * still - 62 * up, 10 * wide, 9.5 * wide - 2.4 * side);
+    bend(`${s}Leg`, (give * 2 + 3 * still) * (1 - up) + 14 * up, 0, 0);
+    bend(`${s}Foot`, -give * (1 - up) + 24 * up, 4 * wide, -8.5 * wide);
   }
-  bend("Spine", 1 + 3 * down - 9 * end, -0.3 * turn - 3 * side, -1.6 * side);
-  bend("Spine1", 2 * down - 6 * end, -0.2 * turn - 2 * side, -1.4 * side);
-  bend("Spine2", 2 * down - 4 * end, -0.15 * turn, -side);
-  const look = ease(0.1, 0.7, Math.sin((beat * Math.PI) / 8 + 0.6)) * (1 - end);
-  bend("Neck", 4 * down - 5 + watch[1] * 0.45 * look - 1 * end, watch[0] * 0.45 * look - 0.1 * turn, 0);
+  // A hard nod goes through the whole back, and in a solo it bends the other way.
+  const nod = bang * k * (1.5 * pulse(beat, 0.35) - 0.35);
+  const back = 7 * lean + 5 * kick;
+  bend("Spine", 1 + 3 * down - 9 * end + 7 * nod - back, -0.3 * turn - 3 * side, -1.6 * side);
+  bend("Spine1", 2 * down - 6 * end + 7 * nod - back, -0.2 * turn - 2 * side, -1.4 * side);
+  bend("Spine2", 2 * down - 4 * end + 6 * nod - 0.7 * back, -0.15 * turn, -side);
+  const look = ease(0.1, 0.7, Math.sin((beat * Math.PI) / 8 + 0.6)) * (1 - end) * (1 - bang);
+  bend(
+    "Neck",
+    4 * down - 5 + watch[1] * 0.45 * look - 1 * end + 13 * nod - 4 * lean,
+    watch[0] * 0.45 * look - 0.1 * turn,
+    0,
+  );
   bend(
     "Head",
-    6 * down - 6 + watch[1] * 0.55 * look - 2 * end,
+    6 * down - 6 + watch[1] * 0.55 * look - 2 * end + 15 * nod - 5 * lean,
     watch[0] * 0.55 * look - 0.15 * turn,
     3 * side,
   );
   motion.mood.smile = Math.max(motion.mood.smile, 0.6 * much + 0.4 * end);
 }
-const m1 = new Matrix4();
+const [m1, m2] = [new Matrix4(), new Matrix4()];
 const q1 = new Quaternion();

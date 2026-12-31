@@ -1,7 +1,9 @@
 import type { Camera, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import type { Paint } from "../characters";
+import type { Track } from "../music";
 import type { StreetLook } from "../street/looks/look";
 import type { Sound } from "../street/sound";
+import type { View } from "./film";
 import type { FloorPlan, Pad, Plan, Tile, YardState } from "./ground";
 
 /** What a site is told every frame. */
@@ -87,6 +89,11 @@ export interface Site {
   /** The show after a success. */
   readonly party: { seconds: number; before: number; eye: { up: Way; wide: Way } };
   begin(sound: Sound, id: number): void;
+  /**
+   * Where the camera is in a show that has a film of its own, `t` seconds after it began. `aspect` is how wide the
+   * picture is for its height. It is the same all the time for whoever asked for less motion.
+   */
+  film?(t: number, aspect: number): View | null;
   /** Every moment of a show that goes on, with its time. */
   during?(t: number): void;
   /** `softly`: it came to its end by itself. */
@@ -105,4 +112,6 @@ export interface SiteOptions {
   calm: boolean;
   /** How much this device can draw, from 0. */
   level: number;
+  /** Other music for the shows than what is in the app. */
+  tracks?: readonly Track[];
 }

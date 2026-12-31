@@ -72,17 +72,19 @@ export class PlayStrung implements Over {
   }
 
   get air() {
-    return this.#riff.jump ? this.#music.air : 0;
+    const { air, step } = this.#music;
+    return (this.#riff.jump ? air : 0) + (step?.hop ?? 0);
   }
   pose(bend: Bend, dt: number) {
     this.#time += dt;
-    groove(bend, this.#motion, this.#riff.jump ? this.#music : { ...this.#music, air: 0 }, {});
+    groove(bend, this.#motion, { ...this.#music, air: this.air }, {});
     bend("LeftShoulder", 0, -8, 5);
     bend("RightShoulder", 0, 6, 3);
   }
 
   hold() {
-    this.#hung.step();
+    const { lean = 0, kick = 0 } = this.#music.step ?? {};
+    this.#hung.step(24 * lean + 10 * kick);
     this.#fret();
     if (this.#riff.way === "strum") this.#strum();
     else this.#pluck();
@@ -160,6 +162,18 @@ export class PlayStrung implements Over {
       h.along.lerp(v3.set(-0.12, 1, 0.05).transformDirection(group.matrixWorld), up).normalize();
       h.palm.lerp(v3.set(0.75, 0, 0.65).transformDirection(group.matrixWorld), up);
       h.elbow.lerp(turned(this.#body, v3.set(-1, -0.2, 0.1)), up);
+    }
+    // Around in a wide circle, once in two beats, and through the strings below.
+    const mill = this.#music.step?.mill ?? 0;
+    if (mill > 0) {
+      const { group } = this.#body;
+      const far = this.#body.at("RightArm");
+      const [s, c] = [Math.sin(beat * Math.PI), Math.cos(beat * Math.PI)];
+      const k = mill * ease(0.12, 0.75, (1 - c) / 2);
+      h.at.lerp(group.localToWorld(v3.set(far.x - 0.15, far.y - 0.5 * c, 0.24 + 0.3 * s)), k);
+      h.along.lerp(v3.set(-0.15, -c, 0.45 + 0.5 * s).transformDirection(group.matrixWorld), k).normalize();
+      h.palm.lerp(v3.set(0.9, 0, 0.3).transformDirection(group.matrixWorld), k);
+      h.elbow.lerp(turned(this.#body, v3.set(-1, -0.3, 0)), k);
     }
     this.#hands.hold("Right", h);
     this.#hands.bend("Right", "Index", [48, 62, 34]);

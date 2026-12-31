@@ -22,6 +22,8 @@ import {
   star,
   TIP,
 } from "../instruments";
+import { type Clip, feel } from "../music";
+import { pack } from "../music/clip";
 import { city } from "../street/looks/city";
 import { sketch } from "../street/looks/sketch";
 import { Band, LAST, MEMBERS, type Member, SECONDS, song } from ".";
@@ -68,6 +70,57 @@ test("the five play a show of five seconds together, in every look, light enough
     expect(band.beat).toBe(-1);
     band.dispose();
   }
+});
+
+test("with a clip the music leads them: a loud hit brings them off the ground, and they stop when it is over", async () => {
+  const bodies = { runner: await body("runner"), builder: await body("builder") };
+  const band = new Band(bodies, new Lacquer(city.people), () => false);
+  const beats = Array.from({ length: 21 }, (_, i) => i / 2);
+  const all = pack(Array.from({ length: 200 }, (_, i) => (i > 80 && i < 140 ? 1 : 0.2)));
+  const clip: Clip = {
+    id: "test",
+    credit: { title: "Test", by: "Us", license: "CC0 1.0", source: "https://example.com" },
+    seconds: 10,
+    loud: all,
+    low: all,
+    beats,
+    hits: [[4, 1]],
+  };
+  let t = -0.3;
+  const playing = {
+    clip,
+    get time() {
+      return t;
+    },
+    get felt() {
+      return feel(clip, t);
+    },
+    get over() {
+      return t >= clip.seconds;
+    },
+    leave() {},
+    stop() {},
+  };
+  const hips = () => bodies.runner.joint("Hips").getWorldPosition(new Vector3()).y;
+  let over = false;
+  void band.start(playing).then(() => {
+    over = true;
+  });
+  const [high, low, quiet, loud]: [number[], number[], number[], number[]] = [[], [], [], []];
+  for (; t < 10.1; t += dt) {
+    band.move(dt);
+    band.group.updateMatrixWorld(true);
+    if (t > 3.6 && t < 4) high.push(hips());
+    if (t > 1.5 && t < 3) quiet.push(band.pulse);
+    if (t > 1.5 && t < 3) low.push(hips());
+    if (t > 5 && t < 6.5) loud.push(band.pulse);
+    await Promise.resolve();
+  }
+  expect(Math.max(...high) - Math.max(...low)).toBeGreaterThan(0.12);
+  expect(Math.max(...loud)).toBeGreaterThan(2 * Math.max(...quiet));
+  expect(over).toBe(true);
+  expect(band.beat).toBe(-1);
+  band.dispose();
 });
 
 test("each instrument is light", () => {
