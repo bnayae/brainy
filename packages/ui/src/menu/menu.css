@@ -532,7 +532,7 @@
     --column: calc(var(--end) + 108px);
   }
   .b-menu-top > search {
-    margin-inline-start: calc(var(--sign-w) + 6px);
+    margin-inline-start: calc(var(--sign-w) + 16px);
     max-width: 252px;
   }
   .b-mute {

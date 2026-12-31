@@ -52,7 +52,7 @@ async function whole(page: Page) {
   });
   expect(wrong).toEqual([]);
 }
-async function open(page: Page, look = "city", address = "/") {
+async function open(page: Page, look = "city", address = "/#/game/geometry-triangles") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
@@ -66,13 +66,42 @@ async function open(page: Page, look = "city", address = "/") {
   return errors;
 }
 
+/** A recognizer that says what the test tells it to, as the browser's own would. */
+const recognizer = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.SpeechRecognition = class {
+      onstart?: () => void;
+      onresult?: (e: unknown) => void;
+      onerror?: (e: { error: string }) => void;
+      onend?: () => void;
+      start() {
+        w.say = (said: string, isFinal: boolean) => {
+          this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal })] });
+          if (isFinal) this.onend?.();
+        };
+        w.fail = (error: string) => {
+          this.onerror?.({ error });
+          this.onend?.();
+        };
+        setTimeout(() => this.onstart?.());
+      }
+      abort() {}
+    };
+  });
+const tell = (page: Page, said: string, last: boolean) =>
+  page.evaluate(([s, l]) => (window as unknown as { say(s: string, l: boolean): void }).say(s, l), [
+    said,
+    last,
+  ] as const);
+
 test.describe("the signs", () => {
   test.setTimeout(300_000);
   test.use({ actionTimeout: 60_000 });
 
   for (const [look, address] of [
-    ["city", "/"],
-    ["sketch", "/"],
+    ["city", "/#/game/geometry-triangles"],
+    ["sketch", "/#/game/geometry-triangles"],
     ["city", "/#/game/geometry-areas"],
     ["city", "/#/game/geometry-fields"],
   ] as const)
@@ -80,7 +109,7 @@ test.describe("the signs", () => {
       page,
     }) => {
       const errors = await open(page, look, address);
-      const at = `${look}${address.replace("/#/game/geometry", "").replace("/", "")}`;
+      const at = `${look}${address.replace("/#/game/geometry", "")}`;
       await whole(page);
       await shot(page, `${at}-signs`);
       for (const [i, topic] of topics.entries()) {
@@ -92,7 +121,7 @@ test.describe("the signs", () => {
         await whole(page);
         await shot(page, `${at}-${i}`);
       }
-      await choose(page, "לימוד", address === "/" ? "איך עונים" : "אימון");
+      await choose(page, "לימוד", address === "/#/game/geometry-triangles" ? "איך עונים" : "אימון");
       await expect(page.getByRole("group", { name: /^לימוד: / })).toBeVisible();
       await whole(page);
       await shot(page, `${at}-inside`);
@@ -188,34 +217,9 @@ test.describe("the signs", () => {
 
   test("said and not typed: what was understood waits for a V, and an X listens again", async ({ page }) => {
     test.skip(!process.env.VITE_VOICE, "the site for players doesn't listen");
-    // A recognizer that says what the test tells it to, as the browser's own would.
-    await page.addInitScript(() => {
-      const w = window as unknown as Record<string, unknown>;
-      w.SpeechRecognition = class {
-        onstart?: () => void;
-        onresult?: (e: unknown) => void;
-        onerror?: (e: { error: string }) => void;
-        onend?: () => void;
-        start() {
-          w.say = (said: string, isFinal: boolean) => {
-            this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal })] });
-            if (isFinal) this.onend?.();
-          };
-          w.fail = (error: string) => {
-            this.onerror?.({ error });
-            this.onend?.();
-          };
-          setTimeout(() => this.onstart?.());
-        }
-        abort() {}
-      };
-    });
+    await recognizer(page);
     const errors = await open(page);
-    const say = (said: string, last: boolean) =>
-      page.evaluate(([s, l]) => (window as unknown as { say(s: string, l: boolean): void }).say(s, l), [
-        said,
-        last,
-      ] as const);
+    const say = (said: string, last: boolean) => tell(page, said, last);
     const mic = page.getByRole("button", { name: "חיפוש בקול" });
     const yes = page.getByRole("button", { name: "כן, לבצע" });
     await mic.click();
@@ -261,11 +265,18 @@ test.describe("the signs", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a build for players has no microphone on the site", async ({ page }) => {
-    test.skip(!!process.env.VITE_VOICE, "this build listens");
-    test.skip(test.info().project.name !== "desktop", "one screen is enough");
-    await open(page);
-    await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
+  test("the square listens too", async ({ page }) => {
+    test.skip(!process.env.VITE_VOICE, "the site for players doesn't listen");
+    await recognizer(page);
+    const errors = await open(page, "city", "/");
+    await page.getByRole("button", { name: "חיפוש בקול" }).click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await tell(page, "סקיצה", false);
+    await whole(page);
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "כן, לבצע" }).click();
+    await expect(sign(page, "מראה")).toHaveAccessibleName("מראה: סקיצה");
+    expect(errors).toEqual([]);
   });
 
   test("only with the keyboard", async ({ page }) => {

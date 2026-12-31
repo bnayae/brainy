@@ -1,3 +1,4 @@
+import sys
 from city import *
 import hero as HM
 import world as W
@@ -103,13 +104,16 @@ def fractions():
     return dict(views=dict(wide=V((.1, -12.2, 2.7), (.05, 0, 2.2), 42, (-.165, .02)), phone=V((.1, -10.6, 2.6), (.05, 0, 2.15), 39, (-.18, 0))), marks=dict(split=(.55, y2 - .4, -.05), place=(0, y, top + 1)))
 
 def table():
-    K.FOG.update(color=(.20, .22, .38)); stage(W.tiles("#c9d2dc", "#e6ebf0", 2.0, 2.0), y1=14, w=60); back("times", 70, 13); b = Build("tw"); b.push(0, 7.5, 0); w, rows, fh, base = 13.8, 4, 2.2, 4.4
-    W.capsules(b, 6, rows, 1, 2.3, fh, 3.2, on=lambda j, i: (1.0, .50, .16) if j < 3 else (.05, .80, 1.0), base=base, plants=False, color=lambda j: "#ff7a2a" if j < 3 else "#19c4d0"); b.done(.012)
-    n = Build("n"); n.pic(image("n_mult", em=9, rough=.4), (0, 7.0, base + rows * fh + 2.0), 3.2, 3.2, sink=.02); n.done(0)
-    for x in (-9, 0, 9): spot((x, 5.2, 4.2), 1.2, "#ffbe7a", 130, (x, 2, 0))
-    for x in (-10.5, 10.5): q = Build("lm"); q.push(x, 3.5, 0, 0 if x < 0 else math.pi); W.lamp(q); q.done(0)
+    """A house of four floors with six windows each, in the evening. The top floor is the one that was just added."""
+    sys.path.append(K.HERE + "/../../../packages/world/model"); import parts as P
+    K.FOG.update(color=(.20, .22, .38)); stage(W.tiles("#c9d2dc", "#e6ebf0", 2.0, 2.0), y1=14, w=60); g = Build("gd"); g.box(W.tiles("#c9d2dc", "#e6ebf0", 2.0, 2.0), (0, 73, -.12), (500, 118, .2)); g.done(0); cw, fh, base, cols, rows = 2.3, 2.45, 4.6, 6, 4; w = cols * cw + 1; r = random.Random(5)
+    b = Build("tw"); b.push(0, 7.0, 0); P.table_house(b, n=cols, m=rows, cw=cw, ch=fh, d=9, g0=base, head=False, on=lambda j, i: (1.0, .48 + r.random() * .06, .12, 1.7) if j < 3 else (.05, .78, 1.0, 2.6)); b.done(.012); top = base + rows * fh + .9
+    n = Build("n"); [n.box(W.led("#8ff4ff", 9), (0, 8.2, top + 2.2), (3.4, .22, .34), (0, a, 0)) for a in (.785, -.785)]; [n.cyl(metal("#22282c", .4, .2), (x, 8.3, top), (x, 8.3, top + 1.4), .07, n=8) for x in (-.9, .9)]; n.done(.02)
+    for k, x, y, a in (("count-house-24", -22, 30, .2), ("count-house-12", -34, 24, .5), ("count-house-20", 17, 32, -.15), ("count-house-28", 31, 27, -.4), ("tower-glass-1", -8, 62, 0), ("tower-stone", 14, 70, .2), ("tower-glass-2", 40, 66, 0), ("tree-1", -13, 12, 0), ("tree-2", 12.5, 13, 1), ("fruit-stand-1", 13.5, 5.2, -.5), ("jet-rows", -13.6, 3.6, .1)): P.place(k, x, y, 0, a)
+    for x in (-9, 0, 9): spot((x, 4.6, 4.2), 1.2, "#ffbe7a", 130, (x, 2, 0))
+    for x in (-10.5, 10.5): P.place("lamp", x, 3.5, 0, 0 if x < 0 else math.pi)
     hero("point", (-2.6, -5.9, 0), math.pi * .86, 1.12); spot((-6, -11, 5), 2.5, "#8fb6ff", 330, (-3, -1, 1)); K.sky(-1.5 + 4, 250, .9, .055, .35, "#ff8a5a", 2.0, night=.5)
-    return dict(exposure=.35, views=dict(wide=V((.2, -16.4, 2.6), (0, 6, 6.7), 50, (-.18, .0)), phone=V((.2, -16.8, 2.5), (0, 6, 7.3), 44, (-.20, 0))), marks={f"f{r}": (w / 2 + .1, 7.2, base + r * fh + 1.1) for r in range(4)})
+    return dict(exposure=.35, views=dict(wide=V((.2, -16.4, 2.6), (0, 6, 7.1), 54, (-.18, .0)), phone=V((.2, -16.8, 2.5), (0, 6, 7.9), 49, (-.20, 0))), marks={f"f{r}": (w / 2 + .1, 6.8, base + r * fh + 1.4) for r in range(4)})
 
 def hull(b, col, L=8.2, w=3.7, h=1.7):
     """A small working ship, with its bow away from us."""
@@ -246,7 +250,7 @@ def mine():
     for s in (-1, 1):
         for x in (1.5, 4.1): b.box(M, (s * x, 3.9, 2.45), (.07, .55, 4.9))
         for z in (.35, 1.85, 3.35, 4.85): b.box(wood("#6b4326", "#b98253", .3), (s * 2.8, 3.9, z), (2.7, .62, .08)); b.box(light("#ffb35c" if s < 0 else "#35f0ff", 7), (s * 2.8, 4.12, z - .06), (2.5, .03, .025))
-    b.pic(image("n_mine", em=2.6, rough=.4), (0, 4.18, 4.62), 3.0, .8, sink=.03); b.pic(image("brainy", "brick", .3), (0, 4.19, 2.55), 0.01, .01)
+    b.pic(image("n_mine", em=2.6, rough=.4), (0, 4.18, 4.62), 3.0, .8, sink=.03); b.pic(image("name", "brick", .3), (0, 4.19, 2.55), 0.01, .01)
     b.pic(image("pi", "brick", .3), (-6.4, 4.2, 2.9), 3.6, 3.3); b.pic(image("three4", "brick", .3), (6.8, 4.2, 2.9), 4.4, 3.0); b.pic(image("n_tri", em=3.5), (0, 4.18, 3.1), 1.5, 1.5, sink=.03)
     b.cyl(M, (0, 0, 0), (0, 0, .24), 1.55, 1.5, n=64); b.cyl(light("#35f0ff", 7), (0, 0, .10), (0, 0, .15), 1.552, 1.548, n=64); b.cyl(plain("#2b2f36", .35, coat=.4), (0, 0, .24), (0, 0, .27), 1.42, n=64)
     b.box(plain("#7a2230", .9), (0, -.6, .006), (6.6, 4.4, .02)); b.box(plain("#e8b34a", .9), (0, -.6, .008), (6.0, 3.8, .02)); b.box(plain("#1d5b62", .9), (0, -.6, .010), (5.6, 3.4, .02))

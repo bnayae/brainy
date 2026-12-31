@@ -950,6 +950,8 @@ export class Street {
       if (o instanceof Mesh) o.geometry.dispose();
     });
     this.#gl.dispose();
+    // A phone keeps only a few of these, and frees one by itself only much later.
+    this.#gl.forceContextLoss();
   }
 }
 

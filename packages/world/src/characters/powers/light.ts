@@ -165,6 +165,7 @@ class Outline {
     p.setXY(3, x1, y0);
     p.needsUpdate = true;
     this.mesh.position.copy(at);
+    this.mesh.rotation.y = 0;
     this.mesh.visible = true;
   }
   dispose() {
@@ -291,14 +292,16 @@ export class Light {
     });
   }
   /** The shape lies on the thing it was made for, shines, and goes out. */
-  land({ points, at }: Target) {
+  land({ points, at, turn = 0 }: Target) {
     this.#shape.put(points, at, 1, 0.075);
+    this.#shape.mesh.rotation.y = turn;
     this.#shape.set("drawn", points.length);
     for (const t of this.#trail) t.mesh.visible = false;
     this.#after = 0;
     if (this.#calm) return;
     for (let k = 0; k < 46; k++) {
-      Light.head(points, Math.random() * points.length, v).add(at);
+      Light.head(points, Math.random() * points.length, v);
+      v.set(v.x * Math.cos(turn), v.y, -v.x * Math.sin(turn)).add(at);
       this.#sparks.emit(v, 1, HIT);
     }
   }
