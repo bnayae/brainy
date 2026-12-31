@@ -5,13 +5,14 @@ import type { Three } from "./data";
 
 /** A molecule somewhere in the street: how much of it there is, how blurred, how deep under water, and how strong its light. */
 export interface Molecule {
-  shape: Shape;
+  shape: Shape | Form;
   at: T.Vector3;
   turn: T.Quaternion;
   size: number;
   show: number;
   blur: number;
   deep: number;
+  /** Below 0 it is an empty place: only a dashed line of the glass that is missing. */
   light: number;
   /** Only its bonds: the balls are there already, each on its own way. */
   lines?: boolean;
@@ -26,6 +27,11 @@ export interface Dot {
 }
 type Atom = [element: string, x: number, y: number, z: number];
 type Bond = [from: number, to: number, many: number];
+/** Atoms as [element, x, y, z] with bonds one long, and bonds as [from, to, how many]. */
+export interface Form {
+  atoms: Atom[];
+  bonds: Bond[];
+}
 export type Shape = "water" | "carbon" | "oxygen" | "nitrogen" | "gold" | "iron" | "rust" | "one";
 
 /** What an element looks like as glass: the colour of its rim, and how dark its middle is. The colours are those of chemistry books. */
@@ -36,11 +42,20 @@ const GLASS: Record<string, { rim: Three; dark: number }> = {
   N: { rim: [0.36, 0.54, 1.0], dark: 0 },
   Au: { rim: [1.0, 0.76, 0.16], dark: 0 },
   Fe: { rim: [0.98, 0.56, 0.24], dark: 0.35 },
+  /** Not an element: the hand with which an atom takes hold of another one. */
+  hand: { rim: [1.0, 0.92, 0.72], dark: 0 },
 };
-const SIZE: Record<string, number> = { H: 0.235, O: 0.35, C: 0.34, N: 0.34, Au: 0.33, Fe: 0.31 };
+export const SIZE: Record<string, number> = {
+  H: 0.235,
+  O: 0.35,
+  C: 0.34,
+  N: 0.34,
+  Au: 0.33,
+  Fe: 0.31,
+  hand: 0.085,
+};
 const a = (104.5 / 360) * Math.PI;
-/** Atoms as [element, x, y, z] with bonds one long, and bonds as [from, to, how many]. */
-const SHAPE: Record<Shape, { atoms: Atom[]; bonds: Bond[] }> = {
+const SHAPE: Record<Shape, Form> = {
   water: {
     atoms: [
       ["O", 0, 0.22, 0],
@@ -153,6 +168,7 @@ export function glassMolecules({ behind, max }: { behind: T.Texture; max: number
  void main(){q=position.xy*(1.7+how.y*1.6);c=rim;k=how;vec4 p=modelViewMatrix*vec4(at.xyz,1.);px=at.w*projectionMatrix[1][1]*screen.y*.5/(projectionMatrix[2][3]==0.?1.:-p.z);p.xy+=q*at.w;gl_Position=projectionMatrix*p;}`,
       fragmentShader: `uniform sampler2D behind;uniform vec2 screen;uniform vec3 water;varying vec2 q;varying vec4 c,k;varying float px;
  void main(){float r=length(q),aa=1.4/max(px,1.);
+  if(k.w<0.){float w=max(1.1*aa,.028),d=smoothstep(w+aa,w,abs(r-.95))*smoothstep(-.25,.15,sin(atan(q.y,q.x)*12.)),in_=smoothstep(1.,.2,r);vec3 l=mix(c.rgb,vec3(1.),.35);gl_FragColor=vec4(l*d+c.rgb*(in_*.10+exp(-abs(r-.95)*7.)*.16*smoothstep(1.7,1.2,r)),d*.8+in_*.10)*k.x;return;}
   // far down it is only a soft glint
   float soft=exp(-r*r*mix(2.2,.9,k.y));vec3 g=mix(water*1.9,c.rgb,.45)*soft*.62;
   // near, a round thin glass: the world behind it upside down, light on the rim, and the light of the water gathered low in it
@@ -200,7 +216,7 @@ export function glassMolecules({ behind, max }: { behind: T.Texture; max: number
     let n = 0;
     for (const m of list) {
       if (m.show <= 0.003) continue;
-      const { atoms, bonds } = SHAPE[m.shape];
+      const { atoms, bonds } = typeof m.shape === "string" ? SHAPE[m.shape] : m.shape;
       const P = atoms.map(([, x, y, z]) =>
         new T.Vector3(x, y, z).applyQuaternion(m.turn).multiplyScalar(m.size).add(m.at),
       );

@@ -1,5 +1,5 @@
 export type { Dial, GlobeSays } from "./globe";
-export type { Made, Told } from "./lab/data";
+export type { Made, Task, Told } from "./lab/data";
 export {
   aside,
   filesOf,

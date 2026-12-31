@@ -1,12 +1,13 @@
 import * as T from "three";
-import type { LabData, LabUniforms, Made, Three, Told } from "./data";
+import type { LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
+import { Joins } from "./joins";
 import { neon } from "./neon";
 import { table } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
 
-export type { LabData, Made, Told } from "./data";
+export type { LabData, Made, Task, Told } from "./data";
 
 export interface LabOptions extends LabUniforms {
   data: LabData;
@@ -17,6 +18,9 @@ export interface LabOptions extends LabUniforms {
   mist: Three;
   /** For a phone: fewer sides on what is round. */
   light: boolean;
+  /** Somebody came to where one joins things oneself, and what is asked there. Null when they have left. */
+  onTask(task: Task | null): void;
+  onSound(name: "tap" | "right" | "place" | "throw"): void;
 }
 
 /** Rust begins in spots, joins, and leaves a paler orange where it is newest. */
@@ -29,6 +33,7 @@ const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust
  * ground, the wall of the elements, and what wakes when somebody comes near. Its code comes only with that street.
  */
 export class Lab {
+  readonly joins: Joins;
   readonly #wakes: ReturnType<typeof wakes>;
   readonly #wall: ReturnType<typeof table> | null;
   /** What may stand before the wall. */
@@ -37,8 +42,10 @@ export class Lab {
   readonly #behind = new T.FramebufferTexture(8, 8);
   readonly #size = new T.Vector2();
   #awake = false;
+  /** How dark the houses are, so that what hangs before them leads. */
+  readonly #dusk = { value: 0 };
 
-  constructor({ data, scene, houses, mist, light, ...own }: LabOptions) {
+  constructor({ data, scene, houses, mist, light, onTask, onSound, ...own }: LabOptions) {
     const { time, low } = own;
     this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
     const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
@@ -46,13 +53,24 @@ export class Lab {
     scene.add(clear, ...neon({ ...data.neon, time, low }), trail({ ...data.trail, low }));
     const rust = { value: new T.Vector4() };
     this.#wakes = wakes({ ...own, spots: data.wakes, behind: this.#behind, rust });
-    scene.add(this.#wakes.under);
+    this.joins = new Joins({ behind: this.#behind, light, onTask, onSound });
+    scene.add(this.#wakes.under, this.joins.ground);
+    this.#wakes.over.add(this.joins.over);
     // The gate and the stalls share a painting, and only what is near the spot turns brown.
     for (const m of new Set(houses.get("bench")?.map((o) => o.material))) {
       m.uniforms.rust = rust;
       m.fragmentShader = m.fragmentShader
         .replace("void main(){", `${RUST}void main(){`)
         .replace("vec4 t=texture2D(map,vU);", "vec4 t=texture2D(map,vU);t.rgb=rusted(t.rgb,vP);");
+    }
+    for (const m of new Set([...houses.values()].flat().map((o) => o.material))) {
+      m.uniforms.dusk = this.#dusk;
+      m.fragmentShader = m.fragmentShader
+        .replace("void main(){", "uniform float dusk;void main(){")
+        .replace(
+          "vec4 t=texture2D(map,vU);",
+          "vec4 t=texture2D(map,vU);t.rgb*=mix(vec3(1.),vec3(.44,.40,.54),dusk*step(.02,vP.y));",
+        );
     }
     const [mesh] = houses.get("elements") ?? [];
     this.#rest = [...houses.values()].flat().filter((m) => m !== mesh);
@@ -75,8 +93,11 @@ export class Lab {
     [w, h, ratio]: [w: number, h: number, ratio: number],
     calm: boolean,
   ) {
-    this.#wall?.step(dt);
-    this.#awake = this.#wakes.step(dt, at, cam, [w, h, ratio], calm);
+    const more = this.joins.step(dt, at, cam, calm);
+    this.#wall?.step(dt, this.joins.quiet.wall);
+    this.#dusk.value = this.joins.quiet.street;
+    this.#awake =
+      this.#wakes.step(dt, at, cam, [w, h, ratio], calm, more, this.joins.on) || this.joins.look > 0;
   }
   /** Draws what is awake over the finished picture. */
   draw(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
@@ -113,7 +134,7 @@ export class Lab {
   }
   /** What has just come about, the clearest first, for whoever wants to say more about it. */
   made(): readonly Made[] {
-    return this.#wakes.made();
+    return [...this.joins.made(), ...this.#wakes.made()];
   }
   /** What is in the scene of the place is let go of with it. */
   dispose() {

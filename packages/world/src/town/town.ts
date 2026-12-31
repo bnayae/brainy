@@ -20,7 +20,7 @@ import type { Sound } from "../street/sound";
 import { type PlaceData, readPlace } from "./data";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
-import type { Made, Told } from "./lab/data";
+import type { Made, Task, Told } from "./lab/data";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
@@ -73,6 +73,8 @@ export interface TownOptions {
   onSaid?(told: Told | null): void;
   /** Someone is at the globe: what it says, and what the button does. Null when one has left it. */
   onGlobe?(says: GlobeSays | null): void;
+  /** Someone is where one joins atoms or molecules: what is asked there. Null when one has left it. */
+  onTask?(task: Task | null): void;
   /** Where the ring around the globe is, in every picture. It is always the same object. */
   onDial?(dial: Dial): void;
   /** The phone took the 3D away. */
@@ -208,7 +210,13 @@ export class Town {
       if (k !== "ring") t.wrapT = RepeatWrapping;
     }
     this.#data = data;
-    this.#place = new PlaceScene(data, parts, tex, small, lab?.Lab);
+    this.#place = new PlaceScene(data, parts, tex, small, lab?.Lab, {
+      onTask: (task) => {
+        if (task) this.hush();
+        this.#o.onTask?.(task);
+      },
+      onSound: (name) => this.#o.sound.play(name),
+    });
     this.#gates = new Gates(data);
     this.#signs = signsOf(parts, data.gates);
     this.#place.scene.add(this.#gates.group, this.#shadow);
@@ -434,13 +442,20 @@ export class Town {
   climb(by: number) {
     this.#globe?.climb(by);
   }
-  /** A hint about the country that the globe asks for. */
+  /** A hint about what is asked where one stands. */
   hint() {
     this.#globe?.hint();
+    if (this.#joins) this.#joins.hint();
+  }
+  /** The place where one joins atoms or molecules, as long as one is there. */
+  get #joins() {
+    const joins = this.#place?.lab?.joins;
+    return joins?.on ? joins : null;
   }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
     if (this.#globe?.on) return this.#globe.act();
+    if (this.#joins) return this.#joins.act();
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return this.#o.onClosed?.(gate.to);
@@ -504,13 +519,13 @@ export class Town {
       }
     } else {
       this.#eye.held = undefined;
-      // It faces what it sends its power to, and the globe that it turns.
+      // It faces what it sends its power to, the globe that it turns, and what it builds.
       const facing =
         this.#who.sending && this.#who.wants !== null
           ? this.#who.wants
           : this.#globe?.on
             ? this.#globe.facing(this.#at.x, this.#at.z)
-            : null;
+            : (this.#joins?.facing(this.#at.x, this.#at.z) ?? null);
       if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
@@ -559,20 +574,23 @@ export class Town {
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
     const { clientWidth, clientHeight } = this.#canvas;
     const globe = this.#globe;
+    if (globe || lab) this.#camera.fov = upright ? 66 : 50;
     if (globe) {
-      this.#camera.fov = upright ? 66 : 50;
       globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
       // The camera of the street waits on the same side.
-      if (globe.on) {
-        this.#yaw += angle(globe.side - this.#yaw) * (1 - Math.exp(-dt * 3));
-        this.#pitch += (0.02 - this.#pitch) * (1 - Math.exp(-dt * 3));
-      }
+      if (globe.on) this.#waits(globe.side, dt);
     }
+    if (this.#joins) this.#waits(this.#joins.side(upright), dt);
     lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     const guests = [this.#shadow, this.#who.group];
     if (!globe?.whole) this.#place.draw(this.#gl, this.#camera, guests);
     globe?.draw(this.#gl, this.#camera, guests);
+  }
+  /** The camera of the street comes round to a side while something else has the picture. */
+  #waits(side: number, dt: number) {
+    this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
+    this.#pitch += (0.02 - this.#pitch) * (1 - Math.exp(-dt * 3));
   }
   /** The circle one stands in, and the gate one runs into. */
   #feel(dt: number, much: number) {
@@ -672,7 +690,7 @@ export class Town {
     if (this.#globe?.on) {
       this.#globe.drag(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.moved) / 1000);
       f.moved = e.timeStamp;
-    } else {
+    } else if (!this.#joins) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
@@ -703,6 +721,7 @@ export class Town {
       [box.width, box.height],
     );
     if (sign) return void this.#call(sign);
+    if (this.#joins) return;
     const told = this.#place.lab?.tap(
       (e.clientX - box.left) / box.width,
       (e.clientY - box.top) / box.height,
