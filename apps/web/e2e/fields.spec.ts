@@ -156,8 +156,10 @@ test.describe("in the fields", () => {
     await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
     await page.goto("/#/game/geometry-areas");
     await onStage(page);
-    // To the left and up along the paving, and at the sign the button on the right shows where it leads.
+    // To the left, past the steps of the stage, and then up. At the sign the button on the right shows where it leads.
+    // CI draws only a few pictures a second, so the way takes longer there.
     await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(12_000);
     await page.keyboard.down("ArrowUp");
     await expect(action(page)).toHaveAttribute("aria-label", "אל השדות", slow);
     await expect(action(page)).toHaveAttribute("aria-disabled", "false");
