@@ -108,6 +108,9 @@ export interface Stance {
   chest?: number;
   /** How much farther from the body the arms hang, in degrees. */
   arms?: number;
+  /** How much farther back the right arm and the left one hang, and how much straighter their elbows are, in degrees. */
+  back?: readonly [right: number, left: number];
+  straight?: readonly [right: number, left: number];
   /** How much it smiles when nothing happens, up to 1. Less than 0 closes a mouth that was drawn open. */
   smile?: number;
   /** The leg that it likes to stand on: 1 is the left one, -1 the right one. */
@@ -191,7 +194,17 @@ export class Motion {
 
   constructor(body: Body, tall = 1, stance: Stance = {}) {
     this.#tall = tall;
-    this.#stance = { neck: 0, chin: 0, chest: 0, arms: 0, smile: 0.2, leg: 0, ...stance };
+    this.#stance = {
+      neck: 0,
+      chin: 0,
+      chest: 0,
+      arms: 0,
+      back: [0, 0],
+      straight: [0, 0],
+      smile: 0.2,
+      leg: 0,
+      ...stance,
+    };
     this.#body = body;
     this.#hipHigh = body.at("Hips").y;
     this.#soles = SIDES.flatMap((s): [Bone, Vector3][] => {
@@ -325,7 +338,7 @@ export class Motion {
     const left = leg(p);
     const right = leg(p + 0.5);
     // Standing: the weight rests on one leg and then goes to the other, and the chest breathes.
-    const { leg: likes, chin, chest, arms } = this.#stance;
+    const { leg: likes, chin, chest, arms, back: behind, straight } = this.#stance;
     const side = mix(Math.sin(t * 0.55), Math.sign(likes), Math.abs(likes) * this.#ease);
     const sway = mix(side, 1.25 * Math.tanh(side * 2.2), this.#ease) * idle;
     const breath = Math.sin(t * 1.9);
@@ -387,12 +400,22 @@ export class Motion {
     this.#bend("LeftShoulder", 0, armL * 0.12 + back, breath * 0.8 - down);
     this.#bend("RightShoulder", 0, -armR * 0.12 - back, -breath * 0.8 + down);
     const hang = mix(2 * breath * idle, (3 + 0.6 * breath) * idle + 2 * go, loose) - 4 * r * go;
-    this.#bend("LeftArm", armL + hang, 8 * r * go, -out + sway);
-    this.#bend("RightArm", armR + hang, -8 * r * go, out + sway);
+    this.#bend("LeftArm", armL + hang + behind[1] * loose, 8 * r * go, -out + sway);
+    this.#bend("RightArm", armR + hang + behind[0] * loose, -8 * r * go, out + sway);
     // An arm that swings forward bends a little more.
     const drop = (arm: number) => (17 * idle + (34 - 0.3 * Math.max(0, -arm)) * go) * loose;
-    this.#bend("LeftForeArm", drop(armL) - elbow + armL * 0.32 * r * go, mix(0, 24, r) * go, 0);
-    this.#bend("RightForeArm", drop(armR) - elbow + armR * 0.32 * r * go, mix(0, -24, r) * go, 0);
+    this.#bend(
+      "LeftForeArm",
+      drop(armL) + straight[1] * loose - elbow + armL * 0.32 * r * go,
+      mix(0, 24, r) * go,
+      0,
+    );
+    this.#bend(
+      "RightForeArm",
+      drop(armR) + straight[0] * loose - elbow + armR * 0.32 * r * go,
+      mix(0, -24, r) * go,
+      0,
+    );
     this.#bend("LeftHand", -6 * r * go, 0, 0);
     this.#bend("RightHand", -6 * r * go, 0, 0);
     this.#look(dt, idle, go);

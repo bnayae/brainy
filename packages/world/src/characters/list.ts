@@ -27,7 +27,16 @@ export const characters: readonly [Character, ...Character[]] = [
     face: new URL("../../assets/faces/decoder.webp", import.meta.url).href,
     power: { kind: "draw", color: "#8b2cff" },
     more: ["sign", "doors", "lock", "crane"],
-    stance: { neck: 0.03, chin: 4, chest: 2, arms: -3, smile: 0.7, leg: -0.7 },
+    stance: {
+      neck: 0.03,
+      chin: 4,
+      chest: 2,
+      arms: 4.5,
+      back: [9, 2],
+      straight: [4, 2],
+      smile: 0.7,
+      leg: -0.7,
+    },
   },
   {
     id: "runner",
