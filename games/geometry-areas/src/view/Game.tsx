@@ -73,6 +73,8 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   const go = way ? way.go : onLeave;
   const run = (to: (() => void) | undefined, side: 1 | -1) => {
     if (!to || leaving) return;
+    // The watch is closed first, or it would wait open when one comes back.
+    if (session.state.aiming) session.back();
     if (!yard) return to();
     setTarget(() => to);
     setLeaving("out");

@@ -31,7 +31,11 @@ const scene: Scene = {
   },
   beckon: () => said.push("beckon"),
   perform: async (spot) => void said.push(spot),
-  pour: async (p) => void said.push(`water ${p.grown.length}+${p.mud.length}`),
+  pour: async (p) => {
+    // Water never comes on a field that is folded, pushed together or pointed at.
+    expect([ground?.folded, ground?.joined, ground?.shown]).toEqual([false, false, []]);
+    said.push(`water ${p.grown.length}+${p.mud.length}`);
+  },
   celebrate: async () => void said.push("bloom"),
   steer: () => {},
 };
@@ -138,4 +142,19 @@ test("a test tells nothing until its end, and then every field is watered", asyn
   const end = summaryOf(s.state);
   expect(end).toMatchObject({ learned: true, subject: "roads" });
   expect(end.answers.map((a) => a.right)).toEqual([false, true, true, true, true]);
+});
+
+test("water comes to the field as it really is, and after a miss the help is there again", async () => {
+  const s = start();
+  s.practice("road");
+  s.hint();
+  const roads = ground?.shown.length;
+  await go(s, "join");
+  // The road isn't there now, so the hint points at what is.
+  expect(ground?.shown.length).toBe(area(s.state.item));
+  expect(ground?.shown.length).not.toBe(roads);
+  await solve(s, area(s.state.item) - 1);
+  expect(said.some((x) => x.startsWith("water"))).toBe(true);
+  s.goOn();
+  expect(ground?.joined).toBe(true);
 });

@@ -326,7 +326,8 @@ export class Yard {
   get at(): Pad | null {
     const s = this.#state;
     const to = this.#goal;
-    if (to && this.#speed.x * (to.x - this.#where.x) + this.#speed.y * (to.z - this.#where.z) < 0) return null;
+    if (to && this.#speed.x * (to.x - this.#where.x) + this.#speed.y * (to.z - this.#where.z) < 0)
+      return null;
     return (
       s?.pads.find((p) => {
         const [x, z] = this.#point(this.#plan.pads[p]);
@@ -464,7 +465,8 @@ export class Yard {
   }
   /** `softly`: it came to its end, and what still sounds may ring on. */
   #endShow(softly = false) {
-    if (this.#show !== null) this.#site.end(softly);
+    // What a show left behind goes with it, also when it ended before.
+    if (this.#show !== null || !softly) this.#site.end(softly);
     this.#show = null;
   }
   wait(seconds: number): Promise<void> {
@@ -472,10 +474,14 @@ export class Yard {
       setTimeout(done, seconds * 1000);
     });
   }
+  /** As near to us as one can come. */
+  get #lowest() {
+    return this.#site.near - this.#plan.view.y0 - 0.2;
+  }
   #run(x: number, z: number): Promise<void> {
     this.#goal?.done();
     return new Promise((done) => {
-      this.#goal = { x, z, done };
+      this.#goal = { x, z: Math.min(z, this.#lowest), done };
     });
   }
 
@@ -588,17 +594,16 @@ export class Yard {
     }
     const more = want.sub(v);
     v.add(more.clampLength(0, (more.dot(v) < 0 ? BRAKE : PUSH) * dt));
-    const { x0, x1, y0 } = this.#plan.view;
+    const { x0, x1 } = this.#plan.view;
     const from = this.#where.clone();
     const mid = this.#middle;
     // Who runs in from the side, or out to it, isn't stopped where the others are.
     const most = this.#leaving ? Infinity : Math.max(from.x, mid + x1 - 0.4);
-    const least = this.#leaving ? -Infinity : Math.min(from.x, mid + x0 + 0.4);
+    // To the sign one can always come.
+    const sign = this.#post && this.#plan.sign ? this.#plan.sign[0] : x0 + 0.4;
+    const least = this.#leaving ? -Infinity : Math.min(from.x, mid + Math.min(x0 + 0.4, sign));
     const wide = clamp(from.x + v.x * dt, least, most);
-    const [x, z] = this.#site.stand(
-      [from.x, from.z],
-      [wide, Math.min(from.z + v.y * dt, this.#site.near - y0 - 0.2)],
-    );
+    const [x, z] = this.#site.stand([from.x, from.z], [wide, Math.min(from.z + v.y * dt, this.#lowest)]);
     this.#where.set(x, this.#site.heightAt(z), z);
     const speed = dt > 0 ? Math.min(v.length(), Math.hypot(x - from.x, z - from.z) / dt) : 0;
     if (speed > 0.3) this.#facing = Math.atan2(v.x, v.y);

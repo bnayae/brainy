@@ -129,7 +129,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     ? { name: `אל ${go.title}`, drawing: go.drawing }
     : place.actions[aiming ? "send" : (at ?? "aim")];
   // Under the settings nobody would see it.
-  const tip = yard && !away && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
+  const tip =
+    yard && !away && !go && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
   // Upright it is far below, or it would lie over the tiles that it is about.
   const next = task.next && (
     <Button autoFocus onClick={() => (state.phase === "review" ? session.skip() : session.goOn())}>

@@ -86,18 +86,20 @@ export class Session extends Round<Fields, Ground> {
     super(options, lesson);
   }
   get ground(): Ground {
-    const { item, folded, joined, poured } = this.state;
+    const { item, folded, joined, poured, pouring } = this.state;
+    const dry = !poured && !pouring;
     // Water is seen on the field as it is, and not while a part of it is folded or pushed.
-    return { ...this.base, field: item, folded: folded && !poured, joined: joined && !poured };
+    return { ...this.base, field: item, folded: folded && dry, joined: joined && dry };
   }
   /** Half after half, or the roads and then what they left. */
   protected pointed(): Cell[] {
-    const { item, hint } = this.state;
+    const { item, hint, joined } = this.state;
     if (item.peak !== undefined) {
       const [a] = halves(item);
       return (hint === 1 && a ? side(item, a, "front") : sown(item)).flat();
     }
-    if (hint === 2) return sown(item).flat();
+    // While the parts are together there is no road to point at.
+    if (hint === 2 || joined) return sown(item).flat();
     const { down, across } = roads(item);
     return [...down, ...across.filter(([x]) => x !== item.down)];
   }

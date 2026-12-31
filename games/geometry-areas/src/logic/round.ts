@@ -78,6 +78,8 @@ interface Both<K extends Kind> {
   /** The next stage, when this task was the last one here. */
   after: Course<K["stage"]> | "over" | null;
   busy: boolean;
+  /** It is being poured now, so the ground is as it really is. */
+  pouring: boolean;
   menu: boolean;
   /** This device has no scene, so everything is drawn on paper. */
   flat: boolean;
@@ -224,8 +226,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     return this.lesson.spotsOf(this.help);
   }
   protected get base(): GroundOf<K> {
-    const { id, poured, hint, phase, amount, aiming } = this.state;
-    const shown = hint && phase === "ask" ? this.pointed() : [];
+    const { id, poured, pouring, hint, phase, amount, aiming } = this.state;
+    const shown = hint && phase === "ask" && !pouring ? this.pointed() : [];
     return { id, help: this.help, shown, poured, amount, aiming, spots: this.spots };
   }
 
@@ -353,18 +355,20 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     const round = this.#round;
     if (test) return this.#keep();
     const quick = !lesson.tried(this.state);
-    this.set({ busy: true, aiming: false, note: null } as Partial<Both<K>>);
+    this.set({ busy: true, pouring: true, aiming: false, note: null } as Partial<Both<K>>);
     this.scene?.quiet(false);
     const poured = lesson.pour(item, amount, this.help);
     await this.scene?.pour(poured);
     if (round !== this.#round) return;
     this.#o.onCue(poured.miss ? "miss" : "right");
     if (poured.miss) {
-      this.set({ busy: false, poured, phase: "missed", course: missed(course) } as Partial<Both<K>>);
+      this.set({ busy: false, pouring: false, poured, phase: "missed", course: missed(course) } as Partial<
+        Both<K>
+      >);
       return;
     }
     const after = lesson.solved(course, { alone: !hint, quick });
-    this.set({ busy: false, poured, phase: "right", after } as Partial<Both<K>>);
+    this.set({ busy: false, pouring: false, poured, phase: "right", after } as Partial<Both<K>>);
     void this.scene?.celebrate();
   }
 
@@ -471,6 +475,7 @@ const clean = {
   aiming: false,
   hint: 0,
   poured: null,
+  pouring: false,
   together: null,
   after: null,
 };

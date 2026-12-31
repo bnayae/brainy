@@ -297,6 +297,12 @@ export class Plot {
     for (const t of s.shown) this.#wet(t).shown = 1;
     if (!s.lit.length) this.#bloom = false;
   }
+  /** Another field is asked about. What bloomed here stays, and everything else is as it was. */
+  rest() {
+    this.#foldTo = this.#joinTo = this.#plainTo = 0;
+    if (!this.#bloom) this.#to.clear();
+    for (const wet of this.#to.values()) wet.back = wet.shown = 0;
+  }
   #wet([x, y]: Tile): Wet {
     const key = `${x},${y}`;
     const have = this.#to.get(key) ?? { front: 0, back: 0, shown: 0, sunk: 0 };
@@ -309,14 +315,15 @@ export class Plot {
   }
   /** Exactly enough: everything opens, a wave from the near side to the far one. */
   bloom() {
+    if (!this.#bloom) this.#since = 0;
     this.#bloom = true;
     this.#age = Math.max(this.#age, 50);
-    this.#since = 0;
   }
   #since = 0;
 
   /** The wood under the beds, and the road on it. */
   #floorOf({ w, h }: FloorPlan) {
+    disposeOfAll(this.#base);
     this.#base.clear();
     const { road, ink, inked } = this.#look;
     const s = new Solid().box(road, [w / 2, BASE / 2, -h / 2], [w + 0.26, BASE, h + 0.26]);
@@ -368,8 +375,8 @@ export class Plot {
     this.#since += dt;
     const go = (a: number, b: number, speed: number) =>
       calm ? b : a + MathUtils.clamp(b - a, -dt * speed, dt * speed);
-    this.#fold = go(this.#fold, this.#foldTo, 0.85);
-    this.#join = go(this.#join, this.#joinTo, 1.3);
+    this.#fold = go(this.#fold, this.#foldTo, this.#foldTo ? 0.85 : 3);
+    this.#join = go(this.#join, this.#joinTo, this.#joinTo ? 1.3 : 4);
     this.#plain = go(this.#plain, this.#age > 1.4 || !this.#plainTo ? this.#plainTo : this.#plain, 0.9);
     const { w, h, field } = this.floor;
     const { wet, cut, which } = this.#beds.geometry.attributes as Record<string, InstancedBufferAttribute>;

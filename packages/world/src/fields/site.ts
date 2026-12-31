@@ -4,7 +4,6 @@ import {
   DoubleSide,
   Group,
   InstancedMesh,
-  MathUtils,
   Matrix4,
   Mesh,
   PlaneGeometry,
@@ -34,7 +33,7 @@ const TREES = [
   [18.5, -9, 5.4, 0],
 ] as const;
 /** The beds are from here to the trough. */
-const LIMIT = { x: 9, near: -0.35 };
+const LIMIT = -0.35;
 
 /** The fields beside the city: beds in whole metres, trees, a tractor and water. It is built on its own drawing. */
 export class FieldSite implements Site {
@@ -63,6 +62,7 @@ export class FieldSite implements Site {
   #maps: Texture[] = [];
   #still: (Mesh<BufferGeometry, ShaderMaterial> | InstancedMesh)[] = [];
   #music?: () => void;
+  #party?: Site["party"];
 
   constructor(options: SiteOptions) {
     this.#o = options;
@@ -140,7 +140,7 @@ export class FieldSite implements Site {
   heightAt = () => 0;
   /** One doesn't walk on what is sown. */
   stand(_: Tile, [x, z]: Tile): [x: number, z: number] {
-    return [MathUtils.clamp(x, -LIMIT.x, LIMIT.x), Math.max(z, LIMIT.near)];
+    return [x, Math.max(z, LIMIT)];
   }
   wayTo = (_: Tile, to: Tile) => to;
 
@@ -192,6 +192,7 @@ export class FieldSite implements Site {
     if (fresh) {
       const roads = s.floor.field?.peak === undefined;
       this.#mine = roads ? this.#plots.roads : this.#plots.trees;
+      (roads ? this.#plots.trees : this.#plots.roads).rest();
       this.#mine.lay(s.floor, s.tiles, calm);
       this.#life.go();
       if (roads) this.#tractor.open(s.floor, calm);
@@ -204,6 +205,7 @@ export class FieldSite implements Site {
     this.#mine.pour(tile, inside);
   }
   spark(tile: Tile) {
+    if (this.#o.calm) return;
     const [x, z] = this.#mine.at(tile[0] + 0.5, tile[1] + 0.5);
     this.#water.send(x, z, 3);
   }
@@ -219,7 +221,12 @@ export class FieldSite implements Site {
 
   // ---- The field blooms
 
+  /** It stays with the field that bloomed, so that the camera doesn't jump when another one is asked about meanwhile. */
   get party() {
+    this.#party ??= this.#shown();
+    return this.#party;
+  }
+  #shown(): Site["party"] {
     const x = this.#mine.group.position.x + this.#mine.floor.w / 2;
     const { h } = this.#mine.floor;
     const way = (fov: number, back: number): Way => ({
@@ -234,6 +241,7 @@ export class FieldSite implements Site {
   begin({ mixer }: Sound, id: number) {
     const { x } = this.#mine.group.position;
     const { w, h } = this.#mine.floor;
+    this.#party = this.#shown();
     this.#mine.bloom();
     this.#life.come(x + w / 2, -1 - h / 2);
     this.#water.spray(SONG);
