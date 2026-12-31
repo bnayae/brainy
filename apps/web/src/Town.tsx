@@ -91,6 +91,9 @@ export default function Town({
   const [barred, setBarred] = useState<string | null>(null);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
+  // The microphone should hear who speaks, and not the street.
+  const listens = !!signs.at.heard;
+  useEffect(() => sound.hush(listens), [sound, listens]);
   useEffect(() => () => sound.close(), [sound]);
 
   const map = useRef(onMap);
@@ -237,7 +240,7 @@ export default function Town({
               {waysFrom(place.id)
                 .filter((to) => !shut.includes(to))
                 .map((to) => (
-                  <Button key={to} disabled={closed(to)} onClick={() => go(to)}>
+                  <Button key={to} look="quiet" disabled={closed(to)} onClick={() => go(to)}>
                     {titles[to]}
                   </Button>
                 ))}

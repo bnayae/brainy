@@ -1,5 +1,5 @@
 import { Action, Amount, Button, Close, Go, Next, Repeat, Steps, Stick, Tip } from "@brainy/ui";
-import { actionsOf, type Pad, type PowerName, wayPads, type Yard } from "@brainy/world/yard";
+import { actionsOf, changeOf, type Pad, type PowerName, wayPads, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { pick } from "./icons";
@@ -109,6 +109,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     matchMedia("(any-pointer: coarse)").matches ? "touch" : "keys",
   );
   const [power, setPower] = useState<PowerName>();
+  const [powers, setPowers] = useState<readonly PowerName[]>();
   const [turner] = useState(() => new Repeat((by) => session.turn(by)));
   // The arrows run, and while the dial is open they turn it.
   const move = useCallback(
@@ -183,8 +184,9 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is asked is why it is measured again
   useEffect(measure, [measure, task.title, task.next, state.why]);
   // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
-  // The powers take turns, and the button shows the one that comes now.
+  // Which power it is was chosen, and the button shows it from the start, also where the amount is still to be set.
   const { set, pour } = actionsOf(character, power);
+  const other = pour !== actionsOf(character).pour;
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
     : choosing
@@ -192,7 +194,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
       : aiming
         ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
         : at === null || at === "aim"
-          ? { name: set.name.he, drawing: set.drawing }
+          ? { name: set.name.he, drawing: other ? pour.drawing : set.drawing }
           : place.actions[at as Exclude<K["spot"], "aim">];
   // Under the settings nobody would see it.
   const tip =
@@ -264,6 +266,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
               const go = yard.bySign && session.walks;
               setReadyOn(session.ready || go ? session.state.id : null);
               setPower(yard.next);
+              setPowers(yard.powers);
               setAt(spotOf(place, yard));
               setBeside(yard.bySign);
               if (!box.current) return;
@@ -283,7 +286,12 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           {next && !go ? (
             <Next>{next}</Next>
           ) : (
-            <Action name={action.name} ready={ready && (open || choosing || !!go)} onPress={act}>
+            <Action
+              name={action.name}
+              ready={ready && (open || choosing || !!go)}
+              onPress={act}
+              change={go || choosing ? undefined : changeOf(character, power, powers)}
+            >
               {action.drawing}
             </Action>
           )}

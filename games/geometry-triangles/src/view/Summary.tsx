@@ -1,4 +1,4 @@
-import { Button } from "@brainy/ui";
+import { Button, Card, Cards, Message } from "@brainy/ui";
 import type { ReactNode } from "react";
 import type { Shown, Stage, Summary as State } from "../logic";
 import { Drawing } from "./drawing";
@@ -25,11 +25,12 @@ export function Summary({
 }) {
   const look = (to: Stage) => (s.next === to ? undefined : "quiet");
   return (
-    <section className="gt-sheet" aria-label="סיכום">
-      <div className="b-panel gt-summary">
-        <h2>{s.title}</h2>
-        <p>{s.text}</p>
-        <div className="b-row gt-actions">
+    <Message
+      name="סיכום"
+      title={s.title}
+      text={s.text}
+      actions={
+        <>
           <Button look={look("practice")} onClick={() => onNext("practice")}>
             עוד אימון
           </Button>
@@ -37,36 +38,37 @@ export function Summary({
             {s.test ? "מבחן חדש" : "למבחן"}
           </Button>
           {children}
-        </div>
-        {s.test && (
-          <ol className="gt-answers">
-            {[...s.answers.entries()].map(([i, a]) => (
-              <li key={i} data-right={a.right}>
-                <strong>{a.question}</strong>
-                <span className="gt-verdict">{a.right ? "✓ נכון" : "לא הפעם"}</span>
-                <div className="gt-pair">
-                  {a.chosen && <Figure of={a.chosen} />}
-                  <Figure of={a.answer} />
-                </div>
-              </li>
+        </>
+      }
+    >
+      {s.test && (
+        <Cards ordered>
+          {[...s.answers.entries()].map(([i, a]) => (
+            <Card key={i} right={a.right}>
+              <strong>{a.question}</strong>
+              <span className="gt-verdict">{a.right ? "✓ נכון" : "לא הפעם"}</span>
+              <div className="gt-pair">
+                {a.chosen && <Figure of={a.chosen} />}
+                <Figure of={a.answer} />
+              </div>
+            </Card>
+          ))}
+        </Cards>
+      )}
+      {s.mixed.length > 0 && (
+        <>
+          <h3>ככה מבדילים ביניהם</h3>
+          <Cards>
+            {s.mixed.map((m) => (
+              <Card key={m.title}>
+                <strong>{m.title}</strong>
+                <Triangle of={m} />
+                <span>{m.text}</span>
+              </Card>
             ))}
-          </ol>
-        )}
-        {s.mixed.length > 0 && (
-          <>
-            <h3>ככה מבדילים ביניהם</h3>
-            <ul className="gt-answers">
-              {s.mixed.map((m) => (
-                <li key={m.title}>
-                  <strong>{m.title}</strong>
-                  <Triangle of={m} />
-                  <span>{m.text}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-    </section>
+          </Cards>
+        </>
+      )}
+    </Message>
   );
 }

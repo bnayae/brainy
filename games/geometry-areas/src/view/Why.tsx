@@ -33,7 +33,7 @@ export function Why<K extends Kind, G extends GroundOf<K>>({
           return (
             <button
               type="button"
-              className="ga-reason"
+              className="b-card ga-reason"
               key={reason.math}
               data-wrong={wrong || undefined}
               aria-disabled={wrong}

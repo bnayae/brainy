@@ -1,5 +1,7 @@
 import {
   type ButtonHTMLAttributes,
+  Children,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
   useCallback,
@@ -12,7 +14,7 @@ import {
 export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
 export { Help, Steps, useHelp } from "./Help";
-export type { Voice } from "./menu/Heard";
+export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
 
@@ -119,6 +121,54 @@ export function Frame({
   );
 }
 
+/**
+ * What is said at the end of a round. A few words stand over the world where the question stood, with nothing behind them
+ * but a soft shade, so that whoever plays is still seen. With more to read, such as the answers of a test, all of it lies
+ * on a board of glass that is scrolled.
+ */
+export function Message({
+  name,
+  title,
+  text,
+  actions,
+  children,
+}: {
+  /** For a screen reader. */
+  name: string;
+  title: string;
+  text: string;
+  /** Where one goes from here. */
+  actions: ReactNode;
+  children?: ReactNode;
+}) {
+  const long = Children.toArray(children).length > 0;
+  return (
+    <section
+      className={long ? "b-message b-veil" : "b-message"}
+      data-long={long || undefined}
+      aria-label={name}
+    >
+      <div className={long ? "b-panel" : "b-panel b-over"}>
+        <h2>{title}</h2>
+        <p>{text}</p>
+        <div className="b-row">{actions}</div>
+        {children}
+      </div>
+    </section>
+  );
+}
+/** A list on a board, such as the answers of a test, each on a card of its own. */
+export function Cards({ ordered, children }: { ordered?: boolean; children: ReactNode }) {
+  return ordered ? <ol className="b-list">{children}</ol> : <ul className="b-list">{children}</ul>;
+}
+export function Card({ right, children }: { right?: boolean; children: ReactNode }) {
+  return (
+    <li className="b-card" data-right={right}>
+      {children}
+    </li>
+  );
+}
+
 /** One bar, or a few separate steps when there are only a few. */
 export function Progress({
   label,
@@ -194,33 +244,131 @@ export function Stick({ onMove }: { onMove(x: number, y: number): void }) {
   );
 }
 
+/** Something else that the action can be. */
+export interface Other<T extends string = string> {
+  id: T;
+  name: string;
+  /** The drawing: an svg that uses currentColor. */
+  drawing: ReactNode;
+}
+/** Where the others stand round the action, in degrees from the right and down, and how far. */
+const FAN = { step: 41, upright: 233, sideways: 224.5, far: 80 };
+/** So many find room round the button on the smallest phone, and nothing on the ground is under them. */
+export const OTHERS = 4;
+/**
+ * A small button beside the action opens an arc of what else the action can be. A pick changes the action and closes the
+ * arc, and so does a touch anywhere else, which does whatever it does there. The action itself never waits for it.
+ */
+function Others<T extends string>({
+  name,
+  others,
+  onPick,
+}: {
+  /** For a screen reader. */
+  name: string;
+  others: readonly Other<T>[];
+  onPick(id: T): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const change = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    // Whoever is here with the keyboard goes back to where it was opened.
+    const inside = box.current?.contains(document.activeElement);
+    setOpen(false);
+    if (inside) change.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    addEventListener("pointerdown", away, true);
+    addEventListener("focusin", away);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("pointerdown", away, true);
+      removeEventListener("focusin", away);
+      removeEventListener("keydown", key);
+    };
+  }, [open, close]);
+  const at = (i: number, middle: number) => {
+    const a = ((middle + (i - (others.length - 1) / 2) * FAN.step) * Math.PI) / 180;
+    return `${(Math.cos(a) * FAN.far).toFixed(1)}px ${(Math.sin(a) * FAN.far).toFixed(1)}px`;
+  };
+  return (
+    <div className="b-others b-over" ref={box} data-open={open || undefined}>
+      <button
+        type="button"
+        className="b-change"
+        ref={change}
+        aria-label={name}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M9 21a16 16 0 0 1 28-6M39 27a16 16 0 0 1-28 6M38 6v10H28M10 42V32h10" strokeWidth="3" />
+          <path
+            d="M24 17l2.200 4.800 4.800 2.200-4.800 2.200L24 31l-2.200-4.800L17 24l4.800-2.200z"
+            fill="currentColor"
+            strokeWidth="1.500"
+          />
+        </svg>
+      </button>
+      {others.map(({ id, name, drawing }, i) => (
+        <button
+          type="button"
+          key={id}
+          aria-label={name}
+          style={{ "--up": at(i, FAN.upright), "--side": at(i, FAN.sideways) } as CSSProperties}
+          onClick={() => {
+            onPick(id);
+            close();
+          }}
+        >
+          {drawing}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The one button of every game where someone does something: under the right thumb, across from the stick. It shows a
  * drawing of the action and no words. While it isn't `ready` it can still be pressed, so the game can say what is missing.
+ * Where the action can also be something else, such as another energy, `change` opens the others round it.
  */
-export function Action({
+export function Action<T extends string>({
   name,
   ready,
   onPress,
+  change,
   children,
 }: {
   /** For a screen reader. */
   name: string;
   ready: boolean;
   onPress(): void;
+  change?: { name: string; others: readonly Other<T>[]; onPick(id: T): void };
   /** The drawing: an svg that uses currentColor. */
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className="b-action b-over"
-      aria-label={name}
-      aria-disabled={!ready}
-      onClick={onPress}
-    >
-      {children}
-    </button>
+    <>
+      <button
+        type="button"
+        className="b-action b-over"
+        aria-label={name}
+        aria-disabled={!ready}
+        onClick={onPress}
+      >
+        {children}
+      </button>
+      {!!change?.others.length && <Others {...change} />}
+    </>
   );
 }
 

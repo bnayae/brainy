@@ -230,6 +230,10 @@ test.describe("in the street", () => {
         await page.getByRole("button", { name: i === 4 ? "לסיכום" : "למשימה הבאה" }).click();
       }
       await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
+      // What is said at the end stands in the upper part, and whoever plays is seen under it.
+      const said = await page.locator(".b-message > .b-panel").boundingBox();
+      expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThan((page.viewportSize()?.height ?? 0) * 0.45);
+      await fits(page);
       await shot(page, `${look}-6-end`);
       // From here one is brought through the gate, wherever in the street the round ended.
       await page.getByRole("button", { name: "אל רחבות האור" }).click();

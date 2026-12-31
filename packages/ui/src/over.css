@@ -1,19 +1,13 @@
 /* What lies over the world: almost nothing, so that the world is seen through it. A thin line, a soft shade behind what is
-   written or drawn, and only what goes on is full. Everything here goes by the same names, with other values, so whatever
-   stands inside `.b-over` looks right by itself. Pages, the menu and paper stay solid. */
+   written or drawn, and nothing is full. Everything here goes by the same names, with other values, so whatever
+   stands inside `.b-over` looks right by itself. A lot to read lies on glass (`.b-panel`), and the menu and paper stay solid. */
 .b-over {
   --ink: var(--over-ink);
   --ink-soft: var(--over-ink);
   --line: var(--over-line);
   --surface: var(--over);
-  --primary: var(--over-main);
-  --on-primary: var(--on-over-main);
   --sun: var(--over-ink);
-  --radius: 999px;
-  --corner: round;
-  --edge: 1px;
-  --lift: 0 0 0 transparent;
-  --lift-main: 0 6px 18px var(--halo);
+  --radius: var(--pill);
   --under: radial-gradient(closest-side, var(--shade) 30%, color-mix(in srgb, var(--shade) 45%, transparent));
   color: var(--ink);
 }
@@ -22,18 +16,16 @@
 .b-over :focus-visible {
   box-shadow: 0 0 0 7px var(--halo);
 }
+.b-over .b-button {
+  background: linear-gradient(var(--go) 0 0), var(--under);
+  text-shadow: 0 1px 3px var(--halo);
+}
 .b-over .b-button[data-look="quiet"] {
   background: var(--under);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  text-shadow: 0 1px 3px var(--halo);
 }
 .b-over .b-button svg,
 .b-over .b-arrow {
   filter: drop-shadow(0 1px 2px var(--halo));
-}
-.b-over .b-button:not([data-look="quiet"]) svg {
-  filter: none;
 }
 .b-over .b-arrow {
   border-width: 2.2px 2.2px 0 0;
@@ -63,8 +55,6 @@
   isolation: isolate;
   border-color: transparent;
   background: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   text-shadow:
     0 1px 3px var(--halo),
     0 0 12px var(--halo);
@@ -107,16 +97,28 @@
   background: color-mix(in srgb, var(--ink) 88%, transparent);
 }
 .b-action.b-over {
-  width: 88px;
-  height: 88px;
-  color: var(--on-primary);
-  border: 1px solid transparent;
-  box-shadow: var(--lift-main);
+  width: 80px;
+  height: 80px;
+  color: var(--ink);
+  border: 2px solid var(--primary);
+  background: linear-gradient(var(--go) 0 0), var(--under);
+  box-shadow: var(--glow);
+}
+.b-action.b-over svg {
+  filter: drop-shadow(0 1px 2px var(--halo));
 }
 .b-action.b-over[aria-disabled="true"] {
   color: var(--ink);
   border: 1.5px dashed var(--line);
   box-shadow: none;
+}
+.b-others.b-over > button {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--under);
+}
+.b-others.b-over svg {
+  filter: drop-shadow(0 1px 2px var(--halo));
 }
 /* What goes on, in the place of the action. */
 .b-next {
@@ -186,8 +188,6 @@
 .b-signpost.b-over {
   border-width: 1px;
   background: color-mix(in srgb, var(--shade) 80%, transparent);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
 }
 
 /* What goes on from here: small and round, with a drawing and no words. */
@@ -199,7 +199,6 @@
   min-height: var(--touch);
   padding: 0;
   border-radius: 50%;
-  corner-shape: round;
 }
 .b-go svg {
   width: 26px;

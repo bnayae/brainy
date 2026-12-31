@@ -8,7 +8,7 @@ import {
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
@@ -26,6 +26,7 @@ import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -54,6 +55,21 @@ const Town = lazy(() => import("./Town"));
 const WorldMap = lazy(() => import("./WorldMap"));
 
 export function App() {
+  // Looked for once: with it the menu has a microphone, which asks for permission only when it is pressed.
+  const [voice, setVoice] = useState<Voice>();
+  useEffect(() => {
+    void findVoice(window as unknown as Parameters<typeof findVoice>[0], !!import.meta.env.VITE_VOICE).then(
+      (found) => setVoice(found),
+    );
+  }, []);
+  return (
+    <VoiceContext value={voice}>
+      <Screens />
+    </VoiceContext>
+  );
+}
+
+function Screens() {
   const [[screen, id], go] = useRoute();
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
@@ -248,7 +264,9 @@ function GameScreen({
           const best = bestOf(game.id, p.id);
           return (
             <div key={p.id} className="b-stack">
-              <Button onClick={() => setPack(p)}>{p.title}</Button>
+              <Button look="quiet" onClick={() => setPack(p)}>
+                {p.title}
+              </Button>
               <p className="b-note">
                 תוכן: {p.credit}
                 {best !== undefined && ` · השיא שלך: ${best}`}

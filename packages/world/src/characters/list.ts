@@ -11,7 +11,7 @@ export interface Character {
   face?: string;
   /** Its own move: a kind from powers/, its colour, and the file of who helps it, such as a robot. */
   power: { kind: keyof typeof powers; color: string; helper?: string };
-  /** The other powers it has, from tricks/. They take turns with its own, from one answer to the next. */
+  /** The other powers it has, from tricks/. Whoever plays chooses between them and its own (choice.ts). Up to four find room in the arc. */
   more?: readonly TrickName[];
 }
 

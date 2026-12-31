@@ -10,7 +10,7 @@ export function PlaceList({ places, onEnter, look }: WorldProps & { look: string
     <ul className="w-places" data-look={look}>
       {places.map((p) => (
         <li key={p.gameId}>
-          <button type="button" onClick={() => onEnter(p.gameId)}>
+          <button type="button" className="b-card" onClick={() => onEnter(p.gameId)}>
             <strong>{p.title}</strong>
             <span>{p.summary}</span>
           </button>

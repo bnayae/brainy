@@ -191,6 +191,8 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
         run: |
+          # Here the search listens in the browser too, with a recognizer that the test brings.
+          export VITE_VOICE=1
           npm run build
           npm run e2e -- menu.spec characters.spec about.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -259,6 +261,10 @@ jobs:
       - run: npm run android:sync
       - name: Generated files are up to date
         run: git diff --exit-code apps/android
+      - name: With the switch of the voice search off, the app has no microphone
+        run: |
+          (cd apps/android/android && ./gradlew --no-daemon assembleDebug -Pbyebored.voice=off)
+          VOICE=off bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
       - run: ./gradlew --no-daemon assembleDebug
         working-directory: apps/android/android
       - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk

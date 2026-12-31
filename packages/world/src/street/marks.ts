@@ -222,7 +222,7 @@ export class Sign {
   hang(x: number, top: number, z: number, pixels: number) {
     const h = this.#h / pixels;
     this.mesh.scale.set(this.#w / pixels, h, 1);
-    this.mesh.position.set(x, top - h / 2 - 4 / pixels, z);
+    this.mesh.position.set(x, top - h / 2, z);
   }
   dispose() {
     this.mesh.geometry.dispose();

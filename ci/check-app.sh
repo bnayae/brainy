@@ -14,11 +14,15 @@ check "package" "$(field 'package: name')" "com.eshet.byebored"
 [ -z "$WANT_CODE" ] || check "version code" "$(field versionCode)" "$WANT_CODE"
 
 # An app for children asks for the internet, and for what Google's library needs to bring the rest of the game
-# (Play Asset Delivery and the androidx.work inside it; docs/release.md). Nobody is asked anything, and nothing is told
-# about the player: no location, no advertising id, no phone details. Whatever else appears here stops the build.
+# (Play Asset Delivery and the androidx.work inside it; docs/release.md). None of these asks the player anything. The
+# microphone is only for whoever presses it in the search of the menu (specs/2026-12-31-0821-sign-menu.md), and one switch
+# takes it out. No location, no advertising id, no phone details: whatever else appears here stops the build.
+VOICE="${VOICE:-$(sed -n 's/^byebored.voice=//p' "$(dirname "$0")/../apps/android/android/gradle.properties")}"
+mic=""
+[ "$VOICE" != on ] || mic="android.permission.RECORD_AUDIO "
 allowed="android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
 android.permission.FOREGROUND_SERVICE_DATA_SYNC android.permission.INTERNET \
-android.permission.RECEIVE_BOOT_COMPLETED android.permission.WAKE_LOCK "
+android.permission.RECEIVE_BOOT_COMPLETED ${mic}android.permission.WAKE_LOCK "
 perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | grep -v '^com.eshet.byebored\.' | LC_ALL=C sort | tr '\n' ' ')"
 check "permissions" "$perms" "$allowed"
 

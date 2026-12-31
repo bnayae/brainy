@@ -258,6 +258,10 @@ export class Yard {
   get next() {
     return this.#who?.next;
   }
+  /** Which powers can be chosen now. */
+  get powers() {
+    return this.#who?.powers;
+  }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
     const old = this.#who as Player | undefined;

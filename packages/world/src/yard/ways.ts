@@ -1,5 +1,5 @@
 import { Group } from "three";
-import type { MarkPaint } from "../street/marks";
+import { lettering, type MarkPaint } from "../street/marks";
 import type { Mark, Tile, Way } from "./ground";
 import { Board } from "./signs";
 
@@ -193,20 +193,8 @@ export class Ways {
       font();
       const wide = c.measureText(text).width;
       if (wide > w * 0.94) size *= (w * 0.94) / wide;
-      font();
       c.direction = "ltr";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.lineJoin = "round";
-      // A soft shade behind white letters, and no box.
-      c.shadowColor = this.#sign.back;
-      c.shadowBlur = this.#paint.inked ? 0 : 14;
-      c.strokeStyle = this.#sign.back;
-      c.lineWidth = this.#paint.inked ? 12 : 5;
-      c.strokeText(text, w / 2, h / 2);
-      c.shadowBlur = 0;
-      c.fillStyle = this.#sign.text;
-      c.fillText(text, w / 2, h / 2 + 2);
+      lettering(c, text, [w / 2, h / 2, w, h], size, this.#sign, 800);
     });
   }
   /** They jump again: this is what one can choose. */

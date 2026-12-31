@@ -200,6 +200,8 @@ export class Town {
     this.#gates = new Gates(data);
     this.#signs = signsOf(parts, data.gates);
     this.#place.scene.add(this.#gates.group, this.#shadow);
+    await this.#chosen(who);
+    if (this.#dead) return who.dispose();
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
 
@@ -288,6 +290,18 @@ export class Town {
     old?.group.removeFromParent();
     old?.dispose();
   }
+  /**
+   * Nothing here shows which power comes, so a chosen one comes along with whoever plays: the first throw is already with
+   * it. It is small, and whoever didn't choose waits for nothing.
+   */
+  async #chosen(who: Player) {
+    if (!who.waits) return;
+    try {
+      await who.learn({ most: 1, mixer: () => this.#o.sound.mixer });
+    } catch (e) {
+      console.warn("The chosen power can't come:", e);
+    }
+  }
   /** Its other powers come after a while (characters/learn.ts). */
   #learn(who: Player) {
     return learn(who, {
@@ -308,6 +322,7 @@ export class Town {
     if (!this.#raf || this.#dead) return;
     try {
       const who = await this.#summon(id);
+      await this.#chosen(who);
       // What it looks like is got ready now, so that nothing stops when it comes.
       await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
       if (this.#dead || this.#o.character !== id) return who.dispose();

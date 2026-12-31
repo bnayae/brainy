@@ -1,4 +1,5 @@
 // @vitest-environment node
+
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import type {
   Bone,
@@ -17,6 +18,7 @@ import { sketch } from "../street/looks/sketch";
 import { type Body, readBody } from "./body";
 import { Player, type PowerName, skillOf } from "./character";
 import type { Charge } from "./charge";
+import { Choice } from "./choice";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
 import { tricks } from "./tricks";
@@ -251,6 +253,36 @@ test("every power has someone, and they take turns: each once in a round, and ne
     expect(new Set(used.slice(0, first)).size).toBe(first);
     expect(new Set(used.slice(first, first + 4)).size).toBe(4);
   }
+});
+
+test("the chosen power stays for each one, also next time, and until it has come its own stands in", () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  });
+  const more = ["a", "b", "c"];
+  const choice = (id = "one") => new Choice<string>(id, "own", more);
+  const one = choice();
+  const all = new Set(one.coming());
+  expect([...all]).toEqual(more);
+  expect(one.next(all)).toBe("own");
+  // Where only one can come, nothing does as long as it isn't needed.
+  expect(one.coming(1)).toEqual([]);
+  one.choose("c");
+  expect(one.next(new Set())).toBe("own");
+  for (let i = 0; i < 5; i++) expect(one.take(all)).toBe("c");
+  expect(one.coming(1)).toEqual(["c"]);
+  one.choose("of someone else");
+  expect(choice().next(all)).toBe("c");
+  expect(choice("two").next(all)).toBe("own");
+  // What was kept may be gone in a new version.
+  expect(new Choice<string>("one", "own", ["a"]).next(all)).toBe("own");
+  vi.stubGlobal("localStorage", undefined);
+});
+test("nobody has more powers than the arc has room for", () => {
+  // OTHERS in packages/ui.
+  for (const c of characters) expect(c.more?.length ?? 0).toBeLessThanOrEqual(4);
 });
 
 test("whoever goes from place to place sees them all too, although only one more power comes to each place", () => {

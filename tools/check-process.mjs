@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { checkCredits } from "./credits.mjs";
+import { checkLooks } from "./looks.mjs";
 import { NAME, records } from "./records.mjs";
 import { checkSides } from "./sides.mjs";
 
@@ -95,25 +96,16 @@ async function main() {
     const text = readFileSync(f, "utf8");
     for (const [pattern, what] of SECRETS) if (pattern.test(text)) problems.push(`${f}: holds ${what}`);
   }
-  problems.push(
-    ...checkSides(
-      tracked.filter((f) => existsSync(f)),
-      (f) => readFileSync(f, "utf8"),
-    ),
-  );
+  const there = tracked.filter((f) => existsSync(f));
+  const read = (f) => readFileSync(f, "utf8");
   const [{ credits }, { ours }] = await Promise.all(
     ["credits", "ours"].map((name) => import(`../apps/web/src/about/${name}.ts`)),
   );
-  const gradle = tracked
-    .filter((f) => f.endsWith(".gradle") && existsSync(f))
-    .map((f) => readFileSync(f, "utf8"));
+  const gradle = there.filter((f) => f.endsWith(".gradle")).map(read);
   problems.push(
-    ...checkCredits(
-      tracked.filter((f) => existsSync(f)),
-      credits,
-      ours,
-      gradle.join("\n"),
-    ),
+    ...checkSides(there, read),
+    ...checkLooks(there, read),
+    ...checkCredits(there, credits, ours, gradle.join("\n")),
   );
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
@@ -122,7 +114,7 @@ async function main() {
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) process.exit(1);
   console.log(
-    "The way of working is kept: specs, log and rules are in order, logic and looks are apart, and nobody is missing a credit.",
+    "The way of working is kept: specs, log and rules are in order, logic and looks are apart, there is one look, and nobody is missing a credit.",
   );
 }
 

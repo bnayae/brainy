@@ -9,7 +9,7 @@ const menu = (page: Page) => page.getByRole("region", { name: "הגדרות" });
 const field = (page: Page) => page.getByRole("textbox", { name: "חיפוש בתפריט" });
 const sign = (page: Page, topic: string) =>
   menu(page).getByRole("button", { name: new RegExp(`^${topic}:`) });
-const topics = ["לימוד", "מקום", "דמות", "צליל", "מראה", "הסברים"];
+const topics = ["לימוד", "דמות", "צליל", "מראה", "הסברים"];
 const results = (page: Page) => page.getByRole("group", { name: "חיפוש" }).getByRole("button");
 
 /** Nothing of the menu runs off the screen, is cut, lies on another part of it, or is too small for a small finger. */
@@ -66,6 +66,35 @@ async function open(page: Page, look = "city", address = "/#/game/geometry-trian
   return errors;
 }
 
+/** A recognizer that says what the test tells it to, as the browser's own would. */
+const recognizer = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.SpeechRecognition = class {
+      onstart?: () => void;
+      onresult?: (e: unknown) => void;
+      onerror?: (e: { error: string }) => void;
+      onend?: () => void;
+      start() {
+        w.say = (said: string, isFinal: boolean) => {
+          this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal })] });
+          if (isFinal) this.onend?.();
+        };
+        w.fail = (error: string) => {
+          this.onerror?.({ error });
+          this.onend?.();
+        };
+        setTimeout(() => this.onstart?.());
+      }
+      abort() {}
+    };
+  });
+const tell = (page: Page, said: string, last: boolean) =>
+  page.evaluate(([s, l]) => (window as unknown as { say(s: string, l: boolean): void }).say(s, l), [
+    said,
+    last,
+  ] as const);
+
 test.describe("the signs", () => {
   test.setTimeout(300_000);
   test.use({ actionTimeout: 60_000 });
@@ -83,6 +112,8 @@ test.describe("the signs", () => {
       const at = `${look}${address.replace("/#/game/geometry", "")}`;
       await whole(page);
       await shot(page, `${at}-signs`);
+      // Going somewhere is what the map is for.
+      await expect(sign(page, "מקום")).toHaveCount(0);
       for (const [i, topic] of topics.entries()) {
         await sign(page, topic).click();
         await expect(page.getByRole("group", { name: topic })).toBeVisible();
@@ -185,6 +216,70 @@ test.describe("the signs", () => {
     await expect(menu(page)).toBeHidden();
     await page.goBack();
     await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("said and not typed: what was understood waits for a V, and an X listens again", async ({ page }) => {
+    test.skip(!process.env.VITE_VOICE, "the site for players doesn't listen");
+    await recognizer(page);
+    const errors = await open(page);
+    const say = (said: string, last: boolean) => tell(page, said, last);
+    const mic = page.getByRole("button", { name: "חיפוש בקול" });
+    const yes = page.getByRole("button", { name: "כן, לבצע" });
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-1-listens");
+    await say("אני רוצה את", false);
+    await expect(yes).toHaveCount(0);
+    await say("אני רוצה את הבונה", false);
+    await expect(yes).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-2-words");
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "לא, להקשיב שוב" }).click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    // Not the last words yet: after them a slow computer could wait long enough to say yes by itself.
+    await say("גולשת הגגות", false);
+    await page.waitForTimeout(400);
+    await shot(page, "voice-3-understood");
+    await yes.click();
+    await expect(sign(page, "דמות")).toHaveAccessibleName("דמות: גולשת הגגות");
+    // Waiting says yes by itself, but not to what would be lost.
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await say("מבחן", true);
+    await page.waitForTimeout(5000);
+    await expect(yes).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-4-loses");
+    await page.goBack();
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await say("בלי צליל", true);
+    await expect(sign(page, "צליל")).toHaveAccessibleName("צליל: שקט", { timeout: 6000 });
+    await mic.click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await page.evaluate(() => (window as unknown as { fail(e: string): void }).fail("not-allowed"));
+    await expect(page.getByText(/^אין רשות למיקרופון/)).toBeVisible();
+    await whole(page);
+    await shot(page, "voice-5-denied");
+    await page.getByRole("button", { name: "להקליד" }).click();
+    await expect(field(page)).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test("the square listens too", async ({ page }) => {
+    test.skip(!process.env.VITE_VOICE, "the site for players doesn't listen");
+    await recognizer(page);
+    const errors = await open(page, "city", "/");
+    await page.getByRole("button", { name: "חיפוש בקול" }).click();
+    await expect(page.getByText("מקשיבים, אפשר לדבר")).toBeVisible();
+    await tell(page, "סקיצה", false);
+    await whole(page);
+    // A slow computer draws the square for too long to wait until everything stands still.
+    await page.getByRole("button", { name: "כן, לבצע" }).click({ force: true });
+    await expect(sign(page, "מראה")).toHaveAccessibleName("מראה: סקיצה");
     expect(errors).toEqual([]);
   });
 

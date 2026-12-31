@@ -130,8 +130,13 @@ test.describe("walking between the places", () => {
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
+    // A power that was chosen in a game is here before anyone can press a sign.
+    await page.addInitScript(() => localStorage.setItem("brainy.power.decoder", "crane"));
+    const powers: string[] = [];
+    page.on("requestfinished", (r) => /\/bag-[^/]*\.js/.test(r.url()) && powers.push(r.url()));
     await page.goto("/#/place/square");
     await at(page, "כיכר המזרקה");
+    expect(powers).toHaveLength(1);
     // Where the red sign over the gate to the fractions is, in each size.
     const signs: Record<string, [number, number]> = {
       desktop: [840, 349],
@@ -189,5 +194,12 @@ test.describe("walking between the places", () => {
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
+  });
+  test("the site for players has a search and no microphone", async ({ page }) => {
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    await page.getByRole("button", { name: "הגדרות" }).click();
+    await expect(page.getByRole("textbox", { name: "חיפוש בתפריט" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
   });
 });

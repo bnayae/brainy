@@ -146,7 +146,7 @@ export default function WorldMap({
         </Button>
       </header>
       {mid && (
-        <section className="wm-mid" ref={strip} aria-label={mid.title}>
+        <section className="wm-mid b-panel b-over" ref={strip} aria-label={mid.title}>
           <i aria-hidden="true">{mid.drawing}</i>
           <p>
             <b>{mid.title}</b>

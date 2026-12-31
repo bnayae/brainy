@@ -32,6 +32,7 @@ export default function QuickQuiz({ content, room, onFinish }: GameProps<Questio
         {item.options.map((option, i) => (
           <button
             type="button"
+            className="b-card"
             key={option}
             dir="auto"
             aria-disabled={!!word}
