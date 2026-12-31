@@ -63,6 +63,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   kept,
   content,
   look,
+  character,
   onFinish,
   onLeave,
   settings,
@@ -145,6 +146,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               key={look}
               site={place.site}
               look={look}
+              character={character}
               calm={calm}
               sound={sound}
               arrive={
@@ -170,6 +172,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
             <Play
               place={place}
               task={task}
+              character={character}
               session={session}
               yard={yard}
               tips={tips}

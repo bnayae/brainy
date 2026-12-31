@@ -102,7 +102,7 @@ export function done(f: Field, did: { folded: boolean; joined: boolean }): strin
   return pushed(w, h);
 }
 export const seek = "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.";
-export const empty = "השעון על אפס. מכוונים כמה מים לשלוח.";
+export const empty = "הכמות על אפס. מכוונים כמה מים לשלוח.";
 export const kept = "הכמות נשמרה";
 export const showing = "עכשיו משקים את הכול, ורואים";
 export const howTo = {

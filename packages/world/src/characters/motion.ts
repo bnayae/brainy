@@ -206,6 +206,11 @@ export class Motion {
     }
   }
 
+  /** Where a joint is now, in the world. */
+  at(joint: string, out: Vector3): Vector3 {
+    return out.setFromMatrixPosition(this.#body.joint(joint).matrixWorld);
+  }
+
   /** Degrees around x, y and z. */
   #bend(name: string, x: number, y: number, z: number) {
     this.#body.joint(name).rotation.set(x * DEG, y * DEG, z * DEG, "YXZ");

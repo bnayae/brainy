@@ -18,7 +18,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
   /** The circle on the ground of each spot, and what it is called. */
   pads: Record<K["spot"], Pad>;
   spotName: Record<K["spot"], string>;
-  actions: Record<K["spot"] | "send", Drawn>;
+  /** What the action button does in the other circles. In the first one, and while it is sent, it is up to whoever plays. */
+  actions: Record<Exclude<K["spot"], "aim">, Drawn>;
   subjects: readonly K["subject"][];
   subjectName: Record<K["subject"], string>;
   /** The stage where a subject is practiced. */
@@ -33,6 +34,8 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
     also: string;
     /** What is set. */
     amount: string;
+    /** What the action does with it, where it isn't the light itself that is needed. */
+    send?: string;
     /** This device can't show the place. */
     flat: string;
   };

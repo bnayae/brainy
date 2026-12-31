@@ -108,8 +108,8 @@ async function set(page: Page, n: number) {
 }
 export async function send(page: Page, n: number) {
   if (!(await page.locator("[data-aiming]").count())) {
-    await button(page, "העיגול של השעון").click();
-    await expect(button(page, "העיגול של השעון")).toHaveAttribute("aria-pressed", "true", slow);
+    await button(page, /^העיגול של כמות (האור|המים)$/).click();
+    await expect(button(page, /^העיגול של כמות (האור|המים)$/)).toHaveAttribute("aria-pressed", "true", slow);
     await expect(action(page)).toHaveAttribute("aria-label", "לכוון את השעון");
     await act(page);
     await expect(page.locator("[data-aiming]")).toHaveCount(1);

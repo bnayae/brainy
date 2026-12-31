@@ -1,5 +1,5 @@
 import type { fields } from "../../logic";
-import { Big, watch } from "../icons";
+import { Big } from "../icons";
 import type { Drawn } from "../place";
 
 /** The way to the fields. */
@@ -21,11 +21,8 @@ export const sunflower = (
     <path d="M14 30H4M9 25l-5 5 5 5" strokeWidth="3.4" />
   </Big>
 );
-/** What the action button does now: a drawing for the eyes, and a name for a screen reader. */
-export const actions: Record<fields.Spot | "send", Drawn> = {
-  ...watch,
-  // The hand, and drops that fly from it.
-  send: { ...watch.send, name: "לשלוח את המים" },
+/** What the action button does in the other circles: a drawing for the eyes, and a name for a screen reader. */
+export const actions: Record<Exclude<fields.Spot, "aim">, Drawn> = {
   // One half that goes over to the other.
   fold: {
     name: "לסובב חצי על חצי",

@@ -1,5 +1,5 @@
 import { Action, Button, Stick, Tip } from "@brainy/ui";
-import type { Yard } from "@brainy/world/yard";
+import { actionsOf, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { GroundOf, Kind, Round, TaskView } from "../logic";
 import { Turner } from "./dial";
@@ -61,6 +61,7 @@ function insets(
 export function Play<K extends Kind, G extends GroundOf<K>>({
   place,
   task,
+  character,
   session,
   yard,
   tips,
@@ -70,6 +71,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
 }: {
   place: Place<K, G>;
   task: TaskView;
+  /** Who plays, for what is drawn on the action button. */
+  character?: string;
   session: Round<K, G>;
   /** Null while the place is still being built, and on a device that can't show it. */
   yard: Yard | null;
@@ -140,9 +143,15 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     watch.observe(tell);
     return () => watch.disconnect();
   }, [yard]);
+  // Setting the amount and pouring it are up to whoever plays. The rest is the same for everyone.
+  const { set, pour } = actionsOf(character);
   const action = go
     ? { name: `אל ${go.title}`, drawing: go.drawing }
-    : place.actions[aiming ? "send" : (at ?? "aim")];
+    : aiming
+      ? { name: place.say.send ?? pour.name.he, drawing: pour.drawing }
+      : at === null || at === "aim"
+        ? { name: set.name.he, drawing: set.drawing }
+        : place.actions[at as Exclude<K["spot"], "aim">];
   // Under the settings nobody would see it.
   const tip =
     yard && !away && !go && !state.menu && task.howTo?.[aiming ? "set" : ready ? "act" : "go"][hand];
@@ -229,7 +238,7 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
           )}
           {aiming && !demo && hand === "keys" && <Turns session={session} />}
           <p className="ga-heard" aria-live="polite">
-            {aiming ? `השעון על ${state.amount}` : ""}
+            {aiming ? `${place.say.amount}: ${state.amount}` : ""}
           </p>
           <Action name={action.name} ready={ready && open} onPress={act}>
             {action.drawing}
@@ -287,10 +296,10 @@ function Paper<K extends Kind, G extends GroundOf<K>>({
           <output aria-label={place.say.amount}>{g.amount}</output>
           <Turns session={session} />
           <Button aria-disabled={!open} onClick={() => session.send()}>
-            {place.actions.send.name}
+            {place.say.send ?? "לירות את האור"}
           </Button>
           {g.spots
-            .filter((s) => s !== "aim")
+            .filter((s): s is Exclude<K["spot"], "aim"> => s !== "aim")
             .map((s) => (
               <Button key={s} look="quiet" onClick={() => session.press(s)}>
                 {place.actions[s].name}

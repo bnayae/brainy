@@ -11,7 +11,8 @@
     "./fields": "./src/fields/index.ts",
     "./band": "./src/band/index.ts",
     "./instruments": "./src/instruments/index.ts",
-    "./characters": "./src/characters/index.ts"
+    "./characters": "./src/characters/index.ts",
+    "./characters/list": "./src/characters/list.ts"
   },
   "peerDependencies": {
     "react": "19.3.1"

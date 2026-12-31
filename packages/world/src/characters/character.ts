@@ -1,6 +1,8 @@
 import { Group } from "three";
-import type { Body } from "./body";
-import { Charge } from "./charge";
+import { bytes } from "../street/load";
+import { type Body, readBody } from "./body";
+import type { Charge } from "./charge";
+import { charges } from "./charges";
 import type { Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
@@ -27,11 +29,14 @@ export class Player {
   #still = 0;
   #charge: Charge | null = null;
   #paint: Paint;
-  #color: string;
+  #is: Listed["power"];
+  #helper?: Body;
 
-  constructor(body: Body, { kind, color }: Listed["power"], paint: Paint, calm: () => boolean) {
+  constructor(body: Body, power: Listed["power"], paint: Paint, calm: () => boolean, helper?: Body) {
+    const { kind, color } = power;
+    this.#is = power;
+    this.#helper = helper;
     this.#paint = paint;
-    this.#color = color;
     this.#body = body;
     this.#calm = calm;
     body.group.scale.setScalar(TALL);
@@ -39,7 +44,7 @@ export class Player {
     motion.onStep = () => this.onSound?.("step");
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
-    this.#power = new powers[kind]({ motion, paint, color, tall: TALL, calm, hear });
+    this.#power = new powers[kind]({ body, motion, paint, color, tall: TALL, calm, hear, helper });
     this.group.add(body.group, this.#power.group);
   }
 
@@ -51,18 +56,23 @@ export class Player {
   touch(target: Target): Promise<void> {
     return this.#power.start("touch", target);
   }
-  /** Setting an amount on the watch, and beaming it in a steady ray. The watch is on the wrist once this was asked for. */
+  /** Its colour: the light of its power. */
+  get color() {
+    return this.#is.color;
+  }
+  /** Setting an amount of light and pouring it, each in its own way. */
   charge(font?: string): Charge {
     if (!this.#charge) {
       const [body, motion, tall] = [this.#body, this.#motion, TALL];
-      this.#charge = new Charge({
+      this.#charge = new charges[this.#is.kind]({
         body,
         motion,
         tall,
         paint: this.#paint,
-        color: this.#color,
+        color: this.#is.color,
         calm: this.#calm,
         font,
+        helper: this.#helper,
       });
       this.group.add(this.#charge.group);
     }
@@ -79,9 +89,6 @@ export class Player {
 
   move(dt: number, go: Going, view: View) {
     const { group } = this.#body;
-    group.position.set(go.x, go.y, go.z);
-    group.rotation.y = go.facing;
-    group.updateMatrixWorld(true);
     const m = this.#motion;
     this.#still = go.speed > 0.3 ? 0 : this.#still + dt;
     this.#wave += dt;
@@ -93,6 +100,11 @@ export class Player {
     this.wants = null;
     let reach = 0;
     const answer = this.#power.act(dt, go, view);
+    group.position.set(go.x, go.y, go.z);
+    const off = answer?.off ?? this.#charge?.off;
+    if (off) group.position.add(off);
+    group.rotation.y = go.facing;
+    group.updateMatrixWorld(true);
     if (answer) {
       this.wants = answer.facing;
       reach = answer.reach;
@@ -105,7 +117,8 @@ export class Player {
     m.mood.look = go.speed < 0.3 && Math.abs(ahead) < 1.3 ? [(ahead * 180) / Math.PI, 2] : null;
     m.reach.much += (reach - m.reach.much) * (1 - Math.exp(-dt * 16));
     if (m.reach.much < 0.01) m.reach.much = 0;
-    m.update(dt, go.speed, go.turn);
+    // Who rides doesn't run.
+    m.update(dt, off ? 0 : go.speed, off ? 0 : go.turn);
     this.#power.step(dt);
     const ray = this.#charge?.ray;
     const calm = this.#calm() ? 0.12 : 0.2;
@@ -133,5 +146,21 @@ export class Player {
     this.#power.dispose();
     this.#body.dispose();
   }
+}
+
+/** Reads a character and whoever helps it. Only these files are loaded, and none of the others. */
+export async function summon(
+  { file, power }: Listed,
+  paint: Paint,
+  calm: () => boolean,
+  signal: AbortSignal,
+  onBytes: (n: number) => void = () => {},
+): Promise<Player> {
+  const [mine, other] = await Promise.all(
+    [file, power.helper].map((f) => (f ? bytes(f, onBytes, signal) : undefined)),
+  );
+  const body = await readBody(mine as ArrayBuffer, paint, power.color);
+  const helper = other && (await readBody(other, paint, power.color, true));
+  return new Player(body, power, paint, calm, helper);
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

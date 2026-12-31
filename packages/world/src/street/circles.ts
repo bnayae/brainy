@@ -98,13 +98,16 @@ export class Circles {
   #call = 0;
   /** This one goes on calling, until someone stands in it. -1: none. */
   next = -1;
+  /** All of them share it. */
+  #color: Color;
   #time = 0;
 
   /** `pointer`: the triangle in the middle, that points at what stands behind the circle. */
   constructor(paint: CirclePaint, light: string, count: number, pointer = true) {
     this.#lit = Array(count).fill(0);
     this.#off = Array(count).fill(false);
-    const color = new Color(light);
+    this.#color = new Color(light);
+    const color = this.#color;
     this.#all = Array.from({ length: count }, (_, i) => {
       const ground = new Mesh(
         new PlaneGeometry(2 * PLATE, 2 * PLATE),
@@ -148,6 +151,10 @@ void main() {
       this.group.add(beam);
       return { ground, beam };
     });
+  }
+  /** Another colour of light. */
+  paint(light: string) {
+    this.#color.set(light);
   }
   place(index: number, x: number, z: number) {
     const c = this.#all[index];
