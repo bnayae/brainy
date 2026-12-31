@@ -36,6 +36,7 @@ export const characters: readonly [Character, ...Character[]] = [
       straight: [4, 2],
       smile: 0.7,
       leg: -0.7,
+      line: 0.012,
     },
   },
   {

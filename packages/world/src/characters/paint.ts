@@ -44,6 +44,9 @@ export interface Tones {
 /** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
 const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
 
+/** How far behind its part a line lies, in metres. */
+const DEEP = 0.003;
+
 const skinned = /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
@@ -127,7 +130,7 @@ void main() {
 
 /** The line around the body: the file brings the body once more, a little bigger and inside out. */
 const outline = /* glsl */ `${skinned}
-uniform float wide, out_;
+uniform float wide, out_, deep;
 varying float vHigh;
 void main() {
   ${place}
@@ -136,7 +139,7 @@ void main() {
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
   view.xy += n * wide * out_;
-  view.z -= 0.003;
+  view.z -= deep;
   gl_Position = projectionMatrix * view;
 }`;
 
@@ -208,6 +211,7 @@ export function dress(
         uniforms: {
           wide: { value: paint.inked ? LINE.inked : LINE.painted },
           out_: { value: -1 },
+          deep: { value: DEEP },
           ink: { value: ink },
           cut: tones.cut,
         },
@@ -269,6 +273,7 @@ export function dress(
                 ((paint.inked ? LINE.inked : LINE.painted) + LINE.file) * (kind === "hair" ? LINE.hair : 1),
             },
             out_: { value: 1 },
+            deep: { value: DEEP },
             ink: { value: ink },
             cut: tones.cut,
           },

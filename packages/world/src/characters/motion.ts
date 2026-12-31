@@ -111,6 +111,8 @@ export interface Stance {
   /** How much farther back the right arm and the left one hang, and how much straighter their elbows are, in degrees. */
   back?: readonly [right: number, left: number];
   straight?: readonly [right: number, left: number];
+  /** How far behind the hands their line lies, in metres, where a fold of the hand would show it. */
+  line?: number;
   /** How much it smiles when nothing happens, up to 1. Less than 0 closes a mouth that was drawn open. */
   smile?: number;
   /** The leg that it likes to stand on: 1 is the left one, -1 the right one. */
@@ -186,7 +188,7 @@ export class Motion {
   #fingers: Record<string, { across: Vector3; along: Vector3 }> = {};
   /** How the joints of a hand that hangs are turned. */
   #hangs: Record<string, Quaternion> = {};
-  readonly #stance: Required<Stance>;
+  readonly #stance: Required<Omit<Stance, "line">>;
   #locks: Lock[] = [];
 
   /** How much bigger than life the body stands in the street. */
@@ -206,6 +208,7 @@ export class Motion {
       ...stance,
     };
     this.#body = body;
+    if (stance.line) body.line(stance.line);
     this.#hipHigh = body.at("Hips").y;
     this.#soles = SIDES.flatMap((s): [Bone, Vector3][] => {
       const foot = body.at(`${s}Foot`);
