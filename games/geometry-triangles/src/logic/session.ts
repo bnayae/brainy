@@ -1,6 +1,6 @@
 import type { GameResult } from "@brainy/game-sdk";
-import { answerOf, type Item, nameOf, type Shape } from "./item";
-import { choose, correct, goOn, newRound, type Round, type Stage, taskOf } from "./round";
+import { answerOf, type Item, item, nameOf, type Shape } from "./item";
+import { choose, correct, goOn, moveOn, newRound, PER_ROUND, type Round, type Stage, taskOf } from "./round";
 import { type Together, tell, together } from "./together";
 import { type Angles, type Kind, kindOf } from "./triangle";
 import { against, hints, howTo, kindName, marked, question, rule, seek, side, thingName } from "./words";
@@ -29,8 +29,12 @@ export interface Scene {
   approach(index: number): void;
   /** The one whose circle the player stands in now, or -1. */
   readonly chosen: number;
+  /** The one that an action belongs to: also when the player left its circle just now. */
+  readonly within: number;
   /** Shows where the circles are. */
   beckon(): void;
+  /** Something was found, so the circles aren't needed until the next question. */
+  settle(settled: boolean): void;
   /** Does the answer, and ends when it has reached the triangle. Without an act, the scene picks one. */
   perform(index: number, act?: Act): Promise<void>;
   /** x to the right, y forward, each from -1 to 1. */
@@ -67,6 +71,8 @@ export interface SessionOptions {
   onFinish(result: GameResult): void;
   /** Without it the game is the first screen, and there is nowhere to go back to. */
   onLeave?(): void;
+  /** What `saved` was the last time, perhaps long ago. What doesn't fit any more is left out. */
+  saved?: unknown;
   random?(): number;
   /** Waits this many seconds. */
   wait?(seconds: number): Promise<void>;
@@ -90,7 +96,7 @@ export class Session {
     this.state = {
       // One lands right in the game, and nothing has to be chosen before it.
       screen: "play",
-      round: newRound(options.items, "practice", this.#used, options.random),
+      round: fitting(options.saved) ?? newRound(options.items, "practice", this.#used, options.random),
       how: options.how,
       menu: false,
       flat: options.flat,
@@ -107,7 +113,7 @@ export class Session {
   };
   #set(change: Partial<State>) {
     this.state = { ...this.state, ...change };
-    if (!this.open) this.#scene?.steer(0, 0);
+    if (!this.walks) this.#hold();
     for (const l of this.#listeners) l();
   }
 
@@ -117,12 +123,34 @@ export class Session {
   get how(): How {
     return this.state.flat ? "solve" : this.state.how;
   }
+  /**
+   * Whether the player can walk now, also while something is told: nobody is ever stuck. Only for the moment of an answer
+   * the feet stand, and what covers the whole street hides the stick.
+   */
+  get walks(): boolean {
+    const { screen, round, menu, busy } = this.state;
+    return (
+      screen === "play" && this.how === "do" && !!this.#scene && !menu && !busy && round.phase !== "together"
+    );
+  }
   /** Whether an answer can be given now. */
   get open(): boolean {
     const { screen, round, busy, menu } = this.state;
     return (
       screen === "play" && round.phase === "ask" && !busy && !menu && (this.how === "solve" || !!this.#scene)
     );
+  }
+
+  /**
+   * What to keep for another day: null when nothing waits, and undefined when what was kept before still holds. A test is
+   * done in one go, so it isn't kept.
+   */
+  get saved(): Saved | null | undefined {
+    const { round, screen } = this.state;
+    if (round.stage === "test") return screen === "over" ? null : undefined;
+    const { items, index, answers, misses, phase } = round.phase === "ask" ? round : moveOn(round);
+    if (phase === "over" || (!index && !answers.length)) return null;
+    return { items, index, answers, misses };
   }
 
   // ---- Between the screens
@@ -153,7 +181,8 @@ export class Session {
   /** One step back. The round waits where it was. */
   back() {
     if (this.state.menu) this.#set({ menu: false });
-    else if (this.state.screen === "learn") this.#set({ screen: "play" });
+    else if (this.state.screen === "learn")
+      this.#set({ screen: this.state.round.phase === "over" ? "over" : "play" });
     else this.#o.onLeave?.();
   }
   toggleMenu() {
@@ -180,6 +209,7 @@ export class Session {
     if (screen === "over") return;
     this.#set({ hint: 0, lost: false });
     this.#scene?.show(taskOf(round), marksOf(round));
+    this.#scene?.settle(round.phase === "right");
     this.#scene?.quiet(round.phase === "ask");
   }
 
@@ -195,14 +225,19 @@ export class Session {
   get ready(): boolean {
     return this.how === "do" && !!this.#scene && this.#free(this.#scene.chosen);
   }
-  /** The player came into a circle, so there is no need to say where they are. */
+  /** The player came into a circle, so there is no need to say where they are. After a miss it is another try. */
   enter() {
+    this.#retry();
     if (this.state.lost) this.#set({ lost: false });
+  }
+  #retry() {
+    if (this.state.round.phase === "shown" && this.#strolled) this.moveOn();
   }
   /** The action button. */
   act() {
     if (this.how !== "do" || !this.#scene || !this.open) return;
-    if (this.ready) void this.#answer(this.#scene.chosen, "send");
+    const { within } = this.#scene;
+    if (this.#free(within)) void this.#answer(within, "send");
     else {
       this.#set({ lost: true });
       this.#scene.beckon();
@@ -210,10 +245,25 @@ export class Session {
   }
   /** The player ran up to a triangle and touched it. */
   touch(index: number) {
+    this.#retry();
     if (this.how === "do" && this.#free(index)) void this.#answer(index, "touch");
   }
   steer(x: number, y: number) {
-    if (this.open) this.#scene?.steer(x, y);
+    this.#pushed = !!(x || y);
+    if (!this.#pushed) this.#held = false;
+    if (!this.walks || this.#held) return;
+    if (this.#pushed) this.#strolled = true;
+    this.#scene?.steer(x, y);
+  }
+  /** The stick is pushed now. */
+  #pushed = false;
+  /** It was pushed before something else took over, so it counts again only after it was let go. */
+  #held = false;
+  /** The player walked since the last answer. */
+  #strolled = false;
+  #hold() {
+    this.#scene?.steer(0, 0);
+    this.#held = this.#pushed;
   }
   hint() {
     if (this.open) this.#set({ hint: Math.min(hints.length, this.state.hint + 1), lost: false });
@@ -221,6 +271,15 @@ export class Session {
   /** On from what was just told. */
   goOn() {
     this.#change(goOn(this.state.round));
+  }
+  /**
+   * The player went to another place. What was told closes by itself, what was reached stays, and whoever comes back finds
+   * the next thing to do.
+   */
+  moveOn() {
+    if (this.state.screen !== "play") return;
+    const round = moveOn(this.state.round);
+    if (round !== this.state.round) this.#change(round);
   }
   /** An answer while solving together. */
   tell(answer: number | Kind) {
@@ -234,6 +293,8 @@ export class Session {
   }
   async #answer(index: number, act?: Act) {
     const { round } = this.state;
+    this.#strolled = false;
+    this.#hold();
     this.#set({ busy: true, lost: false });
     await this.#scene?.perform(index, act);
     // The player may have left in the meantime.
@@ -271,11 +332,23 @@ export class Session {
       marksOf(round).forEach((m, i) => {
         this.#scene?.mark(i, m);
       });
+      this.#scene?.settle(round.phase === "right");
       this.#scene?.quiet(round.phase === "ask");
     }
   }
 }
 
+type Saved = Pick<Round, "items" | "index" | "answers" | "misses">;
+/** What was kept, when all of it still fits. */
+function fitting(saved: unknown): Round | undefined {
+  const { items, index, answers, misses } = (saved ?? {}) as Partial<Saved>;
+  const all = item.array().length(PER_ROUND).safeParse(items);
+  const count = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  if (!all.success || !count(index) || index >= PER_ROUND) return;
+  if (!Array.isArray(answers) || answers.length > PER_ROUND || !answers.every((a) => count(a?.first))) return;
+  if (!Array.isArray(misses) || !misses.every((m) => count(m) && m < 3)) return;
+  return { stage: "practice", items: all.data, index, answers, misses, phase: "ask", chosen: null };
+}
 const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 const marksOf = (r: Round): Mark[] =>
   taskOf(r).things.map((_, i) =>
@@ -311,6 +384,8 @@ export interface TaskView {
   proven: number | null;
   /** Practice only: whether a hint can be asked for, and how many were. */
   hints: number | null;
+  /** What the button of help offers now: a hint, the steps of how one tells the kinds apart, or a word about a test. */
+  help: { hint: boolean; steps: boolean; alone: boolean; missed: boolean };
   things: { shape: Shape; name: string; mark: Mark; kind?: string; free: boolean }[];
 }
 export function taskView({ state, open }: Pick<Session, "state" | "open">): TaskView | null {
@@ -328,6 +403,12 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
     marked: marked(task.stand),
     howTo: !told && state.how !== "solve" && !state.flat ? howTo[state.how] : null,
     hints: round.stage === "practice" && !told ? hint : null,
+    help: {
+      hint: round.stage === "practice" && round.phase === "ask" && hint < hints.length,
+      steps: round.stage === "practice" && round.phase !== "together",
+      alone: round.stage === "test",
+      missed: round.stage === "practice" && round.misses.length > 0,
+    },
     things: task.things.map((shape, i) => ({
       shape,
       name: `ה${thingName[task.stand]} ${side[i]}`,

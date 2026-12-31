@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
-import { choose } from "./menu";
-import { look, probe, type Seen } from "./probe";
+import { byMap, choose } from "./menu";
+import { look, probe, type Seen, settled } from "./probe";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
 const NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
@@ -114,6 +114,9 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
   // What one sees through the gates comes after one can already walk.
   await page.waitForTimeout(6000);
   await m.step("through the gates");
+  // And so do the other powers of the character.
+  await settled(page);
+  await m.step("the other powers");
 
   const rounds: Step[][] = [];
   for (const time of ["first", "second"]) {
@@ -129,9 +132,11 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const arrived = await m.step(`${time}: the fractions`);
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "כיכר המזרקה");
     await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // It is there when one can walk in it.
+    await expect(page.locator(".b-stick")).toBeVisible(slow);
     await page.waitForTimeout(3000);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }
@@ -147,6 +152,9 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
   await ready(page);
   await m.step("the street");
 
+  // The other powers of the character come while one looks around, and nobody waits for them.
+  await settled(page);
+  await m.step("the other powers");
   await page.getByRole("button", { name: /^הגג האמצעי/ }).click();
   await expect(page.locator(".b-action")).toHaveAttribute("aria-disabled", "false", slow);
   await page.locator(".b-action").click();
@@ -174,7 +182,7 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
     await page.waitForTimeout(6000);
     const stage = await m.step(`${time}: on the stage`);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "רחוב הגגות");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("button", { name: /^הגג האמצעי/ })).toBeVisible(slow);
     await page.waitForTimeout(1500);

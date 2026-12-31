@@ -1,4 +1,5 @@
 import type { powers } from "./powers";
+import type { TrickName } from "./tricks";
 
 /** One character that can be played. */
 export interface Character {
@@ -10,6 +11,8 @@ export interface Character {
   face?: string;
   /** Its own move: a kind from powers/, its colour, and the file of who helps it, such as a robot. */
   power: { kind: keyof typeof powers; color: string; helper?: string };
+  /** The other powers it has, from tricks/. Whoever plays chooses between them and its own (choice.ts). Up to four find room in the arc. */
+  more?: readonly TrickName[];
 }
 
 /** Everyone who can run in the world. The first is the default. Only the one that plays is loaded. */
@@ -20,6 +23,7 @@ export const characters: readonly [Character, ...Character[]] = [
     file: new URL("../../assets/characters/decoder.glb", import.meta.url).href,
     face: new URL("../../assets/faces/decoder.webp", import.meta.url).href,
     power: { kind: "draw", color: "#8b2cff" },
+    more: ["sign", "doors", "lock", "crane"],
   },
   {
     id: "runner",
@@ -27,6 +31,7 @@ export const characters: readonly [Character, ...Character[]] = [
     file: new URL("../../assets/characters/runner.glb", import.meta.url).href,
     face: new URL("../../assets/faces/runner.webp", import.meta.url).href,
     power: { kind: "kick", color: "#ff2f9e" },
+    more: ["birds", "bow", "marble"],
   },
   {
     id: "builder",
@@ -38,6 +43,7 @@ export const characters: readonly [Character, ...Character[]] = [
       color: "#ff7a1a",
       helper: new URL("../../assets/helpers/bot.glb", import.meta.url).href,
     },
+    more: ["stones", "plane", "truck"],
   },
   {
     id: "android",
@@ -45,6 +51,7 @@ export const characters: readonly [Character, ...Character[]] = [
     file: new URL("../../assets/characters/android.glb", import.meta.url).href,
     face: new URL("../../assets/faces/android.webp", import.meta.url).href,
     power: { kind: "pulse", color: "#ffb020" },
+    more: ["rings", "pull"],
   },
   {
     id: "surfer",
@@ -52,6 +59,7 @@ export const characters: readonly [Character, ...Character[]] = [
     file: new URL("../../assets/characters/surfer.glb", import.meta.url).href,
     face: new URL("../../assets/faces/surfer.webp", import.meta.url).href,
     power: { kind: "surf", color: "#12c8c0" },
+    more: ["wave", "whirl", "cloud"],
   },
 ];
 /** The one with this id, or the default when there is none. */

@@ -37,16 +37,6 @@ const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => gam
 
 const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
 
-function MapButton({ onPress }: { onPress(): void }) {
-  return (
-    <button type="button" className="b-button tw-map" data-look="quiet" aria-label="מפה" onClick={onPress}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM9 4v13.500M15 6.500V20" />
-      </svg>
-    </button>
-  );
-}
-
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
 export default function Town({
   id,
@@ -61,7 +51,6 @@ export default function Town({
   files,
   go,
   onMap,
-  onBack,
 }: {
   id: string;
   /** The place or the game that one comes from. */
@@ -83,7 +72,6 @@ export default function Town({
   go(to: string): void;
   /** Opens the map: this place from above, or the world around it. */
   onMap(from: { from: "near" | "wide"; here?: Here }): void;
-  onBack?: () => void;
 }) {
   const place = placeById(id) ?? places[0];
   const holder = useRef<HTMLDivElement>(null);
@@ -103,6 +91,9 @@ export default function Town({
   const [barred, setBarred] = useState<string | null>(null);
   const signs = useMenu(menu, () => setMenu(false));
   useBack(signs.steps, signs.back);
+  // The microphone should hear who speaks, and not the street.
+  const listens = !!signs.at.heard;
+  useEffect(() => sound.hush(listens), [sound, listens]);
   useEffect(() => () => sound.close(), [sound]);
 
   const map = useRef(onMap);
@@ -227,15 +218,8 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onBack={onBack}
-      aside={
-        <>
-          {!menu && (
-            <MapButton onPress={() => onMap({ from: "near", here: street ? where(street) : undefined })} />
-          )}
-          {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
-        </>
-      }
+      onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
+      aside={!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
     >
       {/* Sound may start only after a touch or a key, wherever it is. */}
       <div
@@ -256,7 +240,7 @@ export default function Town({
               {waysFrom(place.id)
                 .filter((to) => !shut.includes(to))
                 .map((to) => (
-                  <Button key={to} disabled={closed(to)} onClick={() => go(to)}>
+                  <Button key={to} look="quiet" disabled={closed(to)} onClick={() => go(to)}>
                     {titles[to]}
                   </Button>
                 ))}

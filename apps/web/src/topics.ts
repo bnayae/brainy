@@ -7,12 +7,16 @@ import type { Coming } from "./skin";
 export const onItsWay = ({ share, failed }: { share: number; failed?: boolean }) =>
   failed ? "צריך אינטרנט כדי להביא" : `בדרך לכאן, ${Math.floor(share * 100)}%`;
 
-/** The places of the world and the games in them. A new one appears here, and in the search, by itself. */
+/**
+ * The places of the world and the games in them. Going somewhere is what the map is for, so there is no sign for it, and
+ * the search still finds every place by its name. A new one appears there by itself.
+ */
 export const placeTopic = (
   here: string,
   all: { id: string; title: string; summary: string; subjects?: string[]; go?: () => void }[],
 ): MenuTopic => ({
   id: "place",
+  hidden: true,
   name: "מקום",
   ask: "לאן הולכים?",
   words: ["אזור", "משחק", "עולם", "place", "game"],

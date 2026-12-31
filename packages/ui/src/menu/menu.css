@@ -79,12 +79,8 @@
   color: var(--ink);
   border: var(--edge) solid var(--line);
   border-radius: var(--radius);
-  corner-shape: var(--corner);
   /* A little more behind it than behind a button: here one reads. */
   background: var(--shade);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  box-shadow: var(--lift);
 }
 .b-find > .b-drawing {
   position: absolute;
@@ -285,7 +281,7 @@
   padding: 4px 12px;
   border-radius: 8px;
   color: var(--ink-soft);
-  background: var(--veil);
+  background: var(--shade);
   font-size: var(--text-s);
   line-height: 1.3;
 }
@@ -345,7 +341,7 @@
 }
 /* What is cut at the edge fades, and an arrow says that there is more. */
 .b-hang[data-more] ul {
-  mask-image: linear-gradient(to top, transparent, #000 52px);
+  mask-image: linear-gradient(to top, transparent, black 52px);
 }
 .b-hang::after {
   content: "";
@@ -532,7 +528,7 @@
     --column: calc(var(--end) + 108px);
   }
   .b-menu-top > search {
-    margin-inline-start: calc(var(--sign-w) + 6px);
+    margin-inline-start: calc(var(--sign-w) + 16px);
     max-width: 252px;
   }
   .b-mute {

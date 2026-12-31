@@ -1,18 +1,25 @@
-import { Group, Vector3 } from "three";
+import { Group, type Object3D, Vector3 } from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
 import { charges } from "./charges";
-import type { Character as Listed } from "./list";
+import { Choice, type Which } from "./choice";
+import { characterById, type Character as Listed } from "./list";
 import { ease, Motion } from "./motion";
 import type { Paint } from "./paint";
 import { type Going, type Hands, type Power, powers, type Target, type View } from "./powers";
 import type { Doer, Doing } from "./strike";
+import type { TrickName } from "./tricks";
+import type { Bag } from "./tricks/bag";
+import type { Mixer } from "./tricks/sound";
 
 /** A little bigger than life, so that a small screen shows who it is. */
 const TALL = 1.18;
 /** Which way it faces while it waits: to us, and a little to its right hand. */
 const TO_US = -0.5;
+
+/** Its own power, or another one that it has. */
+export type PowerName = keyof typeof powers | TrickName;
 
 /** The code of a move: how it answers, and how it sets an amount and pours it. */
 export interface Skill {
@@ -43,6 +50,13 @@ export class Player {
   #is: Listed["power"];
   #skill: Skill;
   #helper?: Body;
+  #hands: Hands;
+  /** Its other powers, once they have come, and which one was chosen. */
+  #bag: Bag | null = null;
+  readonly #turns: Which<PowerName>;
+  readonly #here = new Set<PowerName>();
+  #powers: readonly PowerName[];
+  #gone = false;
   /**
    * The powers are drawn for a camera that looks from the front, where 0 is towards us. In a place where the camera goes
    * round, everything is counted as it looks from there, and this turns it to where it really is.
@@ -58,6 +72,7 @@ export class Player {
     paint: Paint,
     calm: () => boolean,
     helper?: Body,
+    turns: Which<PowerName> = new Choice<PowerName>("", power.kind),
   ) {
     const { color } = power;
     this.#is = power;
@@ -71,7 +86,10 @@ export class Player {
     motion.onStep = () => this.onSound?.("step");
     this.#motion = motion;
     const hear = (name: "draw" | "throw" | "hit") => this.onSound?.(name);
-    this.#power = new skill.Power({ body, motion, paint, color, tall: TALL, calm, hear, helper });
+    this.#hands = { body, motion, paint, color, tall: TALL, calm, hear, helper };
+    this.#power = new skill.Power(this.#hands);
+    this.#turns = turns;
+    this.#powers = [power.kind];
     this.group.add(body.group, this.#power.group);
   }
 
@@ -84,11 +102,46 @@ export class Player {
     this.#side = side;
     this.#around.copy(from);
     this.#sending = true;
-    return this.#power.start("send", {
-      ...target,
-      at: this.#in(target.at.clone()),
-      turn: (target.turn ?? 0) - side,
-    });
+    const seen = { ...target, at: this.#in(target.at.clone()), turn: (target.turn ?? 0) - side };
+    const now = this.#turns.take(this.#here);
+    this.#bag?.move.rest();
+    if (!this.#bag || now === this.#is.kind) return this.#power.start("send", seen);
+    this.#power.rest();
+    this.#bag.use(now as TrickName, "move");
+    return this.#bag.move.start("send", seen);
+  }
+  /** The power of its next answer, or of its next pour. */
+  get next(): PowerName {
+    return this.#turns.next(this.#here);
+  }
+  /** What can be chosen here now: its own, and the others once they have come. The same list until that changes. */
+  get powers() {
+    return this.#powers;
+  }
+  /**
+   * Its other powers come after it, so nobody waits for them: until then it uses its own. `quiet` ends in a moment when
+   * there is time to get them ready, and `compile` gets the graphics chip ready.
+   */
+  async learn(
+    o: {
+      most?: number;
+      mixer?: Mixer;
+      quiet?(): Promise<void>;
+      compile?(group: Object3D): Promise<unknown>;
+    } = {},
+  ) {
+    const names = this.#turns.coming(o.most) as TrickName[];
+    if (!names.length || this.#bag) return;
+    const { pack } = await import("./tricks/bag");
+    const bag = await pack(this.#hands, names);
+    await bag.ready(o.quiet ?? (async () => {}));
+    if (!this.#gone) await o.compile?.(bag.group);
+    if (this.#gone) return bag.dispose();
+    if (o.mixer) bag.mixer = o.mixer;
+    this.#bag = bag;
+    this.group.add(bag.group);
+    for (const name of names) this.#here.add(name);
+    this.#powers = [this.#is.kind, ...names];
   }
   /** Still busy with sending it, also a moment after it landed. */
   get sending() {
@@ -103,6 +156,7 @@ export class Player {
   }
   /** Uses it on a thing that it stands next to. */
   touch(target: Target): Promise<void> {
+    this.#bag?.move.rest();
     return this.#power.start("touch", target);
   }
   /** Its colour: the light of its power. */
@@ -122,6 +176,12 @@ export class Player {
         calm: this.#calm,
         font,
         helper: this.#helper,
+        turn: () => {
+          const now = this.#turns.take(this.#here);
+          if (!this.#bag || now === this.#is.kind) return null;
+          this.#bag.use(now as TrickName, "pour");
+          return this.#bag.pour;
+        },
       });
       this.group.add(this.#charge.group);
     }
@@ -164,7 +224,7 @@ export class Player {
     m.mood.lift = 0;
     this.wants = null;
     let reach = 0;
-    const answer = this.#power.act(dt, go, view);
+    const answer = this.#power.act(dt, go, view) ?? this.#bag?.move.act(dt, go, view) ?? null;
     if (!answer) this.#sending = false;
     group.position.set(go.x, go.y, go.z);
     const off = answer?.off ?? this.#charge?.off;
@@ -187,10 +247,15 @@ export class Player {
     // Who rides doesn't run.
     m.update(dt, off ? 0 : go.speed, off ? 0 : go.turn);
     this.#power.step(dt);
-    const ray = this.#charge?.ray;
+    this.#bag?.move.step(dt);
+    const ray = this.#charge?.shine;
     const calm = this.#calm() ? 0.12 : 0.2;
     if (ray && ray.much > 0.02) this.#body.glow(this.#out(v3.copy(ray.from)), ray.much * calm);
-    else this.#body.glow(this.#out(v3.copy(this.#power.lamp)), this.#power.bright * calm);
+    else {
+      const other = this.#bag?.move;
+      const from = other && other.bright > this.#power.bright ? other : this.#power;
+      this.#body.glow(this.#out(v3.copy(from.lamp)), from.bright * calm);
+    }
     if (!this.#side) return;
     if (this.wants !== null) this.wants += this.#side;
     this.group.position.copy(this.#out(v3.set(0, 0, 0)));
@@ -215,7 +280,9 @@ export class Player {
 
   dispose() {
     this.#doing?.dispose();
+    this.#gone = true;
     this.#charge?.dispose();
+    this.#bag?.dispose();
     this.#power.dispose();
     this.#body.dispose();
   }
@@ -223,7 +290,7 @@ export class Player {
 
 /** Reads a character, its move and whoever helps it. Only these are loaded, and none of the others. */
 export async function summon(
-  { file, power }: Listed,
+  { id, file, power, more }: Listed,
   paint: Paint,
   calm: () => boolean,
   signal: AbortSignal,
@@ -236,8 +303,18 @@ export async function summon(
   ]);
   const body = await readBody(mine, paint, power.color);
   const helper = other && (await readBody(other, paint, power.color, true));
-  return new Player(body, power, skill, paint, calm, helper);
+  return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }));
 }
+/** What was chosen for each character. */
+const choices = new Map<string, Choice<PowerName>>();
+function choiceOf({ id, power, more }: Pick<Listed, "id" | "power" | "more">) {
+  const choice = choices.get(id) ?? new Choice<PowerName>(id, power.kind, more);
+  choices.set(id, choice);
+  return choice;
+}
+/** From now on this character uses this power, in every place, until another one is chosen. */
+export const choosePower = (character: string | undefined, power: PowerName) =>
+  choiceOf(characterById(character)).choose(power);
 const UP = new Vector3(0, 1, 0);
 const [v1, v2, v3] = [new Vector3(), new Vector3(), new Vector3()];
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

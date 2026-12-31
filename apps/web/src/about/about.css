@@ -1,4 +1,4 @@
-/* The About page: a sign on the post of the menu, and under it a board of dark glass that the world shows through. */
+/* The About page: a sign on the post of the menu, and under it what there is to read, over the world. */
 .ab {
   position: fixed;
   inset: 0;
@@ -22,7 +22,7 @@ body:has(.ab) .b-frame > header {
   inset: 0;
   width: 100%;
   border: 0;
-  background: var(--dusk);
+  background: none;
 }
 .ab-back {
   position: absolute;
@@ -53,7 +53,7 @@ body:has(.ab) .b-frame > header {
   bottom: -10px;
   width: 10px;
   border: 2px solid var(--sign-line);
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--pill) var(--pill) 0 0;
   background: var(--post);
 }
 .ab-sign {
@@ -89,16 +89,14 @@ body:has(.ab) .b-frame > header {
 .ab-board {
   position: absolute;
   top: calc(var(--high) + 134px);
-  right: var(--start);
+  /* Beside the post, and never over it. */
+  right: calc(var(--end) + 32px);
   left: var(--start);
   max-height: calc(100% - var(--high) - 134px - var(--low));
-  padding: 22px 20px 10px;
+  padding: 22px 4px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  border: 1px solid var(--thin);
-  border-radius: 22px;
-  background: var(--glass);
 }
 .ab-board h2 {
   text-wrap: balance;
@@ -145,16 +143,15 @@ body:has(.ab) .b-frame > header {
   min-height: 48px;
   padding: 0 10px;
   border: 1px solid var(--over-line);
-  border-radius: 24px;
+  border-radius: var(--pill);
   color: inherit;
   background: none;
   font: 500 var(--text-m) / 1 var(--font-text);
   cursor: pointer;
 }
 .ab-kinds button[aria-pressed="true"] {
-  color: var(--on-over-main);
-  border-color: var(--over-main);
-  background: var(--over-main);
+  border: 2px solid var(--primary);
+  background: var(--go);
 }
 .ab-thanks ul {
   margin: 6px 0 0;
@@ -270,6 +267,8 @@ body:has(.ab) .b-frame > header {
   .ab-post {
     right: calc(var(--end) + 82px);
     top: calc(env(safe-area-inset-top) + 2px);
+    bottom: auto;
+    height: calc(var(--high) + 58px);
   }
   .ab-sign {
     top: var(--high);
@@ -280,6 +279,7 @@ body:has(.ab) .b-frame > header {
   }
   .ab-board {
     top: calc(var(--high) + 58px);
+    right: var(--start);
     bottom: var(--low);
     max-height: none;
   }

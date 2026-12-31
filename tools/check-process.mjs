@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { checkLooks } from "./looks.mjs";
 import { NAME, records } from "./records.mjs";
 import { checkSides } from "./sides.mjs";
 
@@ -94,12 +95,9 @@ function main() {
     const text = readFileSync(f, "utf8");
     for (const [pattern, what] of SECRETS) if (pattern.test(text)) problems.push(`${f}: holds ${what}`);
   }
-  problems.push(
-    ...checkSides(
-      tracked.filter((f) => existsSync(f)),
-      (f) => readFileSync(f, "utf8"),
-    ),
-  );
+  const there = tracked.filter((f) => existsSync(f));
+  const read = (f) => readFileSync(f, "utf8");
+  problems.push(...checkSides(there, read), ...checkLooks(there, read));
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
   else console.log("No main branch to compare with, so the spec-and-log check on this change was skipped.");
@@ -107,7 +105,7 @@ function main() {
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) process.exit(1);
   console.log(
-    "The way of working is kept: specs, log and rules are in order, and logic and looks are apart.",
+    "The way of working is kept: specs, log and rules are in order, logic and looks are apart, and there is one look.",
   );
 }
 

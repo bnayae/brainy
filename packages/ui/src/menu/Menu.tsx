@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { Drawing } from "./drawings";
-import { Heard, type Voice } from "./Heard";
+import { Heard, VoiceContext } from "./Heard";
 
 /** What is open in the menu: nothing, a topic, or a choice inside a topic. Or what is being looked for. */
 interface Open {
@@ -81,18 +81,17 @@ export function useMenu(open: boolean, close: () => void): MenuState {
 export function Menu({
   topics,
   menu,
-  voice,
   children,
 }: {
   topics: MenuTopic[];
   menu: MenuState;
-  /** Without it there is no microphone, and everything else is the same. */
-  voice?: Voice;
   /** Small words at the foot of the signs, such as who made the content. */
   children?: ReactNode;
 }) {
   const { at, go, back } = menu;
   const page = useContext(MenuPageContext);
+  // Without it there is no microphone, and everything else is the same.
+  const voice = useContext(VoiceContext);
   const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const topic = topics.find((t) => t.id === at.topic);
@@ -128,7 +127,7 @@ export function Menu({
   const found = (hit: MenuHit) => {
     field.current?.blur();
     // If the menu stays open, one sees what was chosen in its own sign.
-    go({ topic: hit.topic.id, item: hit.within?.id });
+    go(hit.topic.hidden ? {} : { topic: hit.topic.id, item: hit.within?.id });
     hit.item.pick?.();
   };
   const onKey = (e: KeyboardEvent) => {
@@ -213,26 +212,28 @@ export function Menu({
       </div>
       <div className="b-post" aria-hidden="true" />
       <nav className="b-signs" aria-label="נושאים">
-        {topics.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="b-sign"
-            data-topic={t.id}
-            aria-label={`${t.name}: ${chosenIn(t)}`}
-            aria-expanded={t === topic}
-            onClick={() => go(t === topic ? {} : { topic: t.id })}
-          >
-            <svg className="b-plate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M100 0V100H10L0 50 10 0z" />
-            </svg>
-            <Drawing of={t.id} />
-            <span>
-              <b>{t.name}</b>
-              <small>{chosenIn(t)}</small>
-            </span>
-          </button>
-        ))}
+        {topics
+          .filter((t) => !t.hidden)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="b-sign"
+              data-topic={t.id}
+              aria-label={`${t.name}: ${chosenIn(t)}`}
+              aria-expanded={t === topic}
+              onClick={() => go(t === topic ? {} : { topic: t.id })}
+            >
+              <svg className="b-plate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M100 0V100H10L0 50 10 0z" />
+              </svg>
+              <Drawing of={t.id} />
+              <span>
+                <b>{t.name}</b>
+                <small>{chosenIn(t)}</small>
+              </span>
+            </button>
+          ))}
       </nav>
       {topic && (
         <Hang
@@ -255,7 +256,12 @@ export function Menu({
             <li key={`${hit.topic.id}/${hit.within?.id ?? ""}/${hit.item.id}`}>
               <Slat
                 item={hit.item}
-                from={hit.within ? `${hit.topic.name}, ${hit.within.name}` : hit.topic.name}
+                from={
+                  hit.within
+                    ? `${hit.topic.name}, ${hit.within.name}`
+                    : // There is no sign to name, so it says about itself, such as that it is still on its way.
+                      (hit.topic.hidden && hit.item.note) || hit.topic.name
+                }
                 onPress={() => found(hit)}
               />
             </li>

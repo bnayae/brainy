@@ -34,8 +34,10 @@ export default defineConfig({
       testMatch: [
         "triangles.spec.ts",
         "areas.spec.ts",
+        "shapes.spec.ts",
         "town.spec.ts",
         "fields.spec.ts",
+        "free.spec.ts",
         "characters.spec.ts",
         "menu.spec.ts",
         "about.spec.ts",

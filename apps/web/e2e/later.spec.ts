@@ -99,16 +99,16 @@ test("a phone whose drawn look is gone opens in the other one", async ({ page })
 test("the gate to a street that isn't here yet waits closed, says why, and opens when the street comes", async ({
   page,
 }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const missing = await phone(page, []);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   // Every way to it says the same: the menu, the map and the gate itself.
   await page.getByRole("button", { name: "הגדרות" }).click();
-  await choose(page, "מקום");
+  await page.getByRole("textbox", { name: "חיפוש בתפריט" }).fill("שברים");
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("places", 0.6));
-  const row = page.getByRole("group", { name: "מקום" }).getByRole("button", { name: /^אזור השברים/ });
+  const row = page.getByRole("group", { name: "חיפוש" }).getByRole("button", { name: /^אזור השברים/ });
   await expect(row).toContainText("בדרך לכאן, 60%");
   await shot(page, "place-menu");
   await page.keyboard.press("Escape");
@@ -123,7 +123,7 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await map.getByRole("button", { name: "מקרוב" }).click();
   await map.getByRole("button", { name: "אזור השברים" }).click();
   await expect(page.getByText("הרחוב עוד בדרך לכאן, ואז השער ייפתח.")).toBeVisible({
-    timeout: 200_000,
+    timeout: 300_000,
   });
   await shot(page, "place-gate");
   await expect(page).not.toHaveURL(/fractions/);

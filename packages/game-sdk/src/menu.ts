@@ -27,6 +27,8 @@ export interface MenuTopic {
   ask: string;
   words?: string[];
   items: MenuItem[];
+  /** Has no sign of its own, and only the search finds its choices. */
+  hidden?: boolean;
   /** A line under the choices, such as why one of them is missing. */
   note?: string;
 }

@@ -1,6 +1,7 @@
 import type { Sound } from "@brainy/world/street";
-import type { Length, Pad, Yard, YardState } from "@brainy/world/yard";
+import { type Length, type Pad, wayPads, type Yard, type YardState } from "@brainy/world/yard";
 import { fields } from "../../logic";
+import { type PlanOf, wayAt, waysOf } from "../ways";
 
 type Field = fields.Field;
 type Ground = fields.Ground;
@@ -27,10 +28,34 @@ export function stateOf(g: Ground): YardState {
     aiming: g.aiming,
     folded: g.folded,
     joined: g.joined,
-    pads: g.spots.map((s) => pads[s]),
+    trace: g.trace,
+    ways: waysOf(g, planOf(field)),
+    pads: g.ways ? wayPads : g.spots.map((s) => pads[s]),
     next: g.next && pads[g.next],
   };
 }
+/** What a way counts of this field. Behind the trees nothing is counted, but when all of it is. */
+const planOf =
+  ({ w, h, peak }: Field): PlanOf =>
+  ({ point, counts }) => ({
+    outline: [
+      [0, 0],
+      [w, 0],
+      [w, h],
+      [0, h],
+    ],
+    cells: counts ?? point.cells ?? [],
+    clip:
+      peak === undefined || point.whole
+        ? undefined
+        : [
+            [
+              [0, 0],
+              [w, 0],
+              [peak, h],
+            ],
+          ],
+  });
 const floorOf = ({ w, h, peak, down, across }: Field) => ({ w, h, field: { peak, down, across } });
 /** The same field has the same lengths, so the signs aren't made again with every step. */
 const known = new WeakMap<Field, Map<string, Length[]>>();
@@ -53,6 +78,7 @@ function lengthsOf(field: Field, less: Ground["less"]): Length[] {
   return all;
 }
 
+const spotAt = (pad: Yard["at"]) => (Object.keys(pads) as Spot[]).find((s) => pads[s] === pad) ?? null;
 /** The fields, as the place where the game happens. */
 export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
   let ground: Ground | null = null;
@@ -61,11 +87,20 @@ export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
       ground = g;
       yard.show(stateOf(g));
     },
-    quiet: (on) => sound.quiet(on),
+    quiet(on) {
+      sound.quiet(on);
+      if (on) yard.hush();
+    },
     approach: (spot) => yard.approach(pads[spot]),
     get at() {
-      const at = yard.at;
-      return (Object.keys(pads) as Spot[]).find((s) => pads[s] === at) ?? null;
+      return spotAt(yard.at);
+    },
+    get within() {
+      return spotAt(yard.within);
+    },
+    toWay: (i) => wayPads[i] && yard.approach(wayPads[i]),
+    get way() {
+      return wayAt(yard.within);
     },
     beckon: () => yard.beckon(),
     async perform(move) {

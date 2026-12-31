@@ -32,9 +32,43 @@ async function open(page: Page, path: string, who: string) {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   return { errors, files };
 }
-/** Ten more: with the thumb on the stick of a phone, and with a key of a computer. */
+/** What is open round the action button. */
+const energies = (page: Page) => page.locator(".b-others[data-open] > button:not(.b-change)");
+/** Opens the arc once all of them have come: whole on the screen, big enough, apart, and beside every circle to stand on. */
+async function fan(page: Page, circles: string, count: number) {
+  await expect(page.locator(".b-others > button")).toHaveCount(count + 1, slow);
+  await button(page, "להחליף אנרגיה").click();
+  await expect(energies(page)).toHaveCount(count);
+  // A slow computer takes a while until they are in their place.
+  const moving = () => page.locator(".b-others").evaluate((e) => e.getAnimations({ subtree: true }).length);
+  await expect.poll(moving).toBe(0);
+  const boxes = (q: string) =>
+    page.locator(q).evaluateAll((all) =>
+      all
+        .filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true }))
+        .map((e) => {
+          const b = e.getBoundingClientRect();
+          return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width / 2, h: b.height / 2 };
+        }),
+    );
+  const [arc, ground] = [await boxes(".b-others[data-open] > button:not(.b-change)"), await boxes(circles)];
+  const near = await boxes(".b-help-sign, .b-map, .b-action");
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(arc).toHaveLength(count);
+  for (const [i, a] of arc.entries()) {
+    expect(a.w * 2).toBeGreaterThan(47.9);
+    expect(Math.min(a.x - a.w, a.y - a.h, width - a.x - a.w, height - a.y - a.h)).toBeGreaterThanOrEqual(4);
+    for (const b of arc.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(55);
+    for (const n of near) expect(Math.hypot(a.x - n.x, a.y - n.y)).toBeGreaterThan(a.w + n.w + 3);
+    for (const g of ground) {
+      const [dx, dy] = [Math.abs(a.x - g.x) - g.w, Math.abs(a.y - g.y) - g.h];
+      expect(Math.hypot(Math.max(0, dx), Math.max(0, dy)), JSON.stringify({ a, g })).toBeGreaterThan(a.w);
+    }
+  }
+}
+/** Ten more: with the thumb on the control of a phone, and with a key of a computer. */
 async function more(page: Page) {
-  const box = await page.locator(".b-stick").boundingBox();
+  const box = test.info().project.name !== "desktop" && (await page.locator(".b-amount").boundingBox());
   if (box) {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(x, y);
@@ -111,6 +145,117 @@ test.describe("whoever plays", () => {
     await page.waitForTimeout(900);
     await shot(page, "street-2-robot");
     await expect(page.locator(".gt-ask")).not.toHaveAttribute("data-told", "ask", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the powers of whoever plays come after the game has opened, and the one that is chosen stays", async ({
+    page,
+  }) => {
+    const powers = "birds bow cloud crane doors lock marble plane pull rings sign stones truck wave whirl";
+    const loaded: string[] = [];
+    let opened = false;
+    const early: string[] = [];
+    page.on("request", (r) => {
+      const name = r.url().match(/([a-z]+)-[\w-]+\.js$/)?.[1];
+      if (!name || !powers.split(" ").includes(name)) return;
+      loaded.push(name);
+      if (!opened) early.push(name);
+    });
+    // The first picture of the game is when nobody is asked to wait any more.
+    await page.exposeFunction("tellOpened", () => {
+      opened = true;
+    });
+    await page.addInitScript(() => {
+      let was = false;
+      setInterval(() => {
+        const waits = !!document.querySelector(".b-loading");
+        if (was && !waits) (window as unknown as { tellOpened(): void }).tellOpened();
+        was = waits;
+      }, 5);
+    });
+    const { errors } = await open(page, "/#/game/geometry-triangles", "decoder");
+    await expect(action(page)).toHaveAttribute("aria-label", "לזרוק אנרגיה");
+    await expect.poll(() => [...loaded].sort(), slow).toEqual(["crane", "doors", "lock", "sign"]);
+    expect(early).toEqual([]);
+    const told = page.locator(".gt-ask");
+
+    // A touch somewhere else closes the arc, and a touch on the action always throws.
+    await fan(page, ".gt-spot", 4);
+    await shot(page, "energy-1-open");
+    await page.mouse.click(180, 150);
+    await expect(energies(page)).toHaveCount(0);
+    await expect(told).toHaveAttribute("data-told", "ask");
+    await fan(page, ".gt-spot", 4);
+    await button(page, "להקים מנוף").click();
+    await expect(energies(page)).toHaveCount(0);
+    await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף");
+    for (let i = 0; i < 2; i++) {
+      await expect(told).toHaveAttribute("data-told", "ask", slow);
+      // One that was a miss before is out.
+      await page.locator('.gt-spot[aria-disabled="false"]').first().click();
+      await expect(action(page)).toHaveAttribute("aria-disabled", "false", slow);
+      if (!i) await fan(page, ".gt-spot", 4);
+      await action(page).click();
+      await expect(energies(page)).toHaveCount(0);
+      await page.waitForTimeout(1100);
+      await shot(page, `energy-2-crane-${i}`);
+      await expect(told).not.toHaveAttribute("data-told", "ask", slow);
+      // What goes on from here stands in the place of the action, and then the same one is back.
+      await page.locator(".b-next .b-go").first().click();
+      await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף", slow);
+    }
+
+    // Everyone has a choice of their own, and it is still there next time.
+    await change(page, "android");
+    await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור");
+    await fan(page, ".gt-spot", 2);
+    await shot(page, "energy-3-two");
+    await page.reload();
+    await expect(action(page)).toHaveAttribute("aria-label", "לשלוח פעימות אור", slow);
+    await change(page, "decoder");
+    await expect(action(page)).toHaveAttribute("aria-label", "להקים מנוף", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("on the stage and in the fields the arc is the same, and nothing to stand on is under it", async ({
+    page,
+  }) => {
+    const { errors } = await open(page, "/#/game/geometry-areas", "decoder");
+    const circle = button(page, "העיגול של כמות האור");
+    await fan(page, ".ga-spot", 4);
+    await shot(page, "energy-4-stage");
+    // From the keyboard too: it goes back to where it was opened.
+    await page.keyboard.press("Escape");
+    await expect(energies(page)).toHaveCount(0);
+    await fan(page, ".ga-spot", 4);
+    await button(page, "לסובב את המנעול").click();
+    await circle.click();
+    await expect(circle).toHaveAttribute("aria-pressed", "true", slow);
+    await fan(page, ".ga-spot", 4);
+    await act(page);
+    await expect(page.locator("[data-aiming]")).toHaveCount(1);
+    await expect(action(page)).toHaveAttribute("aria-label", "לסובב את המנעול");
+    // While the amount is set, another one can still be chosen, and the amount stays.
+    await more(page);
+    const amount = page.locator(".ga-play > .ga-heard");
+    const set = await amount.innerText();
+    await fan(page, ".ga-spot", 4);
+    await shot(page, "energy-5-aiming");
+    await button(page, "להושיט יד דרך הדלת").click();
+    await expect(action(page)).toHaveAttribute("aria-label", "להושיט יד דרך הדלת");
+    await expect(amount).toHaveText(set);
+    await act(page);
+    await page.waitForTimeout(1200);
+    await shot(page, "energy-6-pours");
+    await expect(page.locator(".ga-ask")).not.toHaveAttribute("data-told", "ask", slow);
+    // The same one in the next place.
+    await page.goto("/#/game/geometry-fields");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.locator(".ga-spot").first()).toBeVisible(slow);
+    await fan(page, ".ga-spot", 4);
+    await expect(button(page, "לסובב את המנעול")).toBeVisible();
+    await expect(button(page, "להושיט יד דרך הדלת")).toHaveCount(0);
+    await shot(page, "energy-7-fields");
     expect(errors).toEqual([]);
   });
 

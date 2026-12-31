@@ -5,10 +5,11 @@ import {
   type GameResult,
   type Link,
   type MenuTopic,
+  type Midway,
   scoreOf,
   type Way,
 } from "@brainy/game-sdk";
-import { Button, Frame, Loading, type MenuPage, MenuPageContext } from "@brainy/ui";
+import { Button, Frame, Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { ahead } from "@brainy/world/ahead";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
@@ -21,12 +22,14 @@ import { backend } from "./backend";
 import { useCards } from "./cards";
 import { gameById, games, gateTo, home, inGames, partOf, shut } from "./games";
 import { keeper } from "./keep";
+import { keep, kept, waiting } from "./kept";
 import { Lobby } from "./Lobby";
 import { usePart } from "./part";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -55,6 +58,21 @@ const Town = lazy(() => import("./Town"));
 const WorldMap = lazy(() => import("./WorldMap"));
 
 export function App() {
+  // Looked for once: with it the menu has a microphone, which asks for permission only when it is pressed.
+  const [voice, setVoice] = useState<Voice>();
+  useEffect(() => {
+    void findVoice(window as unknown as Parameters<typeof findVoice>[0], !!import.meta.env.VITE_VOICE).then(
+      (found) => setVoice(found),
+    );
+  }, []);
+  return (
+    <VoiceContext value={voice}>
+      <Screens />
+    </VoiceContext>
+  );
+}
+
+function Screens() {
   const [[screen, id], go] = useRoute();
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
@@ -81,9 +99,7 @@ export function App() {
   const been = useRef<{ now?: string; before?: string; place?: string; origin: Record<string, string> }>({
     origin: {},
   });
-  // Someone followed a sign to another subject: from where, and to where. The way back leads there again.
-  const visit = useRef<{ from: string; to: string } | null>(null);
-  const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here } | null>(null);
+  const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here; mid?: Midway } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
   useEffect(() => {
@@ -129,6 +145,7 @@ export function App() {
           {...mapOpen}
           face={character.face}
           shut={shut}
+          waits={Object.keys(inGames).filter((to) => waiting(inGames[to] as string))}
           closed={closed}
           go={enter}
           onClose={() => setMap(null)}
@@ -148,8 +165,6 @@ export function App() {
   // Its gates lead to the other places and to the games.
   if (!game) {
     const here = screen === "place" && id && placeById(id) && !closed(id) ? id : home;
-    if (visit.current && visit.current.to !== here) visit.current = null;
-    const guest = visit.current?.from;
     return (
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
@@ -168,7 +183,6 @@ export function App() {
             why={why}
             files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
             onMap={setMap}
-            onBack={guest ? () => go(`game/${guest}`) : here === home ? undefined : () => go(`place/${home}`)}
           />
         </Suspense>
       </MenuPageContext>
@@ -190,7 +204,8 @@ export function App() {
       <GameScreen
         key={game.id}
         game={game}
-        onMap={() => setMap({ from: "near" })}
+        onMap={(mid) => setMap({ from: "near", mid })}
+        covered={!!mapOpen}
         look={skin.id}
         character={character.id}
         topics={topics(game.id)}
@@ -209,7 +224,8 @@ export function App() {
             link && {
               ...link,
               go: () => {
-                visit.current = { from: game.id, to: link.to };
+                // The map marks where one left, and leads back to the same point.
+                keep(game.id, { left: true });
                 go(`place/${link.to}`);
               },
             }
@@ -231,6 +247,7 @@ function GameScreen({
   from,
   linkAfter,
   onMap,
+  covered,
   onBack,
 }: {
   game: GameDefinition;
@@ -242,7 +259,8 @@ function GameScreen({
   from?: string;
   /** What a moment of the game leads to in another subject. */
   linkAfter(moment: string): Promise<Link | undefined>;
-  onMap: () => void;
+  onMap: (mid?: Midway) => void;
+  covered: boolean;
   onBack: () => void;
 }) {
   // A game with its own screen and one pack has nothing to choose before it.
@@ -252,8 +270,10 @@ function GameScreen({
   const [result, setResult] = useState<GameResult | null>(null);
   const [round, setRound] = useState(0);
   const [link, setLink] = useState<Link>();
-  const keep = useMemo(() => keeper(game.id), [game]);
+  const memory = useMemo(() => keeper(game.id), [game]);
   const cards = useCards();
+  // Read once: what the game keeps from here on is its own.
+  const [before] = useState(() => kept(game.id));
   const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
   useEffect(() => () => void room?.leave(), [room]);
   // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
@@ -272,7 +292,9 @@ function GameScreen({
           const best = bestOf(game.id, p.id);
           return (
             <div key={p.id} className="b-stack">
-              <Button onClick={() => setPack(p)}>{p.title}</Button>
+              <Button look="quiet" onClick={() => setPack(p)}>
+                {p.title}
+              </Button>
               <p className="b-note">
                 תוכן: {p.credit}
                 {best !== undefined && ` · השיא שלך: ${best}`}
@@ -308,11 +330,14 @@ function GameScreen({
           tips={tips}
           ways={ways}
           from={from}
-          keep={keep}
+          keep={memory}
           cards={cards}
           onMoment={(moment) => linkAfter(moment).then(setLink, () => setLink(undefined))}
           link={link}
           onMap={onMap}
+          covered={covered}
+          saved={before}
+          onSave={(value) => keep(game.id, value)}
           onFinish={save}
           onLeave={only ? onBack : () => setPack(null)}
         />

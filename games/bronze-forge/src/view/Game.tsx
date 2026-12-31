@@ -42,8 +42,10 @@ const LOOKS = 1300;
 const WAVES = 2200;
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
-const kept: { session?: Session; now?: Pick<GameProps<Order>, "keep" | "onFinish" | "onMoment" | "cards"> } =
-  {};
+const kept: {
+  session?: Session;
+  now?: Pick<GameProps<Order>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
+} = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.session = undefined;
@@ -128,6 +130,7 @@ export default function Game({
   onLeave,
   onMoment,
   keep,
+  onSave,
   cards,
   link,
   topics,
@@ -138,7 +141,7 @@ export default function Game({
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  kept.now = { keep, onFinish, onMoment, cards };
+  kept.now = { keep, onSave, onFinish, onMoment, cards };
   const [session] = useState(() => {
     kept.session ??= new Session({
       orders: content.items,
@@ -172,6 +175,7 @@ export default function Game({
   );
   // Whoever comes back from another place is still at the same point, and what it leads to is there again.
   useEffect(() => {
+    kept.now?.onSave?.(null);
     if (session.state.phase === "done") kept.now?.onMoment?.(session.state.order.id);
   }, [session]);
   // Without the 3D what is shown there is over at once.

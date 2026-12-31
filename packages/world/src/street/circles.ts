@@ -25,6 +25,8 @@ export interface CirclePaint {
 
 /** Metres from the middle to the outer line. */
 export const RADIUS = 1.05;
+/** How long after someone ran out of a circle a press still belongs to it, in seconds. */
+export const AFTER = 0.45;
 /** The plate that a circle is painted on, in the same measure as the circle: there is room for its light around it. */
 const PLATE = 1.6;
 
@@ -98,6 +100,9 @@ export class Circles {
   #all: { ground: Mesh<PlaneGeometry, ShaderMaterial>; beam?: Mesh<CylinderGeometry, ShaderMaterial> }[];
   #lit: number[];
   #off: boolean[];
+  #here: boolean[];
+  #seen: number[];
+  #near: number[] = [];
   #call = 0;
   /** This one goes on calling, until someone stands in it. -1: none. */
   next = -1;
@@ -109,6 +114,8 @@ export class Circles {
   constructor(paint: CirclePaint, light: string, count: number, pointer = true) {
     this.#lit = Array(count).fill(0);
     this.#off = Array(count).fill(false);
+    this.#here = Array(count).fill(true);
+    this.#seen = Array(count).fill(1);
     this.#color = new Color(light);
     const color = this.#color;
     this.#all = Array.from({ length: count }, (_, i) => {
@@ -166,14 +173,28 @@ void main() {
     c?.ground.position.set(x, 0.015, z);
     c?.beam?.position.set(x, 0, z);
   }
+  /** It jumps: how high it is over its place, in metres, and how big. */
+  jump(index: number, up: number, scale: number) {
+    const ground = this.#all[index]?.ground;
+    ground?.position.setY(0.015 + up);
+    ground?.scale.setScalar(RADIUS * Math.max(0.001, scale));
+  }
   /** This one was checked, and can't be chosen now. */
   shut(index: number, off: boolean) {
     this.#off[index] = off;
   }
   /** How much of it is seen, from 0 to 1: it may wake only when one comes near. */
   wake(index: number, seen: number) {
-    const u = this.#all[index]?.ground.material.uniforms.seen;
-    if (u) u.value = seen;
+    this.#near[index] = seen;
+  }
+  /** There is nothing to do in this one now, so it fades away, or it comes back. `now`: at once. */
+  show(index: number, here: boolean, now = false) {
+    this.#here[index] = here;
+    if (now) this.#seen[index] = here ? 1 : 0;
+  }
+  /** How much of it is seen, from 0 to 1. */
+  seen(index: number): number {
+    return this.#seen[index] ?? 0;
   }
   /** All of them shine for a moment: this is where to go. */
   beckon() {
@@ -184,7 +205,12 @@ void main() {
     this.#time += dt;
     this.#call = Math.max(0, this.#call - dt / 1.6);
     this.#all.forEach(({ ground, beam }, i) => {
-      const to = i === inside && !this.#off[i] ? 1 : 0;
+      const here = this.#here[i] ? 1 : 0;
+      const seen = this.#seen[i] as number;
+      const left = calm ? here : seen + (here - seen) * (1 - Math.exp(-dt * 5));
+      this.#seen[i] = Math.abs(here - left) < 0.01 ? here : left;
+      ground.visible = left > 0.01;
+      const to = i === inside && here && !this.#off[i] ? 1 : 0;
       const now = this.#lit[i] as number;
       const lit = calm ? to : now + (to - now) * (1 - Math.exp(-dt * (to ? 14 : 8)));
       this.#lit[i] = Math.abs(to - lit) < 0.004 ? to : lit;
@@ -193,6 +219,7 @@ void main() {
         (u[name] as { value: number }).value = value;
       };
       put("lit", lit);
+      put("seen", (this.#seen[i] as number) * (this.#near[i] ?? 1));
       put("off", this.#off[i] ? 1 : 0);
       put("time", this.#time);
       put("still", calm ? 1 : 0);

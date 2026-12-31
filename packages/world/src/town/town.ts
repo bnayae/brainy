@@ -11,7 +11,9 @@ import {
 } from "three";
 import { ahead, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
+import { Warm } from "../characters/warm";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
@@ -95,6 +97,7 @@ export class Town {
   #camera = new PerspectiveCamera(50, 1, 0.25, 900);
   #bin = new AbortController();
   #pictures = new Pictures(this.#bin.signal);
+  readonly #warm = new Warm();
   #place!: PlaceScene;
   #data!: PlaceData;
   #gates!: Gates;
@@ -269,6 +272,7 @@ export class Town {
     this.#raf = requestAnimationFrame(this.#tick);
     this.#o.onProgress?.(1);
     void this.#views();
+    void this.#learn(this.#who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
@@ -321,6 +325,20 @@ export class Town {
     old?.group.removeFromParent();
     old?.dispose();
   }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#place.scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      // One presses a sign, and is off to the next place.
+      most: 1,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => this.#calls !== null || who.sending,
+    });
+  }
   /** Another character walks from here on, in the same spot. The one before stays until the new one is here. */
   async wear(id?: string | null): Promise<void> {
     this.#o.character = id;
@@ -331,6 +349,7 @@ export class Town {
       await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -569,6 +588,7 @@ export class Town {
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
     this.#wake();
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
+    if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
     this.#place.draw(this.#gl, this.#camera, [this.#shadow, this.#who.group]);
   }
   /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */
@@ -773,6 +793,7 @@ export class Town {
     this.#pictures.dispose();
     this.#gates?.dispose();
     this.#live?.dispose();
+    this.#warm.stop();
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();

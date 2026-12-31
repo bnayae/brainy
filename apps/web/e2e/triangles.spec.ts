@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
 import { holdTip, onStage, through, toGate } from "./gate";
-import { choose, stand } from "./menu";
+import { byMap, choose, help, stand } from "./menu";
+import { thumb } from "./yard";
 
 const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
 const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
@@ -31,12 +32,13 @@ async function fits(page: Page) {
       ".gt-ask",
       ".b-tip[data-open] .b-tip-say",
       ".b-tip-sign",
-      ".gt-hint .b-button",
       ".b-signpost",
       ".b-progress",
+      ".b-help-sign",
       ".b-settings",
       ".b-stick",
       ".b-action",
+      ".b-next",
       "header > .b-button",
     ].flatMap((name) => {
       const e = document.querySelector(name);
@@ -97,7 +99,7 @@ const sides = ["השמאלי", "האמצעי", "הימני"];
 const thing = (page: Page, i: number) =>
   page.getByRole("button", { name: new RegExp(`^ה(גג|פסל) ${sides[i]}`) });
 /** The one button on the right. It is only on while the explorer stands in a circle. */
-const action = (page: Page) => page.getByRole("button", { name: "לזרוק אנרגיה" });
+const action = (page: Page) => page.locator(".b-action");
 async function act(page: Page) {
   await expect(action(page)).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
   await action(page).click();
@@ -115,22 +117,6 @@ async function runUp(page: Page) {
   await page.mouse.down();
   await page.mouse.move(x, y - 50, { steps: 3 });
   return () => page.mouse.up();
-}
-
-/** On a phone the stick is all free: nothing lies over it or touches it, so the thumb can't press something else. */
-async function thumb(page: Page) {
-  if (test.info().project.name === "desktop") return;
-  const under = await page.locator(".b-stick").evaluate((stick) => {
-    const { x, y, width, height } = stick.getBoundingClientRect();
-    const covered = [[0, 0]]
-      .concat(Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]))
-      .map(([a = 0, b = 0]) =>
-        document.elementFromPoint(x + width * (0.5 + a * 0.48), y + height * (0.5 + b * 0.48)),
-      )
-      .filter((e) => !stick.contains(e));
-    return { width, covered: covered.map((e) => e?.className) };
-  });
-  expect(under).toEqual({ width: 124, covered: [] });
 }
 
 test.describe("in the street", () => {
@@ -167,7 +153,7 @@ test.describe("in the street", () => {
     await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
     await toGate(page);
     await through(page);
-    await page.getByRole("button", { name: "חזרה" }).click();
+    await byMap(page, "רחוב הגגות");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.getByRole("heading", { name: question })).toBeVisible(slow);
     await expect(done).toHaveAttribute("aria-valuenow", "1");
@@ -191,10 +177,15 @@ test.describe("in the street", () => {
       for (const [i, t] of tasks("practice").entries()) {
         await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
         if (i === 0) {
-          await page
-            .getByRole("button", { name: /^רמז|^$/ })
-            .last()
-            .click();
+          // One door to help, and the way to tell the kinds apart is behind it too.
+          await help(page, "איך מזהים?");
+          await expect(page.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeVisible();
+          await fits(page);
+          for (let n = 0; n < 4; n++) await page.getByRole("button", { name: "הבא" }).click();
+          await fits(page);
+          await shot(page, `${look}-2-steps`);
+          await page.getByRole("button", { name: "עכשיו תורי" }).click();
+          await help(page, "רמז קטן");
           await expect(page.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeVisible();
           await fits(page);
           await shot(page, `${look}-2-hint`);
@@ -239,6 +230,10 @@ test.describe("in the street", () => {
         await page.getByRole("button", { name: i === 4 ? "לסיכום" : "למשימה הבאה" }).click();
       }
       await expect(page.getByText(/4 מהם זוהו כבר בניסיון הראשון/)).toBeVisible();
+      // What is said at the end stands in the upper part, and whoever plays is seen under it.
+      const said = await page.locator(".b-message > .b-panel").boundingBox();
+      expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThan((page.viewportSize()?.height ?? 0) * 0.45);
+      await fits(page);
       await shot(page, `${look}-6-end`);
       // From here one is brought through the gate, wherever in the street the round ended.
       await page.getByRole("button", { name: "אל רחבות האור" }).click();

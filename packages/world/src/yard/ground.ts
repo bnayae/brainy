@@ -23,15 +23,60 @@ export interface Length {
   less?: boolean;
   face: "near" | "far" | "left" | "right";
 }
+/** A shape with straight sides that may lean, on the tiles of the floor. Its corners go around it. */
+export interface Outline {
+  dots: readonly Tile[];
+  /**
+   * What moves, one after another. With `turn` it is a twin, which turns around that point by half a turn. With `slide` it is
+   * a part of the shape that goes so far, and `rest` is what stays.
+   */
+  moves: readonly { dots: readonly Tile[]; turn?: Tile; slide?: Tile; rest?: readonly Tile[] }[];
+  /** How many of them are where they go to. */
+  done: number;
+  /** How far from the near side the light reaches, and how far it will, while it comes. */
+  full: number;
+  will?: number;
+  /** The light fills the twin too, and there it isn't wanted. */
+  over: boolean;
+  /** The height, as a line that isn't a side. */
+  height?: { from: Tile; to: Tile };
+}
 /** The places on the ground where one stands and does something. */
-export const pads = ["aim", "line", "split"] as const;
+export const pads = ["aim", "line", "split", "twin", "shift", "way0", "way1", "way2"] as const;
 export type Pad = (typeof pads)[number];
+/** The circles of the ways to choose from, from the left. */
+export const wayPads = ["way0", "way1", "way2"] as const;
+/** A line on the ground that leads the eye, from `from` to `to`. */
+export interface Mark {
+  lines: readonly { from: Tile; to: Tile }[];
+  /** The side that it runs along, on its outer side. Without it the line lies inside. */
+  side?: "near" | "far" | "left" | "right";
+  /** It cuts in two, and doesn't measure anything. */
+  cut?: boolean;
+}
+/** One of the ways to choose from: a small drawing of the ground, and an exercise. */
+export interface Way {
+  text: string;
+  plan: {
+    outline: readonly Tile[];
+    /** What it counts, and the lines that nothing is counted outside of. */
+    cells: readonly Tile[];
+    clip?: readonly (readonly Tile[])[];
+    twin?: readonly Tile[];
+    marks: readonly Mark[];
+  };
+  /** It was chosen already, and it isn't this one. */
+  wrong: boolean;
+}
 
 export interface YardState {
   /** Another number is another floor. */
   id: number;
   floor: FloorPlan;
-  tiles: "clear" | "fade" | "none";
+  /** What is on the floor instead of all of it. */
+  shape?: Outline;
+  /** All of them, or only the nearest row and the left column, or they fade away, or there are none from the start. */
+  tiles: "clear" | "edge" | "fade" | "none";
   /** Softly marked: counted by walking or by a line of light. */
   counted: readonly Tile[];
   /** What a hint points at. `whole`: all of each tile, also on the other side of what divides it. */
@@ -51,6 +96,10 @@ export interface YardState {
   /** What is behind the trees lies over what is in front of them, or the parts that the roads left are together. */
   folded?: boolean;
   joined?: boolean;
+  /** Lines that lead the eye, one after another. Another `again` begins with the first one. */
+  trace?: { marks: readonly Mark[]; again: number } | null;
+  /** The ways to choose from. Their circles are `wayPads`. */
+  ways?: readonly Way[];
   pads: readonly Pad[];
   /** The circle that comes first now: it calls. */
   next?: Pad | null;
@@ -94,6 +143,15 @@ export interface Plan {
   /** What has to be seen: from and to. */
   view: { x0: number; x1: number; y0: number; y1: number };
 }
+/** How big the circles of the ways are when there are `room` metres from their middle to each side: up to the edges. */
+export const wayBig = (room: number) => Math.min(1.5, Math.max(1, room / 3.4));
+/** Three circles beside each other in one row, that fill the room at both sides. */
+export const inRow = (y: number, room: number) => {
+  const apart = room - 1.1 * wayBig(room);
+  return { way0: [-apart, y] as Tile, way1: [0, y] as Tile, way2: [apart, y] as Tile };
+};
+/** Only one of these is on a floor, always at the same place. */
+export const toRight = (at: Tile) => ({ split: at, twin: at, shift: at });
 /** The circles are on the ground in front of the stage, and the closer together the narrower the picture is. */
 export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
   const half = w / 2;
@@ -102,7 +160,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     // The circles at the sides are seen whole.
     const wide = Math.max(half + 0.9, side + 1.35);
     return {
-      pads: { aim: [0, -4], line: [-side, -4], split: [side, -4] },
+      pads: { aim: [0, -4], line: [-side, -4], ...toRight([side, -4]), ...inRow(-4, wide) },
       dial: [0, -6],
       start: [0, -5.4],
       sign: [-wide + 0.75, -1.9],
@@ -110,7 +168,7 @@ export function planOf({ w, h }: FloorPlan, upright: boolean): Plan {
     };
   }
   return {
-    pads: { aim: [0, -3.7], line: [-3.1, -3.7], split: [3.1, -3.7] },
+    pads: { aim: [0, -3.7], line: [-3.1, -3.7], ...toRight([3.1, -3.7]), ...inRow(-3.7, 4.2) },
     dial: [half + 3.1, 0.4],
     start: [1.6, -4],
     sign: [-Math.max(half + 1.6, 4.5) + 0.35, -1.9],
