@@ -12,14 +12,18 @@ bundletool() { java -jar "$DIR/bundletool.jar" "$@"; }
 # --local-testing: the parts lie on the phone, and the library brings them from there and not from Google Play.
 bundletool build-apks --bundle "$AAB" --output "$DIR/app.apks" --local-testing --connected-device
 bundletool install-apks --apks "$DIR/app.apks"
-# When the app closes in the middle, the reason is only in the phone's own diary.
+# When the app closes or stops answering, the reason is only in the phone's own diary.
 why() {
-  local code=$?
+  local code=$? adb="$ANDROID_HOME/platform-tools/adb"
   [ "$code" = 0 ] && return
   echo "::group::What the phone says"
-  "$ANDROID_HOME/platform-tools/adb" logcat -d -b main,system,crash |
-    grep -iE "byebored|fatal|crash|died|killed|lowmemory|chromium|render process|splitcompat" | tail -150 || true
+  "$adb" logcat -d -b crash | tail -120 || true
+  "$adb" logcat -d -b main,system |
+    grep -iE "fatal|crash|died|killed|killing|lowmemory|not responding|render process|gpu process|splitcompat|ActivityManager.*byebored|chromium.*(error|console)" |
+    tail -120 || true
+  "$adb" shell dumpsys meminfo com.eshet.byebored | head -40 || true
   echo "::endgroup::"
 }
 trap why EXIT
-node ci/try-later.mjs
+# On a good day it takes two minutes.
+timeout 360 node ci/try-later.mjs
