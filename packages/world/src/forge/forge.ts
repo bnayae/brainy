@@ -72,7 +72,9 @@ export class Forge implements Live {
     const { scene, parts, tex } = o;
     const paint = (sheet: string, holes = false) =>
       scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" });
-    this.#shop = new Heap(parts, paint("shop"));
+    // In the light of a fire what is cold gets dark, and tin has to stay the bright one: whatever is bluish gets more light.
+    const tint = "(1.+vec3(1.25,1.15,1.05)*smoothstep(.0,.05,t.b-t.r)*smoothstep(.35,.6,t.b))";
+    this.#shop = new Heap(parts, scene.painted(tex.shop, { tint }));
     this.#hearth = new Heap(parts, paint("hearth"));
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));

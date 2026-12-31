@@ -297,8 +297,17 @@
     width: 46px;
     height: 46px;
   }
+  /* The bench is in the middle, and what one presses stands on both sides of it. */
   .bf-mix {
+    grid-template-columns: auto 1fr auto auto;
+    padding-inline: 14px;
     column-gap: 14px;
+  }
+  .bf-sum {
+    grid-column: 3;
+  }
+  .bf-do {
+    grid-column: 4;
   }
   .bf-do .b-action {
     width: 76px;

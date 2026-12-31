@@ -36,12 +36,17 @@ export const spots: readonly (Spot & { id: "bench" | "hephaestus" | "talos" | "c
 
 const [bx, , bz] = onBench(0, 0);
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<"bench" | "giant", View> = {
+export const shots: Record<"bench" | "pour" | "giant", View> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
     // Behind the bench, so that one sees who works there, and it doesn't hide the furnace.
     stand: { wide: [bx + 2.3, bz - 1.85, 0.05], tall: [bx + 1.1, bz - 1.75, 0.05] },
+  },
+  /** From the furnace to the mould, while the metal runs. */
+  pour: {
+    wide: { from: [bx + 0.9, 3.5, bz + 2.6], to: [0.4, 0.6, 2.4], fov: 50 },
+    tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
   },
   giant: {
     wide: { from: [1.4, 3.4, 1.8], to: [2.1, 6.6, -17], fov: 46 },

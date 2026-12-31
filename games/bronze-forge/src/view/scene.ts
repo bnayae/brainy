@@ -88,6 +88,7 @@ export class Scene {
     const forge = this.#forge;
     if (!verdict) return;
     if (forge) {
+      this.#town?.look(shots.pour);
       // The character lights the furnace, each in its own way.
       await Promise.race([this.#town?.power(DOOR, 0.95), wait(2600)]);
       this.#sound.play("pour");
@@ -95,6 +96,7 @@ export class Scene {
       const want = order.ask.total ?? all;
       await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)));
       if (this.#gone) return;
+      this.#town?.look(shots.bench);
       const says = { good: "clang", soft: "thud", brittle: "bell" } as const;
       await forge.test(verdict.cast, verdict.much, () => this.#sound.play(says[verdict.cast]));
     } else await wait(500);

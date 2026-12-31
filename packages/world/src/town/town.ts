@@ -390,8 +390,9 @@ export class Town {
   }
   /** The player sends its power to a point, around a ring that looks the way of `turn`. It is over when it landed. */
   async power([x, y, z]: [x: number, y: number, z: number], turn = 0, wide = 0.7): Promise<void> {
-    const points = Array.from({ length: 12 }, (_, i): [number, number] => {
-      const a = (i / 12) * 2 * Math.PI;
+    // Eight corners are the most that one shape of light has.
+    const points = Array.from({ length: 8 }, (_, i): [number, number] => {
+      const a = (i / 8) * 2 * Math.PI;
       return [Math.sin(a) * wide, Math.cos(a) * wide];
     });
     await this.#who?.send({ points, at: new Vector3(x, y, z), turn, floor: 0 }, this.#yaw);

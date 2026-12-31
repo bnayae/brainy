@@ -14,7 +14,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import type { Forge } from "@brainy/world/forge";
+import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -30,6 +30,9 @@ import { World } from "./World";
 import "./game.css";
 
 const stories = tales as Story[];
+/** What the place is made of, for whoever brings it before one gets here. */
+export const files = () => [forge.file, ...Object.values(forge.pictures)];
+
 const BENCH = "bench";
 /** The square that the gate leads back to. */
 const HOME = "square";
