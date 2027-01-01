@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { jets } from "../logic";
 import { rowOf } from "./jets";
 import { squareJets } from "./jets-street";
-import { REASONS, words } from "./jets-words";
+import { comes, reasonOf, words } from "./jets-words";
 import { unread } from "./sums";
 
 const tasks = squareJets.packs.flatMap((p) => p.items);
@@ -18,6 +18,9 @@ test("whatever one did at the fountain, it says what is asked and what one does 
       };
       const kept = { ...jets.keptOf(null), at: task.level };
       const game = new jets.Jets({ tasks: [task], kept, keep() {}, random });
+      const first = comes(task);
+      expect(unread(first.name) + unread(first.text), first.name).toBe("");
+      expect(Math.max(first.name.length, first.text.length / 2), first.name).toBeLessThan(33);
       for (let i = 0; i < 14; i++) {
         const { name, text } = words(game.state, game.picked);
         expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
@@ -29,8 +32,11 @@ test("whatever one did at the fountain, it says what is asked and what one does 
         // No jet goes out of the picture, and the one that is asked for doesn't say its height before.
         const { jets: row, most } = rowOf(game.state, game.picked);
         for (const jet of row) expect(jet.high ?? 0).toBeLessThanOrEqual(most);
-        expect(row.filter((jet) => jet.high === null).length).toBe(game.picked === null ? 1 : 0);
-        for (const r of game.state.reasons?.all ?? []) expect((REASONS[r] ?? "").length).toBeLessThan(17);
+        // One thing is asked at a time, so at most one jet is still missing.
+        const gone = row.filter((jet) => jet.high === null).length;
+        expect(gone).toBeLessThan(2);
+        if (game.picked === null) expect(gone).toBe(1);
+        for (const r of game.state.reasons?.all ?? []) expect(reasonOf(task, `${r}`).length).toBeLessThan(17);
         if (game.state.phase === "done") break;
         const any = Math.floor(random() * 3);
         if (game.open) game.choose(any);
@@ -39,4 +45,13 @@ test("whatever one did at the fountain, it says what is asked and what one does 
       }
     }
   expect(seen.size).toBe(15);
+});
+
+test("at first one sees how much is added each time, and later one looks for it alone", () => {
+  for (const task of tasks) {
+    const game = new jets.Jets({ tasks: [task], kept: { ...jets.keptOf(null), at: task.level }, keep() {} });
+    const { jumps, pace } = rowOf(game.state, game.picked, true);
+    expect(pace).toBe("slow");
+    expect(jumps.filter((jump) => jump).length, task.id).toBe(task.level === 0 ? 3 : 0);
+  }
 });

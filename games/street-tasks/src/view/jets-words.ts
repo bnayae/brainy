@@ -2,9 +2,9 @@ import { JETS, type JetsTask, jets } from "../logic";
 import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
 
-const { answerOf, askedAt, highOf, rightOf, stepAt, sumOf, worth } = jets;
+const { answerOf, askedAt, highOf, isFirst, JUMPS, rightOf, stepAt, sumOf, worth } = jets;
 /** What is written in the circle of a reason that is no number: about the jumps, one to the next. */
-export const REASONS: Readonly<Record<string, string>> = { same: "שווה", larger: "גדלה", twice: "×2" };
+const REASONS: Readonly<Record<string, string>> = { same: "שווה", larger: "גדלה", twice: "×2" };
 const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** The jumps between the jets, as far as one sees them without the answer. */
@@ -13,32 +13,42 @@ const jumps = (t: JetsTask, whole = false) => {
   const all = [1, 2, 3, 4].filter((i) => whole || (i !== at && i !== at + 1));
   return ltr(all.map((i) => signed(stepAt(t, i))).join(", "));
 };
-const row = (t: JetsTask, many: number) =>
-  ltr(Array.from({ length: many }, (_, i) => highOf(t, i)).join(", "));
 
+const isWay = (r: string): r is "steps" | "times" | "none" | "over" =>
+  r === "steps" || r === "times" || r === "none" || r === "over";
+export const reasonOf = (t: JetsTask, r: string) => (isWay(r) ? sumOf(t, r) : (REASONS[r] ?? r));
+/** While they come, one after the other, and nothing is asked yet. */
+export const comes = (t: JetsTask): Words =>
+  t.ask === "far"
+    ? { name: `כל סילון גבוה ב-${t.by} מהקודם`, text: "אחרי הרביעי יש עוד הרבה" }
+    : { name: "המספר הוא הגובה של הסילון", text: `כל סילון גבוה ב-${t.by} מהקודם` };
 const asks = (t: JetsTask): Words => {
-  if (t.ask === "far") return { name: `איך מגיעים לסילון ${JETS.far}?`, text: `${row(t, 4)} וכך הלאה` };
+  if (t.ask === "far")
+    return { name: `כמה קפיצות מסילון 1 לסילון ${JETS.far}?`, text: `כל קפיצה היא ${ltr(signed(t.by))}` };
+  if (isFirst(t))
+    return { name: "מה הגובה של הסילון הבא?", text: `כל פעם ${ltr(signed(t.by))}, וככה ממשיכים` };
   return {
     name: t.ask === "gap" ? "מה הגובה של הסילון החסר?" : "מה הגובה של הסילון הבא?",
-    text: t.how === "add" ? "המספר הוא הגובה" : "הפעם הקפיצות לא שוות",
+    text: t.how === "add" ? "מחפשים כמה נוסף או ירד בכל פעם" : "הפעם הקפיצות לא שוות",
   };
 };
 const helps = (t: JetsTask): readonly string[] => {
   const last = `זה העיגול ${PLACE[rightOf(t)]}`;
-  if (t.ask === "far")
-    return [`מתחילים ב-${t.start}, וכל פעם עוד ${t.by}`, "הקפיצה הראשונה היא רק אל סילון 2", last];
+  if (t.ask === "far") return ["מסילון 1 לסילון 2 יש קפיצה אחת", "עד סילון 4 יש רק 3 קפיצות", last];
+  if (isFirst(t)) {
+    const was = highOf(t, 3);
+    return [`המספר הוא הגובה, והאחרון הוא ${was}`, `הבא גבוה ממנו ב-${t.by}: ${ltr(`${was}+${t.by}`)}`, last];
+  }
   if (t.how === "times") return ["הקו עובר בכל הראשים", "כל סילון הוא פי 2 מהקודם", last];
   return ["הקו עובר בכל הראשים", `הקפיצות: ${jumps(t)}`, last];
 };
 const moved = (n: number) => (n === 0 ? "נשארנו באותו גובה" : n > 0 ? `עלינו ב-${n}` : `ירדנו ב-${-n}`);
 function off(t: JetsTask, offer: jets.Offer): Words {
-  const got = worth(t, offer);
-  if (t.ask === "far") {
-    const name = `${got} זה לא על הקו`;
-    if (offer === "times") return { name, text: `רק הסילון הראשון הוא ${t.start}. אחריו קופצים ${t.by}` };
-    if (offer === "none") return { name, text: `לא מתחילים מ-0, אלא מ-${t.start}` };
-    return { name, text: `עלינו ${t.by} יותר מדי` };
-  }
+  if (t.ask === "far")
+    return offer > JUMPS
+      ? { name: `${offer} קפיצות זה יותר מדי`, text: `הן כבר מביאות לסילון ${offer + 1}` }
+      : { name: `${offer} קפיצות זה מעט מדי`, text: `הן מביאות רק לסילון ${offer + 1}` };
+  const got = offer;
   const name = "הקו נשבר";
   const at = askedAt(t);
   if (t.how === "times") return { name, text: "בשאר הסילונים כל אחד כפול מהקודם" };
@@ -49,8 +59,13 @@ function off(t: JetsTask, offer: jets.Offer): Words {
 function why(t: JetsTask, hints: number): Words {
   if (t.ask === "far")
     return {
-      name: `✓ ${ltr(`${sumOf(t, "steps")} = ${answerOf(t)}`)}`,
-      text: hints ? "בין סילון 1 לסילון 2 יש קפיצה אחת" : `כמה קפיצות יש מסילון 1 עד ${JETS.far}?`,
+      name: `✓ ${JUMPS} קפיצות. ומה הגובה?`,
+      text: hints ? `מתחילים ב-${t.start}, ועוד ${JUMPS} פעמים ${t.by}` : "איך מחשבים בלי לספור?",
+    };
+  if (isFirst(t))
+    return {
+      name: `✓ ${answerOf(t)}. ומה יבוא אחריו?`,
+      text: hints ? `שוב ${ltr(signed(t.by))}, הפעם מ-${answerOf(t)}` : "ממשיכים באותה קפיצה",
     };
   const name = `✓ ${answerOf(t)}`;
   if (t.how === "grow")
@@ -66,8 +81,19 @@ function why(t: JetsTask, hints: number): Words {
 function unsure(s: jets.State): Words {
   const { task: t } = s;
   const reason = `${s.reasons?.all[s.chosen ?? -1] ?? ""}`;
-  if (t.ask === "far")
-    return { name: `יש ${JETS.far} סילונים, ופחות קפיצות`, text: "בין סילון 1 לסילון 2 יש קפיצה אחת" };
+  if (t.ask === "far") {
+    const name = isWay(reason) ? `יוצא ${worth(t, reason)}, והסילון לא שם` : "עוד לא";
+    if (reason === "times") return { name, text: `רק סילון 1 הוא ${t.start}. אחריו קופצים ${t.by}` };
+    if (reason === "none") return { name, text: `לא מתחילים מ-0, אלא מ-${t.start}` };
+    return { name, text: `יש ${JUMPS} קפיצות, ולא ${JETS.far}` };
+  }
+  if (isFirst(t)) {
+    const n = Number(reason) - answerOf(t);
+    return {
+      name: `מ-${answerOf(t)} ל-${reason} זה ${ltr(signed(n))}`,
+      text: `הקפיצה היא תמיד ${ltr(signed(t.by))}`,
+    };
+  }
   if (t.how === "grow")
     return {
       name: reason === "same" ? "הקפיצות לא שוות" : "הקפיצה גדלה, אבל לא פי 2",
@@ -84,7 +110,12 @@ function unsure(s: jets.State): Words {
 }
 function done(t: JetsTask): Words {
   if (t.ask === "far")
-    return { name: "✓ 9 קפיצות, ולא 10", text: `מתחילים ב-${t.start}, ועוד 9 פעמים ${t.by}` };
+    return {
+      name: `✓ ${ltr(`${sumOf(t, "steps")} = ${answerOf(t)}`)}`,
+      text: `כמו חיסכון: ${t.start} שקלים, וכל שבוע עוד ${t.by}`,
+    };
+  if (isFirst(t))
+    return { name: "✓ מצאת את הכלל", text: `כל פעם ${ltr(signed(t.by))}, אז יודעים מה יבוא בלי למדוד` };
   if (t.how === "add") return { name: `✓ כל פעם ${ltr(signed(t.by))}`, text: "קפיצות שוות נותנות קו ישר" };
   if (t.how === "times") return { name: `✓ כל סילון פי ${t.by} מהקודם`, text: "לכן הקו עולה מהר יותר ויותר" };
   if (t.start === 1 && t.by === 3 && t.more === 2)

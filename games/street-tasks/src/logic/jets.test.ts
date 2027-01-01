@@ -1,7 +1,19 @@
 import { expect, test } from "vitest";
 import pack from "../packs/square-jets.json";
-import { answerOf, askedAt, highOf, Jets, keptOf, LEVELS, manyOf, rightOf, stepAt, worth } from "./jets";
-import { JETS, jetsTask } from "./jets-item";
+import {
+  answerOf,
+  askedAt,
+  highOf,
+  isFirst,
+  Jets,
+  keptOf,
+  LEVELS,
+  manyOf,
+  rightOf,
+  stepAt,
+  worth,
+} from "./jets";
+import { JETS, jetsTask, type Way } from "./jets-item";
 
 const all = pack.items.map((t) => jetsTask.parse(t));
 
@@ -14,16 +26,14 @@ test("each level has enough tasks, and exactly one of the three is right, not al
   }
   for (const t of all) {
     expect(rightOf(t), t.id).toBeGreaterThanOrEqual(0);
-    const heights = t.offers.map((o) => worth(t, o));
-    expect(new Set(heights).size, t.id).toBe(3);
-    expect(heights.filter((n) => n === answerOf(t)).length, t.id).toBe(1);
+    expect(new Set(t.offers).size, t.id).toBe(3);
   }
 });
 test("every jet has a height that one can see, and none goes out of the picture", () => {
   for (const t of all) {
     const row = Array.from({ length: manyOf(t) }, (_, i) => highOf(t, i));
     expect(Math.min(...row), t.id).toBeGreaterThan(0);
-    expect(Math.max(...row, ...t.offers.map((o) => worth(t, o))), t.id).toBeLessThanOrEqual(JETS.most);
+    expect(Math.max(...row, ...(t.ask === "far" ? [] : t.offers)), t.id).toBeLessThanOrEqual(JETS.most);
   }
 });
 test("the numbers go on as they say", () => {
@@ -45,8 +55,18 @@ test("the right reason is so in every step, and the others fail in one that is s
     const { reasons, phase } = g.state;
     expect(phase, t.id).toBe("why");
     expect(new Set(reasons?.all).size, t.id).toBe(3);
-    if (t.ask === "far") expect(reasons?.all[reasons.right]).toBe("9");
-    if (t.ask === "far" || t.how === "grow") continue;
+    if (t.ask === "far") {
+      // Each way comes to another number, and only one of them is the height of the tenth jet.
+      const all = (reasons?.all ?? []) as Way[];
+      expect(new Set(all.map((way) => worth(t, way))).size, t.id).toBe(3);
+      expect(all.map((way) => worth(t, way)).indexOf(answerOf(t)), t.id).toBe(reasons?.right);
+      continue;
+    }
+    if (isFirst(t)) {
+      expect(reasons?.all[reasons.right], t.id).toBe(`${highOf(t, JETS.row)}`);
+      continue;
+    }
+    if (t.how === "grow") continue;
     const fits = (r: string) =>
       [1, 2, 3, 4].every((i) => {
         const n = Number(r.slice(1));
