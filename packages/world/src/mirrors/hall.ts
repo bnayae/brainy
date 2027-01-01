@@ -600,9 +600,9 @@ export class Hall {
     const [w, h] = [box?.clientWidth || 360, box?.clientHeight || 780];
     this.#size = { w, h };
     const wide = this.wide;
-    // On a tablet all of it is seen from top to bottom, and more of the hall at the sides. A phone shows the middle.
+    // Sideways the whole width is seen. Upright a phone shows the middle, and a tablet more of the hall at the sides.
     const part = w > PHONE ? WIDE : PART;
-    this.#base = wide ? Math.max(w / WIDE, h / 560) : Math.max(w / part, h / HIGH);
+    this.#base = Math.max(w / (wide ? WIDE : part), h / HIGH);
     const high = h / this.#base;
     this.#seen = [Math.min(HIGH - high, wide ? 200 : high < 700 ? 70 : 0), high];
     this.#view.zoom = 0;

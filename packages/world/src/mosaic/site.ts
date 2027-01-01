@@ -38,6 +38,8 @@ const [CX, CZ] = [10.2, 12.6];
 const TOP = 0.07;
 /** From so many pixels for a metre one sees well what is asked about, also when all of the fox is in the picture. */
 const LARGE = 40;
+/** How much of the floor on each side of the fox is only its frame, in metres. */
+const FRAME = -SIZE.x0 * SIZE.unit - 0.3;
 /** What stands nearer than this would be between the camera and the mosaic. */
 const NEAREST = 21;
 /** The fox stands up in the middle of the mosaic. */
@@ -134,9 +136,12 @@ export class MosaicSite implements Site {
     const room = upright ? 3.2 : 4.2;
     const ways = inRow(y, room);
     const aside = ([x, z]: Tile): Tile => [x + middle, z];
+    const all = upright && across / w > LARGE;
+    // On a tablet the fox itself fills the width, and the frame around it may go out at the sides.
+    const side = all && !far ? w / 2 - FRAME : w / 2 + 0.2;
     const view =
-      far || (upright && across / w > LARGE)
-        ? { x0: -w / 2 - 0.2, x1: w / 2 + 0.2, y0: y - 1.2, y1: h + 0.1 }
+      far || all
+        ? { x0: -side, x1: side, y0: y - 1.2, y1: h + 0.1 }
         : {
             x0: Math.min(x0 - w / 2 - 1.1, middle - 1.4),
             x1: Math.max(x1 - w / 2 + 1.1, middle + 1.4),

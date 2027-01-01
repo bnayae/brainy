@@ -257,8 +257,8 @@ class Words {
       lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
-  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture, at its sides and above. */
-  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture, above or also at its sides. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: "above" | "all" | null) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
     if (!mesh.visible) return;
@@ -271,7 +271,7 @@ class Words {
     if (!stays) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
     const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
-    const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    const room = stays === "above" ? Infinity : half * cam.aspect - (this.#wide / 2 + 0.25) * size;
     // The top belongs to the map, the name of the place and the settings.
     const above = half * UNDER - size / 2;
     if (seen.z > -1 || (Math.abs(seen.x) <= room && seen.y <= above)) return;
@@ -301,7 +301,7 @@ export class Name extends Words {
     this.#at.set(...at);
   }
   step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, true);
+    this.turn(this.#at, much, cam, "all");
   }
 }
 /** What the player's place says, beside its head, such as the floors and the columns up to there. */
@@ -315,7 +315,7 @@ export class Beside extends Words {
   step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
     if (text) this.write(text);
     this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
-    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, "all");
   }
 }
 
@@ -330,7 +330,8 @@ export class Mark extends Words {
   move(at: readonly [x: number, y: number, z: number]) {
     this.#at.set(...at);
   }
-  step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, false);
+  /** `under`: it stays below the line of the map and the settings. */
+  step(much: number, cam: T.PerspectiveCamera, under = false) {
+    this.turn(this.#at, much, cam, under ? "above" : null);
   }
 }

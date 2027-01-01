@@ -10,16 +10,18 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - { size: tablet, what: "tablet.spec", grep: "geometry-mosaic", old: "9091778e" }
-          - { size: tablet-sideways, what: "tablet.spec", grep: "geometry-mosaic", old: "9091778e" }
-          - { size: tablet, what: "tablet.spec", grep: "[012]: game" }
-          - { size: tablet-sideways, what: "tablet.spec", grep: "game" }
-          - { size: tablet-large, what: "tablet.spec", grep: "game" }
-          - { size: tablet, what: "mosaic.spec areas.spec", grep: "." }
-          - { size: tablet-sideways, what: "mosaic.spec fields.spec", grep: "." }
-          - { size: tablet, what: "mirrors.spec triangles.spec", grep: "." }
-          - { size: tablet-sideways, what: "tablet.spec", grep: "place/(chemistry|biology|square|countries)" }
-          - { size: galaxy-a16-sideways, what: "streets.spec", grep: "the table of|the board in the square" }
+          - { size: tablet, what: "tablet.spec mosaic.spec", grep: "." }
+          - { size: tablet-sideways, what: "tablet.spec", grep: "." }
+          - { size: tablet-large, what: "tablet.spec", grep: "." }
+          - { size: tablet, what: "triangles.spec", grep: "." }
+          - { size: tablet-sideways, what: "mirrors.spec mosaic.spec", grep: "." }
+          - { size: galaxy-a16, what: "mosaic.spec mirrors.spec triangles.spec", grep: "." }
+          - { size: desktop, what: "mosaic.spec mirrors.spec", grep: "." }
+          - {
+              size: galaxy-a16-sideways,
+              what: "mirrors.spec streets.spec",
+              grep: "mirrors|the table of|the board in the square",
+            }
     timeout-minutes: 50
     env: { TABLET_SHOWS: "1" }
     steps:
