@@ -66,6 +66,9 @@ export class Written {
   readonly #ink = {} as Record<Sheet, { value: T.Texture }>;
   /** From where it runs, x and z, and how far it has come. */
   readonly #wave = { value: new T.Vector3(0, 0, 0) };
+  /** How much of the writing on the ground is there. It goes while other letters stand on it. */
+  readonly #ground = { value: 1 };
+  quiet = false;
   #runs = false;
 
   constructor(
@@ -88,13 +91,13 @@ export class Written {
           );
       }
     const { material: m } = ground;
-    Object.assign(m.uniforms, { ink: this.#ink.ladder, wave: this.#wave });
+    Object.assign(m.uniforms, { ink: this.#ink.ladder, wave: this.#wave, written: this.#ground });
     m.fragmentShader = m.fragmentShader
-      .replace("void main(){", `${head}void main(){`)
+      .replace("void main(){", `${head}uniform float written;void main(){`)
       .replace(
         /c=textureGrad\(table,([^;]*)\)\.rgb;on=1\.;/,
         (_, at) =>
-          `c=textureGrad(table,${at}).rgb;{vec4 i=textureGrad(ink,${at})*there(vP);c=c*(1.-i.a)+i.rgb;}on=1.;`,
+          `c=textureGrad(table,${at}).rgb;{vec4 i=textureGrad(ink,${at})*there(vP)*written;c=c*(1.-i.a)+i.rgb;}on=1.;`,
       );
   }
   /** Writes the street in a language. `from`: it runs from there. Without it all of it is there at once. */
@@ -117,6 +120,7 @@ export class Written {
     this.#runs = !!from;
   }
   step(dt: number) {
+    this.#ground.value += ((this.quiet ? 0 : 1) - this.#ground.value) * (1 - Math.exp(-dt * 7));
     if (!this.#runs) return;
     this.#wave.value.z += dt * FAST;
     if (this.#wave.value.z < ALL) return;

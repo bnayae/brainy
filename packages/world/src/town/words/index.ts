@@ -6,7 +6,8 @@ import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
 import { choose, chosen, type Language } from "./pack";
-import { RADIUS } from "./spots";
+import { Sounds } from "./sounds";
+import { RADIUS, Words } from "./spots";
 import type { Stage } from "./stage";
 import { ASKS, Stall } from "./stall";
 import { Voice } from "./voice";
@@ -49,6 +50,9 @@ export class WordStreet {
   readonly #voice: Voice;
   readonly #choose: Choose;
   readonly #stall: Stall;
+  readonly #sounds: Sounds;
+  /** What is learned where, for whoever is on the way. */
+  readonly #signs: readonly { words: Words; at: T.Vector3 }[];
   readonly #all: readonly Stage[];
   #language: Language | null = chosen();
   #now: Stage | null = null;
@@ -76,10 +80,25 @@ export class WordStreet {
       this.#opens(language, from),
     );
     this.#stall = new Stall(hands, o.goods, o.shade);
-    this.#all = [this.#choose, this.#stall];
-    this.group.add(this.#choose.line.group, ...this.#all.map((s) => s.ground));
+    this.#sounds = new Sounds(o.scene, hands, o.goods);
+    this.#all = [this.#choose, this.#sounds, this.#stall];
+    this.#signs = (
+      [
+        ["מילים", 4.5, 3.75, 0.9],
+        ["צלילים", 0, 0.75, 14.6],
+      ] as const
+    ).map(([name, ...at]) => {
+      const words = new Words(18);
+      words.write(name, "rtl");
+      return { words, at: new T.Vector3(...at) };
+    });
+    this.group.add(
+      this.#choose.line.group,
+      ...this.#all.map((s) => s.ground),
+      ...this.#signs.map((s) => s.words.mesh),
+    );
     if (!this.#language) return;
-    this.#stall.speaks(this.#language);
+    this.#learns(this.#language);
     this.#voice.bring(this.#language.id, o.signal);
   }
   /** The writing of a language that was chosen before is there from the first picture on. */
@@ -87,12 +106,16 @@ export class WordStreet {
     const pack = this.#language?.pack;
     if (pack) await this.#written.write(pack);
   }
+  #learns(language: Language) {
+    this.#stall.speaks(language);
+    this.#sounds.speaks(language);
+  }
   #opens(language: Language, from: [number, number]) {
     if (!language.pack) return;
     if (language !== this.#language) this.#voice.bring(language.id, this.#o.signal);
     this.#language = language;
     choose(language);
-    this.#stall.speaks(language);
+    this.#learns(language);
     void this.#written.write(language.pack, from);
     setTimeout(() => this.#gone || void this.#voice.say(language.id, "hello"), 450);
   }
@@ -181,8 +204,23 @@ export class WordStreet {
     }
     for (const s of this.#all) {
       const mine = s === this.#now;
-      s.step({ dt, her, cam, page, up, calm, here: mine && this.#here, look: mine ? look : 0 });
+      s.step({
+        dt,
+        her,
+        cam,
+        page,
+        up,
+        calm,
+        here: mine && this.#here,
+        look: mine ? look : 0,
+        free: !this.#here,
+      });
     }
+    for (const { words, at } of this.#signs) {
+      words.shown = !!this.#language && !this.#here && this.#look === 0 && at.distanceTo(her) < 26;
+      words.step(dt, at, cam, page, calm);
+    }
+    this.#written.quiet = this.#here && this.#now === this.#sounds;
     this.#written.step(calm ? 99 : dt);
     this.#tell();
   }
@@ -215,6 +253,7 @@ export class WordStreet {
   dispose() {
     this.#gone = true;
     for (const s of this.#all) s.dispose();
+    for (const { words } of this.#signs) words.dispose();
     this.#written.dispose();
     this.#voice.dispose();
   }

@@ -41,6 +41,15 @@ LINES = {
     "pin-ask": (ASK, "ɐ pˈɪn, plˈiz!"),
     "pine": (WORD, "pˈIn."),
     "pine-ask": (ASK, "kæn ju sˈi ɐ pˈIn?"),
+    # On the letter stones one hears only how the word changes.
+    "bat": (WORD, "bˈæt."),
+    "map": (WORD, "mˈæp."),
+    "pan": (WORD, "pˈæn."),
+    "cap": (WORD, "kˈæp."),
+    "cup": (WORD, "kˈʌp."),
+    "cape": (WORD, "kˈAp."),
+    "can": (WORD, "kˈæn."),
+    "cane": (WORD, "kˈAn."),
 }
 
 

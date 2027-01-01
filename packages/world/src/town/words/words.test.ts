@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { choose, chosen, english, languages, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
-import { CHOICES, Known, LONG, Round } from "./rounds";
+import { CHOICES, Known, LONG, Round, Turns } from "./rounds";
 import clips from "./voice.json" with { type: "json" };
 
 const held = new Map<string, string>();
@@ -25,7 +25,7 @@ function play(round: Round, wrong: readonly string[] = []) {
   const asked: string[] = [];
   const missed = new Set<string>();
   for (let i = 0; i < 40; i++) {
-    const { word: now, choices } = round.now;
+    const { word: now, choices } = round.asked;
     asked.push(now.id);
     expect(choices).toHaveLength(CHOICES);
     expect(new Set(choices).size).toBe(CHOICES);
@@ -77,7 +77,7 @@ describe("a round at the stall", () => {
           new Known("en"),
           dice(seed + 1),
         );
-        return round.now.word.id === "pine" && round.now.choices.some((c) => c.id === "pin");
+        return round.asked.word.id === "pine" && round.asked.choices.some((c) => c.id === "pin");
       });
     expect(meets().some(Boolean)).toBe(false);
     held.set("brainy.words.en", JSON.stringify(Object.fromEntries(words.map((w) => [w.id, 2]))));
@@ -104,6 +104,8 @@ describe("the languages", () => {
   test("every word has its own picture, its meaning, and a voice that says it and asks for it", () => {
     const said = clips.en as unknown as Record<string, [number, number]>;
     expect(new Set(words.map((w) => String(w.at))).size).toBe(words.length);
+    expect(new Set([...words, ...english.things].map((w) => String(w.at))).size).toBe(16);
+    for (const w of english.things) expect(said[w.id], w.id).toBeDefined();
     for (const w of words) {
       expect(w.means).toMatch(/^[א-ת ]+$/);
       expect(w.ask.toLowerCase()).toContain(w.word);
@@ -122,6 +124,25 @@ describe("the languages", () => {
     });
     expect(said.hello).toBeDefined();
     expect(readFileSync("packages/world/assets/words/voice-en.mp3").length).toBeLessThan(120_000);
+  });
+  test("on the letter stones one letter makes the other word, and no other letter does", () => {
+    const all = [...words, ...english.things];
+    const { changes } = english;
+    for (const { from, to, at, letters } of changes) {
+      const [a, b] = [from, to].map((id) => all.find((w) => w.id === id)?.word ?? "");
+      const made = letters.map((l) => `${a?.slice(0, at)}${l}${a?.slice(at + 1)}`);
+      expect(made[0]).toBe(b);
+      expect(new Set(made).size).toBe(3);
+      expect(made).not.toContain(a);
+    }
+    const round = new Turns(changes, new Known("en", "sounds"));
+    const asked = [round.now.id];
+    round.miss("x");
+    for (round.hit(); !round.over; round.hit()) asked.push(round.next().id);
+    expect(asked.filter((id) => id === asked[0])).toHaveLength(2);
+    expect(new Set(asked).size).toBe(LONG);
+    // What one learns there is another thing than what one learns at the stall.
+    expect([...held.keys()]).toEqual(["brainy.sounds.en"]);
   });
   test("everything that is written in the street has its place, and no place stays empty", () => {
     const spots = Object.values(places).flat() as { id: string; at?: number[] }[];

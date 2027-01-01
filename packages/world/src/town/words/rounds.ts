@@ -10,8 +10,9 @@ const KNOWN = 2;
 export class Known {
   readonly #key: string;
   readonly #all: Record<string, number> = {};
-  constructor(language: string) {
-    this.#key = `brainy.words.${language}`;
+  /** `of`: where it is learned. */
+  constructor(language: string, of: "words" | "sounds" = "words") {
+    this.#key = `brainy.${of}.${language}`;
     try {
       const all: unknown = JSON.parse(localStorage.getItem(this.#key) ?? "{}");
       if (all && typeof all === "object")
@@ -37,6 +38,79 @@ export class Known {
   }
 }
 
+/**
+ * A round of six: first what one knows least, and what was missed comes once more before the end. Nothing is asked twice
+ * in a row.
+ */
+export class Turns<A extends { id: string }> {
+  readonly #all: readonly A[];
+  readonly #known: Known;
+  readonly #missed = new Set<string>();
+  #left: A[];
+  #now: A;
+  /** What was found, in the order in which it was. */
+  readonly found: A[] = [];
+
+  constructor(all: readonly A[], known: Known) {
+    this.#all = all;
+    this.#known = known;
+    // Those of the same strength keep the order of the pack: the simplest first, and new ones one by one.
+    const order = [...all].sort((a, b) => known.of(a.id) - known.of(b.id));
+    const met = order.filter((w) => known.of(w.id));
+    // Somebody who knows some of them already finds one of those between the new ones.
+    const first = order.filter((w) => !known.of(w.id)).slice(0, met.length ? LONG - 2 : LONG);
+    const fill = met.filter((w) => !first.includes(w)).slice(0, LONG - first.length);
+    this.#left = first.flatMap((w, i) => (i % 2 && fill.length ? [w, fill.shift() as A] : [w]));
+    this.#left.push(...fill);
+    this.#now = this.#left.shift() ?? (all[0] as A);
+  }
+  get now(): A {
+    return this.#now;
+  }
+  /** What was chosen in its place. */
+  get missed(): readonly string[] {
+    return [...this.#missed];
+  }
+  get over() {
+    return this.found.at(-1) === this.#now && !this.#left.length;
+  }
+  miss(other: string) {
+    this.#missed.add(other);
+  }
+  hit() {
+    const now = this.#now;
+    if (this.found.at(-1) === now) return;
+    const atOnce = !this.#missed.size;
+    this.#known.tell(now.id, atOnce);
+    this.found.push(now);
+    // It comes back once, after something else.
+    if (atOnce || this.found.filter((w) => w === now).length > 1) return;
+    const between =
+      this.#left[0] ??
+      this.#all.find((w) => !this.found.includes(w)) ??
+      this.found.findLast((w) => w !== now);
+    if (!this.#left.length && between) this.#left.push(between);
+    this.#left.splice(1, 0, now);
+  }
+  next(): A {
+    const next = this.#left.shift();
+    if (next) {
+      this.#missed.clear();
+      this.#now = next;
+    }
+    return this.#now;
+  }
+}
+/** In another order, each one as likely. */
+export function mixed<A>(list: readonly A[], random: () => number): A[] {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [all[i], all[j]] = [all[j] as A, all[i] as A];
+  }
+  return all;
+}
+
 /** One thing that is asked for, and the pictures to choose from, from left to right. */
 export interface Asked {
   word: Word;
@@ -47,73 +121,32 @@ const apart = (asked: Word, other: Word, known: Known) =>
   !asked.never?.includes(other.id) &&
   (!asked.close?.includes(other.id) || (known.has(asked.id) && known.has(other.id)));
 
-/**
- * A round at the stall: first the words that one knows least, and what was missed comes once more before the end. Nothing is
- * asked twice in a row.
- */
-export class Round {
+/** A round at the stall. */
+export class Round extends Turns<Word> {
   readonly #words: readonly Word[];
   readonly #known: Known;
   readonly #random: () => number;
-  #left: Word[];
-  #now: Asked;
-  #missed = new Set<string>();
-  /** What was found, in the order in which it was. */
-  readonly found: Word[] = [];
+  #asked: Asked;
 
   constructor(words: readonly Word[], known: Known, random: () => number = Math.random) {
+    super(words, known);
     this.#words = words;
     this.#known = known;
     this.#random = random;
-    // Words of the same strength keep the order of the pack: the simplest first, and new ones one by one.
-    const order = [...words].sort((a, b) => known.of(a.id) - known.of(b.id));
-    const met = order.filter((w) => known.of(w.id));
-    // Somebody who knows some of them already finds one of those between the new ones.
-    const first = order.filter((w) => !known.of(w.id)).slice(0, met.length ? LONG - 2 : LONG);
-    const fill = met.filter((w) => !first.includes(w)).slice(0, LONG - first.length);
-    this.#left = first.flatMap((w, i) => (i % 2 && fill.length ? [w, fill.shift() as Word] : [w]));
-    this.#left.push(...fill);
-    this.#now = this.#ask(this.#left.shift() ?? (words[0] as Word));
+    this.#asked = this.#ask(this.now);
   }
-  get now(): Asked {
-    return this.#now;
-  }
-  get missed(): readonly string[] {
-    return [...this.#missed];
-  }
-  get over() {
-    return this.found.at(-1) === this.#now.word && !this.#left.length;
+  get asked(): Asked {
+    return this.#asked;
   }
   /** Somebody chose this picture. True when it is the one that was asked for. */
   pick(word: Word): boolean {
-    const { word: asked } = this.#now;
-    if (this.found.at(-1) === asked) return word === asked;
-    if (word !== asked) {
-      this.#missed.add(word.id);
-      return false;
-    }
-    const atOnce = !this.#missed.size;
-    this.#known.tell(asked.id, atOnce);
-    this.found.push(asked);
-    // It comes back once, after something else.
-    if (!atOnce && this.found.filter((w) => w === asked).length < 2) {
-      const between =
-        this.#left[0] ??
-        this.#words.find((w) => !this.found.includes(w)) ??
-        this.found.findLast((w) => w !== asked);
-      if (!this.#left.length && between) this.#left.push(between);
-      this.#left.splice(1, 0, asked);
-    }
-    return true;
+    if (word === this.now) this.hit();
+    else this.miss(word.id);
+    return word === this.now;
   }
-  next(): Asked {
-    const word = this.#left.shift();
-    if (word) {
-      // After the last one there may be nothing else left to ask in between.
-      this.#missed.clear();
-      this.#now = this.#ask(word);
-    }
-    return this.#now;
+  override next(): Word {
+    this.#asked = this.#ask(super.next());
+    return this.now;
   }
   #ask(word: Word): Asked {
     const others = this.#words.filter((w) => w !== word && apart(word, w, this.#known));

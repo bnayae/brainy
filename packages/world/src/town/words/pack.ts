@@ -1,25 +1,46 @@
 import type { PlaceId } from "./written";
 
-/** One word of a language: how somebody asks for it at the stall, and what it is in Hebrew. */
-export interface Word {
+/** Something that has a word and a picture. */
+export interface Thing {
   id: string;
   word: string;
-  /** What is said at the stall. The voice says the same (`voice.json`). */
-  ask: string;
   /** What it is, in Hebrew. */
   means: string;
   /** Where its picture is in `goods.webp`: the column and the row. */
   at: [column: number, row: number];
+}
+/** So many pictures are beside each other there, and under each other. */
+export const GOODS = [4, 4] as const;
+/** A word that is learned at the stall: how somebody asks for it there. */
+export interface Word extends Thing {
+  /** What is said at the stall. The voice says the same (`voice.json`). */
+  ask: string;
   /** Words that may not stand beside it: a pine is a tree too, and so nobody could tell which one is meant. */
   never?: readonly string[];
   /** Words that only sound alike. They meet when both are known. */
   close?: readonly string[];
+}
+/** One letter that makes another word, on the letter stones. */
+export interface Change {
+  id: string;
+  /** The words, by their id. */
+  from: string;
+  to: string;
+  /** Which letter it is, from the first one. After the last one it is a new one. */
+  at: number;
+  /** The letters to choose from: the right one, and two others. */
+  letters: readonly [string, string, string];
+  /** What one hears in it, in Hebrew. */
+  why: string;
 }
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
   /** Greets whoever chose it, and how the page that is pressed in the street greets too. */
   hello: string;
   words: readonly Word[];
+  /** What the letter stones have beside those words. */
+  things: readonly Thing[];
+  changes: readonly Change[];
   /** What is written in the street, by its place in `places.json`. */
   street: Partial<Record<PlaceId, string>>;
 }
@@ -38,6 +59,10 @@ export interface Language {
 const pages = ["apple", "milk", "book", "door", "tree", "pin", "pine"];
 const again = ["door", "book", "apple", "tree", "milk", "pine", "pin"];
 const stones = ["CATPIN", "COTPIG", "DOTPEG", "DOGPEN"];
+/** What one hears when a letter changes. */
+const first = "רק הצליל הראשון השתנה.";
+const middle = "רק הצליל שבאמצע השתנה.";
+const magic = (vowel: string) => `ה-e בסוף שותקת, וה-${vowel} אומרת את השם שלה.`;
 const all = (name: string, texts: readonly string[]) =>
   Object.fromEntries(texts.map((t, i) => [`${name}-${i}`, t]));
 
@@ -60,6 +85,26 @@ export const english: Pack = {
       never: ["tree"],
       close: ["pin"],
     },
+  ],
+  things: [
+    { id: "bat", word: "bat", means: "מחבט", at: [0, 2] },
+    { id: "map", word: "map", means: "מפה", at: [1, 2] },
+    { id: "pan", word: "pan", means: "מחבת", at: [2, 2] },
+    { id: "cap", word: "cap", means: "כובע מצחייה", at: [3, 2] },
+    { id: "cup", word: "cup", means: "ספל", at: [0, 3] },
+    { id: "cape", word: "cape", means: "גלימה", at: [1, 3] },
+    { id: "can", word: "can", means: "פחית", at: [2, 3] },
+    { id: "cane", word: "cane", means: "מקל הליכה", at: [3, 3] },
+  ],
+  // First the beginning of a word, which is the easiest to hear. The silent e comes last.
+  changes: [
+    { id: "hat-bat", from: "hat", to: "bat", at: 0, letters: ["b", "s", "f"], why: first },
+    { id: "cap-map", from: "cap", to: "map", at: 0, letters: ["m", "t", "l"], why: first },
+    { id: "pin-pan", from: "pin", to: "pan", at: 1, letters: ["a", "e", "u"], why: middle },
+    { id: "cap-cup", from: "cap", to: "cup", at: 1, letters: ["u", "o", "i"], why: middle },
+    { id: "pin-pine", from: "pin", to: "pine", at: 3, letters: ["e", "s", "t"], why: magic("i") },
+    { id: "cap-cape", from: "cap", to: "cape", at: 3, letters: ["e", "s", "t"], why: magic("a") },
+    { id: "can-cane", from: "can", to: "cane", at: 3, letters: ["e", "s", "t"], why: magic("a") },
   ],
   street: {
     banner: "English",

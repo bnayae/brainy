@@ -4,7 +4,7 @@ import type { Task } from "../lab/data";
 /** What the street of words asks of whoever shows it. */
 export interface Hands {
   sound(name: "tap" | "right" | "place" | "throw"): void;
-  /** Somebody says a word or a sentence of the language. */
+  /** Somebody says a word or a sentence of the language, or some of them one after another. */
   say(what: string, loud?: number): void;
   /** The player is glad for a moment. */
   glad(): void;
@@ -27,6 +27,8 @@ export interface Now {
   calm: boolean;
   /** Somebody is at it. */
   here: boolean;
+  /** Nobody is at any of them. */
+  free: boolean;
   /** How much the camera is there, from 0 to 1. */
   look: number;
 }

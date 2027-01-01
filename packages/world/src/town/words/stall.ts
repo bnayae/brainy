@@ -1,8 +1,10 @@
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Task } from "../lab/data";
+import { Goods, own, pictureOf } from "./goods";
 import type { Language, Word } from "./pack";
-import { Known, LONG, Round } from "./rounds";
+import { Known, Round } from "./rounds";
+import { SOUNDS } from "./sounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 
@@ -14,68 +16,6 @@ export const ASKS = [3.42, 1.5] as const;
 const COMES = 0.7;
 const GOES = 0.9;
 const AGAIN = 1.5;
-/** `goods.webp` has so many pictures beside each other, and under each other. */
-const [ACROSS, DOWN] = [4, 2];
-
-/** A word of the language inside a Hebrew sentence keeps its own direction. */
-const own = (text: string) => `\u2066${text}\u2069`;
-/** One of the three things: it stands over its circle, lies down in it under whoever steps there, and goes to whoever asked. */
-class Goods {
-  readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly #on = { value: new T.Vector4() };
-  readonly #show = { value: 0 };
-  readonly #x: number;
-  /** Since it was given, in seconds. */
-  #t = -1;
-  #beat: number;
-  /** From 0, standing over its circle, to 1, lying in it. */
-  #lies = 0;
-  constructor(map: T.Texture, x: number) {
-    this.#x = x;
-    this.#beat = x;
-    this.mesh = new T.Mesh(
-      new T.PlaneGeometry(1, 1),
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: { map: { value: map }, on: this.#on, show: this.#show },
-        vertexShader:
-          "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*p;}",
-        fragmentShader:
-          "uniform sampler2D map;uniform vec4 on;uniform float show;varying vec2 q;void main(){vec4 t=texture2D(map,on.xy+q*on.zw);gl_FragColor=vec4(t.rgb,t.a*show);}",
-      }),
-    );
-    this.mesh.renderOrder = 21;
-    this.mesh.visible = false;
-  }
-  lay(on: readonly [number, number, number, number]) {
-    this.#on.value.set(...on);
-    this.#show.value = 0;
-    this.#t = -1;
-  }
-  give() {
-    this.#t = 0;
-  }
-  step(dt: number, { shown, off, inside }: { shown: boolean; off: boolean; inside: boolean }, calm: boolean) {
-    const given = this.#t >= 0;
-    if (given) this.#t += dt;
-    this.#beat += calm ? 0 : dt;
-    const k = calm ? 1 : 1 - Math.exp(-dt * 8);
-    this.#lies += ((inside && !given ? 1 : 0) - this.#lies) * k;
-    const show = given ? 1 : shown ? (off ? 0.25 : 1) * (1 - this.#lies) : 0;
-    this.#show.value += (show - this.#show.value) * k;
-    this.mesh.visible = this.#show.value > 0.01;
-    const go = given ? (calm ? 1 : T.MathUtils.smootherstep(this.#t, 0.1, 1.15)) : 0;
-    const [x, z] = ASKS;
-    const high = T.MathUtils.lerp(0.72, 0.2, this.#lies) + 0.035 * Math.sin(this.#beat * 2.1);
-    this.mesh.position.set(
-      T.MathUtils.lerp(this.#x, x, go),
-      T.MathUtils.lerp(high, 1.12, go) + Math.sin(go * Math.PI) * 1.1,
-      T.MathUtils.lerp(Z, z + 0.55, go),
-    );
-    this.mesh.scale.setScalar(T.MathUtils.lerp(0.98, 0.78, go) * (1 - 0.35 * this.#lies));
-  }
-}
 
 /**
  * The stall: somebody asks for a thing in the language, and one walks to its picture. The word is written under it only
@@ -110,7 +50,7 @@ export class Stall implements Stage {
     this.#spots = X.map((x) => ({
       spot: new Choice(x, Z),
       name: new Words(19),
-      thing: new Goods(goods, x),
+      thing: new Goods(goods, [x, Z]),
     }));
     for (const { spot } of this.#spots) spot.lies = true;
     this.#shade = shade;
@@ -151,15 +91,12 @@ export class Stall implements Stage {
   facing(x: number, z: number) {
     return Math.atan2(ASKS[0] - x, ASKS[1] - z);
   }
-  #picture({ at: [column, row] }: Word) {
-    return [column / ACROSS, 1 - (row + 1) / DOWN, 1 / ACROSS, 1 / DOWN] as const;
-  }
   #lay() {
-    this.#round?.now.choices.forEach((w, i) => {
+    this.#round?.asked.choices.forEach((w, i) => {
       const it = this.#spots[i];
       if (!it) return;
-      it.spot.paint(this.#goods, this.#picture(w));
-      it.thing.lay(this.#picture(w));
+      it.spot.paint(this.#goods, pictureOf(w));
+      it.thing.lay(pictureOf(w));
       it.spot.off = false;
       it.spot.bare = false;
       it.name.write(w.word);
@@ -211,7 +148,7 @@ export class Stall implements Stage {
         act: "pick",
         ready: false,
       };
-    const { word } = round.now;
+    const word = round.now;
     const asks = {
       id: `${word.id}-${round.found.length}`,
       missed: round.missed.length > 0,
@@ -220,9 +157,10 @@ export class Stall implements Stage {
     if (this.#phase === "done") {
       const all = [...new Set(round.found)];
       return {
-        name: all.length === LONG ? "שש מילים, סיבוב שלם!" : "סיבוב שלם!",
-        text: all.map((w) => own(w.word)).join(", "),
-        act: "next",
+        name: "סיבוב שלם!",
+        text: `${all.map((w) => own(w.word)).join(", ")}. עכשיו אל הצלילים שבאבני האותיות.`,
+        act: "go",
+        of: "אבני האותיות",
         ready: this.#t > GOES,
       };
     }
@@ -251,24 +189,20 @@ export class Stall implements Stage {
   act() {
     const round = this.#round;
     if (!round) return;
-    if (this.#phase === "done") {
-      if (this.#t < GOES) return;
-      this.#round = null;
-      return this.begin();
-    }
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...SOUNDS) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const it = this.#spots[this.#at];
-    const word = round.now.choices[this.#at];
+    const word = round.asked.choices[this.#at];
     if (this.#phase === "miss" || !it || !word) {
       if (this.#phase === "miss") this.#phase = "ask";
       this.#said = true;
-      return this.#hands.say(`${round.now.word.id}-ask`);
+      return this.#hands.say(`${round.now.id}-ask`);
     }
     this.#t = 0;
     it.name.shown = true;
     if (round.pick(word)) {
       this.#phase = "right";
-      it.thing.give();
+      it.thing.give([ASKS[0], 1.12, ASKS[1] + 0.55]);
       it.spot.bare = true;
       this.#hands.sound("right");
       this.#hands.glad();
@@ -288,7 +222,7 @@ export class Stall implements Stage {
     this.#phase = "ask";
     this.#hints++;
     this.#said = true;
-    this.#hands.say(round.now.word.id);
+    this.#hands.say(round.now.id);
   }
   circles() {
     return this.#here ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off) : [];
@@ -297,7 +231,7 @@ export class Stall implements Stage {
   #speak() {
     const round = this.#round;
     if (!round || this.#said || !this.#here) return;
-    const { id } = round.now.word;
+    const { id } = round.now;
     if (this.#phase === "ask" && this.#t > (this.#wrong ? AGAIN : COMES)) this.#hands.say(`${id}-ask`);
     else if (this.#phase === "right" && this.#t > 0.45) this.#hands.say(id);
     else if (this.#phase === "miss" && this.#t > AGAIN) this.#hands.say(`${id}-ask`);
@@ -315,7 +249,7 @@ export class Stall implements Stage {
       const inside = this.#here && !spot.off && spot.has(her);
       if (inside) this.#at = i;
       spot.shown = near && this.#phase !== "done";
-      const wanted = round?.now.choices[i] === round?.now.word;
+      const wanted = round?.asked.choices[i] === round?.now;
       // Before anyone was here the one in the middle calls from afar.
       spot.calls = this.#here ? this.#hints > 1 && this.#phase === "ask" && wanted : this.#new && i === 1;
       spot.step(dt, inside, calm);
@@ -328,7 +262,7 @@ export class Stall implements Stage {
     // And once somebody stands at another picture it can be chosen, however fast they came.
     if (this.#phase === "miss" && (this.#at >= 0 || this.#t > 4)) this.#phase = "ask";
     this.#speak();
-    this.#asks.write(round?.now.word.ask ?? "");
+    this.#asks.write(round?.now.ask ?? "");
     this.#asks.shown =
       this.#here && !!round && now.look > 0.5 && this.#phase !== "done" && this.#phase !== "right";
     this.#asks.step(dt, new T.Vector3(ASKS[0], up ? 2.15 : 2.1, ASKS[1]), cam, page, calm);

@@ -733,13 +733,29 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText("סיבוב שלם!", slow);
     await fits(page);
     await shot(page, "34-round");
+    // From there one goes on to the letter stones, where one letter makes another word.
+    const further = button(page, "לרוץ אל אבני האותיות");
+    await expect(further).toHaveAttribute("aria-disabled", "false", slow);
+    await further.click();
+    await expect(words).toContainText("מקשיבים, והולכים אל האות", slow);
+    await expect(said).toContainText("hat, bat", slow);
+    await fits(page);
+    await shot(page, "35-letters");
+    for (const x of [-1.64, 0, 1.64]) {
+      await walk(page, [x, 14.6]);
+      await choose.click();
+      await expect(words).toContainText(/הצליל הראשון השתנה|זאת לא המילה/, slow);
+      if (await on.isVisible()) break;
+    }
+    await expect(words).toContainText("hat → bat", slow);
+    await shot(page, "36-changed");
     // One can always walk away, and whoever comes back finds the street in the language that was chosen.
-    await walk(page, [0, 12]);
+    await walk(page, [1, 19.5]);
     await expect(words).toBeHidden(slow);
     await page.reload();
     await at(page, "רחוב המילים");
     await expect(words).toBeHidden(slow);
-    await walk(page, [-1.35, 14.2]);
+    await walk(page, [-4.7, 15.2]);
     await expect(words).toContainText("איזו שפה לומדים?", slow);
     expect(errors).toEqual([]);
   });

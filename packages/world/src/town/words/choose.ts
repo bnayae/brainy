@@ -10,6 +10,9 @@ import type { Hands, Now, Shot, Stage } from "./stage";
 const Z = 14.2;
 /** The entrance goes as far as this. */
 const INSIDE = 10;
+/** Whoever wants another language steps here, at the side, and comes before the line again. */
+const DOOR = [-4.7, 15.2] as const;
+const BEFORE = [-0.3, 16.2] as const;
 /** Where somebody stops before the stall. */
 const STALL = [4.35, 5.5] as const;
 
@@ -22,6 +25,8 @@ export class Choose implements Stage {
   readonly #hands: Hands;
   readonly #letters: ReturnType<typeof letters>;
   readonly #onChosen: (language: Language, from: [number, number]) => void;
+  readonly #door = new Choice(...DOOR);
+  readonly #sign = new Words(18);
   #language: Language | null;
   #at: Language | null = null;
   /** Seconds since it was chosen. Below 0 it wasn't yet. */
@@ -49,6 +54,9 @@ export class Choose implements Stage {
       this.ground.add(spot.mesh, name.mesh);
       return { of, spot, name };
     });
+    this.#door.paint(this.#letters.map, this.#letters.at(0));
+    this.#sign.write("שפה", "rtl");
+    this.ground.add(this.#door.mesh, this.#sign.mesh);
   }
   /** It asks: nothing was chosen yet, or somebody came back to choose again. */
   get #asks() {
@@ -57,7 +65,8 @@ export class Choose implements Stage {
   holds(x: number, z: number, was: boolean) {
     if (!this.#language || (was && !this.#asks)) return z > INSIDE && Math.abs(x) < 9;
     // Later one comes back to it, and whoever only walks by isn't asked.
-    return this.#spots.some(({ spot }) => Math.hypot(x - spot.x, z - spot.z) < (was ? 3 : 0.7));
+    if (was) return this.#spots.some(({ spot }) => Math.hypot(x - spot.x, z - spot.z) < 2.2);
+    return Math.hypot(x - DOOR[0], z - DOOR[1]) < 0.7;
   }
   view(up: boolean): Shot {
     return up
@@ -73,6 +82,7 @@ export class Choose implements Stage {
   }
   begin() {
     this.#since = -1;
+    if (this.#language) this.#hands.run(...BEFORE);
   }
   leave() {
     this.#since = -1;
@@ -86,6 +96,7 @@ export class Choose implements Stage {
         name: pack.hello,
         text: `הרחוב עבר ל${name}. בדוכן כבר מחכות מילים.`,
         act: "go",
+        of: "הדוכן",
         ready: this.#since > 1.2,
       };
     return {
@@ -126,19 +137,23 @@ export class Choose implements Stage {
     return this.#spots.map((s) => s.spot).filter((s) => s.shown);
   }
   step(now: Now) {
-    const { dt, her, up, calm, here, cam, page } = now;
+    const { dt, her, up, calm, here, cam, page, free } = now;
     if (this.#since >= 0) this.#since += dt;
     this.#at = null;
     this.line.down = !this.#language || (here && (this.#asks || this.#since < 0.8));
     this.line.step(dt, up, calm);
     const near = her.z > 8;
+    const back = !!this.#language && free;
+    this.#door.shown = this.#sign.shown = near && back;
+    this.#door.step(dt, false, calm);
+    this.#sign.step(dt, new T.Vector3(DOOR[0], 0.02, DOOR[1] + 1.25), cam, page, calm);
     for (const { of, spot, name } of this.#spots) {
       const inside = here && this.#asks && spot.has(her);
       if (inside) {
         this.#at = of;
         this.#closed = null;
       }
-      spot.shown = near;
+      spot.shown = near && (here || !this.#language);
       spot.calls = near && !this.#language && !inside;
       spot.step(dt, inside || (here && !this.#asks && of === this.#language), calm);
       name.shown = near && (here || !this.#language);
@@ -148,6 +163,7 @@ export class Choose implements Stage {
   dispose() {
     this.line.dispose();
     this.#letters.map.dispose();
+    this.#sign.dispose();
     for (const { name } of this.#spots) name.dispose();
   }
 }

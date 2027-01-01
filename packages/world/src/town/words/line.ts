@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { PlaceScene } from "../scene";
+import { Kit } from "./kit";
 import { type Language, languages } from "./pack";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
@@ -47,12 +48,6 @@ function paper(w: number, h: number) {
   c.strokeRect(0, 0, w, h);
   return { canvas, c };
 }
-const texture = (canvas: HTMLCanvasElement) => {
-  const t = new T.CanvasTexture(canvas);
-  t.colorSpace = T.NoColorSpace;
-  t.anisotropy = 8;
-  return t;
-};
 const write = (c: CanvasRenderingContext2D, text: string, size: number, hue: string, most: number) => {
   c.font = `800 ${size}px ${FONT}`;
   c.textAlign = "center";
@@ -66,9 +61,7 @@ const write = (c: CanvasRenderingContext2D, text: string, size: number, hue: str
 /** The line at the entrance: a page for each language. What can't be learned yet is rolled up and tied. */
 export class Line {
   readonly group = new T.Group();
-  readonly #scene: PlaceScene;
-  readonly #held: T.Texture[] = [];
-  readonly #plain = new Map<string, T.ShaderMaterial>();
+  readonly #kit: Kit;
   readonly #pages: { of: Language; o: T.Group; hangs: boolean; swing: number }[] = [];
   readonly #second: T.Mesh;
   #up: boolean | null = null;
@@ -78,7 +71,7 @@ export class Line {
   #t = 0;
 
   constructor(scene: PlaceScene, down: boolean) {
-    this.#scene = scene;
+    this.#kit = new Kit(scene);
     this.down = down;
     this.#lift = down ? 0 : 1;
     this.#second = this.#rope(7.7, 1, -1.1);
@@ -92,41 +85,20 @@ export class Line {
       this.#pages.push({ of, o, hangs: open, swing: i * 1.7 });
     });
   }
-  #mesh(shape: T.BufferGeometry, m: T.ShaderMaterial) {
-    const n = shape.getAttribute("position").count;
-    shape.setAttribute("shade", new T.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
-    return new T.Mesh(shape, m);
-  }
-  #flat(colour: string) {
-    const made = this.#plain.get(colour);
-    if (made) return made;
-    const c = new T.Color(colour).convertLinearToSRGB();
-    const t = new T.DataTexture(new Uint8Array([...c.toArray().map((v) => Math.round(v * 255)), 255]), 1, 1);
-    t.needsUpdate = true;
-    this.#held.push(t);
-    const m = this.#scene.painted(t);
-    this.#plain.set(colour, m);
-    return m;
-  }
-  #painted(canvas: HTMLCanvasElement) {
-    const t = texture(canvas);
-    this.#held.push(t);
-    return this.#scene.painted(t);
-  }
   #rope(high: number, sag: number, z: number) {
     const points = Array.from({ length: 25 }, (_, i) => {
       const x = -HALF + (i / 24) * 2 * HALF;
       return new T.Vector3(x, sags(x, high, sag), Z + z);
     });
-    return this.#mesh(
+    return this.#kit.mesh(
       new T.TubeGeometry(new T.CatmullRomCurve3(points), 60, 0.032, 5),
-      this.#flat("#3a2c22"),
+      this.#kit.flat("#3a2c22"),
     );
   }
   #peg(o: T.Group, x: number, y: number) {
-    const a = this.#mesh(new T.BoxGeometry(0.09, 0.26, 0.09), this.#flat("#d7a869"));
+    const a = this.#kit.mesh(new T.BoxGeometry(0.09, 0.26, 0.09), this.#kit.flat("#d7a869"));
     a.position.set(x, y, 0.03);
-    const b = this.#mesh(new T.BoxGeometry(0.1, 0.03, 0.1), this.#flat("#5d4127"));
+    const b = this.#kit.mesh(new T.BoxGeometry(0.1, 0.03, 0.1), this.#kit.flat("#5d4127"));
     b.position.set(x, y + 0.02, 0.03);
     o.add(a, b);
   }
@@ -145,7 +117,7 @@ export class Line {
     const g = new T.PlaneGeometry(WIDE, TALL, 1, 12);
     const p = g.getAttribute("position");
     for (let i = 0; i < p.count; i++) p.setZ(i, 0.14 * Math.sin((0.5 - p.getY(i) / TALL) * 2.7));
-    o.add(this.#mesh(g.translate(0, -TALL / 2 - 0.02, 0), this.#painted(canvas)));
+    o.add(this.#kit.mesh(g.translate(0, -TALL / 2 - 0.02, 0), this.#kit.painted(canvas)));
     for (const side of [-1, 1]) this.#peg(o, side * WIDE * 0.36, 0.02);
   }
   #roll(o: T.Group, { hello, hue }: Language, long: number) {
@@ -173,29 +145,29 @@ export class Line {
     c.globalAlpha = 0.62;
     write(c, hello, 42, hue, h * 0.6);
     const y = -0.47;
-    const body = this.#mesh(
+    const body = this.#kit.mesh(
       new T.CylinderGeometry(r, r, long, 24, 1, true, -Math.PI).rotateZ(Math.PI / 2),
-      this.#painted(canvas),
+      this.#kit.painted(canvas),
     );
     body.position.y = y;
     o.add(body);
     for (const side of [-1, 1]) {
-      const end = this.#mesh(
+      const end = this.#kit.mesh(
         new T.CircleGeometry(r, 24).rotateY((side * Math.PI) / 2),
-        this.#flat("#d9c69e"),
+        this.#kit.flat("#d9c69e"),
       );
       end.position.set((side * long) / 2, y, 0);
-      const core = this.#mesh(
+      const core = this.#kit.mesh(
         new T.CircleGeometry(r * 0.42, 16).rotateY((side * Math.PI) / 2),
-        this.#flat("#8a6c46"),
+        this.#kit.flat("#8a6c46"),
       );
       core.position.set((side * long) / 2 + side * 0.004, y, 0);
-      const band = this.#mesh(
+      const band = this.#kit.mesh(
         new T.CylinderGeometry(r + 0.016, r + 0.016, 0.085, 24, 1, true).rotateZ(Math.PI / 2),
-        this.#flat(hue),
+        this.#kit.flat(hue),
       );
       band.position.set(side * long * 0.38, y, 0);
-      const string = this.#mesh(new T.CylinderGeometry(0.014, 0.014, 0.3, 5), this.#flat("#3a2c22"));
+      const string = this.#kit.mesh(new T.CylinderGeometry(0.014, 0.014, 0.3, 5), this.#kit.flat("#3a2c22"));
       string.position.set(side * long * 0.38, y + r + 0.13, 0);
       o.add(end, core, band, string);
       this.#peg(o, side * long * 0.38, y + r + 0.26);
@@ -206,12 +178,10 @@ export class Line {
     this.#up = up;
     this.#second.visible = up;
     this.#pages.forEach(({ o }, i) => {
-      if (i < 2) {
-        const x = i ? ASIDE : -ASIDE;
-        return void o.position.set(x, sags(x, HIGH, SAG), Z);
-      }
-      const x = (up ? OVER : BESIDE)[i - 2] ?? 0;
-      o.position.set(x, up ? sags(x, 7.7, 1) : sags(x, HIGH, SAG), up ? Z - 1.1 : Z);
+      const near = i < 2;
+      const x = near ? (i ? ASIDE : -ASIDE) : ((up ? OVER : BESIDE)[i - 2] ?? 0);
+      const over = up && !near;
+      o.position.set(x, over ? sags(x, 7.7, 1) : sags(x, HIGH, SAG), over ? Z - 1.1 : Z);
     });
   }
   step(dt: number, up: boolean, calm: boolean) {
@@ -220,7 +190,9 @@ export class Line {
     const to = this.down ? 0 : 1;
     const step = calm ? 1 : dt / 1.5;
     this.#lift += T.MathUtils.clamp(to - this.#lift, -step, step);
-    this.group.position.y = T.MathUtils.smootherstep(this.#lift, 0, 1) * LIFT;
+    // And towards the entrance, out of sight of whoever comes in.
+    const high = T.MathUtils.smootherstep(this.#lift, 0, 1);
+    this.group.position.set(0, high * LIFT, high * 3);
     for (const { o, hangs, swing } of this.#pages) {
       o.rotation.x = (hangs ? 0.03 : 0.012) * Math.sin(this.#t * 1.1 + swing);
       // The open page is drawn up to the line, so that it doesn't hang behind what is written on the screen.
@@ -233,6 +205,6 @@ export class Line {
     return this.#pages.find(({ o }) => ray.intersectObject(o, true).length)?.of ?? null;
   }
   dispose() {
-    for (const t of this.#held) t.dispose();
+    this.#kit.dispose();
   }
 }

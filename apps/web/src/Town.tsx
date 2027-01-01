@@ -101,6 +101,8 @@ const acts: Record<Task["act"], { name: string; drawing: string }> = {
   next: { name: "הלאה", drawing: "M19.500 12h-15M11 5.500l-6.500 6.500 6.500 6.500" },
   go: { name: "לרוץ אל הדוכן", drawing: "M12 19.500v-15M5.500 11l6.500-6.500 6.500 6.500" },
 };
+/** What the button is called when it is told what it does it to. */
+const withName: Partial<Record<Task["act"], string>> = { pick: "לבחור", go: "לרוץ אל" };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
@@ -415,7 +417,7 @@ export default function Town({
             )}
             {task && (
               <Action
-                name={task.of ? `${task.act === "pick" ? "לבחור" : "לקחת"} ${task.of}` : acts[task.act].name}
+                name={task.of ? `${withName[task.act] ?? "לקחת"} ${task.of}` : acts[task.act].name}
                 ready={task.ready}
                 onPress={() => street.enter()}
               >
