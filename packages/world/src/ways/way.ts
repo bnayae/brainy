@@ -71,8 +71,6 @@ export interface WayKind {
   stand: readonly [x: number, z: number];
   /** From how near one stands at it, in metres. Without it, as at all the others: less where something else is close. */
   reach?: number;
-  /** It lies in the floor, so one can also stand on it. */
-  flat?: true;
   /** What the camera sees meanwhile, in a tall picture and in a wide one. */
   tall: Shot;
   wide: Shot;

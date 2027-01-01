@@ -71,7 +71,6 @@ export const kind: WayKind = {
   stand: [0, 1.5],
   // The other bones of the plate are close, and each of them has something to say.
   reach: 1.05,
-  flat: true,
   tall: { from: [0.1, 3.5, 4.6], to: [0, 0.1, 0.1], fov: 58 },
   wide: { from: [0.2, 3, 4.2], to: [0, 0.35, 0], fov: 46 },
   beyond: 0,

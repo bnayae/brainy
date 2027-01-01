@@ -227,15 +227,12 @@ export class Ways {
       Object.assign(show, { t: this.#t, dt, pixels });
       show.who = { x: p.x, z: p.z };
       const far = Math.hypot(p.x, p.z);
-      const { flat, reach = 1.75 } = s.o.kind;
-      const near = s.o.sleeps ? 0 : soft(WAKES, AWAKE, far) * (p.z > -0.3 || flat ? 1 : 0);
+      const near = s.o.sleeps ? 0 : soft(WAKES, AWAKE, far) * (p.z > -0.3 ? 1 : 0);
       show.near = this.#o.calm ? Math.round(near) : show.near + (near - show.near) * (1 - Math.exp(-dt * 6));
       if (far > WAKES && show.near < 0.02) show.near = 0;
       s.far.step(dt);
       const [sx, sz] = s.o.kind.stand;
-      // On what lies in the floor one may also stand, and come to it from any side.
-      const before = flat ? clamp(p.z, 0, sz) : sz;
-      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - before) < reach && (p.z > 0.2 || !!flat);
+      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
       if (at && !this.#gone) this.#here = s;
       const got = this.#wait(s, dt, at && !this.#gone, who);
       if (got) lead = got;
