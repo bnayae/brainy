@@ -597,6 +597,9 @@ test.describe("walking between the places", () => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await small(page);
+      // The builder has a robot, and it breaks the window for him.
+      const robot = place === "fractions" && test.info().project.name === also;
+      if (robot) await page.addInitScript(() => localStorage.setItem("brainy.character", "builder"));
       await page.goto("/#/place/square");
       await at(page, "כיכר המזרקה");
       await page.evaluate(() => {
@@ -612,6 +615,7 @@ test.describe("walking between the places", () => {
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
       await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
+      await expect(button(page, `להיכנס אל ${title}`).locator("rect")).toHaveCount(robot ? 1 : 0);
       await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
@@ -627,6 +631,82 @@ test.describe("walking between the places", () => {
       expect(await page.evaluate(() => (window as unknown as { loadings: number }).loadings)).toBe(0);
       expect(errors).toEqual([]);
     });
+
+  test("a finger drags the near map from place to place, and only a touch goes there", async ({ page }) => {
+    // Without the street behind it. It is at rest then anyway.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    const name = (title: string) => map.getByRole("heading", { name: title, exact: true });
+    const pin = (title: string) => map.getByRole("button", { name: new RegExp(`^${title}`) });
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = [width / 2, height / 2 + 10];
+    /** Until nothing moves any more. */
+    const rests = async () => {
+      let was = "";
+      await expect(async () => {
+        const now = await map.evaluate((m) =>
+          [...m.querySelectorAll<HTMLElement>(".wm-city, .wm-pins > button")]
+            .map((e) => e.style.translate)
+            .join(),
+        );
+        const same = now === was;
+        was = now;
+        expect(same).toBe(true);
+      }).toPass({ intervals: [150], timeout: 15_000 });
+    };
+    const drag = async (from: [number, number], dx: number, dy: number) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 8 });
+      await page.mouse.up();
+      await rests();
+    };
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await rests();
+    await fits(page);
+    // Down to the fractions: their name is on them, and the player waits at the edge and leads back.
+    for (let i = 0; i < 4 && !(await name("אזור השברים").isVisible()); i++)
+      await drag([x, y], 0, -height / 3);
+    await expect(name("אזור השברים")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    await fits(page);
+    await shot(page, "14-dragged");
+    // A drag that begins on a name is only a drag.
+    const box = (await pin("אזור השברים").boundingBox()) as { x: number; y: number };
+    await drag([box.x + 40, box.y + 30], width / 4, -60);
+    await expect(map).toBeVisible();
+    for (let i = 0; i < 6 && !(await button(page, "לחזור למקום שלי במפה").count()); i++)
+      await drag([x, y], width / 3, height / 4);
+    await button(page, "לחזור למקום שלי במפה").click();
+    await rests();
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("הגן החי")).toBeVisible();
+    // The arrows of a keyboard go there as well, and a touch on the place itself leads to it.
+    for (let i = 0; i < 8 && !(await name("אזור השברים").isVisible()); i++) {
+      await page.keyboard.press("ArrowDown");
+      await rests();
+    }
+    await page.mouse.click(x, y + height / 8);
+    await expect(map).toBeHidden();
+    await expect(page).toHaveURL(/#\/place\/fractions$/);
+    // From there the way back to the square is always on the screen.
+    await button(page, "מפה").click();
+    await expect(name("אזור השברים")).toBeVisible();
+    await rests();
+    await drag([x, y], 0, -height / 3);
+    await drag([x, y], width / 3, 0);
+    await pin("כיכר המזרקה").click();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    expect(errors).toEqual([]);
+  });
 
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
@@ -672,6 +752,177 @@ test.describe("walking between the places", () => {
     await page.getByRole("button", { name: "הגדרות" }).click();
     await expect(page.getByRole("textbox", { name: "חיפוש בתפריט" })).toBeVisible();
     await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
+  });
+
+  test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect(button(page, "לבחור את המדינה שבסימן")).toBeVisible(slow);
+    const words = page.locator(".tw-told");
+    await expect(words).toHaveText("איפה ברזיל?");
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect(ring).toBeVisible(slow);
+    const touch = page.viewportSize()?.width !== 1280;
+    type Spot = { x: number; y: number };
+    const land = (lon: number, lat: number) =>
+      page.evaluate(
+        ([lon, lat]) => {
+          type Place = HTMLCanvasElement & { land?(lon: number, lat: number): { x: number; y: number } };
+          const at = [...document.querySelectorAll<Place>("canvas")].find((c) => c.land)?.land?.(lon, lat);
+          if (!at) throw new Error("there is no globe");
+          return { x: at.x, y: at.y };
+        },
+        [lon, lat] as const,
+      );
+    const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+    /** Fingers that go along, each on its own way, and leave when they have stopped. A computer has one: its mouse. */
+    const fingers = async (ways: [from: Spot, to: Spot][]) => {
+      const on = (k: number) =>
+        ways.map(([a, b], id) => ({ id, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+      const steps = Array.from({ length: 8 }, (_, i) => (i + 1) / 8);
+      if (!touch) {
+        const [one] = ways as [[Spot, Spot]];
+        await page.mouse.move(one[0].x, one[0].y);
+        await page.mouse.down();
+        for (const k of steps) await page.mouse.move(on(k)[0]?.x ?? 0, on(k)[0]?.y ?? 0);
+        await page.waitForTimeout(250);
+        return page.mouse.up();
+      }
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: on(0) });
+      for (const k of steps)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: on(k) });
+      await page.waitForTimeout(250);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    };
+    const rests = async () => {
+      let was = await land(35, 31.4);
+      await expect
+        .poll(async () => {
+          await pictures(page, 4);
+          const now = await land(35, 31.4);
+          const off = far(was, now);
+          was = now;
+          return off;
+        }, slow)
+        .toBeLessThan(0.3);
+    };
+    await rests();
+
+    // The land goes with the finger, up and down too, and nothing is chosen by that.
+    const from = await land(36, 14);
+    const to = { x: from.x - 30, y: from.y + (upright(page) ? 60 : 30) };
+    await fingers([[from, to]]);
+    expect(far(await land(36, 14), to)).toBeLessThan(6);
+    await expect(words).toHaveText("איפה ברזיל?");
+
+    // Nearer, to where the two fingers or the mouse are.
+    const nearer = button(page, "להתקרב");
+    await expect(button(page, "להתרחק")).toHaveAttribute("aria-disabled", "true");
+    const il = await land(35, 31.4);
+    if (touch) {
+      const apart = (d: number): [Spot, Spot] => [
+        { x: il.x - d, y: il.y + d * 0.4 },
+        { x: il.x + d, y: il.y - d * 0.4 },
+      ];
+      const [near, wide] = [apart(18), apart(70)];
+      await fingers([
+        [near[0], wide[0]],
+        [near[1], wide[1]],
+      ]);
+    } else {
+      await page.mouse.move(il.x, il.y);
+      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -180);
+    }
+    await rests();
+    expect(far(await land(35, 31.4), il)).toBeLessThan(8);
+    await expect(button(page, "להתרחק")).toHaveAttribute("aria-disabled", "false");
+    // With one hand, as near as it goes. Israel is brought to the middle first.
+    const size = page.viewportSize() as { width: number; height: number };
+    const middle = { x: size.width / 2, y: upright(page) ? size.height * 0.43 : size.height / 2 };
+    await fingers([[await land(35, 31.4), middle]]);
+    await expect(async () => {
+      if ((await nearer.getAttribute("aria-disabled")) === "true") return;
+      // It may have come as near as it goes just now, and then there is nothing to press.
+      await nearer.click({ timeout: 3000 });
+      await pictures(page, 2);
+      throw new Error("it can come nearer");
+    }).toPass(slow);
+    await rests();
+    await fits(page);
+    await shot(page, "16-globe-israel");
+
+    // The page itself stays as it is.
+    expect(await page.evaluate(() => [visualViewport?.scale, scrollX, scrollY])).toEqual([1, 0, 0]);
+    // A hand on the stick doesn't turn the globe, and neither does one on its button.
+    const was = await ring.getAttribute("aria-valuenow");
+    if (touch) {
+      const stick = (await page.locator(".b-stick").boundingBox()) as { x: number; y: number; width: number };
+      const thumb = { x: stick.x + stick.width / 2, y: stick.y + stick.width / 2 };
+      await fingers([[thumb, { x: thumb.x + 2, y: thumb.y }]]);
+      expect(await ring.getAttribute("aria-valuenow")).toBe(was);
+    }
+
+    // A short touch on Israel chooses it, and not its neighbour.
+    const here = await land(34.95, 30.7);
+    if (touch) await page.touchscreen.tap(here.x, here.y);
+    else await page.mouse.click(here.x, here.y);
+    await expect(words).toContainText("ישראל", slow);
+    await expect(words).toContainText("כדי להגיע לברזיל ממשיכים");
+
+    if (!touch) {
+      await page.keyboard.press("-");
+      await expect(nearer).toHaveAttribute("aria-disabled", "false", slow);
+      await rests();
+      const before = await land(35, 31.4);
+      await page.keyboard.press("ArrowRight");
+      await rests();
+      // One looks further to the east, so what was in the middle goes to the left.
+      expect((await land(35, 31.4)).x).toBeLessThan(before.x - 20);
+    }
+    // A thumb on the stick and a finger on the globe at once: each goes on with its own, and neither takes the other.
+    if (touch) {
+      const where = () =>
+        page.evaluate(() => {
+          type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+          return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+        });
+      const stick = (await page.locator(".b-stick").boundingBox()) as { x: number; y: number; width: number };
+      const thumb = { id: 0, x: stick.x + stick.width / 2, y: stick.y + stick.width / 2 };
+      const knob = page.locator(".b-stick span");
+      const held = await land(35, 31.4);
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: (Spot & { id: number })[]) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await send("touchStart", [thumb]);
+      await send("touchStart", [thumb, { id: 1, ...held }]);
+      const to = { x: held.x + 40, y: held.y + 20 };
+      for (const k of [0.25, 0.5, 0.75, 1])
+        await send("touchMove", [
+          thumb,
+          { id: 1, x: held.x + (to.x - held.x) * k, y: held.y + (to.y - held.y) * k },
+        ]);
+      await pictures(page, 2);
+      expect(far(await land(35, 31.4), to)).toBeLessThan(6);
+      // The finger on the globe stays, and the thumb walks away from it.
+      const from = await where();
+      const push = { ...thumb, y: thumb.y + 40 };
+      await send("touchMove", [push, { id: 1, ...to }]);
+      await expect(knob).toHaveAttribute("style", /translate\(0px, 28/);
+      await expect
+        .poll(async () => {
+          const now = await where();
+          return from && now ? Math.hypot(now.x - from.x, now.z - from.z) : 0;
+        }, slow)
+        .toBeGreaterThan(0.3);
+      await send("touchEnd", []);
+      await cdp.detach();
+    }
+    expect(errors).toEqual([]);
   });
 
   test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
