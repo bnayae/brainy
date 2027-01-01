@@ -1,0 +1,184 @@
+{
+  "id": "ladders",
+  "gameId": "garden-helix",
+  "title": "הסולם של המגדל",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "fill-gtac-2",
+      "level": 0,
+      "ask": "fill",
+      "strand": "GTAC",
+      "open": 2
+    },
+    {
+      "id": "fill-tcag-2",
+      "level": 0,
+      "ask": "fill",
+      "strand": "TCAG",
+      "open": 2
+    },
+    {
+      "id": "fill-catg-2",
+      "level": 0,
+      "ask": "fill",
+      "strand": "CATG",
+      "open": 2
+    },
+    {
+      "id": "fill-agtc-2",
+      "level": 0,
+      "ask": "fill",
+      "strand": "AGTC",
+      "open": 2
+    },
+    {
+      "id": "fill-tgca-2",
+      "level": 0,
+      "ask": "fill",
+      "strand": "TGCA",
+      "open": 2
+    },
+    {
+      "id": "fill-gtacg-3",
+      "level": 1,
+      "ask": "fill",
+      "strand": "GTACG",
+      "open": 3
+    },
+    {
+      "id": "fill-cgata-3",
+      "level": 1,
+      "ask": "fill",
+      "strand": "CGATA",
+      "open": 3
+    },
+    {
+      "id": "fill-tacgt-3",
+      "level": 1,
+      "ask": "fill",
+      "strand": "TACGT",
+      "open": 3
+    },
+    {
+      "id": "fill-atgcc-3",
+      "level": 1,
+      "ask": "fill",
+      "strand": "ATGCC",
+      "open": 3
+    },
+    {
+      "id": "fill-gctag-3",
+      "level": 1,
+      "ask": "fill",
+      "strand": "GCTAG",
+      "open": 3
+    },
+    {
+      "id": "fill-tagca-5",
+      "level": 2,
+      "ask": "fill",
+      "strand": "TAGCA",
+      "open": 5
+    },
+    {
+      "id": "fill-ccatg-5",
+      "level": 2,
+      "ask": "fill",
+      "strand": "CCATG",
+      "open": 5
+    },
+    {
+      "id": "fill-gattc-5",
+      "level": 2,
+      "ask": "fill",
+      "strand": "GATTC",
+      "open": 5
+    },
+    {
+      "id": "fill-acgta-5",
+      "level": 2,
+      "ask": "fill",
+      "strand": "ACGTA",
+      "open": 5
+    },
+    {
+      "id": "fill-tgacc-5",
+      "level": 2,
+      "ask": "fill",
+      "strand": "TGACC",
+      "open": 5
+    },
+    {
+      "id": "changed-gtac-gtgc",
+      "level": 3,
+      "ask": "changed",
+      "strand": "GTAC",
+      "now": "GTGC"
+    },
+    {
+      "id": "changed-tcag-ccag",
+      "level": 3,
+      "ask": "changed",
+      "strand": "TCAG",
+      "now": "CCAG"
+    },
+    {
+      "id": "changed-catg-cata",
+      "level": 3,
+      "ask": "changed",
+      "strand": "CATG",
+      "now": "CATA"
+    },
+    {
+      "id": "changed-agtc-aatc",
+      "level": 3,
+      "ask": "changed",
+      "strand": "AGTC",
+      "now": "AATC"
+    },
+    {
+      "id": "changed-gcat-gcgt",
+      "level": 3,
+      "ask": "changed",
+      "strand": "GCAT",
+      "now": "GCGT"
+    },
+    {
+      "id": "changed-gtac-gttc",
+      "level": 4,
+      "ask": "changed",
+      "strand": "GTAC",
+      "now": "GTTC"
+    },
+    {
+      "id": "changed-tcag-tgag",
+      "level": 4,
+      "ask": "changed",
+      "strand": "TCAG",
+      "now": "TGAG"
+    },
+    {
+      "id": "changed-catg-catc",
+      "level": 4,
+      "ask": "changed",
+      "strand": "CATG",
+      "now": "CATC"
+    },
+    {
+      "id": "changed-atgc-ttgc",
+      "level": 4,
+      "ask": "changed",
+      "strand": "ATGC",
+      "now": "TTGC"
+    },
+    {
+      "id": "changed-ggat-ggaa",
+      "level": 4,
+      "ask": "changed",
+      "strand": "GGAT",
+      "now": "GGAA"
+    }
+  ]
+}

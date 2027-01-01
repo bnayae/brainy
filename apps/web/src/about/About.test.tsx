@@ -1,13 +1,20 @@
 import { tracks } from "@brainy/world/music";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import sources from "../../../../packages/world/model/things/sources.json" with { type: "json" };
+import { english } from "../../../../packages/world/src/town/words/pack";
 import android from "../../../android/package.json";
 import { licenceTexts, sourceOf, withoutCredit } from "../../licences";
+import { versionOf } from "../../version";
 import { About } from "./About";
 import { type Credit, credits, licences } from "./credits";
+import things from "./things.json" with { type: "json" };
 import { he } from "./words";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const song: Credit = {
   kind: "music",
   name: "A song",
@@ -73,6 +80,34 @@ describe("the About page", () => {
     show({ rows: [...credits, song] });
     expect(document.querySelector("a")).toBeNull();
   });
+  it("shows the version, and the way to a newer one only while there is one", async () => {
+    show();
+    // In a browser: the number alone.
+    expect(screen.getByText(/^\d+\.\d+\.\d+$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: he.update })).toBeNull();
+    cleanup();
+
+    const open = vi.fn(async () => {});
+    const newer = vi.fn(async () => ({ newer: true }));
+    const App = { getInfo: async () => ({ version: "1.2.3", build: "4567" }) };
+    vi.stubGlobal("Capacitor", { Plugins: { App, Updates: { newer, open } } });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: he.update }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getByText("1.2.3")).toBeTruthy();
+    expect(screen.getByText("(4567)")).toBeTruthy();
+    // It was updated meanwhile, and whoever comes back sees only the number.
+    newer.mockResolvedValue({ newer: false });
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: he.update })).toBeNull());
+    cleanup();
+
+    // Without the net, Google Play gives no answer.
+    newer.mockRejectedValue(new Error("no net"));
+    show();
+    await screen.findByText("(4567)");
+    expect(screen.queryByRole("button", { name: he.update })).toBeNull();
+  });
   it("goes back with its button and with Escape", () => {
     const { onBack, onTexts } = show();
     press(he.texts);
@@ -84,8 +119,15 @@ describe("the About page", () => {
   it("shows the full licences", async () => {
     show({ texts: true });
     expect(
-      await screen.findByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article:first-of-type p" }),
+      await screen.findAllByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article p" }),
     ).toBeTruthy();
+  });
+});
+
+describe("the number of the version", () => {
+  it("comes from where the Android app is built, and a build without it stops", () => {
+    expect(versionOf('  versionName "0.6.0"')).toBe("0.6.0");
+    expect(() => versionOf("versionCode 1")).toThrow();
   });
 });
 
@@ -107,6 +149,15 @@ describe("the credits", () => {
     const clips = await Promise.all(tracks.map((t) => t.clip()));
     const played = clips.map(({ credit: c }) => [c.title, c.by, c.license, c.source, "cut"].join());
     expect(said.sort()).toEqual([...new Set(played)].sort());
+  });
+  it("name the maker of every thing of the street of languages that isn't our own", () => {
+    const rows = credits.filter((c) => c.kind === "things");
+    expect(new Set(rows.map((c) => c.at)).size).toBe(rows.length);
+    const words = english.shelves.flatMap((s) => s.words.map((w) => w.id));
+    // Where each thing came from is written where it was made. What isn't there is our own.
+    const from: Record<string, { id: string; name: string; by: string } | undefined> = sources;
+    expect(things.map((t) => t.word)).toEqual(words.filter((w) => from[w]));
+    for (const { word, name, by, id } of things) expect(from[word], word).toMatchObject({ id, name, by });
   });
   it("name everything that only the Android app carries", () => {
     const known = credits.flatMap((c) => c.packages ?? []);

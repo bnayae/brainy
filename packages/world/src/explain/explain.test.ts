@@ -31,6 +31,21 @@ test("a formula is written in the colours of its elements", () => {
   const [fe, two, o] = pieces("Fe2O3");
   expect(fe?.colour).toBe(two?.colour);
   expect(fe?.colour).not.toBe(o?.colour);
+  // A mixture says what is in it, and each element has the colour that it has alone.
+  expect(pieces("Cu + Sn").map(({ text }) => text)).toEqual(["Cu", " + ", "Sn"]);
+  // A group that is there twice: the small number belongs to all of it.
+  expect(pieces("Cu(NO3)2").map(({ text, low }) => (low ? `_${text}` : text))).toEqual([
+    "Cu",
+    "(",
+    "N",
+    "O",
+    "_3",
+    ")",
+    "_2",
+  ]);
+  expect(pieces("Cu + Sn")[0]?.colour).toBe(pieces("Cu")[0]?.colour);
+  for (const all of ["H2O + NaCl", "CO2", "Cu + Sn", "Au"])
+    for (const { text, colour } of pieces(all)) expect(!!colour, text).toBe(text !== " + ");
 });
 
 const words: Explanation = {

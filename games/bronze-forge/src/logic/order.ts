@@ -7,7 +7,17 @@ const count = z.number().int().min(1);
 const why = z
   .object({
     ask: line,
-    reasons: z.array(z.object({ text: line, right: z.literal(true).optional(), tell: line })).length(3),
+    reasons: z
+      .array(
+        z.object({
+          text: line,
+          /** What is in its circle: the name of a drawing (view/reasons.ts), or what is written there, such as 4 × 9 or 1/10. */
+          draw: z.string().min(1).max(8),
+          right: z.literal(true).optional(),
+          tell: line,
+        }),
+      )
+      .length(3),
   })
   .refine((w) => w.reasons.filter((r) => r.right).length === 1, "exactly one reason is right");
 export const plates = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
