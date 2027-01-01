@@ -4,6 +4,8 @@ import type { Credit, Kind } from "./credits";
 export const he = {
   title: "אודות",
   back: "חזרה",
+  version: "גרסה",
+  update: "יש גרסה חדשה. לעדכון",
   headline: "התחיל בבית, פתוח לכולם",
   story: [
     "Byebored התחיל מצורך אישי שלי: שהילדים שלי ילמדו בכיף.",

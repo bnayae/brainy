@@ -14,12 +14,28 @@ export {
   lineIn,
   NUMBERS,
 } from "./cafe";
+export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
+export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
+export { Jelly, type JellyShown, threeOf } from "./jelly";
+export {
+  fromLab,
+  GARDEN_LAB,
+  Laboratory,
+  type LabShown,
+  labAt,
+  labBack,
+  labBeside,
+  labRow,
+  lined,
+  skinAt,
+  TILES,
+} from "./lab";
 export {
   BARE,
   Countries,
@@ -32,11 +48,13 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
 export {
   type MakePlay,
+  nowhere,
   onGround,
   type Play,
   type PlayCamera,
@@ -45,6 +63,9 @@ export {
   type Takes,
   Watch,
 } from "./play";
+export { comesNext, type Looks, type SitterName } from "./portrait";
+export type { Depth } from "./scenes";
+export { DEPTHS } from "./scenes";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";
