@@ -51,6 +51,12 @@ export function tooHeavy(parts, most) {
     .map(([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${most[kind]} KB is the most`);
 }
 
+/** What the page itself brings before anything else: its code, and what that can't begin without. */
+export const firstOf = (page) =>
+  [...page.matchAll(/(?:src|rel="modulepreload"[^>]*href)="\.\/(assets\/[^"]+\.js)"/g)].map(
+    ([, name]) => name,
+  );
+
 function main() {
   const budget = JSON.parse(readFileSync("budgets.json", "utf8"));
   const from = "packages/world/assets";
@@ -67,8 +73,8 @@ function main() {
 
   const dist = "apps/web/dist";
   const page = readFileSync(join(dist, "index.html"), "utf8");
-  const first = page.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1];
-  const code = walk(dist)
+  const first = firstOf(page);
+  const files = walk(dist)
     .filter((f) => f.endsWith(".js"))
     .map((f) => ({
       name: f
@@ -79,11 +85,18 @@ function main() {
     }))
     .map(({ name, text }) => {
       // three.js signs the page that it runs in.
-      const kind = name === first ? "first" : text.includes("__THREE__") ? "engine" : "other";
+      const kind = first.includes(name) ? "first" : text.includes("__THREE__") ? "engine" : "other";
       return [kind, name, kb(gzipSync(text).length)];
     });
+  // Counted as one, or it could be cut in two to weigh less.
+  const opening = files.filter(([kind]) => kind === "first").reduce((sum, [, , size]) => sum + size, 0);
+  const code = [
+    ["first", first.join(" + "), Math.round(opening * 10) / 10],
+    ...files.filter(([k]) => k !== "first"),
+  ];
   for (const kind of ["first", "engine"])
-    if (!code.some(([k]) => k === kind)) problems.push(`The ${kind} code wasn't found in ${dist}`);
+    if (!code.some(([k, , size]) => k === kind && size))
+      problems.push(`The ${kind} code wasn't found in ${dist}`);
   problems.push(...tooHeavy(code, budget.code));
   const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
   if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
