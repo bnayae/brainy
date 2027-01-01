@@ -1,5 +1,5 @@
 {
-  "music": { "files": ["music/*.mp3"], "stays": ["music/take-the-lead-1.mp3"] },
+  "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
   "places": {
     "files": [
       "town/*/*",

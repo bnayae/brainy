@@ -65,6 +65,8 @@ export interface Stage {
   says(): Task;
   act(): void;
   hint(): void;
+  /** What is asked of somebody who is on no stage. */
+  errand?(her: T.Vector3): Task | null;
   /** What is finished, for whoever wants to say more about it. */
   made(): Made[];
   /** The element of the wall that somebody points at. */

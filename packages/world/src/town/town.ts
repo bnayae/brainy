@@ -23,6 +23,7 @@ import { type Level, qualities, savedLevel, saveLevel } from "../street/quality"
 import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
+import type { Breaking } from "./breaking";
 import { type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
@@ -133,6 +134,7 @@ export class Town {
   #left = false;
   #globe: Globe | null = null;
   #lying?: Lying;
+  #breaking?: Breaking;
   #who!: Player;
   #shadow = new Mesh(
     new CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
@@ -241,10 +243,11 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, lies, tex, paints] = await Promise.all([
+    const [{ place: data, parts }, who, lab, breaks, lies, tex, paints] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
       place.lab && import("./lab"),
+      place.breaks && import("./breaking"),
       place.lying && !this.#o.shut?.includes(place.lying.to)
         ? this.#picture(lyingMap(place.lying), count)
         : undefined,
@@ -263,7 +266,9 @@ export class Town {
     }
     this.#held = Object.values(tex);
     this.#data = data;
-    this.#place = new PlaceScene(data, parts, tex, small, ways.length > 0, lab?.Lab, {
+    const sign = breaks && parts.find((p) => p.name === breaks.BREAKS);
+    const stands = sign ? parts.filter((p) => p !== sign) : parts;
+    this.#place = new PlaceScene(data, stands, tex, small, ways.length > 0, lab?.Lab, {
       onTask: (task) => {
         if (task) this.hush();
         this.#o.onTask?.(task);
@@ -282,6 +287,10 @@ export class Town {
     });
     this.#gates = new Gates(data, (to) => this.#ways.has(to));
     this.#signs = signsOf(parts, data.gates);
+    if (breaks && sign)
+      this.#breaking = new breaks.Breaking(sign, this.#place, tex[sign.sheet], calm, (name) =>
+        this.#o.sound.play(name),
+      );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
     await this.#chosen(who);
@@ -338,6 +347,10 @@ export class Town {
     if (this.#place.lab) scenes.push(this.#place.lab.over);
     await Promise.all(scenes.map((s) => this.#gl.compileAsync(s, this.#camera)));
     if (this.#dead) return;
+    if (this.#breaking) {
+      this.#place.ready(this.#gl, [this.#shadow, who.group]);
+      this.#breaking.ready();
+    }
     // The first picture takes the longest, so it is drawn before anyone is told that the place is there.
     this.#frame(0);
     if (calm) this.#place.time.value = 0;
@@ -810,6 +823,7 @@ export class Town {
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
     this.#wake();
+    this.#breaking?.step(long, this.#at.x, this.#at.z, this.#camera);
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
     // It draws small pictures of its own, so it comes before the one that is shown.
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
@@ -1175,6 +1189,7 @@ export class Town {
     this.#ways?.dispose();
     this.#live?.dispose();
     this.#lying?.dispose();
+    this.#breaking?.dispose();
     this.#warm.stop();
     this.#globe?.dispose();
     this.#who?.dispose();
