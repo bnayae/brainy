@@ -215,9 +215,9 @@ test.describe("the ladder of the living garden", () => {
     const wrong = /לא נכנסים|לא נפגשים|לא נסגר/;
     for (let i = 0; i < 24 && !/נעלם/.test(await says(page)); i++) {
       await walk(page, halves[i % 4] ?? [0, 0], 0.3);
-      const send = page.getByRole("button", { name: "לשלוח למעלה", exact: true });
-      // A half that was tried for this step is closed until the next one.
-      if (await send.isEnabled()) {
+      const send = page.getByRole("button", { name: "לשלוח למעלה", exact: true, disabled: false });
+      // A half that was tried for this step is closed until the next one, and after the last step the button is another.
+      if (await send.count()) {
         await send.click();
         await pace(page, 8);
         await page.waitForTimeout(2500);
