@@ -1,3 +1,5 @@
+export * from "./bones";
+export * from "./bones-item";
 export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";
 export * from "./cell-item";
 export { buildOf } from "./code";

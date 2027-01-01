@@ -370,7 +370,7 @@ export class Town {
       this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
-    const stage = { scene: this.#place, data, parts, tex, calm };
+    const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
     if (play) this.#play = this.#playing(play, stage, small);
     const { spots } = this.#o;
     if (spots?.length) {
@@ -383,7 +383,9 @@ export class Town {
     }
 
     // Whoever pressed a hint in another street comes out of the ring too, and the way back is written at it.
-    const home = from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
+    // Where a gate of its own leads there, that one is the way back.
+    const own = data.gates.slice(1).some((g) => g.to === from);
+    const home = !own && from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
     if (from && home)
       this.#home = {
         to: from,
@@ -1198,7 +1200,7 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
-    if (this.#plays) this.#comes(this.#plays.side, dt);
+    if (this.#plays && !this.#plays.free) this.#comes(this.#plays.side, dt);
     if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);

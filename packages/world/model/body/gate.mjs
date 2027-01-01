@@ -1,4 +1,4 @@
-// Puts the gate to the street of the body into the living garden, at the end of the path beside the ribs of the whale. After
+// Puts the gate to the hall of skeletons into the living garden, at the end of the path beside the ribs of the whale. After
 // town.mjs made the garden again, this runs again too.
 //
 //   node packages/world/model/body/gate.mjs

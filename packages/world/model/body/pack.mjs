@@ -1,4 +1,4 @@
-// Collects shapes for the street of the body, and writes them in the format of src/street/load.ts. Every point says where it
+// Collects shapes for the hall of skeletons, and writes them in the format of src/street/load.ts. Every point says where it
 // is, which way it looks, its colour, and which of the paints of src/town/body/paint.ts it wears.
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -8,6 +8,9 @@ import { kinds } from "../../src/town/body/kinds.ts";
 
 /** How wide the widest ink is, in metres (paint.ts). */
 const WIDEST = 0.04;
+/** The most light that a point keeps (paint.ts). It is kept as its root, so that the dark has as many steps as the eye sees. */
+const MOST = 2.5;
+const kept = (v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v) / MOST)) * 255);
 const byte = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
 
 /** One group of shapes that is drawn, and left out of the picture, as one. */
@@ -19,8 +22,30 @@ class Group {
   index = [];
   /** The triangles that have ink. They come first in the file, so that the ink draws only them. */
   inked = [];
+  /**
+   * What hall.py made and lit. Every point has its own colour, paint and ink, and `tag` says of which of the five bones it is
+   * (src/town/body/bones.ts).
+   */
+  lit({ at, normal, tint, line, shine, paint, tag, index }) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(at, 3));
+    g.setAttribute("normal", new T.BufferAttribute(normal, 3));
+    g.setIndex(new T.BufferAttribute(index, 1));
+    const ink = soft(g).array;
+    const from = this.points.length / 4;
+    for (let i = 0; i < line.length; i++) {
+      const three = (v) => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
+      this.points.push(...three(at), line[i]);
+      this.looks.push(...three(normal).map(byte), paint[i]);
+      this.inks.push(...three(ink).map(byte), tag[i]);
+      this.tints.push(...three(tint).map(kept), Math.round(shine[i] * 255));
+    }
+    for (let i = 0; i < index.length; i += 3)
+      (line[index[i]] ? this.inked : this.index).push(...[0, 1, 2].map((k) => index[i + k] + from));
+    return this;
+  }
   /** `line`: how wide its ink is, in metres. `look`: a tint, a paint and how much it shines. */
-  add(g, { tint = "#ffffff", kind = "plain", shine = 0 }, line = 0.012) {
+  add(g, { tint = "#ffffff", kind = "enamel", shine = 0, light = 0.6 }, line = 0.012) {
     const at = g.getAttribute("position");
     if (!g.index) g.setIndex(Array.from({ length: at.count }, (_, i) => i));
     if (!g.getAttribute("normal")) g.computeVertexNormals();
@@ -34,7 +59,7 @@ class Group {
       this.points.push(at.getX(i), at.getY(i), at.getZ(i), line);
       this.looks.push(byte(look.getX(i)), byte(look.getY(i)), byte(look.getZ(i)), paint);
       this.inks.push(byte(ink.getX(i)), byte(ink.getY(i)), byte(ink.getZ(i)), 0);
-      this.tints.push(...c.map((v) => Math.round(v * 255)), Math.round(shine * 255));
+      this.tints.push(...c.map((v) => kept(v ** 2.2 * light)), Math.round(shine * 255));
     }
     for (const i of g.index.array) (line ? this.inked : this.index).push(i + from);
     return this;
@@ -110,7 +135,7 @@ export class Pack {
         [
           `K${i}`,
           tight(
-            Uint8Array.from(g.inks, (v, j) => (j % 4 === 3 ? 0 : v - g.looks[j])),
+            Uint8Array.from(g.inks, (v, j) => (j % 4 === 3 ? v : v - g.looks[j])),
             4,
           ),
         ],

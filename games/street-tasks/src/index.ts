@@ -1,4 +1,5 @@
 /** All of them, for whoever checks them. The app brings each alone, with its street (sign.ts). */
+export { bones } from "./view/bones-street";
 export { cell } from "./view/cell-street";
 export { copy } from "./view/copy-street";
 export { fractions } from "./view/fractions-street";

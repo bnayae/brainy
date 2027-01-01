@@ -7,5 +7,6 @@ export const streets = {
   times: () => import("./view/times"),
   harbour: () => import("./view/harbour"),
   biology: () => import("./view/biology"),
+  body: () => import("./view/bones"),
   square: () => import("./view/riddle"),
 };

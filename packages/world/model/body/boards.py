@@ -1,4 +1,4 @@
-"""python packages/world/model/body/boards.py   The planks over the two gates between the living garden and the street of the body, one
+"""python packages/world/model/body/boards.py   The planks over the two gates between the living garden and the hall of skeletons, one
 under the other: wood like that of the other signs, each with its own word. Both places take them from this one small picture."""
 import tempfile
 
@@ -13,7 +13,7 @@ SIZE, EDGE = (512, 256), 8
 PLANK, EMPTY = (9, 890, 501, 1001), (132, 364)
 # What is written, how its wood is coloured (red, green and blue from the light of the green one), and the shade of the word.
 BOARDS = [
-    ("רחוב הגוף", [(0.10, 1.02), (0.02, 0.56), (0.02, 0.46)], (104, 30, 24)),
+    ("היכל השלדים", [(0.10, 1.02), (0.02, 0.56), (0.02, 0.46)], (104, 30, 24)),
     ("הגן החי", None, (26, 54, 26)),
 ]
 plank = Image.open(f"{TOWN}biology/boards.avif").convert("RGB").crop(PLANK)

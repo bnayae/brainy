@@ -1,20 +1,15 @@
-/** The paints of the street of the body (paint.ts). The file of its shapes names them by their number here. */
+/** The paints of the hall of skeletons (paint.ts). The file of its shapes names them by their number here. */
 export const kinds = [
-  "plain",
-  "stone",
-  "window",
-  "lit",
-  "tiles",
-  "greenhouse",
-  "panel",
-  "grass",
+  "blocks",
+  "slab",
+  "iron",
+  "brass",
+  "wood",
+  "flame",
   "bone",
-  "brain",
-  "strip",
+  "folds",
   "muscle",
   "vessel",
-  "brass",
-  "lamp",
-  "glow",
+  "enamel",
 ] as const;
 export type Kind = (typeof kinds)[number];

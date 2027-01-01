@@ -1,4 +1,4 @@
-// The planks over the gates between the living garden and the street of the body. Their picture is made by boards.py.
+// The planks over the gates between the living garden and the hall of skeletons. Their picture is made by boards.py.
 import { squeeze } from "../place-file.mjs";
 
 /** Where each plank is in the picture: from the left and from below. */

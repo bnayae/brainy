@@ -24,6 +24,8 @@ export const reach = {
   /** On the way itself, and no further beside it than one goes around somebody who stands there. */
   countries: (on: boolean, x: number, z: number) =>
     Math.abs(x) < (on ? 3 : 1.9) && z < (on ? 22.3 : 21.4) && z > -25.5,
+  /** On the plate of bronze in the hall of skeletons. */
+  body: (on: boolean, x: number, z: number) => Math.hypot(x, z + 9.6) < (on ? 7.4 : 6.7),
   square: (on: boolean, x: number, z: number) => {
     const [right, near] = fromCafe(x, z);
     return Math.abs(right) < (on ? 3.3 : 2.8) && near > 0.8 && near < (on ? 5 : 4.2);

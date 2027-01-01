@@ -155,7 +155,7 @@ export const credits: Credit[] = [
     licence: "CC0 1.0",
     at: "https://doi.org/10.2210/pdb2XHE/pdb",
   },
-  // The bones, the heart and the brain of the street of the body (packages/world/model/body): posed, and made lighter.
+  // The bones, the heart and the brain of the hall of skeletons (packages/world/model/body): posed, and made lighter.
   {
     kind: "science",
     name: "BodyParts3D 4.0",

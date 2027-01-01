@@ -1,25 +1,28 @@
 import * as T from "three";
 import type { Blob3D } from "../../street/load";
+import type { DaySun } from "../data";
 
 type Three = [number, number, number];
-/** What the file of the street says beside its shapes: written by packages/world/model/body/street.mjs. */
+/** What the file of the hall says beside its shapes: written by packages/world/model/body/hall.mjs. */
 export interface BodyData {
   /** `ink`: how much of the index has ink around it. That comes first in it. */
   groups: { name: string; ink: number; points: number; index: number; low: Three; size: Three }[];
-  /** Lines of light, each through its points: from the brain to the wrist, and from there to every fingertip. */
-  nerves: Three[][];
-  /** The middle of the canal, from the heart around the square and back to it. */
-  flows: [x: number, z: number][];
-  /** Small lights: x, height, z, how far one sees it, red, green and blue. */
-  glows: number[][];
+  /** How many points of light lie on the floor, and on which part of it: from x, to x, from z, to z. */
+  floor: { wide: number; deep: number; area: [number, number, number, number] };
+  /** The plate of bronze in the floor: its middle, and from there to its edge. */
   square: { at: [x: number, z: number]; r: number };
-  /** The middle of the heart, the foot of the strand of DNA, the cell around it with its radius, and the white cell. */
+  /** The middle of the heart, and the foot of the strand of DNA. */
   heart: Three;
-  dna: Three;
-  bubble: [x: number, y: number, z: number, r: number];
-  white: Three;
-  /** The plate of the square: how many dots each side of the map of its bones has, and their names from 1 on. */
+  helix: Three;
+  /** The round window over the heart: x, height, z, and how far it reaches. */
+  window: [x: number, y: number, z: number, r: number];
+  /** Where the small flames burn, and the niche with the white cell. */
+  fires: Three[];
+  cell: Three;
+  /** How many dots each side of the map of the bones in the plate has, and their names from 1 on. */
   plate: { side: number; names: string[] };
+  /** The sun of the place. */
+  sun: DaySun;
 }
 
 /** Puts numbers back as they were before model/body/pack.mjs made them small. */

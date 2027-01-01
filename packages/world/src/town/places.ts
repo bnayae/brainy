@@ -306,23 +306,24 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
   },
   {
     id: "body",
-    title: "רחוב הגוף",
-    summary: "שלדים, לב שפועם, ומוח ששולח אור אל היד",
+    title: "היכל השלדים",
+    summary: "שלדים, לב שפועם ומוח, באולם אבן באור ערב",
     file: new URL("../../assets/town/body/place.bin", import.meta.url).href,
     body: new URL("../../assets/town/body/things.bin", import.meta.url).href,
     part: "places",
-    // The sky, the trees and the towers are those of the geometry.
+    // The ring is that of the geometry, and the paving and the sky are those of the forge.
     pictures: {
+      blocks: new URL("../../assets/town/body/blocks.avif", import.meta.url).href,
       gate: new URL("../../assets/town/geometry/gate.avif", import.meta.url).href,
-      plan: new URL("../../assets/town/body/plan.webp", import.meta.url).href,
+      paving: new URL("../../assets/town/forge/paving.avif", import.meta.url).href,
       planks: new URL("../../assets/town/body/boards.avif", import.meta.url).href,
       plate: new URL("../../assets/town/body/plate.avif", import.meta.url).href,
-      props: new URL("../../assets/geometry/props.avif", import.meta.url).href,
-      sky: new URL("../../assets/geometry/sky.avif", import.meta.url).href,
-      tower: new URL("../../assets/geometry/tower.avif", import.meta.url).href,
+      sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
+      slab: new URL("../../assets/town/body/slab.avif", import.meta.url).href,
     },
-    size: 1_116_000,
-    people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [-0.62, 0.6, 0.6] },
+    size: 1_330_000,
+    hint: { to: "biology", grows: "strand" },
+    people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
   },
 ];
 export const placeById = (id?: string | null) => places.find((p) => p.id === id);

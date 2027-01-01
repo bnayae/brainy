@@ -1,3 +1,4 @@
+export { SAME, type Same, type Skeletons } from "../body/bones";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";

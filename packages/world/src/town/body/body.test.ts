@@ -5,15 +5,16 @@ import { tight } from "../../../model/body/pack.mjs";
 import { unpack } from "../../street/load";
 import { readPlace } from "../data";
 import { placeById } from "../places";
-import { height, stand } from "../walk";
+import { stand } from "../walk";
 import { wayTo } from "../way";
+import { SAME } from "./bones";
 import { SUBJECTS } from "./index";
 import { type BodyData, loose, shapesOf } from "./shapes";
 
 const path = (url: string) =>
   new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
 const body = placeById("body");
-if (!body?.body) throw new Error("no street of the body");
+if (!body?.body) throw new Error("no hall of skeletons");
 const blob = unpack(Uint8Array.from(gunzipSync(readFileSync(path(body.body)))).buffer);
 const data = blob as unknown as BodyData;
 vi.stubGlobal("fetch", async () => new Response(readFileSync(path(body.file))));
@@ -55,26 +56,39 @@ test("every bone in the stone has a name, and every name has a bone", () => {
   for (const name of names) expect(name).toMatch(/^[֐-׿ ׳״'-]+$/);
 });
 
-test("one walks to each of the four subjects, in between the ribs, up to the hall, and back out", () => {
+test("each of the bones that are looked for is there in everybody", () => {
+  const shapes = shapesOf(blob);
+  for (const who of ["walk", "still", "leap", "fox"]) {
+    const ink = shapes.get(who)?.getAttribute("ink").array as Int8Array;
+    const many = new Array(SAME.length + 1).fill(0);
+    for (let i = 3; i < ink.length; i += 4) many[ink[i] as number]++;
+    for (const [i, bone] of SAME.entries()) expect(many[i + 1], `${who}, ${bone}`).toBeGreaterThan(50);
+  }
+});
+
+test("the light on the floor covers all of it", () => {
+  const { wide, deep, area } = data.floor;
+  expect((blob.light as Uint8Array).length).toBe(wide * deep * 3);
+  const [x0, x1, z0, z1] = place.walk.room;
+  expect(area[0]).toBeLessThan(x0);
+  expect(area[1]).toBeGreaterThan(x1);
+  expect(area[2]).toBeLessThanOrEqual(z0);
+  expect(area[3]).toBeGreaterThanOrEqual(z1);
+});
+
+test("one walks to every subject, to what stands in the niches, and back out", () => {
   const start: [number, number] = [place.start[0], place.start[1]];
   const gate = place.gates[0] as (typeof place.gates)[number];
   const out: [number, number] = [gate.x + 2.15 * Math.sin(gate.turn), gate.z + 2.15 * Math.cos(gate.turn)];
   const all: [string, [number, number]][] = [
     ...SUBJECTS.map(({ name, to }): [string, [number, number]] => [name, [to[0], to[1]]]),
-    ["between the ribs, on one side", [-4.6, -20]],
-    ["between the ribs, on the other", [4.6, -20]],
+    ["the plate", [0, -9.6]],
+    ["a niche on the left", [-9.4, 2.1]],
+    ["a niche on the right", [9.4, -11.1]],
   ];
   for (const [name, to] of all) {
     expect(stand(place.walk, ...to), name).toEqual(to);
     expect(wayTo(place.walk, start, to), name).not.toBeNull();
     expect(wayTo(place.walk, to, out), `${name}, back`).not.toBeNull();
   }
-  // The hall is on the hill, and the bridges lead over the canal.
-  expect(height(place.walk, 0, -34.6)).toBeGreaterThan(5);
-  for (const [x, z] of [
-    [0, 12.6],
-    [-8.6, 4],
-    [8.6, 4],
-  ] as const)
-    expect(height(place.walk, x, z)).toBeGreaterThan(0.4);
 });

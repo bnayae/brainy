@@ -1,9 +1,9 @@
-"""Real bones, a real heart and a real brain, set in the poses of the street of the body and made light enough for a phone.
+"""Real bones, a real heart and a real brain, set in the poses of the hall of skeletons and made light enough for a phone.
 
     python packages/world/model/body/anatomy.py SRC DOG OUT
 
 SRC: what sources.mjs wrote. DOG: the folder dm_control/suite of dm_control 1.0.54 (Apache 2.0), which holds the bones of a
-dog. OUT gets shapes.json and shapes.bin for street.mjs, and plate.png for the square. Needs numpy, scipy, pillow and
+dog. OUT gets shapes.json and shapes.bin for hall.py. Needs numpy, scipy, pillow and
 fast-simplification (MIT).
 """
 import json
@@ -134,12 +134,12 @@ def human(pose):
     return out
 
 
-RUN = dict(
-    root=[(X, 10), (Y, 6)], spine=[(X, 6), (Y, -14)], neck=[(X, -10), (Y, 6)], head=[(X, -4)],
-    hip_l=[(X, -72)], knee_l=[(X, 88)], ankle_l=[(X, -4)],
-    hip_r=[(X, 22)], knee_r=[(X, 18)], ankle_r=[(X, 38)], toe_r=[(X, -24)],
-    shoulder_r=[(X, -52), (Z, -4)], elbow_r=[(X, -88)], girdle_r=[(Y, -8)],
-    shoulder_l=[(X, 58), (Z, 8)], elbow_l=[(X, -82)], girdle_l=[(Y, -6)],
+WALK = dict(
+    root=[(X, 2)], spine=[(X, 2), (Y, -14)], neck=[(X, -4), (Y, 6)], head=[(X, -6)],
+    hip_l=[(X, -26)], knee_l=[(X, 16)], ankle_l=[(X, 8)],
+    hip_r=[(X, 20)], knee_r=[(X, 14)], ankle_r=[(X, 18)], toe_r=[(X, -24)],
+    shoulder_r=[(Z, -10), (X, 18)], elbow_r=[(X, -30)], girdle_r=[(Y, -8)],
+    shoulder_l=[(Z, 8), (X, -22)], elbow_l=[(X, -34)], girdle_l=[(Y, -6)],
 )  # fmt: skip
 
 
@@ -300,7 +300,7 @@ def flying_fox():
     return out, marks
 
 
-# ---- the chest as large as a house, with its heart and the brain
+# ---- the heart, as large as a house, and the brain
 
 BIG, HIPS = 48.0, 0.86
 backs = sorted(
@@ -316,19 +316,6 @@ def lying(p):
     """Somebody who lies on the back: the head is at -z, and what was in front is up. The front of the back is the ground."""
     front = np.polyval(FRONT, np.clip(p[:, 1], ys[0], ys[-1])) - 0.004
     return np.stack([p[:, 0], p[:, 2] - front, HIPS - p[:, 1]], 1) * BIG
-
-
-def chest():
-    bone, soft = [], []
-    for g, l, p, i in BONES:
-        if g.startswith(("ribs", "stern", "clav", "scap")):
-            (soft if "costal cart" in l else bone).append((l, lying(p), i))
-        elif g == "spine_thoracic":
-            q = lying(p)
-            # The back is a ridge in the floor: half of it is under the ground, and one walks beside it.
-            q[:, 1] = 0.30 + np.clip(q[:, 1], -9, 0.6) * 0.14
-            (soft if "disk" in l else bone).append((l, q, i))
-    return bone, soft
 
 
 def brain():
@@ -361,18 +348,38 @@ def heart():
     for kind, list_ in parts.items():
         out[kind] = []
         for l, p, i in list_:
-            # It stands up here, and its vessels end a little over it and go down into the two canals.
+            # It stands up here, and its vessels end a little over it.
             q = lying(p)
             q = np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1)
             a = q[i[:, 0]]
             keep = (a[:, 1] < 26.3) & (a[:, 1] > 15.4)
             if kind == "red":
-                keep &= (a[:, 1] < 24.6) | ((a[:, 0] > -1.1) & (a[:, 0] < 1.9))
+                keep &= ((a[:, 1] < 24.6) | ((a[:, 0] > -1.1) & (a[:, 0] < 1.9))) & (q[i][:, :, 1].min(1) > 19.0)
             if kind == "blue":
-                keep &= (a[:, 0] > -1.9) & (a[:, 0] < 3.1)
+                keep &= (a[:, 0] > -1.5) & (a[:, 0] < 3.1) & (q[i][:, :, 1].min(1) > 19.4)
             if keep.any():
                 out[kind].append((l, q, i[keep]))
     return out
+
+
+# ---- the same bone in every body
+
+# What one looks for on the plate: it lights up in everybody (src/town/body/bones.ts has the same numbers).
+SAME = (
+    (1, ("mergedskull", "jaw", "skull", "mandible", "teeth")),
+    (2, ("rib", "stern")),
+    (3, ("humerus",)),
+    (4, ("femur", "femoris")),
+    (5, ("hand", "metacarp", "phalan", "os_meta", "finger", "thumb")),
+)
+
+
+def same(name, group=""):
+    """Which of those a bone is, or 0. Toes are not fingers."""
+    at = f"{group} {name}".lower()
+    if "foot" in at or "toe" in at or "phalanges_b" in at:
+        return 0
+    return next((k for k, words in SAME if any(w in at for w in words)), 0)
 
 
 # ---- lighter, and into files
@@ -390,9 +397,14 @@ def whole(parts):
 def lighter(parts, most):
     """All of these as one shape with about so many triangles. Small bones keep more of theirs."""
     sizes = np.array([len(i) for _, _, i, *_ in parts], float)
-    share = np.minimum(sizes, 12 + (most - 12 * len(parts)) * sizes**0.8 / (sizes**0.8).sum())
-    out = []
-    for (name, p, i, *_), goal in zip(parts, share):
+    # What is large to look at gets more of them, such as a thigh: in the source it may have only few.
+    wide = [np.linalg.norm(np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]), axis=1).sum() for _, p, i, *_ in parts]
+    want = sizes**0.45 * np.array(wide) ** 0.35
+    for _ in range(4):
+        share = np.minimum(sizes, 12 + (most - 12 * len(parts)) * want / want.sum())
+        want = np.where(share < sizes, want * most / share.sum(), want)
+    out, which = [], []
+    for (name, p, i, *group), goal in zip(parts, share):
         u, back = np.unique(p.round(6), axis=0, return_inverse=True)
         i = back[i]
         i = i[(i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 2] != i[:, 0])]
@@ -424,28 +436,32 @@ def lighter(parts, most):
         k = new[k]
         k = np.array([np.roll(t, -t.argmin()) for t in k])
         out.append((q[order], n[order], k[np.lexsort((k[:, 1], k[:, 0]))]))
+        which.append(np.full(len(q), same(name, *group), np.uint8))
     points = np.concatenate([q for q, _, _ in out])
     normals = np.concatenate([n for _, n, _ in out])
     at = np.cumsum([0] + [len(q) for q, _, _ in out])
-    return points, normals, np.concatenate([k + a for (_, _, k), a in zip(out, at)])
+    index = np.concatenate([k + a for (_, _, k), a in zip(out, at)])
+    return points, normals, index, np.concatenate(which)
 
 
 def main():
     up = lambda parts: [(n, np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1), i) for n, p, i in parts]
     fox, marks = flying_fox()
-    ribs, gristle = chest()
     folds, strip = brain()
+    pick = lambda *groups: [(l, p, i) for g, l, p, i in BONES if g in groups]
     all_ = {
-        "ribs": (ribs, 10500), "gristle": (gristle, 1800),
-        "brain": (folds, 11000), "strip": (strip, 1100),
-        "leap": (up(dog(leap())), 8000), "still": (up(dog(still())), 4200),
-        "run": (human(RUN), 8500), "fox": (fox, 8000),
+        "brain": (folds, 9000), "strip": (strip, 900),
+        "leap": (up(dog(leap())), 11000), "still": (up(dog(still())), 5600),
+        "walk": (human(WALK), 10500), "fox": (fox, 6500),
+        "skull": (pick("skull", "mandible", "teeth"), 1100), "hand": (pick("hand_l"), 1100),
+        "dogskull": ([b for b in up(dog({})) if b[0] in ("MergedSkull", "Jaw")], 1100),
     }  # fmt: skip
-    all_ |= {f"heart-{k}": (v, dict(muscle=3600, atrium=1700, red=1000, blue=1100, crown=1700)[k]) for k, v in heart().items()}
+    all_ |= {f"heart-{k}": (v, dict(muscle=5200, atrium=2400, red=1400, blue=1600, crown=3200)[k]) for k, v in heart().items()}
     head, body, at = {}, [], 0
     for name, (parts, most) in all_.items():
-        p, n, i = lighter(parts, most)
-        slots = [p.astype("<f4"), n.astype("<f4"), i.astype("<u4")]
+        p, n, i, which = lighter(parts, most)
+        which = np.pad(which, (0, -len(which) % 4))
+        slots = [p.astype("<f4"), n.astype("<f4"), i.astype("<u4"), which]
         head[name] = dict(n=len(p), t=len(i), at=[])
         for s in slots:
             head[name]["at"].append(at)

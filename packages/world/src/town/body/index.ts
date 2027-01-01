@@ -1,48 +1,40 @@
 import * as T from "three";
 import type { Blob3D } from "../../street/load";
-import { colour, Kit, letGo } from "../../ways/kit";
+import { Kit, letGo } from "../../ways/kit";
+import type { DaySun } from "../data";
+import { fire } from "../flame";
 import type { Live, Stage } from "../live";
 import { Words } from "../words/spots";
-import { paints } from "./paint";
+import { SAME, type Same, type Skeletons } from "./bones";
+import { floors, paints } from "./paint";
 import { type BodyData, inkedOf, shapesOf } from "./shapes";
 
-/** What there is to learn here later, where its name hangs, and where one stands before it. */
+/** What there is to learn here, where its name hangs, and where one stands before it. */
 export const SUBJECTS = [
-  { name: "השלדים", at: [-5.2, 6.2, 19], to: [-1.6, 25.4] },
-  { name: "המוח והעצבים", at: [0, 13.2, -36.6], to: [0, -34.6] },
-  { name: "מערכת החיסון", at: [6.9, 3.9, 9.6], to: [4.3, 7.4] },
-  { name: "DNA", at: [18.2, 7.7, -7], to: [14.2, -4.2] },
+  { name: "הלב", at: [0, 11.9, -28.5], to: [0, -22.6] },
+  { name: "המוח והעצבים", at: [6.5, 5.9, -30.3], to: [4.9, -27.2] },
+  { name: "DNA", at: [-6.5, 7.4, -30.3], to: [-4.9, -27.2] },
+  { name: "מערכת החיסון", at: [-10.6, 3.1, -24.3], to: [-8.4, -24.3] },
 ] as const;
-/** What the two colours of the blood say, each where its side bridge is. Nothing leads anywhere from there. */
-const TOLD = [
-  { name: "דם עם חמצן: O₂", at: [8.6, 2.9, 4] },
-  { name: "דם בלי חמצן. באמת הוא אדום כהה", at: [-8.6, 2.9, 4] },
-] as const;
-/** From how near one reads that, in metres. */
-const BY = 6.5;
 /** From how near a name is read, and from where on whoever came doesn't need it any more, in metres. */
-const [READ, HERE] = [30, 3];
+const [READ, HERE] = [13, 1.4];
 /** How far over whoever stands on a bone its name hangs, in metres. */
 const OVER = 2.2;
 /** Beats in a second, as of somebody who walks. */
 const PULSE = 1.25;
-/** How many red cells swim in the canal, and how fast the blood flows, in metres a second. */
-const CELLS = 64;
-/** From how near one sees the red cells, and the ink around a skeleton, in metres. */
-const [SWIMS, DRAWN] = [30, 58];
-const SKELETONS: readonly string[] = ["leap", "run", "still", "fox"];
-const FLOW = 0.62;
+/** From how near one sees the ink around a thing, in metres. */
+const DRAWN = 34;
+/** How large the white cell is in its niche. */
+const SMALL = 0.44;
 
 const V = (p: readonly number[]) => new T.Vector3(...(p as [number, number, number]));
-const lineOf = (points: readonly (readonly number[])[]) => new T.CatmullRomCurve3(points.map(V));
 const box = new T.Box2();
 
 /**
- * What the street of the body has and no other place: the hall of bones, the heart with the blood around the square, the
- * brain whose light runs to the hand, the cell with its DNA, and the plate in the stone whose bones light up under one's
- * feet. Its code comes only with that street.
+ * What the hall of skeletons has and no other place: its stone and its roof, the bones, the heart that beats, the strand of
+ * DNA that turns, and the plate in the floor whose bones light up under one's feet. Its code comes only with that hall.
  */
-export class Body implements Live {
+export class Body implements Live, Skeletons {
   readonly group = new T.Group();
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
@@ -50,144 +42,77 @@ export class Body implements Live {
   readonly #kit: Kit;
   readonly #calm: boolean;
   readonly #beat = { value: new T.Vector4() };
-  readonly #dna: T.Group;
-  readonly #cells: T.InstancedMesh[];
-  readonly #swims: { line: T.CatmullRomCurve3; long: number };
+  readonly #helix = new T.Group();
   readonly #white = new T.Group();
   readonly #inks: T.Mesh[] = [];
-  readonly #names: readonly { words: Words; at: T.Vector3; to?: readonly [number, number] }[];
+  readonly #names: readonly { words: Words; at: T.Vector3; to: readonly [number, number] }[];
   readonly #bone = new Words(20);
   readonly #bones: Uint8Array;
   readonly #under = { bone: { value: 0 }, lit: { value: 0 } };
-  readonly #high = { value: 1000 };
+  /** The bone that stands out in the person and in all the others: which one, and how much. */
+  readonly #same = { one: { value: new T.Vector2() }, all: { value: new T.Vector2() } };
+  #shows: { bone: number; one: boolean; all: boolean; plate: number } = {
+    bone: 0,
+    one: false,
+    all: false,
+    plate: 0,
+  };
   #t = 0;
 
-  constructor({ scene, calm }: Stage, blob: Blob3D) {
+  constructor({ scene, calm, data: place, tex }: Stage, blob: Blob3D) {
     const data = blob as unknown as BodyData;
+    data.sun = place.mood.sun as DaySun;
     this.#data = data;
     this.#calm = calm;
     this.#kit = new Kit(scene, {});
     const shapes = shapesOf(blob);
-    const paint = paints(scene);
-    const shape = (name: string) => shapes.get(name) as T.BufferGeometry;
-    const both = (name: string, beat?: T.IUniform<T.Vector4>) =>
-      [
-        new T.Mesh(shape(name), paint.solid(shape(name), beat)),
-        new T.Mesh(inkedOf(shape(name)), paint.ink(shape(name), beat)),
-      ] as const;
-
-    // What stands still, and what only moves as a whole.
-    this.#dna = new T.Group().add(...both("dna"));
-    this.#dna.position.set(...data.dna);
-    this.#white.add(...both("white"));
-    this.#white.position.set(...data.white);
+    const paint = paints(scene, data, tex);
+    const both = (name: string, beat?: T.IUniform<T.Vector4>) => {
+      const shape = shapes.get(name) as T.BufferGeometry;
+      const shown = new T.Mesh(shape, paint.solid(shape, this.#same[name === "walk" ? "one" : "all"], beat));
+      const line = new T.Mesh(inkedOf(shape), paint.ink(shape, beat));
+      if (shape.userData.inked) this.#inks.push(line);
+      return shape.userData.inked ? [shown, line] : [shown];
+    };
     this.#beat.value.set(...data.heart, 0);
-    const apart = ["dna", "white", "red", "heart"];
-    for (const { name, ink } of data.groups) {
-      if (apart.includes(name)) continue;
-      const [shown, line] = both(name);
-      this.group.add(shown);
-      if (ink) this.group.add(line);
-      if (SKELETONS.includes(name)) this.#inks.push(line);
+    for (const { name } of data.groups)
+      if (!["helix", "white"].includes(name))
+        this.group.add(...both(name, name === "heart" ? this.#beat : undefined));
+    // It turns around its own middle.
+    const [x, y, z] = data.helix;
+    this.#helix.position.set(x, y, z);
+    for (const m of both("helix")) {
+      m.position.set(-x, -y, -z);
+      this.#helix.add(m);
     }
-    this.group.add(this.#dna, this.#white, ...both("heart", this.#beat));
-
-    // The blood: red on its way out of the heart, and blue on the way back, after it gave its oxygen away.
-    const line = lineOf(data.flows.map(([x, z]) => [x, 0.07, z]));
-    this.#swims = { line, long: line.getLength() };
-    line.arcLengthDivisions = 400;
-    const red = shape("red");
-    this.#cells = [paint.solid, paint.ink].map((make) => {
-      const m = new T.InstancedMesh(red, make(red), CELLS);
-      m.frustumCulled = false;
-      return m;
-    });
-    this.#tells(this.#cells[0] as T.InstancedMesh);
-    this.#swim();
-    this.group.add(...this.#cells, this.#blood(line));
-
-    this.#glass();
-    this.#nerves();
-    this.#lights();
-    this.#skin(blob.skin as Uint16Array);
+    this.#white.add(...both("white"), this.#skin());
+    this.#white.position.set(...data.cell);
+    this.#white.scale.setScalar(SMALL);
+    this.group.add(this.#helix, this.#white);
+    this.glows.push(
+      fire(
+        data.fires.map((at, i) => [at, 0.78, 1.15 + 0.1 * (i % 2), 0]),
+        this.#kit.time,
+        { value: 1 },
+      ),
+    );
     this.group.add(...this.glows);
 
     this.#bones = blob.bones as Uint8Array;
-    this.#plate(scene);
-    const hangs = (name: string, at: readonly number[], to?: readonly [number, number]) => {
-      const words = new Words(to ? 17 : 15);
+    this.#floor(scene, blob.light as Uint8Array);
+    this.#names = SUBJECTS.map(({ name, at, to }) => {
+      const words = new Words(17);
       words.write(name, name === "DNA" ? "ltr" : "rtl");
       return { words, at: V(at), to };
-    };
-    this.#names = [
-      ...SUBJECTS.map(({ name, at, to }) => hangs(name, at, to)),
-      ...TOLD.map(({ name, at }) => hangs(name, at)),
-    ];
+    });
     const over = [...this.#names.map((n) => n.words.mesh), this.#bone.mesh];
     this.glows.push(...over);
     this.group.add(...over);
   }
 
-  /** The colour of a cell is where it is on its way. */
-  #tells(cells: T.InstancedMesh) {
-    const m = cells.material as T.ShaderMaterial;
-    m.uniforms.turns = { value: 0 };
-    m.vertexShader = `uniform float turns;${m.vertexShader}`.replace(
-      "vC=tint;",
-      `vC=vec4(mix(vec3(.94,.38,.30),vec3(.54,.37,.69),smoothstep(.45,.55,fract((float(gl_InstanceID)+.5)/${CELLS}.+turns))),tint.a);`,
-    );
-  }
-  #swim() {
-    const { line, long } = this.#swims;
-    const turns = (this.#t * FLOW) / long;
-    const m = new T.Matrix4();
-    const e = new T.Euler();
-    for (let i = 0; i < CELLS; i++) {
-      const t = ((i + 0.5) / CELLS + turns) % 1;
-      const [p, d] = [line.getPointAt(t), line.getTangentAt(t)];
-      const aside = (((i * 37) % 10) / 10 - 0.5) * 0.9;
-      const roll = this.#t * 0.5 + i;
-      m.makeRotationFromEuler(e.set(0.2 * Math.sin(roll), i, 0.18 * Math.cos(roll * 1.3)));
-      m.setPosition(p.x - d.z * aside, 0.15, p.z + d.x * aside);
-      for (const c of this.#cells) c.setMatrixAt(i, m);
-    }
-    for (const c of this.#cells) c.instanceMatrix.needsUpdate = true;
-    const u = (this.#cells[0] as T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>).material.uniforms.turns;
-    if (u) u.value = turns % 1;
-  }
-  #blood(line: T.CatmullRomCurve3) {
-    const many = 170;
-    const long = this.#swims.long;
-    const [at, uv, index]: number[][] = [[], [], []];
-    for (let i = 0; i <= many; i++) {
-      const [p, d] = [line.getPointAt(i / many), line.getTangentAt(i / many)];
-      at?.push(p.x + d.z * 0.87, 0.07, p.z - d.x * 0.87, p.x - d.z * 0.87, 0.07, p.z + d.x * 0.87);
-      uv?.push(0, (i / many) * long, 1, (i / many) * long);
-      if (i < many) index?.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(at ?? [], 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(uv ?? [], 2));
-    g.setIndex(index ?? []);
-    g.computeVertexNormals();
-    return this.#kit.pane(
-      g,
-      `void main(){float e=min(vU.x,1.-vU.x);vec2 q=vec2(vU.x*1.7,vU.y-time*${FLOW});float w=fbm(q*vec2(2.2,1.1)),l=smoothstep(.60,.66,fbm(q*vec2(3.,.8)+w)),t=smoothstep(.44,.56,vU.y/${long.toFixed(2)});
-vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),vec3(.42,.42,.80),w*1.3),t);c+=mix(vec3(1.,.72,.6),vec3(.7,.75,1.),t)*l*.38;gl_FragColor=vec4(c*mix(.55,1.,smoothstep(.0,.10,e)),1.);}`,
-    );
-  }
-  /** The cell around the strand of DNA, and the skin of the white cell. */
-  #glass() {
-    const { bubble, white } = this.#data;
-    const clear = { transparent: true, side: T.FrontSide } as const;
-    const ball = this.#kit.pane(
-      new T.SphereGeometry(bubble[3], 40, 26),
-      "void main(){vec3 V=normalize(cameraPosition-vP),N=normalize(vN);float f=pow(1.-abs(dot(N,V)),2.6),hot=smoothstep(.975,.99,dot(reflect(-V,N),normalize(vec3(-.6,.62,.5))));gl_FragColor=vec4(mix(vec3(.62,.88,.86),vec3(1.),f*.5+hot),.10+.62*f+hot*.8);}",
-      {},
-      { ...clear, depthWrite: false },
-    );
-    ball.position.set(bubble[0], bubble[1], bubble[2]);
-    const g = new T.SphereGeometry(1.5, 64, 42);
+  /** The skin of the white cell. */
+  #skin() {
+    const g = new T.SphereGeometry(1.5, 48, 32);
     const p = g.getAttribute("position");
     const v = new T.Vector3();
     const wave = ({ x, y, z }: T.Vector3, f: number, o: number) =>
@@ -203,123 +128,32 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
     g.computeVertexNormals();
     const skin = this.#kit.pane(
       g,
-      "void main(){vec3 V=normalize(cameraPosition-vP),N=normalize(vN),S=normalize(vec3(-.74,.44,.36));if(dot(N,V)<0.)N=-N;float f=pow(1.-dot(N,V),1.9),l=dot(N,S)*.5+.5,hot=smoothstep(.955,.985,dot(reflect(-V,N),S));vec3 c=mix(vec3(.62,.66,.90),vec3(1.,.98,.94),l);gl_FragColor=vec4(mix(c,vec3(.86,.82,1.),f*.6)+hot*.35,clamp(.42+.56*f+hot*.5+.10*l,0.,1.));}",
+      "void main(){vec3 V=normalize(cameraPosition-vP),N=normalize(vN),S=normalize(vec3(.3,.8,.2));if(dot(N,V)<0.)N=-N;float f=pow(1.-dot(N,V),1.9),l=dot(N,S)*.5+.5,hot=smoothstep(.955,.985,dot(reflect(-V,N),S));vec3 c=mix(vec3(.50,.42,.58),vec3(1.,.90,.80),l);gl_FragColor=vec4(mix(c,vec3(.80,.70,.90),f*.5)+hot*.3,clamp(.30+.56*f+hot*.5+.10*l,0.,1.));}",
       {},
-      { ...clear, depthWrite: true },
+      { transparent: true, side: T.FrontSide, depthWrite: false },
     );
-    skin.position.set(...white);
-    this.#membrane = skin;
-    for (const m of [ball, skin]) {
-      m.renderOrder = 4;
-      this.glows.push(m);
-    }
+    skin.renderOrder = 4;
+    return skin;
   }
-  #membrane!: T.Mesh;
-  /** What the brain says: light that runs along the nerve to the hand, and out into its fingers. */
-  #nerves() {
-    const all = this.#data.nerves.map((points, i) => ({ line: lineOf(points), first: i === 0 }));
-    const long = all[0]?.line.getLength() ?? 1;
-    for (const [thick, soft] of [
-      [1, 0],
-      [3.4, 1],
-    ] as const) {
-      const shapes = all.map(({ line, first }) => {
-        const g = new T.TubeGeometry(line, first ? 130 : 26, (first ? 0.06 : 0.03) * thick, 6);
-        const uv = g.getAttribute("uv");
-        // How far along the way from the brain, in metres.
-        const own = line.getLength();
-        for (let k = 0; k < uv.count; k++) uv.setX(k, first ? uv.getX(k) * own : long + uv.getX(k) * own);
-        return g;
-      });
-      for (const g of shapes) {
-        const m = this.#kit.pane(
-          g,
-          soft
-            ? "void main(){float p=fract((vU.x-time*9.)/14.);float k=.05+.5*smoothstep(.86,1.,p)*smoothstep(1.,.985,p);gl_FragColor=vec4(vec3(1.,.66,.22)*k,1.);}"
-            : "void main(){float p=fract((vU.x-time*9.)/14.);float k=smoothstep(.80,1.,p);gl_FragColor=vec4(mix(vec3(.98,.70,.24),vec3(1.,.98,.88),k),1.);}",
-          {},
-          soft
-            ? { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide }
-            : {},
-        );
-        if (soft) m.renderOrder = 5;
-        this.glows.push(m);
-      }
-    }
-  }
-  /** Every small light of the street, in one go. */
-  #lights() {
-    const { glows, nerves } = this.#data;
-    const tips = nerves.slice(1).map((l) => [...(l.at(-1) ?? [0, 0, 0]), 0.5, 0.5, 0.35, 0.09]);
-    const all = [...glows, ...tips];
-    const g = new T.BufferGeometry();
-    g.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(
-        all.flatMap((v) => v.slice(0, 3)),
-        3,
-      ),
-    );
-    g.setAttribute(
-      "col",
-      new T.Float32BufferAttribute(
-        all.flatMap((v) => [...v.slice(4, 7), v[3] ?? 1]),
-        4,
-      ),
-    );
-    const m = new T.Points(
-      g,
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        uniforms: { h: this.#high },
-        vertexShader:
-          "uniform float h;attribute vec4 col;varying vec3 c;void main(){c=col.rgb;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=min(h*projectionMatrix[1][1]*col.a/max(.1,-p.z),h*.5);p.z+=min(.4,-p.z*.05);gl_Position=projectionMatrix*p;}",
-        fragmentShader:
-          "varying vec3 c;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c*pow(max(0.,1.-r),2.4),1.);}",
-      }),
-    );
-    m.frustumCulled = false;
-    m.renderOrder = 6;
-    this.glows.push(m);
-  }
-  /** The skin between the long fingers of the flying fox. */
-  #skin(points: Uint16Array) {
-    const g = new T.BufferGeometry();
-    g.setAttribute(
-      "position",
-      new T.BufferAttribute(
-        Float32Array.from(points, (v) => v / 1000 - 16),
-        3,
-      ),
-    );
-    const m = new T.Mesh(
-      g,
-      new T.MeshBasicMaterial({
-        color: colour("#ffcf92"),
-        transparent: true,
-        opacity: 0.5,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    m.renderOrder = 3;
-    this.glows.push(m);
-  }
-  /** The ground knows which bone somebody stands on, and lights it. */
-  #plate({ ground }: Stage["scene"]) {
+  /** The floor has its light as a picture, and knows which bone somebody stands on. */
+  #floor(scene: Stage["scene"], light: Uint8Array) {
     const { side } = this.#data.plate;
+    const { wide, deep } = this.#data.floor;
     const map = new T.DataTexture(this.#bones, side, side, T.RedFormat);
-    map.needsUpdate = true;
-    const { material: m } = ground;
-    Object.assign(m.uniforms, { bones: { value: map }, bone: this.#under.bone, litBone: this.#under.lit });
-    m.fragmentShader = m.fragmentShader
-      .replace("void main(){", "uniform sampler2D bones;uniform float bone,litBone;void main(){")
-      .replace("/*bones*/", "lit1=litBone;me=bone>.5&&abs(texture2D(bones,pu).r*255.-bone)<.5?litBone:0.;");
-    this.#map = map;
+    const four = new Uint8Array(wide * deep * 4).fill(255);
+    for (let i = 0; i < wide * deep; i++) four.set(light.subarray(i * 3, i * 3 + 3), i * 4);
+    const lies = new T.DataTexture(four, wide, deep, T.RGBAFormat);
+    [lies.minFilter, lies.magFilter] = [T.LinearFilter, T.LinearFilter];
+    for (const t of [map, lies]) t.needsUpdate = true;
+    this.#maps = [map, lies];
+    floors(scene, this.#data, {
+      lightMap: { value: lies },
+      bones: { value: map },
+      bone: this.#under.bone,
+      litBone: this.#under.lit,
+    });
   }
-  #map!: T.DataTexture;
+  #maps: T.DataTexture[] = [];
   /** Which bone is there, from 1 on. 0: none. */
   #boneAt(x: number, z: number) {
     const { square, plate } = this.#data;
@@ -327,6 +161,30 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
       Math.floor((v / (2 * square.r) + 0.5) * plate.side),
     ) as [number, number];
     return i < 0 || j < 0 || i >= plate.side || j >= plate.side ? 0 : (this.#bones[j * plate.side + i] ?? 0);
+  }
+  under(x: number, z: number) {
+    return this.#data.plate.names[this.#boneAt(x, z) - 1] ?? null;
+  }
+  show(bone: Same | null, who: "one" | "all" = "all", plate?: string) {
+    this.#shows = {
+      bone: bone ? SAME.indexOf(bone) + 1 : 0,
+      one: !!bone,
+      all: !!bone && who === "all",
+      plate: plate ? this.#data.plate.names.indexOf(plate) + 1 : 0,
+    };
+  }
+  /** What stands out comes softly, and breathes. */
+  #stands(dt: number) {
+    const { bone, one, all } = this.#shows;
+    for (const [u, on] of [
+      [this.#same.one.value, one],
+      [this.#same.all.value, all],
+    ] as const) {
+      // One bone goes before another one comes.
+      const goal = on && (u.x === bone || u.y < 0.02) ? 0.82 + 0.18 * Math.sin(this.#t * 3.2) : 0;
+      if (on && u.y < 0.02) u.x = bone;
+      u.y += (goal - u.y) * (this.#calm ? 1 : 1 - Math.exp(-dt * 6));
+    }
   }
   /** How much the camera should rise, from 0 to 1: from higher one reads the plate. */
   rises(x: number, z: number): number {
@@ -337,7 +195,7 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
   tap(x: number, y: number, cam: T.PerspectiveCamera): readonly [number, number] | null {
     const p = new T.Vector3();
     for (const { words, to } of this.#names) {
-      if (!to || !words.mesh.visible) continue;
+      if (!words.mesh.visible) continue;
       p.copy(words.mesh.position).project(cam);
       const [a, b] = [(p.x + 1) / 2, (1 - p.y) / 2];
       box.min.set(a - 0.05 - 0.09 / Math.max(0.5, cam.aspect), b - 0.035);
@@ -357,31 +215,27 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
     const go = this.#calm ? 0 : dt;
     this.#t += go;
     this.#kit.time.value = this.#t;
-    this.#high.value = page[1] * page[2];
-    const { at: middle } = this.#data.square;
-    const near = Math.hypot(cam.position.x - middle[0], cam.position.z - middle[1]) < SWIMS;
-    for (const c of this.#cells) c.visible = near;
     for (const m of this.#inks)
       m.visible = (m.geometry.boundingSphere?.distanceToPoint(cam.position) ?? 0) < DRAWN;
     if (go) {
-      if (near) this.#swim();
-      this.#dna.rotation.y = this.#t * 0.22;
+      this.#helix.rotation.y = this.#t * 0.22;
       // Twice and a rest, as a heart does.
       const k = (this.#t * PULSE) % 1;
       const hit = (from: number) => Math.exp(-(((k - from) / 0.07) ** 2));
-      this.#beat.value.w = 0.045 * hit(0.12) + 0.03 * hit(0.34);
-      const { white } = this.#data;
-      this.#white.position.y = this.#membrane.position.y = white[1] + 0.07 * Math.sin(this.#t * 1.1);
-      this.#membrane.rotation.y = 0.12 * Math.sin(this.#t * 0.5);
+      this.#beat.value.w = 0.03 * hit(0.12) + 0.02 * hit(0.34);
+      this.#white.position.y = this.#data.cell[1] + 0.03 * Math.sin(this.#t * 1.1);
+      this.#white.rotation.y = 0.25 * Math.sin(this.#t * 0.5);
     }
+    this.#stands(dt);
     const bone = this.#boneAt(her.x, her.z);
+    const told = bone || this.#shows.plate;
     const { lit } = this.#under;
-    if (bone && bone !== this.#under.bone.value) {
-      this.#under.bone.value = bone;
+    if (told && told !== this.#under.bone.value) {
+      this.#under.bone.value = told;
       lit.value = this.#calm ? 1 : Math.min(lit.value, 0.25);
-      this.#bone.write(this.#data.plate.names[bone - 1] ?? "", "rtl");
+      if (bone) this.#bone.write(this.#data.plate.names[bone - 1] ?? "", "rtl");
     }
-    lit.value += ((bone ? 1 : 0) - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
+    lit.value += ((told ? 1 : 0) - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
     this.#bone.shown = bone > 0;
     const wide = [page[0], page[1]] as const;
     this.#bone.step(dt, new T.Vector3(her.x, her.y + OVER, her.z), cam, wide, this.#calm);
@@ -390,8 +244,8 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
       const ahead = at.clone().project(cam);
       words.shown =
         !bone &&
-        far < (to ? READ : BY) &&
-        (!to || Math.hypot(to[0] - her.x, to[1] - her.z) > HERE) &&
+        far < READ &&
+        Math.hypot(to[0] - her.x, to[1] - her.z) > HERE &&
         ahead.z < 1 &&
         Math.abs(ahead.x) < 1 &&
         Math.abs(ahead.y) < 0.95;
@@ -401,7 +255,7 @@ vec3 c=mix(mix(vec3(.78,.13,.12),vec3(.98,.36,.27),w*1.3),mix(vec3(.24,.20,.48),
   dispose() {
     for (const { words } of this.#names) words.dispose();
     this.#bone.dispose();
-    this.#map.dispose();
+    for (const t of this.#maps) t.dispose();
     letGo(this.group);
   }
 }
