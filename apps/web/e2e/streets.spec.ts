@@ -368,6 +368,26 @@ test.describe("what one learns beside the pots", () => {
     await shot(page, "plants-3-sugar");
     await press(page, "הבא");
     await expect(told(page)).toContainText("באיזה חום", slow);
+    // The step back stands clear of the points, in every size.
+    const box = async (name: string) =>
+      (await page.getByRole("button", { name, exact: true }).boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+    await walk(page, three[2] as [number, number], 0.3);
+    const back = await box("לחזור צעד");
+    for (const name of ["אדמה", "חום", "לבחור בדרך הזאת"]) {
+      const one = await box(name);
+      expect(
+        back.x + back.width <= one.x ||
+          one.x + one.width <= back.x ||
+          back.y + back.height <= one.y ||
+          one.y + one.height <= back.y,
+        `${name} ${JSON.stringify([back, one])}`,
+      ).toBe(true);
+    }
     await tries(page, three, /✓ ב-27/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).toContainText("למה יותר מדי מים מזיקים?", slow);
