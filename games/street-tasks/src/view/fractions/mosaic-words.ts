@@ -1,5 +1,5 @@
 import { mosaic } from "../../logic";
-import { over, SAYS } from "./say";
+import { columns, over, rows, SAYS } from "./say";
 import type { Words } from "./station";
 
 export function words(s: mosaic.State): Words {
@@ -22,8 +22,8 @@ export function words(s: mosaic.State): Words {
       name: `✓ ${full}`,
       text: hints
         ? down
-          ? `הירוקים: ${to.rows} שורות כפול ${to.columns}. כל הרצפה: ${all.rows} כפול ${all.columns}`
-          : `מאירים ${to.columns} טורים, ובכל טור ${to.rows}`
+          ? `הירוקים: ${rows(to.rows)} כפול ${columns(to.columns)}. כל הרצפה: ${all.rows} כפול ${all.columns}`
+          : `${to.columns === 1 ? "מאיר" : "מאירים"} ${columns(to.columns)}, ובכל טור ${to.rows}`
         : next("איך סופרים את הירוקים בלי לספור אחד אחד?"),
     };
   const wrong = reasons?.all[chosen ?? -1];
@@ -31,8 +31,11 @@ export function words(s: mosaic.State): Words {
     return down
       ? { name: "כאן מחברים במקום לכפול", text: "שורות כפול טורים: גם לירוקים וגם לכל הרצפה" }
       : wrong.includes("+")
-        ? { name: "כאן מחברים במקום לכפול", text: `${to.columns} טורים, ובכל אחד מהם ${to.rows}` }
-        : { name: "כאן סופרים את כל הרצפה", text: `ומוארים רק ${to.columns} טורים` };
+        ? { name: "כאן מחברים במקום לכפול", text: `${columns(to.columns)}, ובכל טור ${to.rows}` }
+        : {
+            name: "כאן סופרים את כל הרצפה",
+            text: `ו${to.columns === 1 ? "מואר" : "מוארים"} רק ${columns(to.columns)}`,
+          };
   if (phase === "done")
     return {
       name: full,
@@ -44,7 +47,7 @@ export function words(s: mosaic.State): Words {
     };
   const help = down
     ? [
-        `הרצפה היא שלם אחד: ${all.rows} שורות ו-${all.columns} טורים`,
+        `הרצפה היא שלם אחד: ${rows(all.rows)} ו-${columns(all.columns)}`,
         `${over(down)} מהשורות, ומתוכן ${over(across)} מהטורים`,
         `עומדים בשורה ${to.rows} מלמעלה, בטור ${to.columns} משמאל`,
       ]

@@ -1,5 +1,5 @@
 import { wall } from "../../logic";
-import { many, one, over, SAYS } from "./say";
+import { fits, many, one, over, SAYS } from "./say";
 import type { Words } from "./station";
 
 export function words(s: wall.State): Words {
@@ -41,18 +41,18 @@ export function words(s: wall.State): Words {
   const help =
     does === "glue"
       ? [
-          `${one(to)} ארוך כמו כמה ${many(from.of)}?`,
+          `${one(to)} ${fits(to, "ארוך", "ארוכה")} כמו כמה ${many(from.of)}?`,
           `בשלם יש ${from.of} ${many(from.of)}, ורק ${to} ${many(to)}`,
           `${from.of} לחלק ל-${to} הם ${by}`,
         ]
       : does === "break"
         ? [
-            `כמה ${many(to)} נכנסות ב-${over({ n: 1, of: from.of })}?`,
+            `כמה ${many(to)} ${fits(to, "נכנסים", "נכנסות")} ב-${over({ n: 1, of: from.of })}?`,
             `בשלם יש ${to} ${many(to)}, ורק ${from.of} ${many(from.of)}`,
             `${to} לחלק ל-${from.of} הם ${by}`,
           ]
         : [
-            `כמה ${many(to)} נכנסות ב-${over({ n: 1, of: from.of })}?`,
+            `כמה ${many(to)} ${fits(to, "נכנסים", "נכנסות")} ב-${over({ n: 1, of: from.of })}?`,
             `ב-${over({ n: 1, of: from.of })} יש ${by}`,
             `${from.n} פעמים ${by} הם ${equal.n}`,
           ];

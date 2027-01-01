@@ -1,5 +1,5 @@
 import { barrels, type Fraction } from "../../logic";
-import { many, over, parts, SAYS } from "./say";
+import { fits, many, over, parts, SAYS } from "./say";
 import type { Words } from "./station";
 
 /** More than one whole is said as whole ones and what is over. */
@@ -40,7 +40,7 @@ export function words(s: barrels.State): Words {
       name: full,
       text:
         sum.n > of
-          ? `${of} ${many(of)} ממלאות חבית, ו${sum.n - of === 1 ? "אחת עברה" : `-${sum.n - of} עברו`} הלאה`
+          ? `${of} ${many(of)} ${fits(of, "ממלאים", "ממלאות")} חבית, ו${sum.n - of === 1 ? fits(of, "אחד עבר", "אחת עברה") : `-${sum.n - of} עברו`} הלאה`
           : "סופרים חלקים, והגודל שלהם נשאר אותו גודל",
     };
   const help =

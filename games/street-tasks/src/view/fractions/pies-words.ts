@@ -1,5 +1,5 @@
 import { pies } from "../../logic";
-import { many, one, over, SAYS } from "./say";
+import { fits, many, one, over, SAYS } from "./say";
 import type { Words } from "./station";
 
 export function words(s: pies.State): Words {
@@ -34,7 +34,7 @@ export function words(s: pies.State): Words {
     `צלחת מלאה היא ${of} ${many(of)}`,
     does === "serve"
       ? `ב-${n} ${many(of)} יש ${full}, ועוד ${rest}`
-      : `${whole} פעמים ${of}, ועוד ${rest}: ביחד ${n}`,
+      : `${whole === 1 ? "צלחת מלאה" : `${whole} צלחות`}: ${whole * of}, ועוד ${rest}: ביחד ${n}`,
   ];
   const hint = help[hints - 1];
   if (phase === "off" && miss) {
@@ -45,7 +45,7 @@ export function words(s: pies.State): Words {
           name:
             miss.more > 0
               ? `יש ${some === 1 ? one(of) : `${some} ${many(of)}`} יותר מדי`
-              : `${some === 1 ? `חסר ${one(of)}` : `חסרים ${some} ${many(of)}`}`,
+              : `${some === 1 ? `${fits(of, "חסר", "חסרה")} ${one(of)}` : `${fits(of, "חסרים", "חסרות")} ${some} ${many(of)}`}`,
           text: hint ?? (miss.more > 0 ? "על צלחת מלאה הלחצן מחזיר פרוסה" : "הולכים אל צלחת ומוסיפים"),
         };
   }

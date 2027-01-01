@@ -185,6 +185,8 @@ for (const [name, make] of Object.entries(stations))
           for (const line of [title, text])
             for (const { text: words } of piecesOf(line).filter((p) => !p.sum))
               expect(words, line).not.toMatch(/[\d?] ?[+−×=<>]|[+−×=<>] ?[\d?]| : /);
+          // Nobody says "1 columns".
+          for (const line of [title, text]) expect(line).not.toMatch(/(^|[\s-])1 [א-ת]+(ים|ות)(?![א-ת])/);
           // It fits over the world of a narrow phone in two lines at the most.
           expect(title.length, title).toBeLessThan(44);
           expect(text.length, text).toBeLessThan(56);
