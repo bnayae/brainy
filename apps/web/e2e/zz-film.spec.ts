@@ -145,7 +145,7 @@ test("film", async ({ page }) => {
   }
   await taps(page, "עכשיו תורי");
   await rest(1.8);
-  for (const x of offers.slice(1)) {
+  for (const x of offers.slice(1).reverse()) {
     await goes(at(x, 3.1), 0.25);
     await rest(0.3);
     await taps(page, "להניח קרשים");
