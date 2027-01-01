@@ -67,7 +67,7 @@ export const partOf: Record<string, Part> = {
   [forge.id]: "places",
   [mosaic.id]: "places",
   [rain.id]: "places",
-  [vessel.id]: "places",
+  [vessel.id]: "body",
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
