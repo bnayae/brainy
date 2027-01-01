@@ -46,22 +46,51 @@ def squeeze(job):
     was = os.path.getsize(paths[0])
     im = Image.open(paths[0])
     im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
-    x = light(np.asarray(im).astype(float))
+    x = light(np.asarray(im).astype(np.float32))
     mean, worst, patch = LIKE["fine" if fine else "soft"]
     for quality in range(45, 75, 5):
         b = io.BytesIO()
         im.save(b, "AVIF", quality=quality, speed=4, max_threads=1, subsampling="4:2:0", range="full")
         if b.tell() > was * WORTH:
             break
-        a, w, p = alike(x, light(np.asarray(Image.open(b).convert(im.mode)).astype(float)))
+        a, w, p = alike(x, light(np.asarray(Image.open(b).convert(im.mode)).astype(np.float32)))
         if a >= mean and w >= worst and p <= patch:
             return paths, was, quality, b.getvalue()
     return paths, was, None, None
 
 
+# A place says about how many bytes it is, for the line of its loading screen. These say it in one number for a folder.
+SITES = {"yard/stage.ts": "stage/", "mosaic/site.ts": "mosaic/", "fields/site.ts": "fields/", "street/looks/city.ts": "geometry/"}
+
+
+def weigh(saved):
+    """Takes what was saved off the weights that the places say."""
+    for f, folder in SITES.items():
+        f = "packages/world/src/" + f
+        less = sum(n for p, n in saved.items() if p.startswith(ASSETS + folder) and "/sketch-" not in p)
+        turn(f, r"((?:weight =|size:) )(\d+(?:_\d+)+)", lambda m, _: less)
+    for f in ("town/places.ts", "forge/place.ts", "rain/place.ts"):
+        f = "packages/world/src/" + f
+
+        def less(m, before):
+            says = re.findall(r"new URL\(\"([^\"]+)\"", before)
+            return sum(saved.get(os.path.normpath(os.path.join(os.path.dirname(f), s)), 0) for s in says)
+
+        turn(f, r"(size: )(\d+(?:_\d+)+)", less)
+
+
+def turn(f, pattern, less):
+    text, new, at = open(f).read(), "", 0
+    for m in re.finditer(pattern, text):
+        weight = round((int(m[2].replace("_", "")) - less(m, text[at : m.start()])) / 10_000) * 10_000
+        new += text[at : m.start()] + m[1] + f"{weight:_}"
+        at = m.end()
+    open(f, "w").write(new + text[at:])
+
+
 def rename(done):
     """The code says a picture by its path from where it is said, or from the folder of the pictures."""
-    files = subprocess.run(["git", "ls-files", "packages/*/src", "games/*/src", "apps/web"], capture_output=True, text=True)
+    files = subprocess.run(["git", "ls-files", "packages", "games", "apps/web"], capture_output=True, text=True)
     for f in files.stdout.split():
         if not f.endswith((".ts", ".tsx", ".css", ".json")):
             continue
@@ -87,7 +116,7 @@ def main():
             # Every street has a copy of some, and the app carries them once. So all the copies go the same way.
             same.setdefault(hashlib.md5(open(p, "rb").read()).hexdigest(), []).append(p)
     jobs = sorted(([ps, any(FINE.search(p) for p in ps)] for ps in same.values()), key=lambda j: -os.path.getsize(j[0][0]))
-    done, was, now = set(), 0, 0
+    saved, was, now = {}, 0, 0
     with Pool() as pool:
         for paths, size, quality, data in pool.imap_unordered(squeeze, jobs):
             was += size
@@ -97,8 +126,10 @@ def main():
                 for p in paths:
                     open(p[:-5] + ".avif", "wb").write(data)
                     os.remove(p)
-                done |= set(paths)
-    rename(done)
+                    saved[p] = size - len(data)
+    # The weights go by the old names, so they come first.
+    weigh(saved)
+    rename(set(saved))
     print(f"{len(jobs)} pictures: {was // 1000} KB, and now {now // 1000} KB")
 
 
