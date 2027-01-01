@@ -29,6 +29,9 @@ const ORDER = [
 /** From how far its circle and the arrows to it are seen, in metres. */
 const SEES = 34;
 
+/** What the stick and the button take of the page in its two lower corners, in its own dots, with a little air. */
+const CONTROLS = { high: 172, stick: 152, button: 132 };
+
 /** The place that comes next for whoever plays: the first one where a round wasn't found yet. In the end there are the stories. */
 export function onward(language: string) {
   const next = ORDER.find(([of], i) => (i < 3 || opened(of)) && new Known(language, of).many < LONG);
@@ -45,6 +48,7 @@ export class Lead {
   /** Where its words stand, and the name of the place that is written there. */
   readonly at = new T.Vector3();
   name = "";
+  readonly #seen = new T.Vector3();
   #goal: Choice | null = null;
   #free = false;
 
@@ -75,8 +79,16 @@ export class Lead {
     goal.step(dt, on && goal.has(her), calm);
     this.#trail.shown = on;
     this.#trail.step(dt, her, calm);
-    this.words.shown = on && far > 1.2;
+    this.words.shown = on && far > 1.2 && !this.#under(cam, page);
     this.words.step(dt, this.at, cam, page, calm);
+  }
+  /** They would come under the stick or the button: whoever is so close follows the arrows and the circle. */
+  #under(cam: Now["cam"], page: Now["page"]) {
+    const { x, y } = this.#seen.copy(this.at).project(cam);
+    const [half] = this.words.half;
+    const middle = ((x + 1) / 2) * page[0];
+    const low = ((y + 1) / 2) * page[1] < CONTROLS.high;
+    return low && (middle - half < CONTROLS.stick || middle + half > page[0] - CONTROLS.button);
   }
   #drop() {
     if (!this.#goal) return;
