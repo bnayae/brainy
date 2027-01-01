@@ -1769,8 +1769,9 @@ test.describe("walking between the places", () => {
     const next = async (out: readonly [number, number], turn: RegExp) => {
       await expect(on).toHaveAttribute("aria-disabled", "false", slow);
       await on.click();
-      await shown(page, turn);
+      // Whoever still stands in a circle is asked soon whether it is this one, and no longer told what to do.
       await walk(page, out);
+      await shown(page, turn);
       await pictures(page, 10);
       await fits(page);
     };
