@@ -4,7 +4,7 @@ import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 
-const at = { x: 180, y: 335, r: 136, turn: 0, show: 1, mark: [190, 311] as [number, number] };
+const at = { x: 180, y: 335, r: 136, turn: 0, show: 1, ring: 1, mark: [190, 311] as [number, number] };
 const R = 136 * 1.03 + 21;
 /** Where a point of the ring is, in degrees from the right side, as the hands of a clock go. */
 const on = (deg: number) => ({
@@ -50,6 +50,31 @@ describe("the ring around the globe", () => {
     // A finger that hardly moves doesn't take it away from there.
     fireEvent.pointerMove(hand, on(-34));
     expect(spin).toHaveBeenCalledTimes(1);
+  });
+  it("gives its finger away when another one comes to the globe, and lets the globe have a second one", () => {
+    expect(dial.give()).toBeNull();
+    const { x, y } = { x: on(54).clientX, y: on(54).clientY };
+    fireEvent.pointerDown(hand, on(54));
+    expect(dial.give()).toEqual({ id: 1, x, y });
+    // From here on it is the globe's.
+    fireEvent.pointerMove(hand, on(70));
+    expect(spin).not.toHaveBeenCalled();
+    cleanup();
+    const taken = vi.fn(() => true);
+    const ref = createRef<DialHandle>();
+    const { container } = render(<GlobeDial handle={ref} onSpin={spin} onSecond={taken} />);
+    ref.current?.put({ ...at });
+    fireEvent.pointerDown(container.querySelector(".tw-dial-hand") as Element, on(-36));
+    expect(taken).toHaveBeenCalledTimes(1);
+    expect(spin).not.toHaveBeenCalled();
+  });
+  it("its ring goes near by, and the mark stays", () => {
+    const ring = hand.parentElement as unknown as SVGGElement;
+    dial.put({ ...at, ring: 0 });
+    expect(ring.style.visibility).toBe("hidden");
+    expect(screen.getByRole("slider", { name: "לסובב את הגלובוס" }).style.visibility).toBe("");
+    dial.put({ ...at });
+    expect(ring.style.visibility).toBe("");
   });
   it("says how it is turned, and goes away with the globe", () => {
     const ring = screen.getByRole("slider", { name: "לסובב את הגלובוס" });

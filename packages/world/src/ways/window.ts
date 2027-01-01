@@ -1,4 +1,6 @@
 import * as T from "three";
+import type { Doing } from "../characters/strike";
+import { Breaker, type Breaks } from "./breaker";
 import { Far } from "./far";
 import { hammer, LONG } from "./hammer";
 import { at, block, chance, colour, contact, type Kit, type Look, soft } from "./kit";
@@ -24,6 +26,16 @@ const STAND = [-0.56, 0.74] as const;
 const TAKE = [-1.69, 0.72] as const;
 /** How long one blow is, in seconds, and when in it the hammer lands. */
 const [BLOW, LANDS] = [0.98, 0.56];
+/** Who has a robot stands here. The robot stands there, and comes this far when it strikes. */
+const ASIDE = [-0.84, 0.86] as const;
+const [BOT, BOT_HITS] = [
+  [0.56, 1.0],
+  [0.33, 0.62],
+] as const;
+/** How long it takes until the robot is there, and until it is light again. */
+const [BUILDS, LEAVES] = [0.5, 0.35];
+/** How much quicker everything is for whoever is in a hurry. */
+const QUICK = 1.6;
 /** How long a part falls until it is only light. */
 const FALLS = 0.95;
 
@@ -53,7 +65,7 @@ class Window implements Way {
   #mends = 0;
   #t = 0;
   readonly #left = new T.Vector3();
-  readonly #blow: Blow = {
+  readonly #blow: Blow & Breaks = {
     hangs: new T.Vector3(),
     lands: new T.Vector3(),
     there: 0,
@@ -62,8 +74,15 @@ class Window implements Way {
     up: 0,
     fall: 0,
     back: 0,
+    stands: new T.Vector3(),
+    strikes: new T.Vector3(),
+    built: 0,
+    gone: 0,
+    blow: 0,
   };
   #swing: Swing | null = null;
+  /** Who has a robot takes no hammer. */
+  #robot: Breaker | null = null;
 
   constructor(kit: Kit, far: Far) {
     const teal: Look = { map: kit.picture("plank"), size: [2.4, 2.4], tint: "#3c6470" };
@@ -231,10 +250,13 @@ class Window implements Way {
   };
 
   act(o: Parameters<NonNullable<Way["act"]>>[0]) {
-    this.#swing = new Swing(o, this.#blow);
-    return this.#swing;
+    const { helper } = o;
+    this.#robot = helper ? new Breaker({ ...o, helper }, this.#blow) : null;
+    this.#swing = helper ? null : new Swing(o, this.#blow);
+    return (this.#robot ?? this.#swing) as Doing;
   }
   lead(s: Show) {
+    if (this.#robot) return ASIDE;
     if (this.#struck.length === 4 || s.hurry) return STAND;
     return this.#at === 2 ? STAND : this.#at === 3 ? null : TAKE;
   }
@@ -254,13 +276,13 @@ class Window implements Way {
   /** What the player does with the hammer now. */
   #play(s: Show) {
     const b = this.#blow;
-    const { t, dt, who } = s;
+    const { t, who } = s;
     const near = (p: readonly [number, number]) => Math.hypot(who.x - p[0], who.z - p[1]) < 0.09;
     const done = this.#struck.length === 4;
     if (this.#at === 0 && s.acts && !done && !s.hurry && near(TAKE)) this.#go(1);
     if (this.#at === 1 && t - this.#since > 0.62) this.#go(2);
     // Someone took over, or it is all done: the hammer turns to light, as the parts do.
-    const over = !s.acts || s.hurry || (done && t - (this.#struck[3] ?? 0) > 0.75);
+    const over = !s.acts || (s.hurry && this.#at === 1) || (done && t - (this.#struck[3] ?? 0) > 0.75);
     if ((this.#at === 1 || this.#at === 2) && over && this.#blows < 0) this.#go(3);
     // It hangs there again once nobody looks for it.
     if (this.#at === 3 && t - this.#since > 1.3 && !done && !s.hurry) this.#go(0);
@@ -271,22 +293,56 @@ class Window implements Way {
       if (s.load >= (this.#struck.length + 1) / 4 - 0.002)
         // A blow for each quarter that has come.
         this.#blows = 0;
-    if (this.#blows >= 0) {
-      const was = this.#blows;
-      this.#blows += dt;
-      if (was < LANDS && this.#blows >= LANDS) this.#struck.push(t);
-      if (this.#blows > BLOW) this.#blows = -1;
-    }
-    const a = this.#blows < 0 ? -9 : this.#blows - LANDS;
-    b.up = a < -LANDS ? 0 : soft(-LANDS, -0.18, a);
-    b.fall = a < -0.15 ? 0 : Math.min(1, ((a + 0.15) / 0.15) ** 1.7);
-    b.back = soft(0.07, BLOW - LANDS, a);
+    this.#strikes(s);
     b.there =
       this.#at === 1 ? soft(0, 0.42, q) : this.#at === 2 ? 1 : this.#at === 3 ? 1 - soft(0.25, 0.8, q) : 0;
     b.shut = this.#at === 1 ? soft(0.38, 0.55, q) : 1;
     b.hook = this.#at === 1 ? 1 : this.#at === 2 ? 1 - soft(0, 0.45, q) : 0;
     this.group.localToWorld(b.hangs.set(...HOOK));
     this.group.localToWorld(b.lands.set(0, HIGH, 0.055));
+  }
+  /** One blow, if there is one now. */
+  #strikes(s: Show) {
+    const b = this.#blow;
+    if (this.#blows >= 0) {
+      const was = this.#blows;
+      this.#blows += s.dt * (s.hurry ? QUICK : 1);
+      if (was < LANDS && this.#blows >= LANDS) {
+        // For whoever is in a hurry one blow takes all that is left.
+        const left = s.hurry ? 4 - this.#struck.length : 1;
+        for (let i = 0; i < left; i++) this.#struck.push(s.t + i * 0.05);
+      }
+      if (this.#blows > BLOW) this.#blows = -1;
+    }
+    const a = this.#blows < 0 ? -9 : this.#blows - LANDS;
+    b.up = a < -LANDS ? 0 : soft(-LANDS, -0.18, a);
+    b.fall = a < -0.15 ? 0 : Math.min(1, ((a + 0.15) / 0.15) ** 1.7);
+    b.back = soft(0.07, BLOW - LANDS, a);
+  }
+  /** What his robot does, which needs nobody to hold anything. 1: it is being built. 2: it is there. 3: it is light again. */
+  #sends(s: Show) {
+    const b = this.#blow;
+    const { t, who } = s;
+    const done = this.#struck.length === 4;
+    const q = t - this.#since;
+    const wanted = !!this.#robot?.free && (s.acts || s.hurry) && !done;
+    if ((this.#at === 0 || (this.#at === 3 && q > 0.5)) && wanted) {
+      if (s.hurry || Math.hypot(who.x - ASIDE[0], who.z - ASIDE[1]) < 0.5) this.#go(1);
+    } else if (this.#at === 1 && q > BUILDS / (s.hurry ? QUICK : 1)) this.#go(2);
+    if (this.#blows < 0) {
+      if ((this.#at === 1 || this.#at === 2) && !wanted) this.#go(3);
+      if (this.#at === 2 && s.load >= (this.#struck.length + 1) / 4 - 0.002) {
+        this.#blows = 0;
+        b.blow = this.#struck.length;
+      }
+    }
+    this.#strikes(s);
+    const now = t - this.#since;
+    b.built = this.#at === 0 ? 0 : this.#at === 1 ? now / (BUILDS / (s.hurry ? QUICK : 1)) : 1;
+    b.gone = this.#at === 3 ? Math.min(1, now / LEAVES) : 0;
+    this.group.localToWorld(b.lands.set(0, HIGH, 0.055));
+    this.group.localToWorld(b.stands.set(BOT[0], 0, BOT[1]));
+    this.group.localToWorld(b.strikes.set(BOT_HITS[0], 0, BOT_HITS[1]));
   }
   step(s: Show) {
     const { t, near, open, calm } = s;
@@ -298,9 +354,10 @@ class Window implements Way {
       this.#mends = 1;
       this.#go(0);
     }
-    this.#play(s);
-    // Whoever is in a hurry, or doesn't act: what is left breaks by itself, all of it at once.
-    if (s.hurry && this.#struck.length < 4 && this.#blows < 0)
+    if (this.#robot) this.#sends(s);
+    else this.#play(s);
+    // Whoever is in a hurry and has nothing in the hand: what is left breaks by itself, all of it at once.
+    if (s.hurry && this.#struck.length < 4 && this.#blows < 0 && !this.#robot && !(this.#at === 2 && s.acts))
       while (this.#struck.length < 4) this.#struck.push(t + (this.#struck.length % 4) * 0.05);
 
     this.#warm.value = 0.5 + 0.075 * Math.sin(t * 1.7) * near;
@@ -328,16 +385,17 @@ class Window implements Way {
     this.#spill.power = 0.1 * near + (0.62 * blows) / 4 + 0.1 * open;
     const last = this.#struck.at(-1);
     this.#dust.step(t, s.pixels, !calm && last !== undefined && t - last < 2.2);
-    this.#last.step(t, s.pixels, !calm && this.#at === 3 && t - this.#since < 1.4);
+    this.#last.step(t, s.pixels, !calm && !this.#robot && this.#at === 3 && t - this.#since < 1.4);
     this.#hold(t);
   }
   /** The hammer: on its hook, in the hand, or turning to light. */
   #hold(t: number) {
     const h = this.#hammer;
     const q = t - this.#since;
-    const mine = this.#at === 0 ? 0 : this.#at === 1 ? soft(0.42, 0.6, q) : 1;
-    this.#glows.value = this.#at === 3 ? 1.6 * soft(0, 0.2, q) : 0;
-    if (this.#at === 3 && q > 0.35) return h.scale.setScalar(0.001);
+    const mine = this.#at === 0 || this.#robot ? 0 : this.#at === 1 ? soft(0.42, 0.6, q) : 1;
+    const leaves = this.#at === 3 && !this.#robot;
+    this.#glows.value = leaves ? 1.6 * soft(0, 0.2, q) : 0;
+    if (leaves && q > 0.35) return h.scale.setScalar(0.001);
     this.#hang();
     if (mine > 0 && this.#swing) {
       const grip = this.group.worldToLocal(this.#swing.grip.clone());
@@ -345,7 +403,7 @@ class Window implements Way {
       h.position.lerp(grip, mine);
       h.quaternion.slerp(turned, mine);
     }
-    if (this.#at === 3) {
+    if (leaves) {
       h.scale.setScalar(Math.max(0.001, 1 - soft(0.15, 0.33, q)));
       this.#left.copy(h.position).y += 0.12;
     }

@@ -31,6 +31,8 @@ export interface BallUniforms {
   fall: { value: number };
   turn: { value: T.Matrix3 };
   come: { value: number };
+  /** How thin the lines round the chosen country are: near by they would be as wide as the country. */
+  fine: { value: number };
 }
 export const ballUniforms = (map: T.Texture, mask: T.Texture): BallUniforms => ({
   map: { value: map },
@@ -43,6 +45,7 @@ export const ballUniforms = (map: T.Texture, mask: T.Texture): BallUniforms => (
   fall: { value: 0 },
   turn: { value: new T.Matrix3() },
   come: { value: 0 },
+  fine: { value: 1 },
 });
 
 /**
@@ -57,7 +60,7 @@ export const STEPS = "vec2 dx=dFdx(t),dy=dFdy(t);dx.x-=floor(dx.x+.5);dy.x-=floo
 
 const vertexShader =
   "varying vec3 o,n,p;void main(){o=normalize(position);n=normalize(mat3(modelMatrix)*position);vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}";
-const fragmentShader = `precision highp float;varying vec3 o,n,p;uniform vec3 sun;uniform float lit,gap,deep,fall,come;uniform mat3 turn;${MAP}
+const fragmentShader = `precision highp float;varying vec3 o,n,p;uniform vec3 sun;uniform float lit,gap,deep,fall,come,fine;uniform mat3 turn;${MAP}
 float HA(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float NO(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(HA(i),HA(i+vec2(1,0)),f.x),mix(HA(i+vec2(0,1)),HA(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -78,10 +81,10 @@ void main(){
   if(hit<1.){float b=fract(hit*2.);c=mix(vec3(.78,.55,.30),vec3(.42,.25,.17),smoothstep(0.,1.,hit))*mix(1.,.82,step(.5,b))*mix(.72,1.08,K);}
   else{float s=0.;for(int i=1;i<=6;i++)s+=1.-IN(t+go-to*deep*float(i)*.2,dx*2.,dy*2.);s=clamp(s/3.,0.,1.);
    vec2 z=(t+go)*vec2(170.,85.);vec3 f=mix(vec3(.50,.33,.24),vec3(.60,.42,.29),.6*NO(z)+.4*NO(z*2.7+7.));c=mix(f,f*vec3(.52,.48,.62),s)*mix(.72,1.08,K);}
-  float e=0.;for(int i=0;i<8;i++){float q=float(i)*.7854;e+=IN(t+vec2(cos(q)/cl,sin(q)*1.6)*.0011,dx,dy);}c=mix(vec3(1.,.95,.80),c,smoothstep(4.6,7.4,e)*.75+.25);
+  float e=0.;for(int i=0;i<8;i++){float q=float(i)*.7854;e+=IN(t+vec2(cos(q)/cl,sin(q)*1.6)*.0011*fine,dx,dy);}c=mix(vec3(1.,.95,.80),c,smoothstep(4.6,7.4,e)*.75+.25);
  }
  // Chosen: a line of light runs round it.
- if(lit>0.&&gap<1.){float e=0.;for(int i=0;i<8;i++){float q=float(i)*.7854;e+=IN(t+vec2(cos(q)/cl,sin(q)*1.6)*.0024,dx,dy);}c=mix(c,mix(c,vec3(1.,.80,.38)*mix(.7,1.05,K),.55),m*lit*(1.-gap));c=mix(c,vec3(1.,.98,.88),smoothstep(.4,3.,e)*smoothstep(7.6,5.,e)*lit*(1.-gap));}
+ if(lit>0.&&gap<1.){float e=0.;for(int i=0;i<8;i++){float q=float(i)*.7854;e+=IN(t+vec2(cos(q)/cl,sin(q)*1.6)*.0024*fine,dx,dy);}c=mix(c,mix(c,vec3(1.,.80,.38)*mix(.7,1.05,K),.55),m*lit*(1.-gap));c=mix(c,vec3(1.,.98,.88),smoothstep(.4,3.,e)*smoothstep(7.6,5.,e)*lit*(1.-gap));}
  c+=vec3(.55,.75,1.)*pow(1.-max(0.,dot(N,V)),3.2)*.34;c*=mix(1.,.45,smoothstep(.20,.07,dot(N,V)));gl_FragColor=vec4(c,come);}`;
 
 export const ball = (uniforms: BallUniforms, light: boolean) =>
