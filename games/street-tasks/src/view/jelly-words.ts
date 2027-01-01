@@ -148,9 +148,10 @@ export function jellyWords(glow: Glow, here = -1): Said {
   const said = fresh ? null : testedWords(glow);
   const more = goal
     ? help([
+        // The help shows the way, and never the answer itself.
         "הרמזים מחכים בצדדים, מימין",
-        `${nameOf(wanted)} מביא אור ${LIGHT[goal.light]}`,
-        `האותיות שלו: ${glow.threes(wanted).join(" או ")}`,
+        `קודם מוצאים איזה חרוז מאיר ב${LIGHT[goal.light]}`,
+        "אחר כך קוראים אילו אותיות מביאות אותו",
       ])
     : help(HELP.free);
   if (said) return { ...said, text: more ?? said.text };

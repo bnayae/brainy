@@ -87,6 +87,12 @@ test("nothing is called a mistake, and a clue doesn't name the link before one s
   g.press("colour");
   g.press("letters");
   expect(jellyWords(g).text).toContain("היסטידין");
+  g.press("letters");
+  // The help shows the way, and never the letters themselves.
+  for (let i = 0; i < GLOW_HINTS; i++) {
+    g.hint();
+    expect(jellyWords(g).text).not.toMatch(/CA[TC]|היסטידין/);
+  }
 });
 
 test("what is said before one changes a letter on somebody finds room too", () => {
