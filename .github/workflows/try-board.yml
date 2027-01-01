@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/design-demos-v5cg2h] } }
 permissions: { contents: read }
-concurrency: { group: try-board, cancel-in-progress: true }
+concurrency: { group: try-board-2, cancel-in-progress: true }
 jobs:
   try-board:
     runs-on: ubuntu-24.04
@@ -9,7 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: ["the board in the square", "(math|square): on arrival", "stand in a street: (math|square)"]
+        what: ["whoever finds the number opens the board"]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
