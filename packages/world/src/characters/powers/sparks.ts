@@ -103,8 +103,8 @@ varying vec2 vAt;
 varying float vHeat;
 varying float vThin;
 void main() {
-  vec4 a = projectionMatrix * viewMatrix * vec4(tail, 1.0);
-  vec4 b = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(tail, 1.0);
+  vec4 b = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   vec2 d = (b.xy / b.w - a.xy / a.w) * canvas * 0.5;
   float far = length(d);
   d = far > 0.01 ? d / far : vec2(1.0, 0.0);

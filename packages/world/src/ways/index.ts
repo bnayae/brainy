@@ -267,7 +267,7 @@ export class Ways {
       show.open = Math.min(1, show.open + dt / OPENING);
     show.acts = at && (this.#idle > IDLE || wants);
     // It may still hold something when one walks on, so this ends only once nobody is near.
-    if (show.acts && s.doing && this.#acts !== s) {
+    if ((show.acts || show.hurry) && s.doing && this.#acts !== s) {
       this.#acts = s;
       this.#o.over(s.doing);
     }
