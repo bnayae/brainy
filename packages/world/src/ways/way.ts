@@ -24,6 +24,13 @@ export interface Way {
   /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
   ready?(): boolean;
 }
+/** A way that is a secret, for whoever plays there. */
+export interface Door {
+  /** How far it is open, from 0 to 1. It closes again when one walks away. */
+  readonly open: number;
+  unlock(): void;
+  lock(): void;
+}
 /** What a way through is told, picture by picture. */
 export interface Show {
   /** Seconds, and how many since the last picture. */
@@ -74,6 +81,8 @@ export interface WayKind {
   /** What the camera sees meanwhile, in a tall picture and in a wide one. */
   tall: Shot;
   wide: Shot;
+  /** How far before it one stands who has come out of it, where the camera needs more room behind (`COMES`). */
+  out?: number;
   /** How far behind it one arrives. */
   beyond: number;
   /** The shortest wait, in seconds. */
@@ -87,6 +96,8 @@ export interface WayKind {
   /** `place`: from the way to the world. */
   build(kit: Kit, far: Far, place: T.Matrix4): Way;
 }
+/** The same for all the others, in metres. */
+export const COMES = 7.2;
 /** How far the camera follows behind the player in a tall picture and in a wide one, in metres. */
 export const FAR = { tall: 5.98, wide: 4.784 };
 /** Where the camera stands once one has arrived in a street, from the feet of the player, and what it sees from there. */

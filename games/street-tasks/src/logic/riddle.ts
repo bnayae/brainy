@@ -1,165 +1,184 @@
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
-import type { Line, RiddleTask } from "./riddle-item";
+import { shuffled } from "./ladder";
+import type { RiddleTask } from "./riddle-item";
+
+/** What each of the two things is worth this time. */
+export type Values = readonly [first: number, second: number];
 
 /** What comes out of a line. */
-export const sumOf = (t: RiddleTask, i: number): number => {
-  const [a, b] = t.lines[i] ?? [0, 0];
-  return a * t.values[0] + b * t.values[1];
+export const sumOf = ({ lines }: RiddleTask, [p, q]: Values, i: number): number => {
+  const [a, b] = lines[i] ?? [0, 0];
+  return a * p + b * q;
 };
-const single = ([a, b]: Line) => !a || !b;
-/** The line that one can begin with, as there is only one thing in it, or -1 when each has two. */
-export const startOf = (t: RiddleTask): number => t.lines.findIndex(single);
+/** The line that one can begin with, as there is only one thing in it. */
+export const startOf = (t: RiddleTask): number => t.lines.findIndex(([a, b]) => !a || !b);
 
 /** A number instead of what is asked for: what the other one has to be then, and which lines come out. */
 export interface Tried {
-  values: [number | null, number | null];
-  /** What comes out of each line, or null where one can't tell. */
-  sums: [number | null, number | null];
+  values: Values;
+  sums: [number, number];
 }
-export function tryOut(t: RiddleTask, guess: number): Tried {
-  const values: Tried["values"] = [null, null];
-  values[t.asks] = guess;
+/** `known`: the other one was worked out already, so it stays what it is. */
+export function tryOut(t: RiddleTask, real: Values, guess: number, known: boolean): Tried {
   const other = t.asks ? 0 : 1;
-  t.lines.forEach((l, i) => {
-    if (values[other] !== null || !l[t.asks] || !l[other]) return;
-    const rest = (sumOf(t, i) - l[t.asks] * guess) / l[other];
-    if (Number.isInteger(rest) && rest > 0) values[other] = rest;
-  });
-  const sums = t.lines.map(([a, b]) => {
-    const [p, q] = values;
-    if ((a && p === null) || (b && q === null)) return null;
-    return a * (p ?? 0) + b * (q ?? 0);
-  }) as Tried["sums"];
-  return { values, sums };
+  const values: [number, number] = [real[0], real[1]];
+  values[t.asks] = guess;
+  if (!known) {
+    const both = startOf(t) ? 0 : 1;
+    const line = t.lines[both];
+    values[other] = (sumOf(t, real, both) - line[t.asks] * guess) / line[other];
+  }
+  return { values, sums: [sumOf(t, values, 0), sumOf(t, values, 1)] };
 }
 
-/** The right number and two others. With each of them one line of the two still comes out, so it is the other that tells. */
-export function numbersOf(t: RiddleTask, random: () => number): number[] {
-  const right = t.values[t.asks];
-  const near = [t.values[t.asks ? 0 : 1], ...[-4, -3, -2, -1, 1, 2, 3, 4].map((d) => right + d)];
-  const good = near.filter((n, i) => {
-    if (n === right || n < 1 || near.indexOf(n) !== i) return false;
-    const { sums } = tryOut(t, n);
-    return sums.every((s) => s !== null && s > 0);
-  });
-  const wrong = shuffled(good, random).slice(0, 2);
-  return [right, ...wrong].sort((a, b) => a - b);
-}
-
-/** What the two lines make together: only the first thing is left, twice, because the second one is added and taken away. */
-export const bothOf = (t: RiddleTask): number => sumOf(t, 0) + sumOf(t, 1);
-
+/** So many that were there lately don't come again: neither the two together nor the answer alone. */
+const LATELY = 6;
+/** Before the first time the painted board already stands there, and its numbers are on it. */
+const FIRST: Values = [12, 7];
 /**
- * value: what the thing that is asked for is worth. start: which line one begins with. both: what comes out when both
- * lines are added, where none of them is enough.
+ * What the things are worth this time. Whoever remembers an answer has nothing of it: neither the numbers nor the answer
+ * were there the last times. The two are never worth the same, or one wouldn't see which of them was worked out.
  */
-export type RiddleAsk =
-  | { is: "value"; of: readonly number[] }
-  | { is: "start"; of: readonly [0, 1] }
-  | { is: "both"; of: readonly ("twice" | "once" | "other")[] };
-
-export interface RiddleKept extends Rung {
-  lately: string[];
+export function valuesOf(t: RiddleTask, lately: readonly Values[], random: () => number): Values {
+  if (!lately.length) return FIRST;
+  const all: Values[] = [];
+  for (let a = t.least[0]; a <= t.most[0]; a++)
+    for (let b = t.least[1]; b <= t.most[1]; b++) if (Math.abs(a - b) > 1) all.push([a, b]);
+  const old = new Set(lately.slice(-LATELY).map((v) => v[t.asks]));
+  const other = t.asks ? 0 : 1;
+  const last = lately.at(-1)?.[other];
+  const fresh = all.filter((v) => !old.has(v[t.asks]) && v[other] !== last);
+  return fresh[Math.floor(random() * fresh.length)] ?? FIRST;
 }
-export const RIDDLE_TOP = 4;
-const LATELY = 3;
-export const riddleNothing: RiddleKept = { ...ground, lately: [] };
+/**
+ * The right number and two others, in any order. Each of the others is what comes out of a real mistake: what the other
+ * thing is worth, the difference between the two lines, and a sum that is one or ten off.
+ */
+export function numbersOf(t: RiddleTask, values: Values, random: () => number): number[] {
+  const right = values[t.asks];
+  const other = values[t.asks ? 0 : 1];
+  const between = Math.abs(sumOf(t, values, 0) - sumOf(t, values, 1));
+  const both = sumOf(t, values, startOf(t) ? 0 : 1);
+  // The rest of the line has to be worth something too.
+  const fits = (n: number) => n > 0 && n < both && n !== right && n !== other;
+  const more = shuffled([between, right + 1, right - 1, right + 10, right - 10], random).filter(fits);
+  return shuffled([right, other, more[0] ?? right + 2], random);
+}
+
+/** value: what the thing that is asked for is worth. start: which line one begins with. */
+export type RiddleAsk = { is: "value" } | { is: "start" };
+
+export interface RiddleKept {
+  lately: Values[];
+}
+export const riddleNothing: RiddleKept = { lately: [] };
 export function riddleKeptOf(value: unknown): RiddleKept {
   const lately = (value as Partial<RiddleKept> | null)?.lately;
-  return {
-    ...rungOf(value, RIDDLE_TOP),
-    lately: Array.isArray(lately) ? lately.filter((x) => typeof x === "string").slice(-LATELY) : [],
-  };
+  const two = (v: unknown): v is Values =>
+    Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n));
+  return { lately: Array.isArray(lately) ? lately.filter(two).slice(-LATELY) : [] };
 }
 export interface RiddleState {
   task: RiddleTask;
+  values: Values;
   ask: RiddleAsk;
+  /** The numbers that one chooses from. */
+  of: readonly number[];
   /** `unsure`: what was chosen last isn't it. */
   phase: "ask" | "unsure" | "done";
-  chosen: number | null;
+  /** The number that was tried last, as long as the board shows it. */
+  guess: number | null;
+  /** What was worked out already: with it one knows how much the other one is. */
+  known: boolean;
+  /** Which of the circles were chosen, and aren't it. */
   tried: readonly number[];
-  missed: number;
   hints: number;
-  helped: number;
   solved: number;
 }
 export interface RiddleOptions {
-  tasks: readonly RiddleTask[];
+  task: RiddleTask;
   kept: RiddleKept;
   keep(kept: RiddleKept): void;
   random?(): number;
 }
 export const RIDDLE_HINTS = 3;
 
-/** The riddle on the board of the café, without anything that is seen. */
+/**
+ * The riddle on the board of the café, without anything that is seen. Whoever works it out chooses the number, and that
+ * is all. Whoever chose another one shows first which line one begins with, so that nobody gets there by guessing.
+ */
 export class Riddle {
-  #o: RiddleOptions;
-  #random: () => number;
-  #rung: RiddleKept;
+  readonly #o: RiddleOptions;
+  readonly #random: () => number;
+  #kept: RiddleKept;
   #state: RiddleState;
+  /** The numbers that were tried, while the lines are asked for. */
+  #wrong: readonly number[] = [];
 
   constructor(o: RiddleOptions) {
     this.#o = o;
     this.#random = o.random ?? Math.random;
-    this.#rung = o.kept;
+    this.#kept = o.kept;
     this.#state = this.#begin(0);
   }
   get state(): RiddleState {
     return this.#state;
   }
-  get level() {
-    return this.#rung.at;
-  }
   #begin(solved: number): RiddleState {
-    const task = pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random);
+    const { task } = this.#o;
+    const values = valuesOf(task, this.#kept.lately, this.#random);
+    this.#wrong = [];
     return {
       task,
-      ask: { is: "value", of: numbersOf(task, this.#random) },
+      values,
+      ask: { is: "value" },
+      of: numbersOf(task, values, this.#random),
       phase: "ask",
-      chosen: null,
+      guess: null,
+      known: false,
       tried: [],
-      missed: 0,
       hints: 0,
-      helped: 0,
       solved,
     };
   }
-  #right({ task, ask }: RiddleState, i: number): boolean {
-    if (ask.is === "value") return ask.of[i] === task.values[task.asks];
-    return ask.is === "start" ? ask.of[i] === startOf(task) : ask.of[i] === "twice";
-  }
   choose(i: number) {
     const s = this.#state;
-    if (s.phase === "done" || s.ask.of[i] === undefined || s.tried.includes(i)) return;
-    if (!this.#right(s, i)) {
-      this.#state = { ...s, phase: "unsure", chosen: i, tried: [...s.tried, i], missed: s.missed + 1 };
+    if (s.phase === "done" || s.tried.includes(i)) return;
+    if (s.ask.is === "start") {
+      if (i !== 0 && i !== 1) return;
+      this.#state =
+        i === startOf(s.task)
+          ? {
+              ...s,
+              ask: { is: "value" },
+              phase: "ask",
+              guess: null,
+              known: true,
+              tried: this.#wrong,
+              hints: 0,
+            }
+          : { ...s, phase: "unsure", tried: [i] };
       return;
     }
-    if (s.ask.is === "value") {
-      const ask: RiddleAsk =
-        startOf(s.task) >= 0
-          ? { is: "start", of: [0, 1] }
-          : { is: "both", of: shuffled(["twice", "once", "other"] as const, this.#random) };
-      this.#state = { ...s, ask, phase: "ask", chosen: null, tried: [], hints: 0 };
+    const guess = s.of[i];
+    if (guess === undefined) return;
+    if (guess !== s.values[s.task.asks]) {
+      this.#wrong = [...s.tried, i];
+      this.#state = s.known
+        ? { ...s, phase: "unsure", guess, tried: this.#wrong }
+        : { ...s, ask: { is: "start" }, phase: "ask", guess, tried: [], hints: 0 };
       return;
     }
-    this.#state = { ...s, phase: "done", chosen: i, solved: s.solved + 1 };
-    this.#rung = {
-      ...climb(this.#rung, s.missed, s.helped, RIDDLE_TOP),
-      lately: [...this.#rung.lately, s.task.id].slice(-LATELY),
-    };
-    this.#o.keep(this.#rung);
+    this.#state = { ...s, phase: "done", guess, known: true, solved: s.solved + 1 };
+    this.#kept = { lately: [...this.#kept.lately, s.values].slice(-LATELY) };
+    this.#o.keep(this.#kept);
   }
+  /** The next time there are other numbers. What nobody finished waits as it is. */
   next() {
     if (this.#state.phase === "done") this.#state = this.#begin(this.#state.solved);
-  }
-  /** Goes away in the middle: what was solved is over, and anything else waits as it is. */
-  leave() {
-    this.next();
   }
   hint() {
     const s = this.#state;
     if (s.phase === "done" || s.hints >= RIDDLE_HINTS) return;
-    this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
+    this.#state = { ...s, hints: s.hints + 1 };
   }
 }

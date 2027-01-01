@@ -1,4 +1,4 @@
-import { places, views } from "@brainy/world/town/places";
+import { places, secrets, views } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { partOf } from "./later";
 
@@ -36,7 +36,7 @@ test("a file with two names is in the install when one of them is", () => {
 
 test("every place says which part brings it, and what one sees through its gate is in the install", () => {
   const name = (url: string) => `${decodeURIComponent(new URL(url, "file:///").pathname)}`;
-  for (const { id, part, file, pictures } of places) {
+  for (const { id, part, file, pictures } of [...places, ...secrets]) {
     expect(partOf([name(file)]), id).toBe(part);
     // A painting that the install holds may be used by a place that comes later, and not the other way round.
     if (!part) for (const p of Object.values(pictures)) expect(partOf([name(p)]), p).toBeUndefined();

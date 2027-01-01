@@ -8,7 +8,7 @@ import { kinds } from "./kinds";
 import { CONTACT, clamp, colour, contact, Kit, letGo, soft } from "./kit";
 import { arrivals, sheet } from "./pictures";
 import { spots } from "./spots";
-import type { Shot, Show, Step, Way, WayKind } from "./way";
+import { COMES, type Door, type Shot, type Show, type Step, type Way, type WayKind } from "./way";
 
 /** From how near a way through wakes, in metres, and from where on it is fully awake. */
 const [WAKES, AWAKE] = [5.4, 3.6];
@@ -34,6 +34,8 @@ export interface Ready {
   turn: number;
   kind: WayKind;
   sleeps: boolean;
+  /** It wakes only once it is unlocked (`Ways.door`). */
+  locked?: boolean;
 }
 /**
  * The ways through that stand in a place. The place needs to know before it is built. Whose street isn't ready yet is only
@@ -74,6 +76,7 @@ interface Standing {
   colour: T.Color;
   s: Show;
   doing: ((o: Doer) => Doing) | null;
+  locked: boolean;
 }
 interface Going {
   s: Standing;
@@ -154,6 +157,7 @@ export class Ways {
         place,
         colour: colour(w.kind.light),
         mid: new T.Vector3(0, w.kind.hole[0], 0).applyMatrix4(place),
+        locked: !!w.locked,
         doing: way.act ? (d: Doer) => (way.act as NonNullable<Way["act"]>)(d) : null,
         s: {
           t: 0,
@@ -180,6 +184,31 @@ export class Ways {
   }
   has(to?: string) {
     return this.#all.some((s) => s.o.to === to && !s.o.sleeps);
+  }
+  /** How far before it one stands who has come out of it. */
+  out(to: string) {
+    const s = this.#all.find((a) => a.o.to === to);
+    return s && !s.o.sleeps ? [s.o.kind.out ?? COMES] : [];
+  }
+  /** Nobody may know of it now: it is a secret, and it isn't open. */
+  hidden(to?: string) {
+    return this.#all.some((s) => s.o.to === to && s.locked);
+  }
+  /** One that is a secret. */
+  door(to: string): Door | null {
+    const s = this.#all.find((a) => a.o.to === to && a.o.locked && !a.o.sleeps);
+    if (!s) return null;
+    return {
+      get open() {
+        return s.s.open * soft(0, 0.6, s.s.near);
+      },
+      unlock: () => {
+        s.locked = false;
+      },
+      lock: () => {
+        s.locked = true;
+      },
+    };
   }
   /** The player does something with its whole body there. */
   acts(to: string) {
@@ -227,12 +256,13 @@ export class Ways {
       Object.assign(show, { t: this.#t, dt, pixels });
       show.who = { x: p.x, z: p.z };
       const far = Math.hypot(p.x, p.z);
-      const near = s.o.sleeps ? 0 : soft(WAKES, AWAKE, far) * (p.z > -0.3 ? 1 : 0);
+      const shut = s.o.sleeps || s.locked;
+      const near = shut ? 0 : soft(WAKES, AWAKE, far) * (p.z > -0.3 ? 1 : 0);
       show.near = this.#o.calm ? Math.round(near) : show.near + (near - show.near) * (1 - Math.exp(-dt * 6));
-      if (far > WAKES && show.near < 0.02) show.near = 0;
+      if ((shut || far > WAKES) && show.near < 0.02) show.near = 0;
       s.far.step(dt);
       const [sx, sz] = s.o.kind.stand;
-      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
+      const at = !shut && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
       if (at && !this.#gone) this.#here = s;
       const got = this.#wait(s, dt, at && !this.#gone, who);
       if (got) lead = got;

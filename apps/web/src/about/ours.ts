@@ -40,6 +40,7 @@ export const ours = [
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   // The blood vessels: painted and modelled in code (packages/world/model/vessel).
+  "packages/world/assets/town/math/",
   "packages/world/assets/town/vessel/",
   "packages/world/assets/town/views/",
   "packages/world/assets/ways/",

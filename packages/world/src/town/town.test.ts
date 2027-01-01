@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { movedBy, type Ready, readyWays } from "../ways";
+import { COMES } from "../ways/way";
 import { type GateSpot, type PlaceData, readPlace } from "./data";
 import { BEFORE } from "./gates";
-import { places, titles, views, waysFrom } from "./places";
+import { places, secrets, titles, views, waysFrom } from "./places";
 import {
   BODY,
   camera,
@@ -27,7 +28,7 @@ vi.setConfig({ testTimeout: 40_000 });
 const G = 0.2;
 const QUARTERS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2);
 
-describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
+describe.each([...places, ...secrets].map((p) => [p.id, p] as const))("%s", (id, place) => {
   let data: PlaceData;
   let sheets: Set<string>;
   let walk: Walk;
@@ -84,7 +85,8 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   test("who comes out of a gate has room, and so has the camera behind", () => {
     for (const g of data.gates) {
       const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
-      const [out, back] = wayOf(g) ? [7.2, 6] : [4.7, 4.4];
+      const way = wayOf(g);
+      const [out, back] = way ? [way.kind.out ?? COMES, 6] : [4.7, 4.4];
       const [x, z] = [g.x + s * out, g.z + c * out];
       const [a, b] = stand(walk, x, z);
       expect(Math.hypot(a - x, b - z), g.to).toBeLessThan(0.01);
@@ -126,7 +128,9 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     }
   });
   test("its gates are the ways out of it, and each one has a picture and a name", () => {
-    expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id)].sort());
+    // But for the secret ones, which nobody is told of.
+    const hidden = secrets.filter((s) => s.from === id).map((s) => s.id);
+    expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id), ...hidden].sort());
     for (const g of data.gates) {
       expect(titles[g.to]).toBeTruthy();
       expect(existsSync(path(views[g.to] ?? "none"))).toBe(true);

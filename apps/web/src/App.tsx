@@ -2,7 +2,7 @@ import type { GameSign, Midway, Way } from "@brainy/game-sdk";
 import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
-import { inside, placeById, places, titles } from "@brainy/world/town/places";
+import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
@@ -173,7 +173,7 @@ function Screens() {
     return (
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
-          {map(here)}
+          {map(outside(here) ?? here)}
           <Town
             key={here}
             id={here}

@@ -308,7 +308,7 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, times, body, lies, tex, paints, play] =
+    const [{ place: data, parts }, who, lab, breaks, words, times, body, lies, tex, paints, play, moves] =
       await Promise.all([
         readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
         this.#summon(id, count),
@@ -325,6 +325,7 @@ export class Town {
         ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
         painted(ways, this.#pictures, count),
         place.first ? undefined : this.#learned(),
+        place.chalk && import("./math"),
       ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
@@ -380,8 +381,9 @@ export class Town {
     this.#become(who);
     this.#place.glows.push(this.#gates.group);
 
-    if (this.#o.live) {
-      this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
+    const live = this.#o.live ?? (moves || undefined)?.live;
+    if (live) {
+      this.#live = live({ scene: this.#place, data, parts, tex, calm });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
@@ -418,7 +420,7 @@ export class Town {
     } else if (gate) {
       // Far enough for the camera to be out of it as well, if there is room.
       // What is part of a house has no room behind it.
-      const free = [...(this.#ways.has(gate.to) ? [7.2] : []), 4.7, 4.2, 3.6, BEFORE + 0.9].map((d) =>
+      const free = [...this.#ways.out(gate.to), 4.7, 4.2, 3.6, BEFORE + 0.9].map((d) =>
         this.#gates.spot(back, d),
       );
       const [a, b] =
@@ -526,6 +528,7 @@ export class Town {
       onSound: (name) => this.#o.sound.play(name),
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
+      door: (to) => this.#ways.door(to),
     });
   }
   /** Where the app opens, what is learned comes by itself, after one can walk. Its programs are ready before it is seen. */
@@ -805,6 +808,8 @@ export class Town {
     const { place, shut, closed } = this.#o;
     const open = (to?: string) => !!to && !shut?.includes(to) && !closed?.(to);
     if (this.#gone || this.#trip || this.#calls) return null;
+    // Whoever stands before a secret that has just opened sees only that.
+    if (this.#ways.door(this.#ways.at() ?? "")) return null;
     const cloud = this.#place?.lab?.cloud;
     const hinted = this.#hinted?.awake ? this.#hinted.hint : null;
     const home = this.#home;
@@ -1498,11 +1503,14 @@ export class Town {
   #feel(dt: number, much: number) {
     const { x, z } = this.#at;
     const to = this.#ways.at();
+    const ring = this.#gates.at(x, z);
     const now = this.#ways.going
       ? -1
       : to
         ? this.#data.gates.findIndex((g) => g.to === to)
-        : this.#gates.at(x, z);
+        : this.#ways.hidden(this.#data.gates[ring]?.to)
+          ? -1
+          : ring;
     if (now !== this.#gate) {
       this.#gate = now;
       if (now >= 0) this.#o.sound.play("tap");

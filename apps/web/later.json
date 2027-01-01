@@ -16,8 +16,11 @@
     ],
     "stays": [
       "town/square/*",
+      "town/math/*",
       "town/geometry/*",
       "ways/to/geometry.avif",
+      "ways/to/math.avif",
+      "ways/to/square.avif",
       "town/views/*",
       "town/maps/around.webp",
       "town/maps/roofs.webp",

@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
 
@@ -16,6 +17,8 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** A way through this street that is a secret, and opens only for whoever plays here well. */
+  door?(to: string): Door | null;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }

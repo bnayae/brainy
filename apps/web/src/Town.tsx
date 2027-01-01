@@ -27,6 +27,7 @@ import {
   carry,
   figuresOf,
   type GlobeSays,
+  outside,
   pass,
   piecesOf,
   placeById,
@@ -39,6 +40,7 @@ import {
   views,
   waysFrom,
 } from "@brainy/world/town";
+import { spots } from "@brainy/world/ways/spots";
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
@@ -145,7 +147,11 @@ const withName: Partial<Record<Exclude<Task["act"], Act>, string>> = { pick: "ל
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
-const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
+/** Where that is on the map. Whoever is in a place that isn't on it is where its way in stands. */
+const where = (street: Street, id: string): Here => {
+  const way = spots[outside(id) ?? ""]?.[id];
+  return way ? { x: way.x, z: way.z, run: () => false } : { ...street.at, run: (to) => street.goTo(to) };
+};
 
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
 export default function Town({
@@ -270,7 +276,7 @@ export default function Town({
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onSecond: () => dial.current?.give() ?? null,
-        onOut: () => map.current({ from: "wide", here: where(made) }),
+        onOut: () => map.current({ from: "wide", here: where(made, place.id) }),
         onLost: () => off("the graphics were taken away"),
       });
       mine = made;
@@ -360,7 +366,7 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
+      onMap={() => onMap({ from: "near", here: street ? where(street, place.id) : undefined })}
       aside={
         <>
           {asked && !menu && (
