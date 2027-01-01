@@ -325,5 +325,6 @@ export function makeRoom({ cards, walk }: PlaceData, aside: TownPlace["aside"] =
   for (const [x, z, toX, toZ] of aside) {
     for (const c of cards) if (at(c[1], c[2], x, z)) [c[1], c[2]] = [toX, toZ];
     for (const p of walk.posts) if (at(p[0], p[1], x, z)) [p[0], p[1]] = [toX, toZ];
+    for (const b of walk.solids) if (at(b[0], b[1], x, z)) [b[0], b[1]] = [toX, toZ];
   }
 }

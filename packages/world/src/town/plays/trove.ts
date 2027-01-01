@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, INK, paintFace } from "./craft";
+import { carry, LINES } from "./grounds";
 import { sign } from "./paint";
 import type { Takes } from "./play";
 import { Many } from "./things";
@@ -22,7 +23,6 @@ const PLACES = {
 const NEAR = 3.5;
 /** One of the two sledges is a part of the field, and the sign of the polar circle makes room on its own line. */
 const SLEDGE = [5.4, -17] as const;
-const AWAY = { x: -6.6, y: 0, z: -10.06, turn: 0.35 };
 const close = (a = 0, b = 0, [x, z]: readonly [number, number]) => Math.hypot(a - x, b - z) < 0.1;
 export const troveTakes: Takes = {
   sledge: (at) => close(at[0], at[2], SLEDGE),
@@ -93,7 +93,8 @@ export class TroveField {
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
     this.#moved = Many.of(stage, "lat-sign-66", 1);
-    this.#moved.put(0, AWAY);
+    this.#moved.put(0, LINES.polar.to);
+    carry(stage.data.walk, LINES.polar);
     this.#sledge = Many.of(stage, "sledge", 1);
     stage.scene.scene.add(this.#moved.mesh, this.#sledge.mesh);
     // Nothing stops one any more where the sledge stood.

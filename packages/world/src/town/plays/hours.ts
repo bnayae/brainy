@@ -4,6 +4,7 @@ import { type Country, isIn, type LonLat, loadEarth } from "../globe/earth";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
+import { carry, LINES } from "./grounds";
 import { sign } from "./paint";
 import type { Takes } from "./play";
 import { flat, Many } from "./things";
@@ -37,7 +38,6 @@ const NEAR = 1.3;
 /** Where its near edge is. */
 const FOOT = 1.5;
 /** The sign of the tropic stands where the map lies, so it goes over to the other side of the way, on its own line. */
-const AWAY = { x: 3.9, y: 0, z: 10.06, turn: -0.2 };
 export const hoursTakes: Takes = { "lat-sign-23": () => true };
 
 /** A place that is named on the map: a country on the line, or a city. */
@@ -103,7 +103,8 @@ export class HoursMap {
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
     this.#moved = Many.of(stage, "lat-sign-23", 1);
-    this.#moved.put(0, AWAY);
+    this.#moved.put(0, LINES.tropic.to);
+    carry(stage.data.walk, LINES.tropic);
     stage.scene.scene.add(this.#moved.mesh);
     this.#calm = stage.calm;
     const own = new T.Color(color);
