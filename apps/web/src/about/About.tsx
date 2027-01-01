@@ -91,7 +91,7 @@ export function About({
               {out
                 .filter((c) => c.kind === kind)
                 .map((c) => (
-                  <Row key={c.name} credit={c} words={words} />
+                  <Row key={c.at} credit={c} words={words} />
                 ))}
             </ul>
             <button type="button" className="ab-more" onClick={onTexts}>

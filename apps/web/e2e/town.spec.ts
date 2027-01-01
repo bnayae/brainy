@@ -9,7 +9,8 @@ const shot = async (page: Page, name: string) => {
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const at = async (page: Page, title: string) => {
-  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+  // On a narrow screen a task takes the place of the name, so it is looked for and not looked at.
+  await expect(page.locator(".b-frame h1")).toHaveText(title, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
@@ -1216,7 +1217,7 @@ test.describe("walking between the places", () => {
     await run.click();
     await expect(words).toContainText("מה ביקשו ממך?", slow);
     // Which word comes first is up to chance.
-    await expect(said).toContainText(/please!|Where is|Look!|Can you/, slow);
+    await expect(said).toContainText(/please!|Where is|Look!|Can (you|I)/, slow);
     await fits(page);
     await shot(page, "32-stall");
     // The help says which word matters, and then what it is.
@@ -1233,19 +1234,25 @@ test.describe("walking between the places", () => {
         await walk(page, [x, 3.7]);
         if (!(await choose.isVisible())) continue;
         await choose.click();
-        await expect(words).toContainText(/נכון, זה|מקשיבים שוב/, slow);
+        await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
         if (await on.isVisible()) break;
       }
-      await expect(words).toContainText("נכון, זה", slow);
+      await expect(words).toContainText("נכון. בעברית", slow);
       if (!asked) await shot(page, "33-right");
       await expect(on).toHaveAttribute("aria-disabled", "false", slow);
       await on.click();
-      await expect(words).not.toContainText("נכון, זה", slow);
+      await expect(words).not.toContainText("נכון. בעברית", slow);
       if (await words.filter({ hasText: "סיבוב שלם!" }).isVisible()) break;
     }
     await expect(words).toContainText("סיבוב שלם!", slow);
     await fits(page);
     await shot(page, "34-round");
+    // In the middle circle there is more, from the next shelf, for whoever comes back to it.
+    await walk(page, [4.35, 6.3]);
+    await walk(page, [4.35, 3.7]);
+    await expect(words).toContainText("עוד סיבוב", slow);
+    await shot(page, "34-more");
+    await walk(page, [4.35, 6.3]);
     // From there one goes on to the letter stones, where one letter makes another word.
     const further = button(page, "לרוץ אל אבני האותיות");
     await expect(further).toHaveAttribute("aria-disabled", "false", slow);

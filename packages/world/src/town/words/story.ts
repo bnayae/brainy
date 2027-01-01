@@ -5,6 +5,9 @@ export const WAYS = 2;
 /** The clip of a part. `at`: the thing that leads there, or nothing for the beginning. */
 export const clipOf = (story: Story, at: string | null) => `${story.id}-${at ?? "start"}`;
 
+/** And of the question after it. */
+export const askOf = (story: Story) => `${story.id}-asked`;
+
 /** One telling of a story: it goes where one chooses, never to the same thing twice, and ends with a question about it. */
 export class Telling {
   readonly story: Story;

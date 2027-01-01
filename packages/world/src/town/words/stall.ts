@@ -1,9 +1,10 @@
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Task } from "../lab/data";
-import { Goods, own, pictureOf } from "./goods";
-import type { Language, Word } from "./pack";
-import { Known, Round } from "./rounds";
+import { own, Solid } from "./goods";
+import { type Shelf as Models, Shelves } from "./models";
+import type { Language, Shelf, Word } from "./pack";
+import { Known, played, Round, shelfOf } from "./rounds";
 import { SOUNDS } from "./sounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -19,18 +20,28 @@ const AGAIN = 1.5;
 
 /**
  * The stall: somebody asks for a thing in the language, and one walks to its picture. The word is written under it only
- * after that. A wrong one says its own name, and what was asked for is said again.
+ * after that. A wrong one says its own name, and what was asked for is said again. After a round the middle circle has
+ * more words, from another shelf.
  */
 export class Stall implements Stage {
   readonly ground = new T.Group();
   readonly #hands: Hands;
-  readonly #goods: T.Texture;
-  readonly #spots: { spot: Choice; name: Words; thing: Goods }[];
+  readonly #spots: { spot: Choice; name: Words; thing: Solid }[];
   readonly #asks = new Words(20);
   #language: Language | null = null;
   #known: Known | null = null;
   #round: Round | null = null;
-  #phase: "ask" | "miss" | "right" | "done" = "ask";
+  readonly #shelves: Shelves;
+  /** The models of this round. Without them it waits. */
+  #models: Models | null = null;
+  /** Where the next round comes from, and whether its models are here. */
+  #then: Shelf | null = null;
+  #more = false;
+  #called = false;
+  /** Somebody stepped out of the circles since the round was over. */
+  #out = false;
+  /** `wait`: the models are on their way. `none`: they can't come now. */
+  #phase: "wait" | "none" | "ask" | "miss" | "right" | "done" = "ask";
   #t = 0;
   /** What was asked now was said. */
   #said = false;
@@ -44,15 +55,16 @@ export class Stall implements Stage {
   #turn = 0;
   readonly #shade: T.Mesh;
 
-  constructor(hands: Hands, goods: T.Texture, shade: T.Mesh) {
+  constructor(hands: Hands, shade: T.Mesh, signal: AbortSignal) {
     this.#hands = hands;
-    this.#goods = goods;
+    this.#shelves = new Shelves(signal);
     this.#spots = X.map((x) => ({
       spot: new Choice(x, Z),
       name: new Words(19),
-      thing: new Goods(goods, [x, Z]),
+      thing: new Solid([x, Z]),
     }));
-    for (const { spot } of this.#spots) spot.lies = true;
+    // The model itself lies down in the circle.
+    for (const { spot } of this.#spots) spot.bare = true;
     this.#shade = shade;
     shade.position.set(ASKS[0], 0.02, ASKS[1]);
     shade.visible = false;
@@ -72,6 +84,46 @@ export class Stall implements Stage {
     this.#known = new Known(language.id);
     this.#round = null;
     this.#new = true;
+    this.#then = language.pack ? shelfOf(language.pack.shelves, this.#known) : null;
+  }
+  /** A new round, once the models of its shelf are here. */
+  #open() {
+    const shelf = this.#then;
+    const known = this.#known;
+    if (!shelf || !known) return;
+    played(shelf, known);
+    this.#hands.more(shelf.id);
+    const round = new Round(shelf.words, known);
+    this.#round = round;
+    this.#phase = "wait";
+    this.#t = 0;
+    this.#more = false;
+    for (const { name } of this.#spots) name.shown = false;
+    void this.#shelves.bring(shelf.id).then((models) => {
+      if (this.#round !== round) return;
+      this.#models = models;
+      if (models) this.#lay();
+      else this.#phase = "none";
+    });
+  }
+  /** What one may play after this round waits in the middle circle. */
+  #offers() {
+    const pack = this.#language?.pack;
+    const known = this.#known;
+    if (!pack || !known) return;
+    const shelf = shelfOf(pack.shelves, known);
+    this.#then = shelf;
+    this.#out = false;
+    this.#hands.more(shelf.id);
+    void this.#shelves.bring(shelf.id).then((models) => {
+      const it = this.#spots[1];
+      const shape = models?.shapes.get(shelf.words[0]?.id ?? "");
+      if (!it || !models || !shape || this.#then !== shelf || this.#phase !== "done") return;
+      it.thing.lay(shape, models.painting);
+      it.spot.off = false;
+      it.name.write(`עוד: ${shelf.name}`, "rtl");
+      this.#more = true;
+    });
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
@@ -95,10 +147,9 @@ export class Stall implements Stage {
     this.#round?.asked.choices.forEach((w, i) => {
       const it = this.#spots[i];
       if (!it) return;
-      it.spot.paint(this.#goods, pictureOf(w));
-      it.thing.lay(pictureOf(w));
+      const shape = this.#models?.shapes.get(w.id);
+      if (shape && this.#models) it.thing.lay(shape, this.#models.painting);
       it.spot.off = false;
-      it.spot.bare = false;
       it.name.write(w.word);
       it.name.shown = false;
     });
@@ -113,10 +164,9 @@ export class Stall implements Stage {
     if (!pack || !this.#known) return;
     this.#new = false;
     // Whoever went away in the middle goes on with the same thing.
-    if (!this.#round || this.#phase === "done") {
-      this.#round = new Round(pack.words, this.#known);
-      this.#lay();
-    } else if (this.#phase === "right") this.#next();
+    if (!this.#round || this.#phase === "done" || this.#phase === "none") this.#open();
+    else if (this.#phase === "wait") return;
+    else if (this.#phase === "right") this.#next();
     else {
       this.#t = 0;
       this.#said = false;
@@ -134,6 +184,7 @@ export class Stall implements Stage {
       this.#hands.sound("right");
       this.#hands.glad();
       this.#guest?.glad();
+      this.#offers();
       return;
     }
     round.next();
@@ -148,6 +199,17 @@ export class Stall implements Stage {
         act: "pick",
         ready: false,
       };
+    if (this.#phase === "wait" || this.#phase === "none")
+      return {
+        name: this.#phase === "wait" ? "מסדרים את הדוכן" : "הדוכן עוד ריק",
+        text:
+          this.#phase === "wait"
+            ? "עוד רגע, והדברים כאן."
+            : "הדברים לא הגיעו. בינתיים אפשר אל הצלילים, ולחזור אחר כך.",
+        act: this.#phase === "wait" ? "hear" : "go",
+        ...(this.#phase === "none" && { of: "אבני האותיות" }),
+        ready: this.#phase === "none",
+      };
     const word = round.now;
     const asks = {
       id: `${word.id}-${round.found.length}`,
@@ -155,6 +217,8 @@ export class Stall implements Stage {
       hints: this.#hints,
     };
     if (this.#phase === "done") {
+      if (this.#again)
+        return { name: this.#then?.name ?? "", text: "עוד סיבוב, עם דברים אחרים.", act: "pick", ready: true };
       const all = [...new Set(round.found)];
       return {
         name: "סיבוב שלם!",
@@ -165,13 +229,18 @@ export class Stall implements Stage {
       };
     }
     if (this.#phase === "right")
-      return { name: own(word.word), text: `נכון, זה ${word.means}.`, act: "next", ready: this.#t > GOES };
+      return {
+        name: own(word.word),
+        text: `נכון. בעברית: ${word.means}.`,
+        act: "next",
+        ready: this.#t > GOES,
+      };
     const inside = this.#at >= 0;
     const act = { act: inside ? "pick" : "hear", ready: true, heard: word.ask, asks } as const;
     if (this.#phase === "miss" && this.#wrong)
       return {
         name: own(this.#wrong.word),
-        text: `זה ${this.#wrong.means}. מקשיבים שוב, ומחפשים ציור אחר.`,
+        text: `בעברית: ${this.#wrong.means}. מקשיבים שוב, ומחפשים ציור אחר.`,
         ...act,
         act: "hear",
       };
@@ -179,16 +248,23 @@ export class Stall implements Stage {
       name: "מה ביקשו ממך?",
       text:
         this.#hints > 1
-          ? `${own(word.word)} זה ${word.means}. העיגול שלו מאיר.`
+          ? `${own(word.word)}, ובעברית: ${word.means}. העיגול מאיר.`
           : this.#hints
             ? `המילה החשובה היא ${own(word.word)}.`
             : "מקשיבים, והולכים אל הציור הנכון.",
       ...act,
     };
   }
+  /** Somebody came back to the middle circle after the round, for more. */
+  get #again() {
+    return this.#phase === "done" && this.#more && this.#out && this.#at === 1;
+  }
   act() {
     const round = this.#round;
     if (!round) return;
+    if (this.#phase === "wait") return;
+    if (this.#phase === "none") return this.#hands.run(...SOUNDS);
+    if (this.#again) return this.#open();
     if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...SOUNDS) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const it = this.#spots[this.#at];
@@ -203,7 +279,6 @@ export class Stall implements Stage {
     if (round.pick(word)) {
       this.#phase = "right";
       it.thing.give([ASKS[0], 1.12, ASKS[1] + 0.55]);
-      it.spot.bare = true;
       this.#hands.sound("right");
       this.#hands.glad();
       this.#guest?.glad();
@@ -218,7 +293,7 @@ export class Stall implements Stage {
   }
   hint() {
     const round = this.#round;
-    if (!round || this.#phase === "right" || this.#phase === "done") return;
+    if (!round || (this.#phase !== "ask" && this.#phase !== "miss")) return;
     this.#phase = "ask";
     this.#hints++;
     this.#said = true;
@@ -244,19 +319,27 @@ export class Stall implements Stage {
     this.#t += dt;
     const round = this.#round;
     const near = !!this.#language && Math.hypot(her.x - ASKS[0], her.z - ASKS[1]) < 26;
+    // The first models come while one is still on the way.
+    if (near && !round && this.#then && !this.#called) {
+      this.#called = true;
+      this.#hands.more(this.#then.id);
+      void this.#shelves.bring(this.#then.id);
+    }
     this.#at = -1;
     this.#spots.forEach(({ spot, name, thing }, i) => {
       const inside = this.#here && !spot.off && spot.has(her);
       if (inside) this.#at = i;
-      spot.shown = near && this.#phase !== "done";
+      const over = this.#phase === "done";
+      spot.shown = near && this.#phase !== "none" && (over ? i === 1 && this.#more : true);
       const wanted = round?.asked.choices[i] === round?.now;
       // Before anyone was here the one in the middle calls from afar.
       spot.calls = this.#here ? this.#hints > 1 && this.#phase === "ask" && wanted : this.#new && i === 1;
       spot.step(dt, inside, calm);
-      thing.step(dt, { shown: spot.shown && !!round, off: spot.off, inside }, calm);
-      name.shown &&= this.#here;
+      thing.step(dt, { shown: spot.shown && !!round && this.#phase !== "wait", off: spot.off, inside }, calm);
+      name.shown = this.#here && (over ? i === 1 && this.#more : name.shown);
       name.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.1), cam, page, calm);
     });
+    if (this.#phase === "done" && this.#at < 0) this.#out = true;
     // Once somebody steps out of the circle the next thing is asked for, without the button.
     if (this.#here && this.#phase === "right" && this.#t > GOES && this.#at < 0) this.#next();
     // And once somebody stands at another picture it can be chosen, however fast they came.
@@ -264,7 +347,7 @@ export class Stall implements Stage {
     this.#speak();
     this.#asks.write(round?.now.ask ?? "");
     this.#asks.shown =
-      this.#here && !!round && now.look > 0.5 && this.#phase !== "done" && this.#phase !== "right";
+      this.#here && !!round && now.look > 0.5 && (this.#phase === "ask" || this.#phase === "miss");
     this.#asks.step(dt, new T.Vector3(ASKS[0], up ? 2.15 : 2.1, ASKS[1]), cam, page, calm);
     this.#stands(dt, her, up, near);
   }
@@ -284,6 +367,7 @@ export class Stall implements Stage {
   dispose() {
     for (const { name } of this.#spots) name.dispose();
     this.#asks.dispose();
+    this.#shelves.dispose();
     this.#guest?.dispose();
   }
 }
