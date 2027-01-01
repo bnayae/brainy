@@ -208,7 +208,7 @@ test.describe("the fountain of the fractions", () => {
     const next = page.getByRole("button", { name: "הבא", exact: true });
     for (const x of [-2.7, 0, 2.7]) {
       await walk(page, front(x), 0.4);
-      await press(page, "לבחור בדרך הזאת");
+      await does(page, "לבחור בדרך הזאת");
       if (await next.isVisible()) break;
     }
     await expect(next).toBeVisible(slow);
