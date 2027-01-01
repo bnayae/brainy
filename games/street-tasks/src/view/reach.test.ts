@@ -6,6 +6,7 @@ import { placeById } from "../../../../packages/world/src/town/places";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
 import { streets } from "../sign";
 import { atHours } from "./countries/hours";
+import { atSizes } from "./countries/sizes";
 import { beside, reach } from "./reach";
 
 const file = (url: string) =>
@@ -40,6 +41,8 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       if (street !== "countries") continue;
       expect(atHours(...stands, true), `${gate.to}, hours`).toBe(false);
       expect(atHours(...comes, false), `${gate.to}, hours`).toBe(false);
+      expect(atSizes(...stands, true), `${gate.to}, sizes`).toBe(false);
+      expect(atSizes(...comes, false), `${gate.to}, sizes`).toBe(false);
       for (const what of ["sun", "hill"] as const) {
         expect(beside(what, true, ...stands), `${gate.to}, ${what}`).toBe(false);
         expect(beside(what, false, ...comes), `${gate.to}, ${what}`).toBe(false);

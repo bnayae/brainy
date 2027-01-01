@@ -158,6 +158,31 @@ test.describe("what time it is there", () => {
   });
 });
 
+test.describe("the map that lies", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** Before the map, so far to the right of its middle. */
+  const before = (aside: number) => [11.1 - 2.9, 13.3 + aside] as const;
+
+  test("one finds which land is larger on the globe, and says why the map shows it so", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0), 0.3);
+    await expect(told(page)).toContainText("מי באמת גדולה יותר", slow);
+    await shot(page, "sizes-1-map");
+    await tries(page, [-2.05, 0, 2.05].map(before), /✓ .*למה המפה מטעה/);
+    await shot(page, "sizes-2-peeled");
+    await tries(page, [-2.05, 0, 2.05].map(before), /✓ סגרו רווחים/);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("מי באמת גדולה יותר", slow);
+    // Nothing holds one there.
+    await walk(page, [0, 14]);
+    await expect(told(page)).not.toContainText("מי באמת", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

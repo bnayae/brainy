@@ -1,3 +1,4 @@
+export { farOf, kmOf, straightOf } from "../globe/size";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
@@ -46,6 +47,7 @@ export {
   type Takes,
   Watch,
 } from "./play";
+export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";
