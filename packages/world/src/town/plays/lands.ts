@@ -7,12 +7,16 @@ import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** Where each tenth of the way from the equator to the pole lies in the street. */
 export const zOf = (lat: number) => 21 - (lat / 90) * 42;
-/** The balloon beside the earth in the sun: it rises when one looks there, and comes down again. */
-const BALLOON = { x: 7, y: 0, z: -6.4, turn: 0.3 };
+/** The balloons of the street, and how high they are when they are gone. */
+const BALLOONS = [
+  { x: 7, y: 0, z: -6.4, turn: 0.3 },
+  { x: -7.6, y: 0, z: -15.6, turn: 1.2 },
+] as const;
+const GONE = 46;
 /** The circles of the way are chosen from, so they are drawn here. */
 export const landsTakes: Takes = {
   ...Object.fromEntries([0, 15, 30, 45, 60, 75, 90].map((lat) => [`lat-${lat}`, () => true])),
-  balloon: ([x = 0]) => x > 0,
+  balloon: () => true,
 };
 
 /** Where one looks at something beside the way: where it stands, which way one looks, and how wide it is for who walks. */
@@ -583,8 +587,8 @@ export class Countries {
 
     this.#ball = Many.of(stage, "globe-ball", 1);
     this.#foot = Many.of(stage, "globe-foot", 1);
-    this.#balloon = Many.of(stage, "balloon", 1);
-    this.#balloon.put(0, BALLOON);
+    this.#balloon = Many.of(stage, "balloon", BALLOONS.length);
+    BALLOONS.forEach((b, i) => void this.#balloon.put(i, { ...b, y: GONE }));
     this.#sky = new Space(stage.calm);
 
     const paint = stage.scene.painted(stage.tex.climes, { single: true });
@@ -635,7 +639,6 @@ export class Countries {
     const at = there ? { x: sunny.at[0], y: 0, z: sunny.at[1], turn: sunny.side, size: SMALL } : null;
     this.#ball.send(0, at, { long: 0.7 });
     this.#foot.send(0, at, { long: 0.7 });
-    this.#balloon.send(0, { ...BALLOON, y: there ? 24 : 0 }, { long: there ? 1.6 : 3 });
     this.#sky.show(sun);
     const u = this.#hill.material.uniforms;
     if (u.lines) u.lines.value = [0, 1, 2].map((k) => lines[k] ?? 0);
@@ -661,6 +664,12 @@ export class Countries {
     this.clear();
     this.#open.clear();
     for (const { many, i } of this.#groves) many.send(i, null, { long: 0.5 });
+  }
+  /** The balloons are down only for whoever is somewhere else in the street. Nothing hangs over what is asked here. */
+  balloons(down: boolean) {
+    BALLOONS.forEach((b, i) => {
+      this.#balloon.send(i, { ...b, y: down ? 0 : GONE }, { long: down ? 4 : 1.6 });
+    });
   }
   /** As long as answers lie across the way at a place, nothing stands before them and the words under them. Null: nowhere. */
   answers(lat: number | null) {

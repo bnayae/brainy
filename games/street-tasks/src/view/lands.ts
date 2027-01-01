@@ -11,6 +11,7 @@ import {
   Mark,
   Name,
   onGround,
+  type PlayCamera,
   pictureOf,
   Sent,
   SUN,
@@ -44,6 +45,13 @@ const PLANT: Act = {
 const FRESH = 1;
 /** Who stands in a circle for so long has stopped there. */
 const STOPS = 0.3;
+/** So long one looks at what was planted before the next thing is asked, in seconds. */
+const GROWS = 1.3;
+/** From so far beside the way on one is somewhere else in the street. */
+const ASIDE = 5;
+/** How steeply the camera looks down, so that the words on the ground are as high as they are wide. */
+const tiltOf = ({ matrixWorld: { elements: e } }: PlayCamera) =>
+  Math.asin(Math.min(1, Math.max(0, e[9] ?? 0)));
 
 /** Where a question is asked: along the way, where one stands, at the earth in the sun, or at the mountain. */
 type Where = "way" | "here" | "sun" | "hill";
@@ -88,6 +96,8 @@ const make: MakePlay = (o) => {
   let shown: LandsState | null = null;
   let said = "";
   let fresh = 0;
+  /** What lives where it was planted, and how long one still looks at it. */
+  let planted: { here: number; left: number } | null = null;
   let at = { x: 0, z: 0 };
   /** The latitude where one stands or has just answered. */
   let lat: Lat = 0;
@@ -130,7 +140,11 @@ const make: MakePlay = (o) => {
       ...landsWords(s, far(), here >= 0 && !s.tried.includes(here), near ? stopped() : null),
       // As long as one only looks, the way on waits until one has seen enough.
       act: done || looks ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
-      ready: !sent.going && fresh <= 0 && (done || goes || (near && here >= 0 && !s.tried.includes(here))),
+      ready:
+        !sent.going &&
+        !planted &&
+        fresh <= 0 &&
+        (done || goes || (near && here >= 0 && !s.tried.includes(here))),
       asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },
     };
     const key = JSON.stringify(task);
@@ -169,8 +183,7 @@ const make: MakePlay = (o) => {
       const harm = harmOf(ask.plant, to);
       const frozen = harm === "cold" || harm === "ice" || harm === "short";
       world.plant(to, ask.plant, harm && (frozen ? withered.frozen : withered.dry));
-    } else if (was?.ask.is === "plant" && ask.is === "air") world.plant(ask.lat, ask.plant, null);
-    else if (was && was.ask !== ask) world.clear();
+    } else if (was && was.ask !== ask && !(was.ask.is === "plant" && ask.is === "air")) world.clear();
     if ("lat" in ask) lat = ask.lat;
     if (was && was.ask !== ask && !(was.phase === "done")) fresh = FRESH;
 
@@ -230,10 +243,21 @@ const make: MakePlay = (o) => {
           ? beside(w, near, x, z)
           : !to || Math.hypot(x - to[0], z - to[1]) < (near ? 5.6 : 4.6);
       on = reach.countries(on, x, z) || ((w === "sun" || w === "hill") && near);
-      if (was && !on) game.leave();
+      if (was && !on) {
+        if (planted) world.clear();
+        planted = null;
+        game.leave();
+      }
       if (on && !was) o.onSound("tap");
       sent.step(dt);
       fresh -= dt;
+      if (planted) {
+        planted.left -= dt;
+        if (planted.left <= 0) {
+          game.choose(planted.here);
+          planted = null;
+        }
+      }
       const { here } = choices;
       stood = here === stands ? stood + dt : 0;
       stands = here;
@@ -255,9 +279,11 @@ const make: MakePlay = (o) => {
             : w === "here"
               ? Countries.here(lat, x, up)
               : Countries.way(x, z, up);
+      // Whoever walks there may look beside the way, but whoever is on it sees only what is asked.
+      world.balloons(!on && Math.abs(x) > ASIDE);
       world.step(dt);
       watch.step(dt, on && near, shot, cam);
-      choices.step(dt, [x, z], 0.5, calm);
+      choices.step(dt, [x, z], tiltOf(cam), calm);
       name.move([0, 3.6, Math.max(-20, Math.min(20, z) - 7)]);
       name.step(on ? 0 : (1 - watch.look) * (1 - hint), cam);
       for (const m of beams) m.step(w === "sun" ? watch.look : 0, cam);
@@ -266,7 +292,7 @@ const make: MakePlay = (o) => {
     },
     act() {
       const { here } = choices;
-      if (sent.going || fresh > 0) return;
+      if (sent.going || planted || fresh > 0) return;
       const s = game.state;
       if (s.phase === "done") {
         game.next();
@@ -288,8 +314,17 @@ const make: MakePlay = (o) => {
       }
       const to = ask.of[here] ?? 0;
       sent.go(Countries.aim(to, !harmOf(ask.plant, to)), () => {
-        game.choose(here);
-        ends();
+        const grows = ask.plant;
+        if (harmOf(grows, to)) {
+          game.choose(here);
+          ends();
+          return;
+        }
+        // The light goes out, and it grows. Only then the next thing is asked, so nothing covers it.
+        world.plant(to, grows, null);
+        o.onSound("right");
+        o.glad();
+        planted = { here, left: GROWS };
       });
     },
     hint: () => game.hint(),
