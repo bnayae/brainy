@@ -900,7 +900,7 @@ test.describe("walking between the places", () => {
     ...readFileSync(
       new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
       "utf8",
-    ).matchAll(/id: "([A-Z]{2})",\s+fact: "([^"]+)"/g),
+    ).matchAll(/id: "([A-Z]{2})",\s+find: \[[^\]]+\],\s+fact: "([^"]+)"/g),
   ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
   const firstAsked = (page: Page, id: string) =>
     page.addInitScript(

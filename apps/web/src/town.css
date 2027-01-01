@@ -94,6 +94,15 @@ body > .tw-canvas {
     opacity: 0;
   }
 }
+/* Upright an example has more to say, so its small word stands between the buttons above, and the rest keeps off the picture. */
+@media (max-width: 480px) {
+  .tw-told[data-example] {
+    margin-block-start: -38px;
+  }
+  .tw-told[data-example] > .b-close {
+    top: 38px;
+  }
+}
 /* On a phone the ways of the help open over these words, so they wait until one is chosen. */
 @media (max-width: 900px) {
   .b-frame:has(.b-help[data-open]) .tw-told {
