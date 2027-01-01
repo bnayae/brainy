@@ -254,7 +254,7 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
 
 /**
  * Every street as it opens, and where one stands to play in it: that is where the most is drawn at once. A street or an
- * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # for the second.
+ * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # more for each.
  */
 const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
   square: [["the board", 5, 15]],
@@ -267,7 +267,20 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
   ],
   "biology#": [["the ladder", 0, -10.6]],
   chemistry: [["the table", -6.6, 22.75]],
-  countries: [["the globe", 0, 14]],
+  countries: [
+    ["the globe", 0, 14],
+    ["the hours", -4.92, 12.46],
+  ],
+  "countries#": [
+    ["the map that lies", 8.2, 13.3],
+    ["half way", 0, 1.1],
+    ["the island", -6.2, 1.1],
+  ],
+  "countries##": [
+    ["far in", 0, -9.9],
+    ["the plates", 6.1, -9.9],
+    ["the treasure", 5.95, -13.4],
+  ],
   languages: [],
 };
 for (const [id, spots] of Object.entries(streets))
@@ -275,7 +288,7 @@ for (const [id, spots] of Object.entries(streets))
     test.setTimeout(600_000);
     const m = await measure(page, `street-${id}`);
     await probe(page);
-    await page.goto(`/#/place/${id.replace("#", "")}`);
+    await page.goto(`/#/place/${id.replaceAll("#", "")}`);
     await ready(page);
     await settled(page);
     await m.step(id);
