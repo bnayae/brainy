@@ -13,6 +13,10 @@ export interface Land {
   face?: { picture: string; west: number; south: number; side: number };
   /** It comes this much nearer than others: what belongs to it far away would keep it small. */
   nearer?: number;
+  /** An owner hasn't seen it yet, so players don't either. */
+  waits?: true;
+  /** There is more to know about it, in tour/data.ts. */
+  tour?: true;
   /** What the place around the globe becomes. It is fetched only when the country is chosen. */
   landscape?: Landscape;
 }
@@ -330,6 +334,7 @@ export const lands: readonly Land[] = [
     fact: "באזור אגם טיטיקקה התחילו לגדל תפוחי אדמה לפני כ־8,000 שנה.",
     source: "https://cipotato.org/potato/native-potato-varieties/",
     face: { picture: peru.face, west: -82, south: -19, side: 19.4 },
+    tour: true,
     // Terraces with potatoes in flower, high in the Andes, and a condor.
     landscape: {
       boards: withMore(
@@ -396,6 +401,7 @@ export const lands: readonly Land[] = [
     id: "GR",
     fact: "יש בה כ־6,000 איים, ואנשים גרים רק ב־227 מהם.",
     source: "https://www.visitgreece.gr/en/did-you-know",
+    waits: true,
     face: { picture: greece.face, west: 19.2, south: 34.4, side: 9.8 },
     // A harbour on an island in the morning, an old olive tree, and a house with a blue door.
     landscape: {
@@ -424,6 +430,7 @@ export const lands: readonly Land[] = [
     id: "NO",
     fact: "בקצה הצפוני שלה השמש לא שוקעת מאמצע מאי ועד סוף יולי.",
     source: "https://www.visitnorway.com/things-to-do/nature-attractions/midnight-sun/",
+    waits: true,
     face: { picture: norway.face, west: 3.5, south: 57, side: 31 },
     nearer: 1.35,
     // A fjord at midnight in the summer, and the sun over it.
