@@ -38,14 +38,14 @@ export const WHY: Readonly<
   },
   foam: {
     ask: "מאיפה בא הגז שבקצף?",
-    answers: ["מהנוזל", "מהזרז", "מהאוויר"],
+    answers: ["מהנוזל", "מהאבקה", "מהאוויר"],
     so: "מכל שני H₂O₂ יוצאים מים וחמצן",
     help: "בקצף יש חמצן, O. למי יש הרבה O באותיות?",
   },
   helper: {
-    ask: "מה קרה לזרז?",
+    ask: "מה קרה לחומר הסגול?",
     answers: ["הוא נשאר", "הוא נגמר", "נהיה גז"],
-    so: "הזרז רק מזרז. בסוף הוא כמו שהיה",
+    so: "הוא זרז: עוזר למהר, ונשאר כמו שהיה",
     help: "מסתכלים על התחתית, אחרי שהקצף ירד",
   },
   silver: {
@@ -169,7 +169,7 @@ export function tableWords(s: TableState): { name: string; text: string } {
       return { name: "מתכת בלי שם. מי היא?", text: help ?? first("משווים את הבועות") };
     }
     case "foam": {
-      if (phase === "done") return { name: "✓ כל הכבוד", text: so };
+      if (phase === "done") return { name: task.why === "helper" ? "✓ הוא נשאר" : "✓ מהנוזל", text: so };
       if (phase === "off") return { name: "הצד השני מיהר יותר", text: FASTER[task.pair] };
       const help = ["כדי להגיב, החלקיקים צריכים להיפגש", FASTER[task.pair]][hints - 1];
       return { name: "איפה הקצף יעלה מהר יותר?", text: help ?? ONLY_HERE };

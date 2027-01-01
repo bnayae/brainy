@@ -29,8 +29,8 @@ const spots = new Map([
 ]);
 /** How large they are, by how many there are. */
 const SIZES: Readonly<Record<number, number>> = { 2: 0.58, 3: 0.46, 4: 0.34 };
-/** A picture that is wider than high has room for larger ones. */
-const WIDER = 1.28;
+/** A picture that is wider than high has room for larger ones, and further apart. */
+const WIDER = { size: 1.28, apart: 1.34 };
 
 /** The fifteen steps of the scale, from the strongest acid to the strongest base. Seven, in the middle, is green. */
 const SCALE = [
@@ -217,12 +217,30 @@ export class ExperimentTable {
       to.add(m);
       return m;
     };
-    // ---- the scale: fifteen glasses on a bow of copper behind everything
+    // What is round is made in the street itself, and what is straight where the table stands.
+    const set = () => {
+      const g = new T.Group();
+      this.group.add(g);
+      return g;
+    };
+    this.#sets = { bowl: set(), tubes: set(), foam: set(), silver: set() };
+    const inner = (to: T.Group) => {
+      const g = new T.Group();
+      g.position.copy(c.group.position);
+      g.rotation.copy(c.group.rotation);
+      to.add(g);
+      return g;
+    };
+
+    const bowl = this.#sets.bowl;
+    const here = inner(bowl);
+
+    // ---- the scale: fifteen glasses on a bow of copper behind the bowl. The other experiments don't need it, so then it isn't there
     const bow = (i: number): Three => {
       const k = (i - 7) / 7;
       return [k * 1.96, TOP + 1.84 - 0.66 * k * k, -0.42];
     };
-    const list: Glassware[] = SCALE.map((hue, i) => {
+    const steps = SCALE.map((hue, i): Glassware => {
       const [a, b, d] = c.out(bow(i));
       const q = new T.Color(hue).convertLinearToSRGB();
       return ["tube", a, b - 0.34, d, 0.088, 0.56, [q.r, q.g, q.b], 0.74];
@@ -234,6 +252,7 @@ export class ExperimentTable {
           return [a, b + up, d + 0.1];
         }),
         0.022,
+        here,
       );
     for (const s of [-1, 1])
       pipe(
@@ -243,11 +262,13 @@ export class ExperimentTable {
           [s * 1.96, TOP + 1.1, -0.34],
         ],
         0.03,
+        here,
       );
-    // Glass on the shelf, as in every laboratory.
-    const shelf = ["#6a46d8", "#f0a53a", "#2fb9a4", "#3b86e6", "#e0518a", "#7c40d2", "#3fc566"];
+    // Glass on the shelf, as in every laboratory. Only where no letters stand before it.
+    const list: Glassware[] = [];
+    const shelf = ["#6a46d8", "#2fb9a4"];
     shelf.forEach((hue, i) => {
-      const [a, , d] = c.out([(i - 3) * 0.44, 0, 0.16]);
+      const [a, , d] = c.out([i ? 0.47 : -0.47, 0, 0.16]);
       const q = new T.Color(hue).convertLinearToSRGB();
       const kind = i % 2 ? "cone" : "flask";
       list.push([kind, a, 0.37, d, 0.15, 0.4, [q.r, q.g, q.b], i % 2 ? 0.42 : 0.5]);
@@ -269,25 +290,9 @@ export class ExperimentTable {
       clear.renderOrder = 8;
     };
     add(list, this.group);
-
-    // What is round is made in the street itself, and what is straight where the table stands.
-    const set = () => {
-      const g = new T.Group();
-      this.group.add(g);
-      return g;
-    };
-    this.#sets = { bowl: set(), tubes: set(), foam: set(), silver: set() };
-    const inner = (to: T.Group) => {
-      const g = new T.Group();
-      g.position.copy(c.group.position);
-      g.rotation.copy(c.group.rotation);
-      to.add(g);
-      return g;
-    };
+    add(steps, bowl);
 
     // ---- the bowl between the two flasks
-    const bowl = this.#sets.bowl;
-    const here = inner(bowl);
     const vessel = (kind: Glassware[0], at: Three, r: number, h: number, to: T.Group) => {
       const v = new Vessel(stage, kind, c.out(at), r, h, light);
       this.#vessels.push(v);
@@ -555,16 +560,19 @@ export class ExperimentTable {
   /** From where one sees it. `up`: the picture is higher than wide. */
   shot(up: boolean): Shot {
     return up
-      ? this.#craft.shot([0, 4.5, 8.7], [0, 1.0, 0], 57)
-      : this.#craft.shot([0, 4.15, 5.9], [0, 0.42, 0], 54);
+      ? this.#craft.shot([0, 4.5, 8.7], [0, 0.42, 0], 57)
+      : // From higher up, so that what stands on the table begins under the words at the top.
+        this.#craft.shot([0, 5.8, 5.4], [0, 1.06, 0], 54);
   }
   /** Where so many circles lie, in the street. A low picture has less room before the table. */
   places(n: number, up: boolean): [x: number, z: number][] {
-    return (spots.get(n) ?? []).map(([x, z]) => this.#craft.spot(x * (up ? 1 : WIDER), up ? z : z - 0.55));
+    return (spots.get(n) ?? []).map(([x, z]) =>
+      this.#craft.spot(x * (up ? 1 : WIDER.apart), up ? z : z - 1.05),
+    );
   }
   size(n: number, up: boolean) {
     // Two are large already, and the words under them have to stay in the picture.
-    return n === 2 && !up ? 0.5 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER);
+    return n === 2 && !up ? 0.56 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER.size);
   }
   /** What the light of the player goes to. */
   aim(i: number, n: number): Three {
@@ -586,14 +594,24 @@ export class ExperimentTable {
     if (on.set === "silver") this.#grows(on, !was);
   }
 
+  /** What was chosen is still on its way, and one hasn't seen yet what comes of it. */
+  get busy(): boolean {
+    const on = this.#on;
+    if (on?.set === "bowl") return this.#soon.length > 0;
+    if (on?.set === "tubes") return on.ran && on.tubes.some((_, i) => (this.#rodAt[i] ?? 0) < 1);
+    // The quick one tells. For the slow one nobody waits.
+    const all = on?.set === "foam" ? this.#foam : on?.set === "silver" ? this.#silver : [];
+    return all.some((g) => g.speed >= 0.2 && g.k < g.goal * 0.6);
+  }
+
   // ---- the bowl
   /** Where the parts that are left stand in the bowl, and under them those that met. */
   #slot(i: number) {
     const [col, line] = [i % 3, Math.floor(i / 3)];
-    return this.#token([(col - 1) * 0.36, TOP + 0.92 - line * 0.32, 0.88], 0.32);
+    return this.#token([(col - 1) * 0.42, TOP + 0.9 - line * 0.36, 0.88], 0.38);
   }
   #pair(i: number) {
-    return this.#token([((i % 3) - 1) * 0.36, TOP + 0.28 + Math.floor(i / 3) * 0.32, 0.9], 0.32);
+    return this.#token([((i % 3) - 1) * 0.42, TOP + 0.18 + Math.floor(i / 3) * 0.36, 0.9], 0.38);
   }
   #token(at: Three, size: number) {
     const [x, y, z] = this.#craft.out(at);
@@ -778,7 +796,7 @@ export class ExperimentTable {
     if (on.set === "silver")
       on.metals.forEach((metal, i) => {
         const x = i ? 0.94 : -0.94;
-        tell(`m${i}`, metal, [x, TOP + 0.24, 0.72], 0, 15);
+        tell(`m${i}`, metal, [x, TOP + 0.38, 0.72], 0, 15);
         const grew = (this.#silver[i]?.k ?? 0) > 0.55;
         if (grew) tell(`ag${i}`, "Ag", [x, TOP + 1.52, 0.1], 0, 17);
         tell(`in${i}`, grew && on.says ? "Cu(NO3)2" : "AgNO3", [x, TOP - 0.12, 0.7], 0, 14);

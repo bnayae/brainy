@@ -83,6 +83,9 @@ const make: MakePlay = (o) => {
 
   let on = false;
   let shown: TableState | null = null;
+  /** What the table shows already. The words and the circles follow, when one has seen what came of it. */
+  let laid: TableState | null = null;
+  let chose = false;
   let said = "";
   let waits = 0;
   let fresh = 0;
@@ -112,12 +115,14 @@ const make: MakePlay = (o) => {
       said = "";
       return;
     }
-    const s = game.state;
+    const s = shown;
+    if (!s) return;
     const { here } = choices;
     const task: Task = {
       ...tableWords(s),
       act: s.phase === "done" ? NEXT : s.options[here]?.kind === "add" ? DROP : CHOOSE,
-      ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && game.open(here))),
+      ready:
+        !sent.going && laid === shown && fresh <= 0 && (s.phase === "done" || (here >= 0 && game.open(here))),
       asks: {
         id: `${s.task.id}-${s.solved}-${s.phase === "why"}`,
         missed: s.phase === "off" || (s.phase === "why" && s.chosen !== null),
@@ -131,10 +136,13 @@ const make: MakePlay = (o) => {
   };
   const show = () => {
     const s = game.state;
-    if (s === shown && up === was) return;
+    if (s !== laid) {
+      table.show(onTable(s), !laid || laid.solved !== s.solved || laid.task !== s.task);
+      laid = s;
+    }
+    if ((s === shown && up === was) || (shown && table.busy)) return;
     const turned = up !== was;
     was = up;
-    if (s !== shown) table.show(onTable(s), !shown || shown.solved !== s.solved || shown.task !== s.task);
     if (s.phase === "off") waits = OFF;
     if (shown && s.phase === "why" && shown.phase !== "why") fresh = FRESH;
     const same =
@@ -148,6 +156,8 @@ const make: MakePlay = (o) => {
       choices.show(all, table.places(s.options.length, up), table.size(s.options.length, up), TABLE_SIDE);
     }
     shown = s;
+    if (chose) ends();
+    chose = false;
   };
   const ends = () => {
     const { phase, chosen } = game.state;
@@ -184,7 +194,7 @@ const make: MakePlay = (o) => {
     },
     act() {
       const { here } = choices;
-      if (sent.going || fresh > 0) return;
+      if (sent.going || laid !== shown || fresh > 0) return;
       if (game.state.phase === "done") {
         game.next();
         o.onSound("place");
@@ -194,11 +204,12 @@ const make: MakePlay = (o) => {
       const s = game.state;
       if (s.options[here]?.kind === "why") {
         game.choose(here);
-        return ends();
+        chose = true;
+        return;
       }
       sent.go(table.aim(here, s.options.length), () => {
         game.choose(here);
-        ends();
+        chose = true;
       });
     },
     hint: () => game.hint(),
