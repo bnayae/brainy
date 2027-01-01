@@ -5,7 +5,7 @@ import { Jukebox, type Track } from "./jukebox";
 
 const track = (id: string): Track => ({
   id,
-  file: `/${id}.mp3`,
+  file: `/${id}.m4a`,
   clip: async () => ({
     id,
     credit: { title: id, by: "Us", license: "CC0 1.0", source: "https://example.com" },
@@ -101,7 +101,7 @@ test("nothing waits for a clip that isn't there, and one that is missing makes r
   expect(box.play(mixer)).toBeNull();
   await box.prepare();
   expect(box.play(mixer)).not.toBeNull();
-  for (const id of ["a", "b"]) missing.add(`/${id}.mp3`);
+  for (const id of ["a", "b"]) missing.add(`/${id}.m4a`);
   const none = new Jukebox([track("a"), track("b")]);
   await none.prepare();
   expect(none.play(mixer)).toBeNull();
@@ -116,7 +116,7 @@ test("nothing waits for a clip that isn't there, and one that is missing makes r
 test("while only one clip is in the install, that one plays, whatever was drawn", async () => {
   const names = ["a", "b", "c", "d"];
   const box = new Jukebox(names.map(track));
-  for (const id of ["a", "b", "d"]) missing.add(`/${id}.mp3`);
+  for (const id of ["a", "b", "d"]) missing.add(`/${id}.m4a`);
   for (let i = 0; i < 5; i++) {
     await box.prepare();
     expect(box.play(mixer)?.clip.id).toBe("c");
