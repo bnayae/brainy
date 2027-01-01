@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts an Android phone inside a GitHub computer, and waits until it is awake.
 set -euo pipefail
-IMAGE="system-images;android-35;google_apis;x86_64"
+IMAGE="system-images;android-${ANDROID:-35};google_apis;x86_64"
 LOG="${RUNNER_TEMP:-/tmp}/phone.log"
 # The tool that makes the phone and the one that starts it look for it in different places unless they are told.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
