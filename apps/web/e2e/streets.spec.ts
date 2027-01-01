@@ -42,6 +42,7 @@ const says = async (page: Page) => (await told(page).textContent()) ?? "";
 async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
+  const shut = page.getByRole("button", { name, exact: true, disabled: true });
   await expect(button).toBeEnabled(slow);
   await button.click();
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
@@ -49,8 +50,10 @@ async function does(page: Page, name: string) {
   await expect
     .poll(
       async () => {
-        closed = (await button.isDisabled()) ? closed + 1 : 0;
-        return (await says(page)) !== before || closed > 8;
+        if ((await says(page)) !== before) return true;
+        // Counted and not asked, because asking waits for a button that may have changed its name.
+        closed = (await shut.count()) ? closed + 1 : 0;
+        return closed > 8;
       },
       { ...slow, intervals: [500] },
     )
