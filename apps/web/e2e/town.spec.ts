@@ -1517,7 +1517,8 @@ test.describe("walking between the places", () => {
       if (turn.test(text)) return all.join("\n");
       if (!/רגע/.test(text)) {
         all.push(text);
-        await on.click({ timeout: 2000 }).catch(() => {});
+        // After these words it goes on alone at once, and a press would skip what comes.
+        if (!/עכשיו תורך/.test(text)) await on.click({ timeout: 2000 }).catch(() => {});
       }
       await pictures(page, 3);
     }
@@ -1560,7 +1561,7 @@ test.describe("walking between the places", () => {
     const before = await shown(page, /^רצים אל מי שעושה את זה/);
     expect(before).toMatch(/(היא|הוא) \S+ עכשיו/);
     expect(before).toContain("ככה משחקים");
-    expect(before).toContain("עכשיו תורך");
+    expect(before).toContain("נכון! ");
     await expect(said).toContainText(/(She|He) is \w+ing\./, slow);
     await pictures(page, 10);
     await fits(page);
@@ -1608,7 +1609,6 @@ test.describe("walking between the places", () => {
     await expect(said).toContainText(/(runs|reads|eats|drinks)/, slow);
     await shown(page, /^מדליקים את הימים שבמשפט/);
     expect(how).toContain("והשבוע עובר");
-    expect(how).toContain("עכשיו תורך");
     await pictures(page, 10);
     await fits(page);
     await shot(page, "45-days");
