@@ -23,7 +23,13 @@ export async function showStick(page: Page) {
  * Walks to a place in the street with the stick. Whoever `tries` stops before what stands in the way, instead of pushing
  * against it.
  */
-export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5, tries = false) {
+export async function walk(
+  page: Page,
+  [x, z]: readonly [number, number],
+  near = 0.5,
+  tries = false,
+  again = 2,
+): Promise<void> {
   await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
@@ -50,6 +56,10 @@ export async function walk(page: Page, [x, z]: readonly [number, number], near =
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
+  // Where a picture takes half a second one may still slide past it. Then a player would step back, and so does the test.
+  const at = tries || !again ? undefined : await where(page);
+  const past = at ? Math.hypot(x - at.x, z - at.z) : 0;
+  if (past > near + 0.1 && past < near + 2) await walk(page, [x, z], near, false, again - 1);
 }
 
 /** What is asked here now, and the button that does it. */
