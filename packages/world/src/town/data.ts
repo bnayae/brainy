@@ -163,6 +163,9 @@ export interface PlaceData {
   hole: { middle: number; reach: number[] };
 }
 
+/** How much lower a sign hangs on the face of its ring than it would stand on top, in metres. */
+const LOWER = 0.14;
+
 type Packed = {
   name: string;
   sheet: string;
@@ -252,5 +255,46 @@ export async function readPlace(
       thin: blob[`T${i}`] as Uint16Array | Uint32Array | undefined,
     };
   });
-  return { place: place as PlaceData, parts };
+  const ring = place.parts.find((p) => p.name === "gate");
+  const rings = ring ? spotsOf("gate", ring.spots) : [];
+  return {
+    place: place as PlaceData,
+    parts: parts.flatMap((part) => {
+      const [at = []] = part.spots;
+      const over = part.name.startsWith("sign-to-") && rings.some(([x, , z]) => x === at[0] && z === at[2]);
+      return ring && over ? onFaces(part, -ring.at[0][2]) : [part];
+    }),
+  };
+}
+/**
+ * The sign of a ring, on both of its faces. In the middle of its top, where the files have it, the ring would hide the foot
+ * of the words from whoever stands before it. Each of the two is seen from its own side only, or the words of the one behind
+ * would come out under the one in front. `deep`: from the middle of the ring to its face.
+ */
+function onFaces(part: Part, deep: number): Part[] {
+  const { xyz, index, spots } = part;
+  const at = (i: number) => [0, 1, 2].map((k) => xyz[(index[i] as number) * 3 + k] as number) as Three;
+  const half = xyz.reduce((most, v, i) => (i % 3 === 2 ? Math.max(most, v) : most), 0);
+  return [1, -1].map((way) => {
+    const mine: number[] = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+      // Which way the triangle looks, along the depth of the ring. What looks at the ring is left out.
+      const looks = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (looks * way > -1e-6) mine.push(...index.slice(i, i + 3));
+    }
+    const out = way * (deep + half);
+    return {
+      ...part,
+      single: true,
+      index: Uint16Array.from(mine),
+      spots: spots.map(([x = 0, y = 0, z = 0, turn = 0, ...more]) => [
+        x + out * Math.sin(turn),
+        y - LOWER,
+        z + out * Math.cos(turn),
+        turn,
+        ...more,
+      ]),
+    };
+  });
 }
