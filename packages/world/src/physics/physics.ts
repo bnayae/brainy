@@ -53,19 +53,32 @@ export const views = {
     tall: { from: [0, 13, 15.5], to: [0, 13, -14], fov: 62 },
   },
   legend: {
-    wide: { from: [1.5, 1.5, 2.9], to: [0.55, 1.42, -1.1], fov: 32 },
+    wide: { from: [1.5, 1.6, 3.9], to: [0.55, 1.12, -1.1], fov: 36 },
     tall: { from: [0.25, 1.6, 3.9], to: [-0.02, 1.52, -1.1], fov: 46 },
     stand: { wide: [UNDER.x, UNDER.z, 0], tall: [UNDER.x, UNDER.z, 0] },
   },
   fall: {
-    wide: { from: [0.1, 2.55, 1.9], to: [0.1, 2.6, Z], fov: 54 },
+    wide: { from: [0.1, 2.55, 2.1], to: [0.1, 2.45, Z], fov: 54 },
     tall: { from: [0.1, 2.5, 3.3], to: [0.12, 2.42, Z], fov: 58 },
-    stand: { wide: [2.0, -3.3, Math.PI - 0.5], tall: [1.32, -3.2, Math.PI - 0.6] },
+    stand: { wide: [2.0, -3.5, Math.PI - 0.5], tall: [1.32, -3.2, Math.PI - 0.6] },
   },
   earth: {
-    wide: { from: [0, 2.9, -7.3], to: [0, 3.75, MIDDLE.z], fov: 62 },
-    tall: { from: [0, 2.9, -7.2], to: [0, 3.12, MIDDLE.z], fov: 66 },
-    stand: { wide: [2.0, -11.5, Math.PI - 0.5], tall: [1.2, -11.3, Math.PI - 0.35] },
+    wide: { from: [0, 2.9, -5.2], to: [0, 2.65, MIDDLE.z], fov: 54 },
+    tall: { from: [0, 2.9, -5.8], to: [0, 2.3, MIDDLE.z], fov: 60 },
+    stand: { wide: [1.95, -11.7, Math.PI - 0.5], tall: [1.1, -11.9, Math.PI - 0.35] },
+  },
+  /** While one chooses: what it is about, and all of the circles over the controls. */
+  tree: {
+    wide: { from: [0.1, 2.6, 2.6], to: [0.1, 2.0, Z], fov: 62 },
+    tall: { from: [0.05, 3.0, 5.2], to: [0.05, 1.6, Z], fov: 58 },
+    free: true,
+    circles: true,
+  },
+  hill: {
+    wide: { from: [0, 3.0, -5.0], to: [0, 2.35, MIDDLE.z], fov: 60 },
+    tall: { from: [0, 3.3, -2.6], to: [0, 1.7, MIDDLE.z], fov: 60 },
+    free: true,
+    circles: true,
   },
 } satisfies Record<string, View>;
 
@@ -87,6 +100,8 @@ const down = (units: number) => FROM - units * UNIT;
 export class Physics implements Live {
   readonly glows: T.Object3D[] = [];
   readonly rings = new Circles();
+  /** Told at every picture, for whoever has to look where the player is. */
+  every: (() => void) | null = null;
   readonly now: Hour;
   readonly #o: Stage;
   readonly #sky: T.Mesh;
@@ -275,7 +290,9 @@ export class Physics implements Live {
       m.done();
     }
     this.#sky.position.copy(eye);
-    this.#moon.position.set(-18, 41, -119).add(eye);
+    // At night it is beside the words of a wide picture, and not behind them.
+    const aside = camera.aspect < 1 ? 0 : this.now.night.value * 44;
+    this.#moon.position.set(-18 - aside, 41, -119).add(eye);
     this.#moon.scale.setScalar(8.5);
     this.#moon.lookAt(eye);
     (this.#halo.material.uniforms.high as T.IUniform<number>).value = h * pixels;
@@ -285,6 +302,7 @@ export class Physics implements Live {
     this.earth.step(dt, h * pixels, calm);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);
+    this.every?.();
   }
   /** Everything that hangs, falls or flies, and what it leaves behind in the air. */
   #falls(words: Word[]) {
@@ -321,7 +339,7 @@ export class Physics implements Live {
             text: "Fe",
             colour: "#ffb08a",
             size: 17,
-            at: new T.Vector3(SIDES.b + 0.36, FROM, Z),
+            at: new T.Vector3(SIDES.b + 0.46, FROM - 0.02, Z),
             show,
           });
       }

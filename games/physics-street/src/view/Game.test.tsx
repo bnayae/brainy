@@ -30,7 +30,7 @@ test("from the apple to the moon, also through a surprise and a wrong guess", as
   start({ onFinish });
   await title("למה הירח לא נופל?");
   await press("הלאה");
-  await press("לעמוד כאן");
+  await press("כאן");
   await title("ככה מספרים על ניוטון");
   expect(screen.getByText(/זו אגדה/)).toBeTruthy();
   await press("הלאה");

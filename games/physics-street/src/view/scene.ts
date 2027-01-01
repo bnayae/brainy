@@ -1,4 +1,5 @@
 import {
+  AT,
   type Hangs,
   type Physics,
   type Scene as Seen,
@@ -10,6 +11,9 @@ import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import type { Act, Id, Session, Show, State } from "../logic";
 
+/** Metres from the middle of the circles: nearer than the first one chooses, and further than the second one went away. */
+const NEAR = 2.9;
+const AWAY = 3.6;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const stageOf = (id: Id): StageName => (id === "around" ? "earth" : "tree");
 const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
@@ -47,6 +51,8 @@ export class Scene {
   /** Counts what was begun, so that what is over already says nothing. */
   #turn = 0;
   #changes = false;
+  /** The camera stands where one sees the circles. */
+  #chooses = false;
 
   constructor(session: Session, sound: Sound) {
     this.#session = session;
@@ -64,6 +70,8 @@ export class Scene {
     const now = this.#session.state;
     this.#was = now;
     orchard?.set(seen(now));
+    this.#chooses = false;
+    if (orchard) orchard.every = () => this.#near();
     if (orchard) town?.over(orchard.wonders);
     if (now.opens) town?.look(views.way);
     this.#signs();
@@ -75,7 +83,25 @@ export class Scene {
   /** Whoever wants to walk does, whatever is being shown. */
   walk() {
     if (this.#session.state.opens) this.#session.next();
-    this.#town?.look(null);
+    if (!this.#chooses) this.#town?.look(null);
+  }
+  /** Whether one chooses now, and stands by the circles. Then one sees all of them, and what they are about. */
+  #close(): boolean {
+    const { round, opens, done, show } = this.#session.state;
+    if (!this.#town || opens || done || show) return false;
+    const { x, z } = this.#town.at;
+    return Math.hypot(x, z - AT[stageOf(round.id)]) < (this.#chooses ? AWAY : NEAR);
+  }
+  #near() {
+    if (this.#close() !== this.#chooses && !this.#session.state.show) this.#back();
+  }
+  /** The camera goes to where one chooses, or back to the player. */
+  #back() {
+    const { round, opens, done } = this.#session.state;
+    this.#chooses = this.#close();
+    if (this.#chooses) this.#town?.look(stageOf(round.id) === "tree" ? views.tree : views.hill);
+    // What was solved is looked at as long as one wants to.
+    else if (!done && !opens) this.#town?.look(null);
   }
 
   #follow() {
@@ -88,7 +114,9 @@ export class Scene {
   }
   #begin(now: State) {
     const turn = ++this.#turn;
-    this.#town?.look(now.opens ? views.way : null);
+    this.#chooses = false;
+    if (now.opens) this.#town?.look(views.way);
+    else this.#back();
     if (!this.#orchard) return;
     // The circles come once what was there before is gone.
     this.#changes = true;
@@ -129,13 +157,11 @@ export class Scene {
       this.#sound.play("right");
       if (round.id !== "story") town?.glad();
     }
-    if (!done && town) {
-      // It is looked at for a moment, and then one chooses again.
-      await wait(900);
-      if (!on()) return;
-      town.look(null);
-    }
+    // It is looked at for a moment, and then one chooses again.
+    if (!done && town) await wait(900);
+    if (!on()) return;
     this.#session.shown();
+    if (!done) this.#back();
   }
   async #shows(orchard: Physics, show: Show) {
     switch (show.what) {

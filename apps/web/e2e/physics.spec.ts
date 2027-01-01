@@ -65,7 +65,7 @@ test.describe("in the orchard of the street of physics", () => {
     await fits(page);
     await shot(page, "1-moon");
     await button(page, "הלאה").click();
-    await pick(page, "tree", 1, "לעמוד כאן");
+    await pick(page, "tree", 1, "כאן");
     await says(page, "ככה מספרים על ניוטון");
     await fits(page);
     await shot(page, "2-story");
@@ -117,7 +117,7 @@ test.describe("in the orchard of the street of physics", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     await button(page, "הלאה").click();
-    await pick(page, "tree", 1, "לעמוד כאן");
+    await pick(page, "tree", 1, "כאן");
     await says(page, "ככה מספרים על ניוטון");
     await button(page, "הלאה").click();
     await pick(page, "tree", 1, "יחד");

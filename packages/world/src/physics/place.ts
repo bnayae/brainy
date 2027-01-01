@@ -27,28 +27,29 @@ export const physics: TownPlace = {
   people: { sun: "#fff0d2", shade: "#a9b2d6", edge: "#ffe9b8", bright: 1.1, from: [-0.62, 0.52, 0.55] },
 };
 
-/** How big a circle is, in metres. */
-export const RING = 0.46;
 /** The two places where one chooses: under the branch, and further up between the walls. */
 export const stages = ["tree", "earth"] as const;
 export type StageName = (typeof stages)[number];
-const AT: Record<StageName, number> = { tree: -2.3, earth: -10.3 };
-const APART = { wide: 1.35, tall: 1.06 };
+export const AT: Record<StageName, number> = { tree: -2.3, earth: -10.3 };
+/** How big a circle is and how far it is to the next, in metres. A word has to be read in it also from afar. */
+const RING = { wide: 0.68, tall: 0.5 };
+const APART = { wide: 1.55, tall: 1.06 };
 /** From right to left, as one reads. */
-export const spots: readonly (Spot & { id: string; stage: StageName; side: number })[] = stages.flatMap(
-  (stage) =>
+export const spots: readonly (Spot & { id: string; stage: StageName; side: number; r: number })[] =
+  stages.flatMap((stage) =>
     [1, 0, -1].map((k, i) => ({
       id: `${stage}-${i}`,
       stage,
       x: k * APART.wide,
       z: AT[stage],
-      r: RING,
+      r: RING.wide,
       side: 0,
     })),
-);
+  );
 /** In a tall picture they stand closer, so that all of them are seen. */
 export function arrange(tall: boolean) {
   spots.forEach((s, i) => {
     s.x = (1 - (i % 3)) * APART[tall ? "tall" : "wide"];
+    s.r = RING[tall ? "tall" : "wide"];
   });
 }

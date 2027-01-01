@@ -46,7 +46,7 @@ export class Words {
         depthTest: !!lies,
         uniforms: { map: { value: map }, show: { value: 0 } },
         vertexShader:
-          "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));p.z+=.35;gl_Position=projectionMatrix*p;}",
+          "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));p.z+=.7;gl_Position=projectionMatrix*p;}",
         fragmentShader:
           "varying vec2 q;uniform sampler2D map;uniform float show;void main(){vec4 c=texture2D(map,q);gl_FragColor=vec4(c.rgb,c.a*show);}",
       }),

@@ -1,59 +1,57 @@
 import * as T from "three";
+import { Circles as Floor, RADIUS } from "../street/circles";
 import type { Rings } from "../town/live";
-import { RING, type StageName, spots } from "./place";
+import { type StageName, spots } from "./place";
 import { type Word, Words } from "./words";
 
-const WIDE = 1.9;
+/** As everywhere where one learns by choosing (town/plays/choices.ts). */
+const PAINT = { inked: false, line: "#fffaf0", fill: ["#1d6f78"], wear: 0.25 };
+/** Seconds: the time between two of them, and one jump. */
+const BETWEEN = 0.14;
+const JUMP = 0.45;
+
 /**
- * The circles that one chooses from: a thin line of light in the stones of the path. The one that someone stands in is
- * full of light. Only those of the place where one chooses now are there.
+ * The circles that one chooses from, as in the other streets, with what each stands for written in it. Only those of the
+ * place where one chooses now are there, and they come up with a small jump.
  */
 export class Circles implements Rings {
   readonly group = new T.Group();
-  next = -1;
-  /** What is written under each, from right to left. Null: that circle isn't there. */
+  readonly #floor = new Floor(PAINT, "#a06bff", spots.length, false);
+  readonly #words = new Words();
+  /** What is written in each, from right to left. Null: that circle isn't there. */
   #now: readonly (string | null)[] = [];
   #stage: StageName = "tree";
-  #time = 0;
   #inside = -1;
-  readonly #words = new Words();
-  readonly #plane = new T.PlaneGeometry(2 * WIDE, 2 * WIDE).rotateX(-Math.PI / 2);
-  readonly #all;
+  /** How long those of now are there, in seconds. */
+  #time = 0;
 
   constructor() {
-    this.group.add(this.#words.group);
-    this.#all = spots.map(() => {
-      const u = { lit: { value: 0 }, call: { value: 0 }, show: { value: 0 } };
-      const mesh = new T.Mesh(
-        this.#plane,
-        new T.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -3,
-          polygonOffsetUnits: -3,
-          uniforms: u,
-          vertexShader:
-            "varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-          fragmentShader: `varying vec2 q;uniform float lit,call,show;
-void main(){float r=length(q)/mix(1.25,1.,show),w=fwidth(r),on=max(lit,call*.5);
- float in_=smoothstep(1.+w,1.-w,r),rim=smoothstep(w+.022,.0,abs(r-.965)),thin=smoothstep(w+.008,.0,abs(r-.82));
- vec3 c=mix(vec3(.10,.13,.22),mix(vec3(.62,.44,.10),vec3(1.,.80,.30),smoothstep(1.,.2,r)),on);
- float line=max(rim,thin*.75),beyond=smoothstep(1.9,1.,r)*(1.-in_),glow=beyond*beyond*on;
- c=mix(c,mix(vec3(1.,.96,.88),vec3(1.,.90,.55),on),line);
- float a=max(in_*mix(.62,.90,on),line);c=mix(c,vec3(1.,.78,.32),step(a,.001));
- gl_FragColor=vec4(c,max(a,glow*.62)*show);}`.replaceAll("in_", "inner"),
-        }),
-      );
-      mesh.scale.setScalar(RING);
-      mesh.renderOrder = 1;
-      this.group.add(mesh);
-      return { mesh, u };
+    this.group.add(this.#floor.group, this.#words.group);
+    spots.forEach((_, i) => {
+      this.#floor.show(i, false, true);
     });
   }
+  get next() {
+    return this.#floor.next;
+  }
+  set next(i: number) {
+    this.#floor.next = i;
+  }
+  /** The light of whoever plays. */
+  light(color: string) {
+    this.#floor.paint(color);
+  }
   show(stage: StageName, words: readonly (string | null)[]) {
+    if (!this.any) this.#time = 0;
     this.#stage = stage;
     this.#now = words;
+    spots.forEach((_, i) => {
+      this.#floor.show(i, this.has(i));
+    });
+  }
+  /** Is there anything to choose from now? */
+  get any() {
+    return this.#now.some((w) => w != null);
   }
   /** Is this circle there to be chosen? */
   has(i: number) {
@@ -62,35 +60,33 @@ void main(){float r=length(q)/mix(1.25,1.,show),w=fwidth(r),on=max(lit,call*.5);
   }
   wake() {}
   step(dt: number, inside: number, calm: boolean) {
+    this.#inside = this.has(inside) ? inside : -1;
     this.#time += dt;
-    this.#inside = inside;
-    const to = (v: number, goal: number, quick: number) =>
-      calm ? goal : v + (goal - v) * (1 - Math.exp(-dt * quick));
-    this.#all.forEach(({ mesh, u }, i) => {
-      const s = spots[i];
-      if (!s) return;
-      mesh.position.set(s.x, 0.02, s.z);
-      const there = this.has(i);
-      u.show.value = to(u.show.value, there ? 1 : 0, 7);
-      mesh.visible = u.show.value > 0.01;
-      u.lit.value = to(u.lit.value, there && i === inside ? 1 : 0, 10);
-      u.call.value =
-        i === this.next && i !== inside ? (calm ? 0.8 : 0.55 + 0.45 * Math.sin(this.#time * 4)) : 0;
+    spots.forEach((s, i) => {
+      this.#floor.place(i, s.x, s.z);
+      const k = calm || !this.has(i) ? 1 : Math.min(1, Math.max(0, (this.#time - (i % 3) * BETWEEN) / JUMP));
+      const come = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+      this.#floor.jump(i, Math.sin(Math.PI * k) * 0.3, (come * s.r) / RADIUS);
+      // The light over it is as wide as it is.
+      if (k === 1) this.#floor.size(i, s.r / RADIUS);
     });
+    this.#floor.step(dt, this.#inside, calm);
   }
-  /** The words under them face whoever looks, so they come after the camera. */
+  /** The words in them face whoever looks, so they come after the camera. They are in the near half, before the feet. */
   write(eye: T.PerspectiveCamera, high: number) {
     const words: Word[] = spots.flatMap((s, i) => {
       const text = this.has(i) ? this.#now[i % 3] : null;
       if (!text) return [];
-      const show = this.#all[i]?.u.show.value ?? 0;
-      return [{ key: "under", text, lies: true, at: new T.Vector3(s.x, 0.12, s.z + RING + 0.3), size: 18, gold: i === this.#inside, show }]; // biome-ignore format: in a line
+      const at = new T.Vector3(s.x, 0.1, s.z + s.r * 0.25);
+      // From afar it is only a place.
+      const near = Math.min(1, Math.max(0, (12.5 - at.distanceTo(eye.position)) / 2.5));
+      const size = /\d/.test(text) ? 23 : 17;
+      return [{ key: "in", text, lies: true, at, size, show: near * this.#floor.seen(i) }];
     });
     this.#words.step(words, eye, high);
   }
   dispose() {
     this.#words.dispose();
-    this.#plane.dispose();
-    for (const { mesh } of this.#all) mesh.material.dispose();
+    this.#floor.dispose();
   }
 }

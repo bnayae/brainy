@@ -71,4 +71,6 @@ export interface View {
   stand?: { wide: [x: number, z: number, turn: number]; tall: [x: number, z: number, turn: number] };
   /** The player walks around in this picture, and the camera stays. */
   free?: true;
+  /** What one chooses from is in this picture, so its circles are there as well, and one walks into them. */
+  circles?: true;
 }

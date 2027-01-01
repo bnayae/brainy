@@ -1,4 +1,5 @@
 import { Loading } from "@brainy/ui";
+import { characterById } from "@brainy/world/characters/list";
 import { arrange, Physics, physics as place, spots } from "@brainy/world/physics";
 import type { Sound } from "@brainy/world/street";
 import { carried, pass, Town, take } from "@brainy/world/town";
@@ -31,6 +32,7 @@ export function World({
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const world = useRef<Town | null>(null);
+  const live = useRef<Physics | null>(null);
   const [share, setShare] = useState(0);
   /** The picture of the street before covers this place, until it is ready. */
   const [covered] = useState(() => carried());
@@ -66,6 +68,8 @@ export function World({
         spots,
         live: (stage) => {
           orchard = new Physics(stage);
+          orchard.rings.light(characterById(first.current.character).power.color);
+          live.current = orchard;
           return orchard;
         },
         onProgress: setShare,
@@ -98,6 +102,7 @@ export function World({
     if (plays.current === character) return;
     plays.current = character;
     void world.current?.wear(character);
+    live.current?.rings.light(characterById(character).power.color);
   }, [character]);
   return (
     <div className="ps-world" ref={holder}>
