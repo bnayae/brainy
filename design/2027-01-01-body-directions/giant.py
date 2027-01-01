@@ -3,7 +3,7 @@ which,out,K,SM=sys.argv[1],sys.argv[2],float(sys.argv[3]),int(sys.argv[4])
 GY=20; H=15.6/1.71
 world((.02,.03,.09),.45); sky('sky-night.webp',.42,span=130)
 bb=bone((.55,.74,.92),(.03,.06,.18),40,emit=(.05,.28,.8),estr=.10)
-CUT=lambda p:~((np.abs(p[:,0])<.052)&(p[:,1]>.70)&(p[:,1]<.875))
+CUT=lambda p:~((np.abs(p[:,0])<.040)&(p[:,1]>.77)&(p[:,1]<.875))
 g=at(0,GY,.75,H); body('stand',xray(k=1.),g,'GIANT'); fat(body('art',cut=CUT,mat=neon((1,.015,.01),3.6),m=g),.0016); fat(body('ven',cut=CUT,mat=neon((.02,.12,1),3.4),m=g),.0012); body('pul',neon((.75,.10,.8),1.6),g)
 fl=Mat('flesh'); fl.prin((.7,.03,.02),.3,emit=(1,.07,.02),estr=6.5); body('hwall',fl.m,g); br=Mat('br'); br.prin((.6,.25,.6),.4,emit=(.75,.2,1),estr=3.4); body('brainall',br.m,g)
 PY=GY-8.6; PL=plate((0,PY),15.4,glowk=.9); GR=floor('paving.webp',.16,(.75,.85,1.15),wet=.66)

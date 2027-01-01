@@ -2,7 +2,7 @@ exec(open('lib.py').read())
 which,out,K,SM=sys.argv[1],sys.argv[2],float(sys.argv[3]),int(sys.argv[4])
 # inside the body: ribs as the arches of a cathedral, the back is the ridge of the roof
 world((.05,.01,.03),.25)
-TOP=11.6; B3=bone((.93,.78,.58),(.30,.10,.07),.5); HY=17; END=33
+TOP=11.6; B3=bone((.80,.64,.44),(.30,.10,.07),.5); HY=17; END=33
 def turned(key):
     p,i=weld(N[key+'_p'].astype('f8'),N[key+'_i']); x,y,z=p.T; front=np.polyval(FRONT,np.clip(y,YS[0],YS[1]))-.004; return np.stack([x*52,-(z-front)*52*1.12+TOP,y*0+ (y-y.mean())*52*.55],1),i     # x, up, along
 FRONT=np.load('/tmp/b3/front.npy'); YS=np.load('/tmp/b3/ys.npy')
@@ -53,8 +53,8 @@ tube([(0,BY+1,11.5),(0,BY-4,8.5),(0,END+2,10.2),(0,END-2,TOP-1.75)],[.5,.34,.16,
 for k in range(70): v=rnd.normal(0,1,3); v/=np.linalg.norm(v); r=rnd.uniform(9,15); q_=np.array([0,BY-3,15])+v*[r,r*.5,r*.8]; lathe([(0,-.15),(.13,0),(0,.15)],glow((.4,.9,1),rnd.uniform(6,18)),8,at(*q_))
 for k in range(12): box(-3.4,3.4,END-5+k*.9,BY,k*.34,k*.34+.34,edge,.05)
 point((0,BY-9,12),9000,(.12,.55,1),2); point((0,BY,24),6000,(.2,.4,1),2)
-point((0,END-1,8.5),700,(.15,.65,1),1.); point((0,HY-4,6),550,(1,.20,.06),.8); point((0,HY+3.5,6),600,(1,.12,.04),.8); point((0,11,7.6),900,(1,.84,.62),.8); point((0,2,8),750,(1,.84,.62),.8); point((0,-4,7),200,(.5,.5,1),.8); point((-5,4,1),160,(.15,.3,1),.4); point((5,4,1),160,(1,.1,.05),.4)
-mist(-11,11,-14,END+4,-1,16,.004,(1,.6,.6),.35)
+point((0,END-1,8.5),700,(.15,.65,1),1.); point((0,HY-4,6),420,(1,.20,.06),.8); point((0,HY+3.5,6),600,(1,.12,.04),.8); point((0,11,7.6),520,(1,.80,.55),.8); point((0,2,8),420,(1,.80,.55),.8); point((0,-4,7),200,(.5,.5,1),.8); point((-5,4,1),160,(.15,.3,1),.4); point((5,4,1),160,(1,.1,.05),.4)
+0 and mist(-11,11,-14,END+4,-1,16,.004,(1,.6,.6),.35)
 CX=-.2 if which=='w' else 0; CY=4.8 if which=='w' else 3.3; child(CX,CY,180); spot((2.5,CY+4.7,5),(CX,CY,1),35,420,(1,.5,.32)); area((-2.5,CY-5.3,4),(CX,CY,1),3,110,(.45,.75,1))
 W,Hh={'p':(1080,2340),'w':(1920,1080)}[which]; W,Hh=int(W*K),int(Hh*K)
 if which=='p': camera((0,-2.8,3.0),(0,HY,5.5),72,W,Hh)

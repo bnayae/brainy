@@ -199,7 +199,7 @@ def heart(m,k=1.,body_c=(.62,.03,.02),glowc=(1,.10,.025),rough=.32):
     b=Mat('atrium'); n=b.noise(2.2,6); b.prin(b.mix(n,(.25,.01,.03),(.75,.06,.05)),rough,bump=n,bstr=.3,emit=(1,.05,.03),estr=.5*k,coat=.5)
     r=Mat('red'); n=r.noise(1.5,5); r.prin(r.mix(n,(.45,.01,.01),(.9,.07,.03)),.3,bump=n,bstr=.25,emit=(1,.06,.02),estr=.7*k,coat=.6)
     l=Mat('blue'); n=l.noise(1.5,5); l.prin(l.mix(n,(.02,.05,.28),(.08,.2,.75)),.3,bump=n,bstr=.25,emit=(.05,.2,1),estr=.6*k,coat=.6)
-    out=[body('heart_muscle',a.m,m,eps=1e-3),body('heart_atrium',b.m,m,eps=1e-3),body('heart_red',r.m,m,eps=1e-3),body('heart_blue',l.m,m,eps=1e-3,cut=lambda p:p[:,1]>17.6),body('heart_crown',neon((1,.62,.16),2.2*k,'crown'),m,eps=1e-4)]
+    out=[body('heart_muscle',a.m,m,eps=1e-3),body('heart_atrium',b.m,m,eps=1e-3),body('heart_red',r.m,m,eps=1e-3),body('heart_blue',l.m,m,eps=1e-3,cut=lambda p:(p[:,1]>19.6)&(p[:,0]>-1.5)),body('heart_crown',neon((1,.62,.16),2.2*k,'crown'),m,eps=1e-4)]
     for o in out[:4]: s=o.modifiers.new('s','SUBSURF'); s.levels=s.render_levels=1
     return out
 HC=Matrix.Translation((-1.35,3.1,-21.2))                                  # brings the middle of the heart to 0 (blender axes)
@@ -261,7 +261,7 @@ def camera(loc,to,fov,w,h,shift=0):
     """fov: of the longer side"""
     c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); S.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); c.angle=math.radians(fov); c.shift_y=shift; c.clip_end=600; S.camera=o; S.render.resolution_x=w; S.render.resolution_y=h; S.render.resolution_percentage=100
 def render(out,samples=64,ink=True,bounces=6):
-    r=S.render; r.engine='CYCLES'; c=S.cycles; c.samples=samples; c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.use_adaptive_sampling=True; c.adaptive_threshold=.03; c.max_bounces=bounces; c.diffuse_bounces=2; c.glossy_bounces=3; c.transmission_bounces=6; c.volume_bounces=0; c.transparent_max_bounces=12; c.sample_clamp_indirect=6; c.caustics_reflective=c.caustics_refractive=False; c.use_light_tree=True
+    r=S.render; r.engine='CYCLES'; c=S.cycles; c.samples=samples; c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.use_adaptive_sampling=True; c.adaptive_threshold=.03; c.max_bounces=bounces; c.diffuse_bounces=2; c.glossy_bounces=3; c.transmission_bounces=6; c.volume_bounces=0; c.transparent_max_bounces=48; c.sample_clamp_indirect=6; c.caustics_reflective=c.caustics_refractive=False; c.use_light_tree=True
     r.threads_mode='AUTO'; r.use_persistent_data=True; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'; r.image_settings.color_mode='RGB'; S.view_settings.view_transform='Raw'; r.filepath=out+'.exr'; bpy.ops.render.render(write_still=True)
     if not ink: return
     hid=[o for o in S.objects if o.name.startswith(('MIST','SKY')) or o.type=='LIGHT' or o.get('noink')]
