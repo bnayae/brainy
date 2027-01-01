@@ -542,10 +542,10 @@ export default function Town({
         <p className="tw-said" role="status">
           {words
             ? `${words.name} ${words.text}`
-            : gate
-              ? `השער אל ${titles[gate]}`
-              : trip
-                ? `רצים אל ${titles[trip]}`
+            : trip
+              ? `רצים אל ${titles[trip]}`
+              : gate
+                ? `השער אל ${titles[gate]}`
                 : ""}
           {/* What the voice said, for whoever can't hear it. */}
           {task?.heard && !globe && (
