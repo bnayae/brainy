@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
-import { look, probe, type Seen, settled } from "./probe";
+import { filled, look, probe, type Seen, settled } from "./probe";
 import { walk } from "./walk";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
@@ -194,7 +194,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
         console.log(page.url(), await page.locator("body").innerText());
         throw e;
       });
-    await page.waitForTimeout(3000);
+    await filled(page);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }
   every(m.steps, budget.picture.world);
