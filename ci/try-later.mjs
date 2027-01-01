@@ -60,6 +60,17 @@ for (const [part, files] of Object.entries(parts)) {
     assert(seconds > 15, `${file}: ${seconds} seconds`);
   }
   if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
+  const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));
+  for (const file of pictures) {
+    const wide = await page.evaluate(async (file) => {
+      const picture = await createImageBitmap(await (await fetch(`/${file}`)).blob());
+      const { width } = picture;
+      picture.close();
+      return width;
+    }, file);
+    assert(wide > 0, file);
+  }
+  if (pictures.length) console.log(`PASS  ${part}: the phone can open all ${pictures.length} pictures`);
 }
 // Whoever chose the drawn look gets it the next time the app opens, straight from the phone.
 await page.evaluate(() => {

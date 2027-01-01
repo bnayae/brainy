@@ -1,0 +1,36 @@
+# Only on this branch, and gone before anything is merged: the two mirrors alone, in a browser, so that the others keep the machines.
+name: Try the mirrors
+on: push
+permissions:
+  contents: read
+concurrency:
+  group: try-mirrors
+  cancel-in-progress: true
+jobs:
+  mirrors:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        test: ["comes alive|less motion", "close to a mouth", "every pair", "nobody is stuck", "from the street", "each with its own view"]
+        include:
+          - { size: galaxy-a16, test: "stand before the two mirrors" }
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run e2e -- mirrors.spec trial.spec speed.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}" --pass-with-no-tests
+      - name: The pictures in the log
+        if: always()
+        run: |
+          python3 -m pip -q install pillow
+          for f in apps/web/shots/*.png $(find apps/web/test-results -name '*.png' 2>/dev/null); do
+            [ -f "$f" ] || continue
+            python3 -c "from PIL import Image;import sys;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((900,900));i.save('/tmp/p.jpg',quality=72)" "$f"
+            echo "PICTURE $(basename $f) $(base64 -w0 /tmp/p.jpg)"
+          done

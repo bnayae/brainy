@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(Ears.class);
         registerPlugin(LaterPlugin.class);
+        registerPlugin(UpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new LaterClient(getBridge()));
         EdgeToEdge.enable(this);

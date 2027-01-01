@@ -13,26 +13,34 @@ import {
   sizeOf,
   wayTo,
 } from "./earth";
-import { BACK, RIGHT, SIDE, stand } from "./eye";
+import { BACK, inRoom, RIGHT, SIDE, stand } from "./eye";
 import { Fingers } from "./fingers";
 import { Gaze, REST } from "./gaze";
-import { type Land, lands } from "./lands";
+import { lands as all, type Land } from "./lands";
 import { type Eye, HIGH, Landscape, picturesOf } from "./landscape";
 import { Lines } from "./lines";
 import { Names } from "./names";
 import { Piece } from "./piece";
+import type { Sign, Tour } from "./tour";
+import { Turns } from "./turns";
 import { Wave } from "./wave";
 
 /** What the globe says now, and what its button does: it chooses the country at the mark, or goes back to the globe. */
 export interface GlobeSays {
   name: string;
   text: string;
-  act: "choose" | "back";
+  act: "choose" | "back" | "guess";
+  /** How many times one says that one country goes into the other, as long as that is asked. */
+  amount?: number;
+  /** Back to this country, and not to the globe yet. */
+  to?: string;
   /** How near one is: as far as it goes, as close as it goes, or between the two. */
   near: "far" | "some" | "close";
   /** The country that is asked for, as long as nobody found it, and how it goes: a wrong one was chosen, and how many hints were given. */
   asks?: { id: string; missed: boolean; hints: number };
 }
+/** A name that stands in the landscape of a country, and where that is on the page, in pixels. */
+export type GlobeSign = Omit<Sign, "at"> & { x: number; y: number };
 /** Where the ring lies that turns the globe, in pixels of the page, and where on it one holds it, in degrees. */
 export interface Dial {
   x: number;
@@ -63,7 +71,7 @@ export interface GlobeOptions {
 }
 
 const files = {
-  map: new URL("../../../assets/town/globe/map.webp", import.meta.url).href,
+  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /**
@@ -77,6 +85,8 @@ export const spotOf = (upright: boolean): [x: number, z: number] => {
   const p = MIDDLE.clone().addScaledVector(BACK, near).addScaledVector(RIGHT, aside);
   return [p.x, p.z];
 };
+/** The countries that the globe asks about. */
+const lands = all.filter((l) => !l.waits);
 /** Seconds until the camera is at the globe. */
 const COMES = 1.15;
 /** How long the name of a country stays that wasn't the one that was asked for, in seconds. */
@@ -87,6 +97,8 @@ const SHOWS = 3.5;
 const MEANS = { sea: 22, land: 12 };
 /** Where so many countries are so close together, and each so small, a touch comes nearer and doesn't guess. */
 const CROWD = { many: 3, finger: 10, mark: 5, small: 46, nearer: 3.2 };
+/** A country that is smaller than this, in degrees, is looked for from near by. */
+const TINY = 6;
 /** So large the second hint shows a country, in pixels of the page. */
 const SHOWN = 90;
 /** One press on nearer or further. */
@@ -99,6 +111,9 @@ const HURRY = 1.8;
 
 const ease = (t: number, a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
 const mix = T.MathUtils.lerp;
+/** How far the globe goes to the side when one looks at what the country has, in metres, and how near to a thing a touch means it, in pixels. */
+const ASIDE = { up: 10, wide: 17 };
+const TOUCH = 46;
 /** Goes a little too far, and settles. */
 const over = (t: number, a: number, b: number) => {
   const q = T.MathUtils.clamp((t - a) / (b - a), 0, 1) - 1;
@@ -115,6 +130,8 @@ interface Story {
   /** It goes all the way: it comes near, and with it its landscape. */
   far: boolean;
   view: Landscape | null;
+  /** What there is to know about it. */
+  tour: Tour | null;
   ready: boolean;
 }
 
@@ -143,6 +160,7 @@ export class Globe {
   /** 1 when the camera is at the globe. */
   #look = 0;
   #on = false;
+  #roams = false;
   /** Which point of it is at the mark, and how near one is. The fingers turn it. */
   readonly #gaze: Gaze;
   readonly #fingers: Fingers;
@@ -156,7 +174,7 @@ export class Globe {
   #story: Story | null = null;
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
-  #asked = 0;
+  readonly #turns = new Turns(lands.map((l) => l.id));
   #missed = false;
   #hints = 0;
   /** Until when the light runs round what is asked for. */
@@ -228,7 +246,7 @@ export class Globe {
     return this.#earth.find((c) => c.id === id);
   }
   get #wanted(): Country | undefined {
-    return this.#country(lands[this.#asked]?.id);
+    return this.#country(this.#turns.now);
   }
   /** From here one doesn't see what is asked for: one has to look for it. */
   #begin() {
@@ -281,6 +299,7 @@ export class Globe {
   /** It left. `gone`: the page took it away. */
   lift(id: number, t: number, drawn: number, x: number, y: number, gone: boolean) {
     const touched = this.#fingers.lift(id, t, drawn, gone);
+    if (touched && this.#story?.tour) this.#touch(x, y);
     if (!touched || this.#story?.far || !this.#on) return;
     const at = this.#gaze.land(x, y);
     if (at) this.#pick(at);
@@ -315,12 +334,22 @@ export class Globe {
   }
   /** The button: it chooses what is under the mark, or goes back. */
   act() {
-    if (this.#story?.far) return this.back();
+    if (this.#story?.far) return this.#guess ? this.#story.tour?.compare.done() : this.back();
     if (this.#look > 0.6) this.#pick(this.#gaze.at, CROWD.mark);
+  }
+  /** One is asked how many times one country goes into another. */
+  get #guess() {
+    const s = this.#story;
+    return (s && !s.home && s.tour?.asks) || null;
+  }
+  /** More, or less. It answers how much really changed. */
+  turn(by: number): number {
+    return this.#guess?.turn(by) ?? 0;
   }
   /** The first hint turns the globe to the side where the country is, and the next one shows it. */
   hint() {
     const wanted = this.#wanted;
+    if (this.#guess) this.#story?.tour?.compare.hint();
     if (!wanted || this.#story?.far) return;
     this.#own = null;
     const [lon, lat] = wanted.at;
@@ -335,9 +364,24 @@ export class Globe {
     }
     this.#o.onSound("tap");
   }
+  /** A thing in the landscape of the country was touched. */
+  #touch(x: number, y: number) {
+    const far = (s: { spot: [number, number] }) => Math.hypot(s.spot[0] - x, s.spot[1] - y);
+    const near = this.#spots.filter((s) => far(s) < TOUCH).sort((a, b) => far(a) - far(b))[0];
+    if (near) this.open(near.id);
+  }
+  /** Opens what stands there with this name. */
+  open(id: string) {
+    const s = this.#story;
+    if (s?.tour && !s.home && s.tour.open(id)) this.#o.onSound("tap");
+  }
+  /** The names that stand in the landscape now. */
+  signs: GlobeSign[] = [];
+  #spots: { id: string; spot: [number, number] }[] = [];
   back() {
     const s = this.#story;
     if (!s?.far || s.home) return;
+    if (s.tour?.back()) return this.#o.onSound("tap");
     s.home = 0.001;
     this.#o.onSound("tap");
   }
@@ -398,7 +442,7 @@ export class Globe {
     this.#u.deep.value = 0.085 * piece.thin;
     this.#o.scene.add(piece.group, piece.beam);
     piece.group.visible = piece.beam.visible = false;
-    const story: Story = { country, land, piece, t: 0, home: 0, far, view: null, ready: !far };
+    const story: Story = { country, land, piece, t: 0, home: 0, far, view: null, tour: null, ready: !far };
     this.#story = story;
     if (far) {
       this.#turned = this.#front(country.at, false);
@@ -448,27 +492,41 @@ export class Globe {
     const eye: Eye = { camera: this.#still, right: RIGHT, side: SIDE };
     const { gl, stand: foot, wears } = this.#o;
     const view = new Landscape(entry, (url) => all.get(url) as T.Texture, up, eye, foot, wears);
+    const { piece, country } = story;
+    const { calm, onSound: sound } = this.#o;
+    const { flag, sheets } = entry.told ?? {};
+    const told = { flag: all.get(flag ?? ""), sheets: all.get(sheets ?? "") };
+    const site = { view, piece, up, calm, foot: MIDDLE, country, earth: this.#earth, told, sound };
+    const tour = await import("./tour").then((m) => new m.Tour(site, story.tour)).catch(() => null);
     await gl.compileAsync(view.scene, this.#still);
-    if (this.#dead || this.#story !== story || mine !== this.#asks) return view.dispose();
+    const drop = () => {
+      tour?.dispose();
+      view.dispose();
+    };
+    if (this.#dead || this.#story !== story || mine !== this.#asks) return drop();
     // One picture for each frame goes to the graphics chip, so that nothing stops while the country rises.
     for (const t of all.values()) {
       gl.initTexture(t);
       await new Promise((done) => setTimeout(done, 24));
-      if (this.#dead) return view.dispose();
+      if (this.#dead) return drop();
     }
-    if (this.#story !== story) return view.dispose();
+    if (this.#story !== story) return drop();
+    story.tour?.dispose();
     story.view?.dispose();
     story.view = view;
+    story.tour = tour;
   }
   #end() {
     const s = this.#story;
     if (!s) return;
     if (s.country === this.#wanted) {
-      this.#asked++;
+      this.#turns.next();
+      this.#turns.seen();
       this.#own = null;
       this.#missed = false;
       this.#hints = 0;
     }
+    s.tour?.dispose();
     s.piece.dispose();
     s.view?.dispose();
     this.#first = null;
@@ -505,13 +563,18 @@ export class Globe {
       return Math.hypot(x - a, z - b);
     };
     // Whoever turns the phone stays at the globe.
-    const on = this.#on ? Math.min(far(true), far(false)) < RADIUS + 0.7 : far(this.#upright) < RADIUS + 0.25;
+    const on = this.#on
+      ? Math.min(far(true), far(false)) < RADIUS + 0.7 || (this.#roams && inRoom(x, z))
+      : far(this.#upright) < RADIUS + 0.25;
+    // As long as one was at it, one may walk to where other countries stand, and come back from there.
+    this.#roams = on && (this.#roams || !!this.#story?.tour);
     if (on !== this.#on) {
       this.#on = on;
       this.#own = null;
       if (on) {
         this.#o.onSound("tap");
-        if (!this.#wanted) this.#asked = 0;
+        if (!this.#wanted) this.#turns.again();
+        this.#turns.seen();
         if (this.#look === 0) this.#begin();
       } else {
         this.#fingers.clear();
@@ -528,6 +591,8 @@ export class Globe {
     const s = this.#story;
     const open = this.#waves && s ? this.#open(s) : 0;
     stand(this.#eye, this.#aspect, open, calm ? 0 : 0.55 * Math.sin(this.#time * 0.42) * open);
+    s?.tour?.step(dt, this.#time, !s.home && s.t > UP.end - 0.3, x, z);
+    this.#closer(s?.tour?.nearer);
     this.#gaze.fit(w, h);
     this.#roll(dt, open);
     this.#gaze.nearer(this.#eye);
@@ -555,6 +620,20 @@ export class Globe {
     if (s?.view && was !== this.#upright) void this.#see(s).catch(() => {});
     this.#show(camera, w, h, open);
   }
+  /** One looks closer at one point of the landscape. */
+  #closer(to?: { by: number; to: T.Vector3 } | null) {
+    if (!to) return;
+    const eye = this.#eye;
+    const at = eye
+      .getWorldDirection(new T.Vector3())
+      .multiplyScalar(to.to.distanceTo(eye.position))
+      .add(eye.position);
+    // What one looks at stays where it was in the picture.
+    eye.lookAt(at.lerp(to.to, 1 - 1 / to.by));
+    eye.fov = 2 * Math.atan(Math.tan((eye.fov * T.MathUtils.DEG2RAD) / 2) / to.by) * T.MathUtils.RAD2DEG;
+    eye.updateProjectionMatrix();
+    eye.updateMatrixWorld(true);
+  }
   #open(s: Story) {
     return s.home ? 1 - ease(s.home, 0.5, 2.5) : ease(s.t, UP.open, UP.end - 0.2);
   }
@@ -564,6 +643,7 @@ export class Globe {
     if (!this.#story?.view) return;
     stand(this.#still, aspect, 1, 0);
     this.#story.view.lay();
+    this.#story.tour?.step(0, this.#time);
   }
   #tale(dt: number) {
     const s = this.#story;
@@ -637,7 +717,7 @@ export class Globe {
     const g = piece.group;
     g.visible = rise > 0.001 || fly > 0.001;
     if (fly) {
-      const to = this.#near(piece);
+      const to = this.#near(s);
       g.position.lerpVectors(from, to.at, fly).addScaledVector(up, Math.sin(share * Math.PI) * 0.9);
       g.quaternion.slerpQuaternions(this.#group.quaternion, to.turn, share);
       g.scale.setScalar(mix(1, to.size, fly));
@@ -649,10 +729,14 @@ export class Globe {
     gap.value = g.visible ? 1 : 0;
     fall.value = rise * high + Math.max(0, fly) * 1.2;
     piece.own.value = s.land?.face && piece.blank !== this.#blank ? ease(fly, 0.1, 0.8) : 0;
-    piece.light.value = ease(fly, 0.05, 0.6);
+    // What is told about has the picture for itself.
+    const { aside = 0, gone = 0 } = s.tour ?? {};
+    g.position.addScaledVector(RIGHT, -gone * ASIDE[this.#upright ? "up" : "wide"]);
+    if (gone === 1) g.visible = false;
+    piece.light.value = ease(fly, 0.05, 0.6) * (1 - ease(aside, 0, 0.3));
     piece.shine(this.#group);
   }
-  #near(piece: Piece) {
+  #near({ piece, land }: Story) {
     const up = this.#upright;
     const eye = this.#eye;
     const time = this.#o.calm ? 0 : this.#time;
@@ -680,7 +764,7 @@ export class Globe {
       0,
     );
     const turn = flat.premultiply(eye.quaternion.clone().multiply(new T.Quaternion().setFromEuler(lean)));
-    return { at, turn, size: (up ? NEARS.up : NEARS.wide) / piece.size };
+    return { at, turn, size: ((land?.nearer ?? 1) * (up ? NEARS.up : NEARS.wide)) / piece.size };
   }
   /** Tells the page where the ring is and what is said. */
   #show(camera: T.PerspectiveCamera, w: number, h: number, open: number) {
@@ -698,6 +782,13 @@ export class Globe {
     d.ring = 1 - ease(this.#gaze.zoom, 1.02, 1.3);
     d.show = ease(this.#look, 0.7, 1) * (1 - open) * (this.#story?.far ? 0 : 1);
     d.mark = [x, y];
+    const tour = this.#look === 1 && !this.#story?.home && this.#story && this.#story.t > UP.end - 0.3;
+    const signs = (tour && this.#story?.tour?.signs()) || [];
+    this.#spots = signs.filter((s) => !s.tells).map(({ id, spot }) => ({ id, spot: page(spot.clone()) }));
+    this.signs = signs.map(({ at, spot: _, ...sign }) => {
+      const [x, y] = page(at);
+      return { ...sign, x, y };
+    });
     this.#o.onDial(d);
 
     if (this.#own && this.#time > this.#own.until) this.#own = null;
@@ -712,12 +803,28 @@ export class Globe {
     const { zoom, most } = this.#gaze;
     const near = zoom < 1.02 ? "far" : zoom > most * 0.98 ? "close" : "some";
     if (s?.far && !s.home) {
+      const told = s.tour?.says;
+      const guess = this.#guess;
+      if (told && guess) {
+        const asks = {
+          id: `${guess.pair?.small.id} ${guess.pair?.large.id}`,
+          missed: false,
+          hints: +guess.hinted,
+        };
+        return { ...told, act: "guess", amount: guess.amount, near, asks };
+      }
+      if (told) return { ...told, act: "back", to: s.country.name, near };
       const text = s.t > UP.lift + 2.2 || (s.t > UP.lift && this.#o.calm) ? (s.land?.fact ?? "") : "";
       return { name: s.country.name, text, act: "back", near };
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back", near };
     const wanted = this.#wanted;
-    const says = this.#own ?? { name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?", text: "" };
+    // A small country is hardly seen from afar. That one has to come near says nothing about where it is.
+    const tiny = wanted && sizeOf(wanted) < TINY && sizeOf(wanted) * this.#gaze.scale < CROWD.small;
+    const says = this.#own ?? {
+      name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?",
+      text: tiny ? "היא קטנה, אז כדאי להתקרב." : "",
+    };
     const asks = wanted && { id: wanted.id, missed: this.#missed, hints: this.#hints };
     return { name: says.name, text: says.text, act: "choose", near, asks };
   }
@@ -742,7 +849,11 @@ export class Globe {
     const all = [this.#group, s.piece.group, s.piece.beam, ...guests];
     const homes = all.map((o) => o.parent);
     s.view.guests.add(...all);
+    const aside = (s.tour?.aside ?? 0) * ASIDE[this.#upright ? "up" : "wide"];
+    s.view.slide(aside);
+    this.#group.position.addScaledVector(RIGHT, aside);
     gl.render(s.view.scene, camera);
+    this.#group.position.copy(MIDDLE);
     all.forEach((o, i) => {
       homes[i]?.add(o);
     });
@@ -751,6 +862,7 @@ export class Globe {
   dispose() {
     if (this.#dead) return;
     this.#dead = true;
+    this.#story?.tour?.dispose();
     this.#story?.piece.dispose();
     this.#story?.view?.dispose();
     this.#first?.dispose();

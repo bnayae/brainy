@@ -583,6 +583,14 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
           deep: 0,
           light: 1,
         });
+      // Until it rusts it is iron.
+      tags.push({
+        name: "Fe",
+        at: at(brought ? 1.9 : 1.25, 0, 0),
+        far: 0.14,
+        show: ease(0.2, 1.2, T_) * (1 - ease(9.2, 10, T_)) * s.on * end,
+        up: 0.42,
+      });
       tags.push({
         name: "rust",
         at: at(brought ? 1.9 : 1.25, 0, 0),

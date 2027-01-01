@@ -6,6 +6,8 @@ import type { TrickName } from "./tricks";
 export interface Character {
   id: string;
   name: { he: string; en: string };
+  /** Whose voice it has when it speaks (tools/words/talk.py), and how it is spoken of in Hebrew. */
+  voice: "her" | "him";
   /** A glTF file with the shared skeleton, made light by packages/world/model/character.mjs. */
   file: string;
   /** A small square picture of the face, for where one chooses. */
@@ -23,6 +25,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "decoder",
     name: { he: "המפענחת", en: "The Decoder" },
+    voice: "her",
     file: new URL("../../assets/characters/decoder.glb", import.meta.url).href,
     face: new URL("../../assets/faces/decoder.webp", import.meta.url).href,
     power: { kind: "draw", color: "#8b2cff" },
@@ -43,6 +46,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "runner",
     name: { he: "הרצה בשלולית", en: "The Puddle Runner" },
+    voice: "her",
     file: new URL("../../assets/characters/runner.glb", import.meta.url).href,
     face: new URL("../../assets/faces/runner.webp", import.meta.url).href,
     power: { kind: "kick", color: "#ff2f9e" },
@@ -52,6 +56,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "builder",
     name: { he: "הבונה", en: "The Builder" },
+    voice: "him",
     file: new URL("../../assets/characters/builder.glb", import.meta.url).href,
     face: new URL("../../assets/faces/builder.webp", import.meta.url).href,
     power: {
@@ -65,6 +70,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "android",
     name: { he: "האנדרואיד", en: "The Android" },
+    voice: "him",
     file: new URL("../../assets/characters/android.glb", import.meta.url).href,
     face: new URL("../../assets/faces/android.webp", import.meta.url).href,
     power: { kind: "pulse", color: "#ffb020" },
@@ -74,6 +80,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "surfer",
     name: { he: "גולשת הגגות", en: "The Roof Surfer" },
+    voice: "her",
     file: new URL("../../assets/characters/surfer.glb", import.meta.url).href,
     face: new URL("../../assets/faces/surfer.webp", import.meta.url).href,
     power: { kind: "surf", color: "#12c8c0" },

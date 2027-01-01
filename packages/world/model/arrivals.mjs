@@ -6,6 +6,9 @@
 // `mirror` is the square itself, as the mirror in it shows it: assets/ways/mirror.webp.
 //
 // What comes out is packages/world/assets/ways/to/NAME.webp and src/ways/arrivals.json.
+//
+// `view:NAME` is the street as it is seen through a gate, assets/town/views/NAME.webp, and `map:NAME` is the one from high
+// up, assets/town/maps/NAME.webp. Where things stand on that one is in maps.json, and it stays as it is.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,11 +31,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const list = join(root, "src/ways/arrivals.json");
 const all = JSON.parse(readFileSync(list, "utf8"));
 const round = (v) => Math.round(v * 1e4) / 1e4;
-for (const id of process.argv.slice(2)) {
+for (const word of process.argv.slice(2)) {
+  const [id, kind] = word.split(":").reverse();
   const page = await browser.newPage({ viewport: { width: 180, height: 390 } });
   page.on("pageerror", (e) => console.error(e.message));
   await page.goto(
-    `http://localhost:4177/model/arrivals.html?place=${id === "mirror" ? "square&mirror=geometry" : id}`,
+    `http://localhost:4177/model/arrivals.html?place=${id === "mirror" ? "square&mirror=geometry" : id}${kind ? `&kind=${kind}` : ""}`,
   );
   await page.waitForFunction(() => window.arrival, null, { timeout: 120_000 });
   const { picture, seen } = await page.evaluate(() => window.arrival());
@@ -40,12 +44,20 @@ for (const id of process.argv.slice(2)) {
   writeFileSync(png, Buffer.from(picture.split(",")[1], "base64"));
   execFileSync("python3", [
     "-c",
-    "import sys; from PIL import Image, ImageOps as O; p = Image.open(sys.argv[1]).convert('RGB'); (O.mirror(p) if sys.argv[3] == 'mirror' else p).save(sys.argv[2], quality=76, method=6)",
+    "import sys; from PIL import Image, ImageOps as O; p = Image.open(sys.argv[1]).convert('RGB'); p = O.scale(p, .5) if sys.argv[4] else p; (O.mirror(p) if sys.argv[3] == 'mirror' else p).save(sys.argv[2], quality=76, method=6)",
     png,
-    join(root, id === "mirror" ? "assets/ways/mirror.webp" : `assets/ways/to/${id}.webp`),
+    join(
+      root,
+      kind
+        ? `assets/town/${kind}s/${id}.webp`
+        : id === "mirror"
+          ? "assets/ways/mirror.webp"
+          : `assets/ways/to/${id}.webp`,
+    ),
     id,
+    kind ?? "",
   ]);
-  if (id === "mirror") {
+  if (id === "mirror" || kind) {
     await page.close();
     continue;
   }

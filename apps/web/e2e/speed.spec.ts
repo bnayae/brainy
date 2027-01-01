@@ -3,6 +3,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
 import { look, probe, type Seen, settled } from "./probe";
+import { walk } from "./walk";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
 const NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
@@ -114,7 +115,8 @@ async function opening(browser: Browser, url: string) {
 }
 /**
  * The computers of CI differ, and a slow one takes twice as long over the same thing. So when it took too long, what is
- * on main is opened on this very computer too, in turns, and only whoever is slower than that is too slow.
+ * on main is opened on this very computer too, in turns, and only whoever is slower than that is too slow. Now and then
+ * one opening stands still for four seconds, on either side, so each side opens five times and the middle one counts.
  */
 async function opens(browser: Browser, here: string, seconds: number) {
   const base = process.env.SPEED_BASE;
@@ -122,11 +124,11 @@ async function opens(browser: Browser, here: string, seconds: number) {
     return within("seconds until one can play", seconds, budget.open.seconds);
   const now: number[] = [];
   const before: number[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     now.push(await opening(browser, here));
     before.push(await opening(browser, base));
   }
-  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[1] as number;
+  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[2] as number;
   console.log(`it took ${seconds} s. In turns on this computer, now: ${now}, on main: ${before}`);
   within("seconds until one can play, beside main on the same computer", middle(now), middle(before) * 1.1);
 }
@@ -246,6 +248,80 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
     await expect(page.getByRole("button", { name: /^הגג האמצעי/ })).toBeVisible(slow);
     await page.waitForTimeout(1500);
     rounds.push([stage, await m.step(`${time}: the street again`)]);
+  }
+  every(m.steps, budget.picture.triangles);
+  returns(rounds as [Step[], Step[]]);
+});
+
+/**
+ * Every street as it opens, and where one stands to play in it: that is where the most is drawn at once. A street or an
+ * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # more for each.
+ */
+const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
+  square: [["the board", 5, 15]],
+  times: [["the house", -0.6, -4]],
+  harbour: [["the carts", 0, 16.3]],
+  fractions: [["the fountain", 9.4, 11]],
+  biology: [
+    ["on the way to the laboratory", 10.7, 16.5],
+    ["the laboratory", 12.8, 13.7],
+  ],
+  "biology#": [["the ladder", 0, -10.6]],
+  chemistry: [["the table", -6.6, 22.75]],
+  countries: [
+    ["the globe", 0, 14],
+    ["the hours", -4.92, 12.46],
+  ],
+  "countries#": [["the map that lies", 8.2, 13.3]],
+  "countries##": [
+    ["far in", 0, -12.5],
+    ["the treasure", 5.95, -13.4],
+  ],
+  languages: [["the friend who talks", 5.95, 13.8]],
+};
+for (const [id, spots] of Object.entries(streets))
+  test(`what it costs to stand in a street: ${id}`, async ({ page }) => {
+    test.setTimeout(600_000);
+    const m = await measure(page, `street-${id}`);
+    await probe(page);
+    if (id === "languages") await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto(`/#/place/${id.replaceAll("#", "")}`);
+    await ready(page);
+    await settled(page);
+    await m.step(id);
+    for (const [what, x, z] of spots) {
+      await walk(page, [x, z]);
+      // The camera comes round, and what is asked there comes up.
+      await page.waitForTimeout(6000);
+      await m.step(`${id}: ${what}`);
+    }
+    every(m.steps, budget.picture.world);
+  });
+
+test("what it costs to stand before the two mirrors, and to come back to them", async ({ page }) => {
+  test.setTimeout(600_000);
+  const m = await measure(page, "mirrors");
+  await probe(page);
+  await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+  await page.goto("/#/game/live-mistakes");
+  await ready(page);
+  await settled(page);
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
+    await page.waitForTimeout(3000);
+    const hall = await m.step(`${time}: the hall`);
+    // Close to a mouth there is the most to draw: the cheek is clear, and one sees all that is behind it.
+    await page.getByRole("button", { name: "להתקרב אל הפה" }).click();
+    await page.waitForTimeout(5000);
+    const near = await m.step(`${time}: close to a mouth`);
+    rounds.push([hall, near]);
+    await page.getByRole("button", { name: "לחזור לאולם" }).click();
+    if (time === "second") break;
+    await byMap(page, "רחוב המילים");
+    await expect(page).toHaveURL(/#\/place\/languages$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.goto("/#/game/live-mistakes");
+    await expect(page.locator(".lm-ask")).toBeVisible(slow);
   }
   every(m.steps, budget.picture.triangles);
   returns(rounds as [Step[], Step[]]);
