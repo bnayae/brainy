@@ -1,7 +1,9 @@
+import type { ExamplePage } from "@brainy/game-sdk";
 import * as T from "three";
 import { allHere } from "../../later";
 import { Circles, RADIUS } from "../../street/circles";
 import { Pictures } from "../../street/place/place";
+import type { Asks } from "../lab/data";
 import { type BallUniforms, ball, ballUniforms, LEAN, Mask, MIDDLE, place, R } from "./ball";
 import {
   type Country,
@@ -40,7 +42,9 @@ export interface GlobeSays {
   /** How near one is: as far as it goes, as close as it goes, or between the two. */
   near: "far" | "some" | "close";
   /** The country that is asked for, as long as nobody found it, and how it goes: a wrong one was chosen, and how many hints were given. */
-  asks?: { id: string; missed: boolean; hints: number };
+  asks?: Asks;
+  /** This is another country, and which step one looks at of how it is found. */
+  example?: ExamplePage;
 }
 /** A name that stands in the landscape of a country, and where that is on the page, in pixels. */
 export type GlobeSign = Omit<Sign, "at"> & { x: number; y: number };

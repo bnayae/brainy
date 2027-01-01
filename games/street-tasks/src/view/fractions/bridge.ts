@@ -1,7 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { alongBridge, type PlayOptions, Span } from "@brainy/world/town/plays";
 import { bridge, type FractionsTask } from "../../logic";
-import { words } from "./bridge-words";
+import { shown as example, words } from "./bridge-words";
 import { holds, SHORE } from "./reach";
 import { plain } from "./say";
 import type { Station } from "./station";
@@ -58,6 +58,7 @@ export const bridgeStation =
           return game.state.phase === "why" ? "right" : "place";
         },
       }),
+      example,
       words: () => words(game.state, game.jumps),
       step(dt, now, cam) {
         if (now) {

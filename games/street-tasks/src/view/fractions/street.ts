@@ -90,11 +90,11 @@ export const street =
     let shown: unknown = null;
 
     const choosing = (s: Station) =>
-      !!s.reasons && (s.game.state.phase === "why" || s.game.state.phase === "unsure");
+      !s.game.state.shows && !!s.reasons && (s.game.state.phase === "why" || s.game.state.phase === "unsure");
     /** The circles are made once for each state, and not in every picture. */
     const circles = (s: Station): Pads => {
-      const { phase, reasons, tried } = s.game.state;
-      if (phase === "done") return nowhere;
+      const { phase, reasons, tried, shows } = s.game.state;
+      if (phase === "done" || shows) return nowhere;
       const ways = s.reasons;
       if (!choosing(s) || !reasons || !ways) return s.doing() ?? nowhere;
       if (shown === s.game.state) return lying;
@@ -107,8 +107,17 @@ export const street =
       return lying;
     };
     const button = (s: Station): Button => {
-      const { phase, tried } = s.game.state;
+      const { phase, tried, shows } = s.game.state;
       const { here } = choices;
+      if (shows)
+        return {
+          act: NEXT,
+          ready: true,
+          press: () => {
+            s.game.example("on");
+            return "place";
+          },
+        };
       if (phase === "done")
         return {
           act: NEXT,
@@ -137,14 +146,19 @@ export const street =
       }
       const { state } = now.game;
       const { act, ready } = button(now);
+      const { shows } = state;
       const task: Task = {
-        ...now.words(choices.here),
+        ...((shows && now.example?.(state.task)[shows.step]) ?? now.words(choices.here)),
         act,
         ready,
+        ...(shows && { example: shows }),
         asks: {
           id: `${now.id}-${state.task.id}-${state.solved}-${choosing(now)}`,
           missed: state.phase === "off" || state.phase === "unsure",
           hints: state.hints,
+          more: now.game.more,
+          example: !!now.example && state.phase !== "done",
+          easier: now.game.hard,
         },
       };
       const key = JSON.stringify(task);
@@ -220,7 +234,7 @@ export const street =
         for (const g of gates) g?.step(dt, here, tilt, calm);
         named(dt, here, cam, 1 - hint);
         // It may be over by a press of the button, and also by walking there.
-        const over = now?.game.state.phase === "done";
+        const over = now?.game.state.phase === "done" && !now.game.state.shows;
         if (over && !glad) o.glad();
         glad = over;
         tell();
@@ -232,6 +246,8 @@ export const street =
         o.onSound(b.press());
       },
       hint: () => now?.game.hint(),
+      example: (way) => now?.game.example(way),
+      easier: () => now?.game.easier(),
       get whole() {
         return all.some((s) => s.around?.whole);
       },

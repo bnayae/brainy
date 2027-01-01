@@ -69,6 +69,23 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
+/* An example: a small word over it says that it isn't one's own, and its corner closes it. */
+.tw-told[data-example] {
+  padding-inline: max(56px, calc(50cqw - 230px));
+}
+.tw-told > small {
+  display: block;
+  font-size: var(--text-s);
+}
+.tw-told > .b-close {
+  position: absolute;
+  top: 0;
+  right: max(4px, calc(50cqw - 300px));
+  margin: 0;
+  float: none;
+  color: inherit;
+  pointer-events: auto;
+}
 /* On a narrow screen the line of the task takes the place of the name of the street,
    and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {

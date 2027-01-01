@@ -8,11 +8,17 @@ const drawn = (d: string) => (
 const drawings = {
   hint: drawn("M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.500 21h5"),
   steps: drawn("M3 5h18v13H3zM9 21h6M10 8.500v6l5-3z"),
+  easier: drawn("M4 6.500h5v5h5v5h6M20 16.500l-3.200-3M20 16.500l-3.200 3"),
   practice: drawn("M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.800 3.500v4.300h-4.300"),
 };
 
 /** Whoever isn't getting on for so long, in seconds, is reminded that there is help. */
 const LONG = 30;
+
+/** So many times the sign also says in words that there is help, and for so long, in seconds. After that one knows where it is. */
+const SAYS = 3;
+const READ = 7;
+let said = 0;
 
 /** Whether the help is open. The screen holds it, because going back closes it before anything else. */
 export function useHelp() {
@@ -29,6 +35,7 @@ export function useHelp() {
 export function Help({
   hint,
   steps,
+  easier,
   alone,
   about,
   missed,
@@ -38,6 +45,8 @@ export function Help({
   hint?: false | { more: boolean; go(): void };
   /** How it is done, one step after another, in the words of the subject. */
   steps?: false | { name: string; go(): void };
+  /** Another one instead, for whoever it is too hard for now. */
+  easier?: false | { name: string; go(): void };
   /** In a test one answers alone. It is told, and this leads to a practice. */
   alone?: false | (() => void);
   /** What is asked now. Another one starts from the beginning. */
@@ -51,6 +60,7 @@ export function Help({
   const ways = [
     hint && { name: hint.more ? "עוד רמז" : "רמז קטן", drawing: drawings.hint, go: hint.go },
     steps && { ...steps, drawing: drawings.steps },
+    easier && { ...easier, drawing: drawings.easier },
     alone && { name: "לעבור לאימון", drawing: drawings.practice, go: alone },
   ].filter((w) => !!w);
   const none = !ways.length;
@@ -62,6 +72,17 @@ export function Help({
     const id = setTimeout(() => setCalls(true), LONG * 1000);
     return () => clearTimeout(id);
   }, [about, missed, none]);
+  const [says, setSays] = useState(false);
+  useEffect(() => {
+    if (!calls || said >= SAYS) return;
+    said++;
+    setSays(true);
+    const id = setTimeout(() => setSays(false), READ * 1000);
+    return () => {
+      clearTimeout(id);
+      setSays(false);
+    };
+  }, [calls]);
   useEffect(() => {
     if (none) set(false);
   }, [none, set]);
@@ -86,6 +107,7 @@ export function Help({
       hidden={none}
       data-open={open || undefined}
       data-calls={calls || undefined}
+      data-says={says || undefined}
     >
       <button
         type="button"
@@ -98,6 +120,7 @@ export function Help({
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M8.700 9.100a3.400 3.400 0 1 1 5.200 2.900c-1.300.8-1.900 1.400-1.900 2.800M12 18.400v.1" />
         </svg>
+        {says && !open && <span className="b-help-says">רוצים עזרה?</span>}
       </button>
       {open && (
         <div className="b-help-ways">

@@ -43,6 +43,13 @@ const rules: PickRules<WallTask, number, Reason> = {
     const all = shuffled<Reason>([right, { ...reason, kind: "add" }, { ...reason, kind: "one" }], random);
     return { all, right: all.indexOf(right) };
   },
+  example: {
+    kind: ({ does }) => does,
+    answer: (task) => (task.does === "count" ? answer(task).n : factor(task)),
+    tells: (task) => (task.does === "count" ? [answer(task).n, factor(task)] : [factor(task)]),
+    size: ({ from, to }) => Math.max(from.of, to) + from.n,
+    steps: () => [false, false, true, true],
+  },
 };
 export type State = PickState<WallTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

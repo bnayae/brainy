@@ -59,6 +59,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   /** What the button does while it is worked on. `here`: the circle that one stands in, or -1. */
   button(here: number): Button;
   words(here: number): Words;
+  /** What is said in each step of an example, as many as the rules show (logic/fractions/flow.ts). */
+  example?(task: StateOf<G>["task"]): readonly Words[];
   /**
    * One picture on. `at` is where the player is, and null when nobody is at this station. `player`: where they are,
    * whether or not.

@@ -158,6 +158,7 @@ export function scoreOf({ correct, total }: GameResult): number {
 
 export * from "./cards";
 export * from "./define";
+export * from "./example";
 export * from "./finds";
 export * from "./menu";
 export * from "./skill";

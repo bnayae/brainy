@@ -1,3 +1,4 @@
+import type { ExamplePage } from "@brainy/game-sdk";
 import type * as T from "three";
 
 export type Three = [number, number, number];
@@ -71,6 +72,18 @@ export interface Act {
   name: string;
   drawing: string;
 }
+/** What is asked: its id, whether something went wrong with it, and how many hints there were. */
+export interface Asks {
+  id: string;
+  missed: boolean;
+  hints: number;
+  /** There is another hint. Without it there always is. */
+  more?: boolean;
+  /** One can look at another one of the same kind. */
+  example?: boolean;
+  /** It went wrong more than once, so one may also take an easier one. */
+  easier?: boolean;
+}
 /** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
 export interface Task {
   /** The aim in a few words, and what one does now. */
@@ -103,8 +116,10 @@ export interface Task {
   aside?: true;
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
   amount?: { name: string; value: number };
-  /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
-  asks?: { id: string; missed: boolean; hints: number };
+  /** What is asked, for the help. */
+  asks?: Asks;
+  /** This is another one of the same kind, and which step of it one looks at. The button goes on. */
+  example?: ExamplePage;
 }
 /** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
 export interface Cloud {
