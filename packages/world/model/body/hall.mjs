@@ -88,7 +88,11 @@ hall.stands.forEach(([x, z, r], i) => {
   walk.posts.push([x, z, r]);
   walk.solids.push([x, z, 0, r * 0.8, r * 0.8, 0, tall[i]]);
 });
-for (const [x, , z] of hall.fires) walk.posts.push([x, z, 0.5]);
+for (const [x, , z] of hall.fires) {
+  walk.posts.push([x, z, 0.5]);
+  // The camera goes round them, so that no fire stands before whoever walks there.
+  walk.solids.push([x, z, 0, 0.5, 0.5, 0, 2.6]);
+}
 
 // ---- the light on the floor, as a small picture that lies on all of it
 const [W, H, ...floor] = hall.floor;
@@ -141,7 +145,7 @@ const place = {
       shade: [0.88, 0.8, 0.84],
     },
   },
-  start: [0, 5.2, 0],
+  start: [0, 3.4, 0],
   walk,
   // Body paints the floor by itself (paint.ts): its light was worked out with that of everything else.
   floor: { paint: "vec3 c=vec3(.3);", map: "paving", table: "plate", dry: true, side: 90 },
