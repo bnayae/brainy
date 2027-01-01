@@ -20,7 +20,7 @@ export function fromGround([a, b, turn]: Ground, x: number, z: number): [right: 
 }
 /** The signs in the street of the countries that made room: where each stood, and where it stands on the same line. */
 export const LINES = {
-  tropic: { from: [-4.38, 10.17], to: { x: 3.9, y: 0, z: 10.06, turn: -0.2 } },
+  tropic: { from: [-4.38, 10.17], to: { x: 6.6, y: 0, z: 10.06, turn: -0.2 } },
   polar: { from: [4.58, -9.95], to: { x: -6.6, y: 0, z: -10.06, turn: 0.35 } },
 } as const;
 /**
