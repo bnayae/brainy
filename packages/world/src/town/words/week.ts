@@ -260,7 +260,7 @@ export class Week extends Station {
       choices: [null, null, null],
       right: -1,
       hints: [`${own(says)}, ובעברית: ${means}.`, `${own(says)}, ובעברית: ${means}. האבנים מאירות.`],
-      good: `נכון. ${own(says)}, ובעברית: ${means}.`,
+      good: `נכון: ${means}.`,
       bad: () => {
         if (this.#wrong < 0)
           return {
