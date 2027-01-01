@@ -312,3 +312,32 @@ for (const [id, spots] of Object.entries(streets))
     }
     every(m.steps, budget.picture.world);
   });
+
+test("what it costs to stand before the two mirrors, and to come back to them", async ({ page }) => {
+  test.setTimeout(600_000);
+  const m = await measure(page, "mirrors");
+  await probe(page);
+  await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+  await page.goto("/#/game/live-mistakes");
+  await ready(page);
+  await settled(page);
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
+    await page.waitForTimeout(3000);
+    const hall = await m.step(`${time}: the hall`);
+    // Close to a mouth there is the most to draw: the cheek is clear, and one sees all that is behind it.
+    await page.getByRole("button", { name: "להתקרב אל הפה" }).click();
+    await page.waitForTimeout(5000);
+    const near = await m.step(`${time}: close to a mouth`);
+    rounds.push([hall, near]);
+    await page.getByRole("button", { name: "לחזור לאולם" }).click();
+    if (time === "second") break;
+    await byMap(page, "רחוב המילים");
+    await expect(page).toHaveURL(/#\/place\/languages$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.goto("/#/game/live-mistakes");
+    await expect(page.locator(".lm-ask")).toBeVisible(slow);
+  }
+  every(m.steps, budget.picture.triangles);
+  returns(rounds as [Step[], Step[]]);
+});

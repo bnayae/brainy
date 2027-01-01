@@ -19,7 +19,11 @@ export const ours = [
   "packages/world/assets/fields/",
   "packages/world/assets/geometry/",
   "packages/world/assets/helpers/",
+  // The hall of the two mirrors and her pictures. The animals and the pan in it have rows of their makers.
+  "packages/world/assets/mirrors/hall/",
   "packages/world/assets/mosaic/",
+  // Her mouth and face: the light of every form, and the skin.
+  "packages/world/assets/mouth/",
   "packages/world/assets/stage/",
   // The bay and the rift valley are put together from our own landscapes of the countries.
   "packages/world/assets/town/bay/",

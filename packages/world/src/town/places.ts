@@ -352,6 +352,7 @@ export const intoGames = {
   forge: "הנפחייה",
   rain: "מעגל הגשם",
   vessel: "המסע בכלי הדם",
+  mirrors: "הטעות קמה לחיים",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -362,6 +363,7 @@ export const inside: Record<string, string> = {
   forge: "square",
   rain: "countries",
   vessel: "body",
+  mirrors: "languages",
 };
 /** A street that one reaches only through another one, and not from the square. */
 export const beyond: Record<string, string> = { body: "biology" };
@@ -486,6 +488,7 @@ export const views: Record<string, string> = {
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
   vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
+  mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
