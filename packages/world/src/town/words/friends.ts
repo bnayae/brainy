@@ -33,6 +33,10 @@ export class Does implements Doing {
   /** Something that is held high in both hands: where its middle is. Whoever draws it follows. */
   carries: T.Vector3 | null = null;
   #high = 0;
+  /** A point in the street that a hand is on. */
+  reaches: T.Vector3 | null = null;
+  readonly #on = new T.Vector3();
+  #out = 0;
   /** How much of it is there, from 0 to 1, and for how long it goes on, in seconds. */
   much = 0;
   t = 0;
@@ -41,6 +45,8 @@ export class Does implements Doing {
   readonly #hands: Hands;
   readonly #holds = { Left: newHold(), Right: newHold() };
   readonly #back = new T.Matrix4();
+  readonly #away = new T.Matrix4();
+  readonly #near = new T.Vector3();
 
   constructor(o: Doer) {
     this.#o = o;
@@ -49,7 +55,7 @@ export class Does implements Doing {
     o.motion.over = this;
   }
   get ease() {
-    return this.act === "run" ? 0 : 1 - Math.max(this.much, this.#high);
+    return this.act === "run" ? 0 : 1 - Math.max(this.much, this.#high, this.#out);
   }
   get air() {
     return this.act === "jump" ? 0.3 * Math.max(0, Math.sin(this.#jump * 2 * Math.PI)) * this.much : 0;
@@ -59,6 +65,7 @@ export class Does implements Doing {
   }
   pose(bend: Bend) {
     const w = this.much;
+    if (this.#out > 0.02) bend("Spine", 9 * this.#out, 0, 0);
     if (this.act === "jump") {
       // Down on the knees before it, and long in the air.
       const low = Math.max(0, -Math.sin(this.#jump * 2 * Math.PI)) * w;
@@ -74,7 +81,14 @@ export class Does implements Doing {
       this.look[1] = 2 - 8 * up;
       return;
     }
-    this.look[1] = this.act === "read" ? 24 * w : this.act === "drink" ? 2 - 12 * this.#sip * w : 2;
+    this.look[1] =
+      this.#out > 0.02
+        ? 2 + 22 * this.#out
+        : this.act === "read"
+          ? 24 * w
+          : this.act === "drink"
+            ? 2 - 12 * this.#sip * w
+            : 2;
   }
   /** From 0, in front of the chest, to 1, at the mouth. */
   get #sip() {
@@ -82,7 +96,7 @@ export class Does implements Doing {
   }
   /** Nothing of it is seen any more. */
   get rests() {
-    return !this.carries && this.#high < 0.03;
+    return !this.carries && this.#high < 0.03 && this.#out < 0.03;
   }
   /** Both hands hold it over the head, so that one sees it from behind too. */
   #lifts(dt: number) {
@@ -103,8 +117,26 @@ export class Does implements Doing {
     }
     this.carries?.set(0, y + 0.2 / tall, 0.07).applyMatrix4(back);
   }
+  /** The hand that is closer to it goes there. */
+  #touches(dt: number) {
+    this.#out += ((this.reaches ? 1 : 0) - this.#out) * soft(dt, this.reaches ? 7 : 12);
+    if (this.reaches) this.#on.copy(this.reaches);
+    if (this.#out < 0.02) return;
+    const back = this.#back.copy(this.#o.body.group.matrixWorld);
+    const side: Side =
+      this.#near.copy(this.#on).applyMatrix4(this.#away.copy(back).invert()).x > 0.02 ? "Left" : "Right";
+    const s = side === "Left" ? 1 : -1;
+    const h = this.#holds[side];
+    h.at.copy(this.#on);
+    h.along.set(-s * 0.25, 0.25, 1).transformDirection(back);
+    h.palm.set(-s, -0.1, 0.25).transformDirection(back);
+    h.elbow.set(s * 0.6, -1, -0.2).transformDirection(back);
+    h.from = [0.085, 0.01, 0.03];
+    this.#hands.hold(side, h, this.#out);
+  }
   hold(dt = 0) {
     this.#lifts(dt);
+    this.#touches(dt);
     const { mesh } = this.thing;
     const w = this.much;
     const has = this.act ? HOLDS[this.act] : undefined;
@@ -218,6 +250,7 @@ export class Friend {
     this.#runs = 0;
     if (this.#does) this.#does.act = null;
     this.carries(null);
+    this.reaches(null);
   }
   get at() {
     return this.#at;
@@ -235,6 +268,10 @@ export class Friend {
   /** Holds something high from now on, or nothing. */
   carries(to: T.Vector3 | null) {
     if (this.#does) this.#does.carries = to;
+  }
+  /** Puts a hand there, or takes it away. */
+  reaches(to: T.Vector3 | null) {
+    if (this.#does) this.#does.reaches = to;
   }
   /** Nothing: stands there. */
   does(act: Act | null) {

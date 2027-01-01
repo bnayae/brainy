@@ -112,7 +112,7 @@ export class SoFar extends Station<Done> {
       under: ["She {has}\n{opened}\nthe door.", null, "She {has}\n{not opened}\nit {yet}."],
     };
   }
-  /** What is new, and the first time a friend shows how one plays. */
+  /** What is new, and the first time one is shown how one plays. */
   protected override teaches(now: Done, again: boolean): readonly Beat[] {
     if (now.kind !== "looks") return [];
     const first = again || this.fresh;
@@ -121,10 +121,8 @@ export class SoFar extends Station<Done> {
     if (first) {
       const feat = now.feat === "eat" ? "drink" : "eat";
       const { text: shows, clip } = done.has(feat);
-      const guide = this.comes([X + 4.4, -17.6]);
       beats.push(
         ...this.demo({
-          friend: guide.friend,
           from: [X + 1.9, -19.9],
           of: 2,
           shows,
@@ -133,11 +131,9 @@ export class SoFar extends Station<Done> {
           good: `${done.means(feat)}, ו${done.now(feat)}`,
           begins: () => {
             this.#lay(LOOKS[feat][1], null, LOOKS[feat][0]);
-            guide.in();
           },
           ends: () => {
             this.#lay(...lies);
-            guide.out();
           },
         }),
       );

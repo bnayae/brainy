@@ -177,7 +177,7 @@ export class Ahead extends Station<Ask> {
       under: ["It {is}\n{going to}\nrain.", null, "I {will}\nhelp you.\nהבטחה"],
     };
   }
-  /** What one needs for each thing that is about to happen, and the first time a friend shows how one plays. */
+  /** What one needs for each thing that is about to happen, and the first time one is shown how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "needs") return [];
     const first = again || this.fresh;
@@ -208,11 +208,9 @@ export class Ahead extends Station<Ask> {
     const of = lies.indexOf(now.plan) === 2 ? 1 : 2;
     const plan = lies[of] as Plan;
     const { text: shows, clip } = soon.going(plan);
-    const guide = this.comes([X + 4.4, -12.2]);
     return [
       ...beats,
       ...this.demo({
-        friend: guide.friend,
         from: [X + 1.9, -14.3],
         of,
         shows,
@@ -222,11 +220,9 @@ export class Ahead extends Station<Ask> {
         begins: () => {
           only(-1);
           this.#lay(plan, lies);
-          guide.in();
         },
         ends: () => {
           back();
-          guide.out();
         },
       }),
     ];

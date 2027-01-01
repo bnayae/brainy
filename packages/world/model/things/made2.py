@@ -465,6 +465,29 @@ def full():
 
 
 @made
+def stool():
+    """A round stool of wood, for a glass that stands too close to its edge."""
+
+    def wood(p, n):
+        ring = np.hypot(p[:, 0] + 0.05, p[:, 2]) * 46 + 1.6 * noise(p, 7, 3, 2)
+        top = n[:, 1] > 0.6
+        o = hexc("#b9743d") * (1 + 0.07 * noise(p, 5, 4, 2))[:, None]
+        o[top & (np.sin(ring) > 0.72)] = hexc("#9a5a2b")
+        o[~top & (np.sin(p[:, 1] * 70 + 3 * noise(p, 9, 5, 2)) > 0.86)] = hexc("#8a4f27")
+        return o
+
+    top = turned([(0, 0.9), (0.44, 0.9), (0.5, 0.925), (0.5, 0.985), (0.47, 1.0), (0, 1.0)], 26)
+    P = [Part(top, wood)]
+    for i in range(3):
+        a = 2 * np.pi * i / 3 + 0.52
+        c, s = np.cos(a), np.sin(a)
+        P.append(Part(tube([(0.3 * c, 0.93, 0.3 * s), (0.42 * c, 0, 0.42 * s)], [0.055, 0.042], 8), wood))
+    ring = [(0.35 * np.cos(t), 0.36, 0.35 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 25)]
+    P.append(Part(tube(ring, 0.024, 6), wood))
+    return built(P), dict(faces=700, angle=45, turn=(0, 0, 0))
+
+
+@made
 def painted():
     """The box after somebody painted it."""
 

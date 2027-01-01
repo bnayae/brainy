@@ -10,6 +10,7 @@ import { SoFar } from "./sofar";
 import type { Hands, Stage } from "./stage";
 import { Station } from "./station";
 import type { People } from "./talk";
+import { Thrice } from "./thrice";
 import { type Guest, Troupe } from "./troupe";
 import { Week } from "./week";
 
@@ -28,16 +29,18 @@ export class Times {
     bring: () => Promise<Guest[]>;
   }) {
     const { scene, hands, signal } = o;
-    const [week, before, bell] = [
+    const [week, before, thrice, bell] = [
       new Week(scene, hands, o.people),
       new Before(hands, signal),
+      new Thrice(hands, signal),
       new Bell(scene, hands, signal),
     ];
-    this.#bare = [week, before, bell];
+    this.#bare = [week, before, thrice, bell];
     this.all = [
       new Moment(hands),
       week,
       before,
+      thrice,
       new Ahead(hands, signal),
       bell,
       new SoFar(hands, signal),

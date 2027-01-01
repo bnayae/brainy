@@ -1563,8 +1563,19 @@ test.describe("walking between the places", () => {
     await walk(page, [1, 8]);
     await walk(page, [0.9, -1]);
     await walk(page, [1.55, -7.9]);
-    // First one meets each sentence with whoever does it, and a friend shows how one plays.
-    const before = await shown(page, /^רצים אל מי שעושה את זה/);
+    // First one meets each sentence with whoever does it, and then one's own figure shows alone how one plays.
+    const met = await shown(page, /^ורצים אל מי שעושה את זה/);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            type Seen = HTMLCanvasElement & { where?: () => { z: number } };
+            return [...document.querySelectorAll<Seen>("canvas")].find((c) => c.where)?.where?.().z ?? 0;
+          }),
+        slow,
+      )
+      .toBeLessThan(-9.4);
+    const before = met + (await shown(page, /^רצים אל מי שעושה את זה/));
     expect(before).toMatch(/(היא|הוא) \S+ עכשיו/);
     expect(before).toContain("ככה משחקים");
     expect(before).toContain("נכון! ");

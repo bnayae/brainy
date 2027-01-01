@@ -7,8 +7,9 @@ import { onward } from "./lead";
 import { whens } from "./midst";
 import { shapesOf } from "./models";
 import { deeds } from "./past";
+import { seen } from "./seen";
 import { plans } from "./soon";
-import { apart, halved } from "./spots";
+import { apart, halved, plain } from "./spots";
 import { type Ask, type Line, tenses, type Who } from "./tenses";
 import clips from "./voice.json" with { type: "json" };
 
@@ -147,6 +148,10 @@ describe("what happens now, and what returns", () => {
           } else if (ask.kind === "days") {
             heard(tenses.returns(who, ask.act, ask.way));
             heard(tenses.happens(who, ask.act));
+            if (!tenses.many(ask.way)) continue;
+            heard(tenses.returns("they", ask.act, ask.way));
+            heard(tenses.happens("they", ask.act));
+            expect(tenses.returns("they", ask.act, ask.way).text).not.toContain("<s>");
           } else heard(tenses.missing(ask, who).whole);
         }
     }
@@ -227,5 +232,25 @@ describe("the next step in the street", () => {
     for (const of of ["sounds", "press", "now", "days", "before", "soon", "bell", "done"])
       kept.set(`brainy.${of}.en`, found(6));
     expect(onward("en").name).toBe("סיפורים");
+  });
+});
+
+describe("the same deed in three times", () => {
+  const all = seen.asks(Math.random);
+  test("has every time with she, he and they, and each three of them bring all", () => {
+    expect(new Set(all.map((a) => a.id)).size).toBe(9);
+    for (const step of [0, 1, 2]) {
+      const three = all.filter((a) => a.step === step);
+      expect(new Set(three.map((a) => a.who)).size).toBe(3);
+      expect(new Set(three.map((a) => a.when)).size).toBe(3);
+    }
+  });
+  test("says are with they and is with the others", () => {
+    for (const { turn, who, when } of all) {
+      const { text, clip } = seen.line(turn, who, when);
+      expect(clips["en-thrice"]).toHaveProperty(clip);
+      if (when !== "past") expect(text).toContain(who === "they" ? "{are" : "{is");
+    }
+    expect(plain(seen.line("spill", "they", "soon").text)).toBe("They are going to spill the milk.");
   });
 });

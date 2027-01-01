@@ -235,5 +235,6 @@
     "door",
     "box"
   ],
+  "thrice": ["stool", "full", "empty"],
   "past": ["bell", "door", "ajar", "cake", "plate", "full", "empty", "box", "painted", "flower"]
 }

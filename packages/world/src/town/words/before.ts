@@ -106,7 +106,7 @@ export class Before extends Station<Then> {
       under: SUMS.map((d) => `${d}\n{${past.verb(d)}}`),
     };
   }
-  /** What is left of each thing, together with its sentence, and the first time a friend shows how one plays. */
+  /** What is left of each thing, together with its sentence, and the first time one is shown how one plays. */
   protected override teaches(now: Then, again: boolean): readonly Beat[] {
     if (now.kind !== "left") return [];
     const first = again || this.fresh;
@@ -139,11 +139,9 @@ export class Before extends Station<Then> {
     const of = lies.indexOf(now.deed) === 2 ? 1 : 2;
     const deed = lies[of] as Deed;
     const { text: shows, clip } = past.did(deed);
-    const guide = this.comes([X + 4.2, 8.6]);
     return [
       ...beats,
       ...this.demo({
-        friend: guide.friend,
         from: [X + 1.1, 7.2],
         of,
         shows,
@@ -152,9 +150,8 @@ export class Before extends Station<Then> {
         good: `נשאר: ${past.left(deed)}`,
         begins: () => {
           only(-1);
-          guide.in();
         },
-        ends: guide.out,
+        ends: () => {},
       }),
     ];
   }

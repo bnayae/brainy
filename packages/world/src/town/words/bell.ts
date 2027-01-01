@@ -138,7 +138,7 @@ export class Bell extends Station<Amid> {
       under: [null, "She {was}\nrunn{ing}", null],
     };
   }
-  /** The first time a friend shows how one plays, and what is new comes with its meaning. */
+  /** The first time one is shown how one plays, and what is new comes with its meaning. */
   protected override teaches(now: Amid, again: boolean): readonly Beat[] {
     if (now.kind !== "bell") return [];
     const first = again || this.fresh;
@@ -153,10 +153,8 @@ export class Bell extends Station<Amid> {
     if (first) {
       const when = now.when === "midst" ? "starts" : "midst";
       const { text: shows, clip } = midst.says(now.act, when);
-      const guide = this.comes([X - 5.6, Z - 0.3]);
       beats.push(
         ...this.demo({
-          friend: guide.friend,
           from: [X - 3.3, Z - 1.5],
           of: whens.indexOf(when),
           shows,
@@ -165,7 +163,6 @@ export class Bell extends Station<Amid> {
           good: midst.means(now.act, when),
           begins: () => {
             rest();
-            guide.in();
           },
           acts: {
             name: "לוחצים, והזמן עובר",
@@ -180,7 +177,6 @@ export class Bell extends Station<Amid> {
           ends: () => {
             rest();
             this.meets(when);
-            guide.out();
           },
         }),
       );

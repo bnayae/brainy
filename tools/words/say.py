@@ -158,13 +158,14 @@ def now() -> dict:
 
 def days() -> dict:
     # What returns is compared with what happens now, so that is here too.
-    out = {k: v for k, v in now().items() if k.split("-")[1] == "is" and k.split("-")[2] in DAYS and k[:4] != "they"}
+    out = {k: v for k, v in now().items() if k.split("-")[1] == "is" and k.split("-")[2] in DAYS}
     for day in DAYS.split():
         act, way = day.split("-")
         for who in ("she", "he"):
             out[f"{who}-{way}-{act}"] = (ASK, WAYS[way].format(who=WHO[who], verb=VERBS[act][1]))
-    for act in ("run", "read"):
-        out[f"they-every-{act}"] = (ASK, WAYS["every"].format(who="ðA", verb=VERBS[act][2]))
+        # Where "never" or "sometimes" is new, nothing else is.
+        if way not in ("never", "some"):
+            out[f"they-{way}-{act}"] = (ASK, WAYS[way].format(who="ðA", verb=VERBS[act][2]))
     return out
 
 
@@ -269,6 +270,21 @@ def done() -> dict:
     return out
 
 
+# The same deed in three times (thrice.ts): who, and what one sees of it.
+WHOSE = {"she": ("ʃi", "ɪz"), "he": ("hi", "ɪz"), "they": ("ðA", "ɑɹ")}
+SEEN = {"spill": ("spˈɪld", "spˈɪlɪŋ", "spˈɪl", "ðə mˈɪlk")}
+
+
+def thrice() -> dict:
+    out = {}
+    for deed, (did, doing, do, what) in SEEN.items():
+        for who, (name, be) in WHOSE.items():
+            out[f"did-{deed}-{who}"] = (ASK, f"{name} {did} {what} jˈɛstəɹdˌA.")
+            out[f"is-{deed}-{who}"] = (ASK, f"{name} {be} {doing} {what} nˈW.")
+            out[f"going-{deed}-{who}"] = (ASK, f"{name} {be} ɡˌOɪŋ tə {do} {what}.")
+    return out
+
+
 # Single words need every high sound. Whole sentences are clear with less.
 FILES = {
     "en": ("32k", LINES),
@@ -279,6 +295,7 @@ FILES = {
     "en-days": ("24k", days()),
     "en-before": ("24k", before()),
     "en-soon": ("24k", soon()),
+    "en-thrice": ("24k", thrice()),
     "en-bell": ("24k", bell()),
     "en-done": ("24k", done()),
     "en-stories": ("24k", {k: (ASK, v) for k, v in STORIES.items()}),
