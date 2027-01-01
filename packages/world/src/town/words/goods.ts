@@ -5,6 +5,19 @@ const [ACROSS, DOWN] = GOODS;
 /** Where a thing is in the painting of all of them: from u, from v, how wide and how high. */
 export const pictureOf = ({ at: [column, row] }: Thing) =>
   [column / ACROSS, 1 - (row + 1) / DOWN, 1 / ACROSS, 1 / DOWN] as const;
+/** A painting to cut from, before the graphics chip has it and the picture itself is let go of. */
+export function held(map: T.Texture) {
+  const image = map.image as ImageBitmap;
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: image.width,
+    height: image.height,
+  });
+  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+  c.translate(0, image.height);
+  c.scale(1, -1);
+  c.drawImage(image, 0, 0);
+  return canvas;
+}
 /** A word of the language inside a Hebrew sentence keeps its own direction. */
 export const own = (text: string) => `\u2066${text}\u2069`;
 

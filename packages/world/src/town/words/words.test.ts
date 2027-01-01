@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { choose, chosen, english, languages, times, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
 import { CHOICES, Known, LONG, Round, Turns } from "./rounds";
+import { clipOf, Telling, WAYS } from "./story";
 import clips from "./voice.json" with { type: "json" };
 
 const held = new Map<string, string>();
@@ -124,6 +125,7 @@ describe("the languages", () => {
     });
     expect(said.hello).toBeDefined();
     expect(readFileSync("packages/world/assets/words/voice-en.mp3").length).toBeLessThan(170_000);
+    expect(readFileSync("packages/world/assets/words/voice-en-stories.mp3").length).toBeLessThan(150_000);
   });
   test("on the letter stones one letter makes the other word, and no other letter does", () => {
     const all = [...words, ...english.things];
@@ -153,6 +155,42 @@ describe("the languages", () => {
       expect(new Set(Object.values(forms ?? {})).size).toBe(3);
       expect((clips.en as Record<string, number[]>)[id], id).toBeDefined();
       expect(seen(forms?.[time] ?? "", time, deed)).toMatch(/[א-ת]/);
+    }
+  });
+  test("every story comes to its end on every way, and one always knows where it may go", () => {
+    const all = [...words, ...english.things].map((w) => w.id);
+    const said = clips["en-stories"] as Record<string, number[]>;
+    for (const story of english.stories) {
+      const walked = new Set<string>();
+      const go = (been: readonly string[]) => {
+        const t = new Telling(story, () => 0);
+        for (const b of been) t.go(b);
+        expect([...t.been], been.join(" ")).toEqual(been);
+        for (const s of t.part.sees) expect(all).toContain(s);
+        expect(said[clipOf(story, t.at)], clipOf(story, t.at)).toBeDefined();
+        if (t.at) walked.add(t.at);
+        if (t.over) {
+          t.ask();
+          expect([...t.ways].sort()).toEqual([story.ask.right, story.ask.wrong].sort());
+          return;
+        }
+        // Only whoever was everywhere else has nothing left to choose from.
+        const left = Object.keys(story.parts).length - been.length;
+        expect(t.ways.length, been.join(" ")).toBe(Math.min(WAYS, left));
+        for (const way of t.ways) {
+          expect(all).toContain(way);
+          go([...been, way]);
+        }
+      };
+      go([]);
+      expect([...walked].sort()).toEqual(Object.keys(story.parts).sort());
+      expect(said[clipOf(story, "ask")]).toBeDefined();
+      // What one is asked in the end was said, and one can find it out only from the story.
+      expect(story.ask.why).toMatch(/[א-ת]/);
+      for (const { says, means } of [story.start, ...Object.values(story.parts)]) {
+        expect(says.length, says).toBeLessThan(42);
+        expect(means).toMatch(/^[א-ת ?!.,:]+$/);
+      }
     }
   });
   test("everything that is written in the street has its place, and no place stays empty", () => {

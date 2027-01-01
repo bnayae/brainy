@@ -3,8 +3,8 @@
     python3 tools/words/say.py <folder with model.onnx, tokenizer.json and af_heart.bin>
 
 The voice is Kokoro-82M (Apache 2.0, onnx-community/Kokoro-82M-v1.0-ONNX). How each line sounds is written here by hand,
-so nothing guesses it. It needs onnxruntime, numpy, soundfile and ffmpeg. Writes `voice-en.mp3` into the
-assets, and `voice.json` beside the code of the street: where each clip begins and ends, in seconds.
+so nothing guesses it. It needs onnxruntime, numpy, soundfile and ffmpeg. Writes `voice-en.mp3`
+and `voice-en-stories.mp3` into the assets, and `voice.json` beside the code of the street: where each clip begins and ends, in seconds.
 """
 
 import json
@@ -19,7 +19,7 @@ import soundfile
 
 RATE = 24000
 ROOT = Path(__file__).resolve().parents[2]
-ASSET = ROOT / "packages/world/assets/words/voice-en.mp3"
+ASSETS = ROOT / "packages/world/assets/words"
 TABLE = ROOT / "packages/world/src/town/words/voice.json"
 # The word alone is said slower than the sentence.
 WORD, ASK = 0.8, 0.9
@@ -64,6 +64,34 @@ LINES = {
     "drink-now": (ASK, "ʃi ˈɪz dɹˈɪŋkɪŋ."),
     "drink-before": (ASK, "ʃi dɹˈæŋk."),
 }
+# What is told at the library is a recording of its own, because it comes only with the library.
+STORIES = {
+    "hat-start": "wˌɛɹ ɪz mI hˈæt?",
+    "hat-tree": "nˈO hˈæt ɪn ðə tɹˈi. I sˈi ɐ mˈæp!",
+    "hat-door": "mI hˈæt ɪz nˌɑt hˈɪɹ. I sˈi ɐ bˈʊk!",
+    "hat-map": "ðə mˈæp sˈɛz: ɡˌO tə ðə pˈIn!",
+    "hat-book": "ðə bˈʊk sˈɛz: lˈʊk ɪn ðə pˈIn!",
+    "hat-apple": "jˈʌm, ɐn ˈæpᵊl! bˌʌt wˈɛɹ ɪz mI hˈæt?",
+    "hat-pan": "ɐ pˈæn ɪz nˌɑt ɐ hˈæt! lˈʊk əɡˈɛn.",
+    "hat-cup": "nˈO hˈæt ɪn ðə kˈʌp. lˈʊk ɪn ðə pˈIn!",
+    "hat-pine": "hˈɪɹ ɪz mI hˈæt! ɪt wʌz ɪn ðə pˈIn.",
+    "hat-ask": "wˌɛɹ wʌz mI hˈæt?",
+    "cup-start": "I wˈɑnt tu dɹˈɪŋk. wˌɛɹ ɪz mI kˈʌp?",
+    "cup-door": "I ˈOpᵊn ðə dˈɔɹ. I sˈi ɐ kˈæn!",
+    "cup-tree": "nˈO kˈʌp ɪn ðə tɹˈi. I sˈi ɐ bˈæt!",
+    "cup-can": "nˈO mˈɪlk ɪn ðə kˈæn. lˈʊk bI ðə bˈʊk!",
+    "cup-bat": "ɐ bˈæt ɪz nˌɑt ɐ kˈʌp! lˈʊk bI ðə bˈʊk.",
+    "cup-hat": "I pˌʊt ˌɑn mI hˈæt. nˈW, ɡˌO tə ðə bˈʊk!",
+    "cup-book": "hˈɪɹ ɪz mI bˈʊk, ænd hˈɪɹ ɪz mI kˈʌp!",
+    "cup-map": "I dˈu nˌɑt dɹˈɪŋk ɐ mˈæp! wˌɛɹ ɪz mI kˈʌp?",
+    "cup-cup": "nˈW I dɹˈɪŋk mˈɪlk fɹʌm mI kˈʌp. jˈʌm!",
+    "cup-ask": "wˌʌt wʌz ɪn mI kˈʌp?",
+}
+# Single words need every high sound. Whole sentences are clear with less.
+FILES = {
+    "en": ("32k", LINES),
+    "en-stories": ("24k", {k: (ASK, v) for k, v in STORIES.items()}),
+}
 
 
 def main(folder: Path) -> None:
@@ -87,23 +115,26 @@ def main(folder: Path) -> None:
         return np.clip(a * 0.1 / np.sqrt((a[abs(a) > 0.01] ** 2).mean()), -0.97, 0.97)
 
     pause = np.zeros(int(0.16 * RATE), dtype=np.float32)
-    table, all_, at = {}, [pause], len(pause)
-    for name, (speed, sounds) in LINES.items():
-        clip = say(speed, sounds)
-        # A little room on both sides, because mp3 isn't exact about where it begins.
-        table[name] = [round(at / RATE - 0.04, 3), round((at + len(clip)) / RATE + 0.08, 3)]
-        all_ += [clip, pause]
-        at += len(clip) + len(pause)
-    with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
-        soundfile.write(wav.name, np.concatenate(all_), RATE)
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav.name, "-ac", "1", "-b:a", "32k",
-             "-map_metadata", "-1", str(ASSET)],
-            check=True,
-        )
-    rows = ",\n".join(f'    "{k}": [{a}, {b}]' for k, (a, b) in table.items())
-    TABLE.write_text('{\n  "en": {\n' + rows + "\n  }\n}\n")
-    print(f"{ASSET.stat().st_size} bytes, {at / RATE:.1f} s")
+    tables = {}
+    for file, (rate, lines) in FILES.items():
+        table, all_, at = {}, [pause], len(pause)
+        for name, (speed, sounds) in lines.items():
+            clip = say(speed, sounds)
+            # A little room on both sides, because mp3 isn't exact about where it begins.
+            table[name] = [round(at / RATE - 0.04, 3), round((at + len(clip)) / RATE + 0.08, 3)]
+            all_ += [clip, pause]
+            at += len(clip) + len(pause)
+        asset = ASSETS / f"voice-{file}.mp3"
+        with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
+            soundfile.write(wav.name, np.concatenate(all_), RATE)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", wav.name, "-ac", "1", "-b:a", rate,
+                 "-map_metadata", "-1", str(asset)],
+                check=True,
+            )
+        tables[file] = ",\n".join(f'    "{k}": [{a}, {b}]' for k, (a, b) in table.items())
+        print(f"{asset.name}: {asset.stat().st_size} bytes, {at / RATE:.1f} s")
+    TABLE.write_text("{\n" + ",\n".join(f'  "{f}": {{\n{t}\n  }}' for f, t in tables.items()) + "\n}\n")
 
 
 if __name__ == "__main__":

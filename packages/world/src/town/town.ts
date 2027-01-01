@@ -414,7 +414,7 @@ export class Town {
       mixer: () => this.#o.sound.mixer,
       glad: () => this.glad(),
       run: (x, z) => void this.#run("", [x, z]),
-      guest: () => this.#guest(),
+      guest: (which) => this.#guest(which),
     });
     this.#words = words;
     this.#place.scene.add(words.group);
@@ -422,11 +422,12 @@ export class Town {
     await words.ready();
   }
   /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
-  async #guest(): Promise<Player> {
+  async #guest(which: number): Promise<Player> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
-    const id = characterById(this.#o.character).id === "surfer" ? "runner" : "surfer";
-    const who = await summon(characterById(id), paint, () => this.#o.calm, this.#bin.signal);
+    const mine = characterById(this.#o.character).id;
+    const id = ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
+    const who = await summon(characterById(id ?? "runner"), paint, () => this.#o.calm, this.#bin.signal);
     unmarked(who);
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
     return who;

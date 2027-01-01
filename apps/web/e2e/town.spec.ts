@@ -1064,15 +1064,6 @@ test.describe("walking between the places", () => {
     }
     await expect(words).toContainText("hat → bat", slow);
     await shot(page, "36-changed");
-    // The press prints what happens, and one finds the sentence for it.
-    await walk(page, [0, 2.85]);
-    await expect(words).toContainText("מה קורה בציור?", slow);
-    await fits(page);
-    await shot(page, "37-press");
-    await walk(page, [-1.25, 1.94]);
-    await choose.click();
-    await expect(words).toContainText("She is running.", slow);
-    await shot(page, "38-printed");
     // One can always walk away, and whoever comes back finds the street in the language that was chosen.
     await walk(page, [1, 19.5]);
     await expect(words).toBeHidden(slow);
@@ -1081,6 +1072,70 @@ test.describe("walking between the places", () => {
     await expect(words).toBeHidden(slow);
     await walk(page, [-4.7, 15.2]);
     await expect(words).toContainText("איזו שפה לומדים?", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the press asks when something happens, and a story at the library goes where one chooses", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    await walk(page, [1, 8]);
+    await walk(page, [0, 2.85]);
+    await expect(words).toContainText("מה קורה בציור?", slow);
+    await fits(page);
+    await shot(page, "37-press");
+    // It happens every day, and that isn't what one sees.
+    await walk(page, [-2.8, 2.65]);
+    await choose.click();
+    await expect(words).toContainText("היא עושה את זה כל יום", slow);
+    await walk(page, [-1.25, 1.94]);
+    await expect(choose).toBeVisible(slow);
+    await choose.click();
+    await expect(words).toContainText("She is running.", slow);
+    await shot(page, "38-printed");
+
+    await walk(page, [0.6, -3]);
+    await expect(words).toBeHidden(slow);
+    await walk(page, [0, -21.5]);
+    await expect(words).toContainText("לאן הסיפור ממשיך?", slow);
+    await expect(said).toContainText("Where is my hat?", slow);
+    await pictures(page, 12);
+    await fits(page);
+    await shot(page, "39-story");
+    // Wherever one goes the story goes on, and it always comes to its end.
+    for (let part = 0; part < 9 && !(await on.isVisible()); part++) {
+      const before = await said.innerText();
+      await walk(page, [part % 2 ? 1.3 : -1.3, -23.4]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(said).not.toHaveText(before, slow);
+      await expect(on.or(button(page, "לשמוע שוב"))).toBeVisible(slow);
+      await pictures(page, 10);
+    }
+    await expect(words).toContainText("Here is my hat!", slow);
+    await shot(page, "40-end");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).toContainText("מה קרה בסיפור?", slow);
+    await pictures(page, 10);
+    await fits(page);
+    for (const x of [-1.3, 1.3]) {
+      await walk(page, [x, -23.4]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/הכובע היה באורן|עוד לא/, slow);
+      if (await on.isVisible()) break;
+    }
+    await expect(words).toContainText("הכובע היה באורן", slow);
+    await shot(page, "41-told");
     expect(errors).toEqual([]);
   });
 });

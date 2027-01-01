@@ -2,8 +2,9 @@ import * as T from "three";
 import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
-import { own } from "./goods";
+import { held, own } from "./goods";
 import { Kit, paper } from "./kit";
+import { STORIES } from "./library";
 import { type Deed, type Language, type Pack, type Scene, type Time, times } from "./pack";
 import { Known, Turns } from "./rounds";
 import { print, SHEET } from "./sheet";
@@ -100,16 +101,7 @@ export class Press implements Stage {
   }
   /** The figures, before the graphics chip has them and the picture itself is let go of. */
   hold() {
-    const image = this.#people.image as ImageBitmap;
-    const canvas = Object.assign(document.createElement("canvas"), {
-      width: image.width,
-      height: image.height,
-    });
-    const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    c.translate(0, image.height);
-    c.scale(1, -1);
-    c.drawImage(image, 0, 0);
-    this.#figures = canvas;
+    this.#figures = held(this.#people);
   }
   speaks({ id, pack }: Language) {
     if (!pack || pack === this.#pack) return;
@@ -211,9 +203,9 @@ export class Press implements Stage {
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
-        text: "עכשיו חוזרים אל המילים שבדוכן.",
+        text: "עכשיו אל הסיפורים שבספרייה.",
         act: "go",
-        of: "הדוכן",
+        of: "הספרייה",
         ready: this.#t > GOES,
       };
     if (this.#phase === "right")
@@ -251,7 +243,7 @@ export class Press implements Stage {
   act() {
     const round = this.#round;
     if (!round) return;
-    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(4.35, 5.5) : undefined;
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...STORIES) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const time = this.#at;
     if (this.#phase === "miss" || !time) {

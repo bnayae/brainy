@@ -49,6 +49,25 @@ export interface Scene {
   deed: string;
   time: Time;
 }
+/** A part of a story: what happens once one went to a thing. */
+export interface Part {
+  /** What is said, in the language. The voice says the same. */
+  says: string;
+  /** The same in Hebrew, for whoever asks for help. */
+  means: string;
+  /** What one sees in the doorway: where it is, and what was found there. */
+  sees: readonly [where: string, found?: string];
+  /** Where one may go from here. The first two where nobody was yet are to choose from. None: the story is over. */
+  to: readonly string[];
+}
+/** A story that goes where one chooses, and in the end one tells what happened. */
+export interface Story {
+  id: string;
+  start: Part;
+  /** Its parts, by the thing that leads there. */
+  parts: Readonly<Record<string, Part>>;
+  ask: { says: string; means: string; right: string; wrong: string; why: string };
+}
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
   /** Greets whoever chose it, and how the page that is pressed in the street greets too. */
@@ -60,6 +79,10 @@ export interface Pack {
   /** What the press prints. Its sentences are "she" with one of the forms. */
   deeds: readonly Deed[];
   scenes: readonly Scene[];
+  /** What is told at the library. Everything one can go to there is one of the words or the things. */
+  stories: readonly Story[];
+  /** A thing as one would say where to go: "the tree". */
+  the(word: string): string;
   /** Around the form, to make a sentence of it. */
   sentence: readonly [before: string, after: string];
   /** How one sees the time in the form, in Hebrew. */
@@ -93,6 +116,141 @@ const deeds: readonly Deed[] = [
   { id: "drink", at: [1, 1], forms: { every: "drinks", now: "is drinking", before: "drank" } },
 ];
 const scene = (deed: string, time: Time): Scene => ({ id: `${deed}-${time}`, deed, time });
+/** Each part says where the story may go on, and whoever listens gets there sooner. Every way comes to the end. */
+const stories: readonly Story[] = [
+  {
+    id: "hat",
+    start: {
+      says: "Where is my hat?",
+      means: "איפה הכובע שלי?",
+      sees: ["hat"],
+      to: ["tree", "door"],
+    },
+    parts: {
+      tree: {
+        says: "No hat in the tree. I see a map!",
+        means: "אין כובע בעץ. אני רואה מפה!",
+        sees: ["tree", "map"],
+        to: ["map", "door", "book"],
+      },
+      door: {
+        says: "My hat is not here. I see a book!",
+        means: "הכובע שלי לא כאן. אני רואה ספר!",
+        sees: ["door", "book"],
+        to: ["book", "tree", "map"],
+      },
+      map: {
+        says: "The map says: go to the pine!",
+        means: "המפה אומרת: ללכת אל האורן!",
+        sees: ["map"],
+        to: ["pine", "apple"],
+      },
+      book: {
+        says: "The book says: look in the pine!",
+        means: "הספר אומר: לחפש באורן!",
+        sees: ["book"],
+        to: ["pine", "pan"],
+      },
+      apple: {
+        says: "Yum, an apple! But where is my hat?",
+        means: "טעים, תפוח! אבל איפה הכובע שלי?",
+        sees: ["apple"],
+        to: ["pine", "pan", "cup"],
+      },
+      pan: {
+        says: "A pan is not a hat! Look again.",
+        means: "מחבת היא לא כובע! לחפש שוב.",
+        sees: ["pan"],
+        to: ["pine", "apple", "cup"],
+      },
+      cup: {
+        says: "No hat in the cup. Look in the pine!",
+        means: "אין כובע בספל. לחפש באורן!",
+        sees: ["cup"],
+        to: ["pine", "map", "book"],
+      },
+      pine: {
+        says: "Here is my hat! It was in the pine.",
+        means: "הנה הכובע שלי! הוא היה באורן.",
+        sees: ["pine", "hat"],
+        to: [],
+      },
+    },
+    ask: {
+      says: "Where was my hat?",
+      means: "איפה היה הכובע שלי?",
+      right: "pine",
+      wrong: "door",
+      why: "הכובע היה באורן.",
+    },
+  },
+  {
+    id: "cup",
+    start: {
+      says: "I want to drink. Where is my cup?",
+      means: "אני רוצה לשתות. איפה הספל שלי?",
+      sees: ["cup"],
+      to: ["door", "tree"],
+    },
+    parts: {
+      door: {
+        says: "I open the door. I see a can!",
+        means: "אני פותחת את הדלת. אני רואה פחית!",
+        sees: ["door", "can"],
+        to: ["can", "tree", "bat"],
+      },
+      tree: {
+        says: "No cup in the tree. I see a bat!",
+        means: "אין ספל בעץ. אני רואה מחבט!",
+        sees: ["tree", "bat"],
+        to: ["bat", "door", "can"],
+      },
+      can: {
+        says: "No milk in the can. Look by the book!",
+        means: "אין חלב בפחית. לחפש ליד הספר!",
+        sees: ["can"],
+        to: ["book", "hat"],
+      },
+      bat: {
+        says: "A bat is not a cup! Look by the book.",
+        means: "מחבט הוא לא ספל! לחפש ליד הספר.",
+        sees: ["bat"],
+        to: ["book", "hat"],
+      },
+      hat: {
+        says: "I put on my hat. Now, go to the book!",
+        means: "אני חובשת את הכובע. עכשיו אל הספר!",
+        sees: ["hat"],
+        to: ["book", "can", "bat", "cup"],
+      },
+      book: {
+        says: "Here is my book, and here is my cup!",
+        means: "הנה הספר שלי, והנה הספל שלי!",
+        sees: ["book", "cup"],
+        to: ["cup", "map"],
+      },
+      map: {
+        says: "I do not drink a map! Where is my cup?",
+        means: "לא שותים מפה! איפה הספל שלי?",
+        sees: ["map"],
+        to: ["cup", "hat"],
+      },
+      cup: {
+        says: "Now I drink milk from my cup. Yum!",
+        means: "עכשיו אני שותה חלב מהספל שלי. טעים!",
+        sees: ["cup", "milk"],
+        to: [],
+      },
+    },
+    ask: {
+      says: "What was in my cup?",
+      means: "מה היה בספל שלי?",
+      right: "milk",
+      wrong: "apple",
+      why: "בספל היה חלב.",
+    },
+  },
+];
 const all = (name: string, texts: readonly string[]) =>
   Object.fromEntries(texts.map((t, i) => [`${name}-${i}`, t]));
 
@@ -152,6 +310,8 @@ export const english: Pack = {
     scene("eat", "every"),
     scene("drink", "before"),
   ],
+  stories,
+  the: (word) => (word === "milk" ? word : `the ${word}`),
   sentence: ["She ", "."],
   seen: (form, time, of) =>
     time === "now"
