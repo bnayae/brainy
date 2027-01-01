@@ -909,16 +909,16 @@ test.describe("walking between the places", () => {
     );
 
   /** Goes to the globe, is asked for Peru, and finds it with the two hints. */
-  const findPeru = async (page: Page) => {
-    await firstAsked(page, "PE");
+  const findCountry = async (page: Page, id: string, name: string) => {
+    await firstAsked(page, id);
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
     const words = page.locator(".tw-told");
-    await expect(words).toContainText("איפה פרו?", slow);
-    for (const name of ["רמז קטן", "עוד רמז"]) {
+    await expect(words).toContainText(`איפה ${name}?`, slow);
+    for (const hint of ["רמז קטן", "עוד רמז"]) {
       await button(page, "עזרה").click();
-      await button(page, name).click();
+      await button(page, hint).click();
     }
     const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
     await expect
@@ -931,6 +931,7 @@ test.describe("walking between the places", () => {
     await button(page, "לבחור את המדינה שבסימן").click();
     return words;
   };
+  const findPeru = (page: Page) => findCountry(page, "PE", "פרו");
   /** Presses a name in the landscape of a country. The landscape sways a little all the time and its names with it, so they never stand still to be waited for. */
   const pressName = async (page: Page, name: string | RegExp) => {
     const sign = page.locator(".tw-signs").getByRole("button", { name });
@@ -1259,6 +1260,40 @@ test.describe("walking between the places", () => {
     await expect(page.locator(".tw-sign")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  for (const { id, name, capital, people, thing, moment } of [
+    { id: "EG", name: "מצרים", capital: "קהיר", people: "110 מיליון", thing: "תמרים", moment: /1869/ },
+    { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
+  ])
+    test(`after ${id} was found its history hangs on painted sheets`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const came: string[] = [];
+      page.on("response", (r) => came.push(new URL(r.url()).pathname));
+      const words = await findCountry(page, id, name);
+      await pressName(page, "הדגל והבירה");
+      await expect(words).toContainText(`${capital} היא עיר הבירה`, slow);
+      await expect(page.locator(".tw-signs")).toContainText(people, slow);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `20-${id}-flag`);
+      await pressName(page, "במה גאים כאן?");
+      await pressName(page, thing);
+      await expect(words).not.toContainText("נוגעים בכל דבר", slow);
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `20-${id}-proud`);
+      await pressName(page, "קצת היסטוריה");
+      await pressName(page, moment);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `20-${id}-history`);
+      expect(came.filter((f) => /\/sheets-/.test(f))).toHaveLength(1);
+      await button(page, `לחזור אל ${name}`).click();
+      await button(page, "לחזור לגלובוס").click();
+      await expect(words).toHaveText(/^איפה .+\?/, slow);
+      expect(errors).toEqual([]);
+    });
 
   test("how large Peru is: one chooses a country, guesses, and sees how often one goes into the other", async ({
     page,

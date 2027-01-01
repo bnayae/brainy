@@ -12,9 +12,65 @@ const bands =
       else c.fillRect(0, a * h, w, b * h + 1);
     });
   };
-/** The flag of each country, and how wide it is for its height. */
-export const flags: Readonly<Record<string, { wide: number; paint: Paint }>> = {
+/** A round spot in the middle, so high for the height of the flag. */
+const spot =
+  (ground: string, colour: string, high: number): Paint =>
+  (c, w, h) => {
+    c.fillStyle = ground;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = colour;
+    c.beginPath();
+    c.arc(w / 2, h / 2, (high * h) / 2, 0, Math.PI * 2);
+    c.fill();
+  };
+/** Two triangles, and a band between them from the low corner at the pole to the far one, with an edge. */
+const slanted =
+  (near: string, far: string, band: string, edge: string): Paint =>
+  (c, w, h) => {
+    c.fillStyle = near;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = far;
+    c.beginPath();
+    c.moveTo(0, h);
+    c.lineTo(w, h);
+    c.lineTo(w, 0);
+    c.fill();
+    for (const [colour, broad] of [
+      [edge, 19 / 48],
+      [band, 13 / 48],
+    ] as const) {
+      c.strokeStyle = colour;
+      c.lineWidth = h * broad;
+      c.beginPath();
+      c.moveTo(-w, 2 * h);
+      c.lineTo(2 * w, -h);
+      c.stroke();
+    }
+  };
+/** A cross that stands nearer to the pole, with another one in it: 18 parts high and 25 wide, as in Iceland. */
+const cross =
+  (ground: string, outer: string, inner: string): Paint =>
+  (c, w, h) => {
+    const u = h / 18;
+    c.fillStyle = ground;
+    c.fillRect(0, 0, w, h);
+    for (const [colour, from, broad] of [
+      [outer, 7, 4],
+      [inner, 8, 2],
+    ] as const) {
+      c.fillStyle = colour;
+      c.fillRect(from * u, 0, broad * u, h);
+      c.fillRect(0, from * u, w, broad * u);
+    }
+  };
+/** The flag of each country, and how wide it is for its height. One without `paint` has its own picture: see lands.ts. */
+export const flags: Readonly<Record<string, { wide: number; paint?: Paint }>> = {
   PE: { wide: 1.5, paint: bands("beside", "#d61426", "#faf7f0", "#d61426") },
+  JP: { wide: 1.5, paint: spot("#faf7f0", "#bc002d", 0.6) },
+  EG: { wide: 1.5 },
+  BR: { wide: 10 / 7 },
+  TZ: { wide: 1.5, paint: slanted("#1eb53a", "#00a3dd", "#111111", "#fcd116") },
+  IS: { wide: 25 / 18, paint: cross("#02529c", "#faf7f0", "#dc1e35") },
 };
 
 const HIGH = 256;

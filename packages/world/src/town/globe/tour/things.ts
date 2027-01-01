@@ -38,19 +38,21 @@ export class Flag implements Thing {
   readonly group = new T.Group();
   readonly high: number;
   readonly #time = { value: 0 };
-  readonly #picture: T.Texture;
+  /** Only when it was made here. */
+  readonly #own: T.Texture | null;
   readonly #pole: T.Mesh;
 
-  constructor(id: string) {
+  constructor(id: string, picture?: T.Texture) {
     const flag = flags[id];
     if (!flag) throw new Error(`No flag for ${id}`);
-    this.high = 1 / flag.wide;
-    this.#picture = cloth(flag);
+    const { wide, paint } = flag;
+    this.high = 1 / wide;
+    this.#own = paint ? cloth({ wide, paint }) : null;
     const sheet = new T.Mesh(
       new T.PlaneGeometry(1, this.high, 36, 6).translate(0.5, -this.high / 2, 0),
       new T.ShaderMaterial({
         side: T.DoubleSide,
-        uniforms: { t: { value: this.#picture }, time: this.#time },
+        uniforms: { t: { value: this.#own ?? picture }, time: this.#time },
         vertexShader: `uniform float time;varying vec2 v;varying float s;
 void main(){v=uv;vec3 q=position;float a=q.x*8.-time*3.2+uv.y*.7,k=smoothstep(0.,.35,q.x);q.y+=(sin(a)*.030*(.3+q.x)+q.x*q.x*-.035)*k;q.z+=cos(a)*.06*k;s=cos(a)*k;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
         fragmentShader: `precision highp float;varying vec2 v;varying float s;uniform sampler2D t;
@@ -74,7 +76,7 @@ void main(){vec3 c=texture2D(t,v).rgb*(1.+s*.17);vec2 e=min(v,1.-v);c=mix(c*.30,
     this.#time.value = time;
   }
   dispose() {
-    this.#picture.dispose();
+    this.#own?.dispose();
     drop(this.group);
   }
 }
@@ -83,10 +85,19 @@ void main(){vec3 c=texture2D(t,v).rgb*(1.+s*.17);vec2 e=min(v,1.-v);c=mix(c*.30,
 const TALL = 1.46;
 /** How they stand beside each other, in metres. */
 export const APART = 0.62;
-/** So many people, each for ten million. Of the last one only a part is filled. They stand on the ground, in a row to the left. */
+/** So many stand in one row. */
+const ROW = 5;
+/** How far one row stands behind the other, and how much higher, in metres. */
+const DEEP = 0.7;
+const STEP = 0.5;
+/**
+ * So many people, each for ten million. Of the last one only a part is filled. They stand in rows to the left as in a choir:
+ * who stands behind stands on a step, so that one can count them all.
+ */
 export class People {
   readonly group = new T.Group();
   readonly #all: T.Group[];
+  readonly #steps: T.Mesh[] = [];
 
   constructor(parts: readonly number[], colour: string) {
     const r = TALL;
@@ -134,19 +145,107 @@ void main(){vec3 c=a;${lit}c*=mix(.62,1.,smoothstep(-.9,.5,dot(normalize(n),norm
       );
       under.position.y = 0.02;
       one.add(under, new T.Mesh(body, m), new T.Mesh(head, m));
-      one.position.x = -i * APART;
+      const row = Math.floor(i / ROW);
+      one.position.set(-(i % ROW) * APART, row * STEP, -row * DEEP);
       this.group.add(one);
       return one;
     });
+    for (let row = 1; row * ROW < parts.length; row++) {
+      const high = row * STEP;
+      const step = new T.Mesh(
+        new T.BoxGeometry((ROW + 0.25) * APART, high, DEEP).translate(0, high / 2, 0),
+        new T.ShaderMaterial({
+          vertexShader: litVertex,
+          // Wood with a dark line at every edge, and the light from above.
+          fragmentShader: `precision highp float;varying vec2 v;varying vec3 n;void main(){vec2 m=vec2(${((ROW + 0.25) * APART).toFixed(2)},n.y>.5?${DEEP.toFixed(2)}:${high.toFixed(2)}),e=min(v,1.-v)*m;vec3 c=mix(vec3(.66,.46,.28),vec3(.86,.67,.44),step(.5,n.y))*(.94+.06*sin(v.y*m.y*34.));gl_FragColor=vec4(mix(c*.34,c,smoothstep(.012,.035,min(e.x,e.y))),1.);}`,
+        }),
+      );
+      step.position.set((-(ROW - 1) * APART) / 2, 0, -row * DEEP);
+      this.#steps.push(step);
+      this.group.add(step);
+    }
+  }
+  /** How many stand in the first row. */
+  get first() {
+    return Math.min(ROW, this.#all.length);
   }
   /** They come up one after the other. From 0 to 1. */
   set there(k: number) {
     this.group.visible = k > 0.001;
     const n = this.#all.length;
+    for (const step of this.#steps) step.scale.y = Math.max(1e-3, Math.min(1, k * 2));
     this.#all.forEach((one, i) => {
       const q = T.MathUtils.clamp(k * (1 + n * 0.25) - i * 0.25, 0, 1);
       const s = Math.max(1e-3, q < 1 ? q * (1.25 - 0.25 * q) : 1);
       one.scale.set(s, s, s);
+    });
+  }
+  dispose() {
+    drop(this.group);
+  }
+}
+
+const rope = (points: T.Vector3[], r: number, m: T.Material, n = 40) =>
+  new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), n, r, 9), m);
+/**
+ * A long rope between two poles, and what tells about one time each hangs from it: `wide` steps from pole to pole. What it
+ * is belongs to the country.
+ */
+abstract class Line implements Thing {
+  readonly group = new T.Group();
+  /** How far down it goes. */
+  readonly long: number;
+  readonly #poles = new T.Group();
+  readonly #hang: { at: number; group: T.Group }[] = [];
+  readonly #wide: number;
+
+  constructor(wide: number, long: number, foot: number) {
+    this.long = long;
+    this.#wide = wide;
+    this.group.add(
+      rope(
+        Array.from({ length: 13 }, (_, i) => new T.Vector3((i / 12 - 0.5) * wide, this.low(i / 12), 0)),
+        3.6,
+        painted("#f0e2c0", "#a98451", 34),
+        60,
+      ),
+    );
+    const wood = painted("#c9975c");
+    for (const side of [-1, 1]) {
+      const pole = new T.Mesh(
+        new T.CylinderGeometry(3.6, 4.4, foot + 18, 12).translate(0, -(foot + 18) / 2 + 18, 0),
+        wood,
+      );
+      pole.position.x = (side * wide) / 2;
+      this.#poles.add(pole);
+    }
+    this.group.add(this.#poles);
+  }
+  /** How high the rope is at a part of its way. */
+  protected low(at: number) {
+    return -Math.sin(at * Math.PI) * this.#wide * 0.055;
+  }
+  /** Hangs something on it, from 0 on the left to 1. */
+  protected hang(at: number): T.Group {
+    const group = new T.Group();
+    group.position.set((at - 0.5) * this.#wide, this.low(at), 0);
+    this.#hang.push({ at, group });
+    this.group.add(group);
+    return group;
+  }
+  /** The poles come only when it is hung up. */
+  set hung(k: number) {
+    this.#poles.visible = k > 0.02;
+    this.#poles.scale.set(1, Math.max(0.01, k), 1);
+  }
+  /** Where one of them begins, in its own steps. */
+  begins(i: number): [x: number, y: number] {
+    const at = this.#hang[i]?.at ?? 0;
+    return [(at - 0.5) * this.#wide, this.low(at)];
+  }
+  step(time: number) {
+    this.#hang.forEach(({ group }, i) => {
+      group.rotation.z = Math.sin(time * 0.9 + i * 1.7) * 0.012;
     });
   }
   dispose() {
@@ -165,44 +264,15 @@ export interface Cord {
 const ROWS = 4;
 /**
  * A quipu: a long cord between two poles, and cords with knots that hang from it. The Inca tied numbers like that: the
- * thousands on top, under them the hundreds, the tens and the ones. Here it is `wide` steps from pole to pole.
+ * thousands on top, under them the hundreds, the tens and the ones.
  */
-export class Quipu implements Thing {
-  readonly group = new T.Group();
-  readonly #poles = new T.Group();
-  readonly #cords: T.Group[] = [];
-  readonly #sag: number;
-  readonly #wide: number;
-  readonly #all: readonly Cord[];
-
+export class Quipu extends Line {
   constructor(wide: number, long: number, foot: number, cords: readonly Cord[]) {
-    this.#wide = wide;
-    this.#sag = wide * 0.055;
-    this.#all = cords;
-    const rope = (points: T.Vector3[], r: number, m: T.Material, n = 40) =>
-      new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), n, r, 9), m);
-    this.group.add(
-      rope(
-        Array.from({ length: 13 }, (_, i) => new T.Vector3((i / 12 - 0.5) * wide, this.#low(i / 12), 0)),
-        3.6,
-        painted("#f0e2c0", "#a98451", 34),
-        60,
-      ),
-    );
-    const wood = painted("#c9975c");
-    for (const side of [-1, 1]) {
-      const pole = new T.Mesh(
-        new T.CylinderGeometry(3.6, 4.4, foot + 18, 12).translate(0, -(foot + 18) / 2 + 18, 0),
-        wood,
-      );
-      pole.position.x = (side * wide) / 2;
-      this.#poles.add(pole);
-    }
-    this.group.add(this.#poles);
+    super(wide, long, foot);
     const knot = new T.TorusGeometry(3.5, 2.5, 8, 16).rotateX(Math.PI / 2);
     const row = long / (ROWS + 0.4);
     for (const c of cords) {
-      const g = new T.Group();
+      const g = this.hang(c.at);
       const l = long * c.long;
       const r = c.knots ? 2.9 : 1.9;
       const m = painted(c.colour, c.second, Math.round(l / 7));
@@ -231,31 +301,48 @@ export class Quipu implements Thing {
           for (let q = 0; q < many; q++) tie(top + q * step, 0.96);
         });
       } else tie(l * 0.6, 0.72);
-      g.position.set((c.at - 0.5) * wide, this.#low(c.at), 0);
-      this.#cords.push(g);
-      this.group.add(g);
     }
   }
-  #low(q: number) {
-    return -Math.sin(q * Math.PI) * this.#sag;
-  }
-  /** The poles come only when it is hung up. */
-  set hung(k: number) {
-    this.#poles.visible = k > 0.02;
-    this.#poles.scale.set(1, Math.max(0.01, k), 1);
-  }
-  /** Where a cord begins, in its own steps. */
-  begins(i: number): [x: number, y: number] {
-    const at = this.#all[i]?.at ?? 0;
-    return [(at - 0.5) * this.#wide, this.#low(at)];
-  }
-  step(time: number) {
-    this.#cords.forEach((g, i) => {
-      g.rotation.z = Math.sin(time * 0.9 + i * 1.7) * 0.012;
+}
+
+/** How wide a sheet is for its height: 256 to 448 in the picture that holds them all, side by side. */
+const SHEET = 4 / 7;
+/** How far under the rope a sheet begins. */
+const LOOP = 7;
+/** Painted sheets on two loops each: papyrus in Egypt, scrolls in Japan. The oldest one is the first in the picture. */
+export class Sheets extends Line {
+  readonly #time = { value: 0 };
+  constructor(wide: number, long: number, foot: number, at: readonly number[], picture?: T.Texture) {
+    super(wide, long, foot);
+    const high = long - LOOP;
+    const w = high * SHEET;
+    const thread = painted("#e9d3a2", "#a98451");
+    at.forEach((a, i) => {
+      const g = this.hang(a);
+      const sheet = new T.Mesh(
+        new T.PlaneGeometry(w, high, 4, 14).translate(0, -high / 2 - LOOP, 0),
+        new T.ShaderMaterial({
+          side: T.DoubleSide,
+          transparent: true,
+          uniforms: { t: { value: picture ?? null }, time: this.#time },
+          // Its foot goes a little to and fro, and it turns the light with it.
+          vertexShader: `uniform float time;varying vec2 v;varying float s;
+void main(){v=vec2((uv.x+${i.toFixed(1)})/${at.length.toFixed(1)},uv.y);float a=1.-uv.y,w=time*1.1+${(i * 1.9).toFixed(1)}-a*1.6;vec3 q=position;q.z+=sin(w)*a*a*9.;s=cos(w)*a;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
+          fragmentShader:
+            "precision highp float;varying vec2 v;varying float s;uniform sampler2D t;void main(){vec4 c=texture2D(t,v);if(c.a<.06)discard;gl_FragColor=vec4(c.rgb*(1.+s*.07),c.a);}",
+        }),
+      );
+      g.add(sheet);
+      for (const side of [-1, 1]) {
+        const loop = new T.Mesh(new T.TorusGeometry(5.4, 1.3, 7, 20).scale(0.62, 1.25, 1), thread);
+        loop.position.set(side * w * 0.36, -3.4, 0.5);
+        g.add(loop);
+      }
     });
   }
-  dispose() {
-    drop(this.group);
+  override step(time: number) {
+    super.step(time);
+    this.#time.value = time;
   }
 }
 

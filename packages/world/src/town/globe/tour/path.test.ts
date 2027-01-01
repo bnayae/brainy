@@ -74,13 +74,13 @@ describe("what is told about the countries", () => {
   test("the people stand for ten million each, and the last one for what is over", () => {
     expect(peopleOf(34.2)).toEqual([1, 1, 1, 0.4]);
     expect(peopleOf(10.3)).toEqual([1]);
-    expect(peopleOf(0.4)).toEqual([0.1]);
+    expect(peopleOf(0.4)).toEqual([0.04]);
   });
   test("whoever counts the knots reads the year", () => {
     expect(knotsOf(1824)).toEqual([1, 8, 2, 4]);
     expect(knotsOf(600)).toEqual([6, 0, 0]);
     for (const t of journeys.PE?.history ?? []) {
-      const n = knotsOf(t.knots);
+      const n = knotsOf(t.knots ?? 0);
       expect(n.reduce((sum, d, i) => sum + d * 10 ** (n.length - 1 - i), 0)).toBe(t.knots);
       expect(n.length).toBeLessThanOrEqual(KNOTS);
     }
