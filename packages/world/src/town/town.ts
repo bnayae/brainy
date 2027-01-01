@@ -1691,7 +1691,8 @@ export class Town {
         if (i >= 0) this.#o.sound.play("tap");
         this.#o.onPick?.(i);
       }
-      if (picks.left(x, z)) this.#o.onAway?.();
+      // Nobody goes away from it while they are still led to where it begins, whatever turn they take on the way.
+      if (this.#trip?.to !== "" && picks.left(x, z)) this.#o.onAway?.();
     }
     const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < (s.r ?? RADIUS) + 0.2);
     const on = this.#view ? -1 : this.#back >= 0 ? this.#back : here;
