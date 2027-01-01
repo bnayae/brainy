@@ -1252,7 +1252,9 @@ export class Town {
     if (much > 0.1 || this.#trip) this.#back = -1;
     const picks = this.#picks;
     if (picks) {
-      const i = picks.in(x, z);
+      // On the way to somewhere the circles that one only runs through aren't chosen from.
+      const inside = picks.in(x, z);
+      const i = this.#trip && this.#trip.to !== `${PICK}${inside}` ? -1 : inside;
       if (i !== picks.here) {
         picks.here = i;
         if (i >= 0) this.#o.sound.play("tap");
