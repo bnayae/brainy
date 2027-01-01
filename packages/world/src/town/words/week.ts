@@ -1,6 +1,5 @@
 import * as T from "three";
 import type { PlaceScene } from "../scene";
-import { BEFORE } from "./before";
 import { type Act, Does, type Friend } from "./friends";
 import { Many, own } from "./goods";
 import { Kit } from "./kit";
@@ -11,6 +10,7 @@ import type { Hands, Now, Shot } from "./stage";
 import { type Beat, type Question, Station } from "./station";
 import type { People } from "./talk";
 import { type Ask, type Missing, type Returns, type Tenses, tenses, type When, type Who } from "./tenses";
+import { THRICE } from "./thrice";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 /** The seven stones lie one behind the other, into the street: time goes on that way, whichever way one reads. */
@@ -182,7 +182,12 @@ class Lane {
 /** What returns: on the stones one lights the days of which a sentence speaks, and then the week goes by. */
 export class Week extends Station<Ask> {
   readonly middle = [X, 12] as const;
-  readonly next = { of: "אתמול", text: "עכשיו אל מה שכבר קרה.", at: BEFORE, opens: "before" } as const;
+  readonly next = {
+    of: "שלושה זמנים",
+    text: "עכשיו אל אתמול ואל עוד מעט.",
+    at: THRICE,
+    opens: "thrice",
+  } as const;
   readonly #lane: Lane;
   readonly #lit = new Set<number>();
   readonly #calls = new Set<number>();

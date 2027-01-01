@@ -169,55 +169,6 @@ def days() -> dict:
     return out
 
 
-# What somebody did yesterday (past.ts): over, as one sees it happen, the verb by itself, and what it is about.
-DEEDS = {
-    "eat": ("ˈAt", "ˈitɪŋ", "ˈit", "ðə kˈAk"),
-    "drink": ("dɹˈæŋk", "dɹˈɪŋkɪŋ", "dɹˈɪŋk", "ðə mˈɪlk"),
-    "run": ("ɹˈæn", "ɹˈʌnɪŋ", "ɹˈʌn", "hˈɪɹ"),
-    "draw": ("dɹˈu", "dɹˈɔɪŋ", "dɹˈɔ", "ɐ stˈɑɹ"),
-    "write": ("ɹˈOt", "ɹˈITɪŋ", "ɹˈIt", "ɐ lˈɛTəɹ"),
-    "plant": ("plˈæntᵻd", "plˈæntɪŋ", "plˈænt", "ɐ flˈWəɹ"),
-    "spill": ("spˈɪld", "spˈɪlɪŋ", "spˈɪl", "ðə wˈɔTəɹ"),
-}
-# What is about to happen (soon.ts): who, the verb, as one sees it happen, and what it is about.
-PLANS = {
-    "rain": ("ɪt", "ɹˈAn", "ɹˈAnɪŋ", ""),
-    "soup": ("ʃi", "ˈit", "ˈitɪŋ", " sˈup"),
-    "cake": ("ʃi", "kˈʌt", "kˈʌTɪŋ", " ðə kˈAk"),
-    "letter": ("ʃi", "ɹˈIt", "ɹˈITɪŋ", " ɐ lˈɛTəɹ"),
-    "door": ("ʃi", "ˈOpən", "ˈOpənɪŋ", " ðə dˈɔɹ"),
-    "floor": ("ʃi", "klˈin", "klˈinɪŋ", " ðə flˈɔɹ"),
-    "box": ("ʃi", "pˈAnt", "pˈAntɪŋ", " ðə bˈɑks"),
-}
-VOWS = {
-    "rain": ("I wɪl bɹˈɪŋ ɐn ʌmbɹˈɛlə.", "I bɹˈɔt ɐn ʌmbɹˈɛlə."),
-    "box": ("I wɪl hˈɛlp ju.", "I hˈɛlpt ju."),
-    "door": ("I wɪl ˈOpən ðə dˈɔɹ.", "I ˈOpənd ðə dˈɔɹ."),
-}
-
-
-def before() -> dict:
-    out = {}
-    for deed, (did, doing, do, what) in DEEDS.items():
-        out[f"did-{deed}"] = (ASK, f"ʃi {did} {what} jˈɛstəɹdˌA.")
-        out[f"once-{deed}"] = (ASK, f"ʃi {did} {what}.")
-        out[f"is-{deed}"] = (ASK, f"ʃi ˈɪz {doing} {what}.")
-        if deed in ("eat", "drink", "run", "write"):
-            out[f"asks-{deed}"] = (ASK, f"dˈɪd ʃi {do} {what}?")
-    return out
-
-
-def soon() -> dict:
-    out = {}
-    for plan, (who, do, doing, what) in PLANS.items():
-        out[f"going-{plan}"] = (ASK, f"{who} ɪz ɡˌOɪŋ tə {do}{what}.")
-        out[f"is-{plan}"] = (ASK, f"{who} ˈɪz {doing}{what}.")
-    for plan, (will, did) in VOWS.items():
-        out[f"will-{plan}"] = (ASK, will)
-        out[f"past-{plan}"] = (ASK, did)
-    return out
-
-
 # What was going on when the bell rang (midst.ts), and what is done already (done.ts).
 AMID = {"run": ("ɹˈʌnɪŋ", "ɹˈæn"), "jump": ("ʤˈʌmpɪŋ", "ʤˈʌmpt"), "read": ("ɹˈidɪŋ", "")}
 RANG = "wɛn ðə bˈɛl ɹˈæŋ."
@@ -272,12 +223,25 @@ def done() -> dict:
 
 # The same deed in three times (thrice.ts): who, and what one sees of it.
 WHOSE = {"she": ("ʃi", "ɪz"), "he": ("hi", "ɪz"), "they": ("ðA", "ɑɹ")}
-SEEN = {"spill": ("spˈɪld", "spˈɪlɪŋ", "spˈɪl", "ðə mˈɪlk")}
+SEEN = {
+    "spill": ("spˈɪld", "spˈɪlɪŋ", "spˈɪl", "ðə mˈɪlk"),
+    "plant": ("plˈæntᵻd", "plˈæntɪŋ", "plˈænt", "ɐ flˈWəɹ"),
+    "eat": ("ˈAt", "ˈitɪŋ", "ˈit", "ðə kˈAk"),
+    "open": ("ˈOpənd", "ˈOpənɪŋ", "ˈOpən", "ðə bˈɑks"),
+    "write": ("ɹˈOt", "ɹˈITɪŋ", "ɹˈIt", "ɐ lˈɛTəɹ"),
+    "paint": ("pˈAntᵻd", "pˈAntɪŋ", "pˈAnt", "ðə wˈɔl"),
+}
 
 
-def thrice() -> dict:
+def thrice(deeds: str) -> dict:
     out = {}
-    for deed, (did, doing, do, what) in SEEN.items():
+    for deed in deeds.split():
+        if deed == "rain":
+            out["did-rain-it"] = (ASK, "ɪt ɹˈAnd jˈɛstəɹdˌA.")
+            out["is-rain-it"] = (ASK, "ɪt ɪz ɹˈAnɪŋ nˈW.")
+            out["going-rain-it"] = (ASK, "ɪt ɪz ɡˌOɪŋ tə ɹˈAn.")
+            continue
+        did, doing, do, what = SEEN[deed]
         for who, (name, be) in WHOSE.items():
             out[f"did-{deed}-{who}"] = (ASK, f"{name} {did} {what} jˈɛstəɹdˌA.")
             out[f"is-{deed}-{who}"] = (ASK, f"{name} {be} {doing} {what} nˈW.")
@@ -293,9 +257,8 @@ FILES = {
     "en-animals": ("32k", shelf(EN["animals"])),
     "en-now": ("24k", now()),
     "en-days": ("24k", days()),
-    "en-before": ("24k", before()),
-    "en-soon": ("24k", soon()),
-    "en-thrice": ("24k", thrice()),
+    "en-thrice": ("24k", thrice("spill plant eat rain")),
+    "en-thrice-more": ("24k", thrice("open write paint")),
     "en-bell": ("24k", bell()),
     "en-done": ("24k", done()),
     "en-stories": ("24k", {k: (ASK, v) for k, v in STORIES.items()}),

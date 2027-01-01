@@ -1,7 +1,5 @@
 import type * as T from "three";
 import type { PlaceScene } from "../scene";
-import { Ahead } from "./ahead";
-import { Before } from "./before";
 import { Bell } from "./bell";
 import { Moment } from "./moment";
 import { OPEN } from "./open";
@@ -29,22 +27,15 @@ export class Times {
     bring: () => Promise<Guest[]>;
   }) {
     const { scene, hands, signal } = o;
-    const [week, before, thrice, bell] = [
+    const [week, thrice, bell] = [
       new Week(scene, hands, o.people),
-      new Before(hands, signal),
       new Thrice(hands, signal),
       new Bell(scene, hands, signal),
     ];
-    this.#bare = [week, before, thrice, bell];
-    this.all = [
-      new Moment(hands),
-      week,
-      before,
-      thrice,
-      new Ahead(hands, signal),
-      bell,
-      new SoFar(hands, signal),
-    ].filter((s) => OPEN.includes(s.of));
+    this.#bare = [week, thrice, bell];
+    this.all = [new Moment(hands), week, thrice, bell, new SoFar(hands, signal)].filter((s) =>
+      OPEN.includes(s.of),
+    );
     this.friends = new Troupe(this.all, signal, o.bring);
   }
   speaks(language: Language) {

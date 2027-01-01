@@ -220,21 +220,26 @@
     "paddle"
   ],
   "tenses": ["shoe", "cup", "apple", "book"],
-  "before": ["plate", "empty", "crayon", "letter", "pen", "flower"],
-  "soon": [
-    "umbrella",
-    "spoon",
-    "knife",
+  "thrice": [
+    "stool",
+    "full",
+    "empty",
+    "planter",
+    "flower",
+    "butterfly",
+    "cafe",
+    "slice",
+    "bird",
+    "crate",
+    "lid",
+    "balloon",
+    "lectern",
     "pen",
-    "key",
-    "broom",
     "paintbrush",
-    "soup",
-    "cake",
-    "letter",
-    "door",
-    "box"
+    "bench",
+    "teddybear",
+    "umbrella",
+    "cloud"
   ],
-  "thrice": ["stool", "full", "empty"],
   "past": ["bell", "door", "ajar", "cake", "plate", "full", "empty", "box", "painted", "flower"]
 }

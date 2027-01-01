@@ -1,6 +1,4 @@
 import * as T from "three";
-import { AHEAD } from "./ahead";
-import { BEFORE } from "./before";
 import { BELL } from "./bell";
 import { STORIES } from "./library";
 import { MOMENT } from "./moment";
@@ -11,6 +9,7 @@ import { DONE } from "./sofar";
 import { SOUNDS } from "./sounds";
 import { Choice, Words } from "./spots";
 import type { Now } from "./stage";
+import { THRICE } from "./thrice";
 import { Trail } from "./trail";
 import { WEEK } from "./week";
 
@@ -21,8 +20,7 @@ const ORDER = [
   ["press", "משפטים", PRESS],
   ["now", "עכשיו", MOMENT],
   ["days", "כל יום", WEEK],
-  ["before", "אתמול", BEFORE],
-  ["soon", "עוד מעט", AHEAD],
+  ["thrice", "שלושה זמנים", THRICE],
   ["bell", "הפעמון", BELL],
   ["done", "הדלת", DONE],
 ] as const;

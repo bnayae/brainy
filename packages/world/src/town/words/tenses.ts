@@ -1,8 +1,6 @@
 import { done } from "./done";
 import type { Act } from "./friends";
 import { midst } from "./midst";
-import { past } from "./past";
-import { soon } from "./soon";
 
 /**
  * When something happens, in sentences about somebody whom one sees. What tells the time in a sentence stands in braces
@@ -123,9 +121,6 @@ export const tenses = {
     gap(2, "drink", "s"),
     gap(2, "run", "s", true),
   ],
-  /** What is over, and what is about to happen. */
-  past,
-  soon,
   /** What was going on when something else happened, and what is done already. */
   midst,
   done,

@@ -148,6 +148,8 @@ export class Model {
   readonly #map = { value: null as T.Texture | null };
   /** How pale it is, from 0 to 1. */
   readonly pale = { value: 0 };
+  /** How dark it is, like a cloud with rain in it. */
+  readonly dark = { value: 0 };
 
   constructor() {
     // Until it is given a shape it is one point, so that the graphics chip knows its programs from the beginning.
@@ -162,15 +164,16 @@ export class Model {
       none,
       new T.ShaderMaterial({
         side: T.DoubleSide,
-        uniforms: { map: this.#map, pale: this.pale, light: { value: LIGHT } },
+        uniforms: { map: this.#map, pale: this.pale, dark: this.dark, light: { value: LIGHT } },
         vertexShader: `varying vec2 q;varying vec3 n,e;void main(){${HERE}q=uv;n=N;vec4 p=m*vec4(position,1.);e=-p.xyz;gl_Position=projectionMatrix*p;}`,
-        fragmentShader: `uniform sampler2D map;uniform vec3 light;uniform float pale;varying vec2 q;varying vec3 n,e;
+        fragmentShader: `uniform sampler2D map;uniform vec3 light;uniform float pale,dark;varying vec2 q;varying vec3 n,e;
 void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),E=normalize(e),c=texture2D(map,q).rgb;
  float l=dot(N,light),a=smoothstep(-.06,.1,l),b=smoothstep(.62,.74,l);
  vec3 k=mix(c*vec3(.6,.5,.62)+vec3(.015,0.,.03),c*vec3(1.05,.99,.9),a);
  k=mix(k,min(vec3(1.),c*vec3(1.16,1.1,.98)+.03),b);
  k+=vec3(1.,.78,.5)*smoothstep(.7,.86,1.-max(0.,dot(N,E)))*smoothstep(-.3,.3,N.x+N.y*.4)*.16;
  k+=vec3(1.,.95,.85)*smoothstep(.965,.985,dot(N,normalize(light+E)))*.16;
+ k*=mix(vec3(1.),vec3(.5,.54,.64),dark);
  gl_FragColor=vec4(mix(k,vec3(dot(k,vec3(.3,.59,.11)))*.5+vec3(.34,.31,.28),pale),1.);}`,
       }),
     );

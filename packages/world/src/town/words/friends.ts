@@ -117,6 +117,11 @@ export class Does implements Doing {
     }
     this.carries?.set(0, y + 0.2 / tall, 0.07).applyMatrix4(back);
   }
+  /** Where the mouth is now, in the street. */
+  mouth(to: T.Vector3) {
+    const { body } = this.#o;
+    return to.set(0, body.at("Head").y + 0.055, 0.14).applyMatrix4(body.group.matrixWorld);
+  }
   /** The hand that is closer to it goes there. */
   #touches(dt: number) {
     this.#out += ((this.reaches ? 1 : 0) - this.#out) * soft(dt, this.reaches ? 7 : 12);
@@ -268,6 +273,9 @@ export class Friend {
   /** Holds something high from now on, or nothing. */
   carries(to: T.Vector3 | null) {
     if (this.#does) this.#does.carries = to;
+  }
+  mouth(to: T.Vector3) {
+    return this.#does?.mouth(to) ?? to;
   }
   /** Puts a hand there, or takes it away. */
   reaches(to: T.Vector3 | null) {

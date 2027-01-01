@@ -159,8 +159,7 @@ describe("the credits", () => {
       ...new Set([
         ...english.shelves.flatMap((s) => s.words.map((w) => w.id)),
         ...shelves.tenses,
-        ...shelves.before,
-        ...shelves.soon,
+        ...shelves.thrice,
         ...shelves.past,
       ]),
     ];

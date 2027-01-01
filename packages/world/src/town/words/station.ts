@@ -32,7 +32,7 @@ export interface Asks {
   step: number;
 }
 /** Where one learns what: the name of its recording too. */
-export type Lesson = "now" | "days" | "before" | "soon" | "thrice" | "bell" | "done";
+export type Lesson = "now" | "days" | "thrice" | "bell" | "done";
 /** One moment of what is shown before one plays: a new sentence, or how one plays. */
 export interface Beat extends Said {
   /** The sentence that is there, and what is heard. */
