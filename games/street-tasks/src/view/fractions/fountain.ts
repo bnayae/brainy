@@ -10,6 +10,7 @@ import {
 } from "@brainy/world/town/plays";
 import type { FractionsTask } from "../../logic";
 import { fountain } from "../../logic";
+import { CHECK, tick } from "./acts";
 import { words } from "./fountain-words";
 import type { Pads, Point, Station } from "./station";
 
@@ -23,7 +24,6 @@ const DRY: Act = {
   drawing:
     "M12 3.200s-5.800 6.500-5.800 10.900a5.800 5.800 0 0 0 11.600 0c0-4.400-5.800-10.900-5.800-10.900zM5 20.500L19 4.500",
 };
-const CHECK: Act = { name: "לבדוק", drawing: "M4.500 12.500l5 5L19.500 7" };
 const FRONT = 9.45;
 const DOOR: Point = [WHEEL.x, FRONT];
 const WHYS: readonly Point[] = [-2.7, 0, 2.7].map((x) => [WHEEL.x + x, FRONT] as const);
@@ -152,14 +152,3 @@ export const fountainStation =
       dispose: () => wheel.dispose(),
     };
   };
-function tick(c: CanvasRenderingContext2D, w: number) {
-  c.lineWidth = w * 0.07;
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  c.strokeStyle = "#fffaf0";
-  c.beginPath();
-  c.moveTo(w * 0.3, w * 0.52);
-  c.lineTo(w * 0.44, w * 0.66);
-  c.lineTo(w * 0.71, w * 0.37);
-  c.stroke();
-}

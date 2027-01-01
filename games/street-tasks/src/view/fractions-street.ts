@@ -2,8 +2,10 @@ import { type ContentPack, defineStreet } from "@brainy/game-sdk";
 import { type FractionsTask, fractionsTask } from "../logic";
 import glass from "../packs/fractions-barrels.json";
 import lanes from "../packs/fractions-boats.json";
+import span from "../packs/fractions-bridge.json";
 import wings from "../packs/fractions-butterfly.json";
 import eighths from "../packs/fractions-fountain.json";
+import slices from "../packs/fractions-pies.json";
 import blocks from "../packs/fractions-towers.json";
 import bricks from "../packs/fractions-wall.json";
 
@@ -16,6 +18,7 @@ export const fractions = defineStreet<FractionsTask>({
   subjects: ["חשבון", "שברים"],
   skills: [
     { id: "fraction-part", name: "שבר הוא חלק מתוך שלם", needs: [] },
+    { id: "fraction-number", name: "שבר הוא מספר, עם מקום בין 0 ל-1", needs: ["fraction-part"] },
     { id: "fraction-eighths", name: "אותו חלק, בחלקים קטנים יותר", needs: ["fraction-part"] },
     { id: "fraction-equal", name: "שברים שווים, הרחבה וצמצום", needs: ["fraction-eighths"] },
     { id: "fraction-compare", name: "השוואה בין שברים", needs: ["fraction-equal"] },
@@ -34,5 +37,7 @@ export const fractions = defineStreet<FractionsTask>({
     glass,
     blocks,
     wings,
+    span,
+    slices,
   ] as ContentPack<unknown>[] as ContentPack<FractionsTask>[],
 });

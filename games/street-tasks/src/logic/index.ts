@@ -1,10 +1,12 @@
 export * as barrels from "./fractions/barrels";
 export * as boats from "./fractions/boats";
+export * as bridge from "./fractions/bridge";
 export * as butterfly from "./fractions/butterfly";
 export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";
 export { type Fraction, fraction, simplest } from "./fractions/fraction";
 export { type FractionsTask, fractionsTask } from "./fractions/item";
+export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
 export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";

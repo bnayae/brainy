@@ -125,6 +125,28 @@ export const butterflyTask = z
   }, "what comes out is in one whole");
 export type ButterflyTask = z.infer<typeof butterflyTask>;
 
+/** A place on the bridge from 0 to 1. `marks`: into how many parts it is marked, or 0 when one has to feel it. */
+export const bridgeTask = z
+  .object({ ...common, at: z.literal("bridge"), ask: fraction, marks: z.number().int().min(0).max(12) })
+  .refine(({ ask }) => ask.n > 1 && ask.n < ask.of, "more than one jump, and less than all of it")
+  .refine(({ ask, marks }) => !marks || inParts(ask, marks) !== null, "there is a mark where it is");
+export type BridgeTask = z.infer<typeof bridgeTask>;
+
+/** Slices of a pie on plates. `serve`: so many slices wait, and fill plates. `order`: so much is asked for, and one takes it. */
+export const piesTask = z
+  .object({
+    ...common,
+    at: z.literal("pies"),
+    does: z.enum(["serve", "order"]),
+    n: z.number().int().min(3).max(14),
+    of: z.number().int().min(2).max(6),
+  })
+  .refine(
+    ({ n, of }) => n > of && n % of > 0 && n < 3 * of,
+    "more than one whole, with something over, on three plates",
+  );
+export type PiesTask = z.infer<typeof piesTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
 export const fractionsTask = z.union([
   fountainTask,
@@ -133,5 +155,7 @@ export const fractionsTask = z.union([
   barrelsTask,
   towersTask,
   butterflyTask,
+  bridgeTask,
+  piesTask,
 ]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

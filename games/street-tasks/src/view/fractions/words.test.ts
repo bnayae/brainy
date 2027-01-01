@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
-import { barrels, boats, butterfly, type flow, fountain, towers, wall } from "../../logic";
+import { barrels, boats, bridge, butterfly, type flow, fountain, pies, towers, wall } from "../../logic";
 import { fractions } from "../fractions-street";
 import { words as ofBarrels } from "./barrels-words";
 import { words as ofBoats } from "./boats-words";
+import { words as ofBridge } from "./bridge-words";
 import { words as ofButterfly } from "./butterfly-words";
 import { words as ofFountain } from "./fountain-words";
+import { words as ofPies } from "./pies-words";
 import type { AnyFlow, Words } from "./station";
 import { words as ofTowers } from "./towers-words";
 import { words as ofWall } from "./wall-words";
@@ -59,6 +61,30 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: butterfly.LEVELS,
       play: (any) => game.touch(any(4) as butterfly.Corner),
       words: () => ofButterfly(game.state, game.wants),
+    };
+  },
+  bridge(kept, random) {
+    const game = new bridge.Bridge({ tasks: at("bridge"), kept, keep() {}, random });
+    return {
+      game,
+      levels: bridge.LEVELS,
+      play: (any) => game.here(any(21) / 20),
+      words: () => ofBridge(game.state),
+    };
+  },
+  pies(kept, random) {
+    const game = new pies.Pies({ tasks: at("pies"), kept, keep() {}, random });
+    return {
+      game,
+      levels: pies.LEVELS,
+      play(any) {
+        // Nobody can get stuck: as long as it is open, something can be done at one of the plates.
+        const { did, task } = game.state;
+        expect(did.some((_, i) => game.can(i)) || task.does === "order").toBe(true);
+        if (any(5)) game.put(any(did.length));
+        else if (task.does === "order") game.take();
+      },
+      words: () => ofPies(game.state),
     };
   },
   boats(kept, random) {
