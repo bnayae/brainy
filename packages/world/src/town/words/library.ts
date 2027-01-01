@@ -197,9 +197,9 @@ export class Library implements Stage {
   #draw() {
     const telling = this.#telling;
     if (!telling || !this.#pictures) return;
-    const key = `${telling.story.id} ${telling.asks} ${telling.at}`;
-    if (key === this.#drawn) return;
-    this.#drawn = key;
+    const known = this.#phase === "right";
+    if (known ? this.#drawn === "" : this.#drawn === this.#key()) return;
+    this.#drawn = known ? "" : this.#key();
     const c = this.#c;
     inside(c);
     const [w, h] = DOTS;
@@ -224,8 +224,8 @@ export class Library implements Stage {
       c.restore();
     };
     const [where, found] = telling.part.sees;
-    // What is asked can't be seen: one has to know it.
-    if (telling.asks) {
+    // What is asked can't be seen until one has told it.
+    if (telling.asks && !known) {
       c.fillStyle = "#8a4a1c";
       c.font = '800 340px "Rubik Variable", "Rubik", sans-serif';
       c.textAlign = "center";
@@ -376,6 +376,7 @@ export class Library implements Stage {
     }
     if (it.of.id === telling.story.ask.right) {
       this.#to("right");
+      this.#draw();
       this.#hands.sound("right");
       this.#hands.glad();
       this.#hands.say(it.of.id);
