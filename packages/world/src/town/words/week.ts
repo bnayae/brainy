@@ -218,7 +218,13 @@ export class Week extends Station<Ask> {
     this.#lane = new Lane(scene);
     this.#people = people;
     this.#mark.bare = true;
-    this.ground.add(this.#lane.group, this.#mark.mesh, this.#letter.mesh);
+    this.ground.add(
+      this.#lane.group,
+      this.#mark.mesh,
+      this.#letter.lines,
+      this.#letter.light,
+      this.#letter.mesh,
+    );
   }
   override takes(friends: readonly Friend[], mine: boolean) {
     if (mine && !this.mine) {
