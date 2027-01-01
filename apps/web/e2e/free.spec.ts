@@ -101,6 +101,14 @@ async function finger(page: Page) {
     up: () => send("touchEnd"),
   };
 }
+/** Another try after a miss. Whoever walked into a circle meanwhile began it by that alone, and then there is no button. */
+async function again(page: Page) {
+  const missed = page.locator('.ga-ask[data-told="missed"]');
+  await expect(async () => {
+    if (await missed.count()) await button(page, "לנסות שוב").click({ timeout: 10_000 });
+    await expect(missed).toHaveCount(0, { timeout: 5000 });
+  }).toPass(slow);
+}
 /** How many tiles this floor has, from its description. */
 async function area(page: Page) {
   const words = await page.locator(".ga-ask .ga-heard").innerText();
@@ -194,7 +202,7 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
   await fits(page);
   await walk(page);
   // Coming into a circle is another try.
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await help(page, "איך מחשבים?");
   await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
   await page.waitForTimeout(1500);
@@ -290,7 +298,7 @@ test("in a low window, as inside another app, the stick is free in every state",
   await fits(page);
   await shot(page, "8-low-missed");
   await walk(page);
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await send(page, (w * h) / 2);
   await act(page);
   await expect(ways(page)).toHaveCount(3, slow);

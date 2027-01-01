@@ -15,15 +15,17 @@ export const he = {
     music: "מוזיקה",
     voices: "קולות",
     world: "עולם",
+    things: "חפצים",
     science: "מדע",
     fonts: "גופנים",
     code: "קוד",
   } satisfies Record<Kind, string>,
   /** A line over the rows of a kind. */
-  notes: { voices: "הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים." } as Partial<
-    Record<Kind, string>
-  >,
-  changed: { cut: "קוצר", voices: "עובד", shape: "עובד" } satisfies Record<
+  notes: {
+    voices: "הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים.",
+    things: "המודלים של המילים ברחוב השפות. מה שלא כאן עיצבנו בעצמנו.",
+  } as Partial<Record<Kind, string>>,
+  changed: { cut: "קוצר", voices: "עובד", models: "צורה וצבע עובדו" } satisfies Record<
     NonNullable<Credit["changed"]>,
     string
   >,

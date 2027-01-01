@@ -1,3 +1,5 @@
+import things from "./things.json" with { type: "json" };
+
 /**
  * Everything in the app that somebody else made, one row for each: the About page and the texts of the licences come from
  * here. Whatever comes in adds its row in the same change, also when its maker asks for nothing. The build stops when a
@@ -12,7 +14,7 @@ export interface Credit {
   /** Its own page. */
   at: string;
   /** It isn't as its maker made it. Some licences ask to say so. */
-  changed?: "cut" | "voices" | "shape";
+  changed?: "cut" | "voices" | "models";
   /** Which packages it comes in, or which file inside one that carries work of someone else. */
   packages?: string[];
   /** Which files in the repository are it or carry it: how their paths begin. What is all ours is in `ours.ts`. */
@@ -24,7 +26,7 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "voices" | "world" | "science" | "fonts" | "code";
+export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
   | "CC0 1.0"
@@ -115,6 +117,19 @@ export const credits: Credit[] = [
     text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
     files: ["packages/world/assets/words/"],
   },
+  // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
+  // Objaverse, and each thing has the page of its maker.
+  ...things.map(
+    ({ name, by, id }): Credit => ({
+      kind: "things",
+      name,
+      by,
+      licence: "CC BY 4.0",
+      at: `https://sketchfab.com/3d-models/${id}`,
+      changed: "models",
+      files: ["packages/world/assets/words/"],
+    }),
+  ),
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",
@@ -147,7 +162,7 @@ export const credits: Credit[] = [
     by: "© The Database Center for Life Science",
     licence: "CC BY 4.0",
     at: "https://doi.org/10.1093/nar/gkn613",
-    changed: "shape",
+    changed: "models",
     files: ["packages/world/assets/town/body/"],
   },
   // Who made them fit for the browser, where we took them from.
@@ -157,7 +172,7 @@ export const credits: Credit[] = [
     by: "A Bússola Notes, ashemag",
     licence: "CC BY 4.0",
     at: "https://www.abussoladraw.com.br/med.html",
-    changed: "shape",
+    changed: "models",
     files: ["packages/world/assets/town/body/"],
   },
   // The bones of the dog, which also gave the flying fox its head and its chest.
@@ -167,7 +182,7 @@ export const credits: Credit[] = [
     by: "The dm_control Authors",
     licence: "Apache 2.0",
     at: "https://github.com/google-deepmind/dm_control",
-    changed: "shape",
+    changed: "models",
     files: ["packages/world/assets/town/body/"],
     text: { copy: "Apache-2.0", notice: "Copyright The dm_control Authors" },
   },

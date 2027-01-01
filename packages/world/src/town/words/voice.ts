@@ -4,11 +4,16 @@ import clips from "./voice.json" with { type: "json" };
 
 export const files = {
   en: new URL("../../../assets/words/voice-en.mp3", import.meta.url).href,
+  "en-shelves": new URL("../../../assets/words/voice-en-shelves.mp3", import.meta.url).href,
+  "en-first": new URL("../../../assets/words/voice-en-first.mp3", import.meta.url).href,
+  "en-food": new URL("../../../assets/words/voice-en-food.mp3", import.meta.url).href,
+  "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
   "en-stories": new URL("../../../assets/words/voice-en-stories.mp3", import.meta.url).href,
 };
 
 /** Seconds between two words that one compares. */
 const PAUSE = 0.3;
+const READY = 3;
 
 /** Somebody who says the words of a language. `voice.json` says in which recording each one is, and where. */
 export class Voice {
@@ -41,7 +46,9 @@ export class Voice {
     this.hush();
     const all = clips as unknown as Record<string, Record<string, [number, number]> | undefined>;
     const one = what.split(" ");
-    const from = [language, `${language}-stories`].find((name) => all[name]?.[one[0] ?? ""]);
+    const from = Object.keys(all).find(
+      (name) => `${name}-`.startsWith(`${language}-`) && all[name]?.[one[0] ?? ""],
+    );
     const said = one.flatMap((w) => (from && all[from]?.[w]) || []);
     const mixer = this.#mix();
     if (!from || !said.length || !mixer) return;
@@ -51,7 +58,12 @@ export class Voice {
       (this.#files.get(from) ?? Promise.resolve(null)).then((b) =>
         b ? context.decodeAudioData(b.slice(0)).catch(() => null) : null,
       );
-    if (this.#files.has(from)) this.#sounds.set(from, sound);
+    if (this.#files.has(from)) {
+      // A recording is big once it can be played, so only the last ones stay that way.
+      this.#sounds.delete(from);
+      this.#sounds.set(from, sound);
+      for (const old of [...this.#sounds.keys()].slice(0, -READY)) this.#sounds.delete(old);
+    }
     const buffer = await sound;
     if (!buffer || this.#gone || mine !== this.#last) return;
     let at = context.currentTime;

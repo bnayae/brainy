@@ -4,26 +4,30 @@ export interface Rung {
   at: number;
   /** How many in a row went well there. */
   run: number;
+  /** Nothing went wrong there yet, and no hint was opened: who knows it already is soon where there is something to learn. */
+  fast?: true;
 }
-export const ground: Rung = { at: 0, run: 0 };
-/** So many in a row without a mistake or a hint lead on. */
+export const ground: Rung = { at: 0, run: 0, fast: true };
+/** So many in a row without a mistake or a hint lead on. On the fast way each one does. */
 const UP = 2;
 /** So many mistakes in one task lead back to what is easier. Nothing is taken away, and nobody is told. */
 const DOWN = 3;
 
-/** After one task is solved. `missed`: how many times it didn't work out. `hints`: how many were opened. */
-export function climb({ at, run }: Rung, missed: number, hints: number, top: number): Rung {
+/** After one task is solved, and one showed how one knows. The first thing that goes wrong ends the fast way for good. `missed`: how many times it didn't work out. `hints`: how many were opened. */
+export function climb({ at, run, fast }: Rung, missed: number, hints: number, top: number): Rung {
   if (missed >= DOWN) return { at: Math.max(0, at - 1), run: 0 };
   if (missed || hints) return { at, run: 0 };
+  if (fast) return { at: Math.min(top, at + 1), run: 0, fast };
   return run + 1 < UP ? { at, run: run + 1 } : { at: Math.min(top, at + 1), run: 0 };
 }
 
-/** Reads what was kept, whatever is there. */
+/** Reads what was kept, whatever is there. Who was there before it had a fast way goes on as before. */
 export function rungOf(value: unknown, top: number): Rung {
-  const v = (typeof value === "object" && value ? value : {}) as Partial<Rung>;
+  if (typeof value !== "object" || !value) return ground;
+  const v = value as Partial<Rung>;
   const whole = (n: unknown, max: number) =>
     Number.isInteger(n) ? Math.min(max, Math.max(0, n as number)) : 0;
-  return { at: whole(v.at, top), run: whole(v.run, UP - 1) };
+  return { at: whole(v.at, top), run: whole(v.run, UP - 1), ...(v.fast === true && { fast: true as const }) };
 }
 
 /** The next task of a level: one that wasn't there lately, as long as there is one. */

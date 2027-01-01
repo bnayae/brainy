@@ -88,6 +88,8 @@ const SHOWS = 3.5;
 const MEANS = { sea: 22, land: 12 };
 /** Where so many countries are so close together, and each so small, a touch comes nearer and doesn't guess. */
 const CROWD = { many: 3, finger: 10, mark: 5, small: 46, nearer: 3.2 };
+/** A country that is smaller than this, in degrees, is looked for from near by. */
+const TINY = 6;
 /** So large the second hint shows a country, in pixels of the page. */
 const SHOWN = 90;
 /** One press on nearer or further. */
@@ -720,7 +722,12 @@ export class Globe {
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back", near };
     const wanted = this.#wanted;
-    const says = this.#own ?? { name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?", text: "" };
+    // A small country is hardly seen from afar. That one has to come near says nothing about where it is.
+    const tiny = wanted && sizeOf(wanted) < TINY && sizeOf(wanted) * this.#gaze.scale < CROWD.small;
+    const says = this.#own ?? {
+      name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?",
+      text: tiny ? "היא קטנה, אז כדאי להתקרב." : "",
+    };
     const asks = wanted && { id: wanted.id, missed: this.#missed, hints: this.#hints };
     return { name: says.name, text: says.text, act: "choose", near, asks };
   }

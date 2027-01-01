@@ -250,7 +250,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/languages/tower.avif", import.meta.url).href,
       words: new URL("../../assets/town/languages/words.avif", import.meta.url).href,
     },
-    size: 860_000,
+    size: 938_000,
     people: { sun: "#fff0dc", shade: "#ab96b4", edge: "#ffcf8a", bright: 1.08, from: [-0.6, 0.55, 0.6] },
   },
   {
