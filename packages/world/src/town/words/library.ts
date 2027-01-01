@@ -4,7 +4,8 @@ import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import { Goods, held, own, pictureOf } from "./goods";
 import { Kit } from "./kit";
-import { GOODS, type Language, type Pack, type Thing } from "./pack";
+import { GOODS, type Language, type Pack, type Story, type Thing } from "./pack";
+import { fresh } from "./rounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import { clipOf, Telling } from "./story";
@@ -25,6 +26,8 @@ const SWING = 0.45;
 const SPEAKS = 0.5;
 const GOES = 0.9;
 const COMES = 2.4;
+/** Which story was told first the last time. */
+const KEY = "brainy.stories";
 
 const ease = (k: number) => T.MathUtils.smootherstep(k, 0, 1);
 type Ink = CanvasRenderingContext2D;
@@ -95,6 +98,8 @@ export class Library implements Stage {
   readonly #shade: T.Mesh;
   #pack: Pack | null = null;
   #telling: Telling | null = null;
+  /** The stories, in another order each time. */
+  #order: readonly Story[] = [];
   #next = 0;
   #phase: "turn" | "tell" | "miss" | "right" | "done" = "turn";
   #t = 0;
@@ -271,7 +276,8 @@ export class Library implements Stage {
   }
   #starts() {
     const { stories } = this.#pack as Pack;
-    const story = stories[this.#next++ % stories.length];
+    if (this.#next % stories.length === 0) this.#order = fresh(stories, KEY, Math.random);
+    const story = this.#order[this.#next++ % stories.length];
     if (!story) return;
     this.#telling = new Telling(story);
     this.#lay();
