@@ -64,6 +64,9 @@ export const partOf: Record<string, Part> = {
   [rain.id]: "places",
 };
 
+/** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
+export const comesIn: Partial<Record<Part, string>> = { body: "biology" };
+
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
 export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));
 

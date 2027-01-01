@@ -175,8 +175,8 @@ export default function Town({
   shut: readonly string[];
   /** What isn't on this device yet: the gate is there, and it is closed for now. */
   closed(to: string): boolean;
-  /** How far what comes is. */
-  coming: { share: number; failed?: boolean };
+  /** How far something is that comes. */
+  coming(to: string): { share: number; failed?: boolean };
   /** What a game behind a gate is made of, so that it can come ahead. */
   files(to: string): Promise<Files>;
   go(to: string): void;
@@ -308,13 +308,15 @@ export default function Town({
   useEffect(() => street?.rest(paused), [street, paused]);
 
   // The light behind the closed gates gathers as the places come, and then they open.
-  const barred = waysFrom(place.id).some(closed);
+  const next = waysFrom(place.id).find(closed);
+  const barred = !!next;
+  const much = next ? coming(next).share : 1;
   const held = useRef(false);
   useEffect(() => {
     if (!street || !(barred || held.current)) return;
     held.current = barred;
-    street.coming(coming.share);
-  }, [street, barred, coming.share]);
+    street.coming(much);
+  }, [street, barred, much]);
 
   // Long enough to read it twice.
   useEffect(() => {
@@ -493,9 +495,9 @@ export default function Town({
             )}
             {waits && closed(waits) ? (
               <p className="tw-wait b-panel b-over">
-                {coming.failed
+                {coming(waits).failed
                   ? `${titles[waits]}: צריך אינטרנט כדי להביא`
-                  : `${titles[waits]} בדרך לכאן, ${Math.floor(coming.share * 100)}%`}
+                  : `${titles[waits]} בדרך לכאן, ${Math.floor(coming(waits).share * 100)}%`}
               </p>
             ) : (
               tips && !words && !more && <Tip text={say} />

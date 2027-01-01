@@ -20,6 +20,11 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
+  // The hall of skeletons and the journey in the blood come together, and what one sees of them from elsewhere doesn't.
+  expect(partOf([file("town/body/things.bin")])).toBe("body");
+  expect(partOf([file("town/vessel/wall.avif")])).toBe("body");
+  expect(partOf([file("town/maps/body.webp")])).toBe("places");
+  expect(partOf([file("town/views/body.webp")])).toBeUndefined();
   expect(partOf([file("characters/runner.glb")])).toBeUndefined();
   expect(partOf(["src/index.css"])).toBeUndefined();
   expect(partOf([])).toBeUndefined();
@@ -35,6 +40,9 @@ test("every place says which part brings it, and what one sees through its gate 
     expect(partOf([name(file)]), id).toBe(part);
     // A painting that the install holds may be used by a place that comes later, and not the other way round.
     if (!part) for (const p of Object.values(pictures)) expect(partOf([name(p)]), p).toBeUndefined();
+    // What everybody gets is there before any other part is asked for, and a part never counts on another one.
+    for (const p of Object.values(pictures))
+      expect([undefined, "places", part], p).toContain(partOf([name(p)]));
   }
   for (const view of Object.values(views)) expect(partOf([name(view)]), view).toBeUndefined();
   expect(places[0].part).toBeUndefined();
