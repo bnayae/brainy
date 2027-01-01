@@ -484,6 +484,8 @@ export class Globe {
       const own = [...(land?.face ? [land.face.picture] : []), ...both];
       this.#pictures.keep([[files.map, 4096], ...own.map((url): [string, number] => [url, 2048])]);
       void this.#fetch(story);
+      // From here on it is fetched at once, and not one by one and a second time.
+      if (allHere()) this.#o.onNext?.([]);
     }
   }
   /** What only this country has comes now. Without a net it rises without it. */

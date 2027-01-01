@@ -1198,7 +1198,8 @@ export class Town {
     this.#picks?.step(dt, this.#steep(), this.#o.calm);
     this.#names?.step(dt, this.#camera, clientHeight, at, {
       leads: (this.#circles?.leads ?? -1) >= 0,
-      off: !!this.#view || !!this.#seen,
+      // At the globe the picture belongs to it, and no name of something else stands on a country.
+      off: !!this.#view || !!this.#seen || !!globe?.on,
       aside: this.#side !== null,
       calm: this.#o.calm,
     });
