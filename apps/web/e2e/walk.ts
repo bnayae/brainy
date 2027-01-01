@@ -49,6 +49,7 @@ export async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
   const shut = page.getByRole("button", { name, exact: true, disabled: true });
+  console.log("DOES", JSON.stringify(await where(page)), before, await button.isEnabled());
   await expect(button).toBeEnabled(slow);
   await button.click();
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.

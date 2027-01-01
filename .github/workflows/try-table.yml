@@ -8,9 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [before, forge]
-        exclude: [{ size: desktop, what: forge }, { size: desktop, what: before }, { size: galaxy-a16-sideways, what: forge }, { size: galaxy-a16, what: before }]
+        size: [galaxy-a16-sideways]
+        what: [bowl, before, others, all]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,10 +19,10 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - run: |
           case "${{ matrix.what }}" in
-            first) PART=(streets.spec --grep "brings the bowl|experiment .(count|before|metals)|chemistry") ;;
-            second) PART=(streets.spec --grep "experiment .(unknown|foam|silver)") ;;
-            before) PART=(streets.spec --grep "experiment .before|brings the bowl" --repeat-each 5) ;;
-            forge) PART=(forge.spec --grep "without 3D") ;;
+            bowl) PART=(streets.spec --grep "brings the bowl" --repeat-each 5) ;;
+            before) PART=(streets.spec --grep "experiment .before" --repeat-each 6) ;;
+            others) PART=(streets.spec --grep "experiment .(count|metals|foam|silver)" --repeat-each 2) ;;
+            all) PART=(streets.spec --grep-invert "table of experiments") ;;
           esac
           npm run build
           npm run e2e -- "${PART[@]}" --project=${{ matrix.size }}
