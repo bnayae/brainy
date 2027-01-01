@@ -150,10 +150,10 @@ test.describe("what time it is there", () => {
     await shot(page, "hours-2-why");
     await tries(page, [-2.05, 0, 2.05].map(before), /✓ מזרחה השעה מאוחרת/);
     await press(page, "הבא");
-    await expect(told(page)).toContainText("עכשיו", slow);
-    // Nothing holds one there.
+    await expect(told(page)).toContainText("איפה", slow);
+    // Nothing holds one there, and on the way one is asked about the plants.
     await walk(page, [0, 14]);
-    await expect(told(page)).not.toContainText("עכשיו", slow);
+    await expect(told(page)).not.toContainText(/השמש|מזרח|מערב/, slow);
     expect(errors).toEqual([]);
   });
 });
@@ -175,10 +175,10 @@ test.describe("the map that lies", () => {
     await shot(page, "sizes-2-peeled");
     await tries(page, [-2.05, 0, 2.05].map(before), /✓ סגרו רווחים/);
     await press(page, "הבא");
-    await expect(told(page)).toContainText("מי באמת גדולה יותר", slow);
+    await expect(told(page)).toContainText(/גדולה/, slow);
     // Nothing holds one there.
     await walk(page, [0, 14]);
-    await expect(told(page)).not.toContainText("מי באמת", slow);
+    await expect(told(page)).not.toContainText(/גדולה/, slow);
     expect(errors).toEqual([]);
   });
 });

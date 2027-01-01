@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Shot, Stage } from "../live";
 import type { Hue } from "./paint";
 
@@ -45,7 +46,12 @@ export interface Edge {
 export class Fountain {
   readonly #group = new T.Group();
   readonly #calm: boolean;
-  readonly #water: { lies: T.Mesh; leaps: T.Mesh; much: number }[];
+  /** How much of each part is under water, and how much of it the shapes show. */
+  readonly #much = Array.from({ length: PARTS }, (_, i): number => (WET.includes(i) ? 1 : 0));
+  #shown = "";
+  /** The water of all the parts, drawn in one go, and all the jets in it. */
+  readonly #lies: Pool | null = null;
+  readonly #leaps: Pool | null = null;
   readonly #edges: { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; to: Edge | null }[];
   readonly #cuts: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
   readonly #floor: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
@@ -57,8 +63,12 @@ export class Fountain {
     this.#calm = calm;
     this.#group.position.set(WHEEL.x, 0, WHEEL.z);
     const { waters } = scene;
-    this.#water = waters ? Array.from({ length: PARTS }, (_, i) => this.#part(i, waters)) : [];
     if (waters) {
+      const all = Array.from({ length: PARTS }, (_, i) => i);
+      this.#lies = pool(all.map(wedge), waters.lies.material);
+      this.#leaps = pool(all.map(jets), waters.pours.material);
+      this.#leaps.mesh.renderOrder = 3;
+      this.#group.add(this.#lies.mesh, this.#leaps.mesh);
       // Each part has its own water now. The canal is under the ground, and stays.
       const { geometry } = waters.lies;
       const at = geometry.getAttribute("position");
@@ -66,7 +76,7 @@ export class Fountain {
       geometry.setIndex(index.filter((_, k) => at.getY(index[k - (k % 3)] as number) < 0));
       waters.pours.visible = false;
       // What ripples shows the mirror, so the mirror doesn't see it.
-      scene.flat.push(...this.#water.map((w) => w.lies));
+      scene.flat.push(this.#lies.mesh);
     }
     this.#floor = new T.Mesh(
       new T.CircleGeometry(
@@ -105,21 +115,6 @@ export class Fountain {
     scene.glows.push(this.#group);
     this.step(0);
   }
-  #part(i: number, { lies, pours }: NonNullable<Stage["scene"]["waters"]>) {
-    const y = WET.includes(i) ? LOW : HIGH;
-    // Here the angles go against the clock, from the east.
-    const from = Math.PI / 2 - wayOf(i, 1);
-    const water = new T.Mesh(
-      new T.CircleGeometry(WHEEL.r + 0.03, 10, from + 0.015, PART - 0.03).rotateX(-Math.PI / 2),
-      lies.material,
-    );
-    water.position.y = y;
-    const leaps = new T.Mesh(jets(i), pours.material);
-    leaps.position.y = y;
-    leaps.renderOrder = 3;
-    this.#group.add(water, leaps);
-    return { lies: water, leaps, much: WET.includes(i) ? 1 : 0 };
-  }
   /** These parts are under water. */
   flood(parts: readonly number[]) {
     this.#wet = parts;
@@ -140,19 +135,13 @@ export class Fountain {
   }
   step(dt: number) {
     this.#time += dt;
-    this.#water.forEach((w, i) => {
+    this.#much.forEach((was, i) => {
       const to = this.#wet.includes(i) ? 1 : 0;
-      w.much = this.#calm
+      this.#much[i] = this.#calm
         ? to
-        : Math.min(
-            1,
-            Math.max(0, w.much + Math.sign(to - w.much) * Math.min(dt / FLOODS, Math.abs(to - w.much))),
-          );
-      const k = w.much * w.much * (3 - 2 * w.much);
-      w.lies.visible = w.leaps.visible = k > 0.001;
-      w.lies.scale.set(Math.max(0.001, k), 1, Math.max(0.001, k));
-      w.leaps.scale.y = Math.max(0.001, k * k);
+        : Math.min(1, Math.max(0, was + Math.sign(to - was) * Math.min(dt / FLOODS, Math.abs(to - was))));
     });
+    this.#pour();
     const soft = this.#calm ? 1 : 1 - Math.exp(-dt * 12);
     for (const { mesh, to } of this.#edges) {
       const much = mesh.material.uniforms.much as T.IUniform<number>;
@@ -167,6 +156,18 @@ export class Fountain {
       if (mesh) mesh.visible = material.opacity > 0.01;
     });
   }
+  /** The water comes out of the middle of each part, and its jets rise with it. Nothing is counted again that stands still. */
+  #pour() {
+    const shown = this.#much.join();
+    if (shown === this.#shown || !this.#lies || !this.#leaps) return;
+    this.#shown = shown;
+    const k = this.#much.map((much) => much * much * (3 - 2 * much)).map((v) => (v > 0.001 ? v : 0));
+    move(this.#lies, (at, n, [x, y, z], part) => at.setXYZ(n, x * (k[part] ?? 0), y, z * (k[part] ?? 0)));
+    move(this.#leaps, (at, n, [x, y, z], part) => {
+      const foot = levelOf(part);
+      at.setXYZ(n, x, foot + (y - foot) * (k[part] ?? 0) ** 2, z);
+    });
+  }
   /** All of the wheel, and the circles in front of it. */
   shot(upright: boolean): Shot {
     return upright
@@ -174,7 +175,7 @@ export class Fountain {
       : { from: [WHEEL.x, 8.6, 17.2], to: [WHEEL.x, 0, 5.3], fov: 50 };
   }
   dispose() {
-    for (const { lies, leaps } of this.#water) for (const o of [lies, leaps]) o.geometry.dispose();
+    for (const p of [this.#lies, this.#leaps]) p?.mesh.geometry.dispose();
     for (const { mesh } of this.#edges) mesh.material.dispose();
     this.#edges[0]?.mesh.geometry.dispose();
     this.#floor.material.map?.dispose();
@@ -185,6 +186,38 @@ export class Fountain {
       o.material.dispose();
     }
   }
+}
+
+/** How high the water of a part is. */
+const levelOf = (part: number) => (WET.includes(part) ? LOW : HIGH);
+/** The water of one part. Here the angles go against the clock, from the east. */
+const wedge = (part: number) =>
+  new T.CircleGeometry(WHEEL.r + 0.03, 10, Math.PI / 2 - wayOf(part, 1) + 0.015, PART - 0.03)
+    .rotateX(-Math.PI / 2)
+    .translate(0, levelOf(part), 0);
+
+/** What is alike in all the parts, in one shape: how it is when a part is full, and how many points each part has. */
+interface Pool {
+  mesh: T.Mesh;
+  full: Float32Array;
+  each: number;
+}
+function pool(parts: readonly T.BufferGeometry[], paint: T.Material): Pool {
+  const all = mergeGeometries([...parts]);
+  const at = all.getAttribute("position");
+  return { mesh: new T.Mesh(all, paint), full: Float32Array.from(at.array), each: at.count / parts.length };
+}
+type Point = readonly [x: number, y: number, z: number];
+function move(
+  { mesh, full, each }: Pool,
+  to: (at: T.BufferAttribute | T.InterleavedBufferAttribute, n: number, full: Point, part: number) => void,
+) {
+  const at = mesh.geometry.getAttribute("position");
+  for (let n = 0; n < at.count; n++) {
+    const [x = 0, y = 0, z = 0] = full.subarray(n * 3, n * 3 + 3);
+    to(at, n, [x, y, z], Math.floor(n / each));
+  }
+  at.needsUpdate = true;
 }
 
 /** The floor of the pool: small bricks as in the other parts, in the green of old copper. */
@@ -236,7 +269,7 @@ function jets(part: number) {
         for (const u of [0, 1]) {
           at.push(
             x + (u - 0.5) * 0.62 * Math.cos(turn),
-            (1 - v) * high,
+            levelOf(part) + (1 - v) * high,
             z + (u - 0.5) * 0.62 * Math.sin(turn),
           );
           uv.push(u, v);

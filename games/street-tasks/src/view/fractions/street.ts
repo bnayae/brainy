@@ -59,6 +59,8 @@ export const street =
     const made = [choices.group, doors.group, ...names.map((n) => n.mesh)];
     scene.scene.add(...made);
     scene.glows.push(...made);
+    // What lies on the ground is mirrored where it lies itself, so the mirror needn't draw it.
+    scene.flat.push(choices.group, doors.group);
     const calls: readonly Choice[] = all.map(() => ({}));
     const at = all.map((s) => s.door);
 

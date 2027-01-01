@@ -6,6 +6,8 @@ export interface Hands {
   sound(name: "tap" | "right" | "place" | "throw"): void;
   /** Somebody says a word or a sentence of the language, or some of them one after another. */
   say(what: string, loud?: number): void;
+  /** Brings the recording of a shelf of words. */
+  more(shelf: string): void;
   /** The player is glad for a moment. */
   glad(): void;
   /** The player runs there alone. */

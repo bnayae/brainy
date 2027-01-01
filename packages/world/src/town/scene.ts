@@ -4,8 +4,9 @@ import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
 import type { Lab, LabOptions } from "./lab";
 import { day, f, grade, unit, V } from "./light";
+import { boxOf, cornersOf, reflected } from "./reflected";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
-import { type Shared, water } from "./water";
+import { type Shared, WAVES, water } from "./water";
 
 const VERT =
   "attribute float shade;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}";
@@ -555,6 +556,36 @@ export class PlaceScene {
   }
   /** What lies flat on the ground and shows the mirror itself: the mirror doesn't see it. */
   readonly flat: T.Object3D[] = [];
+  /**
+   * What stands in the street and no water shows from here, so that it isn't drawn twice. Wet ground shows everything. The
+   * houses are always there: each holds a good part of the street.
+   */
+  #unseen(eye: T.PerspectiveCamera): T.Object3D[] {
+    if (!this.#o.floor.dry || !this.#lying) return [];
+    const { elements: m } = eye.matrixWorld;
+    const [x, z] = [m[8] ?? 0, m[10] ?? 0];
+    const long = Math.hypot(x, z);
+    if (long < 0.2) return [];
+    const from = {
+      at: new T.Vector3().setFromMatrixPosition(eye.matrixWorld),
+      to: { x: -x / long, z: -z / long },
+    };
+    const high = Math.tan(T.MathUtils.degToRad(eye.fov / 2));
+    const wets = [this.#lying, ...this.flat].flatMap((w) => {
+      if (!(w instanceof T.Mesh) || !w.visible) return [];
+      const corners = cornersOf(w);
+      const up = high * (corners.some((c) => c.y > 0) ? WAVES.pool : WAVES.dry);
+      return [{ corners, wave: { side: up * eye.aspect, up } }];
+    });
+    const unseen: T.Object3D[] = [];
+    for (const g of this.glows)
+      g.traverseVisible((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        const box = boxOf(o);
+        if (box && !wets.some((w) => reflected(w, box, from))) unseen.push(o);
+      });
+    return unseen;
+  }
   /** What is worked out once, before the first picture. `hidden` throws no shadow. */
   ready(gl: T.WebGLRenderer, hidden: T.Object3D[] = []) {
     const { sun } = this.#o.mood;
@@ -594,7 +625,7 @@ export class PlaceScene {
         ...(this.#lying ? [this.#lying] : []),
         ...(this.lab?.shows ?? []),
       ];
-      this.#without([...hidden, ...show], () => {
+      this.#without([...hidden, ...show, ...this.#unseen(eye)], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();

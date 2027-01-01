@@ -134,8 +134,8 @@ test("the beam is seen on the equator and far from it before it is asked why", (
   expect(game.state.ask.is).toBe("cold");
 });
 
-test("two in a row lead up, and it is kept", () => {
-  let kept = landsNothing;
+test("for who made a mistake before, two in a row lead up, and it is kept", () => {
+  let kept: typeof landsNothing = { at: 0, run: 0, lately: [] };
   const game = new Lands({
     tasks,
     kept,

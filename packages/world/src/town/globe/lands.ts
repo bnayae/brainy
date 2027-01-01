@@ -110,6 +110,15 @@ const peru = {
   edge: new URL("../../../assets/town/globe-peru/edge.avif", import.meta.url).href,
   bird: new URL("../../../assets/town/globe-peru/bird.avif", import.meta.url).href,
 };
+const israel = {
+  face: new URL("../../../assets/town/globe-israel/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-israel/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-israel/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-israel/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-israel/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-israel/shadow.avif", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-israel/edge.webp", import.meta.url).href,
+};
 const iceland = {
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-iceland/far.avif", import.meta.url).href,
@@ -361,6 +370,35 @@ export const lands: readonly Land[] = [
       ),
       ground: { picture: iceland.ground, tile: [4.6, 5.6] },
       wall: { picture: iceland.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "IL",
+    fact: "במכתש רמון מים ורוח חפרו עמק ענק, באורך של כ־40 קילומטר.",
+    source: "https://science.nasa.gov/earth/earth-observatory/israels-heart-shaped-crater-146528/",
+    face: { picture: israel.face, west: 33.6, south: 29.3, side: 4.3 },
+    // The Ramon crater from its rim, late in the day.
+    landscape: {
+      boards: paintings(
+        israel,
+        0.972,
+        {
+          far: { at: [-205, -109], size: [452, 804] },
+          high: 200,
+          left: [-212, 332],
+          right: [34, 372],
+        },
+        {
+          far: { at: [-490, -72], size: [900, 505] },
+          high: 196,
+          left: [-412, 136],
+          right: [228, 136],
+        },
+      ),
+      ground: { picture: israel.ground, tile: [6.4, 5.2] },
+      shadow: { picture: israel.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: israel.edge, behind: 6.4, high: 0.8, tile: 4 },
+      falling: { colours: ["#f3ddb0", "#fff1d0"], many: 22, size: 0.05 },
     },
   },
 ];

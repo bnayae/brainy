@@ -106,8 +106,8 @@ test("the ways to know it: exactly one works, and the others are the usual mista
   expect(t.state.phase).toBe("done");
 });
 
-test("two that went well lead to the next level, and what was there lately doesn't come again", () => {
-  const { t, saved } = begin();
+test("for who made a mistake before, two that went well lead to the next level, and what was there lately doesn't come again", () => {
+  const { t, saved } = begin({ at: 0, run: 0, lately: [] });
   const first = t.state.task.id;
   solve(t);
   t.next();
@@ -188,4 +188,13 @@ test("how one knows: whatever comes to the number is taken, for every rectangle 
     }
   }
   expect(asked.size).toBeGreaterThan(40);
+});
+
+test("who knows it from the first one on goes up with each of them", () => {
+  const { t, saved } = begin();
+  for (let i = 1; i <= 3; i++) {
+    solve(t);
+    expect(saved.at(-1)).toMatchObject({ at: i, run: 0 });
+    t.next();
+  }
 });

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Shot, Stage } from "../live";
 import { boats } from "./boat";
 import { Craft, hueOf, INK } from "./craft";
@@ -22,7 +23,9 @@ export const boatTakes: Takes = { boat: ([, , z = 0]) => z < 0 && z > -12 };
 /** Two lanes of one length on the canal, each cut into parts of its own, and a boat on each. */
 export class Race {
   readonly craft: Craft;
-  readonly #boats: T.Mesh[];
+  /** Where each boat is. Both are drawn at once, by `#both`. */
+  readonly #boats: T.Object3D[];
+  readonly #both: T.InstancedMesh;
   readonly #buoys: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>;
   readonly #lines: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>;
   readonly #ways: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
@@ -40,7 +43,8 @@ export class Race {
     this.craft = craft;
     this.#land(stage);
     const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.#boats = boats(craft, LANES.length);
+    this.#boats = LANES.map(() => new T.Object3D());
+    this.#both = boats(craft, LANES.length);
     for (const b of this.#boats) craft.group.add(b);
     this.#buoys = craft.own(
       new T.InstancedMesh(
@@ -68,10 +72,11 @@ export class Race {
   #land({ data: { walk } }: Stage) {
     const { craft } = this;
     const wood = craft.painted(900, 320, planks);
-    const top = craft.mesh(new T.BoxGeometry(8.9, 0.16, DEEP), wood);
-    craft.add(top, 0, -0.05, 0);
-    const float = craft.mesh(new T.CylinderGeometry(0.34, 0.34, DEEP + 0.3, 14).rotateX(Math.PI / 2), wood);
-    for (const x of [-2.9, -1, 1, 2.9]) craft.add(float.clone(), x, -0.44, 0);
+    // The top and what it floats on are one shape, so they are drawn in one go.
+    const float = (x: number) =>
+      new T.CylinderGeometry(0.34, 0.34, DEEP + 0.3, 14).rotateX(Math.PI / 2).translate(x, -0.44, 0);
+    const top = new T.BoxGeometry(8.9, 0.16, DEEP).translate(0, -0.05, 0);
+    craft.add(craft.mesh(mergeGeometries([top, ...[-2.9, -1, 1, 2.9].map(float)]), wood));
     const [near, far] = [LANDING - DEEP / 2, LANDING + DEEP / 2];
     const i = walk.boxes.findIndex(
       ([x, z, , wide, deep]) => Math.abs(x) < 1 && wide > 4 && z - deep < near && z + deep > far,
@@ -170,6 +175,11 @@ export class Race {
       way.material.opacity = this.#calm ? 0.55 : 0.52 + 0.06 * Math.sin(this.#time * 2 + i);
     });
     this.craft.step(dt, cam, on);
+    this.#boats.forEach((b, i) => {
+      b.updateMatrix();
+      this.#both.setMatrixAt(i, b.matrix);
+    });
+    this.#both.instanceMatrix.needsUpdate = true;
   }
   shot(upright: boolean): Shot {
     return upright

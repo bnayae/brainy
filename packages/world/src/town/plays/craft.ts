@@ -103,6 +103,29 @@ export function figures(
 export const inCircle = (text: string) => (c: CanvasRenderingContext2D, w: number) =>
   figures(c, text, w / 2, w * 0.655, w * 0.53, { most: w * 0.64 });
 
+/**
+ * So that what has one plain colour is drawn together with what is painted. `plain` says it for every point of the shape:
+ * the colour as it is on the screen, and 1 after it where it is meant.
+ */
+export function withPlain<M extends T.Material>(paint: M, colour = "plain"): M {
+  if (!(paint instanceof T.ShaderMaterial)) return paint;
+  paint.vertexShader = `attribute vec4 plain;varying vec4 vPlain;${paint.vertexShader.replace("void main(){", `void main(){vPlain=${colour};`)}`;
+  paint.fragmentShader = `varying vec4 vPlain;${paint.fragmentShader.replace("vP),1.);", "vP),1.);if(vPlain.a>.5)gl_FragColor=vec4(vPlain.rgb,1.);")}`;
+  return paint;
+}
+/** Every point of the shape has this colour, or its painting. */
+export function plainly(g: T.BufferGeometry, color?: T.ColorRepresentation): T.BufferGeometry {
+  const many = g.getAttribute("position").count;
+  const { r, g: green, b } = new T.Color(color).getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
+  const all = Float32Array.from(
+    { length: many * 4 },
+    (_, i) => [r, green, b, color ? 1 : 0][i % 4] as number,
+  );
+  if (!g.getAttribute("shade"))
+    g.setAttribute("shade", new T.BufferAttribute(new Float32Array(many).fill(1), 1));
+  return g.setAttribute("plain", new T.BufferAttribute(all, 4));
+}
+
 /** A painted face: a wash of one colour, worn, with a line of ink around it. */
 export function paintFace(
   c: CanvasRenderingContext2D,
@@ -439,7 +462,6 @@ export class Dashes {
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
-    this.mesh.frustumCulled = false;
   }
   show(frames: readonly Frame[], color?: string) {
     const key = `${JSON.stringify(frames)}${color}`;
