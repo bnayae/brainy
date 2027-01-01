@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { makeRoom, readPlace } from "../../../../packages/world/src/town/data";
 import { BEFORE } from "../../../../packages/world/src/town/gates";
 import { placeById } from "../../../../packages/world/src/town/places";
-import { HOURS, ISLAND, PLATES, SIZES, TROVE } from "../../../../packages/world/src/town/plays";
+import { FRUIT, HOURS, ISLAND, PLATES, SIZES, TROVE } from "../../../../packages/world/src/town/plays";
 import { carry, fromGround, LINES } from "../../../../packages/world/src/town/plays/grounds";
 import { stand } from "../../../../packages/world/src/town/walk";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
@@ -47,6 +47,10 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       if (street === "biology") {
         expect(atLab(true, ...stands), `${gate.to}, the laboratory`).toBe(false);
         expect(atLab(false, ...comes), `${gate.to}, the laboratory`).toBe(false);
+      }
+      if (street === "times") {
+        expect(reach.fruit(true, ...stands), `${gate.to}, the fruit stand`).toBe(false);
+        expect(reach.fruit(false, ...comes), `${gate.to}, the fruit stand`).toBe(false);
       }
       if (street !== "countries") continue;
       expect(atHours(...stands, true), `${gate.to}, hours`).toBe(false);
@@ -109,4 +113,24 @@ test("nothing stands between the way through the countries and what one learns b
     }
     expect(Math.hypot(door[0] - at[0], door[1] - at[1]), `${name}: ${at}`).toBeLessThan(0.1);
   }
+});
+
+test("nobody who stands at the circles of the fruit stand is on the board of the house, and nothing stands on them", async () => {
+  const place = placeById("times");
+  if (!place) throw new Error("There is no street of the times table");
+  vi.stubGlobal("fetch", async () => new Response(readFileSync(file(place.file))));
+  const { place: data } = await readPlace(place.file, () => {}, new AbortController().signal);
+  vi.unstubAllGlobals();
+  const [x, z, turn] = FRUIT.ground;
+  for (const side of [-1.68, 0, 1.68])
+    for (const near of [FRUIT.pads, FRUIT.line]) {
+      const at = [
+        x + side * Math.cos(turn) + near * Math.sin(turn),
+        z - side * Math.sin(turn) + near * Math.cos(turn),
+      ] as const;
+      expect(reach.fruit(true, ...at)).toBe(true);
+      expect(reach.times(false, ...at), `${side} ${near}`).toBe(false);
+      const [a, b] = stand(data.walk, ...at);
+      expect(Math.hypot(a - at[0], b - at[1]), `${side} ${near}`).toBeLessThan(0.3);
+    }
 });

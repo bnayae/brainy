@@ -96,6 +96,35 @@ test.describe("the house of the times table", () => {
   });
 });
 
+test.describe("the fruit stand", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the stand, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [9.4 + side * 0.814 - near * 0.581, 1.2 + side * 0.581 + near * 0.814] as const;
+
+  test("one packs a box until no place is empty, and says what it is called when it was turned", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 6.7), 0.4);
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    await shot(page, "fruit-1-empty");
+    const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+    await tries(page, three, /סובבנו את הארגז/, { name: "לארוז", near: 0.3 });
+    await shot(page, "fruit-2-turned");
+    await tries(page, three, /✓ .*=/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

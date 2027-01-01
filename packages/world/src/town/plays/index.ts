@@ -20,6 +20,7 @@ export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
+export { Crate, type CrateLook, FRUIT, type Place as CratePlace } from "./crate";
 export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";

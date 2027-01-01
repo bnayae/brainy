@@ -8,6 +8,7 @@ export { geoSizes } from "./view/countries/sizes-street";
 export { geoTrove } from "./view/countries/trove-street";
 export { geometryDoors } from "./view/doors-street";
 export { fractions } from "./view/fractions-street";
+export { timesFruit } from "./view/fruit-street";
 export { garden } from "./view/garden-street";
 export { harbour } from "./view/harbour-street";
 export { jelly } from "./view/jelly-street";

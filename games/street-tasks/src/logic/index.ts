@@ -18,6 +18,8 @@ export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
+export * as fruit from "./fruit";
+export { BOX, type FruitTask, fruitTask } from "./fruit-item";
 export * from "./glow";
 export * from "./glow-item";
 export * as heights from "./heights";

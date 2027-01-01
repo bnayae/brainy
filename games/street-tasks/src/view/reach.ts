@@ -1,5 +1,6 @@
 import {
   DOORWAYS,
+  FRUIT,
   fromCafe,
   fromGround,
   fromLab,
@@ -43,6 +44,14 @@ export const reach = {
     const [side, near] = fromGround(DOORWAYS.ground, x, z);
     if (on) return Math.abs(side) < 5.2 && near > -4 && near < 8.2;
     return close([0, DOORWAYS.line], side, near) < 1.35 || (Math.abs(side) < 3.9 && Math.abs(near) < 1.2);
+  },
+  /** Before the box at the fruit stand, beside the board of the times table. It begins in its circle. */
+  fruit: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(FRUIT.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9;
+    return (
+      close([0, FRUIT.line], side, near) < 1.35 || (Math.abs(side) < 2.9 && Math.abs(near - FRUIT.pads) < 0.9)
+    );
   },
   square: (on: boolean, x: number, z: number) => {
     const [right, near] = fromCafe(x, z);
