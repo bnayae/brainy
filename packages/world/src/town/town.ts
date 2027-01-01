@@ -15,7 +15,7 @@ import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
-import { steps } from "../pace";
+import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
@@ -702,6 +702,7 @@ export class Town {
 
   /** How many pictures were drawn so far. */
   #count = 0;
+  #steps = pacer();
   #tick = (now: number) => {
     if (this.#dead || this.#rests) return;
     this.#raf = requestAnimationFrame(this.#tick);
@@ -709,7 +710,7 @@ export class Town {
     this.#last = now;
     this.meter.frame(now);
     this.#count++;
-    steps(gone, (dt, drawn) => {
+    this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn ? clamp(gone, 0, 0.4) : 0, drawn);
     });
     if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
