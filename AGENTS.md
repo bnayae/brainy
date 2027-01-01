@@ -109,6 +109,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 **Read `docs/design-guideline.md` before any visual work, and pass its one-minute checklist before you show an owner anything, a sketch, a picture or a video included.** What was agreed there isn't asked again. A new decision of an owner goes into it the same day, with its date. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 **One look everywhere.** When an owner changes how something looks, it changes in every place at once: in `tokens.css` and the shared parts of `packages/ui`, never in one screen. Words over the world have no box behind them, inside the 3D world too (`lettering` in `packages/world/src/street/marks.ts`). A game has no colours, corners, shadows or panel of its own: a message at the end is `Message`, a board is `.b-panel`, a choice or a line in a list is `.b-card`. `tools/looks.mjs` checks it.
 A skin changes the world between the games, never which games exist or how they play.
+What surrounds an activity belongs to its subject, never a house that happens to stand there (2027-01-01): plates open in a rift valley before a volcano, height lines are read before a mountain in the sea. The place answers what the player does.
 Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
@@ -122,6 +123,7 @@ The owners want the app to stay as fast as it is, however much is added. `docs/s
 - Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
 - The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
 - What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- A new place downloads by itself when one goes to it, up to 10 MB a place, and stays on the device. The app without such places stays under 48 MB.
 - Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy

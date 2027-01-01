@@ -316,7 +316,10 @@
 .wm-pins > [data-closed] > em {
   position: absolute;
   top: calc(var(--round) / 2);
+  max-width: var(--round);
   margin: 0;
+  line-height: 1.15;
+  text-align: center;
   translate: 0 -50%;
 }
 .wm-pins > [data-closed] > i > img {

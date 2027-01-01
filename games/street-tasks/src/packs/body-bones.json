@@ -1,0 +1,58 @@
+{
+  "id": "same-bones",
+  "gameId": "body-bones",
+  "title": "אותה עצם",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "thigh",
+      "name": "עצם הירך",
+      "plate": ["עצם הירך"],
+      "hints": ["היא בין האגן לברך", "אצלנו היא הארוכה בכל הגוף"],
+      "why": ["אצלנו היא הארוכה בגוף", "אצל הכלב היא קצרה וצמודה לבטן"],
+      "shows": ["person", "dog"],
+      "sources": ["Encyclopaedia Britannica, Femur", "Animal Diversity Web, Running Fast"]
+    },
+    {
+      "id": "arm",
+      "name": "עצם הזרוע",
+      "plate": ["עצם הזרוע"],
+      "hints": ["היא בין הכתף למרפק", "יש רק אחת כזאת בכל זרוע"],
+      "why": ["אצל הכלב היא רגל קדמית", "אצל העטלף היא דקה, ומחזיקה את הכנף"],
+      "shows": ["dog", "bat"],
+      "sources": ["Animal Diversity Web, Bat Wings", "UC Berkeley, Understanding Evolution, Legs and limbs"]
+    },
+    {
+      "id": "hand",
+      "name": "עצמות כף היד",
+      "plate": ["עצמות כף היד"],
+      "hints": ["הן בקצה הזרוע, אחרי האמה", "יש בהן חמש אצבעות"],
+      "why": ["הכנף של העטלף היא יד עם אצבעות ארוכות", "והכלב הולך על האצבעות"],
+      "shows": ["bat", "dog"],
+      "sources": [
+        "Animal Diversity Web, Bat Wings",
+        "Animal Diversity Web, Running Fast",
+        "Sears and others 2006, PNAS"
+      ]
+    },
+    {
+      "id": "ribs",
+      "name": "הצלעות",
+      "plate": ["צלעות"],
+      "hints": ["הן באמצע, מסביב ללב", "הן כמו כלוב של עצמות"],
+      "why": ["אצל כולם הן שומרות על הלב והריאות", "לנו יש 12 זוגות, ולכלב 13"],
+      "shows": ["all", "dog"],
+      "sources": ["Dogster, How many ribs do dogs have", "Encyclopaedia Britannica, Rib"]
+    },
+    {
+      "id": "skull",
+      "name": "הגולגולת",
+      "plate": ["גולגולת", "לסת תחתונה"],
+      "hints": ["היא למעלה, בתוך הראש", "היא שומרת על המוח"],
+      "why": ["אצלנו יש בה מקום גדול למוח", "אצל הכלב והעטלף הלסתות ארוכות"],
+      "shows": ["person", "dog"],
+      "sources": ["Encyclopaedia Britannica, Skull"]
+    }
+  ]
+}

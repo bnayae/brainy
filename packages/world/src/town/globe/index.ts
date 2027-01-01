@@ -1,4 +1,5 @@
 import * as T from "three";
+import { allHere } from "../../later";
 import { Circles, RADIUS } from "../../street/circles";
 import { Pictures } from "../../street/place/place";
 import { type BallUniforms, ball, ballUniforms, LEAN, Mask, MIDDLE, place, R } from "./ball";
@@ -19,7 +20,9 @@ import { Gaze, REST } from "./gaze";
 import { lands as all, type Land } from "./lands";
 import { type Eye, HIGH, Landscape, picturesOf } from "./landscape";
 import { Lines } from "./lines";
+import { earthMap } from "./map";
 import { Names } from "./names";
+import { Paintings } from "./paintings";
 import { Piece } from "./piece";
 import type { Sign, Tour } from "./tour";
 import { Turns } from "./turns";
@@ -53,6 +56,7 @@ export interface Dial {
   /** The mark on the globe: the button chooses the country under it. */
   mark: [x: number, y: number];
 }
+type Held = Awaited<ReturnType<typeof earthMap>>;
 export interface GlobeOptions {
   gl: T.WebGLRenderer;
   scene: T.Scene;
@@ -68,10 +72,11 @@ export interface GlobeOptions {
   onDial(dial: Dial): void;
   /** A country was found, or somewhere else was touched. */
   onSound(name: "tap" | "right" | "place"): void;
+  /** What is needed next, so that it can come ahead: the pictures of the country that is asked for. */
+  onNext?(files: string[]): void;
 }
 
 const files = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /**
@@ -106,6 +111,10 @@ const STEP = 1.7;
 /** The moments of a country that rises, in seconds after it was chosen, and of its way home. */
 const UP = { lift: 0.6, fly: 1.45, open: 1.5, end: 3.8 };
 const HOME = 2.7;
+/** How long its landscape takes to open. That begins when it is here, which may be after the country has risen. */
+const OPENS = UP.end - UP.open;
+/** So long a country waits in the air for what it brings along, in seconds. Then it comes near without it. */
+const PATIENCE = 2.5;
 /** Going back is quicker for whoever walks away. */
 const HURRY = 1.8;
 
@@ -127,6 +136,12 @@ interface Story {
   piece: Piece;
   t: number;
   home: number;
+  /** How long its landscape has been opening, in seconds. */
+  open: number;
+  /** Since when it waits in the air. */
+  waits?: number;
+  /** Its landscape couldn't come. */
+  missing?: boolean;
   /** It goes all the way: it comes near, and with it its landscape. */
   far: boolean;
   view: Landscape | null;
@@ -152,6 +167,7 @@ export class Globe {
   readonly #earth: Country[];
   readonly #wave = new Wave();
   readonly #circle: Circles;
+  readonly #paintings: Paintings;
   readonly #blank: T.Texture;
   readonly #eye = new T.PerspectiveCamera();
   /** The eye when a landscape is there and nothing sways: for it the landscape is laid out. */
@@ -174,6 +190,7 @@ export class Globe {
   #story: Story | null = null;
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
+  readonly #held: Held;
   readonly #turns = new Turns(lands.map((l) => l.id));
   #missed = false;
   #hints = 0;
@@ -185,13 +202,9 @@ export class Globe {
 
   static async load(o: GlobeOptions): Promise<Globe> {
     const pictures = new Pictures(o.signal);
-    const [earth, map] = await Promise.all([
-      loadEarth(files.lands, o.signal),
-      pictures.get(files.map, 4096, undefined, T.NoColorSpace),
-    ]);
-    map.wrapS = T.RepeatWrapping;
-    map.anisotropy = 8;
-    const globe = new Globe(o, pictures, earth, map);
+    const [earth, held] = await Promise.all([loadEarth(files.lands, o.signal), earthMap(o.scene)]);
+    const { map } = held;
+    const globe = new Globe(o, pictures, earth, held);
     try {
       // Whatever comes later is ready now, or the first country that rises would stop the picture.
       const first = globe.#country(lands[0]?.id) ?? earth.countries[0];
@@ -219,7 +232,8 @@ export class Globe {
   /** Holds on to the programs of a piece until the first real one. */
   #first: Piece | null = null;
 
-  private constructor(o: GlobeOptions, pictures: Pictures, { countries, lines }: Earth, map: T.Texture) {
+  private constructor(o: GlobeOptions, pictures: Pictures, { countries, lines }: Earth, held: Held) {
+    this.#held = held;
     this.#o = o;
     this.#pictures = pictures;
     this.#earth = countries;
@@ -228,7 +242,7 @@ export class Globe {
     this.#lines = new Lines(lines);
     this.#names = new Names(countries);
     this.#mask = new Mask();
-    this.#u = ballUniforms(map, this.#mask.texture);
+    this.#u = ballUniforms(held.map, this.#mask.texture);
     this.#ball = ball(this.#u, o.light);
     this.#blank = new T.DataTexture(new Uint8Array([217, 180, 94, 255]), 1, 1);
     this.#blank.needsUpdate = true;
@@ -240,6 +254,7 @@ export class Globe {
       1,
       false,
     );
+    this.#paintings = new Paintings(o.signal, () => this.#late());
     this.#begin();
   }
   #country(id?: string) {
@@ -415,8 +430,8 @@ export class Globe {
   #tell(name: string, text: string) {
     this.#own = { name, text, until: this.#time + SAYS };
   }
-  #land(country: Country) {
-    return lands.find((l) => l.id === country.id);
+  #land(country?: Country) {
+    return lands.find((l) => l.id === country?.id);
   }
 
   // ---- A country that rises
@@ -442,7 +457,18 @@ export class Globe {
     this.#u.deep.value = 0.085 * piece.thin;
     this.#o.scene.add(piece.group, piece.beam);
     piece.group.visible = piece.beam.visible = false;
-    const story: Story = { country, land, piece, t: 0, home: 0, far, view: null, tour: null, ready: !far };
+    const story: Story = {
+      country,
+      land,
+      piece,
+      t: 0,
+      home: 0,
+      open: 0,
+      far,
+      view: null,
+      tour: null,
+      ready: !far,
+    };
     this.#story = story;
     if (far) {
       this.#turned = this.#front(country.at, false);
@@ -455,21 +481,46 @@ export class Globe {
       const entry = land?.landscape;
       const both = entry ? [...picturesOf(entry, true), ...picturesOf(entry, false)] : [];
       const own = [...(land?.face ? [land.face.picture] : []), ...both];
-      this.#pictures.keep([[files.map, 4096], ...own.map((url): [string, number] => [url, 2048])]);
+      this.#pictures.keep(own.map((url): [string, number] => [url, 2048]));
       void this.#fetch(story);
+      // From here on it is fetched at once, and not one by one and a second time.
+      if (allHere()) this.#o.onNext?.([]);
     }
   }
   /** What only this country has comes now. Without a net it rises without it. */
   async #fetch(story: Story) {
     const { land, piece } = story;
-    const get = (url: string) => this.#pictures.get(url, 2048, undefined, T.NoColorSpace);
+    const wear = async (url: string) => {
+      const face = await this.#pictures.get(url, 2048, undefined, T.NoColorSpace);
+      if (this.#story === story) piece.wear(face);
+    };
+    this.#paintings.again();
+    await Promise.all([
+      land?.face && wear(land.face.picture).catch(() => {}),
+      this.#paintings.state === "here" && this.#paint(story),
+    ]);
+    story.ready = true;
+  }
+  async #paint(story: Story) {
+    story.missing = false;
     try {
-      const [face] = await Promise.all([land?.face && get(land.face.picture), this.#see(story)]);
-      if (face && this.#story === story) piece.wear(face);
+      await this.#see(story);
     } catch (e) {
+      story.missing = true;
       if (!this.#dead) console.warn("This landscape can't come:", e);
     }
-    story.ready = true;
+  }
+  /** What was missing may come now. The landscape opens around the country that is up. */
+  #late() {
+    const s = this.#story;
+    if (s?.far && !s.home && !s.view && (s.missing ?? true)) void this.#paint(s);
+  }
+  /** The country that is asked for comes first. */
+  #soon() {
+    const land = this.#land(this.#wanted);
+    if (!land || !allHere()) return;
+    const own = land.landscape ? picturesOf(land.landscape, this.#upright) : [];
+    this.#o.onNext?.([...(land.face ? [land.face.picture] : []), ...own]);
   }
   /** Which way the picture stood when a landscape was last asked for. */
   #asks = 0;
@@ -510,7 +561,7 @@ export class Globe {
       await new Promise((done) => setTimeout(done, 24));
       if (this.#dead) return drop();
     }
-    if (this.#story !== story) return drop();
+    if (this.#story !== story || mine !== this.#asks) return drop();
     story.tour?.dispose();
     story.view?.dispose();
     story.view = view;
@@ -525,6 +576,7 @@ export class Globe {
       this.#own = null;
       this.#missed = false;
       this.#hints = 0;
+      if (this.#on) this.#soon();
     }
     s.tour?.dispose();
     s.piece.dispose();
@@ -544,7 +596,7 @@ export class Globe {
   get #waves(): number {
     const s = this.#story;
     if (!s?.view) return 0;
-    return s.home ? 1 - ease(s.home, 0.5, 2.4) : ease(s.t, UP.open + 0.05, UP.end - 0.1);
+    return ease(s.open, 0.05, OPENS - 0.1) * (1 - ease(s.home, 0.5, 2.4));
   }
   readonly #dial: Dial = { x: 0, y: 0, r: 1, turn: 0, show: 0, ring: 1, mark: [0, 0] };
 
@@ -576,6 +628,7 @@ export class Globe {
         if (!this.#wanted) this.#turns.again();
         this.#turns.seen();
         if (this.#look === 0) this.#begin();
+        this.#soon();
       } else {
         this.#fingers.clear();
         this.#gaze.go({ zoom: 1 });
@@ -591,7 +644,7 @@ export class Globe {
     const s = this.#story;
     const open = this.#waves && s ? this.#open(s) : 0;
     stand(this.#eye, this.#aspect, open, calm ? 0 : 0.55 * Math.sin(this.#time * 0.42) * open);
-    s?.tour?.step(dt, this.#time, !s.home && s.t > UP.end - 0.3, x, z);
+    s?.tour?.step(dt, this.#time, !s.home && s.open > OPENS - 0.3, x, z);
     this.#closer(s?.tour?.nearer);
     this.#gaze.fit(w, h);
     this.#roll(dt, open);
@@ -635,7 +688,7 @@ export class Globe {
     eye.updateMatrixWorld(true);
   }
   #open(s: Story) {
-    return s.home ? 1 - ease(s.home, 0.5, 2.5) : ease(s.t, UP.open, UP.end - 0.2);
+    return ease(s.open, 0, OPENS - 0.2) * (1 - ease(s.home, 0.5, 2.5));
   }
   /** The picture has got another size. */
   resize(aspect: number) {
@@ -662,9 +715,13 @@ export class Globe {
     if (s.far) {
       // First it comes to the front, and it flies only when what it brings along is here.
       if (this.#told < 0.96 || this.#gaze.zoom > 1.04) end = UP.lift;
-      else if (!s.ready) end = UP.fly;
+      else if (!s.ready) {
+        if (s.t >= UP.fly) s.waits ??= this.#time;
+        if (this.#time - (s.waits ?? this.#time) < PATIENCE) end = UP.fly;
+      }
     } else if (!this.#own || this.#own.name !== s.country.name) s.home = 0.001;
     s.t = Math.min(end, s.t + dt);
+    if (s.view && s.t >= UP.open) s.open = Math.min(OPENS, s.open + dt);
   }
   /** Which turn brings the country of the story to the front. */
   #turned = 0;
@@ -782,7 +839,7 @@ export class Globe {
     d.ring = 1 - ease(this.#gaze.zoom, 1.02, 1.3);
     d.show = ease(this.#look, 0.7, 1) * (1 - open) * (this.#story?.far ? 0 : 1);
     d.mark = [x, y];
-    const tour = this.#look === 1 && !this.#story?.home && this.#story && this.#story.t > UP.end - 0.3;
+    const tour = this.#look === 1 && !this.#story?.home && this.#story && this.#story.open > OPENS - 0.3;
     const signs = (tour && this.#story?.tour?.signs()) || [];
     this.#spots = signs.filter((s) => !s.tells).map(({ id, spot }) => ({ id, spot: page(spot.clone()) }));
     this.signs = signs.map(({ at, spot: _, ...sign }) => {
@@ -797,6 +854,12 @@ export class Globe {
     if (key === this.#says) return;
     this.#says = key;
     this.#o.onSays(says);
+  }
+  /** What is said as long as its landscape isn't here. */
+  #meanwhile(s: Story): string {
+    if (s.view || !s.land?.landscape || s.t < UP.end) return "";
+    if (s.missing || this.#paintings.state === "away") return " הנוף שלה יגיע כשיהיה אינטרנט.";
+    return " הנוף שלה בדרך לכאן.";
   }
   get #words(): GlobeSays {
     const s = this.#story;
@@ -814,7 +877,8 @@ export class Globe {
         return { ...told, act: "guess", amount: guess.amount, near, asks };
       }
       if (told) return { ...told, act: "back", to: s.country.name, near };
-      const text = s.t > UP.lift + 2.2 || (s.t > UP.lift && this.#o.calm) ? (s.land?.fact ?? "") : "";
+      const fact = s.t > UP.lift + 2.2 || (s.t > UP.lift && this.#o.calm) ? (s.land?.fact ?? "") : "";
+      const text = fact && `${fact}${this.#meanwhile(s)}`;
       return { name: s.country.name, text, act: "back", near };
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back", near };
@@ -878,6 +942,7 @@ export class Globe {
     this.#blank.dispose();
     this.#wave.dispose();
     this.#pictures.dispose();
+    this.#held.dispose();
   }
 }
 /** How large a country is when it has come near, in metres, whatever its size on the globe. */
