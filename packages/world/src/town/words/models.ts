@@ -129,12 +129,20 @@ export class Shelves {
     painting.dispose();
     (painting.image as ImageBitmap).close();
   }
+  /** Lets go of one of them. */
+  drop(id: string) {
+    this.#drop(id);
+  }
   #drop(id: string) {
     void this.#here.get(id)?.then((shelf) => shelf && this.#free(shelf));
     this.#here.delete(id);
   }
+  /** Lets go of all of them. Each comes again when it is asked for. */
+  rest() {
+    for (const id of [...this.#here.keys()]) this.#drop(id);
+  }
   dispose() {
     this.#gone = true;
-    for (const id of [...this.#here.keys()]) this.#drop(id);
+    this.rest();
   }
 }

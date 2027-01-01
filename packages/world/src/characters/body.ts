@@ -74,6 +74,11 @@ export class Body {
     if (name === "smile") this.#open = much;
     if (name === "focus") this.#set("shut", Math.min(1, Math.max(0, 0.5 - 0.5 * this.#open + 0.5 * much)));
   }
+  /** How far the mouth is open while somebody speaks, from 0 to 1, whatever it was drawn like. */
+  mouth(open: number) {
+    this.#set("shut", 1 - open);
+    this.#set("smile", open);
+  }
   /** How far behind the hands their line lies, in metres. A hand that folds could show it through the fold. */
   line(deep: number) {
     for (const m of this.#meshes)
@@ -134,8 +139,15 @@ const still = new Quaternion();
  * Reads a glTF file. The pictures inside it are opened straight from its bytes: the usual way asks the page for an
  * address of each one, and the site lets a page talk only to itself.
  * `glow` is the colour of the light that its power throws on it, and with `cut` it can be shown only up to a height.
+ * `far`: nobody comes close to it, so its pictures are half as wide and take a quarter of the room on the graphics chip.
  */
-export async function readBody(file: ArrayBuffer, paint: Paint, glow: string, cut = false): Promise<Body> {
+export async function readBody(
+  file: ArrayBuffer,
+  paint: Paint,
+  glow: string,
+  cut = false,
+  far = false,
+): Promise<Body> {
   const loader = new GLTFLoader(new LoadingManager());
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((parser: GLTFParser) => ({
@@ -146,10 +158,14 @@ export async function readBody(file: ArrayBuffer, paint: Paint, glow: string, cu
       const t = json.textures[index];
       const image = json.images[t.extensions?.EXT_texture_webp?.source ?? t.source];
       const bytes = (await parser.getDependency("bufferView", image.bufferView)) as ArrayBuffer;
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: image.mimeType }), {
-        premultiplyAlpha: "none",
-        colorSpaceConversion: "none",
-      });
+      const as = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+      let bitmap = await createImageBitmap(new Blob([bytes], { type: image.mimeType }), as);
+      if (far) {
+        const whole = bitmap;
+        const [resizeWidth, resizeHeight] = [whole.width / 2, whole.height / 2];
+        bitmap = await createImageBitmap(whole, { ...as, resizeWidth, resizeHeight, resizeQuality: "high" });
+        whole.close();
+      }
       const texture = new Texture(bitmap);
       texture.flipY = false;
       texture.colorSpace = SRGBColorSpace;

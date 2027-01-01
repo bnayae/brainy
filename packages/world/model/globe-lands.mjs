@@ -4,7 +4,7 @@
 //
 // TOOLS and EARTH are those of globe.mjs. PAINTED has a folder for each country, by its two letters, with its paintings:
 // far.png and far-up.png, near-l.png and near-r.png cut out of their ground, ground.png, a paving that goes on over its own
-// edges, and what else `also` names. The result is packages/world/assets/town/globe-NAME/. Another country is another entry
+// edges, and what else `also` names. A country without `edge` has no paintings yet, and gets only its face. The result is packages/world/assets/town/globe-NAME/. Another country is another entry
 // in LANDS here, and one in src/town/globe/lands.ts, which says what stands where. (Brazil, the first, has globe-brazil.mjs.)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -207,6 +207,133 @@ const LANDS = {
     also: { bird: 420 },
     shadow: "crown",
     edge: { from: "ground", n: 4, dark: 0.98 },
+  },
+  israel: {
+    id: "il",
+    country: "Israel",
+    box: [33.6, 29.3, 4.3],
+    // Fields along the sea and in the valleys, woods in the north and on the hills, and the desert of the south.
+    what: (() => {
+      const plain = from([
+        [34.6, 31.65],
+        [34.85, 32.2],
+        [34.95, 32.6],
+        [35.1, 32.95],
+      ]);
+      const valleys = [
+        oval(35.3, 32.6, 0.28, 0.1),
+        oval(35.6, 33.05, 0.07, 0.2),
+        oval(35.52, 32.5, 0.07, 0.12),
+      ];
+      const woods = [
+        oval(35.02, 32.68, 0.13, 0.12),
+        oval(35.35, 32.95, 0.25, 0.25),
+        oval(35.05, 31.75, 0.16, 0.14),
+      ];
+      const stone = from([
+        [34.6, 30.55],
+        [34.95, 30.7],
+        [35.05, 31],
+      ]);
+      const south = oval(34.95, 29.7, 0.25, 0.3);
+      return (a, b, r) =>
+        b < 31.25 + r * 0.2
+          ? stone(a, b) < 0.1 + r * 0.05 || south(a, b) < 1
+            ? ROCK
+            : SAND
+          : plain(a, b) < 0.14 || valleys.some((v) => v(a, b) < 1)
+            ? ["#a9c46c", "#c6cf7c", "#93b65f", "#dcd38c"]
+            : woods.some((w) => w(a, b) < 0.8 + r * 0.4)
+              ? FOREST
+              : r < 0.5
+                ? GREEN
+                : GRASS;
+    })(),
+    size: 0.085,
+    dunes: SAND,
+    trees: (_a, _b, colours) => colours === FOREST,
+    lakes: ["Sea of Galilee", "Dead Sea"],
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.94 },
+  },
+  greece: {
+    id: "gr",
+    country: "Greece",
+    box: [19.2, 34.4, 9.8],
+    // Woods on the mountains of the north and west, fields in the plains, and dry hills and islands towards the south.
+    what: (() => {
+      const plains = [
+        oval(22.35, 39.55, 0.5, 0.3),
+        oval(22.5, 40.65, 0.6, 0.3),
+        oval(24.7, 41.05, 0.9, 0.2),
+        oval(26.3, 41.4, 0.3, 0.4),
+        oval(23.2, 38.4, 0.35, 0.15),
+        oval(21.4, 37.8, 0.3, 0.3),
+        oval(25.1, 35.1, 0.5, 0.1),
+      ];
+      const pindus = from([
+        [21.2, 40.6],
+        [21.2, 39.7],
+        [21.8, 38.9],
+        [22.3, 38.6],
+      ]);
+      const north = from([
+        [23.3, 41.3],
+        [25.3, 41.4],
+      ]);
+      return (a, b, r) =>
+        plains.some((p) => p(a, b) < 1)
+          ? ["#a9c46c", "#c6cf7c", "#93b65f", "#dcd38c"]
+          : pindus(a, b) < 0.45 + r * 0.3 || north(a, b) < 0.3 + r * 0.2
+            ? FOREST
+            : b < 38.6 - r
+              ? r < 0.45
+                ? GRASS
+                : ROCK
+              : r < 0.6
+                ? GREEN
+                : GRASS;
+    })(),
+    size: 0.15,
+    trees: (_a, _b, colours) => colours === FOREST,
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
+  },
+  norway: {
+    id: "no",
+    country: "Norway",
+    box: [3.5, 57, 31],
+    // Forest in the east and around Trondheim, bare mountains along its back, and ice: on Svalbard nearly everywhere.
+    what: (() => {
+      const back = from([
+        [7, 59.6],
+        [7.8, 61],
+        [9, 62.2],
+        [13.5, 65],
+        [15.5, 67.2],
+        [18.5, 68.6],
+        [21.5, 69.6],
+      ]);
+      const ice = [oval(7.1, 61.65, 0.55, 0.3), oval(6.4, 60.1, 0.25, 0.25), oval(13.9, 66.65, 0.35, 0.2)];
+      return (a, b, r) =>
+        b > 74
+          ? r < 0.72
+            ? SNOW
+            : ROCK
+          : ice.some((i) => i(a, b) < 0.9 + r * 0.2)
+            ? SNOW
+            : back(a, b) < 0.5 + r * 0.7
+              ? r < 0.35
+                ? MOSS
+                : LAVA
+              : b > 69.5
+                ? MOSS
+                : FOREST;
+    })(),
+    size: 0.4,
+    trees: (_a, _b, colours) => colours === FOREST,
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
   },
   iceland: {
     id: "is",
@@ -490,6 +617,11 @@ for (const [name, land] of Object.entries(LANDS)) {
     return canvas;
   };
   save("face", face(land), 62);
+  // Without paintings it has only its face, and rises in the street.
+  if (!land.edge) {
+    console.log(name, Math.round(sum / 1024), "KB, only its face");
+    continue;
+  }
   save("far", await painted("far", 2048), 74);
   save("far-up", await painted("far-up", 1240), 74);
   const ground = await painted("ground", 640);

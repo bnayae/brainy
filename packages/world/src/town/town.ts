@@ -29,7 +29,7 @@ import type { Falls } from "./breaking";
 import { enlarge, makeRoom, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
-import type { Dial, Globe, GlobeSays } from "./globe";
+import type { Dial, Globe, GlobeSays, GlobeSign } from "./globe";
 import type { Hinted } from "./hints";
 import type { Made, Task, Told } from "./lab/data";
 import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
@@ -42,7 +42,8 @@ import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
-import type { WordStreet } from "./words";
+import type { Came, WordStreet } from "./words";
+import type { Times } from "./words/times";
 
 /** The circles on the ground of a place. */
 const PAINT = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
@@ -252,7 +253,12 @@ export class Town {
   constructor(canvas: HTMLCanvasElement, options: TownOptions) {
     this.#canvas = canvas;
     this.#o = options;
-    this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.#gl = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      stencil: true,
+      powerPreference: "high-performance",
+    });
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
@@ -290,21 +296,23 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, lies, tex, paints, play] = await Promise.all([
-      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-      this.#summon(id, count),
-      place.lab && import("./lab"),
-      place.breaks && import("./breaking"),
-      place.words && import("./words"),
-      place.lying && !this.#o.shut?.includes(place.lying.to)
-        ? this.#picture(lyingMap(place.lying), count)
-        : undefined,
-      Promise.all(
-        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-      painted(ways, this.#pictures, count),
-      place.first ? undefined : this.#learned(),
-    ]);
+    const [{ place: data, parts }, who, lab, breaks, words, times, lies, tex, paints, play] =
+      await Promise.all([
+        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+        this.#summon(id, count),
+        place.lab && import("./lab"),
+        place.breaks && import("./breaking"),
+        place.words && import("./words"),
+        place.words && import("./words/times"),
+        place.lying && !this.#o.shut?.includes(place.lying.to)
+          ? this.#picture(lyingMap(place.lying), count)
+          : undefined,
+        Promise.all(
+          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+        painted(ways, this.#pictures, count),
+        place.first ? undefined : this.#learned(),
+      ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -348,7 +356,7 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words) await this.#writes(words.WordStreet, data.walk, tex);
+    if (words && times) await this.#writes(words.WordStreet, times.Times, data.walk, tex);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -518,12 +526,14 @@ export class Town {
   /** The street of words, in the language that was chosen there. */
   async #writes(
     Street: typeof WordStreet,
+    Tenses: typeof Times,
     walk: PlaceData["walk"],
     { goods, printed }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
+      Times: Tenses,
       scene: this.#place,
       walk,
       goods: goods as Texture,
@@ -539,6 +549,11 @@ export class Town {
       glad: () => this.glad(),
       run: (x, z) => void this.#run("", [x, z]),
       guest: (which) => this.#guest(which),
+      plays: {
+        me: () => characterById(this.#o.character).id,
+        player: () => this.#who ?? null,
+        over: (make) => this.over(make),
+      },
     });
     this.#words = words;
     this.#place.scene.add(words.group);
@@ -546,19 +561,22 @@ export class Town {
     await words.ready();
   }
   /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
-  async #guest(which: number): Promise<{ who: Player; he: boolean }> {
+  async #guest(which: number | string): Promise<Came> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
-    const is = characterById(cast(characterById(this.#o.character).id)[which] ?? "runner");
-    // A guest only stands there, so nobody comes along to help.
-    const alone = is.power.helper
-      ? { ...is, id: `${is.id}-guest`, power: { kind: "kick" as const, color: is.power.color } }
-      : is;
-    const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal);
+    const id = typeof which === "string" ? which : cast(characterById(this.#o.character).id)[which];
+    const is = characterById(id ?? "runner");
+    // Whoever is only a number stands further off, and nobody comes along to help. A friend is seen from near.
+    const far = typeof which === "number";
+    const alone =
+      far && is.power.helper
+        ? { ...is, id: `${is.id}-guest`, power: { kind: "kick" as const, color: is.power.color } }
+        : is;
+    const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal, undefined, far);
     unmarked(who);
-    who.gather();
+    if (far) who.gather();
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
-    return { who, he: !!is.he };
+    return { who, id: is.id, he: is.voice === "him" };
   }
 
   #rings(spots: readonly Spot[]): Rings {
@@ -755,12 +773,21 @@ export class Town {
     const open = (to?: string) => !!to && !shut?.includes(to) && !closed?.(to);
     if (this.#gone || this.#trip || this.#calls) return null;
     const cloud = this.#place?.lab?.cloud;
-    if (cloud && open(place.cloud)) return { ...cloud, to: place.cloud as string };
-    if (this.#hinted?.awake && open(place.hint?.to))
-      return { ...this.#hinted.hint, to: place.hint?.to as string };
+    const hinted = this.#hinted?.awake ? this.#hinted.hint : null;
     const home = this.#home;
     const near = home && Math.hypot(home.at.x - this.#at.x, home.at.z - this.#at.z) < BACK;
-    return near && open(home.to) ? home : null;
+    const all: Onward[] = [];
+    if (cloud && open(place.cloud)) all.push({ ...cloud, to: place.cloud as string });
+    if (hinted && open(place.hint?.to)) all.push({ ...hinted, to: place.hint?.to as string });
+    if (near && open(home.to)) all.push(home);
+    // What is behind whoever looks never takes the place of what they see.
+    return all.find((o) => this.#shows(o.at)) ?? all[0] ?? null;
+  }
+  /** Whether a point of the world is in the picture now. */
+  #shows(at: Vector3): boolean {
+    const p = this.seen(at);
+    const { clientWidth: w, clientHeight: h } = this.#canvas;
+    return !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
   }
   /** To where that leads. When one of the gates here does, one runs there and goes in as always. */
   goOn() {
@@ -957,6 +984,10 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
+  /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
+  turn(by: number): number {
+    return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);
+  }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
     const joins = this.#place?.lab?.joins;
@@ -965,6 +996,14 @@ export class Town {
   /** What is learned in this street, as long as one is at it. */
   get #plays() {
     return this.#play?.on ? this.#play : null;
+  }
+  /** The names that stand in the landscape of a country that was found, where they are on the page now. */
+  get signs(): readonly GlobeSign[] {
+    return this.#globe?.signs ?? [];
+  }
+  /** One of them was pressed. */
+  openSign(id: string) {
+    this.#globe?.open(id);
   }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
@@ -1057,6 +1096,7 @@ export class Town {
       }
     } else {
       this.#eye.held = undefined;
+      this.#eye.from = undefined;
       const to = this.#stands();
       if (to && !this.#who.sending) {
         this.#turn += angle(to[2] - this.#turn) * (1 - Math.exp(-dt * 6));
@@ -1168,7 +1208,7 @@ export class Town {
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays) this.#comes(this.#plays.side, dt);
-    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near);
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near, [clientHeight, this.#pixels]);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     const side = this.#o.spots?.[this.#spot]?.side;
@@ -1219,7 +1259,10 @@ export class Town {
   #since = 0;
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
-    this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
+    const by = angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
+    this.#yaw += by;
+    // Whoever is on the way there goes straight on, and isn't led past it by a stick that is held the same way.
+    if (this.#eye.held !== undefined) this.#eye.from = (this.#eye.from ?? this.#eye.aside) - by;
     this.#pitch += (this.#rest - this.#pitch) * (1 - Math.exp(-dt * 3));
   }
   /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */

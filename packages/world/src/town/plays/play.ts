@@ -21,18 +21,35 @@ export interface PlayOptions {
 }
 /** The camera of the street, for whoever has no three.js of its own. */
 export type PlayCamera = T.PerspectiveCamera;
+/** A camera that looks at nothing of the street: what always turns to whoever looks is out of the picture then. */
+export function nowhere(): PlayCamera {
+  const cam = new T.PerspectiveCamera(10, 1);
+  cam.position.y = -900;
+  cam.lookAt(0, -999, 0);
+  cam.updateMatrixWorld(true);
+  return cam;
+}
 /** Something that is learned by walking in a street. The street calls it in every picture. */
 export interface Play {
   /** Somebody is at it now. */
   readonly on: boolean;
   /** One picture on. `cam` stands where the street wants it, and goes to where one sees all of this.
-   * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture. */
-  step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera, hint?: number): void;
+   * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture.
+   * `page`: how many pixels high the picture is on the page, and how many real ones each of them has. */
+  step(
+    dt: number,
+    at: T.Vector3,
+    cam: T.PerspectiveCamera,
+    hint?: number,
+    page?: readonly [tall: number, ratio: number],
+  ): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;
+  /** So much more or less of what the task sets. Gives how much really changed. */
+  turn?(by: number): number;
   hint(): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;

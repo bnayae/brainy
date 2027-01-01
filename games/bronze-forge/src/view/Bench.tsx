@@ -1,4 +1,6 @@
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
+import { LETTERS } from "@brainy/world/forge";
+import { Formula } from "@brainy/world/formula";
 import { useState } from "react";
 import { type Metal, type Mix, type Session, type State, stepOf } from "../logic";
 import { Bar, flame, hammer, yes } from "./icons";
@@ -60,6 +62,9 @@ function Part({
   const inside = (
     <>
       <Bar metal={metal} />
+      <b className="bf-letters" aria-hidden="true">
+        {LETTERS[metal]}
+      </b>
       <span>{nameOf[metal]}</span>
       <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{many}</output>
     </>
@@ -192,6 +197,11 @@ export function Bench({
               onClick={pick(m)}
             >
               <Bar metal={m} />
+              {!ask.scale && (
+                <b className="bf-letters" aria-hidden="true">
+                  <Formula of={LETTERS[m]} />
+                </b>
+              )}
               {know.wrong.includes(m) && <span aria-hidden="true">✕</span>}
             </button>
           ))}

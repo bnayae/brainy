@@ -12,14 +12,14 @@ import { type Ask, type Missing, type Returns, type Tenses, tenses, type When, t
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 /** The seven stones lie one behind the other, into the street: time goes on that way, whichever way one reads. */
-const X = 5.9;
+const X = -6.3;
 const FIRST = 17.4;
 const NEXT = 1.56;
 const [WIDE, DEEP] = [1.95, 1.4];
 const DAYS = 7;
 const zOf = (day: number) => FIRST - day * NEXT;
 /** Where one comes to: beside the first stone, and not before it. */
-export const WEEK = [X - 1.8, 17.6] as const;
+export const WEEK = [X + 1.8, 17.6] as const;
 /** The friends stand on both sides of it, and the circles are closer. */
 const SIDES = [
   [X + 1.85, 12],
@@ -43,7 +43,7 @@ const THING = { run: "shoe", drink: "cup", eat: "apple", read: "book" } as const
 /** What a friend shows the first time: on one day of the week. */
 const SHOWS = { kind: "days", act: "drink", way: "mon" } as const;
 /** From where the friend comes to the stones. */
-const COMES = [X + 1.9, 16.6] as const;
+const COMES = [X - 1.9, 16.6] as const;
 
 /** Beside the stones there is room only for a narrow sentence, so its days come under it. */
 const narrow = (text: string) => text.replace(" {", "\n{").replace(" and ", "\nand ");
@@ -219,7 +219,7 @@ export class Week extends Station<Ask> {
   }
   protected over(up: boolean) {
     // Sideways there is no room above the week, and much beside it.
-    return up ? ([X - 0.2, 1.1, 5.3] as const) : ([1.5, 0.5, 14.9] as const);
+    return up ? ([X + 0.2, 1.1, 5.3] as const) : ([X + 4.6, 0.5, 14.9] as const);
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
@@ -229,8 +229,8 @@ export class Week extends Station<Ask> {
   }
   view(up: boolean): Shot {
     return up
-      ? { at: [X - 0.9, 8.4, 25], to: [X - 0.1, 0, 13.1], fov: 56 }
-      : { at: [X - 1, 7.6, 22.4], to: [X - 0.5, 0, 12.7], fov: 50 };
+      ? { at: [X + 0.9, 8.4, 25], to: [X + 0.1, 0, 13.1], fov: 56 }
+      : { at: [X + 1, 7.6, 22.4], to: [X + 0.5, 0, 12.7], fov: 50 };
   }
   facing(x: number, z: number) {
     return Math.atan2(X - x, 4 - z);
@@ -291,9 +291,9 @@ export class Week extends Station<Ask> {
           begins: () => {
             clear();
             this.meets(way);
-            guide?.put(COMES[0] + 2.4, COMES[1] + 0.6);
+            guide?.put(COMES[0] - 2.4, COMES[1] + 0.6);
             if (guide) guide.name = "";
-            guide?.goes(...COMES, -2.4);
+            guide?.goes(...COMES, 2.4);
           },
         },
         {
@@ -317,7 +317,7 @@ export class Week extends Station<Ask> {
           lasts: 3.6,
           begins: () => {
             this.#lit.add(day);
-            guide?.goes(...COMES, -2.4);
+            guide?.goes(...COMES, 2.4);
             this.#day = 0;
             this.#long = 0;
             this.#acts(act);
@@ -391,7 +391,7 @@ export class Week extends Station<Ask> {
   }
   /** Whoever showed it goes out of the picture. */
   #leaves() {
-    if (this.#guide?.shown) this.#guide.goes(X + 5.5, 18);
+    if (this.#guide?.shown) this.#guide.goes(X - 4.5, 18.6);
   }
   protected plays() {
     const now = this.round?.now;

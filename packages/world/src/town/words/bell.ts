@@ -12,19 +12,21 @@ import type { Hands, Now, Shot } from "./stage";
 import { type Beat, type Question, Station } from "./station";
 import type { Tenses } from "./tenses";
 
-/** A strip on the ground to the left of the entrance, into the street as time goes: the coloured part is as long as somebody does it. */
-const X = -6.5;
-const [BEGINS, ENDS] = [17, 10.6];
-const [FROM, TO] = [18.7, 8.9];
+/** A strip on the ground behind the stall, into the street as time goes: the coloured part is as long as somebody does it. */
+const X = 5.6;
+/** Its nearer end. */
+const Z = -5.6;
+const [BEGINS, ENDS] = [Z - 1.7, Z - 8.1];
+const [FROM, TO] = [Z, Z - 9.8];
 const WIDE = 1.5;
 /** Before each of the three times is a circle. */
-const ASIDE = 2.1;
+const ASIDE = -2.1;
 const MIDDLE = (BEGINS + ENDS) / 2;
 const AT: Record<When, number> = { starts: BEGINS, midst: MIDDLE, stops: ENDS };
 /** Whoever doesn't run does it beside the strip. */
-const BESIDE = [X - 1.9, MIDDLE - 0.6] as const;
+const BESIDE = [X + 1.9, MIDDLE - 0.6] as const;
 /** Where one comes to. */
-export const BELL = [X + 2.7, 19] as const;
+export const BELL = [X - 2.7, Z + 0.3] as const;
 /** How fast time goes, in metres a second, and how long the bell swings, in seconds. */
 const FAST = 2.3;
 const SWINGS = 1.6;
@@ -101,23 +103,23 @@ export class Bell extends Station<Amid> {
     return asks;
   }
   protected over(up: boolean) {
-    return up ? ([X + 0.6, 0.9, 6.8] as const) : ([X + 6.2, 0.5, 14] as const);
+    return up ? ([X - 0.6, 0.9, Z - 11.9] as const) : ([X - 6.2, 0.5, Z - 4.7] as const);
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
       !!this.tenses &&
-      x > X - 2.8 - more &&
-      x < X + 3.9 + more &&
-      z < 20.4 + more &&
-      z > 9 - more &&
+      x > X - 3.9 - more &&
+      x < X + 2.8 + more &&
+      z < Z + 1.7 + more &&
+      z > TO - more &&
       (was || still)
     );
   }
   view(up: boolean): Shot {
     return up
-      ? { at: [X + 1.2, 8.4, 25.2], to: [X + 0.5, 0, 13.1], fov: 56 }
-      : { at: [X + 1.6, 7.6, 22.8], to: [X + 1.3, 0, 12.9], fov: 50 };
+      ? { at: [X - 1.2, 8.4, Z + 6.5], to: [X - 0.5, 0, Z - 5.6], fov: 56 }
+      : { at: [X - 1.6, 7.6, Z + 4.1], to: [X - 1.3, 0, Z - 5.8], fov: 50 };
   }
   facing(x: number, z: number) {
     return Math.atan2(X - x, MIDDLE - z);
@@ -151,11 +153,11 @@ export class Bell extends Station<Amid> {
     if (first) {
       const when = now.when === "midst" ? "starts" : "midst";
       const { text: shows, clip } = midst.says(now.act, when);
-      const guide = this.comes([X + 5.6, 18.4]);
+      const guide = this.comes([X - 5.6, Z - 0.3]);
       beats.push(
         ...this.demo({
           friend: guide.friend,
-          from: [X + 3.3, 17.2],
+          from: [X - 3.3, Z - 1.5],
           of: whens.indexOf(when),
           shows,
           clip,
@@ -351,7 +353,7 @@ export class Bell extends Station<Amid> {
     const swing = calm ? 0 : 0.5 * Math.max(0, 1 - this.#rang / SWINGS) * Math.sin(this.#rang * 15);
     mesh.scale.setScalar(this.#big);
     mesh.rotation.set(0, 0.3, swing);
-    mesh.position.set(X + WIDE / 2 + 0.25, 1.05, AT[this.#rings] - 0.5);
+    mesh.position.set(X - WIDE / 2 - 0.25, 1.05, AT[this.#rings] - 0.5);
   }
   #goes(dt: number) {
     if (this.#time === null) return;

@@ -4,29 +4,30 @@ import { z } from "@brainy/game-sdk";
 export const LATS = [0, 15, 30, 45, 60, 75, 90] as const;
 export type Lat = (typeof LATS)[number];
 /** What the weather is there, in the large. */
-export type Air = "wet" | "dry" | "four" | "cold" | "ice";
+export type Air = "wet" | "two" | "dry" | "four" | "cold" | "tundra" | "ice";
 export const AIR: Readonly<Record<Lat, Air>> = {
   0: "wet",
-  15: "dry",
+  15: "two",
   30: "dry",
   45: "four",
   60: "cold",
-  75: "ice",
+  75: "tundra",
   90: "ice",
 };
 export const PLANTS = ["banana", "palm", "oak", "fir"] as const;
 export type Plant = (typeof PLANTS)[number];
 /** Why a plant doesn't grow somewhere. */
-export type Harm = "dry" | "wet" | "hot" | "cold" | "short" | "ice";
+export type Harm = "dry" | "wet" | "rains" | "hot" | "cold" | "short" | "ice";
 /** What becomes of each plant in each weather. Null: it grows there. */
 const HARMS: Readonly<Record<Plant, Readonly<Record<Air, Harm | null>>>> = {
-  banana: { wet: null, dry: "dry", four: "cold", cold: "cold", ice: "ice" },
-  palm: { wet: "wet", dry: null, four: "cold", cold: "cold", ice: "ice" },
-  oak: { wet: "hot", dry: "dry", four: null, cold: "short", ice: "ice" },
+  banana: { wet: null, two: "dry", dry: "dry", four: "cold", cold: "cold", tundra: "ice", ice: "ice" },
+  palm: { wet: "wet", two: "rains", dry: null, four: "cold", cold: "cold", tundra: "ice", ice: "ice" },
+  oak: { wet: "hot", two: "hot", dry: "dry", four: null, cold: "short", tundra: "ice", ice: "ice" },
   // It is at home far in the north, and it also grows where there are four seasons.
-  fir: { wet: "hot", dry: "dry", four: null, cold: null, ice: "ice" },
+  fir: { wet: "hot", two: "hot", dry: "dry", four: null, cold: null, tundra: "ice", ice: "ice" },
 };
-export const harmOf = (plant: Plant, lat: Lat): Harm | null => HARMS[plant][AIR[lat]];
+export const harmIn = (plant: Plant, air: Air): Harm | null => HARMS[plant][air];
+export const harmOf = (plant: Plant, lat: Lat): Harm | null => harmIn(plant, AIR[lat]);
 export const homesOf = (plant: Plant): Lat[] => LATS.filter((lat) => !harmOf(plant, lat));
 
 /** So many degrees colder it is for each kilometre that one goes up. */

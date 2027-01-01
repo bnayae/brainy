@@ -3,6 +3,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
 import { look, probe, type Seen, settled } from "./probe";
+import { walk } from "./walk";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
 const NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
@@ -250,3 +251,48 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
   every(m.steps, budget.picture.triangles);
   returns(rounds as [Step[], Step[]]);
 });
+
+/**
+ * Every street as it opens, and where one stands to play in it: that is where the most is drawn at once. A street or an
+ * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # more for each.
+ */
+const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
+  square: [["the board", 5, 15]],
+  times: [["the house", -0.6, -4]],
+  harbour: [["the carts", 0, 16.3]],
+  fractions: [["the fountain", 9.4, 11]],
+  biology: [
+    ["on the way to the laboratory", 10.7, 16.5],
+    ["the laboratory", 12.8, 13.7],
+  ],
+  "biology#": [["the ladder", 0, -10.6]],
+  chemistry: [["the table", -6.6, 22.75]],
+  countries: [
+    ["the globe", 0, 14],
+    ["the hours", -4.92, 12.46],
+  ],
+  "countries#": [["the map that lies", 8.2, 13.3]],
+  "countries##": [
+    ["far in", 0, -12.5],
+    ["the treasure", 5.95, -13.4],
+  ],
+  languages: [["the friend who talks", 5.95, 13.8]],
+};
+for (const [id, spots] of Object.entries(streets))
+  test(`what it costs to stand in a street: ${id}`, async ({ page }) => {
+    test.setTimeout(600_000);
+    const m = await measure(page, `street-${id}`);
+    await probe(page);
+    if (id === "languages") await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto(`/#/place/${id.replaceAll("#", "")}`);
+    await ready(page);
+    await settled(page);
+    await m.step(id);
+    for (const [what, x, z] of spots) {
+      await walk(page, [x, z]);
+      // The camera comes round, and what is asked there comes up.
+      await page.waitForTimeout(6000);
+      await m.step(`${id}: ${what}`);
+    }
+    every(m.steps, budget.picture.world);
+  });

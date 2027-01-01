@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { lands } from "..";
-import { Lands, landsNothing } from "../logic";
+import { enough, LATS, Lands, landsNothing } from "../logic";
 import { landsWords, underOf } from "./lands-words";
 import { unread } from "./sums";
 
@@ -18,13 +18,20 @@ test("whatever one did in the lands, it says what is asked and what one does nex
       const game = new Lands({ tasks, kept: { ...landsNothing, at: level }, keep() {}, random });
       for (let i = 0; i < 120; i++) {
         if (game.state.phase === "done") game.next();
+        else if (enough(game.state) && any(2)) game.ask();
+        else if (game.state.ask.is === "look" || game.state.ask.is === "beam") game.visit(any(7));
         else game.choose(any(game.state.ask.of.length));
         if (any(7) === 0) game.hint();
         if (any(30) === 0) game.leave();
         const s = game.state;
         seen.add(`${s.ask.is} ${s.phase}`);
-        for (const far of [null, "הולכים אל ההר"]) {
-          const { name, text } = landsWords(s, far);
+        const at = s.ask.is === "beam" ? 30 : (LATS[any(7)] ?? 0);
+        for (const [far, stop] of [
+          [null, null],
+          [null, at],
+          ["הולכים אל ההר", null],
+        ] as const) {
+          const { name, text } = landsWords(s, far, false, stop);
           expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
           expect(unread(name) + unread(text)).toBe("");
           expect(name.length).toBeGreaterThan(2);
@@ -42,7 +49,7 @@ test("whatever one did in the lands, it says what is asked and what one does nex
 
 test("what was said of a place isn't said any more on the next one", () => {
   const tasks = (lands.packs[0]?.items ?? []).filter((t) => t.ask === "plant" && t.plant === "fir");
-  const game = new Lands({ tasks, kept: landsNothing, keep() {} });
+  const game = new Lands({ tasks, kept: { ...landsNothing, lately: ["another"] }, keep() {} });
   const asked = landsWords(game.state, null).name;
   // A fir at the equator.
   game.choose(0);

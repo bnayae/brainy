@@ -53,7 +53,9 @@ export interface TownPlace {
    */
   holds?: { much: number; near: number };
   /** The colours of the hour on whoever walks there. */
-  people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
+  people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { shadow?: number } & {
+    from: [number, number, number];
+  };
   /** Who lives there and guides, if anyone does. He comes once the place can be played. */
   lives?: Lives;
 }
@@ -220,6 +222,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/biology/tower.avif", import.meta.url).href,
       turf: new URL("../../assets/town/biology/turf.avif", import.meta.url).href,
     },
+    larger: { microscope: 1.85 },
     size: 1_440_000,
     hint: { to: "rain", grows: "drop", stands: [18.5, 17, 2.72] },
     people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
@@ -248,7 +251,14 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       words: new URL("../../assets/town/languages/words.avif", import.meta.url).href,
     },
     size: 938_000,
-    people: { sun: "#fff0dc", shade: "#ab96b4", edge: "#ffcf8a", bright: 1.08, from: [-0.6, 0.55, 0.6] },
+    people: {
+      sun: "#fff0dc",
+      shade: "#ab96b4",
+      edge: "#ffcf8a",
+      bright: 1.08,
+      shadow: 0.34,
+      from: [-0.6, 0.55, 0.6],
+    },
   },
   {
     id: "countries",
@@ -273,6 +283,12 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     globe: true,
     hint: { to: "chemistry", grows: "flake", stands: [-3.2, -9, 5.03] },
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
+    aside: [
+      [9.8, 14.9, 12.7, 9.2],
+      [-6.6, 20.4, -6.2, 22.9],
+      [9.4, -15, -10.7, -17.8],
+      [-9.8, -1.2, -10.5, -3.3],
+    ],
   },
   {
     id: "chemistry",

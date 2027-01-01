@@ -1,0 +1,26 @@
+import { hoursTakes, troveTakes } from "@brainy/world/town/plays";
+import { hoursStation } from "./countries/hours";
+import { geoHours } from "./countries/hours-street";
+import { sizesStation } from "./countries/sizes";
+import { geoSizes } from "./countries/sizes-street";
+import { together } from "./countries/together";
+import { troveStation } from "./countries/trove";
+import { geoTrove } from "./countries/trove-street";
+import { street as streetOf } from "./fractions/street";
+import lands, { takes as landsTakes } from "./lands";
+
+// The lines of height and the plates (./countries/heights, ./countries/plates) wait here for the pictures behind them.
+export default together(
+  lands,
+  streetOf(
+    [
+      hoursStation(geoHours.packs.flatMap((p) => p.items)),
+      sizesStation(geoSizes.packs.flatMap((p) => p.items)),
+      troveStation(geoTrove.packs.flatMap((p) => p.items)),
+    ],
+    true,
+  ),
+);
+export { lands as street } from "./lands-street";
+/** What the plays of this street move of the things that stand in it. */
+export const takes = { ...landsTakes, ...hoursTakes, ...troveTakes };
