@@ -2,7 +2,17 @@ import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
 import { Pictures } from "../../street/place/place";
 import { type BallUniforms, ball, ballUniforms, LEAN, Mask, MIDDLE, place, R } from "./ball";
-import { type Country, countryAt, crowd, type Earth, FAR, type LonLat, loadEarth, sizeOf, wayTo } from "./earth";
+import {
+  type Country,
+  countryAt,
+  crowd,
+  type Earth,
+  FAR,
+  type LonLat,
+  loadEarth,
+  sizeOf,
+  wayTo,
+} from "./earth";
 import { BACK, RIGHT, SIDE, stand } from "./eye";
 import { Fingers } from "./fingers";
 import { Gaze, REST } from "./gaze";
@@ -248,6 +258,10 @@ export class Globe {
 
   // ---- Hands
 
+  /** Where a point of the land is on the page, in pixels. */
+  page(at: LonLat) {
+    return this.#gaze.page(at);
+  }
   /** How many fingers are on it. */
   get fingers(): number {
     return this.#fingers.many;
@@ -391,6 +405,7 @@ export class Globe {
       // Afterwards the globe is as the story left it, so that nothing jumps.
       const [lon, lat] = this.#gaze.middleOf(this.#tells);
       this.#gaze.go({ lon, lat, zoom: 1 });
+      this.#gaze.rest();
       // The pictures of the country before are let go: all of them together would fill a phone.
       const entry = land?.landscape;
       const both = entry ? [...picturesOf(entry, true), ...picturesOf(entry, false)] : [];

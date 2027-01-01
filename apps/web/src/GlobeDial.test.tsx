@@ -51,6 +51,31 @@ describe("the ring around the globe", () => {
     fireEvent.pointerMove(hand, on(-34));
     expect(spin).toHaveBeenCalledTimes(1);
   });
+  it("gives its finger away when another one comes to the globe, and lets the globe have a second one", () => {
+    expect(dial.give()).toBeNull();
+    const { x, y } = { x: on(54).clientX, y: on(54).clientY };
+    fireEvent.pointerDown(hand, on(54));
+    expect(dial.give()).toEqual({ id: 1, x, y });
+    // From here on it is the globe's.
+    fireEvent.pointerMove(hand, on(70));
+    expect(spin).not.toHaveBeenCalled();
+    cleanup();
+    const taken = vi.fn(() => true);
+    const ref = createRef<DialHandle>();
+    const { container } = render(<GlobeDial handle={ref} onSpin={spin} onSecond={taken} />);
+    ref.current?.put({ ...at });
+    fireEvent.pointerDown(container.querySelector(".tw-dial-hand") as Element, on(-36));
+    expect(taken).toHaveBeenCalledTimes(1);
+    expect(spin).not.toHaveBeenCalled();
+  });
+  it("its ring goes near by, and the mark stays", () => {
+    const ring = hand.parentElement as unknown as SVGGElement;
+    dial.put({ ...at, ring: 0 });
+    expect(ring.style.visibility).toBe("hidden");
+    expect(screen.getByRole("slider", { name: "לסובב את הגלובוס" }).style.visibility).toBe("");
+    dial.put({ ...at });
+    expect(ring.style.visibility).toBe("");
+  });
   it("says how it is turned, and goes away with the globe", () => {
     const ring = screen.getByRole("slider", { name: "לסובב את הגלובוס" });
     dial.put({ ...at, turn: -30 });

@@ -51,7 +51,12 @@ export class Gaze {
   /** The land under the finger. */
   #held: LonLat | null = null;
   #last: [x: number, y: number] = [0, 0];
-  #trail: [t: number, lon: number, lat: number][] = [];
+  #trail: { t: number; lon: number; lat: number; x: number; y: number }[] = [];
+  /**
+   * How far the globe stands up straight, from 0 to 1. It leans like the earth until someone takes it in hand. Then north
+   * is up, or a finger that only goes to the side again and again would end at a pole.
+   */
+  #straight = 0;
 
   /** The eye with the whole globe before it, and the size of the picture on the page. */
   readonly #base = new T.PerspectiveCamera();
@@ -108,10 +113,10 @@ export class Gaze {
 
   // ---- How the globe is turned for that
 
-  /** How far north leans to the right. Near by it is up, as on a map, and over the poles there is none. */
+  /** How far north leans to the right. Over the poles there is none. */
   #lean(lat: number): number {
     const poles = 1 - T.MathUtils.smoothstep(Math.abs(lat), 48, 78);
-    return LEANS * poles * (1 - T.MathUtils.smoothstep(this.zoom, 1.15, 3.2)) * RAD;
+    return LEANS * poles * (1 - this.#straight) * RAD;
   }
   /** Which way east and north are in the picture, for the point in the middle. */
   #sides(lat: number): [east: T.Vector3, north: T.Vector3] {
@@ -161,7 +166,10 @@ export class Gaze {
     const eye = this.#eye.copy(this.#base, false);
     this.nearer(eye);
     eye.updateMatrixWorld(true);
-    const ray = new T.Vector3((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(eye).sub(eye.position).normalize();
+    const ray = new T.Vector3((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5)
+      .unproject(eye)
+      .sub(eye.position)
+      .normalize();
     const hit = new T.Ray(eye.position, ray).intersectSphere(new T.Sphere(MIDDLE, R), new T.Vector3());
     if (!hit) return null;
     hit.sub(MIDDLE).divideScalar(R);
@@ -200,6 +208,7 @@ export class Gaze {
   /** A finger is there now, or the middle between two. */
   grab(x: number, y: number) {
     this.stop();
+    this.#free = false;
     this.#held = this.land(x, y, true);
     this.#last = [x, y];
     this.#trail = [];
@@ -215,17 +224,14 @@ export class Gaze {
     } else {
       const a = this.#lean(this.lat);
       const [dx, dy] = [x - this.#last[0], y - this.#last[1]];
-      const [east, north] = [
-        -dx * Math.cos(a) - dy * Math.sin(a),
-        dy * Math.cos(a) - dx * Math.sin(a),
-      ];
+      const [east, north] = [-dx * Math.cos(a) - dy * Math.sin(a), dy * Math.cos(a) - dx * Math.sin(a)];
       this.lon += east / this.scale / Math.max(0.25, Math.cos(this.lat * RAD));
       this.lat = clamp(this.lat + north / this.scale, SOUTH, NORTH);
       this.#held = this.land(x, y, true);
     }
     this.#last = [x, y];
-    this.#trail.push([t, this.lon, this.lat]);
-    this.#trail = this.#trail.filter(([then]) => t - then <= LATELY);
+    this.#trail.push({ t, lon: this.lon, lat: this.lat, x, y });
+    this.#trail = this.#trail.filter((p) => t - p.t <= LATELY);
   }
   /** Two fingers went apart or together: so many times as far, around the point between them. */
   pinch(x: number, y: number, by: number, t: number) {
@@ -239,10 +245,12 @@ export class Gaze {
     const [first, last] = [this.#trail[0], this.#trail[this.#trail.length - 1]];
     this.#held = null;
     this.#trail = [];
-    if (!first || !last || t - last[0] > LATELY) return;
-    const gone = last[0] - first[0];
+    if (!first || !last || t - last.t > LATELY) return;
+    const gone = last.t - first.t;
     if (gone < 0.012 || this.#calm) return;
-    this.#speed = [(last[1] - first[1]) / gone, (last[2] - first[2]) / gone];
+    // Whoever turns it to the side wants it to go round.
+    const level = Math.abs(last.x - first.x) > 1.7 * Math.abs(last.y - first.y);
+    this.#speed = [(last.lon - first.lon) / gone, level ? 0 : (last.lat - first.lat) / gone];
     if (Math.hypot(...this.#speed) * this.scale < 60) this.#speed = [0, 0];
   }
   /** Stands still where it is. */
@@ -291,10 +299,23 @@ export class Gaze {
   set(lon: number, lat: number, zoom = 1) {
     this.stop();
     Object.assign(this, { lon, lat, zoom });
+    this.#straight = 0;
   }
+  /** Nobody has it in hand any more: it leans again. */
+  rest() {
+    this.#free = true;
+  }
+  #free = true;
 
   /** One picture on. */
   step(dt: number) {
+    const straight = this.#free && this.zoom < 1.3 ? 0 : 1;
+    if (this.#straight !== straight) {
+      const now = this.#straight + (straight - this.#straight) * (this.#calm ? 1 : 1 - Math.exp(-dt * 5));
+      this.#straight = Math.abs(straight - now) < 1e-3 ? straight : now;
+      const to = this.#held && this.#under(...this.#last);
+      if (this.#held && to) this.#bring(this.#held, to);
+    }
     const k = this.#calm ? 1 : 1 - Math.exp(-dt * GLIDES);
     // What is twice as near is the same step everywhere, near and far.
     const nearer = (to: number) => {

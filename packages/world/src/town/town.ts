@@ -354,7 +354,10 @@ export class Town {
     canvas.addEventListener("pointercancel", this.#release);
     canvas.addEventListener("wheel", this.#wheel, { passive: false });
     // The tests walk by it, on every screen and however slow the machine is.
-    Object.assign(canvas, { where: () => this.where });
+    Object.assign(canvas, {
+      where: () => this.where,
+      land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
+    });
     this.#o.onProgress?.(1);
     // First one can walk. What is seen through the gates comes after that.
     setTimeout(() => this.#dead || this.#views(), 600);
@@ -1064,7 +1067,12 @@ export class Town {
       const other = globe.fingers ? null : this.#o.onSecond?.();
       if (other) {
         this.#canvas.setPointerCapture(other.id);
-        globe.press(other.id, ...this.#on({ clientX: other.x, clientY: other.y }), e.timeStamp / 1000, this.#count);
+        globe.press(
+          other.id,
+          ...this.#on({ clientX: other.x, clientY: other.y }),
+          e.timeStamp / 1000,
+          this.#count,
+        );
       }
       return globe.press(e.pointerId, x, y, e.timeStamp / 1000, this.#count);
     }

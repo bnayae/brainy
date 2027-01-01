@@ -1,7 +1,7 @@
 import * as T from "three";
 import { lettering } from "../../street/marks";
 import { place, R } from "./ball";
-import { type Country, type LonLat, sizeOf } from "./earth";
+import { type Country, isIn, type LonLat, sizeOf } from "./earth";
 
 /** The names come from here, in pixels of the page for a degree. From afar the map keeps them: one has to come and look. */
 const FROM = 8;
@@ -27,6 +27,8 @@ export interface Wish {
   long: number;
   room: number;
   wide: number;
+  /** Where it may stand, the best first: there it can't be taken for the name of a neighbour. */
+  sides: readonly Side[];
   /** It is seen already, on this side: it goes only when it has to. */
   kept?: Side;
 }
@@ -49,24 +51,29 @@ export const taken = (w: number, h: number): Box[] => {
     [w - 100, h - (low ? 212 : 246), w, h],
   ];
 };
-/** Which names are seen and where they stand: the larger country first, and none on another. */
-export function arrange(wishes: readonly Wish[], [w, h]: [w: number, h: number], scale: number): Map<string, Side> {
+/**
+ * Which names are seen and where they stand: the larger country first, and none on another or on the mark, whose middle is
+ * given.
+ */
+export function arrange(
+  wishes: readonly Wish[],
+  [w, h]: [w: number, h: number],
+  scale: number,
+  [a, b]: [x: number, y: number],
+): Map<string, Side> {
   const to = new Map<string, Side>();
   if (scale < FROM) return to;
-  const full = taken(w, h);
-  // The mark in the middle stays free.
-  const mark: Box = [w / 2 - 15, 0, w / 2 + 15, 0];
+  const full: Box[] = [...taken(w, h), [a - 14, b - 11, a + 14, b + 11]];
   const worth = (q: Wish) => q.long * (q.kept === undefined ? 1 : 1.4);
   for (const q of [...wishes].sort((a, b) => worth(b) - worth(a))) {
     if (scale < ALL && (q.room * 1.15 < q.wide || q.long < SMALL)) continue;
-    // Beside its country it would look like the name of a neighbour, so only the smallest have it there.
-    const sides: Side[] = q.long < SMALL ? [1, -1] : q.long > 110 ? [0, 1, -1] : [0];
+    const sides = [...q.sides];
     if (q.kept !== undefined && sides.includes(q.kept)) sides.unshift(q.kept);
     for (const side of sides) {
       const [x, y] = [q.x, q.y + aside(side, q.long)];
       const box: Box = [x - q.wide / 2, y - HIGH * 0.36, x + q.wide / 2, y + HIGH * 0.36];
       if (box[0] < 4 || box[2] > w - 4 || box[1] < 4 || box[3] > h - 4) continue;
-      if ([...full, mark].some((b) => meet(box, b))) continue;
+      if (full.some((b) => meet(box, b))) continue;
       full.push(box);
       to.set(q.id, side);
       break;
@@ -90,7 +97,9 @@ interface Name {
 /** What the names need to know of how one looks at the globe. */
 export interface Seen {
   scale: number;
+  at: LonLat;
   page(at: LonLat): { x: number; y: number; seen: boolean };
+  land(x: number, y: number): LonLat | null;
 }
 
 /** The names of the countries on the map, for whoever has come near. They are always as large as other text. */
@@ -181,9 +190,19 @@ export class Names {
           const [west, east] = country.box;
           const room = (east - west) * Math.cos(country.says[1] * T.MathUtils.DEG2RAD) * gaze.scale;
           const kept = this.#shown.get(country.id);
-          wishes.push({ id: country.id, x, y, long: long * gaze.scale, room, wide, kept });
+          const size = long * gaze.scale;
+          const small = size < SMALL;
+          const sides = (small ? ([1, -1, 0] as const) : ([0, 1, -1] as const)).filter((side) => {
+            // A long name would cover the neighbours of a country that is so much smaller. A touch tells it.
+            if (!side) return wide < room * 3 && size > SMALL * 0.6;
+            const under = gaze.land(x, y + aside(side, size));
+            const there = under && this.#earth.find((e) => isIn(e.country, under))?.country;
+            return there ? there === country && !small : small;
+          });
+          wishes.push({ id: country.id, x, y, long: size, room, wide, sides, kept });
         }
-      this.#shown = arrange(wishes, [w, h], gaze.scale);
+      const mark = gaze.page(gaze.at);
+      this.#shown = arrange(wishes, [w, h], gaze.scale, [mark.x, mark.y]);
     }
     // One new name in a picture is enough to paint.
     for (const [id, side] of this.#shown) {

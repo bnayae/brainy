@@ -184,6 +184,10 @@ button.b-card {
   padding: 0 14px;
   font-size: 1.25rem;
 }
+/* Two fingers never enlarge the page, also not here. */
+.b-frame[data-full] > header {
+  touch-action: none;
+}
 .b-frame[data-full] > header .b-button {
   min-height: 48px;
   padding: 0 14px;

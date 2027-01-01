@@ -262,7 +262,11 @@ const {
 } = world.transform;
 const arcs = world.arcs.map((arc) => {
   let [x, y] = [0, 0];
-  return arc.map(([p, q]) => [(x += p) * sx + tx, (y += q) * sy + ty]);
+  return arc.map(([p, q]) => {
+    x += p;
+    y += q;
+    return [x * sx + tx, y * sy + ty];
+  });
 });
 const partsOf = ({ type, arcs: all }) => (type === "Polygon" ? [all] : all).flat();
 const users = arcs.map(() => []);

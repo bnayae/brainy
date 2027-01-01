@@ -157,9 +157,11 @@ const near = (c: Country, [lon, lat]: LonLat, by: number) => {
     turns.some((turn) => lon + turn > c.box[0] - aside && lon + turn < c.box[1] + aside)
   );
 };
-const isIn = (c: Country, [lon, lat]: LonLat) =>
+export const isIn = (c: Country, [lon, lat]: LonLat) =>
   near(c, [lon, lat], 0) &&
-  turns.some((turn) => c.rings.reduce((n, ring) => n + (inside([lon + turn, lat], ring) ? 1 : 0), 0) % 2 === 1);
+  turns.some(
+    (turn) => c.rings.reduce((n, ring) => n + (inside([lon + turn, lat], ring) ? 1 : 0), 0) % 2 === 1,
+  );
 /** How far a point is from the edge of a country, in degrees. */
 const farFrom = (c: Country, [lon, lat]: LonLat) => {
   let least = 9e9;
