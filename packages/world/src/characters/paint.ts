@@ -68,9 +68,19 @@ ${"attribute vec4 paint;"}
 varying vec4 vPaint;
 varying vec2 vMap;
 varying vec3 vNormal, vWorld;
+// Where some parts became one (gather.ts), each point says what its part was: flat or round, and how far behind it lies.
+#ifdef PARTS
+attribute vec2 part;
+varying float flat_;
+#define behind part.y
+#else
 uniform float behind;
+#endif
 void main() {
   ${place}
+  #ifdef PARTS
+  flat_ = part.x;
+  #endif
   vPaint = paint;
   vMap = uv;
   vNormal = mat3(modelMatrix) * objectNormal;
@@ -83,7 +93,12 @@ void main() {
 const fragment = /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float useMap, soft, inked, flat_, lampPower, lid, isEye, isLens;
+uniform float useMap, soft, inked, lampPower, lid, isEye, isLens;
+#ifdef PARTS
+varying float flat_;
+#else
+uniform float flat_;
+#endif
 uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
 uniform vec2 gaze;
 varying vec4 vPaint;
@@ -133,7 +148,14 @@ void main() {
 
 /** The line around the body: the file brings the body once more, a little bigger and inside out. */
 const outline = /* glsl */ `${skinned}
-uniform float wide, out_, deep;
+uniform float out_;
+#ifdef PARTS
+attribute vec2 part;
+#define wide part.x
+#define deep part.y
+#else
+uniform float wide, deep;
+#endif
 varying float vHigh;
 void main() {
   ${place}

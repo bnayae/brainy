@@ -44,7 +44,7 @@ test("whatever shows a way in a street leads to a place or a game that is there,
   const ways = places.flatMap((p) =>
     [p.cloud, p.hint?.to].flatMap((to) => (to ? [[p.id, to] as const] : [])),
   );
-  expect(ways.length).toBe(6);
+  expect(ways.length).toBe(7);
   for (const [from, to] of ways) {
     expect(to).not.toBe(from);
     const there = places.some((p) => p.id === to) || games.some((g) => g.id === inGames[to]);
