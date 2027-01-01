@@ -119,6 +119,8 @@ export interface Stance {
   smile?: number;
   /** The leg that it likes to stand on: 1 is the left one, -1 the right one. */
   leg?: number;
+  /** The way it was drawn standing, turned on top of the ordinary way: joint by joint, in degrees around x, y and z. */
+  stand?: Readonly<Record<string, readonly [x: number, y: number, z: number]>>;
 }
 
 /** What a character feels and does beyond running. All from 0 to 1, but the last two. */
@@ -191,6 +193,8 @@ export class Motion {
   /** How the joints of a hand that hangs are turned. */
   #hangs: Record<string, Quaternion> = {};
   readonly #stance: Required<Omit<Stance, "line">>;
+  /** The joints of its own way of standing. */
+  readonly #drawn: [string, readonly [number, number, number]][];
   #locks: Lock[] = [];
 
   /** How much bigger than life the body stands in the street. */
@@ -208,8 +212,10 @@ export class Motion {
       straight: [0, 0],
       smile: 0.2,
       leg: 0,
+      stand: {},
       ...stance,
     };
+    this.#drawn = Object.entries(this.#stance.stand);
     this.#body = body;
     if (stance.line) body.line(stance.line);
     this.#hipHigh = body.at("Hips").y;
@@ -346,7 +352,10 @@ export class Motion {
     // Standing: the weight rests on one leg and then goes to the other, and the chest breathes.
     const { leg: likes, chin, chest, down: low, arms, back: behind, straight } = this.#stance;
     const side = mix(Math.sin(t * 0.55), Math.sign(likes), Math.abs(likes) * this.#ease);
-    const sway = mix(side, 1.25 * Math.tanh(side * 2.2), this.#ease) * idle;
+    // Who has a way of standing of its own keeps it, and only breathes and shifts a little in it.
+    const own = this.#drawn.length > 0 ? loose * idle : 0;
+    const sway =
+      mix(mix(side, 1.25 * Math.tanh(side * 2.2), this.#ease), Math.sin(t * 0.55) * 0.3, own) * idle;
     const breath = Math.sin(t * 1.9);
     const lean =
       mix(2, mix(7, 13, fast), r) * go +
@@ -444,8 +453,9 @@ export class Motion {
     );
     this.#feel(dt, fast);
     this.#hands(r, go, loose);
+    for (const [joint, [x, y, z]] of this.#drawn) this.#add(joint, x, y, z, own);
     this.over?.pose(this.#add, dt);
-    this.#stand(dt, sway, s, r, go, fast);
+    this.#stand(dt, sway + Math.sign(likes) * own, s, r, go, fast);
     if (this.reach.much > 0) this.#arm();
     if (this.over) {
       this.#body.group.updateMatrixWorld(true);

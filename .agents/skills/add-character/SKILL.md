@@ -15,7 +15,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 3. **Head on the drawing:** find the angle, fit the face and the hair, trace the lines.
 4. **Paint:** the colours come from the drawing, the lines are drawn again, the shade is painted on top.
 5. **Body and clothes** on the shared skeleton.
-6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it.
+6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it. Measure places along the outline as a share of the head's height, in plain grey first: an overlap of the whole figure hides a wrong shoulder. A hoodie is one net, body and sleeves together. Put the drawn way of standing in `stand`.
 7. **Look in motion**, from all sides, eyes shut, in the light of the game.
 8. **Make the file:** a light one for close pages, and a lighter one for the game.
 9. **Add it to the list:** one line, its file and a small picture of its face. No other code changes.
