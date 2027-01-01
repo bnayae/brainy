@@ -4,7 +4,8 @@ import { choose, help } from "./menu";
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
   const small = await page.screenshot({ type: "jpeg", quality: 55, scale: "css" });
-  if (/mix|flat/.test(name)) console.log(`PICTURE ${test.info().project.name}-forge-${name} ${small.toString("base64")}`);
+  if (/mix|flat/.test(name))
+    console.log(`PICTURE ${test.info().project.name}-forge-${name} ${small.toString("base64")}`);
   await page.screenshot({ path: `shots/${test.info().project.name}-forge-${name}.png` });
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });

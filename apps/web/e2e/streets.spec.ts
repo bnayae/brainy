@@ -171,7 +171,7 @@ test.describe("the table of experiments", () => {
   const circles = (page: Page, many: 2 | 3 | 4) => {
     const { width, height } = page.viewportSize() as { width: number; height: number };
     const up = width < height;
-    const apart = { 2: 1.5, 3: 1.06, 4: 0.78 }[many] * (up ? 1 : 1.34);
+    const apart = { 2: 1.38, 3: 1.06, 4: 0.78 }[many] * (up ? 1 : 1.34);
     return Array.from(
       { length: many },
       (_, i) => [up ? -7.5 : -8.55, 22.75 - (i - (many - 1) / 2) * apart] as const,
@@ -198,12 +198,8 @@ test.describe("the table of experiments", () => {
     await expect(told(page)).toContainText("צריך את ההפך", slow);
     await shot(page, "table-2-more");
     await walk(page, other ?? [0, 0], 0.3);
-    for (let i = 0; i < 8 && !/מה יש עכשיו/.test(await says(page)); i++) {
-      const add = page.getByRole("button", { name: "להוסיף לקערה", exact: true, disabled: false });
-      if (await add.count()) await add.click();
-      await pace(page, 8);
-      await page.waitForTimeout(2000);
-    }
+    // Each part that goes in changes what is said, and after the last one it is asked what there is.
+    for (let i = 0; i < 6 && !/מה יש עכשיו/.test(await says(page)); i++) await does(page, "להוסיף לקערה");
     await expect(told(page)).toContainText("מה יש עכשיו בקערה", slow);
     await page.waitForTimeout(1500);
     await shot(page, "table-3-why");

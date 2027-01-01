@@ -5,7 +5,8 @@ import { pace } from "./pace";
 export const slow = { timeout: 90_000 };
 export const shooter = (of: string) => async (page: Page, name: string) => {
   const small = await page.screenshot({ type: "jpeg", quality: 55, scale: "css" });
-  if (/table|mix|flat/.test(name)) console.log(`PICTURE ${test.info().project.name}-${of}-${name} ${small.toString("base64")}`);
+  if (/table|mix|flat/.test(name))
+    console.log(`PICTURE ${test.info().project.name}-${of}-${name} ${small.toString("base64")}`);
 };
 type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
 export const where = (page: Page) =>

@@ -23,12 +23,12 @@ const TOP = 1;
 const row = (n: number, apart: number) =>
   Array.from({ length: n }, (_, i): [number, number] => [(i - (n - 1) / 2) * apart, 2.6]);
 const spots = new Map([
-  [2, row(2, 1.5)],
+  [2, row(2, 1.38)],
   [3, row(3, 1.06)],
   [4, row(4, 0.78)],
 ]);
 /** How large they are, by how many there are. */
-const SIZES: Readonly<Record<number, number>> = { 2: 0.58, 3: 0.46, 4: 0.34 };
+const SIZES: Readonly<Record<number, number>> = { 2: 0.53, 3: 0.46, 4: 0.34 };
 /** A picture that is wider than high has room for larger ones, and further apart. */
 const WIDER = { size: 1.28, apart: 1.34 };
 
@@ -238,7 +238,7 @@ export class ExperimentTable {
     // ---- the scale: fifteen glasses on a bow of copper behind the bowl. The other experiments don't need it, so then it isn't there
     const bow = (i: number): Three => {
       const k = (i - 7) / 7;
-      return [k * 1.96, TOP + 1.84 - 0.66 * k * k, -0.42];
+      return [k * 1.96, TOP + 1.72 - 0.54 * k * k, -0.42];
     };
     const steps = SCALE.map((hue, i): Glassware => {
       const [a, b, d] = c.out(bow(i));
@@ -562,7 +562,7 @@ export class ExperimentTable {
     return up
       ? this.#craft.shot([0, 4.5, 8.7], [0, 0.42, 0], 57)
       : // From higher up, so that what stands on the table begins under the words at the top.
-        this.#craft.shot([0, 5.8, 5.4], [0, 1.06, 0], 54);
+        this.#craft.shot([0, 5.8, 5.4], [0, 1.13, 0], 54);
   }
   /** Where so many circles lie, in the street. A low picture has less room before the table. */
   places(n: number, up: boolean): [x: number, z: number][] {
@@ -572,7 +572,7 @@ export class ExperimentTable {
   }
   size(n: number, up: boolean) {
     // Two are large already, and the words under them have to stay in the picture.
-    return n === 2 && !up ? 0.56 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER.size);
+    return n === 2 && !up ? 0.55 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER.size);
   }
   /** What the light of the player goes to. */
   aim(i: number, n: number): Three {
@@ -608,10 +608,10 @@ export class ExperimentTable {
   /** Where the parts that are left stand in the bowl, and under them those that met. */
   #slot(i: number) {
     const [col, line] = [i % 3, Math.floor(i / 3)];
-    return this.#token([(col - 1) * 0.42, TOP + 0.9 - line * 0.36, 0.88], 0.38);
+    return this.#token([(col - 1) * 0.42, TOP + 0.94 - line * 0.35, 0.88], 0.38);
   }
   #pair(i: number) {
-    return this.#token([((i % 3) - 1) * 0.42, TOP + 0.18 + Math.floor(i / 3) * 0.36, 0.9], 0.38);
+    return this.#token([((i % 3) - 1) * 0.42, TOP + 0.3 + Math.floor(i / 3) * 0.34, 0.9], 0.38);
   }
   #token(at: Three, size: number) {
     const [x, y, z] = this.#craft.out(at);
