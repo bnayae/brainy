@@ -29,6 +29,7 @@ const streets = [
   ["chemistry", "רחוב הכימיה", [-3.4, 22.7]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],
+  ["math", "חצר המתמטיקה", [0, -2]],
 ] as const;
 
 test.describe("the streets as they are", () => {
@@ -928,35 +929,143 @@ test.describe("the board in the square", () => {
     return [9.4 + right * c + near * s, 9.6 - right * s + near * c] as const;
   };
 
-  test("one finds the number, says where to begin, and the gates stay free", async ({ page }) => {
+  const numbers = [-1, 1, 0].map((i) => at(i * 1.85, 2.75));
+  const door = (page: Page) => page.getByRole("button", { name: "להיכנס אל חצר המתמטיקה" });
+  /** Chooses like somebody who doesn't know. Whoever is wrong says first where one begins. */
+  const solves = async (page: Page, name = "") => {
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    // No door at all, not even the one of the cauldron, or it would look like a way past what is asked.
+    await expect(page.locator(".b-door")).toHaveCount(0, slow);
+    await tries(page, numbers, /✓ העוגייה|מתחילים/);
+    if (/מתחילים/.test(await says(page))) {
+      if (name) await shot(page, `${name}-where`);
+      await walk(page, at(-1.4, 2.85), 0.4);
+      await does(page, "לבחור בדרך הזאת");
+      await expect(told(page)).toContainText("✓ הספל", slow);
+      // The first one was wrong, and stays closed.
+      await tries(page, numbers.slice(1), /✓ העוגייה/);
+    }
+    await expect(door(page)).toBeVisible(slow);
+  };
+
+  test("whoever finds the number opens the board, and behind it is the yard of chalk with its four doors", async ({
+    page,
+  }) => {
     const errors = watch(page);
     await page.goto("/#/place/square");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, at(0, 3.4));
     await expect(told(page)).toContainText("כמה שווה", slow);
+    await expect(door(page)).toHaveCount(0);
     await shot(page, "square-3-on");
-    await tries(
-      page,
-      [-1, 1, 0].map((i) => at(i * 1.7, 2.75)),
-      /מתחילים/,
-    );
-    await shot(page, "square-4-where");
-    await tries(
-      page,
-      [1, -1].map((i) => at(i * 1.4, 2.85)),
-      /✓ מתחילים/,
-    );
-    await press(page, "הבא");
-    await expect(told(page)).toContainText("כמה שווה", slow);
+    await solves(page, "square-4");
+
+    // Nobody has to go in. It closes behind whoever walks away, and there are other numbers on it then.
     await walk(page, [4, 15.5]);
     await expect(told(page)).toHaveCount(0);
-    // What was done there is counted on this device once one leaves, and only then (apps/web/src/count).
+    await expect(door(page)).toHaveCount(0);
+    await walk(page, at(0, 3.4));
+    await solves(page);
+    await page.waitForTimeout(2500);
+    await shot(page, "square-5-open");
+    await door(page).click();
+    await expect(page).toHaveURL(/#\/place\/math$/, slow);
+    await expect(page.getByRole("heading", { name: "חצר המתמטיקה", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await shot(page, "square-6-yard");
+
+    // The way back asks for nothing.
+    await walk(page, [0, 9.9]);
+    await page.getByRole("button", { name: "להיכנס אל כיכר המזרקה" }).click();
+    await expect(page).toHaveURL(/#\/place\/square$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(door(page)).toHaveCount(0);
+    await shot(page, "square-7-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("what was done there is counted on this device once one leaves, and only then", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, at(0, 3.4));
+    await solves(page);
+    await walk(page, [4, 15.5]);
+    await expect(told(page)).toHaveCount(0);
+    // apps/web/src/count
     const visits = () => page.evaluate(() => localStorage.getItem("brainy.visits"));
     expect(await visits()).toBeNull();
     await page.evaluate(() => {
       location.hash = "#/place/times";
     });
     await expect.poll(visits, slow).toMatch(/^\[\[\d+,"square",\d+,[01],"[\w-]+",0,"times"\]\]$/);
+    expect(errors).toEqual([]);
+  });
+
+  test("from behind the board a piece of chalk leads round it to what is asked", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // Wide round it, or one is at the front of it on the way.
+    for (const to of [[6, 17], [12.5, 16], [14.3, 9.1], [13, 6], at(0, -2.6)] as const) await walk(page, to);
+    const chalk = page.getByRole("button", { name: "לפתור את החידה" });
+    await expect(chalk).toBeVisible(slow);
+    await expect(door(page)).toHaveCount(0);
+    await shot(page, "square-8-behind");
+    await chalk.click();
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    await expect(chalk).toHaveCount(0);
+    await expect(door(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the yard the arrow goes from door to door, and the door leads into the one it means", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/math");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const means = page.locator(".b-door");
+    const seen = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      const name = (await means.getAttribute("aria-label")) ?? "";
+      seen.add(name);
+      await page.getByRole("button", { name: "למעבר הבא" }).click();
+      await expect(means).not.toHaveAttribute("aria-label", name, slow);
+    }
+    expect(seen.size).toBe(4);
+    for (let i = 0; i < 4 && !/שברים/.test((await means.getAttribute("aria-label")) ?? ""); i++) {
+      const name = (await means.getAttribute("aria-label")) ?? "";
+      await page.getByRole("button", { name: "למעבר הבא" }).click();
+      await expect(means).not.toHaveAttribute("aria-label", name, slow);
+    }
+    await page.waitForTimeout(2000);
+    await shot(page, "math-4-chosen");
+    await means.click();
+    await expect(page).toHaveURL(/#\/place\/fractions$/, slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("each door of the yard leads to its street", async ({ page }) => {
+    const errors = watch(page);
+    for (const [to, name, spot] of [
+      ["times", "רחוב לוח הכפל", [-1.6, -4.45]],
+      ["geometry", "שכונת הגאומטריה", [1.7, -4.45]],
+      ["harbour", "נמל החילוק", [-1.3, -9.7]],
+      ["fractions", "אזור השברים", [1.5, -9.7]],
+    ] as const) {
+      await page.goto("/#/place/math");
+      await expect(page.getByRole("heading", { name: "חצר המתמטיקה", exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      await walk(page, [0, -2.6], 0.8);
+      await walk(page, spot);
+      const enter = page.getByRole("button", { name: `להיכנס אל ${name}` });
+      await expect(enter).toBeVisible(slow);
+      await shot(page, `math-3-${to}`);
+      await enter.click();
+      await expect(page).toHaveURL(new RegExp(`#/place/${to}$`), slow);
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible(slow);
+    }
     expect(errors).toEqual([]);
   });
 });

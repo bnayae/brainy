@@ -12,10 +12,12 @@ export {
   type Chalk,
   type ChalkLine,
   cafeAt,
+  cafeShot,
   fromCafe,
   LINES,
   lineIn,
   NUMBERS,
+  SMALL,
 } from "./cafe";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";

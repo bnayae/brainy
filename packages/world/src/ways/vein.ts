@@ -71,11 +71,14 @@ export const kind: WayKind = {
   stand: [0, 1.5],
   // The other bones of the plate are close, and each of them has something to say.
   reach: 1.05,
+  // The bones beside it have something to say too.
+  opens: 1.4,
   tall: { from: [0.1, 3.5, 4.6], to: [0, 0.1, 0.1], fov: 58 },
   wide: { from: [0.2, 3, 4.2], to: [0, 0.35, 0], fov: 46 },
   beyond: 0,
   least: 1.8,
   stops: [],
+  round: WIDE,
   // A jump, and then down into it.
   step(k, [x, z]): Step {
     const j = Math.min(1, k / IN);

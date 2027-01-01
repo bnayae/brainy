@@ -172,7 +172,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "אזור השברים" }).click();
     // The second time the player is in a hurry, and all of the glass goes at once.
     if (time === "second") {
-      const enter = page.getByRole("button", { name: "להיכנס אל אזור השברים" });
+      const enter = page.getByRole("button", { name: "לשבור את החלון" });
       await enter.click({ timeout: 200_000 });
       await enter.click();
     }
@@ -261,6 +261,11 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
   square: [
     ["the board", 5, 15],
     ["the jets", 0, 8.9],
+  ],
+  // Behind the board: all four doors at once, and right before the nearest.
+  math: [
+    ["the four doors", 0, -1],
+    ["a door", -1.6, -4.45],
   ],
   times: [["the house", -0.6, -4]],
   harbour: [

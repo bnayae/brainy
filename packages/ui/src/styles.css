@@ -320,6 +320,72 @@ button.b-card {
   }
 }
 
+/* The door at what leads on, in the place of the action, and the arrow beside it. Over an action it is small. */
+.b-doors {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 22px);
+  bottom: calc(env(safe-area-inset-bottom) + 38px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  --size: 80px;
+  animation: b-door-in var(--quick) ease-out;
+}
+.b-doors[data-beside] {
+  right: calc(env(safe-area-inset-right) + 34px);
+  bottom: calc(env(safe-area-inset-bottom) + 130px);
+  --size: 56px;
+}
+.b-doors > button {
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--quick);
+}
+.b-doors > button:active {
+  transform: scale(0.94);
+}
+.b-doors > .b-door-next {
+  width: 52px;
+  height: 52px;
+}
+.b-doors svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes b-door-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-doors {
+    animation: none;
+  }
+}
+@media (max-height: 480px) {
+  .b-doors {
+    right: calc(env(safe-area-inset-right) + 14px);
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .b-doors[data-beside] {
+    right: calc(env(safe-area-inset-right) + 26px);
+    bottom: calc(env(safe-area-inset-bottom) + 106px);
+  }
+}
+
 /* What else the action can be: a small button beside it, and an arc round it. Everything is counted from its middle. */
 .b-others {
   position: absolute;
