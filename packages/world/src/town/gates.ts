@@ -184,7 +184,10 @@ export class Gates {
       const [ours, theirs] = [eye, who].map(({ x, z }) => seenFrom(gate, x, z)[1] > 0);
       const to = ours === theirs ? 1 : 0;
       const here = this.#here[i] ?? 1;
-      const now = calm || here < 0 || Math.abs(to - here) < 0.01 ? to : here + (to - here) * (1 - Math.exp(-dt * TURNS));
+      const now =
+        calm || here < 0 || Math.abs(to - here) < 0.01
+          ? to
+          : here + (to - here) * (1 - Math.exp(-dt * TURNS));
       this.#here[i] = now;
       if (u.here) u.here.value = now;
       if (u.side) u.side.value = ours ? 1 : -1;
