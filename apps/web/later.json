@@ -8,14 +8,14 @@
       "words/*.mp3",
       "mosaic/city-*",
       "mosaic/coat*",
-      "mosaic/eye.webp",
+      "mosaic/eye.avif",
       "mosaic/fox.bin",
       "mosaic/order.webp"
     ],
     "stays": [
       "town/square/*",
       "town/geometry/*",
-      "ways/to/geometry.webp",
+      "ways/to/geometry.avif",
       "town/views/*",
       "town/maps/around.webp",
       "town/maps/roofs.webp",

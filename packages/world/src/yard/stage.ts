@@ -38,7 +38,7 @@ const clamp = MathUtils.clamp;
 /** The rock stage in the city: a floor of tiles that can be full of light, a band and people. */
 export class StageSite implements Site {
   readonly group = new Group();
-  readonly weight = 2_370_000;
+  readonly weight = 2_210_000;
   readonly tilt = { up: 0.62, wide: 0.5 };
   readonly fov = { up: 34, wide: 34 };
   readonly top = STAGE.top;
