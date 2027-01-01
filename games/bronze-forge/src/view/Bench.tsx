@@ -286,7 +286,9 @@ function Over({ session, test }: { session: Session; test: NonNullable<State["te
       }
       actions={
         <>
-          <Button onClick={() => session.practise()}>{session.whole ? "עוד אימון" : "לענק"}</Button>
+          <Button data-next onClick={() => session.practise()}>
+            {session.whole ? "עוד אימון" : "לענק"}
+          </Button>
           <Button look="quiet" onClick={() => session.examine()}>
             מבחן חדש
           </Button>

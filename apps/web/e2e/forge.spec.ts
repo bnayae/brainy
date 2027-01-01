@@ -205,7 +205,7 @@ test.describe("in the forge of Hephaestus", () => {
     await fits(page);
     await shot(page, "2-know");
     await button(page, "מטיל חום זהוב").click();
-    await expect(page.getByText("לא זה. מסתכלים על הצבע ומנסים שוב.")).toBeVisible();
+    await expect(page.getByText("לא זה. מסתכלים על הצבע.")).toBeVisible();
     await button(page, "מטיל אדמדם").click();
     await button(page, "הלאה").click();
     await button(page, "מטיל כסוף").click();

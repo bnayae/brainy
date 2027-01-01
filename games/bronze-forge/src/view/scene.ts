@@ -84,12 +84,13 @@ export class Scene {
       if (was.phase === "know" && was.know?.at === know.at && was.open) return;
       const ask = order.know?.[know.at];
       const [a, b] = ask?.of ?? [];
-      forge.weigh(ask?.scale ? (a ?? null) : null, ask?.scale ? (b ?? null) : null);
+      // From right to left, as the buttons under them: what lies there is pressed in the same place.
+      forge.weigh(ask?.scale ? (b ?? null) : null, ask?.scale ? (a ?? null) : null);
       const n = ask?.of.length ?? 0;
       forge.bars(
         (ask?.of ?? []).map((metal, i) => ({
           metal,
-          x: ASIDE + (i - (n - 1) / 2) * 0.66,
+          x: ASIDE - (i - (n - 1) / 2) * 0.66,
           z: 0.05,
           size: 1.25,
         })),
@@ -105,7 +106,7 @@ export class Scene {
     // A second hint puts them in sets.
     const sets = !test && (order.sets || now.hints > 0);
     if (was.open && (was.hints ?? 0) < now.hints) forge.shows("bars");
-    forge.bars(lay(mix, sets).map((b) => ({ ...b, x: b.x + ASIDE })));
+    forge.bars(lay(mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
   }
 
   /** Whether what is being shown is still wanted: one may walk away in the middle of it. */

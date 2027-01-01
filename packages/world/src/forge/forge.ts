@@ -42,6 +42,8 @@ const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
 const SCALE: Point = [-1.72, 0, -0.32];
+/** How far to the side a plate flies on its way to the giant: round whoever looks, never through the camera. */
+const ROUND = 4.2;
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -492,9 +494,10 @@ export class Forge implements Live {
       const pivot = this.#middle[flies.plate];
       const end: Point = [GIANT[0], GIANT[1], GIANT[2]];
       const start: Point = [this.#from[0] - pivot[0], this.#from[1] - pivot[1], this.#from[2] - pivot[2]];
+      const [x, y, z] = between(start, end, flies.k, 0.9);
       plates.push({
         part: `talos-plate-${flies.plate}`,
-        at: between(start, end, flies.k, 1.6),
+        at: [x + ROUND * 4 * flies.k * (1 - flies.k), y, z],
         pivot,
         size: mix(0.34, 1, flies.k),
         turn: (1 - flies.k) * 4.2,
