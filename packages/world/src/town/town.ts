@@ -24,7 +24,7 @@ import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
 import type { Falls } from "./breaking";
-import { type PlaceData, readPlace } from "./data";
+import { makeRoom, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
@@ -263,6 +263,7 @@ export class Town {
       this.#o.play?.().catch((e) => void console.warn("What is learned here can't come:", e)),
     ]);
     if (this.#dead) return who.dispose();
+    makeRoom(data, place.aside);
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {
       const t = tex[k];

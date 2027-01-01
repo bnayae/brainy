@@ -86,6 +86,8 @@ export class PlaceScene {
   /** How many pixels high the picture is, for the size of what glows. */
   readonly #glowHeight = { value: 1 };
   #lying: T.Mesh | null = null;
+  /** The water of the place, if it has any: what lies and ripples, and what falls and leaps. */
+  readonly waters: ReturnType<typeof water> | null = null;
   readonly #cast: T.IUniform<T.Texture | null> = { value: null };
   readonly #castM = { value: new T.Matrix4() };
   readonly #asDepth = { value: 0 };
@@ -144,7 +146,8 @@ export class PlaceScene {
     this.#cables();
     this.ground = this.#floor(tex);
     if (o.water) {
-      const { lies, pours } = water(o.water, o.floor, this.#shared);
+      this.waters = water(o.water, o.floor, this.#shared);
+      const { lies, pours } = this.waters;
       this.#lying = lies;
       this.scene.add(lies, pours);
     }

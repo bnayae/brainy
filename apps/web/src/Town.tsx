@@ -36,7 +36,7 @@ import {
   views,
   waysFrom,
 } from "@brainy/world/town";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import { playIn } from "./plays";
@@ -107,6 +107,24 @@ const acts: Record<Exclude<Task["act"], Act>, Act> = {
     drawing: "M9.500 5l-6 7 6 7M14.500 5l6 7-6 7",
   },
 };
+/** A fraction in a line of words, such as 3⁄4, is drawn as in a book: one number over the other. */
+const inLine = (text: string): ReactNode =>
+  text.split(/((?:\d+ )?\d+⁄\d+)/).map((t, i) => {
+    const [whole, n, of] = i % 2 ? (/^(?:(\d+) )?(\d+)⁄(\d+)$/.exec(t) ?? []).slice(1) : [];
+    return n ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one line never change places
+      <bdi key={i} className="tw-part" dir="ltr">
+        {whole}
+        <span>
+          <span>{n}</span>
+          <i>⁄</i>
+          <span>{of}</span>
+        </span>
+      </bdi>
+    ) : (
+      t
+    );
+  });
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
@@ -478,8 +496,8 @@ export default function Town({
             )}
             {words && !more && (
               <p className="tw-told">
-                <b>{words.name}</b>
-                {words.text}
+                <b>{inLine(words.name)}</b>
+                {inLine(words.text)}
               </p>
             )}
           </>

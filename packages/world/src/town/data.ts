@@ -1,5 +1,6 @@
 import { type Blob3D, bytes, unpack } from "../street/load";
 import type { LabData } from "./lab/data";
+import type { TownPlace } from "./places";
 import { arms, turned } from "./signs";
 import type { Walk } from "./walk";
 
@@ -253,4 +254,12 @@ export async function readPlace(
     };
   });
   return { place: place as PlaceData, parts };
+}
+/** Trees step aside from where one plays, and with them what stops one there. */
+export function makeRoom({ cards, walk }: PlaceData, aside: TownPlace["aside"] = []) {
+  const at = (a: number, b: number, x: number, z: number) => Math.hypot(a - x, b - z) < 0.05;
+  for (const [x, z, toX, toZ] of aside) {
+    for (const c of cards) if (at(c[1], c[2], x, z)) [c[1], c[2]] = [toX, toZ];
+    for (const p of walk.posts) if (at(p[0], p[1], x, z)) [p[0], p[1]] = [toX, toZ];
+  }
 }

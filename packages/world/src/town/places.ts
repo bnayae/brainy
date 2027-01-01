@@ -25,6 +25,8 @@ export interface TownPlace {
   lab?: true;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
+  /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
+  aside?: readonly (readonly [x: number, z: number, toX: number, toZ: number])[];
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
   /** The colours of the hour on whoever walks there. */
@@ -107,6 +109,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_700_000,
     breaks: true,
+    aside: [[12.4, 12.6, 20.4, 14.6]],
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
