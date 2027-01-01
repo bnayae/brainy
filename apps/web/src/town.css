@@ -3,6 +3,8 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  /* Two fingers come nearer to the globe, and never to the page. A list, such as the menu, still scrolls by itself. */
+  touch-action: none;
   /* Everything here stays under the header, so the way out always works. */
   isolation: isolate;
   container-type: size;
