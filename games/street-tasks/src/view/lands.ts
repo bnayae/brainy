@@ -101,7 +101,7 @@ const make: MakePlay = (o) => {
     const { here } = choices;
     const done = s.phase === "done";
     const task: Task = {
-      ...landsWords(s, far()),
+      ...landsWords(s, far(), here >= 0 && !s.tried.includes(here)),
       act: done ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
       ready: !sent.going && fresh <= 0 && (done || (near && here >= 0 && !s.tried.includes(here))),
       asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },

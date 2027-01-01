@@ -29,6 +29,9 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
     await page.evaluate(() => new Promise(requestAnimationFrame));
   }
   await page.mouse.up();
+  // One picture with the stick let go, before many steps are taken in each again, or one slides out of the circle.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
 }
 
@@ -38,14 +41,25 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 
 const says = async (page: Page) => (await told(page).textContent()) ?? "";
 
-/** Presses, and waits until that has come to something: other words, or something that can't be chosen any more. */
+/** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
 async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
+  const shut = page.getByRole("button", { name, exact: true, disabled: true });
   await expect(button).toBeEnabled(slow);
   await button.click();
+  // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
+  let closed = 0;
   await expect
-    .poll(async () => (await says(page)) !== before || (await button.isDisabled()), slow)
+    .poll(
+      async () => {
+        if ((await says(page)) !== before) return true;
+        // Counted and not asked, because asking waits for a button that may have changed its name.
+        closed = (await shut.count()) ? closed + 1 : 0;
+        return closed > 8;
+      },
+      { ...slow, intervals: [500] },
+    )
     .toBe(true);
 }
 /** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
@@ -260,9 +274,9 @@ test.describe("the ladder of the living garden", () => {
     const wrong = /לא נכנסים|לא נפגשים|לא נסגר/;
     for (let i = 0; i < 24 && !/נעלם/.test(await says(page)); i++) {
       await walk(page, halves[i % 4] ?? [0, 0], 0.3);
-      const send = page.getByRole("button", { name: "לשלוח למעלה", exact: true });
-      // A half that was tried for this step is closed until the next one.
-      if (await send.isEnabled()) {
+      const send = page.getByRole("button", { name: "לשלוח למעלה", exact: true, disabled: false });
+      // A half that was tried for this step is closed until the next one, and after the last step the button is another.
+      if (await send.count()) {
         await send.click();
         await pace(page, 8);
         await page.waitForTimeout(2500);
@@ -304,6 +318,7 @@ test.describe("what grows in the lands", () => {
     for (const lat of [0, 15, 45, 60]) {
       await walk(page, way(lat), 0.4);
       await does(page, "לשתול כאן");
+      await expect(told(page)).not.toContainText("איפה", slow);
       if ((await says(page)).includes("מזג האוויר")) break;
       await shot(page, `lands-4-withers-${lat}`);
     }
@@ -324,7 +339,7 @@ test.describe("what grows in the lands", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(told(page)).toContainText("הולכים אל כדור הארץ", slow);
     await walk(page, way(30));
-    const sun = before([5.2, -3.4], -0.64, 3.5);
+    const sun = before([5.2, -3.4], -0.64, 3.2);
     await walk(page, sun[0] ?? [0, 0]);
     await expect(told(page)).toContainText("עומדים על הסיבה", slow);
     await shot(page, "lands-6-sun");

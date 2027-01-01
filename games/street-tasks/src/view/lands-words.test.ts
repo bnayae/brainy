@@ -37,3 +37,13 @@ test("whatever one did in the lands, it says what is asked and what one does nex
     }
   expect(seen.size).toBeGreaterThan(24);
 });
+
+test("what was said of a place isn't said any more on the next one", () => {
+  const tasks = (lands.packs[0]?.items ?? []).filter((t) => t.ask === "plant" && t.plant === "fir");
+  const game = new Lands({ tasks, kept: landsNothing, keep() {} });
+  const asked = landsWords(game.state, null).name;
+  // A fir at the equator.
+  game.choose(0);
+  expect(landsWords(game.state, null).name).not.toBe(asked);
+  expect(landsWords(game.state, null, true).name).toBe(asked);
+});

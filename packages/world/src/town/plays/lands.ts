@@ -21,7 +21,7 @@ interface Spot {
   near: number;
   eye: number;
 }
-const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.5, near: 3.5, eye: 2.3 };
+const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.5, near: 3.2, eye: 1.85 };
 const hilly: Spot = { at: [-6.3, 15.2], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
 const ahead = ({ side }: Spot) => [-Math.sin(side), -Math.cos(side)] as const;
 /** The three circles before it, side by side for whoever looks at it. */
@@ -32,9 +32,9 @@ const before = (s: Spot, wide: number) => {
 };
 const spotShot = (s: Spot, upright: boolean): Shot => {
   const [x, z] = ahead(s);
-  const back = s.near + (upright ? 10.4 : 8);
+  const back = s.near + (upright ? 12.4 : 8);
   return {
-    from: [s.at[0] - x * back, upright ? 6 : 3.7, s.at[1] - z * back],
+    from: [s.at[0] - x * back, upright ? 6.9 : 3.7, s.at[1] - z * back],
     to: [s.at[0], s.eye, s.at[1]],
     fov: upright ? 62 : 50,
   };
@@ -193,8 +193,8 @@ const SLOPES = `vec3 q=vP-foot;float k=q.y/${KM.toFixed(2)},w=k+(vn(q.xz*2.6+q.y
 
 const BALL = { y: 4, r: 2.5 };
 /** How large the painted globe is where the sun shines on it. */
-const SMALL = 0.84;
-const BEAM = 0.36;
+const SMALL = 0.64;
+const BEAM = 0.28;
 const LONG = 3.4;
 
 /** What is seen in the lands. */
@@ -393,7 +393,7 @@ export class Countries {
         .clone()
         .addScaledVector(hit, 1.12)
         .addScaledVector(from, 0.9)
-        .add(new T.Vector3(0, lat ? 0.62 : -0.62, 0));
+        .add(new T.Vector3(0, -0.48, 0));
       this.names.push([name.x, name.y, name.z]);
     }
   }
@@ -404,7 +404,8 @@ export class Countries {
     const [x, z] = ahead(hilly);
     const at = pointAt(hilly.side + Math.PI / 2, km) ?? [0, 0];
     const out = Math.hypot(...at) + 0.95;
-    return [hilly.at[0] - z * out, km * KM + 0.05, hilly.at[1] + x * out];
+    // A little before the mountain, so that no tree on its edge covers it.
+    return [hilly.at[0] - z * out - x * 1.3, km * KM + 0.05, hilly.at[1] + x * out - z * 1.3];
   }
 
   show({ held, sun, lines, pick, snow }: LandsShown) {
@@ -503,7 +504,7 @@ export class Countries {
   static here(lat: number, x: number, upright: boolean): Shot {
     const z = hereOf(lat)[1]?.[1] ?? 0;
     return upright
-      ? { from: [x * 0.1, 6, z + 9.8], to: [0, 1.2, z - 6], fov: 62 }
+      ? { from: [0, 6.8, z + 11.7], to: [0, 1.2, z - 6], fov: 62 }
       : { from: [x * 0.2, 4.2, z + 8.7], to: [x * 0.1, 1.3, z - 8], fov: 50 };
   }
   static sun(upright: boolean): Shot {
