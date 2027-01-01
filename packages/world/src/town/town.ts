@@ -28,7 +28,7 @@ import { type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
-import type { Made, Task, Told } from "./lab/data";
+import type { Cloud, Made, Task, Told } from "./lab/data";
 import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
@@ -55,6 +55,8 @@ export interface TownOptions {
   place: TownPlace;
   /** The place one comes from: one steps out of the gate that leads there. */
   from?: string;
+  /** Where the one gate of a game's own place leads, when it isn't where it stands in the world: back to where one came from. */
+  home?: string;
   /** Who walks: an id from characters/list.ts. */
   character?: string | null;
   /** Less motion: water, wind and light stand still. */
@@ -259,6 +261,7 @@ export class Town {
       painted(ways, this.#pictures, count),
     ]);
     if (this.#dead) return who.dispose();
+    if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {
       const t = tex[k];
@@ -333,9 +336,12 @@ export class Town {
       this.#turn = gate.turn;
       this.#yaw = gate.turn + Math.PI;
     } else {
-      this.#at.set(x, 0, z);
-      this.#yaw = yaw;
-      this.#turn = yaw + Math.PI;
+      // Out of the cloud one comes down beside the pool, and looks at it.
+      const pool = from && from === place.cloud && this.#place.lab?.pool;
+      if (pool) [this.#at.x, this.#at.z] = stand(data.walk, pool[0], pool[2] + pool[3] + 1.6);
+      else this.#at.set(x, 0, z);
+      this.#yaw = pool ? 0 : yaw;
+      this.#turn = this.#yaw + Math.PI;
     }
     this.#at.y = height(data.walk, this.#at.x, this.#at.z);
     // One comes out of a gate inside its circle's reach: it calls only after one walked away from it.
@@ -536,6 +542,21 @@ export class Town {
   get made(): readonly Made[] {
     return this.#place?.lab?.made() ?? [];
   }
+  /** The cloud over the pool, and where it leads. Null when it isn't there, or when one can't go there yet. */
+  get cloud(): (Cloud & { to: string }) | null {
+    const { place, shut, closed } = this.#o;
+    const to = place.cloud;
+    if (!to || shut?.includes(to) || closed?.(to) || this.#gone) return null;
+    const cloud = this.#place?.lab?.cloud;
+    return cloud ? { ...cloud, to } : null;
+  }
+  /** Into the cloud, and to where it leads. */
+  rise() {
+    const { cloud } = this;
+    if (!cloud) return;
+    this.stay();
+    this.#off(cloud.to);
+  }
   /** Where a point of the world is on the page, in pixels from the left and from the top, and how many of them a metre has there. Null when it is behind the camera. */
   seen(at: Vector3): { x: number; y: number; metre: number } | null {
     const { x, y, z } = at.clone().project(this.#camera);
@@ -701,9 +722,12 @@ export class Town {
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return;
     if (this.#ways.has(gate.to)) return this.#ways.enter(gate.to);
+    this.#off(gate.to);
+  }
+  #off(to: string) {
     this.#gone = true;
     this.#o.sound.play("throw");
-    this.#o.onThrough?.(gate.to);
+    this.#o.onThrough?.(to);
   }
 
   /** How many pictures were drawn so far. */
@@ -1171,6 +1195,7 @@ export class Town {
     if (this.#joins) return;
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
     if (spot) return void this.goToSpot(spot);
+    if (this.#onCloud(e.clientX - box.left, e.clientY - box.top)) return this.rise();
     const told = this.#place.lab?.tap(
       (e.clientX - box.left) / box.width,
       (e.clientY - box.top) / box.height,
@@ -1181,6 +1206,12 @@ export class Town {
     this.#o.sound.play("tap");
     this.#o.onSaid?.(told);
   };
+  #onCloud(x: number, y: number): boolean {
+    const { cloud } = this;
+    const at = cloud && this.seen(cloud.at);
+    if (!at) return false;
+    return Math.hypot((x - at.x) / (cloud.wide * at.metre), (y - at.y) / (cloud.wide * 0.6 * at.metre)) < 1;
+  }
   /** The circle under a finger, if one is there. */
   #pressed(x: number, y: number, wide: number, high: number): string | null {
     let best: string | null = null;

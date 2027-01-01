@@ -27,6 +27,18 @@ export function ExplainSign({
   );
 }
 
+/** Where a thing of the world leads, in words under it: whoever wants to go there presses them. Where they stand is up to the world. */
+export function WaySign({ to, at, onPress }: { to: string; at: Ref<HTMLButtonElement>; onPress(): void }) {
+  return (
+    <button ref={at} type="button" className="b-way-sign b-over" onClick={onPress}>
+      {`אל ${to}`}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 12H5M11 6l-6 6 6 6" />
+      </svg>
+    </button>
+  );
+}
+
 /**
  * An explanation that lies on the world: words with a soft shade and no board. One reads it, and whoever wants to listens.
  * While one listens, the words that are said stand there instead, and the ring of the button fills. One walks on meanwhile.

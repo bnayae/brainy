@@ -20,6 +20,7 @@ import {
 import { type Place, places, type Rain, rain } from "@brainy/world/rain";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
+import { placeById, titles } from "@brainy/world/town/places";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type Round, Session } from "../logic";
 import { useKeys } from "./keys";
@@ -32,7 +33,7 @@ import "./game.css";
 /** What the place is made of, for whoever brings it before one gets here. */
 export const files = () => [rain.file, ...Object.values(rain.pictures)];
 
-/** The street that the gate leads back to. */
+/** The street that it is in, for whoever comes from nowhere. */
 const HOME = "countries";
 /** What the rounds are called where one chooses between them. */
 const names: Record<Round["id"], { name: string; note: string }> = {
@@ -126,7 +127,10 @@ export default function Game({
 
   const { round, show, done } = state;
   const solved = done && !show;
-  const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
+  // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
+  const came = ways?.find((w) => placeById(w.id));
+  const home = came?.id ?? HOME;
+  const out = came?.go ?? onLeave;
   const choice = round.choices[places.indexOf(spot as Place)];
   const act = useCallback(() => {
     if (gate) return town?.enter();
@@ -158,7 +162,7 @@ export default function Game({
   const title = solved ? round.done : mood === "wrong" && round.id === "missing" ? "לא הפעם" : round.title;
   const text = told ?? round.more;
   const say = gate
-    ? "כאן חוזרים לרחוב הארצות."
+    ? `כאן חוזרים ל${titles[home]}.`
     : solved
       ? "לוחצים על החץ כדי להמשיך."
       : choice
@@ -198,7 +202,8 @@ export default function Game({
           ) : (
             <World
               character={character}
-              from={from === undefined ? undefined : HOME}
+              from={from === undefined ? undefined : home}
+              home={home}
               calm={calm}
               sound={sound}
               onReady={ready}
@@ -252,7 +257,7 @@ export default function Game({
               ) : (
                 (gate || (choice && !done)) && (
                   <Action
-                    name={gate ? "חזרה לרחוב הארצות" : (choice?.word ?? "")}
+                    name={gate ? `חזרה ל${titles[home]}` : (choice?.word ?? "")}
                     ready={!!gate || !show}
                     onPress={act}
                   >
@@ -262,7 +267,7 @@ export default function Game({
               )}
               {tips && town && <Tip text={say} />}
               <p className="rc-heard" role="status">
-                {gate ? "השער לרחוב הארצות" : choice && !done ? choice.word : ""}
+                {gate ? `השער ל${titles[home]}` : choice && !done ? choice.word : ""}
               </p>
             </>
           )}
