@@ -131,9 +131,11 @@ export class Span {
   step(dt: number, cam: T.Camera, on: boolean) {
     this.craft.step(dt, cam, on);
   }
-  shot(upright: boolean): Shot {
+  /** `at`: where one is along it. An upright picture is narrow, so it goes along. The signs of the bridge tell where that is. */
+  shot(upright: boolean, at: number): Shot {
+    const x = Math.min(5.2, Math.max(-5.2, at));
     return upright
-      ? this.craft.shot([0, 12.2, 14.2], [0, 0.6, 1.5], 62)
+      ? this.craft.shot([x, 6.7, 7], [x, 2.15, 0], 60)
       : this.craft.shot([0, 7.6, 10.8], [0, 1.2, 0], 42);
   }
   dispose() {

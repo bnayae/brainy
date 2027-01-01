@@ -47,7 +47,7 @@ export const bridgeStation =
       name: [SHORE[0], 2.6, SHORE[1]],
       side: 0,
       holds: holds.bridge,
-      shot: (_at, upright) => span.shot(upright),
+      shot: ([x], upright) => span.shot(upright, x),
       doing: () => null,
       reasons: null,
       button: () => ({

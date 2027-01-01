@@ -12,8 +12,8 @@ const TALL = 3.6;
 const WIDE = 0.56;
 const FOOT = 0.9;
 const MOST = 4;
-/** What was poured from the first one and from the second one, in every barrel. */
-export const JUICE = ["#dd5140", "#2aa3ad"] as const;
+/** What was poured from the first one, from the second one and from the third one, in every barrel. */
+export const JUICE = ["#dd5140", "#2aa3ad", "#e3a62c"] as const;
 /** So much of a barrel rises in a second. */
 const FAST = 0.75;
 /** The bench makes room for whoever pours, and stands beside the barrels. */
@@ -27,7 +27,7 @@ export const barrelTakes: Takes = {
 /** One barrel: into how many parts it is marked, and how much of each juice is in it, as parts of the whole. */
 export interface Barrel {
   of: number;
-  full: readonly [first: number, second: number];
+  full: readonly number[];
   /** What is written under it: as `figures` reads it. */
   name: string;
 }
@@ -213,8 +213,8 @@ export class Barrels {
         j.top.position.y = FOOT + low + 0.004;
       }
       // Only the upper one has a surface.
-      const [first, second] = juice;
-      if (first && second?.top.visible) first.top.visible = false;
+      const upper = juice.findLast((j) => j.top.visible);
+      for (const j of juice) if (j !== upper) j.top.visible = false;
     }
     for (const f of this.#flows) f.visible = moves;
     this.craft.step(dt, cam, on);

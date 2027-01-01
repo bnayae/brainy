@@ -32,6 +32,8 @@ const dice = (seed: number) => {
     return a / 233280;
   };
 };
+/** So long the camera is on its way, in seconds. */
+const ARRIVES = 0.85;
 const mark = /^[+=×:<>−]$/;
 /**
  * Numbers as in a book, a fraction with one number over the other: "3/4", "1 2/5", "1/2 + 1/3", "1×3/2×3". `size` is how
@@ -184,7 +186,9 @@ export class Craft {
   readonly #own: { dispose(): void }[] = [];
   readonly #bricks = new Map<string, { shape: T.BufferGeometry; paint: T.Material }>();
   readonly #going = new Map<T.Object3D, Going>();
-  readonly #words: T.Mesh[] = [];
+  readonly #words: Board["mesh"][] = [];
+  /** For how long somebody is there. */
+  #there = 0;
 
   constructor(stage: Stage, x: number, z: number, turn = 0) {
     this.#stage = stage;
@@ -404,9 +408,13 @@ export class Craft {
       o.visible = s > 0.001;
       if (k >= 1) this.#going.delete(o);
     }
+    // On the way there the words would stand before the whole picture, so they wait until the camera came.
+    this.#there = on ? this.#there + dt : 0;
+    const clear = Math.min(1, Math.max(0, (this.#there - ARRIVES) * 4));
     if (cam)
       for (const w of this.#words) {
-        w.visible = on;
+        w.visible = clear > 0;
+        w.material.opacity = clear;
         w.quaternion.copy(this.group.quaternion).invert().multiply(cam.quaternion);
       }
   }

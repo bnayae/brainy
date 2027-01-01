@@ -9,20 +9,21 @@ export function mixed(f: Fraction): string {
 }
 export function words(s: barrels.State): Words {
   const { task, phase, did, hints, solved, reasons, chosen } = s;
-  const { does, a, b, of } = task;
+  const { does, a, b, c, of } = task;
   const sum = barrels.answer(task);
   const [first, second] = [over({ n: a, of }), over({ n: b, of })];
+  const third = c ? ` + ${over({ n: c, of })}` : "";
   const next = (text: string) => (solved < SAYS ? text : "");
   const name =
     does === "add"
-      ? `${first} + ${second} = ?`
+      ? `${first} + ${second}${third} = ?`
       : does === "take"
         ? `${first} − ${second} = ?`
         : `כמה חסר ל-${first} עד חבית מלאה?`;
   const full =
     does === "fill"
       ? `${first} + ${over(sum)} = 1`
-      : `${first} ${does === "add" ? "+" : "−"} ${second} = ${mixed(sum)}`;
+      : `${first} ${does === "add" ? "+" : "−"} ${second}${third} = ${mixed(sum)}`;
   if (phase === "why")
     return {
       name: `✓ ${full}`,
@@ -32,7 +33,7 @@ export function words(s: barrels.State): Words {
     };
   const wrong = reasons?.all[chosen ?? -1];
   if (phase === "unsure" && wrong)
-    return wrong.kind === "two"
+    return wrong.kind === "before"
       ? { name: "כאן רואים רק מה היה קודם", text: "מחפשים חבית אחת, אחרי ששפכנו" }
       : { name: `כאן החלקים קטנים יותר`, text: `אלה ${many(wrong.of)}, ובחבית שלנו ${many(of)}` };
   if (phase === "done")
@@ -43,8 +44,13 @@ export function words(s: barrels.State): Words {
           ? `${of} ${many(of)} ${fits(of, "ממלאים", "ממלאות")} חבית, ו${sum.n - of === 1 ? fits(of, "אחד עבר", "אחת עברה") : `-${sum.n - of} עברו`} הלאה`
           : "סופרים חלקים, והגודל שלהם נשאר אותו גודל",
     };
-  const help =
-    does === "add"
+  const help = c
+    ? [
+        `אפשר קודם שתיים: ${a} ועוד ${b} הם ${a + b} ${many(of)}`,
+        `ואז השלישית: ${a + b} ועוד ${c}`,
+        `ביחד ${sum.n} ${many(of)}${sum.n === of ? ", וזו חבית מלאה" : ""}`,
+      ]
+    : does === "add"
       ? [
           `כל חבית מחולקת ל${many(of)}`,
           `${parts(a)} ועוד ${parts(b)}, כולם באותו גודל`,

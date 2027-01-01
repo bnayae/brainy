@@ -1,5 +1,5 @@
-import { Towers as Blocks, type PlayOptions } from "@brainy/world/town/plays";
-import { type FractionsTask, towers } from "../../logic";
+import { Towers as Blocks, type Heap, heap, hueOf, type PlayOptions } from "@brainy/world/town/plays";
+import { type FractionsTask, type TowersTask, towers } from "../../logic";
 import { BREAK } from "./acts";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
@@ -8,6 +8,32 @@ import { words } from "./towers-words";
 
 const PADS = [-1.65, 0, 1.65];
 const LINE = LINES.towers;
+
+/** What stands there, and into what it is broken now. */
+function towersNow(s: towers.State): [readonly Heap[], number | null] {
+  const all = towers.rows(s.task);
+  const way = towers.joined(s);
+  const picked = s.task.offers[s.did.pick ?? -1] ?? null;
+  const [a, b, c] = all;
+  // Until the two are together each one has a place, and the third one waits at the side after that.
+  if (!way || picked === way.of)
+    return [
+      c ? [heap(-1, a ?? c), heap(0, b ?? c), heap(1, c)] : [heap(-1, a ?? s.task.a), heap(1, b ?? s.task.b)],
+      picked,
+    ];
+  const order = [...way.two].sort((i, k) => Math.abs(i - 1) - Math.abs(k - 1));
+  const blocks = order.map((i) => {
+    const f = all[i] ?? s.task.a;
+    return { n: (f.n * way.of) / f.of, of: way.of, color: hueOf(f.of) };
+  });
+  return [[{ x: 0, blocks }, heap(way.last === 0 ? -1 : 1, all[way.last] ?? s.task.b)], picked];
+}
+/** Two first and then the third, beside what came out. */
+function twoFirst(task: TowersTask): Heap | null {
+  const way = towers.around(task);
+  const last = way && towers.rows(task)[way.last];
+  return way && last ? heap(1, way.sum, last) : null;
+}
 
 /** Under the crane: parts of different sizes, and a size into which both of them break. */
 export const towersStation =
@@ -29,8 +55,8 @@ export const towersStation =
       const s = game.state;
       if (shown === s) return;
       shown = s;
-      const { a, b, does, offers } = s.task;
-      blocks.show(a, b, game.picked, does);
+      const { does, offers } = s.task;
+      blocks.show(...towersNow(s), does, s.phase === "done" ? twoFirst(s.task) : null);
       pads = { at, all: offers.map((of, i) => ({ draw: drawOf(`1/${of}`), off: s.did.tried.includes(i) })) };
     };
     const written = (r: towers.Reason) => {

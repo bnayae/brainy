@@ -32,9 +32,11 @@ const drawn = (r: barrels.Reason) => (c: CanvasRenderingContext2D, w: number) =>
       c.strokeRect(x - wide / 2, y, wide, high / of);
     }
   };
-  if (r.kind === "two") {
-    one(w * 0.35, r.of, r.a, () => JUICE[0]);
-    one(w * 0.65, r.of, r.b, () => JUICE[1]);
+  if (r.kind === "before") {
+    const wide = r.all.length > 2 ? 0.26 : 0.3;
+    r.all.forEach((n, i) => {
+      one(w * (0.5 + (i - (r.all.length - 1) / 2) * wide), r.of, n, () => JUICE[i] ?? JUICE[0]);
+    });
   } else if (r.n > r.of) {
     one(w * 0.35, r.of, r.of, () => JUICE[1]);
     one(w * 0.65, r.of, r.n - r.of, () => JUICE[1]);
@@ -67,7 +69,7 @@ export const barrelsStation =
       if (shown === s) return;
       shown = s;
       const { task, did } = s;
-      const { does, a, b, of } = task;
+      const { does, a, b, c, of } = task;
       const sum = barrels.answer(task);
       const poured = did.pick !== null;
       const over = sum.n > of;
@@ -91,10 +93,11 @@ export const barrelsStation =
             : [
                 first,
                 { of, name: plain({ n: b, of }), full: [0, poured ? 0 : part(b)] },
+                ...(c ? [{ of, name: plain({ n: c, of }), full: [0, 0, poured ? 0 : part(c)] }] : []),
                 {
                   of,
                   name: over && !game.open ? "1" : over ? "" : name,
-                  full: poured ? [part(a), Math.min(part(b), 1 - part(a))] : [0, 0],
+                  full: poured ? [part(a), Math.min(part(b), 1 - part(a)), part(c ?? 0)] : [0, 0],
                 },
                 ...(over
                   ? [
@@ -129,10 +132,16 @@ export const barrelsStation =
                 [0, 1],
                 [0, 2],
               ]
-            : [
-                [0, 2],
-                [1, over ? 3 : 2],
-              ],
+            : c
+              ? [
+                  [0, last],
+                  [1, last],
+                  [2, last],
+                ]
+              : [
+                  [0, 2],
+                  [1, over ? 3 : 2],
+                ],
       });
       before = task.id;
       pads = {
@@ -156,7 +165,10 @@ export const barrelsStation =
         at,
         draw(r) {
           const reason = r as barrels.Reason;
-          return { draw: drawn(reason), under: reason.kind === "two" ? "2 חביות" : many(reason.of) };
+          return {
+            draw: drawn(reason),
+            under: reason.kind === "before" ? `${reason.all.length} חביות` : many(reason.of),
+          };
         },
       },
       button: (here) => ({
