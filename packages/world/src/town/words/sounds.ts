@@ -58,7 +58,7 @@ export class Sounds implements Stage {
     this.#will = new Goods(goods, [ASIDE, PICTURES]);
     for (const g of [this.#was, this.#will]) {
       g.size = 1.9;
-      g.dim = 0.5;
+      g.dim = 0.62;
       g.high = 1.02;
     }
     this.ground.add(
