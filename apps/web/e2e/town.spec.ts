@@ -479,6 +479,70 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("in the street of chemistry the water that was built freezes, and then turns into vapour", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.lab.rung", "2"));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const cold = button(page, "לשלוח קור");
+    const heat = button(page, "לשלוח חום");
+    await walk(page, [-2.4, -21], 0.8);
+    await expect(words).toContainText("להפוך את המים לקרח", slow);
+    await fits(page);
+    await walk(page, [-3.72, -26.85]);
+    await expect(cold).toHaveAttribute("aria-disabled", "false", slow);
+    await cold.click();
+    await expect(words).toContainText("קרח!", slow);
+    await fits(page);
+    await shot(page, "25-ice");
+    await expect(words).toContainText("להפוך את הקרח לאדים", slow);
+    await walk(page, [-0.93, -26.31]);
+    for (const says of ["שוב מים", "אדים!"]) {
+      await expect(heat).toHaveAttribute("aria-disabled", "false", slow);
+      await heat.click();
+      await expect(words).toContainText(says, slow);
+    }
+    await fits(page);
+    await shot(page, "26-vapour");
+    await walk(page, [0.4, -13], 0.8);
+    await expect(heat).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one brings oxygen and water to the iron gate, and it rusts", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.lab.rung", "6"));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const bring = button(page, "לחבר אותם אל הברזל");
+    // Round the pool, as one comes to the gate from the square.
+    await walk(page, [6, 23.4], 0.8);
+    await expect(words).toContainText("להחליד את הברזל", slow);
+    await fits(page);
+    await walk(page, [9.3, 18.26]);
+    await expect(bring).toHaveAttribute("aria-disabled", "false", slow);
+    await shot(page, "27-to-the-gate");
+    await bring.click();
+    await expect(words).toContainText("חלודה!", slow);
+    await fits(page);
+    await shot(page, "28-gate-rusts");
+    // Then the words make room, and the same gate has its explanation.
+    await expect(words).toHaveCount(0, slow);
+    const sign = button(page, "הסבר על חלודה");
+    await expect(sign).toBeVisible(slow);
+    await sign.click({ force: true });
+    await expect(page.getByRole("region", { name: "הסבר על חלודה" })).toContainText("Fe2O3");
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {
