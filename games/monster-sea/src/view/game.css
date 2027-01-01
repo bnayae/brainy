@@ -166,20 +166,22 @@
   stroke-width: 6;
 }
 
-/* ---- What explains something, at both sides */
+/* ---- What explains something: beside her heads, and above the clock */
 .ms-points {
   position: absolute;
   z-index: 2;
-  inset-block-start: 30cqh;
+  right: calc(env(safe-area-inset-right) + 6px);
+  top: 29cqh;
   display: grid;
-  gap: 14px;
+  gap: 12px;
   pointer-events: none;
 }
-.ms-points[data-side="left"] {
-  left: calc(env(safe-area-inset-left) + 6px);
-}
-.ms-points[data-side="right"] {
-  right: calc(env(safe-area-inset-right) + 6px);
+.ms-points[data-above] {
+  inset-inline: 0;
+  top: 20cqh;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
 }
 .ms-points > div {
   position: relative;
@@ -239,16 +241,14 @@
   background: var(--ink);
   filter: drop-shadow(0 0 3px var(--halo));
 }
+/* Wide: in a row under the settings, over nothing that goes on. */
 @container (min-width: 641px) {
-  .ms-points {
-    inset-block-start: calc(env(safe-area-inset-top) + 74px);
-  }
-}
-/* On its side a phone is low, and the two thumbs need the corners. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .ms-points {
-    grid-auto-flow: column;
-    gap: 10px;
+  .ms-points,
+  .ms-points[data-above] {
+    inset-inline: auto calc(env(safe-area-inset-right) + 14px);
+    top: calc(env(safe-area-inset-top) + 68px);
+    display: flex;
+    gap: 14px;
   }
 }
 /* The helm goes back to steering by itself: over the action, where the small buttons are. */

@@ -13,7 +13,7 @@ import { Beast, HEADS, type Mind } from "./beast";
 import { Boat, LAMP, SEAT } from "./boat";
 import { Crew, LETS_GO } from "./crew";
 import { Dial } from "./dial";
-import { air, clamp, first, Halo, INK, LIGHT, mix, NOISE, PEN, shape, soft } from "./paint";
+import { air, clamp, first, Halo, INK, LIGHT, mix, NOISE, PEN, Ring, shape, soft } from "./paint";
 import { type Berth, berths, HERS, sea as place, REACH, rocks } from "./place";
 import { SIZE } from "./sits";
 import { Spray } from "./spray";
@@ -88,6 +88,7 @@ export class Sea {
   #crew = new Crew(SEAT);
   #fish: { group: T.Group; busy: boolean }[] = [];
   #halo = new Halo("#ffad4d", 1.25, 0.62);
+  #ring = new Ring();
   #hidden: T.Object3D[] = [];
   #level: Level = savedLevel();
   #pixels = 1;
@@ -191,12 +192,13 @@ export class Sea {
     fishes.position.set(0.16, -0.1, 0.35);
     this.#boat.group.add(light, this.#halo.mesh, fishes, this.#crew.group);
     const stones = this.#rocks(d, rock);
-    this.#hidden = [stones.ink, ...this.#beast.inks, this.#dial.mesh, ...this.#spray.all];
+    this.#hidden = [this.#ring.mesh, stones.ink, ...this.#beast.inks, this.#dial.mesh, ...this.#spray.all];
     this.#scene.add(
       this.#sky(sky),
       stones.mesh,
       stones.ink,
       this.#beast.group,
+      this.#ring.mesh,
       this.#water.mesh,
       this.#boat.group,
       this.#dial.mesh,
@@ -412,7 +414,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
       it.group.position.lerpVectors(from, to, k);
       it.group.position.y += Math.sin(k * Math.PI) * 2.1;
       it.group.rotation.set(k * 9, -0.6, 0.6 - k * 1.6);
-      it.group.scale.setScalar(1.25);
+      it.group.scale.setScalar(1.75);
     });
     it.group.visible = false;
     it.busy = false;
@@ -783,6 +785,9 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     c.step(dt, this.#turning);
     c.lit(lamp.value, 0.5);
     this.#beast.step(dt, this.at, calm);
+    const marked = this.minds.findIndex((m) => m.marked > 0);
+    const [head, nose] = [this.#beast.heads[marked], this.#beast.noses[marked]];
+    this.#ring.step(head && nose ? v.copy(head).lerp(nose, 0.42) : null, this.#beast.big(marked) * 1.12, dt);
     const { pull, blow, spun } = this.#water;
     if (!calm) spun.value = (spun.value + dt * (0.35 + 1.9 * pull.value - 0.5 * blow.value)) % (TURN * 100);
     this.#spray.step(calm ? 0 : dt, t, this.#high);
@@ -812,17 +817,19 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     switch (this.look) {
       case "above":
         if (tall) {
-          eye.set(WHIRL.x - 0.9, 26, WHIRL.z + 12.5);
-          to.set(WHIRL.x - 0.9, 0, WHIRL.z + 0.4);
-          return 60;
+          eye.set(WHIRL.x - 0.6, 26, WHIRL.z + 12.5);
+          // A little lower than the middle: what explains something stands above it.
+          to.set(WHIRL.x - 0.6, 0, WHIRL.z - 1);
+          return 63;
         }
         eye.set(WHIRL.x - 1, 20, WHIRL.z + 14);
         to.set(WHIRL.x - 1, 0, WHIRL.z + 1.6);
         return 46;
       case "heads":
         if (tall) {
-          from(eye, -0.3, 5.3, 10.2);
-          from(to, -1.25, 3.05, -6.4);
+          // The hull stays clear of the stick and the button.
+          from(eye, 0.05, 5.3, 10.2);
+          from(to, -1.2, 2.6, -6.4);
           return 60;
         }
         from(eye, 0.3, 4.5, 11);

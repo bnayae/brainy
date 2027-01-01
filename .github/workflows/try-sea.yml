@@ -30,3 +30,32 @@ jobs:
             apps/web/shots
             apps/web/playwright-report
           retention-days: 14
+
+  # A film of the game itself, for an owner to see.
+  film-sea:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [upright, sideways]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: A film, ${{ matrix.size }}
+        run: |
+          export VITE_WAITING_GAMES=1
+          npm run build
+          cd apps/web
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
+          sleep 5
+          node film-sea.mjs ${{ matrix.size }} film
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: film-sea-${{ matrix.size }}
+          path: apps/web/film
+          retention-days: 14

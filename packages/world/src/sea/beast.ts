@@ -169,6 +169,10 @@ void main(){if(vP.y<low)discard;vec3 n=gl_FrontFacing?vN:-vN,c=vF;float wet=.3;i
     this.#materials.push(m);
     return m;
   }
+  /** How big a head is next to the others. */
+  big(i: number) {
+    return lairs[i]?.size ?? 1;
+  }
   /** Where a head is when it has come all the way down: that is where a fish has to fly. */
   reach(i: number, boat: T.Vector3, out: T.Vector3) {
     const { at, size } = lairs[i] as Lair;

@@ -122,7 +122,8 @@ export class Voyage {
     sea.breath(this.#pull, this.#blow);
     this.#line += ((this.#hungry ? 1 : 0) - this.#line) * Math.min(1, dt * 1.5);
     sea.rings(this.#line, 0);
-    const shows = s.round.kind === "cross" && s.clock && !s.done && !sea.hand;
+    // Once one is past it shows why: all of our way lies where she doesn't swallow.
+    const shows = s.round.kind === "cross" && (s.clock || s.done) && !sea.hand;
     this.#clock += ((shows ? 1 : 0) - this.#clock) * Math.min(1, dt * 3);
     sea.dial.seen = this.#clock;
     if (s.round.kind !== "cross") return;

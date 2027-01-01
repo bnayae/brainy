@@ -85,6 +85,42 @@ export class Halo {
   }
 }
 
+/** A thin white ring around what is chosen, as every control here has. It lies over everything, and always looks at us. */
+export class Ring {
+  readonly mesh: T.Mesh;
+  readonly #u = { much: { value: 0 }, wide: { value: 1 }, time: { value: 0 } };
+  constructor() {
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        uniforms: this.#u,
+        vertexShader:
+          "uniform float wide;varying vec2 u;void main(){u=position.xy*1.25;vec4 q=modelViewMatrix*vec4(0.,0.,0.,1.);q.xy+=u*wide;gl_Position=projectionMatrix*q;}",
+        // The line, a soft shade under it, and four small marks that turn slowly round it.
+        fragmentShader:
+          "uniform float much,time;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x)+time*.5,w=fwidth(r)*1.3+.012,line=1.-smoothstep(w,w*2.,abs(r-.94)),mark=(1.-smoothstep(.10,.13,abs(fract(a/1.5708)-.5)))*(1.-smoothstep(.05,.07,abs(r-1.03))),on=max(line,mark),shade=.5*(1.-smoothstep(.0,.16,abs(r-.96)));gl_FragColor=vec4(mix(vec3(.03,.05,.09),vec3(1.),on),max(on,shade)*much);}",
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 20;
+    this.mesh.visible = false;
+  }
+  /** Where it is, how big, and how clearly it is seen. */
+  step(at: T.Vector3 | null, wide: number, dt: number) {
+    const k = Math.min(1, dt * 8);
+    const { much, time } = this.#u;
+    time.value += dt;
+    much.value += ((at ? 1 : 0) - much.value) * k;
+    this.mesh.visible = much.value > 0.02;
+    if (!at) return;
+    this.#u.wide.value = wide;
+    this.mesh.position.copy(at);
+  }
+}
+
 /** Reads shapes that were packed small: whole numbers, and how big they really are. */
 export function shape(o: {
   pos: Int16Array;

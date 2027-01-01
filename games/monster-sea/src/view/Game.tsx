@@ -257,6 +257,7 @@ export default function Game({
               open={point}
               seen={state.seen}
               next={lights}
+              above={!feeds}
               onPress={(id) => session.point(id)}
             />
           )}

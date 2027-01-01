@@ -111,7 +111,7 @@ class Stream implements Way {
     this.#stones = STONES.map(([from, to], i) => {
       const deep = to - from;
       const stone: Look = {
-        tint: "#e6d3cd",
+        tint: "#e0d0b4",
         uniforms: { awake: this.#open, warm: this.#warm },
         // Once it is a step a line of light runs along its edge. Until then it is as warm as the wall beside it.
         more: `c*=mix(.72,1.,smoothstep(.0,.05,abs(vO.x+.12+.02*sin(vO.z*9.))));own+=c*vec3(.55,.34,.10)*warm;if(vM.y>.5){float q=min(${HALF.toFixed(3)}-abs(vO.x),${(deep / 2).toFixed(3)}-abs(vO.z));own+=vec3(1.,.72,.32)*awake*(smoothstep(.034,.010,abs(q-.026))*.75+.05);}`,
