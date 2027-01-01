@@ -69,10 +69,11 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
-/* On a narrow screen the line of the task takes the place of the name of the street. */
+/* On a narrow screen the line of the task takes the place of the name of the street,
+   and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {
   .b-frame[data-full]:has(.tw-told) h1 {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 /* A fraction in a line: one number over the other. */
