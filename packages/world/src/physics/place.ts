@@ -21,7 +21,7 @@ export const physics: TownPlace = {
     gate: new URL("../../assets/town/countries/gate.avif", import.meta.url).href,
   },
   size: 480_000,
-  back: { wide: 6.4, tall: 6.6 },
+  back: { wide: 6.4, tall: 5.98 },
   holds: { much: 0.85, near: 1 },
   tilt: { wide: 0.1, tall: 0.02 },
   people: { sun: "#fff0d2", shade: "#a9b2d6", edge: "#ffe9b8", bright: 1.1, from: [-0.62, 0.52, 0.55] },

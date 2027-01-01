@@ -1,6 +1,7 @@
 import { places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import orders from "../../../games/bronze-forge/src/packs/orders.json" with { type: "json" };
+import falls from "../../../games/physics-street/src/packs/rounds.json" with { type: "json" };
 import rounds from "../../../games/rain-cycle/src/packs/rounds.json" with { type: "json" };
 import { linkAfter, links } from "./links";
 
@@ -8,6 +9,7 @@ import { linkAfter, links } from "./links";
 const moments: Record<string, string[]> = {
   "bronze-forge": orders.items.map((o) => o.id),
   "rain-cycle": rounds.items.map((r) => r.id),
+  "physics-street": falls.items.map((r) => r.id),
 };
 /** Places that a link waits for. They leave this list when they come into the app. */
 const COMING: string[] = [];

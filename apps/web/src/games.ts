@@ -60,6 +60,7 @@ export const inGames: Record<string, string> = {
   forge: forge.id,
   rain: rain.id,
   vessel: vessel.id,
+  physics: physics.id,
   mirrors: mistakes.id,
 };
 
@@ -71,6 +72,7 @@ export const partOf: Record<string, Part> = {
   [mosaic.id]: "places",
   [rain.id]: "places",
   [vessel.id]: "body",
+  [physics.id]: "places",
   [mistakes.id]: "mouths",
 };
 

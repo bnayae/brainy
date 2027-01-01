@@ -2,6 +2,7 @@ import { kind as arch } from "./arch";
 import { kind as atom } from "./atom";
 import { kind as book } from "./book";
 import { kind as cauldron } from "./cauldron";
+import { kind as cradle } from "./cradle";
 import { kind as globe } from "./globe";
 import { kind as mirror } from "./mirror";
 import { kind as puddle } from "./puddle";
@@ -16,6 +17,7 @@ export const kinds = {
   atom,
   book,
   cauldron,
+  cradle,
   globe,
   mirror,
   puddle,
