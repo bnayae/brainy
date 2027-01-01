@@ -31,6 +31,8 @@ export const street =
       kept: (id: string) => unknown,
       keep: (kept: unknown) => void,
     ) => Station)[],
+    /** Where the camera looks low over the circles. */
+    low = false,
   ): MakePlay =>
   (o) => {
     const { calm, scene } = o.stage;
@@ -51,6 +53,7 @@ export const street =
       return made;
     });
     const choices = new Choices(4, o.color);
+    if (low) choices.low();
     const doors = new Choices(all.length, o.color);
     const names = all.map((s) => new Name(s.title, s.name));
     // It is read whole, also when a tree stands before it.

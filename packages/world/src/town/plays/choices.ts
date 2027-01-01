@@ -66,6 +66,15 @@ export class Choices {
   gap = 0.12;
   /** How wide the longest words may be, against the circle. More, where the circles lie far enough apart. */
   broad = 1.4;
+  /** How far the words are stretched away from a low camera, which would flatten them. */
+  tall = 1.6;
+  /** Where the camera looks low over the circles: large words right at their circles, so that no control lies over them. */
+  low() {
+    this.gap = -0.1;
+    this.broad = 1.68;
+    this.tall = 2.5;
+    return this;
+  }
   get shown() {
     return this.#all.length > 0;
   }
@@ -140,7 +149,7 @@ export class Choices {
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
     this.#here = this.#nearest(x, z, reach, this.#here);
-    const long = Math.min(2.5, 1 / Math.max(0.35, Math.sin(tilt)));
+    const long = Math.min(this.tall, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);

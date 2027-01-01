@@ -81,7 +81,7 @@ const make: MakePlay = (o) => {
     keep: (k) => o.memory.write(k),
   });
   const world = new Countries(o.stage, o.light);
-  const choices = new Choices(LATS.length, o.color);
+  const choices = new Choices(LATS.length, o.color).low();
   const name = new Name(street.title, [0, 4, 0], 1);
   const beams = ["0°", "60°"].map((text, i) => new Mark(text, world.names[i] ?? [0, 0, 0], 0.9));
   const heights = [0, 1, 2].map(() => new Mark("", [0, 0, 0], 0.8));
