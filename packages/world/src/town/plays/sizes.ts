@@ -1,6 +1,6 @@
 import * as T from "three";
-import { Pictures } from "../../street/place/place";
 import { type Country, type LonLat, loadEarth, towards } from "../globe/earth";
+import { earthMap } from "../globe/map";
 import { upOf } from "../globe/size";
 import type { Shot, Stage } from "../live";
 import { Around } from "./around";
@@ -11,7 +11,6 @@ import type { Orbit } from "./orbit";
 /** The map stands at the side of the way, and looks to it. */
 const GROUND = [11.1, 13.3, -Math.PI / 2] as const;
 const files = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /** So many degrees are seen from side to side, and from here to there from south to north, as high as they lie. */
@@ -373,16 +372,13 @@ export class SizesMap {
     craft.solid(0, -0.9, WIDE + 0.3, 2.3);
   }
   async #load() {
-    const pictures = new Pictures(this.#off.signal);
     try {
-      const [earth, map] = await Promise.all([
+      const [earth, held] = await Promise.all([
         loadEarth(files.lands, this.#off.signal),
-        pictures.get(files.map, 2048, undefined, T.NoColorSpace),
+        earthMap(this.#stage.scene.scene),
       ]);
-      if (this.#off.signal.aborted) return map.dispose();
-      map.wrapS = T.RepeatWrapping;
-      map.anisotropy = 8;
-      this.#map = this.#u.map.value = this.craft.own(map);
+      if (this.#off.signal.aborted) return held.dispose();
+      this.#map = this.#u.map.value = this.craft.own(held).map;
       this.#earth = earth.countries;
       this.#sheet.visible = true;
       if (this.#look) this.show(this.#look);

@@ -20,6 +20,7 @@ import { Gaze, REST } from "./gaze";
 import { lands as all, type Land } from "./lands";
 import { type Eye, HIGH, Landscape, picturesOf } from "./landscape";
 import { Lines } from "./lines";
+import { earthMap } from "./map";
 import { Names } from "./names";
 import { Paintings } from "./paintings";
 import { Piece } from "./piece";
@@ -55,6 +56,7 @@ export interface Dial {
   /** The mark on the globe: the button chooses the country under it. */
   mark: [x: number, y: number];
 }
+type Held = Awaited<ReturnType<typeof earthMap>>;
 export interface GlobeOptions {
   gl: T.WebGLRenderer;
   scene: T.Scene;
@@ -75,7 +77,6 @@ export interface GlobeOptions {
 }
 
 const files = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /**
@@ -189,6 +190,7 @@ export class Globe {
   #story: Story | null = null;
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
+  readonly #held: Held;
   readonly #turns = new Turns(lands.map((l) => l.id));
   #missed = false;
   #hints = 0;
@@ -200,13 +202,9 @@ export class Globe {
 
   static async load(o: GlobeOptions): Promise<Globe> {
     const pictures = new Pictures(o.signal);
-    const [earth, map] = await Promise.all([
-      loadEarth(files.lands, o.signal),
-      pictures.get(files.map, 4096, undefined, T.NoColorSpace),
-    ]);
-    map.wrapS = T.RepeatWrapping;
-    map.anisotropy = 8;
-    const globe = new Globe(o, pictures, earth, map);
+    const [earth, held] = await Promise.all([loadEarth(files.lands, o.signal), earthMap(o.scene)]);
+    const { map } = held;
+    const globe = new Globe(o, pictures, earth, held);
     try {
       // Whatever comes later is ready now, or the first country that rises would stop the picture.
       const first = globe.#country(lands[0]?.id) ?? earth.countries[0];
@@ -234,7 +232,8 @@ export class Globe {
   /** Holds on to the programs of a piece until the first real one. */
   #first: Piece | null = null;
 
-  private constructor(o: GlobeOptions, pictures: Pictures, { countries, lines }: Earth, map: T.Texture) {
+  private constructor(o: GlobeOptions, pictures: Pictures, { countries, lines }: Earth, held: Held) {
+    this.#held = held;
     this.#o = o;
     this.#pictures = pictures;
     this.#earth = countries;
@@ -243,7 +242,7 @@ export class Globe {
     this.#lines = new Lines(lines);
     this.#names = new Names(countries);
     this.#mask = new Mask();
-    this.#u = ballUniforms(map, this.#mask.texture);
+    this.#u = ballUniforms(held.map, this.#mask.texture);
     this.#ball = ball(this.#u, o.light);
     this.#blank = new T.DataTexture(new Uint8Array([217, 180, 94, 255]), 1, 1);
     this.#blank.needsUpdate = true;
@@ -482,7 +481,7 @@ export class Globe {
       const entry = land?.landscape;
       const both = entry ? [...picturesOf(entry, true), ...picturesOf(entry, false)] : [];
       const own = [...(land?.face ? [land.face.picture] : []), ...both];
-      this.#pictures.keep([[files.map, 4096], ...own.map((url): [string, number] => [url, 2048])]);
+      this.#pictures.keep(own.map((url): [string, number] => [url, 2048]));
       void this.#fetch(story);
       // From here on it is fetched at once, and not one by one and a second time.
       if (allHere()) this.#o.onNext?.([]);
@@ -943,6 +942,7 @@ export class Globe {
     this.#blank.dispose();
     this.#wave.dispose();
     this.#pictures.dispose();
+    this.#held.dispose();
   }
 }
 /** How large a country is when it has come near, in metres, whatever its size on the globe. */
