@@ -246,7 +246,7 @@ export class Thrice extends Station<Seen> {
       } else if (mine) g.much = Math.min(1, g.much + dt / (SPILLS * 1.5));
       // It begins as soon as somebody is there, and goes on and on, because it is happening.
       else {
-        const to = this.#by === NOW && this.#there ? RUNS : plays < 0 ? 0 : g.much;
+        const to = this.#by === NOW && this.#there ? RUNS : 0;
         g.much += T.MathUtils.clamp(to - g.much, -dt / 0.5, dt / SPILLS);
       }
       g.step(dt, this.#calm);
