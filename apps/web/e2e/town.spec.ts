@@ -9,7 +9,8 @@ const shot = async (page: Page, name: string) => {
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const at = async (page: Page, title: string) => {
-  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+  // On a narrow screen a task takes the place of the name, so it is looked for and not looked at.
+  await expect(page.locator(".b-frame h1")).toHaveText(title, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
@@ -414,6 +415,9 @@ test.describe("walking between the places", () => {
         const back = button(page, `אל ${hint.title}`);
         await expect(back).toBeVisible(slow);
         await shot(page, `31-back-${hint.in}`);
+        // Behind the player a cloud gathers meanwhile over the pool of chemistry, and the words here stay.
+        await pictures(page, 60);
+        await expect(back).toBeVisible();
         await back.press("Enter");
       }
       await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`), slow);
@@ -1126,7 +1130,7 @@ test.describe("walking between the places", () => {
     expect(brought("face-")).toBe(1);
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     const second = await words.innerText();
     expect(second).not.toBe("איפה ברזיל?");
     await hinted();
@@ -1142,8 +1146,44 @@ test.describe("walking between the places", () => {
     await shot(page, "15-another");
     expect(brought("face-")).toBe(2);
     await back.click();
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(await words.innerText()).not.toBe(second);
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe asks for Israel, says that it is small, and it rises with its crater", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const came: string[] = [];
+    page.on("response", (r) => came.push(new URL(r.url()).pathname));
+    await firstAsked(page, "IL");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText("איפה ישראל?", slow);
+    await expect(words).toContainText("היא קטנה, אז כדאי להתקרב.");
+    for (const name of ["רמז קטן", "עוד רמז"]) {
+      await button(page, "עזרה").click();
+      await button(page, name).click();
+    }
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect
+      .poll(async () => {
+        const now = await ring.getAttribute("aria-valuenow");
+        await page.waitForTimeout(1500);
+        return now === (await ring.getAttribute("aria-valuenow"));
+      }, slow)
+      .toBe(true);
+    await button(page, "לבחור את המדינה שבסימן").click();
+    await expect(words).toContainText("במכתש רמון", slow);
+    await fits(page);
+    await shot(page, "17-israel");
+    const painting = upright(page) ? "far-up-" : "far-";
+    expect(came.filter((p) => p.includes(painting)).length).toBeGreaterThan(0);
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(words).not.toContainText("איפה ישראל?");
     expect(errors).toEqual([]);
   });
 
@@ -1180,7 +1220,7 @@ test.describe("walking between the places", () => {
     await run.click();
     await expect(words).toContainText("מה ביקשו ממך?", slow);
     // Which word comes first is up to chance.
-    await expect(said).toContainText(/please!|Where is|Look!|Can you/, slow);
+    await expect(said).toContainText(/please!|Where is|Look!|Can (you|I)/, slow);
     await fits(page);
     await shot(page, "32-stall");
     // The help says which word matters, and then what it is.
@@ -1197,19 +1237,25 @@ test.describe("walking between the places", () => {
         await walk(page, [x, 3.7]);
         if (!(await choose.isVisible())) continue;
         await choose.click();
-        await expect(words).toContainText(/נכון, זה|מקשיבים שוב/, slow);
+        await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
         if (await on.isVisible()) break;
       }
-      await expect(words).toContainText("נכון, זה", slow);
+      await expect(words).toContainText("נכון. בעברית", slow);
       if (!asked) await shot(page, "33-right");
       await expect(on).toHaveAttribute("aria-disabled", "false", slow);
       await on.click();
-      await expect(words).not.toContainText("נכון, זה", slow);
+      await expect(words).not.toContainText("נכון. בעברית", slow);
       if (await words.filter({ hasText: "סיבוב שלם!" }).isVisible()) break;
     }
     await expect(words).toContainText("סיבוב שלם!", slow);
     await fits(page);
     await shot(page, "34-round");
+    // In the middle circle there is more, from the next shelf, for whoever comes back to it.
+    await walk(page, [4.35, 6.3]);
+    await walk(page, [4.35, 3.7]);
+    await expect(words).toContainText("עוד סיבוב", slow);
+    await shot(page, "34-more");
+    await walk(page, [4.35, 6.3]);
     // From there one goes on to the letter stones, where one letter makes another word.
     const further = button(page, "לרוץ אל אבני האותיות");
     await expect(further).toHaveAttribute("aria-disabled", "false", slow);

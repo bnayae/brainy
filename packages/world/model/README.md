@@ -69,3 +69,22 @@ python3 $M/low.py r-round 4096
 CHROMIUM_PATH=... node $M/bake.mjs 4096
 python3 $M/pack.py <הריפו>/packages/world/assets/cow/cow 1280 82
 ```
+
+## החפצים של רחוב השפות
+
+`things/`: מודל תלת ממדי לכל מילה בדוכן, בערך 17 ק"ב לאחד. חלק עוצב כאן, במספרים ובצבעים (`made.py`, `made2.py`), והשאר מהספרייה החופשית Objaverse, רק ברישיון CC BY 4.0. כולם עוברים אותו עיבוד (`things.py`): מעט משולשים, ציור אחד של 256 נקודות, אור מלפנים וצל מאחור. לכן הם נראים מאותו עולם.
+
+- `shelves.json`: המדפים והסדר של המילים. מה שכבר במשחק כתוב ב-`src/town/words/en.json` ו-`pack.ts`.
+- `sources.json`: איזה חפץ בא מהספרייה, מי עשה אותו ובאיזה רישיון. מדף שנכנס למשחק מוסיף שורות ל-`apps/web/src/about/things.json`.
+- `picks.py`: איך כל חפץ מהספרייה מסתובב, וכמה משולשים מותר לו.
+- לא לוקחים מותג, דמות מוכרת או כתב. מה שיש בו כאלה מעצבים כאן מחדש.
+
+```bash
+pip install numpy scipy pillow trimesh xatlas fast-simplification embreex networkx
+export CHROMIUM_PATH=... THINGS=/tmp/things
+node packages/world/model/things/page.mjs fetch food
+python3 packages/world/model/things/make.py food
+node packages/world/model/things/page.mjs sheet food /tmp/food.png
+```
+
+מדף חדש במשחק: המילים ב-`en.json` עם הצליל של כל אחת, הקול עם `tools/words/say.py`, שורה ב-`pack.ts`, ב-`models.ts` וב-`voice.ts`, והקרדיטים. הבדיקות אומרות מה חסר.

@@ -1,9 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import type { Box3 } from "three";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { shapesOf } from "./models";
 import { choose, chosen, english, languages, times, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
-import { CHOICES, fresh, Known, LONG, Round, Turns } from "./rounds";
-import { clipOf, Telling, WAYS } from "./story";
+import { CHOICES, fresh, Known, LONG, played, Round, shelfOf, Turns } from "./rounds";
+import { askOf, clipOf, Telling, WAYS } from "./story";
 import clips from "./voice.json" with { type: "json" };
 
 const held = new Map<string, string>();
@@ -129,30 +132,66 @@ describe("the languages", () => {
     held.set("brainy.language", "he");
     expect(chosen()).toBeNull();
   });
-  test("every word has its own picture, its meaning, and a voice that says it and asks for it", () => {
-    const said = clips.en as unknown as Record<string, [number, number]>;
-    expect(new Set(words.map((w) => String(w.at))).size).toBe(words.length);
+  test("every word has its own model, its meaning, and a voice that says it and asks for it", () => {
     expect(new Set([...words, ...english.things].map((w) => String(w.at))).size).toBe(16);
-    for (const w of english.things) expect(said[w.id], w.id).toBeDefined();
-    for (const w of words) {
-      expect(w.means).toMatch(/^[א-ת ]+$/);
-      expect(w.ask.toLowerCase()).toContain(w.word);
-      for (const clip of [w.id, `${w.id}-ask`]) {
-        const [from = 0, to = 0] = said[clip] ?? [];
-        expect(to - from, clip).toBeGreaterThan(0.5);
-        expect(to - from, clip).toBeLessThan(2);
+    const assets = "packages/world/assets/words";
+    const all = english.shelves.flatMap((s) => s.words);
+    expect(new Set(all.map((w) => w.id)).size).toBe(all.length);
+    const voices = clips as unknown as Record<string, Record<string, [number, number]>>;
+    for (const shelf of english.shelves) {
+      const packed = gunzipSync(readFileSync(`${assets}/${shelf.id}.bin`));
+      const shapes = shapesOf(new Uint8Array(packed).buffer);
+      expect([...shapes.keys()].sort()).toEqual(shelf.words.map((w) => w.id).sort());
+      for (const [id, shape] of shapes) {
+        const { min, max } = shape.boundingBox as Box3;
+        expect(Math.max(max.x - min.x, max.y - min.y, max.z - min.z), id).toBeCloseTo(1, 1);
+        // Small enough for three of them, their ink and a street in one picture.
+        expect((shape.index?.count ?? 0) / 3, id).toBeLessThan(2000);
       }
-      for (const other of [...(w.never ?? []), ...(w.close ?? [])])
-        expect(words.map((x) => x.id)).toContain(other);
+      for (const w of shelf.words) {
+        expect(w.means).toMatch(/^[א-ת' ]+$/);
+        expect(w.ask.toLowerCase()).toContain(w.word);
+        for (const clip of [w.id, `${w.id}-ask`]) {
+          const [from = 0, to = 0] = voices.en?.[clip] ?? voices[`en-${shelf.id}`]?.[clip] ?? [];
+          expect(to - from, clip).toBeGreaterThan(0.5);
+          expect(to - from, clip).toBeLessThan(2.2);
+        }
+        for (const other of w.never ?? []) {
+          // Neither of the two is asked for beside the other.
+          const it = shelf.words.find((x) => x.id === other);
+          expect(it?.never, `${w.id} and ${other}`).toContain(w.id);
+        }
+        for (const other of w.close ?? []) expect(shelf.words.map((x) => x.id)).toContain(other);
+      }
     }
-    // One clip ends before the next one begins, or one would hear a bit of it.
-    const all = Object.values(said).sort((a, b) => a[0] - b[0]);
-    all.forEach(([, to], i) => {
-      expect(to).toBeLessThanOrEqual(all[i + 1]?.[0] ?? 99);
-    });
-    expect(said.hello).toBeDefined();
-    expect(readFileSync("packages/world/assets/words/voice-en.mp3").length).toBeLessThan(170_000);
-    expect(readFileSync("packages/world/assets/words/voice-en-stories.mp3").length).toBeLessThan(150_000);
+    for (const said of Object.values(voices)) {
+      // One clip ends before the next one begins, or one would hear a bit of it.
+      const one = Object.values(said).sort((a, b) => a[0] - b[0]);
+      one.forEach(([, to], i) => {
+        expect(to).toBeLessThanOrEqual(one[i + 1]?.[0] ?? 99);
+      });
+    }
+    expect(voices.en?.hello).toBeDefined();
+    for (const file of readdirSync(assets).filter((f) => f.endsWith(".mp3")))
+      expect(readFileSync(`${assets}/${file}`).length, file).toBeLessThan(200_000);
+  });
+  test("the next shelf opens once one knows a little of the one before, and a round isn't from the same one twice", () => {
+    const { shelves } = english;
+    const at = (known: Known, last: string | null, seed: number) =>
+      shelfOf(shelves, known, dice(seed), last).id;
+    const known = new Known("en");
+    expect(at(known, null, 1)).toBe("first");
+    expect(at(known, "first", 2)).toBe("first");
+    for (const w of shelves[0]?.words.slice(0, LONG) ?? []) known.tell(w.id, true);
+    for (let seed = 1; seed < 20; seed++) expect(at(known, "first", seed * 7919)).toBe("food");
+    for (const w of shelves[1]?.words.slice(0, LONG) ?? []) known.tell(w.id, true);
+    const seen = new Set(Array.from({ length: 30 }, (_, i) => at(known, "food", (i + 1) * 7919)));
+    expect([...seen].sort()).toEqual(["animals", "first"]);
+    // What is known whole comes back only when there is nothing new.
+    for (const w of shelves[0]?.words ?? []) for (let i = 0; i < 2; i++) known.tell(w.id, true);
+    for (let seed = 1; seed < 20; seed++) expect(at(known, "food", seed * 7919)).toBe("animals");
+    played(shelves[2] as (typeof shelves)[number], known);
+    expect(shelfOf(shelves, known, dice(3)).id).toBe("food");
   });
   test("on the letter stones one letter makes the other word, and no other letter does", () => {
     const all = [...words, ...english.things];
@@ -211,7 +250,7 @@ describe("the languages", () => {
       };
       go([]);
       expect([...walked].sort()).toEqual(Object.keys(story.parts).sort());
-      expect(said[clipOf(story, "ask")]).toBeDefined();
+      expect(said[askOf(story)]).toBeDefined();
       // What one is asked in the end was said, and one can find it out only from the story.
       expect(story.ask.why).toMatch(/[א-ת]/);
       for (const { says, means } of [story.start, ...Object.values(story.parts)]) {

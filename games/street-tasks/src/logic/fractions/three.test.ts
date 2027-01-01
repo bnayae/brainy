@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { fractions } from "../..";
-import { inParts, type TowersTask, towers } from "..";
+import { barrels, inParts, type TowersTask, towers } from "..";
 
 const task: TowersTask = {
   id: "t",
@@ -57,4 +57,30 @@ test("whichever two come first, only the size that fits all three also fits what
       const fit = t.offers.filter((of) => now.every((f) => inParts(f, of) !== null));
       expect(fit, t.id).toEqual([towers.common(t)]);
     }
+});
+test("who knows how to add two comes to three after four tasks, at the barrels and at the towers", () => {
+  const all = fractions.packs.flatMap((p) => p.items);
+  const at = <T>(place: string) => all.filter((t) => t.at === place) as unknown as T[];
+  const nobody = (saved: unknown[]) => ({
+    kept: barrels.keptOf(null),
+    keep: (k: unknown) => void saved.push(k),
+  });
+  const glass = new barrels.Barrels({ tasks: at("barrels"), ...nobody([]) });
+  const crane = new towers.Towers({ tasks: at("towers"), ...nobody([]) });
+  for (const game of [glass, crane]) {
+    for (let i = 0; i < 4; i++) {
+      expect("c" in game.state.task).toBe(false);
+      game.choose(
+        game === glass
+          ? barrels.offers(glass.state.task).findIndex((f) => {
+              const sum = barrels.answer(glass.state.task);
+              return f.n === sum.n && f.of === sum.of;
+            })
+          : crane.state.task.offers.indexOf(towers.common(crane.state.task)),
+      );
+      game.explain(game.state.reasons?.right ?? -1);
+      game.next();
+    }
+    expect("c" in game.state.task).toBe(true);
+  }
 });

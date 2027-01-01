@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
+import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
 import { sign } from "./paint";
@@ -119,20 +120,19 @@ export class Choices {
     return [x * c - z * s, x * s + z * c];
   }
   /** Small circles lie so close that one may be near two of them. */
-  #nearest(x: number, z: number, reach: number) {
+  #nearest(x: number, z: number, reach: number, held = -1) {
     const far = this.#all.map((c, i) => {
       const [a, b] = this.#at[i] ?? [0, 0];
       return c.off ? Number.POSITIVE_INFINITY : Math.hypot(x - a, z - b);
     });
-    const least = Math.min(...far);
-    return least < reach ? far.indexOf(least) : -1;
+    return inside(far, reach, held);
   }
   /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
   step(dt: number, where: readonly [x: number, z: number], tilt: number, calm: boolean) {
     const [x, z] = this.#inside(where);
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
-    this.#here = this.#nearest(x, z, reach);
+    this.#here = this.#nearest(x, z, reach, this.#here);
     const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {

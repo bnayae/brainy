@@ -74,8 +74,8 @@ const rim = (s: 1 | -1) =>
 /** Out to one side of the mast, so that whoever looks from behind sees the sail. */
 const turned = (g: T.BufferGeometry) => g.rotateY(0.95).translate(0, 0, MAST);
 
-/** All of a boat is one shape and one painting, so each is drawn in one go. */
-export function boats(craft: Craft, many: number): T.Mesh[] {
+/** All of a boat is one shape and one painting, so as many as there are are drawn in one go. */
+export function boats(craft: Craft, many: number): T.InstancedMesh {
   const stern = -1;
   const shape = mergeGeometries([
     hull("out", 0, 0),
@@ -108,9 +108,9 @@ export function boats(craft: Craft, many: number): T.Mesh[] {
     ),
   ] as T.BufferGeometry[]);
   if (!shape) throw new Error("The parts of the boat don't fit together");
-  const paint = craft.painted(512, 512, painting);
-  const first = craft.mesh(shape, paint);
-  return Array.from({ length: many }, (_, i) => (i ? new T.Mesh(first.geometry, paint) : first));
+  const all = craft.many(shape, craft.painted(512, 512, painting), many);
+  all.count = many;
+  return all;
 }
 
 function painting(c: CanvasRenderingContext2D, size: number) {

@@ -750,12 +750,21 @@ export class Town {
     const open = (to?: string) => !!to && !shut?.includes(to) && !closed?.(to);
     if (this.#gone || this.#trip || this.#calls) return null;
     const cloud = this.#place?.lab?.cloud;
-    if (cloud && open(place.cloud)) return { ...cloud, to: place.cloud as string };
-    if (this.#hinted?.awake && open(place.hint?.to))
-      return { ...this.#hinted.hint, to: place.hint?.to as string };
+    const hinted = this.#hinted?.awake ? this.#hinted.hint : null;
     const home = this.#home;
     const near = home && Math.hypot(home.at.x - this.#at.x, home.at.z - this.#at.z) < BACK;
-    return near && open(home.to) ? home : null;
+    const all: Onward[] = [];
+    if (cloud && open(place.cloud)) all.push({ ...cloud, to: place.cloud as string });
+    if (hinted && open(place.hint?.to)) all.push({ ...hinted, to: place.hint?.to as string });
+    if (near && open(home.to)) all.push(home);
+    // What is behind whoever looks never takes the place of what they see.
+    return all.find((o) => this.#shows(o.at)) ?? all[0] ?? null;
+  }
+  /** Whether a point of the world is in the picture now. */
+  #shows(at: Vector3): boolean {
+    const p = this.seen(at);
+    const { clientWidth: w, clientHeight: h } = this.#canvas;
+    return !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
   }
   /** To where that leads. When one of the gates here does, one runs there and goes in as always. */
   goOn() {
@@ -1378,7 +1387,7 @@ export class Town {
     const picks = this.#picks;
     if (picks) {
       // On the way to somewhere the circles that one only runs through aren't chosen from.
-      const inside = picks.in(x, z);
+      const inside = picks.stands(x, z);
       const i = this.#trip && this.#trip.to !== `${PICK}${inside}` ? -1 : inside;
       if (i !== picks.here) {
         picks.here = i;

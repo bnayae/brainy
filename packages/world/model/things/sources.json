@@ -1,0 +1,723 @@
+{
+  "apple": {
+    "id": "a2056ccc0ed14427a42610e56fb7bd5f",
+    "name": "Apple",
+    "by": "Multipainkiller Studio",
+    "licence": "CC BY 4.0"
+  },
+  "hat": {
+    "id": "5b32d39eef874ecaa0aeca5f186ebdae",
+    "name": "ROTANG HAT",
+    "by": "kokeko",
+    "licence": "CC BY 4.0"
+  },
+  "bat": {
+    "id": "69af80a5a3eb438687fb2d699ba4fe2f",
+    "name": "simple Bat",
+    "by": "Thunder",
+    "licence": "CC BY 4.0"
+  },
+  "pan": {
+    "id": "dbac7c1a1a5f4b79a1cb8bdacdd42aff",
+    "name": "Old Frying Pan",
+    "by": "GameDev Nick",
+    "licence": "CC BY 4.0"
+  },
+  "cap": {
+    "id": "d2663d7899c04e73a43cc34ec3e14ee0",
+    "name": "Baseball hat",
+    "by": "Tactical_Gamer",
+    "licence": "CC BY 4.0"
+  },
+  "cup": {
+    "id": "49d0b382def54ff1b544cc6293ea1b22",
+    "name": "Cup & Saucer",
+    "by": "Enshin",
+    "licence": "CC BY 4.0"
+  },
+  "ball": {
+    "id": "8ed7f688d9b4441e931c45545043cd6e",
+    "name": "beach ball",
+    "by": "HQ3DMOD",
+    "licence": "CC BY 4.0"
+  },
+  "bed": {
+    "id": "6eb4212e70b941a3bd2db196a47828b9",
+    "name": "Lowpoly Bed",
+    "by": "Mohamed199",
+    "licence": "CC BY 4.0"
+  },
+  "cat": {
+    "id": "1e1c77e3898f43b780fa240175b7183f",
+    "name": "Spooky Cat",
+    "by": "PaigeyLeighWolf",
+    "licence": "CC BY 4.0"
+  },
+  "dog": {
+    "id": "2beaf073b9de4d499d24f799865a59d0",
+    "name": "Doge",
+    "by": "Kitsuneko",
+    "licence": "CC BY 4.0"
+  },
+  "bread": {
+    "id": "39755b394ed24719932ac54e3584ee92",
+    "name": "Bread Low Poly",
+    "by": "Veufx Studio",
+    "licence": "CC BY 4.0"
+  },
+  "egg": {
+    "id": "a2f6fc013cb64b2b9151fa40f84616d1",
+    "name": "An Egg",
+    "by": "Rasmus.Landhall",
+    "licence": "CC BY 4.0"
+  },
+  "banana": {
+    "id": "d48a903d948345e9904fba6e19345f85",
+    "name": "Banana",
+    "by": "Batuhan13",
+    "licence": "CC BY 4.0"
+  },
+  "orange": {
+    "id": "cbdf758f21924c168c1c3da1afed9754",
+    "name": "orange fruit",
+    "by": "polyplant3d",
+    "licence": "CC BY 4.0"
+  },
+  "tomato": {
+    "id": "2cdcce5cff3d4aca9cb8d939137f0539",
+    "name": "Tomato",
+    "by": "Jiří Kuba",
+    "licence": "CC BY 4.0"
+  },
+  "cake": {
+    "id": "29eb6a4e7bf8403fb05cc2495bfc2dd9",
+    "name": "Birthday Cake",
+    "by": "Sakthivel G",
+    "licence": "CC BY 4.0"
+  },
+  "cookie": {
+    "id": "2fa4665a57db4575a6b4a0208fd5fd42",
+    "name": "Cookie from Poly by Google",
+    "by": "IronEqual",
+    "licence": "CC BY 4.0"
+  },
+  "icecream": {
+    "id": "3fd154299f2b4ca68cd826195c7ade20",
+    "name": "Ice Cream Cone",
+    "by": "brendenfairchild",
+    "licence": "CC BY 4.0"
+  },
+  "pizza": {
+    "id": "03c190dcf15e4ee7b9398576313b4981",
+    "name": "Pizza - midpoly",
+    "by": "Pierre.Bourdon",
+    "licence": "CC BY 4.0"
+  },
+  "soup": {
+    "id": "121310a3fb834e0791a35c95d5b5ec30",
+    "name": "Green Curry Thai",
+    "by": "Siriphat",
+    "licence": "CC BY 4.0"
+  },
+  "strawberry": {
+    "id": "6e95a8cb47114f2285be08a70e8990b6",
+    "name": "Strawberry",
+    "by": "Senbit",
+    "licence": "CC BY 4.0"
+  },
+  "lemon": {
+    "id": "7650a398a5f742309cfcb66b7235122d",
+    "name": "Lemon",
+    "by": "brashmagic2",
+    "licence": "CC BY 4.0"
+  },
+  "potato": {
+    "id": "ada08ecce8184524b640e139050e1fd6",
+    "name": "potato",
+    "by": "madman05",
+    "licence": "CC BY 4.0"
+  },
+  "onion": {
+    "id": "b110a32f87714dbabc431410e47b9cab",
+    "name": "Cebulka",
+    "by": "fasolo",
+    "licence": "CC BY 4.0"
+  },
+  "mushroom": {
+    "id": "99cd3901e0f94cf7a621c89dfde9e86e",
+    "name": "mushroom",
+    "by": "myochii",
+    "licence": "CC BY 4.0"
+  },
+  "watermelon": {
+    "id": "f120452f84bf4e979139b106bf9f096c",
+    "name": "Watermelon fruit",
+    "by": "catafest",
+    "licence": "CC BY 4.0"
+  },
+  "bird": {
+    "id": "5884a0f5200c44ceaa7d0399bea577f9",
+    "name": "Pigeon",
+    "by": "FourthGreen",
+    "licence": "CC BY 4.0"
+  },
+  "fish": {
+    "id": "071e439aee854058946e537949bf665e",
+    "name": "Goldfish",
+    "by": "Jean-Christophe Sekinger",
+    "licence": "CC BY 4.0"
+  },
+  "horse": {
+    "id": "b08743c2c4734fb98a4e0a2f5767c318",
+    "name": "Animated Rigged Horse With Saddle",
+    "by": "Ayan",
+    "licence": "CC BY 4.0"
+  },
+  "cow": {
+    "id": "1703672ed68f417698ea017af3066d61",
+    "name": "Cow",
+    "by": "shakiller",
+    "licence": "CC BY 4.0"
+  },
+  "pig": {
+    "id": "83358848ab0b4b7c8cbbe9d6b0860468",
+    "name": "Pig",
+    "by": "Nicole Harris",
+    "licence": "CC BY 4.0"
+  },
+  "rabbit": {
+    "id": "caba07ca532947858ab66b65879cc105",
+    "name": "Rabbit",
+    "by": "Tiko",
+    "licence": "CC BY 4.0"
+  },
+  "duck": {
+    "id": "278d7637c0da43058ae6bc06b0b99bf2",
+    "name": "Duck",
+    "by": "Chaitanya Krishnan",
+    "licence": "CC BY 4.0"
+  },
+  "frog": {
+    "id": "eb219212147f4d84b88f8e103af8ea10",
+    "name": "Frog",
+    "by": "Bogdan_Lapitsky",
+    "licence": "CC BY 4.0"
+  },
+  "lion": {
+    "id": "914d1dfc0d2b44c49103da81f230bfc5",
+    "name": "Lilion",
+    "by": "Lary",
+    "licence": "CC BY 4.0"
+  },
+  "tiger": {
+    "id": "fc2c7fd74dd04e39935803b884c77258",
+    "name": "Running Tiger",
+    "by": "Amil (francescolima74)",
+    "licence": "CC BY 4.0"
+  },
+  "elephant": {
+    "id": "160345df6cc544f2be85750ec2549708",
+    "name": "Elephant",
+    "by": "Sandeep Kakani",
+    "licence": "CC BY 4.0"
+  },
+  "bear": {
+    "id": "abf313e8ce6246389f9dc777da091c8c",
+    "name": "bear animation",
+    "by": "dinomaster",
+    "licence": "CC BY 4.0"
+  },
+  "snake": {
+    "id": "c8ce54d20c8e4169b0a8f0975e90f254",
+    "name": "Snake",
+    "by": "Magnus_Furberg",
+    "licence": "CC BY 4.0"
+  },
+  "turtle": {
+    "id": "720e855e1b7c480c897b39b600a45284",
+    "name": "Turtle from Poly by Google",
+    "by": "IronEqual",
+    "licence": "CC BY 4.0"
+  },
+  "mouse": {
+    "id": "0af38fa8948a4df0ba7a7939c31eb204",
+    "name": "Mouse",
+    "by": "Christian Gentry",
+    "licence": "CC BY 4.0"
+  },
+  "goat": {
+    "id": "2624ac2ce2364930ba2d5f70eb7aa1ea",
+    "name": "Goat",
+    "by": "hendrikReyneke",
+    "licence": "CC BY 4.0"
+  },
+  "chicken": {
+    "id": "fef7c1969ee2420ea0e1481c3b4e6ec0",
+    "name": "chicken",
+    "by": "polyplant3d",
+    "licence": "CC BY 4.0"
+  },
+  "giraffe": {
+    "id": "9d3a26928bbe4c66ba834aad3428badf",
+    "name": "Girrafe",
+    "by": "sambasivarao",
+    "licence": "CC BY 4.0"
+  },
+  "chair": {
+    "id": "de117a96fe844cf3b0fc3534eea1dadd",
+    "name": "Chair",
+    "by": "Burrito",
+    "licence": "CC BY 4.0"
+  },
+  "table": {
+    "id": "2bbfa4c7c546480fa1f7855aabaa10ad",
+    "name": "Kitchen table",
+    "by": "tahax",
+    "licence": "CC BY 4.0"
+  },
+  "sofa": {
+    "id": "f8def3c5f656454c935fe3d626ed9fab",
+    "name": "Couch - midcentury modern",
+    "by": "MozillaHubs",
+    "licence": "CC BY 4.0"
+  },
+  "mirror": {
+    "id": "101efa7e4e7b4b59b975bfbb589432c3",
+    "name": "Mirror",
+    "by": "nasik05",
+    "licence": "CC BY 4.0"
+  },
+  "spoon": {
+    "id": "9043f465b9e34da5bb87fb45373cb5dd",
+    "name": "Spoon",
+    "by": "sylphynford",
+    "licence": "CC BY 4.0"
+  },
+  "fork": {
+    "id": "629550ccf566447389a2c5fc00af0408",
+    "name": "Fork",
+    "by": "shaiksha2108",
+    "licence": "CC BY 4.0"
+  },
+  "plate": {
+    "id": "ffbc1f59a2e94267a286d460f948632c",
+    "name": "Dish",
+    "by": "bogdanzloy20280",
+    "licence": "CC BY 4.0"
+  },
+  "pillow": {
+    "id": "28cf19822d954753a9173ebc09f77cf3",
+    "name": "Pillow",
+    "by": "3DMish",
+    "licence": "CC BY 4.0"
+  },
+  "bathtub": {
+    "id": "536dbfc2fdbe4dec9203ab390b9a6eda",
+    "name": "Bathtub Game Ready Asset",
+    "by": "NapoJax",
+    "licence": "CC BY 4.0"
+  },
+  "key": { "id": "3ebf41c7d1a54acfa901b6ba34ff7be4", "name": "Key", "by": "owocean", "licence": "CC BY 4.0" },
+  "basket": {
+    "id": "474e014d7843408189fec04a0d71c6a3",
+    "name": "Ash Basket",
+    "by": "Grand Rapids Public Museum",
+    "licence": "CC BY 4.0"
+  },
+  "broom": {
+    "id": "98641e1b07bc47b1b10d5ae79e562a79",
+    "name": "Broom",
+    "by": "neutralize",
+    "licence": "CC BY 4.0"
+  },
+  "shirt": {
+    "id": "00daf5abf6d44db9a310b8264ad0e834",
+    "name": "T-shirt",
+    "by": "Sirenko",
+    "licence": "CC BY 4.0"
+  },
+  "dress": {
+    "id": "ccc3e809aaa042dfb8f0ad9f31f31936",
+    "name": "Vestido",
+    "by": "Alch",
+    "licence": "CC BY 4.0"
+  },
+  "shoe": {
+    "id": "a10d3269ea37452fba09d91e97b36367",
+    "name": "Boot",
+    "by": "Ami-Via",
+    "licence": "CC BY 4.0"
+  },
+  "coat": {
+    "id": "ccbc43e6f4b24b5e94866f6acabb296d",
+    "name": "Down jacket",
+    "by": "Wedyk",
+    "licence": "CC BY 4.0"
+  },
+  "boot": {
+    "id": "4d3104b405894a8f808524331458adfa",
+    "name": "Wading Boots",
+    "by": "Oakieland",
+    "licence": "CC BY 4.0"
+  },
+  "skirt": {
+    "id": "562dc0dc5cfe4b54a9db01f6d7092817",
+    "name": "Skirt 10",
+    "by": "neutralize",
+    "licence": "CC BY 4.0"
+  },
+  "pants": {
+    "id": "84d37f86089d46148bd23a87d1c99488",
+    "name": "Pants",
+    "by": "mohamad.sherif",
+    "licence": "CC BY 4.0"
+  },
+  "glove": {
+    "id": "8b1646c602ba4c758b48efb780f55a36",
+    "name": "Racing gloves",
+    "by": "layne",
+    "licence": "CC BY 4.0"
+  },
+  "belt": {
+    "id": "8e4106a856ae4ae5af4fbfb85665c33b",
+    "name": "Tali Pinggang",
+    "by": "eeelabvisual",
+    "licence": "CC BY 4.0"
+  },
+  "ring": {
+    "id": "106241c92afa4f769545877dd35bfce2",
+    "name": "Rusty Gold Ring.",
+    "by": "Sam",
+    "licence": "CC BY 4.0"
+  },
+  "glasses": {
+    "id": "bab93acb3990415783b9b6d9b2e178ba",
+    "name": "Glasses low-poly model \"download\"",
+    "by": "pervertex",
+    "licence": "CC BY 4.0"
+  },
+  "umbrella": {
+    "id": "cd12747a36c54cce8befd8faa2f2dee0",
+    "name": "Umbrella",
+    "by": "Diccbudd",
+    "licence": "CC BY 4.0"
+  },
+  "bag": {
+    "id": "1ac3789442f34d17a1605eb019eea9cc",
+    "name": "3_�����",
+    "by": "afazel",
+    "licence": "CC BY 4.0"
+  },
+  "crown": {
+    "id": "4fd49ea011a145c8909bb5e9a0cd2908",
+    "name": "Crown",
+    "by": "wewwuworks",
+    "licence": "CC BY 4.0"
+  },
+  "helmet": {
+    "id": "02cc6c3b10d14048b06a518bb6870c40",
+    "name": "Elementza Bike Helmet",
+    "by": "BasedOptimal",
+    "licence": "CC BY 4.0"
+  },
+  "pencil": {
+    "id": "fa4ef40a462d4f0994e77bd20072629e",
+    "name": "Pencil from Poly by Google",
+    "by": "IronEqual",
+    "licence": "CC BY 4.0"
+  },
+  "scissors": {
+    "id": "d49fabce5b3641b383071fbd8db34736",
+    "name": "Scissors",
+    "by": "Jonny Crabb",
+    "licence": "CC BY 4.0"
+  },
+  "eraser": {
+    "id": "6732042e258b469a84262c07ec5b86a8",
+    "name": "some eraser",
+    "by": "Artieee",
+    "licence": "CC BY 4.0"
+  },
+  "backpack": {
+    "id": "95e44b7b6a694ce48e4e1e2eb561d942",
+    "name": "Red Backpack",
+    "by": "AwesomeAmbz",
+    "licence": "CC BY 4.0"
+  },
+  "paintbrush": {
+    "id": "81e1c64fa7834f588bb03c3084ddf450",
+    "name": "Escoba / Pincel",
+    "by": "C_Dan_O",
+    "licence": "CC BY 4.0"
+  },
+  "robot": {
+    "id": "529d58c8aa734d7080279a4a91c7f837",
+    "name": "Robot",
+    "by": "hasnainmomin6",
+    "licence": "CC BY 4.0"
+  },
+  "dice": {
+    "id": "3b955af797e140eca0947ede57f412ba",
+    "name": "Dice",
+    "by": "tnRaro",
+    "licence": "CC BY 4.0"
+  },
+  "teddybear": {
+    "id": "0e6356a258d3439b8362644bc0dec88b",
+    "name": "Teddy bear",
+    "by": "Violet-Boom & NomnomKing",
+    "licence": "CC BY 4.0"
+  },
+  "car": {
+    "id": "cca5f25e7e084df7b8c132d7708a71de",
+    "name": "cartoon car",
+    "by": "pat460",
+    "licence": "CC BY 4.0"
+  },
+  "bus": {
+    "id": "392a362ca6e6453f8c29ffbf3fc20608",
+    "name": "FREE School bus - Low Poly",
+    "by": "SophieJu",
+    "licence": "CC BY 4.0"
+  },
+  "bike": {
+    "id": "0f35b95712d44704a5521829a5ebdb42",
+    "name": "Low poly bicycle",
+    "by": "takeawalk",
+    "licence": "CC BY 4.0"
+  },
+  "plane": {
+    "id": "f312ec9f87794bdd83630a3bc694d8ea",
+    "name": "Cartoon Plane",
+    "by": "antonmoek",
+    "licence": "CC BY 4.0"
+  },
+  "boat": {
+    "id": "866d215989bc4d1dae1d50589dc3a7a0",
+    "name": "boat",
+    "by": "gashtan",
+    "licence": "CC BY 4.0"
+  },
+  "ship": {
+    "id": "82105cda3eb541debec026cba74381ec",
+    "name": "Cargo Ship",
+    "by": "niallplatt",
+    "licence": "CC BY 4.0"
+  },
+  "truck": {
+    "id": "efdce2d230764de599cd574f5a20b55c",
+    "name": "Italeri Truck",
+    "by": "H.A.K_Niazi",
+    "licence": "CC BY 4.0"
+  },
+  "taxi": {
+    "id": "ce6f76fe62b7460b8dfd2f10e35cfef0",
+    "name": "LowPoly Toy car (Taxi)",
+    "by": "aBaykov",
+    "licence": "CC BY 4.0"
+  },
+  "helicopter": {
+    "id": "421cb6e21ac94abd826c5b28a5b39ee9",
+    "name": "helicopter - minercaft",
+    "by": "!RadHer",
+    "licence": "CC BY 4.0"
+  },
+  "firetruck": {
+    "id": "3d59bdf802704734a5ac60def30c9912",
+    "name": "Fire Truck",
+    "by": "Genesis Gateway",
+    "licence": "CC BY 4.0"
+  },
+  "bench": {
+    "id": "7a0c2a659e2441b6b568a9d2acf8419e",
+    "name": "Park Bench",
+    "by": "paraverun",
+    "licence": "CC BY 4.0"
+  },
+  "streetlight": {
+    "id": "a41a06b13d48454a82273310c7aaa175",
+    "name": "Simple Street Lamp",
+    "by": "KawaiiManami",
+    "licence": "CC BY 4.0"
+  },
+  "wheel": {
+    "id": "2bf4905d458c426199be919209943ee8",
+    "name": "Simple Sports Car Wheel",
+    "by": "Mehmet Kerem Etes",
+    "licence": "CC BY 4.0"
+  },
+  "shell": {
+    "id": "9b59afbf4a694e8cb6daa0e0235cff86",
+    "name": "Seashell",
+    "by": "yaocheng",
+    "licence": "CC BY 4.0"
+  },
+  "butterfly": {
+    "id": "35426d17345e4fd3b0532ed0fee951fa",
+    "name": "Butterfly",
+    "by": "Tan",
+    "licence": "CC BY 4.0"
+  },
+  "spider": {
+    "id": "91692430be4a422ca5f56f1247f4b291",
+    "name": "Spooky Spider",
+    "by": "Bart",
+    "licence": "CC BY 4.0"
+  },
+  "ladybug": {
+    "id": "1fc1cabfad294fcd91689426f8b44554",
+    "name": "Beetle",
+    "by": "Softmind Game Factory",
+    "licence": "CC BY 4.0"
+  },
+  "snowman": {
+    "id": "1390c6cae6b34933a06a88502e284236",
+    "name": "Snowman - Low Poly",
+    "by": "Bharad",
+    "licence": "CC BY 4.0"
+  },
+  "log": {
+    "id": "b584b056b9344fe091d7dbf6c124a406",
+    "name": "ce n'est pas une bûche de bois",
+    "by": "Next Stop Willoughby",
+    "licence": "CC BY 4.0"
+  },
+  "hammer": {
+    "id": "291f15c9c1754e4084a5655783efcbd8",
+    "name": "Hammer",
+    "by": "Anil Bhardwaj",
+    "licence": "CC BY 4.0"
+  },
+  "ladder": {
+    "id": "33d892859ab54cc4bb41c9a01a6cada3",
+    "name": "Medieval Fantasy - Ladder",
+    "by": "roguenoodle",
+    "licence": "CC BY 4.0"
+  },
+  "saw": {
+    "id": "caf61093563646389406080ff4acda67",
+    "name": "serrucho de pocos polígonos",
+    "by": "GIYWBY",
+    "licence": "CC BY 4.0"
+  },
+  "bucket": {
+    "id": "cb484683659d465796ed5af8664cf58f",
+    "name": "CC0 - Bucket 3",
+    "by": "plaggy",
+    "licence": "CC BY 4.0"
+  },
+  "candle": {
+    "id": "4805080f141143388f100aeef8b2efb5",
+    "name": "Candle",
+    "by": "Tatiana_Lytvyn",
+    "licence": "CC BY 4.0"
+  },
+  "screwdriver": {
+    "id": "c54a7f8f0d2048e7b3f897ec497c74a6",
+    "name": "Simple Screwdriver",
+    "by": "timetravelastronaut",
+    "licence": "CC BY 4.0"
+  },
+  "guitar": {
+    "id": "9e08891f3fc849ad9180c9385ec5fa6b",
+    "name": "Guitar",
+    "by": "Memorie",
+    "licence": "CC BY 4.0"
+  },
+  "piano": {
+    "id": "991b78e6d39049028f98b8a8a6d1d9b4",
+    "name": "Piano - Week 6",
+    "by": "Batuhan13",
+    "licence": "CC BY 4.0"
+  },
+  "violin": {
+    "id": "52d850660e1d4358ad96b922ea75f62c",
+    "name": "Ponty`s Violin",
+    "by": "bukabet",
+    "licence": "CC BY 4.0"
+  },
+  "trumpet": {
+    "id": "924f0f90d14c40eb86b4a985875525a9",
+    "name": "Low poly trumpet",
+    "by": "Graunder",
+    "licence": "CC BY 4.0"
+  },
+  "bell": {
+    "id": "cb35450a7e2e4a69b8daa7910b03151e",
+    "name": "Bell from Poly by Google",
+    "by": "IronEqual",
+    "licence": "CC BY 4.0"
+  },
+  "radio": {
+    "id": "9cedd2251f9e4c0d9b42e623b525c92d",
+    "name": "Radio",
+    "by": "tadeus",
+    "licence": "CC BY 4.0"
+  },
+  "television": {
+    "id": "c8ca01f1ab5c42728480328d02b0b2f9",
+    "name": "3December 2021 Day 16: TV Time",
+    "by": "Liberi Arcano",
+    "licence": "CC BY 4.0"
+  },
+  "shield": {
+    "id": "7c3eae14aab24d94afdd1a996d81d967",
+    "name": "Dark fantasy shield",
+    "by": "Ivaskiv Grigoriy",
+    "licence": "CC BY 4.0"
+  },
+  "gift": {
+    "id": "d634252e1a254057ad8861b6e7786f1f",
+    "name": "gift loot box thing wip",
+    "by": "Damco",
+    "licence": "CC BY 4.0"
+  },
+  "trophy": {
+    "id": "9651174d092f476a9e86fc8bd4c2b028",
+    "name": "Champion cup 30th",
+    "by": "Alexandr Zhilkin",
+    "licence": "CC BY 4.0"
+  },
+  "anchor": {
+    "id": "7549ebc69f78460192cb321f401b3036",
+    "name": "Anchor",
+    "by": "Telric",
+    "licence": "CC BY 4.0"
+  },
+  "binoculars": {
+    "id": "8046983dbc5047d09c68ecd0d63a7015",
+    "name": "Wild West Binoculars",
+    "by": "asimm",
+    "licence": "CC BY 4.0"
+  },
+  "telescope": {
+    "id": "5c5bc5a44cd849998233294e6fb52d1e",
+    "name": "Telescope",
+    "by": "NHY_Studio",
+    "licence": "CC BY 4.0"
+  },
+  "wagon": {
+    "id": "0fbafa2f474f4bb0bc6506d2f0431469",
+    "name": "Wild Western Wagon",
+    "by": "minikinqp",
+    "licence": "CC BY 4.0"
+  },
+  "surfboard": {
+    "id": "ceff5646761f497ca32e258e79f5338e",
+    "name": "Assignment 6 Game Object - Surfboard",
+    "by": "tonishelley",
+    "licence": "CC BY 4.0"
+  },
+  "chest": {
+    "id": "1e43f8aaabd946eb9fbeee5b61d6819b",
+    "name": "Chest",
+    "by": "TecDesign",
+    "licence": "CC BY 4.0"
+  },
+  "lantern": {
+    "id": "d50458c651c64232a0beb301efc03968",
+    "name": "Fairy Scene Grass Lantern",
+    "by": "Kira",
+    "licence": "CC BY 4.0"
+  }
+}

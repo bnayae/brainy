@@ -54,6 +54,7 @@ export class Line {
       const o = new T.Group();
       if (open) this.#sheet(o, of);
       else this.#roll(o, of, i < 2 ? 1.95 : 1.56);
+      this.#kit.join(o);
       this.group.add(o);
       this.#pages.push({ of, o, hangs: open, swing: i * 1.7 });
     });
