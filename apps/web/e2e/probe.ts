@@ -149,11 +149,15 @@ function count() {
 }
 
 export const probe = (page: Page) => page.addInitScript(count);
-/** Until programs were built once more, and then no more of them for a while: whatever comes quietly has come. */
+/**
+ * Until programs were built once more, and then no more of them for a while: whatever comes quietly has come. They come
+ * in two parts, first the thing itself and then what is drawn ahead, with 4 to 5 quiet seconds between them on a slow
+ * computer. So a short silence isn't the end.
+ */
 export async function settled(page: Page) {
   let [was, since] = [0, Date.now()];
   // They may all have come before one looked.
-  while (Date.now() - since < (was ? 3000 : 20_000)) {
+  while (Date.now() - since < (was ? 10_000 : 20_000)) {
     await page.waitForTimeout(250);
     const now = await page.evaluate(() => (window as unknown as { probe: Probe }).probe.built());
     if (now !== was) [was, since] = [now, Date.now()];
