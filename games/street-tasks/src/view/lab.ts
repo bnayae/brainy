@@ -10,6 +10,7 @@ import {
   type Looks,
   labAt,
   labBack,
+  labBeside,
   labRow,
   lined,
   type MakePlay,
@@ -22,15 +23,18 @@ import {
   Watch,
 } from "@brainy/world/town/plays";
 import { Lab, type LabState, type LabTask, melanin } from "../logic";
-import { JELLY, JellyTopic, SWAP } from "./jelly";
+import { CellTopic } from "./cell";
+import { JellyTopic, SWAP } from "./jelly";
 import { laboratory as street } from "./lab-street";
 import { labWords } from "./lab-words";
 import { atLab } from "./reach";
+import type { Topic } from "./topic";
 
 const OPEN: Act = { name: "לבחור בזה", drawing: "M4.500 12.500l5 5L19.500 7" };
 const BACK: Act = { name: "לבחור משהו אחר", drawing: "M9 7L4 12l5 5M4.500 12H15a5 5 0 0 1 0 10" };
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 0.6;
+const FIRST = { name: "מה עושים במעבדה?", text: "עומדים על עיגול ובוחרים" };
 /** The name over it goes before the words come, and they come when all that one can choose from is in the picture. */
 const NAME_GONE = 0.45;
 const WORDS_COME = 0.6;
@@ -62,6 +66,14 @@ const SITS: Record<LabTask["id"], readonly SitterName[]> = {
   skin: ["decoder", "builder"],
   hair: ["runner", "builder"],
 };
+/** Whoever sits before the glass, and what one can change there. */
+const PERSON: Choice = {
+  draw: lined(
+    "M12 3.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 0 0 0-9",
+    "M4 21c0-4.500 3.500-6.500 8-6.500s8 2 8 6.500",
+  ),
+  under: "דמות",
+};
 const BROWN = "#7a4520";
 const BLUE = "#5f9ad2";
 const HAIR = ["#a98556", "#7a5a3e"] as const;
@@ -91,9 +103,12 @@ const make: MakePlay = (o) => {
   const name = new Name(street.title, [nx, 8.5, nz], 1);
   const watch = new Watch(calm);
   const sent = new Sent(o.power);
+  const cell = new CellTopic(calm);
   const jelly = new JellyTopic(lab, calm);
+  const deep: readonly Topic[] = [cell, jelly];
   const own = [
     lab.group,
+    cell.thing.group,
     jelly.thing.group,
     choices.group,
     way.group,
@@ -102,12 +117,17 @@ const make: MakePlay = (o) => {
   ];
   scene.scene.add(...own);
   scene.glows.push(...own);
-  const topics = [...tasks.map(({ id }) => DRAWN[id]), JELLY];
+  /** First what there is to do, and then what one can change on whoever sits there. */
+  const first = [cell.sign, PERSON, jelly.sign];
+  const person = tasks.map(({ id }) => DRAWN[id]);
   const returns: readonly Choice[] = [{ draw: lined("M9 5L4 10l5 5M4.500 10H15a5 5 0 0 1 0 10h-3") }];
   const nobody: readonly Choice[] = [];
 
   let on = false;
   let open = "";
+  /** One chose whoever sits there, and not yet what to change. */
+  let chose = false;
+  const topic = () => deep.find((t) => t.on);
   let shown: LabState | null = null;
   /** What lies in the circles. */
   let lies: readonly Choice[] = [];
@@ -118,7 +138,7 @@ const make: MakePlay = (o) => {
   let who: SitterName | null = null;
   /** The letters that one can change now, or all that one can choose from. It is the same thing until they change. */
   const tilesOf = ({ task, letters }: LabState): readonly Choice[] => {
-    if (!task) return topics;
+    if (!task) return chose ? person : first;
     const key = `${task.id} ${letters}`;
     if (key !== tiles.key) {
       const one = task.places.length === 1 ? task.places[0] : undefined;
@@ -138,9 +158,10 @@ const make: MakePlay = (o) => {
   const does = (): { act: Act; ready: boolean } => {
     const s = game.state;
     const { here } = choices;
-    if (!s.task && !jelly.on) return { act: OPEN, ready: here >= 0 };
+    const now = topic();
     if (way.here >= 0) return { act: BACK, ready: true };
-    if (!s.task) return { act: jelly.act, ready: jelly.ready(here) && !lab.rises };
+    if (now) return { act: now.act, ready: now.ready(here) };
+    if (!s.task) return { act: OPEN, ready: here >= 0 };
     if (s.task.places.length > 1) return { act: SWAP, ready: here >= 0 };
     return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
   };
@@ -151,18 +172,19 @@ const make: MakePlay = (o) => {
       return;
     }
     const s = game.state;
+    const now = topic();
     const { act, ready } = does();
     // It is said when it is seen, and not while the light is still on its way up.
-    if (!lab.rises) words = jelly.on ? jelly.words() : labWords(s);
+    if (!lab.rises) words = now?.words() ?? (s.task || chose ? labWords(s) : FIRST);
     const task: Task = {
       ...words,
       act,
       aside: true,
       ready: ready && !sent.going && fresh <= 0,
       asks: {
-        id: `${jelly.on ? "jelly" : (s.task?.id ?? "choose")}-${s.visits}`,
+        id: `${open}-${s.visits}`,
         missed: false,
-        hints: jelly.on ? jelly.state.hints : s.hints,
+        hints: now?.hints ?? s.hints,
       },
     };
     const key = JSON.stringify(task);
@@ -183,15 +205,24 @@ const make: MakePlay = (o) => {
       };
       lab.show(now);
     }
-    const all = jelly.on ? jelly.circles : tilesOf(s);
+    const own = topic();
+    const all = own?.circles ?? tilesOf(s);
     if (all === lies) return;
     lies = all;
-    choices.show(all, labRow(at, all.length), all.length > 3 ? 0.64 : 0.7, at.turn);
-    const now = jelly.on ? "jelly" : (s.task?.id ?? "");
+    const now = own?.sign.under ?? s.task?.id ?? (chose ? "person" : "");
+    // The way back lies beside the circles that have words under them.
+    choices.show(
+      all,
+      labRow(at, all.length, now === "person" ? 0.4 : 0),
+      all.length > 3 ? 0.64 : 0.7,
+      at.turn,
+    );
     if (now === open) return;
     open = now;
     fresh = FRESH;
-    way.show(now ? returns : nobody, [labBack(at)], 0.5, at.turn);
+    const back = now === "person" ? labBeside(at) : labBack(at);
+    // Another list each time, or it would stay where it was.
+    way.show(now ? [...returns] : nobody, [back], 0.5, at.turn);
   };
   show();
 
@@ -206,7 +237,7 @@ const make: MakePlay = (o) => {
       on = atLab(on, x, z);
       if (was && !on) {
         game.leave();
-        jelly.leave();
+        for (const t of deep) t.leave();
       }
       if (on && !was) o.onSound("tap");
       const near = Math.hypot(x - nx, z - nz) < WAKES;
@@ -222,9 +253,9 @@ const make: MakePlay = (o) => {
       const place = s.task?.places[far ? here : 0];
       const where = place && on ? `כרומוזום ${place.chromosome}` : "";
       const letter = far ? here : on && s.task ? 0 : -1;
-      const away = jelly.thing.covers;
+      const away = deep.some((t) => t.covers);
       lab.step(dt, { near, on, here: letter, right: fromLab(at, x, z)[0], away }, [where, watch.look], cam);
-      jelly.step(dt, { on, strip: watch.look, low: cam.aspect > 1 }, choices);
+      for (const t of deep) t.step(dt, { on, strip: watch.look, low: cam.aspect > 1, here });
       name.step(Math.max(0, 1 - watch.look / NAME_GONE) * (1 - hint), cam);
       tell();
     },
@@ -232,19 +263,29 @@ const make: MakePlay = (o) => {
       const { act, ready } = does();
       if (!ready || sent.going || fresh > 0) return;
       const { here } = choices;
+      const now = topic();
+      const enter = (id: LabTask["id"]) => {
+        chose = true;
+        game.open(id);
+        invite(id);
+      };
       if (act === OPEN) {
-        const id = tasks[here]?.id;
-        if (id) {
-          game.open(id);
-          invite(id);
-        } else jelly.open();
+        const id = chose ? tasks[here]?.id : undefined;
+        if (id) enter(id);
+        else if (here === 1) chose = true;
+        else (here ? jelly : cell).open();
         o.onSound("place");
       } else if (act === BACK) {
-        game.back();
-        jelly.back();
+        // One step back: from what one changes to what else there is, and from there to the beginning.
+        if (game.state.task) game.back();
+        else if (now) now.back();
+        else chose = false;
         o.onSound("place");
-      } else if (jelly.on) {
-        sent.go(jelly.aim(here), () => o.onSound(jelly.does(here) ? "right" : "tap"));
+      } else if (now) {
+        const leads = now.press(here, sent, o.onSound);
+        if (!leads) return;
+        now.back();
+        enter(leads);
       } else {
         const i = (game.state.task?.places.length ?? 0) > 1 ? here : 0;
         sent.go(lab.aim(i), () => {
@@ -254,7 +295,7 @@ const make: MakePlay = (o) => {
         });
       }
     },
-    hint: () => (jelly.on ? jelly.hint() : game.hint()),
+    hint: () => (topic() ?? game).hint(),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && (choices.tap(to) ?? way.tap(to));
@@ -262,6 +303,7 @@ const make: MakePlay = (o) => {
     dispose() {
       sent.drop();
       lab.dispose();
+      cell.thing.dispose();
       jelly.thing.dispose();
       choices.dispose();
       way.dispose();

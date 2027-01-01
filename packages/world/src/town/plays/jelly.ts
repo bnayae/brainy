@@ -18,7 +18,7 @@ const linkX = (i: number) => (i - 1) * 1.12;
 const CHAIN = { wide: 5.9, high: 1.94, y: 3.69, link: 0.36, round: 0.27 };
 
 /** A low picture has room at its sides, and needs larger letters for the same size on the screen. */
-const SIDEWAYS = 1.35;
+export const SIDEWAYS = 1.35;
 
 /** The colours of the links, so that one knows each again. Nature has none for them, and the name stands beside it. */
 const HUES: Readonly<Record<string, string>> = {
@@ -93,7 +93,7 @@ export interface JellySeen {
 }
 
 /** Words that stand in the air, with a soft shade. */
-function soft(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
+export function soft(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
   c.font = `800 ${size}px ${sign.font}`;
   c.fillStyle = hue;
   c.shadowColor = "rgba(6,10,20,.95)";
@@ -104,7 +104,7 @@ function soft(c: Draw, text: string, x: number, y: number, size: number, hue: st
   c.shadowBlur = 0;
 }
 /** Each element of a formula in its own colour, as in the street of chemistry. */
-function formula(c: Draw, text: string, x: number, y: number, size: number) {
+export function formula(c: Draw, text: string, x: number, y: number, size: number) {
   c.save();
   c.direction = "ltr";
   c.textAlign = "left";
@@ -204,10 +204,16 @@ function chain(c: Draw, w: number, h: number, { links, tried, named, light }: Je
   formula(c, named.formula, x, y + r + 110, 66);
 }
 /** The nine letters, each with the half that it fits, and the empty places after them. */
-function strip(c: Draw, w: number, h: number, letters: string) {
+export function strip(
+  c: Draw,
+  w: number,
+  h: number,
+  letters: string,
+  { many, where }: { many: number; where(i: number): number } = { many: LETTERS, where: letterX },
+) {
   const [mid, out] = [h / 2, h * OUT];
-  for (let i = 0; i < LETTERS; i++) {
-    const x = w / 2 + letterX(i) * PER;
+  for (let i = 0; i < many; i++) {
+    const x = w / 2 + where(i) * PER;
     const letter = letters[i] as Letter | undefined;
     const wide = EACH * PER * 0.88;
     if (!letter) {

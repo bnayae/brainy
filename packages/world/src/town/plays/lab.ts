@@ -38,9 +38,13 @@ export const fromLab = (at: LabSpot, x: number, z: number): [right: number, near
 };
 /** Where the circles lie, for so many of them, and the one that leads back. */
 const ROW = 3.55;
-export const labRow = (at: LabSpot, many: number): Place[] =>
-  Array.from({ length: many }, (_, i) => from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54), ROW));
+export const labRow = (at: LabSpot, many: number, aside = 0): Place[] =>
+  Array.from({ length: many }, (_, i) =>
+    from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, ROW),
+  );
 export const labBack = (at: LabSpot): Place => from(at, 0, ROW + 1.85);
+/** Beside the row, where words lie under the circles. */
+export const labBeside = (at: LabSpot): Place => from(at, 2.5, ROW);
 
 const LETTERS = ["A", "T", "G", "C"] as const;
 export const FITS: Record<Letter, Letter> = { A: "T", T: "A", G: "C", C: "G" };

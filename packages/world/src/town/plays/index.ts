@@ -14,6 +14,7 @@ export {
   lineIn,
   NUMBERS,
 } from "./cafe";
+export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Craft, figures, hueOf, inCircle } from "./craft";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
@@ -28,6 +29,7 @@ export {
   type LabShown,
   labAt,
   labBack,
+  labBeside,
   labRow,
   lined,
   skinAt,
@@ -60,6 +62,8 @@ export {
   Watch,
 } from "./play";
 export { comesNext, type Looks, type SitterName } from "./portrait";
+export type { Depth } from "./scenes";
+export { DEPTHS } from "./scenes";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";

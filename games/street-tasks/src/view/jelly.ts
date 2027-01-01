@@ -1,37 +1,37 @@
 import type { Act } from "@brainy/world/town";
 import {
   type Choice,
-  type Choices,
   GARDEN_LAB,
   Jelly,
   type Laboratory,
   labAt,
   lined,
+  type Sent,
   threeOf,
 } from "@brainy/world/town/plays";
 import { buildOf, Glow, type GlowState } from "../logic";
 import { jelly as street } from "./jelly-street";
 import { jellyWords, LINKS } from "./jelly-words";
+import type { Topic } from "./topic";
 
 const PUT: Act = { name: "להוסיף את האותיות", drawing: "M12 21V7M6.500 12.500L12 7l5.500 5.500M5 3h14" };
 export const SWAP: Act = {
   name: "להחליף את האות",
   drawing: "M8 4v14M4.500 14.500L8 18l3.500-3.500M16 20V6M12.500 9.500L16 6l3.500 3.500",
 };
-/** How it is drawn in the circle that leads to it. */
-export const JELLY: Choice = {
-  draw: lined(
-    "M3.500 12.500c0-5.500 3.700-9 8.500-9s8.500 3.500 8.500 9c-2.800 1.700-14.200 1.700-17 0z",
-    "M7 14.500c1.200 2-1.200 3.500 0 6M12 15v6.500M17 14.500c1.200 2-1.200 3.500 0 6",
-  ),
-  under: "מדוזה",
-};
 /** How wide the light is behind three letters, and behind one. */
 const THREE = 2.9;
 const ONE = 1.5;
 
 /** The jellyfish that gives light, as one of the things to do in the laboratory. */
-export class JellyTopic {
+export class JellyTopic implements Topic {
+  readonly sign: Choice = {
+    draw: lined(
+      "M3.500 12.500c0-5.500 3.700-9 8.500-9s8.500 3.500 8.500 9c-2.800 1.700-14.200 1.700-17 0z",
+      "M7 14.500c1.200 2-1.200 3.500 0 6M12 15v6.500M17 14.500c1.200 2-1.200 3.500 0 6",
+    ),
+    under: "מדוזה",
+  };
   readonly #glow: Glow;
   readonly #lab: Laboratory;
   readonly thing: Jelly;
@@ -46,8 +46,11 @@ export class JellyTopic {
     this.#lab = lab;
     this.thing = new Jelly(GARDEN_LAB, calm);
   }
-  get state() {
-    return this.#glow.state;
+  get covers() {
+    return this.thing.covers;
+  }
+  get hints() {
+    return this.#glow.state.hints;
   }
   open() {
     this.on = true;
@@ -64,7 +67,7 @@ export class JellyTopic {
   }
   ready(here: number) {
     const { next, state } = this.#glow;
-    return here >= 0 && !(next && state.tried.includes(state.choices[here] ?? ""));
+    return !this.#lab.rises && here >= 0 && !(next && state.tried.includes(state.choices[here] ?? ""));
   }
   /** What lies in the circles now. It stays the same thing until something of it changes. */
   get circles(): readonly Choice[] {
@@ -87,12 +90,16 @@ export class JellyTopic {
     const { next, state, task } = this.#glow;
     return next ? state.letters.length + 1 : (task.changes[here]?.at ?? 4);
   }
-  aim(here: number): [x: number, y: number, z: number] {
+  #aim(here: number): [x: number, y: number, z: number] {
     const [x, z] = labAt(GARDEN_LAB, this.thing.xOf(this.#at(here)), 1.5);
     return [x, 2.05, z];
   }
+  press(here: number, sent: Sent, sound: (name: "right" | "tap") => void) {
+    sent.go(this.#aim(here), () => sound(this.#does(here) ? "right" : "tap"));
+    return null;
+  }
   /** Does what was chosen. Says whether it came out as it was meant. */
-  does(here: number): boolean {
+  #does(here: number): boolean {
     const x = this.thing.xOf(this.#at(here));
     if (this.#glow.next) {
       if (!this.#glow.build(here)) return false;
@@ -110,7 +117,7 @@ export class JellyTopic {
   leave() {
     this.#glow.leave();
   }
-  step(dt: number, { on, strip, low }: { on: boolean; strip: number; low: boolean }, { here }: Choices) {
+  step(dt: number, { on, strip, low, here }: Parameters<Topic["step"]>[1]) {
     const { state, next, links, light, task } = this.#glow;
     const { rises } = this.#lab;
     if (this.on && state !== this.#shown && !(rises && !next && !state.last)) {

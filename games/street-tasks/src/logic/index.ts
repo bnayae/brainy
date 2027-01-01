@@ -1,3 +1,5 @@
+export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";
+export * from "./cell-item";
 export { buildOf } from "./code";
 export * as barrels from "./fractions/barrels";
 export * as boards from "./fractions/boards";
