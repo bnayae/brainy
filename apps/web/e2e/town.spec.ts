@@ -415,6 +415,9 @@ test.describe("walking between the places", () => {
         const back = button(page, `אל ${hint.title}`);
         await expect(back).toBeVisible(slow);
         await shot(page, `31-back-${hint.in}`);
+        // Behind the player a cloud gathers meanwhile over the pool of chemistry, and the words here stay.
+        await pictures(page, 60);
+        await expect(back).toBeVisible();
         await back.press("Enter");
       }
       await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`), slow);
