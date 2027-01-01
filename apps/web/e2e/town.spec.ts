@@ -1671,13 +1671,13 @@ test.describe("walking between the places", () => {
     // First the three times of one thing, and then one's own figure shows alone how one plays.
     const met = await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
     for (const time of ["אתמול: ", "עכשיו: ", "עוד מעט: ", "ככה משחקים"]) expect(met).toContain(time);
-    const things = new Set<string>();
+    const things: string[] = [];
     for (let asked = 0; asked < 3; asked++) {
       await expect(said).toContainText(/(She|He|They|It) .*\./, slow);
       await pictures(page, 20);
       await fits(page);
       const sentence = (await said.innerText()).replace(/\s+/g, " ");
-      things.add(sentence.match(/milk|flower|cake|box|letter|wall|rain/)?.[0] ?? sentence);
+      things.push(sentence.match(/milk|flower|cake|box|letter|wall|rain/)?.[0] ?? sentence);
       await shot(page, `49-three-times-${asked}`);
       const time = /yesterday/.test(sentence) ? "past" : /going to/.test(sentence) ? "soon" : "now";
       // A wrong one tells what it was there, and the right one happens.
@@ -1699,8 +1699,9 @@ test.describe("walking between the places", () => {
       await walk(page, wait);
       await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
     }
-    // Every time it is another thing.
-    expect(things.size).toBe(3);
+    // It is always another thing than the one before. What was missed comes back after something else.
+    expect(things[1]).not.toBe(things[0]);
+    expect(things[2]).not.toBe(things[1]);
     expect(errors).toEqual([]);
   });
 
