@@ -219,10 +219,5 @@
     "lantern",
     "paddle"
   ],
-  "tenses": [
-    "shoe",
-    "cup",
-    "apple",
-    "book"
-  ]
+  "tenses": ["shoe", "cup", "apple", "book"]
 }
