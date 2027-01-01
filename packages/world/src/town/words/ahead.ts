@@ -118,7 +118,7 @@ export class Ahead extends Station<Ask> {
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
-      !!this.tenses && Math.abs(x - X) < 3.3 + more && z < -12.8 + more && z > -19.6 - more && (was || still)
+      !!this.tenses && Math.abs(x - X) < 2.9 + more && z < -12.8 + more && z > -19 - more && (was || still)
     );
   }
   view(up: boolean): Shot {
