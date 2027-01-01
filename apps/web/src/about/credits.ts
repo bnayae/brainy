@@ -105,6 +105,16 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
+  // Who says the words in the street of languages (tools/words).
+  {
+    kind: "voices",
+    name: "Kokoro-82M",
+    by: "hexgrad",
+    licence: "Apache 2.0",
+    at: "https://huggingface.co/hexgrad/Kokoro-82M",
+    text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
+    files: ["packages/world/assets/words/"],
+  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",

@@ -84,7 +84,7 @@ describe("the About page", () => {
   it("shows the full licences", async () => {
     show({ texts: true });
     expect(
-      await screen.findByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article:first-of-type p" }),
+      await screen.findAllByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article p" }),
     ).toBeTruthy();
   });
 });

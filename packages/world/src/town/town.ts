@@ -33,13 +33,19 @@ import type { Cloud, Made, Task, Told } from "./lab/data";
 import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
+import { type Offer, Picks } from "./picks";
 import { filesOf, type TownPlace, views } from "./places";
 import type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
+import type { WordStreet } from "./words";
 
+/** The circles on the ground of a place. */
+const PAINT = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
+const LIGHT = "#ff9a3c";
+const PICK = "pick-";
 const WALK = 1.7;
 const RUN = 5.4;
 /** How long one walks on at the end of a place until the map opens, in seconds. */
@@ -104,6 +110,10 @@ export interface TownOptions {
   spots?: readonly Spot[];
   /** The player came to one of them, or left it. */
   onSpot?(id: string | null): void;
+  /** The player came to one of the circles of an offer, or left it: then -1. */
+  onPick?(i: number): void;
+  /** The player walked away from them. */
+  onAway?(): void;
   /** On which side the circle is that the place leads to, while it isn't in the picture. Null: it is, or nothing calls. */
   onAside?(side: "left" | "right" | null): void;
 }
@@ -113,6 +123,12 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const point = new Vector3();
 /** From how near a circle is seen, in metres. */
 const WAKES = 10;
+/** The shadow of the ground is painted, so the one that a character brings isn't drawn. */
+const unmarked = (who: Player) =>
+  who.group.traverse((o) => {
+    if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
+      o.visible = false;
+  });
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -144,6 +160,8 @@ export class Town {
   /** One is in the next street already, and this place isn't drawn any more. */
   #left = false;
   #globe: Globe | null = null;
+  /** What only the street of words has. */
+  #words: WordStreet | null = null;
   #lying?: Lying;
   #falls: Falls[] = [];
   #who!: Player;
@@ -258,11 +276,12 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, lies, tex, paints, play] = await Promise.all([
+    const [{ place: data, parts }, who, lab, breaks, words, lies, tex, paints, play] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
       place.lab && import("./lab"),
       place.breaks && import("./breaking"),
+      place.words && import("./words"),
       place.lying && !this.#o.shut?.includes(place.lying.to)
         ? this.#picture(lyingMap(place.lying), count)
         : undefined,
@@ -314,6 +333,7 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
+    if (words) await this.#writes(words.WordStreet, data.walk, tex);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -394,6 +414,7 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
+      picks: () => this.#picks?.offer.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });
     this.#o.onProgress?.(1);
@@ -445,10 +466,50 @@ export class Town {
     scene.add(...own);
     this.#play = made;
   }
+  /** The street of words, in the language that was chosen there. */
+  async #writes(
+    Street: typeof WordStreet,
+    walk: PlaceData["walk"],
+    { goods, printed }: { [name: string]: Texture | undefined },
+  ) {
+    // What is written on its pages is drawn once, and in the letters of the app.
+    await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
+    const words = new Street({
+      scene: this.#place,
+      walk,
+      goods: goods as Texture,
+      people: printed as Texture,
+      shade: this.#shadow.clone(),
+      signal: this.#bin.signal,
+      onTask: (task) => {
+        if (task) this.hush();
+        this.#o.onTask?.(task);
+      },
+      onSound: (name) => this.#o.sound.play(name),
+      mixer: () => this.#o.sound.mixer,
+      glad: () => this.glad(),
+      run: (x, z) => void this.#run("", [x, z]),
+      guest: (which) => this.#guest(which),
+    });
+    this.#words = words;
+    this.#place.scene.add(words.group);
+    this.#place.glows.push(words.group);
+    await words.ready();
+  }
+  /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
+  async #guest(which: number): Promise<Player> {
+    const { from, ...colours } = this.#o.place.people;
+    const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
+    const mine = characterById(this.#o.character).id;
+    const id = ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
+    const who = await summon(characterById(id ?? "runner"), paint, () => this.#o.calm, this.#bin.signal);
+    unmarked(who);
+    await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
+    return who;
+  }
 
   #rings(spots: readonly Spot[]): Rings {
-    const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
-    const circles = new Circles(paint, "#ff9a3c", spots.length, false);
+    const circles = new Circles(PAINT, LIGHT, spots.length, false);
     spots.forEach((s, i) => {
       circles.place(i, s.x, s.z);
       if (s.name && !s.leads) circles.size(i, QUIET);
@@ -558,12 +619,9 @@ export class Town {
     const old = this.#who as Player | undefined;
     this.#who = who;
     who.onSound = (name) => this.#o.sound.play(name);
-    who.group.traverse((o) => {
-      // Alone in this layer: a mirror looks only there, and so does the picture over a street that opens.
-      o.layers.enable(1);
-      if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
-        o.visible = false;
-    });
+    unmarked(who);
+    // Alone in this layer: a mirror looks only there, and so does the picture over a street that opens.
+    who.group.traverse((o) => o.layers.enable(1));
     this.#place.scene.add(who.group);
     who.over(this.#over);
     old?.group.removeFromParent();
@@ -694,6 +752,32 @@ export class Town {
     const spot = this.#o.spots?.find((s) => s.id === id);
     return !!spot && this.#run(id, [spot.x, spot.z]);
   }
+  /** Circles to choose from: one walks into one of them. Null: they are gone. */
+  choose(offer: Offer | null) {
+    if (this.#picks) {
+      this.#place.scene.remove(this.#picks.group);
+      const at = this.#place.glows.indexOf(this.#picks.group);
+      if (at >= 0) this.#place.glows.splice(at, 1);
+      this.#picks.dispose();
+      this.#picks = null;
+      this.#o.onPick?.(-1);
+    }
+    if (!offer) return;
+    this.#picks = new Picks(offer, PAINT, LIGHT);
+    this.#place.scene.add(this.#picks.group);
+    this.#place.glows.push(this.#picks.group);
+    if (this.#picks.far(this.#at.x, this.#at.z)) this.#run("", [...offer.start]);
+  }
+  #picks: Picks | null = null;
+  /** One of them was chosen: it is the right one, or it isn't. */
+  chose(i: number, right: boolean) {
+    this.#picks?.mark(i, right);
+  }
+  /** Runs by itself to one of them. */
+  goToPick(i: number): boolean {
+    const at = this.#picks?.offer.at[i];
+    return !!at && this.#run(`${PICK}${i}`, [at[0], at[1]]);
+  }
   #run(to: string, at: [number, number]): boolean {
     const way = this.#gone ? null : wayTo(this.#data.walk, [this.#at.x, this.#at.z], at);
     if (!way) return false;
@@ -721,6 +805,9 @@ export class Town {
     this.stay();
     const stand = this.#stands();
     if (stand) this.#run("", [stand[0], stand[1]]);
+    if (!view?.free) return;
+    // Forward is away from that camera, and it stays so when the camera comes back.
+    this.#yaw = this.#faces() - this.#eye.aside;
   }
   /** The player sends its power to a point, around a ring that looks the way of `turn`. It is over when it landed. */
   async power([x, y, z]: [x: number, y: number, z: number], turn = 0, wide = 0.7): Promise<void> {
@@ -804,6 +891,7 @@ export class Town {
     this.#globe?.hint();
     this.#joins?.hint();
     this.#plays?.hint();
+    this.#words?.hint();
   }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
@@ -819,6 +907,7 @@ export class Town {
     if (this.#globe?.on) return this.#globe.act();
     if (this.#joins) return this.#joins.act();
     if (this.#plays) return this.#plays.act();
+    if (this.#words?.asks) return this.#words.act();
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return;
@@ -862,7 +951,7 @@ export class Town {
   #frame(dt: number, long = dt, drawn = true) {
     const { walk } = this.#data;
     const lead = this.#lead;
-    const { x, y } = this.#ways.going || this.#view ? { x: 0, y: 0 } : this.#stick;
+    const { x, y } = this.#ways.going || (this.#view && !this.#view.free) ? { x: 0, y: 0 } : this.#stick;
     let much = Math.min(1, Math.hypot(x, y));
     // The power is on its way, or has just arrived: then it is time to go.
     if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
@@ -887,10 +976,14 @@ export class Town {
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
     this.#looked = this.#finger ? 0 : this.#looked + dt;
     if (want) {
-      const to = trip ? trip.way : steer(this.#eye, x, -y, this.#yaw);
+      const to = trip
+        ? trip.way
+        : this.#view
+          ? Math.atan2(x, -y) + this.#faces()
+          : steer(this.#eye, x, -y, this.#yaw);
       this.#turn += clamp(angle(to - this.#turn) * 9, -7, 7) * dt;
       // On a trip the camera comes round behind, slowly, unless someone is looking around.
-      if (trip) {
+      if (trip && !this.#view) {
         const off = angle(this.#turn - Math.PI - this.#yaw);
         this.#yaw += clamp(off * 1.5, -1.1, 1.1) * dt * Math.min(1, Math.max(0, this.#looked - 0.8));
       }
@@ -910,7 +1003,7 @@ export class Town {
           ? this.#who.wants
           : this.#globe?.on
             ? this.#globe.facing(this.#at.x, this.#at.z)
-            : ((this.#joins ?? this.#plays)?.facing(this.#at.x, this.#at.z) ?? null);
+            : ((this.#joins ?? this.#plays ?? this.#words)?.facing(this.#at.x, this.#at.z) ?? null);
       if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
@@ -989,6 +1082,7 @@ export class Town {
     const globe = this.#globe;
     this.#live?.step(long, this.#camera.position, this.#camera, [clientWidth, clientHeight, this.#pixels]);
     if (!this.#seen) this.#camera.fov = upright ? 66 : 50;
+    this.#picks?.step(dt, this.#steep(), this.#o.calm);
     this.#names?.step(dt, this.#camera, clientHeight, at, {
       leads: (this.#circles?.leads ?? -1) >= 0,
       off: !!this.#view || !!this.#seen,
@@ -1004,10 +1098,12 @@ export class Town {
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays) this.#comes(this.#plays.side, dt);
     if (!this.#left) this.#play?.step(dt, at, this.#camera);
+    if (this.#words?.on) this.#comes(this.#words.side, dt);
+    if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     const side = this.#o.spots?.[this.#spot]?.side;
     if (side !== undefined && !this.#view && this.#looked > 0.6 && this.#speed < 0.5) this.#comes(side, dt);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
-    if (this.#told && !lab?.near(this.#told.key)) this.hush();
+    if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
   }
   /**
@@ -1032,6 +1128,18 @@ export class Town {
     if (side === this.#side) return;
     this.#side = side;
     this.#o.onAside?.(side);
+  }
+  /** Which way the camera stands from what it looks at, while it stays and the player walks. */
+  #faces() {
+    const { from, to } = this.#view?.[this.#camera.aspect < 1 ? "tall" : "wide"] ?? {
+      from: [0, 0, 1],
+      to: [0, 0, 0],
+    };
+    return Math.atan2((from[0] ?? 0) - (to[0] ?? 0), (from[2] ?? 0) - (to[2] ?? 0));
+  }
+  /** How steeply the camera looks down, in radians. */
+  #steep() {
+    return Math.asin(clamp(-this.#camera.getWorldDirection(point).y, 0, 1));
   }
   #side: "left" | "right" | null = null;
   #since = 0;
@@ -1194,6 +1302,16 @@ export class Town {
     }
     const spots = this.#o.spots ?? [];
     if (much > 0.1 || this.#trip) this.#back = -1;
+    const picks = this.#picks;
+    if (picks) {
+      const i = picks.at(x, z);
+      if (i !== picks.here) {
+        picks.here = i;
+        if (i >= 0) this.#o.sound.play("tap");
+        this.#o.onPick?.(i);
+      }
+      if (picks.left(x, z)) this.#o.onAway?.();
+    }
     const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < (s.r ?? RADIUS) + 0.2);
     const on = this.#view ? -1 : this.#back >= 0 ? this.#back : here;
     if (on !== this.#spot && !this.#view) {
@@ -1280,7 +1398,8 @@ export class Town {
       }
       return globe.press(e.pointerId, x, y, e.timeStamp / 1000, this.#count);
     }
-    if (this.#finger || this.#view) return;
+    // While the camera stays there is nothing to look around for, but a circle may be pressed.
+    if (this.#finger || (this.#view && !this.#picks)) return;
     this.#canvas.setPointerCapture(e.pointerId);
     this.#finger = {
       id: e.pointerId,
@@ -1308,7 +1427,7 @@ export class Town {
       return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
-    if (!this.#joins && !this.#plays) {
+    if (!this.#joins && !this.#plays && !this.#words?.on && !this.#view) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
@@ -1346,13 +1465,14 @@ export class Town {
       return void (to && this.#run("", to));
     }
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
-    if (spot) return void this.goToSpot(spot);
-    if (this.#onCloud(e.clientX - box.left, e.clientY - box.top)) return this.rise();
-    const told = this.#place.lab?.tap(
-      (e.clientX - box.left) / box.width,
-      (e.clientY - box.top) / box.height,
-      this.#camera,
-    );
+    if (spot)
+      return void (this.#picks ? this.goToPick(Number(spot.slice(PICK.length))) : this.goToSpot(spot));
+    if (this.#view) return;
+    const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+    const met = this.#words?.tap(x, y, this.#camera);
+    if (met?.to) return void this.#run("", [...met.to]);
+    if (!met && this.#onCloud(e.clientX - box.left, e.clientY - box.top)) return this.rise();
+    const told = met ? met.told : this.#place.lab?.tap(x, y, this.#camera);
     if (!told) return this.hush();
     this.#told = told;
     this.#o.sound.play("tap");
@@ -1368,7 +1488,8 @@ export class Town {
   #pressed(x: number, y: number, wide: number, high: number): string | null {
     let best: string | null = null;
     let near = 44;
-    for (const s of this.#o.spots ?? []) {
+    const picks = this.#picks?.offer.at.map(([a, b], i) => ({ id: `${PICK}${i}`, x: a, z: b }));
+    for (const s of picks ?? (this.#view ? [] : (this.#o.spots ?? []))) {
       point.set(s.x, 0, s.z).project(this.#camera);
       const far = Math.hypot(((point.x + 1) / 2) * wide - x, ((1 - point.y) / 2) * high - y);
       if (point.z > 1 || far > near) continue;
@@ -1422,10 +1543,12 @@ export class Town {
     this.#live?.dispose();
     this.#play?.dispose();
     this.#names?.dispose();
+    this.#picks?.dispose();
     this.#lying?.dispose();
     for (const f of this.#falls) f.dispose();
     this.#warm.stop();
     this.#globe?.dispose();
+    this.#words?.dispose();
     this.#who?.dispose();
     this.#host?.is.dispose();
     this.#place?.dispose();
