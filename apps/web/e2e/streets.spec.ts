@@ -856,7 +856,8 @@ test.describe("the board in the square", () => {
       await walk(page, at(-1.4, 2.85), 0.4);
       await does(page, "לבחור בדרך הזאת");
       await expect(told(page)).toContainText("✓ הספל", slow);
-      await tries(page, numbers, /✓ העוגייה/);
+      // The first one was wrong, and stays closed.
+      await tries(page, numbers.slice(1), /✓ העוגייה/);
     }
     await expect(door(page)).toBeVisible(slow);
   };
