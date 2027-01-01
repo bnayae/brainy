@@ -31,6 +31,7 @@ import type { Made, Task, Told } from "./lab/data";
 import type { Live, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
+import type { MakePlay, Play, PlayOptions } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
@@ -90,6 +91,8 @@ export interface TownOptions {
   onLost?(): void;
   /** What moves here, or comes and goes, for a place that belongs to a game. */
   live?(stage: Stage): Live;
+  /** What is learned in this street by walking in it, and what it remembers. Its code comes together with the place. */
+  play?(): Promise<{ make: MakePlay; memory: PlayOptions["memory"] } | null>;
   /** Circles where one can do something. */
   spots?: readonly Spot[];
   /** The player came to one of them, or left it. */
@@ -177,6 +180,7 @@ export class Town {
   #looked = 9;
   #ahead = 0;
   #live: Live | null = null;
+  #play: Play | null = null;
   #circles: Circles | null = null;
   #spot = -1;
   /** The circle that one just got up from, and still may go back to. */
@@ -239,7 +243,7 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, lies, tex, paints] = await Promise.all([
+    const [{ place: data, parts }, who, lab, lies, tex, paints, play] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
       place.lab && import("./lab"),
@@ -250,6 +254,8 @@ export class Town {
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
       painted(ways, this.#pictures, count),
+      // Without it the street is only walked in.
+      this.#o.play?.().catch((e) => void console.warn("What is learned here can't come:", e)),
     ]);
     if (this.#dead) return who.dispose();
     // What runs over its own edge again and again, such as paving.
@@ -291,6 +297,20 @@ export class Town {
       this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
+    if (play)
+      this.#play = play.make({
+        stage: { scene: this.#place, data, parts, tex, calm },
+        light: small,
+        color: characterById(id).power.color,
+        memory: play.memory,
+        onTask: (task) => {
+          if (task) this.hush();
+          this.#o.onTask?.(task);
+        },
+        onSound: (name) => this.#o.sound.play(name),
+        power: (at) => this.power([...at], 0, 1.6),
+        glad: () => this.glad(),
+      });
     const { spots } = this.#o;
     if (spots?.length) {
       const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
@@ -647,17 +667,23 @@ export class Town {
   /** A hint about what is asked where one stands. */
   hint() {
     this.#globe?.hint();
-    if (this.#joins) this.#joins.hint();
+    this.#joins?.hint();
+    this.#plays?.hint();
   }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
     const joins = this.#place?.lab?.joins;
     return joins?.on ? joins : null;
   }
+  /** What is learned in this street, as long as one is at it. */
+  get #plays() {
+    return this.#play?.on ? this.#play : null;
+  }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
     if (this.#globe?.on) return this.#globe.act();
     if (this.#joins) return this.#joins.act();
+    if (this.#plays) return this.#plays.act();
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return;
@@ -746,7 +772,7 @@ export class Town {
           ? this.#who.wants
           : this.#globe?.on
             ? this.#globe.facing(this.#at.x, this.#at.z)
-            : (this.#joins?.facing(this.#at.x, this.#at.z) ?? null);
+            : ((this.#joins ?? this.#plays)?.facing(this.#at.x, this.#at.z) ?? null);
       if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
@@ -811,6 +837,8 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
+    if (this.#plays) this.#comes(this.#plays.side, dt);
+    if (!this.#left) this.#play?.step(dt, at, this.#camera);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
@@ -1061,7 +1089,7 @@ export class Town {
     if (this.#globe?.on) {
       this.#globe.drag(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.moved) / 1000);
       f.moved = e.timeStamp;
-    } else if (!this.#joins) {
+    } else if (!this.#joins && !this.#plays) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
@@ -1093,6 +1121,14 @@ export class Town {
     );
     if (sign) return void this.#call(sign);
     if (this.#joins) return;
+    if (this.#plays) {
+      const to = this.#plays.tap(
+        (e.clientX - box.left) / box.width,
+        (e.clientY - box.top) / box.height,
+        this.#camera,
+      );
+      return void (to && this.#run("", to));
+    }
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
     if (spot) return void this.goToSpot(spot);
     const told = this.#place.lab?.tap(
@@ -1160,6 +1196,7 @@ export class Town {
     this.#gates?.dispose();
     this.#ways?.dispose();
     this.#live?.dispose();
+    this.#play?.dispose();
     this.#lying?.dispose();
     this.#warm.stop();
     this.#globe?.dispose();

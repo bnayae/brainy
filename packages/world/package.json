@@ -11,6 +11,7 @@
     "./rooftops": "./src/street/rooftops/places.ts",
     "./town": "./src/town/index.ts",
     "./town/places": "./src/town/places.ts",
+    "./town/plays": "./src/town/plays/index.ts",
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./fields": "./src/fields/index.ts",

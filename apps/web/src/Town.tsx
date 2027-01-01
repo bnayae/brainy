@@ -19,6 +19,7 @@ import {
 import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
 import {
+  type Act,
   carried,
   carry,
   type GlobeSays,
@@ -36,6 +37,7 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
+import { playIn } from "./plays";
 import type { Here } from "./WorldMap";
 import "./town.css";
 
@@ -53,7 +55,7 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyS: [0, -1],
 };
 /** What the button does where one joins atoms and molecules. */
-const acts: Record<Task["act"], { name: string; drawing: string }> = {
+const acts: Record<Exclude<Task["act"], Act>, Act> = {
   // An atom that holds out its hand.
   send: {
     name: "לשלוח את האטום",
@@ -217,6 +219,7 @@ export default function Town({
         onSaid: setTold,
         onGlobe: setGlobe,
         onTask: setTask,
+        play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
@@ -328,6 +331,7 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
+  const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
     : walked
@@ -404,14 +408,14 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {task && (
+            {task && act && (
               <Action
-                name={task.of ? `לקחת ${task.of}` : acts[task.act].name}
+                name={task.of ? `לקחת ${task.of}` : act.name}
                 ready={task.ready}
                 onPress={() => street.enter()}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
-                  <path d={acts[task.act].drawing} />
+                  <path d={act.drawing} />
                 </svg>
               </Action>
             )}

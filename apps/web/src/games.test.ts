@@ -1,12 +1,22 @@
 import { brokenSkills } from "@brainy/game-sdk";
-import quickQuiz from "@brainy/quick-quiz";
 import { lies, mapOf, places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { games, inGames } from "./games";
+import { streets } from "./plays";
 
 test("the skills of all the games stand on each other, and nothing is missing", () => {
-  // The times table is taught there, although that game still waits.
-  expect(brokenSkills([...games, quickQuiz].flatMap((g) => g.skills))).toEqual([]);
+  // Some are taught in a street itself, such as the times table.
+  expect(brokenSkills([...games, ...streets].flatMap((g) => g.skills))).toEqual([]);
+});
+
+test("what is learned in a street stands in a place of the world, and its content is whole", () => {
+  for (const street of streets) {
+    expect(
+      places.some((p) => p.id === street.place),
+      street.id,
+    ).toBe(true);
+    for (const pack of street.packs) for (const item of pack.items) street.item.parse(item);
+  }
 });
 
 test("the map alone leads to every place and to every game", () => {

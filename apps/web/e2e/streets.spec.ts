@@ -32,6 +32,10 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
   await pace(page, 8);
 }
 
+/** What is asked here now, and the button that does it. */
+const told = (page: Page) => page.locator(".tw-told");
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
 const streets = [
   ["times", "רחוב לוח הכפל", [-0.6, -4]],
   ["harbour", "נמל החילוק", [0, 17]],
@@ -55,4 +59,51 @@ test.describe("the streets as they are", () => {
       await shot(page, `${id}-2`);
       expect(errors).toEqual([]);
     });
+});
+
+test.describe("the house of the times table", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** The middle of a stone of the board: floors towards the player, columns to the right. */
+  const stone = (floors: number, columns: number) =>
+    [
+      (0.073 + 0.095 * (columns - 1) - 0.5) * 12.324,
+      -3.2 + (0.073 + 0.095 * (floors - 1) - 0.5) * 12.324,
+    ] as const;
+
+  test("one lights it, sees what is too much, says how one knows, and goes on", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, stone(9, 4));
+    await expect(told(page)).toContainText("להדליק", slow);
+    const asked = Number(/להדליק (\d+)/.exec((await told(page).textContent()) ?? "")?.[1]);
+    const floors = [2, 3, 4, 5, 6, 7, 8, 1].find((r) => asked % r === 0 && asked / r < 10) ?? 1;
+    const columns = asked / floors;
+    await walk(page, stone(floors, columns + 1), 0.25);
+    await shot(page, "times-3-on");
+    await press(page, "להדליק");
+    await expect(told(page)).toContainText("טור אחד יותר מדי", slow);
+    await shot(page, "times-4-off");
+    await walk(page, stone(floors, columns), 0.25);
+    await press(page, "להדליק");
+    await expect(told(page)).toContainText("איך יודעים?", slow);
+    await shot(page, "times-5-why");
+    for (const x of [-5.1, -1.4, 2.3]) {
+      await walk(page, [x, -12.3], 0.4);
+      await press(page, "לבחור בדרך הזאת");
+      await expect(told(page)).toContainText(/יוצא|=/, slow);
+      if (((await told(page).textContent()) ?? "").includes("=")) break;
+    }
+    await shot(page, "times-6-done");
+    await press(page, "הבא");
+    // Away from the board it says where to go, and one may leave in the middle and come back.
+    await expect(told(page)).toContainText("עולים על הלוח", slow);
+    await walk(page, [0, 9]);
+    await expect(told(page)).toHaveCount(0);
+    await walk(page, stone(9, 4));
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
 });
