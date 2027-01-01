@@ -9,13 +9,11 @@ import { SAME, type Same, type Skeletons } from "./bones";
 import { floors, paints } from "./paint";
 import { type BodyData, inkedOf, shapesOf } from "./shapes";
 
-/** What there is to learn here, where its name hangs, and where one stands before it. */
-export const SUBJECTS = [
-  { name: "הלב", at: [0, 11.9, -28.5], to: [0, -22.6] },
-  { name: "המוח והעצבים", at: [6.5, 5.9, -30.3], to: [4.9, -27.2] },
-  { name: "DNA", at: [-6.5, 7.4, -30.3], to: [-4.9, -27.2] },
-  { name: "מערכת החיסון", at: [-10.6, 3.1, -24.3], to: [-8.4, -24.3] },
-] as const;
+/**
+ * What leads on from here, where its name hangs, and where one stands before it. The heart, the brain and the white cell
+ * have no name until there is something to do with them: a name asks one to come in.
+ */
+export const SUBJECTS = [{ name: "DNA", at: [-6.5, 7.4, -30.3], to: [-4.9, -27.2] }] as const;
 /** From how near a name is read, and from where on whoever came doesn't need it any more, in metres. */
 const [READ, HERE] = [13, 1.4];
 /** How far over whoever stands on a bone its name hangs, in metres. */
