@@ -1,0 +1,165 @@
+import type { Word } from "./pack";
+
+/** So many words are asked for until a round is over, and so many pictures lie before the stall. */
+export const LONG = 6;
+export const CHOICES = 3;
+/** From here on a word is known: it was found at once so many times. */
+const KNOWN = 2;
+
+/** How often each word was found at once. It stays on the device. */
+export class Known {
+  readonly #key: string;
+  readonly #all: Record<string, number> = {};
+  /** `of`: where it is learned. */
+  constructor(language: string, of: "words" | "sounds" | "press" = "words") {
+    this.#key = `brainy.${of}.${language}`;
+    try {
+      const all: unknown = JSON.parse(localStorage.getItem(this.#key) ?? "{}");
+      if (all && typeof all === "object")
+        for (const [id, n] of Object.entries(all)) if (Number.isInteger(n) && n >= 0) this.#all[id] = n;
+    } catch {
+      // Without a place to keep it, everyone begins at the beginning.
+    }
+  }
+  of(id: string) {
+    return this.#all[id] ?? 0;
+  }
+  has(id: string) {
+    return this.of(id) >= KNOWN;
+  }
+  /** A word that was missed begins again, so that it is asked for again soon. */
+  tell(id: string, atOnce: boolean) {
+    this.#all[id] = atOnce ? this.of(id) + 1 : 0;
+    try {
+      localStorage.setItem(this.#key, JSON.stringify(this.#all));
+    } catch {
+      // It holds until the street is left.
+    }
+  }
+}
+
+/**
+ * A round of six: first what one knows least, and what was missed comes once more before the end. Nothing is asked twice
+ * in a row.
+ */
+export class Turns<A extends { id: string }> {
+  readonly #all: readonly A[];
+  readonly #known: Known;
+  readonly #missed = new Set<string>();
+  #left: A[];
+  #now: A;
+  /** What was found, in the order in which it was. */
+  readonly found: A[] = [];
+
+  constructor(all: readonly A[], known: Known) {
+    this.#all = all;
+    this.#known = known;
+    // Those of the same strength keep the order of the pack: the simplest first, and new ones one by one.
+    const order = [...all].sort((a, b) => known.of(a.id) - known.of(b.id));
+    const met = order.filter((w) => known.of(w.id));
+    // Somebody who knows some of them already finds one of those between the new ones.
+    const first = order.filter((w) => !known.of(w.id)).slice(0, met.length ? LONG - 2 : LONG);
+    const fill = met.filter((w) => !first.includes(w)).slice(0, LONG - first.length);
+    this.#left = first.flatMap((w, i) => (i % 2 && fill.length ? [w, fill.shift() as A] : [w]));
+    this.#left.push(...fill);
+    this.#now = this.#left.shift() ?? (all[0] as A);
+  }
+  get now(): A {
+    return this.#now;
+  }
+  /** What was chosen in its place. */
+  get missed(): readonly string[] {
+    return [...this.#missed];
+  }
+  get over() {
+    return this.found.at(-1) === this.#now && !this.#left.length;
+  }
+  miss(other: string) {
+    this.#missed.add(other);
+  }
+  hit() {
+    const now = this.#now;
+    if (this.found.at(-1) === now) return;
+    const atOnce = !this.#missed.size;
+    this.#known.tell(now.id, atOnce);
+    this.found.push(now);
+    // It comes back once, after something else.
+    if (atOnce || this.found.filter((w) => w === now).length > 1) return;
+    const between =
+      this.#left[0] ??
+      this.#all.find((w) => !this.found.includes(w)) ??
+      this.found.findLast((w) => w !== now);
+    if (!this.#left.length && between) this.#left.push(between);
+    this.#left.splice(1, 0, now);
+  }
+  next(): A {
+    const next = this.#left.shift();
+    if (next) {
+      this.#missed.clear();
+      this.#now = next;
+    }
+    return this.#now;
+  }
+}
+/** In another order, each one as likely. */
+export function mixed<A>(list: readonly A[], random: () => number): A[] {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [all[i], all[j]] = [all[j] as A, all[i] as A];
+  }
+  return all;
+}
+
+/** One thing that is asked for, and the pictures to choose from, from left to right. */
+export interface Asked {
+  word: Word;
+  choices: readonly Word[];
+}
+/** Whether these two may lie beside each other when `asked` is meant. */
+const apart = (asked: Word, other: Word, known: Known) =>
+  !asked.never?.includes(other.id) &&
+  (!asked.close?.includes(other.id) || (known.has(asked.id) && known.has(other.id)));
+
+/** A round at the stall. */
+export class Round extends Turns<Word> {
+  readonly #words: readonly Word[];
+  readonly #known: Known;
+  readonly #random: () => number;
+  #asked: Asked;
+
+  constructor(words: readonly Word[], known: Known, random: () => number = Math.random) {
+    super(words, known);
+    this.#words = words;
+    this.#known = known;
+    this.#random = random;
+    this.#asked = this.#ask(this.now);
+  }
+  get asked(): Asked {
+    return this.#asked;
+  }
+  /** Somebody chose this picture. True when it is the one that was asked for. */
+  pick(word: Word): boolean {
+    if (word === this.now) this.hit();
+    else this.miss(word.id);
+    return word === this.now;
+  }
+  override next(): Word {
+    this.#asked = this.#ask(super.next());
+    return this.now;
+  }
+  #ask(word: Word): Asked {
+    const others = this.#words.filter((w) => w !== word && apart(word, w, this.#known));
+    const list: Word[] = [];
+    // What only sounds alike is the real question once both are known.
+    const close = others.find((w) => word.close?.includes(w.id));
+    if (close) list.push(...others.splice(others.indexOf(close), 1));
+    while (list.length < CHOICES - 1 && others.length) {
+      const w = others.splice(Math.floor(this.#random() * others.length), 1)[0] as Word;
+      // Nor may two of the others be mistaken for each other.
+      if (!list.some((o) => o.never?.includes(w.id))) list.push(w);
+    }
+    list.splice(Math.floor(this.#random() * (list.length + 1)), 0, word);
+    return { word, choices: list };
+  }
+}
