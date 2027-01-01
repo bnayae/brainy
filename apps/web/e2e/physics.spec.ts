@@ -13,7 +13,7 @@ async function fits(page: Page) {
     const out: string[] = [];
     const all = [
       ...document.querySelectorAll(
-        "header .b-button, .ps-ask, .b-next, .b-stick, .b-frame .b-action, .tw-points button",
+        "header .b-button, .ps-ask, .b-next, .b-stick, .b-amount, .b-frame .b-action, .tw-points button",
       ),
     ]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -37,15 +37,17 @@ async function fits(page: Page) {
 }
 
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
-async function pick(page: Page, stage: "tree" | "water" | "earth", i: number, name: string) {
+async function pick(page: Page, stage: "tree" | "water" | "slope" | "earth", i: number, name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const tall = width < height;
-  // The water is beside the way, so its circles go along it.
+  // The water and the board are beside the way, so their circles go along it.
   const at: [number, number] =
     stage === "water"
       ? [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)]
-      : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
-  await walk(page, at, stage === "water" ? 0.2 : 0.28);
+      : stage === "slope"
+        ? [1.2, -10.3 + (1 - i) * (tall ? 0.83 : 1.2)]
+        : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
+  await walk(page, at, stage === "water" || stage === "slope" ? 0.2 : 0.28);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
 }
@@ -65,7 +67,7 @@ test.describe("in the orchard of the street of physics", () => {
     }),
   );
 
-  test("from the apple to the moon, also through a surprise and wrong guesses", async ({ page }) => {
+  test("from the apple into the water, also through a surprise and wrong guesses", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page);
@@ -109,7 +111,46 @@ test.describe("in the orchard of the street of physics", () => {
     await says(page, "נכון, הקרח צף");
     await fits(page);
     await shot(page, "5c-ice");
-    await button(page, "הלאה").click();
+    expect(errors).toEqual([]);
+  });
+
+  test("at the board one changes what the box lies on, and turns it up by hand", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "איזה משטח מחזיק");
+    await button(page, "חיכוך").click();
+    await says(page, "מה מחזיק אותו?");
+    await button(page, "חיכוך").click();
+    await pick(page, "slope", 2, "קרח");
+    await expect(page.getByText(/כמעט לא מחזיק/)).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "5d-ice");
+    await pick(page, "slope", 0, "גומי");
+    await says(page, "הגומי מחזיק הכי חזק");
+    await shot(page, "5e-rubber");
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "מתי הוא יזוז");
+    await pick(page, "slope", 1, "באמצע");
+    await expect(page.getByText(/מסובבים את הגלגל/)).toBeVisible(slow);
+    await button(page, "עוד עשר").press("Enter");
+    await button(page, "עוד עשר").press("Enter");
+    await fits(page);
+    await shot(page, "5f-wheel");
+    await button(page, "עוד עשר").press("Enter");
+    await says(page, "נכון, ממש ליד הסימן");
+    await fits(page);
+    await shot(page, "5g-slides");
+    expect(errors).toEqual([]);
+  });
+
+  test("at night one throws an apple all around the small earth", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "להקיף את הארץ");
     await pick(page, "earth", 2, "5");
     await expect(page.getByText(/לאט מדי/)).toBeVisible(slow);
     await shot(page, "6-slow");

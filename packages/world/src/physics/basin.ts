@@ -60,8 +60,8 @@ export const cleared = (o: Orchard): Orchard => ({
 
 /** It turns its back to the sun, and the bright way lights it from before: so much of that light is on what stands here. */
 export const BOUNCE = "n=normalize(n+sun*.85+vec3(.25,0.,0.));";
-const WOOD = `float w=vn(vec2(vO.x*3.+vO.y*3.,(vO.z+vO.y*.3)*46.)),r=vn(vO.xz*2.3+vO.y);c=mix(vec3(.36,.22,.12),vec3(.68,.46,.27),clamp(w*.8+r*.35-.1,0.,1.));open=vec2(.95,.85);${BOUNCE}`;
-const BRASS = `vec3 r=reflect(normalize(vP-cameraPosition),n);c=mix(vec3(.50,.33,.12),vec3(1.05,.78,.40),smoothstep(-.3,.8,r.y));${BOUNCE}`;
+export const WOOD = `float w=vn(vec2(vO.x*3.+vO.y*3.,(vO.z+vO.y*.3)*46.)),r=vn(vO.xz*2.3+vO.y);c=mix(vec3(.36,.22,.12),vec3(.68,.46,.27),clamp(w*.8+r*.35-.1,0.,1.));open=vec2(.95,.85);${BOUNCE}`;
+export const BRASS = `vec3 r=reflect(normalize(vP-cameraPosition),n);c=mix(vec3(.50,.33,.12),vec3(1.05,.78,.40),smoothstep(-.3,.8,r.y));${BOUNCE}`;
 /** With the place in the thing itself, which a grain follows. */
 export const OWN =
   "varying vec2 vU;varying vec3 vP,vN,vO;void main(){vU=uv;vO=position;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}";

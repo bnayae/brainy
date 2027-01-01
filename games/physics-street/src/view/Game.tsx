@@ -1,6 +1,7 @@
 import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
+  Amount,
   Button,
   Door,
   Frame,
@@ -46,7 +47,18 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   next: { name: "כמה הוא ייפול עכשיו?", note: "1, 3, 5, ואז?" },
   float: { name: "מי יצוף?", note: "תפוח ומטבע במים" },
   same: { name: "לאן שייך קרח?", note: "משקל סגולי" },
+  layer: { name: "איזה משטח מחזיק?", note: "קרח, עץ או גומי" },
+  grain: { name: "חלק או גס?", note: "חיכוך של עץ" },
+  tilt: { name: "מתי הוא יזוז?", note: "מרימים את הקרש לבד" },
+  start: { name: "ייעצר או ימשיך?", note: "חיכוך בעמידה ובתנועה" },
+  load: { name: "ריק מול מלא", note: "מי מחליק ראשון" },
+  dare: { name: "בדיוק בסימן", note: "אתגר של חיכוך וזווית" },
   around: { name: "להקיף את הארץ", note: "תפוח מהר גבוה מאוד" },
+};
+
+const rubs = ["חיכוך", "משטח", "קרש", "החלקה", "זווית", "friction"];
+const words: Partial<Record<Round["id"], string[]>> = {
+  ...{ layer: rubs, grain: rubs, tilt: rubs, start: rubs, load: rubs, dare: rubs },
 };
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
@@ -132,7 +144,9 @@ export default function Game({
     [scene],
   );
 
-  const { round, show, done, opens } = state;
+  const { round, show, done, opens, angle } = state;
+  /** The board is turned up by hand now. */
+  const turns = angle !== null && !show;
   /** There is only one thing to do, and that is to go on. */
   const on = opens || (done && !show);
   // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
@@ -149,22 +163,24 @@ export default function Game({
     if (it) return session.act(it.act);
     town?.goIn();
   }, [spot, town, session]);
+  const turn = useCallback((by: number) => void session.turn(by), [session]);
   const over = menu || guide || taste;
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
     help.set(false);
     scene.walk();
   }, [help.set, scene]);
-  useKeys(town, walks, act, walk);
+  useKeys(town, walks, act, walk, turns ? turn : null);
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(guide) + Number(taste);
+  const deep = Number(help.open) + Number(guide) + Number(taste) + Number(turns);
   const back = () => {
     if (menu) return signs.back();
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
     if (taste) return setTaste(false);
+    if (turns) return session.let();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
   useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
@@ -180,13 +196,15 @@ export default function Game({
           : "ask";
   const say = on
     ? "לוחצים על החץ כדי להמשיך."
-    : choice
-      ? `לוחצים על הכפתור מימין: ${choice.word}.`
-      : door
-        ? `כאן חוזרים ${homeward}.`
-        : round.id === "story"
-          ? "הולכים אל העיגול שעל השביל."
-          : "נכנסים לאחד העיגולים שעל השביל.";
+    : turns
+      ? "מסובבים את הגלגל עם האצבע, כמו שעון."
+      : choice
+        ? `לוחצים על הכפתור מימין: ${choice.word}.`
+        : door
+          ? `כאן חוזרים ${homeward}.`
+          : round.id === "story"
+            ? "הולכים אל העיגול שעל השביל."
+            : "נכנסים לאחד העיגולים שעל השביל.";
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && done && !show ? link : undefined;
   const mid = session.begun && {
@@ -269,7 +287,10 @@ export default function Game({
               />
             </Suspense>
           )}
-          {walks && (
+          {(town || flat) && turns && !over && (
+            <Amount thumb name="כמה הקרש עולה" value={angle} onTurn={(by) => session.turn(by)} />
+          )}
+          {walks && !turns && (
             <Stick
               onMove={(x, y) => {
                 if (x || y) walk();
@@ -359,7 +380,7 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
         : {
             id: r.id,
             ...names[r.id],
-            words: ["תפוח", "ירח", "נפילה", "כוח המשיכה"],
+            words: words[r.id] ?? ["תפוח", "ירח", "נפילה", "כוח המשיכה"],
             on: session.state.at === i,
             pick: () => {
               close();

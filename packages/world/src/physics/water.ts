@@ -19,13 +19,13 @@ const HANGS = { pair: 2.3, cubes: 2.52 };
 const X = { pair: 0.55, cubes: 0.41 };
 const FRONT = 0.1;
 const CUBES = [-0.82, 0, 0.82];
-const COLOURS = { cu: "#ffb487", h2o: "#9fe0ff", fe: "#e6e9f2" };
+export const COLOURS = { cu: "#ffb487", h2o: "#9fe0ff", fe: "#e6e9f2" };
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** `n` counts as if light came from the bright way too. */
 const METAL = (tint: string) => `vec3 r=reflect(normalize(vP-cameraPosition),n);float b=vn(vO.xy*31.);
- c=mix(vec3(.62,.56,.48),mix(vec3(.90,.88,.86),vec3(1.5,1.5,1.55),smoothstep(.0,.8,r.y)),smoothstep(-.35,.12,r.y))*vec3(${tint})*(.9+.14*b);c*=1.-.30*smoothstep(.70,.74,length(vO.xy)/.11)*(1.-smoothstep(.80,.84,length(vO.xy)/.11));`;
-const COPPER = "1.62,.86,.52";
+ c=mix(vec3(.74,.68,.60),mix(vec3(.84,.82,.80),vec3(1.06,1.06,1.1),smoothstep(.0,.8,r.y)),smoothstep(-.35,.12,r.y))*vec3(${tint})*(.9+.14*b);c*=1.-.42*max(0.,n.y);c*=1.-.30*smoothstep(.70,.74,length(vO.xy)/.11)*(1.-smoothstep(.80,.84,length(vO.xy)/.11));`;
+const COPPER = "1.30,.52,.24";
 const see = "vec3 e_=normalize(cameraPosition-vP);float k_=pow(1.-max(0.,dot(n,e_)),2.);";
 
 /** The water beside the way, and what is tried in it. */
@@ -227,7 +227,7 @@ export class Water {
     }
     if (idea === "fall")
       at.forEach((p, i) => {
-        this.#arrows[i]?.put(new T.Vector3(p.x - (i ? 0.3 : -0.3), 2.5, 0.2), -0.42, "#ffd76a", k);
+        this.#arrows[i]?.put(new T.Vector3(p.x - (wet ? 0 : i ? 0.3 : -0.3), 2.5, 0.2), -0.42, "#ffd76a", k);
       });
     this.#air.visible = idea === "air" && k > 0.02;
     const fruit = wets === "cubes" ? new T.Vector3(CUBES[0], BOARD.y + 0.15, BOARD.z + 0.14) : left;
@@ -309,7 +309,7 @@ function hull() {
 }
 
 /** An arrow of light: which way something is pushed, and how hard. */
-class Arrow {
+export class Arrow {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   constructor() {
     // Flat, and it looks at whoever looks at it.
@@ -331,8 +331,9 @@ class Arrow {
     this.mesh.renderOrder = 7;
     this.mesh.visible = false;
   }
-  /** `long`: in metres, and less than 0 is down. */
-  put(at: T.Vector3, long: number, colour: string, show: number) {
+  /** `long`: in metres, and less than 0 is down. `turn`: away from up, against the clock. */
+  put(at: T.Vector3, long: number, colour: string, show: number, turn = 0) {
+    this.mesh.rotation.z = turn;
     this.mesh.visible = show > 0.02;
     this.mesh.position.copy(at);
     const wide = Math.min(1, 0.45 + Math.abs(long) * 1.3);

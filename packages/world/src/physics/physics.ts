@@ -6,8 +6,10 @@ import { Earth, MIDDLE } from "./earth";
 import { ground, moon, sky } from "./ground";
 import { type Hour, hour, type Orchard } from "./light";
 import { fallen, step } from "./motion";
+import { Moves } from "./moves";
 import { Ouch, type Wonder } from "./ouch";
 import { Circles } from "./rings";
+import { AT as BOARD, Slope, type Tilt } from "./slope";
 import { Bodies, type Body, built, Line } from "./things";
 import { hanging, trees } from "./trees";
 import { type Dense, type Idea, Water, type Wets } from "./water";
@@ -17,7 +19,9 @@ import { type Word, Words } from "./words";
 export type Hangs = "iron" | "twins" | "apple";
 /** What is seen when nothing moves, for whoever comes back to the middle of it. */
 export interface Scene {
-  night: boolean;
+  hour: "noon" | "dusk" | "night";
+  /** What the board further up shows. */
+  tilt?: Tilt | null;
   hangs: Hangs | null;
   /** How many moments of the fall stay in the air, from 0 to 4. */
   fell: number;
@@ -56,6 +60,11 @@ const basin = {
   tall: { from: [AT.x + 7.9, 2.5, AT.z], to: [AT.x, 1.12, AT.z], fov: 52 },
 } satisfies View;
 
+const board = {
+  wide: { from: [BOARD.x - 7, 2.2, BOARD.z], to: [BOARD.x, 1.24, BOARD.z], fov: 45 },
+  tall: { from: [BOARD.x - 7.9, 2.5, BOARD.z], to: [BOARD.x, 1.2, BOARD.z], fov: 57 },
+} satisfies View;
+
 /** What the camera looks at. In a tall picture the words are over the upper fifth. */
 export const views = {
   /** All of the way, from the orchard up to the moon. It is in front of the gate that one came through, and not over it. */
@@ -84,6 +93,21 @@ export const views = {
     free: true,
     circles: true,
   },
+  /** The board, seen in the same way from the other side. */
+  slope: { ...board, free: true, circles: true },
+  slides: {
+    ...board,
+    stand: {
+      wide: [1.55, BOARD.z + 1.95, 0.5 + Math.PI / 2],
+      tall: [2.2, BOARD.z + 1.27, 0.35 + Math.PI / 2],
+    },
+  },
+  /** On the way from the water up to the board, and to the small earth: where one goes next. */
+  ahead: {
+    wide: { from: [-0.9, 2.5, -3.4], to: [1.7, 1.2, -10.3], fov: 54 },
+    tall: { from: [-1.3, 2.7, -2.4], to: [2.5, 1.2, -10.3], fov: 62 },
+    free: true,
+  },
   /** Whoever chose steps aside, so that nothing of it is hidden. */
   drop: {
     ...basin,
@@ -104,12 +128,6 @@ export const views = {
   },
 } satisfies Record<string, View>;
 
-interface Move {
-  long: number;
-  gone: number;
-  each(k: number): void;
-  done(): void;
-}
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a));
@@ -138,7 +156,8 @@ export class Physics implements Live {
   readonly #words = new Words();
   readonly earth: Earth;
   readonly water: Water;
-  #moves: Move[] = [];
+  readonly slope: Slope;
+  readonly #moves = new Moves();
 
   // What is there now.
   #hangs: Hangs | null = null;
@@ -175,6 +194,7 @@ export class Physics implements Live {
     far.set(hanging(orchard).map((at, i) => ({ at, size: 0.07, lean: Math.sin(i * 3.1) * 0.2, turn: i })));
     this.earth = new Earth(tex.globe, now, SPEEDS);
     this.water = new Water(now, dense, o.calm);
+    this.slope = new Slope(now, o.calm);
     this.glows.push(
       this.#sky,
       this.#moon,
@@ -189,6 +209,7 @@ export class Physics implements Live {
       ...[...this.#strings, ...this.#levels, ...this.#dashes, this.#mark].map((l) => l.mesh),
       this.earth.group,
       this.water.group,
+      this.slope.group,
       this.#words.group,
     );
     scene.scene.add(...this.glows);
@@ -198,9 +219,22 @@ export class Physics implements Live {
   // ---- What the game asks for. Each of them is over when it was seen
 
   /** At once, without any motion. */
-  set({ night, hangs, fell, water = null, wet = false, idea = null, guess = null, speeds = [] }: Scene) {
+  set({
+    hour,
+    tilt = null,
+    hangs,
+    fell,
+    water = null,
+    wet = false,
+    idea = null,
+    guess = null,
+    speeds = [],
+  }: Scene) {
     this.halt();
+    const night = hour === "night";
     this.now.night.value = night ? 1 : 0;
+    this.now.dusk.value = hour === "dusk" ? 1 : 0;
+    this.slope.set(tilt);
     this.#hangs = hangs;
     this.#t = fell;
     this.#shown = 1;
@@ -219,11 +253,13 @@ export class Physics implements Live {
   /** From what is seen now to another beginning, without a cut. */
   async to(next: Scene) {
     this.halt();
-    const { night } = this.now;
-    const was = { night: night.value, shown: this.#shown, grown: this.earth.grown };
-    const dark = next.night ? 1 : 0;
-    await this.#move(dark === was.night ? 0.5 : 2.2, (k) => {
+    const { night, dusk } = this.now;
+    const was = { night: night.value, dusk: dusk.value, shown: this.#shown, grown: this.earth.grown };
+    const dark = next.hour === "night" ? 1 : 0;
+    const late = next.hour === "dusk" ? 1 : 0;
+    await this.#move(dark === was.night && late === was.dusk ? 0.5 : 2.2, (k) => {
       night.value = mix(was.night, dark, ease(0, 1, k));
+      dusk.value = mix(was.dusk, late, ease(0, 1, k));
       this.#shown = was.shown * (1 - ease(0, 0.45, k));
       this.earth.grown = mix(was.grown, dark, ease(dark ? 0.35 : 0, 1, k));
     });
@@ -237,7 +273,7 @@ export class Physics implements Live {
   }
   /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
   halt() {
-    this.#moves = [];
+    this.#moves.halt();
   }
   /** As the story is told: an apple on the head. Nobody is hurt, and somebody begins to wonder. */
   async legend() {
@@ -307,14 +343,7 @@ export class Physics implements Live {
     const { calm } = this.#o;
     const { time } = this.now;
     if (!calm) time.value += dt;
-    for (const m of [...this.#moves]) {
-      m.gone += dt;
-      m.each(calm ? 1 : Math.min(1, m.gone / m.long));
-      // Less motion: one sees how it ends, and has time to look.
-      if (m.gone < (calm ? Math.min(0.9, m.long) : m.long)) continue;
-      this.#moves.splice(this.#moves.indexOf(m), 1);
-      m.done();
-    }
+    this.#moves.step(dt, calm);
     this.#sky.position.copy(eye);
     // At night it is beside the words of a wide picture, and not behind them.
     const aside = camera.aspect < 1 ? 0 : this.now.night.value * 44;
@@ -322,11 +351,12 @@ export class Physics implements Live {
     this.#moon.scale.setScalar(8.5);
     this.#moon.lookAt(eye);
     (this.#halo.material.uniforms.high as T.IUniform<number>).value = h * pixels;
-    this.#halo.visible = this.now.night.value > 0.01;
+    this.#halo.visible = this.now.night.value + this.now.dusk.value > 0.01;
     const words: Word[] = [];
     this.#falls(words);
     this.water.size(h * pixels);
     this.water.step(dt, this.#shown, words, camera.aspect < 1 ? 1 : 0.86);
+    this.slope.step(dt, this.#shown, words, camera.aspect < 1 ? 1 : 0.86);
     this.earth.step(dt, h * pixels, calm);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);
@@ -417,9 +447,7 @@ export class Physics implements Live {
     this.#iron.set(iron);
   }
   #move(long: number, each: (k: number) => void): Promise<void> {
-    return new Promise((done) => {
-      this.#moves.push({ long, gone: 0, each, done });
-    });
+    return this.#moves.add(long, each);
   }
 
   dispose() {

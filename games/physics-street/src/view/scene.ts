@@ -1,25 +1,34 @@
 import {
   type Hangs,
+  type Idea as InWater,
   type Physics,
   type Scene as Seen,
   STANDS,
   type StageName,
   spots,
+  type Thought,
+  type Tilt,
   views,
 } from "@brainy/world/physics";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import type { Act, Id, Session, Show, State } from "../logic";
+import { type Act, type Id, type Layer, MARKS, type Session, type Show, type State, slips } from "../logic";
+import { layerNames } from "./signs";
 
 /** Metres from the middle of the circles: nearer than the first one chooses, and further than the second one went away. */
 const NEAR = 2.9;
 const AWAY = 3.6;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const stageOf = (id: Id): StageName =>
-  id === "around" ? "earth" : id === "float" || id === "same" ? "water" : "tree";
+/** How steep the board is while one chooses, in degrees. */
+const REST = 6;
+const stages: Partial<Record<Id, StageName>> = {
+  ...{ float: "water", same: "water", around: "earth" },
+  ...{ layer: "slope", grain: "slope", tilt: "slope", start: "slope", load: "slope", dare: "slope" },
+};
+const stageOf = (id: Id): StageName => stages[id] ?? "tree";
 const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
 /** From the camera for a round of each place. */
-const from = { tree: views.tree, water: views.water, earth: views.hill };
+const from = { tree: views.tree, water: views.water, slope: views.slope, earth: views.hill };
 /** From right to left. One alone is in the middle, and two have the middle between them. */
 const places = ({ choices: [a, b, c] }: State["round"]) =>
   (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
@@ -27,18 +36,61 @@ const places = ({ choices: [a, b, c] }: State["round"]) =>
 export function choiceAt(state: State, spot: string | null) {
   const i = spots.findIndex((s) => s.id === spot);
   const s = spots[i];
-  if (!s || state.opens || state.done || s.stage !== stageOf(state.round.id)) return null;
+  if (!s || state.opens || state.done || state.angle !== null || s.stage !== stageOf(state.round.id))
+    return null;
   return places(state.round)[i % 3] ?? null;
 }
+/** What one already knows from the rounds before. The last one tells of both sides of its answer, and not of it. */
+const known: Partial<Record<Id, readonly Layer[]>> = {
+  ...{ layer: [], grain: [], dare: ["ice", "smooth", "coarse", "rubber"], tilt: ["ice", "rubber"] },
+};
+const markOf = (on: Layer) => ({ name: layerNames[on], at: slips(on) });
+/** What the board shows when it stands still. */
+function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: State): Tilt {
+  const marks =
+    id === "dare"
+      ? [{ name: "הסימן", at: slips("rough"), colour: "green" }]
+      : id === "tilt"
+        ? picked && picked in MARKS
+          ? [{ name: "סימנת כאן", at: MARKS[picked as keyof typeof MARKS] }]
+          : []
+        : id === "layer" || id === "grain"
+          ? [...tried, ...(done && !show && picked && !tried.includes(picked) ? [picked] : [])].map((a) =>
+              markOf(a as Layer),
+            )
+          : [];
+  const on =
+    id === "layer" || id === "grain" || id === "dare"
+      ? done && picked
+        ? picked
+        : id === "grain"
+          ? "smooth"
+          : "wood"
+      : "wood";
+  return {
+    on: on as Layer,
+    angle: done ? slips(on as Layer) : (angle ?? REST),
+    slid: done,
+    two: id === "load",
+    marks,
+    known: (known[id] ?? (["ice", "wood", "rubber"] as const)).map(markOf),
+    forces: id === "tilt" && angle !== null,
+    idea: point as Thought | null,
+  };
+}
 /** What is seen when nothing moves. */
-const seen = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
-  night: id === "around",
+const seen = (state: State): Seen =>
+  stageOf(state.round.id) === "slope"
+    ? { hour: "dusk", hangs: null, fell: 0, tilt: tiltOf(state) }
+    : orchardOf(state);
+const orchardOf = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
+  hour: id === "around" ? "night" : "noon",
   hangs: id === "story" && !done ? null : (hangs[id] ?? null),
   fell: id === "next" ? (done ? 4 : 3) : done && hangs[id] ? 4 : 0,
   guess: id === "next" && !done && tried.length ? Number(picked ?? tried.at(-1)) : null,
   water: id === "float" ? "pair" : id === "same" ? "cubes" : null,
   wet: done,
-  idea: point,
+  idea: point as InWater | null,
   speeds: id === "around" ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(Number) : [],
 });
 
@@ -93,14 +145,15 @@ export class Scene {
   }
   /** Whether one chooses now, and stands by the circles. Then one sees all of them, and what they are about. */
   #close(): boolean {
-    const { round, opens, done, show } = this.#session.state;
-    if (!this.#town || opens || done || show) return false;
+    const { round, opens, done, show, angle } = this.#session.state;
+    if (!this.#town || opens || done || show || angle !== null) return false;
     const { x, z } = this.#town.at;
     const at = STANDS[stageOf(round.id)];
     return Math.hypot(x - at.x, z - at.z) < (this.#chooses ? AWAY : NEAR);
   }
   #near() {
-    if (this.#close() !== this.#chooses && !this.#session.state.show) this.#back();
+    const { show, angle } = this.#session.state;
+    if (this.#close() !== this.#chooses && !show && angle === null) this.#back();
   }
   /** The camera goes to where one chooses, or back to the player. */
   #back() {
@@ -116,15 +169,37 @@ export class Scene {
     const was = this.#was;
     this.#was = now;
     if (now.show && now.show !== was.show) void this.#play(now.show);
-    else if (now.point !== was.point) this.#orchard?.water.think(now.point);
+    else if (now.point !== was.point) this.#think(now);
+    else if (now.angle !== was.angle) this.#turns(now, was);
     else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens) this.#begin(now);
     this.#signs();
+  }
+  /** One looks up the way, to where it goes on, and may walk meanwhile. */
+  async #ahead(turn: number) {
+    this.#town?.look(views.ahead);
+    await wait(2600);
+    if (!this.#gone && turn === this.#turn) this.#back();
+  }
+  #think({ round, point }: State) {
+    if (stageOf(round.id) === "slope") this.#orchard?.slope.think(point as Thought | null);
+    else this.#orchard?.water.think(point as InWater | null);
+  }
+  /** One turns the board up by oneself, and meanwhile whoever plays stands aside. */
+  #turns(now: State, was: State) {
+    if (now.angle === null) return this.#back();
+    if (was.angle === null) {
+      this.#chooses = false;
+      this.#town?.look(views.slides);
+      this.#orchard?.slope.pin(tiltOf(now));
+    }
+    this.#orchard?.slope.turn(now.angle);
   }
   #begin(now: State) {
     const turn = ++this.#turn;
     this.#chooses = false;
     if (now.opens) this.#town?.look(views.way);
     else this.#back();
+    if (stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
     if (!this.#orchard) return;
     // The circles come once what was there before is gone.
     this.#changes = true;
@@ -136,8 +211,8 @@ export class Scene {
   }
   /** The circles of this round, and once it is solved there are none. */
   #signs() {
-    const { round, done, show, opens } = this.#session.state;
-    const over = opens || done || !!show || this.#changes;
+    const { round, done, show, opens, angle } = this.#session.state;
+    const over = opens || done || !!show || angle !== null || this.#changes;
     this.#orchard?.rings.show(
       stageOf(round.id),
       places(round).map((c) => (c && !over ? c.word : null)),
@@ -159,7 +234,9 @@ export class Scene {
             ? views.earth
             : show.what === "drop"
               ? views.drop
-              : views.fall;
+              : show.what === "raise" || show.what === "lower"
+                ? views.slides
+                : views.fall;
       town.look(view);
       // First one stands there and the camera too, so that nothing of it is missed.
       for (let i = 0; i < 40 && on() && !town.stands; i++) await wait(50);
@@ -177,6 +254,9 @@ export class Scene {
     if (!on()) return;
     this.#session.shown();
     if (!done) this.#back();
+  }
+  #slides() {
+    this.#sound.play("throw");
   }
   async #shows(orchard: Physics, show: Show) {
     switch (show.what) {
@@ -200,6 +280,15 @@ export class Scene {
         this.#sound.play("thud");
         return over;
       }
+      case "raise":
+        await orchard.slope.raise(show.on, show.to, show.two);
+        this.#slides();
+        await orchard.slope.slide();
+        return orchard.slope.pin(tiltOf({ ...this.#session.state, show: null }));
+      case "lower":
+        await orchard.slope.raise(show.on, show.from);
+        this.#slides();
+        return orchard.slope.slide(show.to);
       case "throw":
         this.#sound.play("throw");
         return orchard.throwAt(show.speed);

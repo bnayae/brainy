@@ -1,5 +1,6 @@
 import { type Show, shows, solves } from "./fall";
-import { type Act, type Id, type Idea, ideas, type Point, type Round } from "./round";
+import { type Act, type Id, type Idea, ideas, type Point, type Round, sideOf } from "./round";
+import { slips } from "./slope";
 
 export interface Result {
   correct: number;
@@ -22,6 +23,8 @@ export interface State {
   tried: Act[];
   hint: boolean;
   done: boolean;
+  /** The mark is set, and now one turns the board up by oneself, so far already. Null: nothing is turned. */
+  angle: number | null;
   /** The point at the side that is open, and those that were opened in this round and those like it. */
   point: Idea | null;
   seen: readonly Idea[];
@@ -46,9 +49,23 @@ export interface Options {
   now?(): number;
 }
 /** The questions that count. */
-const COUNT: readonly Id[] = ["first", "next", "float", "same", "around"];
+const COUNT: readonly Id[] = [
+  "first",
+  "next",
+  "float",
+  "same",
+  "layer",
+  "grain",
+  "tilt",
+  "start",
+  "load",
+  "dare",
+  "around",
+];
 /** One sees what happens whatever one expected, so there is nothing to try again. */
-const ONCE: readonly Id[] = ["first", "twins", "float", "same"];
+const ONCE: readonly Id[] = ["first", "twins", "float", "same", "tilt", "start", "load"];
+/** As far as the board goes up, in degrees. */
+const HIGHEST = 50;
 
 /** The game, without anything that is seen. The view shows `state`, and tells when what it shows is over. */
 export class Session {
@@ -107,7 +124,7 @@ export class Session {
   #start(at: number): State {
     const round = this.#o.rounds[at] as Round;
     const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
-    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, point: null, seen, misses, hits }; // biome-ignore format: in a line
+    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -124,6 +141,9 @@ export class Session {
     const { id } = round;
     if (!this.ready || !round.choices.some((c) => c.act === act)) return;
     const right = solves(id, act);
+    // First the mark, and then one turns it up and sees.
+    if (id === "tilt" && this.#state.angle === null)
+      return this.#set({ picked: act, angle: 0, point: null, hint: false });
     if (COUNT.includes(id)) this.#first[id] ??= right;
     this.#set({
       show: shows(id, act),
@@ -133,9 +153,23 @@ export class Session {
       tried: right || tried.includes(act) ? tried : [...tried, act],
       hint: false,
       done: right || ONCE.includes(id),
+      angle: null,
       misses: this.#state.misses + Number(!right),
       hits: this.#state.hits + Number(right && id !== "story"),
     });
+  }
+  /** The board goes up, or down. Where it can't hold the box any more, the box slides. */
+  turn(by: number): number {
+    const { angle, show, done, picked } = this.#state;
+    if (angle === null || show || done || !picked) return 0;
+    const now = Math.min(HIGHEST, Math.max(0, angle + by));
+    if (now < slips("wood")) this.#set({ angle: now });
+    else this.act(picked);
+    return now - angle;
+  }
+  /** The mark isn't there any more, and one sets another one. */
+  let() {
+    if (this.#state.angle !== null) this.#set({ angle: null, picked: null });
   }
   /** What was being shown is over, or whoever plays went away in the middle of it. */
   shown() {
@@ -161,6 +195,7 @@ export class Session {
     if (open) return open;
     const why = picked && round.tells[picked];
     if (done) return missed && why ? { title: why, more: round.why } : { title: round.done, more: round.why };
+    if (this.#state.angle !== null && round.turns) return { title: round.title, more: round.turns };
     if (hint && round.hint) return { title: round.title, more: round.hint };
     return { title: round.title, more: (missed && why) || round.more };
   }
@@ -175,11 +210,18 @@ export class Session {
     const { round, show, opens, point, seen } = this.#state;
     if (show || opens || !round.points) return [];
     const next = round.points.find((p) => !seen.includes(p.id));
-    return ideas.flatMap((id, i) => {
+    return ideas.flatMap((id) => {
       const p = round.points?.find((q) => q.id === id);
       if (!p) return [];
-      const side = i < ideas.length / 2 ? "left" : "right";
-      return [{ ...p, side, open: point === id, seen: seen.includes(id), next: p === next && point !== id }];
+      return [
+        {
+          ...p,
+          side: sideOf(id),
+          open: point === id,
+          seen: seen.includes(id),
+          next: p === next && point !== id,
+        },
+      ];
     });
   }
   /** One of them was pressed. Another press closes it. */

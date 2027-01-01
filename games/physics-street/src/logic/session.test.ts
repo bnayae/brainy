@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 import game from "../index";
 import guide from "../packs/guide.json" with { type: "json" };
 import { solves } from "./fall";
-import { type Act, DENSE, falls, flies, floats, type Options, Session } from "./index";
+import { type Act, DENSE, falls, flies, floats, layers, type Options, Session, slips } from "./index";
+import { LOWER, MARKS, stops } from "./slope";
 
 const rounds = game.packs[0]?.items ?? [];
 const begin = (more: Partial<Options> = {}) => {
@@ -16,6 +17,15 @@ const begin = (more: Partial<Options> = {}) => {
     }
   };
   return { s, play, onFinish, onMoment };
+};
+
+/** What is right at the board, one round after the other. */
+const slope = ["rubber", "coarse", "mid", "goes", "together", "rough"] as const;
+const at = (id: string) => rounds.findIndex((r) => r.id === id);
+/** Somebody turns the wheel until the box slides. */
+const up = (s: Session) => {
+  for (let i = 0; i < 60 && !s.state.show; i++) s.turn(1);
+  s.shown();
 };
 
 describe("the physics", () => {
@@ -34,6 +44,17 @@ describe("the physics", () => {
     expect([DENSE.apple, DENSE.ice].map((d) => d.toFixed(1))).toEqual(["0.8", "0.9"]);
     expect(Math.round(DENSE.copper)).toBe(9);
   });
+  test("what slides is held less than what stands, and so it goes on where it wouldn't begin", () => {
+    for (const on of layers) expect(stops(on), on).toBeLessThan(slips(on));
+    expect(LOWER).toBeLessThan(slips("wood"));
+    expect(LOWER).toBeGreaterThan(stops("wood"));
+    // Half of what presses on it: 26.6 degrees.
+    expect(slips("wood")).toBeCloseTo(26.57, 1);
+    expect([...layers].sort((a, b) => slips(a) - slips(b))[0]).toBe("ice");
+    // Each of them leaves a mark of its own, apart from the two that are the same.
+    expect(Math.abs(slips("coarse") - slips("rubber"))).toBeGreaterThan(5);
+    expect(Object.values(MARKS).filter((m) => Math.abs(m - slips("wood")) < 5)).toEqual([MARKS.mid]);
+  });
   test("every round has one answer, and every other choice is told why", () => {
     for (const r of rounds) {
       expect(r.choices.filter((c) => solves(r.id, c.act)).length, r.id).toBe(1);
@@ -51,12 +72,16 @@ test("whoever knows everything gets to the moon without the twins", () => {
   s.next();
   play("under");
   expect(s.told.title).toBe("ככה מספרים על ניוטון");
-  for (const a of ["together", "7", "apple", "floats", "8"] as const) {
+  for (const a of ["together", "7", "apple", "floats", ...slope, "8"] as const) {
     s.next();
     play(a);
+    // The board is turned up by hand.
+    if (a === "mid") up(s);
   }
-  expect(onMoment.mock.calls.flat()).toEqual(["story", "first", "next", "float", "same", "around"]);
-  expect(onFinish).toHaveBeenCalledWith({ correct: 5, total: 5, durationMs: 0 });
+  expect(onMoment.mock.calls.flat()).toEqual(
+    ["story", "first", "next", "float", "same", "layer", "grain", "tilt", "start", "load", "dare", "around"], // biome-ignore format: in a line
+  );
+  expect(onFinish).toHaveBeenCalledWith({ correct: 11, total: 11, durationMs: 0 });
   s.next();
   expect(s.state.opens).toBe(true);
 });
@@ -81,9 +106,9 @@ test("whoever is surprised sees why, and tries it once more with two apples", ()
   play("coin");
   s.next();
   play("sinks");
-  s.next();
+  s.begin(rounds.length - 1);
   play("12", "5", "8");
-  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 5, durationMs: 0 });
+  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 11, durationMs: 0 });
 });
 test("a hint is small, and goes away with the next choice", () => {
   const { s, play } = begin();
@@ -106,11 +131,14 @@ test("what was reached waits, and whatever else was kept is no problem", () => {
   const kept = JSON.parse(JSON.stringify(s.begun));
   const again = begin({ saved: kept });
   expect(again.s.state).toMatchObject({ round: { id: "next" }, tried: ["5"], opens: false });
-  for (const a of ["7", "apple", "sinks", "8"] as const) {
+  for (const a of ["7", "apple", "sinks", "ice", "rubber"] as const) {
     again.play(a);
     again.s.next();
   }
-  expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 5, durationMs: 0 });
+  expect(again.s.begun).toMatchObject({ first: { next: false, float: true, same: false, layer: false } });
+  again.s.begin(rounds.length - 1);
+  again.play("8");
+  expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 11, durationMs: 0 });
   for (const saved of [null, 7, "x", {}, { round: "no" }, { round: "next", tried: 3, first: null }])
     expect(begin({ saved }).s.state.show).toBeNull();
 });
@@ -159,4 +187,43 @@ test("the points at the sides open one at a time, show what helps next, and neve
   expect(s.points.filter((p) => p.seen).map((p) => p.id)).toEqual(["push", "air", "size"]);
   play("floats");
   expect(s.told.title).toBe("נכון, הקרח צף");
+});
+
+test("first one sets a mark, then turns the board up by hand, and the box slides by itself", () => {
+  const { s } = begin();
+  s.begin(at("tilt"));
+  expect(s.turn(5)).toBe(0);
+  s.act("high");
+  expect(s.state).toMatchObject({ angle: 0, picked: "high", show: null, done: false });
+  expect(s.told.more).toContain("מסובבים את הגלגל");
+  expect(s.turn(-4)).toBe(0);
+  expect(s.turn(10)).toBe(10);
+  // Whoever thinks again sets another mark.
+  s.let();
+  expect(s.state).toMatchObject({ angle: null, picked: null });
+  s.act("mid");
+  expect(s.turn(20)).toBe(20);
+  // The points at the sides are there meanwhile, and one may look at the two forces.
+  s.point("pulls");
+  expect(s.told.title).toBe("שני כוחות");
+  s.turn(10);
+  expect(s.state).toMatchObject({ angle: null, done: true, missed: false, show: { what: "raise" } });
+  s.shown();
+  expect(s.told.title).toBe("נכון, ממש ליד הסימן");
+});
+test("the points at the board are others, and none of them says what holds best", () => {
+  const { s } = begin();
+  s.begin(at("layer"));
+  expect(s.points.map((p) => [p.id, p.side])).toEqual([
+    ["rub", "left"],
+    ["pulls", "left"],
+    ["begin", "left"],
+    ["layers", "right"],
+    ["angle", "right"],
+    ["loads", "right"],
+  ]);
+  for (const r of rounds.filter((r) => ["layer", "grain", "tilt", "start", "load", "dare"].includes(r.id))) {
+    const right = r.choices.find((c) => solves(r.id, c.act))?.word ?? "";
+    for (const p of r.points ?? []) expect(`${p.title} ${p.more}`, `${r.id} ${p.id}`).not.toContain(right);
+  }
 });
