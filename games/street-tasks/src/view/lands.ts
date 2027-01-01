@@ -18,7 +18,17 @@ import {
   withered,
   zOf,
 } from "@brainy/world/town/plays";
-import { type Ask, harmOf, LATS, Lands, type LandsState, type Lat, landsKeptOf, zeroAt } from "../logic";
+import {
+  type Ask,
+  enough,
+  harmOf,
+  LATS,
+  Lands,
+  type LandsState,
+  type Lat,
+  landsKeptOf,
+  zeroAt,
+} from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { drawingOf } from "./lands-drawings";
 import { lands as street } from "./lands-street";
@@ -32,10 +42,14 @@ const PLANT: Act = {
 };
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 1;
+/** Who stands in a circle for so long has stopped there. */
+const STOPS = 0.3;
 
 /** Where a question is asked: along the way, where one stands, at the earth in the sun, or at the mountain. */
 type Where = "way" | "here" | "sun" | "hill";
 const WHERE: Readonly<Record<Ask["is"], Where>> = {
+  look: "way",
+  beam: "sun",
   plant: "way",
   weather: "way",
   air: "here",
@@ -77,6 +91,16 @@ const make: MakePlay = (o) => {
   let at = { x: 0, z: 0 };
   /** The latitude where one stands or has just answered. */
   let lat: Lat = 0;
+  /** In which circle one stands, and for how long. */
+  let stands = -1;
+  let stood = 0;
+  const stop = () => (stood > STOPS ? stands : -1);
+  /** The place where one has stopped, as long as it is asked about places. */
+  const stopped = (): Lat | null => {
+    const { ask } = game.state;
+    const i = stop();
+    return ask.is === "look" || ask.is === "plant" || ask.is === "beam" ? (ask.of[i] ?? null) : null;
+  };
 
   const where = (): Where => WHERE[game.state.ask.is];
   /** Where one goes for what is asked now, or null along the way. */
@@ -100,10 +124,13 @@ const make: MakePlay = (o) => {
     const s = game.state;
     const { here } = choices;
     const done = s.phase === "done";
+    const looks = s.ask.is === "look" || s.ask.is === "beam";
+    const goes = enough(s);
     const task: Task = {
-      ...landsWords(s, far(), here >= 0 && !s.tried.includes(here)),
-      act: done ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
-      ready: !sent.going && fresh <= 0 && (done || (near && here >= 0 && !s.tried.includes(here))),
+      ...landsWords(s, far(), here >= 0 && !s.tried.includes(here), near ? stopped() : null),
+      // As long as one only looks, the way on waits until one has seen enough.
+      act: done || looks ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
+      ready: !sent.going && fresh <= 0 && (done || goes || (near && here >= 0 && !s.tried.includes(here))),
       asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },
     };
     const key = JSON.stringify(task);
@@ -118,7 +145,7 @@ const make: MakePlay = (o) => {
       : ask.of.map((it, i) => {
           const off = tried.includes(i);
           const under = underOf(ask, i);
-          if (ask.is === "plant" || ask.is === "weather" || ask.is === "like") return { text: `${it}°`, off };
+          if (["look", "beam", "plant", "weather", "like"].includes(ask.is)) return { text: `${it}°`, off };
           if (ask.is === "grows") return { draw: pictureOf(o.stage, ask.of[i] ?? "fir"), off };
           const draw = drawingOf(
             ask.is === "air" ? (ask.of[i] ?? "") : ask.is === "cold" ? (ask.of[i] ?? "") : "",
@@ -148,9 +175,12 @@ const make: MakePlay = (o) => {
     if (was && was.ask !== ask && !(was.phase === "done")) fresh = FRESH;
 
     const peak = ask.is === "freeze" ? ask.of : [];
+    // What grows where is what is asked now, so nothing of it is there yet.
+    if (s.task !== was?.task && ask.is === "weather") world.close();
+    if (phase === "done" && "lat" in ask) world.open(ask.lat);
     world.show({
-      held: ask.is === "plant" ? ask.plant : null,
-      sun: w === "sun",
+      // One sends the beam oneself at first. Then, as long as it is asked about, it goes there and back.
+      sun: w !== "sun" ? null : ask.is === "beam" ? 0 : "sweep",
       lines: ask.is === "like" ? [ask.high] : peak,
       pick: ask.is === "freeze" && chose !== null ? chose : ask.is === "like" ? 0 : -1,
       snow: ask.is === "like" ? zeroAt(ask.warm) : BARE,
@@ -203,6 +233,17 @@ const make: MakePlay = (o) => {
       if (on && !was) o.onSound("tap");
       sent.step(dt);
       fresh -= dt;
+      const { here } = choices;
+      stood = here === stands ? stood + dt : 0;
+      stands = here;
+      const place = on && near ? stopped() : null;
+      if (place !== null) {
+        const { ask, open } = game.state;
+        if (ask.is === "beam") world.shine(place);
+        else world.open(place);
+        if (!open.includes(place)) game.visit(stop());
+        if (!open.includes(place) && ask.is !== "plant") o.onSound("place");
+      }
       show();
       const up = cam.aspect < 1;
       const shot =
@@ -213,7 +254,7 @@ const make: MakePlay = (o) => {
             : w === "here"
               ? Countries.here(lat, x, up)
               : Countries.way(x, z, up);
-      world.step(dt, at, on, sent.going);
+      world.step(dt);
       watch.step(dt, on && near, shot, cam);
       choices.step(dt, [x, z], 0.5, calm);
       name.move([0, 3.6, Math.max(-20, Math.min(20, z) - 7)]);
@@ -231,8 +272,14 @@ const make: MakePlay = (o) => {
         o.onSound("place");
         return;
       }
+      if (enough(s)) {
+        game.ask();
+        o.onSound("place");
+        return;
+      }
       if (!near || here < 0 || s.tried.includes(here)) return;
       const { ask } = s;
+      if (ask.is === "look" || ask.is === "beam") return;
       if (ask.is !== "plant") {
         game.choose(here);
         ends();

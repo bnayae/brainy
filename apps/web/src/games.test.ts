@@ -14,9 +14,7 @@ test("the skills of all the games stand on each other, and nothing is missing", 
 });
 
 test("whatever is learned in a street comes with that street", async () => {
-  // What grows in the lands is being made again, and comes back with its line in sign.ts.
-  const ready = Object.values(streets).filter((s) => s !== streets.lands);
-  for (const { place, id } of ready) {
+  for (const { place, id } of Object.values(streets)) {
     expect(
       places.some((p) => p.id === place),
       id,

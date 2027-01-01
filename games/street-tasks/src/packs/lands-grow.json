@@ -46,8 +46,8 @@
       "id": "weather-desert",
       "level": 1,
       "ask": "weather",
-      "says": "40° ביום, וכמעט אין גשם",
-      "at": [15, 30]
+      "says": "חם מאוד ביום, וכמעט אין גשם",
+      "at": [30]
     },
     {
       "id": "weather-poles",
