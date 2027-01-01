@@ -29,7 +29,10 @@ const COMES = 4.2;
 /** How fast the map comes back from beyond its end, and how far beyond it a finger can pull it, in pixels. */
 const BACK = 6;
 const GIVES = 110;
-/** How much is seen beyond the end of the city, in metres, and the most that a place keeps the map away from its end. */
+/**
+ * How much is seen beyond the end of the city, in metres. To the sides a wide screen may see more, or one couldn't drag it
+ * straight down to a place that is narrower than the screen.
+ */
 const ENDS = 6;
 const KEEPS = 13;
 /** How fast a name takes its place, and the most pixels in a second that it runs there. */
@@ -214,7 +217,8 @@ export class Roam {
   /** The nearest point that the map stays at: over a place, and where the city ends, seeing only a little beyond it. */
   #hold(at: Point, ids: readonly string[] = order): Point {
     const { wide, high, top, foot } = this.#screen;
-    const half = [wide, high - top - foot].map((v) => Math.min(KEEPS, v / 2 / this.scale - ENDS)) as Point;
+    const half = [wide, high - top - foot].map((v) => v / 2 / this.scale - ENDS) as Point;
+    half[0] = Math.min(KEEPS, half[0]);
     return closest(
       ids.flatMap((id) => stands(id, half)),
       at,
