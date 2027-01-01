@@ -259,6 +259,21 @@ describe("the laboratory: the elements are looked for on the wall", () => {
     p.joins.hint();
     p.wait(0.1);
     expect(p.task).toMatchObject({ text: "לחמצן יש שתי ידיים, וכל יד צריכה אטום.", asks: { hints: 1 } });
+    // The tile that is lit can be beyond the edge of an upright screen, so the way there is said too.
+    p.joins.hint();
+    p.wait(0.1);
+    expect(p.task?.text).toBe("חסר חמצן. הוא מאיר בטבלה, והולכים אליו ימינה.");
+    p.go(...before("O"));
+    expect(p.task?.text).toBe("זה חמצן. לוחצים, ולוקחים אותו.");
+    p.joins.act();
+    p.wait(0.1);
+    expect(p.task?.text).toBe("חסר מימן. הוא מאיר בטבלה, והולכים אליו שמאלה.");
+    for (const _ of "HH") {
+      p.go(...before("H"));
+      p.joins.act();
+    }
+    p.wait(0.1);
+    expect(p.task?.text).toBe("כל האטומים כאן. מחברים על האבן שמאירה.");
   });
   test("whoever asked for less motion gets the same steps", () => {
     const p = play(true, true, 1);

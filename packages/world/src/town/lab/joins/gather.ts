@@ -200,13 +200,25 @@ export class Gather implements Stage {
     const text =
       some >= MOST
         ? "הידיים מלאות. מחברים על האבן שמאירה."
-        : this.#hints
-          ? `ל${atoms[goal.middle].name} יש ${handsOf(atoms[goal.middle].hands)}, וכל יד צריכה אטום.`
-          : some
-            ? "לוקחים עוד, או מחברים על האבן שמאירה."
-            : "כל צעד מזיז את הקרן. לוחצים, ולוקחים יסוד.";
+        : this.#hints > 1
+          ? this.#leads()
+          : this.#hints
+            ? `ל${atoms[goal.middle].name} יש ${handsOf(atoms[goal.middle].hands)}, וכל יד צריכה אטום.`
+            : some
+              ? "לוקחים עוד, או מחברים על האבן שמאירה."
+              : "כל צעד מזיז את הקרן. לוחצים, ולוקחים יסוד.";
     const ready = some < MOST && this.#phase === "take";
     return { name: goal.ask, text, act: "take", of: this.#tile?.name, ready, asks };
+  }
+  /** The second hint: which atom is missing, and which way one walks to its light. Upright it can be beyond the edge. */
+  #leads() {
+    const need = this.#needs();
+    if (!need) return "כל האטומים כאן. מחברים על האבן שמאירה.";
+    const tile = this.#tile;
+    if (need === tile) return `זה ${need.name}. לוחצים, ולוקחים אותו.`;
+    const [side, row] = tile ? [need.column - tile.column, need.row - tile.row] : [0, 0];
+    const way = side > 0 ? "ימינה" : side < 0 ? "שמאלה" : row < 0 ? "קדימה" : "אחורה";
+    return `חסר ${need.name}. הוא מאיר בטבלה, והולכים אליו ${way}.`;
   }
   /** Why it isn't what was asked for yet, and what one does about it. */
   #tells(): { name: string; text: string } {
