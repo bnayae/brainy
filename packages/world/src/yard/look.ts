@@ -7,18 +7,18 @@ import type { TilePaint } from "./tiles";
 const file = {
   model: new URL("../../assets/stage/stage.bin", import.meta.url).href,
   city: {
-    people: new URL("../../assets/stage/city-people.webp", import.meta.url).href,
+    people: new URL("../../assets/stage/city-people.avif", import.meta.url).href,
     near: new URL("../../assets/stage/city-near.webp", import.meta.url).href,
     ground: new URL("../../assets/stage/city-ground.webp", import.meta.url).href,
-    nearGlow: new URL("../../assets/stage/glow-near.webp", import.meta.url).href,
-    groundGlow: new URL("../../assets/stage/glow-ground.webp", import.meta.url).href,
-    around: new URL("../../assets/stage/city-around.webp", import.meta.url).href,
+    nearGlow: new URL("../../assets/stage/glow-near.avif", import.meta.url).href,
+    groundGlow: new URL("../../assets/stage/glow-ground.avif", import.meta.url).href,
+    around: new URL("../../assets/stage/city-around.avif", import.meta.url).href,
   },
   sketch: {
-    people: new URL("../../assets/stage/sketch-people.webp", import.meta.url).href,
+    people: new URL("../../assets/stage/sketch-people.avif", import.meta.url).href,
     near: new URL("../../assets/stage/sketch-near.webp", import.meta.url).href,
-    ground: new URL("../../assets/stage/sketch-ground.webp", import.meta.url).href,
-    around: new URL("../../assets/stage/sketch-around.webp", import.meta.url).href,
+    ground: new URL("../../assets/stage/sketch-ground.avif", import.meta.url).href,
+    around: new URL("../../assets/stage/sketch-around.avif", import.meta.url).href,
   },
 };
 

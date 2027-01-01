@@ -13,9 +13,9 @@ const order = new URL("../../assets/mosaic/order.webp", import.meta.url).href;
 /** The living fox. It comes only when the mosaic is nearly whole. */
 export const foxFiles = {
   shape: new URL("../../assets/mosaic/fox.bin", import.meta.url).href,
-  coat: new URL("../../assets/mosaic/coat.webp", import.meta.url).href,
-  stone: new URL("../../assets/mosaic/coat-stone.webp", import.meta.url).href,
-  eye: new URL("../../assets/mosaic/eye.webp", import.meta.url).href,
+  coat: new URL("../../assets/mosaic/coat.avif", import.meta.url).href,
+  stone: new URL("../../assets/mosaic/coat-stone.avif", import.meta.url).href,
+  eye: new URL("../../assets/mosaic/eye.avif", import.meta.url).href,
 };
 
 /** How the mosaic is painted. The square around it is the one of the geometry. */

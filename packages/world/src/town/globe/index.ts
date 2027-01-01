@@ -64,7 +64,7 @@ export interface GlobeOptions {
 }
 
 const files = {
-  map: new URL("../../../assets/town/globe/map.webp", import.meta.url).href,
+  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /**
