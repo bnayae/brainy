@@ -14,3 +14,4 @@ find . -name '*another*' -o -name '*13-globe*' -o -name '*help-*' -o -name '*16-
   base64 -w 4000 /tmp/one.jpg | sed 's/^/DATA /'
 done
 echo "FILE end"
+cd ../test-results 2>/dev/null && find . -name error-context.md -exec head -60 {} + || true

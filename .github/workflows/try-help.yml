@@ -8,32 +8,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16]
         what:
-          - { name: streets-1, file: streets.spec, grep: "times table|quay of the harbour|boats at|pots in" }
           - {
-              name: streets-2,
-              file: streets.spec,
-              grep: "crate at the stand|jets in|what time it is|map that lies|treasure|island and",
+              name: globe-1,
+              size: galaxy-a16,
+              file: "town.spec",
+              grep: "asks for a country|asks for Israel|how large Peru",
+            }
+          - { name: globe-2, size: galaxy-a16, file: "town.spec", grep: "after Peru|after (EG|IS|GR|NO) was" }
+          - { name: globe-3, size: desktop, file: "town.spec", grep: "asks for a country|asks for Israel" }
+          - {
+              name: words-2,
+              size: galaxy-a16,
+              file: "town.spec",
+              grep: "the bell rings|one thing stands there",
             }
           - {
-              name: streets-3,
-              file: streets.spec,
-              grep: "plates of|doors of|what grows|ladder of|hall of skel",
+              name: words-3,
+              size: desktop,
+              file: "town.spec",
+              grep: "the bell rings|plays a round at the stall|one thing stands there",
             }
-          - { name: streets-4, file: streets.spec, grep: "board in the square|brings the bowl" }
-          - { name: globe-1, file: town.spec, grep: "asks for a country|asks for Israel|how large Peru" }
-          - { name: globe-2, file: town.spec, grep: "after Peru|after (EG|IS|GR|NO) was" }
+          - { name: yard, size: galaxy-a16, file: "streets.spec", grep: "each door of the yard|hall of skel" }
+          - { name: higher, size: galaxy-a16, file: "streets.spec", grep: "boats at|treasure|plates of" }
           - {
-              name: words-1,
-              file: town.spec,
-              grep: "plays a round at the stall|three friends|a friend in the street",
+              name: streets-5,
+              size: desktop,
+              file: "streets.spec",
+              grep: "times table|quay of the harbour|jets in|treasure|what grows in",
             }
-          - { name: words-2, file: town.spec, grep: "one thing stands there|the bell rings|the press asks" }
           - {
-              name: wall,
-              file: "town.spec mirrors.spec",
-              grep: "elements of water from the wall|nobody is stuck|lays the tongue",
+              name: streets-6,
+              size: desktop,
+              file: "streets.spec mirrors.spec",
+              grep: "doors of|ladder of|hall of skel|island and|lays the tongue",
             }
     timeout-minutes: 40
     steps:
@@ -45,7 +53,7 @@ jobs:
       - name: The help
         run: |
           npm run build
-          npm run e2e -- ${{ matrix.what.file }} --project=${{ matrix.size }} --grep "${{ matrix.what.grep }}"
+          npm run e2e -- ${{ matrix.what.file }} --project=${{ matrix.what.size }} --grep "${{ matrix.what.grep }}"
       - name: Pictures
         if: always()
         run: |
