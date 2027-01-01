@@ -88,10 +88,7 @@ export const jetsStation =
       reasons: {
         at,
         big: BIG,
-        draw(r) {
-          const under = REASONS[`${r}`];
-          return under ? { under } : { draw: circle(`${r}`) };
-        },
+        draw: (r) => ({ draw: circle(REASONS[`${r}`] ?? `${r}`) }),
       },
       button: (i) => ({
         act: RISE,

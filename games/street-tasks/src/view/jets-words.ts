@@ -3,12 +3,8 @@ import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
 
 const { answerOf, askedAt, highOf, rightOf, stepAt, sumOf, worth } = jets;
-/** What is written under a reason that is no number. */
-export const REASONS: Readonly<Record<string, string>> = {
-  same: "נשארת אותו דבר",
-  larger: "גדלה כל פעם",
-  twice: "פי 2 כל פעם",
-};
+/** What is written in the circle of a reason that is no number: about the jumps, one to the next. */
+export const REASONS: Readonly<Record<string, string>> = { same: "שווה", larger: "גדלה", twice: "×2" };
 const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** The jumps between the jets, as far as one sees them without the answer. */
