@@ -295,7 +295,7 @@ button.bf-part[aria-pressed="true"] {
 
 /* On its side, at the anvil: the words stand beside whoever strikes, and never over a face. */
 @container (max-height: 420px) {
-  .bf-bench:is([data-phase="strike"], [data-phase="told"]) .bf-ask {
+  .bf-bench:is([data-phase="strike"], [data-phase="told"], [data-phase="why"]) .bf-ask {
     left: auto;
     right: calc(env(safe-area-inset-right) + 12px);
     translate: none;

@@ -25,6 +25,7 @@ async function fits(page: Page) {
     ([w, h]) => {
       const out: string[] = [];
       const seen = [
+        "header h1",
         "header .b-button",
         "header .b-progress",
         ".bf-ask",
@@ -312,8 +313,12 @@ test.describe("in the forge of Hephaestus", () => {
     await walkAway(page);
     // While the plate waits for the hammer: nobody has to strike.
     await toBench(page);
-    await button(page, "למה זה עבד?").click();
+    await cast(page, 9, 1);
+    await button(page, "ליצוק").click();
+    await says(page, "הלוח על הסדן. מכים!");
+    await map();
     await walkAway(page);
+    await expect(page.locator(".bf-task")).toHaveText("הלוח מחזיק! בשולחן מחברים אותו לענק");
     // When it was told, and while one thinks about why.
     await toBench(page);
     await cast(page, 9, 1);
