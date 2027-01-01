@@ -36,6 +36,8 @@ import { plain, Stones } from "./stones";
 /** Where the mosaic lies in the square of the geometry, by its middle, and how high it is. */
 const [CX, CZ] = [10.2, 12.6];
 const TOP = 0.07;
+/** From so many pixels for a metre one sees well what is asked about, also when all of the fox is in the picture. */
+const LARGE = 40;
 /** What stands nearer than this would be between the camera and the mosaic. */
 const NEAREST = 21;
 /** The fox stands up in the middle of the mosaic. */
@@ -122,23 +124,25 @@ export class MosaicSite implements Site {
   leftOf = ({ w }: FloorPlan) => CX - w / 2;
   /**
    * What is asked about and the circle in front of the mosaic are seen together, as near as they fit. When a part has its
-   * colour all of the fox is seen.
+   * colour all of the fox is seen, and on a tablet always: there it is large enough also upright. `across`: how wide the
+   * picture is, in pixels.
    */
-  planOf({ w, h, part, far }: FloorPlan, upright: boolean): Plan {
+  planOf({ w, h, part, far }: FloorPlan, upright: boolean, across = 0): Plan {
     const { x0, x1, y1 } = part ?? { x0: 0, x1: w, y1: h };
     const middle = clamp((x0 + x1) / 2 - w / 2, 2.4 - w / 2, w / 2 - 2.4);
     const y = -1.55;
     const room = upright ? 3.2 : 4.2;
     const ways = inRow(y, room);
     const aside = ([x, z]: Tile): Tile => [x + middle, z];
-    const view = far
-      ? { x0: -w / 2 - 0.2, x1: w / 2 + 0.2, y0: y - 1.2, y1: h + 0.1 }
-      : {
-          x0: Math.min(x0 - w / 2 - 1.1, middle - 1.4),
-          x1: Math.max(x1 - w / 2 + 1.1, middle + 1.4),
-          y0: y - 1.2,
-          y1: y1 + 0.5,
-        };
+    const view =
+      far || (upright && across / w > LARGE)
+        ? { x0: -w / 2 - 0.2, x1: w / 2 + 0.2, y0: y - 1.2, y1: h + 0.1 }
+        : {
+            x0: Math.min(x0 - w / 2 - 1.1, middle - 1.4),
+            x1: Math.max(x1 - w / 2 + 1.1, middle + 1.4),
+            y0: y - 1.2,
+            y1: y1 + 0.5,
+          };
     return {
       pads: {
         aim: [middle, y],

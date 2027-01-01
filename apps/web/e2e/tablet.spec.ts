@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { stand } from "./menu";
 import { quick } from "./pace";
 import { slow, watch } from "./walk";
+import { send } from "./yard";
 
 // Every screen on a tablet, upright and sideways: nothing is cut off, nothing lies on something else, and the thumbs have
 // what they need. It measures where everything is. `TABLET_SHOWS=1`, in a try only, also writes each picture into the log.
@@ -36,6 +38,7 @@ const OVER = [
   ".b-settings",
   ".b-stick",
   ".b-action",
+  ".b-change",
   ".b-door",
   ".b-door-next",
   ".b-others button",
@@ -71,12 +74,21 @@ const wrongs = (page: Page) =>
       if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === "hidden")
         found.push(`its words are cut: ${say(e)}`);
     }
-    const all = over.flatMap((name) => [...document.querySelectorAll(name)]).filter(seen);
+    // What covers the whole screen, such as the map, is the only thing there.
+    const whole = document.querySelector("[role=dialog]") ?? document;
+    const all = over.flatMap((name) => [...whole.querySelectorAll(name)]).filter(seen);
     for (const [i, x] of all.entries())
       for (const y of all.slice(i + 1)) {
         if (x.contains(y) || y.contains(x)) continue;
         const [a, b] = [x.getBoundingClientRect(), y.getBoundingClientRect()];
         if (!a.width || !b.width) continue;
+        // Two circles may stand closer than the boxes around them.
+        const [r, q] = [a, b].map((c) => (Math.abs(c.width - c.height) < 2 ? c.width / 2 : 0)) as [
+          number,
+          number,
+        ];
+        const apart = Math.hypot(a.left + r - b.left - q, a.top + r - b.top - q) > r + q - 1;
+        if (r && q && apart) continue;
         if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
           found.push(`on each other: ${say(x)} ${at(a)} and ${say(y)} ${at(b)}`);
       }
@@ -115,10 +127,17 @@ for (const [i, id] of [...places, ...games].entries())
     await look(page, name, all);
     const settings = page.getByRole("button", { name: "הגדרות", exact: true });
     await settings.click(slow);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
+    await stand(page);
     await look(page, `${name}-menu`, all);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
+    // What one sets an amount with has to be there as well, between the ground and the thumbs.
+    if (id === "game/geometry-mosaic" || id === "game/geometry-areas") {
+      await send(page, 7);
+      await page.waitForTimeout(3000);
+      await look(page, `${name}-aims`, all);
+    }
     const map = page.getByRole("button", { name: "מפה", exact: true });
     if (i < 1 && (await map.count())) {
       await map.click(slow);

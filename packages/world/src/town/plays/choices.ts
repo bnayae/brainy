@@ -227,6 +227,8 @@ export class Choices {
 }
 
 const seen = new T.Vector3();
+/** How high words may stand, as a part of the half of the picture above its middle. */
+const UNDER = 0.8;
 /** Words that stand in the street and always look at the camera, as big from afar as from close by. */
 class Words {
   readonly mesh: T.Mesh;
@@ -255,7 +257,7 @@ class Words {
       lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
-  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture, at its sides and above. */
   protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
@@ -268,11 +270,15 @@ class Words {
     mesh.position.copy(at);
     if (!stays) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
-    const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
-    if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
+    const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    // The top belongs to the map, the name of the place and the settings.
+    const above = half * UNDER - size / 2;
+    if (seen.z > -1 || (Math.abs(seen.x) <= room && seen.y <= above)) return;
     // Right beside whoever stands close there is no room for all of them, and half a word says nothing.
     if (room < 0) mesh.visible = false;
-    seen.x = Math.sign(seen.x) * Math.max(0, room);
+    seen.x = Math.sign(seen.x) * Math.min(Math.abs(seen.x), Math.max(0, room));
+    seen.y = Math.min(seen.y, above);
     mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
   }
   dispose() {

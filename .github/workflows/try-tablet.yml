@@ -7,10 +7,19 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 5
       matrix:
-        size: [tablet, tablet-sideways, tablet-large]
-        part: ["[01]", "[23]"]
+        include:
+          - { size: tablet, what: "tablet.spec", grep: "geometry-mosaic", old: "9091778e" }
+          - { size: tablet-sideways, what: "tablet.spec", grep: "geometry-mosaic", old: "9091778e" }
+          - { size: tablet, what: "tablet.spec", grep: "[012]: game" }
+          - { size: tablet-sideways, what: "tablet.spec", grep: "game" }
+          - { size: tablet-large, what: "tablet.spec", grep: "game" }
+          - { size: tablet, what: "mosaic.spec areas.spec", grep: "." }
+          - { size: tablet-sideways, what: "mosaic.spec fields.spec", grep: "." }
+          - { size: tablet, what: "mirrors.spec triangles.spec", grep: "." }
+          - { size: tablet-sideways, what: "tablet.spec", grep: "place/(chemistry|biology|square|countries)" }
+          - { size: galaxy-a16-sideways, what: "streets.spec", grep: "the table of|the board in the square" }
     timeout-minutes: 50
     env: { TABLET_SHOWS: "1" }
     steps:
@@ -21,5 +30,10 @@ jobs:
       - run: sh ci/browser.sh
       - name: Every screen on ${{ matrix.size }}
         run: |
+          if [ -n "${{ matrix.old }}" ]; then
+            git fetch --depth=20 origin claude/project-thread-9hg4ns
+            git checkout ${{ matrix.old }} -- games packages
+          fi
+          sed -i 's/testMatch: \["tablet.spec.ts"\],/testMatch: [".*.spec.ts"].map((m) => new RegExp(m)),/' apps/web/playwright.config.ts
           npm run build
-          npm run e2e -- tablet.spec --project=${{ matrix.size }} --grep "${{ matrix.part }}: "
+          npm run e2e -- ${{ matrix.what }} --project=${{ matrix.size }} --grep "${{ matrix.grep }}"
