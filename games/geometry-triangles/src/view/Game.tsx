@@ -255,7 +255,7 @@ export default function Game({
               )}
             </Summary>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
           {state.menu && (
             <Menu topics={signs} menu={menu}>
               {content.title}. תוכן: {content.credit}

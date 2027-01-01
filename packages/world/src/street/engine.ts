@@ -584,7 +584,7 @@ export class Street {
     if (this.#dead || !this.atGate || Math.abs(this.#where.x - p.x) > 1.2) return;
     this.#through = true;
     this.#stick.set(0, 0);
-    this.#o.sound.play("throw");
+    this.#o.sound.play("enter");
     await this.#run(p.x, p.z - 0.9);
     if (!this.#dead) this.#o.onThrough?.();
   }

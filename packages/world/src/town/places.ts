@@ -392,6 +392,9 @@ export const inside: Record<string, string> = {
 };
 /** A street that one reaches only through another one, and not from the square. */
 export const beyond: Record<string, string> = { body: "biology" };
+/** Where one is when one has gone out of a place or a game. Nothing is outside of the square. */
+export const homeOf = (id: string): string | undefined =>
+  id === "square" ? undefined : (outside(id) ?? inside[id] ?? beyond[id] ?? "square");
 export const titles: Record<string, string> = {
   ...Object.fromEntries([...places, ...secrets].map((p) => [p.id, p.title])),
   ...intoGames,

@@ -314,7 +314,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>
