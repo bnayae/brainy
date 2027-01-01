@@ -1,8 +1,9 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
-import { Craft, INK, paintFace } from "./craft";
+import { Craft, INK, paintFace, plainly, withPlain } from "./craft";
 import { sign } from "./paint";
 import { drawNeed, drawPlant, type Plant } from "./plant";
 
@@ -46,18 +47,14 @@ export interface PotsLook {
   asks: number | null;
 }
 
-/** One pot with its plant, its lamp and the glass over it. */
+/** One pot with its plant. All else of it is drawn together with that of the others. */
 class One {
   readonly group = new T.Group();
   readonly plant: Board;
   readonly label: Board;
-  readonly light: T.Mesh;
-  readonly glass: T.Mesh;
-  readonly cold: T.Mesh;
-  readonly pool: T.Mesh;
   look: PotLook | null = null;
   size = 1;
-  constructor(craft: Craft, made: Made) {
+  constructor(craft: Craft) {
     this.plant = craft.own(new Board(288, 432, 4));
     this.plant.mesh.scale.setScalar(HIGH);
     this.plant.mesh.position.set(0, POT - 0.1 + HIGH / 2, 0);
@@ -65,34 +62,14 @@ class One {
     this.label.mesh.scale.setScalar(0.5);
     // It lies before the pot, and the ground never covers it.
     this.label.mesh.material.depthTest = false;
-    const pot = new T.Group();
-    pot.add(...made.pot.map(([g, m]) => new T.Mesh(g, m)));
-    const lamp = new T.Group();
-    lamp.add(...made.lamp.map(([g, m]) => new T.Mesh(g, m)));
-    this.light = new T.Mesh(...made.light);
-    this.light.position.set(0, (LAMP + 0.1) / 2, 0.02);
-    this.light.renderOrder = 3;
-    this.glass = new T.Mesh(...made.dark);
-    this.cold = new T.Mesh(...made.cold);
-    // The dark stands behind the plant, so that one still sees what becomes of it. Frost is on the glass before it.
-    this.glass.position.set(0, 1.55, -0.3);
-    this.glass.renderOrder = 2;
-    this.cold.position.set(0, 1.55, 0.34);
-    this.cold.renderOrder = 5;
-    this.pool = new T.Mesh(...made.pool);
-    this.pool.position.y = 0.02;
-    this.pool.renderOrder = 1;
-    this.group.add(pot, lamp, this.light, this.plant.mesh, this.glass, this.cold, this.pool, this.label.mesh);
+    this.group.add(this.plant.mesh, this.label.mesh);
   }
 }
-type Shape = [T.BufferGeometry, T.Material];
-interface Made {
-  pot: Shape[];
-  lamp: Shape[];
-  light: Shape;
-  dark: Shape;
-  cold: Shape;
-  pool: Shape;
+/** What all pots have, each drawn in one go for all of them, and for which pots one sees it. */
+interface Shared {
+  mesh: T.InstancedMesh;
+  at: readonly [x: number, y: number, z: number];
+  seen: (look: PotLook) => boolean;
 }
 
 const between = (a: Plant, b: Plant, k: number): Plant => {
@@ -107,12 +84,25 @@ const between = (a: Plant, b: Plant, k: number): Plant => {
     brown: mix(a.brown, b.brown),
   };
 };
+/** The same shape, as it is seen from its other side. */
+const turned = (g: T.BufferGeometry) => {
+  const back = g.clone();
+  back.setIndex([...(g.getIndex()?.array ?? [])].reverse());
+  return back;
+};
 
+type Shape = [T.BufferGeometry, T.Material];
+const M = new T.Matrix4();
 /** Pots under lamps in the garden at night, and seven nights that go by in a few moments. */
 export class Pots {
   readonly craft: Craft;
   readonly #calm: boolean;
   readonly #all: One[];
+  readonly #shared: readonly Shared[];
+  /** The light of the lamps, which changes with the nights. */
+  readonly #light: T.MeshBasicMaterial;
+  /** The ground behind the pots is darker as long as one is at them, or its drawings would be read with the plants. */
+  readonly #dusk: Board;
   readonly #moon: Board;
   readonly #marks: Mark[];
   #look: PotsLook | null = null;
@@ -126,12 +116,27 @@ export class Pots {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
-    const made = this.#make();
+    const { all, light } = this.#make();
+    this.#shared = all;
+    this.#light = light;
     this.#all = Array.from({ length: MOST }, () => {
-      const one = new One(craft, made);
+      const one = new One(craft);
       craft.group.add(one.group);
       return one;
     });
+    this.#dusk = craft.own(new Board(128, 128, 1));
+    this.#dusk.draw((c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      g.addColorStop(0, "rgb(10 17 36 / 0.9)");
+      g.addColorStop(0.72, "rgb(10 17 36 / 0.84)");
+      g.addColorStop(1, "rgb(10 17 36 / 0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, w);
+    });
+    this.#dusk.mesh.rotation.x = -Math.PI / 2;
+    this.#dusk.mesh.scale.setScalar(13);
+    this.#dusk.mesh.visible = false;
+    craft.add(this.#dusk.mesh, -GROUND[0], 0.14, -GROUND[1]);
     this.#moon = craft.own(new Board(300, 130, 9));
     this.#moon.mesh.scale.setScalar(0.95);
     this.#moon.mesh.material.depthTest = false;
@@ -145,19 +150,21 @@ export class Pots {
     }
     craft.solid(0, 0, 5, 1.5);
   }
-  #make(): Made {
+  #make(): { all: Shared[]; light: T.MeshBasicMaterial } {
     const { craft } = this;
-    const clay = craft.painted(256, 128, (c, w, h) => {
-      paintFace(c, w, h, "#c8683a", 6, 1);
-      const g = c.createLinearGradient(0, 0, w, 0);
-      // Light from the left above, all around the same.
-      g.addColorStop(0, "rgb(60 20 20 / 0.34)");
-      g.addColorStop(0.3, "rgb(255 220 170 / 0.3)");
-      g.addColorStop(0.6, "rgb(60 20 20 / 0)");
-      g.addColorStop(1, "rgb(60 20 20 / 0.34)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-    });
+    const clay = withPlain(
+      craft.painted(256, 128, (c, w, h) => {
+        paintFace(c, w, h, "#c8683a", 6, 1);
+        const g = c.createLinearGradient(0, 0, w, 0);
+        // Light from the left above, all around the same.
+        g.addColorStop(0, "rgb(60 20 20 / 0.34)");
+        g.addColorStop(0.3, "rgb(255 220 170 / 0.3)");
+        g.addColorStop(0.6, "rgb(60 20 20 / 0)");
+        g.addColorStop(1, "rgb(60 20 20 / 0.34)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+      }),
+    );
     const round = (...at: readonly [r: number, y: number][]) =>
       craft.own(
         new T.LatheGeometry(
@@ -166,23 +173,16 @@ export class Pots {
           Math.PI,
         ),
       );
-    const ink = craft.plain(INK, 1, { side: T.BackSide });
-    const lit = (g: T.BufferGeometry) => craft.mesh(g, clay).geometry;
-    const body = lit(
-      round(
-        [0, 0.02],
-        [0.33, 0.02],
-        [0.44, 0.56],
-        [0.53, 0.56],
-        [0.55, POT],
-        [0.46, POT],
-        [0.44, POT - 0.08],
-      ),
+    const body = round(
+      [0, 0.02],
+      [0.33, 0.02],
+      [0.44, 0.56],
+      [0.53, 0.56],
+      [0.55, POT],
+      [0.46, POT],
+      [0.44, POT - 0.08],
     );
-    const soil = craft.mesh(
-      new T.CircleGeometry(0.45, 24).rotateX(-Math.PI / 2).translate(0, POT - 0.07, 0),
-      craft.plain("#2c1a16"),
-    ).geometry;
+    const soil = craft.own(new T.CircleGeometry(0.45, 24).rotateX(-Math.PI / 2).translate(0, POT - 0.07, 0));
     const edge = round(
       [0, -0.01],
       [0.365, -0.01],
@@ -191,7 +191,6 @@ export class Pots {
       [0.585, POT + 0.035],
       [0.45, POT + 0.035],
     );
-    const iron = craft.plain("#3d4a63");
     const shade = round([0.4, 0], [0.34, 0.12], [0.16, 0.27], [0.02, 0.3]);
     const shadeInk = round([0.44, -0.02], [0.375, 0.13], [0.18, 0.305], [0, 0.335]);
     const inside = craft.own(new T.CircleGeometry(0.38, 24).rotateX(Math.PI / 2));
@@ -278,31 +277,57 @@ export class Pots {
       if (glows) m.blending = T.AdditiveBlending;
       return [craft.own(new T.PlaneGeometry(wide, high)), m];
     };
+    /** All of one colour or painted, in one shape. */
+    const one = (...parts: [T.BufferGeometry, string?][]) =>
+      craft.own(mergeGeometries(parts.map(([g, color]) => plainly(g, color))));
+    const pot = one(
+      [body],
+      [soil, "#2c1a16"],
+      [tube(0.038), "#3d4a63"],
+      [shade, "#4a5c7d"],
+      [turned(shade), "#4a5c7d"],
+      [inside, "#fff0b8"],
+    );
+    const line = one([edge, INK], [tube(0.062), INK], [shadeInk, INK]);
+    const light = sheet(160, 256, 2, LAMP - 0.1, cone, true);
+    const pool = sheet(256, 128, 1.9, 1, (c, w, h) => {
+      c.fillStyle = "rgb(90 170 230 / 0.8)";
+      c.strokeStyle = "rgb(220 242 255 / 0.9)";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.ellipse(w / 2, h / 2, w * 0.44, h * 0.4, 0, 0, 7);
+      c.fill();
+      c.stroke();
+    });
+    pool[0].rotateX(-Math.PI / 2);
+    const many = ([shape, paint]: Shape, order: number, at: Shared["at"], seen: Shared["seen"]): Shared => {
+      const mesh = craft.many(shape, paint, MOST);
+      mesh.renderOrder = order;
+      return { mesh, at, seen };
+    };
+    const always = () => true;
     return {
-      pot: [
-        [edge, ink],
-        [body, clay],
-        [soil, craft.plain("#2c1a16")],
+      light: light[1] as T.MeshBasicMaterial,
+      all: [
+        many([line, craft.plain(INK, 1, { side: T.BackSide })], 0, [0, 0, 0], always),
+        many([pot, clay], 0, [0, 0, 0], always),
+        many(pool, 1, [0, 0.02, 0], (p) => p.wet),
+        // The dark stands behind the plant, so that one still sees what becomes of it.
+        many(
+          sheet(256, 448, 1.72, 3, bell("rgb(10 13 42 / 0.72)", "rgb(150 170 230 / 0.95)", false)),
+          2,
+          [0, 1.55, -0.3],
+          (p) => !p.has.light,
+        ),
+        many(light, 3, [0, (LAMP + 0.1) / 2, 0.02], (p) => p.has.light),
+        // Frost is on the glass before it.
+        many(
+          sheet(256, 448, 1.72, 3, bell("rgb(150 210 255 / 0.26)", "rgb(214 240 255 / 0.95)", true)),
+          5,
+          [0, 1.55, 0.34],
+          (p) => !p.has.warm,
+        ),
       ],
-      lamp: [
-        [tube(0.062), ink],
-        [tube(0.038), iron],
-        [shadeInk, ink],
-        [shade, craft.plain("#4a5c7d", 1, { side: T.DoubleSide })],
-        [inside, craft.plain("#fff0b8")],
-      ],
-      light: sheet(160, 256, 2, LAMP - 0.1, cone, true),
-      dark: sheet(256, 448, 1.72, 3, bell("rgb(10 13 42 / 0.72)", "rgb(150 170 230 / 0.95)", false)),
-      cold: sheet(256, 448, 1.72, 3, bell("rgb(150 210 255 / 0.26)", "rgb(214 240 255 / 0.95)", true)),
-      pool: sheet(256, 128, 1.9, 1, (c, w, h) => {
-        c.fillStyle = "rgb(90 170 230 / 0.8)";
-        c.strokeStyle = "rgb(220 242 255 / 0.9)";
-        c.lineWidth = 4;
-        c.beginPath();
-        c.ellipse(w / 2, h / 2, w * 0.44, h * 0.4, 0, 0, 7);
-        c.fill();
-        c.stroke();
-      }).map((g, i) => (i ? g : (g as T.BufferGeometry).rotateX(-Math.PI / 2))) as Shape,
     };
   }
   show(look: PotsLook) {
@@ -325,10 +350,6 @@ export class Pots {
       if (!pot) return;
       const x = (i - (many - 1) / 2) * step + (i < look.first ? -gap : gap) * (look.first < many ? 1 : 0);
       one.size = size;
-      one.light.visible = pot.has.light;
-      one.glass.visible = !pot.has.light;
-      one.cold.visible = !pot.has.warm;
-      one.pool.visible = pot.wet;
       this.#label(one, pot, look.asks === i);
       one.label.mesh.position.set(0, 0.2, many > 2 ? 0.95 : 0.86);
       one.label.mesh.visible = pot.cups === null;
@@ -389,7 +410,21 @@ export class Pots {
     }
     // Every night the lamps are a little weaker, and by day brighter.
     const dark = goes ? 0.5 + 0.5 * Math.cos(this.#gone * 7 * Math.PI * 2) : 1;
-    for (const one of this.#all) (one.light.material as T.MeshBasicMaterial).opacity = 0.2 + 0.5 * dark;
+    this.#light.opacity = 0.2 + 0.5 * dark;
+    for (const { mesh, at, seen } of this.#shared) {
+      let n = 0;
+      for (const { group, look: pot } of this.#all) {
+        if (!pot || !group.visible || !seen(pot)) continue;
+        const { x, y, z } = group.position;
+        const k = group.scale.x;
+        mesh.setMatrixAt(n++, M.makeScale(k, k, k).setPosition(x + at[0] * k, y + at[1] * k, z + at[2] * k));
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.#dusk.mesh.material.opacity = this.#there;
+    this.#dusk.mesh.visible = this.#there > 0.02;
     const night = goes ? Math.min(7, 1 + Math.floor(this.#gone * 7)) : 0;
     this.#moon.mesh.visible = night > 0 && this.#there > 0.3;
     if (night && night !== this.#night) this.#count(night);

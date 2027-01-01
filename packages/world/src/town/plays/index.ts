@@ -60,7 +60,7 @@ export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
-export { drawNeed, type Plant } from "./plant";
+export { drawNeed, drawPlant, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
   type MakePlay,

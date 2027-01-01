@@ -71,8 +71,7 @@ export class JetsRow {
   readonly #columns: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #high: T.InstancedBufferAttribute;
   readonly #hue: T.InstancedBufferAttribute;
-  readonly #heads: T.InstancedMesh;
-  readonly #feet: T.InstancedMesh;
+  readonly #foam: T.InstancedMesh;
   readonly #says: Mark[];
   readonly #jumps: Mark[];
   readonly #line: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
@@ -112,22 +111,11 @@ export class JetsRow {
     this.#columns.frustumCulled = false;
     this.#columns.renderOrder = 3;
     craft.add(this.#columns);
-    const sheet = (w: number, h: number, draw: Parameters<typeof drawn>[2], order: number) => {
-      const shape = craft.own(new T.PlaneGeometry(1, h / w));
-      const made = craft.own(drawn(w, h, draw));
-      const mat = craft.own(bright(made));
-      mat.vertexShader = mat.vertexShader.replace("modelMatrix*", "modelMatrix*instanceMatrix*");
-      const mesh = craft.own(new T.InstancedMesh(shape, mat, MOST));
-      mesh.frustumCulled = false;
-      mesh.renderOrder = order;
-      craft.add(mesh);
-      return mesh;
-    };
-    // Where it turns and falls back there are white drops, and where it comes out of the water there is foam.
-    this.#heads = sheet(
-      160,
-      110,
-      (c, w, h) => {
+    // Where it turns and falls back there are white drops, and where it comes out of the water there is foam. Both are on one
+    // sheet, one over the other, so that all of it is drawn in one go: first the feet, then the heads.
+    const [w, h] = [160, 110];
+    const sheet = craft.own(
+      drawn(w, h * 2, (c) => {
         c.fillStyle = "#ffffff";
         c.strokeStyle = "#2a2250";
         c.lineWidth = 5;
@@ -150,29 +138,31 @@ export class JetsRow {
             c.arc(x * w, y * h, r * w * 0.8, 0, 7);
             pass ? c.fill() : c.stroke();
           }
-      },
-      5,
-    );
-    this.#feet = sheet(
-      160,
-      60,
-      (c, w, h) => {
-        c.fillStyle = "#ffffff";
         for (let i = 0; i < 15; i++) {
           const x = (i + 0.5) / 15;
+          const arch = Math.sin(x * Math.PI);
           c.beginPath();
-          c.arc(
-            x * w,
-            h * (0.66 - 0.2 * Math.sin(x * Math.PI)),
-            h * (0.13 + 0.12 * Math.sin(x * Math.PI + (i % 3) * 0.3)),
-            0,
-            7,
-          );
+          c.arc(x * w, h * 1.5 + 10 - 12 * arch, 8 + 7 * Math.sin(x * Math.PI + (i % 3) * 0.3), 0, 7);
           c.fill();
         }
-      },
-      4,
+      }),
     );
+    const foam = craft.own(new T.PlaneGeometry(1, h / w));
+    foam.setAttribute(
+      "lower",
+      new T.InstancedBufferAttribute(
+        Float32Array.from({ length: MOST * 2 }, (_, i) => (i < MOST ? 0 : 0.5)),
+        1,
+      ),
+    );
+    const white = craft.own(bright(sheet));
+    white.vertexShader = `attribute float lower;${white.vertexShader
+      .replace("vU=uv;", "vU=vec2(uv.x,uv.y*.5+lower);")
+      .replace("modelMatrix*", "modelMatrix*instanceMatrix*")}`;
+    this.#foam = craft.own(new T.InstancedMesh(foam, white, MOST * 2));
+    this.#foam.frustumCulled = false;
+    this.#foam.renderOrder = 5;
+    craft.add(this.#foam);
     this.#ghost = craft.own(new Board(96, 480, 4));
     this.#ghost.mesh.visible = false;
     craft.add(this.#ghost.mesh);
@@ -214,8 +204,8 @@ export class JetsRow {
     this.#look = look;
     const many = look.jets.length;
     this.#columns.material.uniforms.wide = { value: many > 5 ? 0.17 : 0.27 };
-    const all = [this.#columns, this.#heads, this.#feet];
-    for (const m of all) m.count = many;
+
+    this.#columns.count = many;
     let moves = false;
     look.jets.forEach(({ high, hue, says }, i) => {
       const to = ((high ?? look.most) / look.most) * TALL;
@@ -312,13 +302,14 @@ export class JetsRow {
       const water = high !== null && now > 0.02;
       const stirs = this.#calm ? 1 : 1 + 0.08 * Math.sin(this.#time * 11 + i * 2);
       this.#columns.setMatrixAt(i, M.makeTranslation(x, WATER, 0));
-      const put = (mesh: T.InstancedMesh, y: number, z: number, s: number) =>
-        mesh.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z));
-      put(this.#heads, WATER + now + 0.02, 0.24, water ? 0.98 * size * stirs : 0);
-      put(this.#feet, WATER + 0.06, 0.34, high === null ? 0 : (water ? 1.05 : 0.6) * size);
+      const put = (at: number, y: number, z: number, s: number) =>
+        this.#foam.setMatrixAt(at, M.makeScale(s, s, s).setPosition(x, y, z));
+      put(i, WATER + 0.06, 0.34, high === null ? 0 : (water ? 1.05 : 0.6) * size);
+      put(MOST + i, WATER + now + 0.02, 0.24, water ? 0.98 * size * stirs : 0);
     });
     this.#high.needsUpdate = true;
-    for (const m of [this.#columns, this.#heads, this.#feet]) m.instanceMatrix.needsUpdate = true;
+    for (let i = many; i < MOST; i++) for (const at of [i, MOST + i]) this.#foam.setMatrixAt(at, GONE);
+    for (const m of [this.#columns, this.#foam]) m.instanceMatrix.needsUpdate = true;
     this.#there += ((on ? 1 : 0) - this.#there) * (this.#calm ? 1 : 1 - Math.exp(-dt * (on ? 3 : 8)));
     // A cable with lamps hangs between the camera and the water.
     this.#stage.scene.cables(this.#there < 0.3);
@@ -353,6 +344,7 @@ export class JetsRow {
   }
 }
 const M = new T.Matrix4();
+const GONE = new T.Matrix4().makeScale(0, 0, 0);
 /** A flat line from point to point, whose dashes are all as long. */
 function ribbon(ways: readonly T.Vector3[][]): T.BufferGeometry {
   const [xyz, uv, index]: [number[], number[], number[]] = [[], [], []];

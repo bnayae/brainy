@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import {
   drawNeed,
+  drawPlant,
   NIGHTS,
   type Plant,
   type PlayOptions,
@@ -60,19 +61,132 @@ const rows =
       }
     });
   };
-/** What is drawn over the words of a reason. */
-function drawingOf(reason: nights.Reason): Draw | undefined {
-  const only = reason.startsWith("only-") ? (reason.slice(5) as Need) : null;
-  if (only) return needs(only);
-  if (reason === "both") return undefined;
-  const of: Partial<Record<nights.Reason, Need>> = {
-    seeks: "light",
-    thirsty: "water",
-    slow: "warm",
-    dark: "light",
+type Small = "heart" | "air" | "sun" | "waves" | "clock" | "star" | "two";
+/** What no plant needs, but a reason is about: lines in a square of 100 around the middle. */
+const SMALL: Readonly<Record<Small, (c: CanvasRenderingContext2D) => void>> = {
+  heart(c) {
+    c.moveTo(0, 34);
+    c.bezierCurveTo(-52, 0, -36, -38, 0, -14);
+    c.bezierCurveTo(36, -38, 52, 0, 0, 34);
+  },
+  /** Bubbles that go up. */
+  air(c) {
+    for (const [x, y, r] of [
+      [-14, 20, 16],
+      [18, 2, 12],
+      [-8, -24, 9],
+    ] as const) {
+      c.moveTo(x + r, y);
+      c.arc(x, y, r, 0, 7);
+    }
+  },
+  sun(c) {
+    c.moveTo(17, 0);
+    c.arc(0, 0, 17, 0, 7);
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
+      c.moveTo(a * 28, b * 28);
+      c.lineTo(a * 39, b * 39);
+    }
+  },
+  waves(c) {
+    for (const y of [-20, 2, 24]) {
+      c.moveTo(-38, y);
+      c.bezierCurveTo(-24, y - 16, -14, y - 16, 0, y);
+      c.bezierCurveTo(14, y + 16, 24, y + 16, 38, y);
+    }
+  },
+  clock(c) {
+    c.moveTo(34, 0);
+    c.arc(0, 0, 34, 0, 7);
+    c.moveTo(0, -20);
+    c.lineTo(0, 0);
+    c.lineTo(15, 9);
+  },
+  star(c) {
+    for (let i = 0; i <= 10; i++) {
+      const [a, r] = [(i * Math.PI) / 5 - Math.PI / 2, i % 2 ? 16 : 38];
+      i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+  },
+  /** Two pots that aren't alike. */
+  two(c) {
+    for (const [x, y] of [
+      [-22, -34],
+      [22, -8],
+    ] as const) {
+      c.moveTo(x - 15, 14);
+      c.lineTo(x + 15, 14);
+      c.lineTo(x + 10, 38);
+      c.lineTo(x - 10, 38);
+      c.closePath();
+      c.moveTo(x, 14);
+      c.lineTo(x, y);
+    }
+  },
+};
+const small =
+  (what: Small): Draw =>
+  (c, w) => {
+    pen(c);
+    c.save();
+    c.translate(w / 2, w * 0.6);
+    c.scale((w * 0.42) / 100, (w * 0.42) / 100);
+    c.lineWidth = 8;
+    c.lineJoin = c.lineCap = "round";
+    c.beginPath();
+    SMALL[what](c);
+    c.stroke();
+    c.restore();
   };
-  const need = of[reason];
-  return need && needs(need);
+/** A plant as it looks after the nights. A low one is drawn larger, or nobody would see its leaves. */
+const looks =
+  (fate: nights.Fate): Draw =>
+  (c, w) => {
+    const plant = { ...START.leafy, ...FATES[fate] };
+    const high = (w * 0.66) / Math.max(0.58, plant.tall);
+    const sheet = document.createElement("canvas");
+    [sheet.width, sheet.height] = [Math.round((high * 2) / 3), Math.round(high)];
+    const on = sheet.getContext("2d");
+    if (on) drawPlant(on, sheet.width, sheet.height, plant);
+    c.filter = "brightness(1.25)";
+    c.drawImage(sheet, (w - sheet.width) / 2, w * 0.9 - sheet.height);
+    c.filter = "none";
+  };
+/** What is drawn in the circle of a reason, over its words. */
+function drawingOf(reason: nights.Reason): Draw {
+  switch (reason) {
+    case "seeks":
+    case "only-light":
+      return needs("light");
+    case "thirsty":
+    case "only-water":
+      return needs("water");
+    case "slow":
+    case "only-warm":
+    case "cold":
+      return needs("warm");
+    case "dark":
+      return needs("light");
+    case "both":
+      return small("two");
+    case "healthy":
+      return small("heart");
+    case "air":
+      return small("air");
+    case "desert":
+      return small("sun");
+    case "swamp":
+      return small("waves");
+    case "chance":
+      return small("two");
+    case "faster":
+      return small("clock");
+    case "nicer":
+      return small("star");
+    default:
+      return looks(reason.slice(6) as nights.Fate);
+  }
 }
 
 /** How a plant of each kind looks when the nights begin, and after them. */
@@ -153,7 +267,7 @@ export const nightsStation =
       drawn.set(key, old);
       return old;
     };
-    const told = new Map<string, { under: string; draw?: Draw }>();
+    const told = new Map<string, { under: string; draw: Draw }>();
     const show = () => {
       const s = game.state;
       const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, waits]);

@@ -272,10 +272,8 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["on the way to the laboratory", 10.7, 16.5],
     ["the laboratory", 12.8, 13.7],
   ],
-  "biology#": [
-    ["the pots", -1.6, 11.3],
-    ["the ladder", 0, -10.6],
-  ],
+  "biology#": [["the ladder", 0, -10.6]],
+  "biology##": [["the pots", -1.6, 11.3]],
   chemistry: [["the table", -6.6, 22.75]],
   countries: [
     ["the globe", 0, 14],
