@@ -17,9 +17,8 @@ export const doorsStation =
     const game = new doors.Doors({ tasks, kept: doors.keptOf(kept(id)), keep });
     const row = new DoorsRow(o.stage);
     const { craft } = row;
-    const at = row.pads;
     const whys = row.reasons;
-    let pads: Pads = { all: [], at };
+    let pads: Pads = { all: [], at: row.pads };
     let shown = "";
     let was: Point | null = null;
 
@@ -51,7 +50,7 @@ export const doorsStation =
       shown = key;
       row.show(look());
       const all: Choice[] = s.task.doors.map((_, i) => ({ draw: go, off: s.did.tried.includes(i) }));
-      pads = { at, all };
+      pads = { at: row.pads, all };
     };
     const choose = (i: number) => {
       game.choose(i);

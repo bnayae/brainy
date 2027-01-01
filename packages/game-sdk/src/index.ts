@@ -162,4 +162,5 @@ export * from "./example";
 export * from "./finds";
 export * from "./menu";
 export * from "./skill";
+export * from "./so";
 export * from "./street";

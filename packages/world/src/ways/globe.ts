@@ -161,6 +161,7 @@ export const kind: WayKind = {
     [-1.33, -1.15, 0.08, 0.08, 4.2],
     [1.33, -1.15, 0.08, 0.08, 4.2],
   ],
+  round: 1.3,
   sign: [0, 0, -1.15],
   build: (kit, far) => new Globe(kit, far),
 };

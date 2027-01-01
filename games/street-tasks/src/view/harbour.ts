@@ -12,7 +12,7 @@ import {
   Sent,
   Watch,
 } from "@brainy/world/town/plays";
-import { Share, type ShareState, shareKeptOf, totalOf } from "../logic";
+import { Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { harbour as street } from "./harbour-street";
 import { shown as example, shareWords } from "./harbour-words";
@@ -73,6 +73,7 @@ const make: MakePlay = (o) => {
         more: game.more,
         example: s.phase !== "done",
         easier: game.hard,
+        so: soFar(s),
       },
       ...(s.shows && { example: s.shows }),
     };

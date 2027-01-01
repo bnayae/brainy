@@ -8,4 +8,4 @@ export {
   type Start,
   starts,
 } from "./journey";
-export { type Begun, type Event, type Options, type Result, Session, type State } from "./session";
+export { type Begun, type Event, type Options, type Result, Session, type State, soFar } from "./session";

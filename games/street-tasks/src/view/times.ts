@@ -16,7 +16,7 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, type State, Times } from "../logic";
+import { homes, keptOf, type Lit, type State, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
@@ -83,6 +83,7 @@ const make: MakePlay = (o) => {
         more: game.more,
         example: s.phase !== "done",
         easier: game.hard,
+        so: soFar(s),
       },
       ...(s.shows && { example: s.shows }),
     };

@@ -83,6 +83,21 @@ export interface Asks {
   example?: boolean;
   /** It went wrong more than once, so one may also take an easier one. */
   easier?: boolean;
+  /** How it goes (SoFar of the SDK): what was wrong in this one, and how many were solved. Over: nothing new was begun. */
+  so?: { wrong: number; right: number; over?: boolean; at?: string };
+}
+/** A point at the side that tells more about what one looks at. */
+export interface TaskPoint {
+  id: string;
+  /** One word under it. */
+  name: string;
+  drawing: string;
+  side: "left" | "right";
+  /** It is open, and a press closes it, or shows its next picture. */
+  open?: "last" | "more";
+  seen?: boolean;
+  /** The one that helps most now. */
+  next?: boolean;
 }
 /** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
 export interface Task {
@@ -120,6 +135,10 @@ export interface Task {
   asks?: Asks;
   /** This is another one of the same kind, and which step of it one looks at. The button goes on. */
   example?: ExamplePage;
+  /** Points at both sides of what one looks at, that one may press to learn more. */
+  points?: readonly TaskPoint[];
+  /** How far an explanation is, from 0, and how many steps it has. */
+  steps?: { step: number; of: number };
 }
 /** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
 export interface Cloud {

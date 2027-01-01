@@ -4,11 +4,13 @@ import {
   Bones,
   fitOf,
   fits,
+  GLOW_HINTS,
   Glow,
   GONE,
   HALVES,
   Helix,
   homesOf,
+  INTRO,
   KINDS,
   LATS,
   Lands,
@@ -162,8 +164,8 @@ describe("the help teaches, and never says what is right", () => {
     const item = jelly.packs[0]?.items[0];
     if (!item) throw new Error("There is no jellyfish");
     const glow = new Glow(item);
-    glow.open();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < INTRO; i++) glow.on();
+    for (let i = 0; i < GLOW_HINTS; i++) {
       glow.hint();
       expect(jellyWords(glow).text).not.toContain("עיגול");
     }

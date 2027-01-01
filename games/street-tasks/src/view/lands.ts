@@ -30,6 +30,7 @@ import {
   type Lat,
   landsKeptOf,
   type Plant,
+  soFar,
   zeroAt,
 } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
@@ -166,6 +167,7 @@ const make: MakePlay = (o) => {
             more: game.more,
             example: !done && !planted && !!shownLike(s.ask),
             easier: game.hard,
+            so: soFar(s),
           },
         };
     const key = JSON.stringify(task);

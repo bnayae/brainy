@@ -1,4 +1,6 @@
+import type { SoFar } from "@brainy/game-sdk";
 import { useEffect, useRef, useState } from "react";
+import { useSoFar } from "./went";
 
 const drawn = (d: string) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -39,6 +41,7 @@ export function Help({
   alone,
   about,
   missed,
+  so,
   help,
 }: {
   /** A small hint, or another one after it. */
@@ -53,15 +56,23 @@ export function Help({
   about: string | number;
   /** Something went wrong with it. */
   missed: boolean;
+  /** How it goes there, for whoever listens. Every game that asks something gives it. */
+  so?: SoFar;
   help: ReturnType<typeof useHelp>;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const tells = useSoFar(so);
   const [calls, setCalls] = useState(false);
   const ways = [
-    hint && { name: hint.more ? "עוד רמז" : "רמז קטן", drawing: drawings.hint, go: hint.go },
-    steps && { ...steps, drawing: drawings.steps },
-    easier && { ...easier, drawing: drawings.easier },
-    alone && { name: "לעבור לאימון", drawing: drawings.practice, go: alone },
+    hint && {
+      name: hint.more ? "עוד רמז" : "רמז קטן",
+      drawing: drawings.hint,
+      go: hint.go,
+      is: "hint" as const,
+    },
+    steps && { ...steps, drawing: drawings.steps, is: "steps" as const },
+    easier && { ...easier, drawing: drawings.easier, is: undefined },
+    alone && { name: "לעבור לאימון", drawing: drawings.practice, go: alone, is: undefined },
   ].filter((w) => !!w);
   const none = !ways.length;
   const { open, set } = help;
@@ -131,6 +142,7 @@ export function Help({
               key={w.name}
               onClick={() => {
                 set(false);
+                if (w.is) tells?.(w.is, so?.at);
                 w.go();
               }}
             >

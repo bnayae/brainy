@@ -1,5 +1,6 @@
 import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
+import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
 
@@ -17,6 +18,8 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** A way through this street that is a secret, and opens only for whoever plays here well. */
+  door?(to: string): Door | null;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }
@@ -58,6 +61,8 @@ export interface Play {
   example?(way: Showing): void;
   /** Takes an easier one instead. */
   easier?(): void;
+  /** One of the points at the sides was pressed. */
+  point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
   /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */

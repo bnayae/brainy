@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import game from "../index";
-import { Session, type Side, told } from "./index";
+import { Session, type Side, soFar, told } from "./index";
 
 const pairs = game.packs[0]?.items ?? [];
 /** Numbers as one wants them, and after them the last one again and again. */
@@ -178,4 +178,17 @@ test("every step tells in one short title what it is about, and what is next to 
   ear(false);
   look();
   expect(titles.size).toBe(6);
+});
+
+test("whoever listens hears how it goes: each choice, and that a pair is over", () => {
+  const { s, say, ear, other } = begin();
+  say(other(s.answer));
+  expect(soFar(s.state)).toMatchObject({ wrong: 1, right: 0, over: false, at: s.state.pair.id });
+  s.next();
+  expect(soFar(s.state).wrong).toBe(0);
+  say(s.answer);
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 1, over: false });
+  s.next();
+  ear(false);
+  expect(soFar(s.state)).toMatchObject({ wrong: 1, right: 0, over: true });
 });

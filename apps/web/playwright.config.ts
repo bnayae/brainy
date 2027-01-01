@@ -35,6 +35,7 @@ export default defineConfig({
         "triangles.spec.ts",
         "areas.spec.ts",
         "shapes.spec.ts",
+        "crossings.spec.ts",
         "town.spec.ts",
         "fields.spec.ts",
         "free.spec.ts",

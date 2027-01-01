@@ -75,6 +75,7 @@ const make: MakePlay = (o) => {
         hints: s.hints,
         more: s.hints < BONE_HINTS,
         example: s.phase === "ask",
+        so: { wrong: s.other ? 1 : 0, right: s.found, over: s.phase === "over", at: s.task.id },
       },
       ...(s.shows && { act: NEXT, ready: true, asks: undefined, example: s.shows }),
     };
