@@ -18,10 +18,8 @@ export const fromCafe = (x: number, z: number): [right: number, near: number] =>
   const [a, b] = [x - AT.x, z - AT.z];
   return [a * c - b * s, a * s + b * c];
 };
-/** A little to the left, so that nobody steps into the circle of the gate beside it. */
-const MIDDLE = -0.95;
-export const NUMBERS = [-1, 0, 1].map((i) => cafeAt(MIDDLE + i * 1.62, 3));
-export const LINES = [-1, 1].map((i) => cafeAt(MIDDLE + i * 1.4, 3.1));
+export const NUMBERS = [-1, 0, 1].map((i) => cafeAt(i * 1.7, 2.75));
+export const LINES = [-1, 1].map((i) => cafeAt(i * 1.4, 2.85));
 
 const CHALK = "#f4f1e6";
 const GOLD = "#ffd05c";
@@ -251,9 +249,11 @@ export class Cafe {
   shot(x: number, z: number, upright: boolean): Shot {
     const [right] = fromCafe(x, z);
     const aside = Math.max(-3, Math.min(2, right));
-    const [fx, fz] = upright ? cafeAt(MIDDLE * 0.8 + aside * 0.06, 11.3) : cafeAt(-0.3 + aside * 0.2, 9);
-    const [tx, tz] = cafeAt(upright ? MIDDLE * 0.8 : -0.3, 0);
-    return { from: [fx, upright ? 5.4 : 3.5, fz], to: [tx, upright ? 2.2 : 2.5, tz], fov: upright ? 62 : 50 };
+    const [fx, fz] = cafeAt(aside * (upright ? 0.06 : 0.14), upright ? 11.3 : 10.6);
+    const [tx, tz] = cafeAt(0, 0);
+    return upright
+      ? { from: [fx, 5.4, fz], to: [tx, 2.2, tz], fov: 62 }
+      : { from: [fx, 3.6, fz], to: [tx, 2.95, tz], fov: 50 };
   }
   dispose() {
     this.#mesh.geometry.dispose();

@@ -301,18 +301,18 @@ test.describe("the board in the square", () => {
     const errors = watch(page);
     await page.goto("/#/place/square");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, at(-0.95, 3.6));
+    await walk(page, at(0, 3.4));
     await expect(told(page)).toContainText("כמה שווה", slow);
     await shot(page, "square-3-on");
     await tries(
       page,
-      [-1, 1, 0].map((i) => at(-0.95 + i * 1.62, 3)),
+      [-1, 1, 0].map((i) => at(i * 1.7, 2.75)),
       /מתחילים/,
     );
     await shot(page, "square-4-where");
     await tries(
       page,
-      [1, -1].map((i) => at(-0.95 + i * 1.4, 3.1)),
+      [1, -1].map((i) => at(i * 1.4, 2.85)),
       /✓ מתחילים/,
     );
     await press(page, "הבא");

@@ -92,7 +92,7 @@ const make: MakePlay = (o) => {
   const cafe = new Cafe(o.stage);
   const choices = new Choices(3, o.color);
   const [nx, nz] = cafeAt(0, 0);
-  const name = new Mark(street.title, [nx, 6.5, nz], 0.9);
+  const name = new Mark(street.title, [nx, 6.1, nz], 0.9);
   const watch = new Watch(calm);
   scene.scene.add(cafe.group, choices.group, name.mesh);
   scene.glows.push(choices.group, name.mesh);
@@ -154,7 +154,7 @@ const make: MakePlay = (o) => {
       const was = on;
       const [right, near] = fromCafe(x, z);
       // The gate beside it is left alone.
-      on = Math.abs(right + 0.95) < (on ? 4 : 3) && near > 0.8 && near < (on ? 5.4 : 4.4);
+      on = Math.abs(right) < (on ? 3.3 : 2.8) && near > 0.8 && near < (on ? 5 : 4.2);
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");
       fresh -= dt;
