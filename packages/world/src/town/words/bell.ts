@@ -16,13 +16,13 @@ import type { Tenses } from "./tenses";
 /** Behind the stall. The same thing stands there three times, as it was when the bell rang. */
 const X = 5;
 const NEXT = 1.75;
-const ROW = -11.8;
-const BACK = -14;
+const ROW = -11.4;
+const BACK = -13.6;
 const at = (i: number) => X + (i - 1) * NEXT;
 const [MIDST, STOPS] = [1, 2];
-const OFF = [X + 4.4, -15.2] as const;
+const OFF = [X + 4.4, -14.2] as const;
 /** Where one comes to. */
-export const BELL = [X - 0.6, -9.9] as const;
+export const BELL = [X - 0.6, -9.5] as const;
 /** So much of it was done when the bell rang. */
 const DONE_BY: Record<When, number> = { starts: 0, midst: 0.48, stops: 1 };
 /** Before it begins one looks for so long, in seconds, and for so long everything stands while it rings. */
@@ -250,7 +250,7 @@ export class Bell extends Station<Amid> {
       right: whens.indexOf(when),
       hints: [
         "מסתכלים על הדבר: זה לפני, באמצע או אחרי?",
-        `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. פועל לבד: קודם צלצל הפעמון.`,
+        `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. בלי שניהם: אחרי.`,
       ],
       good: `נכון. ${means}.`,
       bad: (i) => {

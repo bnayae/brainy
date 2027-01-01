@@ -231,8 +231,8 @@ export class Thrice extends Station<Seen> {
       choices: whens.map(seen.tells),
       right: whens.indexOf(when),
       hints: [
-        "מסתכלים: איפה זה כבר קרה, איפה זה קורה, ואיפה זה עוד יקרה?",
-        `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט. מה שומעים?`,
+        "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?",
+        `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט.`,
       ],
       good: `נכון. ${seen.tells(when)} ${seen.means(turn, who, when)}.`,
       bad: (i) => {
@@ -262,7 +262,7 @@ export class Thrice extends Station<Seen> {
       right: order.indexOf(whens.indexOf(when)),
       hints: [
         "מסתכלים: זה כבר קרה, קורה, או עוד יקרה?",
-        `${own("going to")}: עוד לא קרה. ${own("ing")}: קורה עכשיו. בלי שניהם: כבר קרה.`,
+        `${own("going to")}: עוד מעט. ${own("ing")}: עכשיו. בלי שניהם: כבר קרה.`,
       ],
       good: `נכון. ${seen.means(turn, who, when)}.`,
       bad: (i) => {
