@@ -192,6 +192,9 @@ export class Town {
   #crossings = new Crossings([]);
   #glow: Glow | null = null;
   readonly #regard = new Glance();
+  /** Where one came into the street, until they walk from there: what is beside it is no news, and one looks ahead. */
+  #landed: [number, number] | null = null;
+  #walked = false;
   #things: Thing[] = [];
   /** What the button was last told. */
   #door = "";
@@ -1661,10 +1664,12 @@ export class Town {
       // It has just opened, so the button means it, whatever else is close by.
       if (was && !this.#crossings.skip && !this.#ways.hidden(was)) this.#crossings.choose(was);
       const came = this.#crossings.step(x, z);
+      this.#landed ??= [x, z];
+      this.#walked ||= Math.hypot(x - this.#landed[0], z - this.#landed[1]) > 0.1;
       if (came === null) this.#regard.at(null, x, z, 0);
       else if (came && !came.met) {
-        if (!this.#trip) this.#regard.at(came.to, x, z, this.#turn);
-        this.#o.sound.play("tap");
+        if (!this.#trip && this.#walked) this.#regard.at(came.to, x, z, this.#turn);
+        if (this.#walked) this.#o.sound.play("tap");
         this.#fetch(came.to.to);
       }
     }
