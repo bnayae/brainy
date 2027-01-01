@@ -95,3 +95,44 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("the mouths come to the phone only in the street of languages, and the street goes on meanwhile", async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const missing = await phone(page, ["places"]);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  const asked = () =>
+    page.evaluate(() => Object.keys((window as unknown as { fake: Fake }).fake.good).includes("mouths"));
+  const find = async () => {
+    await page.getByRole("button", { name: "הגדרות" }).click();
+    await page.getByRole("textbox", { name: "חיפוש בתפריט" }).fill("הטעות");
+    return page.getByRole("group", { name: "חיפוש" }).getByRole("button", { name: /^הטעות קמה לחיים/ });
+  };
+  // In the square nobody needs them. Whoever looks for them gets to the street where they come.
+  expect(await asked()).toBe(false);
+  await (await find()).click();
+  await expect(page).toHaveURL(/#\/place\/languages$/, slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await expect.poll(asked).toBe(true);
+  const row = await find();
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("mouths", 0.3));
+  await expect(row).toContainText("בדרך לכאן, 30%");
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.bad.mouths?.());
+  await expect(row).toContainText("צריך אינטרנט כדי להביא");
+  await shot(page, "mouths-no-net");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  // Without a net the map and the way out are open, and with one it comes by itself.
+  await expect(page.getByRole("button", { name: "מפה", exact: true })).toBeEnabled();
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.mouths?.());
+  await (await find()).click();
+  await expect(page).toHaveURL(/#\/game\/live-mistakes$/, slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await shot(page, "mouths-here");
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});

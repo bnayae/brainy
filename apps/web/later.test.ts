@@ -17,10 +17,10 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/globe-peru/face.webp")])).toBe("places");
   expect(partOf([file("town/globe/map.avif")])).toBe("places");
   expect(partOf([file("town/countries/gate.avif")])).toBe("places");
-  // The mouths come with their hall, and the picture in their gate with the street.
+  // The mouths come with their hall, and what one sees through their gate is in the install.
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");
-  expect(partOf([file("town/languages/mirrors-gate.avif")])).toBe("places");
+  expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();

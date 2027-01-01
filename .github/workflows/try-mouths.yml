@@ -1,21 +1,18 @@
-# Only on this branch, and gone before anything is merged: the two mirrors alone, in a browser, so that the others keep the machines.
-name: Try the mirrors
+# Only on this branch, and gone before anything is merged: the part with the mouths, in a browser.
+name: Try the mouths
 on: push
 permissions:
   contents: read
 concurrency:
-  group: try-mirrors
+  group: try-mouths
   cancel-in-progress: true
 jobs:
-  mirrors:
+  mouths:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        test: ["comes alive|less motion", "close to a mouth", "every pair", "nobody is stuck", "from the street", "each with its own view"]
-        include:
-          - { size: galaxy-a16, test: "stand before the two mirrors" }
+        size: [galaxy-a16, desktop]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e -- mirrors.spec trial.spec speed.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}" --pass-with-no-tests
+      - run: npm run e2e -- later.spec --project=${{ matrix.size }} --grep "the mouths come" --pass-with-no-tests
       - name: The pictures in the log
         if: always()
         run: |
