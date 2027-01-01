@@ -38,7 +38,7 @@ export function happens(id: Id, air: Air, act: Act): Outcome | null {
       : null;
   if (act === "wind")
     return air.cloud
-      ? out("rain", { what: "wind", cloud: true }, still, true)
+      ? out("carried", { what: "wind", cloud: true }, still, true)
       : out("grass", { what: "wind", cloud: false });
   if (id === "missing") {
     if (act === "heat") return out("more", { what: "heat" });

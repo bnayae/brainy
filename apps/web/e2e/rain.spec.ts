@@ -50,7 +50,7 @@ async function fits(page: Page) {
 /** The three circles, from the sea to the mountain. In a tall picture they stand closer (packages/world/src/rain/place.ts). */
 async function walk(page: Page, to: "sea" | "middle" | "mountain", name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
-  const x = { sea: -1, middle: 0, mountain: 1 }[to] * (width < height ? 1.34 : 2.2);
+  const x = { sea: -1, middle: 0, mountain: 1 }[to] * (width < height ? 1.12 : 2.1);
   // A computer gets the stick too, because keys go only straight.
   await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
   const box = await page.locator(".b-stick").boundingBox();
@@ -106,7 +106,7 @@ test.describe("in the bay of the rain cycle", () => {
     // The one in the middle is straight ahead, and there is too little water in the air for it.
     await walk(page, "middle", "להרים את האוויר");
     await act(page, "להרים את האוויר");
-    await expect(page.getByText(/אין באוויר מספיק מים/)).toBeVisible(slow);
+    await expect(page.getByText(/אין באוויר מספיק אדים/)).toBeVisible(slow);
     await walk(page, "sea", "לחמם את הים");
     await act(page, "לחמם את הים");
     await page.waitForTimeout(2500);
@@ -115,8 +115,11 @@ test.describe("in the bay of the rain cycle", () => {
     // Nobody has to wait: one walks on while it is shown.
     await walk(page, "middle", "להרים את האוויר");
     await act(page, "להרים את האוויר");
-    await expect(page.getByText(/זה ענן/)).toBeVisible(slow);
+    await expect(page.getByText(/נעשו ענן/)).toBeVisible(slow);
     await walk(page, "mountain", "לשלוח רוח");
+    // What there is now stays in sight on the way to the next step.
+    await expect(page.getByText(/עכשיו הוא מעל הים/)).toBeVisible();
+    await page.waitForTimeout(1500);
     await shot(page, "3-cloud");
     await act(page, "לשלוח רוח");
     await page.waitForTimeout(6500);

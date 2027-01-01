@@ -15,9 +15,11 @@ import {
   useHelp,
   useMenu,
   Wash,
+  Zoom,
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
-import { has3D, Sound } from "@brainy/world/street";
+import { characterById } from "@brainy/world/characters/list";
+import { actionOf, has3D, Sound } from "@brainy/world/street";
 import {
   carried,
   carry,
@@ -229,6 +231,7 @@ export default function Town({
         onGlobe: setGlobe,
         onTask: setTask,
         onDial: (at) => dial.current?.put(at),
+        onSecond: () => dial.current?.give() ?? null,
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
@@ -287,12 +290,16 @@ export default function Town({
   useEffect(() => {
     if (!street || menu || paused) return;
     const down = new Set<string>();
-    // At the globe the arrows turn it, and the letters still walk.
+    // At the globe the arrows look further to their side, plus and minus come nearer and go back, and the letters walk.
     const globes: Record<string, () => void> = {
-      ArrowLeft: () => street.spin(-15, true),
-      ArrowRight: () => street.spin(15, true),
-      ArrowUp: () => street.climb(6),
-      ArrowDown: () => street.climb(-6),
+      ArrowLeft: () => street.spin(15, true),
+      ArrowRight: () => street.spin(-15, true),
+      ArrowUp: () => street.climb(12),
+      ArrowDown: () => street.climb(-12),
+      "+": () => street.zoom(1),
+      "=": () => street.zoom(1),
+      "-": () => street.zoom(-1),
+      _: () => street.zoom(-1),
     };
     const steer = () => {
       let [x, y] = [0, 0];
@@ -305,8 +312,9 @@ export default function Town({
     };
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (atGlobe && globes[e.code]) {
-        globes[e.code]?.();
+      const globe = atGlobe ? (globes[e.code] ?? globes[e.key]) : undefined;
+      if (globe) {
+        globe();
         e.preventDefault();
       } else if (steps[e.code]) {
         down.add(e.code);
@@ -398,7 +406,19 @@ export default function Town({
                 street.steer(x, y);
               }}
             />
-            {place.globe && <GlobeDial handle={dial} onSpin={(by, slowly) => street.spin(by, slowly)} />}
+            {place.globe && (
+              <GlobeDial
+                handle={dial}
+                onSpin={(by, slowly) => street.spin(by, slowly)}
+                onSecond={(e) => street.join(e)}
+              />
+            )}
+            {globe?.act === "choose" && (
+              <Zoom
+                end={globe.near === "close" ? "near" : globe.near === "far" ? "far" : undefined}
+                onZoom={(way) => street.zoom(way)}
+              />
+            )}
             {globe && (
               <Action
                 name={globe.act === "back" ? "לחזור לגלובוס" : "לבחור את המדינה שבסימן"}
@@ -428,14 +448,19 @@ export default function Town({
             )}
             {gate && !asked && (
               <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
-                {/* The ring of a gate, and the way into it. */}
-                <svg viewBox="0 0 48 48" aria-hidden="true">
-                  <path
-                    strokeWidth="3.4"
-                    d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
-                  />
-                  <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
-                </svg>
+                {street.breaks(gate) && characterById(character).power.helper ? (
+                  // Who has a robot sends it to break what is in the way.
+                  actionOf(character).drawing
+                ) : (
+                  // The ring of a gate, and the way into it.
+                  <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <path
+                      strokeWidth="3.4"
+                      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
+                    />
+                    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
+                  </svg>
+                )}
               </Action>
             )}
             {waits && closed(waits) ? (

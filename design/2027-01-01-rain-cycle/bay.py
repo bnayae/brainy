@@ -10,6 +10,7 @@ import json
 import math
 import os
 import struct
+import subprocess
 import sys
 
 import cv2
@@ -182,7 +183,7 @@ def add(name, sheet_, m, shade=None, live=True, spots=((0, 0, 0, 0),)):
 
 whole = land.copy()
 ground = sheet(LAND)
-add("land", "dry", mesh(whole, ground, 15, 3))
+add("land", "dry", mesh(whole, ground, 18, 3))
 for name in ORDER:
     flat = np.isscalar(CUTS[name].get("d", []))
     add(name, "dry", mesh(masks[name], before(depth_of(CUTS[name])), 40 if flat else 12))
@@ -260,8 +261,9 @@ def caps():
     return P, U, I, S
 
 
+# The walls take the stones of Peru, and what lies on them the paving of Egypt: src/rain/land.ts gives them the colours of the bay.
 for name, sheet_, (P, U, I, S) in (("walls", "bricks", walls()), ("caps", "paving", caps())):
-    add(name, sheet_, dict(P=np.concatenate(P), U=np.concatenate(U), I=np.array(I)), np.round(np.array(S) * 255), live=False)
+    add(name, sheet_, dict(P=np.concatenate(P), U=np.concatenate(U), I=np.array(I)), np.round(np.array(S) * 255))
 
 
 # ---- The gate back, and its sign, are those of the other places
@@ -278,7 +280,12 @@ def lent(where, name, spots):
     i = next(i for i, p in enumerate(h["place"]["parts"]) if p["name"] == name)
     p = h["place"]["parts"][i]
     real = lambda k, m: get(h[f"{k}{i}"]).reshape(-1, len(m[0])) * np.array(m[1]) + np.array(m[0])
-    add(name, p["sheet"], dict(P=real("P", p["at"]), U=real("U", p["on"]), I=get(h[f"I{i}"])), get(h[f"S{i}"]), live=False, spots=spots)
+    P, U, I, S = real("P", p["at"]), real("U", p["on"]), get(h[f"I{i}"]), get(h[f"S{i}"])
+    # Lighter than where it is from: only the points that are still used.
+    asks = json.dumps(dict(xyz=P.ravel().tolist(), uv=U.ravel().tolist(), index=I.tolist()))
+    less = json.loads(subprocess.run(["node", f"{os.path.dirname(os.path.abspath(__file__))}/thin.mjs"], input=asks, text=True, stdout=subprocess.PIPE, check=True).stdout)
+    used, I = np.unique(less, return_inverse=True)
+    add(name, p["sheet"], dict(P=P[used], U=U[used], I=I), S[used], live=False, spots=spots)
     return h["place"]
 
 
@@ -333,14 +340,17 @@ def extend(im):
 TOP = int(330 * K) // 4 * 4
 END = int(720 * K) // 4 * 4
 CROP = (TOP / H, END / H)
-save("dry", extend(dry), 82)
-save("wet", wet[TOP:END], 78)
-save("after", after[TOP:END], 80)
+# On a phone one point of the painting is about one point of the screen at this size.
+FULL = lambda im, k=0.85: cv2.resize(im, (round(im.shape[1] * k), round(im.shape[0] * k)), interpolation=cv2.INTER_AREA)
+save("dry", FULL(extend(dry)), 78)
+# It is seen only while it rains, for a few seconds.
+save("wet", FULL(wet[TOP:END], 0.6), 70)
+save("after", FULL(after[TOP:END]), 76)
 # The bare land, and where something stands before it.
-SMALL = (W * 7 // 10, H * 7 // 10)
-save("bare", cv2.resize(extend(bare), SMALL, interpolation=cv2.INTER_AREA), 78)
+SMALL = (W * 55 // 100, H * 55 // 100)
+save("bare", cv2.resize(extend(bare), SMALL, interpolation=cv2.INTER_AREA), 72)
 save("stands", cv2.cvtColor(cv2.resize(grown & land, (W // 2, H // 2), interpolation=cv2.INTER_AREA), cv2.COLOR_GRAY2BGR), 60)
-save("grown", cv2.resize(extend(bare_after), SMALL, interpolation=cv2.INTER_AREA)[round(TOP / H * SMALL[1]) :], 78)
+save("grown", cv2.resize(extend(bare_after), SMALL, interpolation=cv2.INTER_AREA)[round(TOP / H * SMALL[1]) :], 72)
 # The clouds: how blue a point is says how much of the sky is seen through it.
 c = picture("clouds").astype(np.float32)
 b_, r_ = c[..., 0], c[..., 2]
@@ -357,7 +367,7 @@ CLOUDS = [[round(v, 4) for v in ((x - 5) / W, (y - 5) / H, (x + w + 5) / W, (y +
 solid = a > 0
 fill = cv2.dilate(full * solid[..., None], np.ones((9, 9), np.uint8))
 full = np.where(solid[..., None], full, fill)
-save("cloud", cv2.resize(np.dstack([full, a * 255]).astype(np.uint8), (1400, round(1400 * H / W)), interpolation=cv2.INTER_AREA), 80)
+save("cloud", cv2.resize(np.dstack([full, a * 255]).astype(np.uint8), (1152, round(1152 * H / W)), interpolation=cv2.INTER_AREA), 74)
 # Only the sky, from five degrees under the horizon up to 57 over it. It hardly changes from side to side.
 rows = []
 for j in range(256):
@@ -366,19 +376,6 @@ for j in range(256):
     rows.append(np.median(dry[max(0, y - 2) : y + 3, 20 : int(560 * K)].reshape(-1, 3), 0))
 rows = cv2.GaussianBlur(np.array(rows, np.float32)[:, None], (1, 21), 5)
 save("sky", np.clip(np.repeat(rows, 64, 1) + np.random.default_rng(1).normal(0, 0.7, (256, 64, 1)), 0, 255).astype(np.uint8), 92)
-# The stones: the paving of Egypt and the stones of Peru, in the colours of this bay.
-def lent_stones(where, to, colour, grey):
-    a = np.asarray(Image.open(f"{TOWN}/{where}/ground.webp").convert("RGB")).astype(np.float32)
-    l = a @ np.array([0.3, 0.59, 0.11], np.float32)
-    a = a * (1 - grey) + l[..., None] * grey
-    a = a * np.array(colour, np.float32)
-    save(to, np.clip(a, 0, 255).astype(np.uint8)[..., ::-1], 78)
-
-
-lent_stones("globe-egypt", "paving", (1.0, 1.02, 1.12), 0.35)
-lent_stones("globe-peru", "bricks", (1.32, 1.24, 1.14), 0.55)
-Image.open(f"{TOWN}/countries/gate.webp").save(f"{OUT}/gate.webp", quality=76, method=6)
-
 stops = lambda x, z, turn: {
     "boxes": [[x + s * 1.25, z, 0, 0.35, 0.5] for s in (-1, 1)],
     "solids": [[x, z, 0, 1.6, 0.4, 0, 3.2]],
@@ -395,7 +392,7 @@ head = dict(
         side=40,
         map="paving",
         dry=True,
-        paint=f"if(u.y<{EDGE}||u.x<{LEFT - 0.3}||u.x>{RIGHT + 0.3}||u.y>{BACK + 0.2})discard;vec3 c=texture2D(map,u*vec2(.52,.463)+.13).rgb;c*=.94+.1*vn(u*.7);",
+        paint=f"if(u.y<{EDGE}||u.x<{LEFT - 0.3}||u.x>{RIGHT + 0.3}||u.y>{BACK + 0.2})discard;vec3 c=texture2D(map,u*vec2(.52,.463)+.13).rgb;c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.35)*vec3(1.,1.02,1.12);c*=.94+.1*vn(u*.7);",
     ),
     mood=dict(day=True, mist=[0.75, 0.85, 0.95], shade=[1.1, 1.1, 1.1], dark=[0.62, 0.6, 0.68], warm=[1, 1, 1], top=[0.1, 0.3, 0.7]),
     start=[0, 0.64, 0],

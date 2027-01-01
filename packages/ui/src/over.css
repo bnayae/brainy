@@ -69,10 +69,10 @@
   z-index: -1;
   /* It fades out slowly on every side, so no edge or corner of it is seen, not even on a clear sky. A mask would do the
      same, but a weak graphics chip pays much more for it. */
-  inset: -2px 2px;
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--shade) 82%, transparent);
-  filter: blur(15px);
+  inset: -4px 4px;
+  border-radius: 60px;
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+  filter: blur(22px);
   pointer-events: none;
 }
 /* Right is a sign, a colour and a word. */
@@ -112,12 +112,14 @@
   border: 1.5px dashed var(--line);
   box-shadow: none;
 }
-.b-others.b-over > button {
+.b-others.b-over > button,
+.b-zoom.b-over > button {
   color: var(--ink);
   border: 1px solid var(--line);
   background: var(--under);
 }
-.b-others.b-over svg {
+.b-others.b-over svg,
+.b-zoom.b-over svg {
   filter: drop-shadow(0 1px 2px var(--halo));
 }
 /* What goes on, in the place of the action. */

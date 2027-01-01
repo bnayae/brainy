@@ -29,8 +29,8 @@ describe("rain for the field", () => {
     expect(s.state.done).toBe(false);
     s.act("wind");
     expect(s.state.show).toEqual({ what: "wind", cloud: true });
-    // It is told only after one saw it.
-    expect(s.told).toBeNull();
+    // That it rained is told only after one saw it.
+    expect(s.told).toBe("הרוח לוקחת את הענן אל ההר.");
     expect(seen.moments).toEqual([]);
     s.shown();
     expect(s.state.done).toBe(true);
@@ -127,6 +127,7 @@ describe("coming back", () => {
     expect(s.begun).toBeNull();
     play("heat", "lift");
     const again = begin(JSON.parse(JSON.stringify(s.begun)));
+    expect(again.s.told).toBe("יש ענן, והוא מעל הים.");
     again.play("wind");
     expect(again.s.state.done).toBe(true);
     // A round that is solved leads to the next one.
