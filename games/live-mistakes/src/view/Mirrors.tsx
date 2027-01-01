@@ -220,7 +220,7 @@ export function Mirrors({
         {onWay && (
           <button type="button" className="lm-way" onClick={onWay}>
             <Drawn d={lines.laid} />
-            פה על פה
+            מה זז בפה?
           </button>
         )}
         <div

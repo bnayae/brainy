@@ -193,6 +193,10 @@
     right: 72px;
     width: calc(64cqw - 40cqh - 84px);
   }
+  /* Its first letter stands beside the frame of the mirror, not on it. */
+  .lm-lay .lm-track {
+    width: calc(64cqw - 40cqh - 88px);
+  }
 }
 @container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {
   .lm-words {
@@ -201,6 +205,9 @@
   .lm-lay .lm-ask {
     top: 24%;
     width: calc(64cqw - min(33cqh, 46cqw) - 90px);
+  }
+  .lm-lay .lm-track {
+    width: calc(64cqw - min(33cqh, 46cqw) - 70px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

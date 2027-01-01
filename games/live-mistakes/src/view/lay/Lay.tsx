@@ -175,7 +175,7 @@ export default function Lay({
   const all = session.sets.reduce((n, s) => n + s.lays.length, 0);
 
   return (
-    <section className="lm-slow lm-lay b-over" aria-label="פה על פה" data-step={step}>
+    <section className="lm-slow lm-lay b-over" aria-label="מה זז בפה?" data-step={step}>
       {createPortal(
         <div className="lm-laid" data-on={shows || undefined}>
           <svg viewBox="-65.2 -65.2 130.4 130.4" aria-hidden="true">

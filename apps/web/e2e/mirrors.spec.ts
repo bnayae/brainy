@@ -280,8 +280,8 @@ test.describe("before the two mirrors", () => {
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
     await shot(page, "30-way");
-    await button(page, "פה על פה").click();
-    const here = page.getByRole("region", { name: "פה על פה" });
+    await button(page, "מה זז בפה?").click();
+    const here = page.getByRole("region", { name: "מה זז בפה?" });
     await expect(here).toBeVisible(slow);
     const word = (name: string) => here.getByRole("button", { name, exact: true });
     await says(page, "נוגעים במילה ושומעים");
@@ -345,7 +345,7 @@ test.describe("before the two mirrors", () => {
     await page.waitForTimeout(1500);
     await shot(page, "37-hall");
     await fits(page);
-    await button(page, "פה על פה").click();
+    await button(page, "מה זז בפה?").click();
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
     await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
