@@ -185,10 +185,10 @@ test.describe("the table of experiments", () => {
   const circles = (page: Page, many: 2 | 3 | 4) => {
     const { width, height } = page.viewportSize() as { width: number; height: number };
     const up = width < height;
-    const apart = { 2: 1.38, 3: 1.06, 4: 0.78 }[many] * (up ? 1 : 1.34);
+    const apart = { 2: 1.38, 3: 1.06, 4: 0.78 }[many] * (up ? 1 : 1.24);
     return Array.from(
       { length: many },
-      (_, i) => [up ? -7.5 : -8.55, 22.75 - (i - (many - 1) / 2) * apart] as const,
+      (_, i) => [up ? -7.5 : -8.75, 22.75 - (i - (many - 1) / 2) * apart] as const,
     );
   };
   const open = async (page: Page) => {

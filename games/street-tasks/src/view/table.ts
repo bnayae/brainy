@@ -74,7 +74,7 @@ const make: MakePlay = (o) => {
     keep: (k) => o.memory.write(k),
   });
   const table = new ExperimentTable(o.stage, o.light);
-  const choices = new Choices(4, o.color);
+  const choices = new Choices(4, o.color, -0.28);
   const name = new Name(street.title, [-10, 3.6, 22.75], 0.9);
   const watch = new Watch(calm);
   const sent = new Sent(o.power);
@@ -153,7 +153,8 @@ const make: MakePlay = (o) => {
       (shown.phase === "done") === (s.phase === "done");
     if (!same) {
       const all = s.phase === "done" ? [] : s.options.map((op, i) => choice(op, i, s));
-      choices.show(all, table.places(s.options.length, up), table.size(s.options.length, up), TABLE_SIDE);
+      const n = s.options.length;
+      choices.show(all, table.places(n, up), table.size(n, up), TABLE_SIDE, table.room(n, up));
     }
     shown = s;
     if (chose) ends();

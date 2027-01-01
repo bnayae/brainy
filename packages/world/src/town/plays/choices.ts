@@ -31,9 +31,12 @@ export class Choices {
   #big = BIG;
   #turn = 0;
   #time = 0;
+  /** How far under a circle its words begin. There is air over them already, so it may be less than nothing. */
+  readonly #gap: number;
   #here = -1;
 
-  constructor(most: number, color: string) {
+  constructor(most: number, color: string, gap = 0.12) {
+    this.#gap = gap;
     this.#circles = new Circles(
       { inked: false, line: "#fffaf0", fill: ["#1d6f78"], wear: 0.25 },
       color,
@@ -66,7 +69,7 @@ export class Choices {
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
    */
-  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0) {
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0, room = 1.4 * big) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
@@ -105,11 +108,11 @@ export class Choices {
       under.draw((c, w, h) => {
         if (!one.under) return;
         c.direction = "rtl";
-        // No wider than the circle, or the words of two of them meet.
+        // No wider than there is room for, or the words of two of them meet.
         c.font = `800 ${h * 0.5}px ${sign.font}`;
         // All of them are as large, or the shortest one looks like the one that is meant.
         const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, (1.4 * big) / wide);
+        const fits = Math.min(1, room / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
     });
@@ -150,7 +153,7 @@ export class Choices {
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + 0.12 + high / 2);
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + this.#gap + high / 2);
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });

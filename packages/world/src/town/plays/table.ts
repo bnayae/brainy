@@ -6,6 +6,7 @@ import { type Letters, NameSet } from "../lab/names";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
+import { Foam } from "./foam";
 import { fromGround, type Ground } from "./grounds";
 import { sign } from "./paint";
 import { bright, drawn, flat, Many } from "./things";
@@ -30,7 +31,7 @@ const spots = new Map([
 /** How large they are, by how many there are. */
 const SIZES: Readonly<Record<number, number>> = { 2: 0.53, 3: 0.46, 4: 0.34 };
 /** A picture that is wider than high has room for larger ones, and further apart. */
-const WIDER = { size: 1.28, apart: 1.34 };
+const WIDER = { size: 1.08, apart: 1.24 };
 
 /** The fifteen steps of the scale, from the strongest acid to the strongest base. Seven, in the middle, is green. */
 const SCALE = [
@@ -172,7 +173,7 @@ export class ExperimentTable {
   readonly #rodAt: number[] = [0, 0, 0, 0];
   readonly #bubbles: Bubbles;
   readonly #cones: Vessel[];
-  readonly #foam: Grows[];
+  readonly #foam: Foam[];
   readonly #tanks: Vessel[];
   readonly #trees: T.Mesh[];
   readonly #silver: Grows[];
@@ -238,7 +239,7 @@ export class ExperimentTable {
     // ---- the scale: fifteen glasses on a bow of copper behind the bowl. The other experiments don't need it, so then it isn't there
     const bow = (i: number): Three => {
       const k = (i - 7) / 7;
-      return [k * 1.96, TOP + 1.72 - 0.54 * k * k, -0.42];
+      return [k * 1.96, TOP + 1.6 - 0.42 * k * k, -0.42];
     };
     const steps = SCALE.map((hue, i): Glassware => {
       const [a, b, d] = c.out(bow(i));
@@ -381,18 +382,12 @@ export class ExperimentTable {
     const foam = this.#sets.foam;
     const before = inner(foam);
     this.#cones = [-1, 1].map((s) => vessel("cone", [s * 0.94, TOP + 0.13, 0.06], 0.46, 0.98, foam));
-    const white = toon("#ecd9e6", { shine: 0.15 });
     this.#foam = [-1, 1].map((s) => {
-      const g = new Grows(
-        new T.IcosahedronGeometry(1, light ? 1 : 2),
-        white.clone(),
-        foamOf(s * 0.94, s, light ? 90 : 150),
-      );
-      g.mesh.renderOrder = 10;
-      before.add(g.mesh);
-      return g;
+      const f = new Foam(s, light);
+      f.mesh.position.set(s * 0.94, TOP + 0.13, 0.06);
+      before.add(f.mesh);
+      return f;
     });
-    white.dispose();
     this.#helpers = [-1, 1].map((s) => {
       const all = this.#beside(s * 0.94);
       for (const o of Object.values(all)) before.add(o);
@@ -426,7 +421,7 @@ export class ExperimentTable {
     // ---- the glass in front of what is only looked at
     this.#pane = new T.Group();
     c.add(this.#pane, 0, 0, 0.78);
-    const [w, lo, hi] = [2.0, TOP + 0.02, TOP + 2.35];
+    const [w, lo, hi] = [2.0, TOP + 0.02, TOP + 2.12];
     for (const line of [
       [
         [-w, lo, 0],
@@ -559,20 +554,28 @@ export class ExperimentTable {
 
   /** From where one sees it. `up`: the picture is higher than wide. */
   shot(up: boolean): Shot {
-    return up
-      ? this.#craft.shot([0, 4.5, 8.7], [0, 0.42, 0], 57)
-      : // From higher up, so that what stands on the table begins under the words at the top.
-        this.#craft.shot([0, 5.8, 5.4], [0, 1.13, 0], 54);
+    if (up) return this.#craft.shot([0, 4.5, 8.7], [0, 0.42, 0], 57);
+    // From higher up, so that what stands on the table begins under the words at the top. The lower it is, the nearer.
+    const tall = this.#on?.set === "bowl" || this.#on?.set === "foam";
+    return tall
+      ? this.#craft.shot([0, 6.5, 7], [0, 1.26, 0], 36)
+      : this.#craft.shot([0, 6, 6.25], [0, 0.95, 0], 36);
   }
   /** Where so many circles lie, in the street. A low picture has less room before the table. */
   places(n: number, up: boolean): [x: number, z: number][] {
     return (spots.get(n) ?? []).map(([x, z]) =>
-      this.#craft.spot(x * (up ? 1 : WIDER.apart), up ? z : z - 1.05),
+      this.#craft.spot(x * (up ? 1 : WIDER.apart), up ? z : z - 1.25),
     );
+  }
+  /** How wide the words under a circle may be. */
+  room(n: number, up: boolean) {
+    const [a, b] = spots.get(n) ?? [];
+    // Two have all the room, and are large enough with less.
+    return n > 2 && a && b ? (b[0] - a[0]) * (up ? 1 : WIDER.apart) * 0.9 : 0.78;
   }
   size(n: number, up: boolean) {
     // Two are large already, and the words under them have to stay in the picture.
-    return n === 2 && !up ? 0.55 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER.size);
+    return n === 2 && !up ? 0.5 : (SIZES[n] ?? 0.5) * (up ? 1 : WIDER.size);
   }
   /** What the light of the player goes to. */
   aim(i: number, n: number): Three {
@@ -784,7 +787,7 @@ export class ExperimentTable {
     if (on.set === "tubes") {
       const n = on.tubes.length;
       for (const [i, { metal }] of on.tubes.entries())
-        tell(`${i}`, metal, [this.#tubeAt(i, n), TOP + 1.95, 0.1], 0, 17);
+        tell(`${i}`, metal, [this.#tubeAt(i, n), TOP + 0.16, 0.5], 0, 17);
       tell("acid", "HCl", [0, TOP - 0.1, 0.74], 0, 15);
       const most = on.tubes.reduce((a, t, i) => (t.fizz > (on.tubes[a]?.fizz ?? 0) ? i : a), 0);
       if (on.ran) tell("gas", "H2", [this.#tubeAt(most, n), TOP + 1.42, 0.1], 0, 14);
@@ -792,7 +795,7 @@ export class ExperimentTable {
     if (on.set === "foam")
       [-0.94, 0.94].forEach((x, i) => {
         tell(`in${i}`, "H2O2", [x, TOP - 0.08, 0.72], 0, 15);
-        if ((this.#foam[i]?.k ?? 0) > 0.6) tell(`out${i}`, "O2", [x, TOP + 2.3, 0.1], 0, 17);
+        if ((this.#foam[i]?.k ?? 0) > 0.6) tell(`out${i}`, "O2", [x, TOP + 2.1, 0.1], 0, 17);
       });
     if (on.set === "silver")
       on.metals.forEach((metal, i) => {
@@ -855,7 +858,7 @@ export class ExperimentTable {
       this.#rodAt[i] = k;
       const s = i < n ? 1 : 1e-4;
       const e = k * k * (3 - 2 * k);
-      one.makeRotationZ(0.05).setPosition(this.#tubeAt(i, n), TOP + 1.58 - e * 0.94, 0.06);
+      one.makeRotationZ(0.05).setPosition(this.#tubeAt(i, n), TOP + 1.34 - e * 0.7, 0.06);
       one.scale(size.setScalar(s));
       this.#rods.setMatrixAt(i, one);
     }
@@ -901,45 +904,6 @@ const dice = (seed: number) => {
     return a / 233280;
   };
 };
-/** The places of the foam: first up out of the neck, then over the edge, down the glass and along the table. */
-function foamOf(x: number, seed: number, many: number) {
-  const r = dice(seed + 7);
-  return Array.from({ length: many }, (_, i) => {
-    const s = i / many;
-    const a = r() * Math.PI * 2;
-    let [p, y, q, big] = [0, 0, 0, 0];
-    if (s < 0.5) {
-      // A column that leans and swells.
-      const k = s / 0.5;
-      const wide = 0.1 + 0.2 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.62);
-      p = Math.cos(a) * wide * r() ** 0.5 + Math.sin(k * 5) * 0.05;
-      q = Math.sin(a) * wide * r() ** 0.5;
-      y = 0.86 + k * 0.92;
-      big = 0.13 + r() * 0.07;
-    } else if (s < 0.78) {
-      const k = (s - 0.5) / 0.28;
-      const wide = 0.2 + 0.36 * k;
-      p = Math.cos(a) * wide;
-      q = Math.abs(Math.sin(a)) * wide * 1.02;
-      y = 0.98 - k * 0.86;
-      big = 0.115 + r() * 0.06;
-    } else {
-      const k = (s - 0.78) / 0.22;
-      const wide = 0.5 + 0.34 * k * r();
-      p = Math.cos(a) * wide * 0.94;
-      q = Math.sin(a) * 0.42 + 0.08;
-      y = 0.02 + r() * 0.1;
-      big = 0.1 + r() * 0.07;
-    }
-    return {
-      from: s,
-      at: new T.Matrix4()
-        .makeRotationFromEuler(new T.Euler(r() * 3, r() * 3, r() * 3))
-        .scale(new T.Vector3(big, big * 0.86, big))
-        .setPosition(x + p, TOP + 0.13 + y, 0.06 + q),
-    };
-  });
-}
 /** A small tree of wire, and where the crystals sit on it. */
 function treeOf() {
   const r = dice(23);
