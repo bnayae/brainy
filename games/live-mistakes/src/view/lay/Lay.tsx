@@ -152,10 +152,8 @@ export default function Lay({
   };
   // Two that lie exactly on each other have no place to look for, so it is told.
   useEffect(() => {
-    if (!held || step !== "where" || !over) return;
-    const [one, two] = [pointsOf(mouth.tongue()), pointsOf(mouth.tongue(soft.of(over)))];
-    if (gaps(one, two).same) session.go();
-  }, [held, step, over, mouth, session, soft]);
+    if (held && step === "where" && state.lay.same) session.go();
+  }, [held, step, state.lay, session]);
 
   const next = session.next;
   const tone = (id: string) => set.tones[set.words.indexOf(id)] ?? 0;

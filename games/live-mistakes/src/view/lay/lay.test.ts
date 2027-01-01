@@ -26,13 +26,13 @@ test("the tongues lie on each other exactly where it says so, and elsewhere one 
   const lay = begin(pairs);
   for (const set of lay.sets) {
     lay.begin(set.id);
-    for (const { on, over, what } of set.lays) {
+    for (const { on, over, what, same = false } of set.lays) {
       const [a, b] = [on, over].map((id) => tongue(lay.words.find((w) => w.id === id) as never)) as [
         Point[],
         Point[],
       ];
       const g = gaps(a, b);
-      expect(g.same, `${on} ${over}`).toBe(on === "pan");
+      expect(g.same, `${on} ${over}`).toBe(same);
       expect(what.includes("אותה תנועה")).toBe(g.same);
     }
   }

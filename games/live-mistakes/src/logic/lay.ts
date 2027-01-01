@@ -7,6 +7,8 @@ const lay = z.object({
   over: word.shape.id,
   /** What moved, or that nothing did. */
   what: z.string().min(2).max(140),
+  /** The two lie exactly on each other, so there is no place to look for. */
+  same: z.boolean().optional(),
 });
 export type LayOf = z.infer<typeof lay>;
 /** Words that differ in one sound, and what one finds out about them. */
@@ -55,7 +57,7 @@ export interface LayBegun {
 /** From which share of the widest gap on a place counts as the one where the tongue moved. */
 const ENOUGH = 0.6;
 /** Under this share of the length of the tongue there is no gap at all: the two lie on each other. */
-const NONE = 0.03;
+const NONE = 0.004;
 export type Point = readonly [x: number, y: number];
 
 const far = ([a, b]: Point, [c, d]: Point) => Math.hypot(a - c, b - d);
