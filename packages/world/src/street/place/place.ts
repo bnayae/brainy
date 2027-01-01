@@ -10,7 +10,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { Files } from "../../ahead";
-import { bytes } from "../load";
+import { bytes, kindOf } from "../load";
 import type { Quality } from "../quality";
 
 /**
@@ -57,7 +57,7 @@ export class Pictures {
     const old = this.#all.get(key);
     if (old) return old;
     const made = (async () => {
-      const blob = new Blob([await bytes(url, count, this.#signal)], { type: "image/webp" });
+      const blob = new Blob([await bytes(url, count, this.#signal)], { type: kindOf(url) });
       let image = await createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none" });
       const big = Math.max(image.width, image.height);
       if (big > max) {
@@ -86,7 +86,7 @@ export class Pictures {
   /** Pictures that lie on one sheet, each as its own, so that it can run over its own edge. */
   async cut(url: string, boxes: readonly Box[], count?: (n: number) => void): Promise<Texture[]> {
     if (!boxes.length) return [];
-    const blob = new Blob([await bytes(url, count, this.#signal)], { type: "image/webp" });
+    const blob = new Blob([await bytes(url, count, this.#signal)], { type: kindOf(url) });
     return Promise.all(
       boxes.map(async (box, i) => {
         const image = await createImageBitmap(blob, ...box, {

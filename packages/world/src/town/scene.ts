@@ -79,7 +79,8 @@ export class PlaceScene {
   readonly #mirrorEye = new T.PerspectiveCamera();
   readonly #sharp: number;
   readonly #sky: T.Mesh;
-  readonly #ground: T.Mesh;
+  /** Its programs are built only before the first picture, so until then something may be added to how it is painted. */
+  readonly #ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
   /** How many pixels high the picture is, for the size of what glows. */
@@ -168,6 +169,17 @@ export class PlaceScene {
   }
   get time() {
     return this.#shared.time;
+  }
+  /** Everything that wears this painting. */
+  wears(sheet: string): readonly T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] {
+    return this.#painted.get(sheet) ?? [];
+  }
+  /** The houses and what else stands there, by the painting they wear. */
+  get houses(): ReadonlyMap<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]> {
+    return this.#painted;
+  }
+  get ground() {
+    return this.#ground;
   }
 
   /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */

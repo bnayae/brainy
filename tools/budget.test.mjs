@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { firstOf, partsOf, tooHeavy } from "./budget.mjs";
+import { firstOf, partsOf, stands, tooHeavy } from "./budget.mjs";
 
 const most = { character: 450, helper: 200, face: 8, clip: 400, area: 4000, picture: 1500 };
 const file = (path, kb) => ({ path, bytes: kb * 1000 });
@@ -26,7 +26,13 @@ test("what is too heavy is named, and the drawn street may stay as it was", () =
   expect(heavy(file("music/long.m4a", 900), file("music/long.json", 900))).toHaveLength(1);
   expect(heavy(file("space/place.bin", 4100))).toHaveLength(2);
   expect(heavy(file("street.bin", 5390))).toEqual([]);
-  expect(heavy(file("street.bin", 5500))).toHaveLength(1);
+  expect(heavy(file("street.bin", 5500))).toEqual([
+    "area the drawn street: 5500 KB, and 5400 KB is the most",
+  ]);
+  expect(stands(partsOf([file("street.bin", 4246)]), "area", most)).toBe(
+    "area: 4246 of 5400 KB (the drawn street)",
+  );
+  expect(stands([], "area", most)).toBeUndefined();
 });
 
 test("the opening is what the page brings by itself, with what its code can't begin without", () => {

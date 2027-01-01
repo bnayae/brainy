@@ -129,18 +129,19 @@ async function pour(page: Page) {
 }
 
 /** Pushes the stick, or a key, until one is up from the bench. */
-async function walkAway(page: Page) {
+/** To the right, or from a question on the floor towards us: to its right a shelf stands in the way. */
+async function walkAway(page: Page, [x, y, key]: [number, number, string] = [1, 0, "KeyD"]) {
   const up = () => expect(page.locator(".bf-bench")).toBeHidden(slow);
   if (test.info().project.name === "desktop") {
-    await page.keyboard.down("KeyD");
+    await page.keyboard.down(key);
     await up();
-    return page.keyboard.up("KeyD");
+    return page.keyboard.up(key);
   }
   const box = await page.locator(".b-stick").boundingBox();
   if (!box) throw new Error("there is no stick");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2, { steps: 3 });
+  await page.mouse.move(box.x + box.width / 2 + 45 * x, box.y + box.height / 2 + 45 * y, { steps: 3 });
   await up();
   await page.mouse.up();
 }
@@ -148,6 +149,29 @@ async function walkAway(page: Page) {
 async function toBench(page: Page) {
   await button(page, "הגדרות").click();
   await choose(page, "לימוד", "בונים את הענק");
+}
+
+/** Presses a circle of a question on the floor, waits until the player stands in it, and chooses it. */
+async function reason(page: Page, i: number, text: string) {
+  const at = () =>
+    page.evaluate((i) => {
+      type Place = HTMLCanvasElement & { picks?(): ({ x: number; y: number } | null)[] };
+      const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.picks);
+      const box = canvas?.getBoundingClientRect();
+      const p = canvas?.picks?.()[i];
+      return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
+    }, i);
+  await expect.poll(at, slow).not.toBeNull();
+  const choice = button(page, `לבחור: ${text}`);
+  // The camera may still be on its way there, and then the circle isn't where it was pressed.
+  await expect(async () => {
+    const p = await at();
+    if (p && !(await choice.isVisible())) await page.mouse.click(p.x, p.y);
+    await expect(choice).toBeVisible({ timeout: 15_000 });
+  }).toPass(slow);
+  await fits(page);
+  await shot(page, `reason-${i}`);
+  await choice.click();
 }
 
 test.describe("in the forge of Hephaestus", () => {
@@ -204,14 +228,22 @@ test.describe("in the forge of Hephaestus", () => {
     await page.waitForTimeout(2500);
     await fits(page);
     await shot(page, "2-know");
-    await button(page, "מטיל חום זהוב").click();
+    // Nobody has to answer: whoever walks away finds the question again.
+    await walkAway(page);
+    await toBench(page);
+    await says(page, /מבקש נחושת/);
+    // The bars are circles on the floor before the bench. First a wrong one: it is the last of the four.
+    await reason(page, 3, "מטיל חום זהוב");
     await expect(page.getByText("לא זה. מסתכלים על הצבע.")).toBeVisible();
-    await button(page, "מטיל אדמדם").click();
+    await reason(page, 1, "מטיל אדמדם");
+    await fits(page);
     await button(page, "הלאה").click();
-    await button(page, "מטיל כסוף").click();
+    await reason(page, 2, "מטיל כסוף");
     await button(page, "הלאה").click();
     await says(page, /איזה מהם זהב/);
-    await button(page, "מטיל צהוב מבריק").click();
+    await page.waitForTimeout(2500);
+    await shot(page, "2-scale");
+    await reason(page, 0, "מטיל צהוב מבריק");
     await fits(page);
     await button(page, "הלאה").click();
 
@@ -226,7 +258,8 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "למה זה עבד?").click();
     await fits(page);
     await shot(page, "5-why");
-    await button(page, "נחושת ובדיל שהתערבבו").click();
+    await reason(page, 1, "נחושת ובדיל יחד");
+    await fits(page);
     await button(page, "הלוח עף אל הענק").click();
 
     const card = page.getByRole("region", { name: "קלף חדש" });
@@ -268,11 +301,11 @@ test.describe("in the forge of Hephaestus", () => {
     await pour(page);
     await says(page, "הלוח מחזיק");
     await button(page, "למה זה עבד?").click();
-    await button(page, "כי הבדיל עצמו קשה מאוד").click();
-    await expect(page.getByText(/^דווקא לא/)).toBeVisible();
+    await reason(page, 1, "השורות מחליקות בקלות");
+    await expect(page.getByText(/^ככה זה בנחושת לבד/)).toBeVisible();
     await fits(page);
     await shot(page, "10-wrong-why");
-    await button(page, /^אטומי הבדיל גדולים יותר/).click();
+    await reason(page, 0, "אטום גדול של בדיל עוצר את השורות");
     await button(page, "הלוח עף אל הענק").click();
     await says(page, "הלוח במקום");
 
@@ -360,7 +393,7 @@ test.describe("in the forge of Hephaestus", () => {
     await says(page, "הלוח מחזיק");
     await button(page, "למה זה עבד?").click();
     await map();
-    await walkAway(page);
+    await walkAway(page, [0, 1, "KeyS"]);
     // And in the steps of the guidance.
     await help(page, "איך מחשבים?");
     const guide = page.getByRole("region", { name: "איך מחשבים?" });

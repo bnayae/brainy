@@ -24,12 +24,18 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** A language is learned there. Its code comes with it (words/index.ts). */
+  words?: true;
   /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
   cloud?: string;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
+  /** Parts that stand there larger than they were made, by their names. */
+  larger?: Readonly<Record<string, number>>;
+  /** The app opens there, so what is learned in it comes only after one can walk, and nothing waits for it. */
+  first?: true;
   /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */
   back?: { wide: number; tall: number };
   tilt?: { wide: number; tall: number };
@@ -71,6 +77,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
     size: 2_140_000,
+    larger: { "puzzle-board": 3.2 },
+    first: true,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -202,12 +210,15 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
   {
     id: "languages",
     title: "רחוב המילים",
-    summary: "אותיות דפוס, ספרייה ומילים מכל העולם",
+    summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "places",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.webp", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.webp", import.meta.url).href,
+      goods: new URL("../../assets/town/languages/goods.webp", import.meta.url).href,
+      printed: new URL("../../assets/town/languages/printed.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.webp", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.webp", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.webp", import.meta.url).href,
@@ -229,6 +240,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     file: new URL("../../assets/town/countries/place.bin", import.meta.url).href,
     part: "places",
     pictures: {
+      back: new URL("../../assets/town/countries/back.webp", import.meta.url).href,
       backs: new URL("../../assets/town/countries/backs.webp", import.meta.url).href,
       boards: new URL("../../assets/town/countries/boards.webp", import.meta.url).href,
       climes: new URL("../../assets/town/countries/climes.webp", import.meta.url).href,
@@ -240,7 +252,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
       warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
     },
-    size: 1_310_000,
+    size: 1_390_000,
     globe: true,
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },

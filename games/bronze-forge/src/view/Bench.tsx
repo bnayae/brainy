@@ -1,7 +1,7 @@
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { useState } from "react";
 import { type Metal, type Mix, type Session, type State, stepOf } from "../logic";
-import { Bar, flame, hammer } from "./icons";
+import { Bar, flame, hammer, yes } from "./icons";
 import { lineOf } from "./lines";
 
 const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
@@ -86,12 +86,31 @@ function Part({
 }
 
 /** Everything that lies over the bench. What is shown comes from the session, and what is pressed goes to it. */
-export function Bench({ session, flat }: { session: Session; flat: boolean }) {
+export function Bench({
+  session,
+  flat,
+  here = -1,
+  onGo,
+}: {
+  session: Session;
+  flat: boolean;
+  /** The circle of a question that the player stands in, or -1. */
+  here?: number;
+  /** Takes the player to one of them. */
+  onGo?(i: number): void;
+}) {
   const { state } = session;
   const { phase, order, know, hints, why, test, mix, verdict } = state;
   const ask = order.know?.[know.at];
   const told = outcome(state);
+  // Whoever stands in a circle reads what it says. Otherwise what was chosen last is still answered.
+  const stands = phase === "why" && !session.understood ? order.why?.reasons[here] : undefined;
   const reason = why.picked === null ? null : order.why?.reasons[why.picked];
+  const asks = !!stands && !why.wrong.includes(here);
+  // What can be chosen on the floor, in words.
+  const choice = !flat && session.choice?.found === -1 ? session.choice : null;
+  const all = phase === "why" ? order.why?.reasons.map((r) => r.text) : ask?.of.map((m) => looks[m]);
+  const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
   let title = place;
@@ -100,7 +119,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   if (phase === "know" && ask) {
     title = ask.ask;
     text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע." : null;
-    if (know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
+    if (!know.right && know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
     if (know.right) mood = "right";
   }
   if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס.";
@@ -118,7 +137,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   }
   if (phase === "why" && order.why) {
     title = order.why.ask;
-    text = reason?.tell ?? null;
+    text = asks ? stands.text : ((stands ?? reason)?.tell ?? null);
     if (reason?.right) mood = "right";
   }
   if (phase === "fit") {
@@ -139,7 +158,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   const pick = (m: Metal) => () => session.pick(m);
   // The one thing to do now: it is said here, and it is what shines (`data-next`, packages/ui).
   const step = stepOf(session);
-  const line = lineOf(step, session, metal);
+  const line = lineOf(step, session, { chosen: metal, flat, here });
   const turns = metal && (step === metal || step === "change");
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
@@ -160,7 +179,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
         </div>
       )}
 
-      {phase === "know" && ask && !know.right && (
+      {phase === "know" && ask && !know.right && flat && (
         <div className="bf-row b-over" data-next>
           {ask.of.map((m) => (
             <button
@@ -236,7 +255,24 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
         </Next>
       )}
 
-      {phase === "why" && order.why && !session.understood && (
+      {/* The bars and the reasons are circles on the floor, and one walks there. */}
+      {choice && (
+        <>
+          {at && (
+            <Action name={`לבחור: ${at}`} calls ready onPress={() => choice.pick(here)}>
+              {yes}
+            </Action>
+          )}
+          <div className="bf-heard" data-next={!at || undefined}>
+            {all?.map((text, i) => (
+              <button type="button" tabIndex={-1} key={text} onClick={() => onGo?.(i)}>
+                {`ללכת אל: ${text}`}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {phase === "why" && order.why && !session.understood && flat && (
         <div className="bf-reasons b-over" data-next>
           {order.why.reasons.map((r, i) => (
             <button

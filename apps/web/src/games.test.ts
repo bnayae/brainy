@@ -1,15 +1,26 @@
 import { brokenSkills } from "@brainy/game-sdk";
-import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
+import * as streets from "@brainy/street-tasks";
 import { lies, mapOf, places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { games, inGames, opening } from "./games";
+import { playIn } from "./plays";
 
 test("the skills of all the games stand on each other, and nothing is missing", async () => {
-  // The times table is taught there, although that game still waits.
-  const all = await Promise.all(
-    [...games, quickQuiz as unknown as (typeof games)[number]].map((g) => g.game()),
-  );
-  expect(brokenSkills(all.flatMap(({ default: g }) => g.skills))).toEqual([]);
+  const all = await Promise.all(games.map((g) => g.game()));
+  // Some are taught in a street itself, such as the times table.
+  expect(
+    brokenSkills([...all.map(({ default: g }) => g), ...Object.values(streets)].flatMap((g) => g.skills)),
+  ).toEqual([]);
+});
+
+test("whatever is learned in a street comes with that street", async () => {
+  for (const { place, id } of Object.values(streets)) {
+    expect(
+      places.some((p) => p.id === place),
+      id,
+    ).toBe(true);
+    expect((await playIn(place))?.make, id).toBeTypeOf("function");
+  }
 });
 
 test("the map alone leads to every place and to every game", () => {

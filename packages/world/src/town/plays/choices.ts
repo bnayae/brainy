@@ -1,0 +1,262 @@
+import * as T from "three";
+import { Circles, RADIUS } from "../../street/circles";
+import { lettering } from "../../street/marks";
+import { Board } from "../../yard/signs";
+import { sign } from "./paint";
+
+/** What one can choose: a circle on the ground that one walks into. */
+export interface Choice {
+  /** What is written in the circle, or drawn in it. */
+  text?: string;
+  draw?(c: CanvasRenderingContext2D, size: number): void;
+  /** A few words under it. */
+  under?: string;
+  /** It was chosen, and isn't it. */
+  off?: boolean;
+}
+/** How much larger than a usual circle they are, when nothing else is said. */
+const BIG = 1.3;
+
+/** A row of circles to choose from. There are always as many of them as the most that are ever shown, so nothing is built later. */
+export class Choices {
+  readonly group = new T.Group();
+  readonly #circles: Circles;
+  readonly #boards: { inside: Board; under: Board }[];
+  #all: readonly Choice[] = [];
+  #at: readonly (readonly [x: number, z: number])[] = [];
+  #big = BIG;
+  #turn = 0;
+  #time = 0;
+  #here = -1;
+
+  constructor(most: number, color: string) {
+    this.#circles = new Circles(
+      { inked: false, line: "#fffaf0", fill: ["#1d6f78"], wear: 0.25 },
+      color,
+      most,
+      false,
+    );
+    this.group.add(this.#circles.group);
+    this.#boards = Array.from({ length: most }, (_, i) => {
+      const inside = new Board(384, 384, 2);
+      const under = new Board(512, 128, 2);
+      for (const { mesh } of [inside, under]) {
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.material.polygonOffset = true;
+        mesh.material.polygonOffsetFactor = -4;
+        mesh.material.polygonOffsetUnits = -4;
+        this.group.add(mesh);
+      }
+      this.#circles.show(i, false, true);
+      return { inside, under };
+    });
+  }
+  /** The circle that somebody stands in, or -1. */
+  get here() {
+    return this.#here;
+  }
+  get shown() {
+    return this.#all.length > 0;
+  }
+  /**
+   * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
+   * street counts it, so that words on the ground stand upright for whoever looks.
+   */
+  show(all: readonly Choice[], at: readonly (readonly [x: number, z: number])[], big = BIG, turn = 0) {
+    if (all === this.#all) return;
+    const old = this.#all;
+    this.#all = all;
+    if (all.length) {
+      this.#turn = this.group.rotation.y = turn;
+      this.#at = at.map((p) => this.#inside(p));
+      this.#big = big;
+    }
+    if (!old.length) this.#time = 0;
+    this.#boards.forEach(({ inside, under }, i) => {
+      const one = all[i];
+      this.#circles.show(i, !!one);
+      this.#circles.shut(i, !!one?.off);
+      if (!one) return;
+      const [x, z] = this.#at[i] ?? [0, 0];
+      this.#circles.place(i, x, z);
+      const was = old[i];
+      if (was?.text === one.text && was?.under === one.under && was?.draw === one.draw) return;
+      inside.draw((c, w, h) => {
+        if (one.draw) return one.draw(c, w);
+        if (!one.text) return;
+        c.direction = /[֐-׿]/.test(one.text) ? "rtl" : "ltr";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = "#fffaf0";
+        let size = one.text.length > 2 ? 132 : 190;
+        c.font = `800 ${size}px ${sign.font}`;
+        const wide = c.measureText(one.text).width;
+        if (wide > w * 0.8) size *= (w * 0.8) / wide;
+        c.font = `800 ${size}px ${sign.font}`;
+        // In the near half, so whoever stands there doesn't hide it.
+        c.fillText(one.text, w / 2, h * 0.6);
+      });
+      under.draw((c, w, h) => {
+        if (!one.under) return;
+        c.direction = "rtl";
+        // No wider than the circle, or the words of two of them meet.
+        c.font = `800 ${h * 0.5}px ${sign.font}`;
+        // All of them are as large, or the shortest one looks like the one that is meant.
+        const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
+        const fits = Math.min(1, (1.4 * big) / wide);
+        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
+      });
+    });
+  }
+  /** A point of the street, as it is for whoever looks from that side. */
+  #inside([x, z]: readonly [x: number, z: number]): [x: number, z: number] {
+    const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    return [x * c - z * s, x * s + z * c];
+  }
+  /** Small circles lie so close that one may be near two of them. */
+  #nearest(x: number, z: number, reach: number) {
+    const far = this.#all.map((c, i) => {
+      const [a, b] = this.#at[i] ?? [0, 0];
+      return c.off ? Number.POSITIVE_INFINITY : Math.hypot(x - a, z - b);
+    });
+    const least = Math.min(...far);
+    return least < reach ? far.indexOf(least) : -1;
+  }
+  /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
+  step(dt: number, where: readonly [x: number, z: number], tilt: number, calm: boolean) {
+    const [x, z] = this.#inside(where);
+    this.#time += dt;
+    const reach = RADIUS * this.#big + 0.25;
+    this.#here = this.#nearest(x, z, reach);
+    const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
+    this.#circles.step(dt, this.#here, calm);
+    this.#boards.forEach(({ inside, under }, i) => {
+      const seen = this.#circles.seen(i);
+      const k = calm ? 1 : Math.min(1, Math.max(0, (this.#time - i * 0.14) / 0.45));
+      const come = Math.max(0.001, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
+      const up = calm ? 0 : Math.sin(Math.PI * k) * 0.5;
+      this.#circles.jump(i, up, this.#big * come);
+      const [a, b] = this.#at[i] ?? [0, 0];
+      const size = 1.9 * this.#big * come;
+      const off = this.#all[i]?.off ? 0.45 : 1;
+      inside.mesh.visible = under.mesh.visible = seen > 0.01;
+      inside.mesh.position.set(a, 0.03 + up, b);
+      inside.mesh.scale.set(size, size, 1);
+      inside.mesh.material.opacity = seen * off;
+      const high = 0.95 * long;
+      under.mesh.position.set(a, 0.031, b + RADIUS * this.#big + 0.12 + high / 2);
+      under.mesh.scale.set(0.95, high, 1);
+      under.mesh.material.opacity = seen * k * off;
+    });
+  }
+  /** The middle of the circle that is pointed at. */
+  tap(where: readonly [x: number, z: number]): [x: number, z: number] | null {
+    const [x, z] = this.#inside(where);
+    const at = this.#at[this.#nearest(x, z, RADIUS * this.#big + 0.5)];
+    if (!at) return null;
+    const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    return [at[0] * c + at[1] * s, at[1] * c - at[0] * s];
+  }
+  dispose() {
+    this.#circles.dispose();
+    for (const { inside, under } of this.#boards) for (const b of [inside, under]) b.dispose();
+  }
+}
+
+const seen = new T.Vector3();
+/** Words that stand in the street and always look at the camera, as big from afar as from close by. */
+class Words {
+  readonly mesh: T.Mesh;
+  protected readonly board: Board;
+  #text = "";
+  readonly #high: number;
+  /** How wide the words are next to their height. */
+  #wide = 1;
+  constructor(high: number) {
+    this.board = new Board(1024, 160, 30);
+    this.#high = high;
+    this.mesh = this.board.mesh;
+  }
+  write(text: string) {
+    if (text === this.#text) return;
+    this.#text = text;
+    this.board.draw((c, w, h) => {
+      c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
+      c.font = `800 ${h * 0.52}px ${sign.font}`;
+      this.#wide = c.measureText(text).width / h;
+      // The shade is as wide as the words, or a short number would lie on a dark bar.
+      const shade = Math.min(w, (this.#wide + 1.1) * h);
+      lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52, sign, 800, 0.8);
+    });
+  }
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
+    const { mesh } = this;
+    mesh.visible = much > 0.01;
+    if (!mesh.visible) return;
+    this.board.mesh.material.opacity = much;
+    mesh.quaternion.copy(cam.quaternion);
+    const far = at.distanceTo(cam.position);
+    const size = this.#high * Math.min(2.4, Math.max(0.5, far / 14));
+    mesh.scale.setScalar(size);
+    mesh.position.copy(at);
+    if (!stays) return;
+    seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
+    const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    seen.x = Math.sign(seen.x) * Math.max(0, room);
+    mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
+  }
+  dispose() {
+    this.board.dispose();
+  }
+}
+
+/**
+ * The name of what one can do somewhere, over it. It is read from afar, waits at the side of the picture for whoever
+ * looks past it, and goes away when one is there.
+ */
+export class Name extends Words {
+  readonly #at: T.Vector3;
+  constructor(text: string, at: readonly [x: number, y: number, z: number], high = 0.9) {
+    super(high);
+    this.#at = new T.Vector3(...at);
+    this.write(text);
+  }
+  move(at: readonly [x: number, y: number, z: number]) {
+    this.#at.set(...at);
+  }
+  step(much: number, cam: T.PerspectiveCamera) {
+    this.turn(this.#at, much, cam, true);
+  }
+}
+/** What the player's place says, beside its head, such as the floors and the columns up to there. */
+export class Beside extends Words {
+  readonly #at = new T.Vector3();
+  #much = 0;
+  constructor() {
+    super(2);
+  }
+  /** Null: nothing. */
+  step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
+    if (text) this.write(text);
+    this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
+  }
+}
+
+/** A few words or a number that belong to one place, such as the steps of a ladder. */
+export class Mark extends Words {
+  readonly #at: T.Vector3;
+  constructor(text: string, at: readonly [x: number, y: number, z: number], high: number) {
+    super(high);
+    this.#at = new T.Vector3(...at);
+    this.write(text);
+  }
+  move(at: readonly [x: number, y: number, z: number]) {
+    this.#at.set(...at);
+  }
+  step(much: number, cam: T.PerspectiveCamera) {
+    this.turn(this.#at, much, cam, false);
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "id": "crates",
+  "gameId": "harbour-share",
+  "title": "הארגזים של הנמל",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "6-2",
+      "level": 0,
+      "crates": 6,
+      "carts": 2
+    },
+    {
+      "id": "8-2",
+      "level": 0,
+      "crates": 8,
+      "carts": 2
+    },
+    {
+      "id": "10-2",
+      "level": 0,
+      "crates": 10,
+      "carts": 2
+    },
+    {
+      "id": "6-3",
+      "level": 0,
+      "crates": 6,
+      "carts": 3
+    },
+    {
+      "id": "9-3",
+      "level": 0,
+      "crates": 9,
+      "carts": 3
+    },
+    {
+      "id": "12-3",
+      "level": 0,
+      "crates": 12,
+      "carts": 3
+    },
+    {
+      "id": "15-3",
+      "level": 1,
+      "crates": 15,
+      "carts": 3
+    },
+    {
+      "id": "12-4",
+      "level": 1,
+      "crates": 12,
+      "carts": 4
+    },
+    {
+      "id": "16-4",
+      "level": 1,
+      "crates": 16,
+      "carts": 4
+    },
+    {
+      "id": "18-3",
+      "level": 1,
+      "crates": 18,
+      "carts": 3
+    },
+    {
+      "id": "20-4",
+      "level": 1,
+      "crates": 20,
+      "carts": 4
+    },
+    {
+      "id": "24-4",
+      "level": 1,
+      "crates": 24,
+      "carts": 4
+    },
+    {
+      "id": "14-4",
+      "level": 2,
+      "crates": 14,
+      "carts": 4
+    },
+    {
+      "id": "11-3",
+      "level": 2,
+      "crates": 11,
+      "carts": 3
+    },
+    {
+      "id": "13-2",
+      "level": 2,
+      "crates": 13,
+      "carts": 2
+    },
+    {
+      "id": "17-3",
+      "level": 2,
+      "crates": 17,
+      "carts": 3
+    },
+    {
+      "id": "18-4",
+      "level": 2,
+      "crates": 18,
+      "carts": 4
+    },
+    {
+      "id": "23-4",
+      "level": 2,
+      "crates": 23,
+      "carts": 4
+    },
+    {
+      "id": "14-3",
+      "level": 2,
+      "crates": 14,
+      "carts": 3
+    },
+    {
+      "id": "21-4",
+      "level": 2,
+      "crates": 21,
+      "carts": 4
+    },
+    {
+      "id": "tens-24-2",
+      "level": 3,
+      "crates": 24,
+      "carts": 2,
+      "tens": true
+    },
+    {
+      "id": "tens-36-3",
+      "level": 3,
+      "crates": 36,
+      "carts": 3,
+      "tens": true
+    },
+    {
+      "id": "tens-48-4",
+      "level": 3,
+      "crates": 48,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-52-4",
+      "level": 3,
+      "crates": 52,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-75-3",
+      "level": 3,
+      "crates": 75,
+      "carts": 3,
+      "tens": true
+    },
+    {
+      "id": "tens-96-4",
+      "level": 3,
+      "crates": 96,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-30-2",
+      "level": 3,
+      "crates": 30,
+      "carts": 2,
+      "tens": true
+    },
+    {
+      "id": "tens-45-3",
+      "level": 3,
+      "crates": 45,
+      "carts": 3,
+      "tens": true
+    },
+    {
+      "id": "tens-68-2",
+      "level": 3,
+      "crates": 68,
+      "carts": 2,
+      "tens": true
+    },
+    {
+      "id": "tens-37-3",
+      "level": 4,
+      "crates": 37,
+      "carts": 3,
+      "tens": true
+    },
+    {
+      "id": "tens-49-4",
+      "level": 4,
+      "crates": 49,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-53-4",
+      "level": 4,
+      "crates": 53,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-73-3",
+      "level": 4,
+      "crates": 73,
+      "carts": 3,
+      "tens": true
+    },
+    {
+      "id": "tens-97-4",
+      "level": 4,
+      "crates": 97,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-65-2",
+      "level": 4,
+      "crates": 65,
+      "carts": 2,
+      "tens": true
+    },
+    {
+      "id": "tens-95-4",
+      "level": 4,
+      "crates": 95,
+      "carts": 4,
+      "tens": true
+    },
+    {
+      "id": "tens-70-3",
+      "level": 4,
+      "crates": 70,
+      "carts": 3,
+      "tens": true
+    }
+  ]
+}
