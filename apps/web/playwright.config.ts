@@ -26,6 +26,7 @@ export default defineConfig({
     // The phone every change is checked on: Samsung Galaxy A16 (1080 x 2340 at 3x).
     {
       name: "galaxy-a16",
+      testIgnore: ["tablet.spec.ts"],
       use: { viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     },
     // Sideways, only for the games that are played in the world.
@@ -52,7 +53,19 @@ export default defineConfig({
       ],
       use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     },
-    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    // A tablet, upright and sideways. It is wide as a computer, and played with the thumbs as a phone.
+    ...(
+      [
+        ["tablet", 800, 1280],
+        ["tablet-sideways", 1280, 800],
+        ["tablet-large", 1200, 2000],
+      ] as const
+    ).map(([name, width, height]) => ({
+      name,
+      testMatch: ["tablet.spec.ts"],
+      use: { viewport: { width, height }, deviceScaleFactor: 0.5, isMobile: true, hasTouch: true },
+    })),
+    { name: "desktop", testIgnore: ["tablet.spec.ts"], use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: base
     ? undefined
