@@ -206,7 +206,8 @@ class Stream implements Way {
       turn,
       0.028 * Math.sin(t * 1.3) * rocks + 0.05 * sat,
     );
-    // The sail opens out where there is wind again.
+    // The mast lies down to go under the arch. Behind it there is wind again, and the sail opens out.
+    boat.lower.value = soft(0.38, 0.52, k) * (1 - soft(0.62, 0.84, k));
     boat.gather.value = 1 - soft(0.56, 0.9, k);
     boat.shake.value = 0.06 + 0.1 * (1 - soft(0.85, 1, k));
     // From here on it is drawn over the street that opens, as whoever sits in it.

@@ -129,6 +129,8 @@ export default function Game({
 
   const { round, done, phase, point } = state;
   const out = ways?.find((w) => w.id === from && placeById(w.id))?.go ?? onLeave;
+  /** The mountain that glows at the end of this sea is the forge, and one sails on to it. */
+  const onward = ways?.find((w) => w.id === "bronze-forge");
   const feeds = round.kind === "feed";
   const open = round.points.find((p) => p.id === point);
   const over = menu || guide || taste;
@@ -185,7 +187,9 @@ export default function Game({
   const text = open ? open.say : done ? "" : session.told;
   const last = state.at === session.rounds.length - 1;
   const say = done
-    ? "לוחצים על החץ כדי להמשיך."
+    ? last && onward
+      ? "לפנינו האי של הפייסטוס. החץ הכפול ממשיך אליו."
+      : "לוחצים על החץ כדי להמשיך."
     : feeds
       ? "נוגעים בראש כדי לבחור אותו, ולוחצים על הדג כדי לזרוק. אפשר גם לשוט עם הידית."
       : state.clock
@@ -261,10 +265,19 @@ export default function Game({
             <>
               {done ? (
                 <Next>
+                  {last && onward && (
+                    <Go
+                      to="stage"
+                      name={`הלאה אל ${onward.title}`}
+                      data-next
+                      onClick={() => setLeaving({ go: onward.go })}
+                    />
+                  )}
                   <Go
                     to={last ? "again" : "next"}
                     name={last ? "מהתחלה" : "הלאה"}
-                    data-next
+                    look={last && onward ? "quiet" : undefined}
+                    data-next={!(last && onward)}
                     onClick={() => session.next()}
                   />
                 </Next>

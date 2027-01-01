@@ -236,6 +236,7 @@ export class Sea {
     // The tests touch by it, on every screen.
     Object.assign(c, {
       heads: () => this.#beast.noses.map((n) => this.seen(n)),
+      down: () => this.minds.findIndex((m) => m.down > 0),
       clock: (k: number) => this.seen(at2(k, (5.1 + 6.5) / 2)),
       boat: () => ({ x: this.at.x, z: this.at.z, turn: this.turn, hand: this.hand, led: this.#led }),
     });

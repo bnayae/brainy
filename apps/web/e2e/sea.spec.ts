@@ -1,0 +1,252 @@
+import { expect, type Page, test } from "@playwright/test";
+import { help } from "./menu";
+import { walk } from "./walk";
+
+const slow = { timeout: 90_000 };
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-sea-${name}.png` });
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+const says = (page: Page, title: string | RegExp) =>
+  expect(page.locator(".ms-ask h2")).toHaveText(title, { timeout: 180_000 });
+/** What the sea tells a test (packages/world/src/sea/sea.ts). */
+type Shown = HTMLCanvasElement & {
+  down(): number;
+  heads(): ({ x: number; y: number } | null)[];
+  clock(k: number): { x: number; y: number } | null;
+  boat(): { x: number; z: number; hand: boolean; led: boolean };
+};
+
+/** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
+async function fits(page: Page) {
+  const wrong = await page.evaluate(() => {
+    const out: string[] = [];
+    const seen =
+      "header .b-button, .ms-ask, .ms-points > div, .ms-link, .ms-helm, .ms-nudge, .b-next, .b-stick, .b-frame .b-action";
+    const sheet = document.querySelector(".ms-sheet");
+    const all = [...document.querySelectorAll(seen)]
+      .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((e) => [e, e.getBoundingClientRect()] as const)
+      .filter(([, b]) => b.width > 0);
+    const name = (e: Element) => e.className.toString() || e.textContent || e.tagName;
+    for (const [i, [x, a]] of all.entries()) {
+      if (a.left < 0 || a.right > innerWidth + 0.5 || a.top < 0 || a.bottom > innerHeight + 0.5)
+        out.push(`${name(x)} is cut: ${[a.left, a.top, a.right, a.bottom].map(Math.round)}`);
+      if (sheet) continue;
+      for (const [y, b] of all.slice(i + 1))
+        if (
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1 &&
+          !x.contains(y) &&
+          !y.contains(x)
+        )
+          out.push(`${name(x)} on ${name(y)}`);
+    }
+    for (const e of document.querySelectorAll("button")) {
+      const b = e.getBoundingClientRect();
+      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility())
+        out.push(`${e.getAttribute("aria-label") ?? e.textContent} is small`);
+    }
+    return out;
+  });
+  expect(wrong).toEqual([]);
+}
+const ready = async (page: Page) => {
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await expect
+    .poll(() => page.evaluate(() => "down" in (document.querySelector(".ms-canvas") ?? {})), slow)
+    .toBe(true);
+};
+/**
+ * Looks until a head comes down after another one, and throws at once to the one that comes next. Looking and pressing
+ * are one step inside the page, because few pictures come in a second here.
+ */
+async function feed(page: Page, order: readonly number[], names: readonly string[]) {
+  await page.evaluate(
+    ([order, names]) =>
+      new Promise<void>((done) => {
+        const canvas = document.querySelector<Shown>(".ms-canvas");
+        const left = new Set(order);
+        let [was, before] = [-1, -1];
+        const press = (code: string) => dispatchEvent(new KeyboardEvent("keydown", { code }));
+        const look = () => {
+          if (!left.size || !canvas?.isConnected) return done();
+          requestAnimationFrame(look);
+          const now = canvas.down();
+          if (now === was || now < 0) return;
+          [before, was] = [was, now];
+          const at = order.findIndex((h, k) => h === now && order.at(k - 1) === before);
+          const next = order[(at + 1) % order.length] as number;
+          if (at < 0 || !left.has(next)) return;
+          const marked = () => document.querySelector(".ms-heard")?.textContent;
+          const aim = (tries: number) => {
+            if (marked() === names[next]) {
+              document.querySelector<HTMLButtonElement>(".b-action")?.click();
+              left.delete(next);
+            } else if (tries) {
+              press("KeyE");
+              setTimeout(() => aim(tries - 1), 30);
+            }
+          };
+          aim(6);
+        };
+        look();
+      }),
+    [order, names] as const,
+  );
+}
+const names = ["הראש הנמוך", "הראש הגדול", "הראש הרחוק", "הראש השמאלי", "הראש הגבוה", "הראש העליון"];
+
+test.describe("in the sea of monsters", () => {
+  test.setTimeout(900_000);
+  test.use({ actionTimeout: 90_000 });
+  // CI draws without a graphics chip, so it is drawn light.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      localStorage.setItem("brainy.street.level", "0");
+      Object.assign(window, { brainySteps: 3 });
+    }),
+  );
+
+  test("the heads are fed by their order, and a point at the side stops the sea", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/game/monster-sea");
+    await ready(page);
+    await says(page, "סקילה רעבה");
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "1-heads");
+    await button(page, "הסדר").click();
+    await expect(page.getByText(/חוזר על עצמו/)).toBeVisible();
+    await page.waitForTimeout(600);
+    await fits(page);
+    await shot(page, "2-point");
+    await button(page, "ממשיכים").click();
+    // A finger marks a head.
+    const nose = await page.evaluate(() => document.querySelector<Shown>(".ms-canvas")?.heads()[1]);
+    await page.mouse.click(nose?.x ?? 0, nose?.y ?? 0);
+    await button(page, "לזרוק דג").click();
+    await page.waitForTimeout(1200);
+    await shot(page, "3-fish");
+    await expect(async () => {
+      await feed(page, [0, 1, 2], names);
+      await expect(page.locator(".ms-ask h2")).toHaveText("שלושה ראשים שבעים", { timeout: 15_000 });
+    }).toPass({ timeout: 400_000 });
+    await fits(page);
+    await shot(page, "4-fed");
+    await button(page, "הלאה").click();
+    await says(page, "הסדר השתנה");
+    expect(errors).toEqual([]);
+  });
+
+  test("past the whirlpool: a guess, and then the clock that a finger turns", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/game/monster-sea");
+    await ready(page);
+    await button(page, "הגדרות").click();
+    await page
+      .getByRole("region", { name: "הגדרות" })
+      .getByRole("button", { name: /^לימוד:/ })
+      .click();
+    await page
+      .getByRole("group")
+      .getByRole("button", { name: /^כריבדיס בולעת/ })
+      .click();
+    await says(page, /^כריבדיס/);
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "5-whirlpool");
+    await button(page, "יוצאים").click();
+    await expect(page.getByText(/התחילה לבלוע/)).toBeVisible({ timeout: 180_000 });
+    await shot(page, "6-taken");
+    await expect(button(page, "לצאת קצת אחר כך")).toBeVisible({ timeout: 180_000 });
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "7-clock");
+    // Round with a finger, a part of it, and the rest with the small button.
+    const at = (k: number) =>
+      page.evaluate((k) => document.querySelector<Shown>(".ms-canvas")?.clock(k) ?? { x: 0, y: 0 }, k);
+    const from = await at(0.02);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (const k of [0.06, 0.1, 0.14, 0.18, 0.22]) {
+      const to = await at(k);
+      await page.mouse.move(to.x, to.y);
+    }
+    await page.mouse.up();
+    await shot(page, "8-turned");
+    await expect(async () => {
+      if (await page.getByRole("heading", { name: /^עברנו/ }).count()) return;
+      const later = button(page, "לצאת קצת אחר כך");
+      await expect(later).toBeVisible({ timeout: 100_000 });
+      for (let i = 0; i < 4; i++) await later.click();
+      await button(page, "יוצאים").click();
+      await expect(page.getByRole("heading", { name: /^עברנו/ })).toBeVisible({ timeout: 60_000 });
+    }).toPass({ timeout: 600_000 });
+    await fits(page);
+    await shot(page, "9-passed");
+    expect(errors).toEqual([]);
+  });
+
+  test("whoever takes the helm sails, and the wheel gives it back; help and the map are there meanwhile", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/game/monster-sea");
+    await ready(page);
+    await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+    const box = await page.locator(".b-stick").boundingBox();
+    const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 30, y + 30);
+    await expect(button(page, "שההגה יחזיר את הסירה")).toBeVisible(slow);
+    await page.waitForTimeout(2500);
+    await page.mouse.up();
+    await fits(page);
+    await shot(page, "10-by-hand");
+    await help(page, "איך יודעים מה יקרה?");
+    await page.waitForTimeout(600);
+    await shot(page, "11-guide");
+    await page.goBack();
+    await button(page, "שההגה יחזיר את הסירה").click();
+    await expect(button(page, "שההגה יחזיר את הסירה")).toBeHidden(slow);
+    await button(page, "מפה").click();
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeVisible();
+    await page.goBack();
+    await says(page, "סקילה רעבה");
+    expect(errors).toEqual([]);
+  });
+
+  test("the low wall along the stream glows, its stones go down, and a boat leads there", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await expect(page.getByRole("heading", { name: "כיכר המזרקה", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.waitForTimeout(8000);
+    await walk(page, [-7, 4], 1);
+    await walk(page, [-13.4, -1]);
+    await shot(page, "12-wall");
+    await walk(page, [-15.3, -3.9], 0.6);
+    const enter = button(page, "להיכנס אל ים המפלצות");
+    await expect(enter).toBeVisible(slow);
+    await page.waitForTimeout(6000);
+    await shot(page, "13-steps");
+    await enter.click();
+    await expect(page).toHaveURL(/#\/game\/monster-sea$/, { timeout: 400_000 });
+    await ready(page);
+    await expect(page.locator("canvas")).toHaveCount(1, slow);
+    await shot(page, "14-came-in");
+    await page.waitForTimeout(5000);
+    await says(page, "סקילה רעבה");
+    await fits(page);
+    expect(errors).toEqual([]);
+  });
+});

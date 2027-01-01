@@ -129,7 +129,6 @@
 }
 .ms-heads button[data-down] {
   background: linear-gradient(var(--go) 0 0), var(--under);
-  box-shadow: var(--glow);
   translate: 0 12px;
 }
 .ms-heads button[data-fed] {

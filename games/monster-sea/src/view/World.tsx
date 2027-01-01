@@ -29,7 +29,7 @@ export function World({
   const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
-  const first = useRef({ character, calm, sound });
+  const first = useRef({ character, calm, sound, enters: covered });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "ms-canvas";
