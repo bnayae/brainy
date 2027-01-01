@@ -85,6 +85,8 @@ export async function tries(
   for (const spot of spots) {
     if (until.test(await says(page))) return;
     await walk(page, spot, near);
+    // On a slow computer what the last one came to is told only on the way to the next.
+    if (until.test(await says(page))) return;
     await does(page, name);
   }
   await expect(told(page)).toContainText(until, slow);
