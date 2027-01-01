@@ -209,7 +209,7 @@ def quad(P, U, I, S, corners, uv, shade=1.0, cuts=(1, 1)):
 
 EDGE, LEFT, RIGHT, BACK, LOW, HIGH = -1.24, -5.1, 4.75, 7.5, 0.53, 2.2
 # From here on to the back the wall towards the sea is high as well, and the one on the other side begins.
-TURN, SIDE = 3.4, 2.3
+TURN, SIDE = 3.4, 1.9
 
 
 def walls():

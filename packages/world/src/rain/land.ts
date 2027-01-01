@@ -140,7 +140,7 @@ export class Land {
       const m = p.name === "land" ? land : leaves[p.name] ? paint({ LEAVES: leaves[p.name] }) : plain;
       this.group.add(new T.Mesh(g, m));
       // What the right rim of the painting cuts through goes on there as well.
-      const sides = p.name === "land" ? [-1, 1] : ["pine", "hill", "rocks"].includes(p.name) ? [1] : [];
+      const sides = p.name === "land" ? [-1, 1] : ["pine", "hill"].includes(p.name) ? [1] : [];
       for (const at of sides) {
         const other = new T.Mesh(g, p.name === "land" ? side : m);
         other.matrixAutoUpdate = false;

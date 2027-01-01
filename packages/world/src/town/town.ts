@@ -154,6 +154,8 @@ export class Town {
   /** Which way the player goes, and which way the camera looks from. */
   #turn = Math.PI;
   #yaw = 0;
+  /** How far down the camera looks when nobody turns it. */
+  #rest = 0.02;
   #pitch = 0.02;
   #speed = 0;
   #eye: Eye = { back: FAR.tall, aside: 0, goal: 0 };
@@ -330,7 +332,7 @@ export class Town {
     this.#gate = this.#gates.at(this.#at.x, this.#at.z);
     this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
-    this.#eye.back = this.#camera.aspect < 1 ? FAR.tall : FAR.wide;
+    this.#eye.back = (this.#o.place.back ?? FAR)[this.#camera.aspect < 1 ? "tall" : "wide"];
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
     const scenes = [this.#place.scene, ...this.#ways.scenes];
     if (this.#place.lab) scenes.push(this.#place.lab.over);
@@ -785,7 +787,13 @@ export class Town {
     this.#shadow.position.set(at.x, at.y + 0.02, at.z);
     this.#feel(dt, much);
 
-    const far = upright ? FAR.tall : FAR.wide;
+    const far = (this.#o.place.back ?? FAR)[upright ? "tall" : "wide"];
+    const rest = this.#o.place.tilt?.[upright ? "tall" : "wide"] ?? 0.02;
+    if (rest !== this.#rest) {
+      // Whoever turned the camera keeps what they see.
+      if (Math.abs(this.#pitch - this.#rest) < 0.01) this.#pitch = rest;
+      this.#rest = rest;
+    }
     const { lab } = this.#place;
     // A chosen element comes down from behind its words, unless a finger is turning the picture.
     if (this.#told && !this.#finger)
@@ -824,7 +832,7 @@ export class Town {
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
     this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
-    this.#pitch += (0.02 - this.#pitch) * (1 - Math.exp(-dt * 3));
+    this.#pitch += (this.#rest - this.#pitch) * (1 - Math.exp(-dt * 3));
   }
   /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */
   #wake() {

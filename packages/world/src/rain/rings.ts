@@ -9,6 +9,8 @@ export interface Sign {
   lines: string;
   /** The word under it, when one chooses. */
   word?: string;
+  /** The word comes only once someone stands there. */
+  near?: boolean;
 }
 const SIZE = 256;
 const PLATE = 1.7;
@@ -59,6 +61,7 @@ export class Plates implements Rings {
         lit: { value: 0 },
         call: { value: 0 },
         has: { value: 0 },
+        pop: { value: 1 },
       };
       const stone = new T.Mesh(
         this.#stone,
@@ -71,14 +74,14 @@ export class Plates implements Rings {
           uniforms: u,
           vertexShader:
             "varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-          fragmentShader: `varying vec2 q;uniform sampler2D sign;uniform float lit,call,has;
+          fragmentShader: `varying vec2 q;uniform sampler2D sign;uniform float lit,call,has,pop;
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+1.,vec2(12.9,78.2))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
  void main(){float r=length(q),w=fwidth(r),on=max(lit,call*.55);
   // the stone, a little lighter than the paving
   vec3 c=vec3(.84,.78,.66)*(.93+.10*vn(q*3.)+.06*vn(q*11.));
   float rim=smoothstep(.86-w,.86+w,r),line=smoothstep(w*1.2+.012,0.,abs(r-.86))+smoothstep(w*1.2+.012,0.,abs(r-.985));
   vec3 brass=mix(vec3(.52,.38,.14),vec3(.86,.70,.36),.5+.5*sin(atan(q.y,q.x)*2.+2.4));c=mix(c,brass,rim);c=mix(c,vec3(.22,.15,.07),clamp(line,0.,1.)*.85);
-  vec2 s=q/1.24+.5*vec2(1.);s=q*.62+.5;float in_=step(0.,s.x)*step(s.x,1.)*step(0.,s.y)*step(s.y,1.);
+  vec2 s=q*.62/max(pop,.01)+.5;float in_=step(0.,s.x)*step(s.x,1.)*step(0.,s.y)*step(s.y,1.);
   float ink=texture2D(sign,vec2(s.x,1.-s.y)).a*in_*has,cut=texture2D(sign,vec2(s.x,1.-s.y)+vec2(.006,-.010)).a*in_*has;
   c=mix(c,vec3(.97,.93,.82),clamp(cut-ink,0.,1.)*.8);c=mix(c,vec3(.27,.18,.08),ink*.94);
   c=mix(c,mix(c*1.12+vec3(.16,.11,0.),vec3(1.,.93,.66),.45*(1.-ink)),on);
@@ -110,13 +113,15 @@ export class Plates implements Rings {
       word.renderOrder = 7;
       word.visible = false;
       this.group.add(stone, word);
-      return { stone, word, u, lit: 0, seen: 1, here: true };
+      return { stone, word, u, lit: 0, sign: null as Sign | null, since: 1 };
     });
   }
   /** What is in the circles now. Null: nothing, and it is only a stone. */
   show(signs: readonly (Sign | null)[]) {
     this.#all.forEach((o, i) => {
-      const s = signs[i];
+      const s = signs[i] ?? null;
+      if (s?.id !== o.sign?.id) o.since = -0.12 * i;
+      o.sign = s;
       o.u.has.value = s ? 1 : 0;
       o.word.visible = !!s?.word;
       if (!s) return;
@@ -126,9 +131,7 @@ export class Plates implements Rings {
       if (!s.word) return;
       const word = this.#words.get(s.word) ?? worded(s.word);
       this.#words.set(s.word, word);
-      const u = o.word.material.uniforms as { map: T.IUniform; show: T.IUniform };
-      u.map.value = word;
-      u.show.value = 1;
+      (o.word.material.uniforms.map as T.IUniform).value = word;
     });
   }
   /** They were chosen already: the light stays in them. */
@@ -144,7 +147,15 @@ export class Plates implements Rings {
       const to = i === inside ? 1 : this.done[i] ? 0.45 : 0;
       o.lit = calm ? to : o.lit + (to - o.lit) * (1 - Math.exp(-dt * 10));
       o.u.lit.value = o.lit;
-      o.u.call.value = i === this.next && i !== inside ? (calm ? 0.8 : 0.5 + 0.5 * Math.sin(this.#time * 4)) : 0;
+      // What was put into it comes with a small jump, one after the other.
+      o.since += dt;
+      const k = calm ? 1 : Math.min(1, Math.max(0, o.since / 0.42));
+      o.u.pop.value = k * (1 + 0.55 * Math.sin(k * Math.PI));
+      const show = o.word.material.uniforms.show as T.IUniform<number>;
+      const told = o.sign?.near ? Number(i === inside) : k;
+      show.value = calm ? told : show.value + (told - show.value) * (1 - Math.exp(-dt * 9));
+      o.u.call.value =
+        i === this.next && i !== inside ? (calm ? 0.8 : 0.5 + 0.5 * Math.sin(this.#time * 4)) : 0;
     });
   }
   dispose() {

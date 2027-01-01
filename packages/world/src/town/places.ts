@@ -25,6 +25,9 @@ export interface TownPlace {
   lab?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
+  /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */
+  back?: { wide: number; tall: number };
+  tilt?: { wide: number; tall: number };
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
 }

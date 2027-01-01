@@ -6,7 +6,13 @@ export function loop(time: T.IUniform<number>) {
   const at = new T.BufferAttribute(new Float32Array(N * 3), 3);
   const g = new T.BufferGeometry();
   g.setAttribute("position", at);
-  g.setAttribute("along", new T.Float32BufferAttribute(Float32Array.from({ length: N }, (_, i) => i / (N - 1)), 1));
+  g.setAttribute(
+    "along",
+    new T.Float32BufferAttribute(
+      Float32Array.from({ length: N }, (_, i) => i / (N - 1)),
+      1,
+    ),
+  );
   const u = { time, seen: { value: 0 }, high: { value: 1 }, still: { value: 0 } };
   const dots = new T.Points(
     g,

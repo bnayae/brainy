@@ -119,7 +119,10 @@ export function falling(time: T.IUniform<number>, count = 620) {
   g.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   // The same rain every time: no luck in it.
-  const own = Float32Array.from({ length: count * 4 }, (_, i) => (Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1);
+  const own = Float32Array.from(
+    { length: count * 4 },
+    (_, i) => (Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1,
+  );
   g.setAttribute("own", new T.InstancedBufferAttribute(own.map(Math.abs), 4));
   const u = {
     time,

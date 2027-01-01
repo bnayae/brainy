@@ -20,14 +20,16 @@ export const rain: TownPlace = {
     bricks: new URL("../../assets/town/rain/bricks.webp", import.meta.url).href,
     gate: new URL("../../assets/town/rain/gate.webp", import.meta.url).href,
   },
-  size: 900_000,
+  size: 1_110_000,
+  back: { wide: 5.6, tall: 5.98 },
+  tilt: { wide: 0.06, tall: 0.02 },
   people: { sun: "#fff4dc", shade: "#b9b4cf", edge: "#fff0c8", bright: 1.12, from: [-0.45, 0.7, 0.55] },
 };
 
 /** How big a circle on the terrace is, in metres. */
 export const RING = 0.52;
 /** The three circles, from the sea to the mountain. In a tall picture they stand closer, so that all of them are seen. */
-const aside = { wide: 2.45, tall: 1.34 };
+const aside = { wide: 2.2, tall: 1.34 };
 export const places = ["sea", "middle", "mountain"] as const;
 export type Place = (typeof places)[number];
 export const spots: readonly (Spot & { id: Place })[] = places.map((id, i) => ({
@@ -37,7 +39,7 @@ export const spots: readonly (Spot & { id: Place })[] = places.map((id, i) => ({
   r: RING,
 }));
 /** And from each of them the camera looks at what one changes there. */
-const sides = { wide: [0.14, 0.02, -0.02], tall: [0.34, 0.12, -0.24] };
+const sides = { wide: [0.14, 0.02, 0.1], tall: [0.34, 0.12, -0.24] };
 export function arrange(tall: boolean) {
   const how = tall ? "tall" : "wide";
   spots.forEach((s, i) => {

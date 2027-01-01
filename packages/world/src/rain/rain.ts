@@ -31,13 +31,29 @@ const layouts: Record<"wide" | "tall", Layout> = {
     sea: { at: [-19, 16.4, -55], wide: 38 },
     hill: { at: [31, 21.5, -62], wide: 62 },
     wind: { from: [-34, 16.4, -48], long: 30, apart: 7.4 },
-    way: [[-13.5, -0.4, -24], [-16.4, 6, -34], [-15, 14.5, -48], [2, 19.6, -55], [24, 17.4, -58], [25, 9.6, -52], ...down],
+    way: [
+      [-13.5, -0.4, -24],
+      [-16.4, 6, -34],
+      [-15, 14.5, -48],
+      [2, 19.6, -55],
+      [24, 17.4, -58],
+      [25, 9.6, -52],
+      ...down,
+    ],
   },
   tall: {
     sea: { at: [-9.6, 16.5, -55], wide: 23 },
     hill: { at: [15, 20.5, -62], wide: 38 },
     wind: { from: [-15, 14.6, -48], long: 20, apart: 6 },
-    way: [[-9.6, -0.4, -24], [-13.4, 6, -36], [-11.4, 15.6, -50], [1, 20.5, -55], [14.6, 17.6, -56], [15.6, 9.6, -50], ...down],
+    way: [
+      [-9.6, -0.4, -24],
+      [-13.4, 6, -36],
+      [-11.4, 15.6, -50],
+      [1, 20.5, -55],
+      [14.6, 17.6, -56],
+      [15.6, 9.6, -50],
+      ...down,
+    ],
   },
 };
 /** Where the sea is warmed, and where the drop falls in the field. */
@@ -169,6 +185,40 @@ export class Rain implements Live {
     this.#fell.flat = 0;
     this.#drop.wet.value = fell ? 1 : 0;
   }
+  /** From what is seen now to another beginning, without a cut: the field dries, or a cloud is over the sea again. */
+  async to(next: Scene) {
+    this.halt();
+    const { now } = this;
+    const cloud = this.#cloud;
+    const { seen } = this.#loop.u;
+    const grow = next.cloud ? 1 : 0;
+    const was = {
+      vapour: this.#vapour,
+      grown: cloud.grown,
+      storm: cloud.storm,
+      seen: seen.value,
+      warm: now.warm.value,
+      size: this.#fell.size,
+      wet: this.#drop.wet.value,
+      rest: this.#rest[0]?.grown ?? 0,
+      after: [now.stream, now.river, now.soaked, now.green].map((u) => ({ u, v: u.value })),
+    };
+    this.#rain.u.much.value = 0;
+    if (!cloud.grown) this.#gone = next.cloud === "hill" ? 1 : 0;
+    await this.#move(1.6, (k) => {
+      const e = ease(0, 1, k);
+      this.#vapour = mix(was.vapour, next.vapour ? 1 : 0, e);
+      cloud.grown = mix(was.grown, grow, e);
+      cloud.storm = mix(was.storm, 0, e);
+      seen.value = mix(was.seen, next.way ? 1 : 0, Math.min(1, k * 2));
+      now.warm.value = mix(was.warm, next.vapour ? 0.5 : 0, e);
+      this.#fell.size = mix(was.size, next.drop ? 1 : 0, Math.min(1, k * 3));
+      this.#drop.wet.value = mix(was.wet, next.drop ? 1 : 0, e);
+      for (const c of this.#rest) c.grown = mix(was.rest, next.after ? 1 : 0, e);
+      for (const { u, v } of was.after) u.value = mix(v, next.after ? 1 : 0, e);
+    });
+    this.set(next);
+  }
   /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
   halt() {
     this.#moves = [];
@@ -265,8 +315,11 @@ export class Rain implements Live {
     const { stream, river, soaked, green } = this.now;
     const { much } = this.#rain.u;
     const cloud = this.#cloud;
+    const [v, w] = [this.#vapour, this.now.warm.value];
     cloud.storm = 1;
     await this.#move(3.4, (k) => {
+      this.#vapour = v * (1 - k);
+      this.now.warm.value = w * (1 - k);
       much.value = ease(0, 0.25, k);
       soaked.value = Math.max(soaked.value, ease(0.1, 1, k));
       stream.value = Math.max(stream.value, ease(0.15, 1, k));
@@ -324,8 +377,21 @@ export class Rain implements Live {
     } else {
       const way = new T.CatmullRomCurve3(
         (where === "river"
-          ? [[x, y, z], [0.3, -0.05, -5.2], [-1.2, 0.1, -5.9], [-2.4, -0.55, -6.8], [-4.2, -0.6, -8.4], [-7.2, -0.7, -10], [-11.5, -0.75, -13]]
-          : [[x, y, z], [2.1, y - 0.05, -4.9], [PLANT[0], y, PLANT[2]], [PLANT[0], PLANT[1] + 0.35, PLANT[2]]]
+          ? [
+              [x, y, z],
+              [0.3, -0.05, -5.2],
+              [-1.2, 0.1, -5.9],
+              [-2.4, -0.55, -6.8],
+              [-4.2, -0.6, -8.4],
+              [-7.2, -0.7, -10],
+              [-11.5, -0.75, -13],
+            ]
+          : [
+              [x, y, z],
+              [2.1, y - 0.05, -4.9],
+              [PLANT[0], y, PLANT[2]],
+              [PLANT[0], PLANT[1] + 0.35, PLANT[2]],
+            ]
         ).map((p) => new T.Vector3(...(p as Point))),
       );
       const at = new T.Vector3();
@@ -333,12 +399,17 @@ export class Rain implements Live {
         way.getPointAt(ease(0, 1, k), at);
         if (where === "river") at.y += 0.05 * Math.sin(k * 26) * ease(0.3, 0.4, k);
         d.at.copy(at);
-        d.size = where === "river" ? 1 - 0.3 * k - 0.7 * ease(0.92, 1, k) : mix(1, 0.3, k) * (1 - ease(0.93, 1, k));
+        d.size =
+          where === "river" ? 1 - 0.3 * k - 0.7 * ease(0.92, 1, k) : mix(1, 0.3, k) * (1 - ease(0.93, 1, k));
       });
       // From its leaves the water goes back into the air.
       if (where === "plant") {
         this.#sips = Array.from({ length: 5 }, (_, i) => ({
-          at: new T.Vector3(PLANT[0] + Math.sin(i * 2.4) * 0.35, PLANT[1] + 0.35, PLANT[2] + Math.cos(i * 2.4) * 0.25),
+          at: new T.Vector3(
+            PLANT[0] + Math.sin(i * 2.4) * 0.35,
+            PLANT[1] + 0.35,
+            PLANT[2] + Math.cos(i * 2.4) * 0.25,
+          ),
           born: i * 0.11,
         }));
         await this.#move(2.6, (k) => {
@@ -362,7 +433,12 @@ export class Rain implements Live {
 
   // ---- Every moment
 
-  step(dt: number, eye: T.Vector3, camera: T.PerspectiveCamera, [w, h, pixels]: readonly [number, number, number]) {
+  step(
+    dt: number,
+    eye: T.Vector3,
+    camera: T.PerspectiveCamera,
+    [w, h, pixels]: readonly [number, number, number],
+  ) {
     const { calm } = this.#o;
     const { time, shade } = this.now;
     if (!calm) time.value += dt;
@@ -421,8 +497,15 @@ export class Rain implements Live {
     if (this.#vapour > 0)
       CAST.forEach((m, i) => {
         const way = (m.from + t * 0.055) % 1;
-        const at = new T.Vector3(WARM[0] + m.x + Math.sin(t * 0.6 + m.sway) * 0.4, WARM[1] + way * HIGH, WARM[2] + m.z);
-        let show = ease(0, 0.12, way) * (1 - ease(0.82, 1, way)) * ease((i / CAST.length) * 0.7, (i / CAST.length) * 0.7 + 0.3, this.#vapour);
+        const at = new T.Vector3(
+          WARM[0] + m.x + Math.sin(t * 0.6 + m.sway) * 0.4,
+          WARM[1] + way * HIGH,
+          WARM[2] + m.z,
+        );
+        let show =
+          ease(0, 0.12, way) *
+          (1 - ease(0.82, 1, way)) *
+          ease((i / CAST.length) * 0.7, (i / CAST.length) * 0.7 + 0.3, this.#vapour);
         let size = m.size;
         if (this.#lifted > 0) {
           const k = ease(0.03 * i, 0.55 + 0.03 * i, this.#lifted);
@@ -433,12 +516,18 @@ export class Rain implements Live {
         list.push({
           shape: "water",
           at,
-          turn: new T.Quaternion().setFromEuler(new T.Euler(0.3 * Math.sin(t * m.spin), 0.5 * Math.sin(t * 0.7 * m.spin + m.sway), Math.sin(t * 0.5 * m.spin + m.sway) * 0.6)),
+          turn: new T.Quaternion().setFromEuler(
+            new T.Euler(
+              0.3 * Math.sin(t * m.spin),
+              0.5 * Math.sin(t * 0.7 * m.spin + m.sway),
+              Math.sin(t * 0.5 * m.spin + m.sway) * 0.6,
+            ),
+          ),
           size,
           show: show * 0.95,
           blur: 0.1,
           deep: 0,
-          light: 1,
+          light: 0.3,
         });
         if (i === LEADS) {
           lead = at;
@@ -455,7 +544,7 @@ export class Rain implements Live {
         show: ease(0, 0.2, k) * (1 - ease(0.7, 1, k)),
         blur: 0.05,
         deep: 0,
-        light: 1,
+        light: 0.3,
       });
     }
     this.#glass.group.visible = list.length > 0;

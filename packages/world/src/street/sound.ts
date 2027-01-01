@@ -1,6 +1,18 @@
 /** The sounds of the street, made on the spot: nothing to download, and nobody else's recordings. */
 type Name =
-  "step" | "draw" | "throw" | "hit" | "right" | "place" | "tap" | "clang" | "thud" | "bell" | "pour";
+  | "step"
+  | "draw"
+  | "throw"
+  | "hit"
+  | "right"
+  | "place"
+  | "tap"
+  | "clang"
+  | "thud"
+  | "bell"
+  | "pour"
+  | "wind"
+  | "rain";
 const KEY = "brainy.sound";
 
 export class Sound {
@@ -118,6 +130,15 @@ export class Sound {
       ] as const)
         this.#tone(t, f, long, loud);
     if (name === "pour") this.#puff(t, 2.6, 380, 0.09, 0.7, 900);
+    // Air that swells and goes by, and drops that fall for a while and thin out.
+    if (name === "wind") {
+      this.#puff(t, 1.6, 260, 0.1, 0.9, 720);
+      this.#puff(t + 1, 2.8, 640, 0.09, 0.9, 240);
+    }
+    if (name === "rain") {
+      this.#puff(t, 7, 3400, 0.05, 0.4, 2100);
+      this.#puff(t + 0.8, 5.5, 1500, 0.04, 0.5, 1100);
+    }
     if (name === "tap") this.#tone(t, 520, 0.05, 0.12);
     if (name === "place") {
       this.#tone(t, 660, 0.09, 0.2);
