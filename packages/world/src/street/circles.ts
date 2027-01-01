@@ -5,6 +5,9 @@ import {
   CylinderGeometry,
   DoubleSide,
   Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
@@ -29,12 +32,20 @@ export const RADIUS = 1.05;
 export const AFTER = 0.45;
 /** The plate that a circle is painted on, in the same measure as the circle: there is room for its light around it. */
 const PLATE = 1.6;
+const where = new Matrix4();
 
 const fragment = /* glsl */ `
 #include <common>
-uniform vec3 line, fill, light;
-uniform float lit, off, call, time, inked, still, pointer, wear, seen;
+uniform vec3 line, light;
+uniform float time, inked, still, pointer, wear;
 varying vec2 vAt;
+varying vec3 vFill;
+varying vec4 vIs;
+#define fill vFill
+#define lit vIs.x
+#define off vIs.y
+#define call vIs.z
+#define seen vIs.w
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -94,10 +105,25 @@ void main() {
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c / max(a, 0.001), 1.0)).rgb * a, a) * seen;
 }`.replaceAll("PLATE", PLATE.toFixed(2));
 
+/** One of them: where it lies, and the light that stands in it. */
+interface One {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  /** It was laid while it was seen. */
+  laid?: boolean;
+  beam?: Mesh<CylinderGeometry, ShaderMaterial>;
+}
+
 /** The circles in front of the things of one part of the street. Standing in one turns its light on. */
 export class Circles {
   readonly group = new Group();
-  #all: { ground: Mesh<PlaneGeometry, ShaderMaterial>; beam?: Mesh<CylinderGeometry, ShaderMaterial> }[];
+  readonly #all: One[];
+  /** All of them are painted in one go. */
+  readonly #ground: InstancedMesh<PlaneGeometry, ShaderMaterial>;
+  /** Of each one: how much it is lit, whether it is shut, how much it calls, and how much of it is seen. */
+  readonly #is: InstancedBufferAttribute;
   #lit: number[];
   #off: boolean[];
   #here: boolean[];
@@ -120,50 +146,60 @@ export class Circles {
     this.#seen = Array(count).fill(1);
     this.#color = new Color(light);
     const color = this.#color;
-    this.#all = Array.from({ length: count }, (_, i) => {
-      const ground = new Mesh(
-        new PlaneGeometry(2 * PLATE, 2 * PLATE),
-        new ShaderMaterial({
-          transparent: true,
-          premultipliedAlpha: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -2,
-          uniforms: {
-            line: { value: new Color(paint.line) },
-            fill: { value: new Color(paint.fill[i % paint.fill.length]) },
-            light: { value: color },
-            lit: { value: 0 },
-            off: { value: 0 },
-            call: { value: 0 },
-            time: { value: 0 },
-            inked: { value: paint.inked ? 1 : 0 },
-            still: { value: 0 },
-            pointer: { value: pointer ? 1 : 0 },
-            wear: { value: paint.wear ?? 1 },
-            seen: { value: 1 },
-          },
-          vertexShader: /* glsl */ `
+    const plate = new PlaneGeometry(2 * PLATE, 2 * PLATE).rotateX(-Math.PI / 2);
+    this.#is = new InstancedBufferAttribute(
+      Float32Array.from({ length: count * 4 }, (_, i) => +(i % 4 === 3)),
+      4,
+    );
+    plate.setAttribute("is", this.#is);
+    const fill = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    for (let i = 0; i < count; i++) new Color(paint.fill[i % paint.fill.length]).toArray(fill.array, i * 3);
+    plate.setAttribute("fill", fill);
+    this.#ground = new InstancedMesh(
+      plate,
+      new ShaderMaterial({
+        transparent: true,
+        premultipliedAlpha: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        uniforms: {
+          line: { value: new Color(paint.line) },
+          light: { value: color },
+          time: { value: 0 },
+          inked: { value: paint.inked ? 1 : 0 },
+          still: { value: 0 },
+          pointer: { value: pointer ? 1 : 0 },
+          wear: { value: paint.wear ?? 1 },
+        },
+        vertexShader: /* glsl */ `
+attribute vec4 is;
+attribute vec3 fill;
 varying vec2 vAt;
+varying vec3 vFill;
+varying vec4 vIs;
 void main() {
-  vAt = position.xy;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vAt = vec2(position.x, -position.z);
+  vFill = fill;
+  vIs = is;
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 }`,
-          fragmentShader: fragment,
-        }),
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.scale.setScalar(RADIUS);
-      // Over the ground, and under the shadow of whoever stands there.
-      ground.renderOrder = 1;
-      this.group.add(ground);
-      if (paint.inked) return { ground };
+        fragmentShader: fragment,
+      }),
+      count,
+    );
+    // Over the ground, and under the shadow of whoever stands there.
+    this.#ground.renderOrder = 1;
+    this.group.add(this.#ground);
+    this.#all = Array.from({ length: count }, () => {
+      const one: One = { x: 0, y: 0, z: 0, size: RADIUS };
+      if (paint.inked) return one;
       const beam = new Mesh(tube(), haze(color));
       beam.renderOrder = 19;
       beam.visible = false;
       this.group.add(beam);
-      return { ground, beam };
+      return { ...one, beam };
     });
   }
   /** Another colour of light. */
@@ -172,20 +208,25 @@ void main() {
   }
   place(index: number, x: number, z: number) {
     const c = this.#all[index];
-    c?.ground.position.set(x, 0.015, z);
-    c?.beam?.position.set(x, 0, z);
+    if (!c) return;
+    [c.x, c.y, c.z] = [x, 0.015, z];
+    c.beam?.position.set(x, 0, z);
+    this.#lay(index, c);
   }
   /** It jumps: how high it is over its place, in metres, and how big. */
   jump(index: number, up: number, scale: number) {
-    const ground = this.#all[index]?.ground;
-    ground?.position.setY(0.015 + up);
-    ground?.scale.setScalar(RADIUS * Math.max(0.001, scale));
+    const c = this.#all[index];
+    if (!c) return;
+    [c.y, c.size] = [0.015 + up, RADIUS * Math.max(0.001, scale)];
+    this.#lay(index, c);
   }
   /** How big one is, next to a usual one. */
   size(index: number, much: number) {
     const c = this.#all[index];
-    c?.ground.scale.setScalar(RADIUS * much);
-    c?.beam?.scale.set(much, 1, much);
+    if (!c) return;
+    c.size = RADIUS * much;
+    c.beam?.scale.set(much, 1, much);
+    this.#lay(index, c);
   }
   /** This one was checked, and can't be chosen now. */
   shut(index: number, off: boolean) {
@@ -212,43 +253,56 @@ void main() {
   step(dt: number, inside: number, calm: boolean) {
     this.#time += dt;
     this.#call = Math.max(0, this.#call - dt / 1.6);
-    this.#all.forEach(({ ground, beam }, i) => {
+    const shared = this.#ground.material.uniforms as Record<"time" | "still", { value: number }>;
+    shared.time.value = this.#time;
+    shared.still.value = calm ? 1 : 0;
+    this.#all.forEach((one, i) => {
+      const { beam } = one;
       const here = this.#here[i] ? 1 : 0;
       const seen = this.#seen[i] as number;
       const left = calm ? here : seen + (here - seen) * (1 - Math.exp(-dt * 5));
       this.#seen[i] = Math.abs(here - left) < 0.01 ? here : left;
-      ground.visible = left > 0.01;
       const to = i === inside && here && !this.#off[i] ? 1 : 0;
       const now = this.#lit[i] as number;
       const lit = calm ? to : now + (to - now) * (1 - Math.exp(-dt * (to ? 14 : 8)));
       this.#lit[i] = Math.abs(to - lit) < 0.004 ? to : lit;
-      const u = ground.material.uniforms as Record<string, { value: number }>;
-      const put = (name: string, value: number) => {
-        (u[name] as { value: number }).value = value;
-      };
-      put("lit", lit);
-      put("seen", (this.#seen[i] as number) * (this.#near[i] ?? 1));
-      put("off", this.#off[i] ? 1 : 0);
-      put("time", this.#time);
-      put("still", calm ? 1 : 0);
       // Less motion: it doesn't blink, it is only bright for that moment.
       const call = this.#off[i] ? 0 : this.#call;
       const come = i === this.next && !to ? (calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#time * 4)) : 0;
       const leads = i === this.leads && !to ? (calm ? 0.9 : 0.85 + 0.15 * Math.sin(this.#time * 2.6)) : 0;
-      put("call", Math.max(come, leads, calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15))));
+      this.#is.setXYZW(
+        i,
+        lit,
+        this.#off[i] ? 1 : 0,
+        Math.max(come, leads, calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15))),
+        (this.#seen[i] as number) * (this.#near[i] ?? 1),
+      );
+      if (one.laid !== (this.#seen[i] as number) > 0.01) this.#lay(i, one);
       if (!beam) return;
       const stands = Math.max(lit, leads);
       beam.visible = stands > 0.01;
       (beam.material.uniforms.much as { value: number }).value = stands;
       (beam.material.uniforms.time as { value: number }).value = calm ? 0 : this.#time;
     });
+    this.#is.needsUpdate = true;
+    this.#ground.visible = this.#seen.some((much) => much > 0.01);
+  }
+  /** It lies where it is now. What isn't seen has no size. */
+  #lay(i: number, one: One) {
+    one.laid = (this.#seen[i] as number) > 0.01;
+    const k = one.laid ? one.size : 0;
+    this.#ground.setMatrixAt(i, where.makeScale(k, k, k).setPosition(one.x, one.y, one.z));
+    this.#ground.instanceMatrix.needsUpdate = true;
+    // Where all of them are is asked again before the next picture, and behind the player they aren't drawn.
+    this.#ground.boundingSphere = null;
   }
   dispose() {
-    for (const { ground, beam } of this.#all)
-      for (const m of [ground, beam]) {
-        m?.geometry.dispose();
-        m?.material.dispose();
-      }
+    this.#ground.dispose();
+    for (const m of [this.#ground, ...this.#all.map((c) => c.beam)]) {
+      m?.geometry.dispose();
+      m?.material.dispose();
+    }
+    this.#ground.dispose();
   }
 }
 
