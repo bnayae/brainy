@@ -28,7 +28,7 @@ import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
 import type { Made, Task, Told } from "./lab/data";
-import type { Live, Shot, Spot, Stage, View } from "./live";
+import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
@@ -177,7 +177,7 @@ export class Town {
   #looked = 9;
   #ahead = 0;
   #live: Live | null = null;
-  #circles: Circles | null = null;
+  #circles: Rings | null = null;
   #spot = -1;
   /** The circle that one just got up from, and still may go back to. */
   #back = -1;
@@ -293,11 +293,7 @@ export class Town {
     }
     const { spots } = this.#o;
     if (spots?.length) {
-      const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
-      this.#circles = new Circles(paint, "#ff9a3c", spots.length, false);
-      spots.forEach((s, i) => {
-        this.#circles?.place(i, s.x, s.z);
-      });
+      this.#circles = this.#live?.rings ?? this.#rings(spots);
       this.#place.scene.add(this.#circles.group);
       this.#place.glows.push(this.#circles.group);
     }
@@ -361,6 +357,14 @@ export class Town {
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
 
+  #rings(spots: readonly Spot[]): Rings {
+    const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
+    const circles = new Circles(paint, "#ff9a3c", spots.length, false);
+    spots.forEach((s, i) => {
+      circles.place(i, s.x, s.z);
+    });
+    return circles;
+  }
   /** The globe that turns takes the place of the painted one, when it is here. Without a net the painted one stays. */
   async #earth(light: boolean) {
     try {
@@ -796,7 +800,6 @@ export class Town {
     );
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
-    this.#live?.step(long, this.#camera.position);
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
     this.#wake();
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
@@ -804,6 +807,7 @@ export class Town {
     if (!this.#calls && !this.#who.sending && this.#speed < 0.05) this.#warm.step(this.#gl, this.#camera);
     const { clientWidth, clientHeight } = this.#canvas;
     const globe = this.#globe;
+    this.#live?.step(long, this.#camera.position, this.#camera, [clientWidth, clientHeight, this.#pixels]);
     if (!this.#seen) this.#camera.fov = upright ? 66 : 50;
     if (globe) {
       globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
@@ -811,6 +815,8 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
+    const side = this.#o.spots?.[this.#spot]?.side;
+    if (side !== undefined && !this.#view && this.#looked > 0.6 && this.#speed < 0.5) this.#comes(side, dt);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
@@ -973,7 +979,7 @@ export class Town {
     }
     const spots = this.#o.spots ?? [];
     if (much > 0.1 || this.#trip) this.#back = -1;
-    const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < RADIUS + 0.2);
+    const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < (s.r ?? RADIUS) + 0.2);
     const on = this.#view ? -1 : this.#back >= 0 ? this.#back : here;
     if (on !== this.#spot && !this.#view) {
       this.#spot = on;
