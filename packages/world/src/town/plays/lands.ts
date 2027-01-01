@@ -32,7 +32,7 @@ const before = (s: Spot, wide: number) => {
 };
 const spotShot = (s: Spot, upright: boolean): Shot => {
   const [x, z] = ahead(s);
-  const back = s.near + (upright ? 9.6 : 7.6);
+  const back = s.near + (upright ? 10.4 : 8);
   return {
     from: [s.at[0] - x * back, upright ? 6 : 3.7, s.at[1] - z * back],
     to: [s.at[0], s.eye, s.at[1]],
@@ -61,10 +61,10 @@ const GROWS = {
 } as const;
 export type Grown = keyof typeof GROWS;
 const KINDS = Object.keys(GROWS) as Grown[];
-/** One is held, and each place has one on either side of the way. */
-const MOST = 9;
+/** One is held, and each place has one beside the way. */
+const MOST = 8;
 /** How far from the middle of the way. */
-const BESIDE = 2.15;
+const BESIDE = 3.3;
 /** What a plant looks like where it can't live: dry, or frozen. It gives light of that colour, and bends. */
 export const withered = { dry: [1, 0.62, 0.26], frozen: [0.74, 0.9, 1.15] } as const satisfies Record<
   string,
@@ -225,7 +225,7 @@ export class Countries {
   readonly #hill: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #maps: T.Texture[];
   readonly #calm: boolean;
-  /** What stands where: by place and side, which kind and which one of them. */
+  /** What stands where: by its latitude, which kind and which one of them. */
   readonly #stands = new Map<string, { kind: Grown; i: number }>();
   /** What withers soon. */
   #dying: { kind: Grown; i: number; hue: Hue; left: number } | null = null;
@@ -420,6 +420,8 @@ export class Countries {
     this.#ball.send(0, at, { long: 0.7 });
     this.#foot.send(0, at, { long: 0.7 });
     this.#sun = sun ? 1 : 0;
+    // One walks there now.
+    if (sun) this.#drop("45");
     const u = this.#hill.material.uniforms;
     if (u.lines) u.lines.value = [0, 1, 2].map((k) => lines[k] ?? 0);
     if (u.pick) u.pick.value = pick;
@@ -428,26 +430,17 @@ export class Countries {
   /** It is planted beside the way. Null: what withered there goes. */
   plant(lat: number, kind: Grown, hue: Hue | null) {
     this.clear();
-    const [right, left] = [`${lat}/1`, `${lat}/-1`];
+    // What grew there makes room for it.
+    const key = `${lat}`;
+    this.#drop(key);
     const many = this.#plants[kind];
-    const was = this.#stands.get(right);
-    // What grows there already makes room on the other side, but not where a gate stands behind it.
-    if (was && lat === 45) this.#drop(right);
-    else if (was) {
-      const other = this.#stands.get(left);
-      if (other) this.#drop(left);
-      const old = this.#plants[was.kind];
-      old.send(was.i, { ...old.goal(was.i), x: -BESIDE }, { long: 0.7, high: 0.5 });
-      this.#stands.delete(right);
-      this.#stands.set(left, was);
-    }
     const used = new Set([...this.#stands.values()].filter((s) => s.kind === kind).map((s) => s.i));
     const free = Array.from({ length: MOST - 1 }, (_, k) => k + 1).find((k) => !used.has(k)) ?? MOST - 1;
     const size = GROWS[kind][1];
     many.glow(free, null);
     many.put(free, { x: BESIDE, y: 0, z: zOf(lat) - 0.9, size: size * 0.3 });
     many.send(free, { x: BESIDE, y: 0, z: zOf(lat) - 0.9, size: hue ? size * 0.72 : size }, { long: 0.8 });
-    this.#stands.set(right, { kind, i: free });
+    this.#stands.set(key, { kind, i: free });
     if (hue) this.#dying = { kind, i: free, hue, left: 0.9 };
   }
   /** What withered goes. */
@@ -502,8 +495,8 @@ export class Countries {
     const k = Math.min(1, (GATE - z) / back);
     const to = (upright ? 1.1 : 1.5) - (1 - k) * 1.1;
     return {
-      from: [x * 0.6 + (upright ? 0 : 0.3), high * Math.sqrt(k), z + back * k],
-      to: [x * 0.45 + (upright ? 0 : 0.5), to, z - on * k],
+      from: [x * 0.6 + (upright ? 0.6 : 0.3), high * Math.sqrt(k), z + back * k],
+      to: [x * 0.45 + (upright ? 0.6 : 0.5), to, z - on * k],
       fov: upright ? 62 : 50,
     };
   }
@@ -511,7 +504,7 @@ export class Countries {
     const z = hereOf(lat)[1]?.[1] ?? 0;
     return upright
       ? { from: [x * 0.1, 6, z + 9.8], to: [0, 1.2, z - 6], fov: 62 }
-      : { from: [x * 0.2, 3.8, z + 7.8], to: [x * 0.1, 1.3, z - 8], fov: 50 };
+      : { from: [x * 0.2, 4.2, z + 8.7], to: [x * 0.1, 1.3, z - 8], fov: 50 };
   }
   static sun(upright: boolean): Shot {
     return spotShot(sunny, upright);
