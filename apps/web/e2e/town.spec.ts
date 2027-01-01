@@ -1061,7 +1061,8 @@ test.describe("walking between the places", () => {
     await shot(page, "31-english");
     await run.click();
     await expect(words).toContainText("מה ביקשו ממך?", slow);
-    await expect(said).toContainText("An apple, please!", slow);
+    // Which word comes first is up to chance.
+    await expect(said).toContainText(/please!|Where is|Look!|Can you/, slow);
     await fits(page);
     await shot(page, "32-stall");
     // The help says which word matters, and then what it is.
@@ -1096,7 +1097,7 @@ test.describe("walking between the places", () => {
     await expect(further).toHaveAttribute("aria-disabled", "false", slow);
     await further.click();
     await expect(words).toContainText("מקשיבים, והולכים אל האות", slow);
-    await expect(said).toContainText("hat, bat", slow);
+    await expect(said).toContainText(/hat, bat|cap, map/, slow);
     await fits(page);
     await shot(page, "35-letters");
     for (const x of [-1.64, 0, 1.64]) {
@@ -1105,7 +1106,7 @@ test.describe("walking between the places", () => {
       await expect(words).toContainText(/הצליל הראשון השתנה|זאת לא המילה/, slow);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("hat → bat", slow);
+    await expect(words).toContainText(/hat → bat|cap → map/, slow);
     await shot(page, "36-changed");
     // One can always walk away, and whoever comes back finds the street in the language that was chosen.
     await walk(page, [1, 19.5]);
@@ -1142,14 +1143,14 @@ test.describe("walking between the places", () => {
     await walk(page, [-1.25, 1.94]);
     await expect(choose).toBeVisible(slow);
     await choose.click();
-    await expect(words).toContainText("She is running.", slow);
+    await expect(words).toContainText(/She is \w+ing\./, slow);
     await shot(page, "38-printed");
 
     await walk(page, [0.6, -3]);
     await expect(words).toBeHidden(slow);
     await walk(page, [0, -21.5]);
     await expect(words).toContainText("לאן הסיפור ממשיך?", slow);
-    await expect(said).toContainText("Where is my hat?", slow);
+    await expect(said).toContainText(/Where is my (hat|cup)\?/, slow);
     await pictures(page, 12);
     await fits(page);
     await shot(page, "39-story");
@@ -1163,7 +1164,7 @@ test.describe("walking between the places", () => {
       await expect(on.or(button(page, "לשמוע שוב"))).toBeVisible(slow);
       await pictures(page, 10);
     }
-    await expect(words).toContainText("Here is my hat!", slow);
+    await expect(words).toContainText(/Here is my hat!|I drink milk/, slow);
     await shot(page, "40-end");
     await expect(on).toHaveAttribute("aria-disabled", "false", slow);
     await on.click();
@@ -1174,10 +1175,10 @@ test.describe("walking between the places", () => {
       await walk(page, [x, -23.4]);
       if (!(await choose.isVisible())) continue;
       await choose.click();
-      await expect(words).toContainText(/הכובע היה באורן|עוד לא/, slow);
+      await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב|עוד לא/, slow);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("הכובע היה באורן", slow);
+    await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב/, slow);
     await shot(page, "41-told");
     expect(errors).toEqual([]);
   });

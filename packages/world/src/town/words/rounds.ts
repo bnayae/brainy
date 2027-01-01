@@ -6,15 +6,44 @@ export const CHOICES = 3;
 /** From here on a word is known: it was found at once so many times. */
 const KNOWN = 2;
 
+const kept = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const keep = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // It holds until the street is left.
+  }
+};
+/** Never the same one first as the time before, which is kept on the device. `like`: whether two may change places. */
+function opens<A extends { id: string }>(all: A[], key: string, like: (a: A, b: A) => boolean) {
+  const [first, ...others] = all;
+  const other = others.findIndex((a) => first && like(first, a));
+  if (first && first.id === kept(`${key}.first`) && other >= 0) {
+    all[0] = all[other + 1] as A;
+    all[other + 1] = first;
+  }
+  if (all[0]) keep(`${key}.first`, all[0].id);
+  return all;
+}
+/** Each time in another order, by chance. */
+export const fresh = <A extends { id: string }>(list: readonly A[], key: string, random: () => number): A[] =>
+  opens(mixed(list, random), key, () => true);
+
 /** How often each word was found at once. It stays on the device. */
 export class Known {
-  readonly #key: string;
+  readonly key: string;
   readonly #all: Record<string, number> = {};
   /** `of`: where it is learned. */
   constructor(language: string, of: "words" | "sounds" | "press" = "words") {
-    this.#key = `brainy.${of}.${language}`;
+    this.key = `brainy.${of}.${language}`;
     try {
-      const all: unknown = JSON.parse(localStorage.getItem(this.#key) ?? "{}");
+      const all: unknown = JSON.parse(kept(this.key) ?? "{}");
       if (all && typeof all === "object")
         for (const [id, n] of Object.entries(all)) if (Number.isInteger(n) && n >= 0) this.#all[id] = n;
     } catch {
@@ -30,19 +59,16 @@ export class Known {
   /** A word that was missed begins again, so that it is asked for again soon. */
   tell(id: string, atOnce: boolean) {
     this.#all[id] = atOnce ? this.of(id) + 1 : 0;
-    try {
-      localStorage.setItem(this.#key, JSON.stringify(this.#all));
-    } catch {
-      // It holds until the street is left.
-    }
+    keep(this.key, JSON.stringify(this.#all));
   }
 }
 
 /**
- * A round of six: first what one knows least, and what was missed comes once more before the end. Nothing is asked twice
- * in a row.
+ * A round of six, each time in another order: first what one knows least, and what was missed comes once more before the
+ * end. Nothing is asked twice in a row. Where something stands on something else its `step` says so, and the steps keep
+ * their order.
  */
-export class Turns<A extends { id: string }> {
+export class Turns<A extends { id: string; step?: number }> {
   readonly #all: readonly A[];
   readonly #known: Known;
   readonly #missed = new Set<string>();
@@ -51,11 +77,11 @@ export class Turns<A extends { id: string }> {
   /** What was found, in the order in which it was. */
   readonly found: A[] = [];
 
-  constructor(all: readonly A[], known: Known) {
+  constructor(all: readonly A[], known: Known, random: () => number = Math.random) {
     this.#all = all;
     this.#known = known;
-    // Those of the same strength keep the order of the pack: the simplest first, and new ones one by one.
-    const order = [...all].sort((a, b) => known.of(a.id) - known.of(b.id));
+    const apart = (a: A, b: A) => known.of(a.id) - known.of(b.id) || (a.step ?? 0) - (b.step ?? 0);
+    const order = opens(mixed(all, random).sort(apart), known.key, (a, b) => !apart(a, b));
     const met = order.filter((w) => known.of(w.id));
     // Somebody who knows some of them already finds one of those between the new ones.
     const first = order.filter((w) => !known.of(w.id)).slice(0, met.length ? LONG - 2 : LONG);
@@ -129,7 +155,7 @@ export class Round extends Turns<Word> {
   #asked: Asked;
 
   constructor(words: readonly Word[], known: Known, random: () => number = Math.random) {
-    super(words, known);
+    super(words, known, random);
     this.#words = words;
     this.#known = known;
     this.#random = random;
