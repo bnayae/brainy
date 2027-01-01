@@ -51,7 +51,7 @@ const place = {
     tall: 90,
   },
   start: [0, 4.6, 0],
-  walk: { room: [-6.6, 6.6, -12.4, 12.6], posts: [], boxes: [], solids: [], raised: [], arches: [] },
+  walk: { room: [-7.6, 7.6, -16, 15.6], posts: [], boxes: [], solids: [], raised: [], arches: [] },
   floor: { paint, map: "chalk", dry: true, side: 160 },
   gates,
   hole: { middle: 2, reach: Array(48).fill(1) },

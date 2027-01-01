@@ -167,7 +167,7 @@ const make: MakePlay = (o) => {
         solved += dt;
         // Whoever walks away leaves it shut, and the next time there are other numbers: also for whoever is back before it has
         // closed.
-        if (!on) left = true;
+        if (!on && !door?.beside) left = true;
         if (left) {
           door?.lock();
           if (!door?.open) {

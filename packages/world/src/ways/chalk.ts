@@ -193,7 +193,9 @@ class Door implements Way {
   }
 }
 
-const doorOf = (name: FormName): WayKind => {
+/** From everywhere before them the button means one of the doors, and the arrow goes round between them. */
+const YARD = 17;
+const doorOf = (name: FormName, calls?: number): WayKind => {
   const form: Form = forms[name];
   const top = topOf(name);
   const half = Math.max(...form.edge.map((p) => p[0]));
@@ -202,6 +204,7 @@ const doorOf = (name: FormName): WayKind => {
     light: form.glow,
     hole: [top / 2, half],
     stand: [0, 1.75],
+    calls,
     tall: { from: [0, 2.1, 5.9], to: [0, top * 0.52, 0], fov: 60 },
     wide: { from: [0, 1.9, 5.2], to: [0, top * 0.52, 0], fov: 46 },
     beyond: 2.4,
@@ -210,8 +213,8 @@ const doorOf = (name: FormName): WayKind => {
     build: (kit, far) => new Door(kit, far, form, top),
   };
 };
-export const rows = doorOf("rows");
-export const vault = doorOf("arch");
-export const thirds = doorOf("thirds");
-export const height = doorOf("height");
+export const rows = doorOf("rows", YARD);
+export const vault = doorOf("arch", YARD);
+export const thirds = doorOf("thirds", YARD);
+export const height = doorOf("height", YARD);
 export const board = doorOf("board");

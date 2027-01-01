@@ -110,6 +110,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 A skin changes the world between the games, never which games exist or how they play.
 What surrounds an activity belongs to its subject, never a house that happens to stand there (2027-01-01): plates open in a rift valley before a volcano, height lines are read before a mountain in the sea. The place answers what the player does.
 Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
+Whatever leads to another place opens from every side and is reached the same way (2027-01-01): a light on the ground, a door button, the arrow between those close by, a press from afar, and walking in. It comes from `packages/world/src/town/crossings.ts` and `Door`, so a new gate has it by itself and never brings a button, a circle or a light of its own. What is closed at first names its `tool`.
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 

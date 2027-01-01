@@ -16,6 +16,8 @@ const NAMES: Readonly<Record<string, readonly [name: string, form: FormName]>> =
 const [READ, HERE] = [26, 1.6];
 /** How high over the top of its door a name stands: close to it, so that one sees whose it is. */
 const OVER = 0.34;
+/** How strong the names of the others are, while the button means one. */
+const OTHERS = 0.55;
 /** Far behind the doors a circle stands in the sky, with what one draws to build a hexagon in it: one radius, six times. */
 const MOON = { r: 9, at: [0, 19, -52] } as const;
 /** What stands beside it, and how strong its chalk is. Each of them is right. */
@@ -32,7 +34,9 @@ class Yard implements Live {
   readonly glows: T.Object3D[] = [];
   readonly #group = new T.Group();
   readonly #calm: boolean;
+  #means: string | null = null;
   readonly #names: readonly {
+    to: string;
     words: Words;
     x: number;
     y: number;
@@ -51,7 +55,7 @@ class Yard implements Live {
       const words = new Words(18);
       words.write(it[0], "rtl");
       const near = [x + Math.sin(turn) * 1.75, z + Math.cos(turn) * 1.75] as const;
-      return { words, x, y: topOf(it[1]) + OVER, z, near };
+      return { to, words, x, y: topOf(it[1]) + OVER, z, near };
     });
     const names = this.#names.map((n) => n.words.mesh);
     this.#group.add(...names);
@@ -103,6 +107,10 @@ class Yard implements Live {
     mesh.position.set(x, y, z);
     return mesh;
   }
+  /** The button means this one, so its name comes before the others. */
+  means(to: string | null) {
+    this.#means = to;
+  }
   step(
     dt: number,
     eye: T.Vector3,
@@ -117,13 +125,21 @@ class Yard implements Live {
       const here = Math.hypot(eye.x - n.near[0], eye.z - n.near[1]) < HERE;
       const { x, y } = at.clone().project(camera);
       const { words } = n;
-      const spot = { words, x: (x * wide) / 2, y: (y * tall) / 2, half: words.half, far, shown: words.shown };
+      const spot = {
+        words,
+        x: (x * wide) / 2,
+        y: (y * tall) / 2,
+        half: words.half,
+        far: n.to === this.#means ? -1 : far,
+        shown: words.shown,
+      };
       // Half a name says nothing.
       const whole = Math.abs(spot.x) + spot.half[0] < wide / 2 - 4;
       return ahead && whole && far < READ && !here ? [spot] : [];
     });
     const kept = new Set([...apart(on)].map((n) => n.words));
-    for (const { words, x, y, z } of this.#names) {
+    for (const { to, words, x, y, z } of this.#names) {
+      words.much = !this.#means || to === this.#means ? 1 : OTHERS;
       words.shown = kept.has(words);
       words.step(dt, at.set(x, y, z), camera, [wide, tall], this.#calm);
     }

@@ -22,6 +22,8 @@ export interface Live {
   step(dt: number, eye: Vector3, camera: PerspectiveCamera, page: readonly [number, number, number]): void;
   /** Who lives here has come, a while after the place itself. */
   meet?(host: Host): void;
+  /** The button at what leads on means this one now. */
+  means?(to: string | null): void;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
   /** The circles of this place, when they aren't like those of the streets. */

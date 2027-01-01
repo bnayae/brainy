@@ -751,8 +751,10 @@ test.describe("walking between the places", () => {
       await button(page, "מפה").click();
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
-      await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
-      await expect(button(page, `להיכנס אל ${title}`).locator("rect")).toHaveCount(robot ? 1 : 0);
+      // The window is broken first, so its button shows with what.
+      const enter = button(page, place === "fractions" ? "לשבור את החלון" : `להיכנס אל ${title}`);
+      await expect(enter).toBeVisible({ timeout: 200_000 });
+      await expect(enter.locator("rect")).toHaveCount(robot ? 1 : 0);
       await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";

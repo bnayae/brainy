@@ -902,6 +902,49 @@ test.describe("the board in the square", () => {
     expect(errors).toEqual([]);
   });
 
+  test("from behind the board a piece of chalk leads round it to what is asked", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    for (const to of [[7.1, 12.6], [8.1, 8.1], at(0, -2.6)] as const) await walk(page, to);
+    const chalk = page.getByRole("button", { name: "לפתור את החידה" });
+    await expect(chalk).toBeVisible(slow);
+    await expect(door(page)).toHaveCount(0);
+    await shot(page, "square-8-behind");
+    await chalk.click();
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    await expect(chalk).toHaveCount(0);
+    await expect(door(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the yard the arrow goes from door to door, and the door leads into the one it means", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/math");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const means = page.locator(".b-door");
+    const seen = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      const name = (await means.getAttribute("aria-label")) ?? "";
+      seen.add(name);
+      await page.getByRole("button", { name: "למעבר הבא" }).click();
+      await expect(means).not.toHaveAttribute("aria-label", name, slow);
+    }
+    expect(seen.size).toBe(4);
+    for (let i = 0; i < 4 && !/שברים/.test((await means.getAttribute("aria-label")) ?? ""); i++) {
+      const name = (await means.getAttribute("aria-label")) ?? "";
+      await page.getByRole("button", { name: "למעבר הבא" }).click();
+      await expect(means).not.toHaveAttribute("aria-label", name, slow);
+    }
+    await page.waitForTimeout(2000);
+    await shot(page, "math-4-chosen");
+    await means.click();
+    await expect(page).toHaveURL(/#\/place\/fractions$/, slow);
+    expect(errors).toEqual([]);
+  });
+
   test("each door of the yard leads to its street", async ({ page }) => {
     const errors = watch(page);
     for (const [to, name, spot] of [

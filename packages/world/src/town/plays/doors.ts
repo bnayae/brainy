@@ -2,14 +2,15 @@ import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
+import { doorway, POST, type Point, THICK } from "./doorway";
 
 /** The doors stand across the middle of the square of shapes, and one looks at them from the south. */
 const GROUND = [0, 1.9, 0] as const;
 /** Where each of them stands, and how high its sill is. */
 const PLACES = [-2.72, 0, 2.72] as const;
 const SILL = 0.14;
-/** How thick a frame is to the side, and how deep. */
-const [THICK, DEEP] = [0.22, 0.13] as const;
+/** How deep a frame is. */
+const DEEP = 0.13;
 /** The circle that calls one in, the circles before the doors, and those of the reasons. */
 const CALLS = 3.1;
 const PADS = 1.05;
@@ -27,11 +28,11 @@ const AWAY = 2.6;
 /** What is written further to the side than this is cut on a narrow phone. */
 const WIDEST = 4;
 const MOST = 8;
+/** A post that isn't there stops nobody. */
+const GONE = -9;
 const HUES = ["#1fa08f", "#6f4bd1", "#e0982f"] as const;
 const WRONG = "#ff6a4d";
 
-/** To the right of its middle, and over the ground. */
-type Point = readonly [x: number, y: number];
 export interface DoorShape {
   corners: readonly Point[];
   /** From this corner to the next one it isn't straight, or there is nothing. */
@@ -220,7 +221,7 @@ function stripOf({ at, out }: { at: Point[]; out: Point[] }, broken: boolean): T
   return f.shape;
 }
 
-type Box = [x: number, z: number, turn: number, wide: number, deep: number];
+type Post = [x: number, z: number, r: number];
 interface Door {
   group: T.Group;
   frame: T.Mesh;
@@ -241,7 +242,7 @@ export class DoorsRow {
   readonly craft: Craft;
   readonly #calm: boolean;
   readonly #doors: Door[];
-  readonly #boxes: Box[] = [];
+  readonly #posts: Post[] = [];
   readonly #sides: T.Mesh[];
   readonly #cuts: T.Mesh[];
   readonly #marks: Mark[];
@@ -327,9 +328,9 @@ export class DoorsRow {
     });
     // What stops one at the two posts of each door. They move with the shape that stands there.
     for (let i = 0; i < PLACES.length * 2; i++) {
-      const box: Box = [0, 0, GROUND[2], -1, 0.02];
-      this.#boxes.push(box);
-      stage.data.walk.boxes.push(box);
+      const post: Post = [0, 0, GONE];
+      this.#posts.push(post);
+      stage.data.walk.posts.push(post);
     }
     const empty = () => new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute([], 3));
     const over = (color: string, opacity: number, order: number) => {
@@ -414,13 +415,12 @@ export class DoorsRow {
   /** One can't walk through the posts of a door, and a door that isn't there stops nobody. */
   #stops(look: DoorsLook) {
     this.#doors.forEach(({ shape }, i) => {
-      const [left, right] = [shape?.corners[0], shape?.corners[1]];
-      if (!left || !right) return;
-      [left[0] - THICK / 2, right[0] + THICK / 2].forEach((x, k) => {
-        const box = this.#boxes[i * 2 + k];
-        if (!box) return;
-        [box[0], box[1]] = this.craft.spot((PLACES[i] ?? 0) + x, 0);
-        box[3] = look.alone === null ? 0.02 : -1;
+      if (!shape) return;
+      doorway(shape.corners).posts.forEach((x, k) => {
+        const post = this.#posts[i * 2 + k];
+        if (!post) return;
+        [post[0], post[1]] = this.craft.spot((PLACES[i] ?? 0) + x, 0);
+        post[2] = look.alone === null ? POST : GONE;
       });
     });
   }
@@ -626,7 +626,7 @@ export class DoorsRow {
       for (let a = 0; a < 3; a++) {
         const t = this.#calm ? (a + 0.5) / 3 : (this.#all * 0.42 + a / 3) % 1;
         const size = Math.sin(Math.PI * t) ** 0.6 * 0.8;
-        m.makeScale(size, 1, size).setPosition(PLACES[i] ?? 0, 0, 4.3 - t * 1.9);
+        m.makeScale(size, 1, size).setPosition(this.#before(i), 0, 4.3 - t * 1.9);
         this.#arrows.setMatrixAt(n++, m);
       }
     });
@@ -645,9 +645,12 @@ export class DoorsRow {
       return at > left && at < right;
     });
   }
-  /** The circles before the doors, and those of the reasons. */
+  #before(i: number) {
+    return (PLACES[i] ?? 0) + doorway(this.#doors[i]?.shape?.corners ?? []).circle;
+  }
+  /** The circles before the doors, each before its opening: from there one goes straight through. And those of the reasons. */
   get pads() {
-    return PLACES.map((x) => this.craft.spot(x, PADS));
+    return PLACES.map((_, i) => this.craft.spot(this.#before(i), PADS));
   }
   get reasons() {
     return [-1.9, 0, 1.9].map((x) => this.craft.spot(x, REASONS));

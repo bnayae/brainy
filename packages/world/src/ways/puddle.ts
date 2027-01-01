@@ -72,6 +72,7 @@ export const kind: WayKind = {
   beyond: 0,
   least: 3.6,
   stops: [],
+  round: 1.7,
   sign: [0, 0, -2.3],
   // A jump into it, and down onto the ground of the other street.
   step(k, [x, z]): Step {

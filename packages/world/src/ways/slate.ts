@@ -64,6 +64,13 @@ export const kind: WayKind = {
   least: 1,
   // It stands in the square already, with all that stops one there.
   stops: [],
+  size: [1.9, 0.85],
+  // A piece of chalk. Whoever presses it from behind goes round to what is asked.
+  tool: {
+    name: "לפתור את החידה",
+    drawing:
+      "M14.800 3.600l4.600 4.600-8.700 8.700-4.600-4.600zM6.100 12.300l-1.600 6.200 6.200-1.600M4.500 21.300c2.600.700 5-.700 7.600 0s5 .300 7.400-.400",
+  },
   // A jump over its lower edge, and down onto the yard.
   step(k, [x, z]): Step {
     const j = Math.min(1, k / IN);
