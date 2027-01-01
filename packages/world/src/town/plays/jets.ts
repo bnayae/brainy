@@ -343,7 +343,7 @@ export class JetsRow {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 7.6, 15], [0, 1.45, 1.2], 55)
-      : this.craft.shot([0, 5, 13.6], [0, 2.1, 1], 40);
+      : this.craft.shot([0, 5.8, 16.4], [0, 1.72, 1], 40);
   }
   dispose() {
     this.#stage.scene.cables(true);

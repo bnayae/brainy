@@ -79,7 +79,7 @@ export const jetsStation =
       title: "המזרקה שמציירת קו",
       game,
       door: craft.spot(0, JETS_ROW.line),
-      name: craft.out([0, 5.2, 1]),
+      name: craft.out([0, 8.1, 0.5]),
       side: JETS_ROW.ground[2],
       big: BIG,
       holds: (x, z, on) => reach.jets(on, x, z),
