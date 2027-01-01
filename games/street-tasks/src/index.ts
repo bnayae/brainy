@@ -9,4 +9,5 @@ export { laboratory } from "./view/lab-street";
 export { lands } from "./view/lands-street";
 export { riddle } from "./view/riddle-street";
 export { sun } from "./view/sun-street";
+export { table } from "./view/table-street";
 export { times } from "./view/times-street";

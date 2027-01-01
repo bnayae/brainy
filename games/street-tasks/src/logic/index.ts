@@ -31,5 +31,7 @@ export * from "./share";
 export { LOOSE, type ShareTask, shareTask } from "./share-item";
 export { Shade, SUN_HINTS, type SunState, VIEWS } from "./sun";
 export * from "./sun-item";
+export * from "./table";
+export * from "./table-item";
 export * from "./times";
 export { homes, SIDE, type TimesTask, timesTask } from "./times-item";

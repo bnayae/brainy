@@ -1,6 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { pace, quick } from "./pace";
-import { press, presses, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+import {
+  does,
+  hits,
+  press,
+  presses,
+  reads,
+  remembers,
+  says,
+  shooter,
+  slow,
+  told,
+  tries,
+  walk,
+  watch,
+  where,
+} from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
 const shot = shooter("streets");
@@ -10,6 +25,7 @@ const streets = [
   ["harbour", "נמל החילוק", [0, 17]],
   ["fractions", "אזור השברים", [9.4, 11]],
   ["biology", "הגן החי", [0, -10]],
+  ["chemistry", "רחוב הכימיה", [-3.4, 22.7]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],
 ] as const;
@@ -350,6 +366,102 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+});
+
+test.describe("the table of experiments", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** The circles before the table, from the left. In a low picture they lie nearer to it, and further apart. */
+  const circles = (page: Page, many: 2 | 3 | 4) => {
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const up = width < height;
+    const apart = { 2: 1.38, 3: 1.06, 4: 0.78 }[many] * (up ? 1 : 1.24);
+    return Array.from(
+      { length: many },
+      (_, i) => [up ? -7.5 : -8.75, 22.75 - (i - (many - 1) / 2) * apart] as const,
+    );
+  };
+  const open = async (page: Page) => {
+    await page.goto("/#/place/chemistry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-6.6, 22.75]);
+  };
+
+  test("one brings the bowl to the middle, says what is in it, and goes on", async ({ page }) => {
+    const errors = watch(page);
+    await open(page);
+    await expect(told(page)).toContainText("להגיע לירוק", slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "table-1-on");
+    const [acid, base] = circles(page, 2);
+    const sour = /בקערה יש חומצה/.test(await says(page));
+    const [other, same] = sour ? [base, acid] : [acid, base];
+    // More of the same, and one is told what is missing.
+    await walk(page, same ?? [0, 0], 0.3);
+    await does(page, "להוסיף לקערה");
+    await expect(told(page)).toContainText("צריך את ההפך", slow);
+    await shot(page, "table-2-more");
+    await walk(page, other ?? [0, 0], 0.3);
+    await expect(told(page)).toContainText("להגיע לירוק", slow);
+    // Each part that goes in changes what is said, and after the last one it is asked what there is. One waits for that,
+    // or the last press would already answer.
+    for (let i = 0; i < 6 && !/מה יש עכשיו/.test(await says(page)); i++) {
+      const before = await says(page);
+      await hits(page, "להוסיף לקערה");
+      await expect(told(page)).not.toHaveText(before, slow);
+    }
+    await expect(told(page)).toContainText("מה יש עכשיו בקערה", slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "table-3-why");
+    await tries(page, circles(page, 3), /✓/, { near: 0.3 });
+    await shot(page, "table-4-done");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("להגיע לירוק", slow);
+    // One may leave in the middle, and the street is as it was.
+    await walk(page, [-1, 22.7]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [id, level, asks, many] of [
+    ["count", 1, "צריך?", 4],
+    ["before", 2, "הייתה בהתחלה", 4],
+    ["metals", 3, "בחומצה?", 3],
+    ["unknown", 4, "מתכת בלי שם", 3],
+    ["foam", 5, "הקצף", 2],
+    ["silver", 6, "יגדל כסף", 2],
+  ] as const)
+    test(`the experiment "${id}": one guesses, sees it, and finds the way to its end`, async ({ page }) => {
+      const errors = watch(page);
+      // Of the metals, those where three are there.
+      await remembers(
+        page,
+        "experiment-table",
+        level,
+        id === "metals" ? ["metals-20", "metals-22", "metals-23"] : [],
+      );
+      await open(page);
+      await expect(told(page)).toContainText(asks, slow);
+      await page.waitForTimeout(1500);
+      await shot(page, `table-${level + 4}-${id}-1`);
+      const all = circles(page, many);
+      const over = /✓|מאיפה|מה קרה/;
+      for (let i = 0; i < 20 && !over.test(await says(page)); i++) {
+        await walk(page, all[i % all.length] ?? [0, 0], 0.3);
+        const go = page.getByRole("button", { name: "לבחור בדרך הזאת", exact: true, disabled: false });
+        const before = await says(page);
+        // A circle that was tried is closed, and so are all of them as long as one still looks at what came of it.
+        if (await go.count()) {
+          await hits(page, "לבחור בדרך הזאת");
+          await expect(told(page)).not.toHaveText(before, slow);
+        } else await page.waitForTimeout(1500);
+        if (i < 2) await shot(page, `table-${level + 4}-${id}-${i + 2}`);
+      }
+      if (!/✓/.test(await says(page))) await tries(page, circles(page, 3), /✓/, { near: 0.3 });
+      await expect(told(page)).toContainText("✓", slow);
+      await shot(page, `table-${level + 4}-${id}-4`);
+      expect(errors).toEqual([]);
+    });
 });
 
 test.describe("the board in the square", () => {
