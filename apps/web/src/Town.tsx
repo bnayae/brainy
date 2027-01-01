@@ -1,6 +1,7 @@
 import type { MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
+  Amount,
   Button,
   Frame,
   Help,
@@ -394,12 +395,21 @@ export default function Town({
         )}
         {street && !menu && !paused && (
           <>
-            <Stick
-              onMove={(x, y) => {
-                if (x || y) setWalked(true);
-                street.steer(x, y);
-              }}
-            />
+            {task?.amount ? (
+              <Amount
+                thumb
+                name={task.amount.name}
+                value={task.amount.value}
+                onTurn={(by) => street.turn(by)}
+              />
+            ) : (
+              <Stick
+                onMove={(x, y) => {
+                  if (x || y) setWalked(true);
+                  street.steer(x, y);
+                }}
+              />
+            )}
             {place.globe && (
               <GlobeDial
                 handle={dial}

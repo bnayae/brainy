@@ -1,6 +1,8 @@
 export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";
 export * from "./cell-item";
 export { buildOf } from "./code";
+export { COPY_HINTS, Copy, type CopyState } from "./copy";
+export * from "./copy-item";
 export * as barrels from "./fractions/barrels";
 export * as boards from "./fractions/boards";
 export * as boats from "./fractions/boats";
@@ -27,5 +29,7 @@ export * from "./riddle";
 export * from "./riddle-item";
 export * from "./share";
 export { LOOSE, type ShareTask, shareTask } from "./share-item";
+export { Shade, SUN_HINTS, type SunState, VIEWS } from "./sun";
+export * from "./sun-item";
 export * from "./times";
 export { homes, SIDE, type TimesTask, timesTask } from "./times-item";

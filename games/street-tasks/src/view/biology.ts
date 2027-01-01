@@ -24,6 +24,7 @@ const make: MakePlay = (o) => {
       for (const p of plays) p.step(dt, at, busy && !p.on ? away : cam, hint);
     },
     act: () => here().act(),
+    turn: (by) => here().turn?.(by) ?? 0,
     hint: () => here().hint(),
     tap: (x, y, cam) => here().tap(x, y, cam),
     dispose() {

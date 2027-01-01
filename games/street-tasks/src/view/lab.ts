@@ -24,10 +24,12 @@ import {
 } from "@brainy/world/town/plays";
 import { Lab, type LabState, type LabTask, melanin } from "../logic";
 import { CellTopic } from "./cell";
+import { CopyTopic } from "./copy";
 import { JellyTopic, SWAP } from "./jelly";
 import { laboratory as street } from "./lab-street";
 import { labWords } from "./lab-words";
 import { atLab } from "./reach";
+import { SunTopic } from "./sun";
 import type { Topic } from "./topic";
 
 const OPEN: Act = { name: "לבחור בזה", drawing: "M4.500 12.500l5 5L19.500 7" };
@@ -105,11 +107,15 @@ const make: MakePlay = (o) => {
   const sent = new Sent(o.power);
   const cell = new CellTopic(calm);
   const jelly = new JellyTopic(lab, calm);
-  const deep: readonly Topic[] = [cell, jelly];
+  const copy = new CopyTopic(calm);
+  const sun = new SunTopic(calm);
+  const deep: readonly Topic[] = [cell, jelly, copy, sun];
   const own = [
     lab.group,
     cell.thing.group,
     jelly.thing.group,
+    copy.thing.group,
+    sun.thing.group,
     choices.group,
     way.group,
     name.mesh,
@@ -118,8 +124,8 @@ const make: MakePlay = (o) => {
   scene.scene.add(...own);
   scene.glows.push(...own);
   /** First what there is to do, and then what one can change on whoever sits there. */
-  const first = [cell.sign, PERSON, jelly.sign];
-  const person = tasks.map(({ id }) => DRAWN[id]);
+  const first = [cell.sign, PERSON, jelly.sign, copy.sign];
+  const person = [...tasks.map(({ id }) => DRAWN[id]), sun.sign];
   const returns: readonly Choice[] = [{ draw: lined("M9 5L4 10l5 5M4.500 10H15a5 5 0 0 1 0 10h-3") }];
   const nobody: readonly Choice[] = [];
 
@@ -180,6 +186,7 @@ const make: MakePlay = (o) => {
       ...words,
       act,
       aside: true,
+      amount: now?.amount,
       ready: ready && !sent.going && fresh <= 0,
       asks: {
         id: `${open}-${s.visits}`,
@@ -192,6 +199,8 @@ const make: MakePlay = (o) => {
     said = key;
     o.onTask(task);
   };
+  /** Where words lie under three circles, the way back lies beside them. Between four of them there is room for it. */
+  const aside = (now: string) => now === sun.sign.under;
   const show = () => {
     const s = game.state;
     if (s !== shown) {
@@ -211,16 +220,11 @@ const make: MakePlay = (o) => {
     lies = all;
     const now = own?.sign.under ?? s.task?.id ?? (chose ? "person" : "");
     // The way back lies beside the circles that have words under them.
-    choices.show(
-      all,
-      labRow(at, all.length, now === "person" ? 0.4 : 0),
-      all.length > 3 ? 0.64 : 0.7,
-      at.turn,
-    );
+    choices.show(all, labRow(at, all.length, aside(now) ? 0.4 : 0), all.length > 3 ? 0.64 : 0.7, at.turn);
     if (now === open) return;
     open = now;
     fresh = FRESH;
-    const back = now === "person" ? labBeside(at) : labBack(at);
+    const back = aside(now) ? labBeside(at) : labBack(at);
     // Another list each time, or it would stay where it was.
     way.show(now ? [...returns] : nobody, [back], 0.5, at.turn);
   };
@@ -272,8 +276,9 @@ const make: MakePlay = (o) => {
       if (act === OPEN) {
         const id = chose ? tasks[here]?.id : undefined;
         if (id) enter(id);
+        else if (chose) sun.open();
         else if (here === 1) chose = true;
-        else (here ? jelly : cell).open();
+        else (here ? deep[here - 1] : cell)?.open();
         o.onSound("place");
       } else if (act === BACK) {
         // One step back: from what one changes to what else there is, and from there to the beginning.
@@ -295,6 +300,7 @@ const make: MakePlay = (o) => {
         });
       }
     },
+    turn: (by) => topic()?.turn?.(by) ?? 0,
     hint: () => (topic() ?? game).hint(),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
@@ -305,6 +311,8 @@ const make: MakePlay = (o) => {
       lab.dispose();
       cell.thing.dispose();
       jelly.thing.dispose();
+      copy.thing.dispose();
+      sun.thing.dispose();
       choices.dispose();
       way.dispose();
       name.dispose();

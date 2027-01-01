@@ -16,6 +16,7 @@ export {
 } from "./cafe";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
+export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
@@ -47,6 +48,7 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";

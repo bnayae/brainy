@@ -4,9 +4,9 @@ import { sign } from "./paint";
 
 type Draw = CanvasRenderingContext2D;
 type Point = readonly [x: number, y: number];
-const ROUND = Math.PI * 2;
+export const ROUND = Math.PI * 2;
 /** The same numbers each time, so that a picture is always the same one. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let now = seed;
   return () => {
     now = (now * 16807) % 2147483647;
@@ -14,7 +14,7 @@ function dice(seed: number) {
   };
 }
 /** One colour on its way to another. */
-function mix(a: string, b: string, k: number): string {
+export function mix(a: string, b: string, k: number): string {
   const at = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
   return `#${[0, 1, 2]
     .map((i) =>
@@ -25,7 +25,7 @@ function mix(a: string, b: string, k: number): string {
     .join("")}`;
 }
 /** What lies behind a picture on the glass, and the little things that swim in it. */
-function water(c: Draw, m: number, [near, own, far]: readonly [string, string, string]) {
+export function water(c: Draw, m: number, [near, own, far]: readonly [string, string, string]) {
   const g = c.createRadialGradient(m * 0.9, m * 0.75, 0, m, m, m);
   g.addColorStop(0, near);
   g.addColorStop(0.6, own);
@@ -141,7 +141,13 @@ interface Look {
   seed: number;
 }
 /** A chromosome as one sees it before a cell divides: two arms that are held together, with their bands. */
-function chromosome(c: Draw, x: number, y: number, h: number, { turn = 0, hue, waist, bands, seed }: Look) {
+export function chromosome(
+  c: Draw,
+  x: number,
+  y: number,
+  h: number,
+  { turn = 0, hue, waist, bands, seed }: Look,
+) {
   const w = Math.max(h * 0.15, 4.5);
   const held = (waist - 0.5) * h;
   const arm = (side: number) => {
@@ -197,7 +203,7 @@ const LONG = [
 ];
 /** Those whose arms are held together near their end. */
 const HIGH = [13, 14, 15, 21, 22];
-const GOLD = "#ffc14d";
+export const GOLD = "#ffc14d";
 const HUES = ["#b98be0", "#7fb2e8", "#7fd0b4", "#e08bb4"] as const;
 /** Where a chromosome lies on the glass, from its middle, when its half is one. */
 export function chromosomeAt(n: number): Point {
@@ -225,7 +231,7 @@ const pairs = (chosen: readonly number[]) => (c: Draw, m: number) => {
     words(c, `${n}`, m + x * m, m + (y + 0.215) * m, m * 0.135, "#ffe4a0");
   }
 };
-function words(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
+export function words(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
   c.save();
   c.font = `800 ${size}px ${sign.font}`;
   c.textAlign = "center";

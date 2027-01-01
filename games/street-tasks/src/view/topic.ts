@@ -1,4 +1,4 @@
-import type { Act } from "@brainy/world/town";
+import type { Act, Task } from "@brainy/world/town";
 import type { Choice, Sent } from "@brainy/world/town/plays";
 import type { LabTask } from "../logic";
 
@@ -20,6 +20,9 @@ export interface Topic {
   ready(here: number): boolean;
   /** It may send the light of the player somewhere first. Gives what in the laboratory it leads to, if it ends there. */
   press(here: number, sent: Sent, sound: (name: "right" | "place" | "tap") => void): LabTask["id"] | null;
+  /** One sets an amount now: what it is, and how much. `turn` gives how much really changed. */
+  readonly amount?: Task["amount"];
+  turn?(by: number): number;
   hint(): void;
   leave(): void;
   step(dt: number, now: { on: boolean; strip: number; low: boolean; here: number }): void;

@@ -41,6 +41,8 @@ export interface Play {
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;
+  /** So much more or less of what the task sets. Gives how much really changed. */
+  turn?(by: number): number;
   hint(): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
