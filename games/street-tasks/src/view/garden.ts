@@ -64,16 +64,21 @@ const make: MakePlay = (o) => {
     }
     const s = game.state;
     const { here } = choices;
-    const task: Task = {
-      ...helixWords(s),
-      act: s.phase === "done" ? NEXT : choosing(s) ? CHOOSE : LIFT,
-      ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
-      asks: {
-        id: `${s.task.id}-${s.solved}-${choosing(s)}-${s.at}`,
-        missed: s.phase === "off" || s.phase === "unsure",
-        hints: s.hints,
-      },
-    };
+    const task: Task = s.shows
+      ? { ...helixWords(s), act: NEXT, ready: true, example: s.shows }
+      : {
+          ...helixWords(s),
+          act: s.phase === "done" ? NEXT : choosing(s) ? CHOOSE : LIFT,
+          ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
+          asks: {
+            id: `${s.task.id}-${s.solved}-${choosing(s)}-${s.at}`,
+            missed: s.phase === "off" || s.phase === "unsure",
+            hints: s.hints,
+            more: game.more,
+            example: s.phase !== "done",
+            easier: game.hard,
+          },
+        };
     const key = JSON.stringify(task);
     if (key === said) return;
     said = key;
@@ -86,6 +91,17 @@ const make: MakePlay = (o) => {
     const pairs = (a: readonly Letter[], b: readonly (Letter | null)[]) =>
       a.map((half, i) => [half, b[i] ?? null] as const);
     const none = { before: null, lone: false, waits: -1, off: [], meant: -1 };
+    if (s.shows && task.ask === "fill") {
+      const whole = phase === "fill";
+      const [a, b] = whole ? [left, right] : [left.slice(-GONE), right.slice(-GONE)];
+      const last = s.shows.step === s.shows.of - 1;
+      return {
+        ...none,
+        steps: pairs(a, b),
+        lone: !whole && !b.some(Boolean),
+        waits: whole && !last ? at : -1,
+      };
+    }
     if (task.ask === "changed") {
       return {
         ...none,
@@ -122,6 +138,7 @@ const make: MakePlay = (o) => {
       shown.phase !== s.phase ||
       shown.at !== s.at ||
       shown.chosen !== s.chosen ||
+      shown.shows !== s.shows ||
       shown.solved !== s.solved
     ) {
       foot.show(ladder(s), hand);
@@ -129,10 +146,11 @@ const make: MakePlay = (o) => {
     if (s.phase === "off") waits = OFF;
     if (shown && s.phase === "why" && shown.phase !== s.phase) fresh = FRESH;
     const { phase, tried, sides, task } = s;
-    const same = shown && shown.phase === phase && shown.tried === tried && shown.at === s.at;
+    const same =
+      shown && shown.phase === phase && shown.tried === tried && shown.at === s.at && shown.shows === s.shows;
     if (!same) {
       const all: readonly Choice[] =
-        phase === "done"
+        phase === "done" || s.shows
           ? []
           : task.ask === "changed"
             ? [1, 2, 3, 4].map((n, i) => ({ text: `${n}`, off: tried.includes(i) }))
@@ -189,6 +207,7 @@ const make: MakePlay = (o) => {
       const { here } = choices;
       if (sent.going || fresh > 0) return;
       const s = game.state;
+      if (s.shows) return game.example("on");
       if (s.phase === "done") {
         game.next();
         o.onSound("place");
@@ -203,6 +222,15 @@ const make: MakePlay = (o) => {
         });
     },
     hint: () => game.hint(),
+    example(way) {
+      if (sent.going) return;
+      game.example(way);
+      o.onSound("tap");
+    },
+    easier() {
+      game.easier();
+      o.onSound("tap");
+    },
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && choices.tap(to);

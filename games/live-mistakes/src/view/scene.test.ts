@@ -17,7 +17,7 @@ function begin() {
     dark: false,
     way: "",
     say: vi.fn(),
-    speak: vi.fn(async () => {}),
+    speak: vi.fn(async (_side: number) => {}),
     quiet: vi.fn(),
     mood: vi.fn(),
     wake: vi.fn(),
@@ -76,4 +76,23 @@ test("whoever leaves in the middle hears nothing more, and comes back to what ca
   const back = new Scene(session, { play: vi.fn() } as unknown as Sound);
   back.attach({ ...begin().hall } as unknown as Hall);
   expect(session.state.step).toBe("oops");
+});
+
+test("a hint lets both mirrors say their word, and never shows which one is right", () => {
+  const { hall, voice, session, got, want } = begin();
+  hall.speak.mockClear();
+  session.hint();
+  expect(word(voice.say)).toBe("three");
+  vi.advanceTimersByTime(3000);
+  expect(hall.speak.mock.calls.map(([side]) => side)).toEqual([0, 1]);
+  vi.advanceTimersByTime(3000);
+  expect(session.state.hint).toBe(false);
+  // After a mistake only the one that is left is heard, and that one has to be chosen anyway.
+  session.choose(got);
+  vi.advanceTimersByTime(2000);
+  session.next();
+  hall.speak.mockClear();
+  session.hint();
+  vi.advanceTimersByTime(3000);
+  expect(hall.speak.mock.calls.map(([side]) => side)).toEqual([want]);
 });

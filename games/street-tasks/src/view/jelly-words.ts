@@ -21,8 +21,8 @@ export function jellyWords({ state, next, light, links, task }: Glow): { name: s
   if (next) {
     const help = [
       "חלבון הוא שרשרת של חרוזים: חומצות אמינו",
-      "קוראים את ה-DNA בשלשות, והסדר חשוב",
-      `מחפשים את העיגול שכתוב בו ${next.letters}, בסדר הזה`,
+      `משווים אות אחר אות: ${next.letters}`,
+      "אותן אותיות בסדר אחר בונות חרוז אחר",
     ][hints - 1];
     const wrong = tried.at(-1);
     return {

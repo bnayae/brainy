@@ -1022,6 +1022,7 @@ export class Town {
   example(way: Showing) {
     if (this.#globe?.on) this.#globe.example(way);
     else {
+      this.#joins?.example(way);
       this.#plays?.example?.(way);
       this.#words?.example(way);
     }

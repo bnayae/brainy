@@ -9,6 +9,7 @@ import {
   homesOf,
   type LandsState,
   type Lat,
+  PLANTS,
   type Plant,
 } from "../logic";
 
@@ -68,48 +69,135 @@ export function underOf(ask: Ask, i: number): string {
   if (ask.is === "cold" || ask.is === "bare" || ask.is === "half") return REASON[ask.of[i] ?? "same"];
   return "";
 }
-const places = (lats: readonly Lat[]) => lats.map((lat) => `${lat}°`).join(" או ");
 
-function helps(ask: Ask): string[] {
+/** What one looks at and what one begins with. It never says which one is right. */
+export function helps(ask: Ask): readonly [string, string] {
   switch (ask.is) {
     case "look":
-      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "בכל עיגול גדל משהו אחר", "אחרי שלושה מקומות באה שאלה"];
+      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "בכל עיגול גדל משהו אחר"];
     case "beam":
-      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים על הכתם שהיא מאירה", "משווים בין 0° ל-60°"];
+      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים על הכתם שהיא מאירה"];
     case "plant":
-      return [PLANT[ask.plant].likes, "ב-0° הכי חם, וב-90° הכי קר", `מנסים ב-${places(homesOf(ask.plant))}`];
+      return [PLANT[ask.plant].likes, "עוצרים בעיגולים, וקוראים מה קורה בכל קו"];
     case "weather":
-      return [
-        "0° הוא קו המשווה, ו-90° הוא הקוטב",
-        "מסתכלים על הקרקע: יער, חול, דשא, שלג",
-        `מנסים ב-${places(ask.at)}`,
-      ];
+      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "מסתכלים על הקרקע: יער, חול, דשא, שלג"];
     case "air":
-      return ["מסתכלים מה גדל כאן", PLANT[ask.plant].likes, `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`];
+      return ["מסתכלים מה עוד גדל כאן", "נזכרים: היה כאן גשם, יובש או שלג?"];
+    case "grows":
+      return ["מסתכלים מה יש על הקרקע", `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`];
+    case "bare":
+      return ["מסתכלים מה יש על הקרקע", "עץ שותה מים מהאדמה. אילו מים יש כאן?"];
+    case "cold":
+      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים מה קורה לכתם כשהקרן עולה"];
+    case "twice":
+      return ["הטבעת הלבנה היא הכתם ב-0°", "כמה טבעות כאלה נכנסות לאורך הכתם?"];
+    case "half":
+      return ["אותה קרן מביאה אותו חום", "עכשיו החום מתחלק על שטח גדול יותר"];
+    case "freeze":
+      return [`מתחילים מ-${ask.warm}°, ועולים קילומטר אחר קילומטר`, `בכל קילומטר מורידים ${COLDER}°`];
+    case "like":
+      return ["איזה בגד לובשים ב-9°?", "חושבים על כל קו: איך שם כל השנה?"];
+  }
+}
+/** Another question of the same kind, from what is asked to why it is so. Nothing where only the question itself would do. */
+export function shownLike(
+  ask: Ask,
+  turn = 0,
+): { says: readonly { name: string; text: string }[]; plant?: readonly [Lat, Plant] } | null {
+  const one = <V>(all: readonly V[]) => all[turn % Math.max(1, all.length)];
+  switch (ask.is) {
+    case "plant": {
+      // It grows nowhere where the one that is asked about grows.
+      const homes = homesOf(ask.plant);
+      const plant = one(PLANTS.filter((p) => !homesOf(p).some((lat) => homes.includes(lat))));
+      const lat = plant && homesOf(plant).at(-1);
+      if (!plant || lat === undefined) return null;
+      const { the, she, likes } = PLANT[plant];
+      return {
+        says: [
+          { name: `איפה ${she ? "תגדל" : "יגדל"} ${the}?`, text: likes },
+          { name: "איפה מזג האוויר כזה?", text: `ב-${lat}° ${WEATHER[AIR[lat]].says}` },
+          {
+            name: `✓ ${the} ${she ? "גדלה" : "גדל"} ב-${lat}°`,
+            text: `מזג האוויר שם מתאים ${she ? "לה" : "לו"} בדיוק`,
+          },
+        ],
+        plant: [lat, plant],
+      };
+    }
+    case "weather": {
+      const lat = one(([30, 45, 60] as const).filter((l) => !ask.at.includes(l)));
+      if (!lat) return null;
+      return {
+        says: [
+          { name: WEATHER[AIR[lat]].says, text: "מה רואים על הקרקע במקום כזה?" },
+          { name: `רואים ${LAND[lat]}`, text: "הולכים לאורך הדרך, ומחפשים אותו" },
+          { name: `✓ זה ב-${lat}°`, text: "הקרקע מספרת איזה מזג אוויר יש" },
+        ],
+      };
+    }
+    case "air":
     case "grows": {
-      const fits = ask.of.find((p) => !harmOf(p, ask.lat)) ?? "fir";
-      return ["מסתכלים מה יש על הקרקע", `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`, PLANT[fits].likes];
+      const all = ([45, 60, 0] as const).filter((l) => AIR[l] !== AIR[ask.lat]);
+      const lat = one(
+        all.filter((l) => ask.is === "air" || !PLANTS.some((p) => !harmOf(p, l) && !harmOf(p, ask.lat))),
+      );
+      const plant = lat !== undefined && PLANTS.find((p) => !harmOf(p, lat));
+      if (lat === undefined || !plant) return null;
+      const { the, she, likes } = PLANT[plant];
+      return {
+        says: [
+          { name: `ב-${lat}° ${she ? "גדלה" : "גדל"} ${the}`, text: likes },
+          { name: `איך שם? רואים ${LAND[lat]}`, text: WEATHER[AIR[lat]].says },
+          { name: "✓ זה מתאים", text: `לכן ${the} ${she ? "גדלה" : "גדל"} דווקא שם` },
+        ],
+      };
     }
     case "bare":
-      return ["מסתכלים מה יש על הקרקע", "עץ שותה מים מהאדמה", "ומים קפואים הוא לא יכול לשתות"];
-    case "cold":
-      return [
-        "הקרן רחבה אותו דבר בכל מקום",
-        "מסתכלים איך הכתם גדל כשהיא עולה",
-        "ב-60° אותו חום מתחלק על יותר שטח",
-      ];
+      return {
+        says: [
+          { name: "ב-30° כמעט אין עצים. למה?", text: "מסתכלים על הקרקע: חול" },
+          { name: "עץ שותה מים מהאדמה", text: "וב-30° כמעט אין גשם" },
+          { name: "✓ יבש מדי", text: "עץ גדל רק איפה שיש לו מה לשתות" },
+        ],
+      };
     case "twice":
-      return ["הטבעת הלבנה היא הכתם ב-0°", "הכתמים רחבים אותו דבר. רק האורך שונה", "הכתם ב-60° ארוך פי 2"];
+      return {
+        says: [
+          { name: "פי כמה גדול הכתם ב-70°?", text: "מניחים טבעות לבנות לאורך הכתם" },
+          { name: "נכנסות שם 3 טבעות", text: "הרוחב נשאר אותו דבר" },
+          { name: "✓ פי 3", text: "ככל שמתקרבים לקוטב, הכתם ארוך יותר" },
+        ],
+      };
     case "half":
-      return ["אותה קרן מביאה אותו חום", "והיא מתחלקת על שטח גדול פי 2", "1 : 2 זה חצי"];
-    case "freeze":
-      return [
-        `אחרי 1 ק״מ כבר ${ask.warm - COLDER}°`,
-        `אחרי 2 ק״מ כבר ${ask.warm - 2 * COLDER}°`,
-        `בודקים כמה פעמים ${COLDER} נכנס ב-${ask.warm}`,
-      ];
+      return {
+        says: [
+          { name: "ואם השטח גדול פי 4?", text: "אותה קרן מביאה אותו חום" },
+          { name: "מחלקים את החום ל-4 חלקים", text: "כל חלק של השטח מקבל אחד מהם" },
+          { name: "✓ רבע", text: "יותר שטח, פחות חום לכל מקום" },
+        ],
+      };
+    case "freeze": {
+      const warm = one([12, 18, 24].filter((w) => w !== ask.warm)) ?? 12;
+      const down = Array.from({ length: warm / COLDER }, (_, i) => warm - COLDER * (i + 1));
+      return {
+        says: [
+          { name: `למטה ${warm}°. באיזה גובה 0°?`, text: `בכל ק״מ מורידים ${COLDER}°` },
+          { name: [warm, ...down].map((w) => `${w}°`).join(" ← "), text: "כל ירידה היא קילומטר אחד למעלה" },
+          { name: `✓ ב-${down.length} ק״מ`, text: `${down.length} ירידות של ${COLDER}° עד 0°` },
+        ],
+      };
+    }
     case "like":
-      return ["ב-0° חם כל השנה", "ב-90° קפוא כל השנה", "9° זה לא חם ולא קפוא"];
+      return {
+        says: [
+          { name: "ב-6 ק״מ קפוא כל השנה. איפה עוד?", text: "חושבים על כל קו: איך שם כל השנה?" },
+          { name: "איפה הקרח לא נמס גם בקיץ?", text: "במקום שהשמש מאירה באלכסון" },
+          { name: "✓ כמו ב-90°", text: "גם שם קפוא כל השנה" },
+        ],
+      };
+    default:
+      return null;
   }
 }
 
