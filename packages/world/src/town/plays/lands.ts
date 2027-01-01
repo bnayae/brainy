@@ -32,9 +32,9 @@ const before = (s: Spot, wide: number) => {
 };
 const spotShot = (s: Spot, upright: boolean): Shot => {
   const [x, z] = ahead(s);
-  const back = s.near + (upright ? 10.4 : 8);
+  const back = s.near + (upright ? 12.4 : 8);
   return {
-    from: [s.at[0] - x * back, upright ? 6 : 3.7, s.at[1] - z * back],
+    from: [s.at[0] - x * back, upright ? 6.9 : 3.7, s.at[1] - z * back],
     to: [s.at[0], s.eye, s.at[1]],
     fov: upright ? 62 : 50,
   };
