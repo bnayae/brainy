@@ -5,10 +5,10 @@ import { BACK, RIGHT, SIDE } from "../eye";
 import type { Landscape } from "../landscape";
 import type { Piece } from "../piece";
 import { Compare } from "./compare";
-import { HOME, type Journey, journeys, peopleOf } from "./data";
+import { HOME, type Journey, journeys, peopleOf, saysMany } from "./data";
 import type { Guess } from "./guess";
 import { type Part, Path } from "./path";
-import { APART, Flag, Glow, People, Quipu } from "./things";
+import { APART, Flag, Glow, People, Quipu, Sheets } from "./things";
 
 /** A name that stands in the landscape. Whoever presses it, or what it names, goes on there. */
 export interface Sign {
@@ -38,6 +38,8 @@ export interface Site {
   /** Which country it is, and all the others. */
   country: Country;
   earth: readonly Country[];
+  /** The pictures for what is told: see `told` in lands.ts. */
+  told?: { flag?: T.Texture; sheets?: T.Texture };
   sound?(name: "tap" | "right" | "place"): void;
 }
 
@@ -47,14 +49,6 @@ const names: Record<Part, string> = {
   history: "קצת היסטוריה",
   size: "כמה היא גדולה?",
 };
-/** What is said when a part opens, before anything in it is touched. */
-const opens: Partial<Record<Part, { name: string; text: string }>> = {
-  proud: { name: "במה גאים כאן?", text: "נוגעים בכל דבר שמסקרן אתכם." },
-  history: {
-    name: "קצת היסטוריה",
-    text: "האינקה קשרו מספרים על חוטים. נוגעים בחוט, וכל חוט מספר על זמן אחר.",
-  },
-};
 
 /** In steps of the picture, for an upright one and for one on its side: see lands.ts. */
 const PLACES = {
@@ -63,9 +57,7 @@ const PLACES = {
     flag: { small: [112, 226, 60], large: [48, 200, 116] },
     /** Who stands at the right end of each row, in metres from the globe to the right, and how near to us. */
     people: { here: 1.35, home: 2.85, near: 3.5 },
-    quipu: { top: 232, wide: 300, long: 158, x: 0, small: [122, 470], inside: [10, 470] },
-    /** Near which of the things the way to them stands. */
-    proud: 90,
+    line: { top: 232, x: 0, cords: [300, 158], sheets: [338, 180], small: [122, 470], inside: [10, 470] },
     /** How much nearer one comes to what is there, and towards which point. */
     nearer: 1.22,
     to: [0, 440],
@@ -73,8 +65,7 @@ const PLACES = {
   wide: {
     flag: { small: [112, 96, 48], large: [-36, 100, 128] },
     people: { here: 0.1, home: 2.1, near: 0.9 },
-    quipu: { top: 112, wide: 340, long: 104, x: 36, small: [128, 244], inside: [60, 244] },
-    proud: 190,
+    line: { top: 112, x: 36, cords: [340, 104], sheets: [340, 150], small: [128, 244], inside: [60, 244] },
     nearer: 1.06,
     to: [0, 200],
   },
@@ -93,6 +84,9 @@ const THIN = [
   { at: 0.325, long: 0.54, colour: "#86ad5b", second: "#476a31" },
 ] as const;
 
+/** Where the sheets of a history hang, the oldest on the right. */
+const SHEETS = [0.855, 0.5, 0.145];
+
 /** Every value goes to where it should be in about so many seconds. */
 const GOES = 0.9;
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -104,20 +98,25 @@ class Has {
   readonly flag: Flag;
   readonly here: People;
   readonly home: People;
-  readonly quipu: Quipu;
+  readonly line: Quipu | Sheets;
   /** A point of light on the piece, where the capital is. */
   readonly city: T.Mesh;
 
-  constructor(journey: Journey, { up, piece, country }: Site) {
+  constructor(journey: Journey, { up, piece, country, told }: Site) {
     this.journey = journey;
-    const { quipu } = PLACES[up ? "up" : "wide"];
-    this.flag = new Flag(country.id);
+    const { line } = PLACES[up ? "up" : "wide"];
+    const foot = up ? 300 : 190;
+    const [wide, long] = line[journey.line.on];
+    this.flag = new Flag(country.id, told?.flag);
     this.here = new People(peopleOf(journey.people.millions), "#fbf6ea");
     this.home = new People(peopleOf(HOME.millions), "#ffd257");
-    this.quipu = new Quipu(quipu.wide, quipu.long, up ? 300 : 190, [
-      ...CORDS.map((c, i) => ({ ...c, knots: journey.history[i]?.knots })),
-      ...THIN,
-    ]);
+    this.line =
+      journey.line.on === "cords"
+        ? new Quipu(wide, long, foot, [
+            ...CORDS.map((c, i) => ({ ...c, knots: journey.history[i]?.knots })),
+            ...THIN,
+          ])
+        : new Sheets(wide, long, foot, SHEETS, told?.sheets);
     const plain = (colour: string) => new T.Color().setStyle(colour, T.LinearSRGBColorSpace);
     this.city = new T.Mesh(
       new T.SphereGeometry(1, 18, 12),
@@ -138,10 +137,10 @@ class Has {
     for (const g of this.all) g.rotation.y = SIDE;
   }
   get all() {
-    return [this.flag.group, this.here.group, this.home.group, this.quipu.group];
+    return [this.flag.group, this.here.group, this.home.group, this.line.group];
   }
   dispose() {
-    for (const one of [this.flag, this.here, this.home, this.quipu]) one.dispose();
+    for (const one of [this.flag, this.here, this.home, this.line]) one.dispose();
     this.city.removeFromParent();
     this.city.traverse((m) => {
       if (!(m instanceof T.Mesh)) return;
@@ -164,8 +163,8 @@ export class Tour {
   /** What there is to tell about it. Not every country has that yet. */
   readonly #has: Has | null;
   readonly #glow = new Glow();
-  /** How far each of them is there, from 0 to 1. The flag and the quipu are small first, and large when they are opened. */
-  readonly #k = { aside: 0, small: 0, flag: 0, people: 0, gone: 0, hangs: 0, quipu: 0, near: 0 };
+  /** How far each of them is there, from 0 to 1. The flag and the history are small first, and large when they are opened. */
+  readonly #k = { aside: 0, small: 0, flag: 0, people: 0, gone: 0, hangs: 0, line: 0, near: 0 };
 
   /** `before`: the one that was here until the picture was turned round. It goes on from there. */
   constructor(site: Site, before?: Tour | null) {
@@ -205,10 +204,12 @@ export class Tour {
     const { part, thing } = this.path;
     if (part === "size") return this.compare.guess.says;
     if (!part || !this.#has) return null;
-    const { capital, proud, history } = this.#has.journey;
+    const { capital, proud, history, line } = this.#has.journey;
     if (part === "flag") return { name: capital.title, text: capital.text };
     const told = [...proud, ...history].find((t) => t.id === thing);
-    return told ? { name: told.title, text: told.text } : (opens[part] ?? null);
+    if (told) return { name: told.title, text: told.text };
+    // A part opens, and nothing in it was touched yet.
+    return { name: names[part], text: part === "history" ? line.text : "נוגעים בכל דבר שמסקרן אתכם." };
   }
   open(id: string): boolean {
     return this.path.part === "size" ? this.compare.choose(id) : this.path.open(id);
@@ -240,14 +241,12 @@ export class Tour {
       const [x, y] = this.#hangs;
       return { spot: view.point(x, y + 14, BEFORE)[0], low: this.#site.up ? 34 : 26 };
     }
-    const way = journey.proud
-      .map((p) => this.#spot(p))
-      .sort((a, b) => Math.abs(a[0] - this.#p.proud) - Math.abs(b[0] - this.#p.proud))[0] ?? [0, 0];
-    return { spot: view.point(way[0], way[1], 12)[0], low: 20 };
+    const [dx, dy] = journey.door[this.#site.up ? "up" : "wide"];
+    return { spot: view.point(dx, dy, 12)[0], low: 20 };
   }
-  /** Where the small quipu hangs: beside the globe, or in the middle when the globe is gone. */
+  /** Where the history hangs while it is small: beside the globe, or in the middle when the globe is gone. */
   get #hangs(): [x: number, y: number] {
-    const { small, inside } = this.#p.quipu;
+    const { small, inside } = this.#p.line;
     const k = this.aside;
     return [mix(small[0], inside[0], k), mix(small[1], inside[1], k)];
   }
@@ -265,13 +264,13 @@ export class Tour {
       .filter((w) => w.id === "size")
       .map((w) => ({ ...w, name: names.size, ...door }));
     if (!this.#has) return size;
-    const { journey, here: lives, home, city: at, quipu: cords } = this.#has;
+    const { journey, here: lives, home, city: at, line } = this.#has;
     const { proud, history, capital, people } = journey;
     const down = (v: T.Vector3, by: number, behind: number) =>
       v.clone().addScaledVector(new T.Vector3(0, 1, 0), -by * view.point(0, 0, behind)[1]);
     // Names come when the things that they name are there.
     const k = this.#k;
-    const here = { flag: k.people, proud: k.near, history: k.quipu };
+    const here = { flag: k.people, proud: k.near, history: k.line };
     const ways = (!part || here[part] > 0.6 ? this.path.ways() : []).filter((w) => w.id !== "size");
     const all = ways.flatMap((w): (Sign & { spot: T.Vector3 })[] => {
       const thing = proud.find((p) => p.id === w.id);
@@ -283,11 +282,11 @@ export class Tour {
       const i = history.findIndex((m) => m.id === w.id);
       const moment = history[i];
       if (moment) {
-        const { quipu } = this.#p;
-        const [x, y] = cords.begins(i);
-        const px = (v: number) => view.point(quipu.x + x, quipu.top - y + v, BEHIND)[0];
+        const p = this.#p.line;
+        const [x, y] = line.begins(i);
+        const px = (v: number) => view.point(p.x + x, p.top - y + v, BEHIND)[0];
         return [
-          { ...w, name: moment.when, more: moment.name, spot: px(quipu.long / 2), at: px(quipu.long + 6) },
+          { ...w, name: moment.when, more: moment.name, spot: px(line.long / 2), at: px(line.long + 6) },
         ];
       }
       const { spot, low } = this.#door(w.id as Exclude<Part, "size">, journey);
@@ -298,9 +297,8 @@ export class Tour {
         const at = g.localToWorld(new T.Vector3((-(n - 1) * APART) / 2, -0.06, 0.3));
         all.push({ id, name, more, tells: true, next: false, now: false, at, spot: at });
       };
-      const n = Math.round(people.millions);
-      under(lives.group, peopleOf(people.millions).length, `${n} מיליון`, "אנשים גרים כאן", "people");
-      under(home.group, 1, `${Math.round(HOME.millions)} מיליון`, "בישראל", "home");
+      under(lives.group, lives.first, saysMany(people.millions), "אנשים גרים כאן", "people");
+      under(home.group, 1, saysMany(HOME.millions), "בישראל", "home");
       const on = at.getWorldPosition(new T.Vector3());
       const city = { id: "capital", name: capital.name, tells: true as const, next: false, now: true };
       all.push({ ...city, at: on, spot: on, beside: capital.side });
@@ -323,7 +321,7 @@ export class Tour {
       gone: at && at !== "flag" ? 1 : 0,
       // The small one hangs on the wall as soon as it leads somewhere.
       hangs: there && (at === "history" || this.path.ways().some((w) => w.id === "history")) ? 1 : 0,
-      quipu: at === "history" ? 1 : 0,
+      line: at === "history" ? 1 : 0,
       near: at === "proud" ? 1 : 0,
     };
     for (const name of Object.keys(want) as (keyof typeof want)[]) {
@@ -343,9 +341,12 @@ export class Tour {
     const much = lit?.id === "size" ? 0.45 : 1;
     this.#glow.on = sign ? much * (calm ? 0.8 : 0.72 + 0.28 * Math.sin(time * 2.6)) : 0;
     if (sign) {
-      glow.position.copy(sign.spot).addScaledVector(BACK, 0.6);
+      // Behind a sheet, so that its picture stays as it is, and before everything else.
+      const inside = part === "history" && lit.id !== "history";
+      const sheet = inside && this.#has?.journey.line.on === "sheets";
+      glow.position.copy(sign.spot).addScaledVector(BACK, sheet ? -0.3 : 0.6);
       glow.rotation.y = SIDE;
-      const wide = part === "history" && lit.id !== "history" ? 90 : 120;
+      const wide = sheet ? this.#has.line.long * 1.9 : inside ? 90 : 120;
       glow.scale.setScalar(view.point(0, 0, BEHIND)[1] * wide);
     }
   }
@@ -372,23 +373,24 @@ export class Tour {
 
     const { here, home, near } = p.people;
     for (const [g, to] of [
-      [has.here, here],
+      // A few of them stand further from those of Israel, so that both names have room.
+      [has.here, here - Math.max(0, 3 - has.here.first) * 0.4],
       [has.home, home],
     ] as const) {
       g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);
       g.there = k.people;
     }
 
-    // The quipu hangs on the wall, and then between its poles.
-    const q = soft(k.quipu);
-    const quipu = has.quipu.group;
+    // Its history hangs on the wall, and then between two poles.
+    const q = soft(k.line);
+    const line = has.line.group;
     const [a, ak] = view.point(...this.#hangs, BEFORE);
-    const [b, bk] = view.point(p.quipu.x, p.quipu.top, BEHIND);
-    quipu.visible = k.hangs > 0.001;
-    quipu.position.lerpVectors(a, b, q);
-    quipu.scale.setScalar(mix(ak * mix(0.2, 0.28, this.aside), bk, q) * Math.max(0.001, soft(k.hangs)));
-    has.quipu.hung = T.MathUtils.clamp(q * 2 - 1, 0, 1);
-    has.quipu.step(calm ? 0 : time);
+    const [b, bk] = view.point(p.line.x, p.line.top, BEHIND);
+    line.visible = k.hangs > 0.001;
+    line.position.lerpVectors(a, b, q);
+    line.scale.setScalar(mix(ak * mix(0.2, 0.28, this.aside), bk, q) * Math.max(0.001, soft(k.hangs)));
+    has.line.hung = T.MathUtils.clamp(q * 2 - 1, 0, 1);
+    has.line.step(calm ? 0 : time);
 
     has.city.visible = k.flag > 0.5;
     has.city.scale.setScalar(
