@@ -47,10 +47,10 @@ const UNDER = { x: -0.1, z: -1.1, head: 1.66 };
 
 /** What the camera looks at. In a tall picture the words are over the upper fifth. */
 export const views = {
-  /** All of the way, from the orchard up to the moon. */
+  /** All of the way, from the orchard up to the moon. It is in front of the gate that one came through, and not over it. */
   way: {
-    wide: { from: [0, 10, 15], to: [0, 13.2, -14], fov: 54 },
-    tall: { from: [0, 13, 15.5], to: [0, 13, -14], fov: 62 },
+    wide: { from: [0, 2.2, 11.2], to: [0, 2.9, -14], fov: 60 },
+    tall: { from: [0, 2.3, 12.4], to: [0, 3.7, -14], fov: 66 },
   },
   legend: {
     wide: { from: [1.5, 1.6, 3.9], to: [0.55, 1.12, -1.1], fov: 36 },
