@@ -14,11 +14,15 @@ export interface Lying {
     at: readonly [x: number, y: number, z: number];
     /** How it is turned, in degrees. */
     turn?: readonly [x: number, y: number, z: number];
+    /** It can be lifted, and rises over the head of whoever stands before it. */
+    rises?: true;
   }[];
   mark?: Mark;
   /** How wide that is, in metres. */
   wide?: number;
 }
+/** So high a thing rises over whoever stands before it, in metres. */
+const OVER = 1.4;
 const S = 256;
 const DEG = Math.PI / 180;
 
@@ -136,13 +140,10 @@ export class Prop {
   readonly #place: readonly [x: number, z: number];
   #to: readonly [x: number, y: number, z: number] | null = null;
   #goes = 0;
-  /** How high it is held over its place, in metres, and where it is on the way there. */
-  up = 0;
+  /** Somebody stands before it, and would hide it. */
+  up = false;
+  /** How high it is now. */
   #up = 0;
-  /** It was brought to where it is needed. */
-  get gone() {
-    return !!this.#to;
-  }
   /** It was wrong, so it is pale for a moment. */
   pale = false;
 
@@ -205,17 +206,21 @@ export class Prop {
     const k = this.#show * this.#show * (3 - 2 * this.#show);
     const [x, z] = this.#place;
     const [tx, ty, tz] = this.#to ?? [x, 0, z];
-    this.#up += (this.up - this.#up) * (calm ? 1 : 1 - Math.exp(-dt * 7));
+    this.#up += ((this.up && !this.#to ? OVER : 0) - this.#up) * (calm ? 1 : 1 - Math.exp(-dt * 7));
     this.#goes = Math.min(1, this.#goes + (calm ? 1 : dt / 0.9));
     const go = T.MathUtils.smootherstep(this.#goes, 0, 1);
     this.group.position.set(
       T.MathUtils.lerp(x, tx, go),
-      T.MathUtils.lerp(0, ty, go) + this.#up + (this.#to ? 0.5 * Math.sin(go * Math.PI) : 0),
+      T.MathUtils.lerp(0, ty, go) + (this.#to ? 0.5 * Math.sin(go * Math.PI) : 0),
       T.MathUtils.lerp(z, tz, go),
     );
     this.group.visible = k > 0.01;
     this.group.scale.setScalar(Math.max(0.01, k));
     this.#u.show.value = k * (this.pale ? 0.4 : 1);
+    this.#models.forEach((m, i) => {
+      const is = this.#has?.things[i];
+      if (is) m.mesh.position.y = is.at[1] + (is.rises ? this.#up : 0);
+    });
     for (const m of this.#models) m.pale.value += ((this.pale ? 1 : 0) - m.pale.value) * Math.min(1, dt * 8);
   }
   dispose() {

@@ -26,20 +26,20 @@ const LOOKS: Record<Feat, readonly [now: Lying, before: Lying]> = {
   open: [AJAR, SHUT],
   close: [SHUT, AJAR],
   eat: [
-    { things: [{ thing: "plate", size: 1, at: [0, 0.32, 0] }], mark: "crumbs", wide: 1.7 },
-    { things: [{ thing: "cake", size: 1.05, at: [0, 0.42, 0] }] },
+    { things: [{ thing: "plate", size: 1, at: [0, 0.32, 0], rises: true }], mark: "crumbs", wide: 1.7 },
+    { things: [{ thing: "cake", size: 1.05, at: [0, 0.42, 0], rises: true }] },
   ],
   drink: [
-    { things: [{ thing: "empty", size: 0.85, at: [0, 0.44, 0] }] },
-    { things: [{ thing: "full", size: 0.85, at: [0, 0.44, 0] }] },
+    { things: [{ thing: "empty", size: 0.85, at: [0, 0.44, 0], rises: true }] },
+    { things: [{ thing: "full", size: 0.85, at: [0, 0.44, 0], rises: true }] },
   ],
   plant: [
     { things: [{ thing: "flower", size: 1.1, at: [0, 0.55, 0] }], mark: "soil", wide: 1.1 },
     { things: [], mark: "soil", wide: 1.1 },
   ],
   paint: [
-    { things: [{ thing: "painted", size: 1.1, at: [0, 0.4, 0] }] },
-    { things: [{ thing: "box", size: 1.1, at: [0, 0.4, 0] }] },
+    { things: [{ thing: "painted", size: 1.1, at: [0, 0.4, 0], rises: true }] },
+    { things: [{ thing: "box", size: 1.1, at: [0, 0.4, 0], rises: true }] },
   ],
 };
 
@@ -304,7 +304,10 @@ export class SoFar extends Station<Done> {
   override step(now: Now) {
     super.step(now);
     const near = this.mine && !!this.round && Math.hypot(now.her.x - X, now.her.z - BACK) < 24;
-    for (const p of this.#props) p.step(now.dt, near, now.calm);
+    this.#props.forEach((p, i) => {
+      p.up = i === this.stands;
+      p.step(now.dt, near, now.calm);
+    });
   }
   override dispose() {
     super.dispose();

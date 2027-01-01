@@ -18,8 +18,6 @@ const X = -1.1;
 const NEXT = 2;
 const ROW = -16.6;
 const BACK = -18.5;
-/** So high a thing rises over whoever stands before it, in metres. */
-const OVER = 1.4;
 const HER = [X - 1.15, -20.4] as const;
 const SIGN = [X + 1.15, -20.6] as const;
 /** Where one comes to: so far before the things that the head is under them in the picture, and nothing is hidden. */
@@ -42,13 +40,13 @@ const SHEET = 0.42821;
 
 /** What one may bring, and what shows that something is about to happen. */
 const BRINGS: Record<Plan, Lying> = {
-  rain: { things: [{ thing: "umbrella", size: 1, at: [0, 0.62, 0] }] },
-  soup: { things: [{ thing: "spoon", size: 0.8, at: [0, 0.5, 0] }] },
-  cake: { things: [{ thing: "knife", size: 0.85, at: [0, 0.5, 0] }] },
-  letter: { things: [{ thing: "pen", size: 0.8, at: [0, 0.5, 0] }] },
-  door: { things: [{ thing: "key", size: 0.75, at: [0, 0.5, 0] }] },
-  floor: { things: [{ thing: "broom", size: 1.25, at: [0, 0.68, 0] }] },
-  box: { things: [{ thing: "paintbrush", size: 0.85, at: [0, 0.5, 0] }] },
+  rain: { things: [{ thing: "umbrella", size: 1, at: [0, 0.62, 0], rises: true }] },
+  soup: { things: [{ thing: "spoon", size: 0.8, at: [0, 0.5, 0], rises: true }] },
+  cake: { things: [{ thing: "knife", size: 0.85, at: [0, 0.5, 0], rises: true }] },
+  letter: { things: [{ thing: "pen", size: 0.8, at: [0, 0.5, 0], rises: true }] },
+  door: { things: [{ thing: "key", size: 0.75, at: [0, 0.5, 0], rises: true }] },
+  floor: { things: [{ thing: "broom", size: 1.25, at: [0, 0.68, 0], rises: true }] },
+  box: { things: [{ thing: "paintbrush", size: 0.85, at: [0, 0.5, 0], rises: true }] },
 };
 const SHOWS: Record<Plan, Lying> = {
   rain: { things: [] },
@@ -370,9 +368,8 @@ export class Ahead extends Station<Ask> {
     super.step(now);
     const { dt, her, calm, cam } = now;
     const near = this.mine && Math.hypot(her.x - X, her.z - BACK) < 24 && !!this.round;
-    // Whoever stands before a thing doesn't hide it: it rises over the head.
     this.#props.forEach((p, i) => {
-      p.up = i === this.stands && !p.gone ? OVER : 0;
+      p.up = i === this.stands;
       p.step(dt, near, calm);
     });
     this.#sign.step(dt, near, calm);

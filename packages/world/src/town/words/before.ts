@@ -22,8 +22,8 @@ export const BEFORE = [X - 0.55, 7] as const;
 
 /** What is left of each thing that somebody did. */
 const LEFT: Record<Deed, Lying> = {
-  eat: { things: [{ thing: "plate", size: 0.95, at: [0, 0.3, 0] }], mark: "crumbs", wide: 1.7 },
-  drink: { things: [{ thing: "empty", size: 0.72, at: [0, 0.37, 0] }] },
+  eat: { things: [{ thing: "plate", size: 0.95, at: [0, 0.3, 0], rises: true }], mark: "crumbs", wide: 1.7 },
+  drink: { things: [{ thing: "empty", size: 0.72, at: [0, 0.37, 0], rises: true }] },
   run: { things: [], mark: "steps", wide: 2.3 },
   draw: {
     things: [{ thing: "crayon", size: 0.5, at: [0.55, 0.1, 0.45], turn: [-78, 20, 0] }],
@@ -32,7 +32,7 @@ const LEFT: Record<Deed, Lying> = {
   },
   write: {
     things: [
-      { thing: "letter", size: 0.85, at: [-0.1, 0.38, -0.1] },
+      { thing: "letter", size: 0.85, at: [-0.1, 0.38, -0.1], rises: true },
       { thing: "pen", size: 0.6, at: [0.45, 0.12, 0.35], turn: [-70, 10, 0] },
     ],
   },
@@ -263,7 +263,10 @@ export class Before extends Station<Then> {
   override step(now: Now) {
     super.step(now);
     const near = this.mine && Math.hypot(now.her.x - X, now.her.z - BACK) < 24;
-    for (const p of this.#props) p.step(now.dt, near && !!this.round, now.calm);
+    this.#props.forEach((p, i) => {
+      p.up = i === this.stands;
+      p.step(now.dt, near && !!this.round, now.calm);
+    });
   }
   override dispose() {
     super.dispose();
