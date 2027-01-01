@@ -1,15 +1,11 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, WallBench } from "@brainy/world/town/plays";
 import { type FractionsTask, wall } from "../../logic";
+import { BREAK } from "./acts";
 import { circles } from "./circles";
 import type { Pads, Station } from "./station";
 import { words } from "./wall-words";
 
-const BREAK: Act = {
-  name: "לשבור",
-  drawing:
-    "M4 9.500l5.500-5.500 4 4L8 13.500zM10.800 10.800L19.500 19.500M16 4.500l1.500-1.500M18.500 8l2-.500M12.500 3l-.300-.800",
-};
 const GLUE: Act = {
   name: "להדביק",
   drawing: "M3.500 8h7v8h-7zM13.500 8h7v8h-7zM12 4v2.500M12 17.500V20M10.500 12h3",

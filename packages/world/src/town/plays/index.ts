@@ -17,4 +17,5 @@ export {
 } from "./play";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
+export { Towers } from "./towers";
 export { type Row, WallBench } from "./wall";

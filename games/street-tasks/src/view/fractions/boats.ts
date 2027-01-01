@@ -69,9 +69,9 @@ export const boatsStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, _at, cam) {
+      step(dt, at, cam) {
         show();
-        race.step(dt, cam);
+        race.step(dt, cam, !!at);
       },
       dispose: () => race.dispose(),
     };

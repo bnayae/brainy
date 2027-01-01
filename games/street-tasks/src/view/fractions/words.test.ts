@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
-import { barrels, boats, type flow, fountain, wall } from "../../logic";
+import { barrels, boats, type flow, fountain, towers, wall } from "../../logic";
 import { fractions } from "../fractions-street";
 import { words as ofBarrels } from "./barrels-words";
 import { words as ofBoats } from "./boats-words";
 import { words as ofFountain } from "./fountain-words";
 import type { AnyFlow, Words } from "./station";
+import { words as ofTowers } from "./towers-words";
 import { words as ofWall } from "./wall-words";
 
 /** Like a player who walks around and presses, without knowing anything. Always the same way for the same number. */
@@ -57,6 +58,15 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: boats.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofBoats(game.state),
+    };
+  },
+  towers(kept, random) {
+    const game = new towers.Towers({ tasks: at("towers"), kept, keep() {}, random });
+    return {
+      game,
+      levels: towers.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofTowers(game.state),
     };
   },
   wall(kept, random) {

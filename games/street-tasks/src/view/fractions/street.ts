@@ -16,6 +16,8 @@ const STAYS = 0.5;
 /** From how far the name of a station is read, in metres, and from where it is there in full. */
 const FAR = 24;
 const FULL = 17;
+/** Whoever is nearly there doesn't need it. */
+const CLOSE = 5;
 const nowhere: Pads = { all: [], at: [] };
 /** How big the circles are, next to those of a game on its own. */
 const BIG = 1.08;
@@ -168,7 +170,7 @@ export const street =
         names.forEach((n, i) => {
           const [x, , z] = (all[i] as Station).name;
           const far = Math.hypot(cam.position.x - x, cam.position.z - z);
-          const near = Math.min(1, Math.max(0, (FAR - far) / (FAR - FULL)));
+          const near = Math.min(1, Math.max(0, (FAR - far) / (FAR - FULL)), Math.max(0, (far - CLOSE) / 3));
           n.step((1 - watch.look) * near, cam);
         });
         tell();

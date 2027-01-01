@@ -181,7 +181,7 @@ export class Barrels {
       );
     }
   }
-  step(dt: number, cam: T.Camera) {
+  step(dt: number, cam: T.Camera, on: boolean) {
     let moves = false;
     for (const { juice } of this.#glasses) {
       let low = 0;
@@ -201,7 +201,7 @@ export class Barrels {
       if (first && second?.top.visible) first.top.visible = false;
     }
     for (const f of this.#flows) f.visible = moves;
-    this.craft.step(dt, cam);
+    this.craft.step(dt, cam, on);
   }
   shot(upright: boolean): Shot {
     return upright

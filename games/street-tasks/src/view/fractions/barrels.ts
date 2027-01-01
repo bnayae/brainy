@@ -170,9 +170,9 @@ export const barrelsStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, _at, cam) {
+      step(dt, at, cam) {
         show();
-        tubes.step(dt, cam);
+        tubes.step(dt, cam, !!at);
       },
       dispose: () => tubes.dispose(),
     };

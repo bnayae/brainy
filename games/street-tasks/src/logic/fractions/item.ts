@@ -93,6 +93,28 @@ export const barrelsTask = z
   .refine(({ does, a, b, of }) => does !== "add" || a + b !== of, "a full barrel is another question");
 export type BarrelsTask = z.infer<typeof barrelsTask>;
 
+/** Two amounts in parts of different sizes, and three sizes to break both into: exactly one of them fits both. */
+export const towersTask = z
+  .object({
+    ...common,
+    at: z.literal("towers"),
+    does: z.enum(["add", "take"]),
+    a: fraction,
+    b: fraction,
+    offers: z.array(z.number().int().min(2).max(24)).length(3),
+  })
+  .refine(({ a, b }) => a.of !== b.of, "the parts are of different sizes")
+  .refine(({ does, a, b }) => {
+    const sum = a.n / a.of + ((does === "add" ? 1 : -1) * b.n) / b.of;
+    return sum > 0 && sum < 1.0001;
+  }, "what comes out is in one whole")
+  .refine(
+    ({ a, b, offers }) =>
+      offers.filter((of) => inParts(a, of) !== null && inParts(b, of) !== null).length === 1,
+    "one of them fits both",
+  );
+export type TowersTask = z.infer<typeof towersTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
-export const fractionsTask = z.union([fountainTask, wallTask, boatsTask, barrelsTask]);
+export const fractionsTask = z.union([fountainTask, wallTask, boatsTask, barrelsTask, towersTask]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

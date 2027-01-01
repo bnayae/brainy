@@ -374,7 +374,8 @@ export class Craft {
     o.visible = begins > 0.001;
     this.#going.set(o, { a, b, s: [begins, size], time: -after, long, high });
   }
-  step(dt: number, cam?: T.Camera) {
+  /** `on`: somebody is here. Words in the air are only for them. */
+  step(dt: number, cam?: T.Camera, on = true) {
     for (const [o, g] of this.#going) {
       g.time += dt;
       const k = Math.min(1, Math.max(0, g.time / g.long));
@@ -388,6 +389,7 @@ export class Craft {
     }
     if (cam)
       for (const w of this.#words) {
+        w.visible = on;
         w.quaternion.copy(this.group.quaternion).invert().multiply(cam.quaternion);
       }
   }

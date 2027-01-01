@@ -145,7 +145,7 @@ export class Race {
   pad(x: number, z = 0.1): [x: number, z: number, y: number] {
     return [...this.craft.spot(x, z), 0.03];
   }
-  step(dt: number, cam: T.Camera) {
+  step(dt: number, cam: T.Camera, on: boolean) {
     this.#time += dt;
     this.#boats.step(dt);
     this.#ways.forEach((way, i) => {
@@ -158,7 +158,7 @@ export class Race {
       way.scale.set(2.7, 1, Math.max(0.001, next * LONG));
       way.material.opacity = this.#calm ? 0.55 : 0.52 + 0.06 * Math.sin(this.#time * 2 + i);
     });
-    this.craft.step(dt, cam);
+    this.craft.step(dt, cam, on);
   }
   shot(upright: boolean): Shot {
     return upright
