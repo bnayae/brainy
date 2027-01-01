@@ -102,7 +102,8 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 9. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
 10. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
 11. Whatever you work on, always look at how the web between subjects can grow, and add what you find to `ideas/2026-12-31-1249-web-of-subjects.md`.
-12. **Guess and discover** (2027-01-01). Guessing is an integral part of discovering, and the discovery is what solves the stage, never an extra beside it. The child guesses first, finds clues at points on the sides, tries, and sees why it came out that way. Every new spec says how its game does this, or why it doesn't fit there. Read `docs/game-patterns.md` first: the steps, examples, and where it doesn't belong.
+12. **Guess and discover** (2027-01-01). Guessing is an integral part of discovering, and the discovery is what solves the stage, never an extra beside it. The child guesses first, finds clues at points on the sides, tries, and sees why it came out that way. Every new spec says how its game does this, or why it doesn't fit there. Pressing a point that explains pauses what is running until the child has taken it in at ease, and one can always come back to it, also after it didn't work out. Read `docs/game-patterns.md` first: the steps, examples, and where it doesn't belong.
+13. **A badge for a significant ability** (2027-01-01). Whoever has gained a real ability gets a badge for it, not for every success. Names of badges and ranks are civilian, never military (`docs/game-patterns.md`).
 
 ## Design
 
