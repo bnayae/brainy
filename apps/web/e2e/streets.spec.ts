@@ -174,28 +174,33 @@ test.describe("the fountain of the fractions", () => {
   test("one floods a part, sees what is missing, says how one knows, and goes on", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(
+      (lately) =>
+        localStorage.setItem(
+          "brainy.keep.fractions-street",
+          JSON.stringify({ fountain: { at: 0, run: 0, lately } }),
+        ),
+      ["wet-2-8", "wet-7-8", "wet-6-8", "wet-1-8"],
+    );
+    const floods = async (i: number) => {
+      await walk(page, part(i), 0.4);
+      await press(page, "להציף את החלק");
+      await expect(page.getByRole("button", { name: "לייבש את החלק", exact: true })).toBeVisible(slow);
+    };
     await page.goto("/#/place/fractions");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, front());
     await expect(told(page)).toContainText("להציף", slow);
     await expect(told(page)).toContainText("עולים על אחד החלקים");
     await shot(page, "fountain-1");
-    const asked = Number((await page.locator(".tw-part span > :first-child").first().innerText()).trim());
-    // Some are wet on arrival. The last one is never asked for: with it, it is wrong first.
-    const dry = page.getByRole("button", { name: "להציף את החלק", exact: true });
-    const wet = page.getByRole("button", { name: "לייבש את החלק", exact: true });
-    const makes = async (i: number, should: boolean) => {
-      await walk(page, part(i), 0.4);
-      await expect(dry.or(wet)).toBeVisible(slow);
-      if (await (should ? dry : wet).isVisible()) await (should ? dry : wet).click();
-      await expect(should ? wet : dry).toBeVisible(slow);
-    };
-    await makes(7, true);
+    // In the two tasks that are left, two parts are still dry of those that are asked for.
+    const asked = Number(/(\d)⁄8/.exec(await says(page))?.[1]);
+    await floods(asked - 2);
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("יצא", slow);
     await shot(page, "fountain-2");
-    for (let i = 0; i < 8; i++) await makes(i, i < asked);
+    await floods(asked - 1);
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("איך יודעים?", slow);
@@ -363,7 +368,7 @@ test.describe("the stations of the fractions", () => {
       page,
       [0, -1.75, 1.75].map((x) => at(x, 2.45)),
     );
-    await leaves(page, "pies", [-7, 11.4]);
+    await leaves(page, "pies", [-10.2, 12.4]);
     expect(errors).toEqual([]);
   });
 
