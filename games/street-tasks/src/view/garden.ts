@@ -164,7 +164,7 @@ const make: MakePlay = (o) => {
     },
     side: 0,
     facing: () => Math.PI,
-    step(dt, at, cam) {
+    step(dt, at, cam, hint = 0) {
       const was = on;
       on = reach.biology(on, at.x, at.z);
       hand = at.x;
@@ -180,7 +180,7 @@ const make: MakePlay = (o) => {
       foot.step(dt);
       watch.step(dt, on, foot.shot(at.x, cam.aspect < 1), cam);
       choices.step(dt, [at.x, at.z], 0.5, calm);
-      name.step(1 - watch.look, cam);
+      name.step((1 - watch.look) * (1 - hint), cam);
       const two = game.state.task.ask === "changed" ? watch.look : 0;
       for (const m of [...numbers, ...names]) m.step(two, cam);
       tell();

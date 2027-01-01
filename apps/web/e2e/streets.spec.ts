@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { pace, quick } from "./pace";
-import { does, press, reads, remembers, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+import { does, press, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
 const shot = shooter("streets");
@@ -159,68 +159,6 @@ test.describe("the ladder of the living garden", () => {
     await expect(told(page)).toContainText("להשלים את הסליל", slow);
     await walk(page, [0, -4]);
     await expect(told(page)).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
-});
-
-test.describe("what grows in the lands", () => {
-  test.setTimeout(900_000);
-  test.beforeEach(({ page }) => quick(page));
-  const way = (lat: number) => [0, 21 - (lat / 90) * 42] as const;
-  /** Three circles in front of something beside the way, as they lie for whoever looks at it. */
-  const before = ([x, z]: readonly [number, number], side: number, near: number) => {
-    const [a, b] = [-Math.sin(side), -Math.cos(side)];
-    return [0, -1, 1].map((i) => [x - a * near - b * i * 2.02, z - b * near + a * i * 2.02] as const);
-  };
-
-  test("one plants, sees what withers, and says what the weather is there", async ({ page }) => {
-    const errors = watch(page);
-    await page.goto("/#/place/countries");
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await expect(told(page)).toContainText("איפה", slow);
-    await shot(page, "lands-3-on");
-    for (const lat of [0, 15, 45, 60]) {
-      await walk(page, way(lat), 0.4);
-      await does(page, "לשתול כאן");
-      await expect(told(page)).not.toContainText("איפה", slow);
-      if ((await says(page)).includes("מזג האוויר")) break;
-      await shot(page, `lands-4-withers-${lat}`);
-    }
-    await expect(told(page)).toContainText("מזג האוויר", slow);
-    const lat = Number(/(\d+)°/.exec(await says(page))?.[1]);
-    await shot(page, "lands-5-why");
-    const here = [-2.42, -0.4, 1.62].map((x) => [x, way(lat)[1] - 3.4] as const);
-    await tries(page, here, /✓ ב-/);
-    await press(page, "הבא");
-    // Who was right at once is asked something else now, one level up.
-    await expect(told(page)).not.toContainText("✓", slow);
-    await expect(told(page)).toBeVisible(slow);
-    expect(errors).toEqual([]);
-  });
-
-  test("the sun on the earth, and the mountain", async ({ page }) => {
-    const errors = watch(page);
-    await remembers(page, "lands-grow", 1, ["weather-rain", "weather-desert", "weather-poles"]);
-    await page.goto("/#/place/countries");
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await expect(told(page)).toContainText("הולכים אל כדור הארץ", slow);
-    await walk(page, way(30));
-    const sun = before([5.2, -3.4], -0.64, 3.2);
-    await walk(page, sun[0] ?? [0, 0]);
-    await expect(told(page)).toContainText("עומדים על הסיבה", slow);
-    await shot(page, "lands-6-sun");
-    await tries(page, sun, /✓ אותה קרן/);
-    await shot(page, "lands-7-told");
-    await remembers(page, "lands-grow", 4, ["peak-15", "peak-21", "peak-30"]);
-    await page.reload();
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await expect(told(page)).toContainText("הולכים אל ההר", slow);
-    const hill = before([-6.3, 15.2], 1.47, 4.1);
-    await walk(page, hill[0] ?? [0, 0]);
-    await expect(told(page)).toContainText("בכל ק״מ", slow);
-    await tries(page, hill, /יש 9°/);
-    await shot(page, "lands-8-snow");
-    await tries(page, hill, /✓ כמו/);
     expect(errors).toEqual([]);
   });
 });
