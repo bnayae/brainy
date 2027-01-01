@@ -22,7 +22,8 @@ import { bonesWords } from "./bones-words";
 import { helixWords } from "./garden-words";
 import { jelly } from "./jelly-street";
 import { jellyWords } from "./jelly-words";
-import { helps, shownLike, underOf } from "./lands-words";
+import { shownLike } from "./lands-like";
+import { hasLike, helps, underOf } from "./lands-words";
 import { readable } from "./teaches";
 
 const tasks = <A>(pack: unknown) => (pack as { items: A[] }).items;
@@ -118,6 +119,7 @@ describe("the help teaches, and never says what is right", () => {
           }
           for (let i = 0; i < 4; i++) {
             const like = shownLike(ask, i);
+            expect(!!like).toBe(hasLike(ask));
             if (["look", "beam", "cold"].includes(ask.is)) {
               expect(like).toBeNull();
               continue;

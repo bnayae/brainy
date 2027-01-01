@@ -36,7 +36,7 @@ import {
 import { CHOOSE, NEXT } from "./acts";
 import { drawingOf } from "./lands-drawings";
 import { lands as street } from "./lands-street";
-import { landsWords, shownLike, underOf } from "./lands-words";
+import { hasLike, landsWords, underOf } from "./lands-words";
 import { beside, reach } from "./reach";
 
 const PLANT: Act = {
@@ -165,7 +165,7 @@ const make: MakePlay = (o) => {
             missed: s.phase === "unsure",
             hints: s.hints,
             more: game.more,
-            example: !done && !planted && !!shownLike(s.ask),
+            example: !done && !planted && hasLike(s.ask),
             easier: game.hard,
             so: soFar(s),
           },
@@ -248,11 +248,26 @@ const make: MakePlay = (o) => {
     return Math.atan2(at.x - to[0], at.z - to[1]);
   };
 
+  let shownLike: typeof import("./lands-like").shownLike | null = null;
+  let gone = false;
   const turn = (way: Showing) => {
     const was = shows.on;
-    if (sent.going || planted || (!was && way !== "open")) return;
+    if (gone || sent.going || planted || (!was && way !== "open")) return;
+    if (!shownLike) {
+      const { ask } = game.state;
+      // What an example says comes only now. Whoever went on meanwhile isn't called back to it.
+      import("./lands-like").then(
+        (m) => {
+          shownLike = m.shownLike;
+          if (on && game.state.ask === ask) turn(way);
+        },
+        () => {},
+      );
+      return;
+    }
+    const likeOf = shownLike;
     showing(shows, way, () => {
-      const like = shownLike(game.state.ask, looked++);
+      const like = likeOf(game.state.ask, looked++);
       plant = like?.plant;
       return like?.says ?? [];
     });
@@ -385,6 +400,7 @@ const make: MakePlay = (o) => {
       return to && choices.tap(to);
     },
     dispose() {
+      gone = true;
       sent.drop();
       world.dispose();
       choices.dispose();

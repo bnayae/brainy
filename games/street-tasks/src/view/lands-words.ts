@@ -6,17 +6,15 @@ import {
   enough,
   type Harm,
   harmOf,
-  homesOf,
   type LandsState,
   type Lat,
-  PLANTS,
   type Plant,
 } from "../logic";
 
 /** For so many tasks it is also said what one does next. */
 const SAYS = 3;
 /** Each with its name, and as one speaks about it. */
-const PLANT: Readonly<Record<Plant, { the: string; she?: true; likes: string }>> = {
+export const PLANT: Readonly<Record<Plant, { the: string; she?: true; likes: string }>> = {
   banana: { the: "הבננה", she: true, likes: "היא צריכה חום וגשם בכל השנה" },
   palm: { the: "התמר", likes: "הוא אוהב חום, והתמרים צריכים יובש" },
   oak: { the: "האלון", likes: "הוא צריך גם קיץ חם וגם חורף קר" },
@@ -32,7 +30,7 @@ const HARM: Readonly<Record<Harm, (the: string, she: boolean) => [name: string, 
   ice: () => ["האדמה כאן קפואה", "שום עץ לא גדל כאן"],
 };
 /** What one sees at each place. */
-const LAND: Readonly<Record<Lat, string>> = {
+export const LAND: Readonly<Record<Lat, string>> = {
   0: "ג׳ונגל",
   15: "סוואנה",
   30: "מדבר",
@@ -42,7 +40,7 @@ const LAND: Readonly<Record<Lat, string>> = {
   90: "קרח",
 };
 /** What the weather is there, and the same in two words under a circle. */
-const WEATHER: Readonly<Record<Air, { says: string; short: string }>> = {
+export const WEATHER: Readonly<Record<Air, { says: string; short: string }>> = {
   wet: { says: "חם, ויורד גשם כל השנה", short: "חם ולח" },
   two: { says: "עונה של גשם, ואז עונה יבשה", short: "גשם ואז יובש" },
   dry: { says: "האוויר יבש, וכמעט אין גשם", short: "חם ויבש" },
@@ -99,107 +97,8 @@ export function helps(ask: Ask): readonly [string, string] {
       return ["איזה בגד לובשים ב-9°?", "חושבים על כל קו: איך שם כל השנה?"];
   }
 }
-/** Another question of the same kind, from what is asked to why it is so. Nothing where only the question itself would do. */
-export function shownLike(
-  ask: Ask,
-  turn = 0,
-): { says: readonly { name: string; text: string }[]; plant?: readonly [Lat, Plant] } | null {
-  const one = <V>(all: readonly V[]) => all[turn % Math.max(1, all.length)];
-  switch (ask.is) {
-    case "plant": {
-      // It grows nowhere where the one that is asked about grows.
-      const homes = homesOf(ask.plant);
-      const plant = one(PLANTS.filter((p) => !homesOf(p).some((lat) => homes.includes(lat))));
-      const lat = plant && homesOf(plant).at(-1);
-      if (!plant || lat === undefined) return null;
-      const { the, she, likes } = PLANT[plant];
-      return {
-        says: [
-          { name: `איפה ${she ? "תגדל" : "יגדל"} ${the}?`, text: likes },
-          { name: "איפה מזג האוויר כזה?", text: `ב-${lat}° ${WEATHER[AIR[lat]].says}` },
-          {
-            name: `✓ ${the} ${she ? "גדלה" : "גדל"} ב-${lat}°`,
-            text: `מזג האוויר שם מתאים ${she ? "לה" : "לו"} בדיוק`,
-          },
-        ],
-        plant: [lat, plant],
-      };
-    }
-    case "weather": {
-      const lat = one(([30, 45, 60] as const).filter((l) => !ask.at.includes(l)));
-      if (!lat) return null;
-      return {
-        says: [
-          { name: WEATHER[AIR[lat]].says, text: "מה רואים על הקרקע במקום כזה?" },
-          { name: `רואים ${LAND[lat]}`, text: "הולכים לאורך הדרך, ומחפשים אותו" },
-          { name: `✓ זה ב-${lat}°`, text: "הקרקע מספרת איזה מזג אוויר יש" },
-        ],
-      };
-    }
-    case "air":
-    case "grows": {
-      const all = ([45, 60, 0] as const).filter((l) => AIR[l] !== AIR[ask.lat]);
-      const lat = one(
-        all.filter((l) => ask.is === "air" || !PLANTS.some((p) => !harmOf(p, l) && !harmOf(p, ask.lat))),
-      );
-      const plant = lat !== undefined && PLANTS.find((p) => !harmOf(p, lat));
-      if (lat === undefined || !plant) return null;
-      const { the, she, likes } = PLANT[plant];
-      return {
-        says: [
-          { name: `ב-${lat}° ${she ? "גדלה" : "גדל"} ${the}`, text: likes },
-          { name: `איך שם? רואים ${LAND[lat]}`, text: WEATHER[AIR[lat]].says },
-          { name: "✓ זה מתאים", text: `לכן ${the} ${she ? "גדלה" : "גדל"} דווקא שם` },
-        ],
-      };
-    }
-    case "bare":
-      return {
-        says: [
-          { name: "ב-30° כמעט אין עצים. למה?", text: "מסתכלים על הקרקע: חול" },
-          { name: "עץ שותה מים מהאדמה", text: "וב-30° כמעט אין גשם" },
-          { name: "✓ יבש מדי", text: "עץ גדל רק איפה שיש לו מה לשתות" },
-        ],
-      };
-    case "twice":
-      return {
-        says: [
-          { name: "פי כמה גדול הכתם ב-70°?", text: "מניחים טבעות לבנות לאורך הכתם" },
-          { name: "נכנסות שם 3 טבעות", text: "הרוחב נשאר אותו דבר" },
-          { name: "✓ פי 3", text: "ככל שמתקרבים לקוטב, הכתם ארוך יותר" },
-        ],
-      };
-    case "half":
-      return {
-        says: [
-          { name: "ואם השטח גדול פי 4?", text: "אותה קרן מביאה אותו חום" },
-          { name: "מחלקים את החום ל-4 חלקים", text: "כל חלק של השטח מקבל אחד מהם" },
-          { name: "✓ רבע", text: "יותר שטח, פחות חום לכל מקום" },
-        ],
-      };
-    case "freeze": {
-      const warm = one([12, 18, 24].filter((w) => w !== ask.warm)) ?? 12;
-      const down = Array.from({ length: warm / COLDER }, (_, i) => warm - COLDER * (i + 1));
-      return {
-        says: [
-          { name: `למטה ${warm}°. באיזה גובה 0°?`, text: `בכל ק״מ מורידים ${COLDER}°` },
-          { name: [warm, ...down].map((w) => `${w}°`).join(" ← "), text: "כל ירידה היא קילומטר אחד למעלה" },
-          { name: `✓ ב-${down.length} ק״מ`, text: `${down.length} ירידות של ${COLDER}° עד 0°` },
-        ],
-      };
-    }
-    case "like":
-      return {
-        says: [
-          { name: "ב-6 ק״מ קפוא כל השנה. איפה עוד?", text: "חושבים על כל קו: איך שם כל השנה?" },
-          { name: "איפה הקרח לא נמס גם בקיץ?", text: "במקום שהשמש מאירה באלכסון" },
-          { name: "✓ כמו ב-90°", text: "גם שם קפוא כל השנה" },
-        ],
-      };
-    default:
-      return null;
-  }
-}
+/** Whether there is another question of the same kind to look at (lands-like.ts). To look around is its own example. */
+export const hasLike = ({ is }: Ask) => is !== "look" && is !== "beam" && is !== "cold";
 
 /** What is asked, and under it how one answers. */
 function asks(ask: Ask, says: string): [name: string, text: string] {
