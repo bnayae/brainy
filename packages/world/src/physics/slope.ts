@@ -386,7 +386,7 @@ export class Slope {
       const at = (r: number) => new T.Vector3(HINGE[0] + Math.cos(a) * r, HINGE[1] + Math.sin(a) * r, FRONT + 0.03); // biome-ignore format: in a line
       const colour = m.colour === "green" ? GREEN : (m.colour ?? "#ffe7a8");
       // Many of them at once need more room between their names.
-      const far = m.known ? 1.36 : RAIL + 0.13;
+      const far = m.known || (this.#now.marks?.length ?? 0) > 1 ? 1.36 : RAIL + 0.13;
       ball.position.copy(at(far));
       ball.scale.setScalar(Math.max(0.01, m.much));
       ball.material.color.setStyle(colour, T.LinearSRGBColorSpace);
