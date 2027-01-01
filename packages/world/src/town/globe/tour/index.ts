@@ -339,7 +339,9 @@ export class Tour {
     const lit = ways.find((v) => v.now) ?? ways.find((v) => v.next);
     const sign = lit && this.signs().find((v) => v.id === lit.id);
     const glow = this.#glow.mesh;
-    this.#glow.on = sign ? (calm ? 0.8 : 0.72 + 0.28 * Math.sin(time * 2.6)) : 0;
+    // Paper is light already, so there it takes less.
+    const much = lit?.id === "size" ? 0.45 : 1;
+    this.#glow.on = sign ? much * (calm ? 0.8 : 0.72 + 0.28 * Math.sin(time * 2.6)) : 0;
     if (sign) {
       glow.position.copy(sign.spot).addScaledVector(BACK, 0.6);
       glow.rotation.y = SIDE;
