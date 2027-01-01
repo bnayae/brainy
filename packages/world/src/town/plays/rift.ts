@@ -88,6 +88,8 @@ export class Rift extends Setting {
     const { valley, land, mountains, grass, crack, things } = tex;
     if (!valley || !land || !mountains || !grass || !crack || !things) return;
     mountains.wrapS = mountains.wrapT = T.ClampToEdgeWrapping;
+    mountains.generateMipmaps = false;
+    mountains.minFilter = T.LinearFilter;
     this.behind(
       valley,
       {

@@ -2,6 +2,7 @@ import { bytes } from "../../street/load";
 import type { Sound } from "../../street/sound";
 import talk from "./talk.json" with { type: "json" };
 import clips from "./voice.json" with { type: "json" };
+import { voices as waiting } from "./waiting";
 
 export const files = {
   en: new URL("../../../assets/words/voice-en.mp3", import.meta.url).href,
@@ -11,10 +12,7 @@ export const files = {
   "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
   "en-now": new URL("../../../assets/words/voice-en-now.mp3", import.meta.url).href,
   "en-days": new URL("../../../assets/words/voice-en-days.mp3", import.meta.url).href,
-  "en-before": new URL("../../../assets/words/voice-en-before.mp3", import.meta.url).href,
-  "en-soon": new URL("../../../assets/words/voice-en-soon.mp3", import.meta.url).href,
-  "en-bell": new URL("../../../assets/words/voice-en-bell.mp3", import.meta.url).href,
-  "en-done": new URL("../../../assets/words/voice-en-done.mp3", import.meta.url).href,
+  ...waiting,
   "en-stories": new URL("../../../assets/words/voice-en-stories.mp3", import.meta.url).href,
   "en-talk": new URL("../../../assets/words/voice-en-talk.mp3", import.meta.url).href,
   "en-talk-her": new URL("../../../assets/words/voice-en-talk-her.mp3", import.meta.url).href,

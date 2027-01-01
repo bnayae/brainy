@@ -1,4 +1,4 @@
-import { type Done, done, type Feat, feats, type Long, type Looks, type Wants } from "./done";
+import { type Done, done, type Feat, type Long, type Looks, type Wants } from "./done";
 import { type Friend, one } from "./friends";
 import { own } from "./goods";
 import { STORIES } from "./library";
@@ -115,7 +115,7 @@ export class SoFar extends Station<Done> {
   /** What is new, and the first time a friend shows how one plays. */
   protected override teaches(now: Done, again: boolean): readonly Beat[] {
     if (now.kind !== "looks") return [];
-    const first = again || !feats.some((f) => this.met(`looks-${f}`));
+    const first = again || this.fresh;
     const lies = [...this.#lies];
     const beats: Beat[] = [];
     if (first) {

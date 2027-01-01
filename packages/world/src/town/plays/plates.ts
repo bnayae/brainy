@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Pictures } from "../../street/place/place";
+import { earthMap } from "../globe/map";
 import type { Shot, Stage } from "../live";
 import { Around } from "./around";
 import { Mark } from "./choices";
@@ -8,7 +8,6 @@ import type { End, Rift } from "./rift";
 
 /** A piece that was cut out of the ground stands beside the way, in the cold part of the street. */
 const GROUND = [8.7, -9.9, -Math.PI / 2] as const;
-const files = { map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href };
 /** How wide, deep and high it is, and how high it stands. */
 const [WIDE, DEEP, HIGH] = [5.5, 1.9, 1.15] as const;
 const UP = 0.42;
@@ -233,7 +232,7 @@ export class Plates {
       stage.scene.glows.push(mesh);
     }
     this.#lay(true);
-    void this.#load();
+    void this.#load(stage);
   }
   #stand() {
     const { craft } = this;
@@ -300,14 +299,11 @@ export class Plates {
     this.#board.add(fires);
     return fires;
   }
-  async #load() {
-    const pictures = new Pictures(this.#off.signal);
+  async #load(stage: Stage) {
     try {
-      const map = await pictures.get(files.map, 2048, undefined, T.NoColorSpace);
-      if (this.#off.signal.aborted) return map.dispose();
-      map.wrapS = T.RepeatWrapping;
-      map.anisotropy = 4;
-      this.#chart.map.value = this.craft.own(map);
+      const held = await earthMap(stage.scene.scene);
+      if (this.#off.signal.aborted) return held.dispose();
+      this.#chart.map.value = this.craft.own(held).map;
     } catch {
       // Without the map the ground still moves, and the map comes the next time.
     }

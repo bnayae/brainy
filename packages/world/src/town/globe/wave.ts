@@ -48,6 +48,13 @@ void main(){vec2 d=(v-from)*vec2(asp,1.);d.y*=d.y<0.?1.5:.92;
     }
     gl.copyFramebufferToTexture(this.#before);
   }
+  /** Nobody looks back at it, so it takes no room. */
+  rest() {
+    const { image } = this.#before;
+    if (image.width < 9) return;
+    this.#before.dispose();
+    Object.assign(image, { width: 8, height: 8 });
+  }
   /** Lays it over the picture of now. `share` of the way is done, and it goes out from `foot`. */
   draw(gl: T.WebGLRenderer, share: number, foot: T.Vector3, camera: T.PerspectiveCamera) {
     const f = foot.clone().project(camera);

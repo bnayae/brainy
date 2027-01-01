@@ -189,6 +189,8 @@ export class Week extends Station<Ask> {
   /** The stone on which somebody is, and for how long. */
   #on = -1;
   #since = 0;
+  /** The days are asked about, and the stones count. */
+  #asks = false;
   #was = [0, 0];
   /** The day that is now, while the week goes by, and for how long it is. */
   #day = -1;
@@ -242,7 +244,7 @@ export class Week extends Station<Ask> {
   }
   protected all({ days }: Tenses) {
     // What a friend shows first isn't asked right after it.
-    return this.#new ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
+    return this.fresh ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
   }
   protected over(up: boolean) {
     if (this.#puts) return [X + 0.2, up ? 3.5 : 3.9, GAP] as const;
@@ -290,7 +292,7 @@ export class Week extends Station<Ask> {
   /** A way to say when that is new, and the first time a friend shows how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "days") return [];
-    const first = again || this.#new;
+    const first = again || this.fresh;
     const who = this.#who();
     const beats: Beat[] = [];
     const guide = this.#guide;
@@ -542,9 +544,6 @@ export class Week extends Station<Ask> {
   #knows(way: string) {
     return this.met(way) || tenses.days.some((d) => d.kind === "days" && d.way === way && this.met(d.id));
   }
-  get #new() {
-    return !tenses.days.some((d) => d.kind === "days" && this.#knows(d.way));
-  }
   /** Whoever showed it goes out of the picture. */
   #leaves() {
     if (this.#guide?.shown) this.#guide.goes(X - 4.5, 18.6);
@@ -725,14 +724,17 @@ export class Week extends Station<Ask> {
       this.#on = day >= 0 && day < DAYS && on(day) ? day : -1;
       this.#since = 0;
     }
+    const asks = this.here && !!this.#days && (this.phase === "ask" || this.phase === "miss");
+    // Whoever puts the s in its place stands on a day already. That stone counts only once one has left it and come back.
+    if (this.#on >= 0 && !(asks && this.#asks)) this.#since = STANDS;
+    this.#asks = asks;
     const [wx = 0, wz = 0] = this.#was;
     const still = dt > 0 && Math.hypot(x - wx, z - wz) / dt < STILL;
     this.#was = [x, z];
     const before = this.#since < STANDS;
     if (still) this.#since += dt;
-    if (this.#on < 0 || !before || this.#since < STANDS || !this.here || !this.#days) return;
+    if (this.#on < 0 || !before || this.#since < STANDS || !asks) return;
     if (this.phase === "miss") this.again();
-    if (this.phase !== "ask") return;
     if (!this.#lit.delete(this.#on)) this.#lit.add(this.#on);
     this.hands.sound("place");
   }
@@ -745,7 +747,10 @@ export class Week extends Station<Ask> {
     this.#lane.group.position.y +=
       (((now.free || now.here) && !this.#puts ? 0 : -0.1) - y) * (1 - Math.exp(-now.dt * 6));
     this.#lane.group.visible = near && !!this.tenses && y > -0.05;
-    if (!this.#lane.group.visible) return;
+    if (!this.#lane.group.visible) {
+      this.#asks = false;
+      return;
+    }
     this.#steps(now.her, now.dt);
     if (!now.here && this.phase === "acts") {
       this.phase = "ask";

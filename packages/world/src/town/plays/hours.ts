@@ -1,6 +1,6 @@
 import * as T from "three";
-import { Pictures } from "../../street/place/place";
 import { type Country, isIn, type LonLat, loadEarth } from "../globe/earth";
+import { earthMap } from "../globe/map";
 import type { Shot, Stage } from "../live";
 import { Around } from "./around";
 import { Mark } from "./choices";
@@ -16,7 +16,6 @@ const GROUND = [-5.8, 9.8, 0.32] as const;
 /** The board, as the place of the map sees it: its middle, and how far behind the map its face is. */
 const BOARD = { x: 0.5, z: -4.44 };
 const files = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /** So many degrees are seen from side to side, and from here to there from south to north. */
@@ -187,7 +186,7 @@ export class HoursMap {
       stage.scene.scene.add(mesh);
       stage.scene.glows.push(mesh);
     }
-    void this.#load();
+    void this.#load(stage);
   }
   /** Wood under the map, and the legs it stands on. */
   #table() {
@@ -218,17 +217,14 @@ export class HoursMap {
   get #marks() {
     return [...this.#names, this.#says.known, this.#says.line];
   }
-  async #load() {
-    const pictures = new Pictures(this.#off.signal);
+  async #load(stage: Stage) {
     try {
-      const [earth, map] = await Promise.all([
+      const [earth, held] = await Promise.all([
         loadEarth(files.lands, this.#off.signal),
-        pictures.get(files.map, 2048, undefined, T.NoColorSpace),
+        earthMap(stage.scene.scene),
       ]);
-      if (this.#off.signal.aborted) return map.dispose();
-      map.wrapS = T.RepeatWrapping;
-      map.anisotropy = 8;
-      this.#u.map.value = this.craft.own(map);
+      if (this.#off.signal.aborted) return held.dispose();
+      this.#u.map.value = this.craft.own(held).map;
       this.#earth = earth.countries;
       this.#sheet.visible = true;
       this.#mask = "";
