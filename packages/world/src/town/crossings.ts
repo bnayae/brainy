@@ -34,7 +34,7 @@ const open = (c: Crossing) => c.reach ?? REACH;
 /** Whoever is so near to one is right at it, and nowhere else. */
 const RIGHT_AT = 0.8;
 /** How much nearer another one has to be until the button means that one. */
-const NEARER = 0.5;
+const NEARER = 0.3;
 /** One walks about on a large picture on the ground, so what stands beside it comes first, as if it were so much nearer. */
 const WALKED = 2.2;
 
