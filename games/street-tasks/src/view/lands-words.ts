@@ -197,8 +197,11 @@ function ends(ask: Ask): [name: string, text: string] {
   }
 }
 
-/** What is said now, and under it what one does next. `far`: one isn't yet where it is asked. */
-export function landsWords(s: LandsState, far: string | null): { name: string; text: string } {
+/**
+ * What is said now, and under it what one does next. `far`: one isn't yet where it is asked. `on`: one stands on another
+ * circle already, and what was said of the place before isn't true here.
+ */
+export function landsWords(s: LandsState, far: string | null, on = false): { name: string; text: string } {
   const says = s.task.ask === "weather" ? s.task.says : "";
   if (s.phase === "done") {
     const [name, text] = ends(s.ask);
@@ -208,7 +211,9 @@ export function landsWords(s: LandsState, far: string | null): { name: string; t
   const known = s.solved >= SAYS;
   const help = helps(s.ask)[s.hints - 1];
   const [name, text] =
-    s.phase === "unsure" && s.chosen !== null ? wrong(s.ask, s.chosen, says) : asks(s.ask, says);
+    s.phase === "unsure" && s.chosen !== null && !(on && s.ask.is === "plant")
+      ? wrong(s.ask, s.chosen, says)
+      : asks(s.ask, says);
   // What one needs for the answer is always there; how one answers is said only at first.
   const how = known && s.phase === "ask" && /^(עומדים|הולכים)/.test(text);
   return { name, text: help || (how ? "" : text) };

@@ -259,6 +259,7 @@ test.describe("what grows in the lands", () => {
     for (const lat of [0, 15, 45, 60]) {
       await walk(page, way(lat), 0.4);
       await does(page, "לשתול כאן");
+      await expect(told(page)).not.toContainText("איפה", slow);
       if ((await says(page)).includes("מזג האוויר")) break;
       await shot(page, `lands-4-withers-${lat}`);
     }

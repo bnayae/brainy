@@ -504,7 +504,7 @@ export class Countries {
   static here(lat: number, x: number, upright: boolean): Shot {
     const z = hereOf(lat)[1]?.[1] ?? 0;
     return upright
-      ? { from: [0, 6.6, z + 11.2], to: [0, 1.2, z - 6], fov: 62 }
+      ? { from: [0, 6.8, z + 11.7], to: [0, 1.2, z - 6], fov: 62 }
       : { from: [x * 0.2, 4.2, z + 8.7], to: [x * 0.1, 1.3, z - 8], fov: 50 };
   }
   static sun(upright: boolean): Shot {
