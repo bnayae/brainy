@@ -73,7 +73,10 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
     wait(25);
     expect(ways.at()).toBe(w.to);
     expect(ways.going).toBeNull();
-    wait(0.2, 1);
+    // Whoever turns round to walk away faces it for a moment, and isn't taken in by that.
+    wait(0.15, 1);
+    expect(ways.going).toBeNull();
+    wait(0.25, 1);
     expect(ways.going).toBe(w.to);
     wait(2.5);
     expect(ways.done).toBe(true);

@@ -20,6 +20,8 @@ const TALLEST = 4.4;
 const SHINES = 0.6;
 /** Who walks against it for so long is in a hurry, in seconds. */
 const HURRY = 0.8;
+/** And whoever walks off from an open one still faces it for a moment, until they have turned round. */
+const TURNS = 0.25;
 /** How long the camera takes to look at it, and how long one goes through, in seconds. */
 const LOOKS = 1.1;
 const THROUGH = 2.1;
@@ -305,7 +307,7 @@ export class Ways {
       this.#acts = s;
       this.#o.over(s.doing);
     }
-    if (show.open >= 1 && (pushes || wants)) {
+    if (show.open >= 1 && ((pushes && this.#pushes > TURNS) || wants)) {
       this.#gone = { s, k: 0, x: show.who.x, z: show.who.z };
       // Nobody comes back to the others, and the next street needs the room.
       for (const { way, far } of this.#all)

@@ -105,6 +105,8 @@ const make: MakePlay = (o) => {
   let fresh = 0;
   /** For how long it has been solved, in seconds. */
   let solved = 0;
+  /** Somebody went away since then. */
+  let left = false;
   const done = () => game.state.phase === "done";
   /** The board stands open, and what the button does belongs to the way through it. */
   const opens = () => !!door && done() && solved > GLAD;
@@ -163,12 +165,15 @@ const make: MakePlay = (o) => {
       if (on && !was && !done()) o.onSound("tap");
       if (done()) {
         solved += dt;
-        // Whoever walks away leaves it shut, and the next time there are other numbers.
-        if (!on) {
+        // Whoever walks away leaves it shut, and the next time there are other numbers: also for whoever is back before it has
+        // closed.
+        if (!on) left = true;
+        if (left) {
           door?.lock();
           if (!door?.open) {
             game.next();
             solved = 0;
+            left = false;
           }
         }
       }

@@ -14,8 +14,8 @@ const NAMES: Readonly<Record<string, readonly [name: string, form: FormName]>> =
 };
 /** From how near a name is read, and from where on whoever came doesn't need it any more, in metres. */
 const [READ, HERE] = [26, 1.6];
-/** From here on a door stands in the second row. */
-const BACK = -9;
+/** How high over the top of its door a name stands: close to it, so that one sees whose it is. */
+const OVER = 0.34;
 /** Far behind the doors a circle stands in the sky, with what one draws to build a hexagon in it: one radius, six times. */
 const MOON = { r: 9, at: [0, 19, -52] } as const;
 /** What stands beside it, and how strong its chalk is. Each of them is right. */
@@ -51,8 +51,7 @@ class Yard implements Live {
       const words = new Words(18);
       words.write(it[0], "rtl");
       const near = [x + Math.sin(turn) * 1.75, z + Math.cos(turn) * 1.75] as const;
-      // From the way in the names of the far doors stand over those of the near ones.
-      return { words, x, y: topOf(it[1]) + (z < BACK ? 1.25 : 0.45), z, near };
+      return { words, x, y: topOf(it[1]) + OVER, z, near };
     });
     const names = this.#names.map((n) => n.words.mesh);
     this.#group.add(...names);
