@@ -139,6 +139,7 @@ const greece = {
   ground: new URL("../../../assets/town/globe-greece/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-greece/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-greece/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-greece/sheets.avif", import.meta.url).href,
 };
 const norway = {
   face: new URL("../../../assets/town/globe-norway/face.webp", import.meta.url).href,
@@ -148,6 +149,7 @@ const norway = {
   ground: new URL("../../../assets/town/globe-norway/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-norway/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-norway/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-norway/sheets.avif", import.meta.url).href,
 };
 const iceland = {
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
@@ -412,7 +414,6 @@ export const lands: readonly Land[] = [
     id: "GR",
     fact: "יש בה כ־6,000 איים, ואנשים גרים רק ב־227 מהם.",
     source: "https://www.visitgreece.gr/en/did-you-know",
-    waits: true,
     face: { picture: greece.face, west: 19.2, south: 34.4, side: 9.8 },
     // A harbour on an island in the morning, an old olive tree, and a house with a blue door.
     landscape: {
@@ -435,13 +436,13 @@ export const lands: readonly Land[] = [
       ground: { picture: greece.ground, tile: [5.4, 4] },
       shadow: { picture: greece.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: greece.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: greece.sheets },
     },
   },
   {
     id: "NO",
     fact: "בקצה הצפוני שלה השמש לא שוקעת מאמצע מאי ועד סוף יולי.",
     source: "https://www.visitnorway.com/things-to-do/nature-attractions/midnight-sun/",
-    waits: true,
     face: { picture: norway.face, west: 3.5, south: 57, side: 31 },
     nearer: 1.35,
     // A fjord at midnight in the summer, and the sun over it.
@@ -465,6 +466,7 @@ export const lands: readonly Land[] = [
       ground: { picture: norway.ground, tile: [5.6, 3.8] },
       shadow: { picture: norway.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: norway.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: norway.sheets },
     },
   },
   {

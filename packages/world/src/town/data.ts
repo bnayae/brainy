@@ -244,7 +244,10 @@ export async function readPlace(
       place.walk.solids.push([...there, 0, high]);
     }
     const gate = place.gates.find((g) => g.to === to);
-    if (gate && !sleeps) Object.assign(gate, { x, z, turn, stops: { boxes: [], solids: [] } });
+    const spot = { to, x, z, turn, stops: { boxes: [], solids: [] } };
+    if (gate && !sleeps) Object.assign(gate, spot);
+    // It stands where there never was a ring.
+    else if (!sleeps) place.gates.push(spot);
   }
   for (const { stops } of place.gates) {
     place.walk.boxes.push(...stops.boxes);

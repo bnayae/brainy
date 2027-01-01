@@ -330,7 +330,9 @@ export class Stall implements Stage {
       const inside = this.#here && !spot.off && spot.has(her);
       if (inside) this.#at = i;
       const over = this.#phase === "done";
-      spot.shown = near && this.#phase !== "none" && (over ? i === 1 && this.#more : true);
+      // While one plays somewhere else its circles are away.
+      const open = near && (here || now.free) && this.#phase !== "none";
+      spot.shown = open && (over ? i === 1 && this.#more : true);
       const wanted = round?.asked.choices[i] === round?.now;
       // Before anyone was here the one in the middle calls from afar.
       spot.calls = this.#here ? this.#hints > 1 && this.#phase === "ask" && wanted : this.#new && i === 1;

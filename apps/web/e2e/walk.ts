@@ -9,16 +9,33 @@ type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: numb
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
 
-/** Walks to a place in the street with the stick. */
-export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+/** The stick is there on a computer too, so that one test walks in every size. */
+export async function showStick(page: Page) {
+  // A sheet of the page's own making: the headers of the site let no style in from outside, and the tests keep to them.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".b-stick { display: grid !important; }");
+    document.adoptedStyleSheets = [sheet];
+  });
+}
+
+/**
+ * Walks to a place in the street with the stick. Whoever `tries` stops before what stands in the way, instead of pushing
+ * against it.
+ */
+export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5, tries = false) {
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   await page.mouse.move(cx, cy);
   await page.mouse.down();
+  let [before, still] = [[0, 0] as readonly [number, number], 0];
   for (let i = 0; i < 500; i++) {
     const at = await where(page);
     if (!at) throw new Error("nobody walks here");
+    still = Math.hypot(at.x - before[0], at.z - before[1]) < 0.004 ? still + 1 : 0;
+    before = [at.x, at.z];
+    if (tries && still > 40) break;
     const [dx, dz] = [x - at.x, z - at.z];
     const far = Math.hypot(dx, dz);
     if (far < near) break;
