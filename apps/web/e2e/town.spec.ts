@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
+import { type Fake, phone } from "./phone";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -1293,6 +1294,103 @@ test.describe("walking between the places", () => {
       await expect(words).toHaveText(/^איפה .+\?/, slow);
       expect(errors).toEqual([]);
     });
+
+  test("the globe on a first visit without a net: a country rises with its own colours, and its landscape opens when it comes", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "PE");
+    const missing = await phone(page, ["places", "music"]);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    type Settles = "good" | "bad";
+    const asked = (how: Settles) =>
+      page.evaluate((how) => !!(window as unknown as { fake: Fake }).fake[how].countries, how);
+    /** Google Play answers: the part is here, or it can't come now. */
+    const answers = async (how: Settles) => {
+      await expect.poll(() => asked(how), slow).toBe(true);
+      await page.evaluate((how) => {
+        const { fake } = window as unknown as { fake: Fake };
+        const answer = fake[how].countries;
+        fake.good = {};
+        fake.bad = {};
+        answer?.();
+      }, how);
+    };
+    // Nobody who doesn't come to the globe is asked to bring it.
+    await page.waitForTimeout(6000);
+    expect(await asked("good")).toBe(false);
+
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await answers("bad");
+    const words = await findCountry(page, "PE", "פרו");
+    // Choosing a country asks for it once more.
+    await answers("bad");
+    await expect(words).toContainText("הנוף שלה יגיע כשיהיה אינטרנט.", slow);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "21-no-net");
+    // The way out and the map work as always.
+    await expect(button(page, "לחזור לגלובוס")).toBeVisible();
+    await button(page, "מפה").click();
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeVisible(slow);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeHidden(slow);
+
+    await page.evaluate(() => dispatchEvent(new Event("online")));
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await answers("good");
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await expect(words).not.toContainText("הנוף שלה");
+    await page.waitForTimeout(1500);
+    await shot(page, "21-came");
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    // Nothing was asked for that isn't on the phone.
+    expect(missing).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe with a slow net: what is asked for comes first, and the country doesn't wait in the air", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const parts: Record<string, string[]> = await (await page.request.get("/later.json")).json();
+    let open = () => {};
+    const net = new Promise<void>((done) => {
+      open = done;
+    });
+    const asked: string[] = [];
+    await page.route("**/assets/**", async (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (parts.countries?.includes(file)) {
+        asked.push(file);
+        await net;
+      }
+      return route.continue();
+    });
+    await firstAsked(page, "PE");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await page.waitForTimeout(6000);
+    expect(asked).toEqual([]);
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect.poll(() => asked.length, slow).toBe(1);
+    const words = await findCountry(page, "PE", "פרו");
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await fits(page);
+    await shot(page, "22-slow-net");
+    open();
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "22-came");
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(errors).toEqual([]);
+  });
 
   test("how large Peru is: one chooses a country, guesses, and sees how often one goes into the other", async ({
     page,

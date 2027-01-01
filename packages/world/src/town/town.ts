@@ -601,6 +601,11 @@ export class Town {
         onSays: (says) => this.#o.onGlobe?.(says),
         onDial: (dial) => this.#o.onDial?.(dial),
         onSound: (name) => this.#o.sound.play(name),
+        onNext: (files) => {
+          // A gate that one runs to after this asks for its place once more.
+          this.#next = "";
+          void ahead(async () => files);
+        },
       });
       if (this.#dead) return globe.dispose();
       this.#globe = globe;

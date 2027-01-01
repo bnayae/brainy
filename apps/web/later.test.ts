@@ -12,6 +12,11 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("mosaic/fox.bin")])).toBe("places");
   expect(partOf([file("mosaic/sketch-stones.webp")])).toBe("sketch");
   expect(partOf([file("street.bin")])).toBe("sketch");
+  // A country rises with its own colours before its landscape is on the phone.
+  expect(partOf([file("town/globe-peru/far.avif")])).toBe("countries");
+  expect(partOf([file("town/globe-peru/face.webp")])).toBe("places");
+  expect(partOf([file("town/globe/map.avif")])).toBe("places");
+  expect(partOf([file("town/countries/gate.avif")])).toBe("places");
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
