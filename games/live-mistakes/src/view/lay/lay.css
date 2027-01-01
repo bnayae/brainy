@@ -173,38 +173,6 @@
   pointer-events: auto;
 }
 
-/* ---- What leads here: a named hint under the left mirror */
-.lm-way {
-  position: absolute;
-  left: 340px;
-  top: 392px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  width: 130px;
-  height: 74px;
-  padding: 0;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
-  background: none;
-  border: 0;
-  text-shadow:
-    0 0 5px var(--halo),
-    0 0 13px var(--halo),
-    0 0 26px var(--halo);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.lm-way .lm-icon {
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 0 4px var(--halo));
-}
-.lm-hall[data-near] .lm-way {
-  visibility: hidden;
-}
-
 /* ---- A screen on its side */
 @container (min-aspect-ratio: 105 / 100) {
   .lm-words {
