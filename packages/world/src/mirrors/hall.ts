@@ -617,11 +617,12 @@ export class Hall {
     const { w, h } = this.#size;
     const { wide } = this;
     const low = h < (wide ? 560 : 680);
-    const size = wide ? h * (low ? 0.8 : 0.66) : Math.min(w * 0.92, h * (low ? 0.42 : 0.46));
+    // Upright it lies between what is told, up to three lines of it, and the line of the word.
+    const size = wide ? h * (low ? 0.8 : 0.66) : Math.min(w * 0.84, h * (low ? 0.36 : 0.42));
     return {
       zoom: size / (2 * ROUND),
       x: wide ? w * 0.36 : w / 2,
-      y: h * (wide ? (low ? 0.54 : 0.48) : low ? 0.445 : 0.47),
+      y: h * (wide ? (low ? 0.54 : 0.48) : low ? 0.475 : 0.495),
     };
   }
   #film(dt: number) {
