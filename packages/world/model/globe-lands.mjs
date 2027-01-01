@@ -253,6 +253,8 @@ const LANDS = {
     dunes: SAND,
     trees: (_a, _b, colours) => colours === FOREST,
     lakes: ["Sea of Galilee", "Dead Sea"],
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.94 },
   },
   iceland: {
     id: "is",
