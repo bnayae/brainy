@@ -51,11 +51,17 @@ const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
 const DEEP = 0.003;
 
 const skinned = /* glsl */ `
+#ifdef LIT
+attribute vec3 lit;
+#define FACING lit
+#else
+#define FACING normal
+#endif
 #include <common>
 #include <skinning_pars_vertex>
 #include <morphtarget_pars_vertex>`;
 const place = /* glsl */ `
-vec3 objectNormal = normal;
+vec3 objectNormal = FACING;
 vec3 transformed = position;
 #include <morphtarget_vertex>
 #include <skinbase_vertex>
@@ -83,7 +89,7 @@ void main() {
 const fragment = /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float useMap, soft, inked, flat_, lampPower, lid, isEye, isLens;
+uniform float useMap, soft, inked, flat_, lampPower, lid, isEye, isLens, clear;
 uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
 uniform vec2 gaze;
 varying vec4 vPaint;
@@ -127,12 +133,15 @@ void main() {
       if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb * 1.2 + 0.015);
     }
   }
-  gl_FragColor = c;
+  // The fourth number of a part that isn't clear belongs to its line.
+  gl_FragColor = vec4(c.rgb, mix(1.0, c.a, clear));
   #include <colorspace_fragment>
 }`;
 
-/** The line around the body: the file brings the body once more, a little bigger and inside out. */
+/** The line around the body: the file brings the body once more, a little bigger and inside out. The fourth
+ * number of its paint says how much of the width each point gets: a thin line for a thin string. */
 const outline = /* glsl */ `${skinned}
+attribute vec4 paint;
 uniform float wide, out_, deep;
 varying float vHigh;
 void main() {
@@ -141,7 +150,7 @@ void main() {
   vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
-  view.xy += n * wide * out_;
+  view.xy += n * wide * out_ * paint.a;
   view.z -= deep;
   gl_Position = projectionMatrix * view;
 }`;
@@ -208,9 +217,13 @@ export function dress(
     const [, kind = "", order = "0"] = m.name.match(/^([a-z]+)(\d*)/) ?? [];
     const g = m.geometry;
     m.frustumCulled = false;
+    // A file may say how a part is lit when that isn't how it is shaped: a drawn face and drawn hair are lit like a ball.
+    const lit = g.getAttribute("normal");
+    if (lit) g.setAttribute("lit", lit).deleteAttribute("normal");
     smooth(g);
     meshes.push(m);
     if (m.name.endsWith("-line")) {
+      g.setAttribute("paint", g.getAttribute("color"));
       m.material = new ShaderMaterial({
         uniforms: {
           wide: { value: paint.inked ? LINE.inked : LINE.painted },
@@ -240,12 +253,13 @@ export function dress(
         flat_: { value: flat ? 1 : 0 },
         // The lining of a jacket lies so close to it that in a light file it could show through.
         behind: { value: kind === "plain" ? 0.015 : 0 },
+        clear: { value: clear ? 1 : 0 },
         isEye: { value: eye ? 1 : 0 },
         isLens: { value: lens ? 1 : 0 },
         lid: { value: 0 },
         lidColor: { value: new Color("#a06a4e") },
       },
-      defines,
+      defines: lit ? { ...defines, LIT: 1 } : defines,
       vertexShader: vertex,
       fragmentShader: fragment,
       side: DoubleSide,

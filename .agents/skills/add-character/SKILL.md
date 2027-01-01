@@ -77,6 +77,7 @@ A new character is one file, `people/<id>.py`. Copy the nearest one and change t
    - When the drawing shows the hair from one side only, paint the hair instead of lifting it: `strips` makes ten strips from the colours of the drawing, and `lap`, `curl` and `dread` wear them. Import them by name, because `import *` hides another `paint`. Call `strips` again after `skinpaint`, which writes the same picture.
    - Broad soft locks: few of them, wide, colours close to each other, `fine` low, and `dark` that goes to red and not to brown. Thin locks with strong stripes read as rope.
    - The line around the hair can be thinner and coloured: `hullw` and `hull` in `C.look`. `linew` does the same for the clothes.
+   - In the finished file the fourth number of a line's colour says how much of the width each point gets (1 is the full line), so a thin cord gets a thin line. A part that brings `NORMAL` is lit by it: give the face and the hair the normals of a ball, and pack with `prune({ keepAttributes: true })`, or they are dropped.
 6. **A face that is turned far away:** the far eye is too narrow to trace. Trace the near one and mirror it on the face (`mir` and `other` in `surfer.py`). An ear that ends up inside the head gets a `Card`: a sheet that stands where an ear stands.
 7. **The chin:** if it looks square from the front, the fitted jaw stays flat too long. Give `setface` a `J` that rises from the start.
 
