@@ -267,6 +267,8 @@ export class Town {
         this.#o.onTask?.(task);
       },
       onSound: (name) => this.#o.sound.play(name),
+      over: (make) => this.over(make),
+      compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.lab?.over),
     });
     this.#ways = new Ways({
       scene: this.#place,

@@ -60,6 +60,17 @@ const acts: Record<Task["act"], { name: string; drawing: string }> = {
     drawing:
       "M4.600 16.800a3.400 3.400 0 1 0 6.800 0a3.400 3.400 0 1 0-6.800 0M10.500 14.300l6.700-6.700M17.100 7.100a1.500 1.500 0 1 0 2.600-1.500a1.500 1.500 0 1 0-2.600 1.500M3.200 11.200l2.200-2.200M12.800 20.800l2.200-2.200",
   },
+  // An atom that comes down into a hand, and atoms that hold each other.
+  take: {
+    name: "לקחת את היסוד",
+    drawing:
+      "M8.300 6.800a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0-7.400 0M12 12.500v5M9.600 15.400l2.400 2.400 2.400-2.400M4.500 15.500v3a2.700 2.700 0 0 0 2.700 2.700h9.600a2.700 2.700 0 0 0 2.700-2.700v-3",
+  },
+  bond: {
+    name: "לחבר את האטומים",
+    drawing:
+      "M8.700 9a3.300 3.300 0 1 0 6.600 0a3.300 3.300 0 1 0-6.600 0M3.200 17.600a2.300 2.300 0 1 0 4.600 0a2.300 2.300 0 1 0-4.600 0M16.200 17.600a2.300 2.300 0 1 0 4.600 0a2.300 2.300 0 1 0-4.600 0M9.700 11.500l-2.700 4.200M14.300 11.500l2.700 4.200",
+  },
   // A snowflake, and a drop.
   cold: {
     name: "לשלוח קור",
@@ -394,7 +405,11 @@ export default function Town({
               </Action>
             )}
             {task && (
-              <Action name={acts[task.act].name} ready={task.ready} onPress={() => street.enter()}>
+              <Action
+                name={task.of ? `לקחת ${task.of}` : acts[task.act].name}
+                ready={task.ready}
+                onPress={() => street.enter()}
+              >
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
                   <path d={acts[task.act].drawing} />
                 </svg>

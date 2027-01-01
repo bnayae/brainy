@@ -50,6 +50,10 @@ export interface Stage {
   readonly over?: T.Object3D;
   /** What grows darker around it: the wall of the elements, or every house. */
   readonly quiet: "wall" | "street";
+  /** How dark it gets, from 0 to 1. Without it all the way. */
+  readonly dark?: number;
+  /** The elements whose windows stay lit on a dark wall. */
+  readonly lit?: readonly string[];
   /** Whether somebody at this point is on it. `was`: they were until now, and so a little further counts too. */
   holds(x: number, z: number, was: boolean): boolean;
   /** It lies on the way, so it begins only with whoever stops there or steps on its stone. */
@@ -63,6 +67,10 @@ export interface Stage {
   hint(): void;
   /** What is finished, for whoever wants to say more about it. */
   made(): Made[];
+  /** The element of the wall that somebody points at. */
+  readonly pointsAt?: string;
+  /** The street is closed. */
+  dispose?(): void;
 }
 
 /** The stones of the street are six-sided. This is half of how far apart two sides of one are, a little inside its joint. */

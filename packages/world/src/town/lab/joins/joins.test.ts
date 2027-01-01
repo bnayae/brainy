@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { describe, expect, test, vi } from "vitest";
@@ -5,18 +6,29 @@ import { readPlace } from "../../data";
 import { placeById } from "../../places";
 import { stand } from "../../walk";
 import type { Task } from "../data";
-import { formOf, goals } from "./goals";
+import { placeOf, type Tile, tilesOf } from "../table";
+import { formOf, goals, handsOf, rungs, tryOut } from "./goals";
 import { ring } from "./ice";
 import { Joins } from "./index";
 import { chain } from "./proteins";
 
+const words = JSON.parse(readFileSync("packages/world/model/elements_he.json", "utf8")) as Record<
+  string,
+  [string, string]
+>;
+const tiles: Tile[] = tilesOf({
+  spot: [-2.6, 0, -34.6, 0],
+  words: Object.entries(words).map(([symbol, [name, where]]) => [symbol, name, where, "#8899aa"]),
+});
 /** Somebody walks from place to place, and presses. `up`: the picture is upright. */
-const play = (up: boolean, calm = false) => {
+const play = (up: boolean, calm = false, rung = 0) => {
+  vi.stubGlobal("localStorage", { getItem: () => String(rung), setItem() {} });
   let task: Task | null = null;
   const heard: string[] = [];
   const joins = new Joins({
     behind: new T.Texture(),
     light: true,
+    tiles,
     onTask: (t) => {
       task = t;
     },
@@ -92,10 +104,15 @@ describe("building a molecule", () => {
       p.wait(2.4);
       expect(p.task?.name).toBe("אין יד פנויה");
       p.wait(4);
-      // Once one walks off the stone the next molecule comes.
+      // Once one walks off the stone it is asked again, without the stones: from the wall.
       p.go(-1.7, -20, 5);
-      expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
+      expect(p.task).toMatchObject({ name: "להרכיב מים", act: "take" });
+    });
+  for (const up of [true, false])
+    test(`two oxygens make carbon dioxide, ${up ? "upright" : "on its side"}`, () => {
+      const p = play(up, false, 2);
       p.go(...O);
+      expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
       for (let i = 0; i < 2; i++) {
         p.joins.act();
         p.wait(1.4);
@@ -120,6 +137,154 @@ describe("building a molecule", () => {
     expect(p.task).toBeNull();
     expect(p.joins.on).toBe(false);
     expect(p.joins.look).toBe(0);
+  });
+});
+
+/** Where one stands to point at an element, and the stone on which the atoms meet. */
+const before = (symbol: string): [number, number] => {
+  const [column, row] = placeOf(tiles.find((t) => t.symbol === symbol)?.number ?? 1);
+  return [0.4 + (column - 9.5) * 0.5, -23.2 + (row - 1) * 0.5];
+};
+const MEET = [-0.93, -26.3099] as const;
+describe("the laboratory: the elements are looked for on the wall", () => {
+  test("the rungs lead to goals that are there, and begin with the stones", () => {
+    expect(rungs[0].from).toBe("stones");
+    for (const r of rungs) expect(goals.some((g) => g.id === r.goal)).toBe(true);
+    // Whoever looks for it alone has built it from the stones before.
+    rungs.forEach((r, i) => {
+      if (r.from === "wall") expect(rungs.slice(0, i)).toContainEqual({ goal: r.goal, from: "stones" });
+    });
+  });
+  test("what was taken is checked by its hands, in any order", () => {
+    const [water] = goals;
+    expect(tryOut(water, ["H", "O", "H"])).toMatchObject({ whole: true, extra: [], free: 0, middle: 1 });
+    expect(tryOut(water, ["O", "H"])).toMatchObject({ whole: false, free: 1 });
+    expect(tryOut(water, ["H", "H"])).toMatchObject({ whole: false, middle: -1 });
+    expect(tryOut(water, ["O", "C", "H", "H", "H"])).toMatchObject({ whole: true, extra: [1, 4] });
+    expect(handsOf(1)).toBe("יד אחת");
+  });
+  test("each of the 118 elements can be pointed at, and taken", () => {
+    const p = play(true, true, 1);
+    p.go(0.4, -21, 1.5);
+    for (const { symbol } of tiles) {
+      const [x, z] = before(symbol);
+      // The two long rows stand half a tile to the side.
+      const long = placeOf(tiles.find((t) => t.symbol === symbol)?.number ?? 1)[1] > 7;
+      p.go(long ? x - 0.25 : x, z, 0.2);
+      expect(p.joins.pointsAt, symbol).toBe(symbol);
+    }
+  });
+  for (const up of [true, false])
+    test(`water is built from the wall, and then falls, ${up ? "upright" : "on its side"}`, async () => {
+      const p = play(up, false, 1);
+      p.go(0.4, -21);
+      expect(p.task).toMatchObject({ name: "להרכיב מים", act: "take", ready: true });
+      // Nothing is said about what water is made of.
+      expect(p.task?.text).not.toMatch(/חמצן|מימן/);
+      expect(p.joins.lit).toEqual([]);
+      p.go(...before("O"));
+      p.joins.act();
+      p.go(...before("H"));
+      p.joins.act();
+      p.wait(1.2);
+      p.joins.act();
+      p.wait(1.2);
+      // Only what was taken is lit, and no carbon.
+      expect(p.joins.lit).toEqual(["O", "H"]);
+      p.go(...MEET);
+      expect(p.task).toMatchObject({ act: "bond", ready: true });
+      p.joins.act();
+      p.wait(1.4);
+      expect(p.task?.name).toBe("H₂O");
+      expect(p.joins.made()).toMatchObject([{ name: "water" }]);
+      await vi.waitFor(() => expect(p.joins.over.getObjectByName("fall")).toBeDefined());
+      p.wait(5);
+      expect(p.task?.name).toBe("מים!");
+      // It is over by itself, and the next one comes.
+      p.wait(12);
+      expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
+    });
+  test("a hand that is still free is seen and said, and nothing is lost", () => {
+    const p = play(true, false, 1);
+    p.go(...before("O"));
+    p.joins.act();
+    p.go(...MEET);
+    p.joins.act();
+    p.wait(1.5);
+    expect(p.task).toMatchObject({ name: "עוד לא מים", ready: false, asks: { missed: true } });
+    expect(p.task?.text).toContain("לחמצן נשארו שתי ידיים פנויות");
+    p.wait(5);
+    expect(p.joins.lit).toEqual(["O"]);
+    for (let i = 0; i < 2; i++) {
+      p.go(...before("H"));
+      p.joins.act();
+    }
+    p.go(...MEET);
+    p.joins.act();
+    p.wait(1.5);
+    expect(p.task?.name).toBe("H₂O");
+  });
+  test("what doesn't fit goes back to the wall, and the rest stays", () => {
+    const p = play(true, false, 1);
+    for (const k of ["Au", "H"]) {
+      p.go(...before(k));
+      p.joins.act();
+    }
+    p.go(...MEET);
+    p.joins.act();
+    p.wait(1.5);
+    expect(p.task?.name).toBe("אין יד פנויה לזהב");
+    p.wait(5);
+    expect(p.joins.lit).toEqual(["H"]);
+  });
+  test("one can leave in every state, and comes back to what was taken", () => {
+    const p = play(true, false, 1);
+    p.go(...before("O"));
+    p.joins.act();
+    p.go(0, 10, 1.2);
+    expect(p.task).toBeNull();
+    expect(p.joins.look).toBe(0);
+    p.go(...MEET);
+    expect(p.joins.lit).toEqual(["O"]);
+    p.joins.act();
+    p.wait(0.4);
+    p.go(0, 10, 1.2);
+    expect(p.task).toBeNull();
+    p.go(...MEET);
+    expect(p.task).toMatchObject({ act: "bond", ready: true });
+  });
+  test("the help says how many hands there are, and then shows where the next one is", () => {
+    const p = play(true, false, 1);
+    p.go(0.4, -21);
+    p.joins.hint();
+    p.wait(0.1);
+    expect(p.task).toMatchObject({ text: "לחמצן יש שתי ידיים, וכל יד צריכה אטום.", asks: { hints: 1 } });
+    // The tile that is lit can be beyond the edge of an upright screen, so the way there is said too.
+    p.joins.hint();
+    p.wait(0.1);
+    expect(p.task?.text).toBe("חסר חמצן. הוא מאיר בטבלה, והולכים אליו ימינה.");
+    p.go(...before("O"));
+    expect(p.task?.text).toBe("זה חמצן. לוחצים, ולוקחים אותו.");
+    p.joins.act();
+    p.wait(0.1);
+    expect(p.task?.text).toBe("חסר מימן. הוא מאיר בטבלה, והולכים אליו שמאלה.");
+    for (const _ of "HH") {
+      p.go(...before("H"));
+      p.joins.act();
+    }
+    p.wait(0.1);
+    expect(p.task?.text).toBe("כל האטומים כאן. מחברים על האבן שמאירה.");
+  });
+  test("whoever asked for less motion gets the same steps", () => {
+    const p = play(true, true, 1);
+    for (const k of ["H", "O", "H"]) {
+      p.go(...before(k));
+      p.joins.act();
+    }
+    p.go(...MEET);
+    p.joins.act();
+    p.wait(0.2);
+    expect(p.task?.name).toBe("H₂O");
   });
 });
 
@@ -207,6 +372,7 @@ test("every stone is one of the street's own, and one can stand on it", async ()
     O,
     C.up,
     C.wide,
+    MEET,
     [0.93, 4.8325],
     [-0.93, 5.9063],
     [-0.93, -11.2757],

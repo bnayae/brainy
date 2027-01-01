@@ -24,6 +24,7 @@ import { Choice } from "./choice";
 import { FINGERS } from "./hands";
 import { type Character, characterById, characters } from "./list";
 import { Motion } from "./motion";
+import { type Aim, Point } from "./point";
 import { type Blow, FACE, GRIPS, HEAD, Strike } from "./strike";
 import { tricks } from "./tricks";
 import { Turns } from "./tricks/turns";
@@ -245,6 +246,43 @@ test.each(characters.map((c) => c.id))(
       }
     }
     s.dispose();
+    expect(m.over).toBeNull();
+    b.dispose();
+  },
+);
+
+test.each(characters.map((c) => c.id))(
+  "the %s points with one finger at what is high and at a side, standing and running",
+  async (id) => {
+    const b = await body(id);
+    const m = new Motion(b, 1.18);
+    b.group.scale.setScalar(1.18);
+    b.group.position.set(2, 0, -3);
+    const aim: Aim = { at: new Vector3(), much: 1, tip: new Vector3() };
+    const p = new Point({ body: b, motion: m, tall: 1.18 }, aim);
+    for (const speed of [0, 3])
+      for (const [x, y] of [
+        [0, 6],
+        [0, 15],
+        [-7, 12],
+        [7, 12],
+      ] as const) {
+        aim.at.set(2 + x, y, -3 + 13);
+        for (let i = 0; i < 40; i++) m.update(dt, speed, 0);
+        const shoulder = placed(b, "RightArm");
+        const way = aim.at.clone().sub(shoulder).normalize();
+        const arm = aim.tip.clone().sub(shoulder).normalize();
+        expect((arm.angleTo(way) * 180) / Math.PI, `${x} ${y} ${speed}`).toBeLessThan(14);
+        // The finger is straight, and the others are closed.
+        const wrist = placed(b, "RightHand");
+        expect(aim.tip.distanceTo(wrist)).toBeGreaterThan(0.13);
+        expect(placed(b, "RightHandMiddle3").distanceTo(wrist)).toBeLessThan(
+          aim.tip.distanceTo(wrist) * 0.85,
+        );
+        // The arm isn't in the face.
+        expect(placed(b, "Head").distanceTo(placed(b, "RightForeArm"))).toBeGreaterThan(0.17);
+      }
+    p.dispose();
     expect(m.over).toBeNull();
     b.dispose();
   },

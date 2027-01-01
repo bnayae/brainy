@@ -4,7 +4,8 @@ import { INK } from "./elements";
 export type Called = "water" | "carbon" | "oxygen" | "nitrogen" | "gold" | "rust" | "H" | "O" | "C";
 /** A name that is asked for: where, how wide the thing is, how much of the name is there, and how high the thing is. */
 export interface Tag {
-  name: Called;
+  /** One of these, or the sign of any element. */
+  name: Called | (string & {});
   at: T.Vector3;
   far: number;
   show: number;
@@ -45,7 +46,8 @@ const NAMES: Record<Called, [text: string, element: string][]> = {
 };
 const UP = new T.Vector3(0, 1, 0);
 /** A name as a picture, and how much of the width of that picture it fills. */
-const written = (name: Called) => {
+const written = (name: string) => {
+  const pieces = (NAMES as Record<string, [string, string][]>)[name] ?? [[name, name]];
   const w = 256,
     h = 96,
     c = Object.assign(document.createElement("canvas"), { width: w, height: h }),
@@ -53,7 +55,7 @@ const written = (name: Called) => {
     size = 58,
     font = (t: string) => `600 ${/\d/.test(t) ? size * 0.62 : size}px "Rubik Variable", sans-serif`;
   let long = 0;
-  for (const [t] of NAMES[name]) {
+  for (const [t] of pieces) {
     x.font = font(t);
     long += x.measureText(t).width;
   }
@@ -70,7 +72,7 @@ const written = (name: Called) => {
   x.restore();
   x.shadowColor = "rgba(8,12,22,.8)";
   x.shadowBlur = 9;
-  for (const [t, k] of NAMES[name]) {
+  for (const [t, k] of pieces) {
     x.font = font(t);
     x.fillStyle = INK[k] ?? "#fff";
     x.fillText(t, q, h / 2 + 20 + (/\d/.test(t) ? 10 : 0));
@@ -85,7 +87,7 @@ const written = (name: Called) => {
 /** A name beside a thing. No frame: white letters of the app over a soft shadow, each in the colour of its element. */
 export class Name {
   readonly o: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly #made: Partial<Record<Called, ReturnType<typeof written>>> = {};
+  readonly #made: Partial<Record<string, ReturnType<typeof written>>> = {};
   constructor() {
     this.o = new T.Mesh(
       new T.PlaneGeometry(1, 96 / 256),
@@ -116,8 +118,9 @@ export class Name {
   ) {
     this.o.visible = show > 0.01;
     if (!this.o.visible) return;
-    this.#made[name] ??= written(name);
-    const { map, fills } = this.#made[name];
+    const made = this.#made[name] ?? written(name);
+    this.#made[name] = made;
+    const { map, fills } = made;
     const u = this.o.material.uniforms as { map: T.IUniform; show: T.IUniform };
     const d = at.distanceTo(cam.position),
       metre = tall / (2 * d * Math.tan((cam.fov * Math.PI) / 360)), // points of the screen to a metre there
@@ -138,6 +141,6 @@ export class Name {
     }
   }
   dispose() {
-    for (const { map } of Object.values(this.#made)) map.dispose();
+    for (const made of Object.values(this.#made)) made?.map.dispose();
   }
 }
