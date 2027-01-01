@@ -241,12 +241,12 @@
   background: var(--ink);
   filter: drop-shadow(0 0 3px var(--halo));
 }
-/* Wide: in a row under the settings, over nothing that goes on. */
+/* Wide: in a row at the side, under what to do. */
 @container (min-width: 641px) {
   .ms-points,
   .ms-points[data-above] {
     inset-inline: auto calc(env(safe-area-inset-right) + 14px);
-    top: calc(env(safe-area-inset-top) + 68px);
+    top: calc(env(safe-area-inset-top) + 104px);
     display: flex;
     gap: 14px;
   }
