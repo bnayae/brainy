@@ -5,20 +5,35 @@ import { DataTexture, type Mesh, Texture } from "three";
 import { beforeAll, describe, expect, test } from "vitest";
 import { unpack } from "../../street/load";
 import { ballUniforms } from "./ball";
-import { type Country, countryAt, type LonLat, readEarth, wayTo } from "./earth";
+import {
+  type Country,
+  countryAt,
+  crowd,
+  isIn,
+  type Line,
+  type LonLat,
+  readEarth,
+  sizeOf,
+  wayTo,
+} from "./earth";
+import { REST } from "./gaze";
 import { type Land, lands } from "./lands";
 import { picturesOf } from "./landscape";
+import { arrange, type Wish } from "./names";
 import { Piece } from "./piece";
 
 const path = (url: string) =>
   url.startsWith("file:") ? fileURLToPath(url) : `${process.cwd()}${new URL(url, "http://x").pathname}`;
 let earth: Country[];
+let lines: Line[];
 const by = (id: string) => earth.find((c) => c.id === id) as Country;
 
 beforeAll(() => {
   const packed = readFileSync(path(new URL("../../../assets/town/globe/lands.bin", import.meta.url).href));
   const raw = gunzipSync(packed);
-  earth = readEarth(unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer));
+  ({ countries: earth, lines } = readEarth(
+    unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer),
+  ));
 });
 
 describe("the map", () => {
@@ -51,6 +66,69 @@ describe("the map", () => {
     // What is asked for counts before its neighbour.
     expect(countryAt(earth, [6.4, 49.2], by("LU"))?.id).toBe("LU");
   });
+  test("near by a finger means what is under it, and only its own width around", () => {
+    // Twenty pixels at the closest look.
+    const near = { sea: 0.65, land: 0.35 };
+    const il = by("IL");
+    for (const [id, at] of [
+      ["IL", [34.9, 30.6]],
+      ["JO", [36.3, 31.2]],
+      ["EG", [33.6, 29.6]],
+      ["LB", [35.8, 33.9]],
+    ] as [string, LonLat][]) {
+      expect(countryAt(earth, at, undefined, near)?.id).toBe(id);
+      // Also while Israel is asked for: its neighbour isn't taken for it, or there would be nothing to find.
+      expect(countryAt(earth, at, il, near)?.id).toBe(id);
+    }
+    expect(countryAt(earth, [34.3, 32.2], undefined, near)?.id).toBe("IL");
+    expect(countryAt(earth, [33, 32.5], undefined, near)).toBeNull();
+  });
+  test("where small countries stand close together a touch could mean any of them", () => {
+    expect(crowd(earth, [35.2, 31.5], 3.5)).toBeGreaterThanOrEqual(3);
+    expect(crowd(earth, [16, 47], 3.5)).toBeGreaterThanOrEqual(3);
+    for (const id of ["BR", "JP", "EG", "TZ", "PE", "IS"])
+      expect(crowd(earth, by(id).at, 3.5), id).toBeLessThan(3);
+    // The mark points at one place. So the button chooses from the first moment, as it always did.
+    expect(crowd(earth, [22, REST], 5 / 2.2)).toBeLessThan(3);
+    expect(sizeOf(by("IL"))).toBeLessThan(5);
+    expect(sizeOf(by("BR"))).toBeGreaterThan(35);
+  });
+  test("every name stands inside its country, and every border is there once", () => {
+    for (const c of earth) {
+      const wide = (k: 0 | 1) => {
+        const all = (c.rings[0] ?? []).map((p) => p[k]);
+        return Math.max(...all) - Math.min(...all);
+      };
+      // The Vatican, Bermuda, and countries of small atolls are smaller than what the map can tell.
+      if (Math.min(wide(0), wide(1)) > 0.3) expect(isIn(c, c.says), c.id).toBe(true);
+    }
+    const seen = new Set<string>();
+    for (const { kind, points } of lines) {
+      if (kind !== "border") continue;
+      const ends = [points[0], points[1], points[points.length - 1]].map(String).sort().join();
+      expect(seen.has(ends), ends).toBe(false);
+      seen.add(ends);
+    }
+  });
+  test("a disputed border is dashed, and a settled one isn't", () => {
+    const close = (kind: Line["kind"], [lon, lat]: LonLat) =>
+      lines.some((l) => l.kind === kind && l.points.some(([a, b]) => Math.hypot(a - lon, b - lat) < 0.25));
+    // Western Sahara with Morocco, the West Bank, and Kosovo.
+    for (const at of [
+      [-9, 27.67],
+      [35.1, 31.35],
+      [20.8, 43.2],
+    ] as LonLat[]) {
+      expect(close("dashed", at), `${at}`).toBe(true);
+      expect(close("border", at), `${at}`).toBe(false);
+    }
+    // Brazil with Uruguay, and Egypt with Libya.
+    for (const at of [
+      [-55.5, -30.9],
+      [25, 28.9],
+    ] as LonLat[])
+      expect(close("dashed", at), `${at}`).toBe(false);
+  });
   test("it says which way to go, the shorter way round", () => {
     expect(wayTo(by("ZA").at, by("BR").at)).toBe("מערבה");
     expect(wayTo(by("AR").at, by("BR").at)).toBe("צפון־מזרחה");
@@ -74,6 +152,47 @@ describe("the map", () => {
       piece.dispose();
     }
   }, 60_000);
+});
+
+describe("the names on the map", () => {
+  const wish = (id: string, x: number, y: number, long: number, more: Partial<Wish> = {}): Wish => ({
+    id,
+    x,
+    y,
+    long,
+    room: long,
+    wide: 50,
+    sides: [0, 1, -1],
+    ...more,
+  });
+  const seen = (wishes: Wish[], scale = 20) =>
+    [...arrange(wishes, [360, 780], scale, [180, 333]).keys()].sort();
+  test("from afar there are none: whoever looks for a country has to come near", () => {
+    expect(seen([wish("BR", 180, 400, 300)], 6)).toEqual([]);
+    expect(seen([wish("BR", 180, 400, 300)], 9)).toEqual(["BR"]);
+  });
+  test("none stands on another, and the larger country goes first", () => {
+    const two = [wish("LB", 185, 405, 45, { sides: [0] }), wish("SY", 180, 400, 120)];
+    expect(seen(two)).toEqual(["SY"]);
+    expect(seen([wish("LB", 185, 440, 45, { sides: [0] }), wish("SY", 180, 400, 120)])).toEqual(["LB", "SY"]);
+  });
+  test("one that is wider than its country waits until one is close", () => {
+    const il = wish("IL", 180, 400, 60, { room: 25 });
+    expect(seen([il], 12)).toEqual([]);
+    expect(seen([il], 30)).toEqual(["IL"]);
+  });
+  test("none stands under the mark, the stick, the buttons or the words, or runs off the screen", () => {
+    expect(arrange([wish("IL", 180, 333, 130)], [360, 780], 30, [180, 333]).get("IL")).toBe(1);
+    for (const [x, y] of [
+      [80, 700],
+      [300, 560],
+      [300, 700],
+      [180, 90],
+      [8, 400],
+      [352, 400],
+    ] as const)
+      expect(seen([wish("X", x, y, 130, { sides: [0] })]), `${x},${y}`).toEqual([]);
+  });
 });
 
 describe.each(lands.map((l): [string, Land] => [l.id, l]))("the entry of %s", (id, land) => {

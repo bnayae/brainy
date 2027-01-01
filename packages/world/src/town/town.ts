@@ -88,6 +88,8 @@ export interface TownOptions {
   onTask?(task: Task | null): void;
   /** Where the ring around the globe is, in every picture. It is always the same object. */
   onDial?(dial: Dial): void;
+  /** A finger comes to the globe while another one may be on its ring: gives that one away, so that the two zoom together. */
+  onSecond?(): { id: number; x: number; y: number } | null;
   /** The phone took the 3D away. */
   onLost?(): void;
   /** What moves here, or comes and goes, for a place that belongs to a game. */
@@ -382,8 +384,12 @@ export class Town {
     canvas.addEventListener("pointermove", this.#drag);
     canvas.addEventListener("pointerup", this.#release);
     canvas.addEventListener("pointercancel", this.#release);
+    canvas.addEventListener("wheel", this.#wheel, { passive: false });
     // The tests walk by it, on every screen and however slow the machine is.
-    Object.assign(canvas, { where: () => this.where });
+    Object.assign(canvas, {
+      where: () => this.where,
+      land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
+    });
     this.#o.onProgress?.(1);
     // First one can walk. What is seen through the gates comes after that.
     setTimeout(() => this.#dead || this.#views(), 600);
@@ -559,6 +565,10 @@ export class Town {
     this.#place.lab?.hush();
     this.#o.onSaid?.(null);
   }
+  /** On the way to that place there is something to break. */
+  breaks(to: string) {
+    return this.#ways.acts(to);
+  }
   /** Runs by itself to the gate that leads to a place, and through it. False when there is no way. */
   goTo(to: string): boolean {
     const i = this.#data.gates.findIndex((g) => g.to === to);
@@ -675,6 +685,17 @@ export class Town {
   /** The mark on the globe goes north or south. */
   climb(by: number) {
     this.#globe?.climb(by);
+  }
+  /** One step nearer to the globe, or with -1 one step further. */
+  zoom(way: 1 | -1) {
+    this.#globe?.zoom(way);
+  }
+  /** A finger came down on the ring while another one is on the globe: it goes there too. False: there is no other. */
+  join(e: PointerEvent): boolean {
+    if (!this.#globe?.fingers) return false;
+    this.#canvas.setPointerCapture(e.pointerId);
+    this.#press(e);
+    return true;
   }
   /** A hint about what is asked where one stands. */
   hint() {
@@ -1079,11 +1100,27 @@ export class Town {
     y: number;
     far: number;
     since: number;
-    moved: number;
     drawn: number;
   } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
+    const globe = this.#globe;
+    if (globe?.on && !this.#finger) {
+      if (e.button > 0) return;
+      this.#canvas.setPointerCapture(e.pointerId);
+      const [x, y] = this.#on(e);
+      const other = globe.fingers ? null : this.#o.onSecond?.();
+      if (other) {
+        this.#canvas.setPointerCapture(other.id);
+        globe.press(
+          other.id,
+          ...this.#on({ clientX: other.x, clientY: other.y }),
+          e.timeStamp / 1000,
+          this.#count,
+        );
+      }
+      return globe.press(e.pointerId, x, y, e.timeStamp / 1000, this.#count);
+    }
     if (this.#finger || this.#view) return;
     this.#canvas.setPointerCapture(e.pointerId);
     this.#finger = {
@@ -1092,17 +1129,27 @@ export class Town {
       y: e.clientY,
       far: 0,
       since: e.timeStamp,
-      moved: e.timeStamp,
       drawn: this.#count,
     };
   };
+  /** Where that is in the picture, in pixels of the page. */
+  #on({ clientX, clientY }: { clientX: number; clientY: number }): [x: number, y: number] {
+    const box = this.#canvas.getBoundingClientRect();
+    return [clientX - box.left, clientY - box.top];
+  }
+  /** The wheel of a mouse, or two fingers on its pad, which a browser tells as a wheel with the control key. */
+  #wheel = (e: WheelEvent) => {
+    if (!this.#globe?.on) return;
+    e.preventDefault();
+    const step = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    this.#globe.wheel(Math.exp(clamp(-step * (e.ctrlKey ? 0.01 : 0.0022), -1, 1)), ...this.#on(e));
+  };
   #drag = (e: PointerEvent) => {
+    if (this.#globe?.holds(e.pointerId))
+      return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
-    if (this.#globe?.on) {
-      this.#globe.drag(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.moved) / 1000);
-      f.moved = e.timeStamp;
-    } else if (!this.#joins && !this.#plays) {
+    if (!this.#joins && !this.#plays) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
@@ -1111,20 +1158,17 @@ export class Town {
     f.y = e.clientY;
   };
   #release = (e: PointerEvent) => {
+    if (this.#globe?.holds(e.pointerId)) {
+      const gone = e.type !== "pointerup" || !this.#raf;
+      return this.#globe.lift(e.pointerId, e.timeStamp / 1000, this.#count, ...this.#on(e), gone);
+    }
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#finger = null;
     // On a device that draws slowly a short touch takes long, and only few pictures went by.
-    this.#globe?.let(e.timeStamp - f.moved > 90);
     const short = e.timeStamp - f.since <= 500 || this.#count - f.drawn <= 3;
-    if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf) return;
+    if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf || this.#globe?.on) return;
     const box = this.#canvas.getBoundingClientRect();
-    if (this.#globe?.on)
-      return this.#globe.tap(
-        (e.clientX - box.left) / box.width,
-        (e.clientY - box.top) / box.height,
-        this.#camera,
-      );
     const sign = pointedAt(
       this.#signs,
       this.#data,
@@ -1205,6 +1249,7 @@ export class Town {
     c.removeEventListener("pointermove", this.#drag);
     c.removeEventListener("pointerup", this.#release);
     c.removeEventListener("pointercancel", this.#release);
+    c.removeEventListener("wheel", this.#wheel);
     this.#pictures.dispose();
     this.#gates?.dispose();
     this.#ways?.dispose();

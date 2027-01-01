@@ -117,10 +117,17 @@ test.setTimeout(600_000);
 test.use({ actionTimeout: 90_000 });
 
 test("the concert ends when one walks, goes on, opens the map or leaves the app", async ({ page }) => {
-  const music = page.waitForResponse(/\.mp3$/, slow);
+  const music = page.waitForResponse(/\.m4a$/, slow);
   const errors = await open(page, "geometry-areas");
   await onStage(page);
-  expect((await music).ok()).toBe(true);
+  const clip = await music;
+  expect(clip.ok()).toBe(true);
+  // It isn't enough that it came: this browser can play it.
+  const seconds = await page.evaluate(async (url) => {
+    const sound = await (await fetch(url)).arrayBuffer();
+    return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
+  }, clip.url());
+  expect(seconds).toBeGreaterThan(20);
   // One moment to unpack it.
   await page.waitForTimeout(4000);
 
@@ -243,7 +250,9 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
 /** On the map no pin lies under what waits below, or under another pin. */
 async function clear(page: Page) {
   const over = await map(page).evaluate((m) => {
-    const all = [...m.querySelectorAll(".wm-pins > button, .wm-land > button, .wm-mid, header")].map((e) => ({
+    const all = [
+      ...m.querySelectorAll(".wm-pins > button:not(.wm-me, [data-gone]), .wm-land > button, .wm-mid, header"),
+    ].map((e) => ({
       name: e.textContent ?? "",
       b: e.getBoundingClientRect(),
     }));

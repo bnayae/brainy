@@ -203,7 +203,13 @@ export class Player {
       out: (p: Vector3) => this.#out(p),
       side: () => this.#side,
     };
-    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted }) ?? null;
+    const helper = this.#helper && {
+      body: this.#helper,
+      color: this.#is.color,
+      inked: this.#paint.inked,
+      calm: this.#calm,
+    };
+    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted, helper }) ?? null;
   }
   #doing: Doing | null = null;
   cheer() {

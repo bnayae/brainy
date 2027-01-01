@@ -12,7 +12,7 @@ export const atoms: Record<Atom, { name: string; colour: Three; hands: number }>
 /** A molecule to build. Another one is another entry here, and no code. */
 export interface Goal {
   /** As in names.ts, when it is finished. */
-  id: "water" | "carbon";
+  id: "water" | "carbon" | "oxygen";
   /** The aim, and what the player sees: how many hands are free at first, and after the first atom. */
   ask: string;
   free: string;
@@ -48,6 +48,17 @@ export const goals: readonly [Goal, ...Goal[]] = [
     becomes: { effect: "fall", name: "מים!", text: "מים הם המון מולקולות כאלה יחד." },
   },
   {
+    id: "oxygen",
+    ask: "להרכיב מולקולת חמצן",
+    free: "לחמצן יש שתי ידיים פנויות",
+    left: "",
+    name: "O₂",
+    text: "חמצן. שני אטומים, שמחזיקים זה בזה בשתי ידיים.",
+    middle: "O",
+    parts: [{ atom: "O", at: [1.15, 0, 0], hands: 2 }],
+    size: 0.9,
+  },
+  {
     id: "carbon",
     ask: "להרכיב פחמן דו-חמצני",
     free: "לפחמן יש ארבע ידיים פנויות",
@@ -81,15 +92,31 @@ export function formOf({ middle, parts }: Goal, got: readonly boolean[]): Form {
   return form;
 }
 
-/** One step of the laboratory: what is built, and whether the atoms wait on the stones or are looked for on the wall. */
+/**
+ * One step of the laboratory: what it is about, and what one does there. Its atoms wait on the stones, or are looked for on
+ * the wall, or what was built gets colder and warmer, or it is brought to the iron gate.
+ */
 export interface Rung {
   goal: Goal["id"];
-  from: "stones" | "wall";
+  from: "stones" | "wall" | "change" | "gate";
+  /** What was built before and goes along. */
+  has?: readonly Goal["id"][];
+  /** What is said when it is built, when one keeps it for the next step. */
+  keeps?: string;
 }
 export const rungs: readonly [Rung, ...Rung[]] = [
   { goal: "water", from: "stones" },
   { goal: "water", from: "wall" },
+  { goal: "water", from: "change" },
   { goal: "carbon", from: "stones" },
+  { goal: "oxygen", from: "wall", keeps: "חמצן. שומרים אותו, ומרכיבים עכשיו מים." },
+  {
+    goal: "water",
+    from: "wall",
+    has: ["oxygen"],
+    keeps: "מים. עכשיו הולכים עם שניהם אל שער הברזל.",
+  },
+  { goal: "water", from: "gate", has: ["oxygen", "water"] },
 ];
 const KEY = "brainy.lab.rung";
 /** Where a player is on the way up. It stays on the device, and after the last rung it goes on from the second one. */

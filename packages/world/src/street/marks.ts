@@ -171,16 +171,19 @@ export function lettering(
   size: number,
   { back, text: ink, font }: MarkPaint["sign"],
   weight = 700,
+  /** How strong the shade behind them is: less where many of them stand close together, such as on a map. */
+  shade = 1,
 ) {
   c.save();
   c.translate(x, y);
   c.save();
   c.scale(w / h, 1);
-  const shade = c.createRadialGradient(0, 0, 0, 0, 0, h / 2);
-  shade.addColorStop(0, `${back}b8`);
-  shade.addColorStop(0.55, `${back}80`);
-  shade.addColorStop(1, `${back}00`);
-  c.fillStyle = shade;
+  const soft = c.createRadialGradient(0, 0, 0, 0, 0, h / 2);
+  soft.addColorStop(0, `${back}b8`);
+  soft.addColorStop(0.55, `${back}80`);
+  soft.addColorStop(1, `${back}00`);
+  c.globalAlpha = shade;
+  c.fillStyle = soft;
   c.fillRect(-h / 2, -h / 2, h, h);
   c.restore();
   c.font = `${weight} ${size}px ${font}`;
