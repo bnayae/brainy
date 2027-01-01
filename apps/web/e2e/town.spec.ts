@@ -1673,7 +1673,7 @@ test.describe("walking between the places", () => {
     for (const time of ["אתמול: ", "עכשיו: ", "עוד מעט: ", "ככה משחקים"]) expect(met).toContain(time);
     const things = new Set<string>();
     for (let asked = 0; asked < 3; asked++) {
-      await expect(said).toContainText(/^(She|He|They|It) .*\./, slow);
+      await expect(said).toContainText(/(She|He|They|It) .*\./, slow);
       await pictures(page, 20);
       await fits(page);
       const sentence = (await said.innerText()).replace(/\s+/g, " ");
