@@ -171,7 +171,13 @@ async function reason(page: Page, i: number, text: string) {
     await fits(page);
     await shot(page, `reason-${i}`);
     // One may only have passed through the circle on the way to where it was before, and then one goes there again.
-    await choice.click({ timeout: 15_000 });
+    await choice.click({ timeout: 15_000 }).catch(async (error) => {
+      // It happened once and nobody knows why, so whoever reads this sees what was on the screen then.
+      const seen = await page.locator(".bf-task, .bf-says, button:visible").allTextContents();
+      console.log(`"${text}" was there and went away. Seen: ${seen.join(" | ").slice(0, 400)}`);
+      await shot(page, `reason-${i}-gone`);
+      throw error;
+    });
   }).toPass({ timeout: 2 * slow.timeout });
 }
 
