@@ -1,3 +1,4 @@
+export { SAME, type Same, type Skeletons } from "../body/bones";
 export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";

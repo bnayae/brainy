@@ -165,6 +165,37 @@ export const credits: Credit[] = [
     licence: "CC0 1.0",
     at: "https://doi.org/10.2210/pdb2XHE/pdb",
   },
+  // The bones, the heart and the brain of the hall of skeletons (packages/world/model/body): posed, and made lighter.
+  {
+    kind: "science",
+    name: "BodyParts3D 4.0",
+    by: "© The Database Center for Life Science",
+    licence: "CC BY 4.0",
+    at: "https://doi.org/10.1093/nar/gkn613",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // Who made them fit for the browser, where we took them from.
+  {
+    kind: "science",
+    name: "A Bússola MED, human-atlas",
+    by: "A Bússola Notes, ashemag",
+    licence: "CC BY 4.0",
+    at: "https://www.abussoladraw.com.br/med.html",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // The bones of the dog, which also gave the flying fox its head and its chest.
+  {
+    kind: "science",
+    name: "dm_control",
+    by: "The dm_control Authors",
+    licence: "Apache 2.0",
+    at: "https://github.com/google-deepmind/dm_control",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+    text: { copy: "Apache-2.0", notice: "Copyright The dm_control Authors" },
+  },
   {
     kind: "fonts",
     name: "Rubik",

@@ -25,6 +25,7 @@ const streets = [
   ["harbour", "נמל החילוק", [0, 17]],
   ["fractions", "אזור השברים", [9.4, 11]],
   ["biology", "הגן החי", [0, -10]],
+  ["body", "היכל השלדים", [0, 2]],
   ["chemistry", "רחוב הכימיה", [-3.4, 22.7]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],
@@ -45,6 +46,75 @@ test.describe("the streets as they are", () => {
       await shot(page, `${id}-2`);
       expect(errors).toEqual([]);
     });
+});
+
+test.describe("the hall of skeletons", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** Where each bone that is asked for lies in the plate, on its right side. */
+  const LIES: Record<string, readonly [number, number]> = {
+    "עצם הירך": [0.85, -7.8],
+    "עצם הזרוע": [1.78, -11.9],
+    "עצמות כף היד": [3.55, -10.1],
+    הצלעות: [0.67, -11.5],
+    הגולגולת: [0, -14.4],
+  };
+
+  test("one comes from the garden, finds a bone in everybody, walks to the heart, and goes back", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-7.4, 17.6]);
+    await walk(page, [-14.1, 13], 0.4);
+    await shot(page, "body-3-gate");
+    await page.getByRole("button", { name: "להיכנס אל היכל השלדים" }).click();
+    await expect(page).toHaveURL(/#\/place\/body$/, slow);
+    await expect(page.getByRole("heading", { name: "היכל השלדים", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await shot(page, "body-4-in");
+
+    // On the plate one is asked for a bone. Another one only says its name.
+    await walk(page, [0, -4.6]);
+    await expect(told(page)).toContainText("איפה עצם הירך?", slow);
+    await walk(page, [1.03, -6.6], 0.25);
+    await expect(told(page)).toContainText("שוקה ושוקית", slow);
+    await shot(page, "body-5-another");
+    await walk(page, LIES["עצם הירך"] ?? [0, 0], 0.25);
+    await expect(told(page)).toContainText("✓ עצם הירך", slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "body-6-found");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("הכלב", slow);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("איפה", slow);
+    await shot(page, "body-7-next");
+    const asked = await says(page);
+    const next = Object.keys(LIES).find((name) => name !== "עצם הירך" && asked.includes(name));
+    expect(next, asked).toBeTruthy();
+    await walk(page, LIES[next ?? ""] ?? [0, 0], 0.25);
+    await expect(told(page)).toContainText(`✓ ${next}`, slow);
+
+    // Nobody has to finish: one walks on to the heart, to a niche and back to the gate.
+    for (const [name, to] of [
+      ["", [0, -16.8]],
+      ["heart", [0, -21.5]],
+      ["brain", [4.9, -27]],
+      ["", [0, -21.5]],
+      ["", [-5.6, -21.5]],
+      ["cell", [-8.2, -24.2]],
+      ["", [-5.6, -21.5]],
+      ["", [0, -21.5]],
+      ["", [0, 2]],
+      ["back", [0, 8]],
+    ] as const) {
+      await walk(page, to, name ? 0.5 : 0.6);
+      if (name) await shot(page, `body-8-${name}`);
+    }
+    await expect(page.getByRole("button", { name: "להיכנס אל הגן החי" })).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("the house of the times table", () => {

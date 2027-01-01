@@ -23,4 +23,8 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron" },
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom" },
   },
+  // One knee of the bronze skeleton.
+  body: {
+    vessel: { x: -0.92, z: -7.2, turn: 0, kind: "vein" },
+  },
 };
