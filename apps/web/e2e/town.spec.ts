@@ -768,7 +768,7 @@ test.describe("walking between the places", () => {
       const from = await where();
       const push = { ...thumb, y: thumb.y + 40 };
       await send("touchMove", [push, { id: 1, ...to }]);
-      await expect(knob).toHaveAttribute("style", /translate\(0px, 3\d/);
+      await expect(knob).toHaveAttribute("style", /translate\(0px, 28/);
       await expect
         .poll(async () => {
           const now = await where();
