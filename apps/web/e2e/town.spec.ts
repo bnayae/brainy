@@ -312,7 +312,9 @@ test.describe("walking between the places", () => {
     const apart = b.y >= a.y + a.height - 1 || b.y + b.height <= a.y + 1;
     expect(apart || b.x >= a.x + a.width - 1 || b.x + b.width <= a.x + 1).toBe(true);
     await expect(page).toHaveURL(/#\/place\/chemistry$/);
-    await way.click({ force: true });
+    // With a finger, or with the keys alone.
+    if (test.info().project.name === "desktop") await way.press("Enter");
+    else await way.click({ force: true });
     await expect(page).toHaveURL(/#\/game\/rain-cycle$/, slow);
     await at(page, "מעגל הגשם");
     await expect(page.locator(".b-stick")).toBeVisible(slow);
