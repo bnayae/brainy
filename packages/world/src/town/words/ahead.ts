@@ -15,13 +15,15 @@ import type { Tenses } from "./tenses";
 
 /** Before the library. The things lie behind the circles, and behind them is what is about to happen. */
 const X = -1.1;
-const NEXT = 1.7;
+const NEXT = 2;
 const ROW = -16.6;
 const BACK = -18.5;
-const HER = [X - 0.95, -20.4] as const;
-const SIGN = [X + 0.85, -20.6] as const;
-/** Where one comes to: seen from the camera between two of them, so that nothing is hidden. */
-export const AHEAD = [X + 0.7, -14.7] as const;
+/** So high a thing rises over whoever stands before it, in metres. */
+const OVER = 1.4;
+const HER = [X - 1.15, -20.4] as const;
+const SIGN = [X + 1.15, -20.6] as const;
+/** Where one comes to: so far before the things that the head is under them in the picture, and nothing is hidden. */
+export const AHEAD = [X + 1, -13.3] as const;
 
 /** The same painted cloud as over the bay of the rain. */
 export const files = { cloud: new URL("../../../assets/town/rain/cloud.avif", import.meta.url).href };
@@ -40,7 +42,7 @@ const SHEET = 0.42821;
 
 /** What one may bring, and what shows that something is about to happen. */
 const BRINGS: Record<Plan, Lying> = {
-  rain: { things: [{ thing: "umbrella", size: 1.15, at: [0, 0.62, 0] }] },
+  rain: { things: [{ thing: "umbrella", size: 1, at: [0, 0.62, 0] }] },
   soup: { things: [{ thing: "spoon", size: 0.8, at: [0, 0.5, 0] }] },
   cake: { things: [{ thing: "knife", size: 0.85, at: [0, 0.5, 0] }] },
   letter: { things: [{ thing: "pen", size: 0.8, at: [0, 0.5, 0] }] },
@@ -55,7 +57,7 @@ const SHOWS: Record<Plan, Lying> = {
   letter: { things: [{ thing: "letter", size: 1, at: [0, 0.45, 0] }] },
   door: { things: [{ thing: "door", size: 2, at: [0, 1, 0] }] },
   floor: { things: [], mark: "crumbs", wide: 2.6 },
-  box: { things: [{ thing: "box", size: 1.1, at: [0, 0.38, 0] }] },
+  box: { things: [{ thing: "box", size: 0.95, at: [0, 0.33, 0] }] },
 };
 
 /** After something new the question comes back to what it is about. */
@@ -118,13 +120,13 @@ export class Ahead extends Station<Ask> {
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
-      !!this.tenses && Math.abs(x - X) < 3.1 + more && z < -14.1 + more && z > -19.6 - more && (was || still)
+      !!this.tenses && Math.abs(x - X) < 3.3 + more && z < -12.8 + more && z > -19.6 - more && (was || still)
     );
   }
   view(up: boolean): Shot {
     return up
-      ? { at: [X + 0.35, 3.9, -5.9], to: [X, 1.7, -19.5], fov: 56 }
-      : { at: [X + 0.1, 3.3, -9.3], to: [X, 1.5, -19.5], fov: 46 };
+      ? { at: [X + 0.35, 3.9, -5.9], to: [X, 1.7, -19.5], fov: 60 }
+      : { at: [X - 1, 3.7, -8.6], to: [X + 0.2, 1.3, -19.5], fov: 52 };
   }
   facing(x: number, z: number) {
     return Math.atan2(X + Math.round((x - X) / NEXT) * NEXT - x, BACK - z);
@@ -368,7 +370,11 @@ export class Ahead extends Station<Ask> {
     super.step(now);
     const { dt, her, calm, cam } = now;
     const near = this.mine && Math.hypot(her.x - X, her.z - BACK) < 24 && !!this.round;
-    for (const p of this.#props) p.step(dt, near, calm);
+    // Whoever stands before a thing doesn't hide it: it rises over the head.
+    this.#props.forEach((p, i) => {
+      p.up = i === this.stands && !p.gone ? OVER : 0;
+      p.step(dt, near, calm);
+    });
     this.#sign.step(dt, near, calm);
     this.#time.value += calm ? dt * 0.3 : dt;
     const k = calm ? 1 : 1 - Math.exp(-dt * 1.4);

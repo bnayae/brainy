@@ -99,6 +99,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   protected t = 0;
   #said = false;
   protected at = -1;
+  /** The circle that it is about: where somebody stands, whoever plays or whoever shows it. */
+  protected stands = -1;
   #bad: (Said & { clip?: string }) | null = null;
   #off = new Set<number>();
   /** What is shown before the question, and which of it is now. */
@@ -564,6 +566,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       under.shown = (there && !beat && !!q.choices[i]) || !!sums?.under[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);
     });
+    this.stands = !open ? -1 : beat ? (beat.lit?.() ?? -1) : this.#stood;
     this.sentence.shown = open && look > 0.5 && (beat ? !!beat.shows : !!q.shows || this.phase === "right");
     // To another place it floats, so that whoever reads it doesn't lose it.
     const over = seen.set(...(beat?.over ?? this.over(up)));
