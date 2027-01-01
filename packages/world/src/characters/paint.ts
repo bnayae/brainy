@@ -138,14 +138,15 @@ void main() {
     c.rgb = isLens > 0.5 ? vec3(0.05) : vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
   } else {
     float d = dot(n, sun);
-    float w = fwidth(d) + soft;
+    // Round is 0 and flat is 1. Between them: round, and its shade comes softly, where the file brings its own light.
+    float w = fwidth(d) + soft + (flat_ < 0.5 ? flat_ : 0.0) * 1.3;
     c.rgb *= flat_ > 0.5 ? mix(shade, sunColor, 0.75) : mix(shade, sunColor, smoothstep(-0.1 - w, -0.1 + w, d));
     if (flat_ < 0.5) {
       vec3 to = lamp - vWorld;
       float far = dot(to, to);
       c.rgb += (c.rgb + 0.05) * energy * lampPower * (0.35 + 0.65 * max(0.0, dot(n, to * inversesqrt(far)))) / (0.12 + far * 2.0);
       float rim = 1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld)));
-      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb * 1.2 + 0.015);
+      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (1.0 - 2.4 * flat_) * (c.rgb * 1.2 + 0.015);
     }
   }
   // The fourth number of a part that isn't clear belongs to its line.
@@ -272,7 +273,7 @@ export function dress(
         ...shared,
         map: { value: map },
         useMap: { value: map ? 1 : 0 },
-        flat_: { value: flat ? 1 : 0 },
+        flat_: { value: flat ? 1 : lit ? 0.25 : 0 },
         // The lining of a jacket lies so close to it that in a light file it could show through.
         behind: { value: kind === "plain" ? 0.015 : 0 },
         clear: { value: clear ? 1 : 0 },

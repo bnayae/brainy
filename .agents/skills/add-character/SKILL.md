@@ -113,6 +113,8 @@ Run `look.py` after every change, and look at the pictures, not only at the numb
 
 ## 7. In motion
 
+**From behind first:** the game shows the back most of the time, and the drawing never does. Shoes, nape, hair and trouser hems are built for that side, and looked at walking and running in the street (`docs/characters-3d.md`).
+
 Look at `work/<id>-turn.png` and `work/<id>-move.png`, and check: the back of the hair, the ears, the neck while the head turns, elbows and knees when bent, hands joined to the sleeves, shoes flat on the ground, nothing floating, no cloth through cloth, eyes that close all the way, a mouth that closes.
 
 ## 8. The file

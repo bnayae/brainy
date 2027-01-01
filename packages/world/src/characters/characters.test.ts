@@ -70,7 +70,7 @@ test("everyone who can run here has a small file, a face and the shared skeleton
   }
 });
 
-test("the decoder is drawn with a thin line, and her face and hair are lit like a ball", async () => {
+test("the decoder is drawn with a thin line, and her face, hair and clothes are lit by their big forms", async () => {
   const meshes = new Map<string, SkinnedMesh>();
   (await body("decoder")).group.traverse((o) => {
     if ((o as SkinnedMesh).isSkinnedMesh) meshes.set(o.name, o as SkinnedMesh);
@@ -79,12 +79,16 @@ test("the decoder is drawn with a thin line, and her face and hair are lit like 
   const wide = Array.from({ length: cloth.count }, (_, i) => cloth.getW(i));
   // The drawing has a line of two dots. At its full width hers was three times that, and jagged.
   expect(Math.max(...wide)).toBeLessThan(0.45);
-  for (const part of ["skin", "hair"]) {
+  for (const part of ["skin", "hair", "cloth"]) {
     const { geometry, material } = meshes.get(part) as SkinnedMesh;
     expect((material as ShaderMaterial).defines).toHaveProperty("LIT");
     const [lit, shaped] = [geometry.getAttribute("lit"), geometry.getAttribute("normal")];
     expect(lit.count).toBe(shaped.count);
     expect(lit).not.toBe(shaped);
+    // Between round and flat: its shade comes softly, and no hard edge crosses the locks and the folds.
+    const soft = (material as ShaderMaterial).uniforms.flat_?.value;
+    expect(soft).toBeGreaterThan(0);
+    expect(soft).toBeLessThan(0.5);
   }
 });
 
