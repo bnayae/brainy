@@ -109,7 +109,7 @@ export class Before extends Station<Then> {
   /** What is left of each thing, together with its sentence, and the first time a friend shows how one plays. */
   protected override teaches(now: Then, again: boolean): readonly Beat[] {
     if (now.kind !== "left") return [];
-    const first = again || !deeds.some((d) => this.met(`left-${d}`));
+    const first = again || this.fresh;
     const lies = [...this.#lies] as Deed[];
     const only = (at: number) => {
       this.#props.forEach((p, i) => {

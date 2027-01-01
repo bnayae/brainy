@@ -180,7 +180,7 @@ export class Ahead extends Station<Ask> {
   /** What one needs for each thing that is about to happen, and the first time a friend shows how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "needs") return [];
-    const first = again || !plans.some((p) => this.met(`needs-${p}`));
+    const first = again || this.fresh;
     const lies = [...this.#lies] as Plan[];
     const only = (at: number) => {
       this.#props.forEach((p, i) => {

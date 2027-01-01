@@ -5,7 +5,7 @@ import { STORIES } from "./library";
 import { opened } from "./open";
 import type { Language } from "./pack";
 import { Known, mixed, Turns } from "./rounds";
-import { Choice, plain, Words } from "./spots";
+import { Choice, plain, RADIUS, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import type { Tenses } from "./tenses";
 import { Trail } from "./trail";
@@ -106,6 +106,10 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   #beat = 0;
   /** What is shown mends a wrong choice, and then it is right. */
   #mended = false;
+  #showed = false;
+  /** The circle in which one still stands from the question before. It counts again once one has left it, or waits there. */
+  #stale = -1;
+  #stood = -1;
   /** What was shown already since the street was entered. */
   readonly #seen = new Set<string>();
   readonly #trails: readonly Trail[] = [new Trail(), new Trail(), new Trail()];
@@ -249,6 +253,10 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   protected sums(): { name: string; under: readonly (string | null)[] } | null {
     return null;
   }
+  /** Nobody has shown here yet how one plays, or whoever plays went away in the middle of it. */
+  protected get fresh() {
+    return !this.#showed && !this.many;
+  }
   /** Whether something was found or shown before. */
   protected met(id: string) {
     return this.#seen.has(id) || !!this.#known?.of(id);
@@ -326,6 +334,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       if (this.#question) this.settle(this.#question.right);
       return;
     }
+    this.#showed = true;
     if (this.#question) this.#put(this.#question, false);
   }
   get #now() {
@@ -346,6 +355,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.t = 0;
     this.#said = false;
     this.hints = 0;
+    this.#stale = this.#stood;
     this.plays();
   }
   begin() {
@@ -541,7 +551,11 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.at = -1;
     this.spots.forEach(({ spot, under }, i) => {
       const there = open && q.choices[i] != null;
-      const inside = there && !beat && !spot.off && spot.has(her);
+      const stands = Math.hypot(her.x - spot.x, her.z - spot.z) < RADIUS + 0.12;
+      if (stands) this.#stood = i;
+      else if (this.#stood === i) this.#stood = -1;
+      if (this.#stale === i && (!stands || this.t > WAITS)) this.#stale = -1;
+      const inside = there && !beat && !spot.off && i !== this.#stale && spot.has(her);
       if (inside) this.at = i;
       spot.shown = there;
       const waits = this.phase === "ask" && this.at < 0 && this.#still > WAITS;

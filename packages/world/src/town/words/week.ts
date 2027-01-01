@@ -242,7 +242,7 @@ export class Week extends Station<Ask> {
   }
   protected all({ days }: Tenses) {
     // What a friend shows first isn't asked right after it.
-    return this.#new ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
+    return this.fresh ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
   }
   protected over(up: boolean) {
     if (this.#puts) return [X + 0.2, up ? 3.5 : 3.9, GAP] as const;
@@ -290,7 +290,7 @@ export class Week extends Station<Ask> {
   /** A way to say when that is new, and the first time a friend shows how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "days") return [];
-    const first = again || this.#new;
+    const first = again || this.fresh;
     const who = this.#who();
     const beats: Beat[] = [];
     const guide = this.#guide;
@@ -541,9 +541,6 @@ export class Week extends Station<Ask> {
   /** Whether one has met this way to say when. */
   #knows(way: string) {
     return this.met(way) || tenses.days.some((d) => d.kind === "days" && d.way === way && this.met(d.id));
-  }
-  get #new() {
-    return !tenses.days.some((d) => d.kind === "days" && this.#knows(d.way));
   }
   /** Whoever showed it goes out of the picture. */
   #leaves() {
