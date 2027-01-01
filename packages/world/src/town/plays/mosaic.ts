@@ -130,7 +130,7 @@ export class Mosaic {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 9.4, 9], [0, 0, 0.9], 58)
-      : this.craft.shot([0, 6.4, 7.8], [0, 0, 0.7], 50);
+      : this.craft.shot([0, 6.2, 7.5], [0, 0, 0.8], 46);
   }
   dispose() {
     this.craft.dispose();
