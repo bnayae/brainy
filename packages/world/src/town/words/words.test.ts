@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { choose, chosen, english, languages, times, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
-import { CHOICES, Known, LONG, Round, Turns } from "./rounds";
+import { CHOICES, fresh, Known, LONG, Round, Turns } from "./rounds";
 import { clipOf, Telling, WAYS } from "./story";
 import clips from "./voice.json" with { type: "json" };
 
@@ -63,25 +63,52 @@ describe("a round at the stall", () => {
         expect(asked.some((id, i) => id === asked[i + 1])).toBe(false);
       }
   });
-  test("begins with the simplest words, and goes on to those that weren't met yet", () => {
-    const known = () => new Known("en");
-    expect(play(new Round(words, known(), dice(3)))[0]).toBe("apple");
-    const second = play(new Round(words, known(), dice(4)));
-    expect(second).toContain("pin");
-    expect(second).toContain("pine");
+  test("opens with another word each time, and goes on to those that weren't met yet", () => {
+    const first: string[] = [];
+    const met = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      const asked = play(new Round(words, new Known("en"), dice(seed * 7919)));
+      first.push(asked[0] as string);
+      for (const id of asked) met.add(id);
+      if (seed === 2) expect(met.size).toBe(words.length);
+    }
+    expect(first.some((id, i) => id === first[i + 1])).toBe(false);
+    expect(new Set(first).size).toBeGreaterThan(words.length * 0.7);
+  });
+  test("keeps the steps of what stands on something else, and opens differently in each of them", () => {
+    const opens: string[] = [];
+    for (let seed = 1; seed < 30; seed++) {
+      const round = new Turns(english.changes, new Known("en", "sounds"), dice(seed * 7919));
+      expect(round.now.step).toBe(0);
+      expect(round.now.id).not.toBe(opens.at(-1));
+      opens.push(round.now.id);
+    }
+    const scene = new Turns(english.scenes, new Known("en", "press"), dice(5)).now;
+    expect(scene.time).toBe("now");
+    for (let seed = 1; seed < 20; seed++) {
+      const [a, b] = [1, 2].map((n) => fresh(english.stories, "x", dice(seed * n * 7919))[0]);
+      expect(a).not.toBe(b);
+    }
   });
   test("puts two words that only sound alike beside each other only once both are known", () => {
+    let before = "{}";
     const meets = () =>
       Array.from({ length: 40 }, (_, seed) => {
+        held.set("brainy.words.en", before);
         const round = new Round(
           [word("pine"), ...words.filter((w) => w.id !== "pine")],
           new Known("en"),
-          dice(seed + 1),
+          dice((seed + 1) * 7919),
         );
-        return round.asked.word.id === "pine" && round.asked.choices.some((c) => c.id === "pin");
-      });
+        for (let i = 1; i < LONG && round.now.id !== "pine"; i++) {
+          round.pick(round.now);
+          round.next();
+        }
+        if (round.now.id !== "pine") return null;
+        return round.asked.choices.some((c) => c.id === "pin");
+      }).filter((m) => m !== null);
     expect(meets().some(Boolean)).toBe(false);
-    held.set("brainy.words.en", JSON.stringify(Object.fromEntries(words.map((w) => [w.id, 2]))));
+    before = JSON.stringify(Object.fromEntries(words.map((w) => [w.id, 2])));
     expect(meets().every(Boolean)).toBe(true);
   });
   test("goes on without a place to keep what is known, or with something broken in it", () => {
@@ -144,7 +171,7 @@ describe("the languages", () => {
     expect(asked.filter((id) => id === asked[0])).toHaveLength(2);
     expect(new Set(asked).size).toBe(LONG);
     // What one learns there is another thing than what one learns at the stall.
-    expect([...held.keys()]).toEqual(["brainy.sounds.en"]);
+    expect([...held.keys()].filter((k) => !k.startsWith("brainy.sounds.en"))).toEqual([]);
   });
   test("the press has a picture, a sentence and a voice for every time of every verb", () => {
     const { deeds, scenes, seen } = english;

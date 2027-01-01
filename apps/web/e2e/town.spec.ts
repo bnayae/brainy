@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
@@ -890,9 +891,23 @@ test.describe("walking between the places", () => {
     await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
   });
 
+  /** The countries of the globe and the sentence about each. It asks for another one first every time, so here it is told which. */
+  const lands = [
+    ...readFileSync(
+      new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
+      "utf8",
+    ).matchAll(/id: "([A-Z]{2})",\s+fact: "([^"]+)"/g),
+  ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
+  const firstAsked = (page: Page, id: string) =>
+    page.addInitScript(
+      (others) => localStorage.setItem("brainy.globe.asked", others),
+      lands.flatMap((l) => (l.id === id ? [] : [l.id])).join(" "),
+    );
+
   test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "BR");
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
@@ -1061,7 +1076,7 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
+  test("the globe asks for a country, and Brazil and another one come out of their places with their landscapes", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -1069,6 +1084,7 @@ test.describe("walking between the places", () => {
     const came: string[] = [];
     page.on("response", (r) => came.push(new URL(r.url()).pathname));
     const brought = (name: string) => came.filter((p) => p.includes(name)).length;
+    await firstAsked(page, "BR");
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const choose = button(page, "לבחור את המדינה שבסימן");
@@ -1110,15 +1126,24 @@ test.describe("walking between the places", () => {
     expect(brought("face-")).toBe(1);
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText("איפה יפן?", slow);
+    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    const second = await words.innerText();
+    expect(second).not.toBe("איפה ברזיל?");
     await hinted();
     await choose.click();
-    await expect(words).toContainText("בנויה מארבעה איים גדולים", slow);
+    const facts = lands.filter((l) => l.id !== "BR").map((l) => l.fact);
+    await expect
+      .poll(async () => {
+        const text = await words.innerText();
+        return facts.some((fact) => text.includes(fact));
+      }, slow)
+      .toBe(true);
     await fits(page);
-    await shot(page, "15-japan");
+    await shot(page, "15-another");
     expect(brought("face-")).toBe(2);
     await back.click();
-    await expect(words).toHaveText("איפה מצרים?", slow);
+    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    expect(await words.innerText()).not.toBe(second);
     expect(errors).toEqual([]);
   });
 
@@ -1154,7 +1179,8 @@ test.describe("walking between the places", () => {
     await shot(page, "31-english");
     await run.click();
     await expect(words).toContainText("מה ביקשו ממך?", slow);
-    await expect(said).toContainText("An apple, please!", slow);
+    // Which word comes first is up to chance.
+    await expect(said).toContainText(/please!|Where is|Look!|Can you/, slow);
     await fits(page);
     await shot(page, "32-stall");
     // The help says which word matters, and then what it is.
@@ -1189,7 +1215,7 @@ test.describe("walking between the places", () => {
     await expect(further).toHaveAttribute("aria-disabled", "false", slow);
     await further.click();
     await expect(words).toContainText("מקשיבים, והולכים אל האות", slow);
-    await expect(said).toContainText("hat, bat", slow);
+    await expect(said).toContainText(/hat, bat|cap, map/, slow);
     await fits(page);
     await shot(page, "35-letters");
     for (const x of [-1.64, 0, 1.64]) {
@@ -1198,7 +1224,7 @@ test.describe("walking between the places", () => {
       await expect(words).toContainText(/הצליל הראשון השתנה|זאת לא המילה/, slow);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("hat → bat", slow);
+    await expect(words).toContainText(/hat → bat|cap → map/, slow);
     await shot(page, "36-changed");
     // One can always walk away, and whoever comes back finds the street in the language that was chosen.
     await walk(page, [1, 19.5]);
@@ -1235,14 +1261,14 @@ test.describe("walking between the places", () => {
     await walk(page, [-1.25, 1.94]);
     await expect(choose).toBeVisible(slow);
     await choose.click();
-    await expect(words).toContainText("She is running.", slow);
+    await expect(words).toContainText(/She is \w+ing\./, slow);
     await shot(page, "38-printed");
 
     await walk(page, [0.6, -3]);
     await expect(words).toBeHidden(slow);
     await walk(page, [0, -21.5]);
     await expect(words).toContainText("לאן הסיפור ממשיך?", slow);
-    await expect(said).toContainText("Where is my hat?", slow);
+    await expect(said).toContainText(/Where is my (hat|cup)\?/, slow);
     await pictures(page, 12);
     await fits(page);
     await shot(page, "39-story");
@@ -1256,7 +1282,7 @@ test.describe("walking between the places", () => {
       await expect(on.or(button(page, "לשמוע שוב"))).toBeVisible(slow);
       await pictures(page, 10);
     }
-    await expect(words).toContainText("Here is my hat!", slow);
+    await expect(words).toContainText(/Here is my hat!|I drink milk/, slow);
     await shot(page, "40-end");
     await expect(on).toHaveAttribute("aria-disabled", "false", slow);
     await on.click();
@@ -1267,10 +1293,10 @@ test.describe("walking between the places", () => {
       await walk(page, [x, -23.4]);
       if (!(await choose.isVisible())) continue;
       await choose.click();
-      await expect(words).toContainText(/הכובע היה באורן|עוד לא/, slow);
+      await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב|עוד לא/, slow);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("הכובע היה באורן", slow);
+    await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב/, slow);
     await shot(page, "41-told");
     expect(errors).toEqual([]);
   });

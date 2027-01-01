@@ -28,6 +28,8 @@ export interface Change {
   to: string;
   /** Which letter it is, from the first one. After the last one it is a new one. */
   at: number;
+  /** A step is learned after the one before it: the beginning of a word, its middle, and the silent letter at its end. */
+  step: number;
   /** The letters to choose from: the right one, and two others. */
   letters: readonly [string, string, string];
   /** What one hears in it, in Hebrew. */
@@ -48,6 +50,8 @@ export interface Scene {
   id: string;
   deed: string;
   time: Time;
+  /** What happens now comes first, because one sees it happen. */
+  step: number;
 }
 /** A part of a story: what happens once one went to a thing. */
 export interface Part {
@@ -115,7 +119,12 @@ const deeds: readonly Deed[] = [
   { id: "eat", at: [0, 1], forms: { every: "eats", now: "is eating", before: "ate" } },
   { id: "drink", at: [1, 1], forms: { every: "drinks", now: "is drinking", before: "drank" } },
 ];
-const scene = (deed: string, time: Time): Scene => ({ id: `${deed}-${time}`, deed, time });
+const scene = (deed: string, time: Time): Scene => ({
+  id: `${deed}-${time}`,
+  deed,
+  time,
+  step: time === "now" ? 0 : 1,
+});
 /** Each part says where the story may go on, and whoever listens gets there sooner. Every way comes to the end. */
 const stories: readonly Story[] = [
   {
@@ -284,32 +293,17 @@ export const english: Pack = {
     { id: "can", word: "can", means: "פחית", at: [2, 3] },
     { id: "cane", word: "cane", means: "מקל הליכה", at: [3, 3] },
   ],
-  // First the beginning of a word, which is the easiest to hear. The silent e comes last.
   changes: [
-    { id: "hat-bat", from: "hat", to: "bat", at: 0, letters: ["b", "s", "f"], why: first },
-    { id: "cap-map", from: "cap", to: "map", at: 0, letters: ["m", "t", "l"], why: first },
-    { id: "pin-pan", from: "pin", to: "pan", at: 1, letters: ["a", "e", "u"], why: middle },
-    { id: "cap-cup", from: "cap", to: "cup", at: 1, letters: ["u", "o", "i"], why: middle },
-    { id: "pin-pine", from: "pin", to: "pine", at: 3, letters: ["e", "s", "t"], why: magic("i") },
-    { id: "cap-cape", from: "cap", to: "cape", at: 3, letters: ["e", "s", "t"], why: magic("a") },
-    { id: "can-cane", from: "can", to: "cane", at: 3, letters: ["e", "s", "t"], why: magic("a") },
+    { id: "hat-bat", from: "hat", to: "bat", at: 0, step: 0, letters: ["b", "s", "f"], why: first },
+    { id: "cap-map", from: "cap", to: "map", at: 0, step: 0, letters: ["m", "t", "l"], why: first },
+    { id: "pin-pan", from: "pin", to: "pan", at: 1, step: 1, letters: ["a", "e", "u"], why: middle },
+    { id: "cap-cup", from: "cap", to: "cup", at: 1, step: 1, letters: ["u", "o", "i"], why: middle },
+    { id: "pin-pine", from: "pin", to: "pine", at: 3, step: 2, letters: ["e", "s", "t"], why: magic("i") },
+    { id: "cap-cape", from: "cap", to: "cape", at: 3, step: 2, letters: ["e", "s", "t"], why: magic("a") },
+    { id: "can-cane", from: "can", to: "cane", at: 3, step: 2, letters: ["e", "s", "t"], why: magic("a") },
   ],
   deeds,
-  // What happens now comes first: one sees it happen. Of the past, the one with an ending comes before those without.
-  scenes: [
-    scene("run", "now"),
-    scene("wave", "every"),
-    scene("wave", "before"),
-    scene("eat", "now"),
-    scene("run", "every"),
-    scene("run", "before"),
-    scene("drink", "every"),
-    scene("wave", "now"),
-    scene("eat", "before"),
-    scene("drink", "now"),
-    scene("eat", "every"),
-    scene("drink", "before"),
-  ],
+  scenes: deeds.flatMap(({ id }) => times.map((time) => scene(id, time))),
   stories,
   the: (word) => (word === "milk" ? word : `the ${word}`),
   sentence: ["She ", "."],
