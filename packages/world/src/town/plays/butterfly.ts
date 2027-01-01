@@ -180,8 +180,8 @@ export class Meadow {
     f.scale.setScalar(0.6 + 0.9 * e);
     f.position.set(
       Math.sin(t * 0.9) * 0.3 * e,
-      0.3 + 2.1 * e + Math.sin(t * 2.3) * 0.12 * e,
-      (TOP + LOW) / 2 - 2.3 * e,
+      0.3 + 1.5 * e + Math.sin(t * 2.3) * 0.12 * e,
+      (TOP + LOW) / 2 - 1.7 * e,
     );
     f.rotation.set(0.35, Math.sin(t * 0.9 + 1.2) * 0.35 * e, 0);
     const flap = this.#calm ? 0.35 : 0.5 + 0.55 * Math.sin(t * 9);

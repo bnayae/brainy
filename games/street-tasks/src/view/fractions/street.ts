@@ -51,6 +51,8 @@ export const street =
     const choices = new Choices(4, o.color);
     const doors = new Choices(all.length, o.color);
     const names = all.map((s) => new Name(s.title, s.name));
+    // It is read whole, also when a tree stands before it.
+    for (const { mesh } of names) for (const m of [mesh.material].flat()) m.depthTest = false;
     const watch = new Watch(calm);
     const made = [choices.group, doors.group, ...names.map((n) => n.mesh)];
     scene.scene.add(...made);
