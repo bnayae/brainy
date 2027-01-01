@@ -4,9 +4,32 @@ import { lettering } from "../../street/marks";
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 /** Metres from the middle of a circle to its line. */
 export const RADIUS = 0.76;
+/** The widest line of words, in dots of its canvas: beside it there is room for its shadow. */
+const MOST = 950;
 /** A circle has room for its light around it. */
 const PLATE = 1.55;
 const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
+/** From one line to the next, in dots of its canvas. */
+const LINE = 78;
+/** What tells the time in a sentence, such as `is` and `ing`. */
+const TELLS = "#ffb3a0";
+/** An end of a verb has a colour of its own, so that nobody takes it for another s. It is a small letter like the others. */
+export const ENDS = "#ffd23f";
+/** A sentence with its braces, and without them. An end of a verb stands in `<>`, and `<_>` is the gap where it belongs. */
+export const plain = (text: string) => text.replace(/[{}<>]/g, "").replace("_", "___");
+/** The same sentence in two lines, as even as they can be. What was in braces stays in them on both sides. */
+export function halved(line: string, wide: (text: string) => number): string {
+  let best = line;
+  let least = wide(plain(line));
+  for (let i = line.indexOf(" "); i > 0; i = line.indexOf(" ", i + 1)) {
+    const [a, b] = [line.slice(0, i), line.slice(i + 1)];
+    const longer = Math.max(wide(plain(a)), wide(plain(b)));
+    if (longer >= least) continue;
+    least = longer;
+    best = a.lastIndexOf("{") > a.lastIndexOf("}") ? `${a}}\n{${b}` : `${a}\n${b}`;
+  }
+  return best;
+}
 
 /**
  * A circle on the ground that is a choice: what it means is painted in it. It lights up violet under whoever stands there.
@@ -98,21 +121,57 @@ void main(){float r=length(q),px=fwidth(r)*.8;
   }
 }
 
+/** Where a name stands on the page, in dots, and how far off its place is. */
+export interface Name {
+  x: number;
+  y: number;
+  /** Half of how wide it is, and half of how high. */
+  half: readonly [number, number];
+  far: number;
+  shown: boolean;
+}
+/** Which names are written. Of two that would lie on one another only the nearer is, and it changes only with room to spare. */
+export function apart<N extends Name>(names: readonly N[]): Set<N> {
+  const kept = new Set<N>();
+  const order = [...names].sort((a, b) => a.far - (a.shown ? 1 : 0) - (b.far - (b.shown ? 1 : 0)));
+  for (const a of order) {
+    const more = a.shown ? 4 : 14;
+    const free = [...kept].every(
+      (b) =>
+        Math.abs(a.x - b.x) > a.half[0] + b.half[0] + more ||
+        Math.abs(a.y - b.y) > a.half[1] + b.half[1] + more,
+    );
+    if (free) kept.add(a);
+  }
+  return kept;
+}
+
 /** Words that stand in the world and look at whoever plays, always as high on the page as they can be read. */
 export class Words {
   readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly #canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 160 });
-  readonly #map = new T.CanvasTexture(this.#canvas);
-  readonly #u = { map: { value: this.#map }, show: { value: 0 }, wide: { value: new T.Vector2(1, 1) } };
+  readonly #canvas: HTMLCanvasElement;
+  readonly #map: T.Texture;
+  readonly #u: Record<"map" | "show" | "wide", T.IUniform>;
   #text = "";
   /** Half of how wide it is next to how high its letters are. */
   #half = 0;
+  /** The gap for an end, from the middle of its words, in dots of its canvas. */
+  #gap: readonly [x: number, y: number, tall: number, wide: number] = [0, 0, 1, 1];
   shown = false;
   /** How many dots of the page its letters are high. */
   readonly #size: number;
+  readonly #lines: number;
 
-  constructor(size: number) {
+  /** `lines`: how many of them it has room for, one under the other. */
+  constructor(size: number, lines = 1) {
     this.#size = size;
+    this.#lines = lines;
+    this.#canvas = Object.assign(document.createElement("canvas"), {
+      width: 1024,
+      height: 160 + (lines - 1) * LINE,
+    });
+    this.#map = new T.CanvasTexture(this.#canvas);
+    this.#u = { map: { value: this.#map }, show: { value: 0 }, wide: { value: new T.Vector2(1, 1) } };
     this.#map.colorSpace = T.NoColorSpace;
     this.#map.premultiplyAlpha = true;
     // It is shown nearly as big as it was drawn.
@@ -136,18 +195,97 @@ export class Words {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
   }
-  write(text: string, dir: "ltr" | "rtl" = "ltr") {
-    if (text === this.#text) return;
-    this.#text = text;
+  /** Half of how wide and how high it is on the page, in dots. */
+  get half() {
+    return [this.#half * this.#size, this.#size * 0.7] as const;
+  }
+  /** What stands in braces is another colour, in a language that is written from the left. */
+  write(marked: string, dir: "ltr" | "rtl" = "ltr") {
+    if (marked === this.#text) return;
+    this.#text = marked;
     const { width: w, height: h } = this.#canvas;
     const c = this.#canvas.getContext("2d") as CanvasRenderingContext2D;
     c.clearRect(0, 0, w, h);
     c.font = `700 64px ${FONT}`;
     c.direction = dir;
-    const long = c.measureText(text).width;
-    this.#half = long / 2 / 64;
-    lettering(c, text, [w / 2, h / 2, Math.min(w, long + 150), h], 64, SIGN);
+    const long = (text: string) => c.measureText(text).width;
+    const room = this.#lines > 1;
+    const all = marked
+      .split("\n")
+      .flatMap((line) =>
+        room && !marked.includes("\n") && long(plain(line)) > MOST ? halved(line, long).split("\n") : line,
+      );
+    this.#half = 0;
+    all.forEach((line, n) => {
+      const text = plain(line);
+      const y = h / 2 + (n - (all.length - 1) / 2) * LINE;
+      if (line.includes("<")) {
+        this.#ends(c, line, y);
+        return;
+      }
+      const long = c.measureText(text).width;
+      this.#half = Math.max(this.#half, long / 2 / 64);
+      lettering(c, text, [w / 2, y, Math.min(w, long + 150), 160], 64, SIGN);
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.fillStyle = TELLS;
+      let before = "";
+      line.split(/[{}]/).forEach((part, i) => {
+        const shown = plain(part);
+        if (i % 2) c.fillText(shown, (w - long) / 2 + c.measureText(before).width, y + 64 * 0.06);
+        before += shown;
+      });
+    });
     this.#map.needsUpdate = true;
+  }
+  /** A line with the end of a verb in it, or with the gap for that end. Both are as wide, so nothing moves when it comes. */
+  #ends(c: CanvasRenderingContext2D, line: string, y: number) {
+    const w = this.#canvas.width;
+    const parts = line.split(/(\{[^}]*\}|<[^>]*>)/).filter(Boolean);
+    c.save();
+    c.font = `700 64px ${FONT}`;
+    c.textBaseline = "middle";
+    const wides = parts.map((part) => c.measureText(part[0] === "<" ? "s" : plain(part)).width);
+    const small = c.measureText("s");
+    const long = wides.reduce((a, b) => a + b, 0);
+    this.#half = Math.max(this.#half, long / 2 / 64);
+    lettering(c, "", [w / 2, y, Math.min(w, long + 150), 160], 64, SIGN);
+    c.font = `700 64px ${FONT}`;
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.strokeStyle = `${SIGN.back}d9`;
+    for (const under of [true, false]) {
+      let x = (w - long) / 2;
+      parts.forEach((part, i) => {
+        const wide = wides[i] as number;
+        const middle = x + wide / 2;
+        x += wide;
+        const end = part[0] === "<";
+        const on = y + 64 * 0.06;
+        if (end) {
+          const [up, down] = [small.actualBoundingBoxAscent, small.actualBoundingBoxDescent];
+          const high = on + (down - up) / 2 - this.#canvas.height / 2;
+          this.#gap = [middle - w / 2, high, up + down, wide];
+        }
+        c.fillStyle = end ? ENDS : part[0] === "{" ? TELLS : SIGN.text;
+        if (part === "<_>") return;
+        c.lineWidth = 10;
+        if (under) c.strokeText(plain(part), middle, on);
+        else c.fillText(plain(part), middle, on);
+      });
+    }
+    c.restore();
+  }
+  /** Where the gap for an end is in the world, and how high and how wide the letter is there, in metres. */
+  gap(cam: T.PerspectiveCamera, [wide, tall]: readonly [number, number]) {
+    const k = this.#size / 64;
+    const at = this.mesh.position.clone().project(cam);
+    at.x += (this.#gap[0] * k * 2) / wide;
+    at.y -= (this.#gap[1] * k * 2) / tall;
+    at.unproject(cam);
+    const far = at.clone().applyMatrix4(cam.matrixWorldInverse).z;
+    const dot = (2 * -far * Math.tan(T.MathUtils.degToRad(cam.fov / 2))) / tall;
+    return { at, tall: this.#gap[2] * k * dot, wide: this.#gap[3] * k * dot };
   }
   /** `at`: the middle of its words. `tall` and `wide`: the page, in dots. It always stays whole on the page. */
   step(
@@ -165,7 +303,7 @@ export class Words {
     if (was && !this.mesh.visible) this.#map.dispose();
     if (!this.mesh.visible) return;
     const k = this.#size / 64;
-    this.#u.wide.value.set((1024 * k * 2) / wide, (160 * k * 2) / tall);
+    this.#u.wide.value.set((1024 * k * 2) / wide, (this.#canvas.height * k * 2) / tall);
     const on = at.clone().project(cam);
     const most = 1 - ((this.#half * this.#size + 24) * 2) / wide;
     on.x = most > 0 ? T.MathUtils.clamp(on.x, -most, most) : 0;
@@ -173,6 +311,38 @@ export class Words {
   }
   dispose() {
     this.#map.dispose();
+  }
+}
+
+/** Evening comes over the upper part of the picture, so that the words there stand before something quiet and dark. */
+export class Dusk {
+  readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly much = { value: 0 };
+
+  constructor() {
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { much: this.much },
+        vertexShader: "varying float h;void main(){h=uv.y;gl_Position=vec4(position.xy,0.,1.);}",
+        fragmentShader:
+          "uniform float much;varying float h;void main(){gl_FragColor=vec4(.09,.05,.13,.7*much*smoothstep(.5,.82,h));}",
+      }),
+    );
+    this.mesh.renderOrder = 20;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+  step(much: number) {
+    this.much.value = much;
+    this.mesh.visible = much > 0.01;
+  }
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
   }
 }
 
