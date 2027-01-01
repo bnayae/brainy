@@ -4,7 +4,7 @@ import { Formula } from "@brainy/world/formula";
 import type { Sound } from "@brainy/world/street";
 import type { Made, Town } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
-import { underCloud } from "./cloud";
+import { underOnward } from "./onward";
 
 /** How far one may go from a thing until its sign goes away, in metres. */
 const FAR = 7;
@@ -14,7 +14,7 @@ const UP = 0.3;
 /** Half of what is pressed, and how much at the top belongs to the way out and to the map, in pixels. */
 const HALF = 24;
 const HEAD = 100;
-/** Half of the words under the cloud (CloudSign.tsx), with room around them. */
+/** Half of the words under the cloud (OnwardSign.tsx), with room around them. */
 const WORDS = 100;
 /** Half of how wide somebody stands, in metres. */
 const BODY = 0.3;
@@ -87,7 +87,7 @@ export default function Explained({
       let sx = clamp(at.x - LEFT * at.metre - HALF, HALF, w - HALF);
       let sy = clamp(at.y - UP * at.metre - HALF / 2, HEAD, h - HALF);
       // What rises into the cloud stops under its words, so that neither is pressed for the other.
-      const cloud = underCloud(street, h);
+      const cloud = underOnward(street, h);
       if (cloud && Math.abs(sx - cloud.x) < WORDS + HALF && sy > cloud.top - HALF)
         sy = clamp(sy, cloud.end + HALF, h - HALF);
       // And never on whoever plays, but beside them.

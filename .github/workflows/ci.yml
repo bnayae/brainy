@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, chemistry, places]
+        what: [ways, chemistry, hints, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,15 +146,16 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      # Three parts, so that no long one is still running when all the others are done. The last takes whatever the first
-      # two don't.
+      # Four parts, so that no long one is still running when all the others are done. The last takes whatever the others
+      # don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
         run: |
-          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate"
+          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
-            places) PART=(--grep-invert "$WAYS|$CHEMISTRY") ;;
+            hints) PART=(--grep "$HINTS") ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS") ;;
           esac
           npm run build
           npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
