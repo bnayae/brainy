@@ -58,7 +58,7 @@ export class Scene {
         forge?.build(this.#session.plates);
       }
       forge?.idle(!now.open);
-      forge?.guides(now.open ? "bench" : this.#session.whole ? "home" : "leads");
+      forge?.guides(now.open ? "bench" : "leads");
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
     if (now.open && forge) this.#bench(forge, now, was);

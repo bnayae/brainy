@@ -34,6 +34,8 @@ export interface State {
   verdict: Verdict | null;
   /** The hammer was lifted, and now one sees what it does. */
   struck: boolean;
+  /** What was poured last for this order and didn't hold, while one is at the parts again. */
+  tried: { mix: Mix; verdict: Verdict } | null;
   /** The last plate of this order didn't hold. It stays so through another try, until one holds. */
   missed: boolean;
   /** How many hints are open. */
@@ -176,6 +178,7 @@ export class Session {
       know: { at: 0, wrong: [], right: false },
       verdict: null,
       struck: false,
+      tried: null,
       missed: false,
       hints: 0,
       why: { wrong: [], picked: null },
@@ -259,11 +262,11 @@ export class Session {
   }
   /** On from what came out: to the why, to another try, or to the next question of a test. */
   goOn() {
-    const { phase, verdict, order, test, made } = this.#state;
+    const { phase, verdict, order, mix, test, made } = this.#state;
     if (phase === "done") return this.#set(this.#start(this.#next(made)));
     if (phase !== "told" || !verdict) return;
     if (test) return this.#ask();
-    if (!verdict.right) return this.#set({ phase: "mix", verdict: null });
+    if (!verdict.right) return this.#set({ phase: "mix", verdict: null, tried: { mix, verdict } });
     this.#set(order.why ? { phase: "why" } : { phase: "done" });
   }
 

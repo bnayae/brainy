@@ -46,6 +46,8 @@ export function Go({
   /** For a screen reader. */
   name: string;
   look?: "quiet";
+  /** This is the one thing to press now, so it breathes. */
+  "data-next"?: boolean;
 }) {
   return (
     <button type="button" {...rest} className="b-button b-go" data-look={look} aria-label={name}>
@@ -345,6 +347,7 @@ function Others<T extends string>({
 export function Action<T extends string>({
   name,
   ready,
+  calls,
   onPress,
   change,
   children,
@@ -352,6 +355,8 @@ export function Action<T extends string>({
   /** For a screen reader. */
   name: string;
   ready: boolean;
+  /** This is the one thing to press now, so it breathes. */
+  calls?: boolean;
   onPress(): void;
   change?: { name: string; others: readonly Other<T>[]; onPick(id: T): void };
   /** The drawing: an svg that uses currentColor. */
@@ -364,6 +369,7 @@ export function Action<T extends string>({
         className="b-action b-over"
         aria-label={name}
         aria-disabled={!ready}
+        data-next={calls || undefined}
         onClick={onPress}
       >
         {children}

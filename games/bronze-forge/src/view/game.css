@@ -134,6 +134,14 @@
 .bf-do {
   font-weight: 600;
 }
+/* Only says that the circle inside it is next. */
+.bf-turns {
+  display: contents;
+}
+/* Under the words, and over the stick. */
+.bf .b-signpost {
+  top: 42%;
+}
 .bf-hint {
   margin-top: 4px;
   padding-inline-start: 10px;
@@ -306,7 +314,7 @@ button.bf-part[aria-pressed="true"] {
 
 /* The reasons need the room below, so what is said about them gets all of the side. */
 @container (max-height: 420px) {
-  .bf-bench[data-phase="why"] .bf-ask img {
+  .bf-bench:is([data-phase="told"], [data-phase="why"]) .bf-ask img {
     display: none;
   }
 }

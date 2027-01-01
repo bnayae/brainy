@@ -73,6 +73,8 @@
   /* What goes on from here is light too: seen through, with a fuller line and a little light around it. Never solid. */
   --go: rgb(255 255 255 / 0.16);
   --glow: 0 0 14px rgb(255 255 255 / 0.32);
+  /* The one thing to press now. */
+  --calls: 0 0 0 5px rgb(255 255 255 / 0.3), 0 0 24px rgb(255 255 255 / 0.65);
   /* What becomes of the world while there is something to read over it, and a thin line there. */
   --veil: blur(9px) brightness(0.46);
   --thin: rgb(255 255 255 / 0.24);
@@ -133,6 +135,7 @@
   --halo: rgb(255 255 255 / 0.9);
   --go: rgb(17 17 17 / 0.08);
   --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
+  --calls: 0 0 0 7px rgb(17 17 17 / 0.28);
   --veil: blur(6px) contrast(0.35) brightness(1.6);
   --thin: rgb(17 17 17 / 0.5);
   --night-deep: #ffffff;

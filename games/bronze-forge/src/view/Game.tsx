@@ -7,6 +7,7 @@ import {
   Menu,
   Progress,
   SettingsButton,
+  Signpost,
   Stick,
   signsOf,
   soundTopic,
@@ -21,12 +22,13 @@ import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { keptOf, type Order, Session, type Story } from "../logic";
+import { keptOf, type Order, Session, type Story, waitsOf } from "../logic";
 import tales from "../packs/stories.json";
 import { Bench, FACE } from "./Bench";
 import greece from "./cards";
 import { Bar, enter, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
+import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
 import { World } from "./World";
@@ -174,6 +176,8 @@ export default function Game({
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
   const [gate, setGate] = useState<string | null>(null);
+  /** On which side the circle of the bench is, while it isn't in the picture. */
+  const [side, setSide] = useState<"left" | "right" | null>(null);
   const [walked, setWalked] = useState(false);
   const [menu, setMenu] = useState(false);
   const [tale, setTale] = useState<Story | null>(null);
@@ -284,31 +288,19 @@ export default function Game({
         : walked
           ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
           : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
-  // What was reached comes first, and then what comes next, also for whoever got up in the middle.
-  const waits = state.phase === "told" || state.phase === "why";
-  const [said, next] = state.test
-    ? ["המבחן מחכה", "בשולחן ממשיכים אותו"]
-    : waits && state.verdict?.right
-      ? ["הלוח מחזיק!", "בשולחן מחברים אותו לענק"]
-      : waits || state.missed
-        ? ["הלוח לא החזיק.", "בשולחן מנסים שוב"]
-        : state.made > (kept.made ?? 0)
-          ? ["הלוח במקום!", `עכשיו ${state.order.name}`]
-          : ["", "בואו לשולחן, יוצקים לענק לוח"];
-  // The one short line of what to do here. Nothing else is explained until one asks.
+  // The one short line of what to do here, in every state. First what was reached, and then what comes next.
+  const [said, next] = walkLine(waitsOf(session, kept.made ?? 0), session);
   const task = gate
-    ? null
+    ? "לוחצים על הטבעת וחוזרים לכיכר"
     : spot === BENCH
       ? said
         ? `${said} לוחצים על הסדן וממשיכים`
         : "לוחצים על הסדן ומתחילים"
       : story
         ? `לוחצים על המגילה וקוראים על ${story.title}`
-        : session.whole
-          ? null
-          : said
-            ? `${said} ${next}`
-            : next;
+        : said
+          ? `${said} ${next}`
+          : next;
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && state.phase === "done" ? link : undefined;
 
@@ -367,6 +359,7 @@ export default function Game({
               onReady={ready}
               onSpot={setSpot}
               onGate={setGate}
+              onAside={setSide}
               onThrough={() => setLeaving({ go: () => out?.() })}
               onTrip={() => setWalked(true)}
               onOff={() => setFlat(true)}
@@ -399,20 +392,20 @@ export default function Game({
           {town && !state.open && !over && (
             <>
               {(gate || shown) && (
-                <Action name={action.name} ready onPress={act}>
+                <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
                 </Action>
               )}
-              {tips ? (
-                <Tip text={say} />
-              ) : (
-                task && (
-                  <div className="b-over bf-ask bf-task">
-                    <img src={FACE} alt="" width="72" height="72" />
-                    <p>{task}</p>
-                  </div>
-                )
+              <div className="b-over bf-ask bf-task">
+                <img src={FACE} alt="" width="72" height="72" />
+                <p>{task}</p>
+              </div>
+              {side && !gate && !shown && (
+                <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
+                  {work}
+                </Signpost>
               )}
+              {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">
                 {gate || spot ? action.name : ""}
               </p>

@@ -190,6 +190,25 @@
   background: color-mix(in srgb, var(--shade) 80%, transparent);
 }
 
+/* The one thing to do now breathes: the button itself, or whatever one chooses from. There is never more than one. */
+button[data-next],
+[data-next] > button:not([aria-disabled="true"]),
+[data-next] > .b-amount {
+  box-shadow: var(--calls);
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[data-next],
+  [data-next] > button:not([aria-disabled="true"]),
+  [data-next] > .b-amount {
+    animation: b-calls 1.9s ease-in-out infinite;
+  }
+}
+@keyframes b-calls {
+  50% {
+    box-shadow: var(--glow);
+  }
+}
+
 /* What goes on from here: small and round, with a drawing and no words. */
 .b-button.b-go {
   display: grid;

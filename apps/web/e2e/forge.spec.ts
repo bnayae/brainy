@@ -47,6 +47,7 @@ async function fits(page: Page) {
         ".b-frame .b-action",
         ".b-tip[data-open] .b-tip-say",
         ".b-tip-sign",
+        ".b-signpost",
       ];
       const boxes = new Map<Element, DOMRect>();
       const board = document.querySelector(
@@ -87,6 +88,16 @@ async function fits(page: Page) {
     [width, height],
   );
   expect(wrong).toEqual([]);
+  await leads(page);
+}
+/** Nobody stands there and wonders: one thing is said, and at the bench exactly one thing calls. */
+async function leads(page: Page) {
+  const bench = page.locator(".bf-bench");
+  if (await bench.isVisible()) {
+    await expect(bench.locator("[data-next]")).toHaveCount(1);
+    await expect(bench.locator(".bf-do")).toHaveText(/./);
+  } else if (await page.locator(".bf-task").isVisible())
+    await expect(page.locator(".bf-task p")).toHaveText(/./);
 }
 /** Sets how much there is of each metal: the metal is chosen, and then the circle sets it. */
 async function cast(page: Page, copper: number, tin: number) {
@@ -248,6 +259,9 @@ test.describe("in the forge of Hephaestus", () => {
     await shot(page, "8-cracked");
     await button(page, "לנסות שוב").click();
     await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+    // The same again won't hold either, so that isn't what is offered.
+    await expect(page.locator(".bf-do")).toHaveText("הלוח היה שביר מדי. משנים את הכמות.");
+    await expect(page.locator(".bf-turns[data-next]")).toHaveCount(1);
     await help(page, "רמז קטן");
     await cast(page, 9, 1);
     await shot(page, "9-hint");
@@ -305,6 +319,20 @@ test.describe("in the forge of Hephaestus", () => {
       await page.goBack();
       await expect(open).toBeHidden();
     };
+    // Whoever looks the other way still sees where to go.
+    const sign = page.locator(".b-signpost");
+    for (let i = 0; i < 4 && !(await sign.isVisible()); i++) {
+      const { width, height } = page.viewportSize() as { width: number; height: number };
+      await page.mouse.move(width * 0.5, height * 0.45);
+      await page.mouse.down();
+      await page.mouse.move(width * 0.5 + 170, height * 0.45, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+    }
+    await fits(page);
+    await shot(page, "signpost");
+    await sign.click();
+    await expect(button(page, "לשולחן העבודה")).toBeVisible(slow);
     // In the middle of the casting.
     await toBench(page);
     await cast(page, 9, 1);

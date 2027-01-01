@@ -96,6 +96,8 @@ export interface TownOptions {
   spots?: readonly Spot[];
   /** The player came to one of them, or left it. */
   onSpot?(id: string | null): void;
+  /** On which side the circle is that the place leads to, while it isn't in the picture. Null: it is, or nothing calls. */
+  onAside?(side: "left" | "right" | null): void;
 }
 const shines = new Vector3();
 const size = new Vector2();
@@ -859,6 +861,7 @@ export class Town {
       off: !!this.#view || !!this.#seen,
       calm: this.#o.calm,
     });
+    this.#aside();
     if (globe) {
       globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
       // The camera of the street waits on the same side.
@@ -869,6 +872,22 @@ export class Town {
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
   }
+  /** Whether what the place leads to is out of the picture, and on which side. A little more than out, so it doesn't flicker. */
+  #aside() {
+    const spot = this.#o.spots?.[this.#circles?.leads ?? -1];
+    let side: "left" | "right" | null = null;
+    if (spot && !this.#view && !this.#trip) {
+      const c = this.#camera;
+      point.set(spot.x, 0.1, spot.z).applyMatrix4(c.matrixWorldInverse);
+      const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
+      const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
+      if (out > (this.#side ? 0.9 : 1)) side = point.x < 0 ? "left" : "right";
+    }
+    if (side === this.#side) return;
+    this.#side = side;
+    this.#o.onAside?.(side);
+  }
+  #side: "left" | "right" | null = null;
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
     this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
