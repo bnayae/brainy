@@ -1,3 +1,4 @@
+export { buildOf } from "./code";
 export * as barrels from "./fractions/barrels";
 export * as boards from "./fractions/boards";
 export * as boats from "./fractions/boats";
@@ -11,6 +12,8 @@ export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
+export * from "./glow";
+export * from "./glow-item";
 export * from "./helix";
 export * from "./helix-item";
 export * from "./lab";

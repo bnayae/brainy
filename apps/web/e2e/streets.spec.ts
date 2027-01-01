@@ -178,7 +178,7 @@ test.describe("the laboratory of the living garden", () => {
     await page.goto("/#/place/biology");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, before(-1, 7));
-    await walk(page, row(0, 3), 0.3);
+    await walk(page, row(0, 4), 0.3);
     await expect(told(page)).toContainText("מה משנים היום?", slow);
     await shot(page, "lab-1-topics");
     await press(page, "לבחור בזה");
@@ -195,7 +195,7 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, before(0, 5.4), 0.3);
     await press(page, "לבחור משהו אחר");
     await expect(told(page)).toContainText("מה משנים היום?", slow);
-    await walk(page, row(1, 3), 0.3);
+    await walk(page, row(1, 4), 0.3);
     await press(page, "לבחור בזה");
     await expect(told(page)).toContainText("4 אותיות", slow);
     for (const i of [1, 2]) {
@@ -205,6 +205,48 @@ test.describe("the laboratory of the living garden", () => {
     }
     await page.waitForTimeout(2500);
     await shot(page, "lab-4-skin");
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("nine letters light the jellyfish, and another letter makes its light blue", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(1, 7));
+    await walk(page, row(3, 4), 0.3);
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await press(page, "לבחור בזה");
+    for (const [link, next] of [
+      ["סרין", "טירוזין"],
+      ["טירוזין", "גליצין"],
+      ["גליצין", "אור ירוק"],
+    ] as const) {
+      await expect(told(page)).toContainText(`החרוז הבא: ${link}`, slow);
+      for (let i = 0; i < 3 && !(await says(page)).includes(next); i++) {
+        const was = await says(page);
+        await walk(page, row(i, 3), 0.3);
+        await press(page, "להוסיף את האותיות");
+        // Three letters in another order build another link, and that is said. Otherwise the next one is asked for.
+        await expect(told(page)).not.toHaveText(was, slow);
+        await pace(page, 8);
+        await page.waitForTimeout(2500);
+      }
+      await expect(told(page)).toContainText(next, slow);
+    }
+    await shot(page, "jelly-1-green");
+    await walk(page, row(1, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText("אור כחול", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "jelly-2-blue");
+    await walk(page, row(0, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText("אותו אור", slow);
+    await walk(page, before(0, 5.4), 0.3);
+    await press(page, "לבחור משהו אחר");
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
     await walk(page, before(-6, 8));
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);

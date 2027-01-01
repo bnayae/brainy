@@ -2,6 +2,7 @@
 export { fractions } from "./view/fractions-street";
 export { garden } from "./view/garden-street";
 export { harbour } from "./view/harbour-street";
+export { jelly } from "./view/jelly-street";
 export { laboratory } from "./view/lab-street";
 export { lands } from "./view/lands-street";
 export { riddle } from "./view/riddle-street";

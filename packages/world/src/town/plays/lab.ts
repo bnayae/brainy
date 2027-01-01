@@ -20,7 +20,7 @@ export interface LabSpot {
 const LARGE = 1.85;
 const MICROSCOPE = { x: 10.6, z: 9, turn: -0.55 };
 /** From its foot to the glass: to the right, and towards whoever looks. */
-const GLASS = { right: 2.7, near: -0.38, high: 2.9, wide: 1.245 };
+export const GLASS = { right: 2.7, near: -0.38, high: 2.9, wide: 1.245 };
 const from = ({ x, z, turn }: Omit<LabSpot, "large">, right: number, near: number): [number, number] => {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   return [x + right * c + near * s, z - right * s + near * c];
@@ -43,7 +43,7 @@ export const labRow = (at: LabSpot, many: number): Place[] =>
 export const labBack = (at: LabSpot): Place => from(at, 0, ROW + 1.85);
 
 const LETTERS = ["A", "T", "G", "C"] as const;
-const FITS: Record<Letter, Letter> = { A: "T", T: "A", G: "C", C: "G" };
+export const FITS: Record<Letter, Letter> = { A: "T", T: "A", G: "C", C: "G" };
 type Draw = CanvasRenderingContext2D;
 
 /** A step whose letter isn't told here. */
@@ -54,7 +54,15 @@ const TEETH = 0.52;
  * One half of a step that stands, from its strand at `start` to where the two meet: the same joint as in the ladder of
  * the tower, turned up, and its letter is read all the same.
  */
-function half(c: Draw, letter: Letter | null, x: number, w: number, start: number, end: number) {
+export function half(
+  c: Draw,
+  letter: Letter | null,
+  x: number,
+  w: number,
+  start: number,
+  end: number,
+  big = 0.62,
+) {
   const [light, own, dark, long, teeth] = letter ? KIND[letter] : [...BLANK, true, 0];
   const far = Math.abs(end - start) / TEETH;
   c.save();
@@ -78,7 +86,7 @@ function half(c: Draw, letter: Letter | null, x: number, w: number, start: numbe
   c.restore();
   if (!letter) return;
   c.save();
-  c.font = `800 ${w * 0.62}px ${sign.font}`;
+  c.font = `800 ${w * big}px ${sign.font}`;
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = sign.text;
@@ -120,15 +128,15 @@ export const lined =
   };
 
 /** How high the piece of the coil is, and how high its middle lies. */
-const STRIP = { high: 1.62, wide: 5.5, y: 2.05, near: 1.5 };
-const PER = 200;
+export const STRIP = { high: 1.62, wide: 5.5, y: 2.05, near: 1.5 };
+export const PER = 200;
 /** How far the strands are from the middle, as a share of its height. */
-const OUT = 0.36;
+export const OUT = 0.36;
 const STEP = { wide: 0.56, high: STRIP.high * OUT * 2 };
 /** So far apart are places that lie in other chromosomes. */
 const APART = 1.3;
 
-function strand(c: Draw, points: readonly (readonly [number, number])[]) {
+export function strand(c: Draw, points: readonly (readonly [number, number])[]) {
   c.lineCap = c.lineJoin = "round";
   for (const [wide, hue, up] of [
     [43, "#0f1a2c", 0],
@@ -178,7 +186,7 @@ const pieces = () =>
         ]);
       }
   });
-const halo = (rgb: string) =>
+export const halo = (rgb: string) =>
   drawn(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, `rgba(${rgb},.9)`);
@@ -247,6 +255,20 @@ export interface LabShown {
   looks: Looks;
   /** Where the shade of the skin lies among all of them, from 0 to 1, or null when this isn't about it. */
   shade: number | null;
+}
+
+/** Who is there. */
+export interface LabSeen {
+  /** From further away the face keeps still. */
+  near: boolean;
+  /** Only then there are letters. */
+  on: boolean;
+  /** Which letter they stand at, or -1. */
+  here: number;
+  /** How far to the right they are. */
+  right: number;
+  /** Something else is on the glass, and nobody sits before it. */
+  away?: boolean;
 }
 
 /** Turning a step takes so long, and then a light goes up to the glass. */
@@ -376,18 +398,21 @@ export class Laboratory {
   }
   /** What was changed is seen: a light goes up to the face. */
   changed(i: number) {
-    if (this.#calm) this.#wave = 0;
-    else this.#rise = { time: -TURN * 0.6, x: this.#x(i) };
+    this.send(this.#x(i));
     this.#face.glad();
   }
-  /**
-   * Whether somebody is near, and whether they are `on` it: from further away the face keeps still, and there are no
-   * letters. Which letter they stand at, or -1, and how far to the right they are. Then the name of the chromosome that
-   * this letter lies in, and how much of it is seen.
-   */
+  /** A light goes up to the glass from so far to the right. */
+  send(x: number) {
+    if (!this.#calm) this.#rise = { time: -TURN * 0.6, x };
+  }
+  /** How far the light that came to the glass is on its way over it, from 0 to 1. */
+  get wave() {
+    return this.#wave;
+  }
+  /** Then the name of the chromosome that the letter lies in where they stand, and how much of it is seen. */
   step(
     dt: number,
-    { near, on, here, right }: { near: boolean; on: boolean; here: number; right: number },
+    { near, on, here, right, away }: LabSeen,
     [where, much]: readonly [string, number],
     cam: T.PerspectiveCamera,
   ) {
@@ -419,7 +444,8 @@ export class Laboratory {
       this.#face.looks = looks;
       if (shade !== null && u.at) u.at.value += (shade - u.at.value) * go(5);
     }
-    if (near) this.#face.step(dt, on);
+    this.#glass.visible = !away;
+    if (near && !away) this.#face.step(dt, on);
     if (u.seen) u.seen.value = this.#face.seen;
     if (u.arc) u.arc.value += ((shade === null ? 0 : 1) - u.arc.value) * go(6);
     if (this.#wave > 0) this.#wave = this.#wave + dt / 0.8 >= 1 ? 0 : this.#wave + dt / 0.8;
@@ -469,7 +495,7 @@ export class Laboratory {
   }
 }
 /** A picture that gives light of its own, and comes and goes. */
-function fading(map: T.Texture) {
+export function fading(map: T.Texture) {
   const m = bright(map);
   m.uniforms.much = { value: 1 };
   m.fragmentShader = m.fragmentShader
@@ -477,7 +503,7 @@ function fading(map: T.Texture) {
     .replace("gl_FragColor=t;", "t.a*=much;gl_FragColor=t;");
   return m;
 }
-function see(mesh: T.Mesh, much: number) {
+export function see(mesh: T.Mesh, much: number) {
   const { much: to } = (mesh.material as T.ShaderMaterial).uniforms;
   if (to) to.value = much;
   mesh.visible = much > 0.01;
