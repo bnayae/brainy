@@ -309,6 +309,40 @@ test.describe("the plates of the ground", () => {
   });
 });
 
+test.describe("the doors of the geometry", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one walks through a shape, sees what it is, and says how one knows", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/geometry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [0, 6.1], 0.3);
+    await expect(told(page)).toContainText("לעבור דרך", slow);
+    await shot(page, "doors-1-three");
+    // Nobody has to press: one walks through the one on the left, and sees what it is.
+    await walk(page, [-2.72, 3.4], 0.25);
+    await walk(page, [-2.72, 0.9], 0.3);
+    await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
+    await shot(page, "doors-2-through");
+    await walk(page, [-2.72, 3.6], 0.3);
+    const circles = [-2.72, 0, 2.72].map((x) => [x, 2.95] as const);
+    if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
+    await shot(page, "doors-3-why");
+    await tries(
+      page,
+      [-1.9, 0, 1.9].map((x) => [x, 7.25] as const),
+      /^✓[^?]*$/,
+      { near: 0.3 },
+    );
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("לעבור דרך", slow);
+    await walk(page, [0, 11]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

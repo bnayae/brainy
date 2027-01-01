@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
-import { Bay } from "./bay";
+import { Around } from "./around";
+import type { Bay } from "./bay";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
 
@@ -41,7 +42,9 @@ const LONG = 48;
 export class IslandTable {
   readonly craft: Craft;
   /** The bay where it stands in the sea. */
-  readonly around: Bay;
+  readonly around: Around<Bay>;
+  /** The bay knows which island it is. */
+  #told = false;
   readonly #tray = new T.Group();
   readonly #land: T.Mesh;
   readonly #from = new Float32Array(NX * NZ);
@@ -64,7 +67,7 @@ export class IslandTable {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
-    this.around = new Bay(stage, GROUND);
+    this.around = new Around(stage, GROUND, () => import("./bay").then((m) => m.Bay));
     this.#tray.position.set(0, UP, EDGE);
     craft.group.add(this.#tray);
 
@@ -212,7 +215,7 @@ export class IslandTable {
     const before = this.#look;
     this.#look = look;
     if (before?.name !== look.name) {
-      this.around.shape(look.height);
+      this.#told = false;
       const high = this.#land.geometry.getAttribute("high") as T.BufferAttribute;
       this.#from.set(high.array as Float32Array);
       for (let i = 0; i < NX * NZ; i++)
@@ -304,8 +307,13 @@ export class IslandTable {
         ? look.sea
         : sea.value + Math.sign(far) * Math.min(Math.abs(far), dt * (far > 0 ? 1.1 : 4));
     // As long as the map lies flat, the sea doesn't show what one should see in it.
-    this.around.lift = look.flat ? 0 : 1;
-    this.around.sea = Math.max(0, sea.value);
+    const bay = this.around.now;
+    if (bay) {
+      if (!this.#told) bay.shape(look.height);
+      this.#told = true;
+      bay.lift = look.flat ? 0 : 1;
+      bay.sea = Math.max(0, sea.value);
+    }
     this.around.step(dt, on, cam as T.PerspectiveCamera, me);
     this.#tray.rotation.x = LEANS * (1 - lift.value);
     this.#tray.position.y = UP + 0.18 * (1 - lift.value);

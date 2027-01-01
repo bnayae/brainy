@@ -9,7 +9,7 @@ const GROUND = [0, 1.9, 0] as const;
 const PLACES = [-2.72, 0, 2.72] as const;
 const SILL = 0.14;
 /** How thick a frame is to the side, and how deep. */
-const [THICK, DEEP] = [0.17, 0.13] as const;
+const [THICK, DEEP] = [0.22, 0.13] as const;
 /** The circle that calls one in, the circles before the doors, and those of the reasons. */
 const CALLS = 3.1;
 const PADS = 1.05;
@@ -637,7 +637,7 @@ export class DoorsRow {
     return PLACES.map((x) => this.craft.spot(x, PADS));
   }
   get reasons() {
-    return [-2.2, 0, 2.2].map((x) => this.craft.spot(x, REASONS));
+    return [-1.9, 0, 1.9].map((x) => this.craft.spot(x, REASONS));
   }
   shot(upright: boolean): Shot {
     return upright

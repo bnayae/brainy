@@ -1,9 +1,10 @@
 import * as T from "three";
 import { Pictures } from "../../street/place/place";
 import type { Shot, Stage } from "../live";
+import { Around } from "./around";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
-import { type End, Rift } from "./rift";
+import type { End, Rift } from "./rift";
 
 /** A piece that was cut out of the ground stands beside the way, in the cold part of the street. */
 const GROUND = [8.7, -9.9, -Math.PI / 2] as const;
@@ -153,7 +154,7 @@ const FIRE = 1.25;
 export class Plates {
   readonly craft: Craft;
   /** The valley that it was cut out of. What the plates do here happens there too. */
-  readonly around: Rift;
+  readonly around: Around<Rift>;
   readonly #off = new AbortController();
   readonly #model = new T.Group();
   readonly #halves: readonly [Half, Half];
@@ -180,7 +181,7 @@ export class Plates {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
-    this.around = new Rift(stage, GROUND);
+    this.around = new Around(stage, GROUND, () => import("./rift").then((m) => m.Rift));
     this.#model.position.set(0, UP, DEEP / 2);
     craft.group.add(this.#model);
     const paint = craft.own(stage.scene.painted(undefined));
@@ -380,14 +381,17 @@ export class Plates {
       this.#much[m] = Math.abs(to - from) < 0.001 ? to : from + (to - from) * k;
       if (to && from < 1) busy = 1;
     }
-    const { behind } = look;
-    this.around.end = behind === "fault" ? "hills" : behind;
-    // The mountains rise as the plates meet. Where nobody moves them they are there, as they are today.
-    this.around.rise = this.#much.together;
-    this.around.fault = Math.max(behind === "fault" ? 1 : 0, this.#much.aside);
-    this.around.slip = this.#much.aside;
-    this.around.open = this.#much.apart;
-    this.around.heat = Math.max(this.#much.apart * 0.7, this.#much.sinks * 1.5);
+    const place = this.around.now;
+    if (place) {
+      const { behind } = look;
+      place.end = behind === "fault" ? "hills" : behind;
+      // The mountains rise as the plates meet. Where nobody moves them they are there, as they are today.
+      place.rise = this.#much.together;
+      place.fault = Math.max(behind === "fault" ? 1 : 0, this.#much.aside);
+      place.slip = this.#much.aside;
+      place.open = this.#much.apart;
+      place.heat = Math.max(this.#much.apart * 0.7, this.#much.sinks * 1.5);
+    }
     this.around.step(dt, on, cam as T.PerspectiveCamera, me);
     this.#seaNow += ((look.sea ? 1 : 0) - this.#seaNow) * (this.#calm ? 1 : 1 - Math.exp(-dt * 6));
     if (Math.abs(this.#seaNow - (look.sea ? 1 : 0)) < 0.002) this.#seaNow = look.sea ? 1 : 0;

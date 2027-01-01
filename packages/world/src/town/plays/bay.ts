@@ -1,6 +1,6 @@
 import * as T from "three";
-import { Around, MIDST, NOISE, type Sheets, type Stood } from "./around";
 import type { Heights } from "./island";
+import { MIDST, NOISE, Setting, type Sheets, type Stood } from "./setting";
 
 const sheets = {
   far: new URL("../../../assets/town/bay/far.avif", import.meta.url).href,
@@ -47,7 +47,7 @@ const rough = (x: number, y: number) => {
 };
 
 /** A bay, and in its sea the very island that stands on the table. It sinks and rises with it, and so does the sea. */
-export class Bay extends Around {
+export class Bay extends Setting {
   /** How much of the island stands out of the sea, from 0 to 1, and how high the sea is, in lines of the map. */
   lift = 1;
   sea = 0;

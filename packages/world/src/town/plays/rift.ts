@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Around, FLAT, MIDST, NOISE, type Sheets } from "./around";
+import { FLAT, MIDST, NOISE, Setting, type Sheets } from "./setting";
 
 const sheets = {
   valley: new URL("../../../assets/town/rift/valley.avif", import.meta.url).href,
@@ -61,7 +61,7 @@ const height = (x: number, z: number) => {
 };
 
 /** A great valley. What happens to the plates happens here too, and at its end stands what comes of it. */
-export class Rift extends Around {
+export class Rift extends Setting {
   /** How far the ground has opened, and how hot it is, from 0 to 1. */
   open = 0;
   heat = 0;
