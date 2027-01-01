@@ -212,8 +212,13 @@ void main(){
   }
   /** The corner of the mouth on the side that one sees. */
   get corner(): Place {
-    const { lips } = this.#shape;
-    return [...lips.get(LIP - 1, 0)];
+    return [...this.#shape.lips.get(LIP - 1, 0)];
+  }
+  /** Beside the corner on the cheek, for whoever points to the lips. */
+  get edge(): Place {
+    const { round, spread, smile } = this.pose;
+    const wide = lerp(2.6, 1.35, round) + 0.32 * spread + 0.28 * smile;
+    return [wide, -0.15, 0.4 - 0.33 * wide * wide * (1 - 0.35 * round)];
   }
   /** The light of the poses, with the window in the cheek as far open as it is now. */
   #lights(glass: number) {
@@ -251,8 +256,8 @@ void main(){
     this.camera.lookAt(...to);
     this.camera.updateMatrixWorld();
   }
-  /** `blows`: how much air goes through it now. */
-  step(dt: number, blows: number) {
+  /** `blows`: how much air goes through it now. Answers whether any air is seen. */
+  step(dt: number, blows: number): boolean {
     this.#time += dt;
     this.#blows += (blows - this.#blows) * Math.min(1, dt * 9);
     this.#look();
@@ -265,6 +270,7 @@ void main(){
     u.glow.value = this.glow * 0.55;
     u.glass.value = glass;
     for (const o of this.#clear) o.visible = glass > 0.01;
+    return this.#blows > 0.01;
   }
   /** Where a place of the mouth is in its picture, from -1 to 1: to the right, and down. */
   on(x: number, y: number, z: number): [x: number, y: number] {

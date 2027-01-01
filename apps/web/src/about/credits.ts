@@ -51,6 +51,10 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
 
+/** What comes alive between the two mirrors. */
+const MIRRORS = "packages/world/assets/mirrors/things/";
+const mirrored = ["pan", "goat"];
+
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
   {
@@ -107,7 +111,7 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
-  // Who says the words in the street of languages (tools/words).
+  // Who says the words in the street of languages (tools/words), and between its mirrors.
   {
     kind: "voices",
     name: "Kokoro-82M",
@@ -115,21 +119,31 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://huggingface.co/hexgrad/Kokoro-82M",
     text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
-    files: ["packages/world/assets/words/"],
+    files: ["packages/world/assets/words/", "packages/world/assets/mirrors/words/"],
   },
   // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
   // Objaverse, and each thing has the page of its maker.
   ...things.map(
-    ({ name, by, id }): Credit => ({
+    ({ word, name, by, id }): Credit => ({
       kind: "things",
       name,
       by,
       licence: "CC BY 4.0",
       at: `https://sketchfab.com/3d-models/${id}`,
       changed: "models",
-      files: ["packages/world/assets/words/"],
+      // The pan and the goat also come alive between the two mirrors.
+      files: ["packages/world/assets/words/", ...(mirrored.includes(word) ? [MIRRORS] : [])],
     }),
   ),
+  {
+    kind: "things",
+    name: "boat",
+    by: "gashtan",
+    licence: "CC BY 4.0",
+    at: "https://sketchfab.com/3d-models/866d215989bc4d1dae1d50589dc3a7a0",
+    changed: "models",
+    files: [MIRRORS],
+  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",

@@ -60,6 +60,10 @@
   --picked: #ffffff;
   --picked-soft: #3d2a86;
 
+  /* Two words that only one sound tells apart: the one that is meant, and the one that came out. */
+  --word-meant: #8fdcff;
+  --word-other: #ffc27a;
+
   /* The name of the app, and what it stands on while a world is loading. */
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
@@ -124,6 +128,9 @@
   --wrong-soft: #ffffff;
   --picked: #111111;
   --picked-soft: #ffffff;
+
+  --word-meant: #0b5a80;
+  --word-other: #8a4600;
 
   --brand: #111111;
   --brand-back: #ffffff;
