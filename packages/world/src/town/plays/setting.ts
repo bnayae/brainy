@@ -3,7 +3,7 @@ import { bytes } from "../../street/load";
 import { Wave } from "../globe/wave";
 import type { Stage } from "../live";
 import { ON_GROUND } from "../reflected";
-import { NEAR } from "./around";
+import { farFrom, PICTURES } from "./around";
 import type { Ground } from "./grounds";
 
 /** How long the place takes to open and to close, in seconds. */
@@ -25,6 +25,11 @@ export const FLAT =
 export type Sheets = Readonly<Record<string, string>>;
 export const NOISE = `float rnd(vec2 p){return fract(sin(dot(floor(p),vec2(12.9,78.2)))*43758.5);}
 float soft(vec2 p){vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(p),rnd(p+vec2(1,0)),f.x),mix(rnd(p+vec2(0,1)),rnd(p+1.),f.x),f.y);}`;
+
+export interface Lent {
+  map: T.Texture;
+  dispose(): void;
+}
 
 /** Something that stands on the ground and looks at whoever plays: where it is on its sheet, and where it stands. */
 export interface Stood {
@@ -48,6 +53,11 @@ export interface Stood {
  * Inside of it to the right is x, and z comes nearer, as in the activity itself.
  */
 export abstract class Setting {
+  /** All the places of a street. A phone has room for the pictures of one of them, so only the nearest has any. */
+  static readonly #all = new WeakMap<T.Object3D, Set<Setting>>();
+  readonly #others: Set<Setting>;
+  #far = Number.POSITIVE_INFINITY;
+
   /** Everything of this place. */
   protected readonly group = new T.Group();
   protected readonly time = { value: 0 };
@@ -59,16 +69,24 @@ export abstract class Setting {
   readonly #ground: Ground;
   readonly #off = new AbortController();
   readonly #tex = new Map<string, T.Texture>();
+  /** A picture that belongs to the street, and is only used here. */
+  #lent: Lent | null = null;
   #state: "not yet" | "on its way" | "here" | "ready" = "not yet";
   #upright: boolean | null = null;
   #share = 0;
   #called = false;
+  /** The last picture of the street is kept, and the place opens over it. */
+  #kept = false;
+  #opens = false;
   /** What of the activity belongs to the street, and isn't there in this place. */
   readonly leaves: T.Object3D[] = [];
 
   constructor(stage: Stage, ground: Ground) {
     this.calm = stage.calm;
     this.#ground = ground;
+    const street = stage.scene.scene;
+    this.#others = Setting.#all.get(street) ?? new Set();
+    Setting.#all.set(street, this.#others.add(this));
     this.group.position.set(ground[0], 0, ground[1]);
     this.group.rotation.y = ground[2];
     this.#foot = new T.Vector3(ground[0], 0.5, ground[1]);
@@ -76,6 +94,10 @@ export abstract class Setting {
   }
   /** The pictures that it needs, upright or on its side. */
   protected abstract sheets(upright: boolean): Sheets;
+  /** A picture that the street has anyway. It comes to `build` as `lent`. */
+  protected borrow(): Promise<Lent> | null {
+    return null;
+  }
   protected abstract build(tex: Readonly<Record<string, T.Texture>>, upright: boolean): void;
   protected abstract moves(dt: number): void;
 
@@ -96,22 +118,35 @@ export abstract class Setting {
   get share() {
     return this.#share;
   }
-  /** It is the whole picture, and nothing of the street is seen. */
+  /** The street isn't drawn: one sees only the place, or what the street was like when it began to open. */
   get whole() {
-    return this.#share >= 1;
+    return this.#share >= 1 || this.#kept;
   }
   /** `on`: somebody is at it. `me`: where the player is. */
   step(dt: number, at: boolean, cam: T.PerspectiveCamera, me?: readonly [x: number, z: number]) {
     const on = at || (!!me && this.#comes(cam, me));
     const upright = cam.aspect < 1;
-    const near = Math.hypot(cam.position.x - this.#ground[0], cam.position.z - this.#ground[1]) < NEAR;
+    const far = farFrom(this.#ground, cam, me);
+    this.#far = on ? 0 : far;
+    /** How much nearer another one is. */
+    const nearer = this.#far - Math.min(...[...this.#others].map((o) => o.#far));
     // The phone was turned, so others are needed. They come when nobody would see it.
     if (this.#upright !== null && this.#upright !== upright && this.#state !== "on its way")
       this.#state = "not yet";
-    if ((near || on) && this.#state === "not yet") void this.#bring(upright);
+    if ((far < PICTURES.come || on) && nearer <= 0 && this.#state === "not yet") void this.#bring(upright);
+    else if (
+      (far > PICTURES.go || nearer > PICTURES.nearer) &&
+      !on &&
+      this.#share <= 0 &&
+      this.#state === "ready"
+    )
+      this.#letGo();
     const goal = on && this.#state === "ready" ? 1 : 0;
+    this.#opens = goal === 1;
+    if (!goal) this.#kept = false;
     const k = this.calm ? 1 : dt / (goal ? OPENS : CLOSES);
     this.#share = goal ? Math.min(1, this.#share + k) : Math.max(0, this.#share - k);
+    if (this.#share <= 0 || this.#share >= 1) this.#wave.rest();
     if (this.#share <= 0) return;
     if (!this.calm) this.time.value += dt;
     this.moves(dt);
@@ -121,6 +156,7 @@ export abstract class Setting {
     this.#upright = upright;
     try {
       const all = Object.entries(this.sheets(upright));
+      this.#lent ??= await this.borrow();
       await Promise.all(
         all.map(async ([, url]) => {
           if (this.#tex.has(url)) return;
@@ -130,17 +166,23 @@ export abstract class Setting {
           });
           const t = new T.Texture(image);
           t.flipY = false;
+          t.userData = { width: image.width, height: image.height };
           t.colorSpace = T.NoColorSpace;
           t.anisotropy = 4;
           t.wrapS = t.wrapT = T.RepeatWrapping;
           t.needsUpdate = true;
+          // It is on the graphics chip after this, and doesn't need a second place in memory.
+          t.onUpdate = () => image.close();
           this.#tex.set(url, t);
         }),
       );
-      if (this.#off.signal.aborted) return;
+      if (this.#off.signal.aborted) return this.#letGo();
       this.#empty();
       this.build(
-        Object.fromEntries(all.map(([name, url]) => [name, this.#tex.get(url) as T.Texture])),
+        {
+          ...Object.fromEntries(all.map(([name, url]) => [name, this.#tex.get(url) as T.Texture])),
+          ...(this.#lent && { lent: this.#lent.map }),
+        },
         upright,
       );
       this.#state = "here";
@@ -160,7 +202,11 @@ export abstract class Setting {
       });
     }
     if (this.#share <= 0) return;
-    if (this.#share < 1) this.#wave.keep(gl);
+    if (this.#share < 1 && !this.#kept) {
+      this.#wave.keep(gl);
+      // Both of them in every picture would be too much for a phone, just when it has the most to do.
+      this.#kept = this.#opens;
+    }
     const homes = guests.map((o) => o.parent);
     this.#guests.add(...guests);
     const seen = this.leaves.map((o) => o.visible);
@@ -198,11 +244,17 @@ export abstract class Setting {
     },
     glows = { value: 0 },
   ) {
-    const { width, height } = map.image as ImageBitmap;
-    map.wrapS = T.MirroredRepeatWrapping;
-    map.wrapT = T.ClampToEdgeWrapping;
+    const { width, height } = map.userData as { width: number; height: number };
     const { middle } = o;
-    if (middle) Object.assign(middle.land, { wrapS: map.wrapS, wrapT: map.wrapT });
+    // One never sees it smaller than it is painted, so it needs no smaller pictures of itself.
+    for (const t of [map, middle?.land])
+      if (t)
+        Object.assign(t, {
+          wrapS: T.MirroredRepeatWrapping,
+          wrapT: T.ClampToEdgeWrapping,
+          generateMipmaps: false,
+          minFilter: T.LinearFilter,
+        });
     const high = (o.wide * height) / width;
     const g = new T.PlaneGeometry(o.wide * TIMES, high * (1 + OVER), 48, 1).translate(
       0,
@@ -337,13 +389,19 @@ c*=1.+fall*(soft(vec2(v.x*240.,v.y*34.+time*3.))-.5)*.34;`
     });
     this.group.clear();
   }
+  /** Nobody is near any more, so all of it makes room. It comes again when somebody does. */
+  #letGo() {
+    this.#empty();
+    for (const t of this.#tex.values()) t.dispose();
+    this.#tex.clear();
+    this.#lent?.dispose();
+    this.#lent = null;
+    this.#state = "not yet";
+  }
   dispose() {
     this.#off.abort();
-    this.#empty();
-    for (const t of this.#tex.values()) {
-      t.dispose();
-      (t.image as ImageBitmap | null)?.close?.();
-    }
+    this.#others.delete(this);
+    this.#letGo();
     this.#wave.dispose();
   }
 }

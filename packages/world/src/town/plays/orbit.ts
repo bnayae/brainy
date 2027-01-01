@@ -1,9 +1,9 @@
 import * as T from "three";
+import { earthMap } from "../globe/map";
+import type { Stage } from "../live";
+import type { Ground } from "./grounds";
 import { NOISE, Setting, type Sheets } from "./setting";
 
-const sheets = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
-};
 /** The balcony: its middle before the map, and how far it goes. */
 const [DECK, WIDE] = [1.4, 8.6] as const;
 /** The earth: where its middle is, and how big it is. On its side there is room for all of it beside the map. */
@@ -15,16 +15,23 @@ export class Orbit extends Setting {
   /** The place of the earth that is turned to whoever looks. */
   at: readonly [lon: number, lat: number] = [10, 30];
   readonly #turn = { value: new T.Vector2(10, 30) };
+  readonly #street: T.Object3D;
   #new = true;
 
+  constructor(stage: Stage, ground: Ground) {
+    super(stage, ground);
+    this.#street = stage.scene.scene;
+  }
   protected sheets(): Sheets {
-    return sheets;
+    return {};
+  }
+  /** The globe of the street wears the same map. */
+  protected override borrow() {
+    return earthMap(this.#street);
   }
   protected build(tex: Readonly<Record<string, T.Texture>>, upright: boolean) {
-    const { map } = tex;
+    const map = tex.lent;
     if (!map) return;
-    map.wrapS = T.RepeatWrapping;
-    map.wrapT = T.ClampToEdgeWrapping;
     const [x, y, z, r] = EARTH[upright ? "up" : "wide"];
     this.group.add(this.#space(), this.#earth(map, x, y, z, r), ...this.#balcony());
   }
