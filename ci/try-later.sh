@@ -65,7 +65,14 @@ opens 8
 # storage is open to the app, and then the library doesn't find where the parts lie.
 adb shell am force-stop "$APP"
 # On a good day it takes four minutes.
-timeout 540 node ci/try-later.mjs
+if ! timeout 540 node ci/try-later.mjs; then
+  # On a phone that has just been made, Play services may start over by themselves. Android then closes everyone who was
+  # given something by them, such as the web view of any app. Only for that reason one looks once more.
+  adb logcat -d -b main,system | grep -E "Killing [0-9]+:$APP/.*com\.google\.android\.gms/.* in dying proc" || exit 1
+  echo "Play services started over and took the app with them. Once more."
+  adb logcat -c || true
+  timeout 540 node ci/try-later.mjs
+fi
 # Nothing in the app fell on the way, also where nobody noticed.
 if adb logcat -d -b crash | grep -q "$APP"; then
   echo "::error::Something in the app fell"

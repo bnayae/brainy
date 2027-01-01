@@ -17,7 +17,7 @@ echo no | "$SDK/avdmanager" create avd --force --name phone --package "$IMAGE" -
 sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
 echo "disk.dataPartition.size=10G" >>"$ANDROID_AVD_HOME/phone.avd/config.ini"
 nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -memory "${MEMORY:-4096}" -cores 4 >"$LOG" 2>&1 &
+  ${EXTRA:-} -gpu swiftshader_indirect -memory "${MEMORY:-4096}" -cores 4 >"$LOG" 2>&1 &
 PHONE=$!
 ADB="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do
