@@ -1020,11 +1020,13 @@ export class Town {
   }
   /** Another one of the same kind, whose steps one turns oneself. One's own waits. */
   example(way: Showing) {
-    this.#plays?.example?.(way);
+    if (this.#globe?.on) this.#globe.example(way);
+    else this.#plays?.example?.(way);
   }
   /** Takes an easier one instead of what is asked now. */
   easier() {
-    this.#plays?.easier?.();
+    if (this.#globe?.on) this.#globe.easier();
+    else this.#plays?.easier?.();
   }
   /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
   turn(by: number): number {

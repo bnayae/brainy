@@ -1,9 +1,10 @@
-import type { ExamplePage } from "@brainy/game-sdk";
+import { Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import { allHere } from "../../later";
 import { Circles, RADIUS } from "../../street/circles";
 import { Pictures } from "../../street/place/place";
 import type { Asks } from "../lab/data";
+import { another } from "./another";
 import { type BallUniforms, ball, ballUniforms, LEAN, Mask, MIDDLE, place, R } from "./ball";
 import {
   type Country,
@@ -100,15 +101,16 @@ const lands = all.filter((l) => !l.waits);
 const COMES = 1.15;
 /** How long the name of a country stays that wasn't the one that was asked for, in seconds. */
 const SAYS = 6;
-/** For how long a hint shows a country, in seconds. */
-const SHOWS = 3.5;
+/** How many hints there are about a country, and after how many mistakes one may look for a larger one instead. */
+const HINTS = 2;
+const HARD = 2;
 /** A finger means what is so close to it, in pixels of the page: in the sea, and on a neighbour of what is asked for. */
 const MEANS = { sea: 22, land: 12 };
 /** Where so many countries are so close together, and each so small, a touch comes nearer and doesn't guess. */
 const CROWD = { many: 3, finger: 10, mark: 5, small: 46, nearer: 3.2 };
 /** A country that is smaller than this, in degrees, is looked for from near by. */
 const TINY = 6;
-/** So large the second hint shows a country, in pixels of the page. */
+/** So large an example shows a country, in pixels of the page. */
 const SHOWN = 90;
 /** One press on nearer or further. */
 const STEP = 1.7;
@@ -196,10 +198,14 @@ export class Globe {
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
   readonly #held: Held;
   readonly #turns = new Turns(lands.map((l) => l.id));
-  #missed = false;
+  #missed = 0;
   #hints = 0;
-  /** Until when the light runs round what is asked for. */
-  #shows = 0;
+  /** Another country, and how one finds it: first its continent, then its neighbours, and then it lights up. */
+  readonly #example = new Example<{ land: Land; country: Country; step: number }>();
+  #looked = 0;
+  /** Where the globe was before the example, and since when the light runs round its country. */
+  #before = { lon: 0, lat: 0, zoom: 1 };
+  #lights = 0;
   #says = "";
   #own: { name: string; text: string; until: number } | null = null;
   #dead = false;
@@ -321,7 +327,7 @@ export class Globe {
     if (touched && this.#story?.tour) this.#touch(x, y);
     if (!touched || this.#story?.far || !this.#on) return;
     const at = this.#gaze.land(x, y);
-    if (at) this.#pick(at);
+    if (at && !this.#example.on) this.#pick(at);
   }
   /** Nearer, or further with less than 1, around a point of the page: the wheel of a mouse, or two fingers on its pad. */
   wheel(by: number, x: number, y: number) {
@@ -354,7 +360,8 @@ export class Globe {
   /** The button: it chooses what is under the mark, or goes back. */
   act() {
     if (this.#story?.far) return this.#guess ? this.#story.tour?.compare.done() : this.back();
-    if (this.#look > 0.6) this.#pick(this.#gaze.at, CROWD.mark);
+    if (this.#example.on) this.example("on");
+    else if (this.#look > 0.6) this.#pick(this.#gaze.at, CROWD.mark);
   }
   /** One is asked how many times one country goes into another. */
   get #guess() {
@@ -365,22 +372,69 @@ export class Globe {
   turn(by: number): number {
     return this.#guess?.turn(by) ?? 0;
   }
-  /** The first hint turns the globe to the side where the country is, and the next one shows it. */
+  /** The first hint turns the globe to the side where the country is, and says on which continent. The next one says beside what. */
   hint() {
     const wanted = this.#wanted;
     if (this.#guess) this.#story?.tour?.compare.hint();
-    if (!wanted || this.#story?.far) return;
+    if (!wanted || this.#story?.far || this.#example.on || this.#hints >= HINTS) return;
     this.#own = null;
     const [lon, lat] = wanted.at;
     if (!this.#hints++) this.#gaze.go({ lon: lon - 28, lat: lat * 0.6, zoom: 1 });
-    else {
-      const gaze = this.#gaze;
-      // The mark goes there, so that the button chooses it, and what is small comes nearer.
-      gaze.go({ lon, lat, zoom: (SHOWN / sizeOf(wanted)) * (gaze.zoom / gaze.scale) });
+    this.#o.onSound("tap");
+  }
+  /** How one finds another country, step by step. What is asked for isn't near it. */
+  example(way: Showing) {
+    const wanted = this.#wanted;
+    if (!wanted || this.#story?.far) return;
+    const was = this.#example.on;
+    show(this.#example, way, () => {
+      const land = another(lands, wanted.id, (id) => this.#country(id), this.#looked++);
+      const country = this.#country(land?.id);
+      return land && country ? [0, 1, 2].map((step) => ({ land, country, step })) : [];
+    });
+    const { now } = this.#example;
+    if (!now && !was) return;
+    if (!was) {
+      const { lon, lat, zoom } = this.#gaze;
+      this.#before = { lon, lat, zoom };
       if (this.#story) this.#end();
-      this.#mask.draw(wanted, this.#u.box.value);
-      this.#shows = this.#time + SHOWS;
     }
+    this.#own = null;
+    this.#dark();
+    if (!now) this.#gaze.go(this.#before);
+    else {
+      const [lon, lat] = now.country.at;
+      const { zoom, scale } = this.#gaze;
+      const near = (SHOWN / sizeOf(now.country)) * (zoom / scale);
+      if (now.step === 0) this.#gaze.go({ lon: lon - 28, lat: lat * 0.6, zoom: 1 });
+      else this.#gaze.go({ lon, lat, zoom: near });
+      if (now.step === 2) {
+        this.#mask.draw(now.country, this.#u.box.value);
+        this.#lights = this.#time;
+      }
+    }
+    this.#o.onSound("tap");
+  }
+  /** No light runs round a country any more. */
+  #dark() {
+    if (this.#lights) this.#u.lit.value = 0;
+    this.#lights = 0;
+  }
+  /** The largest of those that weren't asked for yet, or nothing. */
+  get #larger(): Country | undefined {
+    const size = (c: Country) => sizeOf(c);
+    const all = this.#turns.rest.flatMap((id) => this.#country(id) ?? []);
+    return all.sort((a, b) => size(b) - size(a))[0];
+  }
+  /** Another country is looked for instead, a larger one. Nothing is counted. */
+  easier() {
+    const to = this.#larger;
+    if (!to || this.#story?.far) return;
+    if (this.#story) this.#end();
+    this.#turns.instead(to.id);
+    this.#own = null;
+    this.#missed = this.#hints = 0;
+    this.#soon();
     this.#o.onSound("tap");
   }
   /** A thing in the landscape of the country was touched. */
@@ -424,7 +478,7 @@ export class Globe {
       return;
     }
     const right = country === wanted;
-    if (!right && wanted) this.#missed = true;
+    if (!right && wanted) this.#missed++;
     if (!right) this.#tell(country.name, way(country.at) ?? this.#land(country)?.fact ?? "");
     this.#o.onSound(right ? "right" : "tap");
     if (this.#story?.country === country && !this.#story.home) return;
@@ -456,7 +510,7 @@ export class Globe {
     const piece = new Piece(country, this.#u, land, this.#blank);
     this.#first?.dispose();
     this.#first = null;
-    this.#shows = 0;
+    this.#lights = 0;
     this.#mask.draw(country, this.#u.box.value);
     this.#u.deep.value = 0.085 * piece.thin;
     this.#o.scene.add(piece.group, piece.beam);
@@ -578,7 +632,7 @@ export class Globe {
       this.#turns.next();
       this.#turns.seen();
       this.#own = null;
-      this.#missed = false;
+      this.#missed = 0;
       this.#hints = 0;
       if (this.#on) this.#soon();
     }
@@ -635,6 +689,8 @@ export class Globe {
         this.#soon();
       } else {
         this.#fingers.clear();
+        this.#example.close();
+        this.#dark();
         this.#gaze.go({ zoom: 1 });
         if (this.#story && !this.#story.home) this.#story.home = 0.001;
       }
@@ -655,11 +711,7 @@ export class Globe {
     this.#gaze.nearer(this.#eye);
     this.#sharpen(dt, [w, h]);
     if (s) this.#raise(s);
-    else if (this.#shows) {
-      const left = this.#shows - this.#time;
-      this.#u.lit.value = calm ? Number(left > 0) : ease(SHOWS - left, 0, 0.4) * ease(left, 0, 0.5);
-      if (left <= 0) this.#shows = 0;
-    }
+    else if (this.#lights) this.#u.lit.value = calm ? 1 : ease(this.#time - this.#lights, 0, 0.4);
     const { come } = this.#u;
     if (come.value < 1) {
       come.value = calm ? 1 : Math.min(1, come.value + dt * 1.6);
@@ -886,14 +938,36 @@ export class Globe {
       return { name: s.country.name, text, act: "back", near };
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back", near };
+    const { now, page } = this.#example;
+    if (now) {
+      const { name } = now.country;
+      const says = [
+        { name: `איפה ${name}?`, text: `קודם היבשת. ${now.land.find[0]}.` },
+        { name: "מתקרבים, ומחפשים שכנים וים", text: `${name}: ${now.land.find[1]}.` },
+        { name: `✓ הנה ${name}`, text: "מצאנו אותה לפי היבשת, ואז לפי מה שלידה." },
+      ][now.step];
+      return { name: says?.name ?? "", text: says?.text ?? "", act: "choose", near, example: page };
+    }
     const wanted = this.#wanted;
     // A small country is hardly seen from afar. That one has to come near says nothing about where it is.
     const tiny = wanted && sizeOf(wanted) < TINY && sizeOf(wanted) * this.#gaze.scale < CROWD.small;
     const says = this.#own ?? {
       name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?",
-      text: tiny ? "היא קטנה, אז כדאי להתקרב." : "",
+      text: [
+        this.#hints ? `${this.#land(wanted)?.find[this.#hints - 1]}.` : "",
+        tiny ? "היא קטנה, אז כדאי להתקרב." : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
     };
-    const asks = wanted && { id: wanted.id, missed: this.#missed, hints: this.#hints };
+    const asks = wanted && {
+      id: wanted.id,
+      missed: this.#missed > 0,
+      hints: this.#hints,
+      more: this.#hints < HINTS,
+      example: true,
+      easier: this.#missed >= HARD && !!this.#larger,
+    };
     return { name: says.name, text: says.text, act: "choose", near, asks };
   }
 
