@@ -1,0 +1,28 @@
+# Only on this branch, and gone before anything is merged: the cloud over the pool alone.
+name: Try the laboratory
+on: push
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run e2e -- town.spec --project=${{ matrix.size }} --grep "the cloud over the pool|at the pool|the water, the gold"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lab-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/test-results
