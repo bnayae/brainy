@@ -19,5 +19,7 @@ const NAMES: Readonly<Record<number, readonly [one: string, many: string]>> = {
 /** The name of one such part, and of many: without a name of its own it is said with its number. */
 export const one = (of: number) => NAMES[of]?.[0] ?? `1⁄${of}`;
 export const many = (of: number) => NAMES[of]?.[1] ?? `חלקי ${of}`;
+/** So many of them, in words that fit one as well. */
+export const parts = (n: number) => (n === 1 ? "חלק אחד" : `${n} חלקים`);
 /** For so many tasks it is also said what one does next. After that one knows, and the question mark says it again. */
 export const SAYS = 3;

@@ -1,4 +1,5 @@
-import { boatTakes } from "@brainy/world/town/plays";
+import { barrelTakes, boatTakes } from "@brainy/world/town/plays";
+import { barrelsStation } from "./fractions/barrels";
 import { boatsStation } from "./fractions/boats";
 import { fountainStation } from "./fractions/fountain";
 import { street as streetOf } from "./fractions/street";
@@ -7,7 +8,12 @@ import { fractions } from "./fractions-street";
 
 const tasks = fractions.packs.flatMap((p) => p.items);
 
-export default streetOf([fountainStation(tasks), wallStation(tasks), boatsStation(tasks)]);
+export default streetOf([
+  fountainStation(tasks),
+  wallStation(tasks),
+  boatsStation(tasks),
+  barrelsStation(tasks),
+]);
 export { fractions as street };
 /** What the plays of this street move of the things that stand in it. */
-export const takes = boatTakes;
+export const takes = { ...boatTakes, ...barrelTakes };

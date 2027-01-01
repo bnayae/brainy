@@ -75,6 +75,24 @@ export const boatsTask = z
   .refine(({ two: [a, b], by }) => by !== "rest" || a.of - a.n === b.of - b.n, "as many are missing of each");
 export type BoatsTask = z.infer<typeof boatsTask>;
 
+/** Two amounts in parts of one size. `add`: together. `take`: the second one away. `fill`: what is missing to the whole. */
+export const barrelsTask = z
+  .object({
+    ...common,
+    at: z.literal("barrels"),
+    does: z.enum(["add", "take", "fill"]),
+    a: z.number().int().min(1).max(11),
+    b: z.number().int().min(0).max(11),
+    of: z.number().int().min(3).max(12),
+  })
+  .refine(({ a, b, of }) => a < of && b < of, "each of them is in one barrel")
+  .refine(
+    ({ does, a, b }) => (does === "take" ? b < a : true) && (does === "fill") === (b === 0),
+    "there is something to do",
+  )
+  .refine(({ does, a, b, of }) => does !== "add" || a + b !== of, "a full barrel is another question");
+export type BarrelsTask = z.infer<typeof barrelsTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
-export const fractionsTask = z.union([fountainTask, wallTask, boatsTask]);
+export const fractionsTask = z.union([fountainTask, wallTask, boatsTask, barrelsTask]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

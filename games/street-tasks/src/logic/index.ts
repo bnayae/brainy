@@ -1,3 +1,4 @@
+export * as barrels from "./fractions/barrels";
 export * as boats from "./fractions/boats";
 export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { boats, type flow, fountain, wall } from "../../logic";
+import { barrels, boats, type flow, fountain, wall } from "../../logic";
 import { fractions } from "../fractions-street";
+import { words as ofBarrels } from "./barrels-words";
 import { words as ofBoats } from "./boats-words";
 import { words as ofFountain } from "./fountain-words";
 import type { AnyFlow, Words } from "./station";
@@ -38,6 +39,15 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
         if (on !== null && any(2)) game.turn(on);
       },
       words: () => ofFountain(game.state, on, out),
+    };
+  },
+  barrels(kept, random) {
+    const game = new barrels.Barrels({ tasks: at("barrels"), kept, keep() {}, random });
+    return {
+      game,
+      levels: barrels.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofBarrels(game.state),
     };
   },
   boats(kept, random) {

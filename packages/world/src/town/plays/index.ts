@@ -1,3 +1,4 @@
+export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export { boatTakes, Race } from "./boats";
 export { type Choice, Choices, Name, type Place } from "./choices";
 export { Craft, figures, hueOf, inCircle } from "./craft";

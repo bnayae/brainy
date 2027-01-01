@@ -1,9 +1,8 @@
 import { fountain } from "../../logic";
-import { over, SAYS } from "./say";
+import { over, parts, SAYS } from "./say";
 import type { Words } from "./station";
 
 const { PARTS } = fountain;
-const parts = (n: number) => (n === 1 ? "חלק אחד" : `${n} חלקים`);
 
 /** `on`: the part that one stands on, or null beside the wheel. `out`: one stands in the circle where it is looked at. */
 export function words(s: fountain.State, on: number | null, out: boolean): Words {

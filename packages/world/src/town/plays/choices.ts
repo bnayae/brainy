@@ -125,7 +125,7 @@ export class Choices {
       inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
-      const high = 0.95 * long;
+      const high = 0.95 * Math.min(1, this.#big) * long;
       const near = RADIUS * this.#big + 0.12 + high / 2;
       under.mesh.position.set(
         a + Math.sin(this.#turn) * near,
@@ -133,7 +133,7 @@ export class Choices {
         b + Math.cos(this.#turn) * near,
       );
       inside.mesh.rotation.z = under.mesh.rotation.z = this.#turn;
-      under.mesh.scale.set(0.95, high, 1);
+      under.mesh.scale.set(high / long, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
   }
