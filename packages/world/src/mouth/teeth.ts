@@ -1,6 +1,6 @@
 import * as T from "three";
 import { bell, clamp, lerp, pow, smooth as sm } from "./math";
-import { Form, PART, Sheet } from "./sheet";
+import { between, every, Form, PART, Sheet } from "./sheet";
 
 /** What it is made of: one cutting edge, one point, two small rises, or four of them. */
 const [EDGE, POINT, TWO, FOUR] = [0, 1, 2, 3];
@@ -58,12 +58,15 @@ function bow(low: Row) {
 const [AROUND, DOWN] = [24, 20];
 /** What hides of it in the gum. */
 const HIDES = 0.34;
+/** The rows that are enough to see a tooth: all of those at its edge, where its form is. */
+const EDGES = [0, 0.4, 0.7].map((v) => Math.round(v * DOWN)).concat([3, 2, 1, 0].map((n) => DOWN - n));
 export function teeth(low: Row): Form {
   const along = bow(low);
   const at: number[] = [];
   const colours: number[] = [];
   const how: number[] = [];
   const index: number[] = [];
+  const few: number[] = [];
   const [white, root, colour] = [new T.Color("#fdf8ee"), new T.Color("#f4e4cb"), new T.Color()];
   let far = 0;
   row(low).forEach(([wide, high, deep, kind], k) => {
@@ -114,13 +117,9 @@ export function teeth(low: Row): Form {
           how.push(PART.tooth, 0.9, 0, v);
         }
       }
-      for (let j = 0; j < DOWN; j++)
-        for (let i = 0; i < AROUND; i++) {
-          const a = base + j * AROUND + i;
-          const b = base + j * AROUND + ((i + 1) % AROUND);
-          const [c, d] = [a + AROUND, b + AROUND];
-          index.push(...(side > 0 === !!low ? [a, c, b, b, c, d] : [a, b, c, b, d, c]));
-        }
+      const turn = side > 0 === !!low;
+      index.push(...between(every(1, DOWN), every(1, AROUND), AROUND, turn, base));
+      few.push(...between(EDGES, every(1, AROUND), AROUND, turn, base));
     }
   });
   const shape = new T.BufferGeometry();
@@ -129,7 +128,7 @@ export function teeth(low: Row): Form {
   shape.setAttribute("how", new T.Float32BufferAttribute(how, 4));
   shape.setIndex(index);
   shape.computeVertexNormals();
-  return new Form(shape);
+  return new Form(shape, few);
 }
 
 /** The gum: a soft ridge along the teeth, which comes down a little between every two of them. */

@@ -54,6 +54,10 @@ export class Shape {
       .multiply(back.makeTranslation(0, -HINGE.y, -HINGE.z));
     this.#jaw.matrixWorldNeedsUpdate = true;
   }
+  /** From here on it is only drawn: whoever shows it moves the points, and a quarter of the triangles do. */
+  simple() {
+    for (const part of [...this.lit, this.neck]) part.simple();
+  }
   dispose() {
     for (const part of [...this.lit, this.neck]) part.shape.dispose();
   }

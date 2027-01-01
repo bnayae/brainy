@@ -109,6 +109,7 @@ export class Mouth {
     this.#u.skin.value = kit.skin;
     // Once in full, for the colours and for what never moves.
     this.#shape.set(poses.rest);
+    this.#shape.simple();
     this.#u.nook.value.set(...this.corner);
     this.#dress();
     this.scene.add(this.#shape.group, this.#air.behind, this.#air.before, this.#behind());
