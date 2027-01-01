@@ -1,0 +1,401 @@
+{
+  "gameId": "harbour-ferry",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "harbour-ferry",
+  "title": "כמה סירות צריך?",
+  "items": [
+    {
+      "id": "ferry-boats-13-4",
+      "level": 0,
+      "ask": "boats",
+      "things": 13,
+      "each": 4,
+      "offers": [2, 3, 4]
+    },
+    {
+      "id": "ferry-boats-7-3",
+      "level": 0,
+      "ask": "boats",
+      "things": 7,
+      "each": 3,
+      "offers": [3, 2, 4]
+    },
+    {
+      "id": "ferry-boats-11-2",
+      "level": 0,
+      "ask": "boats",
+      "things": 11,
+      "each": 2,
+      "offers": [5, 6, 4]
+    },
+    {
+      "id": "ferry-boats-12-4",
+      "level": 0,
+      "ask": "boats",
+      "things": 12,
+      "each": 4,
+      "offers": [2, 4, 3]
+    },
+    {
+      "id": "ferry-boats-9-4",
+      "level": 0,
+      "ask": "boats",
+      "things": 9,
+      "each": 4,
+      "offers": [3, 1, 2]
+    },
+    {
+      "id": "ferry-boats-14-5",
+      "level": 0,
+      "ask": "boats",
+      "things": 14,
+      "each": 5,
+      "offers": [2, 3, 4]
+    },
+    {
+      "id": "ferry-boats-10-5",
+      "level": 0,
+      "ask": "boats",
+      "things": 10,
+      "each": 5,
+      "offers": [3, 2, 1]
+    },
+    {
+      "id": "ferry-boats-8-3",
+      "level": 0,
+      "ask": "boats",
+      "things": 8,
+      "each": 3,
+      "offers": [2, 4, 3]
+    },
+    {
+      "id": "ferry-boats-16-6",
+      "level": 0,
+      "ask": "boats",
+      "things": 16,
+      "each": 6,
+      "offers": [3, 2, 4]
+    },
+    {
+      "id": "ferry-boats-15-3",
+      "level": 0,
+      "ask": "boats",
+      "things": 15,
+      "each": 3,
+      "offers": [6, 4, 5]
+    },
+    {
+      "id": "ferry-full-13-4",
+      "level": 1,
+      "ask": "full",
+      "things": 13,
+      "each": 4,
+      "offers": [4, 3, 2]
+    },
+    {
+      "id": "ferry-full-17-5",
+      "level": 1,
+      "ask": "full",
+      "things": 17,
+      "each": 5,
+      "offers": [4, 5, 3]
+    },
+    {
+      "id": "ferry-full-23-6",
+      "level": 1,
+      "ask": "full",
+      "things": 23,
+      "each": 6,
+      "offers": [4, 3, 5]
+    },
+    {
+      "id": "ferry-full-14-4",
+      "level": 1,
+      "ask": "full",
+      "things": 14,
+      "each": 4,
+      "offers": [2, 4, 3]
+    },
+    {
+      "id": "ferry-full-20-6",
+      "level": 1,
+      "ask": "full",
+      "things": 20,
+      "each": 6,
+      "offers": [4, 2, 3]
+    },
+    {
+      "id": "ferry-full-11-3",
+      "level": 1,
+      "ask": "full",
+      "things": 11,
+      "each": 3,
+      "offers": [4, 2, 3]
+    },
+    {
+      "id": "ferry-boats-22-4",
+      "level": 1,
+      "ask": "boats",
+      "things": 22,
+      "each": 4,
+      "offers": [5, 6, 4]
+    },
+    {
+      "id": "ferry-boats-25-6",
+      "level": 1,
+      "ask": "boats",
+      "things": 25,
+      "each": 6,
+      "offers": [5, 4, 3]
+    },
+    {
+      "id": "ferry-boats-24-5",
+      "level": 1,
+      "ask": "boats",
+      "things": 24,
+      "each": 5,
+      "offers": [6, 4, 5]
+    },
+    {
+      "id": "ferry-boats-20-5",
+      "level": 1,
+      "ask": "boats",
+      "things": 20,
+      "each": 5,
+      "offers": [5, 4, 3]
+    },
+    {
+      "id": "ferry-boats-29-6",
+      "level": 1,
+      "ask": "boats",
+      "things": 29,
+      "each": 6,
+      "offers": [4, 5, 6]
+    },
+    {
+      "id": "ferry-rope-13-4",
+      "level": 2,
+      "ask": "rope",
+      "things": 13,
+      "each": 4,
+      "offers": [3, 4, 2]
+    },
+    {
+      "id": "ferry-rope-17-5",
+      "level": 2,
+      "ask": "rope",
+      "things": 17,
+      "each": 5,
+      "offers": [4, 3, 2]
+    },
+    {
+      "id": "ferry-rope-11-2",
+      "level": 2,
+      "ask": "rope",
+      "things": 11,
+      "each": 2,
+      "offers": [6, 4, 5]
+    },
+    {
+      "id": "ferry-rope-20-6",
+      "level": 2,
+      "ask": "rope",
+      "things": 20,
+      "each": 6,
+      "offers": [2, 3, 4]
+    },
+    {
+      "id": "ferry-rope-23-4",
+      "level": 2,
+      "ask": "rope",
+      "things": 23,
+      "each": 4,
+      "offers": [6, 5, 4]
+    },
+    {
+      "id": "ferry-rope-14-3",
+      "level": 2,
+      "ask": "rope",
+      "things": 14,
+      "each": 3,
+      "offers": [5, 3, 4]
+    },
+    {
+      "id": "ferry-rope-19-5",
+      "level": 2,
+      "ask": "rope",
+      "things": 19,
+      "each": 5,
+      "offers": [4, 3, 5]
+    },
+    {
+      "id": "ferry-boats-19-5",
+      "level": 2,
+      "ask": "boats",
+      "things": 19,
+      "each": 5,
+      "offers": [3, 5, 4]
+    },
+    {
+      "id": "ferry-boats-23-4",
+      "level": 2,
+      "ask": "boats",
+      "things": 23,
+      "each": 4,
+      "offers": [6, 5, 4]
+    },
+    {
+      "id": "ferry-boats-18-6",
+      "level": 2,
+      "ask": "boats",
+      "things": 18,
+      "each": 6,
+      "offers": [4, 3, 2]
+    },
+    {
+      "id": "ferry-last-13-4",
+      "level": 3,
+      "ask": "last",
+      "things": 13,
+      "each": 4,
+      "offers": [1, 3, 4]
+    },
+    {
+      "id": "ferry-last-17-5",
+      "level": 3,
+      "ask": "last",
+      "things": 17,
+      "each": 5,
+      "offers": [3, 2, 5]
+    },
+    {
+      "id": "ferry-last-23-6",
+      "level": 3,
+      "ask": "last",
+      "things": 23,
+      "each": 6,
+      "offers": [1, 3, 5]
+    },
+    {
+      "id": "ferry-last-26-6",
+      "level": 3,
+      "ask": "last",
+      "things": 26,
+      "each": 6,
+      "offers": [4, 2, 3]
+    },
+    {
+      "id": "ferry-last-19-4",
+      "level": 3,
+      "ask": "last",
+      "things": 19,
+      "each": 4,
+      "offers": [1, 4, 3]
+    },
+    {
+      "id": "ferry-last-28-5",
+      "level": 3,
+      "ask": "last",
+      "things": 28,
+      "each": 5,
+      "offers": [2, 3, 5]
+    },
+    {
+      "id": "ferry-last-29-6",
+      "level": 3,
+      "ask": "last",
+      "things": 29,
+      "each": 6,
+      "offers": [5, 1, 4]
+    },
+    {
+      "id": "ferry-last-22-4",
+      "level": 3,
+      "ask": "last",
+      "things": 22,
+      "each": 4,
+      "offers": [1, 3, 2]
+    },
+    {
+      "id": "ferry-last-20-6",
+      "level": 3,
+      "ask": "last",
+      "things": 20,
+      "each": 6,
+      "offers": [4, 2, 3]
+    },
+    {
+      "id": "ferry-back-23-5",
+      "level": 4,
+      "ask": "back",
+      "things": 23,
+      "each": 5,
+      "offers": [20, 23, 25]
+    },
+    {
+      "id": "ferry-back-19-4",
+      "level": 4,
+      "ask": "back",
+      "things": 19,
+      "each": 4,
+      "offers": [16, 20, 19]
+    },
+    {
+      "id": "ferry-back-27-6",
+      "level": 4,
+      "ask": "back",
+      "things": 27,
+      "each": 6,
+      "offers": [27, 30, 24]
+    },
+    {
+      "id": "ferry-back-17-3",
+      "level": 4,
+      "ask": "back",
+      "things": 17,
+      "each": 3,
+      "offers": [18, 17, 15]
+    },
+    {
+      "id": "ferry-back-26-5",
+      "level": 4,
+      "ask": "back",
+      "things": 26,
+      "each": 5,
+      "offers": [25, 11, 26]
+    },
+    {
+      "id": "ferry-back-33-6",
+      "level": 4,
+      "ask": "back",
+      "things": 33,
+      "each": 6,
+      "offers": [33, 30, 36]
+    },
+    {
+      "id": "ferry-back-29-5",
+      "level": 4,
+      "ask": "back",
+      "things": 29,
+      "each": 5,
+      "offers": [30, 25, 29]
+    },
+    {
+      "id": "ferry-back-22-6",
+      "level": 4,
+      "ask": "back",
+      "things": 22,
+      "each": 6,
+      "offers": [18, 22, 24]
+    },
+    {
+      "id": "ferry-back-14-4",
+      "level": 4,
+      "ask": "back",
+      "things": 14,
+      "each": 4,
+      "offers": [14, 12, 9]
+    }
+  ]
+}

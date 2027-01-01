@@ -95,6 +95,9 @@ export class PlaceScene {
   readonly #glowHeight = { value: 1 };
   #lying: T.Mesh | null = null;
   /** The water of the place, if it has any: what lies and ripples, and what falls and leaps. */
+  /** The cables and their bulbs, and the glows of all lamps with those of the bulbs at the end. */
+  readonly #hang: T.Object3D[] = [];
+  #glow: { points: T.BufferGeometry; without: number } | null = null;
   readonly waters: ReturnType<typeof water> | null = null;
   readonly #cast: T.IUniform<T.Texture | null> = { value: null };
   readonly #castM = { value: new T.Matrix4() };
@@ -399,8 +402,11 @@ export class PlaceScene {
       ropes.push(new T.TubeGeometry(line, 24, 0.02, 3));
       for (let i = 1; i < n; i++) bulbs.push(at(i / n).add(new T.Vector3(0, -0.1, 0)));
     }
-    if (ropes.length)
-      this.scene.add(new T.Mesh(mergeGeometries(ropes), new T.MeshBasicMaterial({ color: "#15151f" })));
+    if (ropes.length) {
+      const m = new T.Mesh(mergeGeometries(ropes), new T.MeshBasicMaterial({ color: "#15151f" }));
+      this.#hang.push(m);
+      this.scene.add(m);
+    }
     if (bulbs.length) {
       const m = new T.InstancedMesh(
         new T.SphereGeometry(0.075, 8, 6),
@@ -411,6 +417,7 @@ export class PlaceScene {
         m.setMatrixAt(i, new T.Matrix4().makeTranslation(p));
       });
       m.frustumCulled = false;
+      this.#hang.push(m);
       this.scene.add(m);
     }
     if (mood.day) return;
@@ -446,6 +453,14 @@ export class PlaceScene {
     m.renderOrder = 5;
     this.glows.push(m);
     this.scene.add(m);
+    // The bulbs are the last of them.
+    this.#glow = { points: g, without: at.length / 3 - bulbs.length };
+  }
+  /** The cables over the street, for a camera that would look through them. */
+  cables(seen: boolean) {
+    if (this.#hang.every((m) => m.visible === seen)) return;
+    for (const m of this.#hang) m.visible = seen;
+    this.#glow?.points.setDrawRange(0, seen ? Number.POSITIVE_INFINITY : this.#glow.without);
   }
 
   // The ground: paving, what is laid in it, puddles, and the street upside down in them.

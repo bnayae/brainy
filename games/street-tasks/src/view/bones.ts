@@ -69,7 +69,12 @@ const make: MakePlay = (o) => {
       ...bonesWords(s, game.many),
       act: s.phase === "ask" ? HERE : s.phase === "over" ? AGAIN : NEXT,
       ready: s.phase !== "ask",
-      asks: { id: `${s.task.id}-${s.found}`, missed: !!s.other, hints: s.hints },
+      asks: {
+        id: `${s.task.id}-${s.found}`,
+        missed: !!s.other,
+        hints: s.hints,
+        so: { wrong: s.other ? 1 : 0, right: s.found, over: s.phase === "over", at: s.task.id },
+      },
     };
     const key = JSON.stringify(task);
     if (key === said) return;

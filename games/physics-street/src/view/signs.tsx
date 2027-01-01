@@ -7,8 +7,6 @@ export const lines = {
   around: "M12 8.500a3.500 3.500 0 1 0 .01 0M12 3a9 9 0 1 1-8.500 6M3.500 4.500V9H8",
 } as const;
 const check = "M5 12.500l4.700 4.700L19.500 7.300";
-const gate =
-  "M15.200 20.700C19 19.200 21 15.700 21 11.700 21 6.500 17.200 2.700 12.700 2.700c-2 0-3.700.700-5.100 2M2.500 12.500H13M9.200 8.500l4 4-4 4";
 
 export const Drawn = ({ d, className }: { d: string; className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
@@ -17,8 +15,6 @@ export const Drawn = ({ d, className }: { d: string; className?: string }) => (
 );
 /** Choosing what one stands on. */
 export const choose = <Drawn d={check} />;
-/** Through the gate. */
-export const enter = <Drawn d={gate} />;
 /** A way to another subject: two rings that hold each other. */
 export const Rings = () => (
   <svg className="ps-icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -23,6 +23,10 @@ export interface Topic {
   /** One sets an amount now: what it is, and how much. `turn` gives how much really changed. */
   readonly amount?: Task["amount"];
   turn?(by: number): number;
+  /** The points at the sides, and how far an explanation is. */
+  readonly points?: Task["points"];
+  readonly steps?: Task["steps"];
+  point?(id: string): void;
   hint(): void;
   leave(): void;
   step(dt: number, now: { on: boolean; strip: number; low: boolean; here: number }): void;

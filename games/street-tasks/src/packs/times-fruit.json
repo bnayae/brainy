@@ -1,0 +1,382 @@
+{
+  "gameId": "times-fruit",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "times-fruit",
+  "title": "דוכן הפירות",
+  "items": [
+    {
+      "id": "fruit-12-5-4-7",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 12,
+      "offers": [5, 4, 7]
+    },
+    {
+      "id": "fruit-15-4-5-6",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 15,
+      "offers": [4, 5, 6]
+    },
+    {
+      "id": "fruit-18-6-4-5",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 18,
+      "offers": [6, 4, 5]
+    },
+    {
+      "id": "fruit-20-3-6-5",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 20,
+      "offers": [3, 6, 5]
+    },
+    {
+      "id": "fruit-24-5-6-7",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 24,
+      "offers": [5, 6, 7]
+    },
+    {
+      "id": "fruit-16-3-5-4",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 16,
+      "offers": [3, 5, 4]
+    },
+    {
+      "id": "fruit-14-7-4-5",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 14,
+      "offers": [7, 4, 5]
+    },
+    {
+      "id": "fruit-21-4-7-5",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 21,
+      "offers": [4, 7, 5]
+    },
+    {
+      "id": "fruit-10-5-3-4",
+      "level": 0,
+      "ask": "pack",
+      "fruits": 10,
+      "offers": [5, 3, 4]
+    },
+    {
+      "id": "fruit-32-6-8-7",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 32,
+      "offers": [6, 8, 7]
+    },
+    {
+      "id": "fruit-36-9-7-8",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 36,
+      "offers": [9, 7, 8]
+    },
+    {
+      "id": "fruit-42-5-8-7",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 42,
+      "offers": [5, 8, 7]
+    },
+    {
+      "id": "fruit-45-6-9-7",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 45,
+      "offers": [6, 9, 7]
+    },
+    {
+      "id": "fruit-48-9-7-8",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 48,
+      "offers": [9, 7, 8]
+    },
+    {
+      "id": "fruit-54-9-8-7",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 54,
+      "offers": [9, 8, 7]
+    },
+    {
+      "id": "fruit-56-6-9-8",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 56,
+      "offers": [6, 9, 8]
+    },
+    {
+      "id": "fruit-63-8-9-10",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 63,
+      "offers": [8, 9, 10]
+    },
+    {
+      "id": "fruit-35-7-6-8",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 35,
+      "offers": [7, 6, 8]
+    },
+    {
+      "id": "fruit-40-6-7-8",
+      "level": 1,
+      "ask": "pack",
+      "fruits": 40,
+      "offers": [6, 7, 8]
+    },
+    {
+      "id": "fruit-half-4-6",
+      "level": 2,
+      "ask": "half",
+      "rows": 4,
+      "cols": 6,
+      "offers": [8, 12, 10]
+    },
+    {
+      "id": "fruit-half-6-4",
+      "level": 2,
+      "ask": "half",
+      "rows": 6,
+      "cols": 4,
+      "offers": [8, 6, 10]
+    },
+    {
+      "id": "fruit-half-8-3",
+      "level": 2,
+      "ask": "half",
+      "rows": 8,
+      "cols": 3,
+      "offers": [5, 6, 4]
+    },
+    {
+      "id": "fruit-half-4-7",
+      "level": 2,
+      "ask": "half",
+      "rows": 4,
+      "cols": 7,
+      "offers": [9, 12, 14]
+    },
+    {
+      "id": "fruit-half-6-7",
+      "level": 2,
+      "ask": "half",
+      "rows": 6,
+      "cols": 7,
+      "offers": [9, 14, 11]
+    },
+    {
+      "id": "fruit-half-8-5",
+      "level": 2,
+      "ask": "half",
+      "rows": 8,
+      "cols": 5,
+      "offers": [10, 7, 9]
+    },
+    {
+      "id": "fruit-half-4-8",
+      "level": 2,
+      "ask": "half",
+      "rows": 4,
+      "cols": 8,
+      "offers": [10, 12, 16]
+    },
+    {
+      "id": "fruit-half-6-8",
+      "level": 2,
+      "ask": "half",
+      "rows": 6,
+      "cols": 8,
+      "offers": [16, 10, 12]
+    },
+    {
+      "id": "fruit-half-8-6",
+      "level": 2,
+      "ask": "half",
+      "rows": 8,
+      "cols": 6,
+      "offers": [8, 12, 10]
+    },
+    {
+      "id": "fruit-half-4-9",
+      "level": 2,
+      "ask": "half",
+      "rows": 4,
+      "cols": 9,
+      "offers": [18, 11, 13]
+    },
+    {
+      "id": "fruit-split-7-12",
+      "level": 3,
+      "ask": "split",
+      "rows": 7,
+      "cols": 12,
+      "place": 0
+    },
+    {
+      "id": "fruit-split-6-13",
+      "level": 3,
+      "ask": "split",
+      "rows": 6,
+      "cols": 13,
+      "place": 2
+    },
+    {
+      "id": "fruit-split-8-12",
+      "level": 3,
+      "ask": "split",
+      "rows": 8,
+      "cols": 12,
+      "place": 1
+    },
+    {
+      "id": "fruit-split-4-15",
+      "level": 3,
+      "ask": "split",
+      "rows": 4,
+      "cols": 15,
+      "place": 0
+    },
+    {
+      "id": "fruit-split-9-12",
+      "level": 3,
+      "ask": "split",
+      "rows": 9,
+      "cols": 12,
+      "place": 2
+    },
+    {
+      "id": "fruit-split-6-14",
+      "level": 3,
+      "ask": "split",
+      "rows": 6,
+      "cols": 14,
+      "place": 1
+    },
+    {
+      "id": "fruit-split-7-13",
+      "level": 3,
+      "ask": "split",
+      "rows": 7,
+      "cols": 13,
+      "place": 0
+    },
+    {
+      "id": "fruit-split-5-16",
+      "level": 3,
+      "ask": "split",
+      "rows": 5,
+      "cols": 16,
+      "place": 2
+    },
+    {
+      "id": "fruit-split-8-13",
+      "level": 3,
+      "ask": "split",
+      "rows": 8,
+      "cols": 13,
+      "place": 1
+    },
+    {
+      "id": "fruit-split-3-14",
+      "level": 3,
+      "ask": "split",
+      "rows": 3,
+      "cols": 14,
+      "place": 0
+    },
+    {
+      "id": "fruit-near-7-9",
+      "level": 4,
+      "ask": "near",
+      "rows": 7,
+      "cols": 9,
+      "place": 1
+    },
+    {
+      "id": "fruit-near-6-19",
+      "level": 4,
+      "ask": "near",
+      "rows": 6,
+      "cols": 19,
+      "place": 0
+    },
+    {
+      "id": "fruit-near-8-9",
+      "level": 4,
+      "ask": "near",
+      "rows": 8,
+      "cols": 9,
+      "place": 2
+    },
+    {
+      "id": "fruit-near-4-19",
+      "level": 4,
+      "ask": "near",
+      "rows": 4,
+      "cols": 19,
+      "place": 1
+    },
+    {
+      "id": "fruit-near-6-18",
+      "level": 4,
+      "ask": "near",
+      "rows": 6,
+      "cols": 18,
+      "place": 0
+    },
+    {
+      "id": "fruit-near-9-8",
+      "level": 4,
+      "ask": "near",
+      "rows": 9,
+      "cols": 8,
+      "place": 2
+    },
+    {
+      "id": "fruit-near-5-19",
+      "level": 4,
+      "ask": "near",
+      "rows": 5,
+      "cols": 19,
+      "place": 1
+    },
+    {
+      "id": "fruit-near-7-8",
+      "level": 4,
+      "ask": "near",
+      "rows": 7,
+      "cols": 8,
+      "place": 0
+    },
+    {
+      "id": "fruit-near-8-19",
+      "level": 4,
+      "ask": "near",
+      "rows": 8,
+      "cols": 19,
+      "place": 2
+    },
+    {
+      "id": "fruit-near-4-18",
+      "level": 4,
+      "ask": "near",
+      "rows": 4,
+      "cols": 18,
+      "place": 1
+    }
+  ]
+}

@@ -85,6 +85,7 @@
 
 /* The two thumbs. */
 .b-stick.b-over,
+.b-over > .b-door[aria-disabled="true"],
 .b-action.b-over[aria-disabled="true"] {
   background: var(--under);
 }
@@ -99,20 +100,26 @@
 .b-action.b-over {
   width: 80px;
   height: 80px;
+}
+.b-action.b-over,
+.b-over > .b-door {
   color: var(--ink);
   border: 2px solid var(--primary);
   background: linear-gradient(var(--go) 0 0), var(--under);
   box-shadow: var(--glow);
 }
-.b-action.b-over svg {
+.b-action.b-over svg,
+.b-doors.b-over svg {
   filter: drop-shadow(0 1px 2px var(--halo));
 }
+.b-over > .b-door[aria-disabled="true"],
 .b-action.b-over[aria-disabled="true"] {
   color: var(--ink);
   border: 1.5px dashed var(--line);
   box-shadow: none;
 }
 .b-others.b-over > button,
+.b-doors.b-over > .b-door-next,
 .b-zoom.b-over > button {
   color: var(--ink);
   border: 1px solid var(--line);

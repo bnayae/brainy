@@ -1,0 +1,10 @@
+apply plugin: 'com.android.asset-pack'
+
+// The street of physics: the orchard, and the places that follow it. They come when someone is in the square, where its gate
+// stands.
+assetPack {
+    packName = "physics"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

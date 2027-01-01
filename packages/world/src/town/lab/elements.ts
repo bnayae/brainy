@@ -14,6 +14,7 @@ export const INK: Record<string, string> = {
   Mg: "#a8f04a",
   Zn: "#b9b8e0",
   Ag: "#dfe3ea",
+  S: "#ffe96b",
 };
 /** A piece of a formula. `low`: a small number that stands lower. What is between two materials has no colour. */
 export interface Piece {

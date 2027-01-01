@@ -58,6 +58,8 @@ export interface TownPlace {
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { shadow?: number } & {
     from: [number, number, number];
   };
+  /** It is the yard of chalk. Its code comes with it (math/index.ts). */
+  chalk?: true;
   /** Who lives there and guides, if anyone does. He comes once the place can be played. */
   lives?: Lives;
 }
@@ -341,7 +343,30 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
   },
 ];
-export const placeById = (id?: string | null) => places.find((p) => p.id === id);
+/**
+ * What nobody is told of: it isn't on the map and not in the search, and no sign leads there. One finds it by oneself, and
+ * the way in is only open for whoever works it out.
+ */
+export const secrets: readonly (TownPlace & { from: string })[] = [
+  {
+    id: "math",
+    from: "square",
+    title: "חצר המתמטיקה",
+    summary: "ארבע דלתות שמצוירות בגיר",
+    file: new URL("../../assets/town/math/place.bin", import.meta.url).href,
+    pictures: {
+      chalk: new URL("../../assets/town/math/chalk.avif", import.meta.url).href,
+      sky: new URL("../../assets/town/math/sky.avif", import.meta.url).href,
+    },
+    size: 18_000,
+    chalk: true,
+    people: { sun: "#f2f8f6", shade: "#7f93a6", edge: "#bfe6ee", bright: 1.02, from: [-0.45, 0.66, 0.6] },
+  },
+];
+/** The place that one is in on the map, while one is in a secret one. */
+export const outside = (id: string) => secrets.find((p) => p.id === id)?.from;
+export const placeById = (id?: string | null): TownPlace | undefined =>
+  places.find((p) => p.id === id) ?? secrets.find((p) => p.id === id);
 
 /** Some gates lead into a game. Which one it is, the app knows. */
 export const intoGames = {
@@ -370,11 +395,13 @@ export const inside: Record<string, string> = {
 /** A street that one reaches only through another one, and not from the square. */
 export const beyond: Record<string, string> = { body: "biology" };
 export const titles: Record<string, string> = {
-  ...Object.fromEntries(places.map((p) => [p.id, p.title])),
+  ...Object.fromEntries([...places, ...secrets].map((p) => [p.id, p.title])),
   ...intoGames,
 };
-/** Where one can go from a place, for a device that can't show it. The same gates as in its file. */
-export const waysFrom = (id: string) => {
+/** Where one can go from a place, for a device that can't show it. The same gates as in its file, but for the secret ones. */
+export const waysFrom = (id: string): string[] => {
+  const from = outside(id);
+  if (from) return [from, "times", "harbour", "fractions", "geometry"];
   const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
     return [
@@ -452,6 +479,7 @@ const gateTo = (id: string) => {
  * close to the one with the gate to it, and to what is close to that.
  */
 export const nearTo = (id: string) => {
+  if (outside(id)) return waysFrom(id);
   const street = inside[id] ?? gateTo(id) ?? "geometry";
   const fresh = places.map((p) => p.id).filter((to) => to !== id && !roads[to] && gateTo(to) === id);
   return roads[id] ? [...roads[id], ...fresh] : [street, ...(roads[street] ?? [])];
@@ -491,6 +519,7 @@ export const views: Record<string, string> = {
   physics: new URL("../../assets/town/views/physics.webp", import.meta.url).href,
   vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
+  math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
   mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
 };
 

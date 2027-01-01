@@ -2,13 +2,13 @@ import { Loading } from "@brainy/ui";
 import { characterById } from "@brainy/world/characters/list";
 import { arrange, Physics, physics as place, spots } from "@brainy/world/physics";
 import type { Sound } from "@brainy/world/street";
-import { carried, pass, Town, take } from "@brainy/world/town";
+import { carried, type Door, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 
 interface Told {
   onReady(town: Town | null, orchard: Physics | null): void;
   onSpot(id: string | null): void;
-  onGate(to: string | null): void;
+  onDoor(door: Door | null): void;
   onThrough(to: string): void;
   /** This device can't show it. */
   onOff(): void;
@@ -74,7 +74,7 @@ export function World({
         },
         onProgress: setShare,
         onSpot: (id) => now.current.onSpot(id),
-        onGate: (to) => now.current.onGate(to),
+        onDoor: (door) => now.current.onDoor(door),
         onThrough: (to) => now.current.onThrough(to),
         onLost: () => off("the graphics were taken away"),
       });

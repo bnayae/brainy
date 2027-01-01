@@ -22,6 +22,9 @@ export interface State {
   tried: Act[];
   hint: boolean;
   done: boolean;
+  /** How often it wasn't what one expected, and how often it was, in all of the rounds. */
+  misses: number;
+  hits: number;
 }
 /** What waits in the middle, for the next time. */
 export interface Begun {
@@ -100,7 +103,8 @@ export class Session {
   }
   #start(at: number): State {
     const round = this.#o.rounds[at] as Round;
-    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false }; // biome-ignore format: in a line
+    const { misses = 0, hits = 0 } = this.#state ?? {};
+    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -125,6 +129,8 @@ export class Session {
       tried: right || tried.includes(act) ? tried : [...tried, act],
       hint: false,
       done: right || ONCE.includes(id),
+      misses: this.#state.misses + Number(!right),
+      hits: this.#state.hits + Number(right && id !== "story"),
     });
   }
   /** What was being shown is over, or whoever plays went away in the middle of it. */
@@ -175,3 +181,6 @@ export class Session {
     if (this.hints) this.#set({ hint: true });
   }
 }
+
+/** How it goes, for whoever listens. */
+export const soFar = (s: State) => ({ wrong: s.misses, right: s.hits, over: s.done, at: s.round.id });

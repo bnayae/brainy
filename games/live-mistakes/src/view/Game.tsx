@@ -21,7 +21,7 @@ import {
 import { type Hall, mirrorFiles, type Side } from "@brainy/world/mirrors";
 import { has3D, Sound } from "@brainy/world/street";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type Lay, type Pair, Session, told } from "../logic";
+import { type Lay, laySoFar, type Pair, Session, soFar, told } from "../logic";
 import { useKeys } from "./keys";
 import { Mirrors } from "./Mirrors";
 import { Slowly } from "./Slowly";
@@ -221,6 +221,7 @@ export default function Game({
               help={help}
               about={laid ? `${laid.set.id} ${laid.lay.over} ${laid.step}` : `${pair.id} ${step}`}
               missed={laid ? laid.missed : step === "see"}
+              so={laid ? laySoFar(laid) : soFar(state)}
               hint={
                 laid
                   ? !["told", "end"].includes(laid.step) && { more: false, go: () => lay?.session.hint() }

@@ -2,6 +2,7 @@ export { SAME, type Same, type Skeletons } from "../body/bones";
 export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
+export type { LightName } from "./beads";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -12,23 +13,28 @@ export {
   type Chalk,
   type ChalkLine,
   cafeAt,
+  cafeShot,
   fromCafe,
   LINES,
   lineIn,
   NUMBERS,
+  SMALL,
 } from "./cafe";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
+export { Crate, type CrateLook, FRUIT, type Place as CratePlace } from "./crate";
 export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
+export { FERRY_QUAY, Ferry, type FerryLook, ferryTakes } from "./ferry";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
-export { Jelly, type JellyShown, threeOf } from "./jelly";
+export { Jelly, type JellyShown, oneOf, threeOf } from "./jelly";
+export { JETS_ROW, type Jet, type JetsLook, JetsRow } from "./jets";
 export {
   fromLab,
   GARDEN_LAB,
@@ -54,10 +60,12 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { type Lesson, Lessons, type Material } from "./lessons";
 export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
+export { drawNeed, drawPlant, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
   type MakePlay,
@@ -71,6 +79,7 @@ export {
   Watch,
 } from "./play";
 export { comesNext, type Looks, type SitterName } from "./portrait";
+export { NIGHTS, type PotLook, Pots, type PotsLook } from "./pots";
 export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";

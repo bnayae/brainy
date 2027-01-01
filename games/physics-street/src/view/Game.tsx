@@ -2,6 +2,7 @@ import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
+  Door,
   Frame,
   Go,
   Help,
@@ -19,14 +20,14 @@ import {
 } from "@brainy/ui";
 import { type Physics, physics } from "@brainy/world/physics";
 import { has3D, Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
+import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session } from "../logic";
+import { type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { choiceAt, Scene } from "./scene";
-import { choose, Drawn, enter, lines, Rings } from "./signs";
+import { choose, Drawn, lines, Rings } from "./signs";
 import { World } from "./World";
 import "./game.css";
 
@@ -88,7 +89,7 @@ export default function Game({
   const [town, setTown] = useState<Town | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
-  const [gate, setGate] = useState<string | null>(null);
+  const [door, setDoor] = useState<At | null>(null);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [taste, setTaste] = useState(false);
@@ -138,12 +139,12 @@ export default function Game({
   const out = came?.go ?? onLeave;
   const choice = choiceAt(state, spot);
   const act = useCallback(() => {
-    if (gate) return town?.enter();
     const now = session.state;
     if (now.opens || (now.done && !now.show)) return session.next();
     const it = choiceAt(now, spot);
-    if (it) session.act(it.act);
-  }, [gate, spot, town, session]);
+    if (it) return session.act(it.act);
+    town?.goIn();
+  }, [spot, town, session]);
   const over = menu || guide || taste;
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
@@ -167,12 +168,12 @@ export default function Game({
   const { title, more } = session.told;
   const mood =
     show || opens ? "ask" : done && !state.missed ? "right" : state.missed && !state.hint ? "wrong" : "ask";
-  const say = gate
-    ? `כאן חוזרים ${homeward}.`
-    : on
-      ? "לוחצים על החץ כדי להמשיך."
-      : choice
-        ? `לוחצים על הכפתור מימין: ${choice.word}.`
+  const say = on
+    ? "לוחצים על החץ כדי להמשיך."
+    : choice
+      ? `לוחצים על הכפתור מימין: ${choice.word}.`
+      : door
+        ? `כאן חוזרים ${homeward}.`
         : round.id === "story"
           ? "הולכים אל העיגול שעל השביל."
           : "נכנסים לאחד משלושת העיגולים שעל השביל.";
@@ -197,6 +198,7 @@ export default function Game({
               help={help}
               about={`${round.id} ${state.picked} ${state.tried.length}`}
               missed={state.missed}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: "איך דברים נופלים?", go: () => setGuide(true) }}
             />
@@ -216,7 +218,7 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
-              onGate={setGate}
+              onDoor={setDoor}
               onThrough={() => setLeaving({ go: () => out?.() })}
               onOff={() => setFlat(true)}
             />
@@ -252,7 +254,10 @@ export default function Game({
           )}
           {(town || flat) && !over && (
             <>
-              {on && !gate ? (
+              {town && door && (
+                <Door name={`חזרה ${homeward}`} ready beside={on || !!choice} onPress={() => town.goIn()} />
+              )}
+              {on ? (
                 <Next>
                   <Go
                     to={session.last && !opens ? "again" : "next"}
@@ -261,19 +266,15 @@ export default function Game({
                   />
                 </Next>
               ) : (
-                (gate || choice) && (
-                  <Action
-                    name={gate ? `חזרה ${homeward}` : (choice?.word ?? "")}
-                    ready={!!gate || !show}
-                    onPress={act}
-                  >
-                    {gate ? enter : choose}
+                choice && (
+                  <Action name={choice.word} ready={!show} onPress={act}>
+                    {choose}
                   </Action>
                 )
               )}
               {tips && town && <Tip text={say} />}
               <p className="ps-heard" role="status">
-                {gate ? `השער ${homeward}` : (choice?.word ?? "")}
+                {choice?.word ?? (door ? `השער ${homeward}` : "")}
               </p>
             </>
           )}
