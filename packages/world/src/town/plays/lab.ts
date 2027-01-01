@@ -39,7 +39,7 @@ export const fromLab = (at: LabSpot, x: number, z: number): [right: number, near
 /** Where the circles lie, for so many of them, and the one that leads back. */
 const ROW = 3.55;
 export const labRow = (at: LabSpot, many: number): Place[] =>
-  Array.from({ length: many }, (_, i) => from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.62), ROW));
+  Array.from({ length: many }, (_, i) => from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54), ROW));
 export const labBack = (at: LabSpot): Place => from(at, 0, ROW + 1.85);
 
 const LETTERS = ["A", "T", "G", "C"] as const;

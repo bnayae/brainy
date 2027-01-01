@@ -34,6 +34,9 @@ const SWAP: Act = {
 const BACK: Act = { name: "לבחור משהו אחר", drawing: "M9 7L4 12l5 5M4.500 12H15a5 5 0 0 1 0 10" };
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 0.6;
+/** The name over it goes before the words come, and they come when all that one can choose from is in the picture. */
+const NAME_GONE = 0.45;
+const WORDS_COME = 0.6;
 /** So near somebody comes to sit before the glass, and the face is alive. */
 const WAKES = 17;
 
@@ -121,7 +124,7 @@ const make: MakePlay = (o) => {
     return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
   };
   const tell = () => {
-    if (!on) {
+    if (!on || (!said && watch.look < WORDS_COME)) {
       if (said) o.onTask(null);
       said = "";
       return;
@@ -158,7 +161,7 @@ const make: MakePlay = (o) => {
     if (was && was.task === task && was.letters === letters) return;
     const one = task?.places.length === 1 ? task.places[0] : undefined;
     const all = !task ? topics : (one?.letters ?? letters).map((l): Choice => ({ draw: TILES[l] }));
-    choices.show(all, labRow(at, all.length), all.length > 3 ? 0.64 : 0.74, at.turn);
+    choices.show(all, labRow(at, all.length), all.length > 3 ? 0.64 : 0.7, at.turn);
     if (was?.task === task && was) return;
     fresh = FRESH;
     way.show(task ? returns : nobody, [labBack(at)], 0.5, at.turn);
@@ -190,7 +193,7 @@ const make: MakePlay = (o) => {
       const where = place && on ? `כרומוזום ${place.chromosome}` : "";
       const letter = far ? here : on && s.task ? 0 : -1;
       lab.step(dt, { near, on, here: letter, right: fromLab(at, x, z)[0] }, [where, watch.look], cam);
-      name.step((1 - watch.look) * (1 - hint), cam);
+      name.step(Math.max(0, 1 - watch.look / NAME_GONE) * (1 - hint), cam);
       tell();
     },
     act() {

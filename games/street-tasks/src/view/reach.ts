@@ -35,5 +35,5 @@ export const beside = (what: "sun" | "hill", on: boolean, x: number, z: number) 
 /** Before the laboratory of the living garden, which stands beside the way to the tower. */
 export const atLab = (on: boolean, x: number, z: number) => {
   const [right, near] = fromLab(GARDEN_LAB, x, z);
-  return Math.abs(right) < (on ? 4.6 : 3.7) && near > 1.9 && near < (on ? 8 : 7);
+  return Math.abs(right) < (on ? 4.6 : 3.7) && near > 1.9 && near < (on ? 9.5 : 8.5);
 };
