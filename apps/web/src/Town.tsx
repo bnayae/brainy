@@ -1,6 +1,7 @@
 import type { MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
+  Amount,
   Button,
   Frame,
   Help,
@@ -50,8 +51,6 @@ import "./town.css";
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
-const CountryGuess = lazy(() => import("./CountrySigns").then((m) => ({ default: m.CountryGuess })));
-
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
   // An atom that holds out its hand.
@@ -343,10 +342,12 @@ export default function Town({
   const asked = globe ?? task;
   const words = asked ?? told;
   const guesses = globe?.act === "guess";
+  const amount = task?.amount ?? (guesses && { name: "כמה פעמים", value: globe.amount ?? 1 });
+  const sets = !!amount;
   // The stick goes away while it may still be held, and nobody walks on without it.
   useEffect(() => {
-    if (guesses) street?.steer(0, 0);
-  }, [guesses, street]);
+    if (sets) street?.steer(0, 0);
+  }, [sets, street]);
   const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
@@ -401,7 +402,11 @@ export default function Town({
         )}
         {street && !menu && !paused && (
           <>
-            {!guesses && (
+            {amount ? (
+              <Amount thumb name={amount.name} value={amount.value} onTurn={(by) => street.turn(by)}>
+                {guesses && <output aria-label={amount.name}>{amount.value}</output>}
+              </Amount>
+            ) : (
               <Stick
                 onMove={(x, y) => {
                   if (x || y) setWalked(true);
@@ -422,22 +427,26 @@ export default function Town({
                 onZoom={(way) => street.zoom(way)}
               />
             )}
-            {globe && !guesses && (
+            {globe && (
               <Action
                 name={
                   globe.to
                     ? `לחזור אל ${globe.to}`
                     : globe.act === "back"
                       ? "לחזור לגלובוס"
-                      : "לבחור את המדינה שבסימן"
+                      : guesses
+                        ? "לראות כמה נכנסות"
+                        : "לבחור את המדינה שבסימן"
                 }
                 ready
                 onPress={() => street.enter()}
               >
-                {/* A pin on the map, and the way back. */}
+                {/* A pin on the map, the way back, and a tick under a guess. */}
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
                   {globe.act === "back" ? (
                     <path d="M4 12h15M13 6l6 6-6 6" />
+                  ) : guesses ? (
+                    <path d="M5 12.500l4.700 4.700L19 7.500" />
                   ) : (
                     <path d="M12 21.500s-6.500-6.300-6.500-11.200a6.500 6.500 0 0 1 13 0c0 4.900-6.500 11.200-6.500 11.200zM9.700 10.200a2.300 2.300 0 1 0 4.600 0a2.300 2.300 0 1 0-4.600 0" />
                   )}
@@ -447,7 +456,6 @@ export default function Town({
             {globe && globe.act !== "choose" && (
               <Suspense>
                 <CountrySigns street={street} />
-                {guesses && <CountryGuess street={street} amount={globe.amount ?? 1} />}
               </Suspense>
             )}
             {task && act && (
@@ -492,7 +500,7 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <p className="tw-told">
+              <p className="tw-told" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
               </p>

@@ -961,6 +961,10 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
+  /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
+  turn(by: number): number {
+    return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);
+  }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
     const joins = this.#place?.lab?.joins;
@@ -977,10 +981,6 @@ export class Town {
   /** One of them was pressed. */
   openSign(id: string) {
     this.#globe?.open(id);
-  }
-  /** More, or less, while an amount is asked at the globe. It answers how much really changed. */
-  guess(by: number): number {
-    return this.#globe?.turn(by) ?? 0;
   }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {

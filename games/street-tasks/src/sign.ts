@@ -6,6 +6,6 @@ export const streets = {
   fractions: () => import("./view/fractions"),
   times: () => import("./view/times"),
   harbour: () => import("./view/harbour"),
-  biology: () => import("./view/garden"),
+  biology: () => import("./view/biology"),
   square: () => import("./view/riddle"),
 };

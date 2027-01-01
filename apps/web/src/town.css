@@ -104,6 +104,14 @@ body > .tw-canvas {
     padding-inline: max(150px, calc(50cqw - 230px));
   }
 }
+@media (orientation: landscape) {
+  /* Beside what is looked at, under the map and over the button. */
+  .tw-told[data-aside] {
+    inset: calc(env(safe-area-inset-top) + 84px) calc(env(safe-area-inset-right) + 14px) auto auto;
+    width: min(36cqw, 300px);
+    padding: 0;
+  }
+}
 /* The ring around the globe: a thin line and a soft shadow. Only the line itself takes a finger, with room around it. */
 .tw-dial {
   position: absolute;
