@@ -21,7 +21,7 @@ tool: claude-duet
 
 ## כבר הוחלט
 
-- הכלל: בכל מקום שבו מראים חומר, מראים גם את האותיות שלו.
+- הכלל: בכל מקום שבו מראים חומר, מראים גם את האותיות שלו. נבנה במקומות הקיימים: `specs/2027-01-01-1259-material-letters.md`.
 
 ## הצעות שהבעלים עוד לא אישרו
 
@@ -49,7 +49,7 @@ tool: claude-duet
 | השיקוי | ההסבר האמיתי | איך הילד מראה שהבין |
 | --- | --- | --- |
 | **אור:** מאיר ולא מתחמם | תגובה ששולחת את האנרגיה כאור. חם: בהיר וקצר. קר: חלש וארוך | מכין אור שיחזיק מעמד עד סוף המנהרה |
-| **קרח חם:** נגיעה אחת וכולו גביש | תמיסה שהומס בה יותר מהרגיל מתגבשת ופולטת חום | בוחר איזה גביש יתחיל את זה, ומסביר למה דווקא הוא |
+| **קרח חם:** נגיעה אחת וכולו גביש | גביש אחד מתחיל, והשאר מסתדרים אחריו ופולטים חום | בוחר איזה גביש יתחיל את זה, ומסביר למה דווקא הוא |
 | **צבע שמשתנה** | חומר שצבעו תלוי בחומציות, אותו סולם כמו בשולחן | רואה צבע ואומר מה הוסיפו |
 
 ### מעבדת הטילים
@@ -81,13 +81,13 @@ tool: claude-duet
 
 - רק כלים וחומרים של מעבדה. אף פעם לא משהו מהמטבח, לא כמות, לא סדר פעולות ולא מותג.
 - מה שמסוכן בחיים נראה מאחורי זכוכית או מרחוק.
+- בשיקוי האור לא כתוב מה נכנס פנימה, ובקרח החם רק הנוסחה של הגביש. אם הוא עדיין מזמין לנסות בבית, מחליפים אותו בעץ הכסף.
 - בכניסה לכל פינה כתוב שזה רק במעבדה של המשחק.
 
 ## שאלות פתוחות
 
 - איזו פינה ראשונה?
 - האם העדשה היא המקום הנכון ללמוד על חומר?
-- מתי נכנסות האותיות בנפחייה, במעבדה ובמחזור המים?
 
 ## קשרים לנושאים אחרים
 
@@ -102,6 +102,9 @@ tool: claude-duet
 - קרח חם: https://edu.rsc.org/exhibition-chemistry/hot-ice/2000049.article
 - גבישי כסף: https://edu.rsc.org/experiments/purifying-by-recrystallisation/2020046.article
 - הזרז: https://edu.rsc.org/resources/hydrogen-peroxide-decomposition/831.article
+- הצבעים של הסולם: https://edu.rsc.org/experiments/universal-indicator-rainbow/700.article
+- זהב בחומצה: https://chem.libretexts.org/Courses/Westminster_College/CHE_180_-_Inorganic_Chemistry/10%3A_Chapter_10_-_The_Transition_Metals/10.9%3A_Group_11/Chemistry_of_Gold
+- מתכות מעורבות: https://senecalearning.com/en-GB/revision-notes/igcse/chemistry/cambridge-international/higher/9-3-5-structure-of-alloys-and-their-strength
 - טילים: https://www.grc.nasa.gov/www/K-12/airplane/lrockth.html
 
 ## היסטוריה

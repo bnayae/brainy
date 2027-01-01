@@ -1,6 +1,6 @@
 import * as T from "three";
 import { glassMolecules, type Molecule } from "../town/lab/glass";
-import { Name } from "../town/lab/names";
+import { type Letters, NameSet } from "../town/lab/names";
 import type { Live, Stage } from "../town/live";
 import { drop } from "./drop";
 import { type Hour, hour, Land } from "./land";
@@ -111,7 +111,7 @@ export class Rain implements Live {
   readonly #loop: ReturnType<typeof loop>;
   readonly #drop: ReturnType<typeof drop>;
   readonly #glass: ReturnType<typeof glassMolecules>;
-  readonly #name = new Name();
+  readonly #names = new NameSet(4);
   readonly #behind: T.DataTexture;
   #layout = layouts.wide;
   /** Where the cloud is between the sea and the mountain, from 0 to 1. */
@@ -123,7 +123,6 @@ export class Rain implements Live {
   /** The drop on its way: 1 is a whole one. */
   #fell = { at: new T.Vector3(...layouts.wide.fell), size: 0, flat: 0 };
   #sips: { at: T.Vector3; born: number }[] = [];
-  readonly #right = new T.Vector3();
 
   constructor(o: Stage) {
     this.#o = o;
@@ -152,7 +151,7 @@ export class Rain implements Live {
       this.#drop.mesh,
       this.#drop.spot,
       this.#glass.group,
-      this.#name.o,
+      this.#names.group,
     );
     scene.scene.add(...this.glows);
     this.arrange(false);
@@ -477,8 +476,9 @@ export class Rain implements Live {
     this.#wind.mesh.visible = this.#wind.u.run.value > 0;
     this.#loop.dots.visible = this.#loop.u.seen.value > 0;
     this.#loop.u.high.value = Math.min(w, h * 1.1) * pixels * (w < h ? 1.55 : 1.9);
-    this.#molecules(camera, w * pixels, h * pixels, h);
+    const lead = this.#molecules(camera, w * pixels, h * pixels);
     this.#falls(time.value);
+    this.#names.step(dt, this.#letters(lead), camera, h, calm);
   }
   #falls(t: number) {
     const { mesh, u, spot, wet, ring } = this.#drop;
@@ -495,7 +495,33 @@ export class Rain implements Live {
     mesh.position.set(at.x, at.y + s * 1.15, at.z);
     u.show.value = Math.min(1, size * 2);
   }
-  #molecules(camera: T.PerspectiveCamera, w: number, h: number, page: number) {
+  /** What is water now, in letters: where it is at this moment, and never at all the places at once. */
+  #letters(lead: T.Vector3 | null): Letters[] {
+    const all: Letters[] = [];
+    const { stream, river, green } = this.now;
+    const cloud = this.#cloud;
+    const fell = this.#fell;
+    const { much } = this.#rain.u;
+    if (lead) all.push({ key: "vapour", name: "water", at: lead, far: 1.5 });
+    // The salt stays in the sea.
+    if (this.#vapour > 0 && !this.#lifted)
+      all.push({
+        key: "sea",
+        name: "H2O + NaCl",
+        at: new T.Vector3(WARM[0] - (this.#layout === layouts.tall ? 0 : 3), WARM[1], WARM[2] + 5),
+        over: 0,
+        high: 13,
+      });
+    if (cloud.grown > 0.6 && !cloud.thin)
+      all.push({ key: "cloud", name: "water", at: cloud.at.clone(), over: 0 });
+    // While the river comes down, and not afterwards: then it is a part of the view.
+    if (much.value > 0 && Math.max(stream.value, river.value) > 0.3 && green.value < 0.98)
+      all.push({ key: "river", name: "water", at: new T.Vector3(...(down[3] as Point)), over: 0.6 });
+    if (fell.size > 0.5) all.push({ key: "drop", name: "water", at: fell.at.clone(), far: 0.3, up: 0.75 });
+    return all;
+  }
+  /** Says where the one is that has a name, as long as it does. */
+  #molecules(camera: T.PerspectiveCamera, w: number, h: number): T.Vector3 | null {
     const list: Molecule[] = [];
     const t = this.now.time.value;
     const { sea } = this.#layout;
@@ -556,13 +582,7 @@ export class Rain implements Live {
     }
     this.#glass.group.visible = list.length > 0;
     if (list.length) this.#glass.set(list, [], camera, w, h);
-    this.#right.setFromMatrixColumn(camera.matrixWorld, 0);
-    this.#name.set(
-      { name: "water", at: lead ?? this.#fell.at, far: 1.5, show: lead ? told : 0 },
-      this.#right,
-      camera,
-      page,
-    );
+    return told > 0.5 ? lead : null;
   }
   #move(long: number, each: (k: number) => void): Promise<void> {
     return new Promise((done) => {
@@ -574,6 +594,7 @@ export class Rain implements Live {
     this.#land.dispose();
     for (const c of [this.#cloud, ...this.#rest]) c.dispose();
     this.#behind.dispose();
+    this.#names.dispose();
     this.rings.dispose();
   }
 }

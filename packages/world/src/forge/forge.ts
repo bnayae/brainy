@@ -1,7 +1,8 @@
-import { Quaternion, Vector3 } from "three";
+import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
 import type { Part } from "../town/data";
+import { type Letters, NameSet } from "../town/lab/names";
 import type { Live, Stage } from "../town/live";
 import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
@@ -15,6 +16,7 @@ import {
   type Cast,
   ELBOW,
   GIANT,
+  LETTERS,
   type Metal,
   onBench,
   PLATES,
@@ -44,6 +46,10 @@ const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.
 const SCALE: Point = [-1.72, 0, -0.32];
 /** How far to the side a plate flies on its way to the giant: round whoever looks, never through the camera. */
 const ROUND = 4.2;
+/** How high letters stand at the bench, in points of the page: as in text of 16. And how near bars may be to each have some. */
+const HIGH = 11.5;
+const LARGE = 15;
+const APART = 44;
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -83,6 +89,11 @@ export class Forge implements Live {
   readonly #spots: Record<string, number[][]>;
   #bars: Bar[] = [];
   #pans: [Metal | null, Metal | null] = [null, null];
+  /** The scales were answered, and what lies on them may be told. */
+  #told = false;
+  /** What is in the mould and on the anvil, in letters. */
+  #alloy = LETTERS.bronze;
+  readonly #names = new NameSet(6);
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
@@ -126,6 +137,7 @@ export class Forge implements Live {
       sparks(this.#time, this.#much, this.#high),
       daylight(this.#time),
       smoke(this.#time, this.#heat),
+      this.#names.group,
     ];
     scene.scene.add(
       this.#shop.mesh,
@@ -198,10 +210,15 @@ export class Forge implements Live {
     });
     this.#stale = true;
   }
-  /** Puts a bar on each pan of the scales. The heavier one goes down. */
+  /** Puts a bar on each pan of the scales. The heavier one goes down. What they are isn't told: that is the question. */
   weigh(left: Metal | null, right: Metal | null) {
+    this.#told = false;
     this.#pans = [left, right];
     this.#stale = true;
+  }
+  /** Now it may be told which metals lie on the scales. */
+  tells() {
+    this.#told = true;
   }
   /** How hot the fire burns, from 0 to 1. The bellows work for it. */
   burn(heat: number) {
@@ -221,9 +238,14 @@ export class Forge implements Live {
     });
   }
   #idle = false;
-  /** The bars go into the furnace, and the metal runs down the channel into the mould. `onOut`: the plate comes out. */
-  async pour(cast: Cast, full = 1, onOut?: () => void) {
+  /**
+   * The bars go into the furnace, and the metal runs down the channel into the mould. `onOut`: the plate comes out.
+   * `of`: what it is made of, in letters.
+   */
+  async pour(cast: Cast, full = 1, onOut?: () => void, of = LETTERS.bronze) {
+    this.#alloy = of;
     this.burn(1);
+    this.#pours = true;
     const from = this.#bars.map((b) => b.at);
     const door = ahead(1.9, 1.1);
     const n = Math.max(1, from.length);
@@ -235,6 +257,7 @@ export class Forge implements Live {
       this.#stale = true;
     });
     this.#bars = [];
+    this.#pours = false;
     this.#stale = true;
     await this.#wait(0.5);
     this.#much.value = 0.7;
@@ -347,6 +370,7 @@ export class Forge implements Live {
   /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
   halt() {
     this.#moves = [];
+    this.#pours = false;
     this.#flies = null;
     this.#burst.born.value = -9;
     const { blow } = this;
@@ -364,7 +388,7 @@ export class Forge implements Live {
 
   // ---- Every moment
 
-  step(dt: number, _eye?: Vector3) {
+  step(dt: number, _eye?: Vector3, camera?: PerspectiveCamera, page?: readonly [number, number, number]) {
     const { calm } = this.#o;
     if (!calm) this.#time.value += dt;
     // Until one comes he shows the way again, now and then.
@@ -400,7 +424,55 @@ export class Forge implements Live {
     if (this.#stale || this.blow.there > 0) this.#lay();
     if (this.#waves > 0 || this.#arm) this.#body();
     this.#stale = false;
+    if (camera && page) this.#names.step(dt, this.#letters(camera, page[1]), camera, page[1], calm);
   }
+  /** The letters of each material that the work is about now, once for each. */
+  #letters(camera: PerspectiveCamera, tall: number): Letters[] {
+    const all: Letters[] = [];
+    if (this.#idle) return all;
+    const tell = (key: string, name: string, [x, y, z]: Point, over: number, high?: number) =>
+      all.push({ key, name, at: new Vector3(x, y, z), over, high });
+    // While they fly to the furnace there is nothing to read.
+    const lie = this.#pours ? [] : this.#bars.filter((b) => b.here >= 1);
+    const kinds = new Map<Metal, Bar[]>();
+    for (const b of lie) kinds.set(b.metal, [...(kinds.get(b.metal) ?? []), b]);
+    const first = lie[0];
+    const second = lie[1];
+    // Four kinds beside each other: each has its letters, or none has, when they would touch.
+    let fits = true;
+    if (kinds.size > 2 && first && second) {
+      const far = camera.position.distanceTo(new Vector3(...first.at));
+      const metre = tall / (2 * far * Math.tan((camera.fov * Math.PI) / 360));
+      fits = metre * Math.abs(first.at[0] - second.at[0]) >= APART;
+    }
+    if (fits)
+      for (const [metal, bars] of kinds) {
+        const mid = bars.reduce((s, b) => s + b.at[0], 0) / bars.length;
+        const back = bars.reduce((a, b) => (b.at[2] < a.at[2] ? b : a));
+        tell(metal, LETTERS[metal], [mid, back.at[1], back.at[2]], 0.34 * back.size, HIGH);
+      }
+    if (this.#told)
+      this.#pans.forEach((metal, i) => {
+        const [x, y, z] = this.#pan(i ? 1 : -1);
+        if (metal) tell(`pan ${i}`, LETTERS[metal], [x, y - 0.7, z], 0.34, HIGH);
+      });
+    const { full } = this.#metal;
+    const { mesh } = this.#casting;
+    if (full.value > 0.25) tell("mould", this.#alloy, ahead(7.15, 0.62), 0.55, LARGE);
+    if (mesh.visible && this.blow.swing < 0.3)
+      tell("plate", this.#alloy, [mesh.position.x, mesh.position.y, mesh.position.z], 0.34, LARGE);
+    // Beside the giant, when he gets a part and waves.
+    if (this.#flies || this.#waves > 0)
+      tell("giant", LETTERS.bronze, [GIANT[0] - 4.3, 9.4, GIANT[2]], 0, LARGE);
+    return all;
+  }
+  /** Where a pan of the scales hangs: -1 is the left one. */
+  #pan(s: -1 | 1): Point {
+    const [sx, sy, sz] = SCALE;
+    const x = s * 0.77 * Math.cos(this.#lean);
+    return onBench(sx + x, sz, sy + 1.13 + s * 0.77 * Math.sin(this.#lean));
+  }
+  #pours = false;
   #arm = 0;
   #move(long: number, each: (k: number) => void): Promise<void> {
     return new Promise((done) => {
@@ -432,10 +504,8 @@ export class Forge implements Live {
     const turn = 0.06;
     things.push({ part: "scale-post", at: foot, turn });
     things.push({ part: "scale-beam", at: [foot[0], foot[1] + 1.16, foot[2]], turn, tilt: this.#lean });
-    [-1, 1].forEach((s, i) => {
-      const x = s * 0.77 * Math.cos(this.#lean);
-      const y = 1.13 + s * 0.77 * Math.sin(this.#lean);
-      const at = onBench(sx + x, sz, y);
+    ([-1, 1] as const).forEach((s, i) => {
+      const at = this.#pan(s);
       things.push({ part: "scale-pan", at, turn });
       const metal = this.#pans[i];
       if (metal)
@@ -518,6 +588,7 @@ export class Forge implements Live {
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();
     this.#ink.dispose();
+    this.#names.dispose();
     this.#moves = [];
   }
 }

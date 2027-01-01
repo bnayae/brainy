@@ -1,6 +1,6 @@
-import { INK } from "../town/lab/elements";
 import type { Explanation } from "./explanation";
 
+export { pieces } from "../town/lab/elements";
 export type { Explanation, Line } from "./explanation";
 export { Talk } from "./talk";
 
@@ -21,11 +21,3 @@ export const explanations: ReadonlyMap<string, { words(): Promise<Explanation>; 
     { words, file: files[path.replace(/json$/, "mp3")] },
   ]),
 );
-
-/** The pieces of a formula: Fe2O3 is Fe, a small 2, O and a small 3, each in the colour of its element. */
-export function pieces(formula: string): { text: string; colour?: string; low: boolean }[] {
-  return [...formula.matchAll(/([A-Z][a-z]?)(\d*)/g)].flatMap(([, element = "", count]) => {
-    const one = { text: element, colour: INK[element], low: false };
-    return count ? [one, { text: count, colour: INK[element], low: true }] : [one];
-  });
-}
