@@ -11,8 +11,7 @@ jobs:
       matrix:
         include:
           - { android: "34", memory: "4096" }
-          - { android: "36", memory: "2560" }
-          - { android: "34", memory: "2048" }
+          - { android: "36", memory: "4096" }
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

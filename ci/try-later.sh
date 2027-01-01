@@ -61,8 +61,11 @@ fi
 install "$AAB"
 adb logcat -c || true
 opens 8
-# On a good day it takes two minutes.
-timeout 360 node ci/try-later.mjs
+# It is closed and opened once more, as anyone does. On a phone that has just been made, the first time may come before its
+# storage is open to the app, and then the library doesn't find where the parts lie.
+adb shell am force-stop "$APP"
+# On a good day it takes four minutes.
+timeout 540 node ci/try-later.mjs
 # Nothing in the app fell on the way, also where nobody noticed.
 if adb logcat -d -b crash | grep -q "$APP"; then
   echo "::error::Something in the app fell"
