@@ -65,10 +65,18 @@ export class Pies {
     s.closePath();
     const g = new T.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: false }).rotateX(-Math.PI / 2);
     const [at, uv] = [g.getAttribute("position"), g.getAttribute("uv")];
-    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / (2 * R) + 0.5, -at.getZ(i) / (2 * R) + 0.5);
-    const paint = [craft.painted(512, 512, crust(of)), craft.painted(64, 64, edge)];
+    // What is above and under comes first, and then the sides, which are all of one colour: that of a corner.
+    const sides = g.groups[1]?.start ?? at.count;
+    for (let i = 0; i < at.count; i++)
+      if (i < sides) uv.setXY(i, at.getX(i) / (2 * R) + 0.5, -at.getZ(i) / (2 * R) + 0.5);
+      else uv.setXY(i, EDGE / 2, 1 - EDGE / 2);
+    g.clearGroups();
+    const paint = craft.painted(512, 512, crust(of));
     if (this.#all) craft.group.remove(this.#all);
     this.#all = craft.many(g, paint, MOST);
+    // All the slices are somewhere over the table, and nobody draws them who doesn't look there.
+    this.#all.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 4.6);
+    this.#all.frustumCulled = true;
     const lines: number[] = [];
     for (let i = 0; i < of; i++) {
       const a = (i / of) * 2 * Math.PI;
@@ -154,9 +162,15 @@ export class Pies {
     this.craft.dispose();
   }
 }
+/** How much of the painting its corner takes, which no slice reaches: it has the colour of the sides. */
+const EDGE = 0.12;
 const crust = (of: number) => (c: CanvasRenderingContext2D, w: number) => {
   c.fillStyle = "#d9964a";
   c.fillRect(0, 0, w, w);
+  for (const color of ["#c47f38", "rgb(51 32 46 / 0.28)"]) {
+    c.fillStyle = color;
+    c.fillRect(0, 0, w * EDGE, w * EDGE);
+  }
   c.fillStyle = "#c9382f";
   c.beginPath();
   c.arc(w / 2, w / 2, w * 0.4, 0, 7);
@@ -187,10 +201,4 @@ const crust = (of: number) => (c: CanvasRenderingContext2D, w: number) => {
     c.lineWidth = w * 0.022;
     c.stroke();
   }
-};
-const edge = (c: CanvasRenderingContext2D, w: number) => {
-  c.fillStyle = "#c47f38";
-  c.fillRect(0, 0, w, w);
-  c.fillStyle = "rgb(51 32 46 / 0.28)";
-  c.fillRect(0, 0, w, w);
 };

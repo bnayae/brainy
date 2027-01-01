@@ -1,6 +1,5 @@
 import { streets } from "@brainy/street-tasks/sign";
 import type { MakePlay, PlayOptions, Takes } from "@brainy/world/town";
-import { keeper } from "./keep";
 
 /** What a street brings along: how it is made, its definition, and what it moves of the things that stand there. */
 interface StreetPlay {
@@ -20,6 +19,8 @@ const plays: Readonly<Record<string, () => Promise<StreetPlay>>> = streets;
 export async function playIn(
   place: string,
 ): Promise<{ make: MakePlay; takes?: Takes; memory: PlayOptions["memory"] } | null> {
-  const play = await plays[place]?.();
-  return play ? { make: play.default, takes: play.takes, memory: keeper(play.street.id) } : null;
+  const bring = plays[place];
+  if (!bring) return null;
+  const [play, { keeper }] = await Promise.all([bring(), import("./keep")]);
+  return { make: play.default, takes: play.takes, memory: keeper(play.street.id) };
 }

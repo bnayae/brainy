@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { choose, help } from "./menu";
+import { tells } from "./pace";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -168,22 +169,30 @@ async function reason(page: Page, i: number, text: string) {
     const p = await at();
     if (p && !(await choice.isVisible())) await page.mouse.click(p.x, p.y);
     await expect(choice).toBeVisible({ timeout: 15_000 });
-  }).toPass(slow);
-  await fits(page);
-  await shot(page, `reason-${i}`);
-  await choice.click();
+    await fits(page);
+    await shot(page, `reason-${i}`);
+    // One may only have passed through the circle on the way to where it was before, and then one goes there again.
+    await choice.click({ timeout: 15_000 }).catch(async (error) => {
+      // It happened once and nobody knows why, so whoever reads this sees what was on the screen then.
+      const seen = await page.locator(".bf-task, .bf-says, button:visible").allTextContents();
+      console.log(`"${text}" was there and went away. Seen: ${seen.join(" | ").slice(0, 400)}`);
+      await shot(page, `reason-${i}-gone`);
+      throw error;
+    });
+  }).toPass({ timeout: 2 * slow.timeout });
 }
 
 test.describe("in the forge of Hephaestus", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
   // CI draws without a graphics chip, so it is drawn light.
-  test.beforeEach(({ page }) =>
-    page.addInitScript(() => {
+  test.beforeEach(({ page }) => {
+    tells(page);
+    return page.addInitScript(() => {
       localStorage.setItem("brainy.street.level", "0");
       Object.assign(window, { brainySteps: 4 });
-    }),
-  );
+    });
+  });
 
   test("from the first bar to a plate on the giant, a mistake, a card, and a quiet way to the fractions and back", async ({
     page,
