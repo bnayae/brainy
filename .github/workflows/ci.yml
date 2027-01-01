@@ -7,6 +7,7 @@
 name: CI
 
 on:
+  push:
   workflow_dispatch:
     inputs:
       upload:
@@ -348,8 +349,16 @@ jobs:
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - name: What it costs to open, to play and to go from place to place (budgets.json)
+        # What is on main is built beside it. When this computer is slow, the two are compared on it.
         run: |
           npm run build
+          if [ "${{ matrix.what }}" = open ]; then
+            git fetch -q --depth=1 origin main
+            git worktree add -q --detach ../base FETCH_HEAD
+            (cd ../base && npm ci --prefer-offline --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+            (cd ../base/apps/web && exec npx vite preview --host 127.0.0.1 --port 4174 --strictPort >/dev/null 2>&1) &
+            export SPEED_BASE=http://127.0.0.1:4174/
+          fi
           npm run e2e -- speed.spec --project=galaxy-a16 ${{ matrix.what == 'open' && '--grep' || '--grep-invert' }} "what it costs to open"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
