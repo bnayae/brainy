@@ -88,6 +88,28 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     for (const g of data.gates.filter((g) => !wayOf(g)))
       expect(stand(read.place.walk, g.x, g.z)).toEqual([g.x, g.z]);
   });
+  test("the sign of a ring hangs on both of its faces, and the ring hides none of it", async () => {
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(path(place.file))));
+    const { place: read, parts } = await readPlace(place.file, () => {}, new AbortController().signal);
+    vi.unstubAllGlobals();
+    const deepest = (xyz: Float32Array) => xyz.reduce((d, v, i) => (i % 3 === 2 ? Math.max(d, v) : d), 0);
+    const ring = parts.find((p) => p.name === "gate");
+    const deep = ring ? deepest(ring.xyz) : 0;
+    for (const g of read.gates) {
+      const signs = parts.filter((p) => p.name === `sign-to-${g.to}`);
+      // What lies on the ground has no sign.
+      if (!signs.length) continue;
+      const out = signs.map(({ spots, xyz }) => {
+        const [x = 0, , z = 0] = spots[0] ?? [];
+        const far = (x - g.x) * Math.sin(g.turn) + (z - g.z) * Math.cos(g.turn);
+        return far - Math.sign(far) * deepest(xyz);
+      });
+      expect(out.length, g.to).toBe(2);
+      expect(out[0], g.to).toBeCloseTo(deep, 2);
+      expect(out[1], g.to).toBeCloseTo(-deep, 2);
+      for (const s of signs) expect(s.single, g.to).toBe(true);
+    }
+  });
   test("its gates are the ways out of it, and each one has a picture and a name", () => {
     expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id)].sort());
     for (const g of data.gates) {
