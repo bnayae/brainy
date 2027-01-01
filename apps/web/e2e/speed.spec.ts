@@ -271,14 +271,9 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["the globe", 0, 14],
     ["the hours", -4.92, 12.46],
   ],
-  "countries#": [
-    ["the map that lies", 8.2, 13.3],
-    ["half way", 0, 1.1],
-    ["the island", -6.2, 1.1],
-  ],
+  "countries#": [["the map that lies", 8.2, 13.3]],
   "countries##": [
-    ["far in", 0, -9.9],
-    ["the plates", 6.1, -9.9],
+    ["far in", 0, -12.5],
     ["the treasure", 5.95, -13.4],
   ],
   languages: [["the friend who talks", 5.95, 13.8]],

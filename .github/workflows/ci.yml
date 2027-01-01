@@ -386,8 +386,8 @@ jobs:
           FIRST="as they are|the house of the times table|the quay of the harbour"
           LAB="the laboratory of the living garden"
           TABLE="the table of experiments"
-          LANDS="what grows in the lands|what time it is there|the plates of the ground"
-          MAPS="the map that lies|the map, the compass and the treasure|an island and its map"
+          LANDS="what grows in the lands|what time it is there"
+          MAPS="the map that lies|the map, the compass and the treasure|the lines of height and the plates"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
             letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;

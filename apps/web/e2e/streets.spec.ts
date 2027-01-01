@@ -248,56 +248,32 @@ test.describe("the map, the compass and the treasure", () => {
   });
 });
 
-test.describe("an island and its map", () => {
+test("the lines of height and the plates of the ground aren't there until their pictures were approved", async ({
+  page,
+}) => {
   test.setTimeout(600_000);
-  test.beforeEach(({ page }) => quick(page));
-  const three = [1.85, 0, -1.85].map((x) => [-6.2, 1.1 + x] as const);
-
-  test("one finds the map of the island, and says what its lines are", async ({ page }) => {
-    const errors = watch(page);
-    await page.goto("/#/place/countries");
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    // Along the way first: the board of the flights stands between here and there.
-    await walk(page, [0, 1]);
-    await walk(page, [-6, 1.1], 0.4);
-    await expect(told(page)).toContainText("איזו מפה היא של האי הזה?", slow);
-    await shot(page, "heights-1-island");
-    await tries(page, three, /✓ זאת המפה/, { near: 0.3 });
-    await shot(page, "heights-2-map");
-    await tries(page, three, /✓ כל קו הוא גובה אחד/, { near: 0.3 });
-    await shot(page, "heights-3-sea");
-    await press(page, "הבא");
-    await expect(told(page)).not.toContainText("✓", slow);
-    // Nothing holds one there.
-    await walk(page, [0, 1]);
-    await expect(told(page)).not.toContainText(/האי הזה/, slow);
-    expect(errors).toEqual([]);
-  });
-});
-
-test.describe("the plates of the ground", () => {
-  test.setTimeout(600_000);
-  test.beforeEach(({ page }) => quick(page));
-  const three = [-1.85, 0, 1.85].map((x) => [6.1, -9.9 + x] as const);
-
-  test("one moves the plates until it is as it is there, and says what came of it", async ({ page }) => {
-    const errors = watch(page);
-    await page.goto("/#/place/countries");
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, [0, -9.9]);
-    await walk(page, [6, -9.9], 0.4);
-    await expect(told(page)).toContainText(/^איך (נולדו|נפתח|נשבר)/, slow);
-    await shot(page, "plates-1-still");
-    await tries(page, three, /✓ (נולד הר|נפתח בקע|הכביש נשבר)/, { near: 0.3 });
-    await shot(page, "plates-2-moved");
-    await tries(page, three, /✓ (השכבות התקפלו|סלע לוהט|הם החליקו)/, { near: 0.3 });
-    await press(page, "הבא");
-    await expect(told(page)).not.toContainText("✓", slow);
-    // Nothing holds one there.
-    await walk(page, [0, -9.9]);
-    await expect(told(page)).not.toContainText(/איך (נולדו|נפתח|נשבר)|נדחפת|מתרחק|לוח מחליק/, slow);
-    expect(errors).toEqual([]);
-  });
+  await quick(page);
+  const errors = watch(page);
+  await page.goto("/#/place/countries");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  for (const [way, spot] of [
+    [
+      [0, 1],
+      [-6, 1.1],
+    ],
+    [
+      [0, -9.9],
+      [6, -9.9],
+    ],
+  ] as const) {
+    await walk(page, way);
+    await walk(page, spot, 0.4);
+    await page.waitForTimeout(3000);
+    expect(await told(page).allTextContents()).not.toContainEqual(
+      expect.stringMatching(/האי הזה|^איך (נולדו|נפתח|נשבר)/),
+    );
+  }
+  expect(errors).toEqual([]);
 });
 
 test.describe("what grows in the lands", () => {
