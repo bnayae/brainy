@@ -343,6 +343,10 @@ export default function Town({
   const asked = globe ?? task;
   const words = asked ?? told;
   const guesses = globe?.act === "guess";
+  // The stick goes away while it may still be held, and nobody walks on without it.
+  useEffect(() => {
+    if (guesses) street?.steer(0, 0);
+  }, [guesses, street]);
   const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`

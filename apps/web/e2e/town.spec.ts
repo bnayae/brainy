@@ -1293,7 +1293,7 @@ test.describe("walking between the places", () => {
     await fits(page);
     await shot(page, "19-size-told");
     // The next one is chosen by walking into its circle, and whoever turns the phone stays at it.
-    await walk(page, upright(page) ? [6.66, 9.4] : [8.24, 9.46]);
+    await walk(page, upright(page) ? [6.66, 9.4] : [8.24, 9.46], 0.7);
     await expect(words).toContainText("כמה פעמים", slow);
     const was = page.viewportSize() ?? { width: 360, height: 780 };
     await page.setViewportSize({ width: was.height, height: was.width });

@@ -196,18 +196,22 @@ export class Compare {
       const { behind } = this.#ground(at[0], at[1]);
       return view.point(at[0], at[1] + low, behind)[0];
     };
-    const all: (Sign & { spot: T.Vector3 })[] = this.#row.map(({ country, at }) => ({
-      ...quiet,
-      id: WITH + country.id,
-      // In an upright picture a name of two words takes two lines, so that it has room beside the others.
-      ...(this.#site.up ? halves(country.name) : { name: country.name }),
-      at: name(at, 2),
-      spot: name(at, -26),
-    }));
+    // A name comes when what it names is there.
+    const there = (id: string) => (this.#shown.get(id)?.k ?? 0) > 0.4;
+    const all: (Sign & { spot: T.Vector3 })[] = this.#row
+      .filter(({ country }) => there(WITH + country.id))
+      .map(({ country, at }) => ({
+        ...quiet,
+        id: WITH + country.id,
+        // In an upright picture a name of two words takes two lines, so that it has room beside the others.
+        ...(this.#site.up ? halves(country.name) : { name: country.name }),
+        at: name(at, 2),
+        spot: name(at, -26),
+      }));
     const { pair, phase } = guess;
     const { sheet, small } = this.#p;
     const large = this.#shown.get("large");
-    if (pair && phase !== "choose" && large) {
+    if (pair && phase !== "choose" && large && there("large")) {
       const low = view.point(sheet.x, sheet.y + large.sheet.high / 2 + 8, 0)[0];
       all.push({ ...quiet, id: "large", name: pair.large.name, tells: true, at: low, spot: low });
       const stands = this.#shown.get("small");
