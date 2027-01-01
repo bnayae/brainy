@@ -171,7 +171,7 @@ test.describe("the laboratory of the living garden", () => {
     const [c, s] = [Math.cos(-0.55), Math.sin(-0.55)];
     return [15.23 + right * c + near * s, 11.01 - right * s + near * c] as const;
   };
-  const row = (i: number, many: number) => before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.62), 3.55);
+  const row = (i: number, many: number) => before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54), 3.55);
 
   test("one changes letters, sees what becomes of it, and chooses something else", async ({ page }) => {
     const errors = watch(page);
