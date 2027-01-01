@@ -147,7 +147,9 @@ export class Lab {
   }
   /** What has just come about, the clearest first, for whoever wants to say more about it. */
   made(): readonly Made[] {
-    return [...this.joins.made(), ...this.#wakes.made()];
+    // What is said about the water and the gas is about the pool, so the ones that somebody built aren't offered it.
+    const built = this.joins.made().filter((m) => m.name !== "water" && m.name !== "carbon");
+    return [...built, ...this.#wakes.made()];
   }
   /** What is in the scene of the place is let go of with it. */
   dispose() {

@@ -268,6 +268,30 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("at the pool the gas that rises has an explanation of its own, and it closes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    // With less motion the pool stands still at the moment when the gas is above it.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const sign = button(page, "הסבר על פחמן דו-חמצני");
+    const stick = await thumb(page);
+    await stick.push(1, 0.1);
+    await expect(sign).toBeVisible(slow);
+    await stick.rest();
+    await fits(page);
+    await sign.click({ force: true });
+    const words = page.getByRole("region", { name: "הסבר על פחמן דו-חמצני" });
+    await expect(words).toContainText("CO2");
+    await expect(words).toContainText("וחמצן מכל צד");
+    await fits(page);
+    await shot(page, "14-gas-words");
+    await button(page, "לסגור את ההסבר").click();
+    await expect(words).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
   test("the rust on the iron gate is explained in words and in a conversation, and one walks on meanwhile", async ({
     page,
   }) => {
