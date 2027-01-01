@@ -109,6 +109,8 @@ export const street =
     const button = (s: Station): Button => {
       const { phase, tried } = s.game.state;
       const { here } = choices;
+      const more = phase === "done" ? s.after?.() : null;
+      if (more) return more;
       if (phase === "done")
         return {
           act: NEXT,
@@ -232,6 +234,7 @@ export const street =
         o.onSound(b.press());
       },
       hint: () => now?.game.hint(),
+      hold: (x, y, cam) => now?.hold?.(x, y, cam) ?? null,
       get whole() {
         return all.some((s) => s.around?.whole);
       },

@@ -1,22 +1,15 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { toned } from "./inked";
+import { joined, toned } from "./inked";
 
-// What the machines of the market are made of: one sheet with worn steel, brass, wood, old paint and cast iron, as the
+// What the machines of the market are made of: one sheet with worn steel, brass and wood, as the
 // streets are painted. Every part of a machine takes its piece of the sheet, so the whole of it is still drawn in one go.
 
 type At = readonly [x: number, y: number, z: number];
-export type Stuff = "steel" | "brass" | "wood" | "paint" | "iron" | "sign";
+export type Stuff = "steel" | "brass" | "wood";
 const SIDE = 256;
-/** Where each lies on the sheet, in squares from the left and from the top. */
-const PLACE: Readonly<Record<Stuff, readonly [x: number, y: number]>> = {
-  steel: [0, 0],
-  brass: [1, 0],
-  wood: [2, 0],
-  paint: [0, 1],
-  iron: [1, 1],
-  sign: [2, 1],
-};
+/** Where each lies on the sheet, in squares from the left. */
+const PLACE: Readonly<Record<Stuff, number>> = { steel: 0, brass: 1, wood: 2 };
 type Pen = CanvasRenderingContext2D;
 /** The same wear every time. */
 const chance = (seed: number) => {
@@ -69,22 +62,6 @@ const edge = (rnd: () => number): [number, number] => {
   const t = rnd() * SIDE;
   return rnd() < 0.6 ? [t, SIDE - rnd() * 22] : [rnd() < 0.5 ? rnd() * 14 : SIDE - rnd() * 14, t];
 };
-/** Screws in a line, each with its light and its shade. */
-const screws = (c: Pen, y: number, many: number, r: number) => {
-  for (let i = 0; i < many; i++) {
-    const x = ((i + 0.5) * SIDE) / many;
-    for (const [d, color] of [
-      [2.5, "#1c222c"],
-      [0, "#8d99a6"],
-      [-1.5, "#d9e2e8"],
-    ] as const) {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y + d, d < 0 ? r * 0.55 : r, 0, 7);
-      c.fill();
-    }
-  }
-};
 const PAINTS: Readonly<Record<Stuff, (c: Pen) => void>> = {
   steel(c) {
     const rnd = chance(11);
@@ -108,8 +85,6 @@ const PAINTS: Readonly<Record<Stuff, (c: Pen) => void>> = {
     scratches(c, rnd, 40, "#3a4656", 60);
     spots(c, rnd, 26, "#8a4f2acc", 15, () => edge(rnd));
     spots(c, rnd, 10, "#2c3340aa", 26, () => edge(rnd));
-    screws(c, 18, 9, 5);
-    screws(c, SIDE - 20, 9, 5);
   },
   brass(c) {
     const rnd = chance(23);
@@ -159,99 +134,19 @@ const PAINTS: Readonly<Record<Stuff, (c: Pen) => void>> = {
       c.fillRect(0, y + h - 2.5, SIDE, 2.5);
     }
   },
-  paint(c) {
-    const rnd = chance(53);
-    rise(c, [
-      [0, "#ffb27a"],
-      [0.1, "#d8573c"],
-      [0.5, "#b8412f"],
-      [1, "#7c2726"],
-    ]);
-    scratches(c, rnd, 26, "#ffb08c", 50);
-    scratches(c, rnd, 24, "#5b1d20", 60);
-    spots(c, rnd, 20, "#6b6f78dd", 7, () => edge(rnd));
-  },
-  iron(c) {
-    const rnd = chance(71);
-    rise(c, [
-      [0, "#a98f74"],
-      [0.1, "#5f6876"],
-      [0.5, "#46505f"],
-      [1, "#2a313d"],
-    ]);
-    spots(c, rnd, 40, "#7d899680", 11, () => [rnd() * SIDE, rnd() * SIDE]);
-    spots(c, rnd, 30, "#1f2530aa", 13, () => [rnd() * SIDE, rnd() * SIDE]);
-    scratches(c, rnd, 20, "#aeb9c4", 30);
-    spots(c, rnd, 12, "#8a4f2aaa", 11, () => edge(rnd));
-  },
-  /** The front: old cream paint in a frame, with half an orange and two leaves, and no word. */
-  sign(c) {
-    const rnd = chance(97);
-    rise(c, [
-      [0, "#fff0cf"],
-      [0.2, "#efdcb0"],
-      [1, "#b99a6b"],
-    ]);
-    c.strokeStyle = "#9c3b2c";
-    c.lineWidth = 9;
-    c.strokeRect(9, 22, SIDE - 18, SIDE - 44);
-    c.lineWidth = 2.5;
-    c.strokeRect(20, 40, SIDE - 40, SIDE - 80);
-    // The board is three and a half times as wide as it is high, so what is round is drawn narrow.
-    const thin = 0.25;
-    for (const [x, k] of [
-      [0.5, 1],
-      [0.26, 0.62],
-      [0.74, 0.62],
-    ] as const) {
-      c.save();
-      c.translate(SIDE * x, SIDE * 0.54);
-      c.scale(thin * k, k);
-      c.fillStyle = "#4f8a3c";
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 92, -30, 52, 20, s * -0.5, 0, 7);
-        c.fill();
-      }
-      for (const [r, color] of [
-        [74, "#c05a14"],
-        [70, "#f58a1f"],
-        [59, "#ffe2a6"],
-        [54, "#ffae3d"],
-      ] as const) {
-        c.fillStyle = color;
-        c.beginPath();
-        c.arc(0, 0, r, 0, 7);
-        c.fill();
-      }
-      c.strokeStyle = "#ffe2a6";
-      c.lineWidth = 5;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 4;
-        c.beginPath();
-        c.moveTo(-Math.cos(a) * 54, -Math.sin(a) * 54);
-        c.lineTo(Math.cos(a) * 54, Math.sin(a) * 54);
-        c.stroke();
-      }
-      c.restore();
-    }
-    scratches(c, rnd, 22, "#8a6b45", 40);
-    scratches(c, rnd, 14, "#fffaf0", 50);
-    spots(c, rnd, 26, "#7a4a2acc", 12, () => edge(rnd));
-  },
 };
 /** The sheet with all of them. */
 export function metals(craft: Craft): T.Texture {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [SIDE * 3, SIDE * 2];
+  [canvas.width, canvas.height] = [SIDE * 3, SIDE];
   const c = canvas.getContext("2d");
   if (c)
-    for (const [name, [x, y]] of Object.entries(PLACE)) {
+    for (const [name, x] of Object.entries(PLACE)) {
       c.save();
       c.beginPath();
-      c.rect(x * SIDE, y * SIDE, SIDE, SIDE);
+      c.rect(x * SIDE, 0, SIDE, SIDE);
       c.clip();
-      c.translate(x * SIDE, y * SIDE);
+      c.translate(x * SIDE, 0);
       PAINTS[name as Stuff](c);
       c.restore();
     }
@@ -272,15 +167,11 @@ export function made(
   const box = new T.Box2();
   for (let i = 0; i < uv.count; i++) box.expandByPoint(new T.Vector2(uv.getX(i), uv.getY(i)));
   const [w, h] = [box.max.x - box.min.x || 1, box.max.y - box.min.y || 1];
-  const [x, y] = PLACE[of];
+  const x = PLACE[of];
   // A little inside its square, so that nothing of its neighbour comes through.
   const into = (v: number) => 0.015 + 0.97 * v;
   for (let i = 0; i < uv.count; i++)
-    uv.setXY(
-      i,
-      (x + into((uv.getX(i) - box.min.x) / w)) / 3,
-      (1 - y + into((uv.getY(i) - box.min.y) / h)) / 2,
-    );
+    uv.setXY(i, (x + into((uv.getX(i) - box.min.x) / w)) / 3, into((uv.getY(i) - box.min.y) / h));
   return toned(
     g
       .rotateX(a)
@@ -289,4 +180,47 @@ export function made(
       .translate(...at),
     tone,
   );
+}
+/** A knife with a handle of wood: as long as that, and as high. It points to the left, and its sharp side looks down. */
+export function blade(long: number, high: number): T.BufferGeometry {
+  const s = new T.Shape();
+  s.moveTo(0, high * 0.42);
+  s.lineTo(-long * 0.62, high * 0.5);
+  // The back bends up before the tip, and the sharp side is round.
+  s.quadraticCurveTo(-long * 0.85, high * 0.62, -long, high * 0.5);
+  s.quadraticCurveTo(-long * 1.01, -high * 0.2, -long * 0.84, -high * 0.5);
+  s.quadraticCurveTo(-long * 0.5, -high * 0.56, 0, -high * 0.3);
+  const thin = { depth: 0.006, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1, curveSegments: 10 };
+  const edge = new T.Shape();
+  edge.moveTo(-long * 0.84, -high * 0.5);
+  edge.quadraticCurveTo(-long * 0.5, -high * 0.56, -0.01, -high * 0.3);
+  edge.lineTo(-0.01, -high * 0.19);
+  edge.quadraticCurveTo(-long * 0.5, -high * 0.42, -long * 0.84, -high * 0.5);
+  const grip = high * 0.3 + 0.008;
+  const wide = Math.min(0.2, long * 0.45);
+  return joined([
+    made("steel", new T.ExtrudeGeometry(s, thin).translate(0, 0, -0.003)),
+    toned(new T.ExtrudeGeometry(edge, { ...thin, depth: 0.009 }).translate(0, 0, -0.0045), "#eef4f6"),
+    made(
+      "brass",
+      new T.CylinderGeometry(grip * 1.15, grip * 1.15, 0.022, 14),
+      [0.008, 0.02 * high, 0],
+      [0, 0, Math.PI / 2],
+    ),
+    made(
+      "wood",
+      new T.CapsuleGeometry(grip, wide, 5, 14),
+      [0.02 + wide / 2, 0, 0],
+      [0, 0, Math.PI / 2 - 0.06],
+      "#c9805a",
+    ),
+    ...[0.25, 0.75].map((k) =>
+      made(
+        "brass",
+        new T.CylinderGeometry(0.009, 0.009, grip * 2.1, 10),
+        [0.02 + wide * k, 0, 0],
+        [Math.PI / 2, 0, 0],
+      ),
+    ),
+  ]);
 }

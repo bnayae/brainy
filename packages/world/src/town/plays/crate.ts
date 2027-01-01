@@ -4,8 +4,8 @@ import { Mark } from "./choices";
 import { Craft, paintFace } from "./craft";
 import { melon, orange, stripes } from "./fruits";
 import { Crowd } from "./inked";
-import { Juice } from "./juice";
-import { Slices } from "./slices";
+import { Juicer } from "./juicer";
+import { Machete } from "./machete";
 
 /** Before the two fruit stands, and it looks where its stand looks. */
 const STANDS = { orange: [9.4, 1.2, -0.62], melon: [10.4, -6.3, -0.95] } as const;
@@ -35,8 +35,16 @@ const WRONG = "#ff6a4d";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
-/** So far the box goes up before what lies in it rolls out. */
-const LIFTS = { orange: 0.95, melon: 0 } as const;
+/** The small table beside each box. */
+const BENCH: Readonly<Record<FruitKind, [x: number, z: number]>> = {
+  orange: [3.55, 5.1],
+  melon: [2.95, 2.9],
+};
+/** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
+const NEAR = 1.3;
+const STROKE = 0.55;
+/** When it is right each row jumps, one after the other. */
+const GLAD = { after: 0.25, next: 0.12, long: 0.4 } as const;
 
 /**
  * What lies in one place: an orange, one that is counted wrong, nothing, nothing where there should be one, or nothing
@@ -104,11 +112,14 @@ export class Crate {
   readonly #wells: Alike;
   readonly #rings: Alike;
   readonly #loose: Crowd;
-  readonly #treat: Juice | Slices;
+  /** What one does by hand with one of them. */
+  readonly hand: Juicer | Machete;
   readonly #kind: FruitKind;
-  /** How far up the box is, and for how long what happens goes on. */
-  #lift = 0;
-  #plays = false;
+  /** One of them was taken, or may be: which place it has, and whether it is still there. */
+  #one = -1;
+  #glad = false;
+  /** For how long the rows have been jumping. */
+  #joy = 0;
   readonly #side: Mark;
   readonly #over: Mark[];
   #look: CrateLook | null = null;
@@ -157,7 +168,7 @@ export class Crate {
         : new Crowd(craft, orange(), most, { shine: 1 });
     this.#fruit = fruit(MOST);
     this.#loose = fruit(MOST);
-    this.#treat = kind === "melon" ? new Slices(craft) : new Juice(craft);
+    this.hand = new (kind === "melon" ? Machete : Juicer)(craft, BENCH[kind], stage.calm);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -194,6 +205,7 @@ export class Crate {
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
+    craft.solid(...BENCH[kind], 1.4, 0.95);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
     for (const { mesh } of [this.#side, ...this.#over]) {
@@ -212,8 +224,9 @@ export class Crate {
     this.#time = 0;
     if (other) this.#turn = 0;
     if (other || !look.treat) {
-      this.#plays = false;
-      this.#treat.stop();
+      this.#one = -1;
+      this.#glad = false;
+      this.hand.stop();
     }
     const { rows, cols } = look;
     const long = Math.max(rows, look.part === null ? cols : rows);
@@ -266,53 +279,57 @@ export class Crate {
     this.#wells.done(wells);
     this.#rings.done(rings);
   }
-  /** What lies in the box leaves it, from the row that is lowest to the one that is highest. */
-  #begin(look: CrateLook) {
-    this.#plays = true;
-    if (this.#calm) return;
-    const { rows, cols, places } = look;
+  /** The one that lies nearest to the table may be taken. */
+  #begin({ rows, cols, places, treat }: CrateLook) {
+    this.#glad = true;
+    if (treat !== "prize") return;
     const { group } = this.craft;
-    const was = this.#leans.position.y;
-    this.#leans.position.y = EDGE[0] + LIFTS[this.#kind];
     group.updateWorldMatrix(true, true);
     const all = places.flatMap((p, i) => {
       if (p !== "fruit") return [];
       const [x, y] = this.#at(i, rows, cols);
-      const at = group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34)));
-      const [r, c] = [Math.floor(i / cols), i % cols];
-      // A box that lies on its side has its columns as rows.
-      return [{ at, row: look.turned ? cols - 1 - c : rows - 1 - r }];
+      return [
+        { i, at: group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34))) },
+      ];
     });
-    this.#leans.position.y = was;
-    const many = look.turned ? cols : rows;
-    this.#treat.start(all, {
-      rows: many,
-      size: this.#unit * 0.86,
-      prize: look.treat === "prize",
-      leans: LEANS,
-    });
-    this.#fruit.done(0);
+    const near = all.sort((a, b) => b.at.x - a.at.x + a.at.y - b.at.y)[0];
+    if (!near) return;
+    this.#one = near.i;
+    this.hand.start(near.at, this.#unit * 0.86);
   }
-  /** What one gets for it is on its way. */
-  get got() {
-    return this.#plays && this.#treat.got;
-  }
-  /** What happens when it is right goes on. */
+  /** One does something by hand at the table, and sees it from near. */
   get plays() {
-    return this.#plays && this.#treat.goes;
+    return this.hand.does !== null || (this.hand.took && !this.hand.over);
+  }
+  /** Where the thing that one works on is in the picture, and how wide: both from 0 to 1, as the picture is high. */
+  #seen(cam: T.PerspectiveCamera) {
+    const on = this.hand.under;
+    if (!on) return null;
+    const at = this.craft.group.localToWorld(on.at.clone());
+    const far = Math.max(0.1, -at.clone().applyMatrix4(cam.matrixWorldInverse).z);
+    at.project(cam);
+    const wide = on.wide / (2 * far * Math.tan((cam.fov * Math.PI) / 360));
+    return { x: ((at.x + 1) / 2) * cam.aspect, y: (1 - at.y) / 2, wide };
+  }
+  /** A finger begins on it or near it, as one does who cuts through something. */
+  under(x: number, y: number, cam: T.PerspectiveCamera) {
+    const on = this.#seen(cam);
+    return !!on && Math.hypot(x * cam.aspect - on.x, y - on.y) < on.wide * NEAR;
+  }
+  /** A finger went through it: far enough, and not past it. */
+  through(a: readonly [number, number], b: readonly [number, number], cam: T.PerspectiveCamera) {
+    const on = this.#seen(cam);
+    if (!on) return false;
+    const [dx, dy] = [(b[0] - a[0]) * cam.aspect, b[1] - a[1]];
+    const long = Math.hypot(dx, dy);
+    if (long < on.wide * STROKE) return false;
+    const [x, y] = [on.x - a[0] * cam.aspect, on.y - a[1]];
+    const aside = Math.abs(x * dy - y * dx) / long;
+    return aside < on.wide / 2 && (x * dx + y * dy) / long < long + on.wide * 0.1;
   }
   #at(i: number, rows: number, cols: number): [x: number, y: number] {
     const [r, c] = [Math.floor(i / cols), i % cols];
     return [(c - (cols - 1) / 2) * this.#unit, ((rows - 1) / 2 - r) * this.#unit];
-  }
-  /** The box stands on two feet, however far up it is. */
-  #stand() {
-    const y = EDGE[0] + this.#lift;
-    this.#leans.position.y = y;
-    for (const m of this.#feet) {
-      m.scale.set(0.13, y + 0.1, 0.13);
-      m.position.y = (y + 0.1) / 2 - 0.02;
-    }
   }
   /** `me`: where the player is, as this place sees it. */
   step(dt: number, cam: T.PerspectiveCamera, on: boolean, me: readonly [x: number, z: number] | null = null) {
@@ -322,16 +339,12 @@ export class Crate {
     const k = (fast: number) => (this.#calm ? 1 : 1 - Math.exp(-dt * fast));
     this.#there += ((on ? 1 : 0) - this.#there) * k(on ? 3 : 8);
     if (this.#moves) this.#go(look, dt);
-    const up = this.#plays && !this.#calm ? LIFTS[this.#kind] : 0;
-    if (this.#lift !== up) {
-      const by = dt * 2.9;
-      this.#lift = up > this.#lift ? Math.min(up, this.#lift + by) : Math.max(up, this.#lift - by);
-      this.#stand();
-    }
-    this.#treat.step(dt, cam, me);
+    // Whoever walks on leaves it as it is.
+    if (!on && this.hand.does) this.hand.stop();
+    this.hand.step(dt, cam, me);
     const much = (this.#calm ? 1 : Math.min(1, Math.max(0, (this.#time - 0.5) * 3))) * this.#there;
-    // While it goes on one counts there, and not here.
-    this.#write(look, this.#plays && !this.#calm ? 0 : much, cam);
+    // From near one would read them across the whole picture.
+    this.#write(look, this.plays ? 0 : much, cam);
   }
   #go(look: CrateLook, dt: number) {
     const { rows, cols, places, out } = look;
@@ -349,9 +362,9 @@ export class Crate {
     this.#turns.position.set(0, tall / 2 + RIM, Math.sin(Math.PI * t) * 0.35);
     const wide = (1 - t) * w + t * h;
     this.#feet.forEach((m, i) => {
-      m.position.set((i ? 1 : -1) * (wide / 2 - 0.05), 0, EDGE[1] - 0.02);
+      m.scale.set(0.13, EDGE[0] + 0.1, 0.13);
+      m.position.set((i ? 1 : -1) * (wide / 2 - 0.05), (EDGE[0] + 0.1) / 2 - 0.02, EDGE[1] - 0.02);
     });
-    this.#stand();
     const comes = (after: number) => {
       if (this.#calm || after < 0) return 1;
       const q = Math.min(1, Math.max(0, (this.#time - after) / POPS));
@@ -359,8 +372,9 @@ export class Crate {
     };
     let n = 0;
     places.forEach((p, i) => {
-      if (this.#plays && !this.#calm) return;
       if (p !== "fruit" && p !== "lost") return;
+      // The one that was taken lies on the table.
+      if (i === this.#one && this.hand.took) return;
       const size = comes(this.#after[i] ?? 0);
       if (size <= 0) return;
       const [x, y] = this.#at(i, rows, cols);
@@ -368,7 +382,10 @@ export class Crate {
       this.#fruit.tint(n, p === "lost" ? DULL : FULL);
       M4.makeRotationFromEuler(TILT.set(0.9, 0, this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7)));
       const s = u * size * 0.86;
-      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(x, y, u * (0.34 + (1 - size) * 1.4)));
+      const row = look.turned ? cols - 1 - (i % cols) : rows - 1 - Math.floor(i / cols);
+      const jump = Math.min(1, Math.max(0, (this.#joy - GLAD.after - row * GLAD.next) / GLAD.long));
+      const up = this.#calm || !this.#glad ? 0 : Math.sin(Math.PI * jump) * 0.6;
+      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(x, y, u * (0.34 + (1 - size) * 1.4 + up)));
     });
     this.#fruit.done(n);
     for (let i = 0; i < Math.min(out, MOST); i++) {
@@ -387,8 +404,14 @@ export class Crate {
       );
     }
     this.#loose.done(out);
-    if (this.#time > 2.6 && this.#turn === goal) this.#moves = false;
-    if (look.treat && !this.#plays && this.#turn === goal) this.#begin(look);
+    if (this.#glad) this.#joy += dt;
+    const still = this.#time > 2.6 && this.#turn === goal && (!this.#glad || this.#joy > 2.5);
+    // As long as one may be taken the box is drawn again.
+    if (still && !this.plays) this.#moves = false;
+    if (look.treat && !this.#glad && this.#turn === goal) {
+      this.#joy = 0;
+      this.#begin(look);
+    }
   }
   /** How many rows there are, and how many lie in each of them or in each part. */
   #write(look: CrateLook, much: number, cam: T.PerspectiveCamera) {
@@ -413,14 +436,14 @@ export class Crate {
     return [-NEXT, 0, NEXT].map((x) => this.craft.spot(x, PADS));
   }
   shot(upright: boolean): Shot {
-    if (this.#plays && !this.#calm) return this.craft.shot(...this.#treat.shot(upright));
+    if (this.plays) return this.craft.shot(...this.hand.shot(upright));
     return upright
       ? this.craft.shot([0, 8.7, 14.1], [0, 0.35, 3.1], 54)
       : this.craft.shot([0, 4.9, 11.4], [0, 1.5, 3], 43);
   }
   dispose() {
     for (const m of [this.#side, ...this.#over]) m.dispose();
-    this.#treat.dispose();
+
     this.craft.dispose();
   }
 }

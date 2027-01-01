@@ -50,6 +50,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const TaskPoints = lazy(() => import("./TaskPoints"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -476,6 +477,11 @@ export default function Town({
                 </svg>
               </Action>
             )}
+            {task?.points && (
+              <Suspense>
+                <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
+              </Suspense>
+            )}
             {gate && !asked && (
               <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
                 {street.breaks(gate) && characterById(character).power.helper ? (
@@ -506,6 +512,18 @@ export default function Town({
               <p className="tw-told" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
+                {task?.steps && (
+                  <span
+                    className="b-steps"
+                    role="img"
+                    aria-label={`צעד ${task.steps.step + 1} מתוך ${task.steps.of}`}
+                  >
+                    {Array.from({ length: task.steps.of }, (_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the steps are always the same ones
+                      <i key={i} data-now={i === task.steps?.step || undefined} />
+                    ))}
+                  </span>
+                )}
               </p>
             )}
           </>

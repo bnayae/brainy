@@ -7,19 +7,32 @@ import type { Craft } from "./craft";
 
 const SUN = new T.Vector3(-0.6, 0.9, 0.55).normalize();
 const START =
-  "attribute vec3 tone;attribute vec3 out3;varying vec3 n,e,t;varying vec2 u;varying float y;uniform float thick;void main(){y=position.y;mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=modelMatrix*instanceMatrix;\n#endif\nt=tone;\n#ifdef USE_INSTANCING_COLOR\nt*=instanceColor;\n#endif\nvec4 w=m*vec4(position,1.);u=uv;";
+  "attribute vec3 tone;attribute vec3 out3;varying vec3 n,e,t;varying vec2 u;varying vec3 q;uniform float thick;void main(){q=position;mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=modelMatrix*instanceMatrix;\n#endif\nt=tone;\n#ifdef USE_INSTANCING_COLOR\nt*=instanceColor;\n#endif\nvec4 w=m*vec4(position,1.);u=uv;";
+/** Round pieces that are gone from it. */
+const ROUND = "#ifdef BITES\nuniform vec4 bites[BITES];\n#endif";
+const BITTEN =
+  "#ifdef BITES\nfor(int i=0;i<BITES;i++)if(distance(q,bites[i].xyz)<bites[i].w)discard;\n#endif";
 const LIT = {
   vertexShader: `${START}n=mat3(m)*normal;e=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: `varying vec3 n,e,t;varying vec2 u;varying float y;uniform vec3 sun;uniform float shine,clear,upto;
+  fragmentShader: `varying vec3 n,e,t,q;varying vec2 u;uniform vec3 sun;uniform float shine,clear,upto;
 #ifdef USE_MAP
 uniform sampler2D map;
 #endif
+${ROUND}
 void main(){vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.),v=normalize(e);float l=dot(m,sun)*.5+.5,a=clear;vec3 c=t;
 #ifdef UPTO
-if(y>upto)discard;
+if(q.y>upto)discard;
+#endif
+${BITTEN}
+#ifdef WITHIN
+// The round wall of a bite, where there is fruit around it.
+if(length(q)>.494||q.y>-abs(q.z))discard;
 #endif
 #ifdef USE_MAP
 vec4 p=texture2D(map,u);c*=p.rgb;a*=p.a;if(a<.02)discard;
+#endif
+#ifdef MATTE
+gl_FragColor=vec4(c*(.78+.3*l),a);return;
 #endif
 vec3 d=c*vec3(.50,.40,.52),h=mix(c,vec3(1.,.96,.86),.30);c=mix(d,c,smoothstep(.20,.56,l));c=mix(c,h,smoothstep(.72,.95,l));
 c=mix(c,vec3(1.,.97,.88),shine*step(t.y,t.x+.01)*smoothstep(.962,.985,dot(m,normalize(sun+v))));
@@ -34,7 +47,11 @@ gl_FragColor=vec4(c,a);}`,
 /** The line is as thick from near and from far. */
 const LINE = {
   vertexShader: `${START}w.xyz+=normalize(mat3(m)*out3)*thick*distance(cameraPosition,w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: "void main(){gl_FragColor=vec4(.20,.11,.13,1.);}",
+  fragmentShader: `varying vec3 q;
+${ROUND}
+void main(){
+${BITTEN}
+gl_FragColor=vec4(.20,.11,.13,1.);}`,
 };
 export interface Paint {
   /** How much the light shows on it: 0 on wood, 1 on a fruit or on metal. What is green, a leaf, never shines. */
@@ -47,8 +64,14 @@ export interface Paint {
   both?: boolean;
   /** Clear in the middle and white towards its edges, as glass is. */
   glass?: boolean;
+  /** The light leaves its colours as they are painted: the wet side of a fruit would look pale. */
+  matte?: boolean;
   /** Nothing of it is seen above this height of its own. */
   upto?: { value: number };
+  /** Round pieces that are bitten out of it: the middle of each, and how wide it is. */
+  bites?: { value: T.Vector4[] };
+  /** It is the wall of such a bite in a quarter of a fruit, seen from inside. */
+  within?: boolean;
 }
 
 /** One colour for every point of the shape, and where the line goes: away from it, also at a corner. */
@@ -81,26 +104,43 @@ export function toned(shape: T.BufferGeometry, color: T.ColorRepresentation): T.
 /** Parts that stay together, as one shape. */
 export const joined = (parts: readonly T.BufferGeometry[]) => mergeGeometries([...parts]) as T.BufferGeometry;
 
-const paints = (craft: Craft, { shine = 0, clear = 1, map, line = 0.0015, both, glass, upto }: Paint) => {
+const paints = (
+  craft: Craft,
+  { shine = 0, clear = 1, map, line = 0.0015, both, glass, upto, bites, within, matte }: Paint,
+) => {
   const uniforms = {
     sun: { value: SUN },
     shine: { value: shine },
     clear: { value: clear },
     upto: upto ?? { value: 0 },
     map: { value: map },
+    bites: bites ?? { value: [] },
   };
+  const gone = bites && { BITES: bites.value.length };
   const lit = craft.own(
     new T.ShaderMaterial({
       ...LIT,
       uniforms,
-      defines: { ...(map && { USE_MAP: "" }), ...(glass && { GLASS: "" }), ...(upto && { UPTO: "" }) },
+      defines: {
+        ...(map && { USE_MAP: "" }),
+        ...(glass && { GLASS: "" }),
+        ...(upto && { UPTO: "" }),
+        ...(within && { WITHIN: "" }),
+        ...(matte && { MATTE: "" }),
+        ...gone,
+      },
       transparent: clear < 1,
       depthWrite: clear === 1,
-      side: both ? T.DoubleSide : T.FrontSide,
+      side: both ? T.DoubleSide : within ? T.BackSide : T.FrontSide,
     }),
   );
   const ink = craft.own(
-    new T.ShaderMaterial({ ...LINE, uniforms: { thick: { value: line } }, side: T.BackSide }),
+    new T.ShaderMaterial({
+      ...LINE,
+      uniforms: { thick: { value: line }, bites: uniforms.bites },
+      defines: { ...gone },
+      side: T.BackSide,
+    }),
   );
   return line ? [lit, ink] : [lit];
 };

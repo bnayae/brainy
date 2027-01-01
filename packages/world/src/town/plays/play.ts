@@ -29,6 +29,8 @@ export function nowhere(): PlayCamera {
   cam.updateMatrixWorld(true);
   return cam;
 }
+/** Where a finger went on to, from the left and from the top. */
+export type Held = (x: number, y: number) => void;
 /** Something that is learned by walking in a street. The street calls it in every picture. */
 export interface Play {
   /** Somebody is at it now. */
@@ -53,8 +55,15 @@ export interface Play {
   /** So much more or less of what the task sets. Gives how much really changed. */
   turn?(by: number): number;
   hint(): void;
+  /** One of the points at the sides was pressed. */
+  point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
+  /**
+   * A finger that begins on something that one moves, cuts or strokes. Gives what hears where it goes on to, and then it
+   * doesn't turn the camera. From 0 to 1, as `tap`.
+   */
+  hold?(x: number, y: number, cam: T.PerspectiveCamera): Held | null;
   /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */
   readonly whole?: boolean;
   /** Draws that place over the street. `guests`: whoever plays, who stands in it too. */

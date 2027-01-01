@@ -56,17 +56,115 @@ export function stripes(craft: Craft): T.Texture {
   map.colorSpace = T.NoColorSpace;
   return map;
 }
-/** A whole watermelon, or a half of it whose red side looks to the right. Its skin is painted with the stripes. */
-export const melon = (half = false) =>
+/** A whole watermelon. Its skin is painted with the stripes. */
+export const melon = () => toned(new T.SphereGeometry(0.5, 22, 14).rotateZ(0.5), "#ffffff");
+
+// What a fruit as wide as 1 is cut into. A half lies with its cut side up, and a quarter lies on its skin with its edge up.
+// The quarters are the halves cut along x: one of them turned back by an eighth, and the other one forward.
+
+export const peel = (color: string) =>
+  toned(new T.SphereGeometry(0.5, 28, 9, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), color);
+export const face = () =>
+  toned(new T.CircleGeometry(0.496, 34).rotateX(-Math.PI / 2).translate(0, 0.002, 0), "#ffffff");
+export const quarter = () =>
   toned(
-    new T.SphereGeometry(0.5, half ? 20 : 22, half ? 8 : 14, 0, Math.PI * 2, 0, half ? Math.PI / 2 : Math.PI)
-      .rotateZ(half ? Math.PI / 2 : 0.5)
-      .scale(1, half ? 1 : 1, 1),
+    new T.SphereGeometry(0.5, 9, 24, 0, Math.PI / 2, 0, Math.PI)
+      .rotateY(Math.PI / 4)
+      .rotateZ(Math.PI / 2)
+      .rotateX(Math.PI / 2),
     "#ffffff",
   );
-/** The red side of a half: a flat round sheet that looks to the right, and what is painted on it. */
-export const inside = () =>
-  toned(new T.CircleGeometry(0.492, 30).rotateY(Math.PI / 2).translate(0.012, 0, 0), "#ffffff");
+export const sides = () => {
+  const one = () =>
+    new T.CircleGeometry(0.496, 26, Math.PI, Math.PI).rotateX(-Math.PI / 4).translate(0, 0.0015, 0.0015);
+  return joined([toned(one(), "#ffffff"), toned(one().rotateY(Math.PI), "#ffffff")]);
+};
+/** What one bite takes out of the edge of a quarter: round pieces, each with its middle and how wide it is. */
+export const bitten = [
+  [-0.15, 0.03, 0, 0.13],
+  [0.01, 0.01, 0.01, 0.165],
+  [0.17, 0.03, 0, 0.125],
+] as const;
+/** The skin of an orange: small pits, and the green point where it hung. So one sees that it is turned. */
+export function zest(craft: Craft): T.Texture {
+  const [w, h] = [256, 64];
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [w, h];
+  const c = canvas.getContext("2d");
+  if (c) {
+    c.fillStyle = "#f58a1f";
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 340; i++) {
+      const [x, y] = [(i * 97.3) % w, (i * 37.7 + 5 * Math.sin(i)) % h];
+      c.fillStyle = i % 3 ? "rgb(196 88 10 / 0.42)" : "rgb(255 196 104 / 0.5)";
+      c.beginPath();
+      c.ellipse(x, y, 2.2 + Math.sin(i) * 0.7, 1.1, 0, 0, 7);
+      c.fill();
+    }
+    // A lighter side.
+    for (const x of [30, 150]) {
+      c.fillStyle = "rgb(255 190 90 / 0.3)";
+      c.fillRect(x, 0, 26, h);
+    }
+    c.fillStyle = "#4b7a2c";
+    c.fillRect(0, h - 5, w, 5);
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.NoColorSpace;
+  return map;
+}
+/** Half an orange as one sees it where it was cut. */
+export function pulp(craft: Craft): T.Texture {
+  const W = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = W;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const m = W / 2;
+    const round = (r: number, color: string) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(m, m, r * m, 0, 7);
+      c.fill();
+    };
+    c.fillStyle = "#f58a1f";
+    c.fillRect(0, 0, W, W);
+    round(0.93, "#ffefcb");
+    const parts = 10;
+    for (let i = 0; i < parts; i++) {
+      const mid = ((i + 0.5) / parts) * Math.PI * 2;
+      const half = Math.PI / parts - 0.045;
+      const g = c.createRadialGradient(m, m, 0, m, m, m * 0.84);
+      g.addColorStop(0, "#ffc65a");
+      g.addColorStop(0.55, "#ffa62e");
+      g.addColorStop(1, "#f58612");
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(m + Math.cos(mid) * m * 0.1, m + Math.sin(mid) * m * 0.1);
+      c.arc(m, m, m * 0.84, mid - half, mid + half);
+      c.closePath();
+      c.fill();
+      // The small bags of juice in it.
+      for (let k = 0; k < 7; k++) {
+        const a = mid + half * 0.75 * Math.sin(k * 2.4 + i);
+        const from = 0.24 + 0.07 * k;
+        c.strokeStyle = k % 2 ? "rgb(255 236 170 / 0.55)" : "rgb(214 96 8 / 0.3)";
+        c.lineWidth = 3.4;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(m + Math.cos(a) * from * m, m + Math.sin(a) * from * m);
+        c.lineTo(m + Math.cos(a) * (from + 0.13) * m, m + Math.sin(a) * (from + 0.13) * m);
+        c.stroke();
+      }
+    }
+    round(0.07, "#ffefcb");
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.NoColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+/** What is red in a melon, where it was cut. */
 export function flesh(craft: Craft): T.Texture {
   const W = 256;
   const canvas = document.createElement("canvas");

@@ -2,6 +2,7 @@ export { SAME, type Same, type Skeletons } from "../body/bones";
 export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
+export type { Does } from "./bench";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -64,6 +65,7 @@ export { Pies, plateAt } from "./pies";
 export { drawNeed, drawPlant, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
+  type Held,
   type MakePlay,
   nowhere,
   onGround,
