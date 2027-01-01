@@ -52,16 +52,19 @@ const { boxes, solids } = first.stops;
 place.gates.push({ ...GATE, stops: { boxes: boxes.map(moved), solids: solids.map(moved) } });
 rings.spots.push([GATE.x, 0, GATE.z, GATE.turn]);
 
-// The board stands on top of the ring. Its word is on both sides, and its edges take the wood next to its frame.
+// A board on each face of the ring, at its top: between them the ring would hide the foot of the word from whoever stands
+// before it. Their edges take the wood next to their frame.
 const { lo, step } = { lo: rings.at[0], step: rings.at[1] };
 const high = lo[1] + step[1] * 65535;
 const [w, h, d] = SIGN.half;
-const y = high + h - 0.07;
+const y = high + h - 0.2;
+const face = lo[2] + step[2] * 65535 + d;
 const [P, U, S, I] = [[], [], [], []];
-const side = (corners, [a, b], [c, e] = SIGN.v) => {
+const side = (way, corners, [a, b], [c, e] = SIGN.v) => {
   const n = S.length;
   corners.forEach(([px, py, pz], i) => {
-    P.push(px * w, y + py * h, pz * d);
+    // The one behind is the one in front turned round.
+    P.push(way * px * w, y + py * h, way * (face + pz * d));
     U.push(i === 0 || i === 3 ? a : b, i < 2 ? c : e);
     S.push(255);
   });
@@ -69,12 +72,14 @@ const side = (corners, [a, b], [c, e] = SIGN.v) => {
 };
 const [u0, u1] = SIGN.u;
 const plain = [u0 + 0.001, u0 + 0.006];
-side([[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [u0, u1]); // biome-ignore format: a face in a line
-side([[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [u0, u1]); // biome-ignore format: the same
-side([[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], plain); // biome-ignore format: the same
-side([[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], plain); // biome-ignore format: the same
-side([[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], plain); // biome-ignore format: the same
-side([[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], plain); // biome-ignore format: the same
+for (const way of [1, -1]) {
+  side(way, [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [u0, u1]); // biome-ignore format: a face in a line
+  side(way, [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], plain); // biome-ignore format: the same
+  side(way, [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], plain); // biome-ignore format: the same
+  side(way, [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], plain); // biome-ignore format: the same
+  side(way, [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], plain); // biome-ignore format: the same
+  side(way, [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], plain); // biome-ignore format: the same
+}
 
 const squeeze = (v, n) => {
   const low = Array.from({ length: n }, (_, k) => Math.min(...v.filter((_a, i) => i % n === k)));
