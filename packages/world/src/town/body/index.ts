@@ -152,7 +152,7 @@ export class Body implements Live {
       for (const c of this.#cells) c.setMatrixAt(i, m);
     }
     for (const c of this.#cells) c.instanceMatrix.needsUpdate = true;
-    const u = (this.#cells[0]?.material as T.ShaderMaterial).uniforms.turns;
+    const u = (this.#cells[0] as T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>).material.uniforms.turns;
     if (u) u.value = turns % 1;
   }
   #blood(line: T.CatmullRomCurve3) {
