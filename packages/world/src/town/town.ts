@@ -599,10 +599,13 @@ export class Town {
         : is;
     const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal, undefined, far);
     unmarked(who);
-    if (far) who.gather();
+    who.gather();
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
+    this.#guests.push(who);
     return { who, id: is.id, he: is.voice === "him" };
   }
+  /** They come once and stay as long as the place does. */
+  readonly #guests: Player[] = [];
 
   #rings(spots: readonly Spot[]): Rings {
     const circles = new Circles(PAINT, LIGHT, spots.length, false);
@@ -1257,6 +1260,7 @@ export class Town {
         [clientWidth, clientHeight, this.#pixels],
         at,
       );
+    for (const who of this.#guests) who.spare(this.#camera, clientHeight);
     const side = this.#o.spots?.[this.#spot]?.side;
     if (side !== undefined && !this.#view && this.#looked > 0.6 && this.#speed < 0.5) this.#comes(side, dt);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);

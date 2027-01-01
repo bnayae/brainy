@@ -1,5 +1,6 @@
 import * as T from "three";
 import { bytes, kindOf } from "../../street/load";
+import { models as waiting } from "./waiting";
 
 /** The shelves whose things have a model: their shapes, and the painting of all of them. Made by `model/things`. */
 const files: Record<string, readonly [shapes: string, painting: string]> = {
@@ -19,18 +20,7 @@ const files: Record<string, readonly [shapes: string, painting: string]> = {
     new URL("../../../assets/words/tenses.bin", import.meta.url).href,
     new URL("../../../assets/words/tenses.avif", import.meta.url).href,
   ],
-  before: [
-    new URL("../../../assets/words/before.bin", import.meta.url).href,
-    new URL("../../../assets/words/before.avif", import.meta.url).href,
-  ],
-  soon: [
-    new URL("../../../assets/words/soon.bin", import.meta.url).href,
-    new URL("../../../assets/words/soon.avif", import.meta.url).href,
-  ],
-  past: [
-    new URL("../../../assets/words/past.bin", import.meta.url).href,
-    new URL("../../../assets/words/past.avif", import.meta.url).href,
-  ],
+  ...waiting,
 };
 /** Only this many stay here at once: the one in play and the next one. */
 const KEEPS = 2;
