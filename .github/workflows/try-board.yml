@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/design-demos-v5cg2h] } }
 permissions: { contents: read }
-concurrency: { group: try-board-8, cancel-in-progress: true }
+concurrency: { group: try-board-9, cancel-in-progress: true }
 jobs:
   try-board:
     runs-on: ubuntu-24.04
