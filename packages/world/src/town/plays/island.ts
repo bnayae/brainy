@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
+import { Bay } from "./bay";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
 
@@ -39,6 +40,8 @@ const LONG = 48;
 /** An island on a table. It sinks into a map of itself, and the sea around it can rise. */
 export class IslandTable {
   readonly craft: Craft;
+  /** The bay where it stands in the sea. */
+  readonly around: Bay;
   readonly #tray = new T.Group();
   readonly #land: T.Mesh;
   readonly #from = new Float32Array(NX * NZ);
@@ -61,6 +64,7 @@ export class IslandTable {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
+    this.around = new Bay(stage, GROUND);
     this.#tray.position.set(0, UP, EDGE);
     craft.group.add(this.#tray);
 
@@ -208,6 +212,7 @@ export class IslandTable {
     const before = this.#look;
     this.#look = look;
     if (before?.name !== look.name) {
+      this.around.shape(look.height);
       const high = this.#land.geometry.getAttribute("high") as T.BufferAttribute;
       this.#from.set(high.array as Float32Array);
       for (let i = 0; i < NX * NZ; i++)
@@ -284,7 +289,8 @@ export class IslandTable {
     const v = this.#tray.localToWorld(new T.Vector3(...p));
     return [v.x, v.y, v.z];
   }
-  step(dt: number, cam: T.Camera, on: boolean) {
+  /** `me`: where the player is, at it or not. */
+  step(dt: number, cam: T.Camera, on: boolean, me?: readonly [x: number, z: number]) {
     this.craft.step(dt, cam, on);
     const look = this.#look;
     if (!look) return;
@@ -297,6 +303,10 @@ export class IslandTable {
       this.#calm || Math.abs(far) < 0.01
         ? look.sea
         : sea.value + Math.sign(far) * Math.min(Math.abs(far), dt * (far > 0 ? 1.1 : 4));
+    // As long as the map lies flat, the sea doesn't show what one should see in it.
+    this.around.lift = look.flat ? 0 : 1;
+    this.around.sea = Math.max(0, sea.value);
+    this.around.step(dt, on, cam as T.PerspectiveCamera, me);
     this.#tray.rotation.x = LEANS * (1 - lift.value);
     this.#tray.position.y = UP + 0.18 * (1 - lift.value);
     this.#water.position.y = 0.17 + Math.max(0, sea.value) * STEP * lift.value;
@@ -334,10 +344,11 @@ export class IslandTable {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 7.3, 13.2], [0, 1.45, 0.1], 62)
-      : this.craft.shot([0, 6.3, 11.2], [0, 1.25, 0.4], 46);
+      ? this.craft.shot([0, 6.1, 13.6], [0, 2.5, 0], 60)
+      : this.craft.shot([0, 5, 12], [0, 1.55, 0], 44);
   }
   dispose() {
+    this.around.dispose();
     for (const m of this.#marks) m.dispose();
     this.craft.dispose();
   }

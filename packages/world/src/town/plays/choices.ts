@@ -20,6 +20,16 @@ export type Place = readonly [x: number, z: number, y?: number];
 /** How much larger than a usual circle they are, when nothing else is said. */
 const BIG = 1.3;
 
+/** Words that would be smaller than so much of their usual size go on in a second line. */
+const SMALL = 0.8;
+/** The same words in two lines that are about as long. */
+const halved = (text: string): string[] => {
+  const words = text.split(" ");
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const long = (lines: string[]) => Math.max(...lines.map((l) => l.length));
+  return cuts.sort((a, b) => long(a) - long(b))[0] ?? [text];
+};
+
 /** A row of circles to choose from. There are always as many of them as the most that are ever shown, so nothing is built later. */
 export class Choices {
   readonly group = new T.Group();
@@ -43,7 +53,8 @@ export class Choices {
     this.group.add(this.#circles.group);
     this.#boards = Array.from({ length: most }, (_, i) => {
       const inside = new Board(384, 384, 2);
-      const under = new Board(512, 128, 2);
+      // Room for two lines. What is short stays on the first.
+      const under = new Board(512, 256, 2);
       for (const { mesh } of [inside, under]) {
         mesh.rotation.x = -Math.PI / 2;
         mesh.material.polygonOffset = true;
@@ -72,6 +83,16 @@ export class Choices {
     this.tall = 2.5;
     return this;
   }
+  /**
+   * Upright there is room below the circles, so long words go on in a second line. On its side there is none, and they
+   * may be wider instead.
+   */
+  #upright = false;
+  set upright(upright: boolean) {
+    if (upright === this.#upright) return;
+    this.#upright = upright;
+    this.#all.forEach((one, i) => void this.#words(i, one));
+  }
   get shown() {
     return this.#all.length > 0;
   }
@@ -90,7 +111,7 @@ export class Choices {
     }
     if (!old.length) this.#time = 0;
     this.#boards.forEach((board, i) => {
-      const { inside, under } = board;
+      const { inside } = board;
       const one = all[i];
       this.#circles.show(i, !!one);
       this.#circles.shut(i, !!one?.off);
@@ -115,15 +136,34 @@ export class Choices {
         // In the near half, so whoever stands there doesn't hide it.
         c.fillText(one.text, w / 2, h * 0.6);
       });
-      under.draw((c, w, h) => {
-        if (!one.under) return;
-        c.direction = "rtl";
-        // No wider than the circle, or the words of two of them meet.
-        c.font = `800 ${h * 0.5}px ${sign.font}`;
-        // All of them are as large, or the shortest one looks like the one that is meant.
-        const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, (this.broad * big) / wide);
-        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
+      this.#words(i, one);
+    });
+  }
+  /** What is written under one of them. */
+  #words(i: number, one: Choice) {
+    const [all, big] = [this.#all, this.#big];
+    this.#boards[i]?.under.draw((c, w, h) => {
+      if (!one.under) return;
+      c.direction = "rtl";
+      const line = h / 2;
+      // No wider than the circle, or the words of two of them meet.
+      c.font = `800 ${line * 0.5}px ${sign.font}`;
+      // All of them are as large, or the shortest one looks like the one that is meant.
+      const fitOf = (lines: readonly string[]) =>
+        Math.min(
+          1,
+          (this.broad * big) / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)),
+        );
+      const every = all.map((o) => o.under ?? "");
+      const whole = fitOf(every);
+      // Nearer to the camera they look larger, and must not leave the picture.
+      const split = fitOf(every.flatMap(halved)) * 0.86;
+      // Small words are hard to read on a phone, so they rather go on in a second line.
+      const two = this.#upright && whole < SMALL && split > whole * 1.15;
+      (two ? halved(one.under) : [one.under]).forEach((text, k) => {
+        const size = line * 0.5 * (two ? split : whole);
+        // The second line comes right under the first.
+        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, w, line], size, sign, 800, two ? 0.6 : 0.8);
       });
     });
   }
@@ -162,9 +202,9 @@ export class Choices {
       inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
-      const high = 0.95 * long;
+      const high = 1.9 * long;
       under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + this.gap + high / 2);
-      under.mesh.scale.set(0.95, high, 1);
+      under.mesh.scale.set(1.9, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
   }

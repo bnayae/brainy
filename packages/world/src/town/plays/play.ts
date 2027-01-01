@@ -38,6 +38,8 @@ export interface Play {
   step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera, hint?: number): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
+  /** One is at it, and the camera is the one of the street: one is on the way from one place of it to another. */
+  readonly loose?: boolean;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;
@@ -46,6 +48,10 @@ export interface Play {
   hint(): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
+  /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */
+  readonly whole?: boolean;
+  /** Draws that place over the street. `guests`: whoever plays, who stands in it too. */
+  draw?(gl: T.WebGLRenderer, cam: T.PerspectiveCamera, guests: readonly T.Object3D[]): void;
   dispose(): void;
 }
 export type MakePlay = (o: PlayOptions) => Play;

@@ -3,6 +3,7 @@ import { Pictures } from "../../street/place/place";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
+import { type End, Rift } from "./rift";
 
 /** A piece that was cut out of the ground stands beside the way, in the cold part of the street. */
 const GROUND = [8.7, -9.9, -Math.PI / 2] as const;
@@ -31,6 +32,8 @@ export interface PlatesLook {
   moves: Moves | null;
   /** The left one is the ground of a sea. */
   sea: boolean;
+  /** What is seen far behind them, where this happens: a volcano, mountains with snow, or hills with a fault before them. */
+  behind: End | "fault";
   /** Arrows show where each goes. */
   arrows: Moves | null;
   /** Words over it: from -1 to 1 from left to right, and so high over the ground of the street. */
@@ -149,6 +152,8 @@ const FIRE = 1.25;
 /** A cut piece of the ground. Its plates part, meet, or go past each other, and one sees what comes of it. */
 export class Plates {
   readonly craft: Craft;
+  /** The valley that it was cut out of. What the plates do here happens there too. */
+  readonly around: Rift;
   readonly #off = new AbortController();
   readonly #model = new T.Group();
   readonly #halves: readonly [Half, Half];
@@ -175,6 +180,7 @@ export class Plates {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
+    this.around = new Rift(stage, GROUND);
     this.#model.position.set(0, UP, DEEP / 2);
     craft.group.add(this.#model);
     const paint = craft.own(stage.scene.painted(undefined));
@@ -358,7 +364,8 @@ export class Plates {
     this.#u.sea.value = this.#seaNow;
     this.#u.sinks.value = sinks;
   }
-  step(dt: number, cam: T.Camera, on: boolean) {
+  /** `me`: where the player is, at it or not. */
+  step(dt: number, cam: T.Camera, on: boolean, me?: readonly [x: number, z: number]) {
     this.craft.step(dt, cam, on);
     const look = this.#look;
     if (!look) return;
@@ -373,6 +380,15 @@ export class Plates {
       this.#much[m] = Math.abs(to - from) < 0.001 ? to : from + (to - from) * k;
       if (to && from < 1) busy = 1;
     }
+    const { behind } = look;
+    this.around.end = behind === "fault" ? "hills" : behind;
+    // The mountains rise as the plates meet. Where nobody moves them they are there, as they are today.
+    this.around.rise = this.#much.together;
+    this.around.fault = Math.max(behind === "fault" ? 1 : 0, this.#much.aside);
+    this.around.slip = this.#much.aside;
+    this.around.open = this.#much.apart;
+    this.around.heat = Math.max(this.#much.apart * 0.7, this.#much.sinks * 1.5);
+    this.around.step(dt, on, cam as T.PerspectiveCamera, me);
     this.#seaNow += ((look.sea ? 1 : 0) - this.#seaNow) * (this.#calm ? 1 : 1 - Math.exp(-dt * 6));
     if (Math.abs(this.#seaNow - (look.sea ? 1 : 0)) < 0.002) this.#seaNow = look.sea ? 1 : 0;
     this.#lay();
@@ -429,11 +445,12 @@ export class Plates {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 6, 12.9], [0, 1.5, 0.1], 62)
-      : this.craft.shot([0, 5.3, 10.6], [0, 0.95, 0.9], 46);
+      ? this.craft.shot([0, 4.7, 15], [0, 2.4, 0], 60)
+      : this.craft.shot([0, 3.5, 11.6], [0, 1.62, 0], 43);
   }
   dispose() {
     this.#off.abort();
+    this.around.dispose();
     for (const m of this.#says) m.dispose();
     this.craft.dispose();
   }

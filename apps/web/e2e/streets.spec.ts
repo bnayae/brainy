@@ -246,6 +246,69 @@ test.describe("the map, the compass and the treasure", () => {
   });
 });
 
+test.describe("an island and its map", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+  const three = [1.85, 0, -1.85].map((x) => [-6.2, 1.1 + x] as const);
+
+  test("one finds the map of the island, and says what its lines are", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // Along the way first: the board of the flights stands between here and there.
+    await walk(page, [0, 1]);
+    await walk(page, [-6, 1.1], 0.4);
+    await expect(told(page)).toContainText("איזו מפה היא של האי הזה?", slow);
+    await shot(page, "heights-1-island");
+    await tries(page, three, /✓ זאת המפה/, { near: 0.3 });
+    await shot(page, "heights-2-map");
+    await tries(page, three, /✓ כל קו הוא גובה אחד/, { near: 0.3 });
+    await shot(page, "heights-3-sea");
+    await press(page, "הבא");
+    await expect(told(page)).not.toContainText("✓", slow);
+    // Nothing holds one there.
+    await walk(page, [0, 1]);
+    await expect(told(page)).not.toContainText(/האי הזה/, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the plates of the ground", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+  const three = [-1.85, 0, 1.85].map((x) => [6.1, -9.9 + x] as const);
+
+  test("one moves the plates until it is as it is there, and says what came of it", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [0, -9.9]);
+    await walk(page, [6, -9.9], 0.4);
+    await expect(told(page)).toContainText(/^איך (נולדו|נפתח|נשבר)/, slow);
+    await shot(page, "plates-1-still");
+    // A finger always turns the camera, and it comes back by itself to what is asked.
+    const straight = (await where(page))?.ahead ?? 0;
+    const turned = async () => Math.abs(((await where(page))?.ahead ?? 0) - straight);
+    const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.mouse.move(width / 2, height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + 90, height * 0.45, { steps: 6 });
+    await expect.poll(turned, slow).toBeGreaterThan(0.3);
+    await shot(page, "plates-1-turned");
+    await page.mouse.up();
+    await expect.poll(turned, slow).toBeLessThan(0.05);
+    await tries(page, three, /✓ (נולד הר|נפתח בקע|הכביש נשבר)/, { near: 0.3 });
+    await shot(page, "plates-2-moved");
+    await tries(page, three, /✓ (השכבות התקפלו|סלע לוהט|הם החליקו)/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).not.toContainText("✓", slow);
+    // Nothing holds one there.
+    await walk(page, [0, -9.9]);
+    await expect(told(page)).not.toContainText(/איך (נולדו|נפתח|נשבר)|נדחפת|מתרחק|לוח מחליק/, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
@@ -273,6 +336,17 @@ test.describe("what grows in the lands", () => {
       await expect(told(page)).toContainText(`${lat}°: ${land}`, slow);
       await shot(page, `lands-4-opens-${lat}`);
     }
+    // On the way from one place to another the camera is free.
+    await walk(page, way(53), 0.4);
+    const ahead = (await where(page))?.ahead ?? 0;
+    const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.mouse.move(width / 2, height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + 90, height * 0.45, { steps: 6 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => Math.abs(((await where(page))?.ahead ?? 0) - ahead), slow)
+      .toBeGreaterThan(0.3);
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);
     for (const lat of [0, 30, 45]) {

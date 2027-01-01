@@ -8,5 +8,6 @@ export const streets = {
   harbour: () => import("./view/harbour"),
   biology: () => import("./view/biology"),
   countries: () => import("./view/countries"),
+  geometry: () => import("./view/geometry"),
   square: () => import("./view/riddle"),
 };

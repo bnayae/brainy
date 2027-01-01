@@ -1,4 +1,5 @@
 export { farOf, kmOf, straightOf } from "../globe/size";
+export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
@@ -19,6 +20,7 @@ export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
+export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";

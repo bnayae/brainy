@@ -56,6 +56,13 @@ export const together =
       },
       act: () => now().act(),
       hint: () => now().hint(),
+      get loose() {
+        return !!now().loose;
+      },
+      get whole() {
+        return !!second.whole;
+      },
+      draw: (gl, cam, guests) => second.draw?.(gl, cam, guests),
       tap: (x, y, cam) => now().tap(x, y, cam) ?? (second.on ? null : second.tap(x, y, cam)),
       dispose() {
         for (const play of made) play.dispose();

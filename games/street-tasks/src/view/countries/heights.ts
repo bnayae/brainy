@@ -117,6 +117,7 @@ export const heightsStation =
       id,
       title: "קווי הגובה",
       game,
+      around: table.around,
       door: craft.spot(0, ISLAND.line),
       name: craft.out([0, 3.1, 0.2]),
       side: ISLAND.ground[2],
@@ -142,9 +143,9 @@ export const heightsStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, me, cam) {
+      step(dt, me, cam, player) {
         show();
-        table.step(dt, cam, !!me);
+        table.step(dt, cam, !!me, player);
       },
       dispose: () => table.dispose(),
     };
