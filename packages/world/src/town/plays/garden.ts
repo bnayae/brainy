@@ -429,13 +429,14 @@ export class Foot {
         c.lineJoin = "round";
         c.shadowColor = "#8feaff";
         for (const [wide, soft] of [
-          [5, 16],
-          [3.5, 7],
-          [3, 0],
+          [8, 24],
+          [6, 13],
+          [4.2, 6],
+          [3.6, 0],
         ] as const) {
           c.lineWidth = wide;
           c.shadowBlur = soft;
-          c.strokeStyle = soft ? "rgba(190,245,255,.8)" : "#f6feff";
+          c.strokeStyle = soft ? "rgba(180,243,255,.85)" : "#ffffff";
           c.stroke();
         }
       });

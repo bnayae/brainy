@@ -115,7 +115,7 @@ class Half {
         // The layers lie in folds.
         y += k * (1 - v) * v * 0.9 * Math.sin(r * 26) * soft(r, 0.45);
       }
-      if (much.aside) z += s * 0.46 * much.aside;
+      if (much.aside) z += s * 0.58 * much.aside;
       if (much.sinks) {
         const k = much.sinks;
         // So high is the upper side of the one that goes down.
@@ -231,16 +231,16 @@ export class Plates {
   #stand() {
     const { craft } = this;
     const wood = craft.painted(256, 64, (c, w, h) => paintFace(c, w, h, "#7a4f33", 5, 2));
-    craft.add(craft.mesh(new T.BoxGeometry(WIDE + 0.5, 0.14, DEEP + 0.9), wood), 0, UP - 0.07, 0);
+    craft.add(craft.mesh(new T.BoxGeometry(WIDE + 0.5, 0.14, DEEP + 1.2), wood), 0, UP - 0.07, 0);
     for (const x of [-1, 1])
       for (const z of [-1, 1])
         craft.add(
           craft.mesh(new T.BoxGeometry(0.2, UP, 0.2), wood),
           x * (WIDE / 2 - 0.2),
           UP / 2 - 0.05,
-          z * (DEEP / 2 + 0.15),
+          z * (DEEP / 2 + 0.3),
         );
-    craft.solid(0, 0, WIDE + 0.4, DEEP + 0.8);
+    craft.solid(0, 0, WIDE + 0.4, DEEP + 1);
   }
   #arrow() {
     const { craft } = this;
@@ -396,7 +396,7 @@ export class Plates {
         aside ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : to > 0 ? 0 : Math.PI,
       );
       if (aside)
-        a.position.set(side * WIDE * 0.3, HIGH + 0.1, -DEEP / 2 + side * (0.46 * this.#much.aside + sway));
+        a.position.set(side * WIDE * 0.3, HIGH + 0.1, -DEEP / 2 + side * (0.58 * this.#much.aside + sway));
       else a.position.set(side * WIDE * 0.33 + to * sway, HIGH * (arrows === "sinks" ? 0.34 : 0.5), 0.06);
     });
     const puffs = this.#much.sinks;
@@ -466,8 +466,8 @@ float n=soft(u*vec2(60.,24.))*.6+soft(u*vec2(150.,60.))*.4;
 if(under)return mix(vec3(.55,.5,.36),vec3(.4,.4,.35),n);
 vec3 c=mix(vec3(.3,.5,.18),vec3(.5,.68,.27),n);
 float road=abs(u.y-.3+.03*sin(u.x*30.));
-c=mix(c,vec3(.8,.72,.58)*(.85+.25*n),1.-smoothstep(.045,.06,road));
-c=mix(c,vec3(.25,.16,.16),(1.-smoothstep(.006,.014,abs(road-.056)))*.8);
+c=mix(c,vec3(.8,.72,.58)*(.85+.25*n),1.-smoothstep(.075,.09,road));
+c=mix(c,vec3(.25,.16,.16),(1.-smoothstep(.006,.014,abs(road-.086)))*.8);
 float h=vR+(n-.5)*.3;
 c=mix(c,vec3(.45,.4,.42)*(.75+.5*n),smoothstep(.34,.55,h));
 c=mix(c,vec3(.96,.97,1.),smoothstep(1.02,1.16,h)*(1.-step(.3,sinks)));
