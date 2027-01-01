@@ -45,7 +45,7 @@ export interface Play {
   ): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
-  /** One is at it, and the camera is the one of the street: one is on the way from one place of it to another. */
+  /** One is at it, and the camera is the one of the street: one looks around freely, or is on the way to another place of it. */
   readonly loose?: boolean;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
