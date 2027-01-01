@@ -1,3 +1,5 @@
+import type { Metal } from "../logic";
+
 /**
  * What is painted in the circle of a reason: a small drawing, or an exercise written there. Everything is in a square of
  * 100, and the colours are those of the metals (packages/ui/src/tokens.css).
@@ -207,9 +209,8 @@ function write(c: Pen, text: string, line: string) {
   c.fillText(text, 50, 53);
 }
 
-/** Paints what a reason shows into a square canvas. */
-export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
-  // A little smaller than the square, so that no corner comes onto the line of the circle.
+/** A square of 100 in the middle of a square canvas: a little smaller, so that no corner comes onto the line of the circle. */
+function ready(c: Pen, wide: number): string {
   c.translate(wide * 0.05, wide * 0.05);
   c.scale((wide * 0.9) / 100, (wide * 0.9) / 100);
   const line = token("--line") || "white";
@@ -217,7 +218,61 @@ export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
   c.lineWidth = 4;
   c.lineCap = "round";
   c.lineJoin = "round";
-  const metal = (name: string) => token(`--metal-${name}`) || "gray";
+  return line;
+}
+const metal = (name: string) => token(`--metal-${name}`) || "gray";
+
+/** Paints a bar as it lies on the bench, large: one tells the metal by its colour. */
+export const barDrawing = (of: Metal) => (c: Pen, wide: number) => {
+  ready(c, wide);
+  c.translate(2, 25);
+  c.scale(1.5, 1.5);
+  const shape = (fill: string, ...dots: readonly Dot[]) => {
+    c.beginPath();
+    dots.forEach((d, i) => {
+      if (i) c.lineTo(...d);
+      else c.moveTo(...d);
+    });
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  const front: Dot[] = [
+    [4, 32],
+    [12, 16],
+    [52, 16],
+    [60, 32],
+  ];
+  const top: Dot[] = [
+    [12, 16],
+    [19, 5],
+    [45, 5],
+    [52, 16],
+  ];
+  shape(metal(of), ...front);
+  shape(metal(of), ...top);
+  // The light falls on it from above.
+  c.globalAlpha = 0.3;
+  shape("white", ...top);
+  c.globalAlpha = 1;
+  shape(token("--metal-shine") || "transparent", [17, 28], [22, 19], [28, 19], [23, 28]);
+  c.strokeStyle = token("--metal-line") || "black";
+  c.lineWidth = 1.6;
+  lines(
+    c,
+    [...front, [4, 32]],
+    [
+      [12, 16],
+      [19, 5],
+      [45, 5],
+      [52, 16],
+    ],
+  );
+};
+
+/** Paints what a reason shows into a square canvas. */
+export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
+  const line = ready(c, wide);
   const paints = {
     line,
     copper: metal("copper"),

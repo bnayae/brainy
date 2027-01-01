@@ -1,8 +1,8 @@
 import type { Mix, Session, Step, Waits } from "../logic";
 
 /**
- * What to do now, in one short sentence. `chosen`: the metal that the circle sets now. `here`: the circle of a
- * reason that one stands in, or -1; without the 3D (`flat`) the reasons are buttons. What is only watched, and what has a page of its own, says nothing here.
+ * What to do now, in one short sentence. `chosen`: the metal that the circle sets now. `here`: the circle
+ * of a question that one stands in, or -1; without the 3D (`flat`) there are buttons. What is only watched, and what has a page of its own, says nothing here.
  */
 export function lineOf(
   step: Step,
@@ -10,9 +10,12 @@ export function lineOf(
   { chosen, flat, here = -1 }: { chosen?: keyof Mix; flat?: boolean; here?: number } = {},
 ): string | null {
   const { know, why, tried } = session.state;
+  const fresh = here >= 0 && !session.choice?.wrong.includes(here);
   switch (step) {
     case "pick":
-      return know.wrong.length ? "לוחצים על מטיל אחר." : "לוחצים על המטיל הנכון.";
+      if (flat) return know.wrong.length ? "לוחצים על מטיל אחר." : "לוחצים על המטיל הנכון.";
+      if (fresh) return "זה המטיל? לוחצים על הווי.";
+      return know.wrong.length ? "הולכים לעיגול של מטיל אחר." : "הולכים לעיגול של המטיל הנכון.";
     case "known":
       return "לוחצים על החץ וממשיכים.";
     case "copper":
@@ -38,7 +41,7 @@ export function lineOf(
       return "לוחצים על החץ ורואים איך היה.";
     case "reason":
       if (flat) return why.picked === null ? "לוחצים על הסיבה הנכונה." : "לוחצים על סיבה אחרת.";
-      if (here >= 0 && !why.wrong.includes(here)) return "זאת התשובה? לוחצים על הווי.";
+      if (fresh) return "זאת התשובה? לוחצים על הווי.";
       return why.picked === null ? "הולכים לעיגול של התשובה הנכונה." : "הולכים לעיגול אחר.";
     case "fly":
       return "לוחצים על החץ, והלוח עף אל הענק.";
