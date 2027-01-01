@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
+import { showStick } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -69,7 +70,7 @@ const pictures = (page: Page, many: number) =>
 
 /** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
 async function thumb(page: Page) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   return {
@@ -1603,18 +1604,24 @@ test.describe("walking between the places", () => {
   /** Goes on through what is shown before a question, until it is one's own turn. Answers all that was shown. */
   const shown = async (page: Page, turn: RegExp) => {
     const words = page.locator(".tw-told");
-    const on = button(page, "הלאה");
     const all: string[] = [];
     await expect(words).toBeVisible(slow);
-    for (let i = 0; i < 16; i++) {
-      const text = await words.innerText();
+    for (let i = 0; i < 40; i++) {
+      // Read and pressed in one moment: on a slow machine it goes on by itself in between, and the press would skip what comes.
+      // After "עכשיו תורך" it goes on alone at once.
+      const text = await words.evaluate(
+        (told, [turn, last]) => {
+          const text = (told as HTMLElement).innerText;
+          // The same words again: the page hasn't followed the press yet.
+          if (text !== last && !new RegExp(`${turn}|רגע|עכשיו תורך`).test(text))
+            document.querySelector<HTMLElement>('button[aria-label="הלאה"]')?.click();
+          return text;
+        },
+        [turn.source, all.at(-1) ?? ""] as const,
+      );
       if (turn.test(text)) return all.join("\n");
-      if (!/רגע/.test(text)) {
-        all.push(text);
-        // After these words it goes on alone at once, and a press would skip what comes.
-        if (!/עכשיו תורך/.test(text)) await on.click({ timeout: 2000 }).catch(() => {});
-      }
-      await pictures(page, 3);
+      all.push(text);
+      await pictures(page, 2);
     }
     await expect(words).toContainText(turn, slow);
     return all.join("\n");

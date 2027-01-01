@@ -3,6 +3,7 @@ import {
   Mesh,
   NoColorSpace,
   PerspectiveCamera,
+  Quaternion,
   RepeatWrapping,
   ShaderMaterial,
   type Texture,
@@ -42,7 +43,7 @@ import { filesOf, placeById, type TownPlace, views } from "./places";
 import type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
-import { BODY, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
+import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
 import type { Came, WordStreet } from "./words";
 import type { Times } from "./words/times";
@@ -51,6 +52,11 @@ import type { Times } from "./words/times";
 const PAINT = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
 const LIGHT = "#ff9a3c";
 const PICK = "pick-";
+/**
+ * How far a finger turns the camera of a play to each side, and in a place of its own, which is painted only so far to
+ * the sides, and how far up and down. It stays so for a while, in seconds.
+ */
+const GLANCE = { yaw: 1.15, place: 0.52, up: -0.3, down: 0.3, stays: 1.2 } as const;
 const WALK = 1.7;
 const RUN = 5.4;
 /** How long one walks on at the end of a place until the map opens, in seconds. */
@@ -781,7 +787,7 @@ export class Town {
   /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
   get where(): { x: number; z: number; ahead: number } {
     const { from, aside } = this.#eye;
-    return { x: this.#at.x, z: this.#at.z, ahead: this.#yaw + (from ?? aside) + Math.PI };
+    return { x: this.#at.x, z: this.#at.z, ahead: this.#yaw + this.#glance.yaw + (from ?? aside) + Math.PI };
   }
   /** Where the feet of the player are on the page. */
   get feet() {
@@ -1111,7 +1117,7 @@ export class Town {
         ? trip.way
         : this.#view
           ? Math.atan2(x, -y) + this.#faces()
-          : steer(this.#eye, x, -y, this.#yaw);
+          : steer(this.#eye, x, -y, this.#yaw + this.#glance.yaw);
       this.#turn += clamp(angle(to - this.#turn) * 9, -7, 7) * dt;
       // On a trip the camera comes round behind, slowly, unless someone is looking around.
       if (trip && !this.#view) {
@@ -1236,10 +1242,11 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
-    if (this.#plays && !this.#plays.free) this.#comes(this.#plays.side, dt);
+    if (this.#plays && !this.#plays.loose) this.#comes(this.#plays.side, dt);
     // At the globe the picture belongs to it, and no name of something else stands on a country.
     const other = globe?.on ? 1 : this.#hinted?.near;
     if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
+    this.#glances(dt);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     if (!this.#left)
@@ -1281,6 +1288,45 @@ export class Town {
     if (side === this.#side) return;
     this.#side = side;
     this.#o.onAside?.(side);
+  }
+  /**
+   * A finger turns the camera of a play around the player. It stays as long as one looks, and then goes back softly to
+   * where one sees what is asked.
+   */
+  #glances(dt: number) {
+    const g = this.#glance;
+    const free = !this.#plays || this.#plays.loose;
+    if (free || this.#looked > GLANCE.stays) {
+      const k = Math.exp(-dt * (this.#o.calm ? 99 : free ? 5 : 2.2));
+      g.yaw *= k;
+      g.pitch *= k;
+      if (Math.abs(g.yaw) + Math.abs(g.pitch) < 0.002) g.yaw = g.pitch = 0;
+    }
+    if (!g.yaw && !g.pitch) {
+      g.near = 1;
+      return;
+    }
+    const { position, quaternion } = this.#camera;
+    const middle = point.set(this.#at.x, this.#at.y + 1.1, this.#at.z).clone();
+    const from = position.clone().sub(middle);
+    const round = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.yaw);
+    const over = new Quaternion().setFromAxisAngle(
+      new Vector3(1, 0, 0).applyQuaternion(quaternion).applyQuaternion(round),
+      -g.pitch,
+    );
+    const turn = over.multiply(round);
+    const to = from.clone().applyQuaternion(turn);
+    // It comes nearer rather than into a wall. Where it stood in one before, nobody saw that wall.
+    const { walk } = this.#data;
+    const room = (v: Vector3, k: number) =>
+      clear(walk, middle.x + v.x * k, middle.y + v.y * k, middle.z + v.z * k);
+    let near = 1;
+    if (!this.#plays?.whole && room(from, 1)) while (near > 0.3 && !room(to, near)) near -= 0.07;
+    g.near += (near - g.near) * (1 - Math.exp(-dt * (near < g.near ? 14 : 4)));
+    position.copy(middle).addScaledVector(to, g.near);
+    position.y = Math.max(position.y, this.#at.y + 0.5);
+    quaternion.premultiply(turn);
+    this.#camera.updateMatrixWorld(true);
   }
   /** Which way the camera stands from what it looks at, while it stays and the player walks. */
   #faces() {
@@ -1385,8 +1431,10 @@ export class Town {
       ways.before(this.#gl, this.#place.scene, this.#camera);
       const host = this.#host;
       const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
-      if (!globe?.whole) this.#place.draw(this.#gl, this.#camera, guests);
+      const play = this.#play;
+      if (!globe?.whole && !play?.whole) this.#place.draw(this.#gl, this.#camera, guests);
       globe?.draw(this.#gl, this.#camera, guests);
+      play?.draw?.(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
     if (ways.draw(this.#gl, this.#camera)) {
       this.#gl.autoClear = false;
@@ -1529,6 +1577,8 @@ export class Town {
 
   // ---- Looking around, the size of the picture, and leaving
 
+  /** How far a finger turned the camera of a play, and how near it came because of a wall. */
+  readonly #glance = { yaw: 0, pitch: 0, near: 1 };
   #finger: {
     id: number;
     x: number;
@@ -1585,9 +1635,16 @@ export class Town {
       return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
-    if (!this.#joins && !this.#plays && !this.#words?.on && !this.#view) {
-      this.#yaw -= (e.clientX - f.x) * 0.0052;
-      this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
+    const [aside, down] = [(e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0032];
+    if (this.#plays && !this.#plays.loose) {
+      // What one learns there has the camera, and a finger still turns it: one is never held to one view.
+      const g = this.#glance;
+      const most = this.#plays.whole ? GLANCE.place : GLANCE.yaw;
+      g.yaw = clamp(g.yaw - aside, -most, most);
+      g.pitch = clamp(g.pitch + down, GLANCE.up, GLANCE.down);
+    } else if (!this.#joins && !this.#words?.on && !this.#view) {
+      this.#yaw -= aside;
+      this.#pitch = clamp(this.#pitch + down, -0.55, 0.4);
     }
     f.far += Math.hypot(e.clientX - f.x, e.clientY - f.y);
     f.x = e.clientX;

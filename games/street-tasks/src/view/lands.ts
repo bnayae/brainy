@@ -49,6 +49,8 @@ const STOPS = 0.3;
 const GROWS = 1.3;
 /** From so far beside the way on one is somewhere else in the street. */
 const ASIDE = 5;
+/** So long the camera stays at a place when one goes on from it, in seconds. */
+const GOES_ON = 0.7;
 /** How steeply the camera looks down, so that the words on the ground are as high as they are wide. */
 const tiltOf = ({ matrixWorld: { elements: e } }: PlayCamera) =>
   Math.asin(Math.min(1, Math.max(0, e[9] ?? 0)));
@@ -92,6 +94,9 @@ const make: MakePlay = (o) => {
   scene.glows.push(world.glows, choices.group, ...marks);
 
   let on = false;
+  /** The camera shows what is asked, and for how long it still does when one goes on. */
+  let held = false;
+  let still = 0;
   let near = false;
   let shown: LandsState | null = null;
   let said = "";
@@ -229,6 +234,9 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    get loose() {
+      return on && !held;
+    },
     get side() {
       return sideNow();
     },
@@ -282,7 +290,10 @@ const make: MakePlay = (o) => {
       // Whoever walks there may look beside the way, but whoever is on it sees only what is asked.
       world.balloons(!on && Math.abs(x) > ASIDE);
       world.step(dt);
-      watch.step(dt, on && near, shot, cam);
+      // On the way from one place to another one looks where one likes. The camera comes when one stays in a circle.
+      still = here >= 0 ? (stood > STOPS ? GOES_ON : still) : still - dt;
+      held = on && near && (w !== "way" || still > 0);
+      watch.step(dt, held, shot, cam);
       choices.step(dt, [x, z], tiltOf(cam), calm);
       name.move([0, 3.6, Math.max(-20, Math.min(20, z) - 7)]);
       name.step(on ? 0 : (1 - watch.look) * (1 - hint), cam);

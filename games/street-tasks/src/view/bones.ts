@@ -91,7 +91,7 @@ const make: MakePlay = (o) => {
       return on;
     },
     side: 0,
-    free: true,
+    loose: true,
     facing: () => null,
     step(dt, { x, z }, cam) {
       const was = on;

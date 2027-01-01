@@ -73,6 +73,13 @@ export const hoursStation =
           lon === undefined || !tells
             ? hours.say(hours.sunAt(task, from))
             : hours.say(clock === null ? sun : clock),
+        // In a circle the sky is the one of its line, and between two of them it goes on from one hour to the next.
+        sky:
+          task.ask !== "hour"
+            ? lon === undefined
+              ? null
+              : sun
+            : hours.sunAt(task, lines[did.pick ?? -1] ?? task.from),
         cities:
           task.ask === "clock"
             ? task.offers.map((c) => ({ text: CITIES[c].name, at: [CITIES[c].lon, CITIES[c].lat] }))
@@ -93,6 +100,7 @@ export const hoursStation =
       game,
       door: craft.spot(0, HOURS.line),
       name: craft.out([0, 2.6, 0]),
+      around: map.around,
       side: HOURS.ground[2],
       big: 0.7,
       holds: atHours,
@@ -117,10 +125,10 @@ export const hoursStation =
         },
       }),
       words: (i) => words(game.state, i),
-      step(dt, me, cam) {
+      step(dt, me, cam, player) {
         here = me && game.open ? nearest(me, pads.at) : -1;
         show();
-        map.step(dt, cam, !!me);
+        map.step(dt, cam, !!me, player);
       },
       dispose: () => map.dispose(),
     };

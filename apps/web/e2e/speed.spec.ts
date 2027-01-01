@@ -277,6 +277,14 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["far in", 0, -12.5],
     ["the treasure", 5.95, -13.4],
   ],
+  "countries###": [
+    ["on the way", 0, 1],
+    ["the island", -6, 1.1],
+    ["on the way back", 0, -4],
+    ["beside the plates", 0, -9.9],
+    ["the plates", 6, -9.9],
+  ],
+  geometry: [["the three doors", 0, 6.1]],
   languages: [["the friend who talks", 5.95, 13.8]],
   // Three friends show what happens now, and the week what happens every day.
   "languages#": [

@@ -195,6 +195,7 @@ export const sizesStation =
       game,
       door: craft.spot(0, SIZES.line),
       name: craft.out([0, 3.4, 0.6]),
+      around: map.around,
       side: SIZES.ground[2],
       big: 0.86,
       holds: atSizes,
@@ -219,9 +220,9 @@ export const sizesStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, me, cam) {
+      step(dt, me, cam, player) {
         show();
-        map.step(dt, cam, !!me);
+        map.step(dt, cam, !!me, player);
       },
       dispose: () => map.dispose(),
     };
