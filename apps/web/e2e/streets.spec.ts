@@ -233,8 +233,8 @@ test.describe("the jets in the square", () => {
     await tries(page, three, /✓ כל פעם/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
-    // Nothing holds one there.
-    await walk(page, [3, 13.5]);
+    // Nothing holds one there. On the other side the cauldron stands in the straight way.
+    await walk(page, [-3, 13.5]);
     await expect(told(page)).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
