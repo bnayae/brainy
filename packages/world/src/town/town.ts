@@ -35,7 +35,7 @@ import { Names, QUIET } from "./names";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
-import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
+import { BODY, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
 
 const WALK = 1.7;
@@ -861,7 +861,7 @@ export class Town {
       off: !!this.#view || !!this.#seen,
       calm: this.#o.calm,
     });
-    this.#aside();
+    this.#aside(dt);
     if (globe) {
       globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
       // The camera of the street waits on the same side.
@@ -872,8 +872,11 @@ export class Town {
     if (this.#told && !lab?.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
   }
-  /** Whether what the place leads to is out of the picture, and on which side. A little more than out, so it doesn't flicker. */
-  #aside() {
+  /**
+   * Whether what the place leads to is out of the picture or behind something, and on which side. It has to stay so for a
+   * moment, so that nothing flickers.
+   */
+  #aside(dt: number) {
     const spot = this.#o.spots?.[this.#circles?.leads ?? -1];
     let side: "left" | "right" | null = null;
     if (spot && !this.#view && !this.#trip) {
@@ -881,13 +884,19 @@ export class Town {
       point.set(spot.x, 0.1, spot.z).applyMatrix4(c.matrixWorldInverse);
       const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
       const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
-      if (out > (this.#side ? 0.9 : 1)) side = point.x < 0 ? "left" : "right";
+      const { x, y, z } = c.position;
+      if (out > (this.#side ? 0.9 : 1) || hides(this.#data.walk, [x, y, z], [spot.x, 0.1, spot.z]))
+        side = point.x < 0 ? "left" : "right";
     }
+    this.#since = side === this.#side ? 0 : this.#since + dt;
+    if (this.#since < 0.2 && !(this.#view || this.#trip)) return;
+    this.#since = 0;
     if (side === this.#side) return;
     this.#side = side;
     this.#o.onAside?.(side);
   }
   #side: "left" | "right" | null = null;
+  #since = 0;
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
     this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));

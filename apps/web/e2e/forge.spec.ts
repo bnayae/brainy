@@ -95,7 +95,7 @@ async function leads(page: Page) {
   const bench = page.locator(".bf-bench");
   if (await bench.isVisible()) {
     await expect(bench.locator("[data-next]")).toHaveCount(1);
-    await expect(bench.locator(".bf-do")).toHaveText(/./);
+    await expect(bench.locator(".bf-do, .b-message h2").first()).toHaveText(/./);
   } else if (await page.locator(".bf-task").isVisible())
     await expect(page.locator(".bf-task p")).toHaveText(/./);
 }
