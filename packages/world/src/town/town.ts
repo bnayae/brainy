@@ -1052,6 +1052,7 @@ export class Town {
       }
     } else {
       this.#eye.held = undefined;
+      this.#eye.from = undefined;
       const to = this.#stands();
       if (to && !this.#who.sending) {
         this.#turn += angle(to[2] - this.#turn) * (1 - Math.exp(-dt * 6));
@@ -1214,7 +1215,10 @@ export class Town {
   #since = 0;
   /** The camera of the street comes round to a side while something else has the picture. */
   #comes(side: number, dt: number) {
-    this.#yaw += angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
+    const by = angle(side - this.#yaw) * (1 - Math.exp(-dt * 3));
+    this.#yaw += by;
+    // Whoever is on the way there goes straight on, and isn't led past it by a stick that is held the same way.
+    if (this.#eye.held !== undefined) this.#eye.from = (this.#eye.from ?? this.#eye.aside) - by;
     this.#pitch += (this.#rest - this.#pitch) * (1 - Math.exp(-dt * 3));
   }
   /** From afar it is only a place. A circle comes up as one gets near it, apart from the one that calls. */

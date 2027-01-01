@@ -600,8 +600,9 @@ export class ExperimentTable {
     if (on?.set === "bowl") return this.#soon.length > 0;
     if (on?.set === "tubes") return on.ran && on.tubes.some((_, i) => (this.#rodAt[i] ?? 0) < 1);
     // The quick one tells. For the slow one nobody waits.
-    const all = on?.set === "foam" ? this.#foam : on?.set === "silver" ? this.#silver : [];
-    return all.some((g) => g.speed >= 0.2 && g.k < g.goal * 0.6);
+    const [all, much] =
+      on?.set === "foam" ? [this.#foam, 0.97] : on?.set === "silver" ? [this.#silver, 0.6] : [[], 0];
+    return all.some((g) => g.speed >= 0.2 && g.k < g.goal * much);
   }
 
   // ---- the bowl
