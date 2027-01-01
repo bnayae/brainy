@@ -906,7 +906,8 @@ test.describe("the board in the square", () => {
     const errors = watch(page);
     await page.goto("/#/place/square");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    for (const to of [[7.1, 12.6], [8.1, 8.1], at(0, -2.6)] as const) await walk(page, to);
+    // Wide round it, or one is at the front of it on the way.
+    for (const to of [[6, 17], [12.5, 16], [14.3, 9.1], [13, 6], at(0, -2.6)] as const) await walk(page, to);
     const chalk = page.getByRole("button", { name: "לפתור את החידה" });
     await expect(chalk).toBeVisible(slow);
     await expect(door(page)).toHaveCount(0);
