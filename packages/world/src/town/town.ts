@@ -604,6 +604,11 @@ export class Town {
         onSays: (says) => this.#o.onGlobe?.(says),
         onDial: (dial) => this.#o.onDial?.(dial),
         onSound: (name) => this.#o.sound.play(name),
+        onNext: (files) => {
+          // A gate that one runs to after this asks for its place once more.
+          this.#next = "";
+          void ahead(async () => files);
+        },
       });
       if (this.#dead) return globe.dispose();
       this.#globe = globe;
@@ -1208,7 +1213,9 @@ export class Town {
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays) this.#comes(this.#plays.side, dt);
-    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near, [clientHeight, this.#pixels]);
+    // At the globe the picture belongs to it, and no name of something else stands on a country.
+    const other = globe?.on ? 1 : this.#hinted?.near;
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     const side = this.#o.spots?.[this.#spot]?.side;

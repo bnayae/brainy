@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The landscapes of the countries on the globe. They come when someone comes to a street with a globe.
+assetPack {
+    packName = "countries"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}
