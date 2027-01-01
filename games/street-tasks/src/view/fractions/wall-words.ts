@@ -1,0 +1,85 @@
+import { wall } from "../../logic";
+import { many, one, over, SAYS } from "./say";
+import type { Words } from "./station";
+
+export function words(s: wall.State): Words {
+  const { task, phase, did, hints, solved, reasons, chosen } = s;
+  const { from, to, does } = task;
+  const by = wall.factor(task);
+  const equal = wall.answer(task);
+  const next = (text: string) => (solved < SAYS ? text : "");
+  const name =
+    does === "count"
+      ? `כמה ${many(to)} הם ${over(from)}?`
+      : does === "break"
+        ? `לשבור את ${over(from)} ל${many(to)}`
+        : `להדביק את ${over(from)} ל${many(to)}`;
+  if (phase === "why")
+    return {
+      name: `✓ ${over(from)} הם ${over(equal)}`,
+      text: hints
+        ? does === "glue"
+          ? `כל ${by} נדבקו לאחת, גם למעלה וגם למטה`
+          : `מכל חלק יצאו ${by}, ולכן שני המספרים גדלו`
+        : next("מה עשינו למספרים? הולכים אל הדרך"),
+    };
+  const wrong = reasons?.all[chosen ?? -1];
+  if (phase === "unsure" && wrong) {
+    const less = wrong.less;
+    return wrong.kind === "add"
+      ? { name: less ? "כאן מחסירים" : "כאן מוסיפים", text: "האורך היה משתנה. מה קרה לכל חלק?" }
+      : { name: "כאן רק מספר אחד משתנה", text: "גם גודל החלק השתנה, וגם כמה יש" };
+  }
+  if (phase === "done")
+    return {
+      name: `${over(from)} = ${over(equal)}`,
+      text:
+        does === "glue"
+          ? `מחלקים את שניהם ב-${by}, והאורך אותו אורך`
+          : `כופלים את שניהם ב-${by}, והאורך אותו אורך`,
+    };
+  const help =
+    does === "glue"
+      ? [
+          `${one(to)} ארוך כמו כמה ${many(from.of)}?`,
+          `בשלם יש ${from.of} ${many(from.of)}, ורק ${to} ${many(to)}`,
+          `${from.of} לחלק ל-${to} הם ${by}`,
+        ]
+      : does === "break"
+        ? [
+            `כמה ${many(to)} נכנסות ב-${over({ n: 1, of: from.of })}?`,
+            `בשלם יש ${to} ${many(to)}, ורק ${from.of} ${many(from.of)}`,
+            `${to} לחלק ל-${from.of} הם ${by}`,
+          ]
+        : [
+            `כמה ${many(to)} נכנסות ב-${over({ n: 1, of: from.of })}?`,
+            `ב-${over({ n: 1, of: from.of })} יש ${by}`,
+            `${from.n} פעמים ${by} הם ${equal.n}`,
+          ];
+  const hint = help[hints - 1];
+  if (phase === "off" && did.pick !== null) {
+    const pick = task.offers[did.pick] ?? 0;
+    const { now, left } = wall.pieces(task, pick);
+    const again = hint ?? "הולכים אל מספר אחר";
+    if (does === "count")
+      return {
+        name: `${over(now)} ${now.n < equal.n ? "קצר" : "ארוך"} מדי`,
+        text: again,
+      };
+    if (!now.n) return { name: `יש רק ${from.n} חלקים, ולא ${pick}`, text: again };
+    if (left.n) return { name: `נשארו ${left.n} שלא נדבקו`, text: again };
+    return { name: `יצאו ${many(now.of)}, לא ${many(to)}`, text: again };
+  }
+  return {
+    name,
+    text:
+      hint ??
+      next(
+        does === "count"
+          ? "הולכים אל המספר שמתאים"
+          : does === "break"
+            ? "לכמה חלקים לשבור כל לבנה?"
+            : "כמה לבנות להדביק לאחת?",
+      ),
+  };
+}

@@ -10,6 +10,8 @@ const PART = (2 * Math.PI) / PARTS;
 const FIRST = 6;
 const WET = [0, 1, 2];
 const LOW = 0.14;
+/** What is seen of those three when they are dry. */
+const FLOOR = 0.09;
 const HIGH = 0.245;
 /** Over the water and over the stones between the parts. */
 const OVER = 0.36;
@@ -46,6 +48,7 @@ export class Fountain {
   readonly #water: { lies: T.Mesh; leaps: T.Mesh; much: number }[];
   readonly #edges: { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; to: Edge | null }[];
   readonly #cuts: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
+  readonly #floor: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
   #cut = 0;
   #wet: readonly number[] = WET;
   #time = 0;
@@ -65,6 +68,17 @@ export class Fountain {
       // What ripples shows the mirror, so the mirror doesn't see it.
       scene.flat.push(...this.#water.map((w) => w.lies));
     }
+    this.#floor = new T.Mesh(
+      new T.CircleGeometry(
+        WHEEL.r + 0.06,
+        30,
+        Math.PI / 2 - wayOf(WET.length - 1, 1),
+        PART * WET.length,
+      ).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ map: tiles() }),
+    );
+    this.#floor.position.y = FLOOR;
+    this.#group.add(this.#floor);
     const line = ribbon();
     this.#edges = Array.from({ length: PARTS }, (_, i) => {
       const mesh = new T.Mesh(line, glowing());
@@ -156,13 +170,16 @@ export class Fountain {
   /** All of the wheel, and the circles in front of it. */
   shot(upright: boolean): Shot {
     return upright
-      ? { from: [WHEEL.x, 13.2, 17.4], to: [WHEEL.x, 0, 5.2], fov: 62 }
-      : { from: [WHEEL.x, 8.2, 16.4], to: [WHEEL.x, 0, 4.6], fov: 50 };
+      ? { from: [WHEEL.x, 13.6, 17.8], to: [WHEEL.x, 0, 5.1], fov: 62 }
+      : { from: [WHEEL.x, 8.6, 17.2], to: [WHEEL.x, 0, 5.3], fov: 50 };
   }
   dispose() {
     for (const { lies, leaps } of this.#water) for (const o of [lies, leaps]) o.geometry.dispose();
     for (const { mesh } of this.#edges) mesh.material.dispose();
     this.#edges[0]?.mesh.geometry.dispose();
+    this.#floor.material.map?.dispose();
+    this.#floor.material.dispose();
+    this.#floor.geometry.dispose();
     for (const o of this.#cuts) {
       o.geometry.dispose();
       o.material.dispose();
@@ -170,6 +187,37 @@ export class Fountain {
   }
 }
 
+/** The floor of the pool: small bricks as in the other parts, in the green of old copper. */
+function tiles(): T.CanvasTexture {
+  const size = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  g.fillStyle = "#3c5a63";
+  g.fillRect(0, 0, size, size);
+  const [wide, high] = [size / 26, size / 48];
+  for (let row = 0; row < 48; row++)
+    for (let i = -1; i < 27; i++) {
+      // The same bricks every time, and no two beside each other alike.
+      const k = Math.abs(Math.sin(row * 12.9898 + i * 78.233) * 43758.5453) % 1;
+      g.fillStyle = `hsl(${178 + k * 10} ${20 + k * 7}% ${50 + k * 9}%)`;
+      g.beginPath();
+      g.roundRect((i + (row % 2) / 2) * wide + 1.6, row * high + 1.6, wide - 3.2, high - 3.2, 3);
+      g.fill();
+      g.fillStyle = "rgb(255 255 255 / 0.13)";
+      g.fillRect((i + (row % 2) / 2) * wide + 4, row * high + 3, wide * 0.7, 1.6);
+    }
+  // The rim keeps the light away.
+  const shade = g.createRadialGradient(size / 2, size / 2, size * 0.36, size / 2, size / 2, size / 2);
+  shade.addColorStop(0, "rgb(24 30 52 / 0)");
+  shade.addColorStop(1, "rgb(24 30 52 / 0.5)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, size, size);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 /** Two small jets in a part: each of them two planes that cross, painted as the other ones in the street are. */
 function jets(part: number) {
   const g = new T.BufferGeometry();

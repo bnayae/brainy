@@ -19,6 +19,8 @@ export interface PlayOptions {
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }
+/** The camera of the street, for whoever has no three.js of its own. */
+export type PlayCamera = T.PerspectiveCamera;
 /** Something that is learned by walking in a street. The street calls it in every picture. */
 export interface Play {
   /** Somebody is at it now. */

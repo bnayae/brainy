@@ -118,9 +118,10 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     const s = this.#state;
     if (!this.ready) return;
     const miss = this.#rules.check(s.task, s.did);
-    this.#state = miss
-      ? { ...s, phase: "off", miss, touched: false, missed: s.missed + 1 }
-      : { ...s, phase: "why", hints: 0, reasons: this.#rules.reasons(s.task, this.#random) };
+    this.#state =
+      miss !== null
+        ? { ...s, phase: "off", miss, touched: false, missed: s.missed + 1 }
+        : { ...s, phase: "why", hints: 0, reasons: this.#rules.reasons(s.task, this.#random) };
   }
   /** One of the reasons is chosen. */
   explain(i: number) {

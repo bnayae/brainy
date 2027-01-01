@@ -1,8 +1,8 @@
 import type { Act } from "@brainy/world/town";
-import type { Choice } from "@brainy/world/town/plays";
+import type { Choice, PlayCamera } from "@brainy/world/town/plays";
 import type { flow } from "../../logic";
 
-export type Point = readonly [x: number, z: number];
+export type Point = readonly [x: number, z: number, y?: number];
 export interface Words {
   name: string;
   text: string;
@@ -46,6 +46,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   ): { from: [number, number, number]; to: [number, number, number]; fov: number };
   /** From which side one looks at it, as an angle. */
   side: number;
+  /** How big its circles are, next to those of a game on its own. */
+  big?: number;
   /** What one chooses from while it is worked on. */
   doing(): Pads | null;
   /** Where the three reasons lie, and how each of them is drawn. */
@@ -54,7 +56,7 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   button(here: number): Button;
   words(here: number): Words;
   /** One picture on. `at` is where the player is, and null when nobody is at this station. */
-  step(dt: number, at: Point | null): void;
+  step(dt: number, at: Point | null, cam: PlayCamera): void;
   /** Where one can go, when a finger points there. */
   tap?(at: Point): [x: number, z: number] | null;
   dispose(): void;

@@ -14,6 +14,8 @@ export interface Choice {
   /** It was chosen, and isn't it. */
   off?: boolean;
 }
+/** Where a circle lies, and how high the ground is there, such as on a bridge. */
+export type Place = readonly [x: number, z: number, y?: number];
 /** How much larger than a usual circle they are, when nothing else is said. */
 const BIG = 1.3;
 
@@ -23,8 +25,9 @@ export class Choices {
   readonly #circles: Circles;
   readonly #boards: { inside: Board; under: Board }[];
   #all: readonly Choice[] = [];
-  #at: readonly (readonly [x: number, z: number])[] = [];
+  #at: readonly Place[] = [];
   #big = BIG;
+  #turn = 0;
   #time = 0;
   #here = -1;
 
@@ -57,14 +60,15 @@ export class Choices {
   get shown() {
     return this.#all.length > 0;
   }
-  /** Nothing is drawn again that is there already. */
-  show(all: readonly Choice[], at: readonly (readonly [x: number, z: number])[], big = BIG) {
+  /** Nothing is drawn again that is there already. `turn`: from which side one reads them, as an angle. */
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
     if (all.length) {
       this.#at = at;
       this.#big = big;
+      this.#turn = turn;
     }
     if (!old.length) this.#time = 0;
     this.#boards.forEach(({ inside, under }, i) => {
@@ -113,16 +117,22 @@ export class Choices {
       const k = calm ? 1 : Math.min(1, Math.max(0, (this.#time - i * 0.14) / 0.45));
       const come = Math.max(0.001, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
       const up = calm ? 0 : Math.sin(Math.PI * k) * 0.5;
-      this.#circles.jump(i, up, this.#big * come);
-      const [a, b] = this.#at[i] ?? [0, 0];
+      const [a, b, floor = 0] = this.#at[i] ?? [0, 0];
+      this.#circles.jump(i, up + floor, this.#big * come);
       const size = 1.9 * this.#big * come;
       const off = this.#all[i]?.off ? 0.45 : 1;
       inside.mesh.visible = under.mesh.visible = seen > 0.01;
-      inside.mesh.position.set(a, 0.03 + up, b);
+      inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031, b + RADIUS * this.#big + 0.12 + high / 2);
+      const near = RADIUS * this.#big + 0.12 + high / 2;
+      under.mesh.position.set(
+        a + Math.sin(this.#turn) * near,
+        0.031 + floor,
+        b + Math.cos(this.#turn) * near,
+      );
+      inside.mesh.rotation.z = under.mesh.rotation.z = this.#turn;
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });

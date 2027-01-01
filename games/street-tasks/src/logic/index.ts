@@ -1,7 +1,9 @@
+export * as boats from "./fractions/boats";
 export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";
 export { type Fraction, fraction, simplest } from "./fractions/fraction";
 export { type FractionsTask, fractionsTask } from "./fractions/item";
+export * as wall from "./fractions/wall";
 export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
 export * from "./share";
 export { LOOSE, type ShareTask, shareTask } from "./share-item";

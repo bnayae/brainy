@@ -39,6 +39,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 const streets = [
   ["times", "רחוב לוח הכפל", [-0.6, -4]],
   ["harbour", "נמל החילוק", [0, 17]],
+  ["fractions", "אזור השברים", [9.4, 11]],
   ["biology", "הגן החי", [0, -10]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],
@@ -104,6 +105,61 @@ test.describe("the house of the times table", () => {
     await expect(told(page)).toHaveCount(0);
     await walk(page, stone(9, 4));
     await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the fountain of the fractions", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** The middle of a part of the wheel. They are counted from the west, the way a clock goes. */
+  const part = (i: number) => {
+    const a = ((((i + 6) % 8) + 0.5) * Math.PI) / 4;
+    return [14.2 + Math.sin(a) * 3.5, 1.6 - Math.cos(a) * 3.5] as const;
+  };
+  const front = (x = 0) => [14.2 + x, 9.45] as const;
+
+  test("one floods a part, sees what is missing, says how one knows, and goes on", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/fractions");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, front());
+    await expect(told(page)).toContainText("להציף", slow);
+    await expect(told(page)).toContainText("עולים על אחד החלקים");
+    await shot(page, "fountain-1");
+    const asked = Number((await page.locator(".tw-part span > :first-child").first().innerText()).trim());
+    // Three are wet on arrival. One is always wrong first.
+    const change = async (i: number, name: string) => {
+      await walk(page, part(i));
+      await press(page, name);
+    };
+    if (asked === 4) {
+      for (const i of [3, 4]) await change(i, "להציף את החלק");
+    } else await change(3, "להציף את החלק");
+    const wet = asked === 4 ? 5 : 4;
+    await walk(page, front(), 0.4);
+    await press(page, "לבדוק");
+    await expect(told(page)).toContainText("יצא", slow);
+    await shot(page, "fountain-2");
+    for (let i = wet; i < asked; i++) await change(i, "להציף את החלק");
+    for (let i = wet - 1; i >= asked; i--) await change(i, "לייבש את החלק");
+    await walk(page, front(), 0.4);
+    await press(page, "לבדוק");
+    await expect(told(page)).toContainText("איך יודעים?", slow);
+    await shot(page, "fountain-3");
+    const next = page.getByRole("button", { name: "הבא", exact: true });
+    for (const x of [-2.7, 0, 2.7]) {
+      await walk(page, front(x), 0.4);
+      await press(page, "לבחור בדרך הזאת");
+      if (await next.isVisible()) break;
+    }
+    await expect(next).toBeVisible(slow);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("להציף", slow);
+    // Nothing holds anybody there: whoever walks away is back in the street.
+    await walk(page, [7.4, 15]);
+    await expect(told(page)).toBeHidden(slow);
     expect(errors).toEqual([]);
   });
 });

@@ -22,6 +22,59 @@ export const fountainTask = z
   }, "it isn't done already when it begins");
 export type FountainTask = z.infer<typeof fountainTask>;
 
+/** Bricks to break into parts of `to`, or to glue, and on the last level to count. Three numbers are offered. */
+export const wallTask = z
+  .object({
+    ...common,
+    at: z.literal("wall"),
+    does: z.enum(["break", "glue", "count"]),
+    from: fraction,
+    to: z.number().int().min(2).max(24),
+    offers: z.array(z.number().int().min(1).max(24)).length(3),
+  })
+  .refine(({ offers }) => new Set(offers).size === 3, "three different numbers are offered")
+  .refine(
+    ({ from, to }) => from.n < from.of && inParts(from, to) !== null,
+    "it is as long in the other parts",
+  )
+  .refine(({ does, from, to }) => (does === "glue" ? from.of % to : to % from.of) === 0, "no brick is cut")
+  .refine(
+    ({ does, from, to, offers }) =>
+      offers.includes(
+        does === "count" ? (from.n * to) / from.of : Math.max(from.of, to) / Math.min(from.of, to),
+      ),
+    "the right one is offered",
+  )
+  .refine(
+    ({ does, from, offers }) => does !== "glue" || offers.every((by) => from.of % by === 0),
+    "whatever is glued is a part of the whole",
+  );
+export type WallTask = z.infer<typeof wallTask>;
+
+/**
+ * Two boats to compare. `by`: what shows it best. `count`: parts of one size. `size`: as many of each. `half`: a half is
+ * between them. `rest`: what is missing. `same`: both in parts of one size.
+ */
+export const boatsTask = z
+  .object({
+    ...common,
+    at: z.literal("boats"),
+    two: z.tuple([fraction, fraction]),
+    by: z.enum(["count", "size", "half", "rest", "same"]),
+  })
+  .refine(
+    ({ two }) => two.every(({ n, of }) => n < of && of <= 12),
+    "both are less than the whole, and there is room for them",
+  )
+  .refine(({ two: [a, b], by }) => by !== "count" || a.of === b.of, "parts of one size")
+  .refine(({ two: [a, b], by }) => by !== "size" || a.n === b.n, "as many of each")
+  .refine(
+    ({ two: [a, b], by }) => by !== "half" || (2 * a.n - a.of) * (2 * b.n - b.of) <= 0,
+    "a half is between them",
+  )
+  .refine(({ two: [a, b], by }) => by !== "rest" || a.of - a.n === b.of - b.n, "as many are missing of each");
+export type BoatsTask = z.infer<typeof boatsTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
-export const fractionsTask = fountainTask;
+export const fractionsTask = z.union([fountainTask, wallTask, boatsTask]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

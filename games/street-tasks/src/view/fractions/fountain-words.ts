@@ -1,12 +1,9 @@
-import { type Fraction, fountain } from "../../logic";
+import { fountain } from "../../logic";
+import { over, SAYS } from "./say";
 import type { Words } from "./station";
 
-/** A fraction in a line of words. The page draws it as in a book, one number over the other. */
-export const over = ({ n, of }: Fraction) => `${n}⁄${of}`;
 const { PARTS } = fountain;
 const parts = (n: number) => (n === 1 ? "חלק אחד" : `${n} חלקים`);
-/** For so many tasks it is also said what one does next. After that one knows, and the question mark says it again. */
-const SAYS = 3;
 
 /** `on`: the part that one stands on, or null beside the wheel. `out`: one stands in the circle where it is looked at. */
 export function words(s: fountain.State, on: number | null, out: boolean): Words {
@@ -39,7 +36,7 @@ export function words(s: fountain.State, on: number | null, out: boolean): Words
             name: `${over(ask)} הם ${over({ n: to, of: PARTS })}`,
             text: `בכל ${ask.of === 2 ? "חצי" : "רבע"} יש ${each} שמיניות`,
           }
-        : { name: `${parts(to)} שווים מתוך ${PARTS}`, text: `וזה ${over(ask)}` };
+        : { name: `${to === 1 ? "חלק אחד" : to} מתוך ${PARTS} חלקים שווים`, text: `וזה ${over(ask)}` };
   const help = dry
     ? [
         `כל המזרקה היא ${over({ n: PARTS, of: PARTS })}`,

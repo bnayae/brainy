@@ -11,6 +11,8 @@ import {
 import { CHOOSE, NEXT } from "../acts";
 import type { AnyFlow, Button, Pads, Station } from "./station";
 
+/** One who only walks by isn't stopped: it begins when somebody stays in its circle for so long, in seconds. */
+const STAYS = 0.5;
 /** From how far the name of a station is read, in metres, and from where it is there in full. */
 const FAR = 24;
 const FULL = 17;
@@ -59,6 +61,8 @@ export const street =
     /** The one that the camera still looks at, on its way back. */
     let last = all[0] as Station;
     let said = "";
+    /** For how long somebody has been in a circle that calls. */
+    let waits = 0;
     let pads: Pads = nowhere;
     /** The circles of the reasons, and the state that they are made for. */
     let lying: Pads = nowhere;
@@ -135,7 +139,10 @@ export const street =
       facing: () => last.side + Math.PI,
       step(dt, player, cam) {
         const here = [player.x, player.z] as const;
-        const next = now?.holds(...here, true) ? now : (all.find((s) => s.holds(...here, false)) ?? null);
+        const stays = now?.holds(...here, true);
+        const found = stays ? now : (all.find((s) => s.holds(...here, false)) ?? null);
+        waits = found && found !== now ? waits + dt : 0;
+        const next = stays ? now : waits > STAYS ? found : null;
         if (next !== now) {
           now?.game.leave();
           if (next) {
@@ -145,12 +152,12 @@ export const street =
           now = next;
           shown = null;
         }
-        for (const s of all) s.step(dt, s === now ? here : null);
+        for (const s of all) s.step(dt, s === now ? here : null, cam);
         const to = now ? circles(now) : nowhere;
         if (to !== pads) {
           // Others come up by themselves, and don't slide out of the ones before.
           pads = choices.shown && to.all.length && to.at !== pads.at ? nowhere : to;
-          choices.show(pads.all, pads.at, BIG);
+          choices.show(pads.all, pads.at, last.big ?? BIG, last.side);
         }
         doors.show(now ? nowhere.all : calls, at, BIG);
         const upright = cam.aspect < 1;

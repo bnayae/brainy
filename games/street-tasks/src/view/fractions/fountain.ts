@@ -26,7 +26,7 @@ const DRY: Act = {
 const CHECK: Act = { name: "לבדוק", drawing: "M4.500 12.500l5 5L19.500 7" };
 const FRONT = 9.45;
 const DOOR: Point = [WHEEL.x, FRONT];
-const WHYS: readonly Point[] = [-2.75, 0, 2.75].map((x) => [WHEEL.x + x, FRONT] as const);
+const WHYS: readonly Point[] = [-2.7, 0, 2.7].map((x) => [WHEEL.x + x, FRONT] as const);
 
 /** A wheel in a circle on the ground: so many of its eight parts are water. Against: the two lie apart, as two things. */
 const drawn =
@@ -141,12 +141,12 @@ export const fountainStation =
       },
       words: (here) => words(game.state, on, here >= 0),
       step(dt, at) {
-        on = at ? partAt(...at) : null;
+        on = at ? partAt(at[0], at[1]) : null;
         show(!!at);
         wheel.step(dt);
       },
       tap(at) {
-        const part = partAt(...at);
+        const part = partAt(at[0], at[1]);
         return part === null || !game.open ? null : middleOf(part);
       },
       dispose: () => wheel.dispose(),
