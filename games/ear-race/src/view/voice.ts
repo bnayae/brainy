@@ -1,7 +1,7 @@
 import type { Sound } from "@brainy/world/street";
 import said from "../assets/voices.json" with { type: "json" };
 
-/** Who calls the words, each in a voice of its own. Made by tools/voices.py. */
+/** Who calls the words, each in a voice of its own. Made with Kokoro-82M: the spec says how they were chosen. */
 export const callers = said.who.map((w) => w.character);
 const url = new URL("../assets/voices.mp3", import.meta.url).href;
 type Clip = [from: number, to: number];

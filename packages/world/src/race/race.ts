@@ -152,7 +152,7 @@ export class Race {
     voice: { value: new T.Vector2(0, 0) },
   };
   /** How far she ran, and how far from the middle she is. */
-  #s = LOOP * PIECE - 11;
+  #s = LOOP * PIECE - 4;
   #x = 0;
   #speed = 0;
   #turn = Math.PI;
