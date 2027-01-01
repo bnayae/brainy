@@ -1,0 +1,275 @@
+import { expect, type Page, test } from "@playwright/test";
+import { byMap, choose, help } from "./menu";
+
+const slow = { timeout: 90_000 };
+const shot = async (page: Page, name: string) => {
+  await page.screenshot({ path: `shots/${test.info().project.name}-mirrors-${name}.png` });
+};
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+const says = (page: Page, title: string | RegExp) =>
+  expect(page.locator(".lm-ask h2")).toHaveText(title, slow);
+const near = (page: Page) => page.getByRole("region", { name: "לראות לאט" });
+
+/** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
+async function fits(page: Page) {
+  const wrong = await page.evaluate(() => {
+    const out: string[] = [];
+    const seen =
+      "header .b-button, .lm-ask, .lm-at, .lm-more, .b-next, .b-help-sign, .b-stick, .b-frame .b-action, .b-tip-sign, .b-close, .lm-track, .lm-ways fieldset";
+    const all = [...document.querySelectorAll(seen)]
+      .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((e) => [e, e.getBoundingClientRect()] as const)
+      .filter(([, b]) => b.width > 0);
+    const name = (e: Element) => e.className.toString() || e.getAttribute("aria-label") || e.tagName;
+    for (const [i, [x, a]] of all.entries()) {
+      if (a.left < 0 || a.right > innerWidth + 0.5 || a.top < 0 || a.bottom > innerHeight + 0.5)
+        out.push(`${name(x)} is cut: ${[a.left, a.top, a.right, a.bottom].map(Math.round)}`);
+      for (const [y, b] of all.slice(i + 1))
+        if (
+          !x.contains(y) &&
+          !y.contains(x) &&
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1
+        )
+          out.push(
+            `${name(x)} on ${name(y)}: ${[a.left, a.top, a.right, a.bottom, b.left, b.top, b.right, b.bottom].map(Math.round)}`,
+          );
+    }
+    for (const e of document.querySelectorAll("button")) {
+      const b = e.getBoundingClientRect();
+      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility())
+        out.push(
+          `${e.getAttribute("aria-label") ?? e.textContent} is small: ${Math.round(b.width)} ${Math.round(b.height)}`,
+        );
+    }
+    for (const e of document.querySelectorAll(".lm-ask"))
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} is too narrow for its words`);
+    return out;
+  });
+  expect(wrong).toEqual([]);
+}
+async function open(page: Page, pair = "three, tree") {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/#/game/live-mistakes");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await button(page, "הגדרות").click();
+  await choose(page, "לימוד", pair);
+  return errors;
+}
+/** To the mirror of one of the two words, by a touch on its circle, and it is chosen there. */
+async function pick(page: Page, which: "want" | "got") {
+  const sides = await page
+    .locator(".lm-over")
+    .evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.which));
+  const side = sides.indexOf(which);
+  await button(page, `ללכת לעיגול שלפני המראה ${side ? "הימנית" : "השמאלית"}`).click();
+  await expect(page.locator(".lm-heard")).toHaveText(`העיגול של המראה ${side ? "הימנית" : "השמאלית"}`, slow);
+  await button(page, "לבחור במראה הזאת").click();
+}
+
+test.describe("before the two mirrors", () => {
+  test.setTimeout(600_000);
+  test.use({ actionTimeout: 90_000 });
+  // CI draws without a graphics chip.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      localStorage.setItem("brainy.street.level", "0");
+      Object.assign(window, { brainySteps: 4 });
+    }),
+  );
+
+  test("the mistake comes alive, one sees why, puts it right and tells it by ear", async ({ page }) => {
+    const errors = await open(page);
+    await says(page, "איזה פה אומר three?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "1-ask");
+    await pick(page, "got");
+    await says(page, "רצינו three, קיבלנו tree!");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "2-oops");
+    await button(page, "מה השתנה בפה?").click();
+    await says(page, "מה השתנה בפה?");
+    await page.waitForTimeout(4000);
+    await fits(page);
+    await shot(page, "3-see");
+    await pick(page, "want");
+    await says(page, "three! יצא בדיוק");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "4-yes");
+    await button(page, "עכשיו רק לשמוע").click();
+    await says(page, "three או tree?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "5-ear");
+    await pick(page, "want");
+    await says(page, /^(נכון, זה|הפעם זה היה) (three|tree)$/);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "6-told");
+    await button(page, "הלאה").click();
+    await says(page, /^איזה פה אומר /);
+    expect(errors).toEqual([]);
+  });
+
+  test("close to a mouth one goes through the word, slowly and in both words", async ({ page }) => {
+    const errors = await open(page);
+    await button(page, "לראות לאט איך אומרים").click();
+    await expect(near(page)).toBeVisible();
+    await page.waitForTimeout(1200);
+    await fits(page);
+    await shot(page, "7-near-secret");
+    await button(page, "לחזור לאולם").click();
+    await expect(near(page)).toBeHidden();
+    await pick(page, "want");
+    await says(page, "three! יצא בדיוק");
+    await help(page, "לראות לאט איך אומרים");
+    const line = near(page).getByRole("slider");
+    const box = await line.boundingBox();
+    if (!box) throw new Error("there is no line");
+    // A finger on the line stops the word there.
+    for (const [share, name] of [
+      [0.12, "8-th"],
+      [0.45, "9-r"],
+      [0.72, "10-ee"],
+    ] as const) {
+      await page.mouse.click(box.x + box.width * share, box.y + box.height / 2);
+      await page.waitForTimeout(700);
+      await shot(page, name);
+    }
+    await expect(line).toHaveAttribute("aria-valuenow", "3");
+    await near(page).getByRole("button", { name: "tree" }).click();
+    await page.waitForTimeout(900);
+    await expect(page.locator(".lm-ask h2")).toHaveText("tree");
+    await fits(page);
+    await shot(page, "11-other");
+    await button(page, "רגיל").click();
+    await expect(button(page, "לראות ולשמוע")).toBeVisible(slow);
+    // The way back closes only this.
+    await page.goBack();
+    await expect(near(page)).toBeHidden();
+    await says(page, "three! יצא בדיוק");
+    expect(errors).toEqual([]);
+  });
+
+  test("every pair has its mouths, and what wakes up", async ({ page }) => {
+    const errors = await open(page);
+    for (const [want, got] of [
+      ["think", "sink"],
+      ["pen", "pan"],
+      ["coat", "goat"],
+      ["ship", "sheep"],
+    ] as const) {
+      await button(page, "הגדרות").click();
+      await choose(page, "לימוד", `${want}, ${got}`);
+      await says(page, `איזה פה אומר ${want}?`);
+      await pick(page, "got");
+      await says(page, `רצינו ${want}, קיבלנו ${got}!`);
+      await page.waitForTimeout(1800);
+      await fits(page);
+      await shot(page, `12-${got}`);
+      await button(page, "מה השתנה בפה?").click();
+      await page.waitForTimeout(3500);
+      await fits(page);
+      await shot(page, `13-${got}-see`);
+      await help(page, "לראות לאט איך אומרים");
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `14-${got}-near`);
+      await button(page, "לחזור לאולם").click();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("nobody is stuck: the map, the help and the way back work at any moment", async ({ page }) => {
+    const errors = await open(page);
+    await pick(page, "got");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await expect(map).toBeVisible();
+    await shot(page, "15-map");
+    await page.goBack();
+    await expect(map).toBeHidden();
+    await says(page, "רצינו three, קיבלנו tree!");
+    // One also walks while something is told.
+    const stick = await page.locator(".b-stick").boundingBox();
+    if (stick) {
+      const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 16, y);
+      await page.waitForTimeout(900);
+      await page.mouse.up();
+    }
+    await button(page, "מה השתנה בפה?").click();
+    await help(page, "רמז קטן");
+    await page.waitForTimeout(900);
+    await fits(page);
+    await shot(page, "16-hint");
+    await pick(page, "want");
+    await says(page, "three! יצא בדיוק");
+    // Whoever closes the app now finds the ear of this pair the next time.
+    await page.reload();
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "three או tree?");
+    expect(errors).toEqual([]);
+  });
+
+  test("one comes from the street of languages by the map, and steps out of the same gate", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await expect(page.getByRole("heading", { name: "רחוב השפות", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "17-street");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await expect(map).toBeVisible();
+    await page.waitForTimeout(1500);
+    await shot(page, "18-on-the-map");
+    await map.getByRole("button", { name: /^הטעות קמה לחיים/ }).click();
+    await expect(button(page, "להיכנס אל הטעות קמה לחיים")).toBeVisible({ timeout: 200_000 });
+    await shot(page, "19-gate");
+    await expect(page).toHaveURL(/#\/game\/live-mistakes$/, { timeout: 300_000 });
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, /^איזה פה אומר /);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "20-came-in");
+    await byMap(page, "רחוב השפות");
+    await expect(page).toHaveURL(/#\/place\/languages$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const at = await page.evaluate(() => {
+      type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+      return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+    });
+    expect(Math.hypot((at?.x ?? 99) + 7.6, (at?.z ?? 99) - 20.2)).toBeLessThan(5.2);
+    await shot(page, "21-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("whoever asked for less motion gets the same without it", async ({ page }) => {
+    test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page);
+    await pick(page, "got");
+    await says(page, "רצינו three, קיבלנו tree!");
+    await page.waitForTimeout(900);
+    await shot(page, "22-calm-oops");
+    await button(page, "מה השתנה בפה?").click();
+    await page.waitForTimeout(900);
+    await shot(page, "23-calm-see");
+    await pick(page, "want");
+    await says(page, "three! יצא בדיוק");
+    expect(errors).toEqual([]);
+  });
+});
