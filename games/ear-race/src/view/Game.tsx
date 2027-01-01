@@ -239,7 +239,12 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
                 )}
               </Next>
             ) : (
-              <Action name="לשמוע שוב" ready={asks} calls={phase === "stands"} onPress={() => race.again()}>
+              <Action
+                name="לשמוע שוב"
+                ready={race.can.again}
+                calls={phase === "stands"}
+                onPress={() => race.again()}
+              >
                 {ear}
               </Action>
             ))}

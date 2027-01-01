@@ -11,7 +11,7 @@ import { type PlaceData, readPlace } from "../town/data";
 import { placeById } from "../town/places";
 import { PlaceScene } from "../town/scene";
 import { Halo, Letters, Waves } from "./letters";
-import { floorOf, LOOP, streetOf } from "./street";
+import { drawnOf, floorOf, type House, LOOP, streetOf } from "./street";
 import { floats, meetings, type Thing, Things, thingFiles } from "./things";
 import { AT, aside, bend, braked, PIECE, pace, pieceOf, SIDE, type Side, sideOf } from "./track";
 
@@ -62,6 +62,14 @@ const PAUSE = 0.55;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (dt: number, k: number) => 1 - Math.exp(-dt * k);
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 1.7 * (t - 1) ** 3 + 0.7 * (t - 1) ** 2);
+/** The ink around a character. It is drawn on its own. */
+const linesOf = (who: Player) => {
+  const lines: T.Object3D[] = [];
+  who.group.traverse((o) => {
+    if (o.name.endsWith("-line")) lines.push(o);
+  });
+  return lines;
+};
 /** The shadow that a character brings isn't drawn: here it is a soft disc. */
 const unmarked = (who: Player) =>
   who.group.traverse((o) => {
@@ -134,6 +142,7 @@ export class Race {
   #lamps: T.Vector3[] = [];
   readonly #away = { value: 0 };
   #who!: Player;
+  #lines: T.Object3D[] = [];
   readonly #shadow = disc();
   readonly #callers: { is: Player; shadow: T.Mesh; at: T.Vector3; here: boolean }[] = [];
   #things!: Things;
@@ -241,12 +250,17 @@ export class Race {
     this.#things = things;
     const tex = Object.fromEntries(pictures);
     for (const k of ["bricks"]) if (tex[k]) tex[k].wrapS = tex[k].wrapT = T.RepeatWrapping;
-    const { data, parts } = streetOf(a.parts, b.parts, MOOD);
+    const { data, parts, houses } = streetOf(a.parts, b.parts, MOOD);
     data.boxes = a.place.boxes;
     this.#place = new PlaceScene(data, parts, tex, this.#level < 2, true);
     this.#settle();
+    this.#houses = houses.flatMap((h) => {
+      const mesh = this.#place.apart.get(h.name);
+      return mesh ? [{ ...h, mesh }] : [];
+    });
     this.#who = who;
     unmarked(who);
+    this.#lines = linesOf(who);
     who.onSound = (name) => this.#o.sound.play(name);
     const { scene } = this.#place;
     this.#rings = new Circles(PAINT, "#59e4ff", 2, false);
@@ -301,6 +315,16 @@ export class Race {
         .replace("vT=vec3(position.x,vP.y,position.z)", "vT=vec3(position.x,vP.y,position.z+away)");
     }
   }
+  #houses: (House & { mesh: T.Mesh })[] = [];
+  /** From afar a house is drawn without its small parts, which one wouldn't see. */
+  #spares() {
+    const { x, z } = this.#camera.position;
+    for (const { mesh, x: a, z: b, areas } of this.#houses)
+      mesh.geometry.setDrawRange(
+        0,
+        3 * drawnOf(areas, Math.max(8, Math.hypot(a - x, b - this.#moved - z) - 7)),
+      );
+  }
   #moved = 0;
   #along() {
     // She is in the second or the third piece of those that stand.
@@ -325,6 +349,8 @@ export class Race {
     const is = await this.#summon(id);
     if (this.#dead) return is.dispose();
     unmarked(is);
+    // They stand a way off, where one doesn't see the ink around them. So two cost about as much as whoever runs.
+    for (const l of linesOf(is)) l.visible = false;
     await this.#gl.compileAsync(is.group, this.#camera, this.#place.scene);
     if (this.#dead) return is.dispose();
     const shadow = disc();
@@ -333,7 +359,7 @@ export class Race {
     this.#place.scene.add(is.group, shadow);
     this.#stand();
   }
-  /** Whoever calls the next word comes to the side of the way. At the end all of them are there. */
+  /** Whoever calls the next word comes to the side of the way. At the end the last one waits there. */
   #stand() {
     const f = this.#fork;
     const from = this.#n * PIECE;
@@ -345,9 +371,8 @@ export class Race {
         const x = (this.#n % 2 ? 1 : -1) * (this.#upright ? 2.9 : 3.8);
         if (c.here) c.at.set(x, 0, -(from + AT.caller + (f.meets ? 7 : 0)));
       } else {
-        c.here = true;
-        const k = this.#upright ? 1.25 : 1.8;
-        c.at.set((i - (this.#o.callers.length - 1) / 2) * k, 0, -(from + 17 + Math.abs(i - 1.5) * -0.5));
+        c.here = i === (this.#heard?.who ?? 0);
+        c.at.set(this.#upright ? 1.5 : 2.2, 0, -(from + 15.5));
       }
       c.is.group.visible = c.shadow.visible = c.here;
     });
@@ -450,6 +475,7 @@ export class Race {
     const f = this.#fork;
     if (!f) return 0;
     const long = this.#o.say(f.who, what);
+    this.#heard = { who: f.who, what };
     const c = this.#callers[f.who];
     if (c?.here) {
       c.is.cheer();
@@ -465,6 +491,7 @@ export class Race {
   #compares(first: 0 | 1, light: (i: 0 | 1, on: boolean) => void, phase: Phase, then: () => void) {
     const f = this.#fork;
     if (!f) return;
+    this.#twice = () => this.#compares(first, light, phase, then);
     const one = f.words[first] as string;
     const two = f.words[first ? 0 : 1] as string;
     this.#tell(phase, one);
@@ -472,7 +499,10 @@ export class Race {
     this.#after(a + PAUSE, () => {
       this.#tell(phase, two);
       const b = this.#speaks(two, (on) => light(first ? 0 : 1, on));
-      this.#after(b + 0.5, then);
+      this.#after(b + 0.5, () => {
+        this.#twice = null;
+        then();
+      });
     });
   }
   #call() {
@@ -482,12 +512,30 @@ export class Race {
     this.#tell("asks");
     this.#speaks(f.words[f.says] as string);
   }
-  /** Hears it again, whenever one wants to. On the way that wasn't said one hears both again. */
+  /** Both are being compared now, and this begins it again. */
+  #twice: (() => void) | null = null;
+  /** What was said last, and by whom. */
+  #heard: { who: number; what: string } | null = null;
+  /**
+   * Hears it again, at any moment: the word one has to choose by, both when both are told, and otherwise whatever was
+   * said last.
+   */
   again() {
+    if (!this.can.again) return;
     const f = this.#fork;
-    if (!f || this.#later.length) return;
-    if (this.#phase === "told") return this.#both_();
-    if (this.#phase === "asks" || this.#phase === "stands") this.#speaks(f.words[f.says] as string);
+    if (this.#phase === "asks" || this.#phase === "stands")
+      return void this.#speaks(f?.words[f.says] as string);
+    if (this.#phase === "told" || this.#twice) {
+      const twice = this.#twice;
+      this.#later = [];
+      for (const i of [0, 1] as const) {
+        this.#shines(i, false);
+        this.#meets(i, false);
+      }
+      return twice ? twice() : this.#both_();
+    }
+    // Somebody who was passed already calls it once more.
+    if (this.#heard) this.#o.say(this.#heard.who, this.#heard.what);
   }
   /** A hint: both words, each with its thing. Then the question again. */
   hint() {
@@ -531,13 +579,17 @@ export class Race {
     this.#glow[i] = on ? 1 : 0;
   }
   get can() {
-    return { go: this.#phase === "waits" || this.#phase === "told" || this.#phase === "ends" };
+    return {
+      go: this.#phase === "waits" || this.#phase === "told" || this.#phase === "ends",
+      again: this.#heard !== null,
+    };
   }
   /** Goes on: from the beginning, and from what one met. */
   go() {
     if (this.#phase === "waits") return this.#tell("runs");
     if (this.#phase !== "told") return;
     this.#later = [];
+    this.#twice = null;
     this.#glow = [0, 0];
     this.#metWants = 0;
     this.#o.sound.play("throw");
@@ -592,10 +644,13 @@ export class Race {
     this.#along();
     this.#shows(dt);
     this.#looks(dt);
+    this.#spares();
     if (drawn && dt >= 0)
       this.#place.draw(this.#gl, this.#camera, [
         this.#shadow,
-        ...this.#callers.map((c) => c?.shadow).filter((m) => !!m),
+        // Nobody sees the ink in a puddle.
+        ...this.#lines,
+        ...this.#callers.flatMap((c) => (c ? [c.shadow] : [])),
       ]);
   }
 
@@ -693,7 +748,7 @@ export class Race {
       this.#tell(this.#fork ? "runs" : "ends");
       if (!this.#fork)
         this.#after(1.6, () => {
-          for (const c of this.#callers) c?.is.cheer();
+          for (const c of this.#callers) if (c?.here) c.is.cheer();
         });
     }
   }

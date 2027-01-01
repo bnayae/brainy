@@ -76,6 +76,46 @@ const RAILS = `{float s=-u.y,a=aside(s),lean=(aside(s+.15)-aside(s-.15))/.3,far=
  beam+=vec3(1.,.34,.72)*said*(line*1.8+soft*1.+.16*step(far,1.72));
  }`;
 
+/** How big a triangle is, in square metres. */
+function sizes(xyz: Part["xyz"], index: Part["index"]): Float32Array {
+  const at = (i: number, k: number) => xyz[i * 3 + k] as number;
+  return Float32Array.from({ length: index.length / 3 }, (_, n) => {
+    const [a, b, c] = [0, 1, 2].map((k) => index[n * 3 + k] as number) as [number, number, number];
+    const [[x, X], [y, Y], [z, Z]] = [0, 1, 2].map((k) => [at(b, k) - at(a, k), at(c, k) - at(a, k)]) as [
+      [number, number],
+      [number, number],
+      [number, number],
+    ];
+    return Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X) / 2;
+  });
+}
+/** The same house with its largest parts first. So from afar one draws only the beginning of it. */
+function sorted(p: Part, xyz: Part["xyz"]): { index: Part["index"]; areas: Float32Array } {
+  const all = sizes(xyz, p.index);
+  const order = Uint32Array.from(all.keys()).sort((a, b) => (all[b] as number) - (all[a] as number));
+  const index = p.index.map((_, n) => p.index[(order[Math.floor(n / 3)] as number) * 3 + (n % 3)] as number);
+  return { index, areas: Float32Array.from(order, (n) => all[n] as number) };
+}
+/** How many triangles of a house are drawn from so far: none that would be smaller than about four dots of the screen. */
+export function drawnOf(areas: Float32Array, far: number): number {
+  const least = 2.6e-5 * far * far;
+  let [a, b] = [0, areas.length];
+  while (a < b) {
+    const m = (a + b) >> 1;
+    if ((areas[m] as number) > least) a = m + 1;
+    else b = m;
+  }
+  return a;
+}
+
+/** Where a house stands, and how big its triangles are, the largest first. */
+export interface House {
+  name: string;
+  x: number;
+  z: number;
+  areas: Float32Array;
+}
+
 /** What stands in the street of the race: the houses of the times table and the round one of the square, in rows. */
 export function streetOf(times: readonly Part[], square: readonly Part[], mood: PlaceData["mood"]) {
   const all = new Map([...square, ...times].map((p) => [p.name, p]));
@@ -100,7 +140,6 @@ export function streetOf(times: readonly Part[], square: readonly Part[], mood: 
     for (const side of [-1, 1]) {
       put("lamp", side * 5.9, from + LAMP, side < 0 ? Math.PI / 2 : -Math.PI / 2);
       lamps.push([side * 4.5, 5.3, z(from + LAMP)]);
-      put("bollard", side * 0.55, from + AT.rings + 5.6);
       cards.push(
         ["tree1", side * 12.2, z(from + 3 + side), 6.6],
         ["tree2", side * 12.4, z(from + 24 - 2 * side), 5.8],
@@ -110,19 +149,26 @@ export function streetOf(times: readonly Part[], square: readonly Part[], mood: 
     put("bench", -12.4, from + 13, Math.PI / 2);
     put("bin", 12.2, from + 12);
     for (const s of [18, 64])
-      cables.push([[-FRONT, 9.4, z(from + s)], [FRONT, 9.0, z(from + s + 3)], 1.5, 13]);
+      cables.push([[-FRONT, 9.4, z(from + s)], [FRONT, 9.0, z(from + s + 3)], 1.5, 8]);
   }
   const round = all.get("city-corner");
   const parts: Part[] = [];
+  const houses: House[] = [];
   for (const [name, at] of spots) {
     const p = name === "round-house" ? round : all.get(name);
     if (!p) throw new Error(`There is no "${name}"`);
     const xyz = name === "round-house" ? p.xyz.map((v) => v * SMALL) : p.xyz;
+    if (["lamp", "bollard", "bench", "bin"].includes(name)) {
+      parts.push({ ...p, name, xyz, spots: at });
+      continue;
+    }
     // Each house for itself, so that what is behind the player isn't drawn.
-    for (const spot of name === "lamp" || name === "bollard" || name === "bench" || name === "bin"
-      ? [at]
-      : at.map((a) => [a]))
-      parts.push({ ...p, name, xyz, spots: spot });
+    const { index, areas } = sorted(p, xyz);
+    at.forEach((spot, i) => {
+      const own = `${name}-${i}`;
+      parts.push({ ...p, name: own, xyz, index, spots: [spot], apart: true });
+      houses.push({ name: own, x: spot[0] as number, z: spot[2] as number, areas });
+    });
   }
   const long = PIECES * PIECE;
   const data = {
@@ -143,7 +189,7 @@ export function streetOf(times: readonly Part[], square: readonly Part[], mood: 
     gates: [],
     hole: { middle: 0, reach: [] },
   } as unknown as PlaceData;
-  return { data, parts };
+  return { data, parts, houses };
 }
 /** What the ground of the race needs to know, and the code that goes before it. */
 export const floorOf = {

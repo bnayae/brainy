@@ -8,7 +8,7 @@ import game from "..";
 const race = vi.hoisted(() => ({
   o: null as unknown as RaceOptions,
   did: [] as string[],
-  can: { go: true },
+  can: { go: true, again: false },
 }));
 vi.mock("@brainy/world/race", () => ({
   raceFiles: () => [],
@@ -95,6 +95,20 @@ describe("the race by ear on the page", () => {
     expect(now("stands")).toEqual(["לשמוע שוב"]);
     expect(now("told")).toEqual(["הלאה"]);
     expect(now("ends")).toEqual(["עוד סיבוב"]);
+  });
+  it("lets one hear it again at any moment, once something was said", () => {
+    says("runs");
+    expect(screen.getByRole("button", { name: "לשמוע שוב" }).getAttribute("aria-disabled")).toBe("true");
+    race.can.again = true;
+    for (const phase of ["meets", "asks", "stands", "right", "runs", "wrong"]) {
+      race.did = [];
+      says(phase, phase === "meets" ? "ship" : undefined);
+      const button = screen.getByRole("button", { name: "לשמוע שוב" });
+      expect(button.getAttribute("aria-disabled"), phase).toBe("false");
+      button.click();
+      expect(race.did, phase).toEqual(["again"]);
+    }
+    race.can.again = false;
   });
   it("shows the word once it was said, with the sound that decides marked in it", () => {
     says("wrong", "sheep");
