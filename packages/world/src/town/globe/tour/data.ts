@@ -483,7 +483,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "כמעט כל החשמל בא ממים זורמים ומהחום שבתוך האדמה.",
         source: "https://government.is/topics/business-and-industry/energy",
         up: [124, 318],
-        wide: [116, 180],
+        wide: [112, 160, true],
       },
     ],
     line: {
