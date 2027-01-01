@@ -21,7 +21,8 @@ mat4 m=modelMatrix;vec4 w=m*vec4(p,1.);vP=w.xyz;vC=tint;vK=look.w*127.;vT=ink.w*
  */
 const light = (data: BodyData, dir: readonly number[]) => `
 const vec3 SUN=vec3(2.25,1.26,.60);
-float sunned(vec3 p,vec3 n,float k){if(k<=0.)return 0.;vec4 q=castM*vec4(p+n*.07,1.);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.;
+/* In the two corners beside the end wall it never reaches: that wall is a sheet, and its shadow begins a hand behind it. */
+float sunned(vec3 p,vec3 n,float k){if(k<=0.||(p.z<${f(data.window[2] + 0.3)}&&abs(p.x-${f(data.window[0])})>${f(data.window[3] + 1)}))return 0.;vec4 q=castM*vec4(p+n*.07,1.);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.;
  vec2 e=vec2(dFdx(q.x),dFdy(q.y))*0.+vec2(.00042);float s=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=seen(q.xy+vec2(i,j)*e,q.z-.0008);return s/9.;}
 /* What a shining thing sees: dark stone, the evening over it, and the round window where the sun went down. */
 vec3 around(vec3 p,vec3 r,float soft){vec3 c=mix(vec3(.05,.035,.035),vec3(.20,.13,.11),smoothstep(-.5,.2,r.y));c=mix(c,vec3(.46,.37,.66),smoothstep(.34-soft*.3,.5+soft*.3,r.y));
