@@ -18,6 +18,7 @@ import {
 } from "@brainy/world/town/plays";
 import { homes, keptOf, type Lit, type State, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { reach } from "./reach";
 import { times as street } from "./times-street";
 import { more, words } from "./times-words";
 
@@ -180,7 +181,7 @@ const make: MakePlay = (o) => {
       const stone = stoneOf(at.x, at.z);
       const choosing = game.state.phase === "why" || game.state.phase === "unsure";
       // From the board to the ways and back one stays in it, and a step beside them is no way out.
-      const near = Math.abs(at.x) < 7 && at.z > -15.5 && at.z < 4;
+      const near = reach.times(on, at.x, at.z);
       const was = on;
       on = on
         ? near && (!!stone || choosing || game.state.phase === "done" || (at.z < 3.6 && Math.abs(at.x) < 6.9))

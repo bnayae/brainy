@@ -22,6 +22,7 @@ const lights: Record<string, string> = {
   fields: "#a6e06a",
   forge: "#ff8a3c",
   mosaic: "#ffa04a",
+  rain: "#8fd6ff",
 };
 
 /**

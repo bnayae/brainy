@@ -49,8 +49,12 @@ export function checkSides(files, read) {
         for (const { name, path } of from())
           if (path && new RegExp(`^${home}logic/(?!index(\\.ts)?$)`).test(path))
             say(`the view takes the logic only from "../logic", not from "${name}"`);
+      } else if (inside === "sign.ts") {
+        // The app opens with it, so whatever it brought would be in the opening of everyone (docs/speed.md).
+        if (/\bimport(?!\s*(?:type\b|\())|\bexport\s[^;=]*?\sfrom\b/.test(words(read(f))))
+          say("a sign brings nothing but types, and the rest of the game only with import()");
       } else if (!/^(index\.ts|packs\/.+\.json)$/.test(inside))
-        say("a game has only logic/, view/, packs/ and index.ts, so that every file is on one side");
+        say("a game has only logic/, view/, packs/, sign.ts and index.ts, so that every file is on one side");
     } else if (VISUAL.test(f) || f.startsWith("packages/game-sdk/")) {
       for (const { name, path } of from()) {
         if (path?.startsWith("games/")) say(`shared code may not import a game ("${name}")`);
@@ -60,7 +64,7 @@ export function checkSides(files, read) {
     }
   }
   for (const [id, inside] of games)
-    for (const need of ["logic/index.ts", "view/", "index.ts"])
+    for (const need of ["logic/index.ts", "view/", "index.ts", "sign.ts"])
       if (!inside.some((f) => (need.endsWith("/") ? f.startsWith(need) : f === need)))
         problems.push(`games/${id}/src/${need} is missing: a game has a logic side and a view side`);
   return problems;

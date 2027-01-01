@@ -1,3 +1,4 @@
+import { streets } from "@brainy/street-tasks/sign";
 import type { MakePlay, PlayOptions, Takes } from "@brainy/world/town";
 import { keeper } from "./keep";
 
@@ -13,13 +14,7 @@ interface StreetPlay {
  * and not before (docs/speed.md). The app opens in the square, so there they come after one can walk (`first` in
  * places.ts).
  */
-const plays: Readonly<Record<string, () => Promise<StreetPlay>>> = {
-  times: () => import("@brainy/street-tasks/times"),
-  harbour: () => import("@brainy/street-tasks/harbour"),
-  biology: () => import("@brainy/street-tasks/biology"),
-  countries: () => import("@brainy/street-tasks/countries"),
-  square: () => import("@brainy/street-tasks/square"),
-};
+const plays: Readonly<Record<string, () => Promise<StreetPlay>>> = streets;
 
 /** What is learned in this place, and what it remembers on this device. Null where there is nothing yet. */
 export async function playIn(

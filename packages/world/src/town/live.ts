@@ -1,4 +1,5 @@
-import type { Object3D, Texture, Vector3 } from "three";
+import type { Object3D, PerspectiveCamera, Texture, Vector3 } from "three";
+import type { Host } from "../characters/host";
 import type { Part, PlaceData } from "./data";
 import type { PlaceScene } from "./scene";
 
@@ -14,16 +15,43 @@ export interface Stage {
 }
 /** What moves in a place, or comes and goes there. A game that has a place of its own brings it (forge/forge.ts). */
 export interface Live {
-  step(dt: number, eye: Vector3): void;
+  /** `page`: how wide and how high the picture is on the page, and how many real pixels each of its pixels has. */
+  step(dt: number, eye: Vector3, camera: PerspectiveCamera, page: readonly [number, number, number]): void;
+  /** Who lives here has come, a while after the place itself. */
+  meet?(host: Host): void;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
+  /** The circles of this place, when they aren't like those of the streets. */
+  rings?: Rings;
   dispose(): void;
+}
+/** Circles on the ground. Standing in one turns its light on. */
+export interface Rings {
+  readonly group: Object3D;
+  /** This one calls, until someone stands in it. -1: none. */
+  next: number;
+  /** And this one is what the place is for, so it goes on standing out. -1: none. */
+  leads?: number;
+  /** How much of one is seen, from 0 to 1: it may wake only when one comes near. */
+  wake(index: number, seen: number): void;
+  /** `inside` is the one that someone stands in, or -1. */
+  step(dt: number, inside: number, calm: boolean): void;
 }
 /** Somewhere in a place where one can do something: a circle on the ground. */
 export interface Spot {
   id: string;
   x: number;
   z: number;
+  /** How big its circle is, in metres, when it isn't like those of the streets. */
+  r?: number;
+  /** From which side the camera looks while one stands there, when that matters. 0 is from the front. */
+  side?: number;
+  /** What is there, in two or three words. It stands by the circle when one comes near. */
+  name?: string;
+  /** The same as a drawing in the circle: a line in a square of 48, as on the buttons. */
+  drawing?: string;
+  /** This is what the place is for. It stands out, and the other circles are quiet next to it. */
+  leads?: boolean;
 }
 type Point = [x: number, y: number, z: number];
 export interface Shot {

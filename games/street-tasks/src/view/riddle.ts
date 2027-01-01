@@ -7,7 +7,6 @@ import {
   type Choice,
   Choices,
   cafeAt,
-  fromCafe,
   LINES,
   lineIn,
   type MakePlay,
@@ -27,6 +26,7 @@ import {
   tryOut,
 } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { reach } from "./reach";
 import { riddle as street } from "./riddle-street";
 import { riddleWords } from "./riddle-words";
 
@@ -152,9 +152,7 @@ const make: MakePlay = (o) => {
     facing: () => CAFE_SIDE + Math.PI,
     step(dt, { x, z }, cam) {
       const was = on;
-      const [right, near] = fromCafe(x, z);
-      // The gate beside it is left alone.
-      on = Math.abs(right) < (on ? 3.3 : 2.8) && near > 0.8 && near < (on ? 5 : 4.2);
+      on = reach.square(on, x, z);
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");
       fresh -= dt;

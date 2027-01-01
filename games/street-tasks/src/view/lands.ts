@@ -23,6 +23,7 @@ import { CHOOSE, NEXT } from "./acts";
 import { drawingOf } from "./lands-drawings";
 import { lands as street } from "./lands-street";
 import { landsWords, underOf } from "./lands-words";
+import { beside, reach } from "./reach";
 
 const PLANT: Act = {
   name: "לשתול כאן",
@@ -31,8 +32,6 @@ const PLANT: Act = {
 };
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 1;
-/** Who is so near to what is asked about sees it whole. */
-const NEAR = 4.6;
 
 /** Where a question is asked: along the way, where one stands, at the earth in the sun, or at the mountain. */
 type Where = "way" | "here" | "sun" | "hill";
@@ -193,20 +192,19 @@ const make: MakePlay = (o) => {
     step(dt, { x, z }, cam) {
       at = { x, z };
       const was = on;
+      const w = where();
       const to = goal();
-      const away = to ? Math.hypot(x - to[0], z - to[1]) : 0;
-      near = !to || away < (near ? NEAR + 1 : NEAR);
-      const wide = on ? 4.4 : 3;
-      // Whoever goes to a house or to the gate is left alone.
-      on =
-        z < (on ? 22.3 : 21.8) && z > -25.5 && (Math.abs(x) < wide || (!!to && away < NEAR + (on ? 1.4 : 0)));
+      near =
+        w === "sun" || w === "hill"
+          ? beside(w, near, x, z)
+          : !to || Math.hypot(x - to[0], z - to[1]) < (near ? 5.6 : 4.6);
+      on = reach.countries(on, x, z) || ((w === "sun" || w === "hill") && near);
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");
       sent.step(dt);
       fresh -= dt;
       show();
       const up = cam.aspect < 1;
-      const w = where();
       const shot =
         w === "sun"
           ? Countries.sun(up)

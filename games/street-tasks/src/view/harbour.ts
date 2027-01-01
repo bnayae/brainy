@@ -16,6 +16,7 @@ import { Share, type ShareState, shareKeptOf, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { harbour as street } from "./harbour-street";
 import { shareWords } from "./harbour-words";
+import { reach } from "./reach";
 
 const GIVE: Act = {
   name: "לתת לכל עגלה",
@@ -121,8 +122,7 @@ const make: MakePlay = (o) => {
     facing: () => Math.PI,
     step(dt, at, cam) {
       const was = on;
-      const [wide, near, far] = on ? [5.4, 19.4, 13] : [3.9, 18, 14];
-      on = Math.abs(at.x) < wide && at.z < near && at.z > far;
+      on = reach.harbour(on, at.x, at.z);
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");
       sent.step(dt);

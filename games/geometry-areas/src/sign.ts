@@ -8,7 +8,7 @@ export const stage: GameSign<Item> = {
   id: "geometry-areas",
   title: "רחבות האור",
   summary: "גאומטריה: מחשבים שטח, טוענים אור ומאירים רחבה",
-  game: () => import("./stage"),
+  game: () => import("./index"),
   view: () => import("./view/stage/Game"),
 };
 
@@ -17,7 +17,7 @@ export const fields: GameSign<FieldItem> = {
   id: "geometry-fields",
   title: "השדות",
   summary: "גאומטריה: משולשים ודרכים בשדה, ומשקים בדיוק כמה שצריך",
-  game: () => import("./fields"),
+  game: () => import("./index").then((all) => ({ default: all.fields })),
   view: () => import("./view/fields/Game"),
 };
 
@@ -26,6 +26,6 @@ export const mosaic: GameSign<FoxItem> = {
   id: "geometry-mosaic",
   title: "הפסיפס",
   summary: "גאומטריה: מקביליות, משולשים וטרפז שבונים שועל",
-  game: () => import("./mosaic"),
+  game: () => import("./index").then((all) => ({ default: all.mosaic })),
   view: () => import("./view/mosaic/Game"),
 };

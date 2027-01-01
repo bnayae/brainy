@@ -19,6 +19,7 @@ import { fitOf, GONE, Helix, type HelixState, helixKeptOf, KINDS, otherSide, sid
 import { CHOOSE, NEXT } from "./acts";
 import { garden as street } from "./garden-street";
 import { helixWords } from "./garden-words";
+import { reach } from "./reach";
 
 const LIFT: Act = { name: "לשלוח למעלה", drawing: "M12 20V5.500M6 11l6-6 6 6M5 20.500h14" };
 /** For so long one sees that a half doesn't close, before it comes down. */
@@ -166,8 +167,7 @@ const make: MakePlay = (o) => {
     facing: () => Math.PI,
     step(dt, at, cam) {
       const was = on;
-      const [wide, near, far] = on ? [5, -7.6, -15.5] : [3.4, -9.4, -14.5];
-      on = Math.abs(at.x) < wide && at.z < near && at.z > far;
+      on = reach.biology(on, at.x, at.z);
       hand = at.x;
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");

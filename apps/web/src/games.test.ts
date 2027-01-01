@@ -39,3 +39,9 @@ test("what a sign says of a game is what the game says of itself, and it brings 
     expect(Game).toBeTypeOf("function");
   }
 });
+
+test("the cloud in the street of chemistry leads to a game that is there", () => {
+  const clouds = places.flatMap((p) => p.cloud ?? []);
+  expect(clouds).toEqual(["rain"]);
+  for (const to of clouds) expect(games.map((g) => g.id)).toContain(inGames[to]);
+});

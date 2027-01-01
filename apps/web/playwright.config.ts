@@ -42,6 +42,7 @@ export default defineConfig({
         "menu.spec.ts",
         "about.spec.ts",
         "forge.spec.ts",
+        "rain.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
       ],

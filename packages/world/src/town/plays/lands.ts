@@ -21,7 +21,7 @@ interface Spot {
   near: number;
   eye: number;
 }
-const sunny: Spot = { at: [-5.6, -4.6], side: 0.64, round: 1.5, near: 3.5, eye: 2.3 };
+const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.5, near: 3.5, eye: 2.3 };
 const hilly: Spot = { at: [-6.3, 15.2], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
 const ahead = ({ side }: Spot) => [-Math.sin(side), -Math.cos(side)] as const;
 /** The three circles before it, side by side for whoever looks at it. */
@@ -431,8 +431,9 @@ export class Countries {
     const [right, left] = [`${lat}/1`, `${lat}/-1`];
     const many = this.#plants[kind];
     const was = this.#stands.get(right);
-    // What grows there already makes room on the other side.
-    if (was) {
+    // What grows there already makes room on the other side, but not where a gate stands behind it.
+    if (was && lat === 45) this.#drop(right);
+    else if (was) {
       const other = this.#stands.get(left);
       if (other) this.#drop(left);
       const old = this.#plants[was.kind];
