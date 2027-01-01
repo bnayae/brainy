@@ -356,7 +356,9 @@ export function paint(c: Pen, get: Painted, look: PlantsPicture, r: Room): Flow[
         row(c, get, r, r.upright ? 402 : 278, size);
         if (!r.upright)
           look.names?.forEach((name, i) => {
-            say(c, name, (r.across[i] as number) + (i - 1) * 8, 298, 15);
+            // Longer ones stand further apart.
+            const out = name.length > 8 ? 22 : 8;
+            say(c, name, (r.across[i] as number) + (i - 1) * out, 298, 15);
           });
       }
       if (look.lens) glass(c, get, r, look.lens);
