@@ -42,6 +42,12 @@ test("a body whose parts were put together is drawn in far fewer goes, and every
     now.gather();
     expect(shown(now).length, id).toBeLessThanOrEqual(12);
     expect(shown(now).length, id).toBeLessThan(shown(as).length * 0.7);
+    // From afar the eyes and what is drawn on the skin aren't there, and they come back.
+    const whole = shown(now).length;
+    now.faint(true);
+    expect(shown(now).length, id).toBeLessThanOrEqual(6);
+    now.faint(false);
+    expect(shown(now).length, id).toBe(whole);
     for (const body of made) {
       const motion = new Motion(body);
       for (let i = 0; i < 20; i++) motion.update(1 / 30, 4, 0);
