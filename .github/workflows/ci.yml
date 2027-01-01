@@ -370,7 +370,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, lab, table]
+        what: [first, second, letters, jellyfish, table]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -386,7 +386,8 @@ jobs:
           TABLE="the table of experiments"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
-            lab) PART=(--grep "$LAB") ;;
+            letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
+            jellyfish) PART=(--grep "$LAB" --grep-invert "changes letters|into a cell") ;;
             table) PART=(--grep "$TABLE") ;;
             second) PART=(--grep-invert "$FIRST|$LAB|$TABLE") ;;
           esac
