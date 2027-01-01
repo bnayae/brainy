@@ -28,6 +28,7 @@ import { CopyTopic } from "./copy";
 import { JellyTopic, SWAP } from "./jelly";
 import { laboratory as street } from "./lab-street";
 import { labWords } from "./lab-words";
+import { Opening } from "./opening";
 import { atLab } from "./reach";
 import { SunTopic } from "./sun";
 import type { Topic } from "./topic";
@@ -111,7 +112,9 @@ const make: MakePlay = (o) => {
   const jelly = new JellyTopic(lab, calm);
   const copy = new CopyTopic(calm);
   const sun = new SunTopic(calm);
-  const deep: readonly Topic[] = [cell, jelly, copy, sun];
+  const opening = new Opening(calm);
+  const deep: readonly Topic[] = [cell, jelly, copy, sun, opening];
+  lab.group.add(opening.thing.group);
   const own = [
     lab.group,
     cell.thing.group,
@@ -281,14 +284,19 @@ const make: MakePlay = (o) => {
         const id = chose ? tasks[here]?.id : undefined;
         if (id) enter(id);
         else if (chose) sun.open();
-        else if (here === 1) chose = true;
-        else (here ? deep[here - 1] : cell)?.open();
+        else if (here === 1) {
+          chose = true;
+          // Whoever heard what DNA is, here or at the jellyfish, goes straight on.
+          if (!opening.over && !jelly.knows) opening.open();
+        } else (here ? deep[here - 1] : cell)?.open();
         o.onSound("place");
       } else if (act === BACK) {
         // One step back: from what one changes to what else there is, and from there to the beginning.
         if (game.state.task) game.back();
-        else if (now) now.back();
-        else chose = false;
+        else if (now) {
+          now.back();
+          if (now === opening) chose = false;
+        } else chose = false;
         o.onSound("place");
       } else if (now) {
         const leads = now.press(here, sent, o.onSound);
@@ -316,6 +324,7 @@ const make: MakePlay = (o) => {
       lab.dispose();
       cell.thing.dispose();
       jelly.dispose();
+      opening.thing.dispose();
       copy.thing.dispose();
       sun.thing.dispose();
       choices.dispose();

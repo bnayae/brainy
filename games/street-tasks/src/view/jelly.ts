@@ -30,13 +30,13 @@ const LAMP = [
 ] as const;
 const LIGHTS: Act = { name: "להאיר", drawing: LAMP.join("") };
 /** On is to the left, as one reads. */
-const ON: Act = { name: "הלאה", drawing: "M19 12H6M11.500 6l-6 6 6 6" };
-const BEFORE: Act = { name: "צעד אחורה", drawing: "M5 12h13M12.500 6l6 6-6 6" };
+export const ON: Act = { name: "הלאה", drawing: "M19 12H6M11.500 6l-6 6 6 6" };
+export const BEFORE: Act = { name: "צעד אחורה", drawing: "M5 12h13M12.500 6l6 6-6 6" };
 const on: Choice = { draw: lined(ON.drawing) };
 const before: Choice = { draw: lined(BEFORE.drawing) };
 const lamp: Choice = { draw: lined(...LAMP), under: "להאיר" };
-const FIRST: readonly Choice[] = [on];
-const BOTH: readonly Choice[] = [on, before];
+export const FIRST: readonly Choice[] = [on];
+export const BOTH: readonly Choice[] = [on, before];
 /** How wide the light is behind three letters. */
 const THREE = 2.9;
 
@@ -94,6 +94,10 @@ export class JellyTopic implements Topic {
   }
   get covers() {
     return this.thing.covers;
+  }
+  /** One went through what DNA is, and needn't hear it again. */
+  get knows() {
+    return this.#glow.state.part !== "intro";
   }
   get hints() {
     return this.#glow.state.hints;

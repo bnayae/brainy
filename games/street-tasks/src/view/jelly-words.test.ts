@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { buildOf, CLUES, EXPLAINS, GLOW_HINTS, Glow, INTRO } from "../logic";
 import { jelly } from "./jelly-street";
 import { jellyWords, LINKS } from "./jelly-words";
+import { OPENING } from "./opening";
 
 const task = jelly.packs[0]?.items[0];
 if (!task) throw new Error("There is no jellyfish");
@@ -86,4 +87,11 @@ test("nothing is called a mistake, and a clue doesn't name the link before one s
   g.press("colour");
   g.press("letters");
   expect(jellyWords(g).text).toContain("היסטידין");
+});
+
+test("what is said before one changes a letter on somebody finds room too", () => {
+  for (const { name, text, help } of OPENING) {
+    expect(name.length, name).toBeLessThan(34);
+    for (const t of [text, help]) expect(t.length, t).toBeLessThan(48);
+  }
 });

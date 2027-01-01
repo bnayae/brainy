@@ -405,6 +405,16 @@ test.describe("the laboratory of the living garden", () => {
   const row = (i: number, many: number, aside = 0) =>
     before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, 3.55);
 
+  /** The first time that one chooses somebody there are two steps about what DNA is. */
+  const opened = async (page: Page) => {
+    await expect(told(page)).toContainText("כמעט בכל תא בגוף יש DNA", slow);
+    await walk(page, row(0, 1), 0.3);
+    await press(page, "הלאה");
+    await expect(told(page)).toContainText("אות אחת יכולה לשנות משהו", slow);
+    await walk(page, row(0, 2), 0.25);
+    await press(page, "הלאה");
+  };
+
   test("one changes letters, sees what becomes of it, and chooses something else", async ({ page }) => {
     const errors = watch(page);
     await page.goto("/#/place/biology");
@@ -413,6 +423,7 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(1, 4), 0.25);
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
+    await opened(page);
     await expect(told(page)).toContainText("מה משנים היום?", slow);
     await walk(page, row(0, 4), 0.25);
     await shot(page, "lab-1-topics");
@@ -629,6 +640,7 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(1, 4), 0.25);
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
+    await opened(page);
     await expect(told(page)).toContainText("מה משנים היום?", slow);
     await walk(page, row(3, 4), 0.25);
     await press(page, "לבחור בזה");

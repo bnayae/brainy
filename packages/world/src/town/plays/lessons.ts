@@ -14,6 +14,7 @@ export type Material = readonly [sign: string, name: string, formula: string];
 export type Lesson =
   | { id: "cell" }
   | { id: "bases"; all: readonly Material[] }
+  | { id: "swap"; from: string; to: string }
   | { id: "three"; letters: string; link: Material }
   | { id: "chain" }
   | { id: "ring"; link: Material }
@@ -133,6 +134,18 @@ const PAINTS: { [K in Lesson["id"]]: (c: Draw, l: Extract<Lesson, { id: K }>) =>
       name(c, says, x, y + R * 0.13, 50);
       made(c, is, x, y + R * 0.28, 46);
     });
+  },
+  swap(c, { from, to }) {
+    put(c, oneOf(from), -R * 0.5, 0, R * 1.5);
+    put(c, oneOf(to), R * 0.5, 0, R * 1.5);
+    // One goes and the other comes.
+    for (const s of [-1, 1]) {
+      c.save();
+      c.scale(s, s);
+      c.rotate(-Math.PI / 2);
+      arrow(c, -R * 0.07, -R * 0.12, R * 0.12);
+      c.restore();
+    }
   },
   three(c, { letters, link }) {
     put(c, threeOf(letters), 0, -R * 0.48, R * 1.15);
