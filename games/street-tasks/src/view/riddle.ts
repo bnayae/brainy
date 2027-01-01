@@ -22,6 +22,7 @@ import {
   type RiddleState,
   type RiddleTask,
   riddleKeptOf,
+  soFar,
   sumOf,
   tryOut,
 } from "../logic";
@@ -115,7 +116,12 @@ const make: MakePlay = (o) => {
       ...riddleWords(s),
       act: done ? NEXT : CHOOSE,
       ready: fresh <= 0 && (done || (here >= 0 && !s.tried.includes(here))),
-      asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },
+      asks: {
+        id: `${s.task.id}-${s.solved}-${s.ask.is}`,
+        missed: s.phase === "unsure",
+        hints: s.hints,
+        so: soFar(s),
+      },
     };
     const key = JSON.stringify(task);
     if (key === said) return;

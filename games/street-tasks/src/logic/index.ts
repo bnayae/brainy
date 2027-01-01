@@ -30,7 +30,7 @@ export * as hours from "./hours";
 export { CITIES, type HoursTask, hoursTask, SKY } from "./hours-item";
 export * from "./lab";
 export * from "./lab-item";
-export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
 export * as plates from "./plates";

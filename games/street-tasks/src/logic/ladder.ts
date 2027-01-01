@@ -54,3 +54,11 @@ export const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
   }
   return a;
 };
+
+/** How it goes in a street: each task that is solved there is a round of its own. Who listens is the business of the app. */
+export const soFar = (s: { phase: string; missed: number; solved: number; task: { id: string } }) => ({
+  wrong: s.missed,
+  right: s.solved,
+  over: s.phase === "done",
+  at: s.task.id,
+});

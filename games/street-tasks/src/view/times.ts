@@ -16,7 +16,7 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, type State, Times } from "../logic";
+import { homes, keptOf, type Lit, type State, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
@@ -80,6 +80,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${choosing}`,
         missed: s.phase === "off" || s.phase === "unsure",
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import game from "../index";
 import guide from "../packs/guide.json";
-import { type Act, happens, Session, still } from "./index";
+import { type Act, happens, Session, soFar, still } from "./index";
 
 const begin = (saved?: unknown) => {
   const seen = { moments: [] as string[], results: [] as unknown[] };
@@ -159,4 +159,15 @@ test("what isn't a choice of a round does nothing", () => {
 });
 test("the guide is short enough to read", () => {
   for (const { say } of guide) expect(say.length).toBeLessThan(110);
+});
+
+test("whoever listens hears how it goes: what brought one closer, what didn't, and that a round is over", () => {
+  const { s, play } = begin();
+  expect(soFar(s.state)).toEqual({ wrong: 0, right: 0, over: false, at: "bring" });
+  play("wind", "wind");
+  expect(soFar(s.state)).toMatchObject({ wrong: 2, right: 0 });
+  play("heat", "lift", "wind");
+  expect(soFar(s.state)).toMatchObject({ wrong: 2, right: 3, over: true });
+  s.next();
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 0, over: false });
 });
