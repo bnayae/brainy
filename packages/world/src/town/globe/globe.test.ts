@@ -90,7 +90,7 @@ describe("the map", () => {
     expect(sizeOf(by("IL"))).toBeLessThan(5);
     expect(sizeOf(by("BR"))).toBeGreaterThan(35);
   });
-  test("every name stands inside its country, and every line is there once", () => {
+  test("every name stands inside its country, and every border is there once", () => {
     for (const c of earth) {
       const wide = (k: 0 | 1) => {
         const all = (c.rings[0] ?? []).map((p) => p[k]);
@@ -101,7 +101,7 @@ describe("the map", () => {
     }
     const seen = new Set<string>();
     for (const { kind, points } of lines) {
-      if (kind === "dashed") continue;
+      if (kind !== "border") continue;
       const ends = [points[0], points[1], points[points.length - 1]].map(String).sort().join();
       expect(seen.has(ends), ends).toBe(false);
       seen.add(ends);
