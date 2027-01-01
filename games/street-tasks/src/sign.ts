@@ -8,5 +8,7 @@ export const streets = {
   harbour: () => import("./view/harbour"),
   biology: () => import("./view/biology"),
   body: () => import("./view/bones"),
+  chemistry: () => import("./view/table"),
+  countries: () => import("./view/countries"),
   square: () => import("./view/riddle"),
 };

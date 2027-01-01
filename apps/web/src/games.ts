@@ -11,12 +11,15 @@ import type { Part } from "@brainy/world/later";
  * Every game that a player can get to, by its sign alone: the app opens with this list, and the rest comes with the game
  * (docs/speed.md). A game comes in only after an owner approved how it looks and plays (AGENTS.md).
  */
-export const games = [triangles, stage, fields, mosaic, forge, rain] as unknown as [GameSign, ...GameSign[]];
+export const games = [triangles, stage, fields, mosaic, forge, rain, vessel] as unknown as [
+  GameSign,
+  ...GameSign[],
+];
 /**
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, vessel] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 

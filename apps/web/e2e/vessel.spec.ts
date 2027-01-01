@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { byMap, help } from "./menu";
+import { byMap, choose, help } from "./menu";
 import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
@@ -100,7 +100,17 @@ test.describe("the journey in the blood vessels", () => {
     await expect(page).toHaveURL(/#\/game\/vessel-journey$/, slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(title(page)).toBeVisible(slow);
-    await byMap(page, "היכל השלדים");
+    // Whoever wants to begins by the wound, and at the end the way back is the one thing to press.
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "ליד הפצע");
+    await says(page, "מגיעים אל הפצע");
+    await button(page, "להיאחז בדופן").click();
+    await says(page, "להידחק בין שני תאים");
+    for (let i = 0; i < 3; i++) await button(page, "להידחק החוצה").click();
+    await says(page, "מצאתם את הכנופייה");
+    await fits(page);
+    await shot(page, "9-back");
+    await button(page, "לחזור להיכל השלדים").click();
     await expect(page).toHaveURL(/#\/place\/body$/, slow);
   });
 

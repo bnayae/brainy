@@ -115,14 +115,15 @@ export default function Game({
     setGuide(false);
   };
   useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
-  const out = ways?.find((w) => w.id)?.go ?? onLeave;
+  // The way out is to where one came in, and that is the hall with the skeleton on its floor.
+  const out = onLeave ?? ways?.at(-1)?.go;
 
   const told = words[moment];
   const more = state.hint ? "מחכים רגע לפני המזלג, וסופרים את הנקודות הזוהרות בכל צד." : told.more;
   const holds = moment === "beside" ? "hold" : moment === "hold" ? "push" : "dash";
   const does: Record<string, string> = { hold: "להיאחז בדופן", push: "להידחק החוצה", dash: "לשחות מהר" };
   const say = done
-    ? "לוחצים על החץ כדי לצאת למסע חדש."
+    ? "הדגל מחזיר אל ההיכל, והחץ העגול יוצא למסע חדש."
     : holds === "dash"
       ? "הסטיק משמאל מזיז לכל הצדדים. הכפתור מימין דוחף קדימה."
       : `לוחצים על הכפתור מימין: ${does[holds]}.`;
@@ -203,7 +204,10 @@ export default function Game({
           )}
           {(vessel || flat) && !over && done && (
             <Next>
-              <Go to="next" name="למסע חדש" onClick={act} />
+              {out && (
+                <Go to="end" data-next name="לחזור להיכל השלדים" onClick={() => setLeaving({ go: out })} />
+              )}
+              <Go to="again" look={out && "quiet"} name="למסע חדש" onClick={act} />
             </Next>
           )}
           {swims && (

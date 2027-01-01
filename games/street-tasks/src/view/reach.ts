@@ -1,4 +1,4 @@
-import { fromCafe, fromLab, GARDEN_LAB, HILL, SUN } from "@brainy/world/town/plays";
+import { fromCafe, fromLab, fromTable, GARDEN_LAB, HILL, SUN } from "@brainy/world/town/plays";
 import { atAny } from "./fractions/reach";
 
 /** Who is so near to what is asked about, beside the way, sees it whole. */
@@ -19,6 +19,11 @@ export const reach = {
   biology: (on: boolean, x: number, z: number) => {
     const [wide, near, far] = on ? [5, -7.6, -15.5] : [3.4, -9.4, -14.5];
     return Math.abs(x) < wide && z < near && z > far;
+  },
+  /** In front of the table, which stands along the houses. */
+  chemistry: (on: boolean, x: number, z: number) => {
+    const [aside, near] = fromTable(x, z);
+    return Math.abs(aside) < (on ? 3.1 : 2.5) && near > 0.5 && near < (on ? 5.6 : 4.6);
   },
   fractions: (on: boolean, x: number, z: number) => atAny(x, z, on),
   /** On the way itself, and no further beside it than one goes around somebody who stands there. */

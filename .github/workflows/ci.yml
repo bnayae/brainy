@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, chemistry, hints, places]
+        what: [ways, chemistry, hints, globe, sheets, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,16 +146,20 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      # Four parts, so that no long one is still running when all the others are done. The last takes whatever the others
+      # Parts, so that no long one is still running when all the others are done. The last takes whatever the others
       # don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
         run: |
           WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
+          GLOBE="the globe|Peru"
+          SHEETS="its history hangs on painted sheets|a friend in the street of words"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
             hints) PART=(--grep "$HINTS") ;;
-            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS") ;;
+            globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
+            sheets) PART=(--grep "$SHEETS") ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS") ;;
           esac
           npm run build
           npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
@@ -370,7 +374,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, lab]
+        what: [first, second, lands, maps, letters, jellyfish, table]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -383,10 +387,17 @@ jobs:
         run: |
           FIRST="as they are|the house of the times table|the quay of the harbour"
           LAB="the laboratory of the living garden"
+          TABLE="the table of experiments"
+          LANDS="what grows in the lands|what time it is there"
+          MAPS="the map that lies|the map, the compass and the treasure|the lines of height and the plates"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
-            lab) PART=(--grep "$LAB") ;;
-            second) PART=(--grep-invert "$FIRST|$LAB") ;;
+            letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
+            jellyfish) PART=(--grep "$LAB" --grep-invert "changes letters|into a cell") ;;
+            table) PART=(--grep "$TABLE") ;;
+            lands) PART=(--grep "$LANDS") ;;
+            maps) PART=(--grep "$MAPS") ;;
+            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS") ;;
           esac
           npm run build
           npm run e2e -- streets.spec --project=${{ matrix.size }} "${PART[@]}"
@@ -442,7 +453,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [open, the-rest]
+        what: [open, the-rest, streets, countries]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -461,7 +472,13 @@ jobs:
             (cd ../base/apps/web && exec npx vite preview --host 127.0.0.1 --port 4174 --strictPort >/dev/null 2>&1) &
             export SPEED_BASE=http://127.0.0.1:4174/
           fi
-          npm run e2e -- speed.spec --project=galaxy-a16 ${{ matrix.what == 'open' && '--grep' || '--grep-invert' }} "what it costs to open"
+          case "${{ matrix.what }}" in
+            open) PART=(--grep "what it costs to open") ;;
+            streets) PART=(--grep "what it costs to stand" --grep-invert "in a street: countries") ;;
+            countries) PART=(--grep "in a street: countries") ;;
+            the-rest) PART=(--grep-invert "what it costs to open|what it costs to stand") ;;
+          esac
+          npm run e2e -- speed.spec --project=galaxy-a16 "${PART[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

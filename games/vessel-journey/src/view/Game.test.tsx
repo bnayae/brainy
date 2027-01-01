@@ -69,3 +69,16 @@ test("what was reached is given to whoever keeps it", () => {
   for (const name of ["לשחות הלאה", /הרבה ניצוצות/]) press(name);
   expect(onSave).toHaveBeenLastCalledWith({ at: 0, from: "near" });
 });
+
+test("at the end one goes back to where one came from, or on another journey", () => {
+  const onLeave = vi.fn();
+  start({ onLeave });
+  const way = [/הרבה ניצוצות/, "לשחות הלאה"];
+  press("לשחות הלאה");
+  for (const name of [...way, way[0] as RegExp, "לשחות הלאה", "לשחות הלאה"]) press(name);
+  press("להיאחז בדופן");
+  press("להידחק החוצה");
+  expect(screen.getByRole("button", { name: "למסע חדש" })).toBeTruthy();
+  press("לחזור להיכל השלדים");
+  expect(onLeave.mock.calls.length + document.querySelectorAll(".b-wash").length).toBeGreaterThan(0);
+});

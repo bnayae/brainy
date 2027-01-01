@@ -15,7 +15,7 @@ export function helixWords(s: HelixState): { name: string; text: string } {
         ? "שני ארוכים לא נכנסים"
         : off.why === "short"
           ? "שני קצרים לא נפגשים"
-          : `לא נסגר. ${HALVES[off.half].teeth} שיניים מול ${HALVES[mine].teeth}`;
+          : `לא נסגר. ${HALVES[off.half].teeth} שיניים ב-${off.half}, ${HALVES[mine].teeth} ב-${mine}`;
     return { name, text: known ? "" : "בוחרים חצי אחר" };
   }
   const help = [

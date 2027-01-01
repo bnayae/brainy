@@ -24,6 +24,12 @@ for (const { name, n, t, at, paints } of hall.groups) {
   // The two ends reach into the walls beside them, so no light comes through where they meet.
   if (["end", "front"].includes(name))
     for (let i = 0; i < n; i++) if (Math.abs(spots[i * 3]) > hall.wall - 0.01) spots[i * 3] *= 1.02;
+  let index = take(7, t * 3, Uint32Array);
+  // The great vein goes on down behind the heart. Its end would hang there as a red tip under it.
+  if (name === "heart") {
+    const hangs = (i) => spots[i * 3] < -0.4 && spots[i * 3 + 1] < 4.6 && spots[i * 3 + 2] < -31.45;
+    index = index.filter((_, i) => ![0, 1, 2].some((k) => hangs(index[i - (i % 3) + k])));
+  }
   const numbers = paints.map((p) => kinds.indexOf(p));
   if (numbers.includes(-1)) throw new Error(`There is no paint for ${paints}`);
   pack.group(name).lit({
@@ -34,7 +40,7 @@ for (const { name, n, t, at, paints } of hall.groups) {
     shine: take(4, n, Float32Array),
     paint: take(5, n, Uint32Array).map((p) => numbers[p]),
     tag: take(6, n, Uint32Array),
-    index: take(7, t * 3, Uint32Array),
+    index,
   });
 }
 
@@ -88,7 +94,11 @@ hall.stands.forEach(([x, z, r], i) => {
   walk.posts.push([x, z, r]);
   walk.solids.push([x, z, 0, r * 0.8, r * 0.8, 0, tall[i]]);
 });
-for (const [x, , z] of hall.fires) walk.posts.push([x, z, 0.5]);
+for (const [x, , z] of hall.fires) {
+  walk.posts.push([x, z, 0.5]);
+  // The camera goes round them, so that no fire stands before whoever walks there.
+  walk.solids.push([x, z, 0, 0.28, 0.28, 0, 2.3]);
+}
 
 // ---- the light on the floor, as a small picture that lies on all of it
 const [W, H, ...floor] = hall.floor;
@@ -141,7 +151,7 @@ const place = {
       shade: [0.88, 0.8, 0.84],
     },
   },
-  start: [0, 5.2, 0],
+  start: [0, 3.4, 0],
   walk,
   // Body paints the floor by itself (paint.ts): its light was worked out with that of everything else.
   floor: { paint: "vec3 c=vec3(.3);", map: "paving", table: "plate", dry: true, side: 90 },
