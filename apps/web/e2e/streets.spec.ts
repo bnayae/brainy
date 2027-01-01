@@ -917,6 +917,7 @@ test.describe("the board in the square", () => {
             .filter((e) => e.checkVisibility({ opacityProperty: true }))
             .map((e) => ({ q, b: e.getBoundingClientRect() }));
         const all = [
+          "header h1",
           ".tw-told > .b-close",
           "header .b-button",
           ".b-next",
