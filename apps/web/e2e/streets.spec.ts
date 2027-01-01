@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { pace, quick } from "./pace";
-import { does, press, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+import { press, presses, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
 const shot = shooter("streets");
@@ -127,12 +127,6 @@ test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
 
-  /** Gives again and again until it says so. */
-  async function gives(page: Page, until: RegExp) {
-    for (let i = 0; i < 14 && !until.test(await says(page)); i++) await does(page, "לתת לכל עגלה");
-    await expect(told(page)).toContainText(until, slow);
-  }
-
   test("one loads the carts alike, sees when there isn't enough, and checks that none was lost", async ({
     page,
   }) => {
@@ -145,10 +139,11 @@ test.describe("the quay of the harbour", () => {
     await shot(page, "harbour-3-on");
     // Five for each is more than there is at the beginning, or soon after.
     await circle(2);
-    await gives(page, /לא שווה|✓/);
+    await presses(page, "לתת לכל עגלה", /לא שווה|✓/);
     await shot(page, "harbour-4-short");
     await circle(0);
-    await gives(page, /✓/);
+    await presses(page, "לתת לכל עגלה", /✓/);
+    await expect(told(page)).toContainText("✓", slow);
     await expect(told(page)).toContainText("לכל עגלה", slow);
     await shot(page, "harbour-5-why");
     await tries(
@@ -201,6 +196,200 @@ test.describe("the ladder of the living garden", () => {
     await press(page, "הבא");
     await expect(told(page)).toContainText("להשלים את הסליל", slow);
     await walk(page, [0, -4]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the laboratory of the living garden", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** From the middle of its glass: to the right, and towards whoever looks (GARDEN_LAB in plays/lab.ts). */
+  const before = (right: number, near: number) => {
+    const [c, s] = [Math.cos(-0.55), Math.sin(-0.55)];
+    return [15.23 + right * c + near * s, 11.01 - right * s + near * c] as const;
+  };
+  const row = (i: number, many: number, aside = 0) =>
+    before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, 3.55);
+
+  test("one changes letters, sees what becomes of it, and chooses something else", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(-1, 7));
+    await walk(page, row(1, 4), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await walk(page, row(0, 4), 0.25);
+    await shot(page, "lab-1-topics");
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("עיניים", slow);
+    const had = /האות A/.test(await says(page)) ? "A" : "G";
+    await shot(page, "lab-2-eyes");
+    await walk(page, row(had === "A" ? 1 : 0, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText(`במקום ${had}`, slow);
+    await pace(page, 8);
+    await page.waitForTimeout(2500);
+    await shot(page, "lab-3-changed");
+    // Nothing holds anybody there: one walks back, and chooses something else.
+    await walk(page, before(0, 5.4), 0.3);
+    await press(page, "לבחור משהו אחר");
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await walk(page, row(1, 4), 0.25);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("4 אותיות", slow);
+    for (const i of [1, 2]) {
+      await walk(page, row(i, 4), 0.25);
+      await press(page, "להחליף את האות");
+      await expect(told(page)).toContainText(/מלנין/, slow);
+    }
+    await page.waitForTimeout(2500);
+    await shot(page, "lab-4-skin");
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("one goes into a cell, to a chromosome, and comes out at its letter", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(-1, 7));
+    await walk(page, row(0, 4), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("מה יש בתוך תא?", slow);
+    await walk(page, row(0, 1), 0.3);
+    await press(page, "להיכנס פנימה");
+    await expect(told(page)).toContainText("46 כרומוזומים", slow);
+    await walk(page, row(2, 3), 0.3);
+    await expect(told(page)).toContainText("ב-15 יש אות של העיניים", slow);
+    await shot(page, "cell-1-pairs");
+    await press(page, "להיכנס פנימה");
+    await expect(told(page)).toContainText("סליל מקופל", slow);
+    await walk(page, row(0, 1), 0.3);
+    await press(page, "להיכנס פנימה");
+    await expect(told(page)).toContainText("תמיד מול", slow);
+    await walk(page, row(0, 4), 0.25);
+    await expect(told(page)).toContainText("אדנין", slow);
+    await shot(page, "cell-2-letters");
+    await press(page, "אל האות");
+    await expect(told(page)).toContainText("עיניים", slow);
+    await shot(page, "cell-3-eyes");
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("nine letters light the jellyfish, and another letter makes its light blue", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(1, 7));
+    await walk(page, row(2, 4), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    for (const [link, next] of [
+      ["סרין", "טירוזין"],
+      ["טירוזין", "גליצין"],
+      ["גליצין", "אור ירוק"],
+    ] as const) {
+      await expect(told(page)).toContainText(`החרוז הבא: ${link}`, slow);
+      for (let i = 0; i < 3 && !(await says(page)).includes(next); i++) {
+        const was = await says(page);
+        await walk(page, row(i, 3), 0.3);
+        await press(page, "להוסיף את האותיות");
+        // Three letters in another order build another link, and that is said. Otherwise the next one is asked for.
+        await expect(told(page)).not.toHaveText(was, slow);
+        await pace(page, 8);
+        await page.waitForTimeout(2500);
+      }
+      await expect(told(page)).toContainText(next, slow);
+    }
+    await shot(page, "jelly-1-green");
+    await walk(page, row(1, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText("אור כחול", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "jelly-2-blue");
+    await walk(page, row(0, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText("אותו אור", slow);
+    await walk(page, before(0, 5.4), 0.3);
+    await press(page, "לבחור משהו אחר");
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("one copies the coil, and sees what another letter does in the end", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(1, 7));
+    await walk(page, row(3, 4), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("הסליל נפתח", slow);
+    const fits = { A: 1, T: 0, G: 3, C: 2 } as const;
+    for (let i = 0; i < 12 && !/נהיה שניים/.test(await says(page)); i++) {
+      const letter = /מול ([ATGC])\?/.exec(await says(page))?.[1] as keyof typeof fits;
+      await walk(page, row(fits[letter], 4), 0.25);
+      await press(page, "להכניס את האות");
+      await pace(page, 8);
+      await page.waitForTimeout(2500);
+      // It is there: one may send again, or that was the last one. The same letter may wait twice, so words don't tell.
+      const again = page.getByRole("button", { name: "להכניס את האות", exact: true, disabled: false });
+      await expect
+        .poll(async () => /נהיה שניים/.test(await says(page)) || (await again.count()) > 0, slow)
+        .toBe(true);
+    }
+    await expect(told(page)).toContainText("סליל אחד נהיה שניים", slow);
+    await shot(page, "copy-1-two");
+    await walk(page, row(0, 1), 0.3);
+    await press(page, "הלאה");
+    await expect(told(page)).toContainText("אות אחרת", slow);
+    await press(page, "הלאה");
+    await expect(told(page)).toContainText("עוברת הלאה", slow);
+    await shot(page, "copy-2-family");
+    await press(page, "הלאה");
+    await expect(told(page)).toContainText("עיניים", slow);
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("one sets how much melanin there is, and it is balanced with the sun", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(-1, 7));
+    await walk(page, row(1, 4), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await walk(page, row(3, 4), 0.25);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("מלנין", slow);
+    await walk(page, row(1, 3, 0.4), 0.3);
+    await expect(told(page)).toContainText("שמש חזקה", slow);
+    await press(page, "לשנות את הכמות");
+    const much = page.getByRole("group", { name: "כמה מלנין" });
+    await expect(much).toBeVisible(slow);
+    for (let i = 0; i < 10; i++) await much.getByRole("button", { name: "פחות עשר" }).press("Enter");
+    await expect(told(page)).toContainText("עובר הרבה אור", slow);
+    for (let i = 0; i < 10; i++) await much.getByRole("button", { name: "עוד עשר" }).press("Enter");
+    await expect(told(page)).toContainText("יש איזון", slow);
+    await shot(page, "sun-1-balance");
+    // The stick is back at once, and one may always go.
+    await press(page, "זהו, סיימתי לשנות");
+    await expect(much).toHaveCount(0);
+    await walk(page, row(2, 3, 0.4), 0.3);
+    await expect(told(page)).toContainText("עובר מעט אור", slow);
+    await walk(page, before(-6, 8));
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });

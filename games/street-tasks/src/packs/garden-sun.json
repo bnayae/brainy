@@ -1,0 +1,20 @@
+{
+  "id": "balance",
+  "gameId": "garden-sun",
+  "title": "כמה מלנין",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "melanin",
+      "suns": { "strong": 1, "weak": 0.45 },
+      "holds": 0.85,
+      "enough": 0.14,
+      "most": 0.45,
+      "sources": [
+        "Jablonski and Chaplin 2010, PNAS",
+        "American Academy of Ophthalmology, How Blue Eyes Get Their Color"
+      ]
+    }
+  ]
+}

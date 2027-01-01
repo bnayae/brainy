@@ -979,6 +979,10 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
+  /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
+  turn(by: number): number {
+    return this.#plays?.turn?.(by) ?? 0;
+  }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
     const joins = this.#place?.lab?.joins;

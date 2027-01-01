@@ -164,7 +164,7 @@ export interface PlaceData {
   hole: { middle: number; reach: number[] };
 }
 
-/** Some parts stand there larger than they were made, and so does what stops one there. */
+/** Some parts stand there larger than they were made, and so does what stops one there, in the middle of it or beside. */
 export function enlarge(
   { walk }: Pick<PlaceData, "walk">,
   parts: readonly Part[],
@@ -174,13 +174,29 @@ export function enlarge(
     const by = larger[part.name];
     if (!by) continue;
     for (let i = 0; i < part.xyz.length; i++) part.xyz[i] = (part.xyz[i] ?? 0) * by;
-    for (const [x = 0, , z = 0] of part.spots)
-      for (const box of [...walk.boxes, ...walk.solids]) {
-        if (Math.hypot(box[0] - x, box[1] - z) > 0.05) continue;
-        box[3] *= by;
-        box[4] *= by;
-        if (box.length > 6) (box as number[])[6] = ((box as number[])[6] ?? 0) * by;
+    const [low, high] = [0, 2].map((axis) => {
+      let [a, b] = [0, 0];
+      for (let i = axis; i < part.xyz.length; i += 3) {
+        a = Math.min(a, part.xyz[i] ?? 0);
+        b = Math.max(b, part.xyz[i] ?? 0);
       }
+      return [a / by, b / by] as const;
+    }) as [readonly [number, number], readonly [number, number]];
+    for (const [x = 0, , z = 0, turn = 0] of part.spots) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      for (const box of [...walk.boxes, ...walk.solids] as number[][]) {
+        const [bx = 0, bz = 0, bt = 0, wide = 0, deep = 0] = box;
+        const [a, b] = [(bx - x) * c - (bz - z) * s, (bx - x) * s + (bz - z) * c];
+        const within = (v: number, [from, to]: readonly [number, number]) => v > from - 0.1 && v < to + 0.1;
+        // Whatever turns with it and lies inside of it belongs to it.
+        if (Math.abs(bt - turn) > 0.01 || !within(a, low) || !within(b, high)) continue;
+        box[0] = x + (a * c + b * s) * by;
+        box[1] = z + (b * c - a * s) * by;
+        box[3] = wide * by;
+        box[4] = deep * by;
+        for (const i of [5, 6]) if (box.length > 6) box[i] = (box[i] ?? 0) * by;
+      }
+    }
   }
 }
 
