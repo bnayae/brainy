@@ -52,13 +52,15 @@ tool: claude-duet
 | הבסיס | apple, milk, book, hat, door, tree, pin, pine, bat, map, pan, cap, cup, cape, can, cane, ball, bed, cat, dog |
 | אוכל | bread, egg, cheese, banana, orange, carrot, tomato, cake, cookie, ice cream, pizza, sandwich, soup, strawberry, lemon, potato, onion, mushroom, watermelon, corn |
 | חיות | bird, fish, horse, cow, sheep, pig, rabbit, duck, frog, lion, tiger, elephant, monkey, bear, snake, turtle, mouse, goat, chicken, giraffe |
-| בבית | chair, table, lamp, clock, sofa, mirror, spoon, fork, knife, plate, glass, bottle, pillow, towel, soap, toothbrush, bath, key, basket, broom |
-| בגדים | shirt, dress, shoe, sock, coat, boot, skirt, trousers, scarf, glove, belt, ring, watch, glasses, umbrella, bag, crown, helmet, necklace, button |
-| לימוד ומשחק | pen, pencil, notebook, scissors, ruler, eraser, backpack, computer, phone, desk, board, globe, paintbrush, crayon, doll, kite, balloon, robot, dice, teddy |
-| בדרך | car, bus, bike, train, plane, boat, ship, truck, taxi, helicopter, rocket, ambulance, fire engine, traffic light, bench, street lamp, sign, bridge, house, wheel |
+| בבית | chair, table, lamp, clock, sofa, mirror, spoon, fork, knife, plate, glass, bottle, pillow, towel, soap, toothbrush, bathtub, key, basket, broom |
+| בגדים | shirt, dress, shoe, sock, coat, boot, skirt, pants, scarf, glove, belt, ring, watch, glasses, umbrella, bag, crown, helmet, necklace, button |
+| לימוד ומשחק | pen, pencil, notebook, scissors, ruler, eraser, backpack, computer, phone, desk, board, globe, paintbrush, crayon, doll, kite, balloon, robot, dice, teddy bear |
+| בדרך | car, bus, bike, train, plane, boat, ship, truck, taxi, helicopter, rocket, ambulance, fire truck, traffic light, bench, streetlight, sign, bridge, house, wheel |
 | טבע | flower, leaf, sun, moon, star, cloud, stone, mountain, shell, butterfly, bee, spider, ladybug, snowman, rainbow, feather, nest, cactus, fire, log |
-| כלים ומוזיקה | hammer, ladder, saw, nail, rope, box, bucket, candle, torch, screwdriver, drum, guitar, piano, violin, trumpet, bell, camera, radio, television, magnet |
+| כלים ומוזיקה | hammer, ladder, saw, nail, rope, box, bucket, candle, flashlight, screwdriver, drum, guitar, piano, violin, trumpet, bell, camera, radio, television, magnet |
 | הרפתקה | tent, flag, shield, castle, coin, gift, letter, newspaper, medal, trophy, anchor, compass, binoculars, telescope, parachute, wagon, surfboard, chest, lantern, paddle |
+
+כל המילים באנגלית אמריקאית, כמו הקול: `pants` ולא `trousers`, `flashlight` ולא `torch`.
 
 ארבע מאות הבאות: עוד דברים, אנשים ומקצועות, חלקי גוף, מקומות, פעולות, תכונות, צבעים, מספרים, רגשות ומילים של מקום.
 
@@ -66,7 +68,66 @@ tool: claude-duet
 
 **הטעינה.** קבוצה היא שני קבצים, צורות וציור אחד לכולן, והיא נטענת לבד כשצריך אותה. מודל אחד שוקל בערך 17 ק"ב, וקבוצה עם הקול שלה בערך 0.45 מגה.
 
-**מילה שאין לה חפץ** (הצעה, מחכה לבעלים): פעולה היא דמות שעושה אותה, תכונה וצבע ומספר הם אותו דבר עם מה שמשתנה בו, ומקום הוא אותם שני דברים במקום אחר.
+**מילה שאין לה חפץ**: פעולה היא דמות שעושה אותה, תכונה וצבע ומספר הם אותו דבר עם מה שמשתנה בו, ומקום הוא אותם שני דברים במקום אחר.
+
+## שלב שישי: סולם הזמנים (טיוטה, מחכה לאישור של הבעלים, לא בונים)
+
+הבעלים ביקש להמשיך אחרי המילים לדקדוק, לפי מבנים: present simple, present progressive, past progressive, present perfect ועוד. זו התוכנית, והיא צוירה לו.
+
+**העיקרון:** הזמן רואים ברחוב, לא לומדים ככלל. בכל תחנה העולם מראה מתי הדבר קורה, והילד הולך אל מה שהמשפט אומר. הזמן הולך קדימה, אל עומק הרחוב, ולא לצדדים, כי עברית ואנגלית נקראות בכיוונים הפוכים.
+
+| # | הזמן | מה הוא אומר | איפה ברחוב | צריך לפני |
+| --- | --- | --- | --- | --- |
+| 1 | present progressive | קורה עכשיו | הרחבה, בין הדוכן לדפוס | פעלים: לרוץ, לנופף, לשתות |
+| 2 | present simple | קורה שוב ושוב | שבעה ימים על הרצפה | 1 |
+| 3 | past simple | קרה ונגמר | מול מכונת הדפוס | 2 |
+| 4 | going to | עומד לקרות | הרחבה, כשמתקדר | 1 |
+| 5 | past progressive | היה באמצע, ואז קרה משהו | המסלול שליד הדוכן | 1, 3 |
+| 6 | present perfect | קרה, ורואים את זה עכשיו | דלת הספרייה | 3 |
+
+מי שעונה נכון פעמיים ברצף בלי רמז עולה. מי שטועה פעמיים פותר יחד עם הסבר, ומקבל עוד אחד דומה. מכונת הדפוס, שכבר קיימת, היא מקום החזרה: היא מערבבת את כל הזמנים שכבר הכירו.
+
+### 1. עכשיו: She is waving.
+- **עושים:** שלוש דמויות, כל אחת עושה משהו אחר. שומעים משפט והולכים אל מי שעושה את זה.
+- **טעות:** הדמות שהלכו אליה אומרת מה היא עושה: `I am running.`
+- **איך יודעים:** היא מפסיקה לנופף. איזה משפט נכון עכשיו? `She is not waving.`
+- **מתקשה:** `is` או `are`, ואחר כך הילד משלים `-ing` בעצמו.
+
+### 2. כל יום: She runs every day.
+- **עושים:** שבעה ימים על הרצפה. דורכים על הימים שהמשפט אומר, ונעל מופיעה עליהם.
+- **טעות:** היא יוצאת לרוץ לפי הימים שנבחרו, ורואים איזה יום חסר או מיותר.
+- **איך יודעים:** היא יושבת עכשיו. האם `She runs every day` עדיין נכון? כן. ו-`She is running`? לא.
+- **מתקשה:** `on Mondays`, אחר כך `sometimes` ו-`never`, ובסוף האות `s` חסרה ומביאים אותה: `She run_`.
+
+### 3. אתמול: She ate the cake yesterday.
+- **עושים:** מחפשים מה נשאר: צלחת עם פירורים, כוס ריקה, עקבות. הולכים אל מה שהמשפט מספר עליו.
+- **טעות:** מה שנבחר מספר את הסיפור שלו: הכוס אומרת `She drank the water.`
+- **איך יודעים:** העוגה כבר איננה, ולכן `is eating` לא יכול להיות נכון. בוחרים בין שני המשפטים.
+- **מתקשה:** פעלים שמשתנים כולם: `eat, ate`, `drink, drank`, `run, ran`. אחר כך שאלה: `Did she eat?`
+
+### 4. עוד מעט: It is going to rain.
+- **עושים:** יש סימן בעולם, כמו ענן כבד. לוקחים את מה שיצטרכו.
+- **טעות:** הגשם יורד והמשקפיים לא עוזרים. מחליפים.
+- **איך יודעים:** מראים על הסימן: מה בתמונה אמר שזה עומד לקרות?
+- **מתקשה:** כמה סימנים ביחד, ואחר כך `will` להבטחה: `I will help you.`
+
+### 5. הפעמון: She was running when the bell rang.
+- **עושים:** הזמן עצר. על הרצפה פס ארוך, וזו הריצה. שמים עליו את הפעמון: בהתחלה, באמצע או בסוף.
+- **טעות:** הזמן חוזר לזוז, ושומעים את הפעמון במקום שנבחר עם המשפט שמתאים לו.
+- **איך יודעים:** משווים עם `She ran when the bell rang.` שם הפעמון בהתחלה, והיא רצה בגללו.
+- **מתקשה:** שני דברים באותו זמן: `She was reading while he was running.`
+
+### 6. הדלת: She has opened the door.
+- **עושים:** שומעים משפט, והולכים אל הציור של הדלת כמו שהיא עכשיו.
+- **טעות:** הדלת נעשית כמו שבחרו, והמשפט שמתאים לה נשמע.
+- **איך יודעים:** `She opened the door yesterday.` והדלת עכשיו? אי אפשר לדעת. זה ההבדל.
+- **מתקשה:** מזוודה עם מדבקות: `She has been to Rome.` ובסוף `for` ו-`since`.
+
+**הסדר.** תוכנית הלימודים מלמדת present simple, present progressive ו-past simple ביסודי, going to ו-will בכיתה ז, ו-past progressive ו-present perfect בכיתה ח. הסדר כאן הוא לפי מה נשען על מה, ולא לפי כיתה. "עכשיו" בא ראשון כי אפשר לראות אותו.
+
+**מה קשה לדוברי עברית.** האות `s` אחרי he ו-she, וההבדל בין עכשיו לכל יום, כי בעברית אלה אותה מילה: "רצה". לכן יש להם שתי תחנות נפרדות, ושאלה שמשווה ביניהן.
+
+**להבין ואז להגיד.** בכל תחנה קודם מבינים משפט, ורק אחר כך משלימים מילה. לפעמים אין במשפט `yesterday` או `every day`, והפועל הוא הסימן היחיד.
 
 ## הגדרת סיום
 
@@ -167,10 +228,10 @@ tool: claude-duet
 
 ## פתוח
 
+- **סולם הזמנים:** לבנות אותו כמו שצויר, ובאיזה סדר. going to נוסף על מה שהבעלים מנה, כי תוכנית הלימודים כוללת אותו.
 - האם הקול של האנגלית מתאים. דוגמה מחכה לבעלים.
 - מתי עברית נפתחת. עד אז גם הדף שלה מגולגל.
 
-- איך מראים מילה שאין לה חפץ. ההצעה כתובה בשלב החמישי.
 - 200 מילים נכנסות בגבול של 48 מגה. 600 שוקלות בערך 14 מגה, ולא בטוח שייכנסו לצד שאר הרחובות. כשנגיע לשם: להוריד קבוצות מהרשת לפי הצורך, או להגדיל את הגבול.
 
 ## לתקן בדרך
@@ -186,3 +247,5 @@ tool: claude-duet
 - 2027-01-01 10:05: נבנה גם השלב השלישי, דקדוק במכונת הדפוס. נשארה הספרייה.
 - 2027-01-01 10:20: נבנה גם השלב הרביעי, שני סיפורים בספרייה. כל ארבעת המקומות בנויים.
 - 2027-01-01 12:40: הבעלים ביקש מאגר של 200 מילים בסדר אקראי, 600 לשפה, ומודל תלת ממדי לכל אחת. הסדר האקראי נבנה, והמודלים הראשונים מחכים לו.
+- 2027-01-01 13:15: הבעלים אישר את הסגנון של המודלים ואת ההצעה למילים בלי חפץ. כל 200 המודלים מוכנים ומוצגים לו, ועוד לא בקוד. הקבוצה הראשונה נכנסת בגרסה שאחרי 1.3.0.
+- 2027-01-01 13:22: נוסף השלב השישי, סולם הזמנים, כטיוטה עם ציור לכל תחנה. לא נבנה.
