@@ -3,11 +3,8 @@ import { pace } from "./pace";
 
 // How one walks and presses in the streets where one learns by walking, in a real browser.
 export const slow = { timeout: 90_000 };
-export const shooter = (of: string) => async (page: Page, name: string) => {
-  const small = await page.screenshot({ type: "jpeg", quality: 55, scale: "css" });
-  if (/table|mix|flat/.test(name))
-    console.log(`PICTURE ${test.info().project.name}-${of}-${name} ${small.toString("base64")}`);
-};
+export const shooter = (of: string) => (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-${of}-${name}.png` });
 type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
@@ -49,7 +46,6 @@ export async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
   const shut = page.getByRole("button", { name, exact: true, disabled: true });
-  console.log("DOES", JSON.stringify(await where(page)), before, await button.isEnabled());
   await expect(button).toBeEnabled(slow);
   await button.click();
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
