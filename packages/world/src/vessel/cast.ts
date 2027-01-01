@@ -69,18 +69,19 @@ export class Hero {
     this.group.add(this.#body, ...this.#jets);
     this.group.scale.setScalar(Hero.size);
   }
-  /** `power`: how hard it swims, from 0 to more than 1. `narrow`: how much it is squeezed, from 0 to 1. */
-  tick(time: number, power: number, narrow: number) {
+  /** `power`: how hard it swims, from 0 to more than 1. `narrow`: how much it is squeezed, from 0 to 1. `big`: a share of its size. */
+  tick(time: number, power: number, narrow: number, big = 1) {
     const u = this.#body.material.uniforms as Record<string, IUniform>;
     const swing = Math.sin(time * 5.2);
     (u.uArms as IUniform<Vector3>).value.set(-0.16 * swing - 0.5 * power, 0.16 * swing - 0.5 * power, 0);
     (this.#jets[0]?.material.uniforms.uPower as IUniform).value = 0.25 + power * 1.1;
     const breath = 1 + 0.018 * Math.sin(time * 3.4);
     const wide = (1 - 0.5 * narrow) * breath * (1 - 0.06 * power);
+    const size = Hero.size * big;
     this.group.scale.set(
-      wide * Hero.size,
-      (Hero.size * (1 + 0.1 * narrow)) / breath,
-      Hero.size * (1 + 0.4 * narrow + 0.1 * power),
+      wide * size,
+      (size * (1 + 0.1 * narrow)) / breath,
+      size * (1 + 0.4 * narrow + 0.1 * power),
     );
   }
   dispose() {

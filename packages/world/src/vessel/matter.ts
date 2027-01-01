@@ -43,10 +43,21 @@ float gap(vec3 at) {
 const end = "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n";
 
 /** The wall of a vessel: painted cells, lit by whoever swims there and by the light ahead. */
-export function wallMatter(map: Texture, a: Air, turns?: { from: number; times: number }) {
+export function wallMatter(
+  map: Texture,
+  a: Air,
+  o: {
+    turns?: { from: number; times: number };
+    /** Only the vessel one leaves by has a gap, and the light round it. */
+    gap?: boolean;
+    /** For a weak phone: without what shines and without the light along the edges. */
+    easy?: boolean;
+  } = {},
+) {
+  const { turns } = o;
   return new ShaderMaterial({
     // Where fewer cells go round than in the vessel before, one picture turns into the other.
-    defines: turns ? { TURNS: 1 } : {},
+    defines: { ...(turns && { TURNS: 1 }), ...(o.gap && { GAP: 1 }), ...(o.easy && { EASY: 1 }) },
     uniforms: {
       map: { value: map },
       uTurns: { value: [turns?.from ?? 0, turns?.times ?? 1] },
@@ -69,8 +80,10 @@ varying vec2 vUv;
 varying float vOwn, vShade, vLight;
 void main() {
   if (vOwn < -.015) discard;
+#ifdef GAP
   float hole = gap(vAt);
   if (hole < 1.) discard;
+#endif
   vec3 t = texture2D(map, vUv).rgb;
 #ifdef TURNS
   t = mix(texture2D(map, vec2(vUv.x * uTurns.y, vUv.y)).rgb, t, smoothstep(.05, .5, vUv.y - uTurns.x));
@@ -82,18 +95,26 @@ void main() {
   float h = dot(t, vec3(.4, .5, .1));
   float lamp = (max(dot(n, l), 0.) * .75 + .25) / (1. + dl * dl * .055);
   float top = .5 + .5 * n.y;
+#ifndef EASY
   float wet = pow(max(dot(n, normalize(l + v)), 0.), 110.) / (1. + dl * .25);
   float edge = pow(1. - max(dot(n, v), 0.), 3.);
+#endif
   // What is painted light gets lighter, and what is dark gets deeper and a little violet.
   t = mix(t * vec3(.66, .40, .58), t * vec3(1.16, 1.04, .98), smoothstep(.10, .34, h));
   // Near one it is dusky, and the light comes from where the way leads.
   float on = smoothstep(2., 24., dot(vAt - cameraPosition, uAhead));
   vec3 c = t * (mix(vec3(.52, .20, .30), vec3(.34, .12, .30), top) * (.62 + .30 * on) + vec3(1.25, .98, .84) * lamp + vec3(3.5, 1.62, .78) * vLight * on * on * (1. - .86 * pow(max(dot(n, v), 0.), .8)));
   c *= mix(vec3(1.), vec3(1.22, 1.16, 1.16), vShade);
+#ifdef EASY
+  c += t * vec3(1.1, .42, .28) * (.03 + .16 * on);
+#else
   c += vec3(1., .80, .66) * wet * .22 * (.3 + h) + t * vec3(1.1, .42, .28) * edge * (.15 + .9 * on);
+#endif
+#ifdef GAP
   float q = length(vAt - uHole);
   c += uWarm * (t * .8 + .05) * vec3(1.5, .80, .26) * exp(-q * q * .16) * (.85 + .15 * sin(uTime * 4.));
   c += uWarm * vec3(1., .55, .15) * smoothstep(1.35, 1., hole) * .7;
+#endif
   c = fade(c, far, vLight);
   gl_FragColor = vec4(c, 1.);${end}}`,
   });

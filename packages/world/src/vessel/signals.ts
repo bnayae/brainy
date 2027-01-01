@@ -1,4 +1,12 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from "three";
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  type IUniform,
+  Points,
+  ShaderMaterial,
+  Vector3,
+} from "three";
 import type { Flow } from "./flow";
 import { type Frame, frame } from "./path";
 
@@ -7,15 +15,15 @@ const EMBERS = 22;
 /** A point of light: a round middle with four rays, or only round. */
 const light = (warm: boolean) =>
   new ShaderMaterial({
-    uniforms: { uHigh: { value: 800 } },
+    uniforms: { uHigh: { value: 800 }, uEasy: { value: 0 } },
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
-    vertexShader: `attribute float size; varying float vSize; uniform float uHigh;
+    vertexShader: `attribute float size; varying float vSize; uniform float uHigh, uEasy;
 void main() {
   vec4 p = modelViewMatrix * vec4(position, 1.);
   vSize = size; gl_Position = projectionMatrix * p;
-  gl_PointSize = clamp(size * uHigh / max(.4, -p.z), 0., uHigh * .09);
+  gl_PointSize = clamp(size * uHigh / max(.4, -p.z), 0., uHigh * mix(.09, .04, uEasy));
 }`,
     fragmentShader: `varying float vSize; void main() {
   vec2 q = gl_PointCoord * 2. - 1.; float d = length(q);
@@ -77,6 +85,13 @@ export class Signals {
     this.points.renderOrder = 3;
   }
 
+  /** For a weak phone: as many of them, or one couldn't compare, but the near ones stay small. */
+  get easy() {
+    return (this.points.material.uniforms.uEasy as IUniform).value === 1;
+  }
+  set easy(on: boolean) {
+    (this.points.material.uniforms.uEasy as IUniform).value = on ? 1 : 0;
+  }
   /** The signals around whoever swims there, and in every vessel that one sees ahead. */
   tick(dt: number, flow: Flow) {
     this.#time += dt;

@@ -186,7 +186,8 @@ export class Vessel {
       t.minFilter = LinearMipmapLinearFilter;
       t.magFilter = LinearFilter;
       if (wraps) t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = wraps ? Math.min(8, this.#gl.capabilities.getMaxAnisotropy()) : 2;
+      // What a weak phone pays most for is the sharpness of the wall far away.
+      t.anisotropy = wraps && this.#level ? Math.min(8, this.#gl.capabilities.getMaxAnisotropy()) : 2;
       // The chip has it now, so the picture itself can go.
       t.onUpdate = () => {
         image.close();
@@ -208,7 +209,14 @@ export class Vessel {
     for (const way of this.#ways.values()) {
       const times = way.part.side && way.before ? roundOf(way.before) / roundOf(way) : 1;
       const turns = { from: way.start / TILE.long, times };
-      const m = new Mesh(wallOf(way), wallMatter(wallMap, this.#air, times === 1 ? undefined : turns));
+      const m = new Mesh(
+        wallOf(way),
+        wallMatter(wallMap, this.#air, {
+          turns: times === 1 ? undefined : turns,
+          gap: way.part.id === "venule",
+          easy: this.#level === 0,
+        }),
+      );
       this.#walls.set(way, m);
       this.#scene.add(m);
     }
@@ -226,6 +234,13 @@ export class Vessel {
     this.#gang.group.position.copy(at);
     this.#gang.group.quaternion.setFromRotationMatrix(new Matrix4().lookAt(at, at.clone().add(out), up));
     this.#glow.value.copy(at).addScaledVector(out, 5.2).addScaledVector(up, 1.4);
+    // What is in front comes first, and then nothing behind it is painted for nothing. The walls come from near to far.
+    for (const o of [this.#hero.group, this.#gang.group, this.#lips.mesh])
+      o.traverse((m) => {
+        if (!m.renderOrder) m.renderOrder = -9;
+      });
+    this.#flow.mesh.renderOrder = -8;
+    this.#signals.easy = this.#level === 0;
     this.#scene.add(
       this.#den,
       this.#hero.group,
@@ -499,21 +514,29 @@ export class Vessel {
     if (this.#fresh) this.#hero.group.quaternion.copy(this.#turn);
     this.#hero.group.quaternion.slerp(this.#turn, 1 - Math.exp(-dt * 9));
     this.#hero.group.position.copy(me);
+    // In the narrowest vessels a white cell has to stretch to go through.
+    const slim = (1 - held) * smoothstep(1.75 - this.#way.radius(this.#s), 0, 0.55);
     const tight = held * smoothstep(1 - Math.abs(go - 0.22) * 5, 0, 1);
     this.#hero.tick(
       this.#time,
       Math.min(1, this.#dash + 0.25 + 0.4 * (held && go < 1 ? 1 : 0)),
-      this.#doing === "hold" ? 0.28 * (this.#pushes / PUSHES) : tight,
+      this.#doing === "hold" ? 0.28 * (this.#pushes / PUSHES) : Math.max(tight, 0.34 * slim),
+      1 - 0.26 * slim,
     );
 
     // The camera: behind, and with the turns of the vessel.
     const r = this.#way.radius(this.#s - 3);
-    const back = clamp(r * 2.1, 3.1, this.#tall ? 5.4 : 4.6);
+    // In the narrowest ones it is further away, higher, and goes along less: the way is seen past whoever swims.
+    const thin = smoothstep(1.75 - r, 0, 0.55);
+    const back = clamp(r * 2.1, 3.1, this.#tall ? 5.4 : 4.6) + 1.3 * thin;
     const g = this.#way.frame(this.#s - back, frame());
-    const share = 0.62;
+    const share = lerp(0.62, 0.15, thin);
     const eye = g.at
       .addScaledVector(g.right, this.#x * share)
-      .addScaledVector(g.up, this.#y * share + (this.#tall ? 1.02 : 0.9) * clamp((r - 0.75) / 1.5, 0.2, 1));
+      .addScaledVector(
+        g.up,
+        this.#y * share + (this.#tall ? 1.02 : 0.9) * clamp((r - 0.75) / 1.5, 0.2, 1) + 0.3 * thin,
+      );
     const h = this.#way.frame(this.#s + 7, frame());
     const look = h.at
       .addScaledVector(f.right, this.#x * 0.5)
@@ -585,7 +608,11 @@ export class Vessel {
       this.#gang.tick(this.#time, me, go, this.#tall);
       this.#embers.tick(this.#time, this.#gang.fuse, this.#up);
     }
-    for (const [way, m] of this.#walls) m.visible = this.#flow.seen.some((v) => v.way === way);
+    for (const [way, m] of this.#walls) {
+      const near = this.#flow.seen.findIndex((v) => v.way === way);
+      m.visible = near >= 0;
+      m.renderOrder = near - 7;
+    }
   }
   /** The camera never goes into a wall. */
   #inside(eye: Vector3, s: number) {
@@ -615,8 +642,9 @@ export class Vessel {
       if (drawn) this.#place(Math.min(0.1, gone));
     });
     this.#gl.render(this.#scene, this.#camera);
-    if (struggles(this.meter.times) && this.#pixels > 1) {
-      this.#pixels = Math.max(1, this.#pixels - 0.3);
+    if (struggles(this.meter.times) && (this.#pixels > 1 || !this.#signals.easy)) {
+      if (this.#pixels > 1) this.#pixels = Math.max(1, this.#pixels - 0.3);
+      else this.#signals.easy = true;
       this.meter.reset();
       this.#fit();
     }
