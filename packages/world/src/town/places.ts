@@ -266,6 +266,7 @@ export const intoGames = {
   fields: "השדות",
   mosaic: "הפסיפס",
   forge: "הנפחייה",
+  rain: "מעגל הגשם",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -274,6 +275,7 @@ export const inside: Record<string, string> = {
   fields: "geometry",
   mosaic: "geometry",
   forge: "square",
+  rain: "countries",
 };
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
@@ -372,6 +374,7 @@ export const views: Record<string, string> = {
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
+  rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
