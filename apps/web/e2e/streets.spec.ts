@@ -163,6 +163,30 @@ test.describe("the quay of the harbour", () => {
   });
 });
 
+test.describe("the boats at the quay", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one calls boats until no barrel is left, and says how one reckons it", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/harbour");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-13, 16.9], 0.4);
+    await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
+    await shot(page, "ferry-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [-13 + x, 15.05] as const);
+    await tries(page, three, /✓ .*(חישבנו|בודקים)/, { name: "להזמין סירות", near: 0.3 });
+    await shot(page, "ferry-2-loaded");
+    await tries(page, three, /✓ .*=/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
+    // Nothing holds one there, and the carts are where they were.
+    await walk(page, [0, 16.3]);
+    await expect(told(page)).toContainText("לחלק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what time it is there", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

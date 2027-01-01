@@ -21,7 +21,7 @@ jobs:
         run: |
           npm run build
           npm run budget
-          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the fruit stand|the house of the times table"
+          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the boats at the quay|the quay of the harbour"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

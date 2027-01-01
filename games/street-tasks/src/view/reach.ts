@@ -1,5 +1,6 @@
 import {
   DOORWAYS,
+  FERRY_QUAY,
   FRUIT,
   fromCafe,
   fromGround,
@@ -51,6 +52,15 @@ export const reach = {
     if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9;
     return (
       close([0, FRUIT.line], side, near) < 1.35 || (Math.abs(side) < 2.9 && Math.abs(near - FRUIT.pads) < 0.9)
+    );
+  },
+  /** On the quay before the canal in the west. It begins in its circle. */
+  ferry: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(FERRY_QUAY.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 2 && near < 8.2;
+    return (
+      close([0, FERRY_QUAY.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - FERRY_QUAY.pads) < 0.9)
     );
   },
   square: (on: boolean, x: number, z: number) => {

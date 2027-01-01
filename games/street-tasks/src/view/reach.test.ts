@@ -3,7 +3,15 @@ import { expect, test, vi } from "vitest";
 import { makeRoom, readPlace } from "../../../../packages/world/src/town/data";
 import { BEFORE } from "../../../../packages/world/src/town/gates";
 import { placeById } from "../../../../packages/world/src/town/places";
-import { FRUIT, HOURS, ISLAND, PLATES, SIZES, TROVE } from "../../../../packages/world/src/town/plays";
+import {
+  FERRY_QUAY,
+  FRUIT,
+  HOURS,
+  ISLAND,
+  PLATES,
+  SIZES,
+  TROVE,
+} from "../../../../packages/world/src/town/plays";
 import { carry, fromGround, LINES } from "../../../../packages/world/src/town/plays/grounds";
 import { stand } from "../../../../packages/world/src/town/walk";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
@@ -51,6 +59,10 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       if (street === "times") {
         expect(reach.fruit(true, ...stands), `${gate.to}, the fruit stand`).toBe(false);
         expect(reach.fruit(false, ...comes), `${gate.to}, the fruit stand`).toBe(false);
+      }
+      if (street === "harbour") {
+        expect(reach.ferry(true, ...stands), `${gate.to}, the boats`).toBe(false);
+        expect(reach.ferry(false, ...comes), `${gate.to}, the boats`).toBe(false);
       }
       if (street !== "countries") continue;
       expect(atHours(...stands, true), `${gate.to}, hours`).toBe(false);
@@ -115,22 +127,28 @@ test("nothing stands between the way through the countries and what one learns b
   }
 });
 
-test("nobody who stands at the circles of the fruit stand is on the board of the house, and nothing stands on them", async () => {
-  const place = placeById("times");
-  if (!place) throw new Error("There is no street of the times table");
-  vi.stubGlobal("fetch", async () => new Response(readFileSync(file(place.file))));
-  const { place: data } = await readPlace(place.file, () => {}, new AbortController().signal);
-  vi.unstubAllGlobals();
-  const [x, z, turn] = FRUIT.ground;
-  for (const side of [-1.68, 0, 1.68])
-    for (const near of [FRUIT.pads, FRUIT.line]) {
-      const at = [
-        x + side * Math.cos(turn) + near * Math.sin(turn),
-        z - side * Math.sin(turn) + near * Math.cos(turn),
-      ] as const;
-      expect(reach.fruit(true, ...at)).toBe(true);
-      expect(reach.times(false, ...at), `${side} ${near}`).toBe(false);
-      const [a, b] = stand(data.walk, ...at);
-      expect(Math.hypot(a - at[0], b - at[1]), `${side} ${near}`).toBeLessThan(0.3);
-    }
-});
+test.each([
+  ["times", "fruit", FRUIT],
+  ["harbour", "ferry", FERRY_QUAY],
+] as const)(
+  "%s: nobody at the circles of the second play is at the first, and nothing stands on them",
+  async (street, play, place) => {
+    const there = placeById(street);
+    if (!there) throw new Error(`There is no ${street}`);
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(file(there.file))));
+    const { place: data } = await readPlace(there.file, () => {}, new AbortController().signal);
+    vi.unstubAllGlobals();
+    const [x, z, turn] = place.ground;
+    for (const side of [-1.68, 0, 1.68])
+      for (const near of [place.pads, place.line]) {
+        const at = [
+          x + side * Math.cos(turn) + near * Math.sin(turn),
+          z - side * Math.sin(turn) + near * Math.cos(turn),
+        ] as const;
+        expect(reach[play](true, ...at)).toBe(true);
+        expect(reach[street](false, ...at), `${side} ${near}`).toBe(false);
+        const [a, b] = stand(data.walk, ...at);
+        expect(Math.hypot(a - at[0], b - at[1]), `${side} ${near}`).toBeLessThan(0.3);
+      }
+  },
+);
