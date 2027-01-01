@@ -72,7 +72,9 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   });
 
   test("everything it is made of is there, and as heavy as it says", () => {
-    const files = [place.file, ...Object.values(place.pictures)].map(path);
+    const files = [place.file, ...(place.body ? [place.body] : []), ...Object.values(place.pictures)].map(
+      path,
+    );
     for (const f of files) expect(existsSync(f), f).toBe(true);
     const all = files.reduce((n, f) => n + statSync(f).size, 0);
     expect(Math.abs(all - place.size) / all).toBeLessThan(0.08);

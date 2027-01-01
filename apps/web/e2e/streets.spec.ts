@@ -10,6 +10,7 @@ const streets = [
   ["harbour", "נמל החילוק", [0, 17]],
   ["fractions", "אזור השברים", [9.4, 11]],
   ["biology", "הגן החי", [0, -10]],
+  ["body", "רחוב הגוף", [0, 11.6]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],
 ] as const;
@@ -29,6 +30,47 @@ test.describe("the streets as they are", () => {
       await shot(page, `${id}-2`);
       expect(errors).toEqual([]);
     });
+});
+
+test.describe("the street of the body", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one comes from the garden, crosses the bridge over the plate, and goes up to the hall and back", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-12.6, 13.4]);
+    await shot(page, "body-3-gate");
+    await page.getByRole("button", { name: "להיכנס אל רחוב הגוף" }).click();
+    await expect(page).toHaveURL(/#\/place\/body$/, slow);
+    await expect(page.getByRole("heading", { name: "רחוב הגוף", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // Under the skeletons, over the bridge, and onto the leg in the stone.
+    const way = [
+      ["hall", [0, 20]],
+      ["plate", [1.4, 9]],
+      ["ribs", [0, 2]],
+      ["bridge", [-8.6, 4]],
+      ["hand", [-11.6, 3.5]],
+      ["", [-9.4, -10.1]],
+      ["", [-8.1, -10.6]],
+      ["inside", [-4.6, -20]],
+      ["", [-8.1, -10.6]],
+      ["", [-9.6, -10.1]],
+      ["", [-10.4, -24.6]],
+      ["", [-9.4, -27.6]],
+      ["stairs", [-1.4, -29.6]],
+      ["brain", [0, -35.2]],
+    ] as const;
+    for (const [name, to] of way) {
+      await walk(page, to, name ? 0.5 : 0.4);
+      if (name) await shot(page, `body-4-${name}`);
+    }
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("the house of the times table", () => {

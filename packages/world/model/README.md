@@ -69,3 +69,26 @@ python3 $M/low.py r-round 4096
 CHROMIUM_PATH=... node $M/bake.mjs 4096
 python3 $M/pack.py <הריפו>/packages/world/assets/cow/cow 1280 82
 ```
+
+## רחוב הגוף
+
+`body/`: כל מה שעומד ברחוב הגוף. העצמות, הלב והמוח אמיתיים, ממקור אנטומי פתוח. הבתים, הגשרים, היד וה-DNA בנויים בקוד.
+
+- `sources.mjs`: מוציא את הצורות מהחבילה `abussola-med-models` 1.2.0 מ-npm ‏(BodyParts3D, ‏CC BY 4.0).
+- `anatomy.py`: מעמיד את השלדים בתנוחות, בונה את עטלף הפירות מאותן עצמות לפי המידות שפורסמו, ומקל הכול. את הכלב הוא לוקח מהתיקייה `suite` של `dm_control` 1.0.54 מ-PyPI ‏(Apache 2.0).
+- `plate.py`: הלוח האנטומי שבאבן, ואיזו עצם יש בכל נקודה שלו.
+- `street.mjs`: הרחוב כולו, איפה הולכים, ומה שהמשחק מזיז (`src/town/body/`). `plan.mjs` אומר מה עומד איפה ואיך הרצפה צבועה, `forms.mjs` הוא צורות פשוטות, ו-`pack.mjs` אורז.
+- `pictures.py`, `boards.py`: התמונות של הרצפה, והקרשים שמעל שני השערים.
+- `gate.mjs`: שם את השער בגן החי. אחרי `town.mjs` מריצים אותו שוב.
+
+ספריות: numpy, scipy, pillow ו-`fast-simplification`, כולן ברישיון חופשי. את שני הקבצים `.bin` של הרחוב אורזים בסוף שוב עם `zopfli`, והם קטנים בעוד 5%.
+
+```bash
+node packages/world/model/body/sources.mjs <החבילה> /tmp/src
+python3 packages/world/model/body/anatomy.py /tmp/src <suite> /tmp/shapes
+python3 packages/world/model/body/plate.py /tmp/src <suite> /tmp/shapes
+node packages/world/model/body/street.mjs /tmp/shapes
+python3 packages/world/model/body/pictures.py /tmp/shapes
+python3 packages/world/model/body/boards.py
+node packages/world/model/body/gate.mjs
+```

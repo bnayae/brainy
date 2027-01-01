@@ -112,8 +112,8 @@ describe.each(Object.entries(screens))("on %s", (_, screen) => {
       });
       const ids = roam.pins.map((p) => p.id);
       for (const id of beside) expect(ids).toContain(id);
-      // The harbour and the fractions lie at the end of the city.
-      if (screen === screens["a phone"] || !["fractions", "harbour"].includes(spot))
+      // The harbour, the fractions and the body lie at the end of the city.
+      if (screen === screens["a phone"] || !["fractions", "harbour", "body"].includes(spot))
         expect(beside.length, spot).toBeGreaterThan(0);
       expect(settle(roam)).toBeLessThan(3);
     }

@@ -23,7 +23,10 @@ export const he = {
   notes: { voices: "הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים." } as Partial<
     Record<Kind, string>
   >,
-  changed: { cut: "קוצר", voices: "עובד" } satisfies Record<NonNullable<Credit["changed"]>, string>,
+  changed: { cut: "קוצר", voices: "עובד", shape: "עובד" } satisfies Record<
+    NonNullable<Credit["changed"]>,
+    string
+  >,
   texts: "הרישיונות המלאים",
   textsWait: "הטקסט נטען",
   textsFail: "הטקסט לא נטען. אפשר לחזור ולנסות שוב.",
