@@ -6,10 +6,10 @@ import { lines } from "./signs";
 
 /** Where whoever plays sends power to, by what is done: over the sea, up into the sky, and along with the wind. */
 const aims: Partial<Record<Show["what"], [x: number, y: number, z: number]>> = {
-  heat: [-5.2, 1.5, -5.5],
-  lift: [-2.6, 4.2, -6],
-  wind: [1.2, 3.8, -6],
-  pour: [-2.6, 4.2, -6],
+  heat: [-10.4, 0.5, -19],
+  lift: [-8.5, 5.5, -22],
+  wind: [0, 6.5, -22],
+  pour: [-8.5, 7, -24],
 };
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** What is seen when nothing moves. */
@@ -83,13 +83,14 @@ export class Scene {
   #signs() {
     const rain = this.#rain;
     if (!rain) return;
-    const { round, done, found, hint } = this.#session.state;
+    const { round, done, show, found, hint } = this.#session.state;
+    const solved = done && !show;
     rain.rings.show(
       round.choices.map(({ act, word }) =>
-        done ? null : { id: `${round.id} ${act}`, lines: lines[act], word, near: round.id === "bring" },
+        solved ? null : { id: `${round.id} ${act}`, lines: lines[act], word, near: round.id === "bring" },
       ),
     );
-    rain.rings.done = round.choices.map((c) => !done && found.includes(c.act));
+    rain.rings.done = round.choices.map((c) => !solved && found.includes(c.act));
     const at = round.choices.findIndex((c) => c.act === hint);
     this.#town?.beckon(places[at] ?? null);
   }
@@ -102,7 +103,7 @@ export class Scene {
       if (aim) {
         this.#sound.play("throw");
         // Whoever plays does it, each in its own way.
-        await Promise.race([this.#town?.power(aim, 0.3), wait(1500)]);
+        await Promise.race([this.#town?.power(aim, 0.35), wait(1300)]);
       }
       if (still()) await this.#shows(rain, show, still);
     } else await wait(300);

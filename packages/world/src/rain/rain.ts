@@ -16,6 +16,8 @@ interface Layout {
   /** Where the wind comes from, how long its lines are, and how far apart. */
   wind: { from: Point; long: number; apart: number };
   way: Point[];
+  /** Where the drop falls in the field: whoever plays never stands before it. */
+  fell: Point;
 }
 const down: Point[] = [
   [7, 3.4, -42],
@@ -31,6 +33,7 @@ const layouts: Record<"wide" | "tall", Layout> = {
     sea: { at: [-19, 16.4, -55], wide: 38 },
     hill: { at: [31, 21.5, -62], wide: 62 },
     wind: { from: [-34, 16.4, -48], long: 30, apart: 7.4 },
+    fell: [3.1, -0.18, -4.6],
     way: [
       [-13.5, -0.4, -24],
       [-16.4, 6, -34],
@@ -45,6 +48,7 @@ const layouts: Record<"wide" | "tall", Layout> = {
     sea: { at: [-9.6, 16.5, -55], wide: 23 },
     hill: { at: [15, 20.5, -62], wide: 38 },
     wind: { from: [-15, 14.6, -48], long: 20, apart: 6 },
+    fell: [1.75, -0.18, -4.6],
     way: [
       [-9.6, -0.4, -24],
       [-13.4, 6, -36],
@@ -56,11 +60,10 @@ const layouts: Record<"wide" | "tall", Layout> = {
     ],
   },
 };
-/** Where the sea is warmed, and where the drop falls in the field. */
+/** Where the sea is warmed. */
 export const WARM: Point = [-10.8, -0.7, -19];
-export const FELL: Point = [1.75, -0.18, -4.6];
-/** A plant in the field near it. */
-const PLANT: Point = [2.5, 0.02, -5.2];
+/** A plant in the field, from where the drop falls. */
+const plant = ([x, , z]: Point): Point => [x + 0.75, 0.02, z - 0.6];
 const HIGH = 7.5;
 
 /** What is seen when nothing moves, for whoever comes back to the middle of it. */
@@ -77,19 +80,21 @@ interface Move {
   each(k: number): void;
   done(): void;
 }
+/** This one is told by its name. */
+const LEADS = 3;
 /** The water molecules that rise: where over the sea, when, how big, and how fast each turns. */
 const CAST = Array.from({ length: 13 }, (_, i) => {
   const r = (k: number) => Math.abs((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1);
   return {
-    x: (r(1) - 0.5) * 8.5,
+    // The one with the name is over the open sea.
+    x: i === LEADS ? -1.6 : (r(1) - 0.5) * 8.5,
     z: (r(2) - 0.5) * 7,
     from: (i * 0.618) % 1,
-    size: i === 3 ? 1.5 : 0.55 + 0.5 * r(3),
+    size: i === LEADS ? 1.5 : 0.55 + 0.5 * r(3),
     spin: 0.4 + r(4),
     sway: r(5) * 6.3,
   };
 });
-const LEADS = 3;
 
 /** What happens in the bay. It knows nothing about right and wrong: the game says what to show. */
 export class Rain implements Live {
@@ -116,7 +121,7 @@ export class Rain implements Live {
   #lifted = 0;
   #moves: Move[] = [];
   /** The drop on its way: 1 is a whole one. */
-  #fell = { at: new T.Vector3(...FELL), size: 0, flat: 0 };
+  #fell = { at: new T.Vector3(...layouts.wide.fell), size: 0, flat: 0 };
   #sips: { at: T.Vector3; born: number }[] = [];
   readonly #right = new T.Vector3();
 
@@ -181,7 +186,7 @@ export class Rain implements Live {
     for (const c of this.#rest) c.grown = after ? 1 : 0;
     this.#loop.u.seen.value = way ? 1 : 0;
     this.#fell.size = fell ? 1 : 0;
-    this.#fell.at.set(...FELL);
+    this.#fell.at.set(...this.#layout.fell);
     this.#fell.flat = 0;
     this.#drop.wet.value = fell ? 1 : 0;
   }
@@ -344,7 +349,7 @@ export class Rain implements Live {
   }
   /** One big drop falls into the field. */
   async fall() {
-    const [x, y, z] = FELL;
+    const [x, y, z] = this.#layout.fell;
     const d = this.#fell;
     this.#loop.u.seen.value = 0;
     await this.#move(1.1, (k) => {
@@ -367,7 +372,8 @@ export class Rain implements Live {
   /** Where it goes on to. */
   async follow(where: "river" | "ground" | "plant") {
     const d = this.#fell;
-    const [x, y, z] = FELL;
+    const [x, y, z] = this.#layout.fell;
+    const grows = plant(this.#layout.fell);
     if (where === "ground") {
       await this.#move(2.2, (k) => {
         d.at.y = y - ease(0.1, 1, k) * 0.62;
@@ -389,8 +395,8 @@ export class Rain implements Live {
           : [
               [x, y, z],
               [2.1, y - 0.05, -4.9],
-              [PLANT[0], y, PLANT[2]],
-              [PLANT[0], PLANT[1] + 0.35, PLANT[2]],
+              [grows[0], y, grows[2]],
+              [grows[0], grows[1] + 0.35, grows[2]],
             ]
         ).map((p) => new T.Vector3(...(p as Point))),
       );
@@ -406,9 +412,9 @@ export class Rain implements Live {
       if (where === "plant") {
         this.#sips = Array.from({ length: 5 }, (_, i) => ({
           at: new T.Vector3(
-            PLANT[0] + Math.sin(i * 2.4) * 0.35,
-            PLANT[1] + 0.35,
-            PLANT[2] + Math.cos(i * 2.4) * 0.25,
+            grows[0] + Math.sin(i * 2.4) * 0.35,
+            grows[1] + 0.35,
+            grows[2] + Math.cos(i * 2.4) * 0.25,
           ),
           born: i * 0.11,
         }));
@@ -424,7 +430,7 @@ export class Rain implements Live {
   /** Another drop is there, at the same spot. */
   again() {
     const d = this.#fell;
-    d.at.set(...FELL);
+    d.at.set(...this.#layout.fell);
     d.flat = 0;
     return this.#move(0.5, (k) => {
       d.size = ease(0, 1, k);
@@ -479,7 +485,8 @@ export class Rain implements Live {
     const { at, size, flat } = this.#fell;
     mesh.visible = size > 0.01;
     spot.visible = wet.value > 0 || ring.value > 0;
-    spot.position.set(FELL[0], FELL[1] - 0.05, FELL[2]);
+    const [x, y, z] = this.#layout.fell;
+    spot.position.set(x, y - 0.05, z);
     spot.scale.setScalar(0.85);
     if (!mesh.visible) return;
     const beat = this.#o.calm ? 0 : Math.sin(t * 2.3) * 0.022;

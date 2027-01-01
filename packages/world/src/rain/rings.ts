@@ -13,6 +13,8 @@ export interface Sign {
   near?: boolean;
 }
 const SIZE = 256;
+/** How wide the picture of a short word is. */
+const WORD = 256;
 const PLATE = 1.7;
 const INK = "#4a3115";
 const FONT = "Rubik, sans-serif";
@@ -30,10 +32,13 @@ function drawn(lines: string) {
 }
 function worded(word: string) {
   const c = document.createElement("canvas");
-  [c.width, c.height] = [256, 96];
   const x = c.getContext("2d") as CanvasRenderingContext2D;
+  x.font = `600 46px ${FONT}`;
+  // As wide as its words, so that none is squeezed.
+  [c.width, c.height] = [Math.max(WORD, Math.ceil(x.measureText(word).width) + 60), 96];
   x.direction = "rtl";
-  lettering(x, word, [128, 48, 250, 92], 46, { back: "#0b1220", text: "#ffffff", font: FONT }, 600);
+  const w = c.width;
+  lettering(x, word, [w / 2, 48, w - 6, 92], 46, { back: "#0b1220", text: "#ffffff", font: FONT }, 600);
   return picture(c);
 }
 function picture(c: HTMLCanvasElement) {
@@ -104,7 +109,7 @@ export class Plates implements Rings {
           depthWrite: false,
           uniforms: { map: { value: null as T.Texture | null }, show: { value: 0 } },
           vertexShader:
-            "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*p;}",
+            "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));gl_Position=projectionMatrix*p;}",
           fragmentShader:
             "varying vec2 q;uniform sampler2D map;uniform float show;void main(){vec4 c=texture2D(map,q);gl_FragColor=vec4(c.rgb,c.a*show);}",
         }),
@@ -132,6 +137,7 @@ export class Plates implements Rings {
       const word = this.#words.get(s.word) ?? worded(s.word);
       this.#words.set(s.word, word);
       (o.word.material.uniforms.map as T.IUniform).value = word;
+      o.word.scale.x = (o.word.scale.y * (word.image as HTMLCanvasElement).width) / WORD;
     });
   }
   /** They were chosen already: the light stays in them. */

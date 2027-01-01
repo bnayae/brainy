@@ -182,7 +182,7 @@ def add(name, sheet_, m, shade=None, live=True, spots=((0, 0, 0, 0),)):
 
 whole = land.copy()
 ground = sheet(LAND)
-add("land", "dry", mesh(whole, ground, 11, 3))
+add("land", "dry", mesh(whole, ground, 15, 3))
 for name in ORDER:
     flat = np.isscalar(CUTS[name].get("d", []))
     add(name, "dry", mesh(masks[name], before(depth_of(CUTS[name])), 40 if flat else 12))
@@ -209,7 +209,7 @@ def quad(P, U, I, S, corners, uv, shade=1.0, cuts=(1, 1)):
 
 EDGE, LEFT, RIGHT, BACK, LOW, HIGH = -1.24, -5.1, 4.75, 7.5, 0.53, 2.2
 # From here on to the back the wall towards the sea is high as well, and the one on the other side begins.
-TURN, SIDE = 3.4, 1.9
+TURN, SIDE, WAIST = 3.4, 1.9, 1.05
 
 
 def walls():
@@ -225,8 +225,9 @@ def walls():
     q([(l, LOW, TURN), (L, LOW, TURN), (L, HIGH, TURN), (l, HIGH, TURN)], (0.55, HIGH - LOW), 0.85, (1, 1), (0.3, LOW))
     q([(l, LOW, BACK), (l, LOW, TURN), (l, HIGH, TURN), (l, HIGH, BACK)], (BACK - TURN, HIGH - LOW), 0.8)
     # The high ones, on the side of the mountain and behind.
-    q([(RIGHT, 0, BACK), (RIGHT, 0, SIDE), (RIGHT, HIGH, SIDE), (RIGHT, HIGH, BACK)], (BACK - SIDE, HIGH), foot, (8, 6))
-    q([(RIGHT, -1, SIDE), (RIGHT + 0.6, -1, SIDE), (RIGHT + 0.6, HIGH, SIDE), (RIGHT, HIGH, SIDE)], (0.6, HIGH + 1), 0.8, (1, 1), (0.4, 0.2))
+    for a, b, top in ((SIDE, TURN, WAIST), (TURN, BACK, HIGH)):
+        q([(RIGHT, 0, b), (RIGHT, 0, a), (RIGHT, top, a), (RIGHT, top, b)], (b - a, top), foot, (6, 6), (a, 0))
+        q([(RIGHT, -1, a), (RIGHT + 0.6, -1, a), (RIGHT + 0.6, top, a), (RIGHT, top, a)], (0.6, top + 1), 0.8, (1, 1), (0.4, 0.2))
     q([(LEFT - 0.55, 0, BACK), (RIGHT, 0, BACK), (RIGHT, HIGH, BACK), (LEFT - 0.55, HIGH, BACK)], (RIGHT - LEFT + 0.55, HIGH), foot, (10, 6))
     q([(LEFT - 0.55, -1, BACK + 0.6), (LEFT - 0.55, -1, BACK), (LEFT - 0.55, HIGH, BACK), (LEFT - 0.55, HIGH, BACK + 0.6)], (0.6, HIGH + 1), 0.8)
     return P, U, I, S
@@ -253,7 +254,8 @@ def caps():
             at = n
     row(EDGE - 0.2, TURN - 0.02, lambda a, b: stone(LEFT - 0.6, LEFT + 0.05, a, b, LOW, 0.13 + 0.02 * r.random(), 0))
     row(TURN - 0.06, BACK, lambda a, b: stone(LEFT - 0.6, LEFT + 0.05, a, b, HIGH, 0.15 + 0.03 * r.random(), 0))
-    row(SIDE - 0.06, BACK, lambda a, b: stone(RIGHT - 0.05, RIGHT + 0.65, a, b, HIGH, 0.15 + 0.03 * r.random(), 0))
+    row(SIDE - 0.06, TURN - 0.02, lambda a, b: stone(RIGHT - 0.05, RIGHT + 0.65, a, b, WAIST, 0.14 + 0.02 * r.random(), 0))
+    row(TURN - 0.06, BACK, lambda a, b: stone(RIGHT - 0.05, RIGHT + 0.65, a, b, HIGH, 0.15 + 0.03 * r.random(), 0))
     row(LEFT - 0.6, RIGHT + 0.65, lambda a, b: stone(a, b, BACK - 0.05, BACK + 0.65, HIGH, 0.15 + 0.03 * r.random(), 0))
     return P, U, I, S
 

@@ -164,7 +164,9 @@ export class Session {
   get told(): string | null {
     const { round, came, done, hint, show } = this.#state;
     if (hint) return round.hints[hint] ?? null;
-    if (done) return show ? null : (round.tells[round.id === "where" ? "all" : "rain"] ?? null);
+    // The rain speaks for itself, and only then it is told. The last way of the drop is told as the others.
+    if (done && show) return round.id === "where" && came ? (round.tells[came] ?? null) : null;
+    if (done) return round.tells[round.id === "where" ? "all" : "rain"] ?? null;
     return came ? (round.tells[came] ?? null) : null;
   }
   /** On to the next round, and from the last one to the beginning. */
