@@ -76,7 +76,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: A real Supabase, on this machine only
         run: npx -y supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
       - name: Database tests
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play in the street of roofs, on ${{ matrix.size }}
         run: |
           npm run build
@@ -145,7 +145,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Parts, so that no long one is still running when all the others are done. The last takes whatever the others
       # don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Walk away and leave from every state, and play with the shapes, on ${{ matrix.size }}
         run: |
           npm run build
@@ -218,7 +218,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play on the stage, on ${{ matrix.size }}, from the street and back
         run: |
           npm run build
@@ -246,7 +246,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
         run: |
           # Here the search listens in the browser too, with a recognizer that the test brings.
@@ -276,7 +276,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play in the fields, on ${{ matrix.size }}, from the stage and back, and feed the cow
         run: |
           npm run build
@@ -300,7 +300,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play on the mosaic until the fox lives, on Galaxy A16 and desktop
         run: |
           npm run build
@@ -328,7 +328,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Cast bronze in the forge, on ${{ matrix.size }}
         run: |
           npm run build
@@ -356,7 +356,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Bring rain to the field, and swim in the blood vessels, on ${{ matrix.size }}
         run: |
           npm run build
@@ -384,7 +384,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Put the mistakes right before the two mirrors, on ${{ matrix.size }}
         run: |
           npm run build
@@ -413,7 +413,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Parts, so that no long one is left at the end. The second takes whatever the others don't.
       - name: Play in the streets, on ${{ matrix.size }}
         run: |
@@ -459,7 +459,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Three parts, so that no long one is left at the end. The last takes whatever the first two don't.
       - name: Play the stations of the fractions, on ${{ matrix.size }}
         run: |
@@ -494,7 +494,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: What it costs to open, to play and to go from place to place (budgets.json)
         # What is on main is built beside it. When this computer is slow, the two are compared on it.
         run: |

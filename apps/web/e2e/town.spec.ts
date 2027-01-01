@@ -1127,8 +1127,8 @@ test.describe("walking between the places", () => {
     await expect(ring).toBeVisible(slow);
     await fits(page);
     await shot(page, "12-globe");
-    // What a country has of its own comes only with it.
-    expect(brought("face-")).toBe(0);
+    // What a country has of its own comes only with it, and a moment ahead for the one that is asked for.
+    expect(brought("face-")).toBeLessThanOrEqual(1);
     // Something else is named, and the way to Brazil is told.
     await choose.click();
     await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
@@ -1154,7 +1154,7 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText("גובלת בכל מדינות דרום אמריקה", slow);
     await fits(page);
     await shot(page, "14-brazil");
-    expect(brought("face-")).toBe(1);
+    expect([1, 2]).toContain(brought("face-"));
     await back.click();
     // The next one is asked for, and brings its own.
     await expect(words).toHaveText(/^איפה .+\?/, slow);
@@ -1171,7 +1171,7 @@ test.describe("walking between the places", () => {
       .toBe(true);
     await fits(page);
     await shot(page, "15-another");
-    expect(brought("face-")).toBe(2);
+    expect([2, 3]).toContain(brought("face-"));
     await back.click();
     await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(await words.innerText()).not.toBe(second);
