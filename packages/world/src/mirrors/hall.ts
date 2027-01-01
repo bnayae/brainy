@@ -641,7 +641,7 @@ export class Hall {
       const low = wide && this.#base < 1 && this.clear && this.#still > 0.2 && this.#looked < NEAR;
       const zoom = low ? 1.17 : this.#base * (close ? 1.12 : 1);
       const x = low ? 522 : close ? WIDE / 2 + (this.#spot ? 28 : -28) : WIDE / 2;
-      const y = low ? 205 + h / 2.34 : top + high / 2 - (close ? high * 0.02 : 0);
+      const y = low ? 205 + h / 2.34 : top + high / 2 + (close ? high * 0.03 : 0);
       to = { zoom, x: w / 2 - x * zoom, y: clamp(h / 2 - y * zoom, h - HIGH * zoom, 0) };
     }
     const k = view.zoom && !(near !== null && this.#o.calm) ? Math.min(1, dt * 4.5) : 1;

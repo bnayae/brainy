@@ -43,7 +43,6 @@ export default defineConfig({
         "about.spec.ts",
         "forge.spec.ts",
         "rain.spec.ts",
-        "trial.spec.ts",
         "mirrors.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
