@@ -1,5 +1,5 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
-import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
+import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
 import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
@@ -8,6 +8,7 @@ import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
+import { Here as Counted, tell } from "./count/tell";
 import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
@@ -34,7 +35,7 @@ const WHO = "brainy.character";
 const about: MenuPage = {
   name: he.title,
   Page: ({ inside, onInside, onBack }) => (
-    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
+    <About accounts={!!backend} inside={inside} onInside={onInside} onBack={onBack} />
   ),
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
@@ -52,7 +53,9 @@ export function App() {
   }, []);
   return (
     <VoiceContext value={voice}>
-      <Screens />
+      <SaysContext value={tell}>
+        <Screens />
+      </SaysContext>
     </VoiceContext>
   );
 }
@@ -179,6 +182,7 @@ function Screens() {
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
           {map(outside(here) ?? here)}
+          <Counted at={here} covered={!!mapOpen} />
           <Town
             key={here}
             id={here}
@@ -213,6 +217,7 @@ function Screens() {
   return (
     <MenuPageContext value={about}>
       {map(gateTo(game.id) ?? "geometry")}
+      <Counted at={gateTo(game.id) ?? game.id} game covered={!!mapOpen} />
       <Suspense fallback={<Loading />}>
         <GameScreen
           key={game.id}

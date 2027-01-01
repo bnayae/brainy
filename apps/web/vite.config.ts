@@ -51,10 +51,16 @@ const together = {
     "street/meter",
     "street/rooftops/places",
     "street/scenery",
+    "town/crossings",
     "town/onward",
+    "town/walk",
+    "town/way",
+    "ways/far",
+    "ways/kit",
+    "ways/way",
     "yard/signs",
   ].map((file) => `/packages/world/src/${file}.ts`),
-  pressing: ["amount/turn.ts", "amount/Amount.tsx", "menu/topics.ts", "Help.tsx"].map(
+  pressing: ["amount/turn.ts", "amount/Amount.tsx", "menu/topics.ts", "Door.tsx", "Help.tsx"].map(
     (file) => `/packages/ui/src/${file}`,
   ),
   learning: [

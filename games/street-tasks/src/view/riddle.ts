@@ -24,6 +24,7 @@ import {
   type RiddleState,
   type RiddleTask,
   riddleKeptOf,
+  soFar,
   startOf,
   sumOf,
   tryOut,
@@ -128,6 +129,7 @@ const make: MakePlay = (o) => {
         id: `${s.values}-${s.solved}-${s.ask.is}`,
         missed: s.phase === "unsure" || s.guess !== null,
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

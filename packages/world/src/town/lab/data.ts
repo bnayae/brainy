@@ -71,6 +71,19 @@ export interface Act {
   name: string;
   drawing: string;
 }
+/** A point at the side that tells more about what one looks at. */
+export interface TaskPoint {
+  id: string;
+  /** One word under it. */
+  name: string;
+  drawing: string;
+  side: "left" | "right";
+  /** It is open, and a press closes it, or shows its next picture. */
+  open?: "last" | "more";
+  seen?: boolean;
+  /** The one that helps most now. */
+  next?: boolean;
+}
 /** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
 export interface Task {
   /** The aim in a few words, and what one does now. */
@@ -103,8 +116,18 @@ export interface Task {
   aside?: true;
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
   amount?: { name: string; value: number };
+  /** Points at both sides of what one looks at, that one may press to learn more. */
+  points?: readonly TaskPoint[];
+  /** How far an explanation is, from 0, and how many steps it has. */
+  steps?: { step: number; of: number };
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
-  asks?: { id: string; missed: boolean; hints: number };
+  asks?: {
+    id: string;
+    missed: boolean;
+    hints: number;
+    /** How it goes (SoFar of the SDK): what was wrong in this one, and how many were solved. Over: nothing new was begun. */
+    so?: { wrong: number; right: number; over?: boolean; at?: string };
+  };
 }
 /** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
 export interface Cloud {

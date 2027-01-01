@@ -56,6 +56,8 @@ export interface Play {
   /** So much more or less of what the task sets. Gives how much really changed. */
   turn?(by: number): number;
   hint(): void;
+  /** One of the points at the sides was pressed. */
+  point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
   /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */

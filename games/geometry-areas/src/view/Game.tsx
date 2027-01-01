@@ -15,7 +15,7 @@ import {
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
+import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, soFar, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
 import { Summary, toldOf } from "./Summary";
@@ -270,6 +270,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
                 help={help}
                 about={`${state.id} ${state.phase}`}
                 missed={task.help.missed}
+                so={soFar(state, lesson)}
                 hint={task.help.hint && { more: !!task.hints, go: () => session.hint() }}
                 steps={task.help.steps && { name: "איך מחשבים?", go: () => session.watch() }}
                 alone={task.help.alone && (() => session.practice(place.stageOf(subject)))}

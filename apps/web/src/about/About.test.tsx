@@ -26,9 +26,9 @@ const song: Credit = {
 };
 const show = (props: Partial<Parameters<typeof About>[0]> = {}) => {
   const onBack = vi.fn();
-  const onTexts = vi.fn();
-  render(<About texts={false} onTexts={onTexts} onBack={onBack} {...props} />);
-  return { onBack, onTexts };
+  const onInside = vi.fn();
+  render(<About onInside={onInside} onBack={onBack} {...props} />);
+  return { onBack, onInside };
 };
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -110,15 +110,15 @@ describe("the About page", () => {
     expect(screen.queryByRole("button", { name: he.update })).toBeNull();
   });
   it("goes back with its button and with Escape", () => {
-    const { onBack, onTexts } = show();
+    const { onBack, onInside } = show();
     press(he.texts);
-    expect(onTexts).toHaveBeenCalledOnce();
+    expect(onInside).toHaveBeenCalledWith("texts");
     press(he.back);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onBack).toHaveBeenCalledTimes(2);
   });
   it("shows the full licences", async () => {
-    show({ texts: true });
+    show({ inside: "texts" });
     expect(
       await screen.findAllByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article p" }),
     ).toBeTruthy();

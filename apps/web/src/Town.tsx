@@ -8,6 +8,7 @@ import {
   Help,
   Loading,
   Menu,
+  SaysContext,
   SettingsButton,
   Stick,
   signsOf,
@@ -43,7 +44,7 @@ import {
   waysFrom,
 } from "@brainy/world/town";
 import { spots } from "@brainy/world/ways/spots";
-import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import { useKeys } from "./keys";
@@ -54,6 +55,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const TaskPoints = lazy(() => import("./TaskPoints"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -352,6 +354,9 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
+  const says = useContext(SaysContext);
+  const near = !!asked;
+  useEffect(() => void (near && says?.("near")), [near, says]);
   const guesses = globe?.act === "guess";
   const amount = task?.amount ?? (guesses && { name: "כמה פעמים", value: globe.amount ?? 1 });
   const sets = !!amount;
@@ -380,6 +385,7 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
+              so={globe ? undefined : task?.asks?.so}
               hint={asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
             />
           )}
@@ -488,6 +494,11 @@ export default function Town({
                 </svg>
               </Action>
             )}
+            {task?.points && (
+              <Suspense>
+                <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
+              </Suspense>
+            )}
             {door && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
@@ -521,6 +532,18 @@ export default function Town({
               <p className="tw-told" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
+                {task?.steps && (
+                  <span
+                    className="b-steps"
+                    role="img"
+                    aria-label={`צעד ${task.steps.step + 1} מתוך ${task.steps.of}`}
+                  >
+                    {Array.from({ length: task.steps.of }, (_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the steps are always the same ones
+                      <i key={i} data-now={i === task.steps?.step || undefined} />
+                    ))}
+                  </span>
+                )}
               </p>
             )}
           </>

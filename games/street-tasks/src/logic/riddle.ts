@@ -92,6 +92,8 @@ export interface RiddleState {
   /** Which of the circles were chosen, and aren't it. */
   tried: readonly number[];
   hints: number;
+  /** How many times it was something else, in this riddle. */
+  missed: number;
   solved: number;
 }
 export interface RiddleOptions {
@@ -137,6 +139,7 @@ export class Riddle {
       known: false,
       tried: [],
       hints: 0,
+      missed: 0,
       solved,
     };
   }
@@ -156,16 +159,17 @@ export class Riddle {
               tried: this.#wrong,
               hints: 0,
             }
-          : { ...s, phase: "unsure", tried: [i] };
+          : { ...s, phase: "unsure", tried: [i], missed: s.missed + 1 };
       return;
     }
     const guess = s.of[i];
     if (guess === undefined) return;
     if (guess !== s.values[s.task.asks]) {
       this.#wrong = [...s.tried, i];
+      const missed = s.missed + 1;
       this.#state = s.known
-        ? { ...s, phase: "unsure", guess, tried: this.#wrong }
-        : { ...s, ask: { is: "start" }, phase: "ask", guess, tried: [], hints: 0 };
+        ? { ...s, phase: "unsure", guess, tried: this.#wrong, missed }
+        : { ...s, ask: { is: "start" }, phase: "ask", guess, tried: [], hints: 0, missed };
       return;
     }
     this.#state = { ...s, phase: "done", guess, known: true, solved: s.solved + 1 };

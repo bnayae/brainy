@@ -23,7 +23,7 @@ import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session } from "../logic";
+import { type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { Scene } from "./scene";
@@ -192,6 +192,7 @@ export default function Game({
               help={help}
               about={`${round.id} ${state.came} ${state.found.length}`}
               missed={state.missed}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: "איך נוצר גשם?", go: () => setGuide(true) }}
             />

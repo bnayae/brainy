@@ -34,6 +34,7 @@ export {
   type Round,
   type SceneOf,
   type SummaryOf,
+  soFar,
   type TaskView,
   viewOf,
 } from "./round";

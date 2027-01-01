@@ -5,6 +5,7 @@ import { enter, missed, solved, stages } from "./course";
 import { isOn, area as tiles } from "./floor";
 import { type Item, isShape, nameOf } from "./item";
 import { pour } from "./miss";
+import { soFar } from "./round";
 import { type Ground, type Scene, Session, type Spot, summaryOf, taskView } from "./session";
 import * as shapes from "./shapes";
 import { demo } from "./show";
@@ -606,4 +607,26 @@ test("the twin or the part that moves shows the way, and the light is seen on th
   s.examine("shapes");
   expect(s.spots).toEqual(["aim"]);
   expect(ground?.help).toMatchObject({ all: true, tiles: "none" });
+});
+
+test("whoever listens hears how it goes: each miss, each one that is right, and the end of a test", async () => {
+  const s = start();
+  const now = () => soFar(s.state, s.lesson);
+  s.practice("lengths");
+  const right = area(s.state.item);
+  expect(now()).toEqual({ wrong: 0, right: 0, over: false, at: "lengths" });
+  await solve(s, right - 1);
+  expect(now()).toMatchObject({ wrong: 1, right: 0 });
+  s.goOn();
+  expect(now().wrong).toBe(0);
+  await solve(s, right);
+  expect(now()).toMatchObject({ wrong: 0, right: 1 });
+  s.examine("rect");
+  const floors = s.state.test?.items as Item[];
+  for (const [i, f] of floors.entries()) {
+    await solve(s, area(f) + (i === 1 ? 1 : 0));
+    if (i === 1) expect(now()).toEqual({ wrong: 1, right: 1, over: false, at: "test" });
+  }
+  for (let i = 0; i < 20 && s.state.screen !== "over"; i++) await settle();
+  expect(now()).toMatchObject({ wrong: 1, right: 4, over: true });
 });
