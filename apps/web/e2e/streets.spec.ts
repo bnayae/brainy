@@ -290,7 +290,7 @@ test.describe("what grows in the lands", () => {
     await expect(told(page)).toContainText("מזג האוויר", slow);
     const lat = Number(/(\d+)°/.exec(await says(page))?.[1]);
     await shot(page, "lands-5-why");
-    const here = [-2.02, 0, 2.02].map((x) => [x, way(lat)[1] - 3.4] as const);
+    const here = [-2.42, -0.4, 1.62].map((x) => [x, way(lat)[1] - 3.4] as const);
     await tries(page, here, /✓ ב-/);
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);

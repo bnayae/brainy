@@ -101,7 +101,8 @@ export class Choices {
         c.direction = "rtl";
         // No wider than the circle, or the words of two of them meet.
         c.font = `800 ${h * 0.5}px ${sign.font}`;
-        const wide = (c.measureText(one.under).width / h) * 0.95;
+        // All of them are as large, or the shortest one looks like the one that is meant.
+        const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
         const fits = Math.min(1, (1.4 * big) / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
