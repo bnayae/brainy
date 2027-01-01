@@ -4,7 +4,7 @@
  */
 export const streets = {
   fractions: () => import("./view/fractions"),
-  times: () => import("./view/times"),
+  times: () => import("./view/market"),
   harbour: () => import("./view/quays"),
   biology: () => import("./view/biology"),
   body: () => import("./view/bones"),

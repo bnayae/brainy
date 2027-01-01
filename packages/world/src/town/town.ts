@@ -42,7 +42,7 @@ import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
 import { filesOf, placeById, type TownPlace, views } from "./places";
-import type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
+import type { Held, MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
@@ -1764,6 +1764,8 @@ export class Town {
     far: number;
     since: number;
     drawn: number;
+    /** It moves something that is played, and not the camera. */
+    held: Held | null;
   } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
@@ -1787,6 +1789,7 @@ export class Town {
     // While the camera stays there is nothing to look around for, but a circle may be pressed.
     if (this.#finger || (this.#view && !this.#picks)) return;
     this.#canvas.setPointerCapture(e.pointerId);
+    const held = this.#plays?.hold?.(...this.#among(e), this.#camera);
     this.#finger = {
       id: e.pointerId,
       x: e.clientX,
@@ -1794,8 +1797,14 @@ export class Town {
       far: 0,
       since: e.timeStamp,
       drawn: this.#count,
+      held: held ?? null,
     };
   };
+  /** The same, from 0 to 1. */
+  #among({ clientX, clientY }: PointerEvent): [x: number, y: number] {
+    const box = this.#canvas.getBoundingClientRect();
+    return [(clientX - box.left) / box.width, (clientY - box.top) / box.height];
+  }
   /** Where that is in the picture, in pixels of the page. */
   #on({ clientX, clientY }: { clientX: number; clientY: number }): [x: number, y: number] {
     const box = this.#canvas.getBoundingClientRect();
@@ -1813,6 +1822,7 @@ export class Town {
       return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
+    if (f.held) return f.held(...this.#among(e));
     const [aside, down] = [(e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0032];
     if (this.#plays && !this.#plays.loose) {
       // What one learns there has the camera, and a finger still turns it: one is never held to one view.
@@ -1836,6 +1846,7 @@ export class Town {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#finger = null;
+    if (f.held) return;
     // On a device that draws slowly a short touch takes long, and only few pictures went by.
     const short = e.timeStamp - f.since <= 500 || this.#count - f.drawn <= 3;
     if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf || this.#globe?.on) return;

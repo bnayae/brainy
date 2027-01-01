@@ -3,6 +3,7 @@ export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export type { LightName } from "./beads";
+export type { Does } from "./bench";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -24,7 +25,7 @@ export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
-export { Crate, type CrateLook, FRUIT, type Place as CratePlace } from "./crate";
+export { Crate, type CrateLook, FRUIT, type FruitKind, type Place as CratePlace } from "./crate";
 export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
 export { FERRY_QUAY, Ferry, type FerryLook, ferryTakes } from "./ferry";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
@@ -68,6 +69,7 @@ export { Pies, plateAt } from "./pies";
 export { drawNeed, drawPlant, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
+  type Held,
   type MakePlay,
   nowhere,
   onGround,

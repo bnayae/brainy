@@ -1,5 +1,5 @@
 import type { Act } from "@brainy/world/town";
-import type { Around, Choice, PlayCamera } from "@brainy/world/town/plays";
+import type { Around, Choice, Held, PlayCamera } from "@brainy/world/town/plays";
 import type { flow } from "../../logic";
 
 export type Point = readonly [x: number, z: number, y?: number];
@@ -64,6 +64,10 @@ export interface Station<G extends AnyFlow = AnyFlow> {
    * whether or not.
    */
   step(dt: number, at: Point | null, cam: PlayCamera, player: readonly [x: number, z: number]): void;
+  /** What one still does with it once it is solved, before the next one. Null: nothing. */
+  after?(): Button | null;
+  /** A finger that begins on something that one moves, as a play has it. */
+  hold?(x: number, y: number, cam: PlayCamera): Held | null;
   /** Where one can go, when a finger points there. */
   tap?(at: Point): [x: number, z: number] | null;
   dispose(): void;

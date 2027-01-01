@@ -167,6 +167,71 @@ test.describe("the house of the times table", () => {
   });
 });
 
+test.describe("the fruit stand", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the stand, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [9.4 + side * 0.814 - near * 0.581, 1.2 + side * 0.581 + near * 0.814] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+  /** Packs the box, and says what it is called when it was turned. */
+  const packs = async (page: Page) => {
+    await tries(page, three, /סובבנו את הארגז/, { name: "לארוז", near: 0.3 });
+    await tries(page, three, /✓ .*=/, { near: 0.3 });
+  };
+
+  test("one packs a box, squeezes one orange, cuts one melon with a finger and bites into it", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 6.7), 0.4);
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    await shot(page, "fruit-1-empty");
+    await packs(page);
+    await expect(told(page)).toContainText("לוקחים תפוז אחד", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "fruit-2-table");
+    await does(page, "לקחת אחד");
+    await presses(page, "לסחוט", /מיץ טרי/);
+    await shot(page, "fruit-3-juice");
+    await press(page, "הבא");
+    // The same stand has melons now.
+    await expect(told(page)).toContainText(/לארוז \d+ אבטיחים/, slow);
+    await packs(page);
+    await expect(told(page)).toContainText("לוקחים אבטיח אחד", slow);
+    await does(page, "לקחת אחד");
+    await expect(page.getByRole("button", { name: "לחתוך", exact: true, disabled: false })).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    // A finger goes over it, and the camera stays where it is.
+    const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+    const sideways = width > height;
+    const at = (x: number, y: number) => [width * x, height * y] as const;
+    const [from, to] = sideways ? [at(0.38, 0.5), at(0.62, 0.6)] : [at(0.24, 0.4), at(0.76, 0.62)];
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 8 });
+    await page.mouse.up();
+    await expect(told(page)).toContainText("יש חצי", slow);
+    await expect(page.getByRole("button", { name: "לחתוך שוב", exact: true, disabled: false })).toBeVisible(
+      slow,
+    );
+    await shot(page, "fruit-4-halves");
+    await does(page, "לחתוך שוב");
+    await expect(page.getByRole("button", { name: "לנגוס", exact: true, disabled: false })).toBeVisible(slow);
+    await shot(page, "fruit-5-quarters");
+    await does(page, "לנגוס");
+    await expect(told(page)).toContainText("פחות ביס אחד", slow);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
