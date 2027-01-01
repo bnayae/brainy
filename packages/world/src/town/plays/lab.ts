@@ -363,6 +363,10 @@ export class Laboratory {
   #x(i: number) {
     return this.#shown.apart ? (i - 1.5) * APART : 0;
   }
+  /** The light of a change is on its way to the face. */
+  get rises() {
+    return !!this.#rise;
+  }
   /** What was changed is seen: a light goes up to the face. */
   changed(i: number) {
     if (this.#calm) this.#wave = 0;

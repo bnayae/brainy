@@ -56,10 +56,10 @@ const DRAWN: Record<LabTask["id"], Choice> = {
     under: "שיער",
   },
 };
-/** Who has hair and skin whose drawing takes another colour well. */
+/** Who shows it well: the loose curls of one of them lie over the face, and on another skin they would look like stains. */
 const SITS: Record<LabTask["id"], readonly SitterName[]> = {
-  eyes: ["decoder", "runner", "builder"],
-  skin: ["decoder", "runner", "builder"],
+  eyes: ["decoder", "runner"],
+  skin: ["decoder", "runner"],
   hair: ["builder", "runner"],
 };
 const BROWN = "#7a4520";
@@ -101,6 +101,7 @@ const make: MakePlay = (o) => {
   let on = false;
   let shown: LabState | null = null;
   let said = "";
+  let words = labWords(game.state);
   let fresh = 0;
   let who: SitterName | null = null;
   const invite = (id: LabTask["id"]) => {
@@ -127,8 +128,10 @@ const make: MakePlay = (o) => {
     }
     const s = game.state;
     const { act, ready } = does();
+    // It is said when it is seen, and not while the light is still on its way up.
+    if (!lab.rises) words = labWords(s);
     const task: Task = {
-      ...labWords(s),
+      ...words,
       act,
       aside: true,
       ready: ready && !sent.going && fresh <= 0,
