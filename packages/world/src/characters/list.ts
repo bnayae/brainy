@@ -31,7 +31,7 @@ export const characters: readonly [Character, ...Character[]] = [
     power: { kind: "draw", color: "#8b2cff" },
     more: ["sign", "doors", "lock", "crane"],
     stance: {
-      neck: 0.034,
+      neck: 0.03,
       chin: 0,
       chest: 2,
       down: 5,
