@@ -26,6 +26,8 @@ const NEAR = 30;
 /** And whoever tells the stories, with their voice. */
 const SOON = 24;
 
+const seen = new T.Vector3();
+
 export interface WordsOptions {
   scene: PlaceScene;
   walk: Walk;
@@ -238,7 +240,10 @@ export class WordStreet {
       });
     }
     for (const { words, at } of this.#signs) {
-      words.shown = !!this.#language && !this.#here && this.#look === 0 && at.distanceTo(her) < 26;
+      // Only what is well inside the picture has its name, so that none comes under the buttons.
+      const { x, y, z } = seen.copy(at).project(cam);
+      const clear = Math.abs(x) < 0.86 && Math.abs(y) < (up ? 0.72 : 0.6) && z < 1;
+      words.shown = !!this.#language && !this.#here && this.#look === 0 && clear;
       words.step(dt, at, cam, page, calm);
     }
     this.#written.quiet = this.#here && this.#now === this.#sounds;

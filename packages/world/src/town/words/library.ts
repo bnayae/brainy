@@ -115,9 +115,20 @@ export class Library implements Stage {
     const canvas = Object.assign(document.createElement("canvas"), { width: DOTS[0], height: DOTS[1] });
     this.#c = canvas.getContext("2d") as Ink;
     inside(this.#c);
-    const page = this.#kit.painted(canvas);
-    this.#page = page.uniforms.map?.value as T.Texture;
-    const room = this.#kit.mesh(new T.PlaneGeometry(2 * HALF, HIGH), page);
+    this.#page = new T.CanvasTexture(canvas);
+    this.#page.colorSpace = T.NoColorSpace;
+    this.#page.anisotropy = 8;
+    // It shines by itself, and no shadow of the street falls in there.
+    const room = new T.Mesh(
+      new T.PlaneGeometry(2 * HALF, HIGH),
+      new T.ShaderMaterial({
+        uniforms: { map: { value: this.#page } },
+        vertexShader:
+          "varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "uniform sampler2D map;varying vec2 q;void main(){gl_FragColor=vec4(texture2D(map,q).rgb,1.);}",
+      }),
+    );
     room.position.set(DOOR[0], HIGH / 2 + 0.12, DOOR[1]);
     this.ground.add(room);
     const wood = Object.assign(document.createElement("canvas"), { width: 240, height: 580 });
@@ -237,7 +248,6 @@ export class Library implements Stage {
       const id = telling.ways[i];
       it.of = id ? this.#thing(id) : null;
       it.spot.off = false;
-      it.spot.bare = false;
       if (!it.of) return;
       it.spot.paint(this.#goods, pictureOf(it.of));
       it.thing.lay(pictureOf(it.of));
@@ -401,7 +411,7 @@ export class Library implements Stage {
     const { story, asks, at } = this.#telling as Telling;
     return `${story.id} ${asks} ${at}`;
   }
-  step({ dt, her, up, calm, here, cam, page, look }: Now) {
+  step({ dt, her, up, calm, here, cam, page, look, free }: Now) {
     this.#here = here;
     this.#t += dt;
     const telling = this.#telling;
@@ -414,11 +424,14 @@ export class Library implements Stage {
     this.#spots.forEach(({ spot, name, thing, of }, i) => {
       const inside = open && !!of && !spot.off && spot.has(her);
       if (inside) this.#at = i;
-      spot.shown = open && !!of;
+      const way = open && !!of;
+      // From afar one sees only that there is something to do.
+      spot.shown = way || (!here && free && near);
+      spot.bare = !here;
       spot.calls = this.#hints > 1 && !!telling?.asks && of?.id === telling.story.ask.right;
       spot.step(dt, inside, calm);
-      thing.step(dt, { shown: spot.shown, off: spot.off, inside }, calm);
-      name.shown = spot.shown;
+      thing.step(dt, { shown: way, off: spot.off, inside }, calm);
+      name.shown = way;
       name.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.1), cam, page, calm);
     });
     if (telling && here) {
@@ -451,6 +464,7 @@ export class Library implements Stage {
   }
   dispose() {
     this.#kit.dispose();
+    this.#page.dispose();
     this.#says.dispose();
     for (const { name } of this.#spots) name.dispose();
     this.#guest?.dispose();
