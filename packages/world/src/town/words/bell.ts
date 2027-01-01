@@ -118,7 +118,7 @@ export class Bell extends Station<Amid> {
   }
   view(up: boolean): Shot {
     return up
-      ? { at: [X - 1.2, 8.4, Z + 6.5], to: [X - 0.5, 0, Z - 5.6], fov: 56 }
+      ? { at: [X - 1.6, 8.4, Z + 6.5], to: [X - 0.9, 0, Z - 5.3], fov: 56 }
       : { at: [X - 1.6, 7.6, Z + 4.1], to: [X - 1.3, 0, Z - 5.8], fov: 50 };
   }
   facing(x: number, z: number) {
