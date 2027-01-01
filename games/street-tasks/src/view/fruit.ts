@@ -64,7 +64,7 @@ const SAID: Readonly<Record<FruitKind, Partial<Record<Does, string>>>> = {
 };
 const signed = (t: FruitTask, o: fruit.Offer) =>
   typeof o === "number" ? `${o}` : `${o.of}${t.ask === "near" ? "−" : "+"}${o.part}`;
-const GOT = { orange: "מיץ לתיק!", melon: "טעים! רבע, פחות ביס אחד" } as const;
+const GOT = { orange: "מיץ טרי, לדרך!", melon: "טעים! רבע, פחות ביס אחד" } as const;
 const melons = (t: string) => t.replaceAll("תפוז", "אבטיח");
 const all = (n: number, of: CratePlace): CratePlace[] => Array.from({ length: Math.max(0, n) }, () => of);
 
@@ -142,21 +142,20 @@ export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null
   });
 }
 
+/** What lies in the box, one after the other. */
+const KINDS: readonly FruitKind[] = ["orange", "melon"];
 /** An open box before the fruit stand, that is packed with rows that are all as long. */
 export const fruitStation =
-  (
-    tasks: readonly FruitTask[],
-    kind: FruitKind = "orange",
-    /** Whether one gets something of it this time. */
-    gives: (s: fruit.State) => boolean = () => false,
-  ) =>
+  (tasks: readonly FruitTask[], kinds = KINDS) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<fruit.Fruit> => {
-    const id = kind === "orange" ? "fruit" : `fruit-${kind}`;
+    const id = "fruit";
+    let kind = kinds[0] as FruitKind;
     /** The same words, about the fruit of this stand. */
     const named = ({ name, text }: Words): Words =>
       kind === "melon" ? { name: melons(name), text: melons(text) } : { name, text };
     const game = new fruit.Fruit({ tasks, kept: fruit.keptOf(kept(id)), keep });
-    const crate = new Crate(o.stage, kind);
+    const crates = kinds.map((k) => [k, new Crate(o.stage, k)] as const);
+    let [, crate] = crates[0] as (typeof crates)[number];
     const { craft, pads: at } = crate;
     const circle = circles();
     let pads: Pads = { all: [], at };
@@ -169,7 +168,10 @@ export const fruitStation =
       shown = key;
       // Once it is solved it is counted, and the box stays as it is.
       const nth = s.phase === "done" ? s.solved - 1 : s.solved;
-      const treat = s.phase !== "done" ? null : gives(s) ? "prize" : "plain";
+      const treat = s.phase !== "done" ? null : fruit.treatOf(s, nth) ? "prize" : "plain";
+      const now = crates[nth % crates.length];
+      if (now) [kind, crate] = now;
+      for (const [, other] of crates) if (other !== crate) other.hide();
       crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked), treat });
       pads = {
         at,
@@ -186,9 +188,9 @@ export const fruitStation =
       game,
       door: craft.spot(0, FRUIT.line),
       name: craft.out([0.5, 3.9, 0.6]),
-      side: FRUIT.stands[kind][2],
+      side: FRUIT.ground[2],
       big: BIG,
-      holds: (x, z, on) => reach.fruit(on, x, z, kind),
+      holds: (x, z, on) => reach.fruit(on, x, z),
       shot: (_at, upright) => crate.shot(upright),
       doing: () => pads,
       reasons: {
@@ -239,6 +241,8 @@ export const fruitStation =
         show();
         crate.step(dt, cam, !!me, me && craft.in(me[0], me[1]));
       },
-      dispose: () => crate.dispose(),
+      dispose() {
+        for (const [, one] of crates) one.dispose();
+      },
     };
   };

@@ -245,11 +245,12 @@ export class Bench {
     return me ? new T.Vector3(me[0] - x, 0.2, me[1] - z) : new T.Vector3(-1.2, 0.2, 1.4);
   }
   /** From near, so that one sees what the hand does. */
-  shot(upright: boolean): [from: Point, to: Point, fov: number] {
+  /** `high`: how much room there has to be over what stands on it, when the picture is wide and the words are near. */
+  shot(upright: boolean, high = 0): [from: Point, to: Point, fov: number] {
     const { x, z } = this.group.position;
     return upright
       ? [[x - 0.1, TOP + 2.35, z + 2.55], [x, TOP + 0.06, z - 0.02], 41]
-      : [[x - 0.35, TOP + 1.75, z + 2.3], [x, TOP + 0.14, z - 0.02], 32];
+      : [[x - 0.35, TOP + 1.75, z + 2.3], [x, TOP + 0.14 + high, z - 0.02], 32 + high * 20];
   }
 }
 /** A round board of wood. */

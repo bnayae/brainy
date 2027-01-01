@@ -7,9 +7,10 @@ import { Crowd } from "./inked";
 import { Juicer } from "./juicer";
 import { Machete } from "./machete";
 
-/** Before the two fruit stands, and it looks where its stand looks. */
-const STANDS = { orange: [9.4, 1.2, -0.62], melon: [10.4, -6.3, -0.95] } as const;
-export type FruitKind = keyof typeof STANDS;
+/** Before the fruit stand, and it looks where the stand looks. */
+const STAND = [9.4, 1.2, -0.62] as const;
+/** What lies in the box. The same stand has both, and one comes after the other. */
+export type FruitKind = "orange" | "melon";
 /** The circle that calls one in, the circles to choose from, and how far apart these are. */
 const CALLS = 6.7;
 const PADS = 5.2;
@@ -35,11 +36,8 @@ const WRONG = "#ff6a4d";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
-/** The small table beside each box. */
-const BENCH: Readonly<Record<FruitKind, [x: number, z: number]>> = {
-  orange: [3.55, 5.1],
-  melon: [2.95, 2.9],
-};
+/** The small table stands beside the box, with room behind it. */
+const BENCH = [3.55, 5.1] as const;
 /** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
 const NEAR = 1.3;
 const STROKE = 0.55;
@@ -135,8 +133,7 @@ export class Crate {
   constructor(stage: Stage, kind: FruitKind = "orange") {
     this.#calm = stage.calm;
     this.#kind = kind;
-    const [x, z, turn] = STANDS[kind];
-    const craft = new Craft(stage, x, z, turn);
+    const craft = new Craft(stage, ...STAND);
     this.craft = craft;
     const wood = (color: string, seed: number) =>
       craft.painted(256, 128, (c, w, h) => {
@@ -168,7 +165,7 @@ export class Crate {
         : new Crowd(craft, orange(), most, { shine: 1 });
     this.#fruit = fruit(MOST);
     this.#loose = fruit(MOST);
-    this.hand = new (kind === "melon" ? Machete : Juicer)(craft, BENCH[kind], stage.calm);
+    this.hand = new (kind === "melon" ? Machete : Juicer)(craft, BENCH, stage.calm);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -205,7 +202,7 @@ export class Crate {
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
-    craft.solid(...BENCH[kind], 1.4, 0.95);
+    craft.solid(...BENCH, 1.4, 0.95);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
     for (const { mesh } of [this.#side, ...this.#over]) {
@@ -215,7 +212,14 @@ export class Crate {
       stage.scene.glows.push(mesh);
     }
   }
+  /** Another box stands in its place. */
+  hide() {
+    this.craft.group.visible = false;
+    this.hand.stop();
+    for (const { mesh } of [this.#side, ...this.#over]) mesh.visible = false;
+  }
   show(look: CrateLook) {
+    this.craft.group.visible = true;
     const before = this.#look;
     this.#look = look;
     const other = before?.name !== look.name;
@@ -443,9 +447,8 @@ export class Crate {
   }
   dispose() {
     for (const m of [this.#side, ...this.#over]) m.dispose();
-
     this.craft.dispose();
   }
 }
 /** Where the stand is, and the circle that calls one in. */
-export const FRUIT = { ground: STANDS.orange, stands: STANDS, line: CALLS, pads: PADS } as const;
+export const FRUIT = { ground: STAND, line: CALLS, pads: PADS } as const;

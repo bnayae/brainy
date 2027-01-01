@@ -1,6 +1,18 @@
 import { expect, test } from "vitest";
 import pack from "../packs/times-fruit.json";
-import { eachOf, Fruit, fruitsOf, isRight, keptOf, LEVELS, packed, partOf, rightOf, worth } from "./fruit";
+import {
+  eachOf,
+  Fruit,
+  fruitsOf,
+  isRight,
+  keptOf,
+  LEVELS,
+  packed,
+  partOf,
+  rightOf,
+  treatOf,
+  worth,
+} from "./fruit";
 import { BOX, fruitTask } from "./fruit-item";
 
 const all = pack.items.map((t) => fruitTask.parse(t));
@@ -59,4 +71,14 @@ test("only one of the three reasons shows it", () => {
       t.id,
     ).toEqual([right]);
   }
+});
+test("something by hand comes first and now and then, and always when somebody found it after a mistake", () => {
+  const at = (nth: number, tried: number[], hints = 0) =>
+    treatOf({ did: { tried }, hints } as unknown as Parameters<typeof treatOf>[0], nth);
+  expect(Array.from({ length: 12 }, (_, nth) => at(nth, []))).toEqual(
+    Array.from({ length: 12 }, (_, nth) => [0, 1, 6, 11].includes(nth)),
+  );
+  expect(at(3, [0])).toBe(true);
+  // With a hint it isn't their own way out.
+  expect(at(3, [0], 1)).toBe(false);
 });

@@ -126,7 +126,8 @@ export class Machete implements ByHand {
     return this.#b.now === "gone";
   }
   shot(upright: boolean) {
-    return this.#b.shot(upright);
+    // The names of the halves stand over them.
+    return this.#b.shot(upright, 0.22);
   }
   stop() {
     this.#b.stop();
