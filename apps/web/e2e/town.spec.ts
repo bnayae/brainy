@@ -1126,7 +1126,7 @@ test.describe("walking between the places", () => {
     expect(brought("face-")).toBe(1);
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     const second = await words.innerText();
     expect(second).not.toBe("איפה ברזיל?");
     await hinted();
@@ -1142,8 +1142,44 @@ test.describe("walking between the places", () => {
     await shot(page, "15-another");
     expect(brought("face-")).toBe(2);
     await back.click();
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(await words.innerText()).not.toBe(second);
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe asks for Israel, says that it is small, and it rises with its crater", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const came: string[] = [];
+    page.on("response", (r) => came.push(new URL(r.url()).pathname));
+    await firstAsked(page, "IL");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText("איפה ישראל?", slow);
+    await expect(words).toContainText("היא קטנה, אז כדאי להתקרב.");
+    for (const name of ["רמז קטן", "עוד רמז"]) {
+      await button(page, "עזרה").click();
+      await button(page, name).click();
+    }
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect
+      .poll(async () => {
+        const now = await ring.getAttribute("aria-valuenow");
+        await page.waitForTimeout(1500);
+        return now === (await ring.getAttribute("aria-valuenow"));
+      }, slow)
+      .toBe(true);
+    await button(page, "לבחור את המדינה שבסימן").click();
+    await expect(words).toContainText("במכתש רמון", slow);
+    await fits(page);
+    await shot(page, "17-israel");
+    const painting = upright(page) ? "far-up-" : "far-";
+    expect(came.filter((p) => p.includes(painting)).length).toBeGreaterThan(0);
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(words).not.toContainText("איפה ישראל?");
     expect(errors).toEqual([]);
   });
 
