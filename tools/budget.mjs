@@ -20,7 +20,7 @@ export function partsOf(files) {
   for (const { path, bytes } of files) {
     const [folder, ...rest] = path.split("/");
     const name = rest.join("/");
-    if (path.endsWith(".webp")) parts.push(["picture", path, kb(bytes)]);
+    if (/\.(webp|avif)$/.test(path)) parts.push(["picture", path, kb(bytes)]);
     if (!rest.length) {
       // Straight in the folder: the street as it is drawn in ink. The gate belongs to every look.
       if (/^(sketch|street)/.test(folder))
