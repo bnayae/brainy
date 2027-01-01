@@ -4,7 +4,7 @@ import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
 import type { Lab, LabOptions } from "./lab";
 import { day, f, grade, unit, V } from "./light";
-import { boxOf, cornersOf, reflected } from "./reflected";
+import { boxOf, cornersOf, ON_GROUND, reflected } from "./reflected";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, WAVES, water } from "./water";
 
@@ -84,6 +84,13 @@ export class PlaceScene {
   readonly #ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
+  /**
+   * What paints a picture of its own before the street is drawn, such as a face on a glass, and whether it did now. In
+   * such a picture the water shows what it showed in the last one, so that no picture of the street costs both.
+   */
+  readonly paints: ((gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean)[] = [];
+  /** The water shows something already, and it is from this very picture. */
+  #mirrors = { any: false, fresh: false };
   /** How many pixels high the picture is, for the size of what glows. */
   readonly #glowHeight = { value: 1 };
   #lying: T.Mesh | null = null;
@@ -604,9 +611,15 @@ export class PlaceScene {
     this.ready(gl, hidden);
     eye.updateMatrixWorld(true);
     this.follow(eye);
-    if (!floor.dry || wet) {
-      const k = this.#light ? 0.5 : 0.75;
-      this.#mirror.setSize(Math.round(width * k), Math.round(height * k));
+    // All of them paint, also when the first one did.
+    const painted = this.paints.filter((paint) => paint(gl, eye)).length > 0;
+    const k = this.#light ? 0.5 : 0.75;
+    const [wide, high] = [Math.round(width * k), Math.round(height * k)];
+    const same = this.#mirror.width === wide && this.#mirror.height === high;
+    const stays = painted && same && this.#mirrors.any && this.#mirrors.fresh;
+    this.#mirrors = { any: true, fresh: !stays };
+    if ((!floor.dry || wet) && !stays) {
+      this.#mirror.setSize(wide, high);
       const m = this.#mirrorEye;
       m.projectionMatrix.copy(eye.projectionMatrix);
       m.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
@@ -634,6 +647,7 @@ export class PlaceScene {
         low.value = -1e3;
       });
     }
+    eye.layers.enable(ON_GROUND);
     gl.render(this.scene, eye);
     this.lab?.draw(gl, eye);
   }

@@ -169,8 +169,12 @@ interface Made {
 /** One ladder: two strands, and as many halves of each kind as there can be. */
 class Ladder {
   readonly group = new T.Group();
-  /** By letter, and by the side they are on: on the right they are turned, and their letter isn't. */
-  readonly #halves = new Map<string, Many>();
+  /**
+   * All the halves are one thing to draw, and each kind has its own piece of them, from this one on. By letter, and by the
+   * side they are on: on the right they are turned, and their letter isn't.
+   */
+  readonly #kinds = new Map<string, number>();
+  readonly #halves: Many;
   readonly #strands: Many;
   readonly #seams: readonly [Many, Many];
   readonly #flash: Many;
@@ -200,17 +204,29 @@ class Ladder {
         }
       });
     });
+    // Of each one: to which side of its place it lies, and where its picture is in the painting.
+    const most = LETTERS.length * SIDES.length * MOST;
+    const own = new T.InstancedBufferAttribute(new Float32Array(most * 3), 3);
     LETTERS.forEach((letter, row) => {
       for (const side of SIDES) {
-        const shape = flat(box, high).translate((-side * box) / 2, 0, 0);
-        const uv = shape.getAttribute("uv");
-        for (let i = 0; i < uv.count; i++)
-          uv.setXY(i, (uv.getX(i) + (side < 0 ? 0 : 1)) / 2, (3 - row + uv.getY(i)) / 4);
-        const m = new Many(stage, shape, bright(this.#paint), MOST);
-        m.mesh.renderOrder = 7;
-        this.#halves.set(`${side}${letter}`, m);
+        const first = this.#kinds.size * MOST;
+        this.#kinds.set(`${side}${letter}`, first);
+        for (let i = 0; i < MOST; i++)
+          own.setXYZ(first + i, (-side * box) / 2, side < 0 ? 0 : 0.5, (3 - row) / 4);
       }
     });
+    const shape = flat(box, high).setAttribute("own", own);
+    const uv = shape.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2, uv.getY(i) / 4);
+    // As far as one reaches on either side.
+    shape.boundingBox = new T.Box3(new T.Vector3(-box, -high / 2, 0), new T.Vector3(box, high / 2, 0));
+    shape.boundingSphere = shape.boundingBox.getBoundingSphere(new T.Sphere());
+    const look = bright(this.#paint);
+    look.vertexShader = look.vertexShader
+      .replace("void main(){vU=uv;", "attribute vec3 own;void main(){vU=uv+own.yz;")
+      .replace("vec4(position,1.)", "vec4(position+vec3(own.x,0.,0.),1.)");
+    this.#halves = new Many(stage, shape, look, most);
+    this.#halves.mesh.renderOrder = 7;
     this.#strands = new Many(
       stage,
       flat(tall * 1.06 - (HIGH - tall) * 1.2, TOP - LOW + 0.56),
@@ -226,7 +242,7 @@ class Ladder {
     this.group.add(...this.#all.map((m) => m.mesh));
   }
   get #all() {
-    return [this.#strands, ...this.#halves.values(), ...this.#seams, this.#flash];
+    return [this.#strands, this.#halves, ...this.#seams, this.#flash];
   }
   /** `x`: where its middle is. Null: it isn't there. */
   show(x: number | null, steps: Steps, lone: boolean) {
@@ -241,7 +257,7 @@ class Ladder {
     const old = this.#at;
     const next = new Map<string, { kind: string; i: number }>();
     const free = new Map(
-      [...this.#halves.keys()].map((k) => [k, new Set(Array.from({ length: MOST }, (_, i) => i))]),
+      [...this.#kinds].map(([k, first]) => [k, new Set(Array.from({ length: MOST }, (_, i) => first + i))]),
     );
     const all: { key: string; kind: string; to: Stand }[] = [];
     steps.forEach((step, row) => {
@@ -260,19 +276,17 @@ class Ladder {
       free.get(kind)?.delete(was.i);
     }
     for (const { key, kind, to } of all) {
-      const halves = this.#halves.get(kind);
       let mine = next.get(key);
       if (!mine) {
         const i = free.get(kind)?.values().next().value ?? 0;
         free.get(kind)?.delete(i);
         mine = { kind, i };
         next.set(key, mine);
-        halves?.put(i, this.#from);
+        this.#halves.put(i, this.#from);
       }
-      halves?.send(mine.i, to, { long: COMES, high: 0.2 });
+      this.#halves.send(mine.i, to, { long: COMES, high: 0.2 });
     }
-    for (const [kind, rest] of free)
-      for (const i of rest) this.#halves.get(kind)?.send(i, null, { long: 0.25 });
+    for (const rest of free.values()) for (const i of rest) this.#halves.send(i, null, { long: 0.25 });
     this.#at = next;
     this.#join(x, steps);
   }
@@ -329,8 +343,8 @@ class Ladder {
   /** A half that doesn't fit comes as far as the other one, and goes back a little. */
   aside(row: number, much: number) {
     const it = this.#at.get(`1/${row}`);
-    const halves = it && this.#halves.get(it.kind);
-    if (!it || !halves) return;
+    const halves = this.#halves;
+    if (!it) return;
     const to = { ...halves.goal(it.i) };
     halves.send(it.i, { ...to, x: to.x + much * 0.7 }, { long: COMES, high: 0.2 });
     this.#soon.push({

@@ -306,7 +306,10 @@ export class Laboratory {
   #wave = 0;
   #told = "";
 
-  constructor({ calm }: Stage, at: LabSpot, light: boolean) {
+  readonly #paints: (gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean;
+  readonly #scene: Stage["scene"];
+
+  constructor({ calm, scene }: Stage, at: LabSpot, light: boolean) {
     this.#at = at;
     this.#calm = calm;
     this.#face = new Portrait(light ? 448 : 640, calm);
@@ -330,7 +333,16 @@ export class Laboratory {
     this.#glass = new T.Mesh(new T.CircleGeometry(GLASS.wide * k, 64), paint);
     this.#glass.position.set(0, GLASS.high * k, 0.32 * k);
     this.#glass.renderOrder = 6;
-    this.#glass.onBeforeRender = (gl) => this.#face.draw(gl);
+    const sees = new T.Frustum();
+    const both = new T.Matrix4();
+    // Nobody is painted for a glass that isn't in the picture.
+    this.#paints = (gl, eye) => {
+      if (!this.#glass.visible || !this.group.visible) return false;
+      sees.setFromProjectionMatrix(both.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+      return sees.intersectsObject(this.#glass) && this.#face.draw(gl);
+    };
+    this.#scene = scene;
+    scene.paints.push(this.#paints);
     const map = (t: T.Texture) => {
       this.#maps.push(t);
       return t;
@@ -488,6 +500,9 @@ export class Laboratory {
       : { from: [a, 5.5, b], to: look(2.45), fov: 48 };
   }
   dispose() {
+    const { paints } = this.#scene;
+    const mine = paints.indexOf(this.#paints);
+    if (mine >= 0) paints.splice(mine, 1);
     this.#face.dispose();
     this.#where.dispose();
     for (const t of this.#maps) t.dispose();

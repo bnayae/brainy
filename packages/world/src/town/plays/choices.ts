@@ -3,6 +3,7 @@ import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
+import { ON_GROUND } from "../reflected";
 import { sign } from "./paint";
 
 /** What one can choose: a circle on the ground that one walks into. */
@@ -40,12 +41,14 @@ export class Choices {
       most,
       false,
     );
+    this.#circles.lies(ON_GROUND);
     this.group.add(this.#circles.group);
     this.#boards = Array.from({ length: most }, (_, i) => {
       const inside = new Board(384, 384, 2);
       const under = new Board(512, 128, 2);
       for (const { mesh } of [inside, under]) {
         mesh.rotation.x = -Math.PI / 2;
+        mesh.layers.set(ON_GROUND);
         mesh.material.polygonOffset = true;
         mesh.material.polygonOffsetFactor = -4;
         mesh.material.polygonOffsetUnits = -4;
