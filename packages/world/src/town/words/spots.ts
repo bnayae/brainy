@@ -4,6 +4,8 @@ import { lettering } from "../../street/marks";
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 /** Metres from the middle of a circle to its line. */
 export const RADIUS = 0.76;
+/** The widest line of words, in dots of its canvas: beside it there is room for its shadow. */
+const MOST = 950;
 /** A circle has room for its light around it. */
 const PLATE = 1.55;
 const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
@@ -13,6 +15,19 @@ const LINE = 78;
 const TELLS = "#ffb3a0";
 /** A sentence with its braces, and without them. */
 export const plain = (text: string) => text.replace(/[{}]/g, "").replace("_", "___");
+/** The same sentence in two lines, as even as they can be. What was in braces stays in them on both sides. */
+export function halved(line: string, wide: (text: string) => number): string {
+  let best = line;
+  let least = wide(plain(line));
+  for (let i = line.indexOf(" "); i > 0; i = line.indexOf(" ", i + 1)) {
+    const [a, b] = [line.slice(0, i), line.slice(i + 1)];
+    const longer = Math.max(wide(plain(a)), wide(plain(b)));
+    if (longer >= least) continue;
+    least = longer;
+    best = a.lastIndexOf("{") > a.lastIndexOf("}") ? `${a}}\n{${b}` : `${a}\n${b}`;
+  }
+  return best;
+}
 
 /**
  * A circle on the ground that is a choice: what it means is painted in it. It lights up violet under whoever stands there.
@@ -111,10 +126,12 @@ export class Words {
   shown = false;
   /** How many dots of the page its letters are high. */
   readonly #size: number;
+  readonly #lines: number;
 
   /** `lines`: how many of them it has room for, one under the other. */
   constructor(size: number, lines = 1) {
     this.#size = size;
+    this.#lines = lines;
     this.#canvas = Object.assign(document.createElement("canvas"), {
       width: 1024,
       height: 160 + (lines - 1) * LINE,
@@ -150,7 +167,13 @@ export class Words {
     c.clearRect(0, 0, w, h);
     c.font = `700 64px ${FONT}`;
     c.direction = dir;
-    const all = marked.split("\n");
+    const long = (text: string) => c.measureText(text).width;
+    const room = this.#lines > 1;
+    const all = marked
+      .split("\n")
+      .flatMap((line) =>
+        room && !marked.includes("\n") && long(plain(line)) > MOST ? halved(line, long).split("\n") : line,
+      );
     this.#half = 0;
     all.forEach((line, n) => {
       const text = plain(line);

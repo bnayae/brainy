@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { acts } from "./friends";
 import { shapesOf } from "./models";
+import { halved } from "./spots";
 import { type Ask, type Line, tenses, type Who } from "./tenses";
 import clips from "./voice.json" with { type: "json" };
 
@@ -18,6 +19,13 @@ const hears =
   };
 const ones: Who[] = ["she", "he"];
 
+test("a long sentence breaks into two lines, and its colour goes on in both", () => {
+  const wide = (text: string) => text.length;
+  expect(halved("He run{s} {on Sundays and Wednesdays}.", wide)).toBe(
+    "He run{s} {on Sundays}\n{and Wednesdays}.",
+  );
+  expect(halved("She {ate} the cake {yesterday}.", wide)).toBe("She {ate} the\ncake {yesterday}.");
+});
 describe("what happens now, and what returns", () => {
   test("everything that can be asked is said", () => {
     for (const at of ["now", "days"] as const) {

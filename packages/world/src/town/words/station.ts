@@ -41,7 +41,7 @@ export abstract class Station implements Stage {
   readonly ground = new T.Group();
   protected readonly hands: Hands;
   protected readonly spots: { spot: Choice; under: Words }[];
-  readonly #sentence = new Words(21);
+  readonly #sentence = new Words(21, 2);
   protected tenses: Tenses | null = null;
   #known: Known | null = null;
   protected round: Turns<Ask> | null = null;
