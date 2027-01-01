@@ -201,10 +201,7 @@ export class WordStreet {
     ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam);
     const floor = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     for (const c of floor ? this.#all.flatMap((s) => s.circles()) : [])
-      if (floor && Math.hypot(floor.x - c.x, floor.z - c.z) < RADIUS * 1.25) {
-        if (this.#here && this.#now === this.#week) this.#week.aim(c.z);
-        return { to: [c.x, c.z] };
-      }
+      if (floor && Math.hypot(floor.x - c.x, floor.z - c.z) < RADIUS * 1.25) return { to: [c.x, c.z] };
     const page = this.#choose.line.tap(ray);
     if (!page || page.pack) return null;
     if (this.#here && this.#now === this.#choose) {

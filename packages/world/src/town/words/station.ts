@@ -4,9 +4,9 @@ import type { Friend } from "./friends";
 import { own } from "./goods";
 import type { Language } from "./pack";
 import { Known, Turns } from "./rounds";
-import { Choice, marks, plain, Words } from "./spots";
+import { Choice, plain, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
-import type { Ask, Line, Tenses } from "./tenses";
+import type { Ask, Tenses } from "./tenses";
 
 /** Seconds: until something is asked, and until the button goes on. */
 const COMES = 0.7;
@@ -26,9 +26,8 @@ export interface Question extends Said {
   /** What is heard when it is asked, and once it was found. */
   asks: string;
   told: string;
-  /** In each circle: a short word, nothing but the circle (""), or no circle. And the sentence under it. */
-  marks: readonly (string | null)[];
-  under?: readonly (Line | null)[];
+  /** What is written before each circle. Nothing (""): whoever stands behind it says it all. Null: no circle. */
+  choices: readonly (string | null)[];
   /** The circle that is right, or -1 where it isn't about circles. */
   right: number;
   hints: readonly [string, string];
@@ -42,7 +41,6 @@ export abstract class Station implements Stage {
   readonly ground = new T.Group();
   protected readonly hands: Hands;
   protected readonly spots: { spot: Choice; under: Words }[];
-  readonly #marks = marks([]);
   readonly #sentence = new Words(21);
   protected tenses: Tenses | null = null;
   #known: Known | null = null;
@@ -67,10 +65,10 @@ export abstract class Station implements Stage {
   constructor(hands: Hands, of: "now" | "days", at: readonly (readonly [x: number, z: number])[]) {
     this.hands = hands;
     this.#of = of;
-    this.spots = at.map(([x, z], i) => {
+    this.spots = at.map(([x, z]) => {
       const spot = new Choice(x, z);
-      spot.paint(this.#marks.map, this.#marks.at(i));
-      return { spot, under: new Words(17) };
+      spot.bare = true;
+      return { spot, under: new Words(18, 3) };
     });
     this.ground.add(this.#sentence.mesh, ...this.spots.flatMap((s) => [s.spot.mesh, s.under.mesh]));
   }
@@ -117,12 +115,10 @@ export abstract class Station implements Stage {
   #put(q: Question, proof: boolean) {
     this.#question = q;
     this.proof = proof;
-    this.#marks.write(q.marks.map((m) => m ?? ""));
     this.spots.forEach(({ spot, under }, i) => {
       spot.off = false;
-      spot.bare = !q.marks[i];
-      const line = q.under?.[i];
-      if (line) under.write(line.text);
+      const written = q.choices[i];
+      if (written) under.write(written);
     });
     this.#sentence.write(q.shows);
     this.#off.clear();
@@ -248,7 +244,7 @@ export abstract class Station implements Stage {
     const task = {
       act: this.button,
       ready: this.phase !== "acts",
-      heard: plain(q.shows || (q.under ?? []).flatMap((l) => (l ? [l.text] : [])).join(" ")),
+      heard: plain(q.shows || q.choices.filter(Boolean).join(" ").replaceAll("\n", " ")),
       asks: {
         id: `${round.now.id}-${this.proof ? "why-" : ""}${round.found.length}`,
         missed: this.#off.size > 0 || round.missed.length > 0,
@@ -277,13 +273,13 @@ export abstract class Station implements Stage {
     const open = here && !!q && this.phase !== "done" && this.mine;
     this.at = -1;
     this.spots.forEach(({ spot, under }, i) => {
-      const there = open && q.marks[i] != null;
+      const there = open && q.choices[i] != null;
       const inside = there && !spot.off && spot.has(her);
       if (inside) this.at = i;
       spot.shown = there;
       spot.calls = there && this.hints > 1 && this.phase === "ask" && i === q.right;
       spot.step(dt, inside, calm);
-      under.shown = there && !!q.under?.[i];
+      under.shown = there && !!q.choices[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);
     });
     this.#sentence.shown = open && look > 0.5 && !!q.shows;
@@ -291,7 +287,8 @@ export abstract class Station implements Stage {
     if (!open) return;
     // Whoever walks out of the circle goes on without the button.
     if (this.phase === "right" && this.t > GOES && this.at < 0 && q.right >= 0) this.#on();
-    if (this.phase === "miss" && this.t > GOES && (this.at >= 0 || this.t > 6)) this.again();
+    if (this.phase === "miss" && this.t > GOES && (this.at >= 0 || (q.right >= 0 && this.t > 6)))
+      this.again();
     this.#speak(q);
   }
   #speak(q: Question) {
@@ -303,7 +300,6 @@ export abstract class Station implements Stage {
     this.#said = true;
   }
   dispose() {
-    this.#marks.map.dispose();
     this.#sentence.dispose();
     for (const { under } of this.spots) under.dispose();
   }

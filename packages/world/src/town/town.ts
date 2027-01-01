@@ -557,6 +557,7 @@ export class Town {
       : is;
     const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal);
     unmarked(who);
+    who.gather();
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
     return { who, he: !!is.he };
   }

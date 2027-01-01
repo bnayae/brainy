@@ -1307,4 +1307,94 @@ test.describe("walking between the places", () => {
     await shot(page, "41-told");
     expect(errors).toEqual([]);
   });
+
+  test("three friends show what happens now, and seven stones what happens every day", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    const circles = [-1.3, 0.6, 2.5] as const;
+    /** Goes from circle to circle until the right one is found. Answers whether another one was tried before it. */
+    const find = async (all: readonly (readonly [number, number])[], right: RegExp) => {
+      for (const [i, spot] of all.entries()) {
+        await walk(page, spot, 0.3);
+        if (!(await choose.isVisible())) continue;
+        await choose.click();
+        await expect(words).toContainText(/נכון\.|שוב|קודם|עכשיו/, slow);
+        await pictures(page, 4);
+        if (await on.isVisible()) {
+          await expect(words).toContainText(right);
+          return i > 0;
+        }
+      }
+      throw new Error("no circle was right");
+    };
+
+    // Somebody does what the sentence says, and whoever was mistaken for them says what they do.
+    await walk(page, [1, 8]);
+    await walk(page, [0.9, -1]);
+    await walk(page, [1.55, -7.9]);
+    await expect(words).toContainText("מי עושה את זה עכשיו?", slow);
+    await expect(said).toContainText(/(She|He) is \w+ing\./, slow);
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "42-now");
+    for (let asked = 0; asked < 2; asked++) {
+      await find(
+        circles.map((x) => [x, -9.9] as const),
+        /is ו-.?ing.? ביחד|is.+ing/,
+      );
+      if (!asked) await shot(page, "43-doing");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+      await expect(on).toBeHidden(slow);
+      await walk(page, [1.55, -7.9]);
+    }
+    // After two of them one of the friends stops, and then another sentence is true.
+    await expect(words).toContainText(/הפסיק.* מה נכון עכשיו\?/, slow);
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "44-stopped");
+    await find(
+      [circles[0], circles[2]].map((x) => [x, -9.9] as const),
+      /is not \w+ing/,
+    );
+
+    // One lights the days of the sentence, and then the week goes by.
+    await walk(page, [0.9, -1]);
+    await walk(page, [0, 7]);
+    await walk(page, [2, 17.5]);
+    await walk(page, [4.1, 17.6]);
+    await expect(words).toContainText(/באילו ימים/, slow);
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "45-days");
+    const sentence = await said.innerText();
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const every = sentence.includes("every day");
+    const days = names.flatMap((d, i) => (every || sentence.includes(`${d}`) ? [i] : []));
+    // A week with nothing in it is missing something.
+    await choose.click();
+    await expect(words).toContainText("גם היום הזה במשפט", slow);
+    await shot(page, "46-missing");
+    for (const day of days) {
+      const z = 17.4 - day * 1.56;
+      if (!every) await walk(page, [7.5, z], 0.3);
+      await walk(page, [5.9, z], 0.25);
+      await pictures(page, 6);
+      if (!every) await walk(page, [7.5, z], 0.3);
+    }
+    await expect(choose).toBeVisible(slow);
+    await pictures(page, 6);
+    await shot(page, "47-laid");
+    await choose.click();
+    await expect(words).toContainText("נכון.", slow);
+    await shot(page, "48-week");
+    expect(errors).toEqual([]);
+  });
 });

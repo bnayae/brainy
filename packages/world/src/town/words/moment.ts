@@ -39,7 +39,7 @@ export class Moment extends Station {
     super.takes(friends, mine);
   }
   protected over(up: boolean) {
-    return [X, up ? 2.75 : 2.55, BACK] as const;
+    return [up ? X : X - 0.8, up ? 2.75 : 2.55, BACK] as const;
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
@@ -83,7 +83,7 @@ export class Moment extends Station {
       whole: line.text,
       asks: line.clip,
       told: line.clip,
-      marks: ["", "", ""],
+      choices: ["", "", ""],
       right: this.#about,
       hints: [
         `${own(tenses.ing(act))}, ובעברית: ${means}.`,
@@ -108,8 +108,11 @@ export class Moment extends Station {
     const who: Who = now.many ? "they" : this.#who(1);
     const { text, whole, of } = tenses.missing(now, who);
     const order = mixed(of, Math.random);
-    const marks = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
-    const is = who === "they" ? "are, כי הם כמה." : `is, כי ${who === "he" ? "הוא אחד" : "היא אחת"}.`;
+    const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
+    const is =
+      who === "they"
+        ? `${own("are")}, כי הם כמה.`
+        : `${own("is")}, כי ${who === "he" ? "הוא אחד" : "היא אחת"}.`;
     return {
       name: "מה חסר במשפט?",
       text: "מקשיבים, והולכים אל מה שחסר.",
@@ -117,15 +120,15 @@ export class Moment extends Station {
       whole: whole.text,
       asks: whole.clip,
       told: whole.clip,
-      marks,
-      right: marks.indexOf(of[0] as string),
+      choices,
+      right: choices.indexOf(of[0] as string),
       hints:
         now.what === "is"
           ? ["סופרים: אחת, או כמה?", `${is} העיגול מאיר.`]
           : ["זה קורה עכשיו, לנגד עינינו.", `${own("ing")} אומרת: עכשיו. העיגול מאיר.`],
       good: now.what === "is" ? `נכון. ${is}` : `נכון. ${own("ing")} בסוף: זה קורה עכשיו.`,
       bad: (i) => {
-        const wrong = marks[i];
+        const wrong = choices[i];
         return {
           name: own(wrong ?? ""),
           text:
@@ -134,8 +137,8 @@ export class Moment extends Station {
               : wrong === "ed"
                 ? "ה-ed היא למה שכבר קרה. מקשיבים שוב."
                 : wrong === "is"
-                  ? "is היא לאחת או לאחד. וכמה הם? מקשיבים שוב."
-                  : "are היא לכמה ביחד. וכאן? מקשיבים שוב.",
+                  ? `${own("is")} היא לאחת או לאחד. וכמה הם? מקשיבים שוב.`
+                  : `${own("are")} היא לכמה ביחד. וכאן? מקשיבים שוב.`,
         };
       },
     };
@@ -154,8 +157,7 @@ export class Moment extends Station {
       whole: not.text,
       asks: left ? `${not.clip} ${is.clip}` : `${is.clip} ${not.clip}`,
       told: not.clip,
-      marks: left ? ["is not", null, "is"] : ["is", null, "is not"],
-      under: left ? [not, null, is] : [is, null, not],
+      choices: left ? [not.text, null, is.text] : [is.text, null, not.text],
       right: left ? 0 : 2,
       hints: [
         he ? "מסתכלים עליו. מה הוא עושה עכשיו?" : "מסתכלים עליה. מה היא עושה עכשיו?",

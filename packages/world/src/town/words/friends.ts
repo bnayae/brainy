@@ -83,17 +83,18 @@ class Does implements Doing {
     if (!has) return;
     const { body, tall } = this.#o;
     this.#back.copy(body.group.matrixWorld);
-    /** From the body that looks along z, in metres of life, to the world. */
-    const at = (x: number, y: number, z: number, to: T.Vector3) =>
-      to.set(x * tall, y * tall, z * tall).applyMatrix4(this.#back);
+    /** From the body that looks along z, in its own metres, to the world. */
+    const at = (x: number, y: number, z: number, to: T.Vector3) => to.set(x, y, z).applyMatrix4(this.#back);
     const way = (x: number, y: number, z: number, to: T.Vector3) =>
       to.set(x, y, z).transformDirection(this.#back);
     const k = this.#sip;
     const both = this.act === "read";
+    const eats = this.act === "eat";
+    const high = body.at("Head").y;
     const mix = T.MathUtils.lerp;
     const middle: readonly [number, number, number] = both
-      ? [0, 1.04 + 0.01 * Math.sin(this.t * 1.7), 0.33]
-      : [mix(-0.13, -0.015, k), mix(1.13, 1.465, k), mix(0.3, this.act === "eat" ? 0.155 : 0.17, k)];
+      ? [0, high - 0.2 + 0.01 * Math.sin(this.t * 1.7), 0.3]
+      : [mix(-0.13, -0.012, k), mix(high - 0.16, high + 0.055, k), mix(0.27, eats ? 0.135 : 0.15, k)];
     for (const side of (both ? ["Left", "Right"] : ["Right"]) as Side[]) {
       const s = side === "Left" ? 1 : -1;
       const h = this.#holds[side];
@@ -179,6 +180,7 @@ export class Friend {
   }
   /** Nothing: stands there. */
   does(act: Act | null) {
+    if (this.#act === "wave" && act !== "wave") this.who.cheer(false);
     this.#act = act;
   }
   step(dt: number, up: boolean, calm: boolean) {

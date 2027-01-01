@@ -97,5 +97,6 @@
   { "word": "mouse", "name": "Mouse", "by": "Christian Gentry", "id": "0af38fa8948a4df0ba7a7939c31eb204" },
   { "word": "goat", "name": "Goat", "by": "hendrikReyneke", "id": "2624ac2ce2364930ba2d5f70eb7aa1ea" },
   { "word": "chicken", "name": "chicken", "by": "polyplant3d", "id": "fef7c1969ee2420ea0e1481c3b4e6ec0" },
-  { "word": "giraffe", "name": "Girrafe", "by": "sambasivarao", "id": "9d3a26928bbe4c66ba834aad3428badf" }
+  { "word": "giraffe", "name": "Girrafe", "by": "sambasivarao", "id": "9d3a26928bbe4c66ba834aad3428badf" },
+  { "word": "shoe", "name": "Boot", "by": "Ami-Via", "id": "a10d3269ea37452fba09d91e97b36367" }
 ]

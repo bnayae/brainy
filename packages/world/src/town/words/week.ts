@@ -18,8 +18,8 @@ const NEXT = 1.56;
 const [WIDE, DEEP] = [1.95, 1.4];
 const DAYS = 7;
 const zOf = (day: number) => FIRST - day * NEXT;
-/** Where one comes to. */
-export const WEEK = [X, 19.5] as const;
+/** Where one comes to: beside the first stone, and not before it. */
+export const WEEK = [X - 1.8, 17.6] as const;
 /** The friends stand on both sides of it, and the circles are closer. */
 const SIDES = [
   [X + 1.85, 12],
@@ -30,9 +30,14 @@ const DOES = 1.05;
 const PASSES = 0.34;
 /** How big a thing on a stone is, in metres. */
 const BIG = 0.62;
+/** Whoever only goes over a stone doesn't light it. One stands there for a moment: in seconds, and slower than that, in metres a second. */
+const STANDS = 0.22;
+const STILL = 1;
 const DOTS = [384, 276] as const;
 type Look = "pale" | "lit" | "now" | "calls";
 
+/** Beside the stones there is room only for a narrow sentence, so its days come under it. */
+const narrow = (text: string) => text.replace(" {", "\n{").replace(" and ", "\nand ");
 /** A week on the ground. A stone lights when one steps on it, and once more it goes out. */
 class Lane {
   readonly group = new T.Group();
@@ -156,9 +161,10 @@ export class Week extends Station {
   readonly #lane: Lane;
   readonly #lit = new Set<number>();
   readonly #calls = new Set<number>();
-  /** The stone on which somebody stands, and the one to which a finger sent them. */
+  /** The stone on which somebody is, and for how long. */
   #on = -1;
-  #aim = -1;
+  #since = 0;
+  #was = [0, 0];
   /** The day that is now, while the week goes by, and for how long it is. */
   #day = -1;
   #long = 0;
@@ -192,7 +198,8 @@ export class Week extends Station {
     super.takes(friends, mine);
   }
   protected over(up: boolean) {
-    return [X - 0.2, up ? 1.1 : 0.6, 5.3] as const;
+    // Sideways there is no room above the week, and much beside it.
+    return up ? ([X - 0.2, 1.1, 5.3] as const) : ([1.5, 0.5, 14.9] as const);
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
@@ -203,7 +210,7 @@ export class Week extends Station {
   view(up: boolean): Shot {
     return up
       ? { at: [X - 0.9, 8.4, 25], to: [X - 0.1, 0, 13.1], fov: 56 }
-      : { at: [X - 0.6, 6.6, 21], to: [X - 0.1, 0, 12.4], fov: 50 };
+      : { at: [X - 1, 7.6, 22.4], to: [X - 0.5, 0, 12.7], fov: 50 };
   }
   facing(x: number, z: number) {
     return Math.atan2(X - x, 4 - z);
@@ -245,12 +252,12 @@ export class Week extends Station {
     const he = who === "he";
     return {
       name: he ? "באילו ימים הוא עושה את זה?" : "באילו ימים היא עושה את זה?",
-      text: "דורכים על כל יום שמתאים למשפט, ולוחצים.",
+      text: "נעמדים על כל יום שמתאים למשפט, ולוחצים.",
       shows: line.text,
       whole: line.text,
       asks: line.clip,
       told: line.clip,
-      marks: [null, null, null],
+      choices: [null, null, null],
       right: -1,
       hints: [`${own(says)}, ובעברית: ${means}.`, `${own(says)}, ובעברית: ${means}. האבנים מאירות.`],
       good: `נכון. ${own(says)}, ובעברית: ${means}.`,
@@ -259,14 +266,14 @@ export class Week extends Station {
           return {
             name: own(says),
             text: this.#lit.size
-              ? "לפעמים זה לא כל יום. דורכים על יום, והוא נכבה."
-              : "לפעמים: לפחות יום אחד. דורכים על יום, והוא נדלק.",
+              ? "לפעמים זה לא כל יום. נעמדים על יום, והוא נכבה."
+              : "לפעמים: לפחות יום אחד. נעמדים על יום, והוא נדלק.",
           };
         return {
           name: own(tenses.week[this.#wrong] ?? ""),
           text: this.#lit.has(this.#wrong)
-            ? "המשפט לא מדבר על היום הזה. דורכים עליו שוב, והוא נכבה."
-            : "גם היום הזה במשפט. דורכים עליו, והוא נדלק.",
+            ? "המשפט לא מדבר על היום הזה. נעמדים עליו שוב, והוא נכבה."
+            : "גם היום הזה במשפט. נעמדים עליו, והוא נדלק.",
         };
       },
     };
@@ -276,7 +283,7 @@ export class Week extends Station {
     const who: Who = now.many ? "they" : this.#who();
     const { text, whole, of } = tenses.missing(now, who);
     const order = mixed(of, Math.random);
-    const marks = [order[0] as string, null, order[1] as string];
+    const choices = [order[0] as string, null, order[1] as string];
     const why = now.many
       ? `אחרי ${own("they")} אין ${own("s")} בסוף.`
       : `אחרי ${own(who)} באה ${own("s")} בסוף.`;
@@ -287,11 +294,11 @@ export class Week extends Station {
       whole: whole.text,
       asks: whole.clip,
       told: whole.clip,
-      marks,
-      right: marks.indexOf(of[0] as string),
+      choices,
+      right: choices.indexOf(of[0] as string),
       hints: ["מקשיבים לסוף של הפועל.", `${why} העיגול מאיר.`],
       good: `נכון. ${why}`,
-      bad: (i) => ({ name: own(marks[i] ?? ""), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
+      bad: (i) => ({ name: own(choices[i] ?? ""), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
     };
   }
   /** Whoever did it all week stands still now: what returns is true all the same. */
@@ -308,8 +315,7 @@ export class Week extends Station {
       whole: every.text,
       asks: left ? `${every.clip} ${is.clip}` : `${is.clip} ${every.clip}`,
       told: every.clip,
-      marks: left ? ["s", null, "ing"] : ["ing", null, "s"],
-      under: left ? [every, null, is] : [is, null, every],
+      choices: left ? [narrow(every.text), null, is.text] : [is.text, null, narrow(every.text)],
       right: left ? 0 : 2,
       hints: [
         `${own("ing")} אומרת: עכשיו. וזה קורה עכשיו?`,
@@ -367,26 +373,26 @@ export class Week extends Station {
     const some = this.#lit.size > 0 && this.#lit.size < DAYS;
     this.settle(on !== "some" || some ? -1 : 9);
   }
-  aim(z: number) {
-    this.#aim = this.#days ? Math.round((FIRST - z) / NEXT) : -1;
-  }
   override circles() {
     if (!this.#days) return super.circles();
     return this.here && (this.phase === "ask" || this.phase === "miss")
       ? Array.from({ length: DAYS }, (_, day) => ({ x: X - 0.35, z: zOf(day) }))
       : [];
   }
-  /** Whoever steps on a stone lights it, or puts it out. */
-  #steps({ x, z }: T.Vector3) {
-    const on = (day: number, more: number) =>
-      Math.abs(x - X) < WIDE / 2 + more && Math.abs(z - zOf(day)) < DEEP / 2 - 0.1 + more;
-    if (this.#on >= 0 && on(this.#on, 0.12)) return;
-    const day = Math.round((FIRST - z) / NEXT);
-    this.#on = day >= 0 && day < DAYS && on(day, 0) ? day : -1;
-    if (this.#on < 0 || !this.here || !this.#days) return;
-    // A finger sent them over the stones on the way.
-    if (this.#aim >= 0 && this.#aim !== this.#on) return;
-    this.#aim = -1;
+  /** Whoever stands on a stone lights it, or puts it out. */
+  #steps({ x, z }: T.Vector3, dt: number) {
+    const on = (day: number) => Math.abs(x - X) < WIDE / 2 && Math.abs(z - zOf(day)) < DEEP / 2 + 0.05;
+    if (this.#on < 0 || !on(this.#on)) {
+      const day = Math.round((FIRST - z) / NEXT);
+      this.#on = day >= 0 && day < DAYS && on(day) ? day : -1;
+      this.#since = 0;
+    }
+    const [wx = 0, wz = 0] = this.#was;
+    const still = dt > 0 && Math.hypot(x - wx, z - wz) / dt < STILL;
+    this.#was = [x, z];
+    const before = this.#since < STANDS;
+    if (still) this.#since += dt;
+    if (this.#on < 0 || !before || this.#since < STANDS || !this.here || !this.#days) return;
     if (this.phase === "miss") this.again();
     if (this.phase !== "ask") return;
     if (!this.#lit.delete(this.#on)) this.#lit.add(this.#on);
@@ -397,14 +403,11 @@ export class Week extends Station {
     const near = Math.hypot(now.her.x - X, now.her.z - 12) < 34;
     this.#lane.group.visible = near && !!this.tenses;
     if (!this.#lane.group.visible) return;
-    this.#steps(now.her);
-    if (!now.here) {
-      this.#aim = -1;
-      if (this.phase === "acts") {
-        this.phase = "ask";
-        this.#day = -1;
-        this.plays();
-      }
+    this.#steps(now.her, now.dt);
+    if (!now.here && this.phase === "acts") {
+      this.phase = "ask";
+      this.#day = -1;
+      this.plays();
     }
     if (this.phase === "acts") this.#passes(now.dt);
     this.#calls.clear();

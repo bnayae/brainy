@@ -7,6 +7,8 @@ export const RADIUS = 0.76;
 /** A circle has room for its light around it. */
 const PLATE = 1.55;
 const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
+/** From one line to the next, in dots of its canvas. */
+const LINE = 78;
 /** What tells the time in a sentence, such as `is` and `ing`. */
 const TELLS = "#ffb3a0";
 /** A sentence with its braces, and without them. */
@@ -100,9 +102,9 @@ void main(){float r=length(q),px=fwidth(r)*.8;
 /** Words that stand in the world and look at whoever plays, always as high on the page as they can be read. */
 export class Words {
   readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly #canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 160 });
-  readonly #map = new T.CanvasTexture(this.#canvas);
-  readonly #u = { map: { value: this.#map }, show: { value: 0 }, wide: { value: new T.Vector2(1, 1) } };
+  readonly #canvas: HTMLCanvasElement;
+  readonly #map: T.Texture;
+  readonly #u: Record<"map" | "show" | "wide", T.IUniform>;
   #text = "";
   /** Half of how wide it is next to how high its letters are. */
   #half = 0;
@@ -110,8 +112,15 @@ export class Words {
   /** How many dots of the page its letters are high. */
   readonly #size: number;
 
-  constructor(size: number) {
+  /** `lines`: how many of them it has room for, one under the other. */
+  constructor(size: number, lines = 1) {
     this.#size = size;
+    this.#canvas = Object.assign(document.createElement("canvas"), {
+      width: 1024,
+      height: 160 + (lines - 1) * LINE,
+    });
+    this.#map = new T.CanvasTexture(this.#canvas);
+    this.#u = { map: { value: this.#map }, show: { value: 0 }, wide: { value: new T.Vector2(1, 1) } };
     this.#map.colorSpace = T.NoColorSpace;
     this.#map.premultiplyAlpha = true;
     this.mesh = new T.Mesh(
@@ -136,23 +145,28 @@ export class Words {
   write(marked: string, dir: "ltr" | "rtl" = "ltr") {
     if (marked === this.#text) return;
     this.#text = marked;
-    const text = plain(marked);
     const { width: w, height: h } = this.#canvas;
     const c = this.#canvas.getContext("2d") as CanvasRenderingContext2D;
     c.clearRect(0, 0, w, h);
     c.font = `700 64px ${FONT}`;
     c.direction = dir;
-    const long = c.measureText(text).width;
-    this.#half = long / 2 / 64;
-    lettering(c, text, [w / 2, h / 2, Math.min(w, long + 150), h], 64, SIGN);
-    c.textAlign = "left";
-    c.textBaseline = "middle";
-    c.fillStyle = TELLS;
-    let before = "";
-    marked.split(/[{}]/).forEach((part, i) => {
-      const shown = plain(part);
-      if (i % 2) c.fillText(shown, (w - long) / 2 + c.measureText(before).width, h / 2 + 64 * 0.06);
-      before += shown;
+    const all = marked.split("\n");
+    this.#half = 0;
+    all.forEach((line, n) => {
+      const text = plain(line);
+      const y = h / 2 + (n - (all.length - 1) / 2) * LINE;
+      const long = c.measureText(text).width;
+      this.#half = Math.max(this.#half, long / 2 / 64);
+      lettering(c, text, [w / 2, y, Math.min(w, long + 150), 160], 64, SIGN);
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.fillStyle = TELLS;
+      let before = "";
+      line.split(/[{}]/).forEach((part, i) => {
+        const shown = plain(part);
+        if (i % 2) c.fillText(shown, (w - long) / 2 + c.measureText(before).width, y + 64 * 0.06);
+        before += shown;
+      });
     });
     this.#map.needsUpdate = true;
   }
@@ -169,7 +183,7 @@ export class Words {
     this.mesh.visible = show.value > 0.01;
     if (!this.mesh.visible) return;
     const k = this.#size / 64;
-    this.#u.wide.value.set((1024 * k * 2) / wide, (160 * k * 2) / tall);
+    this.#u.wide.value.set((1024 * k * 2) / wide, (this.#canvas.height * k * 2) / tall);
     const on = at.clone().project(cam);
     const most = 1 - ((this.#half * this.#size + 10) * 2) / wide;
     on.x = most > 0 ? T.MathUtils.clamp(on.x, -most, most) : 0;
@@ -215,28 +229,4 @@ export function letters(all: readonly string[]) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.NoColorSpace;
   return { map, at: (i: number) => [i / all.length, 0, 1 / all.length, 1] as const };
-}
-
-/** Short words as pictures for circles. Each is as big as it finds room. */
-export function marks(all: readonly string[]) {
-  const S = 256;
-  const canvas = Object.assign(document.createElement("canvas"), { width: S * 3, height: S });
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.NoColorSpace;
-  const write = (texts: readonly string[]) => {
-    const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    c.clearRect(0, 0, S * 3, S);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = "#fffaf0";
-    texts.slice(0, 3).forEach((t, i) => {
-      c.font = `800 150px ${FONT}`;
-      const k = Math.min(1, 226 / c.measureText(t).width);
-      c.font = `800 ${Math.round(150 * k)}px ${FONT}`;
-      c.fillText(t, S * (i + 0.5), S * 0.52);
-    });
-    map.needsUpdate = true;
-  };
-  write(all);
-  return { map, write, at: (i: number) => [i / 3, 0, 1 / 3, 1] as const };
 }
