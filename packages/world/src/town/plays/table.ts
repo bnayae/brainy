@@ -30,6 +30,8 @@ const spots = new Map([
 ]);
 /** How large they are, by how many there are. */
 const SIZES: Readonly<Record<number, number>> = { 2: 0.53, 3: 0.46, 4: 0.34 };
+/** Seconds that the foam stands over the edge before it sinks. */
+const STOOD = 1;
 /** A picture that is wider than high has room for larger ones, and further apart. */
 const WIDER = { size: 1.08, apart: 1.24 };
 
@@ -174,6 +176,8 @@ export class ExperimentTable {
   readonly #bubbles: Bubbles;
   readonly #cones: Vessel[];
   readonly #foam: Foam[];
+  /** How long the foam has stood over the edge. It sinks only after one saw it. */
+  #stood = 0;
   readonly #tanks: Vessel[];
   readonly #trees: T.Mesh[];
   readonly #silver: Grows[];
@@ -239,7 +243,7 @@ export class ExperimentTable {
     // ---- the scale: fifteen glasses on a bow of copper behind the bowl. The other experiments don't need it, so then it isn't there
     const bow = (i: number): Three => {
       const k = (i - 7) / 7;
-      return [k * 1.96, TOP + 1.6 - 0.42 * k * k, -0.42];
+      return [k * 1.96, TOP + 1.43 - 0.25 * k * k, -0.42];
     };
     const steps = SCALE.map((hue, i): Glassware => {
       const [a, b, d] = c.out(bow(i));
@@ -602,6 +606,7 @@ export class ExperimentTable {
     const on = this.#on;
     if (on?.set === "bowl") return this.#soon.length > 0;
     if (on?.set === "tubes") return on.ran && on.tubes.some((_, i) => (this.#rodAt[i] ?? 0) < 1);
+    if (on?.set === "foam" && on.ran && on.sinks) return this.#stood < STOOD;
     // The quick one tells. For the slow one nobody waits.
     const [all, much] =
       on?.set === "foam" ? [this.#foam, 0.97] : on?.set === "silver" ? [this.#silver, 0.6] : [[], 0];
@@ -700,7 +705,7 @@ export class ExperimentTable {
   #spent(acid: boolean, i: number) {
     const side = acid ? ACID.x : BASE.x;
     const [col, line] = [i % 3, Math.floor(i / 3)];
-    return this.#token([side + (col - 1) * 0.3, TOP + 0.5 - line * 0.3, 0.78], 0.3);
+    return this.#token([side + (col - 1) * 0.3, TOP + 0.66 - line * 0.3, 0.78], 0.3);
   }
   /** The colour of what is in the bowl now, and the light on the scale. */
   #colour(now = false) {
@@ -737,6 +742,9 @@ export class ExperimentTable {
 
   // ---- the foam
   #foams(on: Extract<OnTable, { set: "foam" }>, fresh: boolean) {
+    if (fresh || !on.ran) this.#stood = 0;
+    // Right at the first try too, the foam rises first, and only then shows what is left.
+    const sinks = on.sinks && this.#stood >= STOOD;
     on.ways.forEach((way, i) => {
       const other = on.ways[1 - i] ?? "";
       const quick = way === "warm" || way === "powder" || way === "with";
@@ -751,8 +759,8 @@ export class ExperimentTable {
         v.fill("#bfe3f2", 0.5, true);
       }
       // Without a helper it goes so slowly that nothing is seen.
-      foam.speed = on.sinks ? 0.4 : quick ? 0.42 : way === "without" ? 0.006 : 0.085;
-      foam.goal = !on.ran ? 0 : on.sinks ? 0 : way === "without" ? 0.04 : other ? 1 : 0;
+      foam.speed = sinks ? 0.4 : quick ? 0.42 : way === "without" ? 0.006 : 0.085;
+      foam.goal = !on.ran ? 0 : sinks ? 0 : way === "without" ? 0.04 : other ? 1 : 0;
     });
   }
 
@@ -827,6 +835,11 @@ export class ExperimentTable {
     for (const v of this.#vessels) v.step(dt);
     for (const m of this.#tokens.values()) m.step(dt);
     for (const g of [...this.#foam, ...this.#silver]) g.step(dt, calm);
+    const now = this.#on;
+    if (now?.set === "foam" && now.ran && this.#stood < STOOD && this.#foam.some((f) => f.k >= 1)) {
+      this.#stood += dt;
+      if (this.#stood >= STOOD) this.#foams(now, false);
+    }
     if (on === "tubes" && this.#on?.set === "tubes") this.#dip(dt, this.#on);
     // The light goes along the scale to where the bowl is.
     const shines = on === "bowl";

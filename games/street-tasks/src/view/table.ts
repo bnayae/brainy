@@ -29,6 +29,10 @@ const FRESH = 1;
 
 export { street };
 
+/** Only a new question clears the table. When one is solved, what came of it stays as it is. */
+export const startsOver = (was: TableState | null, now: TableState) =>
+  !was || was.task !== now.task || (was.phase === "done" && now.phase !== "done");
+
 /** What the table shows for it. */
 export function onTable(s: TableState): OnTable {
   const { task, ran, phase } = s;
@@ -137,7 +141,7 @@ const make: MakePlay = (o) => {
   const show = () => {
     const s = game.state;
     if (s !== laid) {
-      table.show(onTable(s), !laid || laid.solved !== s.solved || laid.task !== s.task);
+      table.show(onTable(s), startsOver(laid, s));
       laid = s;
     }
     if ((s === shown && up === was) || (shown && table.busy)) return;
@@ -154,7 +158,7 @@ const make: MakePlay = (o) => {
     if (!same) {
       const all = s.phase === "done" ? [] : s.options.map((op, i) => choice(op, i, s));
       const n = s.options.length;
-      choices.show(all, table.places(n, up), table.size(n, up), TABLE_SIDE, table.room(n, up));
+      choices.show(all, table.places(n, up), table.size(n, up), TABLE_SIDE, table.room(n, up), 0.64);
     }
     shown = s;
     if (chose) ends();

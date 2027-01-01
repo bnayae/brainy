@@ -69,7 +69,7 @@ export class Choices {
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
    */
-  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0, room = 1.4 * big) {
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0, room = 1.4 * big, most = 1) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
@@ -112,7 +112,7 @@ export class Choices {
         c.font = `800 ${h * 0.5}px ${sign.font}`;
         // All of them are as large, or the shortest one looks like the one that is meant.
         const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, room / wide);
+        const fits = Math.min(most, room / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
     });
