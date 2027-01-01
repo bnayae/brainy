@@ -26,7 +26,8 @@ const start = (stage: Stage) => {
   // It opens in a practice. Everything else is in the settings.
   if (stage === "test") {
     press("הגדרות");
-    press("מבחן");
+    press(/^לימוד/);
+    press(/^מבחן/);
   }
   return { onFinish, onLeave, tasks: newRound(content.items, stage, new Set()).items };
 };
@@ -47,9 +48,10 @@ test("another place is one press away on paper too, and the round waits until on
   expect(go).toHaveBeenCalledOnce();
   cleanup();
   play("stage");
-  expect(screen.getByText(/^נכון!/)).toBeTruthy();
+  // What was told closed by itself, and the next question waits.
+  expect(screen.queryByText(/^נכון!/)).toBeNull();
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
   // Who leaves after the last one comes back to a new round.
-  press("למשימה הבאה");
   for (const [i, t] of newRound(content.items, "practice", new Set()).items.entries()) {
     if (!i) continue;
     card(answerOf(t));
@@ -66,7 +68,8 @@ test("another place is one press away on paper too, and the round waits until on
 test("practice: a hint, a miss, a second miss and solving together, and no score", async () => {
   const { onFinish, onLeave, tasks } = start("practice");
   const first = tasks[0] as Item;
-  press("רמז");
+  press("עזרה");
+  press("רמז קטן");
   expect(screen.getByText(/מסתכלים רק על הזווית המסומנת/)).toBeTruthy();
   card(others(first)[0]);
   await screen.findByText(/לא הפעם/);
@@ -93,7 +96,7 @@ test("test: no hint, no word about an answer until the end, and then the score a
   const { onFinish, tasks } = start("test");
   for (const [i, t] of tasks.entries()) {
     await waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(`${i}`));
-    expect(screen.queryByRole("button", { name: "רמז" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /רמז/ })).toBeNull();
     card(i === 1 ? others(t)[0] : answerOf(t));
     await screen.findByText("התשובה נשמרה");
     expect(screen.queryByText(/נכון|לא הפעם/)).toBeNull();
@@ -104,3 +107,16 @@ test("test: no hint, no word about an answer until the end, and then the score a
   expect(screen.getByText(/^התשובה: /)).toBeTruthy();
   expect(screen.getByRole("heading", { name: "ככה מבדילים ביניהם" })).toBeTruthy();
 }, 20_000);
+
+test("the steps of how to tell the kinds apart wait for the player, and lead back to the same task", async () => {
+  const { tasks } = start("practice");
+  press("עזרה");
+  press("איך מזהים?");
+  expect(screen.getByRole("img", { name: "צעד 1 מתוך 5" })).toBeTruthy();
+  for (let i = 0; i < 4; i++) press("הבא");
+  press("הקודם");
+  fireEvent.keyDown(window, { key: "ArrowLeft" });
+  press("עכשיו תורי");
+  card(answerOf(tasks[0] as Item));
+  await screen.findByText(/^נכון!/);
+});

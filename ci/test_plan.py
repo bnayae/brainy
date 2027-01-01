@@ -1,0 +1,123 @@
+"""What is checked again and what isn't. No network."""
+import os, sys, unittest
+
+sys.path.insert(0, os.path.dirname(__file__))
+import plan as p
+
+TEXT = open(os.path.join(os.path.dirname(__file__), "..", p.WORKFLOW), encoding="utf-8").read()
+JOBS = p.jobs_of(TEXT)
+ALL = set(JOBS)
+HEAD, OLD, OLDER = "c" * 40, "b" * 40, "a" * 40
+
+
+def run(files, green=(OLD,), back=(OLD, OLDER), **more):
+    got = files if isinstance(files, dict) else {OLD: files, OLDER: files}
+    return p.plan(HEAD, back, set(green), got.get, JOBS, **more)
+
+
+class Plan(unittest.TestCase):
+    def test_a_commit_that_passed_is_not_checked_again(self):
+        self.assertEqual(run([], green=(HEAD,)), (set(), HEAD))
+
+    def test_unless_someone_asks(self):
+        self.assertEqual(run([], green=(HEAD,), again=True), (ALL, None))
+
+    def test_nothing_passed_so_everything_is_checked(self):
+        self.assertEqual(run(["log/2027-01-01-0000-a.md"], green=()), (ALL, None))
+
+    def test_words_ask_only_for_the_rules(self):
+        words = ["specs/2027-01-01-0000-a.md", "log/2027-01-01-0000-a.md", "docs/store/whats-new.txt", "AGENTS.md"]
+        self.assertEqual(run(words), ({"check"}, OLD))
+
+    def test_a_browser_test_asks_for_the_jobs_that_run_it(self):
+        self.assertEqual(run(["apps/web/e2e/forge.spec.ts"])[0], {"check", "play-forge"})
+        self.assertEqual(run(["apps/web/e2e/characters.spec.ts"])[0], {"check", "play-menu"})
+        # Nobody names it, so the job that takes the rest runs it. A new one too.
+        for new in ("later", "never-seen"):
+            self.assertEqual(run([f"apps/web/e2e/{new}.spec.ts"])[0], {"check", "play-through"})
+
+    def test_whatever_reaches_the_app_or_is_not_known_asks_for_everything(self):
+        for f in (
+            "games/bronze-forge/src/view/Game.tsx",
+            "packages/world/src/index.ts",
+            "apps/web/e2e/gate.ts",
+            "apps/web/playwright.config.ts",
+            "apps/android/android/app/build.gradle",
+            "supabase/migrations/20270101000000_a.sql",
+            ".github/workflows/ci.yml",
+            "ci/plan.py",
+            "package-lock.json",
+            "budgets.json",
+            "something/new.md",
+        ):
+            self.assertEqual(run([f, "log/2027-01-01-0000-a.md"]), (ALL, None), f)
+
+    def test_what_a_failed_commit_brought_is_still_checked(self):
+        # The one before only had words, but it stands on code that never passed.
+        code = ["packages/ui/src/Help.tsx", "log/2027-01-01-0000-a.md"]
+        self.assertEqual(run({OLD: ["log/2027-01-01-0000-a.md"], OLDER: code}, green=(OLDER,)), (ALL, None))
+
+    def test_the_closest_match_is_relied_on(self):
+        got = {OLD: ["apps/web/e2e/town.spec.ts"], OLDER: ["log/2027-01-01-0000-a.md"]}
+        self.assertEqual(run(got, green=(OLD, OLDER)), ({"check"}, OLDER))
+
+    def test_the_workflow_is_read_whole(self):
+        self.assertIn("play-town", ALL)
+        self.assertIn("android", ALL)
+        self.assertFalse(ALL & p.AROUND)
+        named, rest = p.browser_jobs(JOBS)
+        self.assertEqual(rest.keys(), {"play-through"})
+        # What the rest leaves out has a job of its own, or nobody would run it.
+        self.assertEqual(rest["play-through"], set(named))
+        # Every job waits for the plan and asks it, and the release waits for all of them.
+        release = TEXT.split("\n  release:\n", 1)[1]
+        for job, body in JOBS.items():
+            self.assertIn("needs: plan\n", body, job)
+            self.assertIn(f"if: contains(fromJSON(needs.plan.outputs.run), '{job}')\n", body, job)
+            self.assertRegex(release.split("if:", 1)[0], rf"(?m)^\s+{job},$", job)
+
+
+class Proof(unittest.TestCase):
+    good = {
+        "head_sha": HEAD,
+        "conclusion": "success",
+        "event": "push",
+        "path": p.WORKFLOW,
+        "head_repository": {"full_name": "a/b"},
+    }
+
+    def test_only_this_workflow_in_this_repository_that_succeeded(self):
+        self.assertEqual(p.commits({"workflow_runs": [self.good]}, "a/b"), {HEAD})
+        for other in (
+            {"conclusion": "failure"},
+            {"conclusion": None},
+            {"event": "pull_request"},
+            {"path": ".github/workflows/other.yml"},
+            {"head_repository": {"full_name": "x/b"}},
+            {"head_repository": None},
+        ):
+            self.assertEqual(p.commits({"workflow_runs": [{**self.good, **other}]}, "a/b"), set(), other)
+
+
+class Confirm(unittest.TestCase):
+    def needs(self, **more):
+        return {"plan": {"result": "success"}, **{j: {"result": "success"} for j in ALL}, **more}
+
+    def test_all_passed_here(self):
+        self.assertEqual(p.confirm(ALL, "", self.needs()), [])
+
+    def test_all_passed_before(self):
+        self.assertEqual(p.confirm(set(), HEAD, self.needs(**{j: {"result": "skipped"} for j in ALL})), [])
+
+    def test_anything_else_stays_here(self):
+        skipped = {"check": {"result": "skipped"}}
+        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play-town": {"result": "failure"}})))
+        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play-town": {"result": "cancelled"}})))
+        self.assertTrue(p.confirm(set(), "", self.needs(**skipped)), "skipped with no proof")
+        self.assertTrue(p.confirm({"check"}, HEAD, self.needs(**skipped)), "the plan asked for it")
+        self.assertTrue(p.confirm(set(), HEAD, self.needs(plan={"result": "failure"})))
+        self.assertTrue(p.confirm(set(), HEAD, {"plan": {"result": "success"}}))
+
+
+if __name__ == "__main__":
+    unittest.main()

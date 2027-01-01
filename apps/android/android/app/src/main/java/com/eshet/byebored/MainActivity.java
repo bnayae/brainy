@@ -10,7 +10,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(Ears.class);
+        registerPlugin(LaterPlugin.class);
         super.onCreate(savedInstanceState);
+        getBridge().setWebViewClient(new LaterClient(getBridge()));
         EdgeToEdge.enable(this);
         // Back closes what is open in the game, and when nothing is, it leaves the app as on any other one.
         // The App plugin's own way stays inside the app forever.

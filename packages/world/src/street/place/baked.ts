@@ -8,6 +8,7 @@ import {
   type Texture,
   Vector3,
 } from "three";
+import type { Files } from "../../ahead";
 import { Court, type CourtPaint, type CourtShapes, type GroundMap } from "../court";
 import { type Blob3D, bytes, unpack } from "../load";
 import type { Quality } from "../quality";
@@ -39,7 +40,8 @@ export interface Baked {
 
 /** A street whose light was printed on it beforehand, as a drawing: white, with black lines around the trees. */
 export class BakedPlace implements Place {
-  readonly size = 5_400_000;
+  readonly size = 4_360_000;
+  readonly files: Files;
   readonly group = new Group();
   readonly air: Baked["air"];
   #o: Baked;
@@ -57,6 +59,9 @@ export class BakedPlace implements Place {
 
   constructor(options: Baked, signal: AbortSignal) {
     this.#o = options;
+    // Without the one of the two skies that depends on the level.
+    const { near, ground, far, decal } = options.maps;
+    this.files = [options.street, near, ground, far, decal];
     this.air = options.air;
     this.#signal = signal;
     this.#pictures = new Pictures(signal);

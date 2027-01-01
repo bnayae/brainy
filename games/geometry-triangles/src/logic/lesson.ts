@@ -1,3 +1,4 @@
+import type { Item } from "./item";
 import type { Angles } from "./triangle";
 
 export interface LessonStep {
@@ -9,8 +10,6 @@ export interface LessonStep {
   /** The triangle turns, and the corner with it. */
   turns?: boolean;
 }
-/** Seconds for each step, when the lesson runs by itself. */
-export const STEP_SECONDS = 7;
 export const lesson: readonly LessonStep[] = [
   {
     id: "corner",
@@ -43,3 +42,49 @@ export const lesson: readonly LessonStep[] = [
     turns: true,
   },
 ];
+
+/** What stands in the street while something is explained: three triangles, and which corner of each is marked. */
+export interface Stood {
+  stand: Item["stand"];
+  /** Without a corner the largest one is marked, as in every task. */
+  things: { angles: Angles; turn?: number; corner?: number }[];
+}
+/** One step of how the kinds are told apart, on the roofs themselves: which roof the corner of a square is laid on. */
+export interface RoofStep {
+  on: number;
+  title: string;
+  text: string;
+  /** Where the right angle stands on the first roof. */
+  first: Angles;
+}
+const below: Angles = [90, 36, 54];
+export const roofs: readonly RoofStep[] = [
+  {
+    on: 0,
+    title: "מתאימה בדיוק לפינה של ריבוע",
+    text: "לזווית כזאת קוראים זווית ישרה.",
+    first: below,
+  },
+  {
+    on: 1,
+    title: "קטנה מהפינה",
+    text: "אז כל הזוויות בגג הזה חדות.",
+    first: below,
+  },
+  {
+    on: 2,
+    title: "גדולה מהפינה",
+    text: "היא נפתחת מעבר לה.",
+    first: below,
+  },
+  {
+    on: 0,
+    title: "הפינה עברה למעלה",
+    text: "והיא עדיין מתאימה בדיוק.",
+    first: [40, 50, 90],
+  },
+];
+export const stoodIn = ({ first }: RoofStep): Stood => ({
+  stand: "roof",
+  things: [{ angles: first }, { angles: [57, 53, 70] }, { angles: [33, 25, 122] }],
+});

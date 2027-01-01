@@ -29,6 +29,7 @@ Every request that changes the product, the rules or the infrastructure has a sp
 - When a new spec takes the place of an old one, the old one stays, with `status: replaced` and `replaced-by:`.
 - The definition of done is a list of lines that can be checked, one for each thing that was asked, in the owner's meaning. Nothing they asked for is left out, and nothing they didn't ask for is slipped in.
 - What an owner asked for directly is approved by the asking. Whatever you add or choose yourself goes under "החלטות" with its reason, and whatever only an owner can decide goes under "פתוח". Don't build what is still open.
+- Prefer an official, proven way over one whose faults we would find as we go.
 - `status`: `draft` (not approved, don't build), `building`, `done` (every line checked), `replaced`.
 
 ## 3. Log after every conversation
@@ -50,6 +51,7 @@ Every conversation or work session that decided or changed something ends with o
 
 - Never work on `main`. Use a branch: `claude/<topic>` or `codex/<topic>`. The code, its spec and its log entry go in the same branch.
 - `main` is what the public gets. Merge without asking once CI is green on exactly what goes in, and tell the owners. What a player sees still needs to be designed and approved by an owner first (see Design).
+- **A commit is checked once.** `main` moves to the very commit that is green (fast-forward), and the run on `main` and the upload rely on that result (`ci/plan.py`, `docs/check-once.md`). Never start the same checks again on the same commit. A check that failed only for a slow machine: read why, and rerun only that job. The upload refuses a commit that didn't pass.
 - Commit messages: one short line in English that says what changed.
 
 ## Needs an owner's yes, every time
@@ -63,6 +65,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 - **`main`:** updated once CI is green.
 - **Google Play, Internal testing only:** what is ready, approved and green on `main` goes up to the testers who are already there.
 - **Packages:** installed when the work needs them, if their licence is permissive, such as MIT or Apache 2.0. Check the licence first, and use the exact name from the official registry.
+- **Whatever is free, allowed for our use and asks only for credit:** used without asking, such as a font, a sound, a voice or a map under CC BY 4.0. Its row goes into `apps/web/src/about/credits.ts` in the same change, so that the About page never misses it. Any other condition, such as share-alike or non-commercial, still needs a yes.
 
 ## Where things are
 
@@ -71,7 +74,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `games/<id>/`        | One game: `src/logic/`, `src/view/` and `src/packs/` (content)                                    |
 | `packages/game-sdk/` | The contract every game follows                                                                   |
 | `packages/ui/`       | Shared looks and parts: `tokens.css`, `Frame`, `Button`, `Progress`                               |
-| `packages/world/`    | Getting from game to game, and its skins                                                          |
+| `packages/world/`    | Getting from game to game, its skins, and the shared 3D parts (`model/parts.py`, `parts/`)        |
 | `apps/web/`          | The site: where the app opens, account, rooms, results                                            |
 | `apps/android/`      | The Android app, which carries the site's build inside it                                         |
 | `supabase/`          | Database changes and their tests                                                                  |
@@ -79,7 +82,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out) |
+| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -87,29 +90,43 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 
 ## Adding a game
 
-1. Write its spec: what is learned, ages, how a round goes, alone or together.
+1. Write its spec: what is learned, ages, how a round goes, alone or together. The game declares its `skills`, and each skill names the skills it stands on. Levels follow that and never a school class: a class is only a place to begin from.
 2. Copy `games/quick-quiz` as the starting point, declare the game with `defineGame`, and add one line in `apps/web/src/games.ts` and the package in `apps/web/package.json`. Until an owner approved it, it stays in the `waiting` list there.
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
 5. For several players use only the `room` the game is given, and send numbers, never text.
-6. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too.
-7. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
-8. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
-9. Whatever you work on, always look at how the web between subjects can grow, and add what you find to `ideas/2026-12-31-1249-web-of-subjects.md`.
+6. Every game has the door to help beside the settings, `Help` from `packages/ui`: a hint, and guidance on the subject in steps that wait for the player.
+7. The player is never stuck. In every state, also after an answer, in guidance and in a celebration, the stick walks and every way out works. The map opens from every game (`onMap`), knows what waits there, and offers to go on with it. Leaving keeps what was reached, and no music plays on. A test goes over all the states.
+8. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too. One exception, while only testers have the app: the search in the menu uses the recognizer of the phone, which may send the sound to its maker (`docs/release.md`).
+9. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
+10. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
+11. Whatever you work on, always look at how the web between subjects can grow, and add what you find to `ideas/2026-12-31-1249-web-of-subjects.md`.
 
 ## Design
 
-Read `docs/design-guideline.md` before you touch anything a player sees. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
+**Read `docs/design-guideline.md` before any visual work, and pass its one-minute checklist before you show an owner anything, a sketch, a picture or a video included.** What was agreed there isn't asked again. A new decision of an owner goes into it the same day, with its date. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
+**One look everywhere.** When an owner changes how something looks, it changes in every place at once: in `tokens.css` and the shared parts of `packages/ui`, never in one screen. Words over the world have no box behind them, inside the 3D world too (`lettering` in `packages/world/src/street/marks.ts`). A game has no colours, corners, shadows or panel of its own: a message at the end is `Message`, a board is `.b-panel`, a choice or a line in a list is `.b-card`. `tools/looks.mjs` checks it.
 A skin changes the world between the games, never which games exist or how they play.
+Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
+Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
+
+## Speed
+
+The owners want the app to stay as fast as it is, however much is added. `docs/speed.md` says how, and `budgets.json` holds the most that each part may weigh. CI stops what goes over it, and only an owner raises a number.
+
+- Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
+- The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
+- What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy
 
 - Anyone can play without an account. An account is for grown-ups and teachers. Never ask a player for a name, age, mail, photo, school or place.
 - Players see each other only by a name the system picked. No chat, no typed text and no pictures between players.
-- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for no permission except the internet.
+- No ads, no analytics or trackers, no outside fonts or scripts. The Android app asks for the internet and for the five permissions that Google's Play Asset Delivery brings (`ci/check-app.sh` names them), and none of them asks the player anything. It also has the microphone, for the search in the menu: only when a player presses it, and typing always works without it. One switch takes it out of a build, permission included: `byebored.voice` in `apps/android/android/gradle.properties`. No sound is kept anywhere. There are no other permissions.
 - The Android app carries the games inside it. It never just opens the website: Google Play doesn't accept that in an app for children.
 
 ## Database

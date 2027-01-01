@@ -1,0 +1,6 @@
+up/
+node_modules
+# From the characters' branch (docs/characters-3d.md), copied here to run
+view/anim.js
+view/figure.js
+view/h4lib.js

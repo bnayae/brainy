@@ -1,12 +1,14 @@
 import { Group, MathUtils, type PerspectiveCamera, type Scene, type WebGLRenderer } from "three";
-import { type Band, LAST, loadBand, type Member, type Spots } from "../band";
+import { type Band, loadBand, type Member, type Spots } from "../band";
 import { Lacquer } from "../instruments";
+import { Jukebox, type Playing, tracks } from "../music";
 import type { Sound } from "../street/sound";
+import { Film, still, type View } from "./film";
 import { type FloorPlan, leftOf, NEAR, onStage, planOf, STAGE, type Tile, type YardState } from "./ground";
 import { type YardLook, yardLook } from "./look";
 import { play } from "./riff";
 import { StageSet } from "./set";
-import { BEAT, BEFORE, SHOW } from "./shine";
+import { BEFORE, own, SHOW } from "./shine";
 import { padDrawing } from "./signs";
 import type { Now, Site, SiteOptions } from "./site";
 import { Tiles } from "./tiles";
@@ -28,22 +30,25 @@ const BAND: Spots = {
 const BAND_AFTER = 2.5;
 /** Pictures a second in a show. With fewer, only two of the band play from then on. */
 const SMOOTH = 26;
+/** Seconds from one shower of paper to the next. */
+const PAPER = 7;
 const clamp = MathUtils.clamp;
 
 /** The rock stage in the city: a floor of tiles that can be full of light, a band and people. */
 export class StageSite implements Site {
   readonly group = new Group();
-  readonly weight = 2_700_000;
+  readonly weight = 2_370_000;
   readonly tilt = { up: 0.62, wide: 0.5 };
   readonly fov = { up: 34, wide: 34 };
   readonly top = STAGE.top;
   readonly near = NEAR;
   readonly drop = { inside: "tap", outside: "place" } as const;
-  readonly party = { seconds: SHOW, before: BEFORE, eye: EYE };
   readonly drawings = {
     aim: (line: string, fill: string) => padDrawing("aim", line, fill),
     line: (line: string, fill: string) => padDrawing("line", line, fill),
     split: (line: string, fill: string) => padDrawing("split", line, fill),
+    twin: (line: string, fill: string) => padDrawing("twin", line, fill),
+    shift: (line: string, fill: string) => padDrawing("shift", line, fill),
   };
   #o: SiteOptions;
   #look: YardLook;
@@ -53,7 +58,17 @@ export class StageSite implements Site {
   #band: Band | null = null;
   #call?: (members?: Member[]) => Promise<void>;
   #music?: () => void;
-  #shots = 0;
+  /** Other music each time. Without any there is our own short song. */
+  #jukebox: Jukebox;
+  /** Everything that is seen has come, and there is time for what is only heard. */
+  #settled = false;
+  #clip: Playing | null = null;
+  /** When the paper was thrown. */
+  #paper = Number.NEGATIVE_INFINITY;
+  #paid = -1;
+  /** The way of the camera, another one each time. */
+  #film: Film | null = null;
+  #order = "";
   /** How many pictures the last show had, and for how long it was. */
   #seen = { frames: 0, seconds: 0 };
   #full = 0;
@@ -64,12 +79,16 @@ export class StageSite implements Site {
 
   constructor(options: SiteOptions) {
     this.#o = options;
+    this.#jukebox = new Jukebox(options.tracks ?? tracks);
     this.#who = options.who;
     this.#look = yardLook(options.look);
     this.#set = new StageSet(this.#look);
     this.#tiles = new Tiles(this.#look.tiles, options.light);
     this.#lacquer = new Lacquer(this.#look.people);
     this.group.add(this.#set.group, this.#tiles.mesh);
+  }
+  get party() {
+    return { seconds: this.#clip ? this.#clip.clip.seconds : SHOW, before: BEFORE, eye: EYE };
   }
   get haze() {
     return this.#look.haze;
@@ -120,8 +139,6 @@ export class StageSite implements Site {
   }
   /** Brings the band. Until it comes, and without it, the show is of light only. */
   async settle(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
-    // A phone that couldn't draw the street well has the show without the players.
-    if (this.#o.level === 0) return;
     const signal = this.#signal;
     this.#call = async (members) => {
       if (signal?.aborted) return;
@@ -144,7 +161,12 @@ export class StageSite implements Site {
       }
     };
     await new Promise((done) => setTimeout(done, BAND_AFTER * 1000));
-    await this.#call();
+    // A phone that couldn't draw the street well has the show without the players.
+    if (this.#o.level !== 0) await this.#call();
+    // The music comes last: nothing that is seen waits for it.
+    if (signal?.aborted) return;
+    this.#settled = true;
+    await this.#jukebox.prepare();
   }
   show(s: YardState, fresh: boolean) {
     this.#tiles.show(s, fresh);
@@ -163,12 +185,16 @@ export class StageSite implements Site {
   spark(tile: Tile) {
     this.#tiles.spark(tile);
   }
+  get moving() {
+    return this.#tiles.moving;
+  }
   step(dt: number, { camera, show, away, floor, calm }: Now) {
     this.#tiles.step(dt, calm);
     this.#away = away;
     this.#gather(dt, show !== null);
     this.#full += ((this.#lit ? 1 : 0) - this.#full) * (1 - Math.exp(-dt * 2));
-    this.#set.step(dt, { eye: camera.position, show, floor, full: this.#full, calm });
+    const felt = show === null ? null : this.#clip ? this.#clip.felt : own(show);
+    this.#set.step(dt, { eye: camera.position, felt, floor, full: this.#full, calm });
     this.#tiles.mirror(this.#set.tubes, this.#set.bright);
   }
 
@@ -196,31 +222,51 @@ export class StageSite implements Site {
   }
   begin({ mixer }: Sound, id: number) {
     this.#tiles.party(true);
-    this.#shots = 0;
+    this.#paper = Number.NEGATIVE_INFINITY;
+    this.#paid = -1;
     this.#seen = { frames: 0, seconds: 0 };
-    void this.#band?.start();
-    if (mixer) this.#music = play(mixer.context, mixer.out, id);
+    this.#clip = this.#jukebox.play(mixer, BEFORE);
+    const members = this.#band?.members ?? [];
+    this.#film = this.#clip && new Film(this.#clip.clip, this.#band?.at ?? BAND, members, this.#order);
+    this.#order = this.#film?.order ?? this.#order;
+    void this.#band?.start(this.#clip);
+    this.#music?.();
+    this.#music = undefined;
+    if (mixer && !this.#clip) this.#music = play(mixer.context, mixer.out, id);
   }
+  film(t: number, aspect: number): View | null {
+    if (this.#o.calm) return this.#clip && still(aspect);
+    return this.#film?.at(Math.max(0, t), aspect) ?? null;
+  }
+  /** Paper on the first beat, and later on the strong hits. */
   during(t: number) {
-    if (this.#shots < 2 && t >= (this.#shots ? BEAT * LAST : 0)) {
-      this.#shots++;
-      this.#set.fire();
-    }
+    const { last, beat } = this.#clip?.felt ?? own(t);
+    const first = this.#paper === Number.NEGATIVE_INFINITY && beat >= 0;
+    if (!first && (last === this.#paid || (this.#clip && t - this.#paper < PAPER))) return;
+    this.#paid = last;
+    if (beat < 0) return;
+    this.#paper = t;
+    this.#set.fire();
   }
-  /** Softly, the last chord rings on. */
+  /** Softly, the last chord rings on. When one goes on before, nothing is heard any more. */
   end(softly: boolean) {
+    // A clip that was held, as when the app was in the background, doesn't come back after its show.
+    this.#clip?.stop();
     if (!softly) {
       this.#music?.();
+      this.#music = undefined;
       this.#set.quiet();
     }
-    this.#music = undefined;
     // Two of them instead of five, where five are too many.
     const { frames, seconds } = this.#seen;
     this.#seen = { frames: 0, seconds: 0 };
     if (softly && this.#band && seconds > 2 && frames / seconds < SMOOTH) void this.#call?.(this.#two);
+    // Another clip for the next show, while one thinks about the next floor.
+    if (this.#settled) void this.#jukebox.prepare();
   }
   dispose() {
     this.#music?.();
+    this.#jukebox.dispose();
     this.#tiles.dispose();
     this.#set.dispose();
     this.#band?.dispose();

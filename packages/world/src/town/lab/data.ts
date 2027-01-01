@@ -1,0 +1,81 @@
+import type * as T from "three";
+
+export type Three = [number, number, number];
+/** A tube or a flask: what kind, x, height, z, how wide and how high, the colour of what is in it, and how full it is. */
+export type Glassware = [
+  kind: "tube" | "jar" | "beaker" | "cone" | "flask",
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  colour: Three,
+  full?: number,
+];
+/** A sign of glass tubes full of light. `out` is where its front looks, and `back` how far its board is behind it. */
+export interface Neon {
+  tubes: [red: number, green: number, blue: number, thick: number, points: Three[]][];
+  bubbles: [x: number, y: number, z: number, size: number][];
+  out: Three;
+  back: number;
+}
+/** The line of light in the ground that shows the way through the street, from its beginning to its end. */
+export interface Trail {
+  points: [x: number, z: number][];
+  colours: Three[];
+}
+/** A thing that wakes when somebody is near: where it is, and from how far. */
+export interface Spot {
+  at: Three;
+  far: number;
+  r?: number;
+  side?: Three;
+  out?: Three;
+}
+export type Kind = "pool" | "air" | "candle" | "gold" | "gate";
+/** The house that is the periodic table: where it stands, and for each element its sign, its name, where one meets it, and its colour. */
+export interface Table {
+  spot: [x: number, y: number, z: number, turn: number];
+  words: [symbol: string, name: string, where: string, colour: string][];
+}
+/** What the street of chemistry has and no other place: written by packages/world/model/town.mjs. */
+export interface LabData {
+  glass: Glassware[];
+  neon: Neon;
+  trail: Trail;
+  wakes: Record<Kind, Spot>;
+  wall: Table;
+}
+/** What the place itself knows: the hour of the clock, what is under the ground, and the street upside down. */
+export interface LabUniforms {
+  time: { value: number };
+  low: { value: number };
+  mirror: { value: T.Texture };
+  mirrored: { value: T.Matrix4 };
+}
+/** What a touch says: its name, and a sentence or two. */
+export interface Told {
+  key: string;
+  name: string;
+  text: string;
+}
+/** What has just come about, for whoever wants to say more about it: where it is, how far it reaches, and from 0 to 1 how much of it is there. */
+export interface Made {
+  name: "water" | "carbon" | "rust" | "ice" | "proteins";
+  at: T.Vector3;
+  far: number;
+  show: number;
+}
+/** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
+export interface Task {
+  /** The aim in a few words, and what one does now. */
+  name: string;
+  text: string;
+  act: "send" | "take" | "bond" | "cold" | "thaw" | "join" | "part";
+  /** What the button is about now, for whoever hears the page: the element that is pointed at. */
+  of?: string;
+  /** The button does something now. */
+  ready: boolean;
+  /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
+  asks?: { id: string; missed: boolean; hints: number };
+}

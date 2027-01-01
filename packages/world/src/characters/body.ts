@@ -1,9 +1,11 @@
 import {
   type Bone,
+  type Color,
   Group,
   LoadingManager,
   type MeshBasicMaterial,
   Quaternion,
+  type ShaderMaterial,
   SkinnedMesh,
   SRGBColorSpace,
   Texture,
@@ -71,15 +73,24 @@ export class Body {
     if (name === "smile") this.#open = much;
     if (name === "focus") this.#set("shut", Math.min(1, Math.max(0, 0.5 - 0.5 * this.#open + 0.5 * much)));
   }
+  /** How far behind the hands their line lies, in metres. A hand that folds could show it through the fold. */
+  line(deep: number) {
+    for (const m of this.#meshes)
+      if (m.name === "toon-line") (m.material as ShaderMaterial).uniforms.deep = { value: deep };
+  }
   /** Where the eyes look, in shares of an eye. */
   look(x: number, y: number) {
     this.#tones.gaze.value.set(x, y);
   }
-  /** The light of the energy on the body: where it comes from, and how strong it is. */
-  glow(at: Vector3, much: number) {
+  /** The light of the energy on the body: where it comes from, and how strong it is. `colour`: of another light. */
+  glow(at: Vector3, much: number, colour?: Color) {
+    this.#own ??= this.#tones.energy.value.clone();
+    this.#tones.energy.value.copy(colour ?? this.#own);
     this.#tones.lamp.value.copy(at);
     this.#tones.lampPower.value = much;
   }
+
+  #own?: Color;
 
   /** Only what is lower than this in the world is seen, for someone who is built out of light. Asked for in `readBody`. */
   cut(high: number) {

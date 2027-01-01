@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brainy first screens</title>
-<meta name="claude:search" content="עיצוב לאישור של brainy, עולם תלת-ממדי של משחקי לימוד: שכונות של עיר עתידנית, לכל נושא אדריכלות ושלט משלו, ותשעה מסכים בצבע ובסקיצה, לטלפון ולמחשב. Design review of the brainy world and first screens.">
+<title>Byebored first screens</title>
+<meta name="claude:search" content="עיצוב לאישור של עולם תלת-ממדי של משחקי לימוד: שכונות של עיר עתידנית, לכל נושא אדריכלות ושלט משלו, ותשעה מסכים בצבע ובסקיצה, לטלפון ולמחשב. Design review of the Byebored world and first screens.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1018);--ink:light-dark(#12131c,#f5f6fa);--soft:light-dark(#4b5060,#b6bccb);--line:light-dark(#d9dce5,#303444);--sun:#ffe11f;--sea:light-dark(#4a2fb0,#b9a6ff);--deep:#14151f}
@@ -44,7 +44,8 @@ figure button{display:block;width:100%;padding:0;border:1.5px solid var(--line);
 .pick li b{font-family:Rubik,sans-serif;font-weight:700;font-size:18px;display:block}
 .place{padding-block:clamp(22px,3vw,36px);border-bottom:1px solid var(--line)}
 .place .head{margin-bottom:14px}.from{display:inline-block;font-size:15px;font-weight:500;color:var(--soft)}
-.whole{margin-top:22px}
+.round{padding-block:clamp(22px,3vw,36px);border-bottom:1px solid var(--line)}.round h3{margin:clamp(24px,3vw,36px) 0 12px;font-size:22px}.round h3+p{margin:-6px 0 12px}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.ways figcaption b{color:var(--ink)}
 .pick{padding-block:clamp(30px,4vw,56px)}
 dialog{border:0;padding:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:rgba(6,14,26,.94)}
 dialog[open]{display:grid;place-items:center}
@@ -52,33 +53,84 @@ dialog img{width:auto;height:auto;max-width:96vw;max-height:90vh;border-radius:1
 dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--sun);color:#0d0e16;font:700 17px Rubik,sans-serif;cursor:pointer}
 @media(max-width:900px){.nav ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){
-  .pair,.nav ol,.pick ul{grid-template-columns:minmax(0,1fr)}
+  .pair,.ways,.nav ol,.pick ul{grid-template-columns:minmax(0,1fr)}
   .pair.up,.pair.up.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .screen .sets{display:flex;flex-direction:column-reverse;gap:20px}.pair+.pair{margin-top:0}
   body{font-size:16px}
   dialog[open]{display:block;overflow:auto}dialog img{margin:70px 12px 24px}dialog img.wide{width:230vw;max-width:none;max-height:none}
 }
+.go{display:inline-block;min-height:48px;line-height:48px;padding:0 24px;border-radius:14px;background:#2b2560;color:#fff;text-decoration:none;font-weight:600}
+.go:focus-visible{outline:3px solid #ffc53d;outline-offset:3px}
 </style>
 </head>
 <body>
 <div class="cover"><img src="stills/0-both-themes.webp" width="1920" height="840" alt="אותו עולם בשני מראות: בצבע מצד אחד, ובשרטוט של קווים מהצד השני"></div>
 <main>
 <div class="wrap top">
-  <h1>brainy: עיר העתיד</h1>
-  <p>לכל נושא יש עכשיו שכונה עם אדריכלות משלה, ושלט שנראה כמו הנושא. הכול עולם אחד: איים סביב כיכר, עם גשרים, תעלות ורכבת על מסילה. הסקיצה היא אותו עולם, בקווים בלבד.</p>
+  <h1>Byebored: עיר העתיד</h1>
+  <p>לכל נושא יש עכשיו שכונה עם אדריכלות משלה, ושלט שנראה כמו הנושא. הכול עיר אחת על חוף הים, והשכונות ממשיכות זו לזו. הסקיצה היא אותו עולם, בקווים בלבד.</p>
   <p class="note">אלה תמונות עיצוב, ולכן הכפתורים בתוכן לא עובדים. הן צוירו לאט, עם אור אמיתי. במשחק שרץ על Galaxy A16 חלק מהפרטים יהיו פשוטים יותר, וזה עוד לא נבדק.</p>
   <ul class="jump" id="jump"></ul>
 </div>
 
+<section class="wrap round" id="painted">
+  <h2>הכי חדש: אזורים שנבנו על ציור</h2>
+  <p style="margin-top:8px">ביקשת להעלות את כל העולם ברמה, כמו המפענחת. בכל אזור מציירים קודם ציור אחד, ואז בונים עליו את התלת ממד. היא כבר הולכת בהם, ושום דבר לא נעלם כשמתקרבים אליו.</p>
+  <h3>אזור הגאומטריה</h3>
+  <p style="margin-top:6px"><a class="go" href="https://claude.ai/artifact/TinCdtGb7VZmmaZ1qD6xWm" target="_blank" rel="noopener">ללכת באזור הגאומטריה</a></p>
+  <div class="pair" id="gc" style="margin-top:14px"></div>
+  <div class="pair" id="gn"></div>
+  <h3>כיכר המזרקה</h3>
+  <p style="margin-top:6px"><a class="go" href="https://claude.ai/artifact/R4ZKVXgdqoEe43RMeAWakz" target="_blank" rel="noopener">ללכת בכיכר</a></p>
+  <div class="pair" id="qc" style="margin-top:14px"></div>
+  <div class="pair" id="qn"></div>
+  <h3>הרחוב של לוח הכפל</h3>
+  <p style="margin-top:6px"><a class="go" href="https://claude.ai/artifact/NQMcBzufjgBeSm2nrbLfJk" target="_blank" rel="noopener">ללכת ברחוב</a></p>
+  <div class="pair" id="pc" style="margin-top:14px"></div>
+  <div class="pair" id="pn"></div>
+  <h3>הרחוב בטלפון לרוחב</h3>
+  <div id="pp"></div>
+  <p class="note" style="margin-top:18px">שאר התמונות בעמוד עוד בדרך הקודמת. האזורים עוברים לדרך החדשה אחד אחד.</p>
+</section>
+
+<section class="wrap round" id="round">
+  <h2>לוח הכפל והפרטים הקטנים</h2>
+  <p style="margin-top:8px">אמרת שהאזור של העיגולים לא נראה טוב, שהשלט של השברים צריך להיות שבור בעצמו, ושצריך עוד טוויקים כאלה. האזור והשלט צוירו מחדש, והפרטים הקטנים הם רעיונות שלי.</p>
+  <h3>לוח הכפל</h3>
+  <p>הבית הוא הלוח עצמו: 10 קומות ו-10 חלונות בכל קומה. מה שדולק הוא תרגיל, 7 כפול 8, ובחלון שבפינה כתובה התשובה.</p>
+  <div class="pair" id="tm"></div>
+  <h3>גם המסך של המשחק</h3>
+  <div class="pair" id="tb"></div>
+  <h3>השלטים בכיכר</h3>
+  <p>שברים שבור לארבעה חלקים שווים, והרביעי תלוי על בורג. גאומטריה היא סרגל ומשולש, לוח הכפל עשוי שורות וטורים, וחילוק הוא חמישה חלקים שווים ושארית.</p>
+  <div class="pair" id="sg"></div>
+  <h3>למי שמסתכל פעמיים</h3>
+  <div class="ways" id="small"></div>
+</section>
+
+<section class="wrap round" id="city">
+  <h2>הכיכר והמפה</h2>
+  <p style="margin-top:8px">אישרת את הכיוון, והן מעודכנות עם לוח הכפל והשלטים החדשים. ״לפני״ הוא העולם של האיים.</p>
+  <h3>הכיכר</h3>
+  <div class="pair" id="sq"></div>
+  <h3>מפת העולם</h3>
+  <div class="pair" id="mp"></div>
+  <h3>תשעה מעברים בין השכונות</h3>
+  <p>הבחירה איזה מעבר בא איפה היא שלי. אפשר להגיב לפי מספר.</p>
+  <div class="ways" id="ways"></div>
+  <h3>הכול נבנה מאותם חלקים</h3>
+  <p>כל בית, גשר, עץ ורכבת נבנו פעם אחת, ועומדים בעיר כמה פעמים שצריך.</p>
+  <div id="parts"></div>
+</section>
+
 <section class="wrap" id="places">
-  <h2>השכונות</h2>
+  <h2 style="padding-top:28px">השכונות</h2>
   <p style="margin-top:8px">האותיות כאן כדי שיהיה קל להגיב: ״ג כן״, ״ד לשנות״, ״ז אחרת״.</p>
-  <div class="pair whole" id="whole"></div>
 </section>
 
 <section class="wrap pick" id="more">
   <h2>עוד מקומות אפשריים</h2>
-  <p style="margin-top:8px">אלה הצעות שעוד לא צוירו. האי הריק עם סימן השאלה שמור לראשון שתבחר.</p>
+  <p style="margin-top:8px">אלה הצעות שעוד לא צוירו. האי שעדיין נבנה, עם העגורן, שמור לראשון שתבחר. מדבר יבוא בהמשך, וחלל בסוף, כמו שאמרת.</p>
   <ul>
     <li><b>מתחת לפני הים</b>מספרים שליליים: פני הים הם אפס, ויורדים קומות במעלית זכוכית.</li>
     <li><b>שוק המספרים</b>כסף ומספרים עשרוניים: דוכנים, משקל ועודף, כהמשך לשוק שבכיכר.</li>
@@ -96,24 +148,24 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
   <ol>
     <li><h3>נוחתים בכיכר</h3><p>בפעם הראשונה השחקן יורד מהאוויר אל המזרקה ורואה רמז אחד: נוגעים במקום והולכים אליו.</p></li>
     <li><h3>הולכים</h3><p>בטלפון האגודל השמאלי מנווט, או נגיעה אחת במקום. במחשב חיצים, WASD או לחיצה.</p></li>
-    <li><h3>חוצים גשר</h3><p>מהכיכר יוצאים גשרים לשכונות. כשהשכונה מתחלפת, גם הרצפה, הבתים והשלטים מתחלפים.</p></li>
+    <li><h3>עוברים בין שכונות</h3><p>מהכיכר יוצאות דרכים שונות: שדרה, גשרי אבן, רכבת, מדרגות ויער. כשהשכונה מתחלפת, גם הרצפה, הבתים והשלטים מתחלפים.</p></li>
     <li><h3>נכנסים</h3><p>ליד הדלת יש שלוש אפשרויות: לומדים, מתאמנים או נבחנים.</p></li>
     <li><h3>עפים</h3><p>במפה מחפשים או נוגעים במקום, ורחפן לוקח לשם. אחר כך גם סירה, רכבת או מצנח.</p></li>
     <li><h3>חוזרים</h3><p>תמיד בפינה הימנית למעלה, צעד אחד בכל פעם.</p></li>
     <li><h3>רשימה פשוטה</h3><p>אותם מקומות ככפתורים רגילים, לטלפון חלש ולקוראי מסך.</p></li>
-    <li><h3>גדלים</h3><p>נושא חדש הוא בניין חדש בשכונה. מקצוע חדש הוא אי חדש.</p></li>
+    <li><h3>גדלים</h3><p>נושא חדש הוא בניין חדש בשכונה. מקצוע חדש הוא שכונה חדשה, על הקרקע או על אי.</p></li>
   </ol>
 </div></section>
 
 <section class="wrap pick" id="choices">
   <h2>מה עוד פתוח</h2>
   <ul>
-    <li><b>האם זו העיר</b>השכונות, השלטים ומה חסר בהן.</li>
-    <li><b>הסקיצה החדשה</b>היא החליפה את הסקיצה שאישרת, כי עכשיו היא אותה עיר. הקודמת שמורה ואפשר לחזור אליה.</li>
+    <li><b>הרחוב המצויר</b>האם זה המראה של כל העולם.</li>
+    <li><b>הפרטים הקטנים</b>האם זו הרמה, ומה לשנות.</li>
+    <li><b>שפות</b>איזו צורה מקבלות האותיות במקום בתים.</li>
     <li><b>צהוב, שחור וורוד</b>הכפתורים והמשטחים נשארו כמו בסבב הקודם.</li>
     <li><b>מה אוספים</b>הפריטים במסך 9 הם רק דוגמה.</li>
     <li><b>חילוק ארוך</b>מורה צריך לבדוק את צורת הכתיבה.</li>
-    <li><b>המשחק הראשון</b>בוחרים אותו אחרי שהעולם מאושר.</li>
   </ul>
 </section>
 </main>
@@ -121,21 +173,21 @@ dialog button{position:fixed;top:10px;left:10px;min-height:48px;padding:0 18px;b
 <script>
 {
 const P=[
- ["square","הכיכר והשוק","המקום שממנו יוצאים לכל השכונות: מזרקה עם כדור שצף על המים, שוק תחת מפרשים צבעוניים, קירות גרפיטי, ורכבת שמקיפה הכול.","ביקשת כיכר, מזרקה ושוק. הצורה היא הצעה."],
+ ["square","הכיכר","המקום שממנו יוצאים לכל השכונות: מזרקה בתוך טבעת ברונזה, בתים של עיר מכל הצדדים, תעלה עם גשרי אבן, חשמלית ובתי קפה.","ביקשת שתיראה כמו עיר. הצורה היא הצעה."],
  ["geometry","גאומטריה","מגדל כוורת, פירמידת זכוכית שהקצה שלה מרחף, אוהלים, קובייה שעומדת על הפינה, בניין על טבעת מפותלת ומגדל שכל קומה בו מסתובבת קצת. בשלט כל אות עומדת על צורה אחרת.","הכוורת, הפירמידה והאוהלים שלך. השאר הצעה."],
- ["fractions","שברים פשוטים","בתים ישנים שנשברו לשניים, ותעלה שחוצה את האי לשני חצאים. לידם בית מארבעה רבעים, מגדל שעון שנחתך לארבע פרוסות, ובניין חדש ששליש ממנו גמור והשאר שלד. השלט עצמו שבור.","הבתים השבורים, השליש והשלט שלך. השאר הצעה."],
- ["times","לוח הכפל","מגדלים של חדרים עגולים: בכל קומה אותו מספר חדרים, אז סופרים קומה, סופרים קומות, וזה התרגיל. לידם הר של 6 כפול 6, 5 כפול 5 וכך עד 1. השלט כתוב בשורות וטורים של נורות.","הצעה."],
- ["division","חילוק ארוך","נהר אחד מגיע מלמעלה ומתחלק לשלושה מפלים שווים, לשלוש תעלות ולשלוש סירות. גם השלט הארוך מחולק לשלושה חלקים שווים.","הצעה."],
+ ["fractions","שברים פשוטים","בתים ישנים שנשברו לשניים, ותעלה שחוצה את השכונה. לידם בית מארבעה רבעים, מגדל שעון שנחתך לארבע פרוסות, ובניין חדש ששליש ממנו גמור והשאר שלד. השלט עצמו שבור.","הבתים השבורים, השליש והשלט שלך. השאר הצעה."],
+ ["times","לוח הכפל","הבית הראשי הוא לוח הכפל: מספרים למעלה ובצד, ו-100 חלונות. לפניו הלוח כולו בריצוף, שוק עם פירות בשורות, מזרקה בשורות, ובתים שהמספר שלהם הוא מספר החלונות. השלט הוא פסיפס של ריבועים.","ביקשת לשפר אותו. הצורה היא הצעה."],
+ ["division","חילוק ארוך","נהר אחד מגיע מלמעלה ומתחלק לשלושה מפלים שווים, לשלוש תעלות ולשלוש סירות. בכל סירה ארבע חביות, ואחת נשארה על הרציף. גם השלט הארוך מחולק לשלושה חלקים שווים.","הצעה."],
  ["dna","ביולוגיה","גרם מדרגות לוליאני כמו DNA שמוביל לבית שנראה כמו זרע. מסביב חדרים כמו תאים חיים ועצים כמו פטריות.","גרם המדרגות שלך. השאר הצעה."],
- ["words","שפות","בתים שהם אותיות, ספרייה תחת ספר פתוח וערמות ספרים שאפשר לטפס עליהן. השלט הוא שיחה בין בועות דיבור.","הצעה."],
+ ["words","שפות","ספרייה תחת ספר פתוח, ערמות ספרים שאפשר לטפס עליהן, ושלט שהוא שיחה בין בועות דיבור.","הבית עם הספר נשאר. האותיות וסימן השאלה יקבלו צורה אחרת כשנגיע לשכונה הזאת."],
  ["earth","ארצות","איים שמרחפים באוויר, וכל אחד הוא אקלים אחר: קרח, ג׳ונגל, מדבר וכפר. עוברים ביניהם בגשרי חבלים.","ביקשת יבשות ואיים. הצורה היא הצעה."]];
 const S=[
  ["login","כניסה","מגיעים באוויר מעל העיר. שתי דרכים שוות להתחיל, ומה חשבון מוסיף: אזור אישי עם הישגים ואוסף.",1],
  ["world","העולם","הכיכר, והשכונות סביבה. מקום שלא נמצא במבט מסומן בקצה המסך."],
- ["map","מפה, חיפוש ותעופה","כל האיים מלמעלה. בוחרים מקום, או מחפשים בכתיבה או בקול, ועפים אליו. מה שעוד לא קיים מסומן ״בקרוב״."],
+ ["map","מפה, חיפוש ותעופה","כל העיר מלמעלה. בוחרים מקום, או מחפשים בכתיבה או בקול, ועפים אליו. מה שעוד לא קיים מסומן ״בקרוב״."],
  ["door","ליד הדלת","שכונת השברים מקרוב, עם השלט השבור. שלוש אפשרויות: לומדים, מתאמנים או נבחנים."],
  ["fractions","שברים פשוטים","רבע ועוד חצי. הגרזן שובר את החצי לשני רבעים, כדי שכל החלקים יהיו באותו גודל, ורק אז סופרים."],
- ["table","לוח הכפל","4 קומות, ובכל אחת 6 חלונות עגולים. רואים תשובה לא נכונה (20), את הנכונה (24), ולמה: שלוש קומות הן 18, ועוד קומה של 6."],
+ ["table","לוח הכפל","4 קומות, ובכל אחת 6 חלונות. רואים תשובה לא נכונה (20), את הנכונה (24), ולמה: שלוש קומות הן 18, ועוד קומה של 6."],
  ["division","חילוק ארוך","72 קופסאות ל-3 סירות, מול שלושת המפלים. מה שכתוב הולך יחד עם מה שקורה ברציף."],
  ["geometry","גאומטריה","שלושה גגות: משולש ישר זווית, חד זווית וקהה זווית. רצים ונוגעים, או זורקים כדור."],
  ["mine","האזור האישי","שם שהמערכת בחרה, הישגים ואוסף לדוגמה.",1]];
@@ -151,7 +203,25 @@ const fig=(n,id,name,th,thName,dev,devName,w,h)=>{
 const out=document.getElementById("screens"),jump=document.getElementById("jump");
 const link=(href,textContent)=>jump.append(el("li",{},el("a",{href,textContent})));
 const L="אבגדהוזח";
-document.getElementById("whole").append(...T.map(([t,tn])=>fig("כל העולם","map","כל העולם מלמעלה",t,tn,"","",1440,900)));
+const at=id=>document.getElementById(id),pic=(file,cap,name,w=1440,h=900)=>{
+  const src=`stills/${file}.webp`,b=el("button",{type:"button"},el("img",{loading:"lazy",alt:name,width:w,height:h,src}));
+  b.onclick=()=>{shown.src=src;shown.alt=name;shown.className="wide";big.showModal()};
+  return el("figure",{},b,el("figcaption",{},...cap));
+};
+for(const [box,id,name] of [["tm","times","לוח הכפל"],["sq","square","הכיכר"],["mp","map","המפה"]])at(box).append(...["place","before"].flatMap(k=>T.map(([t,tn])=>pic(`${k}-${id}-${t}`,[el("b",{textContent:k==="place"?"עכשיו":"לפני"}),`, ${tn}`],`${name}, ${k==="place"?"עכשיו":"לפני"}, ${tn}`))));
+at("gc").append(pic("painted-geometry-drawing",[el("b",{textContent:"הציור"})],"הציור של אזור הגאומטריה"),pic("painted-geometry-3d",[el("b",{textContent:"התלת ממד"})],"אותו אזור בתלת ממד"));
+at("gn").append(pic("painted-geometry-walk",["המפענחת ליד שלושת הבתים של רחוב הגגות"],"המפענחת עומדת ברחבת הצורות",1560,720),pic("painted-geometry-tents",["הצד של הפסלים: כל משולש מסוג אחר"],"שלושת הפסלים, האוהלים והלולאה",1560,720));
+at("qc").append(pic("painted-square-drawing",[el("b",{textContent:"הציור"})],"הציור של הכיכר"),pic("painted-square-3d",[el("b",{textContent:"התלת ממד"})],"אותה כיכר בתלת ממד"));
+at("qn").append(pic("painted-square-bridge",["המפענחת על הגשר"],"המפענחת עומדת על מדרגות הגשר",1560,720),pic("painted-square-phone",["במידות של Galaxy A16"],"הכיכר בטלפון לרוחב",1560,720));
+at("pc").append(pic("painted-drawing",[el("b",{textContent:"הציור"})],"הציור של לוח הכפל"),pic("painted-3d",[el("b",{textContent:"התלת ממד"})],"אותו רחוב בתלת ממד"));
+at("pn").append(pic("painted-close",["המפענחת על הריצוף של לוח הכפל"],"המפענחת עומדת ברחוב"),pic("painted-side",["מבט אל השוק"],"הרחוב מהצד, עם דוכני הפירות"));
+at("pp").append(pic("painted-phone",["כך זה נראה במידות של Galaxy A16"],"הרחוב בטלפון לרוחב",1560,720));
+at("tb").append(...[["6-table-city-computer","עכשיו"],["before-table-city","לפני"]].map(([f,w])=>pic(f,[el("b",{textContent:w})],`מסך לוח הכפל, ${w}`,1920,1200)));
+at("sg").append(...[["d-signs","עכשיו"],["before-signs","לפני"]].map(([f,w])=>pic(f,[el("b",{textContent:w})],`שלטי הכיכר, ${w}`,1152,720)));
+at("small").append(...[["d-number","מספר הבית","הוא מספר החלונות שלו. 20 הם 5 קומות של 4"],["d-floor","הריצוף","כל הלוח, ללכת עליו. הריבועים מפליז: 1, 4, 9 ועד 100"],["d-stand","השוק","הפירות בשורות, והתשובה נשארת לך"],["d-next","מספרי הרחוב","2, 3, 5, 8, 13. מה הבא?"],["d-puzzle","בית הקפה","המחירים הם שתי משוואות. כמה עולה עוגייה?"],["d-gauge","סרגל העומק","יורד בתעלה אל מתחת לאפס"],["d-boats","חילוק ארוך","ארבע חביות בכל סירה, ואחת נשארה על הרציף"]].map(([f,a,b])=>pic(f,[el("b",{textContent:a+": "}),b],`${a}: ${b}`,1152,720)));
+at("ways").append(...[["הכיכר לגאומטריה","שדרה עם חשמלית ועצים"],["הכיכר לשברים","גשרי אבן מעל תעלות"],["הכיכר ללוח הכפל","גשר רכבת מעל הנהר"],["הכיכר לשפות","מדרגות ושער של עיר עתיקה"],["הכיכר לביולוגיה","רחוב שנהיה יער, ושביל בין הצמרות"],["שברים לחילוק","גשר שנפתח לסירות"],["ביולוגיה לארצות","רכבל מעל המפרץ"],["שפות ללוח הכפל","גשר ישן שעומדים עליו בתים"],["גאומטריה לחילוק","טיילת לאורך המים"]].map(([a,b],i)=>pic(`way-${i+1}`,[el("b",{textContent:`${i+1}. ${a}: `}),b],`${a}: ${b}`,1152,720)));
+at("parts").append(pic("parts",["החלקים שמהם העיר בנויה"],"כל החלקים שמהם העיר בנויה, מסודרים בשורות",1800,1100));
+link("#painted","הכי חדש");link("#round","לוח הכפל והפרטים");link("#city","הכיכר והמפה");
 P.forEach(([id,name,text,from],i)=>{
   link("#p"+(i+1),L[i]+" "+name);
   const h=el("h2",{},el("b",{textContent:L[i]}),name);

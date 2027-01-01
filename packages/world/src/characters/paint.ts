@@ -35,6 +35,7 @@ export interface Paint {
 export interface Tones {
   lamp: { value: Vector3 };
   lampPower: { value: number };
+  energy: { value: Color };
   gaze: { value: Vector2 };
   lids: { value: Vector2 };
   /** Nothing over this height is painted. Only for a body that was asked to be cut. */
@@ -43,6 +44,9 @@ export interface Tones {
 
 /** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
 const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
+
+/** How far behind its part a line lies, in metres. */
+const DEEP = 0.003;
 
 const skinned = /* glsl */ `
 #include <common>
@@ -77,7 +81,7 @@ void main() {
 const fragment = /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float useMap, inked, flat_, lampPower, lid, isEye;
+uniform float useMap, inked, flat_, lampPower, lid, isEye, isLens;
 uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
 uniform vec2 gaze;
 varying vec4 vPaint;
@@ -92,6 +96,12 @@ void main() {
   if (isEye > 0.5) {
     c = vec4(texture2D(map, clamp(vMap - gaze, 0.0, 1.0)).rgb, 1.0);
     c.rgb = mix(c.rgb, lidColor, step(1.0 - lid, vPaint.r));
+  } else if (isLens > 0.5) {
+    // Clear glass, so the eyes behind it are seen: a little lilac at the outer side, and two thin lines of light.
+    float outer = smoothstep(0.55, 1.0, vPaint.r);
+    float line = vPaint.r + vPaint.g * 0.12;
+    float shine = smoothstep(0.035, 0.0, abs(line - 0.8)) + 0.7 * smoothstep(0.02, 0.0, abs(line - 0.9));
+    c = vec4(mix(vec3(0.6, 0.42, 0.85), vec3(1.0), min(1.0, shine)), 0.1 + 0.34 * outer + 0.5 * min(1.0, shine));
   } else if (useMap > 0.5) c.rgb *= texture2D(map, vMap).rgb;
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   if (!gl_FrontFacing && flat_ < 0.5) c.rgb *= 0.45;
@@ -102,7 +112,7 @@ void main() {
     float wash = smoothstep(0.006, 0.05, g) * 0.42 + smoothstep(0.05, 0.42, g) * 0.58;
     // The eyes and the lines of the face are ink, and stay dark from far away.
     if (flat_ > 0.5) wash = smoothstep(0.1, 0.5, g);
-    c.rgb = vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
+    c.rgb = isLens > 0.5 ? vec3(0.05) : vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
   } else {
     float d = dot(n, sun);
     float w = fwidth(d) + 0.03;
@@ -121,7 +131,7 @@ void main() {
 
 /** The line around the body: the file brings the body once more, a little bigger and inside out. */
 const outline = /* glsl */ `${skinned}
-uniform float wide, out_;
+uniform float wide, out_, deep;
 varying float vHigh;
 void main() {
   ${place}
@@ -130,7 +140,7 @@ void main() {
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
   view.xy += n * wide * out_;
-  view.z -= 0.003;
+  view.z -= deep;
   gl_Position = projectionMatrix * view;
 }`;
 
@@ -173,6 +183,7 @@ export function dress(
   const tones: Tones = {
     lamp: { value: new Vector3(0, -9, 0) },
     lampPower: { value: 0 },
+    energy: { value: new Color(glow) },
     gaze: { value: new Vector2() },
     lids: { value: new Vector2() },
     cut: { value: 99 },
@@ -184,7 +195,6 @@ export function dress(
     sunColor: { value: new Color(paint.sun).multiplyScalar(paint.bright ?? 1) },
     shade: { value: new Color(paint.shade).multiplyScalar(paint.bright ?? 1) },
     edge: { value: new Color(paint.edge) },
-    energy: { value: new Color(glow) },
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");
@@ -202,6 +212,7 @@ export function dress(
         uniforms: {
           wide: { value: paint.inked ? LINE.inked : LINE.painted },
           out_: { value: -1 },
+          deep: { value: DEEP },
           ink: { value: ink },
           cut: tones.cut,
         },
@@ -212,9 +223,11 @@ export function dress(
       continue;
     }
     const eye = kind === "eye";
-    const flat = eye || kind === "ink" || kind === "lens";
+    const lens = kind === "lens";
+    const flat = eye || kind === "ink" || lens;
+    const clear = old.transparent || lens;
     const n = eye ? 1 : Number(order);
-    g.setAttribute("paint", eye ? lidLine(g) : g.getAttribute("color"));
+    g.setAttribute("paint", eye ? lidLine(g) : lens ? across(g) : g.getAttribute("color"));
     const map = old.map as Texture | null;
     m.material = new ShaderMaterial({
       uniforms: {
@@ -225,6 +238,7 @@ export function dress(
         // The lining of a jacket lies so close to it that in a light file it could show through.
         behind: { value: kind === "plain" ? 0.015 : 0 },
         isEye: { value: eye ? 1 : 0 },
+        isLens: { value: lens ? 1 : 0 },
         lid: { value: 0 },
         lidColor: { value: new Color("#a06a4e") },
       },
@@ -232,8 +246,8 @@ export function dress(
       vertexShader: vertex,
       fragmentShader: fragment,
       side: DoubleSide,
-      transparent: old.transparent,
-      depthWrite: !old.transparent,
+      transparent: clear,
+      depthWrite: !clear,
       polygonOffset: n > 0,
       polygonOffsetFactor: -n,
       polygonOffsetUnits: -n * 2,
@@ -260,6 +274,7 @@ export function dress(
                 ((paint.inked ? LINE.inked : LINE.painted) + LINE.file) * (kind === "hair" ? LINE.hair : 1),
             },
             out_: { value: 1 },
+            deep: { value: DEEP },
             ink: { value: ink },
             cut: tones.cut,
           },
@@ -314,6 +329,19 @@ function lidLine(g: BufferGeometry) {
   const paint = g.getAttribute("color").clone();
   for (let i = 0; i < p.count; i++) paint.setX(i, (p.getY(i) - min.y) / (max.y - min.y || 1));
   return paint;
+}
+
+/** How far out each point of a pair of lenses is, and how high, from 0 to 1. */
+function across(g: BufferGeometry) {
+  const p = g.getAttribute("position");
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox as NonNullable<typeof g.boundingBox>;
+  const paint = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) {
+    paint[i * 4] = Math.abs(p.getX(i)) / (max.x || 1);
+    paint[i * 4 + 1] = (p.getY(i) - min.y) / (max.y - min.y || 1);
+  }
+  return new BufferAttribute(paint, 4);
 }
 
 /** Which way each point faces, measured from the shape itself. Points in the same place share one answer, so no seam shows. */

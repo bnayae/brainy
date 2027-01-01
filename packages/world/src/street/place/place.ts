@@ -3,11 +3,13 @@ import {
   type Group,
   type Material,
   type Object3D,
+  RepeatWrapping,
   SRGBColorSpace,
   Texture,
   type Vector3,
   type WebGLRenderer,
 } from "three";
+import type { Files } from "../../ahead";
 import { bytes } from "../load";
 import type { Quality } from "../quality";
 
@@ -16,6 +18,8 @@ import type { Quality } from "../quality";
  * explorer into it, and doesn't know how it is made. There are two kinds: baked.ts and painted.ts.
  */
 export interface Place {
+  /** What it is made of, so that it can be brought ahead (../../ahead.ts). */
+  readonly files: Files;
   /** How many bytes come before it can be shown, about. */
   readonly size: number;
   readonly group: Object3D;
@@ -35,6 +39,8 @@ export interface Place {
 }
 
 /** The pictures of a place or a gate. Each one is fetched once, and is on the graphics chip only as long as it is needed. */
+/** Where a picture lies on a sheet: x, y, width and height. */
+export type Box = readonly [number, number, number, number];
 export class Pictures {
   #all = new Map<string, Promise<Texture>>();
   #signal: AbortSignal;
@@ -76,6 +82,27 @@ export class Pictures {
     made.catch(() => this.#all.delete(key));
     this.#all.set(key, made);
     return made;
+  }
+  /** Pictures that lie on one sheet, each as its own, so that it can run over its own edge. */
+  async cut(url: string, boxes: readonly Box[], count?: (n: number) => void): Promise<Texture[]> {
+    if (!boxes.length) return [];
+    const blob = new Blob([await bytes(url, count, this.#signal)], { type: "image/webp" });
+    return Promise.all(
+      boxes.map(async (box, i) => {
+        const image = await createImageBitmap(blob, ...box, {
+          imageOrientation: "flipY",
+          premultiplyAlpha: "none",
+        });
+        const t = new Texture(image);
+        t.flipY = false;
+        t.wrapS = t.wrapT = RepeatWrapping;
+        t.anisotropy = 8;
+        t.needsUpdate = true;
+        t.onUpdate = () => image.close();
+        this.#all.set(`${url} ${i} ${box}`, Promise.resolve(t));
+        return t;
+      }),
+    );
   }
   /** Lets go of every picture that isn't one of these. */
   keep(want: readonly (readonly [url: string, max: number])[]) {

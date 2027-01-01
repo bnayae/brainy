@@ -1,11 +1,12 @@
 // The one door between the two sides (AGENTS.md): the view takes everything from here,
 // and nothing in this folder knows how the game looks.
 export { type Item, item, type Shape } from "./item";
-export { type LessonStep, lesson, STEP_SECONDS } from "./lesson";
-export type { Stage } from "./round";
+export { type LessonStep, lesson, type Stood } from "./lesson";
+export { type Stage, taskOf } from "./round";
 export {
   type Act,
   type Cue,
+  type Floor,
   type How,
   type Mark,
   type Scene,
@@ -19,6 +20,7 @@ export { compared, cornerNames, type Together, wordsOf } from "./together";
 export {
   type Angles,
   type Corner,
+  cornerOf,
   height,
   largest,
   onBase,

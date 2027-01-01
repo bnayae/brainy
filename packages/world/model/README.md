@@ -17,6 +17,7 @@ CHROMIUM_PATH=... node packages/world/model/area.mjs geometry <התיקייה ע
 - `street.py`: הרחוב. נשאר רק מה שרואים מהמקומות שהמצלמה מגיעה אליהם.
 - `pictures/byebored.webp`: הגרפיטי של שם האפליקציה. `street.py` מצייר ממנו על הקיר.
 - `character.mjs`: מקל דמות מוכנה למשחק. הדמויות עצמן לא נבנות כאן: כל אחת היא קובץ `.glb` עם שלד משותף, ב-`packages/world/assets/characters/`.
+- `decoder-sweater.mjs`: יישר פעם אחת את הסווטשירט של המפענחת על הגוף: הכתפיים, השרוולים והצבע שלהם. רץ על הקובץ הקל. אם בונים אותה מחדש מהמקור, מריצים אותו שוב אחרי `character.mjs`.
 - `court.py`: מוציא מהמפות של הרצפה את הקצוות של הצבע ואת הקווים. המשחק מצייר אותם בעצמו מ-`src/street/rooftops/court.json`, ולכן הם חדים גם ממש ליד המצלמה.
 - `gate.py`: השער שמוביל למשחק אחר, צבוע באור של אותו רחוב. מה שזז בו, הבמה שמאחורי הפתח, האלומות והאריחים של השלט, מצויר במשחק (`src/street/gate.ts`).
 - `hoop.py`: הקווים על לוח הסל.
@@ -50,4 +51,21 @@ python3 stage.py mesh && python3 stage.py sky 3072 40
 python3 stage.py bake near house 4096 28 && python3 stage.py bake ground house 2048 28
 for l in left right back shade; do python3 stage.py bake near $l 2048 24; python3 stage.py bake ground $l 1024 20; done
 python3 pack_stage.py
+```
+
+## הפרה של השדות
+
+`cow/`: הפרה בנויה ממספרים, בלי קובץ מבחוץ. הצורה היא שדות מרחק (`cow.py`, `sdf.py`), והיא נצבעת בקוד (`bake.js`). מה שהיא עושה בכל שנייה כתוב במשחק עצמו: `packages/world/src/cow/act.ts`.
+
+- `rig.py`: הצורה במנוחה, ואיזה פרק מחזיק כל נקודה.
+- `low.py`: מקל מ-220 אלף משולשים ל-11 אלף, ופורש אותה על תמונה אחת. ספריות: `fast-simplification` ו-`xatlas`, שתיהן ברישיון MIT.
+- `bake.mjs`: צובע את הפרווה לתמונה, בדפדפן בלי מסך.
+- `pack.py`: אורז ל-`assets/cow/`: הצורה 168 KB, והצבע 178 KB.
+
+```bash
+mkdir /tmp/cow && cd /tmp/cow && M=<הריפו>/packages/world/model/cow
+python3 $M/rig.py round r-round
+python3 $M/low.py r-round 4096
+CHROMIUM_PATH=... node $M/bake.mjs 4096
+python3 $M/pack.py <הריפו>/packages/world/assets/cow/cow 1280 82
 ```

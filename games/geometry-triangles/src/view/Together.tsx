@@ -1,4 +1,4 @@
-import { Button } from "@brainy/ui";
+import { Button, Close } from "@brainy/ui";
 import type { CSSProperties } from "react";
 import type { Triangle } from "../logic";
 import { compared, cornerNames, type Session, type Together as State, turned, wordsOf } from "../logic";
@@ -12,8 +12,9 @@ export function Together({ state, session }: { state: State; session: Session })
   const box = { w: 300, h: high + 80 };
   const words = wordsOf(state);
   return (
-    <section className="gt-sheet" aria-label="פותרים יחד">
+    <section className="gt-sheet b-veil" aria-label="פותרים יחד">
       <div className="b-panel gt-learn">
+        {state.step !== "done" && <Close name="בחזרה למשימה" onPress={() => session.goOn()} />}
         <div className="gt-scene gt-ask-scene" style={{ "--shape": box.w / box.h } as CSSProperties}>
           <svg viewBox={`0 0 ${box.w} ${box.h}`} aria-hidden="true">
             <path className="gt-tri" d={path(p)} />

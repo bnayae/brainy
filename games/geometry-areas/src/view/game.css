@@ -53,42 +53,50 @@
   justify-content: center;
   gap: 0.5em;
 }
-.b-frame[data-full] .b-aside {
+.b-frame[data-full]:has(.ga) .b-aside {
   flex: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--gap-s);
 }
-.b-frame[data-full] .b-aside .b-progress {
+.b-frame[data-full]:has(.ga) .b-aside .b-progress {
   width: min(210px, 24vw);
   margin-inline-end: auto;
 }
-.b-frame[data-full] .b-aside .b-button {
+.b-frame[data-full]:has(.ga) .b-aside .b-button {
   display: grid;
   place-items: center;
   width: 48px;
   padding: 0;
   margin-inline-start: 0;
 }
-.b-frame[data-full] .b-aside .b-button:first-child {
+.b-frame[data-full]:has(.ga) .b-aside .b-button:first-child {
   margin-inline-start: auto;
 }
 
-/* ---- The question */
-.ga-ask {
+/* ---- The question, and what is told */
+.ga-tell {
   position: absolute;
   z-index: 1;
   top: var(--safe-top);
   left: 50%;
   translate: -50% 0;
   width: max-content;
-  max-width: min(680px, 100cqw - 28px);
-  padding: 8px 20px 10px;
-  text-align: center;
+  max-width: min(720px, 100cqw - 28px);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--gap-m);
+}
+/* On paper it is under the drawing. */
+.ga-tell[data-low] {
+  top: auto;
+  bottom: var(--safe-bottom);
+}
+.ga-ask {
+  padding: 8px 20px 10px;
+  text-align: center;
 }
 .ga-ask h2 {
   font-size: clamp(1.25rem, 3.2cqw, 1.75rem);
@@ -97,12 +105,88 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
-.ga-ask .b-button {
+/* Beside a short question the X stands in the corner, and the words stay in the middle. */
+.ga-play:not([data-demo]) .ga-ask:has(> .b-close) {
+  position: relative;
+  padding-inline: 48px;
+}
+.ga-play:not([data-demo]) .ga-ask > .b-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+/* What is calculated, in big digits. */
+.ga-ask .ga-math {
+  color: var(--ink);
+  font: 700 1.5rem / 1.3 var(--font-title);
+}
+button.ga-math {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ga-math svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ga-math bdi {
+  white-space: pre;
+}
+/* Each number grows while its line is drawn on the ground (`PACE` in packages/world/src/yard/trace.ts). */
+.ga-math [data-order] {
+  display: inline-block;
+  animation: ga-count 1.15s calc(var(--order) * 1.15s) both;
+}
+@keyframes ga-count {
+  25%,
+  65% {
+    transform: scale(1.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ga-math [data-order] {
+    animation: none;
+  }
+}
+.ga-play[data-demo] .ga-ask h2 {
+  font-size: clamp(1.125rem, 2.4cqw, 1.5rem);
+}
+/* The first step keeps the room of the button that leads back. */
+.ga-play .b-go:disabled {
+  visibility: hidden;
+}
+/* The words go around the X, and stay as wide from step to step. */
+.ga-play[data-demo] .ga-tell {
+  width: min(560px, 100cqw - 28px);
+}
+.ga-play[data-demo] .ga-ask {
+  display: block;
+  flex: 1;
+}
+.ga-next {
+  display: flex;
+  gap: 10px;
   flex: none;
 }
-.ga-ask[data-told="right"] {
-  border: calc(var(--edge) * 2) solid var(--right);
+.ga-ask[data-told="right"]:has(.ga-math) {
+  display: flex;
+  /* What has no room beside the calculation goes under it, and isn't squeezed into a column. */
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 12px;
 }
 /* Only for a screen reader. */
 .ga-heard {
@@ -125,25 +209,19 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.ga-hint [aria-disabled="true"] {
-  opacity: 0.55;
-}
-.ga-hint {
-  position: absolute;
-  left: var(--safe-left);
-  bottom: var(--safe-bottom);
-}
-@media (any-pointer: coarse) {
-  .ga-play .ga-hint {
-    bottom: calc(env(safe-area-inset-bottom) + 162px);
-  }
-}
 @container (max-height: 480px) {
   /* The question takes the place of the title, or it would cover the stage. */
-  .ga-ask {
+  .ga-tell {
     top: calc(env(safe-area-inset-top) + 6px);
     z-index: 2;
     max-width: calc(100cqw - 270px);
+  }
+  .ga-tell[data-low] {
+    max-width: calc(100cqw - 28px);
+  }
+  .ga-ask {
+    display: grid;
+    align-content: center;
     min-height: 52px;
     padding: 2px 16px 3px;
   }
@@ -153,161 +231,185 @@
   .ga-ask p {
     line-height: 1.25;
   }
-  .ga-ask .b-button {
-    min-height: 48px;
-    padding-inline: 14px;
-    margin-block: 1px;
-  }
 }
 @container (max-width: 560px) {
-  .ga-ask {
-    flex-direction: column;
-    gap: var(--gap-s);
+  .ga-tell {
     width: calc(100cqw - 28px);
-    margin-top: 26px;
+  }
+  .ga-tell[data-low] {
+    gap: 10px;
+    bottom: calc(env(safe-area-inset-bottom) + 34px);
   }
 }
+/* Upright the top is one row: the way back, how far one is, the help and the settings. */
 @media (max-width: 560px) {
-  .b-frame[data-full] .b-aside .b-progress {
-    position: absolute;
-    inset-inline: 14px;
-    top: calc(env(safe-area-inset-top) + 66px);
-    width: auto;
+  .b-frame[data-full]:has(.ga) > header {
+    gap: 10px;
   }
-}
-
-/* On a phone only the bulb, or it would cover the world. */
-@media (max-height: 480px), (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-hint .b-button {
+  .b-frame[data-full]:has(.ga) > header h1 {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .b-frame[data-full]:has(.ga) > header > .b-button {
     width: 48px;
-    min-height: 48px;
     padding: 0;
     font-size: 0;
   }
-  .ga-play:not(:has(> .ga-paper)) .ga-hint .ga-icon {
-    font-size: 1.125rem;
+  .b-frame[data-full]:has(.ga) > header .b-arrow {
+    width: 11px;
+    height: 11px;
+    margin: 0 0 0 4px;
+  }
+  .b-frame[data-full]:has(.ga) .b-aside .b-progress {
+    flex: 1;
+    width: auto;
+    margin: 0;
   }
 }
-/* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
-@media (max-width: 560px) {
-  .ga-play:not(:has(> .ga-paper)) .ga-hint {
-    left: calc(50% + 10px);
-    bottom: calc(env(safe-area-inset-bottom) + 14px);
-    translate: -50% 0;
-  }
-  .ga-play:not(:has(> .ga-paper)):has(> .b-tip) .ga-hint {
-    left: calc(50% - 14px);
-  }
-}
+
 @media (max-height: 480px) and (min-width: 561px) {
-  .ga-play .ga-hint {
-    top: calc(env(safe-area-inset-top) + 66px);
-    bottom: auto;
-  }
   .b-frame[data-full]:has(.ga-play) > header h1 {
     position: absolute;
     opacity: 0;
     pointer-events: none;
   }
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.ga) .b-aside .b-progress {
     position: absolute;
     right: calc(env(safe-area-inset-right) + 14px);
     top: calc(env(safe-area-inset-top) + 18px);
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.ga):has(> header > .b-button) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
-}
-
-/* While the dial is open, the stick says what each way does. */
-.ga-ticks {
-  position: absolute;
-  left: calc(env(safe-area-inset-left) + 18px);
-  bottom: calc(env(safe-area-inset-bottom) + 26px);
-  width: 124px;
-  height: 124px;
-  direction: ltr;
-}
-.ga-play > .ga-ticks {
-  pointer-events: none;
-}
-.ga-ticks b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  font: 700 1rem / 1 var(--font-title);
-  color: var(--ink);
-}
-.ga-ticks [data-by="10"] {
-  top: 15px;
-}
-.ga-ticks [data-by="-10"] {
-  top: calc(100% - 15px);
-}
-.ga-ticks [data-by="1"] {
-  left: calc(100% - 17px);
-}
-.ga-ticks [data-by="-1"] {
-  left: 17px;
-}
-@media (max-height: 480px) {
-  .ga-ticks {
-    left: calc(env(safe-area-inset-left) + 8px);
-    bottom: calc(env(safe-area-inset-bottom) + 10px);
-  }
-}
-/* The same with a mouse, and on paper. */
-.ga-turns {
-  display: flex;
-  gap: var(--gap-s);
-  direction: ltr;
-}
-.ga-turns .b-button {
-  min-width: 64px;
-  padding-inline: 10px;
-  font-weight: 700;
-}
-.ga-play > .ga-turns {
-  position: absolute;
-  left: 50%;
-  bottom: var(--safe-bottom);
-  translate: -50% 0;
-}
-/* The show is the whole screen: only what was found out, and the way on. */
-.ga-play[data-show] > :is(.b-stick, .b-action, .ga-spot, .ga-hint) {
-  visibility: hidden;
 }
 
 /* On the way to another place there is nothing to do here. */
 .ga-play[data-away] > * {
   visibility: hidden;
 }
-/* On paper there is no stick, so it is in the corner. */
-@media (min-height: 481px), (max-width: 560px) {
-  .ga-play:has(> .ga-paper) .ga-hint {
-    top: auto;
-    bottom: var(--safe-bottom);
+/* Between the explorer and who lives here there is only the stick, and with it one goes away in the middle. */
+.ga-play > * {
+  transition: opacity var(--calm);
+}
+.ga-play[data-visits] > :not(.b-stick) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* While one is told something on paper, the drawing makes room for it. */
+.ga-play[data-next] > .ga-paper {
+  bottom: calc(var(--safe-bottom) + 110px);
+}
+@container (max-width: 560px) {
+  .ga-play[data-next] > .ga-paper {
+    top: calc(var(--safe-top) + 8px);
+    bottom: calc(var(--safe-bottom) + 200px);
   }
 }
 
-/* Something was told, and there is only one thing to do: go on. */
-.ga-play[data-next] > :is(.b-stick, .b-action, .ga-spot) {
-  visibility: hidden;
+/* ---- How one knows it: the field stays in sight, and the ways to calculate are under it */
+.ga-play > .ga-why {
+  pointer-events: none;
 }
-.ga-next {
+.ga-why > * {
   position: absolute;
   z-index: 1;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 56px);
   translate: -50% 0;
+  width: max-content;
+  max-width: calc(100cqw - 24px);
 }
-.ga-next .b-button {
-  min-width: 190px;
-  min-height: 60px;
-  font-size: 1.25rem;
+.ga-why > .b-panel {
+  top: var(--safe-top);
+  padding: 8px 20px 10px;
+  text-align: center;
+}
+.ga-why h2 {
+  font-size: clamp(1.25rem, 3.2cqw, 1.75rem);
+}
+.ga-reasons {
+  bottom: var(--safe-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 190px));
+  gap: 8px;
+  pointer-events: auto;
+}
+.ga-reason {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 8px 6px 10px;
+  font: 700 clamp(0.95rem, 4.1cqw, 1.35rem) / 1.2 var(--font-title);
+}
+.ga-reason .ga-plan {
+  height: clamp(84px, 17cqh, 130px);
+}
+.ga-reason[data-wrong] {
+  border-style: dashed;
+  cursor: default;
+}
+.ga-reason[data-wrong] > :not(.ga-cross) {
+  opacity: 0.45;
+}
+.ga-cross {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 8px;
+  font-size: 1.4rem;
+}
+/* Upright the ways are to the right of the stick, one under the other, each a drawing and its digits. */
+@container (max-width: 560px) {
+  .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+    left: auto;
+    right: 10px;
+    translate: none;
+    width: min(200px, 100cqw - 162px);
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ga-play:not(:has(> .ga-paper)) .ga-reason {
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    min-height: 50px;
+    padding: 3px 10px;
+  }
+  .ga-play:not(:has(> .ga-paper)) .ga-reason .ga-plan {
+    height: 42px;
+  }
+}
+@container (max-height: 480px) {
+  /* Between the two thumbs. */
+  .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+    grid-template-columns: repeat(3, minmax(0, 150px));
+    max-width: calc(100cqw - 290px);
+  }
+  /* In a very low window the drawing is beside its digits, so that the ground keeps its room. */
+  @container (max-height: 320px) {
+    .ga-play:not(:has(> .ga-paper)) .ga-reasons {
+      bottom: calc(env(safe-area-inset-bottom) + 8px);
+    }
+    .ga-play:not(:has(> .ga-paper)) .ga-reason {
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 6px;
+      align-items: center;
+      min-height: 52px;
+      padding: 3px 8px;
+      font-size: 0.95rem;
+    }
+    .ga-play:not(:has(> .ga-paper)) .ga-reason .ga-plan {
+      height: 40px;
+    }
+  }
+  .ga-why > .b-panel {
+    top: calc(env(safe-area-inset-top) + 6px);
+    z-index: 2;
+    max-width: calc(100cqw - 270px);
+    padding: 2px 16px 3px;
+  }
 }
 
 /* ---- Pages over the stage */
@@ -322,43 +424,20 @@
 }
 .ga-play .ga-sheet {
   z-index: 3;
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
-/* The settings: a solid panel, and what is under it is put away meanwhile. */
-.ga-menu {
-  z-index: 3;
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
-}
-.ga-menu > .b-panel {
-  background: var(--paper);
-}
-.ga[data-menu] .ga-play {
+/* The list of help hangs where the question is, and is read in its place. */
+.ga[data-help] .ga-tell:not([data-low]) {
   visibility: hidden;
 }
-/* It is longer than the screen, so it goes under the header and not over it. */
-.ga-sheet:has(> .ga-summary) {
-  top: var(--safe-top);
-  padding-top: 0;
-}
-.ga-menu .b-choices > div:has(> :nth-child(4)) {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* What is asked is put away while the menu is open, so that no words lie under words. */
+.ga[data-menu] .ga-play {
+  visibility: hidden;
 }
 .ga-sheet > .b-panel {
   margin: auto;
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-}
-@container (min-width: 700px) {
-  .ga-menu > .b-panel {
-    width: min(100%, 720px);
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-  }
-  .ga-menu .b-note {
-    grid-column: 1 / -1;
-  }
 }
 .ga-sheet h2 {
   font-size: var(--text-l);
@@ -397,26 +476,7 @@
     font-size: var(--text-s);
   }
 }
-.ga-answers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 12px;
-}
-.ga-answers li {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 12px;
-  border: var(--edge) solid var(--line);
-  border-radius: 10px;
-}
-.ga-answers li[data-right="true"] {
-  border-color: var(--right);
-}
-.ga-answers .ga-plan {
+.b-list .ga-plan {
   height: 110px;
 }
 .ga-verdict {
@@ -455,6 +515,17 @@
   stroke-width: 0.12;
   stroke-dasharray: 0.2 0.14;
 }
+/* Another one like the shape, which isn't a part of what is asked. */
+.ga-twin {
+  fill: color-mix(in srgb, var(--surface) 45%, transparent);
+  stroke: var(--ink);
+  stroke-width: 0.1;
+  stroke-dasharray: 0.3 0.2;
+  stroke-linejoin: round;
+}
+.ga-twin.ga-spilled {
+  fill: color-mix(in srgb, var(--sun) 40%, transparent);
+}
 .ga-outline {
   fill: none;
   stroke: var(--ink);
@@ -463,6 +534,18 @@
 }
 .ga-road {
   fill: color-mix(in srgb, var(--ink) 22%, var(--surface));
+}
+.ga-pale {
+  fill: color-mix(in srgb, var(--surface) 45%, var(--paper));
+}
+.ga-asked {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 0.2;
+  stroke-linejoin: round;
+}
+[data-look="sketch"] .ga-asked {
+  stroke: var(--ink);
 }
 .ga-tree {
   fill: var(--surface);
@@ -491,11 +574,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--gap-s);
-}
-.ga-set output {
-  min-width: 2.2em;
-  text-align: center;
-  font: 700 2rem / 1 var(--font-title);
 }
 @container (max-width: 560px) {
   .ga-paper {

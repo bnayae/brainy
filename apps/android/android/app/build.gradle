@@ -16,13 +16,21 @@ android {
         applicationId "com.eshet.byebored"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
-        versionName "0.5.0"
+        versionName "1.0.1"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The switch is in gradle.properties. Ears.java sees whether the app may ask for the microphone at all.
+    if (project.findProperty("byebored.voice") == "on") {
+        sourceSets {
+            debug.manifest.srcFile "src/voice/AndroidManifest.xml"
+            release.manifest.srcFile "src/voice/AndroidManifest.xml"
+        }
+    }
+    assetPacks = [":music", ":places", ":sketch"]
     signingConfigs {
         upload {
             if (signingFile) {
@@ -47,6 +55,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "com.google.android.play:asset-delivery:$playAssetDeliveryVersion"
     implementation project(':capacitor-android')
 }
 

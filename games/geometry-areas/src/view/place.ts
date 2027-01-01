@@ -1,7 +1,7 @@
 import type { Sound } from "@brainy/world/street";
 import type { Pad, Yard, YardOptions } from "@brainy/world/yard";
 import type { ComponentType, ReactNode } from "react";
-import type { GroundOf, Kind, Options, Round, SceneOf } from "../logic";
+import type { GroundOf, Kind, Options, Reason, Round, SceneOf } from "../logic";
 
 export interface Drawn {
   /** For a screen reader. */
@@ -34,8 +34,12 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
     also: string;
     /** What is set. */
     amount: string;
+    /** The one that is lost when another stage is chosen in its middle. */
+    current: string;
     /** What the action does with it, where it isn't the light itself that is needed. */
     send?: string;
+    /** What waits here, for the map: kind, and with no word of something that is lost. */
+    waits: string;
     /** This device can't show the place. */
     flat: string;
   };
@@ -43,6 +47,10 @@ export interface Place<K extends Kind, G extends GroundOf<K>> {
   Ground: ComponentType<{ ground: G }>;
   Step: ComponentType<{ together: K["together"] }>;
   Answer: ComponentType<{ item: K["item"] }>;
+  /** What a way to calculate counts, where one tells how one knows it. */
+  Reason?: ComponentType<{ item: K["item"]; reason: Reason }>;
+  /** Somebody who lives here and likes some of what is found here: who it is, what is done, and with what. */
+  host?: { name: string; likes: readonly string[]; give: Drawn };
   /** The explorer walks over a tile. */
   onStep?(round: Round<K, G>, x: number, y: number): void;
 }

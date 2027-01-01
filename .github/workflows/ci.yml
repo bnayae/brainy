@@ -1,4 +1,5 @@
 # Every push: rules, tests, database, two-player game, Android app.
+# A commit is checked once. What already passed isn't checked again, on main and before an upload too: ci/plan.py.
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
 # While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
 # Running it by hand with "upload" ticked sends that one version to Internal testing, and the switch stays off.
@@ -13,6 +14,10 @@ on:
         description: Send this one version to Play Internal testing (main only, needs an owner's yes)
         type: boolean
         default: false
+      again:
+        description: Check everything, also what already passed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,26 +27,48 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which commits already passed
     outputs:
+      run: ${{ steps.plan.outputs.run }}
+      proof: ${{ steps.plan.outputs.proof }}
       release: ${{ steps.settings.outputs.AUTO_RELEASE }}
       provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
       account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
       key: ${{ steps.settings.outputs.UPLOAD_KEY_SHA1 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 } # the rules check compares with main
+        with: { fetch-depth: 0 } # what changed since a commit that passed
       - id: settings
         run: grep -E '^[A-Z0-9_]+=' ci/release.env | tee -a "$GITHUB_OUTPUT"
+      - id: plan
+        run: python3 ci/plan.py plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AGAIN: ${{ inputs.again }}
+
+  check:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'check')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # the rules check compares with main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npm run check
+        env: { MAIN_BEFORE: "${{ github.event.before || github.sha }}" }
       - run: python3 -m unittest discover -s ci -p 'test_*.py'
 
   play-through:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-through')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -65,7 +92,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|triangles.spec|fields.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|about.spec|speed.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -76,12 +103,14 @@ jobs:
           retention-days: 14
 
   play-street:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-street')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -101,8 +130,107 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
-  play-stage:
+  play-town:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-town')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        what: [ways, chemistry, places]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      # Three parts, so that no long one is still running when all the others are done. The last takes whatever the first
+      # two don't.
+      - name: Walk between the places, and open the map, on ${{ matrix.size }}
+        run: |
+          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate"
+          case "${{ matrix.what }}" in
+            ways) PART=(--grep "$WAYS") ;;
+            chemistry) PART=(--grep "$CHEMISTRY") ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY") ;;
+          esac
+          npm run build
+          npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-town-${{ matrix.size }}-${{ matrix.what }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-free:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-free')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Walk away and leave from every state, and play with the shapes, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- free.spec shapes.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-free-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-stage:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-stage')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Play on the stage, on ${{ matrix.size }}, from the street and back
+        run: |
+          npm run build
+          npm run e2e -- areas.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-stage-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-menu:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-menu')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,20 +238,52 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      - name: Play on the stage, on Galaxy A16 and desktop, from the street and back
+      - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
         run: |
+          # Here the search listens in the browser too, with a recognizer that the test brings.
+          export VITE_VOICE=1
           npm run build
-          npm run e2e -- areas.spec
+          npm run e2e -- menu.spec characters.spec about.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screens-stage
+          name: screens-menu-${{ matrix.size }}
           path: |
             apps/web/shots
             apps/web/playwright-report
           retention-days: 14
 
   play-fields:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-fields')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Play in the fields, on ${{ matrix.size }}, from the stage and back, and feed the cow
+        run: |
+          npm run build
+          npm run e2e -- fields.spec bag.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-fields-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-mosaic:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-mosaic')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -132,20 +292,76 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      - name: Play in the fields, on Galaxy A16 and desktop, from the stage and back
+      - name: Play on the mosaic until the fox lives, on Galaxy A16 and desktop
         run: |
           npm run build
-          npm run e2e -- fields.spec
+          npm run e2e -- mosaic.spec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screens-fields
+          name: screens-mosaic
           path: |
             apps/web/shots
             apps/web/playwright-report
           retention-days: 14
 
+  play-forge:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-forge')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: Cast bronze in the forge, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- forge.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-forge-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-speed:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-speed')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [open, the-rest]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - name: What it costs to open, to play and to go from place to place (budgets.json)
+        run: |
+          npm run build
+          npm run e2e -- speed.spec --project=galaxy-a16 ${{ matrix.what == 'open' && '--grep' || '--grep-invert' }} "what it costs to open"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: speed-${{ matrix.what }}
+          path: apps/web/shots/speed-*.json
+          retention-days: 90
+
   android:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'android')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -160,6 +376,10 @@ jobs:
       - run: npm run android:sync
       - name: Generated files are up to date
         run: git diff --exit-code apps/android
+      - name: With the switch of the voice search off, the app has no microphone
+        run: |
+          (cd apps/android/android && ./gradlew --no-daemon assembleDebug -Pbyebored.voice=off)
+          VOICE=off bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
       - run: ./gradlew --no-daemon assembleDebug
         working-directory: apps/android/android
       - run: bash ci/check-app.sh apps/android/android/app/build/outputs/apk/debug/app-debug.apk
@@ -181,11 +401,72 @@ jobs:
           path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+  # The build of the store, shrunk and signed, opens on a phone that runs inside this computer, and what isn't in the
+  # install comes when it is asked for. A debug build isn't shrunk, so it can't stand in for it.
+  android-later:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'android-later')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ["34", "36"]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      - name: The build of the store, with a key made for this run and thrown away
+        env:
+          VERSION_CODE: "2"
+        run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          bash ci/build-release.sh
+      - name: A phone inside this computer
+        env:
+          ANDROID: ${{ matrix.android }}
+        run: bash ci/start-phone.sh
+      - run: bash ci/try-later.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-later-${{ matrix.android }}
+          path: |
+            apps/web/shots/android*.png
+            ${{ runner.temp }}/phone.log
+          retention-days: 14
+
   release:
-    needs: [check, play-through, play-street, play-stage, play-fields, android]
+    needs:
+      [
+        plan,
+        check,
+        play-through,
+        play-street,
+        play-town,
+        play-free,
+        play-stage,
+        play-menu,
+        play-fields,
+        play-mosaic,
+        play-forge,
+        play-speed,
+        android,
+        android-later,
+      ]
+    # Jobs that the plan left out are skipped, and that alone doesn't stop this one. The first step goes over all of them.
     if: >-
-      github.ref == 'refs/heads/main' && (needs.check.outputs.release == 'on' ||
-      (github.event_name == 'workflow_dispatch' && needs.check.outputs.provider != ''))
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
+      (needs.plan.outputs.release == 'on' ||
+      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.provider != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -193,6 +474,9 @@ jobs:
       id-token: write # a short-lived Google sign-in for this run; no key is stored anywhere
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: This very commit passed everything, now or before
+        run: python3 ci/plan.py confirm
+        env: { NEEDS: "${{ toJSON(needs) }}" }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -209,7 +493,7 @@ jobs:
       - name: Check what was built
         run: |
           OUT=apps/android/android/app/build/outputs
-          bash ci/check-app.sh $OUT/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.check.outputs.key }}" $OUT/bundle/release/app-release.aab
+          bash ci/check-app.sh $OUT/apk/release/app-release.apk "$VERSION_CODE" "${{ needs.plan.outputs.key }}" $OUT/bundle/release/app-release.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: # kept in case Play wants the first version by hand
           name: brainy-release-bundle
@@ -218,19 +502,19 @@ jobs:
       - id: google
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
-          workload_identity_provider: ${{ needs.check.outputs.provider }}
-          service_account: ${{ needs.check.outputs.account }}
+          workload_identity_provider: ${{ needs.plan.outputs.provider }}
+          service_account: ${{ needs.plan.outputs.account }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           access_token_lifetime: 1200s
           create_credentials_file: false
-      - name: Rehearsal only. Does Play let us in?
-        if: needs.check.outputs.release != 'on' && !inputs.upload
+      - name: Rehearsal only. Would Play take this bundle?
+        if: needs.plan.outputs.release != 'on' && !inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: python3 ci/play_upload.py --check
+        run: python3 ci/play_upload.py --check apps/android/android/app/build/outputs/bundle/release/app-release.aab
       - name: Upload to Internal testing
-        if: needs.check.outputs.release == 'on' || inputs.upload
+        if: needs.plan.outputs.release == 'on' || inputs.upload
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |

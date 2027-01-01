@@ -1,0 +1,235 @@
+import type { MenuTopic } from "@brainy/game-sdk";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { type Listening, type Voice, VoiceContext, VoiceError } from "./Heard";
+import { Menu, type MenuPage, MenuPageContext, useMenu } from "./Menu";
+
+const picked = vi.fn();
+const topics: MenuTopic[] = [
+  {
+    id: "learn",
+    name: "לימוד",
+    ask: "מה עושים?",
+    items: [
+      { id: "practice", name: "אימון", on: true, loses: "הסיבוב", pick: () => picked("practice") },
+      { id: "test", name: "מבחן", loses: "הסיבוב", pick: () => picked("test") },
+    ],
+  },
+  {
+    id: "look",
+    name: "מראה",
+    ask: "איך נראה?",
+    items: [
+      { id: "real", name: "ריאליסטי", on: true, pick: () => picked("real") },
+      { id: "sketch", name: "סקיצה", pick: () => picked("sketch") },
+    ],
+  },
+];
+const close = vi.fn();
+function Screen({ voice }: { voice?: Voice }) {
+  const menu = useMenu(true, close);
+  return (
+    <VoiceContext value={voice}>
+      <Menu topics={topics} menu={menu} />
+    </VoiceContext>
+  );
+}
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+const says = (said: string, choose?: Voice["choose"]): Voice => ({ listen: async () => [said], choose });
+/** Lets what was promised arrive, and `ms` go by. */
+const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+test("first only the topics, then only the choices of the one that was pressed", () => {
+  render(<Screen />);
+  expect(screen.queryByRole("group")).toBeNull();
+  expect(screen.queryByRole("button", { name: "סקיצה" })).toBeNull();
+  press("מראה: ריאליסטי");
+  expect(screen.getAllByRole("group")).toHaveLength(1);
+  expect(button("ריאליסטי").getAttribute("aria-pressed")).toBe("true");
+  press("סקיצה");
+  expect(picked).toHaveBeenCalledWith("sketch");
+  press("חזרה");
+  expect(screen.queryByRole("group")).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("a hidden topic has no sign, and the search still finds what is in it", () => {
+  topics.push({
+    id: "place",
+    name: "מקום",
+    ask: "לאן?",
+    hidden: true,
+    items: [{ id: "bridge", name: "רחוב השברים", note: "בדרך לכאן", pick: () => picked("bridge") }],
+  });
+  render(<Screen />);
+  expect(screen.queryByRole("button", { name: /מקום/ })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "שברים" } });
+  press(/^רחוב השברים.*בדרך לכאן/);
+  expect(picked).toHaveBeenCalledWith("bridge");
+  topics.pop();
+});
+
+test("without a voice there is no microphone", () => {
+  render(<Screen />);
+  expect(screen.queryByRole("button", { name: "חיפוש בקול" })).toBeNull();
+});
+
+test("voice: what was understood is shown, and only then done, by V or by waiting", async () => {
+  render(<Screen voice={says("תעבור לסקיצה")} />);
+  press("חיפוש בקול");
+  await pass();
+  expect(screen.getByText("“תעבור לסקיצה”")).toBeTruthy();
+  expect(picked).not.toHaveBeenCalled();
+  await pass(400);
+  press("כן, לבצע");
+  expect(picked.mock.calls).toEqual([["sketch"]]);
+  await pass(10_000);
+  expect(picked).toHaveBeenCalledOnce();
+  press("חיפוש בקול");
+  await pass();
+  await pass(3900);
+  expect(picked).toHaveBeenCalledOnce();
+  await pass(200);
+  expect(picked).toHaveBeenCalledTimes(2);
+});
+
+test("voice: X drops what was heard and listens again, and what is lost waits for a V however long it takes", async () => {
+  const listen = vi
+    .fn<Voice["listen"]>()
+    .mockResolvedValueOnce(["סקיצה"])
+    .mockResolvedValue(["אני רוצה מבחן"]);
+  render(<Screen voice={{ listen }} />);
+  press("חיפוש בקול");
+  await pass();
+  await pass(1000);
+  press("לא, להקשיב שוב");
+  await pass();
+  await pass(60_000);
+  expect(listen).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("הסיבוב יתחיל מחדש")).toBeTruthy();
+  expect(picked).not.toHaveBeenCalled();
+  press("כן, לבצע");
+  expect(picked.mock.calls).toEqual([["test"]]);
+});
+
+test("voice: the V is there while one still speaks, and a hasty second tap isn't an answer", async () => {
+  let so: Listening | undefined;
+  let signal: AbortSignal | undefined;
+  const listen: Voice["listen"] = (stop, told) => {
+    signal = stop;
+    so = told;
+    return new Promise(() => {});
+  };
+  render(<Screen voice={{ listen }} />);
+  press("חיפוש בקול");
+  await pass();
+  expect(screen.getByText("פותחים את המיקרופון")).toBeTruthy();
+  await pass(5000);
+  expect(screen.getByText("אם הטלפון שואל על המיקרופון, צריך לאשר")).toBeTruthy();
+  act(() => so?.open(true));
+  expect(screen.getByText("מקשיבים, אפשר לדבר")).toBeTruthy();
+  expect(screen.getByText("הקול נשאר בטלפון.")).toBeTruthy();
+  act(() => so?.words("אני רוצה"));
+  expect(screen.queryByRole("button", { name: "כן, לבצע" })).toBeNull();
+  act(() => so?.words("אני רוצה סקיצה"));
+  press("כן, לבצע");
+  expect(picked).not.toHaveBeenCalled();
+  // While it still listens, waiting doesn't say yes.
+  await pass(9000);
+  expect(picked).not.toHaveBeenCalled();
+  press("כן, לבצע");
+  expect(picked.mock.calls).toEqual([["sketch"]]);
+  expect(signal?.aborted).toBe(true);
+});
+
+test("voice: the second guess is taken when the first one says nothing", async () => {
+  render(<Screen voice={{ listen: async () => ["סכי צא", "סקיצה"] }} />);
+  press("חיפוש בקול");
+  await pass();
+  await pass(5000);
+  expect(picked.mock.calls).toEqual([["sketch"]]);
+});
+
+test("voice: a sentence that isn't clear is asked elsewhere, and only a choice of the menu comes out", async () => {
+  const choose = vi.fn(async (_: string, names: string[]) => names.indexOf("מראה: סקיצה"));
+  const view = render(<Screen voice={says("שיהיה כמו בעיפרון", choose)} />);
+  press("חיפוש בקול");
+  await pass();
+  expect(choose).toHaveBeenCalledOnce();
+  await pass(400);
+  press("כן, לבצע");
+  expect(picked.mock.calls).toEqual([["sketch"]]);
+  for (const bad of [
+    async () => 99,
+    async () => null,
+    async () => Promise.reject(new Error("no internet")),
+  ]) {
+    view.rerender(<Screen voice={says("משהו אחר לגמרי", bad)} />);
+    press("חיפוש בקול");
+    await pass();
+    expect(screen.getByText("לא הבנתי")).toBeTruthy();
+    press("להקליד");
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("משהו אחר לגמרי");
+    press("לנקות את החיפוש");
+  }
+  expect(picked).toHaveBeenCalledOnce();
+});
+
+test("voice: when it can't listen it says why, and one can try again or type", async () => {
+  const listen = vi
+    .fn<Voice["listen"]>()
+    .mockRejectedValueOnce(new VoiceError("denied"))
+    .mockRejectedValueOnce(new VoiceError("language"));
+  render(<Screen voice={{ listen }} />);
+  press("חיפוש בקול");
+  await pass();
+  expect(screen.getByText(/^אין רשות למיקרופון/)).toBeTruthy();
+  press("שוב");
+  await pass();
+  // Here trying again would not help.
+  expect(screen.queryByRole("button", { name: "שוב" })).toBeNull();
+  press("להקליד");
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});
+
+const PageOfApp: MenuPage["Page"] = ({ inside, onInside, onBack }) => (
+  <div role="dialog" aria-label={inside ? "בפנים" : "הדף"}>
+    <button type="button" onClick={onInside}>
+      עוד
+    </button>
+    <button type="button" onClick={onBack}>
+      חזרה
+    </button>
+  </div>
+);
+test("a page that the app gives has a button at the foot, and the way back from it is to the game", () => {
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("אודות");
+  expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "הגדרות" })).toBeNull();
+  press("עוד");
+  expect(screen.getByRole("dialog", { name: "בפנים" })).toBeTruthy();
+  press("חזרה");
+  expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+  press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+});
+test("without such a page there is no button for it", () => {
+  render(<Screen />);
+  expect(document.querySelector(".b-menu-foot")).toBeNull();
+});

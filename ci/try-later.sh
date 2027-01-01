@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Opens the very build that goes to Google Play, shrunk and signed, on an Android phone that runs inside this computer.
+# It passes only when the player stands in the square, and what isn't in the install came when it was asked for.
+# Needs ANDROID_HOME, a running phone, a release bundle, and KEY: the folder with the key that signed it.
+# With BEFORE, the bundle of an earlier version, it is installed and opened first, and then updated.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+AAB=apps/android/android/app/build/outputs/bundle/release/app-release.aab
+APP=com.eshet.byebored
+: "${KEY:?the folder of the key is missing}"
+DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/later.XXXXXX")"
+# Google's own tool for bundles, Apache 2.0.
+curl -fsSL -o "$DIR/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $DIR/bundletool.jar" | sha256sum -c -
+bundletool() { java -jar "$DIR/bundletool.jar" "$@"; }
+# When the app closes or stops answering, the reason is only in the phone's own diary.
+why() {
+  local code=$? adb="timeout 20 $ANDROID_HOME/platform-tools/adb"
+  [ "$code" = 0 ] && return
+  echo "::group::What the phone says"
+  # The phone itself may have stopped, and then only what started it knows.
+  $adb devices || true
+  # Whether the computer ran out of memory, or the phone fell by itself.
+  pgrep -af qemu | cut -c1-120 || true
+  free -m || true
+  sudo dmesg 2>/dev/null | grep -iE "oom|killed|segfault|trap" | tail -20 || true
+  tail -60 "${RUNNER_TEMP:-/tmp}/phone.log" || true
+  $adb logcat -d -b crash | tail -120 || true
+  $adb logcat -d -b main,system |
+    grep -iE "fatal|crash|died|killed|killing|lowmemory|not responding|render process|gpu process|splitcompat|ActivityManager.*byebored|chromium.*(error|console)" |
+    tail -120 || true
+  $adb shell dumpsys meminfo com.eshet.byebored | head -40 || true
+  echo "::endgroup::"
+}
+trap why EXIT
+adb() { timeout 120 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+value() { grep "^$1=" "$KEY/signing.properties" | cut -d= -f2-; }
+install() {
+  printf '%s' "$(value storePassword)" >"$DIR/password"
+  # --local-testing: the parts lie on the phone, and the library brings them from there and not from Google Play.
+  bundletool build-apks --bundle "$1" --output "$DIR/app.apks" --overwrite --local-testing --connected-device \
+    --ks "$KEY/upload.p12" --ks-key-alias "$(value keyAlias)" --ks-pass "file:$DIR/password" --key-pass "file:$DIR/password"
+  rm -f "$DIR/password"
+  bundletool install-apks --apks "$DIR/app.apks"
+}
+# An app that falls at its start does so within a moment.
+opens() {
+  adb shell am start -W -n "$APP/.MainActivity"
+  sleep "$1"
+  if [ -z "$(adb shell pidof "$APP" | tr -d '\r')" ]; then
+    echo "::error::The app closed by itself when it was opened"
+    exit 1
+  fi
+}
+if [ -n "${BEFORE:-}" ]; then
+  install "$BEFORE"
+  opens 30
+  adb shell am force-stop "$APP"
+  echo "PASS  the version before is installed and opens"
+fi
+install "$AAB"
+adb logcat -c || true
+opens 8
+# On a good day it takes two minutes.
+timeout 360 node ci/try-later.mjs
+# Nothing in the app fell on the way, also where nobody noticed.
+if adb logcat -d -b crash | grep -q "$APP"; then
+  echo "::error::Something in the app fell"
+  exit 1
+fi

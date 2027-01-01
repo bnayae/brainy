@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TITLE</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12142a;color:#f4f1ff;font:500 17px/1.4 Rubik,system-ui,"Segoe UI",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+#wait{position:fixed;inset:0;display:grid;place-items:center;font-size:20px}
+.chip{position:fixed;padding:8px 26px;color:#fff;text-shadow:0 1px 3px rgb(8 12 22/.7),0 0 12px rgb(8 12 22/.7);background:radial-gradient(closest-side,rgb(8 12 22/.42) 30%,rgb(8 12 22/0))}
+#tip{top:max(64px,env(safe-area-inset-top));left:12px;right:12px;margin:0 auto;width:fit-content;text-align:center;transition:opacity .5s}
+#say{inset:0 0 auto;text-wrap:balance;text-align:center;font-weight:600;font-size:19px;padding:max(56px,env(safe-area-inset-top)) max(22px,calc(50vw - 230px)) 0;background:none;border-radius:0;text-shadow:0 1px 2px rgb(8 12 22/.95),0 0 7px rgb(8 12 22/.8),0 0 18px rgb(8 12 22/.75),0 0 34px rgb(8 12 22/.6);pointer-events:none;transition:opacity .4s}
+@media (max-height:500px){#say{padding-top:14px}}
+#say b{display:block;font-size:25px;font-weight:600;unicode-bidi:plaintext}
+.gone{opacity:0;pointer-events:none}
+#fps{top:max(12px,env(safe-area-inset-top));left:12px;font-size:16px}
+#stick{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:radial-gradient(closest-side,rgb(8 12 22/.34),rgb(8 12 22/.14));border:1px solid rgb(255 255 255/.7);box-shadow:0 0 6px rgb(8 12 22/.35);touch-action:none}
+#stick[hidden]{display:none}
+#knob{position:absolute;left:39px;top:39px;width:46px;height:46px;border-radius:50%;background:#fff;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="NAME בתלת ממד. הולכים עם החצים או עם האצבע"></canvas>
+<div id="wait" role="status">NAME: נטען</div>
+<div id="fps" class="chip" dir="rtl">מודד מהירות</div>
+<div id="tip" class="chip gone" dir="rtl"></div>
+<div id="say" class="chip gone" role="status" aria-live="polite"></div>
+<div id="stick" role="application" aria-label="הליכה" hidden><div id="knob"></div></div>
+<script>
+{const add=(f)=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=f;s.onload=ok;s.onerror=no;document.head.append(s)});
+Promise.all([add("base.js"),add(matchMedia("(pointer:coarse)").matches?"small.js":"large.js")]).then(()=>add("play.js")).catch(()=>{document.getElementById("wait").textContent="זה לא נטען. אפשר לרענן את העמוד."})}
+</script>
+</body>
+</html>

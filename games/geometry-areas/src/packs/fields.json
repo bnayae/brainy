@@ -8,7 +8,6 @@
     { "use": "half", "w": 6, "h": 4, "peak": 6 },
     { "use": "half", "w": 4, "h": 3, "peak": 0 },
     { "use": "half", "w": 3, "h": 4, "peak": 3 },
-    { "use": "half", "w": 5, "h": 4, "peak": 0 },
     { "use": "half", "w": 4, "h": 6, "peak": 0 },
     { "use": "road", "w": 7, "h": 5, "down": 3 },
     { "use": "road", "w": 5, "h": 3, "across": 1 },

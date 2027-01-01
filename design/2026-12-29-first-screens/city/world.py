@@ -89,7 +89,7 @@ def d_square():
     for i in range(5): a = math.radians(152 + i * 14.5); go("st", stall, 25.5 * math.cos(a), 25.5 * math.sin(a), 0, a + math.pi / 2, C[(i + 3) % 6], i + 9)
     go("ms", sign_market, 22.5, -13.4, 0, -.45); go("sp", signpost, -5.2, -13.5, 0, 0) if False else None
     for i in range(14): a = TAU * (i + .5) / 14; abs(math.degrees(a) - 270) > 20 and go("lm", lamp, 31.6 * math.cos(a), 31.6 * math.sin(a), 0, a + math.pi, bev=0)
-    go("wall", art_wall, -13.5, 27.5, 0, .22, (("pi", 4.6, 4.2, "#1d2230"), ("brainy", 6.4, 5.0, "#f1ece0"))); go("wall", art_wall, 3.6, 29.6, 0, -.22, (("three4", 6.2, 4.6, "#f1ece0"), ("sigma", 5.2, 4.0, "#1d2230")))
+    go("wall", art_wall, -13.5, 27.5, 0, .22, (("pi", 4.6, 4.2, "#1d2230"), ("name", 6.4, 5.0, "#f1ece0"))); go("wall", art_wall, 3.6, 29.6, 0, -.22, (("three4", 6.2, 4.6, "#f1ece0"), ("sigma", 5.2, 4.0, "#1d2230")))
     grove([(29.5 * math.cos(a), 29.5 * math.sin(a), .85) for a in [math.radians(q) for q in (62, 118, 232, 246, 296, 310)]], 2)
     who("walk", -1.5, -14.8, math.pi * .98, sc=1.4)
 def art_wall(b, arts):

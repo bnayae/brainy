@@ -1,4 +1,4 @@
-import { type Course as Climb, climb, draw, drawTest, type How } from "../ladder";
+import { type Course as Climb, draw, drawTest, enter } from "../ladder";
 import type { Field } from "./field";
 import { type FieldItem, nameOf, type Use } from "./item";
 
@@ -24,8 +24,12 @@ const help: Record<Stage, Help> = {
   cross: { beds: "fade", fold: false, join: true },
   peak: { beds: "fade", fold: true, join: false },
 };
-/** The first two stages have all of the help from the start, so there nothing is added after a mistake. */
-export const helpOf = (c: Course): Help => ({ ...help[c.stage], ...(c.eased && { beds: "clear" as const }) });
+/** The second field of a stage comes without its beds, so one has to calculate. After a mistake they are back. */
+export const helpOf = (c: Course): Help => {
+  const own = help[c.stage];
+  return { ...own, beds: c.eased || c.wrong ? "clear" : c.solved ? "fade" : own.beds };
+};
+export const seen = (h: Help): Help => ({ ...h, beds: "clear" });
 export const noHelp: Help = { beds: "none", fold: false, join: false };
 /** The one rectangle that is left when the parts are pushed together. */
 export const joined = ({ w, h, down, across }: Field) => ({
@@ -33,7 +37,13 @@ export const joined = ({ w, h, down, across }: Field) => ({
   h: h - (across === undefined ? 0 : 1),
 });
 
-export const solved = (c: Course, how: How) => climb(c, how, stages);
+/** Every kind of field comes twice at most, and then something new comes. Who wants more plays the same one again. */
+export const TIMES = 2;
+export function solved(c: Course): Course | "over" {
+  if (c.solved + 1 < TIMES) return { ...c, streak: 0, wrong: 0, solved: c.solved + 1, eased: false };
+  const next = stages[stages.indexOf(c.stage) + 1];
+  return next ? enter(next) : "over";
+}
 export const pick = (
   pool: FieldItem[],
   use: Use,

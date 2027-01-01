@@ -2,6 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { checkCredits } from "./credits.mjs";
+import { checkLooks } from "./looks.mjs";
 import { NAME, records } from "./records.mjs";
 import { checkSides } from "./sides.mjs";
 
@@ -62,15 +64,15 @@ const lines = (text) => text.split("\n").filter(Boolean);
 function changedFiles() {
   try {
     const base = git("merge-base", "origin/main", "HEAD");
-    // On main itself: what the last push brought.
-    const from = base === git("rev-parse", "HEAD") ? "HEAD^" : base;
+    // On main itself: all that the last push brought, which may be several commits. CI says where main stood before it.
+    const from = base === git("rev-parse", "HEAD") ? process.env.MAIN_BEFORE || "HEAD^" : base;
     return lines(git("diff", "--name-only", "--diff-filter=d", from));
   } catch {
     return null;
   }
 }
 
-function main() {
+async function main() {
   const problems = [
     ...records("specs").flatMap((r) => checkRecord("spec", r)),
     ...records("log").flatMap((r) => checkRecord("log", r)),
@@ -94,12 +96,14 @@ function main() {
     const text = readFileSync(f, "utf8");
     for (const [pattern, what] of SECRETS) if (pattern.test(text)) problems.push(`${f}: holds ${what}`);
   }
-  problems.push(
-    ...checkSides(
-      tracked.filter((f) => existsSync(f)),
-      (f) => readFileSync(f, "utf8"),
-    ),
+  const there = tracked.filter((f) => existsSync(f));
+  const read = (f) => readFileSync(f, "utf8");
+  problems.push(...checkSides(there, read), ...checkLooks(there, read));
+  const [{ credits }, { ours }] = await Promise.all(
+    ["credits", "ours"].map((name) => import(`../apps/web/src/about/${name}.ts`)),
   );
+  const gradle = there.filter((f) => f.endsWith(".gradle")).map(read);
+  problems.push(...checkCredits(there, credits, ours, gradle.join("\n")));
   const changed = changedFiles();
   if (changed) problems.push(...checkChange(changed));
   else console.log("No main branch to compare with, so the spec-and-log check on this change was skipped.");
@@ -107,8 +111,8 @@ function main() {
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) process.exit(1);
   console.log(
-    "The way of working is kept: specs, log and rules are in order, and logic and looks are apart.",
+    "The way of working is kept: specs, log and rules are in order, logic and looks are apart, there is one look, and nobody is missing a credit.",
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

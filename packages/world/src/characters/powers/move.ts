@@ -32,6 +32,8 @@ export abstract class Move implements Power {
   protected bright_ = 0;
   /** How open the hand is that touches. */
   protected palm = 0;
+  /** The arm that sends nothing hangs freely. */
+  protected free = false;
   #act: Act | null = null;
   #over: Over;
   #before: Over | null = null;
@@ -42,7 +44,11 @@ export abstract class Move implements Power {
     this.air = lines ? new Strokes(hands.paint.inked, hands.color, hands.calm, lines, 2) : null;
     this.group.add(this.light.group);
     if (this.air) this.group.add(this.air.group);
+    const free = () => this.free || this.#act?.kind === "touch";
     this.#over = {
+      get ease() {
+        return free() ? 1 : 0;
+      },
       pose: (bend) => {
         const a = this.#act;
         if (!a) return;
@@ -69,6 +75,14 @@ export abstract class Move implements Power {
       this.#act = { kind, t: 0, target, from: null, done, heard: 0 };
       this.began(kind);
     });
+  }
+  rest() {
+    if (!this.#act) return;
+    this.#act.done();
+    this.#end();
+    this.air?.clear();
+    this.bright_ = 0;
+    this.light.hide();
   }
   act(dt: number, go: Going, view: View): Answer | null {
     this.air?.clear();

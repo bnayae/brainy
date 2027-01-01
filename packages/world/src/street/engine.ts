@@ -1,7 +1,7 @@
 import {
   Color,
   Fog,
-  type Group,
+  Group,
   Mesh,
   PerspectiveCamera,
   Plane,
@@ -12,8 +12,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
-import { Circles, RADIUS } from "./circles";
+import { learn } from "../characters/learn";
+import { Warm } from "../characters/warm";
+import { steps } from "../pace";
+import { AFTER, Circles, RADIUS } from "./circles";
+import { gateFiles } from "./files";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
 import { lookOf } from "./looks";
@@ -22,7 +27,7 @@ import { cornerMark, Proof, Sign } from "./marks";
 import { Meter, struggles } from "./meter";
 import { Pictures, type Place } from "./place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
-import type { Part, Point, Scenery, Thing } from "./scenery";
+import type { Corner, Part, Point, Scenery, Thing } from "./scenery";
 import type { Sound } from "./sound";
 
 const RUN = 5.6;
@@ -93,9 +98,11 @@ export class Street {
   #camera = new PerspectiveCamera(38, 1, 0.3, 900);
   #place: Place;
   #pictures: Pictures;
+  #spare?: Group;
   /** Everything has come, and the street is there. */
   #ready = false;
   #who!: Player;
+  readonly #warm = new Warm();
   /** Answers on their way, so nobody is changed now. */
   #answers = 0;
   #gate?: Gate;
@@ -110,14 +117,22 @@ export class Street {
   #built: Record<string, Group[]> = {};
   #pop = 1;
   #circles: Record<string, Circles> = {};
+  /** There is nothing to choose now, so the circles of the question are away. */
+  #settled = false;
   /** The circle that the explorer stood in a moment ago. */
   #in = -1;
+  /** The last one, and how long ago it was, in seconds. */
+  #left = { index: -1, since: 0 };
   /** How long the explorer has been pushing against a thing. */
   #pushed = 0;
   #marks: Mark[] = [null, null, null];
   /** The corner of a square, laid on the marked corner of one thing. */
   #proof?: Proof;
   #signs = new Map<number, Sign>();
+  /** What the circles stand for, below each of them. */
+  #floor = new Map<number, Sign>();
+  /** One of the things is looked at from closer, or none. */
+  #about: number | null = null;
   /** The part of the street that is looked at, or "free". */
   #spot: string;
   /** The part where the question stands. The gate is looked at only while the explorer is there. */
@@ -188,6 +203,14 @@ export class Street {
   }
 
   async load() {
+    const built = build();
+    try {
+      await this.#load();
+    } finally {
+      built();
+    }
+  }
+  async #load() {
     const place = this.#place;
     const all = place.size + 1_000_000 + (this.#o.gate ? 270_000 : 0);
     let have = 0;
@@ -230,13 +253,43 @@ export class Street {
     this.#become(who);
     for (const stand of Object.keys(this.#parts)) this.#rebuild(stand);
     place.open(this.#gl, Object.values(this.#built).flat());
-    this.#ready = true;
     this.#fit();
     this.#snap();
+    // Every program of the graphics chip is built now, also of what is hidden, such as the light of a power. Built when
+    // it is first seen, each one would stop the game for a moment.
+    this.#spare = this.#spares();
+    await this.#gl.compileAsync(this.#scene, this.#camera);
+    await this.#gl.compileAsync(this.#spare, this.#camera, this.#scene);
+    if (this.#dead) return;
+    this.#ready = true;
+    this.#snap();
+    // The first picture takes the longest, so it is drawn before anyone is told that the street is there.
+    this.#tick(performance.now());
     this.#o.onProgress?.(1);
-    this.#raf = requestAnimationFrame(this.#tick);
+    void this.#learn(who);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  /**
+   * One of everything that a mark turns a thing into. It is never drawn. As long as it is here its programs stay on the
+   * graphics chip, and a new roof doesn't wait for them.
+   */
+  #spares() {
+    const spare = new Group();
+    for (const [stand, things] of Object.entries(this.#all)) {
+      const build = this.#look.models[stand];
+      const [thing] = things;
+      if (!build || !thing) continue;
+      for (const mark of [null, "right", "wrong"] as const) {
+        const g = build(thing.points, 0, mark, this.#place.cover);
+        g.add(cornerMark(CORNER, 0, this.#look.marks));
+        spare.add(g);
+      }
+    }
+    // The square that is laid on a corner after an answer.
+    spare.add(new Proof(SQUARE, CORNER, 0, this.#look.marks, true).group);
+    return spare;
   }
 
   // ---- Who plays
@@ -244,6 +297,26 @@ export class Street {
   #summon(id: string | undefined, onBytes?: (n: number) => void) {
     const { people } = this.#look;
     return summon(characterById(id), people, () => this.#o.calm, this.#bin.signal, onBytes);
+  }
+  /** Its other powers come after a while (characters/learn.ts). */
+  #learn(who: Player) {
+    return learn(who, {
+      gl: this.#gl,
+      scene: this.#scene,
+      camera: this.#camera,
+      warm: this.#warm,
+      mixer: () => this.#o.sound.mixer,
+      gone: () => this.#dead || this.#who !== who,
+      busy: () => this.#answers > 0,
+    });
+  }
+  /** Which power whoever plays uses next. */
+  get next() {
+    return this.#who?.next;
+  }
+  /** Which powers can be chosen now. */
+  get powers() {
+    return this.#who?.powers;
   }
   /** From here on this one plays, with its own light. */
   #become(who: Player) {
@@ -270,6 +343,7 @@ export class Street {
       // Meanwhile somebody else was chosen, or one went away.
       if (this.#dead || this.#o.character !== id) return who.dispose();
       this.#become(who);
+      void this.#learn(who);
       who.glad();
     } catch (e) {
       if (!this.#dead) console.warn("This character can't come:", e);
@@ -308,7 +382,9 @@ export class Street {
     });
     things.forEach((_, i) => {
       this.#circles[stand]?.shut(i, false);
+      this.#circles[stand]?.show(i, true);
     });
+    this.#settled = false;
     if (other && other !== stand) this.#rebuild(other);
     this.#rebuild(stand);
     this.#pop = this.#o.calm ? 1 : 0;
@@ -336,6 +412,18 @@ export class Street {
     this.#proof.group.position.set(x, y, z);
     this.#scene.add(this.#proof.group);
   }
+  /** What is explained is seen landing, so it waits until one looks there, and then takes its time. */
+  #lands(dt: number) {
+    const p = this.#proof;
+    if (!p) return;
+    const told = this.#about !== null && !this.#o.calm;
+    if (told && !p.started && Math.abs(this.#eye.x - this.#aim().eye.x) > 1) {
+      p.group.visible = false;
+      return;
+    }
+    p.group.visible = true;
+    p.step(told ? dt * 0.6 : dt);
+  }
   /** Hangs a sign with a word under a thing, or takes it down. */
   sign(index: number, text: string | null) {
     const old = this.#signs.get(index);
@@ -349,6 +437,47 @@ export class Street {
     this.#signs.set(index, s);
     this.#scene.add(s.mesh);
     this.#hang(index, s);
+  }
+  /**
+   * Words on the ground, one below each circle: then the circles are what one chooses from. Where there are none the
+   * circle is away. Null: they stand in front of the things again.
+   */
+  floor(words: readonly (string | null)[] | null, next = -1) {
+    for (const s of this.#floor.values()) {
+      this.#scene.remove(s.mesh);
+      s.dispose();
+    }
+    this.#floor.clear();
+    this.#hidden = words?.map((w) => !w) ?? [];
+    const circles = this.#circles[this.#things[0]?.stand ?? ""];
+    if (circles) circles.next = words ? next : -1;
+    words?.forEach((text, i) => {
+      if (!text) return;
+      const s = new Sign(text, this.#look.marks);
+      // It lies in front of the pavement, and nobody can stand on it.
+      s.mesh.material.depthTest = false;
+      this.#floor.set(i, s);
+      this.#scene.add(s.mesh);
+      this.#lay(i, s);
+    });
+  }
+  #hidden: boolean[] = [];
+  #lay(index: number, sign: Sign) {
+    const { x, z } = this.#circle(this.#home, index);
+    const front = z + RADIUS;
+    sign.hang(x, -0.06, front, (this.#zoom * (this.#eye.z + PLANE)) / Math.max(1, this.#eye.z - front));
+  }
+  /**
+   * This one is explained: whoever plays runs to stand right below it, and upright one looks at it from closer. Null
+   * when nothing is. It ends when the explorer has come there, or went somewhere else.
+   */
+  explain(index: number | null): Promise<void> {
+    this.#about = index;
+    const place = index === null ? undefined : this.#parts[this.#home]?.places[index];
+    if (index === null || !place) return Promise.resolve();
+    const { x, z } = this.#circle(this.#home, index);
+    // Right below it is where the camera looks, and that is another place once it is closer.
+    return this.#run(this.#upright ? place.x : x, z);
   }
   #hang(index: number, sign: Sign) {
     const t = this.#things[index];
@@ -524,7 +653,8 @@ export class Street {
   }
   /** The thing whose circle the explorer stands in, or -1. Only there the action reaches it. */
   get chosen(): number {
-    return this.away ? -1 : this.#inside(this.#spot);
+    const i = this.away || this.#settled ? -1 : this.#inside(this.#spot);
+    return this.#hidden[i] ? -1 : i;
   }
   #inside(spot: string): number {
     const { x, z } = this.#where;
@@ -534,6 +664,24 @@ export class Street {
       // On the way to somewhere else it doesn't count, or the action would answer with a circle that is only passed.
       return Math.hypot(c.x - x, c.z - z) <= RADIUS && (!to || Math.hypot(c.x - to.x, c.z - to.z) <= RADIUS);
     });
+  }
+  /**
+   * The one that a press of the action answers with: also when the explorer ran out of its circle just now, because a hand is
+   * slower than the feet. On the way to somewhere else it is over.
+   */
+  get within(): number {
+    const { chosen } = this;
+    if (chosen >= 0 || this.away || this.#settled || this.#goal || this.#left.since > AFTER) return chosen;
+    return this.#left.index;
+  }
+  /** Something was found, and there is nothing to choose until the next question: its circles fade away. */
+  settle(settled: boolean) {
+    this.#settled = settled;
+    const { stand } = this.#things[0] ?? {};
+    if (stand)
+      this.#things.forEach((_, i) => {
+        this.#circles[stand]?.show(i, !settled && !this.#hidden[i]);
+      });
   }
   /** Shows where the circles are. */
   beckon() {
@@ -575,6 +723,18 @@ export class Street {
   cheer() {
     this.#who.cheer();
   }
+  /** Stands still, silent and without drawing, as long as something covers all of it, such as the map. */
+  rest(on: boolean) {
+    if (this.#rests === on) return;
+    this.#rests = on;
+    if (on) this.setStick(0, 0);
+    if (!this.#raf || this.#dead) return;
+    cancelAnimationFrame(this.#raf);
+    this.meter.rest();
+    this.#last = 0;
+    if (!on) this.#raf = requestAnimationFrame(this.#tick);
+  }
+  #rests = false;
   wait(seconds: number): Promise<void> {
     return new Promise((done) => {
       setTimeout(done, seconds * 1000);
@@ -618,24 +778,32 @@ export class Street {
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
-    const dt = clamp((now - (this.#last || now)) / 1000, 0, 0.05);
+    const gone = (now - (this.#last || now)) / 1000;
     this.#last = now;
     this.meter.frame(now);
-    this.#walk(dt);
-    this.#feel(dt);
-    this.#rise(dt);
-    this.#proof?.step(dt);
-    this.#place.step(dt, this.#o.calm);
-    this.#roam();
-    this.#look_(dt);
-    this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
+    steps(gone, (dt) => {
+      if (!this.#dead) this.#step(dt);
+    });
+    if (this.#dead) return;
     for (const [i, s] of this.#signs) this.#hang(i, s);
+    for (const [i, s] of this.#floor) this.#lay(i, s);
+    if (!this.#answers && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     if (!this.#o.adapt) return;
     if (struggles(this.meter.times)) this.#lighten();
     else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
+  #step(dt: number) {
+    this.#walk(dt);
+    this.#feel(dt);
+    this.#rise(dt);
+    this.#lands(dt);
+    this.#place.step(dt, this.#o.calm);
+    this.#roam();
+    this.#look_(dt);
+    this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
+  }
   #lighten() {
     this.meter.reset();
     const max = this.#gl.getPixelRatio();
@@ -729,6 +897,8 @@ export class Street {
       circles.step(dt, this.#inside(stand), this.#o.calm);
     const inside = this.chosen;
     if (this.away) this.#push(dt);
+    if (inside >= 0) this.#left = { index: inside, since: 0 };
+    else this.#left.since += dt;
     if (inside !== this.#in && inside >= 0 && this.#marks[inside] !== "wrong") {
       this.#o.sound.play("tap");
       this.#o.onEnter?.(inside);
@@ -792,7 +962,7 @@ export class Street {
     const a = this.#size.w / this.#size.h;
     const upright = a < 1;
     const eye = new Vector3();
-    const s = this.#view(this.#spot);
+    const s = this.#closer(this.#view(this.#spot), upright);
     if (!s) {
       eye.set(this.#where.x, upright ? 3.6 : 3, this.#where.z + (upright ? 10.5 : 8.6));
       const yaw = this.#o.calm ? 0 : clamp(-this.#stick.x * 0.3, -0.3, 0.3);
@@ -820,9 +990,18 @@ export class Street {
     const { top, bottom, sides } = this.#free;
     const near = (eye.z + PLANE) / (eye.z - (upright ? CLOSE + RADIUS : 1.7));
     const tall = s.high - eye.y + eye.y * near;
-    const zoom = Math.min((w - 2 * sides) / (2 * s.half), (h - top - bottom) / tall);
+    // What is written under the circles is nearer than the things, and all three have to be read.
+    const back = this.#floor.size ? (upright ? 0.84 : 0.9) : 1;
+    const zoom = back * Math.min((w - 2 * sides) / (2 * s.half), (h - top - bottom) / tall);
     const spare = Math.max(0, h - top - bottom - tall * zoom);
     return { eye, yaw: 0, zoom, level: top + (s.high - eye.y) * zoom + spare * (upright ? 0.85 : 0.45) };
+  }
+  /** Upright three things side by side are small, so the one that is talked about fills the picture. */
+  #closer(view: Part["view"] | undefined, upright: boolean): Part["view"] | undefined {
+    const place =
+      this.#about === null || this.away ? undefined : this.#parts[this.#spot]?.places[this.#about];
+    if (!view || !place || !upright) return view;
+    return { ...view, x: place.x, half: place.width / 2 + 1.9 };
   }
   #snap() {
     this.#turned = this.#facing;
@@ -940,23 +1119,30 @@ export class Street {
     this.#canvas.removeEventListener("pointerup", this.#release);
     this.#goal?.done();
     this.#pictures.dispose();
+    this.#warm.stop();
     this.#who?.dispose();
     for (const c of Object.values(this.#circles)) c.dispose();
     for (const g of Object.values(this.#built).flat()) disposeGroup(g);
+    if (this.#spare) disposeGroup(this.#spare);
     this.#place.dispose();
     this.prove(null);
-    for (const s of this.#signs.values()) s.dispose();
+    for (const s of [...this.#signs.values(), ...this.#floor.values()]) s.dispose();
     this.#scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose();
     });
     this.#gl.dispose();
+    // The phone gets the memory back now, and not when the browser comes to it: the next place needs it.
+    this.#gl.forceContextLoss();
   }
 }
 
-const gateFiles = {
-  model: new URL("../../assets/gate.bin", import.meta.url).href,
-  shadow: new URL("../../assets/gate-shadow.webp", import.meta.url).href,
-};
+/** Any corner will do for a thing that is never drawn. */
+const SQUARE: Point[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+];
+const CORNER: Corner = { at: [0, 0], from: 0, sweep: 1, side: 1 };
 /** How near to the gate the camera turns to it, and how far away it turns back. */
 const COME = 2.6;
 const LEAVE = 4.2;

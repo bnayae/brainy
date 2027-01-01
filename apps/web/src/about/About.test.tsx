@@ -1,0 +1,122 @@
+import { tracks } from "@brainy/world/music";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import android from "../../../android/package.json";
+import { licenceTexts, sourceOf, withoutCredit } from "../../licences";
+import { About } from "./About";
+import { type Credit, credits, licences } from "./credits";
+import { he } from "./words";
+
+afterEach(cleanup);
+const song: Credit = {
+  kind: "music",
+  name: "A song",
+  by: "Its maker",
+  licence: "CC BY 4.0",
+  at: "https://www.example.com/a-song",
+  changed: "cut",
+};
+const show = (props: Partial<Parameters<typeof About>[0]> = {}) => {
+  const onBack = vi.fn();
+  const onTexts = vi.fn();
+  render(<About texts={false} onTexts={onTexts} onBack={onBack} {...props} />);
+  return { onBack, onTexts };
+};
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe("the About page", () => {
+  it("tells the story, and shows one kind of credit at a time", () => {
+    show();
+    expect(screen.getByText(he.headline)).toBeTruthy();
+    expect(screen.getByText("Slow Burn")).toBeTruthy();
+    press(he.kinds.fonts);
+    expect(screen.getByText("Rubik")).toBeTruthy();
+    expect(screen.queryByText("Slow Burn")).toBeNull();
+    expect(screen.queryByText("three.js")).toBeNull();
+    press(he.kinds.code);
+    expect(screen.getByText("three.js")).toBeTruthy();
+    expect(screen.queryByText("Rubik")).toBeNull();
+  });
+  it("offers no music while there is no song, and a new row is enough to show one", () => {
+    show({ rows: credits.filter((c) => c.kind !== "music") });
+    expect(screen.queryByRole("button", { name: he.kinds.music })).toBeNull();
+    cleanup();
+    show({ rows: [...credits, song] });
+    // What CC BY asks for: the maker, the work and where it is, the licence and where it is, and that it was changed.
+    const row = screen.getByText("A song").closest("li")?.textContent;
+    for (const part of [
+      "Its maker",
+      "example.com/a-song",
+      "CC BY 4.0",
+      "creativecommons.org/licenses/by/4.0",
+      he.changed.cut,
+    ])
+      expect(row).toContain(part);
+  });
+  it("says that the voices were made by a computer, and whose they are", () => {
+    show();
+    press(he.kinds.voices);
+    expect(screen.getByText("הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים.")).toBeTruthy();
+    const row = screen.getByText("LibriTTS-R").closest("li")?.textContent;
+    for (const part of ["CC BY 4.0", "openslr.org/141", he.changed.voices]) expect(row).toContain(part);
+  });
+  it("shows what accounts need only when the app has accounts", () => {
+    show();
+    press(he.kinds.code);
+    expect(screen.queryByText("Phoenix")).toBeNull();
+    cleanup();
+    show({ accounts: true });
+    press(he.kinds.code);
+    expect(screen.getByText("Phoenix")).toBeTruthy();
+  });
+  it("leads nowhere out of the app", () => {
+    show({ rows: [...credits, song] });
+    expect(document.querySelector("a")).toBeNull();
+  });
+  it("goes back with its button and with Escape", () => {
+    const { onBack, onTexts } = show();
+    press(he.texts);
+    expect(onTexts).toHaveBeenCalledOnce();
+    press(he.back);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+  it("shows the full licences", async () => {
+    show({ texts: true });
+    expect(
+      await screen.findByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article:first-of-type p" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("the credits", () => {
+  it("have the text of every licence that asks for it, with the line of its maker", () => {
+    // A licence that asks for its address instead has it on the page itself.
+    const asks = credits.filter((c) => !licences[c.licence].shown);
+    for (const c of asks) expect(c.text, c.name).toBeTruthy();
+    const all = licenceTexts(credits);
+    for (const c of asks) {
+      const own = all.find((t) => t.of.some((n) => n.startsWith(c.name)));
+      expect(own?.text.length, c.name).toBeGreaterThan(500);
+      expect(`${own?.of.join()}${own?.text}`, c.name).toMatch(/copyright/i);
+    }
+  });
+  it("name every piece that the band plays, and none that it doesn't", async () => {
+    const rows = credits.filter((c) => c.kind === "music");
+    const said = rows.map((c) => [c.name, c.by, c.licence, c.at, c.changed].join());
+    const clips = await Promise.all(tracks.map((t) => t.clip()));
+    const played = clips.map(({ credit: c }) => [c.title, c.by, c.license, c.source, "cut"].join());
+    expect(said.sort()).toEqual([...new Set(played)].sort());
+  });
+  it("name everything that only the Android app carries", () => {
+    const known = credits.flatMap((c) => c.packages ?? []);
+    for (const name of Object.keys(android.dependencies)) expect(known).toContain(name);
+  });
+  it("are missed when a library, a font or work inside a library has none", () => {
+    expect(sourceOf("/a/node_modules/@x/y/z.js?v=1")).toBe("@x/y");
+    expect(sourceOf("/a/src/z.js")).toBeUndefined();
+    const paths = ["node_modules/new-font/a.woff2", "node_modules/three/build/three.js", "src/main.tsx"];
+    expect(withoutCredit(paths, credits)).toEqual(["new-font"]);
+    expect(withoutCredit(["node_modules/three/examples/jsm/libs/other.js"], credits)).toHaveLength(1);
+  });
+});

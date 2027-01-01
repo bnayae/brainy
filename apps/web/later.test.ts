@@ -1,0 +1,36 @@
+import { places, views } from "@brainy/world/town/places";
+import { expect, test } from "vitest";
+import { partOf } from "./later";
+
+const file = (name: string) => `../../packages/world/assets/${name}`;
+
+test("what isn't needed at first is in a part, and everything else is in the install", () => {
+  expect(partOf([file("music/slow-burn-1.mp3")])).toBe("music");
+  expect(partOf([file("music/take-the-lead-1.mp3")])).toBeUndefined();
+  // What lies in the square of the geometry is in the install, and what the mosaic itself is made of isn't.
+  expect(partOf([file("mosaic/lying.webp")])).toBeUndefined();
+  expect(partOf([file("mosaic/fox.bin")])).toBe("places");
+  expect(partOf([file("mosaic/sketch-stones.webp")])).toBe("sketch");
+  expect(partOf([file("street.bin")])).toBe("sketch");
+  expect(partOf([file("sketch-near.webp")])).toBe("sketch");
+  expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
+  expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
+  expect(partOf([file("characters/runner.glb")])).toBeUndefined();
+  expect(partOf(["src/index.css"])).toBeUndefined();
+  expect(partOf([])).toBeUndefined();
+});
+
+test("a file with two names is in the install when one of them is", () => {
+  expect(partOf([file("sketch-gate.webp"), file("city-gate.webp")])).toBeUndefined();
+});
+
+test("every place says which part brings it, and what one sees through its gate is in the install", () => {
+  const name = (url: string) => `${decodeURIComponent(new URL(url, "file:///").pathname)}`;
+  for (const { id, part, file, pictures } of places) {
+    expect(partOf([name(file)]), id).toBe(part);
+    // A painting that the install holds may be used by a place that comes later, and not the other way round.
+    if (!part) for (const p of Object.values(pictures)) expect(partOf([name(p)]), p).toBeUndefined();
+  }
+  for (const view of Object.values(views)) expect(partOf([name(view)]), view).toBeUndefined();
+  expect(places[0].part).toBeUndefined();
+});

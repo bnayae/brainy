@@ -96,6 +96,30 @@ const walk = {
 };
 const SIDES = ["Left", "Right"] as const;
 const FINGERS = { Index: 0, Middle: 3, Ring: 6, Pinky: 8 } as const;
+/** How far each part of a finger is bent in a hand that hangs, in degrees. The small finger is bent the most. */
+const HANGS = { Index: [6, 20, 30], Middle: [10, 26, 38], Ring: [14, 32, 46], Pinky: [18, 38, 52] } as const;
+
+/** How one character stands and holds itself. Each has its own, and what is left out is the ordinary way. */
+export interface Stance {
+  /** How much longer the neck is than in the file, in metres. */
+  neck?: number;
+  /** How much the chin and the chest are up, in degrees. */
+  chin?: number;
+  chest?: number;
+  /** How far the shoulders go down when nothing has to be ready, in degrees. */
+  down?: number;
+  /** How much farther from the body the arms hang, in degrees. */
+  arms?: number;
+  /** How much farther back the right arm and the left one hang, and how much straighter their elbows are, in degrees. */
+  back?: readonly [right: number, left: number];
+  straight?: readonly [right: number, left: number];
+  /** How far behind the hands their line lies, in metres, where a fold of the hand would show it. */
+  line?: number;
+  /** How much it smiles when nothing happens, up to 1. Less than 0 closes a mouth that was drawn open. */
+  smile?: number;
+  /** The leg that it likes to stand on: 1 is the left one, -1 the right one. */
+  leg?: number;
+}
 
 /** What a character feels and does beyond running. All from 0 to 1, but the last two. */
 export interface Mood {
@@ -116,6 +140,8 @@ export interface Over {
   readonly seat?: number;
   /** How high it jumps now, in the same metres. */
   readonly air?: number;
+  /** 1 while the arms that it doesn't use may hang freely, as in standing. Without it they are held ready. */
+  readonly ease?: number;
   /** Bends joints, before the shoes are put on the ground. */
   pose(bend: Bend, dt: number): void;
   /** Puts the hands where they belong, once the body stands. */
@@ -157,17 +183,35 @@ export class Motion {
   #face = { smile: 0.15, focus: 0, wide: 0 };
   #hipHigh = 0;
   #sink = 0;
+  /** How much the body is at ease, from 0 to 1. What the whole body does is built on arms that are held ready. */
+  #ease = 1;
   #started = false;
   #soles: [Bone, Vector3][];
   #fingers: Record<string, { across: Vector3; along: Vector3 }> = {};
+  /** How the joints of a hand that hangs are turned. */
+  #hangs: Record<string, Quaternion> = {};
+  readonly #stance: Required<Omit<Stance, "line">>;
   #locks: Lock[] = [];
 
   /** How much bigger than life the body stands in the street. */
   readonly #tall: number;
 
-  constructor(body: Body, tall = 1) {
+  constructor(body: Body, tall = 1, stance: Stance = {}) {
     this.#tall = tall;
+    this.#stance = {
+      neck: 0,
+      chin: 0,
+      chest: 0,
+      down: 11,
+      arms: 0,
+      back: [0, 0],
+      straight: [0, 0],
+      smile: 0.2,
+      leg: 0,
+      ...stance,
+    };
     this.#body = body;
+    if (stance.line) body.line(stance.line);
     this.#hipHigh = body.at("Hips").y;
     this.#soles = SIDES.flatMap((s): [Bone, Vector3][] => {
       const foot = body.at(`${s}Foot`);
@@ -184,7 +228,43 @@ export class Motion {
       const palm = to("Index").cross(to("Pinky")).normalize();
       if (s === "Left") palm.negate();
       const along = to("Middle").normalize();
-      this.#fingers[s] = { across: along.clone().cross(palm).normalize(), along };
+      const across = along.clone().cross(palm).normalize();
+      this.#fingers[s] = { across, along };
+      // In a hand that hangs the fingers are side by side and softly bent, and the thumb lies along the first one.
+      const way = (a: number, p: number, i: number) =>
+        new Vector3().addScaledVector(along, a).addScaledVector(palm, p).addScaledVector(across, i);
+      const curl = (deg: number) => way(Math.cos(deg * DEG), Math.sin(deg * DEG), 0);
+      const inner = Math.sign(to("Index").sub(to("Pinky")).dot(across));
+      const parts: [string, Vector3[]][] = [
+        ["Thumb", [way(0.8, 0.45, inner * 0.4), way(0.93, 0.36, inner * 0.02), way(0.95, 0.3, inner * -0.1)]],
+        ...Object.entries(HANGS).map(([f, a]): [string, Vector3[]] => [f, a.map(curl)]),
+      ];
+      for (const [finger, ways] of parts) {
+        const turned = new Quaternion();
+        const at = [1, 2, 3].map((i) => body.at(`${s}Hand${finger}${i}`));
+        const rests = [0, 1].map((i) =>
+          (at[i + 1] as Vector3)
+            .clone()
+            .sub(at[i] as Vector3)
+            .normalize(),
+        );
+        rests.push(rests[1] as Vector3);
+        ways.forEach((to, i) => {
+          const local = to.normalize().applyQuaternion(turned.clone().invert());
+          const q = new Quaternion().setFromUnitVectors(rests[i] as Vector3, local);
+          this.#hangs[`${s}Hand${finger}${i + 1}`] = q;
+          turned.multiply(q);
+        });
+      }
+    }
+    // The neck comes out of the collar, half of it below the head and half where it begins.
+    for (const [name, below] of [
+      ["Neck", "Spine2"],
+      ["Head", "Neck"],
+    ] as const) {
+      const bone = body.joint(name);
+      bone.position.copy(body.at(name)).sub(body.at(below));
+      bone.position.y += this.#stance.neck / 2;
     }
     for (const name of ["hairF", "hairL", "hairR", "hairBL", "hairBR"]) {
       const first = body.bones[name];
@@ -203,6 +283,15 @@ export class Motion {
       });
       this.#locks.push(lock(first, 1, 170, 0.5));
       if (second) this.#locks.push(lock(second, 0.9, 95, 0.65));
+    }
+  }
+
+  /** The world is counted from another side now: turned, and what was at `from` is at `to`. What swings comes along. */
+  recount(from: Vector3, to: Vector3, by: number) {
+    const up = v3.set(0, 1, 0);
+    for (const { tip, speed } of this.#locks) {
+      tip?.sub(from).applyAxisAngle(up, by).add(to);
+      speed.applyAxisAngle(up, by);
     }
   }
 
@@ -238,6 +327,9 @@ export class Motion {
     const r = ease(1.6, 3.4, speed);
     const fast = ease(3.4, 6.5, speed);
     const idle = 1 - go;
+    this.#ease += ((this.over ? (this.over.ease ?? 0) : 1) - this.#ease) * soft(9);
+    // At ease the shoulders are down and a little back, and the arms hang beside the body. For running they are bent.
+    const loose = this.#ease * (1 - r * go);
     const steps = Math.floor(this.#phase * 2);
     // The stride and the speed belong together, or the feet would slide.
     this.#phase += (dt * speed) / mix(1.12, mix(2.15, 2.9, fast), r);
@@ -251,8 +343,10 @@ export class Motion {
     });
     const left = leg(p);
     const right = leg(p + 0.5);
-    // Standing: the weight goes from one leg to the other, and the chest breathes.
-    const sway = Math.sin(t * 0.55) * idle;
+    // Standing: the weight rests on one leg and then goes to the other, and the chest breathes.
+    const { leg: likes, chin, chest, down: low, arms, back: behind, straight } = this.#stance;
+    const side = mix(Math.sin(t * 0.55), Math.sign(likes), Math.abs(likes) * this.#ease);
+    const sway = mix(side, 1.25 * Math.tanh(side * 2.2), this.#ease) * idle;
     const breath = Math.sin(t * 1.9);
     const lean =
       mix(2, mix(7, 13, fast), r) * go +
@@ -267,17 +361,20 @@ export class Motion {
       c * mix(5, 9, r) * go + sway * 3,
       roll * 0.8 - s * 3 * go + sway * 2.2,
     );
+    // The feet are a little apart and turned out, and stay where they are while the hips go to a side.
+    const [apart, tilted] = [2.4 * idle * this.#ease, sway * 1.7];
+    const outward = (4 + 5 * this.#ease) * idle;
     this.#bend(
       "LeftUpLeg",
       -left.hip - lean * 0.3 - 2 * idle - 3 * Math.max(0, sway),
-      4 * idle,
-      -2.2 * go - sway * 2.2 - roll * 0.5,
+      outward,
+      -2.2 * go - sway * 2.2 - roll * 0.5 + apart - tilted,
     );
     this.#bend(
       "RightUpLeg",
       -right.hip - lean * 0.3 - 2 * idle + 3 * Math.min(0, sway),
-      -4 * idle,
-      2.2 * go - sway * 2.2 - roll * 0.5,
+      -outward,
+      2.2 * go - sway * 2.2 - roll * 0.5 - apart - tilted,
     );
     this.#bend("LeftLeg", left.knee + idle * (4 + Math.max(0, sway) * 7), 0, 0);
     this.#bend("RightLeg", right.knee + idle * (4 + Math.max(0, -sway) * 7), 0, 0);
@@ -292,37 +389,61 @@ export class Motion {
     const twist = c * mix(5, 11, r) * go;
     this.#bend("Spine", lean * 0.18 + breath * 0.5, -twist * 0.7, -roll * 0.2 - sway * 1.5);
     this.#bend("Spine1", lean * 0.15 + breath * 0.7, -twist * 0.8, -roll * 0.15 - sway);
-    this.#bend("Spine2", lean * 0.1 + breath * 0.9 - 2 * idle, -twist * 0.7, -roll * 0.1 + s * 1.5 * go);
+    this.#bend(
+      "Spine2",
+      lean * 0.1 + breath * 0.9 - 2 * idle - chest * loose,
+      -twist * 0.7,
+      -roll * 0.1 + s * 1.5 * go,
+    );
     // The arms swing against the legs, and are bent for running.
     const swing = c * mix(20, 38, r) * go;
     const armL = -swing + mix(0, 8, r) * go;
     const armR = swing + mix(0, 8, r) * go;
     const elbow = mix(12, mix(20, 84, r), go) - 14 - 8.4 * idle;
-    const out = 13 * idle + 10 * go - mix(0, 6, r) * go;
-    this.#bend("LeftShoulder", 0, armL * 0.12, breath * 0.8);
-    this.#bend("RightShoulder", 0, -armR * 0.12, -breath * 0.8);
-    this.#bend("LeftArm", armL + 2 * breath * idle - 4 * r * go, 8 * r * go, -out + sway);
-    this.#bend("RightArm", armR + 2 * breath * idle - 4 * r * go, -8 * r * go, out + sway);
-    this.#bend("LeftForeArm", -(elbow - armL * 0.32 * r * go), mix(0, 24, r) * go, 0);
-    this.#bend("RightForeArm", -(elbow - armR * 0.32 * r * go), mix(0, -24, r) * go, 0);
+    const down = low * loose;
+    const back = 5 * loose;
+    const out = 13 * idle + 10 * go - mix(0, 6, r) * go - down - (5 + arms) * loose;
+    this.#bend("LeftShoulder", 0, armL * 0.12 + back, breath * 0.8 - down);
+    this.#bend("RightShoulder", 0, -armR * 0.12 - back, -breath * 0.8 + down);
+    const hang = mix(2 * breath * idle, (3 + 0.6 * breath) * idle + 2 * go, loose) - 4 * r * go;
+    this.#bend("LeftArm", armL + hang + behind[1] * loose, 8 * r * go, -out + sway);
+    this.#bend("RightArm", armR + hang + behind[0] * loose, -8 * r * go, out + sway);
+    // An arm that swings forward bends a little more.
+    const drop = (arm: number) => (17 * idle + (34 - 0.3 * Math.max(0, -arm)) * go) * loose;
+    this.#bend(
+      "LeftForeArm",
+      drop(armL) + straight[1] * loose - elbow + armL * 0.32 * r * go,
+      mix(0, 24, r) * go,
+      0,
+    );
+    this.#bend(
+      "RightForeArm",
+      drop(armR) + straight[0] * loose - elbow + armR * 0.32 * r * go,
+      mix(0, -24, r) * go,
+      0,
+    );
     this.#bend("LeftHand", -6 * r * go, 0, 0);
     this.#bend("RightHand", -6 * r * go, 0, 0);
     this.#look(dt, idle, go);
     const tilt = lean * 0.98 + 2 * go;
     this.#bend(
       "Neck",
-      -tilt * 0.4 + this.#head.pitch * 0.4 - breath * 0.5,
+      -tilt * 0.4 + this.#head.pitch * 0.4 - breath * 0.5 + (chest - chin) * 0.4 * loose,
       this.#head.yaw * 0.4 + twist * 0.6,
       -roll * 0.35,
     );
     this.#bend(
       "Head",
-      -tilt * 0.45 + this.#head.pitch * 0.6 - breath * 0.6 + Math.cos(p * 2 * TURN) * 1.2 * r * go,
+      -tilt * 0.45 +
+        this.#head.pitch * 0.6 -
+        breath * 0.6 +
+        (chest - chin) * 0.6 * loose +
+        Math.cos(p * 2 * TURN) * 1.2 * r * go,
       this.#head.yaw * 0.6 + twist * 0.6,
       -roll * 0.3 + sway * 1.6,
     );
     this.#feel(dt, fast);
-    this.#hands(r, go);
+    this.#hands(r, go, loose);
     this.over?.pose(this.#add, dt);
     this.#stand(dt, sway, s, r, go, fast);
     if (this.reach.much > 0) this.#arm();
@@ -369,28 +490,33 @@ export class Motion {
     this.#body.shape("blinkL", lid);
     this.#body.shape("blinkR", lid);
     const f = this.#face;
+    const calm = this.#stance.smile;
     const k = 1 - Math.exp(-dt * 9);
-    f.smile += (0.2 + this.mood.smile - f.smile) * k;
+    f.smile += (calm + this.mood.smile * (1.2 - calm) - f.smile) * k;
     f.focus += (this.mood.focus + 0.25 * fast - f.focus) * k;
     f.wide += (this.mood.wide - f.wide) * k;
     for (const name of ["smile", "focus", "wide"] as const) this.#body.shape(name, f[name]);
   }
 
-  #hands(r: number, go: number) {
+  #hands(r: number, go: number, loose: number) {
     for (const s of SIDES) {
       const { across, along } = this.#fingers[s] as { across: Vector3; along: Vector3 };
       const much = s === "Right" ? this.reach.much : 0;
       const open = much * this.reach.open;
       const point = much - open;
+      const hang = (name: string, axis: Vector3, angle: number) =>
+        this.#body
+          .joint(name)
+          .quaternion.setFromAxisAngle(axis, angle)
+          .slerp(this.#hangs[name] as Quaternion, loose * (1 - much));
       for (const [finger, more] of Object.entries(FINGERS)) {
-        const rest = mix(mix(12, 18, r * go) + more, mix(18, 42, r), go);
+        const calm = mix(12, 18, r * go) + more;
+        const rest = mix(calm, mix(18, 42, r), go);
         const bend = mix(mix(rest, finger === "Index" ? 2 : 62, point), 4, open);
-        for (let i = 1; i < 4; i++)
-          this.#body.joint(`${s}Hand${finger}${i}`).quaternion.setFromAxisAngle(across, bend * DEG);
+        for (let i = 1; i < 4; i++) hang(`${s}Hand${finger}${i}`, across, bend * DEG);
       }
       const thumb = mix(6, 14, Math.max(point, r * go)) * (s === "Left" ? DEG : -DEG);
-      for (let i = 1; i < 4; i++)
-        this.#body.joint(`${s}HandThumb${i}`).quaternion.setFromAxisAngle(along, thumb);
+      for (let i = 1; i < 4; i++) hang(`${s}HandThumb${i}`, along, thumb);
     }
   }
 

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { byMap } from "./menu";
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `shots/${test.info().project.name}-${name}.png`, fullPage: true });
@@ -13,33 +14,66 @@ async function fits(page: Page) {
   }
 }
 
-test("the app opens right in the street, and nothing else is there", async ({ page }) => {
+test("the app opens right in the square, and nothing else is there", async ({ page }) => {
+  // Without a graphics chip the square is drawn slowly, on a big screen most of all.
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
   await page.goto("/");
   // The name is whole while it loads, with the tail of its y.
   const word = page.getByRole("img", { name: "Byebored" });
   await expect(word).toBeVisible();
   await shot(page, "1-loading");
-  await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "כיכר המזרקה" })).toBeVisible({ timeout: 60_000 });
   await expect(word).toBeHidden({ timeout: 60_000 });
   await fits(page);
+  await shot(page, "1-square");
+  // There is nothing before it to go back to.
   for (const name of [/חידון/, /בדיקת מהירות/, /חזרה/, /החשבון שלי/])
     await expect(page.getByRole("button", { name })).toHaveCount(0);
   // An address of something that isn't there leads to the same place.
-  await page.goto("/#/game/gone");
-  await expect(page.getByRole("button", { name: "הגדרות" })).toBeVisible();
+  for (const gone of ["game/gone", "place/gone"]) {
+    await page.goto(`/#/${gone}`);
+    await expect(page.getByRole("heading", { name: "כיכר המזרקה" })).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 
+test("the way out of a game is the map: to the street that it is in, and to the world", async ({ page }) => {
+  test.setTimeout(180_000);
+  const slow = { timeout: 60_000 };
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
+  const heading = (name: string) => page.getByRole("heading", { name });
+  await page.goto("/#/game/geometry-triangles");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await byMap(page, "שכונת הגאומטריה");
+  await expect(heading("שכונת הגאומטריה")).toBeVisible(slow);
+  await page.goto("/#/place/square");
+  await expect(heading("כיכר המזרקה")).toBeVisible(slow);
+  await page.goto("/#/game/geometry-triangles");
+  await expect(heading("איזה גג הוא משולש")).toBeVisible(slow);
+  await byMap(page, "כיכר המזרקה");
+  await expect(heading("כיכר המזרקה")).toBeVisible(slow);
+});
+
 test("the look is chosen in the settings and remembered", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
-  await page.goto("/");
+  await page.addInitScript(() => {
+    localStorage.setItem("brainy.street.level", "0");
+    Object.assign(window, { brainySteps: 4 });
+  });
+  await page.goto("/#/game/geometry-triangles");
   await expect(page.locator("html")).toHaveAttribute("data-look", "city");
   await expect(page.locator(".b-loading")).toBeHidden({ timeout: 60_000 });
   await page.getByRole("button", { name: "הגדרות" }).click();
-  await page.getByRole("button", { name: "סקיצה" }).click();
+  await page.getByRole("button", { name: /^מראה/ }).click();
+  await page.getByRole("button", { name: /^סקיצה/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-look", "sketch");

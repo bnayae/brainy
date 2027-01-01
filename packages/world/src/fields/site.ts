@@ -11,11 +11,13 @@ import {
   ShaderMaterial,
   type Texture,
 } from "three";
+import { CowHome, cowFiles } from "../cow";
+import { bytes } from "../street/load";
 import type { Sound } from "../street/sound";
-import type { FloorPlan, Pad, Plan, Tile, YardState } from "../yard/ground";
+import { type FloorPlan, inRow, type Plan, type Tile, toRight, type YardState } from "../yard/ground";
 import { picture } from "../yard/picture";
 import { padDrawing } from "../yard/signs";
-import type { Draw, Now, Site, SiteOptions, Way } from "../yard/site";
+import type { Now, Site, SiteOptions, Way } from "../yard/site";
 import { baleShapes, barnShape, behind, EDGE, fenceShape, meadow, NEAR_EDGE } from "./drawing";
 import { Life } from "./life";
 import { type FieldLook, fieldLook } from "./look";
@@ -34,17 +36,20 @@ const TREES = [
 ] as const;
 /** The beds are from here to the trough. */
 const LIMIT = -0.35;
+/** The cow stands on the grass in front of the fence, to the left of the beds, where she hides no number of theirs. */
+const COW: Tile = [-9.65, -0.75];
 
 /** The fields beside the city: beds in whole metres, trees, a tractor and water. It is built on its own drawing. */
 export class FieldSite implements Site {
   readonly group = new Group();
-  readonly weight = 620_000;
+  readonly weight = 960_000;
   readonly tilt = { up: 0.58, wide: 0.45 };
   readonly fov = { up: 42, wide: 42 };
   readonly top = 0.28;
   readonly near = -1;
+  readonly grows = 1;
   readonly drop = { inside: "tap", outside: "place" } as const;
-  readonly drawings: Record<Pad, (line: string, fill: string) => Draw> = {
+  readonly drawings: Site["drawings"] = {
     aim: (line, fill) => padDrawing("aim", line, fill),
     line: foldDrawing,
     split: joinDrawing,
@@ -61,6 +66,8 @@ export class FieldSite implements Site {
   #mine: Plot;
   #maps: Texture[] = [];
   #still: (Mesh<BufferGeometry, ShaderMaterial> | InstancedMesh)[] = [];
+  /** The cow. Without her the fields are still the fields. */
+  host?: CowHome;
   #music?: () => void;
   #party?: Site["party"];
 
@@ -115,7 +122,12 @@ export class FieldSite implements Site {
     if (upright) {
       const wide = Math.max(half + (trees ? 1.05 : 0.75), 3.35);
       return {
-        pads: { aim: [side * 1.75, -2.75], line: [-1.75, -2.75], split: [1.75, -2.75] },
+        pads: {
+          aim: [side * 1.75, -2.75],
+          line: [-1.75, -2.75],
+          ...toRight([1.75, -2.75]),
+          ...inRow(-2.75, wide),
+        },
         dial: [side * 1.75, -5],
         beside: [-side * 1.75, -2.75],
         start: [side * 1.75, -4.6],
@@ -125,7 +137,12 @@ export class FieldSite implements Site {
     const far = trees ? 4 : 3.5;
     const [near, away] = [Math.max(half + 1.1, 3.6), far + 1.5];
     return {
-      pads: { aim: [side * far, -2.9], line: [-0.4, -2.9], split: [0.9, -2.9] },
+      pads: {
+        aim: [side * far, -2.9],
+        line: [-0.4, -2.9],
+        ...toRight([0.9, -2.9]),
+        ...inRow(-2.9, 4),
+      },
       // Between the two circles, where it hides neither of them nor who sets it.
       dial: [side * (far - 2.2), -2.9],
       start: [side * (far - 1.7), -3.3],
@@ -140,14 +157,30 @@ export class FieldSite implements Site {
   }
   heightAt = () => 0;
   /** One doesn't walk on what is sown. */
-  stand(_: Tile, [x, z]: Tile): [x: number, z: number] {
-    return [x, Math.max(z, LIMIT)];
+  stand([, from]: Tile, [x, z]: Tile): [x: number, z: number] {
+    // Whoever is already further in, beside the cow, comes out of there without a jump.
+    return [x, Math.max(z, Math.min(from, LIMIT))];
   }
   wayTo = (_: Tile, to: Tile) => to;
 
   // ---- What it shows
 
   async load(count: (n: number) => void, signal: AbortSignal, max: number) {
+    await Promise.all([this.#build(count, signal, max), this.#bring(count, signal, max)]);
+  }
+  async #bring(count: (n: number) => void, signal: AbortSignal, max: number) {
+    try {
+      const [body, coat] = await Promise.all([
+        bytes(cowFiles.body, count, signal),
+        picture(cowFiles.coat, max, count, signal),
+      ]);
+      this.host = new CowHome(body, coat, this.#look.people, COW);
+      this.group.add(this.host.group);
+    } catch (e) {
+      if (!signal.aborted) console.warn("The cow can't come:", e);
+    }
+  }
+  async #build(count: (n: number) => void, signal: AbortSignal, max: number) {
     const { maps, inked } = this.#look;
     const all = [maps.meadow, maps.near, maps.paving, maps.beds, maps.plants] as const;
     const [far, near, paving, beds, plants] = (await Promise.all(
@@ -213,7 +246,8 @@ export class FieldSite implements Site {
     const [x, z] = this.#mine.at(tile[0] + 0.5, tile[1] + 0.5);
     this.#water.send(x, z, 3);
   }
-  step(dt: number, { calm }: Now) {
+  step(dt: number, { calm, who }: Now) {
+    this.host?.step(dt, who, calm);
     for (const plot of Object.values(this.#plots)) plot.step(dt, calm);
     this.#tractor.step(dt);
     this.#water.step(dt, calm);
@@ -257,6 +291,7 @@ export class FieldSite implements Site {
     if (!softly) this.#water.spray(0);
   }
   dispose() {
+    this.host?.dispose();
     this.#music?.();
     for (const o of this.#still) {
       o.geometry.dispose();

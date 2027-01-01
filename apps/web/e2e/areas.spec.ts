@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdTip, onStage, through, toGate } from "./gate";
+import { byMap, help, stand } from "./menu";
 import { act, button, choose, fits, shot as picture, send, slow } from "./yard";
 
 const shot = (page: Page, name: string) => picture(page, `areas-${name}`);
@@ -12,8 +13,10 @@ async function open(page: Page, look = "city", street = false) {
     localStorage.setItem("brainy.skin", skin);
     // CI draws without a graphics chip, so the show is of light only, and without the band.
     if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
+    Object.assign(window, { brainySteps: 4 });
   }, look);
-  await page.goto(street ? "/" : "/#/game/geometry-areas");
+  await page.goto(street ? "/#/game/geometry-triangles" : "/#/game/geometry-areas");
   if (street) {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toGate(page);
@@ -81,10 +84,19 @@ test.describe("on the stage", () => {
       await act(page);
       await page.waitForTimeout(1200);
       await shot(page, `${look}-3-beam`);
-      await expect(page.getByRole("heading", { name: "לא הפעם, אבל רואים למה" })).toBeVisible(slow);
+      await expect(page.locator('.ga-ask[data-told="missed"]')).toBeVisible(slow);
       await page.waitForTimeout(500);
       await fits(page);
       await shot(page, `${look}-4-spilled`);
+      // After a mistake the door to help calls, and one can see how it is done and come back to the same floor.
+      await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+      await help(page, "איך מחשבים?");
+      await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
+      await button(page, "הבא").click();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-4-steps`);
+      await button(page, "לדלג").click();
       await button(page, "לנסות שוב").click();
       await send(page, first);
       await act(page);
@@ -108,6 +120,20 @@ test.describe("on the stage", () => {
       await fits(page);
       await shot(page, `${look}-7-lengths`);
 
+      // Fewer and fewer tiles to count, and then a side that is longer than ten.
+      await choose(page, "שורה וטור");
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `${look}-7-edge`);
+      await choose(page, "מספרים גדולים");
+      await button(page, "העיגול של החלוקה").click();
+      await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
+      await act(page);
+      await expect(page.getByText(/^מלבן של 10 על \d+, ומלבן של [12] על \d+$/)).toBeVisible(slow);
+      await page.waitForTimeout(700);
+      await fits(page);
+      await shot(page, `${look}-7-big`);
+
       await choose(page, "רחבה עם פינה חסרה");
       await button(page, "העיגול של החלוקה").click();
       await expect(button(page, "העיגול של החלוקה")).toHaveAttribute("aria-pressed", "true", slow);
@@ -119,8 +145,8 @@ test.describe("on the stage", () => {
       await send(page, await area(page));
       await act(page);
       await expect(page.getByText(/^בול! \d+ ועוד \d+ הם \d+$/)).toBeVisible(slow);
-      await page.locator(":is(.ga-ask, .ga-next) .b-button").click();
-      await page.getByRole("button", { name: "חזרה" }).click();
+      await page.locator(".b-next .b-button").first().click();
+      await byMap(page, "רחוב הגגות");
       await expect(page.getByRole("heading", { name: /^איזה גג הוא משולש/ })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       expect(errors).toEqual([]);
@@ -145,7 +171,7 @@ test.describe("on the stage", () => {
     await choose(page, "מלבנים");
     for (let i = 0; i < 5; i++) {
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", `${i}`, slow);
-      await expect(button(page, "רמז")).toHaveCount(0);
+      await expect(button(page, /רמז|איך מחשבים/)).toHaveCount(0);
       const n = await area(page);
       await send(page, i === 2 ? n - 1 : n);
       await act(page);
@@ -155,8 +181,19 @@ test.describe("on the stage", () => {
     ).toBeVisible(slow);
     await button(page, "לסיכום").click();
     await expect(page.getByRole("heading", { name: "4 מתוך 5 במבחן" })).toBeVisible(slow);
+    await expect(page.getByRole("img", { name: "4 מתוך 5 נכונות" })).toBeVisible();
+    await expect(page.locator(".b-message")).toHaveCount(0);
+    // Where to go on is on the ground, once the celebration is over.
+    const on = button(page, "עוד אימון");
+    await expect(on.or(button(page, "להמשיך"))).toBeVisible(slow);
+    if (!(await on.isVisible())) await button(page, "להמשיך").click();
+    await expect(on).toBeVisible(slow);
     await fits(page);
     await shot(page, "end");
+    await on.click();
+    await act(page);
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0", slow);
+    await expect(page.getByRole("heading", { name: /במבחן$/ })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -164,13 +201,16 @@ test.describe("on the stage", () => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
     await page.addInitScript(() => localStorage.setItem("brainy.street.level", "1"));
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
+    const music = page.waitForResponse(/\.mp3$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
+    await stand(page);
     await fits(page);
     await shot(page, "settings");
     await page.goBack();
     await expect(page.getByRole("region", { name: "הגדרות" })).toBeHidden();
     await band;
+    expect((await music).ok()).toBe(true);
     await page.waitForTimeout(8000);
     await send(page, await area(page));
     await act(page);
@@ -179,6 +219,8 @@ test.describe("on the stage", () => {
       await page.waitForTimeout(900);
       await shot(page, `band-${i}`);
     }
+    // What was played is kept, so that something else comes first the next time.
+    expect(await page.evaluate(() => localStorage.getItem("brainy.music"))).toMatch(/-\d$/);
     expect(errors).toEqual([]);
   });
 });

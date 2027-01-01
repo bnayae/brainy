@@ -1,0 +1,174 @@
+/* An explanation on the world: words, a thin ring to listen with, and nothing behind them but a soft shade. */
+.b-explain-sign,
+.b-explain-listen {
+  /* The same soft ground as under every ring in the world. */
+  --b-ground: radial-gradient(closest-side, color-mix(in srgb, var(--shade) 80%, transparent), var(--over));
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.b-explain svg,
+.b-explain-sign svg {
+  grid-area: 1 / 1;
+  position: relative;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+}
+/* What is pressed is as big as every other button, and what is seen is small. */
+.b-explain-sign {
+  width: 48px;
+  height: 48px;
+}
+.b-explain-sign::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--b-ground);
+}
+.b-explain-sign svg {
+  width: 22px;
+  height: 22px;
+}
+/* The world says where it stands, by its middle, and shows it then. */
+.b-explain-sign {
+  visibility: hidden;
+  position: absolute;
+  z-index: 1;
+  top: -24px;
+  left: -24px;
+  animation: b-explain-in 0.5s ease-out;
+}
+.b-explain {
+  position: absolute;
+  z-index: 1;
+  inset: var(--safe-top) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+  animation: b-explain-in 0.25s ease-out;
+}
+/* One title at a time: the name of the place gives its room to the words. */
+.b-frame:has(.b-explain) > header > h1 {
+  visibility: hidden;
+}
+.b-explain-words {
+  position: relative;
+  isolation: isolate;
+  max-width: min(100% - 32px, 460px);
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 9px var(--halo);
+}
+.b-explain-words::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -10px -22px;
+  border-radius: 40px;
+  background: var(--shade);
+  filter: blur(16px);
+}
+.b-explain-words h2 {
+  margin: 0 56px 8px;
+  min-height: 48px;
+  align-content: center;
+  font: 700 var(--text-l) / 1.2 var(--font-text);
+}
+.b-explain-words p {
+  font: 400 var(--text-s) / 1.4 var(--font-text);
+}
+/* What is said is bigger: it is read while the world moves. */
+.b-explain[data-line] .b-explain-words {
+  min-height: 48px;
+  padding-inline: 44px;
+  align-content: center;
+}
+.b-explain[data-line] .b-explain-words p {
+  font-size: var(--text-m);
+  font-weight: 500;
+}
+.b-explain sub {
+  font-size: 0.62em;
+}
+.b-explain-listen {
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+}
+.b-explain .b-explain-listen {
+  background: var(--b-ground);
+}
+.b-explain-listen svg {
+  width: 26px;
+  height: 26px;
+}
+.b-explain-listen .b-explain-ring {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1;
+  rotate: -90deg;
+}
+.b-explain-ring circle:last-child {
+  stroke-width: 2.6;
+}
+/* The X is at the top right of the words, as in every other explanation. */
+.b-explain > .b-close {
+  position: absolute;
+  top: 0;
+  right: calc(env(safe-area-inset-right) + 12px);
+  margin: 0;
+  filter: drop-shadow(0 1px 2px var(--halo));
+  pointer-events: auto;
+}
+/* A phone held sideways, and a wide window: the two buttons stand beside the words, so that the thing itself is seen. */
+@media (min-width: 561px) {
+  .b-explain {
+    inset-block-start: calc(env(safe-area-inset-top) + 12px);
+  }
+  .b-explain-words {
+    max-width: min(100% - 330px, 460px);
+  }
+  .b-explain-words h2 {
+    min-height: 0;
+    margin-block-end: 2px;
+  }
+  .b-explain[data-line] .b-explain-words {
+    padding-inline: 0;
+  }
+  .b-explain > .b-close,
+  .b-explain-listen {
+    position: absolute;
+    right: max(env(safe-area-inset-right) + 112px, 50% - 300px);
+  }
+  .b-explain-listen {
+    top: 50px;
+    translate: 4px 0;
+  }
+}
+@keyframes b-explain-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-explain,
+  .b-explain-sign {
+    animation: none;
+  }
+}

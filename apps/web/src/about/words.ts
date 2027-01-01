@@ -1,0 +1,31 @@
+import type { Credit, Kind } from "./credits";
+
+/** Every word of the About page. Another language is another object like this one, with nothing to change in the page. */
+export const he = {
+  title: "אודות",
+  back: "חזרה",
+  headline: "התחיל בבית, פתוח לכולם",
+  story: [
+    "Byebored התחיל מצורך אישי שלי: שהילדים שלי ילמדו בכיף.",
+    "עכשיו אנחנו פותחים אותו לכולם, כמיזם לטובת הקהילה.",
+  ],
+  thanks: "תודה ליוצרים",
+  why: "חלק ממה שיש במשחק יצרו אנשים אחרים, ונתנו לכולם להשתמש בו.",
+  kinds: {
+    music: "מוזיקה",
+    voices: "קולות",
+    world: "עולם",
+    science: "מדע",
+    fonts: "גופנים",
+    code: "קוד",
+  } satisfies Record<Kind, string>,
+  /** A line over the rows of a kind. */
+  notes: { voices: "הקולות בהסברים נוצרו במחשב, כל קול מערבוב של שני קוראים." } as Partial<
+    Record<Kind, string>
+  >,
+  changed: { cut: "קוצר", voices: "עובד" } satisfies Record<NonNullable<Credit["changed"]>, string>,
+  texts: "הרישיונות המלאים",
+  textsWait: "הטקסט נטען",
+  textsFail: "הטקסט לא נטען. אפשר לחזור ולנסות שוב.",
+};
+export type Words = typeof he;

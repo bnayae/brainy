@@ -1,5 +1,6 @@
 /* The one place for shared looks. Explained in docs/design-guideline.md. Games and skins use these names, never raw colors.
-   There are two looks of the same world: the city, and the city as a drawing. A look changes values, never names. */
+   There are two looks of the same world: the city, and the city as a drawing. A look changes values, never names.
+   When a look changes it changes here, so it changes in every place at once (tools/looks.mjs keeps it so). */
 :root {
   --font-title: "Fredoka Variable", system-ui, sans-serif;
   --font-text: "Rubik Variable", system-ui, sans-serif;
@@ -16,6 +17,28 @@
 
   --quick: 140ms;
   --calm: 260ms;
+
+  /* These are the same in both looks. A metal has the colour of the metal, wherever it is, and a card is a thing of its own. */
+  --metal-copper: #d9714f;
+  --metal-tin: #b9c4d2;
+  --metal-bronze: #b98235;
+  --metal-gold: #f0c02c;
+  --metal-line: rgb(0 0 0 / 0.55);
+  --metal-shine: rgb(255 255 255 / 0.35);
+  --card: #241a2c;
+  --on-card: #fff6e0;
+  --card-frame: #e0a94a;
+  --card-near: #f3cf8a;
+  --card-glow: rgb(255 160 60 / 0.45);
+  --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
+  /* A way to another subject. */
+  --link: #ffd68a;
+  --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
+  /* The shape of everything: a thin line and round corners. What is pressed is a pill, and what is read has soft corners. */
+  --edge: 1px;
+  --pill: 999px;
+  --radius: 22px;
+  --lift: 0 6px 18px var(--halo);
 }
 :root,
 [data-look="city"] {
@@ -23,10 +46,10 @@
   --ink-soft: #c9cfdd;
   --paper: #14161f;
   --surface: #2a2f40;
-  --line: #5d657d;
+  --line: rgb(255 255 255 / 0.85);
 
-  --primary: #ffe11f;
-  --on-primary: #0d0e16;
+  --primary: #ffffff;
+  --on-primary: #16202f;
   --sun: #ffe11f;
   --on-sun: #0d0e16;
 
@@ -41,14 +64,45 @@
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
 
-  /* What lies over a picture of the world. */
-  --veil: rgb(12 13 21 / 0.88);
+  /* What lies over a picture of the world is almost nothing: a line and the shade behind words. */
+  --over: rgb(18 24 40 / 0.16);
+  --over-line: rgb(255 255 255 / 0.85);
+  --over-ink: #ffffff;
+  --shade: rgb(14 20 34 / 0.55);
+  --halo: rgb(8 12 22 / 0.7);
+  /* What goes on from here is light too: seen through, with a fuller line and a little light around it. Never solid. */
+  --go: rgb(255 255 255 / 0.16);
+  --glow: 0 0 14px rgb(255 255 255 / 0.32);
+  /* What becomes of the world while there is something to read over it, and a thin line there. */
+  --veil: blur(9px) brightness(0.46);
+  --thin: rgb(255 255 255 / 0.24);
+  /* The sky of the collection. */
+  --night-deep: #0d1233;
+  --night: linear-gradient(#0a0e2a, #1b1c4a 55%, #46356b 85%, #7a4a6e);
+  --stars:
+    radial-gradient(1.5px 1.5px at 20% 30%, #ffffff, transparent) 0 0 / 190px 230px,
+    radial-gradient(1px 1px at 70% 60%, rgb(255 255 255 / 0.8), transparent) 0 0 / 130px 170px,
+    radial-gradient(2px 2px at 45% 85%, rgb(255 236 200 / 0.9), transparent) 0 0 / 310px 270px;
+
+  /* The signs of the menu: their paint, what hangs from them, and the post. */
+  --sign-learn: #2b67a8;
+  --sign-bag: #3d6b2e;
+  --sign-place: #a63d2c;
+  --sign-character: #8a3a72;
+  --sign-sound: #0f6f68;
+  --sign-look: #5b3aa0;
+  --sign-tips: #f0b429;
+  --sign-find: #2a2f40;
+  --on-sign: #ffffff;
+  --on-sign-tips: #1b1626;
+  --sign-line: #1b1626;
+  --slat: #fbeed2;
+  --on-slat: #1b1626;
+  --slat-on: #ffd34d;
+  --on-slat-on: #1b1626;
+  --post: linear-gradient(to left, #4d4a5c, #a9a7b8 45%, #5d5a6d);
+  --dusk: linear-gradient(to left, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.2));
   --font-title: "Rubik Variable", system-ui, sans-serif;
-  --radius: 14px 5px;
-  --corner: bevel round;
-  --edge: 1.5px;
-  --lift: 0 0 0 transparent;
-  --lift-main: 3px 4px 0 #ff3d8b;
 }
 [data-look="sketch"] {
   --ink: #111111;
@@ -72,13 +126,39 @@
   --brand: #111111;
   --brand-back: #ffffff;
 
-  --veil: rgb(255 255 255 / 0.96);
+  --over: rgb(255 255 255 / 0.3);
+  --over-line: #111111;
+  --over-ink: #111111;
+  --shade: rgb(255 255 255 / 0.9);
+  --halo: rgb(255 255 255 / 0.9);
+  --go: rgb(17 17 17 / 0.08);
+  --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
+  --veil: blur(6px) contrast(0.35) brightness(1.6);
+  --thin: rgb(17 17 17 / 0.5);
+  --night-deep: #ffffff;
+  --night: linear-gradient(#ffffff, #ffffff);
+  --stars:
+    radial-gradient(1.5px 1.5px at 20% 30%, #111111, transparent) 0 0 / 190px 230px,
+    radial-gradient(1px 1px at 70% 60%, #3a3a3a, transparent) 0 0 / 130px 170px;
+
+  --sign-learn: #ffffff;
+  --sign-bag: #ffffff;
+  --sign-place: #ffffff;
+  --sign-character: #ffffff;
+  --sign-sound: #ffffff;
+  --sign-look: #ffffff;
+  --sign-tips: #ffffff;
+  --sign-find: #ffffff;
+  --on-sign: #111111;
+  --on-sign-tips: #111111;
+  --sign-line: #111111;
+  --slat: #ffffff;
+  --on-slat: #111111;
+  --slat-on: #111111;
+  --on-slat-on: #ffffff;
+  --post: #ffffff;
+  --dusk: rgb(255 255 255 / 0.6);
   --font-title: "Fredoka Variable", system-ui, sans-serif;
-  --radius: 18px 15px 20px 14px / 15px 19px 14px 18px;
-  --corner: round;
-  --edge: 2px;
-  --lift: 3px 4px 0 -1px #ffffff, 4px 5px 0 0 #111111;
-  --lift-main: 0 0 0 2px #ffffff, 0 0 0 3px #111111;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {

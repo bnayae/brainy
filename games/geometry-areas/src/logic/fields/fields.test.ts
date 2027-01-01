@@ -7,6 +7,7 @@ import { helpOf, joined, pick, pickTest, solved, stages, testOf } from "./course
 import { area, bare, type Field, lies, type Point, piece, roads, sown, trees } from "./field";
 import { type FieldItem, item, nameOf, uses } from "./item";
 import { missOf, water } from "./miss";
+import { demo, why } from "./teach";
 import { together } from "./together";
 import { described, hints, right, told } from "./words";
 
@@ -139,16 +140,14 @@ test("what is told is what is seen", () => {
   expect(mud.filter(([c]) => !within(drawn.trees, c as Cell))).toHaveLength(2);
 });
 
-test("water that is too much is told where it is seen", () => {
+test("what is told after a miss is one short line, because the field itself shows it", () => {
   for (const f of items)
-    for (let n = area(f) + 1; n < 100; n++) {
-      const { mud, miss } = water(f, n);
-      if (miss?.kind !== "beds") continue;
-      const outside = mud.some((p) => p.some((c) => !within(f, c)));
-      expect(told(f, miss).includes("מסביב לשדה")).toBe(outside);
+    for (let n = 1; n < 100; n++) {
+      const { miss } = water(f, n);
+      if (miss) expect(told(f, miss).length, told(f, miss)).toBeLessThanOrEqual(38);
     }
-  expect(told(drawn.trees, { kind: "beds", by: 1 })).toBe("מנה אחת מיותרת, והמים עברו את העצים.");
-  expect(told(drawn.road, { kind: "beds", by: -2 })).toBe("חסרות 2 מנות, ולא הכול צמח.");
+  expect(told(drawn.trees, { kind: "beds", by: 1 })).toBe("מנה אחת מיותרת.");
+  expect(told(drawn.road, { kind: "beds", by: -2 })).toBe("חסרות 2 מנות.");
 });
 
 test("every field in the pack is good, and no way that is wrong gives the right number", () => {
@@ -187,10 +186,9 @@ test("what the roads leave is one rectangle of the same area", () => {
 test("the trees come first, and the help is on the field", () => {
   let c = enter<(typeof stages)[number]>("half");
   expect(helpOf(c)).toEqual({ beds: "clear", fold: true, join: false });
-  const alone = { alone: true, quick: true };
   const seen: string[] = [c.stage];
   for (let i = 0; i < 20; i++) {
-    const next = solved(c, alone);
+    const next = solved(c);
     if (next === "over") break;
     c = next;
     if (seen.at(-1) !== c.stage) seen.push(c.stage);
@@ -201,6 +199,10 @@ test("the trees come first, and the help is on the field", () => {
   c = missed(missed(c));
   expect(needsHelp(c)).toBe(true);
   expect(helpOf(helped(c)).beds).toBe("clear");
+  // The first of a kind has its beds, and the second one has to be calculated. A mistake brings them back.
+  const half = enter<(typeof stages)[number]>("half");
+  expect(helpOf({ ...half, solved: 1 }).beds).toBe("fade");
+  expect(helpOf({ ...half, solved: 1, wrong: 1 }).beds).toBe("clear");
 });
 
 test("a field doesn't come back before the others were played, and a test is new ones only", () => {
@@ -249,3 +251,41 @@ test("a hint never says the number, and what is right says how", () => {
       for (const text of hints[stage](f)) expect(Math.max(0, ...numbers(text))).toBeLessThanOrEqual(7);
   }
 });
+
+test("the demonstrations are of fields that aren't in the pack, and every number in them is right", () => {
+  for (const stage of stages) {
+    const { item: f, beats } = demo(stage);
+    expect(item.safeParse(f).success).toBe(true);
+    expect(items.map(nameOf)).not.toContain(nameOf(f));
+    for (const { math } of beats) {
+      if (!math) continue;
+      const [way, sum] = math.split(" = ") as [string, string];
+      expect(calculate(way), math).toBe(Number(sum));
+    }
+    expect(beats.at(-1)).toMatchObject({ go: "aim", send: area(f) });
+  }
+});
+
+test("of the ways to calculate only one gives the area, and it isn't always at the same place", () => {
+  const places = new Set<number>();
+  for (const f of items) {
+    const all = why(f);
+    expect(all).toHaveLength(3);
+    expect(new Set(all.map((r) => r.math)).size).toBe(3);
+    for (const r of all)
+      expect(calculate(r.math) === area(f), `${r.math} of ${nameOf(f)}`).toBe(r.tell === null);
+    places.add(all.findIndex((r) => r.tell === null));
+  }
+  expect(places.size).toBe(3);
+});
+/** Only what is written in the fields: one sign after another, and what is in brackets first. */
+function calculate(text: string): number {
+  const flat = text.replace(/\((\d+) − (\d+)\)/g, (_, a, b) => `${a - b}`);
+  const [first, ...rest] = flat.split(" ");
+  let sum = Number(first);
+  for (let i = 0; i < rest.length; i += 2) {
+    const n = Number(rest[i + 1]);
+    sum = { "×": sum * n, ":": sum / n, "+": sum + n, "−": sum - n }[rest[i] as string] ?? Number.NaN;
+  }
+  return sum;
+}

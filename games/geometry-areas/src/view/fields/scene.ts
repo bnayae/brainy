@@ -1,6 +1,7 @@
 import type { Sound } from "@brainy/world/street";
-import type { Length, Pad, Yard, YardState } from "@brainy/world/yard";
+import { type Length, type Pad, wayPads, type Yard, type YardState } from "@brainy/world/yard";
 import { fields } from "../../logic";
+import { type PlanOf, padsOf, wayAt, waysOf } from "../ways";
 
 type Field = fields.Field;
 type Ground = fields.Ground;
@@ -19,34 +20,65 @@ export function stateOf(g: Ground): YardState {
     shown: g.shown,
     lit: poured?.grown.flat() ?? [],
     spilled: poured?.mud.flat() ?? [],
-    lengths: lengthsOf(field),
+    whole: g.whole,
+    marked: g.marked,
+    lengths: lengthsOf(field, g.less),
     line: null,
     amount: g.amount,
     aiming: g.aiming,
     folded: g.folded,
     joined: g.joined,
-    pads: g.spots.map((s) => pads[s]),
+    trace: g.trace,
+    ways: waysOf(g, planOf(field)),
+    pads: padsOf(g) ?? g.spots.map((s) => pads[s]),
+    next: g.next && pads[g.next],
   };
 }
+/** What a way counts of this field. Behind the trees nothing is counted, but when all of it is. */
+const planOf =
+  ({ w, h, peak }: Field): PlanOf =>
+  ({ point, counts }) => ({
+    outline: [
+      [0, 0],
+      [w, 0],
+      [w, h],
+      [0, h],
+    ],
+    cells: counts ?? point.cells ?? [],
+    clip:
+      peak === undefined || point.whole
+        ? undefined
+        : [
+            [
+              [0, 0],
+              [w, 0],
+              [peak, h],
+            ],
+          ],
+  });
 const floorOf = ({ w, h, peak, down, across }: Field) => ({ w, h, field: { peak, down, across } });
 /** The same field has the same lengths, so the signs aren't made again with every step. */
-const known = new WeakMap<Field, Length[]>();
+const known = new WeakMap<Field, Map<string, Length[]>>();
 /** One side along us, and one that goes away on the outer side, where the other field isn't. */
-function lengthsOf(field: Field): Length[] {
-  const have = known.get(field);
+function lengthsOf(field: Field, less: Ground["less"]): Length[] {
+  const mine = known.get(field) ?? new Map<string, Length[]>();
+  known.set(field, mine);
+  const name = `${less.w} ${less.h}`;
+  const have = mine.get(name);
   if (have) return have;
   const { w, h, peak } = field;
   const all: Length[] = [
-    { from: [0, 0], to: [w, 0], long: w, face: "near" },
+    { from: [0, 0], to: [w, 0], long: w, less: less.w, face: "near" },
     peak === undefined
-      ? { from: [w, 0], to: [w, h], long: h, face: "right" }
+      ? { from: [w, 0], to: [w, h], long: h, less: less.h, face: "right" }
       : // A little further out than the beds, or the first tree would hide it.
-        { from: [-0.4, 0], to: [-0.4, h], long: h, face: "left" },
+        { from: [-0.75, 0], to: [-0.75, h], long: h, less: less.h, face: "left" },
   ];
-  known.set(field, all);
+  mine.set(name, all);
   return all;
 }
 
+const spotAt = (pad: Yard["at"]) => (Object.keys(pads) as Spot[]).find((s) => pads[s] === pad) ?? null;
 /** The fields, as the place where the game happens. */
 export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
   let ground: Ground | null = null;
@@ -55,11 +87,20 @@ export function fieldScene(yard: Yard, sound: Sound): fields.Scene {
       ground = g;
       yard.show(stateOf(g));
     },
-    quiet: (on) => sound.quiet(on),
+    quiet(on) {
+      sound.quiet(on);
+      if (on) yard.hush();
+    },
     approach: (spot) => yard.approach(pads[spot]),
     get at() {
-      const at = yard.at;
-      return (Object.keys(pads) as Spot[]).find((s) => pads[s] === at) ?? null;
+      return spotAt(yard.at);
+    },
+    get within() {
+      return spotAt(yard.within);
+    },
+    toWay: (i) => wayPads[i] && yard.approach(wayPads[i]),
+    get way() {
+      return wayAt(yard.within);
     },
     beckon: () => yard.beckon(),
     async perform(move) {

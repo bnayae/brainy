@@ -1,0 +1,100 @@
+import type { MenuTopic } from "@brainy/game-sdk";
+import { skins, type WorldSkin } from "@brainy/world";
+import type { Character } from "@brainy/world/characters/list";
+import type { Coming } from "./skin";
+
+/** What isn't in the install of the Android app, on its way. */
+export const onItsWay = ({ share, failed }: { share: number; failed?: boolean }) =>
+  failed ? "צריך אינטרנט כדי להביא" : `בדרך לכאן, ${Math.floor(share * 100)}%`;
+
+/**
+ * The places of the world and the games in them. Going somewhere is what the map is for, so there is no sign for it, and
+ * the search still finds every place by its name. A new one appears there by itself.
+ */
+export const placeTopic = (
+  here: string,
+  all: { id: string; title: string; summary: string; subjects?: string[]; go?: () => void }[],
+): MenuTopic => ({
+  id: "place",
+  hidden: true,
+  name: "מקום",
+  ask: "לאן הולכים?",
+  words: ["אזור", "משחק", "עולם", "place", "game"],
+  items: all.map((w) => ({
+    id: w.id,
+    name: w.title,
+    note: w.summary,
+    words: w.subjects,
+    on: w.id === here,
+    pick: w.go,
+  })),
+});
+
+/** Everyone one can play as. While there is only one, there is nothing to choose. */
+export const characterTopic = (
+  characters: readonly Character[],
+  now: Character,
+  set: (id: string) => void,
+): MenuTopic[] =>
+  characters.length < 2
+    ? []
+    : [
+        {
+          id: "character",
+          name: "דמות",
+          ask: "עם מי משחקים?",
+          words: ["דמויות", "שחקן", "גיבור", "character", "player"],
+          items: characters.map((c) => ({
+            id: c.id,
+            name: c.name.he,
+            words: [c.name.en],
+            picture: c.face,
+            on: c === now,
+            pick: () => set(c.id),
+          })),
+        },
+      ];
+
+const lookWords: Record<string, { note: string; words: string[] }> = {
+  city: { note: "צבע ואור", words: ["צבעוני", "צבעים", "אמיתי", "עיר", "realistic"] },
+  sketch: { note: "קווים בשחור לבן", words: ["ציור", "שרטוט", "עיפרון", "sketch"] },
+};
+export const lookTopic = (now: WorldSkin, set: (id: string) => void, coming?: Coming): MenuTopic => ({
+  id: "look",
+  name: "מראה",
+  ask: "איך העולם נראה?",
+  words: ["נראות", "עיצוב", "סגנון", "גרפיקה", "סקין", "look", "skin"],
+  items: skins.map((k) => ({
+    id: k.id,
+    name: k.title,
+    ...lookWords[k.id],
+    ...(coming?.id === k.id && { note: onItsWay(coming) }),
+    on: k === now,
+    pick: () => set(k.id),
+  })),
+});
+
+export const tipsTopic = (on: boolean, set: (on: boolean) => void): MenuTopic => ({
+  id: "tips",
+  name: "הסברים",
+  ask: "להציג הסברים על המסך?",
+  words: ["הסבר", "עזרה", "הוראות", "טיפים", "help", "tips"],
+  items: [
+    {
+      id: "off",
+      name: "כבויים",
+      note: "רק המשחק",
+      words: ["בלי", "לכבות", "תכבה", "להסתיר", "off"],
+      on: !on,
+      pick: () => set(false),
+    },
+    {
+      id: "on",
+      name: "מוצגים",
+      note: "כמה שניות, ונעלמים",
+      words: ["להפעיל", "תפעיל", "להדליק", "תדליק", "עם", "להציג", "on"],
+      on,
+      pick: () => set(true),
+    },
+  ],
+});

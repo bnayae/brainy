@@ -53,25 +53,25 @@
   justify-content: center;
   gap: 0.5em;
 }
-.b-frame[data-full] .b-aside {
+.b-frame[data-full]:has(.gt) .b-aside {
   flex: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--gap-s);
 }
-.b-frame[data-full] .b-aside .b-progress {
+.b-frame[data-full]:has(.gt) .b-aside .b-progress {
   width: min(210px, 24vw);
   margin-inline-end: auto;
 }
-.b-frame[data-full] .b-aside .b-button {
+.b-frame[data-full]:has(.gt) .b-aside .b-button {
   display: grid;
   place-items: center;
   width: 48px;
   padding: 0;
   margin-inline-start: 0;
 }
-.b-frame[data-full] .b-aside .b-button:first-child {
+.b-frame[data-full]:has(.gt) .b-aside .b-button:first-child {
   margin-inline-start: auto;
 }
 
@@ -97,12 +97,15 @@
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
-.gt-ask .b-button {
-  min-height: 48px;
-  flex: none;
+/* The way out stands beside the words, so that they stay in the middle and a short line isn't broken. */
+.gt-ask .b-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
 }
-.gt-ask[data-told="right"] {
-  border: calc(var(--edge) * 2) solid var(--right);
+.gt-ask > div:has(> .b-close) {
+  padding-inline: 20px;
 }
 /* Only for a screen reader: what is seen in the street. */
 .gt-heard {
@@ -125,19 +128,6 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.gt-hint [aria-disabled="true"] {
-  opacity: 0.55;
-}
-.gt-hint {
-  position: absolute;
-  left: var(--safe-left);
-  bottom: var(--safe-bottom);
-}
-@media (any-pointer: coarse) {
-  .gt-play[data-how="do"] .gt-hint {
-    bottom: calc(env(safe-area-inset-bottom) + 162px);
-  }
-}
 @container (max-height: 480px) {
   /* The question takes the place of the title, or it would cover the triangles. */
   .gt-ask {
@@ -153,33 +143,25 @@
   .gt-ask p {
     line-height: 1.25;
   }
-  .gt-ask .b-button {
-    min-height: 48px;
-    padding-inline: 14px;
-    margin-block: 1px;
-  }
 }
 @container (max-width: 560px) {
   .gt-ask {
-    flex-direction: column;
-    gap: var(--gap-s);
-    width: calc(100cqw - 28px);
-    margin-top: 26px;
+    gap: 12px;
   }
 }
 /* The way to another place: at the edge, above the stick and under the question. */
 .gt-play > .b-signpost {
   top: 46%;
 }
-/* Upright the street fills the whole width, and the question grows with a hint. Its place is in the row of the settings,
-   on the side it points to, so nothing that is asked about is behind it. */
+/* Upright the street fills the whole width, and the question grows with a hint. Its place is in the row of the settings
+   and the help, on the side it points to, so nothing that is asked about is behind it. */
 @media (max-width: 560px) {
   .gt-play > .b-signpost {
     top: calc(env(safe-area-inset-top) + 184px);
   }
   .gt-play > .b-signpost[data-side="left"] {
     top: calc(env(safe-area-inset-top) + 9px);
-    left: calc(env(safe-area-inset-left) + 74px);
+    left: calc(env(safe-area-inset-left) + 126px);
     height: 48px;
     padding-left: 8px;
     border-left: calc(var(--edge) * 2) solid var(--sun);
@@ -190,61 +172,52 @@
   .gt-play > .b-signpost {
     top: 84px;
   }
-  /* On this side the bulb stands above it, and the stick below. */
-  .gt-play > .b-signpost[data-side="left"] {
-    top: calc(env(safe-area-inset-top) + 122px);
-  }
 }
+/* Upright the top is one row: the way back, how far one is, the help and the settings. */
 @media (max-width: 560px) {
-  .b-frame[data-full] .b-aside .b-progress {
-    position: absolute;
-    inset-inline: 14px;
-    top: calc(env(safe-area-inset-top) + 66px);
-    width: auto;
+  .b-frame[data-full]:has(.gt) > header {
+    gap: 10px;
   }
-}
-
-/* On a phone only the bulb, or it would cover the world. */
-@media (max-height: 480px), (max-width: 560px) {
-  .gt-play:not([data-how="solve"]) .gt-hint .b-button {
+  .b-frame[data-full]:has(.gt) > header h1 {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .b-frame[data-full]:has(.gt) > header > .b-button {
     width: 48px;
-    min-height: 48px;
     padding: 0;
     font-size: 0;
   }
-  .gt-play:not([data-how="solve"]) .gt-hint .gt-icon {
-    font-size: 1.125rem;
+  .b-frame[data-full]:has(.gt) > header .b-arrow {
+    width: 11px;
+    height: 11px;
+    margin: 0 0 0 4px;
+  }
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
+    flex: 1;
+    width: auto;
+    margin: 0;
+  }
+  /* The way to another place stands between it and the help. */
+  .b-frame[data-full]:has(.gt-play > .b-signpost[data-side="left"]) .b-aside .b-progress {
+    margin-inline-end: 78px;
   }
 }
-/* Upright: between the two thumbs, where nothing of the world is. An explanation leaves it half of the place. */
-@media (max-width: 560px) {
-  .gt-play:not([data-how="solve"]) .gt-hint {
-    left: calc(50% + 10px);
-    bottom: calc(env(safe-area-inset-bottom) + 14px);
-    translate: -50% 0;
-  }
-  .gt-play:not([data-how="solve"]):has(> .b-tip) .gt-hint {
-    left: calc(50% - 14px);
-  }
-}
+
 @media (max-height: 480px) and (min-width: 561px) {
-  .gt-play .gt-hint {
-    top: calc(env(safe-area-inset-top) + 66px);
-    bottom: auto;
-  }
   .b-frame[data-full]:has(.gt-play) > header h1 {
     position: absolute;
     opacity: 0;
     pointer-events: none;
   }
-  .b-frame[data-full] .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt) .b-aside .b-progress {
     position: absolute;
     right: calc(env(safe-area-inset-right) + 14px);
     top: calc(env(safe-area-inset-top) + 18px);
     width: 112px;
     height: 10px;
   }
-  .b-frame[data-full]:has(> header .b-arrow) .b-aside .b-progress {
+  .b-frame[data-full]:has(.gt):has(> header > .b-button) .b-aside .b-progress {
     top: calc(env(safe-area-inset-top) + 68px);
   }
 }
@@ -295,7 +268,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .gt-spin {
     rotate: 0deg;
-    animation: gt-spin calc(var(--seconds) * 1.4) 1.4s linear infinite;
+    animation: gt-spin 9.8s 1.4s linear infinite;
   }
 }
 @keyframes gt-spin {
@@ -336,15 +309,7 @@
   gap: 4px;
   min-width: 0;
   min-height: 0;
-  padding: 10px;
-  border: var(--edge) solid var(--line);
-  border-radius: var(--radius);
-  corner-shape: var(--corner);
-  box-shadow: var(--lift);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
-  cursor: pointer;
 }
 .gt-card strong {
   display: flex;
@@ -392,16 +357,12 @@
 }
 .gt-play .gt-sheet {
   z-index: 3;
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
-/* The settings: a solid panel, and what is under it is put away meanwhile. */
-.gt-menu {
-  z-index: 3;
-  background: color-mix(in srgb, var(--paper) 62%, transparent);
+/* The list of help hangs where the question is, and is read in its place. */
+.gt[data-help] .gt-ask {
+  visibility: hidden;
 }
-.gt-menu > .b-panel {
-  background: var(--paper);
-}
+/* What is asked is put away while the menu is open, so that no words lie under words. */
 .gt[data-menu] .gt-play {
   visibility: hidden;
 }
@@ -410,16 +371,6 @@
   width: min(100%, 640px);
   display: grid;
   gap: 12px;
-}
-@container (min-width: 700px) {
-  .gt-menu > .b-panel {
-    width: min(100%, 720px);
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-  }
-  .gt-menu .b-note {
-    grid-column: 1 / -1;
-  }
 }
 .gt-sheet h2 {
   font-size: var(--text-l);
@@ -440,6 +391,15 @@
 }
 .gt-words {
   min-height: 7.4em;
+}
+/* The first step keeps the room of the button that leads back, so that nothing moves. */
+.gt-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gt-turn .b-go:disabled {
+  visibility: hidden;
 }
 .gt-ask-scene {
   position: relative;
@@ -472,8 +432,11 @@
     width: min(100%, 760px);
     align-items: center;
   }
+  .gt-learn > :not(.b-close) {
+    grid-column: 2;
+  }
   .gt-learn .gt-scene {
-    grid-row: 1 / 3;
+    grid-area: 1 / 1 / span 3;
     max-height: 62cqh;
     height: auto;
   }
@@ -486,30 +449,11 @@
     font-size: var(--text-s);
   }
   .gt-cards {
-    inset-block: calc(var(--safe-top) + 14px) var(--safe-bottom);
+    inset-block: calc(var(--safe-top) + 26px) var(--safe-bottom);
     left: calc(var(--safe-left) + 60px);
   }
 }
-.gt-answers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 12px;
-}
-.gt-answers li {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 12px;
-  border: var(--edge) solid var(--line);
-  border-radius: 10px;
-}
-.gt-answers li[data-right="true"] {
-  border-color: var(--right);
-}
-.gt-answers .gt-drawing {
+.b-list .gt-drawing {
   height: 110px;
 }
 .gt-verdict {

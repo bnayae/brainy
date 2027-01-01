@@ -25,6 +25,8 @@ export interface View {
 export interface Target {
   points: readonly Point[];
   at: Vector3;
+  /** Which way it looks: 0 is towards us. */
+  turn?: number;
   /** How high the ground in front of it is. */
   floor?: number;
 }
@@ -66,6 +68,8 @@ export interface Power {
   readonly bright: number;
   /** From where one stands, or from next to the thing. Ends when it is there. */
   start(kind: "send" | "touch", target: Target): Promise<void>;
+  /** Stops an answer that is on its way, as if it had got there. */
+  rest(): void;
   /** One frame of the answer, or null when there is none now. */
   act(dt: number, go: Going, view: View): Answer | null;
   /** Every frame, after the body has moved. */

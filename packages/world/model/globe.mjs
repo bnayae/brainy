@@ -1,0 +1,312 @@
+// Makes the globe of the street of countries: the map it wears, and the shape of every country.
+//
+//   node packages/world/model/globe.mjs TOOLS EARTH
+//
+// TOOLS is a folder with node_modules that hold @napi-rs/canvas, topojson-client and world-atlas (all of them free to use).
+// EARTH holds three files of Natural Earth 5.1.2, which is in the public domain, from its geojson folder:
+// ne_50m_lakes, ne_50m_rivers_lake_centerlines and ne_50m_admin_0_boundary_lines_disputed_areas.
+// The result is packages/world/assets/town/globe/map.webp and lands.bin, in the format of src/street/load.ts.
+// What a country has of its own, such as its landscape, is made by a script of its own: globe-brazil.mjs.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
+
+const [, , TOOLS, EARTH] = process.argv;
+if (!EARTH) throw new Error("node packages/world/model/globe.mjs TOOLS EARTH");
+const need = createRequire(`${TOOLS}/here.js`);
+const { createCanvas } = need("@napi-rs/canvas");
+const topo = need("topojson-client");
+const world = JSON.parse(readFileSync(need.resolve("world-atlas/countries-50m.json"), "utf8"));
+const earth = (name) => JSON.parse(readFileSync(`${EARTH}/${name}.geojson`, "utf8")).features;
+const out = new URL("../assets/town/globe/", import.meta.url).pathname;
+mkdirSync(out, { recursive: true });
+
+const shapes = world.objects.countries;
+const near = topo.neighbors(shapes.geometries);
+const lands = topo.feature(world, shapes).features;
+const called = lands.map((l) => l.properties.name);
+const lines = (g) => (!g ? [] : g.type === "LineString" ? [g.coordinates] : g.coordinates);
+/** A ring that goes over the end of the map goes on past it. One that goes round a pole is closed there. */
+function whole(ring) {
+  let turn = 0;
+  const all = ring.map(([a, b], i) => {
+    const step = i ? a - ring[i - 1][0] : 0;
+    if (Math.abs(step) > 180) turn -= Math.sign(step) * 360;
+    return [a + turn, b];
+  });
+  if (!turn) return all;
+  const pole = 90 * Math.sign(all[0][1]);
+  return [...all, [all.at(-1)[0], pole], [all[0][0], pole], all[0]];
+}
+const polygons = (g) =>
+  (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((rings) => rings.map(whole));
+/** The same number for the same thing every time, between 0 and 1. */
+const seed = (i) => (((Math.sin(i * 91.7) * 43758.5) % 1) + 1) % 1;
+
+// ---- The map, painted
+const [W, H] = [8192, 4096];
+const X = (lon) => ((lon + 180) / 360) * W;
+const Y = (lat) => ((90 - lat) / 180) * H;
+const SEA = ["#5d95b0", "#2c7394", "#47809c"];
+const HUES = ["#86a865", "#d3b36c", "#bf8a63", "#93b294", "#b5a075", "#a8b874", "#cc9d78"];
+const ICE = { Antarctica: "#e9eef0", Greenland: "#dfe8ea" };
+/** What is painted, and named, like the country it is in. */
+const PART_OF = { Somaliland: "Somalia", "N. Cyprus": "Cyprus" };
+
+// Neighbours never share a colour. Those with the most neighbours choose first.
+const hue = [];
+for (const i of lands.map((_, i) => i).sort((a, b) => near[b].length - near[a].length)) {
+  const taken = new Set(near[i].map((j) => hue[j]));
+  hue[i] = (HUES.findIndex((_, q) => !taken.has((q + i) % HUES.length)) + i) % HUES.length;
+}
+for (const [part, whole] of Object.entries(PART_OF)) hue[called.indexOf(part)] = hue[called.indexOf(whole)];
+
+const canvas = createCanvas(W, H);
+const c = canvas.getContext("2d");
+/** Draws along points. Where the map ends on one side it goes on at the other, and no line crosses it. */
+const along = (points) => {
+  points.forEach(([a, b], i) => {
+    if (i && Math.abs(a - points[i - 1][0]) < 180) c.lineTo(X(a), Y(b));
+    else c.moveTo(X(a), Y(b));
+  });
+};
+const trace = (geometry) => {
+  // Once more on each side, for what goes over the end of the map.
+  for (const polygon of polygons(geometry))
+    for (const ring of polygon)
+      for (const by of [-360, 0, 360]) {
+        const there = ring.map(([a, b]) => [a + by, b]);
+        if (there.some(([a]) => a > -181 && a < 181))
+          there.forEach(([a, b], i) => void c[i ? "lineTo" : "moveTo"](X(a), Y(b)));
+      }
+};
+const shape = (geometry) => {
+  c.beginPath();
+  trace(geometry);
+};
+
+const sea = c.createLinearGradient(0, 0, 0, H);
+SEA.forEach((colour, i) => {
+  sea.addColorStop(i / 2, colour);
+});
+c.fillStyle = sea;
+c.fillRect(0, 0, W, H);
+// Shallow water along the shore.
+c.lineJoin = "round";
+for (const [wide, colour] of [
+  [64, "rgba(120,200,215,.10)"],
+  [40, "rgba(130,210,220,.14)"],
+  [20, "rgba(170,228,230,.24)"],
+]) {
+  c.strokeStyle = colour;
+  c.lineWidth = wide;
+  for (const l of lands) {
+    shape(l.geometry);
+    c.stroke();
+  }
+}
+lands.forEach((l, i) => {
+  shape(l.geometry);
+  c.fillStyle = ICE[called[i]] ?? HUES[hue[i]];
+  c.fill("evenodd");
+});
+// Soft strokes of a brush, light and dark, only on the land.
+c.save();
+c.beginPath();
+for (const l of lands) trace(l.geometry);
+c.clip("evenodd");
+c.lineCap = "round";
+for (let i = 0; i < 5200; i++) {
+  const [a, b, l] = [seed(i) * W, seed(i + 7e3) * H, 40 + seed(i + 3e3) * 150];
+  c.strokeStyle = seed(i + 9e3) > 0.5 ? "rgba(255,246,214,.07)" : "rgba(50,40,70,.06)";
+  c.lineWidth = 12 + seed(i + 1e3) * 34;
+  c.beginPath();
+  c.moveTo(a, b);
+  c.quadraticCurveTo(a + l * 0.5, b - l * 0.16, a + l, b + l * 0.06);
+  c.stroke();
+}
+c.restore();
+// The large lakes.
+for (const { geometry } of earth("ne_50m_lakes")) {
+  const size = Math.max(
+    ...polygons(geometry).map(([ring]) => {
+      const [xs, ys] = [0, 1].map((k) => ring.map((p) => p[k]));
+      return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    }),
+  );
+  if (size < 0.9) continue;
+  shape(geometry);
+  c.fillStyle = "#5fa3b8";
+  c.fill("evenodd");
+  c.strokeStyle = "rgba(34,60,78,.7)";
+  c.lineWidth = 2.4;
+  c.stroke();
+}
+// The borders. One that is disputed is dashed, and so are the lines that somebody claims.
+const disputed = earth("ne_50m_admin_0_boundary_lines_disputed_areas").flatMap((f) => lines(f.geometry));
+const spots = new Set();
+const cell = (a, b) => `${Math.round(a * 20)},${Math.round(b * 20)}`;
+for (const line of disputed)
+  for (let i = 1; i < line.length; i++) {
+    const [[a, b], [p, q]] = [line[i - 1], line[i]];
+    const n = Math.ceil(Math.hypot(p - a, q - b) / 0.03);
+    for (let k = 0; k <= n; k++)
+      for (const [dx, dy] of [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        spots.add(cell(a + ((p - a) * k) / n + dx * 0.05, b + ((q - b) * k) / n + dy * 0.05));
+  }
+const open = (l) =>
+  ["Kosovo", "W. Sahara", "Palestine", "Siachen Glacier", ...Object.keys(PART_OF)].includes(l);
+const [solid, dashed] = [[], disputed];
+for (const [keep, into] of [
+  [(a, b) => a !== b && !open(a.properties.name) && !open(b.properties.name), solid],
+  [(a, b) => a !== b && (open(a.properties.name) || open(b.properties.name)), dashed],
+])
+  for (const line of topo.mesh(world, shapes, keep).coordinates) into.push(line);
+c.strokeStyle = "rgba(48,38,52,.62)";
+c.lineWidth = 3.2;
+c.beginPath();
+for (const line of solid)
+  for (let i = 1; i < line.length; i++) {
+    const [p, q] = [line[i - 1], line[i]];
+    if (spots.has(cell(...p)) && spots.has(cell(...q))) continue;
+    along([p, q]);
+  }
+c.stroke();
+c.setLineDash([9, 9]);
+c.beginPath();
+for (const line of dashed) along(line);
+c.stroke();
+// The equator.
+c.strokeStyle = "rgba(255,250,230,.55)";
+c.lineWidth = 5;
+c.setLineDash([26, 20]);
+c.beginPath();
+c.moveTo(0, H / 2);
+c.lineTo(W, H / 2);
+c.stroke();
+c.setLineDash([]);
+c.strokeStyle = "rgba(34,30,48,.85)";
+c.beginPath();
+for (const line of topo.mesh(world, shapes, (a, b) => a === b).coordinates) along(line);
+c.stroke();
+const half = createCanvas(W / 2, H / 2);
+const h = half.getContext("2d");
+h.imageSmoothingQuality = "high";
+h.drawImage(canvas, 0, 0, W / 2, H / 2);
+writeFileSync(`${out}map.webp`, half.toBuffer("image/webp", 84));
+
+// ---- The shape of every country, and its name
+/** Names that are said here in another way than the list of Unicode has them, and those that it doesn't have. */
+const SAID = {
+  Kosovo: "קוסובו",
+  Myanmar: "מיאנמר",
+  "Dem. Rep. Congo": "הרפובליקה הדמוקרטית של קונגו",
+  Congo: "הרפובליקה של קונגו",
+  "Hong Kong": "הונג קונג",
+  Macao: "מקאו",
+  "South Korea": "דרום קוריאה",
+  "North Korea": "צפון קוריאה",
+};
+const hebrew = new Intl.DisplayNames(["he"], { type: "region" });
+/** Points that a line can go without: nothing moves by more than `far` degrees. */
+function thin(points, far) {
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const todo = [[0, points.length - 1]];
+  for (let at = todo.pop(); at; at = todo.pop()) {
+    const [a, b] = at;
+    const [[x0, y0], [x1, y1]] = [points[a], points[b]];
+    const long = (x1 - x0) ** 2 + (y1 - y0) ** 2;
+    let [most, i] = [far, -1];
+    for (let k = a + 1; k < b; k++) {
+      const [x, y] = points[k];
+      const t = long ? Math.min(1, Math.max(0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / long)) : 0;
+      const d = Math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0));
+      if (d > most) [most, i] = [d, k];
+    }
+    if (i < 0) continue;
+    keep[i] = 1;
+    todo.push([a, i], [i, b]);
+  }
+  return points.filter((_, i) => keep[i]);
+}
+/** Twice the area of a ring, in degrees, and its middle. */
+function middle(ring) {
+  let [area, x, y] = [0, 0, 0];
+  for (let i = 0; i < ring.length; i++) {
+    const [[a, b], [p, q]] = [ring[i], ring[(i + 1) % ring.length]];
+    const k = a * q - p * b;
+    area += k;
+    x += (a + p) * k;
+    y += (b + q) * k;
+  }
+  return area ? { area: Math.abs(area), at: [x / 3 / area, y / 3 / area] } : { area: 0, at: ring[0] };
+}
+const byName = new Map();
+lands.forEach((l, i) => {
+  const name = PART_OF[called[i]] ?? called[i];
+  byName.set(name, [...(byName.get(name) ?? []), l]);
+});
+const list = [];
+const points = [];
+const starts = [];
+for (const [name, all] of byName) {
+  const code = all.find((l) => l.id)?.id;
+  const region = code && new Intl.Locale(`und-${code}`).region;
+  const said = SAID[name] ?? (region && hebrew.of(region));
+  // What nobody lives in and has no name of its own, such as a glacier that two countries claim.
+  if (!said || name === "Indian Ocean Ter." || name === "Ashmore and Cartier Is.") continue;
+  let rings = all.flatMap((l) => polygons(l.geometry).flatMap((p) => p.map((r) => r.slice(0, -1))));
+  const width = (rs) => {
+    const xs = rs.flat().map((p) => p[0]);
+    return Math.max(...xs) - Math.min(...xs);
+  };
+  // A country on both ends of the map is put together: Russia, Fiji, the United States.
+  if (width(rings) > 180 && name !== "Antarctica") {
+    const side = (east) =>
+      rings.map((r) => {
+        const west = r.reduce((s, p) => s + p[0], 0) < 0;
+        return west === east ? r.map(([a, b]) => [a + (east ? 360 : -360), b]) : r;
+      });
+    const both = [side(true), side(false)].sort((a, b) => width(a) - width(b));
+    if (width(both[0]) < width(rings)) rings = both[0];
+  }
+  const big = rings.map(middle).sort((a, b) => b.area - a.area)[0];
+  const mine = [];
+  for (const ring of rings) {
+    const few = thin([...ring, ring[0]], Math.min(0.045, Math.sqrt(big.area) / 40)).slice(0, -1);
+    if (few.length < 3) continue;
+    starts.push(points.length / 2);
+    mine.push(few.length);
+    for (const [a, b] of few) points.push(Math.round(a * 100), Math.round(b * 100));
+  }
+  list.push({
+    id: region ?? { Kosovo: "XK" }[name],
+    name: said,
+    rings: mine.length,
+    at: big.at.map((v) => Math.round(v * 10) / 10),
+  });
+}
+const heads = { lands: list };
+const slots = { points: Int16Array.from(points), starts: Uint32Array.from([...starts, points.length / 2]) };
+let at = 0;
+for (const [key, v] of Object.entries(slots)) {
+  heads[key] = { at, type: v instanceof Int16Array ? "int16" : "uint32", size: [v.length] };
+  at += Math.ceil(v.byteLength / 4) * 4;
+}
+let text = JSON.stringify(heads);
+text += " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
+const long = Buffer.byteLength(text);
+const file = Buffer.alloc(4 + long + at);
+file.writeUInt32LE(long, 0);
+file.write(text, 4);
+for (const [key, v] of Object.entries(slots))
+  Buffer.from(v.buffer, v.byteOffset, v.byteLength).copy(file, 4 + long + heads[key].at);
+writeFileSync(`${out}lands.bin`, gzipSync(file, { level: 9 }));
+console.log(list.length, "countries,", points.length / 2, "points");

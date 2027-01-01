@@ -5,6 +5,7 @@
 // FROM is the folder that design/2026-12-30-painted/pack.py wrote: area.json, area.bin and the paintings.
 // The result is packages/world/assets/NAME/: area.bin, in the format of src/street/load.ts, and the paintings.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 /** What a game takes from an area, and from where it is looked at. */
@@ -221,7 +222,7 @@ const size = Buffer.alloc(4);
 size.writeUInt32LE(text.length);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-writeFileSync(`${out}area.bin`, Buffer.concat([size, text, ...pieces]));
+writeFileSync(`${out}area.bin`, gzipSync(Buffer.concat([size, text, ...pieces]), { level: 9 }));
 for (const p of [...used, "props", "sky", "tower", "ground"]) {
   // The small ones: the game never comes close enough for more, on a computer either.
   copyFileSync(`${from}/${p}-s.webp`, `${out}${p}.webp`);
