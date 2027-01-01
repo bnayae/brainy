@@ -83,7 +83,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
+| `docs/`              | `design-guideline.md`, `game-patterns.md` (techniques that every game uses), `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -102,6 +102,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 9. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
 10. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
 11. Whatever you work on, always look at how the web between subjects can grow, and add what you find to `ideas/2026-12-31-1249-web-of-subjects.md`.
+12. **Guess and discover** (2027-01-01). Guessing is an integral part of discovering, and the discovery is what solves the stage, never an extra beside it. The child guesses first, finds clues at points on the sides, tries, and sees why it came out that way. Every new spec says how its game does this, or why it doesn't fit there. Read `docs/game-patterns.md` first: the steps, examples, and where it doesn't belong.
 
 ## Design
 
