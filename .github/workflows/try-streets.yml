@@ -1,0 +1,25 @@
+# Only on this branch, and gone before anything is merged: the streets where one plays, alone, in a browser.
+name: Try the streets
+on: push
+permissions:
+  contents: read
+jobs:
+  streets:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        test: ["one plants"]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run budget
+        if: always()
+      - run: npm run e2e -- streets.spec rain.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
+        if: always()
