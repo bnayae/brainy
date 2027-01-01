@@ -59,4 +59,16 @@ await page.evaluate(() => {
 await page.waitForFunction(() => document.documentElement.dataset.look === "sketch");
 console.log("PASS  the drawn look opens");
 await phone.screenshot({ path: "apps/web/shots/android.png" });
+
+// Android may take away the part of the web view that draws, mostly for want of memory. The game starts over then, and
+// the app isn't closed.
+const app = async () => String(await phone.shell(`pidof ${APP}`)).trim();
+const before = await app();
+const gone = new Promise((done) => view.once("close", done));
+await phone.shell("su 0 pkill -9 -f webview:sandboxed_process");
+await gone;
+const after = await (await phone.webView({ pkg: APP }, { timeout: 120_000 })).page();
+await after.getByRole("heading", { name: "כיכר המזרקה", exact: true }).waitFor({ timeout: 120_000 });
+assert.equal(await app(), before);
+console.log("PASS  the game comes back when its drawing was taken away");
 await phone.close();

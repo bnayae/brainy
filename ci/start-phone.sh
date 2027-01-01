@@ -14,7 +14,7 @@ sudo udevadm trigger --name-match=kvm
 "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null
 echo no | "$SDK/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_6
 nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -memory 4096 -cores 4 >"$LOG" 2>&1 &
+  -gpu swiftshader_indirect -memory "${MEMORY:-4096}" -cores 4 >"$LOG" 2>&1 &
 PHONE=$!
 ADB="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do

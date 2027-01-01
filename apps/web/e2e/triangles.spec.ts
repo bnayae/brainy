@@ -288,7 +288,8 @@ test.describe("in the street", () => {
     await page.locator(".b-tip-sign").click();
     await expect(page.locator(".b-tip-sign")).toHaveAttribute("aria-expanded", "true");
     await expect(say).toBeHidden({ timeout: 20_000 });
-    await fits(page);
+    // It shrinks into its sign, and its way out with it, so one looks until that is over.
+    await expect(() => fits(page)).toPass(slow);
     await shot(page, "tip-sign");
     // The next one is about the lit circle.
     await thing(page, 1).click();
