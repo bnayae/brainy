@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/design-demos-v5cg2h] } }
 permissions: { contents: read }
-concurrency: { group: try-board-3, cancel-in-progress: true }
+concurrency: { group: try-board-4, cancel-in-progress: true }
 jobs:
   try-board:
     runs-on: ubuntu-24.04
@@ -9,9 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: ["whoever finds the number|from behind the board", "each door of the yard|in the yard the arrow", "(math|square): on arrival"]
-        include:
-          - { size: galaxy-a16, what: "stand in a street: (math|square)" }
+        what: ["from behind the board"]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,4 +29,3 @@ jobs:
             apps/web/shots
             apps/web/playwright-report
           retention-days: 14
-
