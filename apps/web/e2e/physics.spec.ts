@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
 import { slow, walk } from "./walk";
 
-// Until an owner approved it, it is only in the build of the checks (apps/web/src/games.ts), and no gate leads to it.
+// Its gate, the cradle of balls, stands in the square, and the street behind it is an orchard with apples.
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `shots/${test.info().project.name}-physics-${name}.png` });
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -37,7 +37,7 @@ async function fits(page: Page) {
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
 async function pick(page: Page, stage: "tree" | "earth", i: number, name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
-  await walk(page, [(1 - i) * (width < height ? 1.06 : 1.35), stage === "tree" ? -2.3 : -10.3], 0.28);
+  await walk(page, [(1 - i) * (width < height ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3], 0.28);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
 }
@@ -93,6 +93,30 @@ test.describe("in the orchard of the street of physics", () => {
     await says(page, "הוא נופל, ומפספס את הארץ");
     await fits(page);
     await shot(page, "7-around");
+    expect(errors).toEqual([]);
+  });
+
+  test("from the square one goes in by the cradle of balls, and comes back out to it", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    for (const at of [
+      [1.1, 11.6],
+      [3.6, 3.6],
+      [6.6, -1.4],
+      [6.2, -3.4],
+      [9.2, -6],
+    ] as const)
+      await walk(page, at);
+    const enter = button(page, /^להיכנס אל רחוב הפיזיקה$/);
+    await expect(enter).toBeVisible(slow);
+    await page.waitForTimeout(2000);
+    await shot(page, "0-gate");
+    await enter.click();
+    await expect(page).toHaveURL(/#\/game\/physics-street$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "למה הירח לא נופל?");
     expect(errors).toEqual([]);
   });
 
