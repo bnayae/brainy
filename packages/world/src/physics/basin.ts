@@ -35,7 +35,8 @@ export function masonry(): number[][] {
   for (let j = 0; j < 7.5; j++) {
     const y = j * high;
     if (y < IN.floor - 0.02) row(-w - THICK, w + THICK, d + 0.02, "x", y, 10 + j);
-    row(-w - THICK, w + THICK, -d - THICK / 2, "x", y, 30 + j);
+    // Nobody gets behind it, so of its back there is only what shows over the water.
+    if (y > 1.3) row(-w - THICK, w + THICK, -d - THICK / 2, "x", y, 30 + j);
     for (const s of [-1, 1]) row(-d, d + 0.14, s * (w + THICK / 2), "z", y, 50 + j * 2 + s);
   }
   return all;
