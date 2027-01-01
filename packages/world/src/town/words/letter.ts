@@ -103,6 +103,8 @@ export class Letter {
       1,
     );
     this.#map.needsUpdate = true;
+    // Only what is drawn with the words can stand before them.
+    for (const { material } of this.#model.parts) material.transparent = true;
     this.#high = this.#model.lay(this.#shape, this.#map).y;
     this.mesh.add(this.#model.mesh);
     this.mesh.visible = false;
@@ -162,7 +164,6 @@ export class Letter {
     } else if (this.#is === "flies") {
       const go = calm ? 1 : T.MathUtils.smootherstep(this.#t, 0, FLIES);
       at.lerpVectors(this.#from, gap.at, go);
-      turn = go * 2 * Math.PI;
       tall = T.MathUtils.lerp(TALL * 0.86, gap.tall * LANDS, go);
       if (go === 1) {
         this.#goes("in");
