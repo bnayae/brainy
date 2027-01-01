@@ -195,7 +195,7 @@ export class Meadow {
   shot(upright: boolean): Shot {
     this.#upright = upright;
     return upright
-      ? this.craft.shot([0, 8.8, 9.2], [0, 0, 0.3], 58)
+      ? this.craft.shot([0, 9.6, 9.9], [0, 0, 0.7], 59)
       : this.craft.shot([0, 6.4, 9], [0, 0, 1.3], 41);
   }
   dispose() {
