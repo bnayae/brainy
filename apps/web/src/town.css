@@ -208,6 +208,8 @@ body > .tw-canvas {
   font: inherit;
 }
 button.tw-sign {
+  justify-content: center;
+  min-width: 48px;
   min-height: 48px;
   cursor: pointer;
   pointer-events: auto;

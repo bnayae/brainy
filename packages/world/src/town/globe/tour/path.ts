@@ -1,6 +1,7 @@
 /** What opens after a country was found, one after the other. */
 export const CHAIN = ["flag", "proud", "history"] as const;
-export type Part = (typeof CHAIN)[number];
+/** How large it is next to others is there from the beginning, and it calls only when nothing else does any more. */
+export type Part = (typeof CHAIN)[number] | "size";
 /** Something that may be pressed now: a part that opens, or one thing of the part that is open. */
 export interface Way {
   id: string;
@@ -16,6 +17,7 @@ export interface Way {
  */
 export class Path {
   readonly #has: readonly Part[];
+  readonly #sized: boolean;
   /** What one can touch in a part, in its order. */
   readonly #things: Readonly<Partial<Record<Part, readonly string[]>>>;
   readonly #seen = new Set<string>();
@@ -26,6 +28,7 @@ export class Path {
 
   constructor(has: readonly Part[], things: Readonly<Partial<Record<Part, readonly string[]>>>) {
     this.#has = CHAIN.filter((p) => has.includes(p));
+    this.#sized = has.includes("size");
     this.#things = things;
   }
   get #here(): readonly string[] {
@@ -43,7 +46,10 @@ export class Path {
       return [
         ...this.#has.filter((p) => this.#seen.has(p)).map((id) => ({ id, next: false, now: false })),
         ...next,
+        ...(this.#sized ? [{ id: "size", next: !on && !this.#seen.has("size"), now: false }] : []),
       ];
+    // There one plays, and nothing else calls.
+    if (this.part === "size") return [];
     const things = this.#here;
     const touched = things.some((t) => this.#seen.has(t));
     const ways = things.map((id, i) => ({ id, next: !touched && !i, now: id === this.thing }));

@@ -13,7 +13,7 @@ import {
   sizeOf,
   wayTo,
 } from "./earth";
-import { BACK, RIGHT, SIDE, stand } from "./eye";
+import { BACK, inRoom, RIGHT, SIDE, stand } from "./eye";
 import { Fingers } from "./fingers";
 import { Gaze, REST } from "./gaze";
 import { lands as all, type Land } from "./lands";
@@ -29,7 +29,9 @@ import { Wave } from "./wave";
 export interface GlobeSays {
   name: string;
   text: string;
-  act: "choose" | "back";
+  act: "choose" | "back" | "guess";
+  /** How many times one says that one country goes into the other, as long as that is asked. */
+  amount?: number;
   /** Back to this country, and not to the globe yet. */
   to?: string;
   /** How near one is: as far as it goes, as close as it goes, or between the two. */
@@ -158,6 +160,7 @@ export class Globe {
   /** 1 when the camera is at the globe. */
   #look = 0;
   #on = false;
+  #roams = false;
   /** Which point of it is at the mark, and how near one is. The fingers turn it. */
   readonly #gaze: Gaze;
   readonly #fingers: Fingers;
@@ -331,12 +334,22 @@ export class Globe {
   }
   /** The button: it chooses what is under the mark, or goes back. */
   act() {
-    if (this.#story?.far) return this.back();
+    if (this.#story?.far) return this.#guess ? this.#story.tour?.compare.done() : this.back();
     if (this.#look > 0.6) this.#pick(this.#gaze.at, CROWD.mark);
+  }
+  /** One is asked how many times one country goes into another. */
+  get #guess() {
+    const s = this.#story;
+    return (s && !s.home && s.tour?.asks) || null;
+  }
+  /** More, or less. It answers how much really changed. */
+  turn(by: number): number {
+    return this.#guess?.turn(by) ?? 0;
   }
   /** The first hint turns the globe to the side where the country is, and the next one shows it. */
   hint() {
     const wanted = this.#wanted;
+    if (this.#guess) this.#story?.tour?.compare.hint();
     if (!wanted || this.#story?.far) return;
     this.#own = null;
     const [lon, lat] = wanted.at;
@@ -480,10 +493,9 @@ export class Globe {
     const { gl, stand: foot, wears } = this.#o;
     const view = new Landscape(entry, (url) => all.get(url) as T.Texture, up, eye, foot, wears);
     const { piece, country } = story;
-    const site = { view, piece, up, calm: this.#o.calm, foot: MIDDLE };
-    const tour = story.land?.tour
-      ? await import("./tour").then((m) => m.Tour.of(country.id, site, story.tour?.path)).catch(() => null)
-      : null;
+    const { calm, onSound: sound } = this.#o;
+    const site = { view, piece, up, calm, foot: MIDDLE, country, earth: this.#earth, sound };
+    const tour = await import("./tour").then((m) => new m.Tour(site, story.tour)).catch(() => null);
     await gl.compileAsync(view.scene, this.#still);
     const drop = () => {
       tour?.dispose();
@@ -549,7 +561,11 @@ export class Globe {
       return Math.hypot(x - a, z - b);
     };
     // Whoever turns the phone stays at the globe.
-    const on = this.#on ? Math.min(far(true), far(false)) < RADIUS + 0.7 : far(this.#upright) < RADIUS + 0.25;
+    const on = this.#on
+      ? Math.min(far(true), far(false)) < RADIUS + 0.7 || (this.#roams && inRoom(x, z))
+      : far(this.#upright) < RADIUS + 0.25;
+    // As long as one was at it, one may walk to where other countries stand, and come back from there.
+    this.#roams = on && (this.#roams || !!this.#story?.tour);
     if (on !== this.#on) {
       this.#on = on;
       this.#own = null;
@@ -573,7 +589,7 @@ export class Globe {
     const s = this.#story;
     const open = this.#waves && s ? this.#open(s) : 0;
     stand(this.#eye, this.#aspect, open, calm ? 0 : 0.55 * Math.sin(this.#time * 0.42) * open);
-    s?.tour?.step(dt, this.#time, !s.home && s.t > UP.end - 0.3);
+    s?.tour?.step(dt, this.#time, !s.home && s.t > UP.end - 0.3, x, z);
     this.#closer(s?.tour?.nearer);
     this.#gaze.fit(w, h);
     this.#roll(dt, open);
@@ -786,6 +802,15 @@ export class Globe {
     const near = zoom < 1.02 ? "far" : zoom > most * 0.98 ? "close" : "some";
     if (s?.far && !s.home) {
       const told = s.tour?.says;
+      const guess = this.#guess;
+      if (told && guess) {
+        const asks = {
+          id: `${guess.pair?.small.id} ${guess.pair?.large.id}`,
+          missed: false,
+          hints: +guess.hinted,
+        };
+        return { ...told, act: "guess", amount: guess.amount, near, asks };
+      }
       if (told) return { ...told, act: "back", to: s.country.name, near };
       const text = s.t > UP.lift + 2.2 || (s.t > UP.lift && this.#o.calm) ? (s.land?.fact ?? "") : "";
       return { name: s.country.name, text, act: "back", near };

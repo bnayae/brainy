@@ -40,7 +40,7 @@ export default function CountrySigns({ street }: { street: Town }) {
         const words = (
           <>
             {s.name}
-            {s.more && <small>{s.more}</small>}
+            {s.more && <small> {s.more}</small>}
           </>
         );
         return s.tells ? (
