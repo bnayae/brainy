@@ -42,19 +42,25 @@ export function marks() {
         c.fill();
       }
     },
+    // Dark soles with a light edge, because the stones under them are brown too.
     steps: () => {
-      c.fillStyle = "rgba(52,38,34,.82)";
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 3; i++) {
         const side = i % 2 ? 1 : -1;
         c.save();
-        c.translate(side * 20 + (i - 2) * 13, 104 - i * 50);
+        c.translate(side * 30 + (i - 1) * 20, 76 - i * 76);
         c.rotate(0.24 + side * 0.06);
-        c.beginPath();
-        c.ellipse(0, -9, 11, 15, 0, 0, 7);
-        c.ellipse(0, 15, 8.5, 9, 0, 0, 7);
-        c.fill();
-        c.globalCompositeOperation = "destination-out";
-        for (const y of [-17, -9, -1]) c.fillRect(-12, y, 24, 2.5);
+        const sole = (more: number) => {
+          c.beginPath();
+          c.ellipse(0, -15, 18 + more, 29 + more, 0, 0, 7);
+          c.ellipse(0, 28, 13 + more, 17 + more, 0, 0, 7);
+          c.fill();
+        };
+        c.fillStyle = "rgba(255,240,206,.92)";
+        sole(4.5);
+        c.fillStyle = "#2b1c1a";
+        sole(0);
+        c.fillStyle = "rgba(255,240,206,.75)";
+        for (const y of [-31, -18, -5]) c.fillRect(-11, y, 22, 4);
         c.restore();
       }
     },
