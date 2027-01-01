@@ -13,13 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        test:
-          [
-            "comes alive|less motion",
-            "close to a mouth|every pair",
-            "nobody is stuck|from the street",
-            "each with its own view",
-          ]
+        test: ["comes alive|less motion", "close to a mouth", "every pair", "nobody is stuck", "from the street", "each with its own view"]
+        include:
+          - { size: galaxy-a16, test: "stand before the two mirrors" }
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

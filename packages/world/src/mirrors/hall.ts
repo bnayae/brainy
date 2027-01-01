@@ -634,13 +634,13 @@ export class Hall {
       const { zoom, x, y } = this.#close;
       to = { zoom, x: x - GLASS[near][0] * zoom, y: y - GLASS[near][1] * zoom };
     } else {
-      // It comes a little nearer to the mirror that one stands before. On a low screen it comes near while one compares, and
+      // It comes a little nearer to the mirror that one stands before, and the other circle stays in sight. On a low screen it comes near while one compares, and
       // then goes back, because the circles are to be seen too.
       this.#looked = this.way === "compare" ? this.#looked + dt : 0;
       const close = !this.#o.calm && !wide && this.#spot !== null && this.way === "turns";
       const low = wide && this.#base < 1 && this.clear && this.#still > 0.2 && this.#looked < NEAR;
-      const zoom = low ? 1.17 : this.#base * (close ? 1.22 : 1);
-      const x = low ? 522 : close ? WIDE / 2 + (this.#spot ? 50 : -50) : WIDE / 2;
+      const zoom = low ? 1.17 : this.#base * (close ? 1.12 : 1);
+      const x = low ? 522 : close ? WIDE / 2 + (this.#spot ? 28 : -28) : WIDE / 2;
       const y = low ? 205 + h / 2.34 : top + high / 2 - (close ? high * 0.02 : 0);
       to = { zoom, x: w / 2 - x * zoom, y: clamp(h / 2 - y * zoom, h - HIGH * zoom, 0) };
     }

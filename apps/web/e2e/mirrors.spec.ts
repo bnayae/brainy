@@ -66,8 +66,12 @@ async function pick(page: Page, which: "want" | "got") {
     .locator(".lm-over")
     .evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.which));
   const side = sides.indexOf(which);
-  await button(page, `ללכת לעיגול שלפני המראה ${side ? "הימנית" : "השמאלית"}`).click();
-  await expect(page.locator(".lm-heard")).toHaveText(`העיגול של המראה ${side ? "הימנית" : "השמאלית"}`, slow);
+  const here = page.locator(".lm-heard");
+  const there = `העיגול של המראה ${side ? "הימנית" : "השמאלית"}`;
+  // Whoever stands there from the pair before has nowhere to go.
+  if ((await here.textContent()) !== there)
+    await button(page, `ללכת לעיגול שלפני המראה ${side ? "הימנית" : "השמאלית"}`).click();
+  await expect(here).toHaveText(there, slow);
   await button(page, "לבחור במראה הזאת").click();
 }
 
