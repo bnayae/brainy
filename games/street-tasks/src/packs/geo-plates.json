@@ -1,0 +1,291 @@
+{
+  "gameId": "geo-plates",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geo-plates",
+  "title": "הלוחות שזזים",
+  "items": [
+    {
+      "id": "plates-make-himalaya",
+      "level": 0,
+      "ask": "make",
+      "land": "himalaya"
+    },
+    {
+      "id": "plates-make-iceland",
+      "level": 0,
+      "ask": "make",
+      "land": "iceland"
+    },
+    {
+      "id": "plates-make-california",
+      "level": 0,
+      "ask": "make",
+      "land": "california"
+    },
+    {
+      "id": "plates-make-alps",
+      "level": 0,
+      "ask": "make",
+      "land": "alps"
+    },
+    {
+      "id": "plates-make-africa",
+      "level": 0,
+      "ask": "make",
+      "land": "africa"
+    },
+    {
+      "id": "plates-make-turkey",
+      "level": 0,
+      "ask": "make",
+      "land": "turkey"
+    },
+    {
+      "id": "plates-make-zagros",
+      "level": 0,
+      "ask": "make",
+      "land": "zagros"
+    },
+    {
+      "id": "plates-make-redSea",
+      "level": 0,
+      "ask": "make",
+      "land": "redSea"
+    },
+    {
+      "id": "plates-make-deadSea",
+      "level": 0,
+      "ask": "make",
+      "land": "deadSea"
+    },
+    {
+      "id": "plates-comes-himalaya",
+      "level": 1,
+      "ask": "comes",
+      "land": "himalaya"
+    },
+    {
+      "id": "plates-comes-iceland",
+      "level": 1,
+      "ask": "comes",
+      "land": "iceland"
+    },
+    {
+      "id": "plates-comes-california",
+      "level": 1,
+      "ask": "comes",
+      "land": "california"
+    },
+    {
+      "id": "plates-comes-alps",
+      "level": 1,
+      "ask": "comes",
+      "land": "alps"
+    },
+    {
+      "id": "plates-comes-africa",
+      "level": 1,
+      "ask": "comes",
+      "land": "africa"
+    },
+    {
+      "id": "plates-comes-turkey",
+      "level": 1,
+      "ask": "comes",
+      "land": "turkey"
+    },
+    {
+      "id": "plates-comes-zagros",
+      "level": 1,
+      "ask": "comes",
+      "land": "zagros"
+    },
+    {
+      "id": "plates-comes-redSea",
+      "level": 1,
+      "ask": "comes",
+      "land": "redSea"
+    },
+    {
+      "id": "plates-comes-deadSea",
+      "level": 1,
+      "ask": "comes",
+      "land": "deadSea"
+    },
+    {
+      "id": "plates-sinks-japan",
+      "level": 2,
+      "ask": "sinks",
+      "shore": "japan"
+    },
+    {
+      "id": "plates-fire-chile",
+      "level": 2,
+      "ask": "fire",
+      "shore": "chile"
+    },
+    {
+      "id": "plates-sinks-peru",
+      "level": 2,
+      "ask": "sinks",
+      "shore": "peru"
+    },
+    {
+      "id": "plates-fire-mexico",
+      "level": 2,
+      "ask": "fire",
+      "shore": "mexico"
+    },
+    {
+      "id": "plates-sinks-indonesia",
+      "level": 2,
+      "ask": "sinks",
+      "shore": "indonesia"
+    },
+    {
+      "id": "plates-fire-alaska",
+      "level": 2,
+      "ask": "fire",
+      "shore": "alaska"
+    },
+    {
+      "id": "plates-sinks-kamchatka",
+      "level": 2,
+      "ask": "sinks",
+      "shore": "kamchatka"
+    },
+    {
+      "id": "plates-fire-oregon",
+      "level": 2,
+      "ask": "fire",
+      "shore": "oregon"
+    },
+    {
+      "id": "plates-years-5x100",
+      "level": 3,
+      "ask": "years",
+      "speed": 5,
+      "years": 100,
+      "offers": [500, 105, 550]
+    },
+    {
+      "id": "plates-years-2x50",
+      "level": 3,
+      "ask": "years",
+      "speed": 2,
+      "years": 50,
+      "offers": [52, 100, 1000]
+    },
+    {
+      "id": "plates-years-7x10",
+      "level": 3,
+      "ask": "years",
+      "speed": 7,
+      "years": 10,
+      "offers": [17, 140, 70]
+    },
+    {
+      "id": "plates-years-3x20",
+      "level": 3,
+      "ask": "years",
+      "speed": 3,
+      "years": 20,
+      "offers": [60, 23, 600]
+    },
+    {
+      "id": "plates-years-10x30",
+      "level": 3,
+      "ask": "years",
+      "speed": 10,
+      "years": 30,
+      "offers": [40, 300, 400]
+    },
+    {
+      "id": "plates-years-100by5",
+      "level": 3,
+      "ask": "years",
+      "speed": 5,
+      "far": 100,
+      "offers": [95, 20, 40]
+    },
+    {
+      "id": "plates-years-100by2",
+      "level": 3,
+      "ask": "years",
+      "speed": 2,
+      "far": 100,
+      "offers": [98, 200, 50]
+    },
+    {
+      "id": "plates-years-100by4",
+      "level": 3,
+      "ask": "years",
+      "speed": 4,
+      "far": 100,
+      "offers": [25, 96, 50]
+    },
+    {
+      "id": "plates-years-200by10",
+      "level": 3,
+      "ask": "years",
+      "speed": 10,
+      "far": 200,
+      "offers": [190, 20, 2000]
+    },
+    {
+      "id": "plates-quakes-tokyo-perth-winnipeg",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["tokyo", "perth", "winnipeg"]
+    },
+    {
+      "id": "plates-quakes-alice-santiago-yakutsk",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["alice", "santiago", "yakutsk"]
+    },
+    {
+      "id": "plates-quakes-dallas-perth-lima",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["dallas", "perth", "lima"]
+    },
+    {
+      "id": "plates-quakes-anchorage-alice-miami",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["anchorage", "alice", "miami"]
+    },
+    {
+      "id": "plates-quakes-yakutsk-manila-winnipeg",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["yakutsk", "manila", "winnipeg"]
+    },
+    {
+      "id": "plates-quakes-miami-alice-francisco",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["miami", "alice", "francisco"]
+    },
+    {
+      "id": "plates-quakes-jakarta-dallas-yakutsk",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["jakarta", "dallas", "yakutsk"]
+    },
+    {
+      "id": "plates-quakes-winnipeg-wellington-alice",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["winnipeg", "wellington", "alice"]
+    },
+    {
+      "id": "plates-quakes-perth-miami-mexico",
+      "level": 4,
+      "ask": "quakes",
+      "spots": ["perth", "miami", "mexico"]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import type { Walk } from "../walk";
+
 /** Where each thing stands that one learns from in the street of the fractions, and which way it looks. */
 export const GROUNDS = {
   barrels: [6.9, -8.2, 0],
@@ -15,4 +17,17 @@ export function fromGround([a, b, turn]: Ground, x: number, z: number): [right: 
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const [dx, dz] = [x - a, z - b];
   return [dx * c - dz * s, dx * s + dz * c];
+}
+/** The signs in the street of the countries that made room: where each stood, and where it stands on the same line. */
+export const LINES = {
+  tropic: { from: [-4.38, 10.17], to: { x: 3.9, y: 0, z: 10.06, turn: -0.2 } },
+  polar: { from: [4.58, -9.95], to: { x: -6.6, y: 0, z: -10.06, turn: 0.35 } },
+} as const;
+/**
+ * Something of the street went from one place to another, and what stops one there, or the camera, goes with it. Otherwise
+ * one would be stopped by nothing where it stood, and walk through it where it stands.
+ */
+export function carry({ boxes, solids }: Walk, { from: [x, z], to }: (typeof LINES)[keyof typeof LINES]) {
+  for (const box of [...boxes, ...solids])
+    if (Math.hypot(box[0] - x, box[1] - z) < 0.4) [box[0], box[1], box[2]] = [to.x, to.z, to.turn];
 }

@@ -140,7 +140,7 @@ export class Choices {
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
     this.#here = this.#nearest(x, z, reach, this.#here);
-    const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
+    const long = Math.min(2.5, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);

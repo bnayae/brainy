@@ -88,6 +88,7 @@ export const street =
       shown = s.game.state;
       lying = {
         at: ways.at,
+        big: ways.big,
         all: reasons.all.map((r, i) => ({ ...ways.draw(r), off: tried.includes(i) })),
       };
       return lying;
@@ -143,7 +144,7 @@ export const street =
     const seen = all.map(() => 0);
     let called = -1;
     /** One name at a time: of the nearest one that the camera looks towards. The one before goes first. */
-    const named = (dt: number, [x, z]: readonly [number, number], cam: PlayCamera) => {
+    const named = (dt: number, [x, z]: readonly [number, number], cam: PlayCamera, much: number) => {
       const [, , , , , , , , c = 0, , d = 0] = cam.matrixWorld.elements;
       const far = all.map(({ name: [a, , b] }, i) => {
         const [p, q] = [a - cam.position.x, b - cam.position.z];
@@ -159,7 +160,7 @@ export const street =
       names.forEach((n, i) => {
         const to = i === called && clear ? 1 : 0;
         seen[i] = (seen[i] ?? 0) + (to - (seen[i] ?? 0)) * (calm ? 1 : 1 - Math.exp(-dt * 7));
-        n.step((1 - watch.look) * (seen[i] ?? 0), cam);
+        n.step(much * (1 - watch.look) * (seen[i] ?? 0), cam);
       });
     };
 
@@ -171,7 +172,7 @@ export const street =
         return last.side;
       },
       facing: () => last.side + Math.PI,
-      step(dt, player, cam) {
+      step(dt, player, cam, hint = 0) {
         const here = [player.x, player.z] as const;
         const stays = now?.holds(...here, true);
         const found = stays ? now : (all.find((s) => s.holds(...here, false)) ?? null);
@@ -193,13 +194,13 @@ export const street =
         if (to !== pads) {
           // Others come up by themselves, and don't slide out of the ones before.
           pads = choices.shown && to.all.length && to.at !== pads.at ? nowhere : to;
-          choices.show(pads.all, pads.at, last.big ?? BIG, last.side);
+          choices.show(pads.all, pads.at, pads.big ?? last.big ?? BIG, last.side);
         }
         doors.show(now ? nowhere.all : calls, at, BIG);
         const tilt = Math.abs(Math.asin(Math.min(1, cam.position.y / Math.hypot(cam.position.y, 12))));
         choices.step(dt, here, tilt, calm);
         doors.step(dt, here, tilt, calm);
-        named(dt, here, cam);
+        named(dt, here, cam, 1 - hint);
         // It may be over by a press of the button, and also by walking there.
         const over = now?.game.state.phase === "done";
         if (over && !glad) o.glad();

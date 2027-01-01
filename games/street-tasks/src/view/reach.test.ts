@@ -1,10 +1,18 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
-import { readPlace } from "../../../../packages/world/src/town/data";
+import { makeRoom, readPlace } from "../../../../packages/world/src/town/data";
 import { BEFORE } from "../../../../packages/world/src/town/gates";
 import { placeById } from "../../../../packages/world/src/town/places";
+import { HOURS, ISLAND, PLATES, SIZES, TROVE } from "../../../../packages/world/src/town/plays";
+import { carry, fromGround, LINES } from "../../../../packages/world/src/town/plays/grounds";
+import { stand } from "../../../../packages/world/src/town/walk";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
 import { streets } from "../sign";
+import { atHeights } from "./countries/heights";
+import { atHours } from "./countries/hours";
+import { atPlates } from "./countries/plates";
+import { atSizes } from "./countries/sizes";
+import { atTrove } from "./countries/trove";
 import { atLab, beside, reach } from "./reach";
 
 const file = (url: string) =>
@@ -41,6 +49,16 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
         expect(atLab(false, ...comes), `${gate.to}, the laboratory`).toBe(false);
       }
       if (street !== "countries") continue;
+      expect(atHours(...stands, true), `${gate.to}, hours`).toBe(false);
+      expect(atHours(...comes, false), `${gate.to}, hours`).toBe(false);
+      expect(atSizes(...stands, true), `${gate.to}, sizes`).toBe(false);
+      expect(atSizes(...comes, false), `${gate.to}, sizes`).toBe(false);
+      expect(atTrove(...stands, true), `${gate.to}, trove`).toBe(false);
+      expect(atTrove(...comes, false), `${gate.to}, trove`).toBe(false);
+      expect(atHeights(...stands, true), `${gate.to}, heights`).toBe(false);
+      expect(atHeights(...comes, false), `${gate.to}, heights`).toBe(false);
+      expect(atPlates(...stands, true), `${gate.to}, plates`).toBe(false);
+      expect(atPlates(...comes, false), `${gate.to}, plates`).toBe(false);
       for (const what of ["sun", "hill"] as const) {
         expect(beside(what, true, ...stands), `${gate.to}, ${what}`).toBe(false);
         expect(beside(what, false, ...comes), `${gate.to}, ${what}`).toBe(false);
@@ -52,4 +70,34 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
 test("in the living garden one is at the ladder or at the laboratory, and never at both", () => {
   for (let x = -28; x <= 28; x += 0.5)
     for (let z = -29; z <= 28; z += 0.5) expect(reach.biology(true, x, z) && atLab(true, x, z)).toBe(false);
+});
+
+test("nothing stands between the way through the countries and what one learns beside it", async () => {
+  const place = placeById("countries");
+  if (!place) throw new Error("There are no countries");
+  vi.stubGlobal("fetch", async () => new Response(readFileSync(file(place.file))));
+  const { place: data } = await readPlace(place.file, () => {}, new AbortController().signal);
+  vi.unstubAllGlobals();
+  makeRoom(data, place.aside);
+  for (const sign of Object.values(LINES)) {
+    const { boxes } = data.walk;
+    const near = ([x, z]: readonly [number, number]) =>
+      boxes.filter((b) => Math.hypot(b[0] - x, b[1] - z) < 0.4).length;
+    expect(near(sign.from)).toBe(1);
+    carry(data.walk, sign);
+    expect([near(sign.from), near([sign.to.x, sign.to.z])]).toEqual([0, 1]);
+  }
+  for (const [name, { ground, line }] of Object.entries({ HOURS, SIZES, TROVE, ISLAND, PLATES })) {
+    const [x, z, turn] = ground;
+    const door = [x + Math.sin(turn) * line, z + Math.cos(turn) * line] as const;
+    expect(fromGround(ground, ...door)[1], name).toBeCloseTo(line);
+    let at: [number, number] = [0, door[1]];
+    for (let i = 0; i < 400; i++) {
+      const [dx, dz] = [door[0] - at[0], door[1] - at[1]];
+      const far = Math.hypot(dx, dz);
+      const k = Math.min(1, 0.05 / Math.max(far, 1e-6));
+      at = stand(data.walk, at[0] + dx * k, at[1] + dz * k);
+    }
+    expect(Math.hypot(door[0] - at[0], door[1] - at[1]), `${name}: ${at}`).toBeLessThan(0.1);
+  }
 });
