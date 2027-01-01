@@ -235,6 +235,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     file: new URL("../../assets/town/countries/place.bin", import.meta.url).href,
     part: "places",
     pictures: {
+      back: new URL("../../assets/town/countries/back.webp", import.meta.url).href,
       backs: new URL("../../assets/town/countries/backs.webp", import.meta.url).href,
       boards: new URL("../../assets/town/countries/boards.webp", import.meta.url).href,
       climes: new URL("../../assets/town/countries/climes.webp", import.meta.url).href,
@@ -246,7 +247,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       travel: new URL("../../assets/town/countries/travel.webp", import.meta.url).href,
       warm: new URL("../../assets/town/countries/warm.webp", import.meta.url).href,
     },
-    size: 1_310_000,
+    size: 1_390_000,
     globe: true,
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
