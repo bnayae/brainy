@@ -336,6 +336,7 @@ export const intoGames = {
   mosaic: "הפסיפס",
   forge: "הנפחייה",
   rain: "מעגל הגשם",
+  vessel: "המסע בכלי הדם",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -345,6 +346,7 @@ export const inside: Record<string, string> = {
   mosaic: "geometry",
   forge: "square",
   rain: "countries",
+  vessel: "body",
 };
 /** A street that one reaches only through another one, and not from the square. */
 export const beyond: Record<string, string> = { body: "biology" };
@@ -467,6 +469,7 @@ export const views: Record<string, string> = {
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
+  vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
 };
 

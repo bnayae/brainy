@@ -54,6 +54,7 @@ export const inGames: Record<string, string> = {
   mosaic: mosaic.id,
   forge: forge.id,
   rain: rain.id,
+  vessel: vessel.id,
 };
 
 /** The gate that leads into a game. */
@@ -63,6 +64,7 @@ export const partOf: Record<string, Part> = {
   [forge.id]: "places",
   [mosaic.id]: "places",
   [rain.id]: "places",
+  [vessel.id]: "places",
 };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
