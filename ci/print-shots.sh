@@ -8,7 +8,7 @@ if [ -d film ]; then
   echo "FILE film.mp4"
   base64 -w 4000 film.mp4 | sed 's/^/DATA /'
 fi
-find . -name '*.png' -o -name '*.jpg' | sort | while read -r f; do
+find . -name '*another*' -o -name '*13-globe*' -o -name '*help-*' -o -name '*16-hint*' | sort | while read -r f; do
   ffmpeg -loglevel error -y -i "$f" -vf "scale='min(720,iw)':-2" -q:v 6 /tmp/one.jpg </dev/null
   echo "FILE $(echo "$f" | tr -c 'a-zA-Z0-9.\n' -)"
   base64 -w 4000 /tmp/one.jpg | sed 's/^/DATA /'

@@ -181,3 +181,26 @@ export const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(e.message));
   return errors;
 };
+/**
+ * The help shows another one of the same kind step by step, and then one's own is asked again as it was
+ * (docs/game-patterns.md). `shot` takes a picture of each step.
+ */
+export async function looksAtAnother(page: Page, shot: (name: string) => Promise<unknown>) {
+  const line = told(page).locator("b").first();
+  const own = await line.textContent();
+  await page.getByRole("button", { name: "עזרה", exact: true }).click();
+  await page.getByRole("button", { name: "לראות דוגמה דומה", exact: true }).click();
+  const label = told(page).locator("small");
+  await expect(label).toHaveText("דוגמה", slow);
+  const ends = page.getByRole("button", { name: "עכשיו תורי", exact: true });
+  for (let i = 1; i < 9; i++) {
+    // What one sees is on its way for a moment.
+    await page.waitForTimeout(1800);
+    await shot(`another-${i}`);
+    if (await ends.isVisible()) break;
+    await does(page, "הבא");
+  }
+  await hits(page, "עכשיו תורי");
+  await expect(label).toHaveCount(0, slow);
+  await expect(line).toHaveText(own ?? "", slow);
+}
