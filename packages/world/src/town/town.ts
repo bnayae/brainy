@@ -1198,8 +1198,7 @@ export class Town {
     this.#picks?.step(dt, this.#steep(), this.#o.calm);
     this.#names?.step(dt, this.#camera, clientHeight, at, {
       leads: (this.#circles?.leads ?? -1) >= 0,
-      // At the globe the picture belongs to it, and no name of something else stands on a country.
-      off: !!this.#view || !!this.#seen || !!globe?.on,
+      off: !!this.#view || !!this.#seen,
       aside: this.#side !== null,
       calm: this.#o.calm,
     });
@@ -1211,7 +1210,9 @@ export class Town {
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays) this.#comes(this.#plays.side, dt);
-    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near, [clientHeight, this.#pixels]);
+    // At the globe the picture belongs to it, and no name of something else stands on a country.
+    const other = globe?.on ? 1 : this.#hinted?.near;
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     const side = this.#o.spots?.[this.#spot]?.side;
