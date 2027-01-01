@@ -35,7 +35,7 @@ for (const [part, files] of Object.entries(parts)) {
   const before = await here(part);
   console.log(part, "at the start:", before);
   // The others are brought by the game itself, so they may arrive at any moment.
-  if (part === "sketch") {
+  if (part !== "music" && part !== "places") {
     assert.deepEqual(before, { here: false });
     assert.equal((await get(files[0])).status, 404);
   }
@@ -57,7 +57,8 @@ for (const [part, files] of Object.entries(parts)) {
       const sound = await (await fetch(`/${file}`)).arrayBuffer();
       return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
     }, file);
-    assert(seconds > 15, `${file}: ${seconds} seconds`);
+    // A word is short, and a song or an explanation never is.
+    assert(seconds > (part === "mouths" ? 0.2 : 15), `${file}: ${seconds} seconds`);
   }
   if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
   const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));

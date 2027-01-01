@@ -223,3 +223,16 @@ button.tw-sign {
 .tw-sign[aria-pressed] {
   color: var(--link);
 }
+/* These are words over the world, with no box of their own, so the letters breathe and not the space around them. */
+.tw-sign[data-next] {
+  box-shadow: none;
+  animation-name: tw-calls;
+}
+@keyframes tw-calls {
+  50% {
+    text-shadow:
+      0 1px 3px var(--halo),
+      0 0 10px var(--link),
+      0 0 22px var(--link);
+  }
+}

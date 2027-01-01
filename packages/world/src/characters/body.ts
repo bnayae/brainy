@@ -13,7 +13,11 @@ import {
 } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
+import { gather } from "./gather";
 import { dress, type Paint, type Tones } from "./paint";
+
+/** What the face is made of: the eyes and what is drawn on the skin. */
+const FACE = /^(eye|ink|lens)/;
 
 /** The shapes that a face can take, each from 0 to 1. */
 export type Shape = "blinkL" | "blinkR" | "focus" | "wide" | "smile";
@@ -83,6 +87,24 @@ export class Body {
     for (const m of this.#meshes)
       if (m.name === "toon-line") (m.material as ShaderMaterial).uniforms.deep = { value: deep };
   }
+  /** Parts that look alike become one. Only for somebody who is seen together with others. */
+  gather() {
+    const was = this.#meshes;
+    this.#meshes = gather(was);
+    // What they hang on is shared with their shadows, which nobody sees here.
+    for (const m of was) if (!this.#meshes.includes(m)) this.#old.push(m);
+  }
+  readonly #old: SkinnedMesh[] = [];
+  #faint = false;
+  /** Without the small parts of the face, for somebody who is so far away that each of them is less than a point. */
+  faint(on: boolean) {
+    if (on === this.#faint) return;
+    this.#faint = on;
+    for (const m of this.#meshes) {
+      const { transparent } = m.material as ShaderMaterial;
+      if (FACE.test(m.name) || (m.name === "parts" && transparent)) m.visible = !on;
+    }
+  }
   /** Where the eyes look, in shares of an eye. */
   look(x: number, y: number) {
     this.#tones.gaze.value.set(x, y);
@@ -115,7 +137,7 @@ export class Body {
     }
   }
   dispose() {
-    for (const m of this.#meshes) {
+    for (const m of [...this.#meshes, ...this.#old]) {
       m.geometry.dispose();
       m.skeleton.dispose();
       const { map } = (m.material as { uniforms?: { map?: { value: Texture | null } } }).uniforms ?? {};

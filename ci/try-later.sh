@@ -64,14 +64,14 @@ opens 8
 # It is closed and opened once more, as anyone does. On a phone that has just been made, the first time may come before its
 # storage is open to the app, and then the library doesn't find where the parts lie.
 adb shell am force-stop "$APP"
-# On a good day it takes four minutes.
-if ! timeout 540 node ci/try-later.mjs; then
+# On a good day it takes five minutes, and on a slow one nine. It has more pictures to open with every version.
+if ! timeout 840 node ci/try-later.mjs; then
   # On a phone that has just been made, Play services may start over by themselves. Android then closes everyone who was
   # given something by them, such as the web view of any app. Only for that reason one looks once more.
   adb logcat -d -b main,system | grep -E "Killing [0-9]+:$APP/.*com\.google\.android\.gms/.* in dying proc" || exit 1
   echo "Play services started over and took the app with them. Once more."
   adb logcat -c || true
-  timeout 540 node ci/try-later.mjs
+  timeout 840 node ci/try-later.mjs
 fi
 # The phone shows our icon for it, and not the one that Android gives to whoever has none.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:$APP" || true

@@ -232,7 +232,7 @@ export class Ways {
       if (far > WAKES && show.near < 0.02) show.near = 0;
       s.far.step(dt);
       const [sx, sz] = s.o.kind.stand;
-      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - sz) < 1.75 && p.z > 0.2;
+      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
       if (at && !this.#gone) this.#here = s;
       const got = this.#wait(s, dt, at && !this.#gone, who);
       if (got) lead = got;
