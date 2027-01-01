@@ -298,13 +298,16 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toContainText("הסליל נפתח", slow);
     const fits = { A: 1, T: 0, G: 3, C: 2 } as const;
     for (let i = 0; i < 12 && !/נהיה שניים/.test(await says(page)); i++) {
-      const was = await says(page);
-      const letter = /מול ([ATGC])\?/.exec(was)?.[1] as keyof typeof fits;
+      const letter = /מול ([ATGC])\?/.exec(await says(page))?.[1] as keyof typeof fits;
       await walk(page, row(fits[letter], 4), 0.25);
       await press(page, "להכניס את האות");
       await pace(page, 8);
-      // The same letter may wait twice in a row, and then the words stay.
       await page.waitForTimeout(2500);
+      // It is there: one may send again, or that was the last one. The same letter may wait twice, so words don't tell.
+      const again = page.getByRole("button", { name: "להכניס את האות", exact: true, disabled: false });
+      await expect
+        .poll(async () => /נהיה שניים/.test(await says(page)) || (await again.count()) > 0, slow)
+        .toBe(true);
     }
     await expect(told(page)).toContainText("סליל אחד נהיה שניים", slow);
     await shot(page, "copy-1-two");
