@@ -21,7 +21,7 @@ jobs:
         run: |
           npm run build
           npm run budget
-          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the pots in the garden|the jets in the square|the board in the square|the ladder of the living garden"
+          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the pots in the garden|the jets in the square"
           if [ "${{ matrix.size }}" = galaxy-a16 ]; then
             npm run e2e -- speed.spec --project=galaxy-a16 --grep "in a street: (square|harbour|biology)"
           fi

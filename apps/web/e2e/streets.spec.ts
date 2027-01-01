@@ -200,14 +200,18 @@ test.describe("the pots in the garden", () => {
     await expect(told(page)).toContainText("צמח צריך", slow);
     await shot(page, "pots-1-on");
     const three = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
-    await tries(page, three, /✓ ב/, { name: "להעביר שבעה לילות", near: 0.3 });
+    await tries(page, three, /✓ ב/, {
+      name: "להעביר שבעה לילות",
+      near: 0.3,
+      meanwhile: "עוברים שבעה לילות",
+    });
     await shot(page, "pots-2-grown");
     await tries(page, three, /✓ (בחושך|המים|בקור צמחים)/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).toContainText("צמח צריך", slow);
     // Nothing holds one there, and the ladder is where it was.
     await walk(page, [0, 0]);
-    await expect(told(page)).not.toContainText("צמח צריך", slow);
+    await expect(told(page)).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
 });
@@ -231,7 +235,7 @@ test.describe("the jets in the square", () => {
     await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
     // Nothing holds one there.
     await walk(page, [3, 13.5]);
-    await expect(told(page)).not.toContainText("הסילון", slow);
+    await expect(told(page)).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
 });

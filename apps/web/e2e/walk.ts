@@ -121,7 +121,8 @@ export async function tries(
   page: Page,
   spots: readonly (readonly [number, number])[],
   until: RegExp,
-  { name = "לבחור בדרך הזאת", near = 0.4 } = {},
+  /** `meanwhile`: what is said as long as one waits for what comes of it. */
+  { name = "לבחור בדרך הזאת", near = 0.4, meanwhile = "" } = {},
 ) {
   for (const spot of spots) {
     if (until.test(await says(page))) return;
@@ -129,6 +130,7 @@ export async function tries(
     // On a slow computer what the last one came to is told only on the way to the next.
     if (until.test(await says(page))) return;
     await does(page, name);
+    if (meanwhile) await expect(told(page)).not.toContainText(meanwhile, slow);
   }
   await expect(told(page)).toContainText(until, slow);
 }
