@@ -100,6 +100,8 @@ const make: MakePlay = (o) => {
   const game = new Lab(tasks);
   const lab = new Laboratory(o.stage, at, o.light);
   const choices = new Choices(4, o.color);
+  choices.gap = -0.2;
+  choices.broad = 1.95;
   const way = new Choices(1, o.color);
   const [nx, nz] = labAt(at, 0, 0);
   const name = new Name(street.title, [nx, 8.5, nz], 1);
