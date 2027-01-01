@@ -3,6 +3,7 @@ import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
 import type { PlaceScene } from "../scene";
+import type { Walk } from "../walk";
 import { Choose } from "./choose";
 import { choose, chosen, type Language } from "./pack";
 import { RADIUS } from "./spots";
@@ -22,6 +23,7 @@ const NEAR = 30;
 
 export interface WordsOptions {
   scene: PlaceScene;
+  walk: Walk;
   /** The pictures of the words. */
   goods: T.Texture;
   /** A soft shadow for whoever stands at the stall. */
@@ -191,6 +193,8 @@ export class WordStreet {
       const guest = await this.#o.guest();
       if (this.#gone) return guest.dispose();
       this.#stall.welcome(guest);
+      // Nobody walks through somebody.
+      this.#o.walk.posts.push([...ASKS, 0.28]);
       this.group.add(guest.group);
     } catch {
       // The stall asks alone.

@@ -98,7 +98,9 @@ export class Round {
     // It comes back once, after something else.
     if (!atOnce && this.found.filter((w) => w === asked).length < 2) {
       const between =
-        this.#left[0] ?? this.found.findLast((w) => w !== asked) ?? this.#words.find((w) => w !== asked);
+        this.#left[0] ??
+        this.#words.find((w) => !this.found.includes(w)) ??
+        this.found.findLast((w) => w !== asked);
       if (!this.#left.length && between) this.#left.push(between);
       this.#left.splice(1, 0, asked);
     }

@@ -6,10 +6,10 @@ import { Known, LONG, Round } from "./rounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 
-/** The three circles before the stall, from left to right, and where whoever asks stands. */
+/** The three circles before the stall, from left to right, and where whoever asks stands: seen from behind a player in any of them. */
 const X = [2.5, 4.35, 6.2] as const;
 const Z = 3.7;
-export const ASKS = [4.35, 1.5] as const;
+export const ASKS = [3.42, 1.5] as const;
 /** Seconds: until something is asked once somebody has come, until the button goes on, and until it is asked again after a miss. */
 const COMES = 0.7;
 const GOES = 0.9;
@@ -161,6 +161,7 @@ export class Stall implements Stage {
       it.spot.paint(this.#goods, this.#picture(w));
       it.thing.lay(this.#picture(w));
       it.spot.off = false;
+      it.spot.bare = false;
       it.name.write(w.word);
       it.name.shown = false;
     });
@@ -268,6 +269,7 @@ export class Stall implements Stage {
     if (round.pick(word)) {
       this.#phase = "right";
       it.thing.give();
+      it.spot.bare = true;
       this.#hands.sound("right");
       this.#hands.glad();
       this.#guest?.glad();

@@ -31,6 +31,8 @@ export class Choice {
   off = false;
   /** Its picture stands over it, and lies in it only under whoever is there. */
   lies = false;
+  /** Its picture went away. */
+  bare = false;
   #t = 0;
 
   constructor(x: number, z: number, turn = 0) {
@@ -85,7 +87,7 @@ void main(){float r=length(q),px=fwidth(r)*.8;
     to(this.#u.lit, inside && !this.off ? 1 : 0);
     to(this.#u.off, this.off ? 1 : 0);
     to(this.#u.show, this.shown ? 1 : 0);
-    to(this.#u.drawn, !this.lies || inside ? 1 : 0);
+    to(this.#u.drawn, !this.bare && (!this.lies || inside) ? 1 : 0);
     to(this.#u.call, this.calls ? (calm ? 0.8 : 0.55 + 0.45 * Math.sin(this.#t * 3.4)) : 0);
     this.mesh.visible = this.#u.show.value > 0.01;
   }

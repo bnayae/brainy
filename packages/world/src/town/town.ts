@@ -292,7 +292,7 @@ export class Town {
     this.#signs = signsOf(parts, data.gates);
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words) await this.#writes(words.WordStreet, tex.goods as Texture);
+    if (words) await this.#writes(words.WordStreet, data.walk, tex.goods as Texture);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -373,9 +373,10 @@ export class Town {
   }
 
   /** The street of words, in the language that was chosen there. */
-  async #writes(Street: typeof WordStreet, goods: Texture) {
+  async #writes(Street: typeof WordStreet, walk: PlaceData["walk"], goods: Texture) {
     const words = new Street({
       scene: this.#place,
+      walk,
       goods,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,

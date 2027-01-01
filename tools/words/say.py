@@ -75,7 +75,7 @@ def main(folder: Path) -> None:
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         soundfile.write(wav.name, np.concatenate(all_), RATE)
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav.name, "-ac", "1", "-b:a", "40k",
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav.name, "-ac", "1", "-b:a", "32k",
              "-map_metadata", "-1", str(ASSET)],
             check=True,
         )
