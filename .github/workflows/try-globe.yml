@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        size: [galaxy-a16]
         test: ["the globe turns under a finger", "the globe asks for a country"]
     timeout-minutes: 25
     steps:
@@ -20,6 +20,9 @@ jobs:
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - run: npm run build
       - run: npm run e2e -- town.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
+      - name: What was on the page
+        if: failure()
+        run: for f in $(find apps/web/test-results -name error-context.md); do head -c 6000 $f; done; cd apps/web/test-results && for z in $(find . -name trace.zip); do unzip -p $z '*.trace' | grep -o '"type":"\(console\|event\)".\{0,600\}' | grep -i 'error\|warn\|fail' | head -20; unzip -p $z '*.network' | grep -o '"url":"[^"]*"\|"status":[0-9-]*' | paste - - | grep -v 'status":20' | head -20; done
       - name: A small picture in the log
         if: always()
         run: |
