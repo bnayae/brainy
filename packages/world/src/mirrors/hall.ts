@@ -618,7 +618,7 @@ export class Hall {
     const { wide } = this;
     const low = h < (wide ? 560 : 680);
     // Upright it lies between what is told, up to three lines of it, and the line of the word.
-    const size = wide ? h * (low ? 0.8 : 0.66) : Math.min(w * 0.84, h * (low ? 0.36 : 0.42));
+    const size = wide ? h * (low ? 0.8 : 0.66) : Math.min(w * 0.81, h * (low ? 0.36 : 0.42));
     return {
       zoom: size / (2 * ROUND),
       x: wide ? w * 0.36 : w / 2,
