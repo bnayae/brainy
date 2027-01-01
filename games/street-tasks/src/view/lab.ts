@@ -58,9 +58,9 @@ const DRAWN: Record<LabTask["id"], Choice> = {
 };
 /** Who shows it well: the loose curls of one of them lie over the face, and on another skin they would look like stains. */
 const SITS: Record<LabTask["id"], readonly SitterName[]> = {
-  eyes: ["decoder", "runner"],
-  skin: ["decoder", "runner"],
-  hair: ["builder", "runner"],
+  eyes: ["decoder", "builder"],
+  skin: ["decoder", "builder"],
+  hair: ["runner", "builder"],
 };
 const BROWN = "#7a4520";
 const BLUE = "#5f9ad2";
