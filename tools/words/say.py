@@ -50,6 +50,19 @@ LINES = {
     "cape": (WORD, "kˈAp."),
     "can": (WORD, "kˈæn."),
     "cane": (WORD, "kˈAn."),
+    # What the press prints.
+    "run-every": (ASK, "ʃi ɹˈʌnz."),
+    "run-now": (ASK, "ʃi ˈɪz ɹˈʌnɪŋ."),
+    "run-before": (ASK, "ʃi ɹˈæn."),
+    "wave-every": (ASK, "ʃi wˈAvz."),
+    "wave-now": (ASK, "ʃi ˈɪz wˈAvɪŋ."),
+    "wave-before": (ASK, "ʃi wˈAvd."),
+    "eat-every": (ASK, "ʃi ˈits."),
+    "eat-now": (ASK, "ʃi ˈɪz ˈitɪŋ."),
+    "eat-before": (ASK, "ʃi ˈAt."),
+    "drink-every": (ASK, "ʃi dɹˈɪŋks."),
+    "drink-now": (ASK, "ʃi ˈɪz dɹˈɪŋkɪŋ."),
+    "drink-before": (ASK, "ʃi dɹˈæŋk."),
 }
 
 

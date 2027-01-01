@@ -4,6 +4,7 @@ import type { PlaceScene } from "../scene";
 import { Goods, own, pictureOf } from "./goods";
 import { Kit } from "./kit";
 import type { Change, Language, Pack, Thing } from "./pack";
+import { PRESS } from "./press";
 import { Known, mixed, Turns } from "./rounds";
 import { Choice, letters, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -157,9 +158,9 @@ export class Sounds implements Stage {
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
-        text: `${[...new Set(round.found)].map((c) => own(this.#thing(c.to).word)).join(", ")}. עכשיו אל המילים שבדוכן.`,
+        text: `${[...new Set(round.found)].map((c) => own(this.#thing(c.to).word)).join(", ")}. עכשיו אל המשפטים שבמכונת הדפוס.`,
         act: "go",
-        of: "הדוכן",
+        of: "מכונת הדפוס",
         ready: this.#t > GOES,
       };
     if (this.#phase === "right")
@@ -196,7 +197,7 @@ export class Sounds implements Stage {
   act() {
     const round = this.#round;
     if (!round) return;
-    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(4.35, 5.5) : undefined;
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...PRESS) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const spot = this.#spots[this.#at];
     const letter = this.#letters[this.#at];

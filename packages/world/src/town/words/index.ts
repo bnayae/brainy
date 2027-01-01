@@ -6,6 +6,7 @@ import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
 import { choose, chosen, type Language } from "./pack";
+import { Press } from "./press";
 import { Sounds } from "./sounds";
 import { RADIUS, Words } from "./spots";
 import type { Stage } from "./stage";
@@ -27,6 +28,8 @@ export interface WordsOptions {
   walk: Walk;
   /** The pictures of the words. */
   goods: T.Texture;
+  /** The figures that the press prints. */
+  people: T.Texture;
   /** A soft shadow for whoever stands at the stall. */
   shade: T.Mesh;
   signal: AbortSignal;
@@ -51,6 +54,7 @@ export class WordStreet {
   readonly #choose: Choose;
   readonly #stall: Stall;
   readonly #sounds: Sounds;
+  readonly #press: Press;
   /** What is learned where, for whoever is on the way. */
   readonly #signs: readonly { words: Words; at: T.Vector3 }[];
   readonly #all: readonly Stage[];
@@ -81,11 +85,14 @@ export class WordStreet {
     );
     this.#stall = new Stall(hands, o.goods, o.shade);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
-    this.#all = [this.#choose, this.#sounds, this.#stall];
+    this.#press = new Press(o.scene, hands, o.people, o.walk);
+    this.#press.hold();
+    this.#all = [this.#choose, this.#sounds, this.#stall, this.#press];
     this.#signs = (
       [
         ["מילים", 4.5, 3.75, 0.9],
         ["צלילים", 0, 0.75, 14.6],
+        ["משפטים", -2.85, 4.5, -1.6],
       ] as const
     ).map(([name, ...at]) => {
       const words = new Words(18);
@@ -109,6 +116,7 @@ export class WordStreet {
   #learns(language: Language) {
     this.#stall.speaks(language);
     this.#sounds.speaks(language);
+    this.#press.speaks(language);
   }
   #opens(language: Language, from: [number, number]) {
     if (!language.pack) return;
@@ -173,9 +181,10 @@ export class WordStreet {
       this.#was.copy(her);
     }
     if (!this.#guest && Math.hypot(her.x - ASKS[0], her.z - ASKS[1]) < NEAR) void this.#bring();
-    const next = this.#all.find((s) =>
-      s.holds(her.x, her.z, s === this.#now && this.#here, this.#still > STOPS),
-    );
+    // Whoever is at one stays there until they leave it, also where two of them are close to each other.
+    const still = this.#still > STOPS;
+    const mine = this.#here && this.#now?.holds(her.x, her.z, true, still) ? this.#now : null;
+    const next = mine ?? this.#all.find((s) => s.holds(her.x, her.z, false, still));
     if (next && (next !== this.#now || !this.#here)) {
       // Another stage waits until the one before has let go of the picture.
       if (next === this.#now || this.#look === 0) {

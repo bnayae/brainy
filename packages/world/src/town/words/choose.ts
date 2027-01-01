@@ -63,9 +63,9 @@ export class Choose implements Stage {
     return this.#since < 0;
   }
   holds(x: number, z: number, was: boolean) {
-    if (!this.#language || (was && !this.#asks)) return z > INSIDE && Math.abs(x) < 9;
+    if (!this.#language) return z > INSIDE && Math.abs(x) < 9;
     // Later one comes back to it, and whoever only walks by isn't asked.
-    if (was) return this.#spots.some(({ spot }) => Math.hypot(x - spot.x, z - spot.z) < 2.2);
+    if (was) return z > 12.6 && z < 19.6 && Math.abs(x) < 6;
     return Math.hypot(x - DOOR[0], z - DOOR[1]) < 0.7;
   }
   view(up: boolean): Shot {

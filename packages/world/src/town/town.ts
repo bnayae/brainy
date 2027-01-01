@@ -303,7 +303,7 @@ export class Town {
       );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words) await this.#writes(words.WordStreet, data.walk, tex.goods as Texture);
+    if (words) await this.#writes(words.WordStreet, data.walk, tex);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -392,13 +392,18 @@ export class Town {
   }
 
   /** The street of words, in the language that was chosen there. */
-  async #writes(Street: typeof WordStreet, walk: PlaceData["walk"], goods: Texture) {
+  async #writes(
+    Street: typeof WordStreet,
+    walk: PlaceData["walk"],
+    { goods, printed }: { [name: string]: Texture | undefined },
+  ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
       scene: this.#place,
       walk,
-      goods,
+      goods: goods as Texture,
+      people: printed as Texture,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,
       onTask: (task) => {

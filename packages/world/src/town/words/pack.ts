@@ -33,6 +33,22 @@ export interface Change {
   /** What one hears in it, in Hebrew. */
   why: string;
 }
+/** When something happens, in the order of the circles. */
+export const times = ["every", "now", "before"] as const;
+export type Time = (typeof times)[number];
+/** Something that somebody does, and how it is said at each time. */
+export interface Deed {
+  id: string;
+  /** Where its figure is in `printed.webp`: the column and the row. */
+  at: [column: number, row: number];
+  forms: Record<Time, string>;
+}
+/** What the press asks: the picture shows when it happens, and one finds the sentence that says so. */
+export interface Scene {
+  id: string;
+  deed: string;
+  time: Time;
+}
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
   /** Greets whoever chose it, and how the page that is pressed in the street greets too. */
@@ -41,6 +57,13 @@ export interface Pack {
   /** What the letter stones have beside those words. */
   things: readonly Thing[];
   changes: readonly Change[];
+  /** What the press prints. Its sentences are "she" with one of the forms. */
+  deeds: readonly Deed[];
+  scenes: readonly Scene[];
+  /** Around the form, to make a sentence of it. */
+  sentence: readonly [before: string, after: string];
+  /** How one sees the time in the form, in Hebrew. */
+  seen(form: string, time: Time, of: string): string;
   /** What is written in the street, by its place in `places.json`. */
   street: Partial<Record<PlaceId, string>>;
 }
@@ -63,6 +86,13 @@ const stones = ["CATPIN", "COTPIG", "DOTPEG", "DOGPEN"];
 const first = "רק הצליל הראשון השתנה.";
 const middle = "רק הצליל שבאמצע השתנה.";
 const magic = (vowel: string) => `ה-e בסוף שותקת, וה-${vowel} אומרת את השם שלה.`;
+const deeds: readonly Deed[] = [
+  { id: "run", at: [0, 0], forms: { every: "runs", now: "is running", before: "ran" } },
+  { id: "wave", at: [1, 0], forms: { every: "waves", now: "is waving", before: "waved" } },
+  { id: "eat", at: [0, 1], forms: { every: "eats", now: "is eating", before: "ate" } },
+  { id: "drink", at: [1, 1], forms: { every: "drinks", now: "is drinking", before: "drank" } },
+];
+const scene = (deed: string, time: Time): Scene => ({ id: `${deed}-${time}`, deed, time });
 const all = (name: string, texts: readonly string[]) =>
   Object.fromEntries(texts.map((t, i) => [`${name}-${i}`, t]));
 
@@ -106,6 +136,31 @@ export const english: Pack = {
     { id: "cap-cape", from: "cap", to: "cape", at: 3, letters: ["e", "s", "t"], why: magic("a") },
     { id: "can-cane", from: "can", to: "cane", at: 3, letters: ["e", "s", "t"], why: magic("a") },
   ],
+  deeds,
+  // What happens now comes first: one sees it happen. Of the past, the one with an ending comes before those without.
+  scenes: [
+    scene("run", "now"),
+    scene("wave", "every"),
+    scene("wave", "before"),
+    scene("eat", "now"),
+    scene("run", "every"),
+    scene("run", "before"),
+    scene("drink", "every"),
+    scene("wave", "now"),
+    scene("eat", "before"),
+    scene("drink", "now"),
+    scene("eat", "every"),
+    scene("drink", "before"),
+  ],
+  sentence: ["She ", "."],
+  seen: (form, time, of) =>
+    time === "now"
+      ? "is ו-ing ביחד: זה קורה עכשיו."
+      : time === "every"
+        ? "ה-s בסוף: היא עושה את זה כל יום."
+        : form.endsWith("ed")
+          ? "ה-ed בסוף: זה כבר קרה."
+          : `${form} אומרת ש-${of} כבר קרה.`,
   street: {
     banner: "English",
     // One wall is read on the way in, and the other one on the way out.

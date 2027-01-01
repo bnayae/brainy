@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { choose, chosen, english, languages, type Word } from "./pack";
+import { choose, chosen, english, languages, times, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
 import { CHOICES, Known, LONG, Round, Turns } from "./rounds";
 import clips from "./voice.json" with { type: "json" };
@@ -123,7 +123,7 @@ describe("the languages", () => {
       expect(to).toBeLessThanOrEqual(all[i + 1]?.[0] ?? 99);
     });
     expect(said.hello).toBeDefined();
-    expect(readFileSync("packages/world/assets/words/voice-en.mp3").length).toBeLessThan(120_000);
+    expect(readFileSync("packages/world/assets/words/voice-en.mp3").length).toBeLessThan(170_000);
   });
   test("on the letter stones one letter makes the other word, and no other letter does", () => {
     const all = [...words, ...english.things];
@@ -143,6 +143,17 @@ describe("the languages", () => {
     expect(new Set(asked).size).toBe(LONG);
     // What one learns there is another thing than what one learns at the stall.
     expect([...held.keys()]).toEqual(["brainy.sounds.en"]);
+  });
+  test("the press has a picture, a sentence and a voice for every time of every verb", () => {
+    const { deeds, scenes, seen } = english;
+    expect(scenes).toHaveLength(deeds.length * times.length);
+    expect(new Set(scenes.map((s) => s.id)).size).toBe(scenes.length);
+    for (const { id, deed, time } of scenes) {
+      const { forms } = deeds.find((d) => d.id === deed) ?? { forms: null };
+      expect(new Set(Object.values(forms ?? {})).size).toBe(3);
+      expect((clips.en as Record<string, number[]>)[id], id).toBeDefined();
+      expect(seen(forms?.[time] ?? "", time, deed)).toMatch(/[א-ת]/);
+    }
   });
   test("everything that is written in the street has its place, and no place stays empty", () => {
     const spots = Object.values(places).flat() as { id: string; at?: number[] }[];

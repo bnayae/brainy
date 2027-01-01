@@ -11,7 +11,7 @@ export class Known {
   readonly #key: string;
   readonly #all: Record<string, number> = {};
   /** `of`: where it is learned. */
-  constructor(language: string, of: "words" | "sounds" = "words") {
+  constructor(language: string, of: "words" | "sounds" | "press" = "words") {
     this.#key = `brainy.${of}.${language}`;
     try {
       const all: unknown = JSON.parse(localStorage.getItem(this.#key) ?? "{}");

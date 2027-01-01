@@ -1064,6 +1064,15 @@ test.describe("walking between the places", () => {
     }
     await expect(words).toContainText("hat → bat", slow);
     await shot(page, "36-changed");
+    // The press prints what happens, and one finds the sentence for it.
+    await walk(page, [0, 2.85]);
+    await expect(words).toContainText("מה קורה בציור?", slow);
+    await fits(page);
+    await shot(page, "37-press");
+    await walk(page, [-1.25, 1.94]);
+    await choose.click();
+    await expect(words).toContainText("She is running.", slow);
+    await shot(page, "38-printed");
     // One can always walk away, and whoever comes back finds the street in the language that was chosen.
     await walk(page, [1, 19.5]);
     await expect(words).toBeHidden(slow);

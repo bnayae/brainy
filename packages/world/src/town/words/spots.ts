@@ -165,6 +165,26 @@ export class Words {
   }
 }
 
+const SIDE = 256;
+/** Pictures for circles beside each other, each in a square of 24. */
+export function drawn(all: readonly ((c: CanvasRenderingContext2D) => void)[]) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: SIDE * all.length, height: SIDE });
+  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+  all.forEach((draw, i) => {
+    c.save();
+    c.translate(SIDE * (i + 0.14), SIDE * 0.14);
+    c.scale((SIDE * 0.72) / 24, (SIDE * 0.72) / 24);
+    c.strokeStyle = c.fillStyle = "#fffaf0";
+    c.lineWidth = 2.6;
+    c.lineCap = c.lineJoin = "round";
+    draw(c);
+    c.restore();
+  });
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.NoColorSpace;
+  return { map, at: (i: number) => [i / all.length, 0, 1 / all.length, 1] as const };
+}
+
 /** A letter as a picture for a circle. */
 export function letters(all: readonly string[]) {
   const S = 256;

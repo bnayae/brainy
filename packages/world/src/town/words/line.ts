@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { PlaceScene } from "../scene";
-import { Kit } from "./kit";
+import { Kit, paper } from "./kit";
 import { type Language, languages } from "./pack";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
@@ -21,33 +21,6 @@ const BESIDE = [-5.9, -4, 4, 5.9, 7.8];
 
 const sags = (x: number, high: number, sag: number) => high - sag * (1 - (x / HALF) ** 2);
 
-/** Cream paper, a little worn, with its edge in ink, in the manner of the street. */
-function paper(w: number, h: number) {
-  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
-  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-  const g = c.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, "#fbf3df");
-  g.addColorStop(0.6, "#f6ebcf");
-  g.addColorStop(1, "#ecdcb6");
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  c.strokeStyle = "rgba(120,92,58,.3)";
-  c.lineWidth = w / 300;
-  for (const [x, y, way] of [
-    [0, 0.08, 1],
-    [w, 0.55, -1],
-    [0, 0.82, 1],
-  ] as const) {
-    c.beginPath();
-    c.moveTo(x, y * h);
-    c.quadraticCurveTo(x + way * w * 0.06, (y + 0.02) * h, x + way * w * 0.11, (y + 0.09) * h);
-    c.stroke();
-  }
-  c.strokeStyle = "#4a3a2c";
-  c.lineWidth = w / 75;
-  c.strokeRect(0, 0, w, h);
-  return { canvas, c };
-}
 const write = (c: CanvasRenderingContext2D, text: string, size: number, hue: string, most: number) => {
   c.font = `800 ${size}px ${FONT}`;
   c.textAlign = "center";
