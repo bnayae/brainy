@@ -210,11 +210,15 @@ export class Words {
     c.direction = dir;
     const long = (text: string) => c.measureText(text).width;
     const room = this.#lines > 1;
+    // A gap is as wide as what belongs there, so the lines don't change when it comes.
+    const gap = marked.includes("<_>");
     const all = marked
+      .replace("<_>", "<s>")
       .split("\n")
       .flatMap((line) =>
         room && !marked.includes("\n") && long(plain(line)) > MOST ? halved(line, long).split("\n") : line,
-      );
+      )
+      .map((line) => (gap ? line.replace("<s>", "<_>") : line));
     this.#half = 0;
     all.forEach((line, n) => {
       const text = plain(line);
