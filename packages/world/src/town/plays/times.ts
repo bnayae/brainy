@@ -201,22 +201,29 @@ export class TimesHouse {
   middle(floors: number, columns: number) {
     return window((floors + 1) / 2, (columns + 1) / 2);
   }
-  /** What the camera sees of it. It goes along with the player, so the stone under the feet is always in the picture. */
-  /** `close`: what one chooses from lies right before the house. */
+  /**
+   * What the camera sees of it. It goes along with the player. Upright all of the house is in the picture, with the
+   * numbers at its edges. Sideways there is no room for that: there it stays close behind the player, and sees the board
+   * and the windows over it. `close`: what one chooses from lies right before the house.
+   */
   shot(x: number, z: number, upright: boolean, close = false): Shot {
-    // All of the house stays in the picture, with the numbers at its edges: that is where one sees what came out.
-    if (close) {
-      // As near as it can be with the player in the picture.
-      const back = Math.min(15, Math.max(5.4, z + (upright ? 9.6 : 8.4)));
-      return upright
-        ? { from: [-1.5, 6.4, back], to: [-1.5, 8.2, HOUSE], fov: 78 }
-        : { from: [-1.5, 6.4, back - 1.6], to: [-1.5, 9.4, HOUSE], fov: 70 };
+    if (!upright) {
+      // The further the floors go up, the further away one has to stand to see them.
+      const back = (close ? 8 : 6.4) + Math.max(0, z + 0.5) * 0.9;
+      const from: Shot["from"] = [x * 0.9, 4.2, z + back];
+      const feet = Math.atan(4.2 / back);
+      const fov = 72;
+      const look = Math.atan((close ? 0.58 : 0.86) * Math.tan((fov * Math.PI) / 360)) - feet;
+      const far = from[2] - HOUSE;
+      return { from, to: [x * (close ? 0.75 : 0.5), 4.2 + Math.tan(look) * far, HOUSE], fov };
     }
+    if (close)
+      // As near as it can be with the player in the picture.
+      return { from: [0, 6.6, Math.min(15, Math.max(5, z + 9.6))], to: [0, 6.9, HOUSE], fov: 78 };
     // The numbers over the windows are always as high in the picture, so the words of the task come under them.
-    const near = 15.6 + Math.min(3.4, Math.max(-8.5, z)) * 0.42 - (upright ? 0 : 1.6);
-    const [fov, high, top] = upright ? [78, 6.6, 0.862] : [74, 8, 0.93];
-    const back = near - HOUSE;
-    const down = Math.atan(top * Math.tan((fov * Math.PI) / 360));
+    const near = 15.6 + Math.min(3.4, Math.max(-8.5, z)) * 0.42;
+    const [fov, high, back] = [78, 6.6, near - HOUSE];
+    const down = Math.atan(0.862 * Math.tan((fov * Math.PI) / 360));
     const look = Math.tan(Math.atan((TOP - high) / back) - down) * back;
     return { from: [x * 0.2, high, near], to: [x * 0.1, high + look, HOUSE], fov };
   }

@@ -142,32 +142,78 @@ export class Choices {
   }
 }
 
-/** The name of what one can do somewhere, over it. It is read from afar, and goes away when one is there. */
-export class Name {
+const seen = new T.Vector3();
+/** Words that stand in the street and always look at the camera, as big from afar as from close by. */
+class Words {
   readonly mesh: T.Mesh;
-  readonly #board: Board;
+  protected readonly board: Board;
+  #text = "";
   readonly #high: number;
-  constructor(text: string, [x, y, z]: readonly [x: number, y: number, z: number], high = 0.9) {
-    this.#board = new Board(1024, 160, 30);
+  /** How wide the words are next to their height. */
+  #wide = 1;
+  constructor(high: number) {
+    this.board = new Board(1024, 160, 30);
     this.#high = high;
-    this.#board.draw((c, w, h) => {
-      c.direction = "rtl";
-      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52, sign, 800);
-    });
-    this.mesh = this.#board.mesh;
-    this.mesh.position.set(x, y, z);
+    this.mesh = this.board.mesh;
   }
-  /** `much`: how much of it is seen, from 0 to 1. */
-  step(much: number, cam: T.PerspectiveCamera) {
+  write(text: string) {
+    if (text === this.#text) return;
+    this.#text = text;
+    this.board.draw((c, w, h) => {
+      c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
+      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52, sign, 800);
+      this.#wide = c.measureText(text).width / h;
+    });
+  }
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
-    this.#board.mesh.material.opacity = much;
+    if (!mesh.visible) return;
+    this.board.mesh.material.opacity = much;
     mesh.quaternion.copy(cam.quaternion);
-    // Nearly as big from afar as from close by.
-    const far = mesh.position.distanceTo(cam.position);
-    mesh.scale.setScalar(this.#high * Math.min(2.4, Math.max(0.7, far / 14)));
+    const far = at.distanceTo(cam.position);
+    const size = this.#high * Math.min(2.4, Math.max(0.5, far / 14));
+    mesh.scale.setScalar(size);
+    mesh.position.copy(at);
+    if (!stays) return;
+    seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
+    const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    seen.x = Math.sign(seen.x) * Math.max(0, room);
+    mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
   }
   dispose() {
-    this.#board.dispose();
+    this.board.dispose();
+  }
+}
+
+/**
+ * The name of what one can do somewhere, over it. It is read from afar, waits at the side of the picture for whoever
+ * looks past it, and goes away when one is there.
+ */
+export class Name extends Words {
+  readonly #at: T.Vector3;
+  constructor(text: string, at: readonly [x: number, y: number, z: number], high = 0.9) {
+    super(high);
+    this.#at = new T.Vector3(...at);
+    this.write(text);
+  }
+  step(much: number, cam: T.PerspectiveCamera) {
+    this.turn(this.#at, much, cam, true);
+  }
+}
+/** What the player's place says, beside its head, such as the floors and the columns up to there. */
+export class Beside extends Words {
+  readonly #at = new T.Vector3();
+  #much = 0;
+  constructor() {
+    super(2);
+  }
+  /** Null: nothing. */
+  step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
+    if (text) this.write(text);
+    this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
   }
 }

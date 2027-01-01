@@ -19,7 +19,7 @@ export interface Freight {
 }
 /** Where the carts stand, and where the circles are that one chooses from. */
 const CARTS = 12.15;
-export const ROUNDS = [-2.1, 0, 2.1].map((x) => [x, 16.2] as const);
+export const ROUNDS = [-2.15, 0, 2.15].map((x) => [x, 16.3] as const);
 const WIDE = 1.76;
 const cartAt = (i: number, carts: number) => (i - (carts - 1) / 2) * WIDE;
 /** A crate is so high, a big one is so much larger, and the bed of a cart is there. */
@@ -221,7 +221,7 @@ export class Quay {
   }
   shot(x: number, upright: boolean): Shot {
     return upright
-      ? { from: [x * 0.16, 6.7, 24.8], to: [x * 0.1, 0.9, 11], fov: 63 }
+      ? { from: [x * 0.06, 6.7, 24.9], to: [x * 0.04, 0.9, 11], fov: 64 }
       : { from: [x * 0.2, 5.4, 23.4], to: [x * 0.1, 1.5, 11], fov: 47 };
   }
   dispose() {

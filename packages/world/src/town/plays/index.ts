@@ -1,4 +1,4 @@
-export { type Choice, Choices, Name } from "./choices";
+export { Beside, type Choice, Choices, Name } from "./choices";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { type Hue, hues, places } from "./paint";
 export { type MakePlay, onGround, type Play, type PlayOptions, Sent, type Takes, Watch } from "./play";

@@ -158,3 +158,30 @@ test("a hint begins from what is easy to know", () => {
   const t = new Times({ tasks: tasks.filter((x) => x.id === "light-42"), kept: nothing, keep: () => {} });
   expect(t.helps).toEqual({ from: { floors: 6, columns: 5 }, to: { floors: 6, columns: 7 } });
 });
+
+test("how one knows: whatever comes to the number is taken, for every rectangle that can be asked about", () => {
+  const asked = new Set(tasks.flatMap((t) => homes(t.windows).map(([r, c]) => `${r}-${c}`)));
+  for (const at of asked) {
+    const [floors = 1, columns = 1] = at.split("-").map(Number);
+    const windows = floors * columns;
+    const task = { id: "one", level: 0, ask: "light", windows } as const;
+    for (let i = 0; i < 3; i++) {
+      const game = new Times({ tasks: [task], kept: nothing, keep() {}, random: () => 0.5 });
+      game.step({ floors, columns });
+      game.light();
+      const way = game.state.ways[i];
+      expect(way, at).toBeDefined();
+      if (!way) continue;
+      // Counted again here, window by window.
+      const comes = Array.from({ length: way.base.floors }, () => way.base.columns).reduce(
+        (a, b) => a + b,
+        way.more,
+      );
+      game.explain(i);
+      expect(game.state.phase, `${at}: ${way.base.floors}×${way.base.columns} and ${way.more}`).toBe(
+        comes === windows ? "done" : "unsure",
+      );
+    }
+  }
+  expect(asked.size).toBeGreaterThan(40);
+});

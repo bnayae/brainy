@@ -99,7 +99,7 @@ const make: MakePlay = (o) => {
           : asks(s)
             ? counts.map((c, i) => ({ text: c.text, off: tried.includes(i) }))
             : s.options.map((n, i) => ({ text: `${n}`, off: tried.includes(i) }));
-      choices.show(all, ROUNDS, 1.14);
+      choices.show(all, ROUNDS, 0.98);
     }
     shown = s;
   };
