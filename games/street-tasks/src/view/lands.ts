@@ -28,6 +28,7 @@ import {
   type LandsState,
   type Lat,
   landsKeptOf,
+  soFar,
   zeroAt,
 } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
@@ -150,7 +151,12 @@ const make: MakePlay = (o) => {
         !planted &&
         fresh <= 0 &&
         (done || goes || (near && here >= 0 && !s.tried.includes(here))),
-      asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },
+      asks: {
+        id: `${s.task.id}-${s.solved}-${s.ask.is}`,
+        missed: s.phase === "unsure",
+        hints: s.hints,
+        so: soFar(s),
+      },
     };
     const key = JSON.stringify(task);
     if (key === said) return;

@@ -120,3 +120,14 @@ export function mixedUp(r: Round): Kind[] {
   });
   return (["right", "acute", "obtuse"] as const).filter((k) => kinds.has(k));
 }
+
+/** How it goes, for whoever listens around the game. */
+export function soFar(r: Round) {
+  const test = r.stage === "test";
+  return {
+    wrong: r.answers.filter((a) => !a.right).length + r.misses.length,
+    right: test ? correct(r) : r.index + Number(r.phase === "right" || r.phase === "over"),
+    over: r.phase === "over",
+    at: r.stage,
+  };
+}

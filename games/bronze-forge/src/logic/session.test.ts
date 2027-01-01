@@ -4,7 +4,7 @@ import game from "../index";
 import cards from "../packs/cards.json";
 import orders from "../packs/orders.json";
 import stories from "../packs/stories.json";
-import { answer, judge, type Kept, keptOf, lay, nothing, plates, Session, story } from "./index";
+import { answer, judge, type Kept, keptOf, lay, nothing, plates, Session, soFar, story } from "./index";
 
 const begin = (kept: Kept = nothing, had: string[] = [], saved?: unknown) => {
   const seen = { kept: [] as Kept[], cards: [...had], moments: [] as string[], results: [] as unknown[] };
@@ -265,4 +265,21 @@ describe("walking away", () => {
     for (const odd of [null, 7, "x", { ...saved, mix: { copper: -4, tin: 9999 } }, { order: saved.order }])
       expect(() => begin({ made: 1 }, [], odd)).not.toThrow();
   });
+});
+
+test("whoever listens hears how it goes: what was right, what wasn't, and that a plate is ready", () => {
+  const { s } = begin({ made: 1 });
+  const { order } = s.state;
+  s.add("copper", 1);
+  s.add("tin", 9);
+  s.pour();
+  s.cast();
+  expect(s.state.verdict?.right).toBe(false);
+  expect(soFar(s.state)).toMatchObject({ wrong: 1, right: 0, over: false, at: order.id });
+  s.goOn();
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 0 });
+  make(s);
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 1, over: true });
+  s.goOn();
+  expect(soFar(s.state)).toMatchObject({ right: 0, over: false });
 });

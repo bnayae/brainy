@@ -22,7 +22,7 @@ import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { keptOf, type Order, Session, type Story, waitsOf } from "../logic";
+import { keptOf, type Order, Session, type Story, soFar, waitsOf } from "../logic";
 import tales from "../packs/stories.json";
 import { Bench, FACE } from "./Bench";
 import greece from "./cards";
@@ -338,6 +338,7 @@ export default function Game({
               help={help}
               about={`${order.id} ${phase} ${state.know.at}`}
               missed={state.open && (state.missed || (phase === "know" && state.know.wrong.length > 0))}
+              so={soFar(state)}
               hint={
                 state.open &&
                 phase === "mix" &&

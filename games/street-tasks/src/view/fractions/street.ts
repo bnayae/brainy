@@ -9,6 +9,7 @@ import {
   type PlayOptions,
   Watch,
 } from "@brainy/world/town/plays";
+import { soFar } from "../../logic";
 import { CHOOSE, NEXT } from "../acts";
 import type { AnyFlow, Button, Pads, Station } from "./station";
 
@@ -145,6 +146,7 @@ export const street =
           id: `${now.id}-${state.task.id}-${state.solved}-${choosing(now)}`,
           missed: state.phase === "off" || state.phase === "unsure",
           hints: state.hints,
+          so: soFar(state),
         },
       };
       const key = JSON.stringify(task);

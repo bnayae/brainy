@@ -205,3 +205,11 @@ export class Lay {
     if (at >= 0) this.#set(this.#start(at));
   }
 }
+
+/** The same for the tongues that are laid over each other (soFar in session.ts). */
+export const laySoFar = ({ step, missed, set }: LayState) => ({
+  wrong: Number(missed),
+  right: Number(step === "told"),
+  over: step === "told" || step === "end",
+  at: set.id,
+});

@@ -36,7 +36,7 @@ export * as jets from "./jets";
 export { JETS, type JetsTask, jetsTask, type Way } from "./jets-item";
 export * from "./lab";
 export * from "./lab-item";
-export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
 export * as nights from "./nights";

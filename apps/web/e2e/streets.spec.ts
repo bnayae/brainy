@@ -950,6 +950,13 @@ test.describe("the board in the square", () => {
     await expect(told(page)).toContainText("כמה שווה", slow);
     await walk(page, [4, 15.5]);
     await expect(told(page)).toHaveCount(0);
+    // What was done there is counted on this device once one leaves, and only then (apps/web/src/count).
+    const visits = () => page.evaluate(() => localStorage.getItem("brainy.visits"));
+    expect(await visits()).toBeNull();
+    await page.evaluate(() => {
+      location.hash = "#/place/times";
+    });
+    await expect.poll(visits, slow).toMatch(/^\[\[\d+,"square",\d+,[01],"[\w-]+",0,"times"\]\]$/);
     expect(errors).toEqual([]);
   });
 });
