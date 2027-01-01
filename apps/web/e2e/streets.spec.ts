@@ -29,6 +29,9 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
     await page.evaluate(() => new Promise(requestAnimationFrame));
   }
   await page.mouse.up();
+  // One picture with the stick let go, before many steps are taken in each again, or one slides out of the circle.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
 }
 
