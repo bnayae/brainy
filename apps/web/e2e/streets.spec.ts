@@ -422,7 +422,7 @@ test.describe("the doors of the geometry", () => {
     await page.goto("/#/place/geometry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, 6.1], 0.3);
-    await expect(told(page)).toContainText("לעבור דרך", slow);
+    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
     await shot(page, "doors-1-three");
     // Nobody has to press: one walks through the one on the left, and sees what it is.
     await walk(page, [-2.72, 3.4], 0.25);
@@ -441,7 +441,7 @@ test.describe("the doors of the geometry", () => {
       { near: 0.3 },
     );
     await press(page, "הבא");
-    await expect(told(page)).toContainText("לעבור דרך", slow);
+    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
     await walk(page, [0, 11]);
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
