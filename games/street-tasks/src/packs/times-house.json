@@ -1,0 +1,275 @@
+{
+  "id": "windows",
+  "gameId": "times-house",
+  "title": "החלונות של הבית",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "light-6",
+      "level": 0,
+      "ask": "light",
+      "windows": 6
+    },
+    {
+      "id": "light-8",
+      "level": 0,
+      "ask": "light",
+      "windows": 8
+    },
+    {
+      "id": "light-10",
+      "level": 0,
+      "ask": "light",
+      "windows": 10
+    },
+    {
+      "id": "light-12",
+      "level": 0,
+      "ask": "light",
+      "windows": 12
+    },
+    {
+      "id": "light-15",
+      "level": 0,
+      "ask": "light",
+      "windows": 15
+    },
+    {
+      "id": "light-20",
+      "level": 0,
+      "ask": "light",
+      "windows": 20
+    },
+    {
+      "id": "light-14",
+      "level": 1,
+      "ask": "light",
+      "windows": 14
+    },
+    {
+      "id": "light-16",
+      "level": 1,
+      "ask": "light",
+      "windows": 16
+    },
+    {
+      "id": "light-18",
+      "level": 1,
+      "ask": "light",
+      "windows": 18
+    },
+    {
+      "id": "light-21",
+      "level": 1,
+      "ask": "light",
+      "windows": 21
+    },
+    {
+      "id": "light-24",
+      "level": 1,
+      "ask": "light",
+      "windows": 24
+    },
+    {
+      "id": "light-25",
+      "level": 1,
+      "ask": "light",
+      "windows": 25
+    },
+    {
+      "id": "light-30",
+      "level": 1,
+      "ask": "light",
+      "windows": 30
+    },
+    {
+      "id": "light-27",
+      "level": 2,
+      "ask": "light",
+      "windows": 27
+    },
+    {
+      "id": "light-28",
+      "level": 2,
+      "ask": "light",
+      "windows": 28
+    },
+    {
+      "id": "light-32",
+      "level": 2,
+      "ask": "light",
+      "windows": 32
+    },
+    {
+      "id": "light-35",
+      "level": 2,
+      "ask": "light",
+      "windows": 35
+    },
+    {
+      "id": "light-36",
+      "level": 2,
+      "ask": "light",
+      "windows": 36
+    },
+    {
+      "id": "light-40",
+      "level": 2,
+      "ask": "light",
+      "windows": 40
+    },
+    {
+      "id": "light-45",
+      "level": 2,
+      "ask": "light",
+      "windows": 45
+    },
+    {
+      "id": "light-42",
+      "level": 3,
+      "ask": "light",
+      "windows": 42
+    },
+    {
+      "id": "light-48",
+      "level": 3,
+      "ask": "light",
+      "windows": 48
+    },
+    {
+      "id": "light-49",
+      "level": 3,
+      "ask": "light",
+      "windows": 49
+    },
+    {
+      "id": "light-54",
+      "level": 3,
+      "ask": "light",
+      "windows": 54
+    },
+    {
+      "id": "light-56",
+      "level": 3,
+      "ask": "light",
+      "windows": 56
+    },
+    {
+      "id": "light-63",
+      "level": 3,
+      "ask": "light",
+      "windows": 63
+    },
+    {
+      "id": "light-64",
+      "level": 3,
+      "ask": "light",
+      "windows": 64
+    },
+    {
+      "id": "light-72",
+      "level": 3,
+      "ask": "light",
+      "windows": 72
+    },
+    {
+      "id": "everywhere-12",
+      "level": 3,
+      "ask": "everywhere",
+      "windows": 12
+    },
+    {
+      "id": "everywhere-18",
+      "level": 3,
+      "ask": "everywhere",
+      "windows": 18
+    },
+    {
+      "id": "everywhere-24",
+      "level": 3,
+      "ask": "everywhere",
+      "windows": 24
+    },
+    {
+      "id": "everywhere-36",
+      "level": 3,
+      "ask": "everywhere",
+      "windows": 36
+    },
+    {
+      "id": "floors-56-7",
+      "level": 4,
+      "ask": "floors",
+      "windows": 56,
+      "floors": 7
+    },
+    {
+      "id": "floors-48-8",
+      "level": 4,
+      "ask": "floors",
+      "windows": 48,
+      "floors": 8
+    },
+    {
+      "id": "floors-54-6",
+      "level": 4,
+      "ask": "floors",
+      "windows": 54,
+      "floors": 6
+    },
+    {
+      "id": "floors-63-9",
+      "level": 4,
+      "ask": "floors",
+      "windows": 63,
+      "floors": 9
+    },
+    {
+      "id": "floors-42-7",
+      "level": 4,
+      "ask": "floors",
+      "windows": 42,
+      "floors": 7
+    },
+    {
+      "id": "floors-72-8",
+      "level": 4,
+      "ask": "floors",
+      "windows": 72,
+      "floors": 8
+    },
+    {
+      "id": "floors-36-6",
+      "level": 4,
+      "ask": "floors",
+      "windows": 36,
+      "floors": 6
+    },
+    {
+      "id": "floors-81-9",
+      "level": 4,
+      "ask": "floors",
+      "windows": 81,
+      "floors": 9
+    },
+    {
+      "id": "everywhere-20",
+      "level": 4,
+      "ask": "everywhere",
+      "windows": 20
+    },
+    {
+      "id": "everywhere-30",
+      "level": 4,
+      "ask": "everywhere",
+      "windows": 30
+    },
+    {
+      "id": "everywhere-40",
+      "level": 4,
+      "ask": "everywhere",
+      "windows": 40
+    }
+  ]
+}

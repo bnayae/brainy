@@ -20,7 +20,7 @@ export function partsOf(files) {
   for (const { path, bytes } of files) {
     const [folder, ...rest] = path.split("/");
     const name = rest.join("/");
-    if (path.endsWith(".webp")) parts.push(["picture", path, kb(bytes)]);
+    if (/\.(webp|avif)$/.test(path)) parts.push(["picture", path, kb(bytes)]);
     if (!rest.length) {
       // Straight in the folder: the street as it is drawn in ink. The gate belongs to every look.
       if (/^(sketch|street)/.test(folder))
@@ -45,10 +45,18 @@ export function partsOf(files) {
   for (const [name, bytes] of areas) parts.push(["area", name, kb(bytes)]);
   return parts;
 }
+const mostOf = (kind, name, most) => Math.max(most[kind], BEFORE[name] ?? 0);
 export function tooHeavy(parts, most) {
   return parts
-    .filter(([kind, name, size]) => size > Math.max(most[kind], BEFORE[name] ?? 0))
-    .map(([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${most[kind]} KB is the most`);
+    .filter(([kind, name, size]) => size > mostOf(kind, name, most))
+    .map(
+      ([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${mostOf(kind, name, most)} KB is the most`,
+    );
+}
+/** How the heaviest part of a kind stands, next to the limit that it really has. */
+export function stands(parts, kind, most) {
+  const [top] = parts.filter(([k]) => k === kind).sort((a, b) => b[2] - a[2]);
+  return top && `${kind}: ${top[2]} of ${mostOf(kind, top[1], most)} KB (${top[1]})`;
 }
 
 /** What the page itself brings before anything else: its code, and what that can't begin without. */
@@ -101,14 +109,13 @@ function main() {
   const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
   if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
 
-  const heaviest = (list, kind) => list.filter(([k]) => k === kind).sort((a, b) => b[2] - a[2])[0];
   for (const [list, most] of [
     [parts, budget.files],
     [code, budget.code],
   ])
-    for (const [kind, limit] of Object.entries(most)) {
-      const top = heaviest(list, kind);
-      if (top) console.log(`${kind}: ${top[2]} of ${limit} KB (${top[1]})`);
+    for (const kind of Object.keys(most)) {
+      const line = stands(list, kind, most);
+      if (line) console.log(line);
     }
   console.log(`everything together: ${all} of ${budget.all} KB`);
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);

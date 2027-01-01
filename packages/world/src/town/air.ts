@@ -34,7 +34,7 @@ export function flies(
   return m;
 }
 
-/** Leaves that come down slowly and turn as they fall, or snow. */
+/** Leaves that come down slowly and turn as they fall, or snow. One that would pass right before the eye shrinks away. */
 export function leaves(
   { count, area: [x0, x1, z0, z1], high, size = 0.085, colours }: NonNullable<PlaceData["leaves"]>,
   time: T.IUniform<number>,
@@ -67,7 +67,7 @@ export function leaves(
     new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: { time },
-      vertexShader: `uniform float time;attribute vec3 corner,col;varying vec3 c;varying vec2 q;void main(){c=col;q=corner.xy;float s=corner.z*6.28,t=time*(.7+.4*corner.z),y=mod(position.y-t*.55,${f(high)}),a=t*1.6+s,b=.7*sin(t*1.3+s);if(y<.04){a=s;b=0.;}vec3 e=vec3(cos(a),b*.6,sin(a)),u=normalize(cross(e,vec3(sin(s+t),1.,cos(s))));vec3 p=vec3(position.x+sin(t*.9+s)*.7,max(y,.03),position.z+cos(t*.7+s*2.)*.6)+(e*corner.x+u*corner.y)*${f(size)};gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+      vertexShader: `uniform float time;attribute vec3 corner,col;varying vec3 c;varying vec2 q;void main(){c=col;q=corner.xy;float s=corner.z*6.28,t=time*(.7+.4*corner.z),y=mod(position.y-t*.55,${f(high)}),a=t*1.6+s,b=.7*sin(t*1.3+s);if(y<.04){a=s;b=0.;}vec3 e=vec3(cos(a),b*.6,sin(a)),u=normalize(cross(e,vec3(sin(s+t),1.,cos(s))));vec3 p=vec3(position.x+sin(t*.9+s)*.7,max(y,.03),position.z+cos(t*.7+s*2.)*.6);p+=(e*corner.x+u*corner.y)*${f(size)}*smoothstep(1.4,2.8,-(viewMatrix*vec4(p,1.)).z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader:
         "varying vec3 c;varying vec2 q;void main(){float r=abs(q.y)/(.55*(1.-q.x*q.x)+.02);if(r>1.)discard;gl_FragColor=vec4(c*(.72+.28*step(.12,abs(q.y)))*(r>.8?.6:1.),1.);}",
     }),

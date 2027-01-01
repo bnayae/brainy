@@ -16,7 +16,7 @@ import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
-import { steps } from "../pace";
+import { pacer } from "../pace";
 import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
@@ -775,13 +775,14 @@ export class Street {
 
   // ---- Each frame
 
+  #steps = pacer();
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
     const gone = (now - (this.#last || now)) / 1000;
     this.#last = now;
     this.meter.frame(now);
-    steps(gone, (dt) => {
+    this.#steps(gone, (dt) => {
       if (!this.#dead) this.#step(dt);
     });
     if (this.#dead) return;

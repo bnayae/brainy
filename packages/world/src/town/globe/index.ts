@@ -21,6 +21,7 @@ import { type Eye, HIGH, Landscape, picturesOf } from "./landscape";
 import { Lines } from "./lines";
 import { Names } from "./names";
 import { Piece } from "./piece";
+import { Turns } from "./turns";
 import { Wave } from "./wave";
 
 /** What the globe says now, and what its button does: it chooses the country at the mark, or goes back to the globe. */
@@ -63,7 +64,7 @@ export interface GlobeOptions {
 }
 
 const files = {
-  map: new URL("../../../assets/town/globe/map.webp", import.meta.url).href,
+  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /**
@@ -87,6 +88,8 @@ const SHOWS = 3.5;
 const MEANS = { sea: 22, land: 12 };
 /** Where so many countries are so close together, and each so small, a touch comes nearer and doesn't guess. */
 const CROWD = { many: 3, finger: 10, mark: 5, small: 46, nearer: 3.2 };
+/** A country that is smaller than this, in degrees, is looked for from near by. */
+const TINY = 6;
 /** So large the second hint shows a country, in pixels of the page. */
 const SHOWN = 90;
 /** One press on nearer or further. */
@@ -156,7 +159,7 @@ export class Globe {
   #story: Story | null = null;
   #next: Country | null = null;
   /** Which of the countries is asked for. After the last one everyone looks around as they like. */
-  #asked = 0;
+  readonly #turns = new Turns(lands.map((l) => l.id));
   #missed = false;
   #hints = 0;
   /** Until when the light runs round what is asked for. */
@@ -228,7 +231,7 @@ export class Globe {
     return this.#earth.find((c) => c.id === id);
   }
   get #wanted(): Country | undefined {
-    return this.#country(lands[this.#asked]?.id);
+    return this.#country(this.#turns.now);
   }
   /** From here one doesn't see what is asked for: one has to look for it. */
   #begin() {
@@ -464,7 +467,8 @@ export class Globe {
     const s = this.#story;
     if (!s) return;
     if (s.country === this.#wanted) {
-      this.#asked++;
+      this.#turns.next();
+      this.#turns.seen();
       this.#own = null;
       this.#missed = false;
       this.#hints = 0;
@@ -511,7 +515,8 @@ export class Globe {
       this.#own = null;
       if (on) {
         this.#o.onSound("tap");
-        if (!this.#wanted) this.#asked = 0;
+        if (!this.#wanted) this.#turns.again();
+        this.#turns.seen();
         if (this.#look === 0) this.#begin();
       } else {
         this.#fingers.clear();
@@ -717,7 +722,12 @@ export class Globe {
     }
     if (s?.far) return { name: s.country.name, text: "", act: "back", near };
     const wanted = this.#wanted;
-    const says = this.#own ?? { name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?", text: "" };
+    // A small country is hardly seen from afar. That one has to come near says nothing about where it is.
+    const tiny = wanted && sizeOf(wanted) < TINY && sizeOf(wanted) * this.#gaze.scale < CROWD.small;
+    const says = this.#own ?? {
+      name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?",
+      text: tiny ? "היא קטנה, אז כדאי להתקרב." : "",
+    };
     const asks = wanted && { id: wanted.id, missed: this.#missed, hints: this.#hints };
     return { name: says.name, text: says.text, act: "choose", near, asks };
   }

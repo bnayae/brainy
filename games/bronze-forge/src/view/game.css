@@ -63,6 +63,10 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.bf-heard button {
+  min-width: 48px;
+  min-height: 48px;
+}
 .b-frame[data-full]:has(.bf) .b-aside {
   flex: 1;
   display: flex;
@@ -183,6 +187,11 @@
   color: var(--wrong);
   text-shadow: 0 1px 3px var(--halo);
 }
+.bf-pick .bf-letters {
+  position: absolute;
+  top: 7px;
+  font: 700 1rem / 1 var(--font-text);
+}
 .bf-pick[data-wrong] .bf-bar {
   opacity: 0.35;
 }
@@ -232,7 +241,7 @@
   grid-template-columns: auto minmax(1.4em, auto);
   align-items: center;
   justify-items: center;
-  column-gap: 8px;
+  column-gap: 5px;
   min-width: 100px;
   min-height: 52px;
   padding: 3px 12px;
@@ -253,8 +262,17 @@ button.bf-part[aria-pressed="true"] {
   background: var(--under);
 }
 .bf-part .bf-bar {
-  width: 34px;
-  height: 20px;
+  grid-area: 1 / 1;
+  width: 40px;
+  height: 23px;
+}
+/* On the metal itself, where only dark letters can be read. */
+.bf-part .bf-letters {
+  grid-area: 1 / 1;
+  align-self: end;
+  color: var(--metal-line);
+  font: 700 0.875rem / 1.15 var(--font-text);
+  text-shadow: 0 0 0 var(--metal-line);
 }
 .bf-part span {
   grid-row: 2;

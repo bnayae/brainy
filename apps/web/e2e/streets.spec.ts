@@ -1,0 +1,199 @@
+import { expect, type Page, test } from "@playwright/test";
+import { pace, quick } from "./pace";
+import { does, press, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+
+// The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
+const shot = shooter("streets");
+
+const streets = [
+  ["times", "רחוב לוח הכפל", [-0.6, -4]],
+  ["harbour", "נמל החילוק", [0, 17]],
+  ["fractions", "אזור השברים", [9.4, 11]],
+  ["biology", "הגן החי", [0, -10]],
+  ["countries", "רחוב הארצות", [0, 14]],
+  ["square", "כיכר המזרקה", [5, 15]],
+] as const;
+
+test.describe("the streets as they are", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+  for (const [id, title, spot] of streets)
+    test(`${id}: on arrival, and from where one plays`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`/#/place/${id}`);
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      await shot(page, `${id}-1`);
+      await walk(page, spot);
+      await shot(page, `${id}-2`);
+      expect(errors).toEqual([]);
+    });
+});
+
+test.describe("the house of the times table", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** The middle of a stone of the board: floors towards the player, columns to the right. */
+  const stone = (floors: number, columns: number) =>
+    [
+      (0.073 + 0.095 * (columns - 1) - 0.5) * 12.324,
+      -3.2 + (0.073 + 0.095 * (floors - 1) - 0.5) * 12.324,
+    ] as const;
+
+  test("one lights it, sees what is too much, says how one knows, and goes on", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, stone(9, 4));
+    await expect(told(page)).toContainText("להדליק", slow);
+    const asked = Number(/להדליק (\d+)/.exec((await told(page).textContent()) ?? "")?.[1]);
+    const floors = [2, 3, 4, 5, 6, 7, 8, 1].find((r) => asked % r === 0 && asked / r < 10) ?? 1;
+    const columns = asked / floors;
+    await walk(page, stone(floors, columns + 1), 0.25);
+    await shot(page, "times-3-on");
+    await press(page, "להדליק");
+    await expect(told(page)).toContainText("טור אחד יותר מדי", slow);
+    await shot(page, "times-4-off");
+    await walk(page, stone(floors, columns), 0.25);
+    await press(page, "להדליק");
+    await expect(told(page)).toContainText("איך יודעים?", slow);
+    await shot(page, "times-5-why");
+    // The ways lie a few steps before whoever lit it, and a little aside.
+    const at = await where(page);
+    const mid = Math.max(-2.6, Math.min(2.6, (at?.x ?? 0) + ((at?.x ?? 0) > 0 ? -1.4 : 1.4)));
+    await tries(
+      page,
+      [-2.75, 0, 2.75].map((x) => [mid + x, (at?.z ?? 0) - 3.5] as const),
+      /=/,
+    );
+    await shot(page, "times-6-done");
+    expect(await reads(page)).toBe(`${floors} ${columns} ${asked}`);
+    await press(page, "הבא");
+    await expect(told(page)).not.toContainText("✓", slow);
+    // One may leave in the middle and come back.
+    await walk(page, [0, 9]);
+    await expect(told(page)).toHaveCount(0);
+    await walk(page, stone(9, 4));
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the quay of the harbour", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  /** Gives again and again until it says so. */
+  async function gives(page: Page, until: RegExp) {
+    for (let i = 0; i < 14 && !until.test(await says(page)); i++) await does(page, "לתת לכל עגלה");
+    await expect(told(page)).toContainText(until, slow);
+  }
+
+  test("one loads the carts alike, sees when there isn't enough, and checks that none was lost", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/harbour");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const circle = (i: number) => walk(page, [(i - 1) * 2.15, 16.3], 0.35);
+    await circle(1);
+    await expect(told(page)).toContainText("לחלק", slow);
+    await shot(page, "harbour-3-on");
+    // Five for each is more than there is at the beginning, or soon after.
+    await circle(2);
+    await gives(page, /לא שווה|✓/);
+    await shot(page, "harbour-4-short");
+    await circle(0);
+    await gives(page, /✓/);
+    await expect(told(page)).toContainText("לכל עגלה", slow);
+    await shot(page, "harbour-5-why");
+    await tries(
+      page,
+      [-2.15, 0, 2.15].map((x) => [x, 16.3] as const),
+      /=/,
+    );
+    await shot(page, "harbour-6-done");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("לחלק", slow);
+    // One may leave in the middle.
+    await walk(page, [6.5, 18]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the ladder of the living garden", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one closes the steps, tells the other side from the first, and goes on", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [0, -10.6]);
+    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await shot(page, "garden-3-on");
+    const halves = [-2.18, -0.73, 0.73, 2.18].map((x) => [x, -11.9] as const);
+    const wrong = /לא נכנסים|לא נפגשים|לא נסגר/;
+    for (let i = 0; i < 24 && !/נעלם/.test(await says(page)); i++) {
+      await walk(page, halves[i % 4] ?? [0, 0], 0.3);
+      const send = page.getByRole("button", { name: "לשלוח למעלה", exact: true, disabled: false });
+      // A half that was tried for this step is closed until the next one, and after the last step the button is another.
+      if (await send.count()) {
+        await send.click();
+        await pace(page, 8);
+        await page.waitForTimeout(2500);
+        if (wrong.test(await says(page))) await expect(told(page)).not.toContainText(wrong, slow);
+      }
+    }
+    await expect(told(page)).toContainText("הצד השני נעלם", slow);
+    await shot(page, "garden-4-why");
+    await tries(
+      page,
+      [-2, 0, 2].map((x) => [x, -11.9] as const),
+      /✓/,
+    );
+    await shot(page, "garden-5-done");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await walk(page, [0, -4]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the board in the square", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** From the board: to its right, and towards whoever looks at it. */
+  const at = (right: number, near: number) => {
+    const [c, s] = [Math.cos(-0.45), Math.sin(-0.45)];
+    return [9.4 + right * c + near * s, 9.6 - right * s + near * c] as const;
+  };
+
+  test("one finds the number, says where to begin, and the gates stay free", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, at(0, 3.4));
+    await expect(told(page)).toContainText("כמה שווה", slow);
+    await shot(page, "square-3-on");
+    await tries(
+      page,
+      [-1, 1, 0].map((i) => at(i * 1.7, 2.75)),
+      /מתחילים/,
+    );
+    await shot(page, "square-4-where");
+    await tries(
+      page,
+      [1, -1].map((i) => at(i * 1.4, 2.85)),
+      /✓ מתחילים/,
+    );
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("כמה שווה", slow);
+    await walk(page, [4, 15.5]);
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});

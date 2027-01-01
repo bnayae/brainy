@@ -145,7 +145,7 @@ export class Change implements Stage {
     return [];
   }
 
-  step({ dt, her, up, calm, on, here }: Now, { list, dots }: Drawn) {
+  step({ dt, her, up, calm, on, here }: Now, { list, dots, tags }: Drawn) {
     this.#time += dt;
     const time = calm ? 0 : this.#time;
     this.#on = here
@@ -177,6 +177,8 @@ export class Change implements Stage {
     this.#waters.show({ t: this.#time + 4, show: on, calm, ice, gas, lens: high });
     const mid = V(X, high, -28.2);
     const at = this.#molecules({ time, dt, up, calm, on, ice, gas, mid }, list);
+    // The same letters as water, as ice and as vapour: it is one material.
+    tags.push({ name: "water", at: mid, far: up ? 1.35 : 1.5, show: on, over: up ? 2.1 : 1.75 });
     for (const [i, j] of bonds) {
       const [a, b] = [at[i], at[j]];
       const holds = ease(0.85, 1, -this.#is) * on;

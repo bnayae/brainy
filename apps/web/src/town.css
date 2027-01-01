@@ -69,6 +69,35 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
+/* On a narrow screen the line of the task takes the place of the name of the street,
+   and whoever hears the page still hears where they are. */
+@media (max-width: 480px) {
+  .b-frame[data-full]:has(.tw-told) h1 {
+    opacity: 0;
+  }
+}
+/* A fraction in a line: one number over the other. */
+.tw-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12em;
+  vertical-align: middle;
+}
+.tw-part > span {
+  display: inline-grid;
+  justify-items: center;
+  font-size: 0.74em;
+  line-height: 1.04;
+}
+.tw-part > span > :first-child {
+  border-block-end: 0.09em solid currentcolor;
+  padding-inline: 0.14em;
+}
+/* Whoever hears the page hears the line between the numbers. */
+.tw-part i {
+  position: absolute;
+  opacity: 0;
+}
 @media (max-height: 500px) {
   .tw-told {
     inset-block-start: calc(env(safe-area-inset-top) + 14px);

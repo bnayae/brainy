@@ -1,8 +1,10 @@
 export { around, city, onAtlas, type Plot, type Point, plots, roofs, seats } from "./atlas";
 export type { Dial, GlobeSays } from "./globe";
-export type { Made, Task, Told } from "./lab/data";
+export type { Act, Made, Task, Told } from "./lab/data";
+export { type Figure, figuresOf, type Piece, piecesOf } from "./lines";
 export type { Live, Spot, Stage, View } from "./live";
 export { carried, carry, pass, take } from "./onward";
+export type { Offer } from "./picks";
 export {
   aside,
   filesOf,
@@ -17,4 +19,5 @@ export {
   views,
   waysFrom,
 } from "./places";
-export { Town, type TownOptions } from "./town";
+export type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
+export { type Onward, Town, type TownOptions } from "./town";

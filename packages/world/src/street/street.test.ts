@@ -121,7 +121,10 @@ const area = unpack(
 test("the painted area: every painting it wears is there, and its shapes only use points that they have", () => {
   const { sheets } = area.area as Area;
   for (const name of [...sheets, "props", "sky", "tower", "ground"])
-    expect(existsSync(`packages/world/assets/geometry/${name}.webp`), name).toBe(true);
+    expect(
+      ["webp", "avif"].some((kind) => existsSync(`packages/world/assets/geometry/${name}.${kind}`)),
+      name,
+    ).toBe(true);
   for (const name of sheets) {
     const points = (area[`${name}S`] as Uint8Array).length;
     expect(Math.max(...(area[`${name}I`] as Uint16Array))).toBeLessThan(points);

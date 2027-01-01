@@ -27,6 +27,9 @@ export function unpack(file: ArrayBuffer): Blob3D {
   return head;
 }
 
+/** What a picture is, by its name. New ones are AVIF, and some are still WebP (docs/speed.md). */
+export const kindOf = (url: string) => (/\.avif(\?|$)/.test(url) ? "image/avif" : "image/webp");
+
 /**
  * Fetches a file and tells how many bytes have come, or takes it from what came ahead (ahead.ts). Inside the Android app
  * the files are local.
