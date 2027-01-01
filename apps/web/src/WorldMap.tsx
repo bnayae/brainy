@@ -200,10 +200,14 @@ function Pin({
   waits,
   children,
   ...rest
-}: { id: string; waits?: boolean; children?: ReactNode; "data-pin"?: string; "data-gone"?: boolean } & Omit<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
-  "id"
->) {
+}: {
+  id: string;
+  waits?: boolean;
+  children?: ReactNode;
+  "data-pin"?: string;
+  "data-gone"?: boolean;
+  "data-closed"?: boolean;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "id">) {
   return (
     <button type="button" data-waits={waits || undefined} {...rest}>
       <i>
@@ -440,6 +444,7 @@ function Near({
               id={id}
               data-pin={id}
               data-gone={page.gone.includes(id) || undefined}
+              data-closed={closed(id) || undefined}
               waits={waiting(id)}
               aria-disabled={bars(id) || undefined}
               onClick={() => !bars(id) && pick(id)}
@@ -501,24 +506,26 @@ function Wide({
     (id) => id !== at && id !== spot && !shut.includes(id),
   );
   const lying = useLying();
-  const all = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
-  const across = Math.max(3, ...all.map((p) => p.at[0] + 1));
-  const rows = all.map((p) => p.at[1]);
-  const first = Math.min(...rows);
-  const count = Math.max(...rows) - first + 1;
+  const lie = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
+  // A column or a row with nothing in it takes no room.
+  const used = [0, 1].map((k) => [...new Set(lie.map((p) => p.at[k] as number))].sort((a, b) => a - b));
+  const packed = (at: readonly number[]) =>
+    [0, 1].map((k) => (used[k] ?? []).indexOf(at[k] as number)) as [number, number];
+  const all = lie.map((p) => ({ id: p.id, at: packed(p.at) }));
+  const [across = 1, count = 1] = used.map((u) => u.length);
   const place = (id: string) => {
-    const [x, y] = lying[id] ?? [1, 1];
+    const [x, y] = all.find((p) => p.id === id)?.at ?? [0, 0];
     // In a language that is read from the right, the first column of a grid is on the right.
-    return { gridColumn: across - x, gridRow: y - first + 1 };
+    return { gridColumn: across - x, gridRow: y + 1 };
   };
-  const [hx, hy] = lying[spot] ?? [1, 1];
+  const [hx, hy] = all[0]?.at ?? [0, 0];
   return (
     <div className="wm-land" style={{ gridTemplate: `repeat(${count}, 1fr) / repeat(${across}, 1fr)` }}>
       <svg viewBox={`0 0 ${across} ${count}`} preserveAspectRatio="none" aria-hidden="true">
         {all.slice(1).map(({ id, at: [x, y] }) => (
           <path
             key={id}
-            d={`M${hx + 0.5} ${hy - first + 0.5} Q${(hx + x) / 2 + 0.5 + (y - hy) * 0.09} ${(hy + y) / 2 - first + 0.5 - (x - hx) * 0.09} ${x + 0.5} ${y - first + 0.5}`}
+            d={`M${hx + 0.5} ${hy + 0.5} Q${(hx + x) / 2 + 0.5 + (y - hy) * 0.09} ${(hy + y) / 2 + 0.5 - (x - hx) * 0.09} ${x + 0.5} ${y + 0.5}`}
           />
         ))}
       </svg>

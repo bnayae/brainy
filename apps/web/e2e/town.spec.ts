@@ -564,6 +564,82 @@ test.describe("walking between the places", () => {
       expect(errors).toEqual([]);
     });
 
+  test("a finger drags the near map from place to place, and only a touch goes there", async ({ page }) => {
+    // Without the street behind it. It is at rest then anyway.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    const name = (title: string) => map.getByRole("heading", { name: title, exact: true });
+    const pin = (title: string) => map.getByRole("button", { name: new RegExp(`^${title}`) });
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = [width / 2, height / 2 + 10];
+    /** Until nothing moves any more. */
+    const rests = async () => {
+      let was = "";
+      await expect(async () => {
+        const now = await map.evaluate((m) =>
+          [...m.querySelectorAll<HTMLElement>(".wm-city, .wm-pins > button")]
+            .map((e) => e.style.translate)
+            .join(),
+        );
+        const same = now === was;
+        was = now;
+        expect(same).toBe(true);
+      }).toPass({ intervals: [150], timeout: 15_000 });
+    };
+    const drag = async (from: [number, number], dx: number, dy: number) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 8 });
+      await page.mouse.up();
+      await rests();
+    };
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await rests();
+    await fits(page);
+    // Down to the fractions: their name is on them, and the player waits at the edge and leads back.
+    for (let i = 0; i < 4 && !(await name("אזור השברים").isVisible()); i++)
+      await drag([x, y], 0, -height / 3);
+    await expect(name("אזור השברים")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    await fits(page);
+    await shot(page, "14-dragged");
+    // A drag that begins on a name is only a drag.
+    const box = (await pin("אזור השברים").boundingBox()) as { x: number; y: number };
+    await drag([box.x + 40, box.y + 30], width / 4, -60);
+    await expect(map).toBeVisible();
+    for (let i = 0; i < 6 && !(await button(page, "לחזור למקום שלי במפה").count()); i++)
+      await drag([x, y], width / 3, height / 4);
+    await button(page, "לחזור למקום שלי במפה").click();
+    await rests();
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("הגן החי")).toBeVisible();
+    // The arrows of a keyboard go there as well, and a touch on the place itself leads to it.
+    for (let i = 0; i < 8 && !(await name("אזור השברים").isVisible()); i++) {
+      await page.keyboard.press("ArrowDown");
+      await rests();
+    }
+    await page.mouse.click(x, y + height / 8);
+    await expect(map).toBeHidden();
+    await expect(page).toHaveURL(/#\/place\/fractions$/);
+    // From there the way back to the square is always on the screen.
+    await button(page, "מפה").click();
+    await expect(name("אזור השברים")).toBeVisible();
+    await rests();
+    await drag([x, y], 0, -height / 3);
+    await drag([x, y], width / 3, 0);
+    await pin("כיכר המזרקה").click();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    expect(errors).toEqual([]);
+  });
+
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
   }) => {

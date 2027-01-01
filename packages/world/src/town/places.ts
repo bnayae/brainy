@@ -306,15 +306,14 @@ export const lies: Record<string, [column: number, row: number]> = {
   square: [1, 1],
   languages: [2, 1],
   harbour: [0, 2],
-  forge: [1, 2],
+  fractions: [1, 2],
   times: [2, 2],
   fields: [0, 3],
-  fractions: [1, 3],
+  forge: [2, 3],
 };
 /** The same on a screen that is wider than high, where a fourth row has no room: a fourth column stands beside them. */
 export const aside: Record<string, [column: number, row: number]> = {
   ...lies,
-  fractions: [1, 2],
   fields: [3, 0],
   forge: [3, 2],
 };

@@ -71,6 +71,9 @@
   font-size: var(--text-l);
   text-shadow: 0 1px 3px var(--halo);
 }
+.wm button {
+  -webkit-tap-highlight-color: transparent;
+}
 .wm .b-button {
   min-height: 48px;
 }
@@ -305,6 +308,16 @@
   margin-top: -4px;
   font-style: normal;
   font-weight: 700;
+}
+/* What isn't on this device yet says so inside its window, so that the name keeps its room. */
+.wm-pins > [data-closed] > em {
+  position: absolute;
+  top: calc(var(--round) / 2);
+  margin: 0;
+  translate: 0 -50%;
+}
+.wm-pins > [data-closed] > i > img {
+  filter: grayscale(1) brightness(0.55);
 }
 /* A small arrow on the ring: what it leads to is over there, off the screen. */
 .wm-pins button > s {

@@ -29,13 +29,14 @@ const COMES = 4.2;
 /** How fast the map comes back from beyond its end, and how far beyond it a finger can pull it, in pixels. */
 const BACK = 6;
 const GIVES = 110;
-/** How much is seen beyond the end of the city, in metres. */
+/** How much is seen beyond the end of the city, in metres, and the most that a place keeps the map away from its end. */
 const ENDS = 6;
+const KEEPS = 13;
 /** How fast a name takes its place, and the most pixels in a second that it runs there. */
 const SETTLES = 12;
 const RUNS = 2400;
 /** How far one may drag from where the map opened until only what is on the screen keeps its name, in pixels. */
-const LEAVES = 120;
+const LEAVES = 70;
 /** How much of the next place is seen when the map opens, and from how much on a place says its name, in pixels. */
 const SHOWS: Spot = [100, 104];
 
@@ -66,8 +67,9 @@ export class Roam {
   #held = false;
   /** Where one looked when everything was put in its place. */
   #laid: Point = [0, 0];
-  /** Where the map opens on this screen. */
+  /** Where the map opens on this screen, and where the names stand then. */
   #starts: Point = [0, 0];
+  #first = new Map<string, Spot>();
   /** What the finger did just now, to know how fast it lets go. */
   #trail: { time: number; x: number; y: number }[] = [];
 
@@ -102,7 +104,12 @@ export class Roam {
     this.#screen = screen;
     this.scale = Math.min(18, Math.sqrt(screen.wide * screen.high) / 46);
     this.#starts = this.#rest();
-    this.look = first ? this.#starts : this.#hold(this.look);
+    const look = first ? this.#starts : this.#hold(this.look);
+    this.look = this.#starts;
+    this.#first.clear();
+    this.#lay(0);
+    this.#first = new Map(this.pins.map((p) => [p.id, [p.x, p.y]]));
+    this.look = look;
     this.#speed = [0, 0];
     this.#goes = null;
     this.#lay(0);
@@ -207,9 +214,9 @@ export class Roam {
   /** The nearest point that the map stays at: over a place, and where the city ends, seeing only a little beyond it. */
   #hold(at: Point, ids: readonly string[] = order): Point {
     const { wide, high, top, foot } = this.#screen;
-    const half = [wide, high - top - foot].map((v) => v / 2 / this.scale - ENDS) as Point;
+    const half = [wide, high - top - foot].map((v) => Math.min(KEEPS, v / 2 / this.scale - ENDS)) as Point;
     return closest(
-      ids.map((id) => stands(id, half)),
+      ids.flatMap((id) => stands(id, half)),
       at,
     );
   }
@@ -244,12 +251,17 @@ export class Roam {
     return best ?? start;
   }
 
+  /**
+   * The map is where it opened, or almost: everything one gets to from here is there, also what is off the screen. Whoever
+   * drags it away looks at the places themselves, and there every name stands on its own.
+   */
+  get #home(): boolean {
+    return Math.hypot(...off(this.look, this.#starts)) * this.scale < LEAVES;
+  }
   /** What stands on the map now, and where it wants to be. */
   #marks(): { id: string; at: Point }[] {
     const { spot, at, shut } = this.#o;
-    // When the map opens, everything one gets to from here waits at the edges. Whoever drags it away looks at the places
-    // themselves, and there every name stands on its own.
-    const home = Math.hypot(...off(this.look, this.#starts)) * this.scale < LEAVES;
+    const home = this.#home;
     const view = this.#box(4, 4);
     const room = SHOWS.map((v) => v / this.scale) as Point;
     const out: { id: string; at: Point }[] = [];
@@ -299,7 +311,25 @@ export class Roam {
     this.me = { x: me[0], y: me[1], spot: mine, away: Math.hypot(...off(mine, me)) > 30 };
     const marks = this.#marks();
     const spots = marks.map((m) => this.on(m.at));
-    const places = layPins(spots, area, size, [me]);
+    const inArea = ([x, y]: Spot): Spot => [
+      between(x, area.left + size[0] / 2, area.right - size[0] / 2),
+      between(y, area.top + size[1] / 2, area.bottom - size[1] / 2),
+    ];
+    // At first they only go along with the map, as they stood when it opened. So none of them runs across the others.
+    const by = off(this.look, this.#starts);
+    const along = marks.map(({ id }): Spot | undefined => {
+      const at = this.#home ? this.#first.get(id) : undefined;
+      if (!at) return undefined;
+      const now: Spot = [at[0] - by[0] * this.scale, at[1] - by[1] * this.scale];
+      return id === "square" ? inArea(now) : now;
+    });
+    const rest = layPins(
+      spots.filter((_, i) => !along[i]),
+      area,
+      size,
+      [me, ...along.filter((p) => !!p)],
+    );
+    const places = along.map((p) => p ?? (rest.shift() as Spot));
     const much = dt && !this.#o.calm ? 1 - Math.exp(-dt * SETTLES) : 1;
     let settles = false;
     this.pins = marks.map(({ id }, i) => {
@@ -311,8 +341,10 @@ export class Roam {
         const from: Spot = [old.x - moved[0] * this.scale, old.y - moved[1] * this.scale];
         const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
         const k = dt && !this.#o.calm ? Math.min(much, (RUNS * dt) / (long || 1)) : 1;
-        x = between(from[0] + (to[0] - from[0]) * k, area.left + size[0] / 2, area.right - size[0] / 2);
-        y = between(from[1] + (to[1] - from[1]) * k, area.top + size[1] / 2, area.bottom - size[1] / 2);
+        [x, y] = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+        // Whatever is on the screen whole stays so. What went off it at first comes back softly.
+        const whole = inArea([old.x, old.y]).every((v, k) => Math.abs(v - (k ? old.y : old.x)) < 1);
+        if (id === "square" || (!along[i] && whole)) [x, y] = inArea([x, y]);
         if (Math.hypot(x - to[0], y - to[1]) < 0.3) [x, y] = to;
         else settles = true;
       }
@@ -324,35 +356,75 @@ export class Roam {
 }
 
 const off = (a: readonly [number, number], b: readonly [number, number]): Point => [a[0] - b[0], a[1] - b[1]];
-/** The sides of each place where the city ends: left, right, top and bottom. Elsewhere another place goes on. */
-const ends = Object.fromEntries(
+/** What lies beside each place, side by side: left, right, top and bottom. */
+const beside = Object.fromEntries(
   Object.entries(plots).map(([id, p]) => {
-    const open = (side: Plot) => {
-      const near = Object.keys(plots).filter((to) => to !== id);
-      const shared = near.map((to) => meet(plots[to] as Plot, side)).filter(([x, y]) => x > 0 && y > 0);
-      return shared.reduce((sum, [x, y]) => sum + Math.max(x, y), 0) < Math.max(side.wide, side.high) / 2;
-    };
     const [x, y] = [p.left + p.wide, p.top + p.high];
+    const sides: Plot[] = [
+      { ...p, left: p.left - 4, wide: 4 },
+      { ...p, left: x, wide: 4 },
+      { ...p, top: p.top - 4, high: 4 },
+      { ...p, top: y, high: 4 },
+    ];
     return [
       id,
-      [
-        open({ ...p, left: p.left - 4, wide: 4 }),
-        open({ ...p, left: x, wide: 4 }),
-        open({ ...p, top: p.top - 4, high: 4 }),
-        open({ ...p, top: y, high: 4 }),
-      ],
+      sides.map((side, i) => {
+        const near = Object.keys(plots).filter((to) => {
+          const [w, h] = meet(plots[to] as Plot, side);
+          return to !== id && w > 0 && h > 0;
+        });
+        const k = i < 2 ? 1 : 0;
+        const long = near.reduce((sum, to) => sum + meet(plots[to] as Plot, side)[k], 0);
+        return { near, whole: long > 0.9 * (k ? p.high : p.wide) };
+      }),
     ];
   }),
 );
-/** Where the middle of the screen may be over a place, for a screen that reaches this far from there. */
-function stands(id: string, [w, h]: Point): Plot {
+/**
+ * Where the middle of the screen may stay over a place, for a screen that reaches this far from there. Towards the end of
+ * the city it stops earlier, so that the screen isn't half empty, and towards another place there is a way without a gap.
+ */
+function stands(id: string, reach: Point): Plot[] {
   const p = plots[id] as Plot;
-  const [l, r, t, b] = (ends[id] ?? []).map((end, i) => {
-    const [reach, size] = i < 2 ? [w, p.wide] : [h, p.high];
-    // To its middle one always gets. Towards another place there is no gap.
-    return end ? Math.min(Math.max(reach, 0), size / 2) : -2;
-  }) as [number, number, number, number];
-  return { left: p.left + l, top: p.top + t, wide: p.wide - l - r, high: p.high - t - b };
+  const sides = beside[id] ?? [];
+  const from: Point = [p.left, p.top];
+  const long: Point = [p.wide, p.high];
+  // For left to right, and for top to bottom: from where to where.
+  const all = [0, 1].map((k) => {
+    const size = long[k] as number;
+    const [a, b] = [0, 1].map((i) =>
+      sides[2 * k + i]?.whole ? -2 : Math.min(Math.max(reach[k] as number, 0), size / 2),
+    ) as [number, number];
+    return [(from[k] as number) + a, (from[k] as number) + size - b];
+  }) as [Point, Point];
+  const box = ([[l, r], [t, b]]: readonly [Point, Point]): Plot => ({
+    left: l,
+    top: t,
+    wide: r - l,
+    high: b - t,
+  });
+  const ways = sides.flatMap(({ near, whole }, i) =>
+    whole
+      ? []
+      : near.map((to) => {
+          const q = plots[to] as Plot;
+          const [along, k] = i < 2 ? [1, 0] : [0, 1];
+          const [start, end] = along ? [q.top, q.top + q.high] : [q.left, q.left + q.wide];
+          const [a, b] = all[along] as Point;
+          const much = Math.max(reach[along] as number, 0);
+          const first = from[along] as number;
+          let low = start > first ? Math.max(a, start + much) : a;
+          let high = end < first + (long[along] as number) ? Math.min(b, end - much) : b;
+          // A place too narrow for the screen has a way through its middle.
+          if (low > high) low = high = between((start + end) / 2, a, b);
+          const way: Point = [...(all[k] as Point)];
+          const edge = from[k] as number;
+          if (i % 2) way[1] = edge + (long[k] as number) + 2;
+          else way[0] = edge - 2;
+          return box(along ? [way, [low, high]] : [[low, high], way]);
+        }),
+  );
+  return [box(all), ...ways];
 }
 /** The nearest point of a box. */
 const nearest = (p: Plot, [x, y]: Point): Point => [

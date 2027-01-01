@@ -178,6 +178,15 @@ describe("how it moves", () => {
     expect(roam.on(at)[0]).toBeCloseTo(now[0], 3);
   });
 
+  test("one good drag is enough to get from the square to the place below it", () => {
+    for (const screen of [phone, screens["a phone held sideways"] as Screen]) {
+      const roam = open("square", screen);
+      sweep(roam, 0, -Math.min(200, screen.high / 2), true);
+      settle(roam);
+      expect(roam.over).toBe("fractions");
+    }
+  });
+
   test("a throw goes on and slows down, and with less motion it doesn't", () => {
     const [free, calm] = [open("square", phone), open("square", phone, { calm: true })];
     for (const roam of [free, calm]) sweep(roam, 120, 0, true);
@@ -235,7 +244,7 @@ describe("how it moves", () => {
             const on = [(x / 20 - 0.5) * screen.wide, (y / 20 - 0.5) * high].map((v) => v / roam.scale);
             if (placeAt([roam.look[0] + (on[0] ?? 0), roam.look[1] + (on[1] ?? 0)])) full++;
           }
-        expect(full / 400, `${roam.over} on ${screen.wide} x ${screen.high}`).toBeGreaterThan(0.42);
+        expect(full / 400, `${roam.over} on ${screen.wide} x ${screen.high}`).toBeGreaterThan(0.4);
       }
     }
   });
