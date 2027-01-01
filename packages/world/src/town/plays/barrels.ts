@@ -205,8 +205,8 @@ export class Barrels {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 7.8, 12.2], [0, 1, 2.1], 60)
-      : this.craft.shot([0, 5.8, 11], [0, 1.5, 1.2], 50);
+      ? this.craft.shot([0, 7.8, 11.6], [0, 1, 1.9], 60)
+      : this.craft.shot([0, 5.9, 10.2], [0, 1.35, 1.1], 50);
   }
   dispose() {
     this.craft.dispose();

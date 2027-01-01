@@ -3,7 +3,7 @@ import { fromGround, GROUNDS, WHEEL } from "@brainy/world/town/plays";
 type At = keyof typeof GROUNDS;
 /** How far in front of each thing the circles lie. The one in the middle calls whoever passes. */
 export const LINES: Readonly<Record<At, number>> = {
-  barrels: 4.5,
+  barrels: 3.6,
   boards: 3.6,
   boats: 0,
   butterfly: 4.05,
@@ -14,7 +14,7 @@ export const LINES: Readonly<Record<At, number>> = {
 };
 /** Who is there already stays in it: so far to both sides, and from here to there in front of it. */
 const STAYS: Readonly<Record<At, readonly [side: number, from: number, to: number]>> = {
-  barrels: [4.2, 0.8, 8.4],
+  barrels: [4.2, 0.8, 7],
   boards: [4, 0.3, 6],
   boats: [4.9, -2, 2],
   butterfly: [4.2, -4, 6.2],

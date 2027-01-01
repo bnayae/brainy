@@ -134,7 +134,7 @@ export class Span {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 12.2, 14.2], [0, 0.6, 1.5], 62)
-      : this.craft.shot([0, 6.4, 11.2], [0, 1.3, 0], 48);
+      : this.craft.shot([0, 7.6, 10.8], [0, 1.35, 0], 37);
   }
   dispose() {
     this.craft.dispose();
