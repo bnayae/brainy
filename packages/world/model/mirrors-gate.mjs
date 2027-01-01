@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 // On the side of the talk, between it and the stall, out of the view of both, where nothing else of the street is.
-const GATE = { to: "mirrors", x: 8.2, z: 6.2, turn: -0.9 };
+const GATE = { to: "mirrors", x: 8.7, z: 6.6, turn: -1.35 };
 /** Where the board is in the picture of the boards (mirrors-board.py), and half of its width, height and depth in metres. */
 const SIGN = { u: [0.6416, 0.9951], v: [0.3838, 0.4678], half: [1.25, 0.3, 0.05] };
 

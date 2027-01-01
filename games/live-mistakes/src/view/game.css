@@ -5,7 +5,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   /* Everything here stays under the header, so the way out always works. */
   isolation: isolate;
   container-type: size;
@@ -19,7 +19,8 @@
 .lm-flat {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  /* Not "hidden": whoever goes to a button from the keyboard would push the picture aside. */
+  overflow: clip;
   background: var(--night-deep);
 }
 .lm-icon {
@@ -539,7 +540,7 @@
   margin: 0;
 }
 .lm-slow .lm-ask {
-  max-width: min(340px, 100cqw - 116px);
+  max-width: min(340px, 100cqw - 124px);
   padding-inline: 0;
 }
 .lm-shade {
@@ -657,8 +658,9 @@
     position: absolute;
     display: block;
     inset: 0 0 0 auto;
-    width: 54%;
-    background: linear-gradient(90deg, transparent, var(--night-deep) 34%);
+    /* From the frame of the mirror on: the whole glass stays bright. */
+    width: calc(64cqw - 43cqh);
+    background: linear-gradient(90deg, transparent, var(--night-deep) 24%);
   }
   .lm-slow .lm-ask {
     top: calc(env(safe-area-inset-top) + 14px);
@@ -685,6 +687,12 @@
     bottom: 26px;
   }
 }
+/* There the mirrors come near while one compares, and the words keep clear of them (hall.ts). */
+@container (min-aspect-ratio: 105 / 100) and (max-height: 559px) {
+  .lm-ask:is([data-step="see"], [data-step="yes"], [data-step="told"]) {
+    width: max(132px, 50cqw - 213px);
+  }
+}
 @container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {
   .lm-ask {
     top: 24%;
@@ -697,6 +705,9 @@
   }
   .lm-ask p {
     font-size: 1.2rem;
+  }
+  .lm-slow .lm-shade {
+    width: calc(64cqw - 36cqh);
   }
   .lm-slow .lm-ask {
     top: 18%;

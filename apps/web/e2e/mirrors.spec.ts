@@ -113,7 +113,8 @@ test.describe("before the two mirrors", () => {
     await fits(page);
     await shot(page, "6-told");
     await button(page, "הלאה").click();
-    await says(page, /^איזה פה אומר /);
+    // Which pair is the last one is up to chance.
+    await says(page, /^(איזה פה אומר |חמש טעויות קמו לחיים)/);
     expect(errors).toEqual([]);
   });
 
@@ -252,7 +253,7 @@ test.describe("before the two mirrors", () => {
       type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
       return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
     });
-    expect(Math.hypot((at?.x ?? 99) - 8.2, (at?.z ?? 99) - 6.2)).toBeLessThan(5.2);
+    expect(Math.hypot((at?.x ?? 99) - 8.7, (at?.z ?? 99) - 6.6)).toBeLessThan(5.2);
     await shot(page, "21-back");
     expect(errors).toEqual([]);
   });

@@ -121,7 +121,7 @@ export function Mirrors({
   const wishes =
     step === "told"
       ? heard && pair[heard].id
-      : ["ask", "says", "oops", "yes"].includes(step)
+      : ["ask", "says", "oops"].includes(step) || (step === "yes" && !compares)
         ? pair.want.id
         : null;
   return (
