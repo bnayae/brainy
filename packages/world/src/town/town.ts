@@ -18,12 +18,14 @@ import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
+import { bytes, unpack } from "../street/load";
 import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
+import type { Body } from "./body";
 import type { Falls } from "./breaking";
 import { enlarge, makeRoom, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
@@ -58,6 +60,8 @@ const INTO = 1.4;
 /** From how far a gate that one runs towards is fetched ahead, in metres, and how often that is looked at, in seconds. */
 const NEAR = 13;
 const LOOKS = 0.5;
+/** How much further back the camera goes over what one reads on the ground, in metres, and how much further down it looks. */
+const RISES = { back: 1.6, tilt: 0.3 };
 /** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
 const FEWEST = 0.7;
 
@@ -172,6 +176,8 @@ export class Town {
   #globe: Globe | null = null;
   /** What only the street of words has. */
   #words: WordStreet | null = null;
+  /** What only the street of the body has. */
+  #body: Body | null = null;
   #lying?: Lying;
   #falls: Falls[] = [];
   #who!: Player;
@@ -289,21 +295,23 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, lies, tex, paints, play] = await Promise.all([
-      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-      this.#summon(id, count),
-      place.lab && import("./lab"),
-      place.breaks && import("./breaking"),
-      place.words && import("./words"),
-      place.lying && !this.#o.shut?.includes(place.lying.to)
-        ? this.#picture(lyingMap(place.lying), count)
-        : undefined,
-      Promise.all(
-        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-      painted(ways, this.#pictures, count),
-      place.first ? undefined : this.#learned(),
-    ]);
+    const [{ place: data, parts }, who, lab, breaks, words, body, lies, tex, paints, play] =
+      await Promise.all([
+        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+        this.#summon(id, count),
+        place.lab && import("./lab"),
+        place.breaks && import("./breaking"),
+        place.words && import("./words"),
+        place.body ? this.#bodily(place.body, count) : undefined,
+        place.lying && !this.#o.shut?.includes(place.lying.to)
+          ? this.#picture(lyingMap(place.lying), count)
+          : undefined,
+        Promise.all(
+          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+        painted(ways, this.#pictures, count),
+        place.first ? undefined : this.#learned(),
+      ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -348,6 +356,11 @@ export class Town {
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
     if (words) await this.#writes(words.WordStreet, data.walk, tex);
+    if (body) {
+      this.#body = new body.Body({ scene: this.#place, data, parts, tex, calm }, body.blob);
+      this.#place.scene.add(this.#body.group);
+      this.#place.glows.push(...this.#body.glows);
+    }
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -357,7 +370,7 @@ export class Town {
       this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
-    const stage = { scene: this.#place, data, parts, tex, calm };
+    const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
     if (play) this.#play = this.#playing(play, stage, small);
     const { spots } = this.#o;
     if (spots?.length) {
@@ -370,7 +383,9 @@ export class Town {
     }
 
     // Whoever pressed a hint in another street comes out of the ring too, and the way back is written at it.
-    const home = from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
+    // Where a gate of its own leads there, that one is the way back.
+    const own = data.gates.slice(1).some((g) => g.to === from);
+    const home = !own && from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
     if (from && home)
       this.#home = {
         to: from,
@@ -513,6 +528,11 @@ export class Town {
     if (this.#dead) return made.dispose();
     scene.add(...own);
     this.#play = made;
+  }
+  /** The code of the street of the body, and its shapes. */
+  async #bodily(url: string, count: (n: number) => void) {
+    const [{ Body }, file] = await Promise.all([import("./body"), bytes(url, count, this.#bin.signal)]);
+    return { Body, blob: unpack(file) };
   }
   /** The street of words, in the language that was chosen there. */
   async #writes(
@@ -1094,7 +1114,11 @@ export class Town {
     this.#hold();
     // Steps and bridges are climbed smoothly.
     if (this.#ways.going) at.y = lead?.y ?? at.y;
-    else at.y += (height(walk, at.x, at.z) - at.y) * (1 - Math.exp(-dt * 14));
+    else {
+      // On steep stairs the feet hurry, or they would be inside the steps on the way up.
+      const up = height(walk, at.x, at.z) - at.y;
+      at.y += up * (1 - Math.exp(-dt * (Math.abs(up) > 0.2 ? 30 : 14)));
+    }
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
     const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
@@ -1122,8 +1146,9 @@ export class Town {
     }
     this.#feel(dt, much);
 
-    const far = (this.#o.place.back ?? FAR)[upright ? "tall" : "wide"];
-    const rest = this.#o.place.tilt?.[upright ? "tall" : "wide"] ?? 0.02;
+    const rises = this.#body?.rises(at.x, at.z) ?? 0;
+    const far = (this.#o.place.back ?? FAR)[upright ? "tall" : "wide"] + RISES.back * rises;
+    const rest = (this.#o.place.tilt?.[upright ? "tall" : "wide"] ?? 0.02) + RISES.tilt * rises;
     if (rest !== this.#rest) {
       // Whoever turned the camera keeps what they see.
       if (Math.abs(this.#pitch - this.#rest) < 0.01) this.#pitch = rest;
@@ -1175,10 +1200,18 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
-    if (this.#plays) this.#comes(this.#plays.side, dt);
+    if (this.#plays && !this.#plays.free) this.#comes(this.#plays.side, dt);
     if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
+    if (!this.#left)
+      this.#body?.step(
+        dt,
+        this.#camera.position,
+        this.#camera,
+        [clientWidth, clientHeight, this.#pixels],
+        at,
+      );
     const side = this.#o.spots?.[this.#spot]?.side;
     if (side !== undefined && !this.#view && this.#looked > 0.6 && this.#speed < 0.5) this.#comes(side, dt);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
@@ -1553,6 +1586,8 @@ export class Town {
       return void (this.#picks ? this.goToPick(Number(spot.slice(PICK.length))) : this.goToSpot(spot));
     if (this.#view) return;
     const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+    const there = this.#body?.tap(x, y, this.#camera);
+    if (there) return void this.#run("", [...there]);
     const met = this.#words?.tap(x, y, this.#camera);
     if (met?.to) return void this.#run("", [...met.to]);
     if (!met && this.#onOnward(e.clientX - box.left, e.clientY - box.top)) return this.goOn();
@@ -1634,6 +1669,7 @@ export class Town {
     this.#warm.stop();
     this.#globe?.dispose();
     this.#words?.dispose();
+    this.#body?.dispose();
     this.#hinted?.dispose();
     this.#who?.dispose();
     this.#host?.is.dispose();

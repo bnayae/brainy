@@ -38,6 +38,8 @@ export interface Play {
   step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera, hint?: number): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
+  /** One looks around freely there, as anywhere in the street. */
+  readonly free?: boolean;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;

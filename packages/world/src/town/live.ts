@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Texture, Vector3 } from "three";
 import type { Host } from "../characters/host";
+import type { Skeletons } from "./body/bones";
 import type { Part, PlaceData } from "./data";
 import type { PlaceScene } from "./scene";
 
@@ -12,6 +13,8 @@ export interface Stage {
   tex: Record<string, Texture>;
   /** Less motion: nothing moves by itself. */
   calm: boolean;
+  /** Only in the hall of skeletons. */
+  bones?: Skeletons;
 }
 /** What moves in a place, or comes and goes there. A game that has a place of its own brings it (forge/forge.ts). */
 export interface Live {
