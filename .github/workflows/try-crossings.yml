@@ -1,0 +1,67 @@
+name: Try
+on: { push: { branches: [claude/project-thread-9hg4ns] } }
+permissions: { contents: read }
+concurrency: { group: try-crossings, cancel-in-progress: true }
+jobs:
+  try-crossings:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: galaxy-a16, what: crossings, spec: crossings.spec, grep: "the ways to other places" }
+          - {
+              size: galaxy-a16-sideways,
+              what: crossings,
+              spec: crossings.spec,
+              grep: "the ways to other places",
+            }
+          - { size: desktop, what: crossings, spec: crossings.spec, grep: "the ways to other places" }
+          - {
+              size: galaxy-a16,
+              what: walks,
+              spec: town.spec,
+              grep: "from the fractions through the gate|a press on a sign|the way to the (fractions|forge|harbour)",
+            }
+          - {
+              size: galaxy-a16-sideways,
+              what: walks,
+              spec: town.spec,
+              grep: "a press on a sign|the way to the (fractions|languages)|the cloud over the pool",
+            }
+          - {
+              size: desktop,
+              what: walks,
+              spec: town.spec,
+              grep: "from the fractions through the gate|the way to the (geometry|biology)",
+            }
+          - { size: galaxy-a16, what: roofs, spec: triangles.spec, grep: "through the gate to another place" }
+          - { size: galaxy-a16, what: doors, spec: streets.spec, grep: "the doors of the geometry" }
+          - { size: galaxy-a16-sideways, what: games, spec: rain.spec, grep: "." }
+          - { size: galaxy-a16, what: forge, spec: forge.spec, grep: "." }
+          - {
+              size: galaxy-a16,
+              what: speed,
+              spec: speed.spec,
+              grep: "in a street: (square|geometry|countries)",
+            }
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: The crossings, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run budget
+          npm run e2e -- ${{ matrix.spec }} --project=${{ matrix.size }} --grep "${{ matrix.grep }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-crossings-${{ matrix.size }}-${{ matrix.what }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
