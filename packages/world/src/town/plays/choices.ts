@@ -102,7 +102,8 @@ export class Choices {
         // No wider than the circle, or the words of two of them meet.
         c.font = `800 ${h * 0.5}px ${sign.font}`;
         const wide = (c.measureText(one.under).width / h) * 0.95;
-        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * Math.min(1, (1.5 * big) / wide), sign, 800);
+        const fits = Math.min(1, (1.5 * big) / wide);
+        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.5);
       });
     });
   }

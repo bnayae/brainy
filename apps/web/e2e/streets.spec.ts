@@ -38,14 +38,22 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 
 const says = async (page: Page) => (await told(page).textContent()) ?? "";
 
-/** Presses, and waits until that has come to something: other words, or something that can't be chosen any more. */
+/** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
 async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
   await expect(button).toBeEnabled(slow);
   await button.click();
+  // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
+  let closed = 0;
   await expect
-    .poll(async () => (await says(page)) !== before || (await button.isDisabled()), slow)
+    .poll(
+      async () => {
+        closed = (await button.isDisabled()) ? closed + 1 : 0;
+        return (await says(page)) !== before || closed > 8;
+      },
+      { ...slow, intervals: [500] },
+    )
     .toBe(true);
 }
 /** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
