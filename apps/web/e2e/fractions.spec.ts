@@ -82,6 +82,16 @@ test.describe("the stations of the fractions", () => {
     await page.goto("/#/place/fractions");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
   };
+  /** One was here before, and is on such a level. */
+  const comes = (page: Page, levels: Readonly<Record<string, number>>) =>
+    page.addInitScript(
+      (kept) => {
+        localStorage.setItem("brainy.keep.fractions-street", kept);
+      },
+      JSON.stringify(
+        Object.fromEntries(Object.entries(levels).map(([id, at]) => [id, { at, run: 0, lately: [] }])),
+      ),
+    );
   /** The first fraction that is asked for. */
   const asked = async (page: Page) => {
     const [, n, of] = /(\d+)⁄(\d+)/.exec(await says(page)) ?? [];
@@ -121,32 +131,30 @@ test.describe("the stations of the fractions", () => {
     for (const to of way) await walk(page, to, 0.6);
   };
 
+  const crane: Way = [
+    [7, 2],
+    [7, -5.4],
+  ];
+  /** The last two say with which level one comes: there three fractions are put together. */
   const choices = [
     ["wall", "להדביק|לשבור|להניח כאן", [-22.9, -21, quarter], 1.55, 5.9, [-10, -17], [...north, [-8, -16.6]]],
     ["boats", "להשיט", [0, -13.1, Math.PI], 2.35, 0.1, [7, -16.4], [...east, [6.6, -13.1]]],
     ["barrels", "לשפוך", [6.9, -8.2, 0], 1.5, 3.6, [6.4, 2.6], [[9, 0]]],
-    [
-      "towers",
-      "לשבור",
-      [16.4, -8.9, 0],
-      1.65,
-      3.1,
-      [22, -2.6],
-      [
-        [7, 2],
-        [7, -5.4],
-      ],
-    ],
+    ["towers", "לשבור", [16.4, -8.9, 0], 1.65, 3.1, [22, -2.6], crane],
     ["boards", "להניח קרשים", [11.6, -23.5, -quarter], 1.7, 3.1, [6.6, -17], [...east, [6.6, -17]]],
+    ["three barrels", "לשפוך", [6.9, -8.2, 0], 1.5, 3.6, [6.4, 2.6], [[9, 0]], { barrels: 4 }],
+    ["three towers", "לשבור", [16.4, -8.9, 0], 1.65, 3.1, [22, -2.6], crane, { towers: 5 }],
   ] as const;
-  for (const [name, act, ground, side, line, away, way] of choices)
+  for (const [name, act, ground, side, line, away, way, levels] of choices)
     test(`${name}: one chooses, sees what is wrong, and says why it is right`, async ({ page }) => {
       const errors = watch(page);
+      if (levels) await comes(page, levels);
       await arrive(page);
       await along(page, way);
       const spots = [0, -side, side].map((x) => before(ground)(x, line));
       await walk(page, spots[0] ?? [0, 0], 0.4);
       await expect(told(page)).toBeVisible(slow);
+      if (levels) expect((await says(page)).match(/\d⁄\d/g)).toHaveLength(3);
       await shot(page, `${name}-1-on`);
       for (const spot of spots) {
         await walk(page, spot, 0.35);
