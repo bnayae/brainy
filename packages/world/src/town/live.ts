@@ -47,4 +47,6 @@ export interface View {
   tall: Shot;
   /** Where the player walks to meanwhile, and which way it turns there. */
   stand?: { wide: [x: number, z: number, turn: number]; tall: [x: number, z: number, turn: number] };
+  /** The player walks around in this picture, and the camera stays. */
+  free?: true;
 }

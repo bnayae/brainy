@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import game from "../index";
 import { Session, stepOf } from "../logic";
 import { Bench } from "./Bench";
+import { drawings } from "./reasons";
 
 const begin = (made: number) =>
   new Session({
@@ -62,4 +63,49 @@ test("at every step one thing is said, and only one thing calls, and pressing it
     expect(seen).toContain("strike");
     unmount();
   }
+});
+
+test("the reasons are circles on the floor: one is told to walk there, and stands in one to choose it", () => {
+  const s = begin(1);
+  s.come();
+  s.add("copper", 9);
+  s.add("tin", 1);
+  s.pour();
+  s.poured();
+  s.cast();
+  s.goOn();
+  const went: number[] = [];
+  const at = (here: number) => <Bench session={s} flat={false} here={here} onGo={(i) => went.push(i)} />;
+  const { container, rerender, getByRole } = render(at(-1));
+  const calls = () => [...container.querySelectorAll<HTMLElement>("[data-next]")];
+  const said = () => container.querySelector(".bf-do")?.textContent;
+  // No card lies over the picture.
+  expect(container.querySelector(".bf-reason")).toBeNull();
+  expect(said()).toBe("הולכים לעיגול של התשובה הנכונה.");
+  act(() => container.querySelectorAll<HTMLElement>(".bf-heard button")[2]?.click());
+  expect(went).toEqual([2]);
+
+  const reasons = s.state.order.why?.reasons ?? [];
+  const right = reasons.findIndex((r) => r.right);
+  const wrong = (right + 1) % 3;
+  rerender(at(wrong));
+  expect(container.textContent).toContain(reasons[wrong]?.text);
+  expect(calls()).toHaveLength(1);
+  act(() => getByRole("button", { name: `לבחור: ${reasons[wrong]?.text}` }).click());
+  // It says what is wrong with it, and there is nothing to press there any more.
+  rerender(at(wrong));
+  expect(container.textContent).toContain(reasons[wrong]?.tell);
+  expect(said()).toBe("הולכים לעיגול אחר.");
+  expect(container.querySelector(".b-action")).toBeNull();
+  rerender(at(right));
+  act(() => calls()[0]?.click());
+  rerender(at(right));
+  expect(s.understood).toBe(true);
+  expect(calls()).toHaveLength(1);
+});
+
+test("every reason has its drawing, or an exercise that is written there", () => {
+  for (const o of game.packs[0]?.items ?? [])
+    for (const r of o.why?.reasons ?? [])
+      expect([r.draw, r.draw in drawings || /^[\d\s+−×:/]+$/.test(r.draw)]).toEqual([r.draw, true]);
 });

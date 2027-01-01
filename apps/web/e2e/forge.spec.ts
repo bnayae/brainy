@@ -150,6 +150,29 @@ async function toBench(page: Page) {
   await choose(page, "לימוד", "בונים את הענק");
 }
 
+/** Presses the circle of a reason on the floor, waits until the player stands in it, and chooses it. */
+async function reason(page: Page, i: number, text: string) {
+  const at = () =>
+    page.evaluate((i) => {
+      type Place = HTMLCanvasElement & { picks?(): ({ x: number; y: number } | null)[] };
+      const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.picks);
+      const box = canvas?.getBoundingClientRect();
+      const p = canvas?.picks?.()[i];
+      return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
+    }, i);
+  await expect.poll(at, slow).not.toBeNull();
+  const choice = button(page, `לבחור: ${text}`);
+  // The camera may still be on its way there, and then the circle isn't where it was pressed.
+  await expect(async () => {
+    const p = await at();
+    if (p && !(await choice.isVisible())) await page.mouse.click(p.x, p.y);
+    await expect(choice).toBeVisible({ timeout: 15_000 });
+  }).toPass(slow);
+  await fits(page);
+  await shot(page, `reason-${i}`);
+  await choice.click();
+}
+
 test.describe("in the forge of Hephaestus", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
@@ -226,7 +249,8 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "למה זה עבד?").click();
     await fits(page);
     await shot(page, "5-why");
-    await button(page, "נחושת ובדיל שהתערבבו").click();
+    await reason(page, 1, "נחושת ובדיל יחד");
+    await fits(page);
     await button(page, "הלוח עף אל הענק").click();
 
     const card = page.getByRole("region", { name: "קלף חדש" });
@@ -268,11 +292,11 @@ test.describe("in the forge of Hephaestus", () => {
     await pour(page);
     await says(page, "הלוח מחזיק");
     await button(page, "למה זה עבד?").click();
-    await button(page, "כי הבדיל עצמו קשה מאוד").click();
-    await expect(page.getByText(/^דווקא לא/)).toBeVisible();
+    await reason(page, 1, "השורות מחליקות בקלות");
+    await expect(page.getByText(/^ככה זה בנחושת לבד/)).toBeVisible();
     await fits(page);
     await shot(page, "10-wrong-why");
-    await button(page, /^אטומי הבדיל גדולים יותר/).click();
+    await reason(page, 0, "אטום גדול של בדיל עוצר את השורות");
     await button(page, "הלוח עף אל הענק").click();
     await says(page, "הלוח במקום");
 

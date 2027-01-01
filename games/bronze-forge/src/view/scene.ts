@@ -1,7 +1,8 @@
-import { type Forge, HAMMER, Strike, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, PICKS, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { lay, type Session, type State } from "../logic";
+import { reasonDrawing } from "./reasons";
 
 /** Bars lie to the right of the scales. */
 const ASIDE = 0.26;
@@ -73,10 +74,36 @@ export class Scene {
       if (now.open) town?.look(shots.bench);
       if (now.open) forge.guides("bench");
     }
+    this.#why(now, was);
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
     if (now.phase === "strike") void this.#strike(now, was.phase === "pour");
     if (now.phase === "fit") void this.#fit(now);
+  }
+  /** The reasons stand on the floor beside the anvil, and the player walks to one of them. */
+  #why({ open, phase, order, why }: State, was: Partial<State>) {
+    const town = this.#town;
+    const reasons = order.why?.reasons;
+    if (!town || !reasons) return;
+    const asks = open && phase === "why";
+    const asked = !!was.open && was.phase === "why";
+    if (!asks) {
+      if (asked) town.choose(null);
+      return;
+    }
+    if (!asked) {
+      void this.#forge?.take(false);
+      town.look(shots.why);
+      town.choose({ ...PICKS, draw: reasons.map((r) => reasonDrawing(r.draw)) });
+      for (const i of why.wrong) town.chose(i, false);
+    }
+    if (why.picked === null || why.picked === was.why?.picked) return;
+    const right = !!reasons[why.picked]?.right;
+    town.chose(why.picked, right);
+    if (!right) return;
+    this.#sound.play("right");
+    town.glad();
+    this.#forge?.nods();
   }
   #bench(forge: Forge, now: State, was: Partial<State>) {
     const { phase, mix, order, know, test } = now;

@@ -1,4 +1,5 @@
 import type { Spot, View } from "../town/live";
+import type { Offer } from "../town/picks";
 import type { TownPlace } from "../town/places";
 import { ANVIL, ahead, GIANT, onBench, POSTS, SMITH, STRIKES, WORK } from "./site";
 
@@ -51,6 +52,18 @@ export const spots: readonly (Spot & { id: "bench" | Story })[] = [
   story("prometheus", "פרומתאוס", [5, -5.8]),
 ];
 
+/** The three circles of a question, beside the anvil: from the right, as one reads. */
+export const PICKS: Omit<Offer, "draw"> = {
+  at: [
+    [5.15, 9.3],
+    [3.75, 11.05],
+    [2.35, 9.3],
+  ],
+  size: 0.8,
+  reach: 3.8,
+  start: [3.9, 8],
+};
+
 const [bx, , bz] = onBench(0, 0);
 const { x: ax, z: az } = ANVIL;
 const stand: [number, number, number] = [
@@ -63,7 +76,7 @@ const pour: View = {
   tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
 };
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View> = {
+export const shots: Record<"bench" | "pour" | "runs" | "strike" | "why" | "giant", View> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
@@ -78,6 +91,12 @@ export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View>
     wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.05, 1.05, az - 0.35], fov: 37 },
     tall: { from: [ax + 2.97, 1.98, az + 3.72], to: [ax + 0.09, 0.98, az - 0.25], fov: 51 },
     stand: { wide: stand, tall: stand },
+  },
+  /** The floor in front of the anvil, with the circles of a question. One walks there, and the camera stays. */
+  why: {
+    wide: { from: [3.75, 5.3, 16.1], to: [3.75, 0.5, 9.15], fov: 42 },
+    tall: { from: [3.75, 7.4, 16.2], to: [3.75, 0.2, 9.1], fov: 56 },
+    free: true,
   },
   giant: {
     wide: { from: [1.4, 3.4, 1.8], to: [2.1, 6.6, -17], fov: 46 },
