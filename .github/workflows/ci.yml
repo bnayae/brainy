@@ -154,10 +154,9 @@ jobs:
           GLOBE="the globe|Peru"
           SHEETS="its history hangs on painted sheets"
           TENSES="what happens every day|a friend in the street of words" WAITING="a cloud what is going to happen|a door shows what she has done"
-          SPEC=town.spec
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
-            crossings) SPEC=crossings.spec; PART=() ;;
+            crossings) ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
             hints) PART=(--grep "$HINTS") ;;
             globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
@@ -168,7 +167,11 @@ jobs:
             places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES|$WAITING") ;;
           esac
           npm run build
-          npm run e2e -- "$SPEC" --project=${{ matrix.size }} "${PART[@]}"
+          if [ "${{ matrix.what }}" = crossings ]; then
+            npm run e2e -- crossings.spec --project=${{ matrix.size }}
+          else
+            npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
