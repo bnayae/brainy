@@ -41,6 +41,7 @@ export * from "./lands";
 export * from "./lands-item";
 export * as nights from "./nights";
 export { type Kind, NEEDS, type Need, type NightsTask, nightsTask } from "./nights-item";
+export * as plants from "./plants";
 export * as plates from "./plates";
 export { FIRES, LANDS, MOVES, type Move, type PlatesTask, platesTask, SHORES, SPOTS } from "./plates-item";
 export * from "./riddle";

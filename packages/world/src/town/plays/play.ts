@@ -19,6 +19,9 @@ export interface PlayOptions {
   glad(): void;
   /** A way through this street that is a secret, and opens only for whoever plays here well. */
   door?(to: string): Door | null;
+  /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */
+  leads?(to: string): boolean;
+  go?(to: string): void;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }

@@ -1,4 +1,4 @@
-import type { Act } from "@brainy/world/town";
+import type { Act, Task } from "@brainy/world/town";
 import type { Around, Choice, Held, PlayCamera } from "@brainy/world/town/plays";
 import type { flow } from "../../logic";
 
@@ -66,6 +66,21 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   step(dt: number, at: Point | null, cam: PlayCamera, player: readonly [x: number, z: number]): void;
   /** What one still does with it once it is solved, before the next one. Null: nothing. */
   after?(): Button | null;
+  /**
+   * What one may learn more of beside it. While it is open it has the circles and the button, and `words` says what it
+   * says. It closes when one goes away.
+   */
+  more?: {
+    readonly open: boolean;
+    pads(): Pads | null;
+    button(here: number): Button;
+    /** What is pressed beside the button, by its name. */
+    press(id: string): void;
+    shows(): Pick<Task, "points" | "steps" | "guide">;
+    /** What is asked in it, for the help, and what comes when somebody wants a hint. */
+    asks(): Task["asks"];
+    hint(): void;
+  };
   /** A finger that begins on something that one moves, as a play has it. */
   hold?(x: number, y: number, cam: PlayCamera): Held | null;
   /** Where one can go, when a finger points there. */

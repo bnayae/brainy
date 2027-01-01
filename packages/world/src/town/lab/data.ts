@@ -118,6 +118,11 @@ export interface Task {
   amount?: { name: string; value: number };
   /** Points at both sides of what one looks at, that one may press to learn more. */
   points?: readonly TaskPoint[];
+  /**
+   * An explanation that whoever wants to may open. Its sign stands at a point of the world as long as it is closed, and
+   * while it is open one goes back in it, or closes it.
+   */
+  guide?: { name: string; at: readonly [x: number, y: number, z: number]; open: boolean; back: boolean };
   /** How far an explanation is, from 0, and how many steps it has. */
   steps?: { step: number; of: number };
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */

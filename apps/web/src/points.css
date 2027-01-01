@@ -85,3 +85,54 @@
     right: calc(env(safe-area-inset-right) + 14px);
   }
 }
+/* While an explanation is open: closing it beside the map, and a step back over the button that goes on. */
+.tw-guide-close {
+  position: absolute;
+  z-index: 3;
+  inset: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 64px) auto auto;
+  filter: drop-shadow(0 1px 3px var(--halo));
+}
+.tw-guide-close .b-close {
+  margin: 0;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+}
+/* It stands where the name of the street is, and takes its room as long as it is there. */
+.b-frame[data-full]:has(.tw-guide-close) > header > h1 {
+  opacity: 0;
+  pointer-events: none;
+}
+.tw-guide-back {
+  position: absolute;
+  z-index: 2;
+  right: calc(env(safe-area-inset-right) + 38px);
+  bottom: calc(env(safe-area-inset-bottom) + 118px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  color: var(--ink);
+  cursor: pointer;
+  filter: drop-shadow(0 1px 3px var(--halo));
+}
+.tw-guide-back svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (orientation: landscape) {
+  /* Above the button are the points of the right side, so here the step back stands beside it. */
+  .tw-guide-back {
+    right: calc(env(safe-area-inset-right) + 122px);
+    bottom: calc(env(safe-area-inset-bottom) + 41px);
+  }
+}

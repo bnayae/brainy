@@ -323,6 +323,91 @@ test.describe("the pots in the garden", () => {
   });
 });
 
+test.describe("what one learns beside the pots", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one guesses, opens the points at the sides, goes forth and back, and on to the rain", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-1.6, 11.3], 0.4);
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    const pots = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
+    await tries(page, pots, /✓ ב/, {
+      name: "להעביר שבעה לילות",
+      near: 0.3,
+      meanwhile: "עוברים שבעה לילות",
+    });
+    const sign = page.getByRole("button", { name: "הסבר על הצמחים" });
+    await expect(sign).toHaveCount(0);
+    await tries(page, pots, /✓ (בחושך|המים|בקור צמחים)/, { near: 0.3 });
+    await sign.click(slow);
+    await expect(told(page)).toContainText("מי ירגיש כאן בבית?", slow);
+    await page.waitForTimeout(4000);
+    await shot(page, "plants-1-guess");
+    // What cannot be pressed is seen at once, and not only at the end.
+    for (const name of ["לסגור את ההסבר", "גבעול", "אור"])
+      await page.getByRole("button", { name, exact: true }).click({ trial: true, timeout: 60_000 });
+    // A point opens over the plants, and the same press closes it.
+    await page.getByRole("button", { name: "גבעול", exact: true }).click();
+    await expect(told(page)).toContainText("מה יש בתוך גבעול עבה?", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "plants-2-point");
+    await page.getByRole("button", { name: "גבעול", exact: true }).click();
+    await expect(told(page)).toContainText("מי ירגיש כאן בבית?", slow);
+    const three = [-1.4, 0, 1.4].map((x) => [-1.6 + x, 9.5] as const);
+    await tries(page, three, /✓ הקקטוס/, { near: 0.3 });
+    await expect(page.getByRole("button", { name: "גבעול", exact: true })).toHaveCount(0);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("למה הוא גבוה וחיוור?", slow);
+    await press(page, "לחזור צעד");
+    await expect(told(page)).toContainText("✓ הקקטוס", slow);
+    await press(page, "הבא");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("איך עלה מכין לעצמו אוכל?", slow);
+    await page.waitForTimeout(3000);
+    await shot(page, "plants-3-sugar");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("באיזה חום", slow);
+    // The step back stands clear of the points, in every size.
+    const box = async (name: string) =>
+      (await page.getByRole("button", { name, exact: true }).boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+    await walk(page, three[2] as [number, number], 0.3);
+    const back = await box("לחזור צעד");
+    for (const name of ["אדמה", "חום", "לבחור בדרך הזאת"]) {
+      const one = await box(name);
+      expect(
+        back.x + back.width <= one.x ||
+          one.x + one.width <= back.x ||
+          back.y + back.height <= one.y ||
+          one.y + one.height <= back.y,
+        `${name} ${JSON.stringify([back, one])}`,
+      ).toBe(true);
+    }
+    await tries(page, three, /✓ ב-27/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("למה יותר מדי מים מזיקים?", slow);
+    // It closes in every state, and then the pots are there as they were.
+    await press(page, "לסגור את ההסבר");
+    await expect(told(page)).toContainText("✓", slow);
+    await sign.click(slow);
+    for (let i = 0; i < 5; i++) await press(page, "הבא");
+    await expect(told(page)).toContainText("לאן ממשיכים?", slow);
+    await walk(page, [-0.2, 9.5], 0.3);
+    await press(page, "אל מעגל הגשם");
+    await expect(page).toHaveURL(/rain/, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the jets in the square", () => {
   test.setTimeout(600_000);
   test.beforeEach(({ page }) => quick(page));

@@ -28,6 +28,7 @@ export { Craft, figures, hueOf, inCircle } from "./craft";
 export { Crate, type CrateLook, FRUIT, type FruitKind, type Place as CratePlace } from "./crate";
 export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
 export { FERRY_QUAY, Ferry, type FerryLook, ferryTakes } from "./ferry";
+export type { PlantsPicture } from "./flora/look";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";

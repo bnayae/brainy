@@ -156,6 +156,7 @@ export interface Onward {
 }
 /** From how near one reads the words at the gate behind whoever came by a hint, in metres. */
 const BACK = 11;
+type Point3 = readonly [x: number, y: number, z: number];
 const shines = new Vector3();
 const size = new Vector2();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -582,7 +583,18 @@ export class Town {
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
       door: (to) => this.#ways.door(to),
+      leads: (to) => this.#leads(to),
+      go: (to) => {
+        if (!this.#leads(to)) return;
+        this.stay();
+        this.#off(to);
+      },
     });
+  }
+  /** One can go there now, whether or not a gate of this street leads there. */
+  #leads(to: string) {
+    const { shut, closed } = this.#o;
+    return !this.#gone && !shut?.includes(to) && !closed?.(to);
   }
   /** Where the app opens, what is learned comes by itself, after one can walk. Its programs are ready before it is seen. */
   async #follows(stage: Stage, light: boolean) {
@@ -889,11 +901,13 @@ export class Town {
     this.#off(onward.to);
   }
   /** Where a point of the world is on the page, in pixels from the left and from the top, and how many of them a metre has there. Null when it is behind the camera. */
-  seen(at: Vector3): { x: number; y: number; metre: number } | null {
-    const { x, y, z } = at.clone().project(this.#camera);
+  seen(at: Vector3 | Point3): { x: number; y: number; metre: number } | null {
+    const there = "clone" in at ? at.clone() : new Vector3(...at);
+    const away = there.distanceTo(this.#camera.position);
+    const { x, y, z } = there.project(this.#camera);
     if (z > 1) return null;
     const { clientWidth: w, clientHeight: h } = this.#canvas;
-    const tall = 2 * at.distanceTo(this.#camera.position) * Math.tan((this.#camera.fov * Math.PI) / 360);
+    const tall = 2 * away * Math.tan((this.#camera.fov * Math.PI) / 360);
     return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, metre: h / tall };
   }
   /** Its words go away. */
