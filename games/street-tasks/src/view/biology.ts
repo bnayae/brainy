@@ -26,6 +26,7 @@ const make: MakePlay = (o) => {
     act: () => here().act(),
     turn: (by) => here().turn?.(by) ?? 0,
     hint: () => here().hint(),
+    point: (id) => here().point?.(id),
     tap: (x, y, cam) => here().tap(x, y, cam),
     dispose() {
       for (const p of plays) p.dispose();

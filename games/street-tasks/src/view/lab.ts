@@ -189,6 +189,8 @@ const make: MakePlay = (o) => {
       act,
       aside: true,
       amount: now?.amount,
+      points: now?.points,
+      steps: now?.steps,
       ready: ready && !sent.going && fresh <= 0,
       asks: {
         id: `${open}-${s.visits}`,
@@ -304,6 +306,7 @@ const make: MakePlay = (o) => {
     },
     turn: (by) => topic()?.turn?.(by) ?? 0,
     hint: () => (topic() ?? game).hint(),
+    point: (id) => topic()?.point?.(id),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && (choices.tap(to) ?? way.tap(to));
@@ -312,7 +315,7 @@ const make: MakePlay = (o) => {
       sent.drop();
       lab.dispose();
       cell.thing.dispose();
-      jelly.thing.dispose();
+      jelly.dispose();
       copy.thing.dispose();
       sun.thing.dispose();
       choices.dispose();

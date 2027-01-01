@@ -13,9 +13,16 @@
         { "letters": "TAT", "others": ["ATT", "TTA"] },
         { "letters": "GGT", "others": ["TGG", "GTG"] }
       ],
-      "changes": [{ "at": 2, "letters": ["T", "C", "A", "G"] }, { "at": 3, "letters": ["T", "C"] }],
-      "lights": { "Y": "green", "H": "blue" },
-      "sources": ["US5777079, sequence 1", "Heim 1994, PMC45466", "NCBI genetic code, table 1"]
+      "lights": { "Y": "green", "H": "blue", "W": "cyan", "F": "faint" },
+      "goals": [{ "light": "blue" }, { "light": "cyan" }, { "light": "green", "not": "TAT" }],
+      "sources": [
+        "US5777079, sequence 1",
+        "Heim 1994, PMC45466: H at 66 is blue",
+        "US6319669: W at 66 gives 480 nm, F at 66 a weak light",
+        "PMC6544178: without an aromatic link at 66 there is no light",
+        "PMC2953579: TAG at 66 is a stop",
+        "NCBI genetic code, table 1"
+      ]
     }
   ]
 }

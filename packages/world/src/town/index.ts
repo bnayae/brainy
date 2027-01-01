@@ -1,6 +1,6 @@
 export { around, city, onAtlas, type Plot, type Point, plots, roofs, seats } from "./atlas";
 export type { Dial, GlobeSays, GlobeSign } from "./globe";
-export type { Act, Made, Task, Told } from "./lab/data";
+export type { Act, Made, Task, TaskPoint, Told } from "./lab/data";
 export { type Figure, figuresOf, type Piece, piecesOf } from "./lines";
 export type { Live, Spot, Stage, View } from "./live";
 export { carried, carry, pass, take } from "./onward";

@@ -1,5 +1,6 @@
 export { farOf, kmOf, straightOf } from "../globe/size";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
+export type { LightName } from "./beads";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -25,7 +26,7 @@ export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
-export { Jelly, type JellyShown, threeOf } from "./jelly";
+export { Jelly, type JellyShown, oneOf, threeOf } from "./jelly";
 export {
   fromLab,
   GARDEN_LAB,
@@ -51,6 +52,7 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { type Lesson, Lessons, type Material } from "./lessons";
 export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
