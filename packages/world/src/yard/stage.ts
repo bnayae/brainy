@@ -1,11 +1,12 @@
 import { Group, MathUtils, type PerspectiveCamera, type Scene, type WebGLRenderer } from "three";
-import { type Band, loadBand, type Member, type Spots } from "../band";
-import { Lacquer } from "../instruments";
-import { Jukebox, type Playing, tracks } from "../music";
+import type { Band, Member, Spots } from "../band";
+import type { Lacquer } from "../instruments";
+import type { Jukebox, Playing } from "../music";
 import type { Sound } from "../street/sound";
-import { Film, still, type View } from "./film";
+import type { Film, View } from "./film";
 import { type FloorPlan, leftOf, NEAR, onStage, planOf, STAGE, type Tile, type YardState } from "./ground";
 import { type YardLook, yardLook } from "./look";
+import type * as Players from "./players";
 import { play } from "./riff";
 import { StageSet } from "./set";
 import { BEFORE, own, SHOW } from "./shine";
@@ -54,12 +55,14 @@ export class StageSite implements Site {
   #look: YardLook;
   #set: StageSet;
   #tiles: Tiles;
-  #lacquer: Lacquer;
+  /** The code of the band and of the music, once it has come. */
+  #players: typeof Players | null = null;
+  #lacquer: Lacquer | null = null;
   #band: Band | null = null;
   #call?: (members?: Member[]) => Promise<void>;
   #music?: () => void;
   /** Other music each time. Without any there is our own short song. */
-  #jukebox: Jukebox;
+  #jukebox: Jukebox | null = null;
   /** Everything that is seen has come, and there is time for what is only heard. */
   #settled = false;
   #clip: Playing | null = null;
@@ -79,12 +82,10 @@ export class StageSite implements Site {
 
   constructor(options: SiteOptions) {
     this.#o = options;
-    this.#jukebox = new Jukebox(options.tracks ?? tracks);
     this.#who = options.who;
     this.#look = yardLook(options.look);
     this.#set = new StageSet(this.#look);
     this.#tiles = new Tiles(this.#look.tiles, options.light);
-    this.#lacquer = new Lacquer(this.#look.people);
     this.group.add(this.#set.group, this.#tiles.mesh);
   }
   get party() {
@@ -140,10 +141,24 @@ export class StageSite implements Site {
   /** Brings the band. Until it comes, and without it, the show is of light only. */
   async settle(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
     const signal = this.#signal;
+    await new Promise((done) => setTimeout(done, BAND_AFTER * 1000));
+    if (signal?.aborted) return;
+    try {
+      this.#players = await import("./players");
+    } catch (e) {
+      // Then there is the show of light, and our own short song.
+      return console.warn("The music can't come:", e);
+    }
+    if (signal?.aborted) return;
+    const { Jukebox, Lacquer, loadBand, tracks } = this.#players;
+    const lacquer = new Lacquer(this.#look.people);
+    const jukebox = new Jukebox(this.#o.tracks ?? tracks);
+    this.#lacquer = lacquer;
+    this.#jukebox = jukebox;
     this.#call = async (members) => {
       if (signal?.aborted) return;
       try {
-        const band = await loadBand(this.#look.people, this.#lacquer, () => this.#o.calm, {
+        const band = await loadBand(this.#look.people, lacquer, () => this.#o.calm, {
           spots: BAND,
           members,
           signal: signal as AbortSignal,
@@ -160,13 +175,12 @@ export class StageSite implements Site {
         if (!signal?.aborted) console.warn("The band can't come:", e);
       }
     };
-    await new Promise((done) => setTimeout(done, BAND_AFTER * 1000));
     // A phone that couldn't draw the street well has the show without the players.
     if (this.#o.level !== 0) await this.#call();
     // The music comes last: nothing that is seen waits for it.
     if (signal?.aborted) return;
     this.#settled = true;
-    await this.#jukebox.prepare();
+    await jukebox.prepare();
   }
   show(s: YardState, fresh: boolean) {
     this.#tiles.show(s, fresh);
@@ -225,9 +239,12 @@ export class StageSite implements Site {
     this.#paper = Number.NEGATIVE_INFINITY;
     this.#paid = -1;
     this.#seen = { frames: 0, seconds: 0 };
-    this.#clip = this.#jukebox.play(mixer, BEFORE);
+    this.#clip = this.#jukebox?.play(mixer, BEFORE) ?? null;
     const members = this.#band?.members ?? [];
-    this.#film = this.#clip && new Film(this.#clip.clip, this.#band?.at ?? BAND, members, this.#order);
+    this.#film =
+      this.#clip && this.#players
+        ? new this.#players.Film(this.#clip.clip, this.#band?.at ?? BAND, members, this.#order)
+        : null;
     this.#order = this.#film?.order ?? this.#order;
     void this.#band?.start(this.#clip);
     this.#music?.();
@@ -235,7 +252,7 @@ export class StageSite implements Site {
     if (mixer && !this.#clip) this.#music = play(mixer.context, mixer.out, id);
   }
   film(t: number, aspect: number): View | null {
-    if (this.#o.calm) return this.#clip && still(aspect);
+    if (this.#o.calm) return (this.#clip && this.#players?.still(aspect)) ?? null;
     return this.#film?.at(Math.max(0, t), aspect) ?? null;
   }
   /** Paper on the first beat, and later on the strong hits. */
@@ -262,15 +279,15 @@ export class StageSite implements Site {
     this.#seen = { frames: 0, seconds: 0 };
     if (softly && this.#band && seconds > 2 && frames / seconds < SMOOTH) void this.#call?.(this.#two);
     // Another clip for the next show, while one thinks about the next floor.
-    if (this.#settled) void this.#jukebox.prepare();
+    if (this.#settled) void this.#jukebox?.prepare();
   }
   dispose() {
     this.#music?.();
-    this.#jukebox.dispose();
+    this.#jukebox?.dispose();
     this.#tiles.dispose();
     this.#set.dispose();
     this.#band?.dispose();
-    this.#lacquer.dispose();
+    this.#lacquer?.dispose();
   }
 }
 export const stage = (o: SiteOptions): Site => new StageSite(o);
