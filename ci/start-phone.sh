@@ -13,6 +13,9 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null
 echo no | "$SDK/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_6
+# A newer Android fills more of its own storage, and then there is no room for the app and its parts.
+sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+echo "disk.dataPartition.size=10G" >>"$ANDROID_AVD_HOME/phone.avd/config.ini"
 nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory "${MEMORY:-4096}" -cores 4 >"$LOG" 2>&1 &
 PHONE=$!
