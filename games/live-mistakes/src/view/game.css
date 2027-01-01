@@ -490,11 +490,12 @@
   line-height: 1;
 }
 /* Another look at the same: slowly, or only its sound once more. */
+/* Between the stick and the button, so that it lies on no circle. */
 .lm-more {
   position: absolute;
   z-index: 1;
-  right: calc(env(safe-area-inset-right) + 36px);
-  bottom: calc(env(safe-area-inset-bottom) + 142px);
+  right: calc(env(safe-area-inset-right) + 138px);
+  bottom: calc(env(safe-area-inset-bottom) + 30px);
 }
 .lm-more .b-button,
 .lm-more .b-button[data-look="quiet"] {
@@ -649,7 +650,7 @@
     right: 12px;
     left: auto;
     translate: none;
-    width: calc(50cqw - max(20.5cqw, 36.6cqh) - 8px);
+    width: calc(50cqw - max(20.5cqw, 36.6cqh) - 18px);
     padding-inline: 0;
   }
   .lm-slow .lm-shade {

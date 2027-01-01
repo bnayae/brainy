@@ -282,7 +282,7 @@ export default function Game({
                 <div className="lm-more b-over">
                   <Button
                     look="quiet"
-                    aria-label={ears ? "לשמוע שוב" : "לראות לאט איך אומרים"}
+                    aria-label={ears ? "לשמוע שוב" : "להתקרב אל הפה"}
                     onClick={() => (ears ? scene.again() : slowly())}
                   >
                     <Drawn d={ears ? lines.hear : lines.snail} />

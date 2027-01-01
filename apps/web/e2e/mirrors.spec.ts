@@ -119,7 +119,7 @@ test.describe("before the two mirrors", () => {
 
   test("close to a mouth one goes through the word, slowly and in both words", async ({ page }) => {
     const errors = await open(page);
-    await button(page, "לראות לאט איך אומרים").click();
+    await button(page, "להתקרב אל הפה").click();
     await expect(near(page)).toBeVisible();
     await page.waitForTimeout(1200);
     await fits(page);
@@ -227,7 +227,7 @@ test.describe("before the two mirrors", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
     await page.goto("/#/place/languages");
-    await expect(page.getByRole("heading", { name: "רחוב השפות", exact: true })).toBeVisible(slow);
+    await expect(page.getByRole("heading", { name: "רחוב המילים", exact: true })).toBeVisible(slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await page.waitForTimeout(1500);
     await shot(page, "17-street");
@@ -245,14 +245,14 @@ test.describe("before the two mirrors", () => {
     await page.waitForTimeout(1500);
     await fits(page);
     await shot(page, "20-came-in");
-    await byMap(page, "רחוב השפות");
+    await byMap(page, "רחוב המילים");
     await expect(page).toHaveURL(/#\/place\/languages$/, slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const at = await page.evaluate(() => {
       type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
       return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
     });
-    expect(Math.hypot((at?.x ?? 99) + 7.6, (at?.z ?? 99) - 20.2)).toBeLessThan(5.2);
+    expect(Math.hypot((at?.x ?? 99) - 8.2, (at?.z ?? 99) - 6.2)).toBeLessThan(5.2);
     await shot(page, "21-back");
     expect(errors).toEqual([]);
   });

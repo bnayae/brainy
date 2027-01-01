@@ -13,7 +13,13 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        test: ["comes alive|less motion", "close to a mouth|every pair", "nobody is stuck|from the street"]
+        test:
+          [
+            "comes alive|less motion",
+            "close to a mouth|every pair",
+            "nobody is stuck|from the street",
+            "each with its own view",
+          ]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e -- mirrors.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
+      - run: npm run e2e -- mirrors.spec trial.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
       - name: The pictures in the log
         if: always()
         run: |

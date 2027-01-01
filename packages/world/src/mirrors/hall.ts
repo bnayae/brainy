@@ -18,6 +18,8 @@ const sides = [0, 1] as const;
 /** The picture of the hall is 1000 by 780. Everything that is shown is measured in it. */
 export const WIDE = 1000;
 export const HIGH = 780;
+/** How long the mirrors are close while one compares, in seconds: both have said their words by then. */
+const LOOKS = 7;
 /** The part of it where somebody walks or something comes alive: from the left, and how wide. */
 const LEFT = 320;
 const PART = 360;
@@ -106,6 +108,8 @@ export class Hall {
   #goal: Side | null = null;
   #spot: Side | null = null;
   #still = 0;
+  /** How long one has compared, in seconds. Whoever walked has seen enough. */
+  #looked = 0;
   /** How the picture lies on the screen: pixels for each unit of it, and where its corner is. */
   readonly #view = { zoom: 0, x: 0, y: 0 };
   #size = { w: 360, h: 780 };
@@ -390,6 +394,7 @@ export class Hall {
       at.x = clamp(at.x + (x / way) * at.speed * dt, -1.3, 1.3);
       at.z = clamp(at.z - (y / way) * at.speed * dt, -0.3, 1.5);
       this.#still = 0;
+      this.#looked = Number.POSITIVE_INFINITY;
     } else this.#still += dt;
     const quick = dt > 0 ? Math.hypot(at.x - was.x, at.z - was.z) / dt : 0;
     // In a circle one looks at the mirror, and anywhere else a while later at whoever plays.
@@ -629,9 +634,11 @@ export class Hall {
       const { zoom, x, y } = this.#close;
       to = { zoom, x: x - GLASS[near][0] * zoom, y: y - GLASS[near][1] * zoom };
     } else {
-      // It comes a little nearer to the mirror that one stands before. On a low screen it comes near while one compares.
+      // It comes a little nearer to the mirror that one stands before. On a low screen it comes near while one compares, and
+      // then goes back, because the circles are to be seen too.
+      this.#looked = this.way === "compare" ? this.#looked + dt : 0;
       const close = !this.#o.calm && !wide && this.#spot !== null && this.way === "turns";
-      const low = wide && this.#base < 1 && this.clear && this.#still > 0.2;
+      const low = wide && this.#base < 1 && this.clear && this.#still > 0.2 && this.#looked < LOOKS;
       const zoom = low ? 1.17 : this.#base * (close ? 1.22 : 1);
       const x = low ? 522 : close ? WIDE / 2 + (this.#spot ? 50 : -50) : WIDE / 2;
       const y = low ? 205 + h / 2.34 : top + high / 2 - (close ? high * 0.02 : 0);
