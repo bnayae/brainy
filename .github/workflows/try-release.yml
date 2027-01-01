@@ -1,0 +1,35 @@
+name: Try Android 17
+on:
+  push:
+    branches: [claude/project-thread-boj5js]
+permissions:
+  contents: read
+jobs:
+  seventeen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "37.0", ref: e5b6ebc509869323a12ddf9723ed2506567971bc }
+          - { android: "37.0", ref: 0371fcb8f675efab426023496ab5fc3f06c6baed }
+          - { android: "37.2", ref: 0371fcb8f675efab426023496ab5fc3f06c6baed }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ matrix.ref }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      - run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          VERSION_CODE=2 bash ci/build-release.sh
+      - run: bash ci/start-phone.sh
+        env: { ANDROID: "${{ matrix.android }}" }
+      - run: bash ci/try-later.sh
