@@ -24,10 +24,20 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
+  cloud?: string;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
+  /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */
+  back?: { wide: number; tall: number };
+  tilt?: { wide: number; tall: number };
+  /**
+   * How much of the way to its sides the camera stays behind, from 0 to 1, up to so far from its front edge: what one
+   * chooses from lies side by side there, and all of it has to stay in the picture.
+   */
+  holds?: { much: number; near: number };
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
   /** Who lives there and guides, if anyone does. He comes once the place can be played. */
@@ -257,6 +267,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_180_000,
     lab: true,
+    cloud: "rain",
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
 ];
@@ -269,6 +280,7 @@ export const intoGames = {
   fields: "השדות",
   mosaic: "הפסיפס",
   forge: "הנפחייה",
+  rain: "מעגל הגשם",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -277,6 +289,7 @@ export const inside: Record<string, string> = {
   fields: "geometry",
   mosaic: "geometry",
   forge: "square",
+  rain: "countries",
 };
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
@@ -391,6 +404,7 @@ export const views: Record<string, string> = {
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
+  rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

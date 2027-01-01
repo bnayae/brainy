@@ -1,13 +1,12 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
 import { type Order, order } from "./logic";
 import orders from "./packs/orders.json";
+import { sign } from "./sign";
 
 export type { Order } from "./logic";
 
 export default defineGame<Order>({
-  id: "bronze-forge",
-  title: "הנפחייה של הפייסטוס",
-  summary: "מיתולוגיה וכימיה: יוצקים ברונזה ביחס הנכון, ומשלימים ענק",
+  ...sign,
   subjects: ["מיתולוגיה", "כימיה", "חשבון"],
   skills: [
     { id: "ratio-parts", name: "יחס בין שני חלקים", needs: ["times-table"] },
@@ -19,5 +18,4 @@ export default defineGame<Order>({
   ownScreen: true,
   item: order,
   packs: [orders] as ContentPack<unknown>[] as ContentPack<Order>[],
-  load: () => import("./view/Game"),
 });
