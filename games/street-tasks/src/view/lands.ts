@@ -219,7 +219,7 @@ const make: MakePlay = (o) => {
       return sideNow();
     },
     facing: () => sideNow() + Math.PI,
-    step(dt, { x, z }, cam) {
+    step(dt, { x, z }, cam, hint = 0) {
       at = { x, z };
       const was = on;
       const w = where();
@@ -258,7 +258,7 @@ const make: MakePlay = (o) => {
       watch.step(dt, on && near, shot, cam);
       choices.step(dt, [x, z], 0.5, calm);
       name.move([0, 3.6, Math.max(-20, Math.min(20, z) - 7)]);
-      name.step(on ? 0 : 1 - watch.look, cam);
+      name.step(on ? 0 : (1 - watch.look) * (1 - hint), cam);
       for (const m of beams) m.step(w === "sun" ? watch.look : 0, cam);
       for (const m of heights) m.step(w === "hill" ? watch.look : 0, cam);
       tell();
