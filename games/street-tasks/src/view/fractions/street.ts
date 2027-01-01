@@ -16,6 +16,8 @@ import type { AnyFlow, Button, Pads, Station } from "./station";
 const STAYS = 0.5;
 /** From how far the name of a station is read, in metres, and how far from the middle of the picture it may be. */
 const FAR = 24;
+/** From nearer than this it would stand over the whole picture, and one sees the thing itself. */
+const CLOSE = 6.5;
 const AHEAD = 0.72;
 const nowhere: Pads = { all: [], at: [] };
 /** How big the circles are, next to those of a game on its own. */
@@ -144,7 +146,8 @@ export const street =
       const far = all.map(({ name: [a, , b] }, i) => {
         const [p, q] = [a - cam.position.x, b - cam.position.z];
         const away = Math.hypot(p, q);
-        if (now || away > FAR || -(p * c + q * d) < away * AHEAD) return Number.POSITIVE_INFINITY;
+        if (now || away > FAR || away < CLOSE || -(p * c + q * d) < away * AHEAD)
+          return Number.POSITIVE_INFINITY;
         // Between two that are as near it doesn't jump from one to the other.
         return Math.hypot(a - x, b - z) - (i === called ? 1 : 0);
       });
