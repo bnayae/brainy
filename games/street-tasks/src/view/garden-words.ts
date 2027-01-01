@@ -45,7 +45,7 @@ export function helixWords(s: HelixState): { name: string; text: string } {
       return { name: `זוג ${(chosen ?? 0) + 1} לא השתנה`, text: look || (known ? "" : "עומדים על מספר אחר") };
     return { name: "הפטריות שינו צבע", text: look || "איזה זוג התחלף?" };
   }
-  if (phase === "done") return { name: "✓ הסליל שלם", text: "מצד אחד יודעים תמיד את השני" };
+  if (phase === "done") return { name: "✓ הסליל שלם", text: "מצד אחד בונים שני. כך DNA מועתק" };
   const gone = left.slice(-GONE);
   const first = gone[hints - 1];
   const look =
