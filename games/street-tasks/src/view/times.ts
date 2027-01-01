@@ -1,5 +1,6 @@
 import type { Act, Task } from "@brainy/world/town";
 import {
+  Beside,
   type Choice,
   Choices,
   type Glows,
@@ -17,6 +18,7 @@ import {
 } from "@brainy/world/town/plays";
 import { homes, keptOf, type Lit, type State, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { reach } from "./reach";
 import { times as street } from "./times-street";
 import { more, words } from "./times-words";
 
@@ -27,7 +29,7 @@ const LIGHT: Act = {
     "M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.700.600 1 1.300 1 2.200h5.200c0-.900.300-1.600 1-2.200A6 6 0 0 0 12 3.500z",
 };
 /** Where the three ways to know it lie, before the house. */
-const WAYS = [-5.1, -1.4, 2.3].map((x) => [x, -12.3] as const);
+const WAYS = [-3.3, 0.2, 3.7].map((x) => [x, -13.6] as const);
 
 const inside = (lit: Lit | null, r: number, c: number) => !!lit && r <= lit.floors && c <= lit.columns;
 const make: MakePlay = (o) => {
@@ -37,9 +39,10 @@ const make: MakePlay = (o) => {
   const house = new TimesHouse(o.stage);
   const choices = new Choices(WAYS.length, o.color);
   const name = new Name("מדליקים את הבית", [0, 3.1, -3.2]);
+  const beside = new Beside();
   const watch = new Watch(calm);
-  scene.scene.add(choices.group, name.mesh);
-  scene.glows.push(choices.group, name.mesh);
+  scene.scene.add(choices.group, name.mesh, beside.mesh);
+  scene.glows.push(choices.group, name.mesh, beside.mesh);
 
   let on = false;
   let shown: State | null = null;
@@ -146,7 +149,7 @@ const make: MakePlay = (o) => {
           off: s.tried.includes(i),
         }));
     } else ways = none;
-    choices.show(ways, WAYS);
+    choices.show(ways, WAYS, 1.45);
     shown = s;
   };
   /** Nobody is there: a light goes over the board again and again, so that one sees from afar where to go. */
@@ -178,7 +181,7 @@ const make: MakePlay = (o) => {
       const stone = stoneOf(at.x, at.z);
       const choosing = game.state.phase === "why" || game.state.phase === "unsure";
       // From the board to the ways and back one stays in it, and a step beside them is no way out.
-      const near = Math.abs(at.x) < 7 && at.z > -15.5 && at.z < 4;
+      const near = reach.times(on, at.x, at.z);
       const was = on;
       on = on
         ? near && (!!stone || choosing || game.state.phase === "done" || (at.z < 3.6 && Math.abs(at.x) < 6.9))
@@ -199,7 +202,7 @@ const make: MakePlay = (o) => {
       if (calls) {
         if (was && !on) {
           shown = null;
-          choices.show(none, WAYS);
+          choices.show(none, WAYS, 1.45);
           house.rounds([]);
           house.say(0, 0);
         }
@@ -214,6 +217,10 @@ const make: MakePlay = (o) => {
       watch.step(dt, on, house.shot(at.x, at.z, upright, choosing), cam);
       choices.step(dt, [at.x, at.z], Math.abs(Math.asin(Math.min(1, cam.position.y / 14))), calm);
       name.step(1 - watch.look, cam);
+      // Where she stands, and never what it comes to: that is what one finds out.
+      const { under, phase } = game.state;
+      const walks = on && under && (phase === "walk" || phase === "off");
+      beside.step(dt, walks ? `${under.floors} × ${under.columns}` : null, at, cam);
       tell();
     },
     act() {
@@ -248,6 +255,7 @@ const make: MakePlay = (o) => {
       house.dispose();
       choices.dispose();
       name.dispose();
+      beside.dispose();
     },
   };
   function ends() {

@@ -3,7 +3,7 @@ import {
   type Choice,
   Choices,
   type MakePlay,
-  Name,
+  Mark,
   onGround,
   type PlayOptions,
   Watch,
@@ -51,7 +51,7 @@ export const street =
     });
     const choices = new Choices(4, o.color);
     const doors = new Choices(all.length, o.color);
-    const names = all.map((s) => new Name(s.title, s.name));
+    const names = all.map((s) => new Mark(s.title, s.name, 0.9));
     const watch = new Watch(calm);
     const made = [choices.group, doors.group, ...names.map((n) => n.mesh)];
     scene.scene.add(...made);

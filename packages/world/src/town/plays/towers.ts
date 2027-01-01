@@ -1,10 +1,10 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, hueOf, INK } from "./craft";
+import { GROUNDS } from "./grounds";
 import type { Row } from "./wall";
 
 /** Under the crane, before the house of the quarters: how high a whole is, and how wide and deep a block. */
-const AT = [16.4, -8.9] as const;
 const TALL = 4.2;
 const WIDE = 1.5;
 const DEEP = 1.3;
@@ -28,7 +28,7 @@ export class Towers {
   #was = "";
 
   constructor(stage: Stage) {
-    const craft = new Craft(stage, ...AT);
+    const craft = new Craft(stage, ...GROUNDS.towers);
     this.craft = craft;
     craft.add(craft.brick({ wide: 5.3, high: FOOT, deep: 2, color: "#d6cfc3", seed: 9 }), 0, 0, 0);
     craft.solid(0, 0, 5.3, 2);

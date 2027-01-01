@@ -3,6 +3,7 @@ import { type PlayOptions, Race } from "@brainy/world/town/plays";
 import { boats, type FractionsTask } from "../../logic";
 import { words } from "./boats-words";
 import { circles } from "./circles";
+import { holds } from "./reach";
 import { plain } from "./say";
 import type { Pads, Station } from "./station";
 
@@ -53,10 +54,7 @@ export const boatsStation =
       name: craft.out([0, 2.6, 0]),
       side: Math.PI,
       big: 0.98,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4.9 && Math.abs(b) < 2 : Math.hypot(a, b) < 1.3;
-      },
+      holds: holds.boats,
       shot: (_at, upright) => race.shot(upright),
       doing: () => pads,
       reasons: { at, draw: (r) => ({ draw: drawOf(r as boats.Reason) }) },

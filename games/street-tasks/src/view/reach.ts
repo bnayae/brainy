@@ -1,0 +1,34 @@
+import { fromCafe, HILL, SUN } from "@brainy/world/town/plays";
+import { atAny } from "./fractions/reach";
+
+/** Who is so near to what is asked about, beside the way, sees it whole. */
+const NEAR = 4.6;
+const close = ([x, z]: readonly [number, number] = [0, 0], a = 0, b = 0) => Math.hypot(a - x, b - z);
+
+/**
+ * Where somebody is at what is learned in a street, by the name of the street. Once there one stays in it for a little
+ * longer, so that a step aside is no way out. Nobody who stands at a gate is ever in it, and nobody who has just come out
+ * of one: the button belongs to the gate there (reach.test.ts).
+ */
+export const reach = {
+  times: (on: boolean, x: number, z: number) => Math.abs(x) < 7 && z > -15.5 && z < (on ? 4 : 3.2),
+  harbour: (on: boolean, x: number, z: number) => {
+    const [wide, near, far] = on ? [5.4, 19.4, 13] : [3.9, 18, 14];
+    return Math.abs(x) < wide && z < near && z > far;
+  },
+  biology: (on: boolean, x: number, z: number) => {
+    const [wide, near, far] = on ? [5, -7.6, -15.5] : [3.4, -9.4, -14.5];
+    return Math.abs(x) < wide && z < near && z > far;
+  },
+  fractions: (on: boolean, x: number, z: number) => atAny(x, z, on),
+  /** On the way itself, and no further beside it than one goes around somebody who stands there. */
+  countries: (on: boolean, x: number, z: number) =>
+    Math.abs(x) < (on ? 3 : 1.9) && z < (on ? 22.3 : 21.4) && z > -25.5,
+  square: (on: boolean, x: number, z: number) => {
+    const [right, near] = fromCafe(x, z);
+    return Math.abs(right) < (on ? 3.3 : 2.8) && near > 0.8 && near < (on ? 5 : 4.2);
+  },
+} as const;
+/** At one of the two things beside the way of the countries: the earth in the sun, or the mountain. */
+export const beside = (what: "sun" | "hill", on: boolean, x: number, z: number) =>
+  close((what === "sun" ? SUN : HILL).circles[1], x, z) < NEAR + (on ? 1 : 0);

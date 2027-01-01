@@ -3,6 +3,7 @@ import { Boards as Planks, type PlayOptions } from "@brainy/world/town/plays";
 import { boards, type FractionsTask } from "../../logic";
 import { words } from "./boards-words";
 import { circles } from "./circles";
+import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
 
 const LAY: Act = {
@@ -10,7 +11,7 @@ const LAY: Act = {
   drawing: "M3.500 14.500l9-9 8 3-9 9zM3.500 14.500v3l8 3v-3M11.500 20.500l9-9v-3M7.700 10.300l8 3",
 };
 const PADS = [-1.7, 0, 1.7];
-const LINE = 3.6;
+const LINE = LINES.boards;
 
 /** A ditch and boards: how many of them it takes. */
 export const boardsStation =
@@ -45,10 +46,7 @@ export const boardsStation =
       name: craft.out([0, 2.8, 0]),
       side: -Math.PI / 2,
       big: 0.82,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4 && b > 0.3 && b < 6 : Math.hypot(a, b - LINE) < 1.1;
-      },
+      holds: holds.boards,
       shot: (_at, upright) => planks.shot(upright),
       doing: () => pads,
       reasons: { at, draw: (r) => ({ draw: drawOf(r as boards.Reason) }) },

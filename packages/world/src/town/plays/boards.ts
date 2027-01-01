@@ -1,9 +1,9 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, type Frame, hueOf } from "./craft";
+import { GROUNDS } from "./grounds";
 
 /** East of the bridge of the thirds: a ditch in the street, and boards that cover it. One looks at it from the canal. */
-const AT = [11.6, -23.5] as const;
 const LONG = 5.6;
 const DEEP = 1.3;
 const BACK = -0.7;
@@ -20,7 +20,7 @@ export class Boards {
   #was = "";
 
   constructor(stage: Stage) {
-    const craft = new Craft(stage, ...AT, -Math.PI / 2);
+    const craft = new Craft(stage, ...GROUNDS.boards);
     this.craft = craft;
     this.#rim = craft.add(
       craft.brick({ wide: LONG + 0.7, high: 0.06, deep: DEEP + 0.6, color: "#d8d0c4", seed: 21 }),

@@ -1,9 +1,9 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, INK } from "./craft";
+import { GROUNDS } from "./grounds";
 
 /** In the open corner, under the trees that bloom. */
-const AT = [-17.2, 12.2] as const;
 const X = 1.55;
 const TOP = -1.15;
 const LOW = 1.3;
@@ -47,7 +47,7 @@ export class Meadow {
 
   constructor(stage: Stage) {
     this.#calm = stage.calm;
-    const craft = new Craft(stage, ...AT);
+    const craft = new Craft(stage, ...GROUNDS.butterfly);
     this.craft = craft;
     // The line of each fraction.
     const line = craft.brick({ wide: 1.7, high: 0.07, deep: 0.16, color: "#f6ecd4", seed: 3 });

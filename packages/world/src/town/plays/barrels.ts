@@ -2,11 +2,11 @@ import * as T from "three";
 import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
 import { Craft, figures, INK } from "./craft";
+import { GROUNDS } from "./grounds";
 import type { Takes } from "./play";
 import { Many } from "./things";
 
 /** Where the barrels of glass stand, how high and how wide they are, and what they stand on. */
-const AT = [6.9, -8.2] as const;
 const TALL = 3.6;
 const WIDE = 0.56;
 const FOOT = 0.9;
@@ -48,7 +48,7 @@ export class Barrels {
 
   constructor(stage: Stage) {
     this.#calm = stage.calm;
-    const craft = new Craft(stage, ...AT);
+    const craft = new Craft(stage, ...GROUNDS.barrels);
     this.craft = craft;
     const { walk } = stage.data;
     walk.boxes = walk.boxes.filter(([x, z]) => !near(x, z, BENCH) && !near(x, z, [7.6, -7.4]));

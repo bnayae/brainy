@@ -34,6 +34,15 @@ export const enter = (
     <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
   </Draw>
 );
+/** A hammer that comes down. */
+export const hammer = (
+  <Draw>
+    <path
+      strokeWidth="3.4"
+      d="M17 7.500l15 8.500-4.500 8-15-8.500zM22.500 21 11 41M33 33l5-5M35 38h7M28 37v5"
+    />
+  </Draw>
+);
 /** Fire: what is on the bench goes into the furnace. */
 export const flame = (
   <Draw>

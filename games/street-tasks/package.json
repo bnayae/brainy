@@ -6,9 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./times": "./src/view/times.ts",
-    "./harbour": "./src/view/harbour.ts",
-    "./fractions": "./src/view/fractions.ts"
+    "./sign": "./src/sign.ts"
   },
   "dependencies": {
     "@brainy/game-sdk": "0.1.0",

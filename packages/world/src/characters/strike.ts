@@ -64,6 +64,10 @@ export class Strike implements Doing {
     o.motion.over = this;
   }
 
+  /** Until it holds the hammer its arms hang freely. */
+  get ease() {
+    return this.#blow.there > 0 ? 0 : 1;
+  }
   pose(bend: Bend) {
     const { there, swing, up } = this.#blow;
     const w = there * swing;

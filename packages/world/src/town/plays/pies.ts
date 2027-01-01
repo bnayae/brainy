@@ -1,9 +1,9 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, INK } from "./craft";
+import { GROUNDS } from "./grounds";
 
 /** Before the stall: a long table with plates, and the slices that wait on it. */
-const AT = [-10.2, 4.6] as const;
 const R = 0.86;
 const HIGH = 0.8;
 export const plateAt = (i: number, many: number) => (i - (many - 1) / 2) * 1.95;
@@ -23,7 +23,7 @@ export class Pies {
   #was = "";
 
   constructor(stage: Stage) {
-    const craft = new Craft(stage, ...AT);
+    const craft = new Craft(stage, ...GROUNDS.pies);
     this.craft = craft;
     craft.add(craft.brick({ wide: 6.3, high: HIGH, deep: 3.3, color: "#b98a5c", seed: 4 }), 0, 0, -0.5);
     craft.solid(0, -0.5, 6.3, 3.3);

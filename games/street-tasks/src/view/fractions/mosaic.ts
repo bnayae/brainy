@@ -3,6 +3,7 @@ import { type PlayOptions, Mosaic as Tiles } from "@brainy/world/town/plays";
 import { type FractionsTask, mosaic } from "../../logic";
 import { circles } from "./circles";
 import { words } from "./mosaic-words";
+import { holds, LINES } from "./reach";
 import { plain } from "./say";
 import type { Station } from "./station";
 
@@ -12,7 +13,7 @@ const LIGHT: Act = {
     "M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.700.600 1 1.300 1 2.200h5.200c0-.900.300-1.600 1-2.200A6 6 0 0 0 12 3.500z",
 };
 const PADS = [-1.7, 0, 1.7];
-const LINE = 3.5;
+const LINE = LINES.mosaic;
 
 /** The floor of light: a part of an amount, and a part of a part. */
 export const mosaicStation =
@@ -59,10 +60,7 @@ export const mosaicStation =
       name: craft.out([0, 2.6, 0]),
       side: Math.PI / 2,
       big: 0.82,
-      holds(x, z, here) {
-        const [a, b] = craft.in(x, z);
-        return here ? Math.abs(a) < 3.6 && b > -3 && b < 5.6 : Math.hypot(a, b - LINE) < 1.1;
-      },
+      holds: holds.mosaic,
       shot: (_at, upright) => tiles.shot(upright),
       doing: () => null,
       reasons: { at, draw: (r) => ({ draw: drawOf(r as mosaic.Reason) }) },

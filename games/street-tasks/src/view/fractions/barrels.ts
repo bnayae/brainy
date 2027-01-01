@@ -3,6 +3,7 @@ import { type Barrel, JUICE, type PlayOptions, Barrels as Tubes } from "@brainy/
 import { barrels, type FractionsTask } from "../../logic";
 import { words } from "./barrels-words";
 import { circles } from "./circles";
+import { holds, LINES } from "./reach";
 import { many, plain } from "./say";
 import type { Pads, Station } from "./station";
 
@@ -12,7 +13,7 @@ const POUR: Act = {
     "M5 5.500l8-2.500 2.500 8-8 2.500zM13 4.500c3 .500 5 2.500 5.500 6M18.500 13.500s-2 2.300-2 3.900a2 2 0 0 0 4 0c0-1.600-2-3.900-2-3.900zM4.500 20.500h9",
 };
 const PADS = [-1.5, 0, 1.5];
-const LINE = 4.5;
+const LINE = LINES.barrels;
 const text = (f: { n: number; of: number }) => {
   const { whole, rest } = barrels.whole(f);
   return whole ? `${whole}${rest.n ? ` ${plain(rest)}` : ""}` : plain(f);
@@ -148,10 +149,7 @@ export const barrelsStation =
       name: craft.out([0, 6.1, 0]),
       side: 0,
       big: 0.68,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4.2 && b > 0.8 && b < 8.4 : Math.hypot(a, b - LINE) < 1.15;
-      },
+      holds: holds.barrels,
       shot: (_at, upright) => tubes.shot(upright),
       doing: () => pads,
       reasons: {

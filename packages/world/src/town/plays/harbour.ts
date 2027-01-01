@@ -3,7 +3,7 @@ import type { Shot, Stage } from "../live";
 import type { Hue } from "./paint";
 import { sign } from "./paint";
 import type { Takes } from "./play";
-import { drawn, flat, Many, type Stand } from "./things";
+import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** What the carts hold and what stands apart: how many big crates of ten, and how many single ones. */
 export interface Load {
@@ -19,7 +19,7 @@ export interface Freight {
 }
 /** Where the carts stand, and where the circles are that one chooses from. */
 const CARTS = 12.15;
-export const ROUNDS = [-2.1, 0, 2.1].map((x) => [x, 16.2] as const);
+export const ROUNDS = [-2.15, 0, 2.15].map((x) => [x, 16.3] as const);
 const WIDE = 1.76;
 const cartAt = (i: number, carts: number) => (i - (carts - 1) / 2) * WIDE;
 /** A crate is so high, a big one is so much larger, and the bed of a cart is there. */
@@ -92,15 +92,7 @@ export class Quay {
       scene.painted(ten, { holes: true }),
       MOST.tens,
     );
-    const ghost = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { map: { value: edges } },
-      vertexShader:
-        "varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*w;}",
-      fragmentShader: "varying vec2 vU;uniform sampler2D map;void main(){gl_FragColor=texture2D(map,vU);}",
-    });
-    this.#ghosts = new Many(stage, flat(0.86, 0.86).translate(0, 0.39, 0.4), ghost, MOST.ghosts);
+    this.#ghosts = new Many(stage, flat(0.86, 0.86).translate(0, 0.39, 0.4), bright(edges), MOST.ghosts);
     this.#ghosts.mesh.renderOrder = 6;
     this.glows.add(this.#ghosts.mesh);
     this.#all = [this.#ones, this.#tens, this.#tags, this.#carts, this.#boat, this.#ghosts];
@@ -221,7 +213,7 @@ export class Quay {
   }
   shot(x: number, upright: boolean): Shot {
     return upright
-      ? { from: [x * 0.16, 6.7, 24.8], to: [x * 0.1, 0.9, 11], fov: 63 }
+      ? { from: [x * 0.06, 6.7, 24.9], to: [x * 0.04, 0.9, 11], fov: 64 }
       : { from: [x * 0.2, 5.4, 23.4], to: [x * 0.1, 1.5, 11], fov: 47 };
   }
   dispose() {

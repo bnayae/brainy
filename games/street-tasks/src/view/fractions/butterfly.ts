@@ -3,6 +3,7 @@ import { CORNERS, Meadow, type PlayOptions } from "@brainy/world/town/plays";
 import { butterfly, type FractionsTask } from "../../logic";
 import { words } from "./butterfly-words";
 import { circles } from "./circles";
+import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
 
 const TAKE: Act = {
@@ -16,7 +17,7 @@ const TIE: Act = {
     "M5 6.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M14 17.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M9.300 8.300l5.400 7.400",
 };
 const PADS = [-1.75, 0, 1.75];
-const LINE = 4.05;
+const LINE = LINES.butterfly;
 
 /** Under the trees that bloom: the butterfly, a short way after one knows the common denominator. */
 export const butterflyStation =
@@ -64,10 +65,7 @@ export const butterflyStation =
       name: craft.out([0, 3.2, 0]),
       side: 0,
       big: 0.82,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4.2 && b > -4 && b < 6.2 : Math.hypot(a, b - LINE) < 1.1;
-      },
+      holds: holds.butterfly,
       shot: (_at, upright) => meadow.shot(upright),
       doing: () => pads,
       reasons: {

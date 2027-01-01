@@ -5,6 +5,8 @@
 // BIRDS holds NAME.webp and NAME.json for each place, that design/2026-12-30-painted/view/bird.mjs made. What comes out is
 // packages/world/assets/town/maps/NAME.webp and src/town/maps.json: how big each picture is, where on it the gates stand,
 // and how a point of the ground gets onto it. After a gate has moved, this runs again.
+// A new place finds its own corner in the city (src/town/atlas.ts), and atlas.py puts the soft picture over all of them.
+import { spawnSync } from "node:child_process";
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { spots } from "../src/ways/spots.ts";
@@ -44,3 +46,7 @@ for (const file of readdirSync(BIRDS).filter((f) => f.endsWith(".json"))) {
   };
 }
 writeFileSync(list, `${JSON.stringify(Object.fromEntries(Object.entries(maps).sort()), null, 2)}\n`);
+const { status } = spawnSync("python3", [new URL("atlas.py", import.meta.url).pathname], {
+  stdio: "inherit",
+});
+if (status) throw new Error("atlas.py didn't run: the soft picture around the places is still the old one");

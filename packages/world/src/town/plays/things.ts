@@ -33,8 +33,10 @@ const same = (a: Required<Stand>, b: Required<Stand>) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.turn === b.turn && a.size === b.size;
 const ease = (k: number) => k * k * (3 - 2 * k);
 
+/** From the lowest corner of a piece to its highest one, and how many triangles it has. */
+type Keep = (low: T.Vector3, high: T.Vector3, triangles: number) => boolean;
 /** Only those pieces of a part that `keep` says yes to, such as a cart without what lies on it. */
-function indexOf({ xyz, index }: Part, keep?: (low: T.Vector3, high: T.Vector3) => boolean) {
+function indexOf({ xyz, index }: Part, keep?: Keep) {
   if (!keep) return index;
   // Corners in the same place belong together, although the painting is cut there.
   const ids = new Map<string, number>();
@@ -56,16 +58,20 @@ function indexOf({ xyz, index }: Part, keep?: (low: T.Vector3, high: T.Vector3) 
     up[top(c)] = top(a);
   }
   const boxes = new Map<number, T.Box3>();
+  const corners = new Map<number, number>();
   const point = new T.Vector3();
   index.forEach((v) => {
     const g = top(id[v] ?? 0);
+    corners.set(g, (corners.get(g) ?? 0) + 1);
     const box = boxes.get(g) ?? new T.Box3();
     boxes.set(g, box.expandByPoint(point.fromArray(xyz, v * 3)));
   });
-  const stays = new Map([...boxes].map(([g, { min, max }]) => [g, keep(min, max)]));
+  const stays = new Map(
+    [...boxes].map(([g, { min, max }]) => [g, keep(min, max, (corners.get(g) ?? 0) / 3)]),
+  );
   return index.filter((_, i) => stays.get(top(id[index[i - (i % 3)] ?? 0] ?? 0)));
 }
-export function shapeOf(part: Part, keep?: (low: T.Vector3, high: T.Vector3) => boolean): T.BufferGeometry {
+export function shapeOf(part: Part, keep?: Keep): T.BufferGeometry {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(part.xyz, 3));
   g.setAttribute("uv", new T.BufferAttribute(part.uv, 2));
@@ -78,6 +84,20 @@ export function flat(wide: number, high: number): T.BufferGeometry {
   const g = new T.PlaneGeometry(wide, high);
   g.setAttribute("shade", new T.Float32BufferAttribute([1, 1, 1, 1], 1));
   return g;
+}
+
+const GLOW = "/*glow*/";
+/** A picture that gives light of its own, so that one sees it as well by night. */
+export function bright(map: T.Texture): T.ShaderMaterial {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    uniforms: { map: { value: map } },
+    vertexShader:
+      "varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*w;}",
+    fragmentShader: `varying vec2 vU;uniform sampler2D map;void main(){vec4 t=texture2D(map,vU);${GLOW}gl_FragColor=t;}`,
+  });
 }
 
 const m4 = new T.Matrix4();
@@ -99,12 +119,11 @@ export class Many {
     paint.vertexShader = paint.vertexShader
       .replace("void main(){", "attribute vec4 lit;varying vec4 vL;void main(){vL=lit;")
       .replace("modelMatrix*vec4(position,1.)", "modelMatrix*instanceMatrix*vec4(position,1.)");
+    const glow = "t.rgb=mix(t.rgb,t.rgb*.45+vL.rgb*(.3+.6*dot(t.rgb,vec3(.33))),vL.a);";
     paint.fragmentShader = paint.fragmentShader
       .replace("void main(){", "varying vec4 vL;void main(){")
-      .replace(
-        "vec3 n=normalize(cross",
-        "t.rgb=mix(t.rgb,t.rgb*.45+vL.rgb*(.3+.6*dot(t.rgb,vec3(.33))),vL.a);vec3 n=normalize(cross",
-      );
+      .replace("vec3 n=normalize(cross", `${glow}vec3 n=normalize(cross`)
+      .replace(GLOW, glow);
     this.#lit = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4);
     shape.setAttribute("lit", this.#lit);
     this.mesh = new T.InstancedMesh(shape, paint, most);
@@ -122,7 +141,7 @@ export class Many {
     this.step(0);
   }
   /** Out of the street itself. `keep`: only some of its pieces. */
-  static of(stage: Stage, name: string, most: number, keep?: (low: T.Vector3, high: T.Vector3) => boolean) {
+  static of(stage: Stage, name: string, most: number, keep?: Keep) {
     const part = stage.parts.find((p) => p.name === name);
     if (!part) throw new Error(`There is no ${name} in this street`);
     return new Many(stage, shapeOf(part, keep), stage.scene.painted(stage.tex[part.sheet]), most);
@@ -200,6 +219,7 @@ export class Many {
     });
     this.#lit.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = this.#all.some((one) => one.now.size > 0);
     this.#moves = moves;
   }
   dispose() {

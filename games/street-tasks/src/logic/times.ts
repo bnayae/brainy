@@ -38,14 +38,16 @@ export function waysTo({ floors, columns }: Lit, random: () => number = Math.ran
     r >= 1 && c >= 1 && r <= SIDE && c <= SIDE
       ? { base: { floors: r, columns: c }, more, along, comes: r * c + more }
       : null;
+  // At the edges of the house some of them aren't there, and the next one comes instead.
   const all = [
     way(floors - 1, columns, columns, "floor"),
     way(floors, columns - 1, columns, "column"),
-    way(floors + 1, columns, -columns, "floor") ??
-      way(floors, columns + 1, -floors, "column") ??
-      way(floors, columns - 2, 2 * floors, "column"),
+    way(floors + 1, columns, -columns, "floor"),
+    way(floors, columns + 1, -floors, "column"),
+    way(floors, columns - 2, 2 * floors, "column"),
+    way(floors - 2, columns, 2 * columns, "floor"),
   ].filter((w) => w !== null);
-  return shuffled(all, random);
+  return shuffled(all.slice(0, 3), random);
 }
 
 /** What is remembered between visits. */

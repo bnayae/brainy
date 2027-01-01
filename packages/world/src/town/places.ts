@@ -1,4 +1,5 @@
 import type { Files } from "../ahead";
+import type { Lives } from "../characters/host";
 import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
 import { sheet } from "../ways/pictures";
@@ -23,14 +24,30 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
+  cloud?: string;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
   aside?: readonly (readonly [x: number, z: number, toX: number, toZ: number])[];
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
+  /** Parts that stand there larger than they were made, by their names. */
+  larger?: Readonly<Record<string, number>>;
+  /** The app opens there, so what is learned in it comes only after one can walk, and nothing waits for it. */
+  first?: true;
+  /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */
+  back?: { wide: number; tall: number };
+  tilt?: { wide: number; tall: number };
+  /**
+   * How much of the way to its sides the camera stays behind, from 0 to 1, up to so far from its front edge: what one
+   * chooses from lies side by side there, and all of it has to stay in the picture.
+   */
+  holds?: { much: number; near: number };
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
+  /** Who lives there and guides, if anyone does. He comes once the place can be played. */
+  lives?: Lives;
 }
 
 // The bundler has to see every address as it is. The geometry has most of its paintings from the street with the roofs.
@@ -60,6 +77,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
     size: 2_140_000,
+    larger: { "puzzle-board": 3.2 },
+    first: true,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -261,6 +280,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_180_000,
     lab: true,
+    cloud: "rain",
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
 ];
@@ -273,6 +293,7 @@ export const intoGames = {
   fields: "השדות",
   mosaic: "הפסיפס",
   forge: "הנפחייה",
+  rain: "מעגל הגשם",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -281,6 +302,7 @@ export const inside: Record<string, string> = {
   fields: "geometry",
   mosaic: "geometry",
   forge: "square",
+  rain: "countries",
 };
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
@@ -351,10 +373,19 @@ const roads: Record<string, string[]> = {
   fields: ["geometry", "harbour", "square"],
   forge: ["square"],
 };
-/** A game that has no place of its own on the map is inside the street of its gate. */
+/** The place with a gate to this one, by what was seen from above. */
+const gateTo = (id: string) => {
+  const maps = above as unknown as Record<string, { gates: Record<string, unknown> }>;
+  return Object.keys(maps).find((from) => roads[from] && maps[from]?.gates[id]);
+};
+/**
+ * A game that has no place of its own on the map is inside the street of its gate. A new place that isn't in `roads` yet is
+ * close to the one with the gate to it, and to what is close to that.
+ */
 export const nearTo = (id: string) => {
-  const street = inside[id] ?? "geometry";
-  return roads[id] ?? [street, ...(roads[street] ?? [])];
+  const street = inside[id] ?? gateTo(id) ?? "geometry";
+  const fresh = places.map((p) => p.id).filter((to) => to !== id && !roads[to] && gateTo(to) === id);
+  return roads[id] ? [...roads[id], ...fresh] : [street, ...(roads[street] ?? [])];
 };
 
 /** What a place is made of, without whoever walks there. */
@@ -386,6 +417,7 @@ export const views: Record<string, string> = {
   fields: new URL("../../assets/town/views/fields.webp", import.meta.url).href,
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
+  rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

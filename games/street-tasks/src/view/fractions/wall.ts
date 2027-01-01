@@ -3,6 +3,7 @@ import { type PlayOptions, WallBench } from "@brainy/world/town/plays";
 import { type FractionsTask, wall } from "../../logic";
 import { BREAK } from "./acts";
 import { circles } from "./circles";
+import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
 import { words } from "./wall-words";
 
@@ -13,7 +14,7 @@ const GLUE: Act = {
 const COUNT: Act = { name: "להניח כאן", drawing: "M12 3.500v11M7.500 10.500L12 15l4.500-4.500M4.500 20h15" };
 const acts = { break: BREAK, glue: GLUE, count: COUNT };
 const PADS = [-1.55, 0, 1.55];
-const LINE = 5.9;
+const LINE = LINES.wall;
 
 /** What was done to both numbers, written out. */
 const written = ({ kind, from, by, less }: wall.Reason) => {
@@ -69,10 +70,7 @@ export const wallStation =
       name: craft.out([0, 3.1, LINE - 3]),
       side: Math.PI / 2,
       big: 0.7,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4 && b > 0.6 && b < 8.6 : Math.hypot(a, b - LINE) < 1.15;
-      },
+      holds: holds.wall,
       shot: (_at, upright) => bench.shot(upright),
       doing: () => pads,
       reasons: {

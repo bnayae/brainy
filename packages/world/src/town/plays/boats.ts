@@ -1,12 +1,13 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, hueOf, INK } from "./craft";
+import { GROUNDS } from "./grounds";
 import type { Takes } from "./play";
 import { Many } from "./things";
 import type { Row } from "./wall";
 
 /** A landing of planks lies over the canal, where one also crosses it: where its middle is, and how deep it is. */
-const LANDING = -13.1;
+const LANDING = GROUNDS.boats[1];
 const DEEP = 3;
 const START = -2.2;
 const LONG = 12.4;
@@ -35,7 +36,7 @@ export class Race {
 
   constructor(stage: Stage) {
     this.#calm = stage.calm;
-    const craft = new Craft(stage, 0, LANDING, Math.PI);
+    const craft = new Craft(stage, ...GROUNDS.boats);
     this.craft = craft;
     this.#land(stage);
     const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);

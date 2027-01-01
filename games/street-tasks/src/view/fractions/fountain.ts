@@ -12,6 +12,7 @@ import type { FractionsTask } from "../../logic";
 import { fountain } from "../../logic";
 import { CHECK, tick } from "./acts";
 import { words } from "./fountain-words";
+import { FRONT as DOOR, holds } from "./reach";
 import type { Pads, Point, Station } from "./station";
 
 const FLOOD: Act = {
@@ -24,9 +25,7 @@ const DRY: Act = {
   drawing:
     "M12 3.200s-5.800 6.500-5.800 10.900a5.800 5.800 0 0 0 11.600 0c0-4.400-5.800-10.900-5.800-10.900zM5 20.500L19 4.500",
 };
-const FRONT = 9.45;
-const DOOR: Point = [WHEEL.x, FRONT];
-const WHYS: readonly Point[] = [-2.7, 0, 2.7].map((x) => [WHEEL.x + x, FRONT] as const);
+const WHYS: readonly Point[] = [-2.7, 0, 2.7].map((x) => [WHEEL.x + x, DOOR[1]] as const);
 
 /** A wheel in a circle on the ground: so many of its eight parts are water. Against: the two lie apart, as two things. */
 const drawn =
@@ -101,11 +100,7 @@ export const fountainStation =
       door: DOOR,
       name: [WHEEL.x, 3.6, WHEEL.z],
       side: 0,
-      holds(x, z, here) {
-        const far = Math.hypot(x - WHEEL.x, z - WHEEL.z);
-        if (!here) return far < WHEEL.r || Math.hypot(x - DOOR[0], z - DOOR[1]) < 1.2;
-        return far < 7.6 || (Math.abs(x - WHEEL.x) < 5.2 && z > WHEEL.z && z < 12);
-      },
+      holds: holds.fountain,
       shot: (_at, upright) => wheel.shot(upright),
       doing: () => (game.state.touched ? done : null),
       reasons: {

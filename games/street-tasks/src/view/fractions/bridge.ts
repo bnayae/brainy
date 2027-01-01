@@ -2,6 +2,7 @@ import type { Act } from "@brainy/world/town";
 import { alongBridge, type PlayOptions, Span } from "@brainy/world/town/plays";
 import { bridge, type FractionsTask } from "../../logic";
 import { words } from "./bridge-words";
+import { holds, SHORE } from "./reach";
 import { plain } from "./say";
 import type { Station } from "./station";
 
@@ -42,11 +43,10 @@ export const bridgeStation =
       id,
       title: "הגשר מ-0 עד 1",
       game,
-      door: [-6.4, 5],
-      name: [-6.4, 2.6, 5],
+      door: SHORE,
+      name: [SHORE[0], 2.6, SHORE[1]],
       side: 0,
-      holds: (x, z, on) =>
-        on ? Math.abs(x) < 7.6 && Math.abs(z - 5) < 2.4 : Math.hypot(x + 6.4, z - 5) < 1.15,
+      holds: holds.bridge,
       shot: (_at, upright) => span.shot(upright),
       doing: () => null,
       reasons: null,

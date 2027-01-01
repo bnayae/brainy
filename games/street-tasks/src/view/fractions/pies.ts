@@ -4,13 +4,14 @@ import { type FractionsTask, pies } from "../../logic";
 import { CHECK, tick } from "./acts";
 import { circles } from "./circles";
 import { words } from "./pies-words";
+import { holds, LINES } from "./reach";
 import type { Pads, Point, Station } from "./station";
 
 const SLICE =
   "M4 7.500c3-2.700 13-2.700 16 0L12 20.500zM5.300 9.600c2.800-1.700 10.600-1.700 13.400 0M10.700 13.200a1 1 0 1 0 2 0a1 1 0 1 0-2 0";
 const PUT: Act = { name: "להניח פרוסה", drawing: SLICE };
 const BACK: Act = { name: "להחזיר פרוסה", drawing: `${SLICE}M4 20L20 4` };
-const LINE = 2.45;
+const LINE = LINES.pies;
 
 /** Before the stall: slices on plates, and each plate is one whole. */
 export const piesStation =
@@ -66,10 +67,7 @@ export const piesStation =
       name: craft.out([0, 3, -0.5]),
       side: 0,
       big: 0.72,
-      holds(x, z, on) {
-        const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4 && b > 0.8 && b < 6 : Math.hypot(a, b - LINE) < 1.1;
-      },
+      holds: holds.pies,
       shot: (_at, upright) => table.shot(upright),
       doing: () => pads,
       reasons: {

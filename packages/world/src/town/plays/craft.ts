@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
+import { fromGround } from "./grounds";
 import { sign } from "./paint";
 
 /** The line around everything that is painted in the streets. */
@@ -206,9 +207,8 @@ export class Craft {
   }
   /** And the other way: a point of the street, as this place sees it. */
   in(x: number, z: number): [x: number, z: number] {
-    const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
-    const [dx, dz] = [x - this.group.position.x, z - this.group.position.z];
-    return [dx * c - dz * s, dx * s + dz * c];
+    const { position: p } = this.group;
+    return fromGround([p.x, p.z, this.#turn], x, z);
   }
   shot(from: Point, to: Point, fov: number): Shot {
     return { from: this.out(from), to: this.out(to), fov };

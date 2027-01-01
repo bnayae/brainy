@@ -1,6 +1,7 @@
 import type * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, type Frame, hueOf } from "./craft";
+import { GROUNDS } from "./grounds";
 
 /** So many equal parts of the whole, lying one beside the other from the left. */
 export interface Row {
@@ -28,7 +29,7 @@ export class WallBench {
   #was = "";
 
   constructor(stage: Stage) {
-    this.craft = new Craft(stage, -22.9, -21, Math.PI / 2);
+    this.craft = new Craft(stage, ...GROUNDS.wall);
     for (const z of [UPPER, LOWER]) {
       this.craft.add(
         this.craft.brick({ wide: LONG + 0.4, high: LEDGE, deep: 1.12, color: "#d8d0c4", seed: z * 10 }),

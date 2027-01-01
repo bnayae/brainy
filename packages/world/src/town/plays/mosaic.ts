@@ -1,9 +1,9 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, INK, paintFace } from "./craft";
+import { GROUNDS } from "./grounds";
 
 /** A floor of tiles that one lights from two sides. It lies west of the bridge of the thirds, and one looks at it from the canal. */
-const AT = [-12.6, -21.6] as const;
 const WIDE = 4.4;
 const DEEP = 3.6;
 /** How high the tiles are over the street: one walks on them. */
@@ -23,7 +23,7 @@ export class Mosaic {
   readonly #wrong;
 
   constructor(stage: Stage) {
-    const craft = new Craft(stage, ...AT, Math.PI / 2);
+    const craft = new Craft(stage, ...GROUNDS.mosaic);
     this.craft = craft;
     const frame = craft.brick({
       wide: WIDE + 0.5,

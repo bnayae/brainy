@@ -25,6 +25,7 @@ async function fits(page: Page) {
     ([w, h]) => {
       const out: string[] = [];
       const seen = [
+        "header h1",
         "header .b-button",
         "header .b-progress",
         ".bf-ask",
@@ -46,6 +47,7 @@ async function fits(page: Page) {
         ".b-frame .b-action",
         ".b-tip[data-open] .b-tip-say",
         ".b-tip-sign",
+        ".b-signpost",
       ];
       const boxes = new Map<Element, DOMRect>();
       const board = document.querySelector(
@@ -86,6 +88,16 @@ async function fits(page: Page) {
     [width, height],
   );
   expect(wrong).toEqual([]);
+  await leads(page);
+}
+/** Nobody stands there and wonders: one thing is said, and at the bench exactly one thing calls. */
+async function leads(page: Page) {
+  const bench = page.locator(".bf-bench");
+  if (await bench.isVisible()) {
+    await expect(bench.locator("[data-next]")).toHaveCount(1);
+    await expect(bench.locator(".bf-do, .b-message h2").first()).toHaveText(/./);
+  } else if (await page.locator(".bf-task").isVisible())
+    await expect(page.locator(".bf-task p")).toHaveText(/./);
 }
 /** Sets how much there is of each metal: the metal is chosen, and then the circle sets it. */
 async function cast(page: Page, copper: number, tin: number) {
@@ -107,11 +119,18 @@ async function cast(page: Page, copper: number, tin: number) {
   }
   await fits(page);
 }
-const pour = (page: Page) => button(page, "ליצוק").click();
+/** Into the fire. The plate waits on the anvil until the player strikes. */
+async function pour(page: Page) {
+  await button(page, "ליצוק").click();
+  await says(page, "הלוח על הסדן. מכים!");
+  await fits(page);
+  await shot(page, "anvil");
+  await button(page, "להכות בפטיש").click();
+}
 
 /** Pushes the stick, or a key, until one is up from the bench. */
 async function walkAway(page: Page) {
-  const up = () => expect(page.locator(".bf-ask")).toBeHidden(slow);
+  const up = () => expect(page.locator(".bf-bench")).toBeHidden(slow);
   if (test.info().project.name === "desktop") {
     await page.keyboard.down("KeyD");
     await up();
@@ -150,6 +169,10 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await fits(page);
+    // The place says in one line what it is for, and the smith stands by the circle that shines.
+    const task = page.locator(".bf-task");
+    await expect(task).toHaveText("בואו לשולחן, יוצקים לענק לוח");
+    await page.waitForTimeout(4000);
     await shot(page, "1-walk");
     // Straight ahead is the bench.
     const work = button(page, "לשולחן העבודה");
@@ -171,7 +194,9 @@ test.describe("in the forge of Hephaestus", () => {
     await page.waitForTimeout(1200);
     if (!(await work.isVisible())) await toBench(page);
     else {
+      await expect(task).toHaveText("לוחצים על הסדן ומתחילים");
       await fits(page);
+      await shot(page, "1-circle");
       await work.click();
     }
 
@@ -180,7 +205,7 @@ test.describe("in the forge of Hephaestus", () => {
     await fits(page);
     await shot(page, "2-know");
     await button(page, "מטיל חום זהוב").click();
-    await expect(page.getByText("לא זה. מסתכלים על הצבע ומנסים שוב.")).toBeVisible();
+    await expect(page.getByText("לא זה. מסתכלים על הצבע.")).toBeVisible();
     await button(page, "מטיל אדמדם").click();
     await button(page, "הלאה").click();
     await button(page, "מטיל כסוף").click();
@@ -224,7 +249,7 @@ test.describe("in the forge of Hephaestus", () => {
     // One may always get up and walk, also from the middle, and it waits.
     await cast(page, 5, 5);
     await button(page, "לקום מהשולחן").click();
-    await expect(page.locator(".bf-ask")).toBeHidden();
+    await expect(page.locator(".bf-bench")).toBeHidden();
     await expect(page.locator(".b-stick")).toBeVisible({ visible: test.info().project.name !== "desktop" });
     await button(page, "לשולחן העבודה").click();
     await expect(page.locator('.bf-part[data-metal="tin"] output')).toHaveText("5");
@@ -234,6 +259,9 @@ test.describe("in the forge of Hephaestus", () => {
     await shot(page, "8-cracked");
     await button(page, "לנסות שוב").click();
     await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+    // The same again won't hold either, so that isn't what is offered.
+    await expect(page.locator(".bf-do")).toHaveText("הלוח היה שביר מדי. משנים את הכמות.");
+    await expect(page.locator(".bf-turns[data-next]")).toHaveCount(1);
     await help(page, "רמז קטן");
     await cast(page, 9, 1);
     await shot(page, "9-hint");
@@ -264,7 +292,10 @@ test.describe("in the forge of Hephaestus", () => {
     await says(page, "הלוח במקום");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await button(page, "לקום מהשולחן").click();
-    await expect(page.locator(".bf-ask")).toBeHidden();
+    // A round that is over feels so: first what was reached, and then what comes next.
+    await expect(task).toHaveText(/^הלוח במקום! /);
+    await fits(page);
+    await shot(page, "13-after");
 
     // What was made is still there the next time.
     await page.reload();
@@ -288,12 +319,34 @@ test.describe("in the forge of Hephaestus", () => {
       await page.goBack();
       await expect(open).toBeHidden();
     };
+    // Whoever looks the other way still sees where to go.
+    const sign = page.locator(".b-signpost");
+    for (let i = 0; i < 4 && !(await sign.isVisible()); i++) {
+      const { width, height } = page.viewportSize() as { width: number; height: number };
+      await page.mouse.move(width * 0.5, height * 0.45);
+      await page.mouse.down();
+      await page.mouse.move(width * 0.5 + 170, height * 0.45, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+    }
+    await fits(page);
+    await shot(page, "signpost");
+    await sign.click();
+    await expect(button(page, "לשולחן העבודה")).toBeVisible(slow);
     // In the middle of the casting.
     await toBench(page);
     await cast(page, 9, 1);
-    await pour(page);
+    await button(page, "ליצוק").click();
     await map();
     await walkAway(page);
+    // While the plate waits for the hammer: nobody has to strike.
+    await toBench(page);
+    await cast(page, 9, 1);
+    await button(page, "ליצוק").click();
+    await says(page, "הלוח על הסדן. מכים!");
+    await map();
+    await walkAway(page);
+    await expect(page.locator(".bf-task")).toHaveText(/^הלוח מחזיק! /);
     // When it was told, and while one thinks about why.
     await toBench(page);
     await cast(page, 9, 1);

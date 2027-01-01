@@ -31,6 +31,7 @@ export const ours = [
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
+  "packages/world/assets/town/rain/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   "packages/world/assets/town/views/",
