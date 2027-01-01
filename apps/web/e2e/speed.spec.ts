@@ -285,6 +285,7 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["the plates", 6, -9.9],
   ],
   geometry: [["the three doors", 0, 6.1]],
+  body: [["the skeleton", 0, -4]],
   languages: [["the friend who talks", 5.95, 13.8]],
   // Three friends show what happens now, and the week what happens every day.
   "languages#": [

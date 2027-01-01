@@ -30,7 +30,7 @@ export type Stage = z.infer<typeof stage>;
 export const spots = ["jaw", "lips", "throat", "body", "root"] as const;
 export type Spot = (typeof spots)[number];
 
-const word = z
+export const word = z
   .object({
     /** As it is written in English. */
     id: z.string().regex(/^[a-z]{2,8}$/),

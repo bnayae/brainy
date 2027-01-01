@@ -66,7 +66,7 @@
   padding: 0;
 }
 /* The question stands where the name of the place is otherwise. */
-.b-frame:has(.lm) > header > h1 {
+.b-frame[data-full]:has(.lm) > header.b-over > h1 {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -440,6 +440,39 @@
 }
 .lm-wish[data-lit]::before {
   background: radial-gradient(closest-side, color-mix(in srgb, var(--link) 60%, transparent), transparent);
+}
+/* What leads to the tongues that lie on each other: a named hint under the left mirror. */
+.lm-way {
+  position: absolute;
+  left: 340px;
+  top: 392px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 130px;
+  height: 74px;
+  padding: 0;
+  direction: rtl;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  background: none;
+  border: 0;
+  text-shadow:
+    0 0 5px var(--halo),
+    0 0 13px var(--halo),
+    0 0 26px var(--halo);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-way .lm-icon {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 0 4px var(--halo));
+}
+.lm-hall[data-near] .lm-way {
+  visibility: hidden;
 }
 /* One mouth fills the screen, and nothing else of the hall is there. */
 .lm-hall[data-near] :is(.lm-people, .lm-told, .lm-wish, .lm-tap) {

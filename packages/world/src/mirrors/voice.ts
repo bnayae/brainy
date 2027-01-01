@@ -1,6 +1,6 @@
 import { bytes } from "../street/load";
 import type { Sound } from "../street/sound";
-import { words } from "./files";
+import { more, words } from "./files";
 
 /** The voice is quieter than the steps and the street, so it is raised. */
 const LOUD = 2;
@@ -64,7 +64,7 @@ export class Voice {
     }
     const mixer = this.#sound.mixer;
     this.missed = !mixer && this.#sound.on;
-    const url = words[id]?.[slow ? "slow" : "said"];
+    const url = (words[id] ?? more[id])?.[slow ? "slow" : "said"];
     if (!mixer || !url) return null;
     const { context, out } = mixer;
     const at = context.currentTime + after;

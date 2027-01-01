@@ -63,6 +63,8 @@
   /* Two words that only one sound tells apart: the one that is meant, and the one that came out. */
   --word-meant: #8fdcff;
   --word-other: #ffc27a;
+  /* And a third one beside them, where three are compared. */
+  --word-third: #ff9f8f;
 
   /* The name of the app, and what it stands on while a world is loading. */
   --brand: #ffe9c9;
@@ -131,6 +133,7 @@
 
   --word-meant: #0b5a80;
   --word-other: #8a4600;
+  --word-third: #a3301f;
 
   --brand: #111111;
   --brand-back: #ffffff;

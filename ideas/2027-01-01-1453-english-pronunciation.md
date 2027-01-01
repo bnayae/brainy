@@ -28,6 +28,7 @@ tool: claude-duet
 ## מה נבדק
 
 - **המקום של כל צליל:** שפתיים p b m w; שפה ושיניים f v; בין השיניים th; הרכס שמאחורי השיניים t d s z n l; מיד אחרי הרכס sh zh ch j ו-r; אמצע החיך y; החיך הרך k g ng; הגרון h. ב-w גם השפתיים וגם גב הלשון. מקורות: [אוניברסיטת חרונינגן](https://opentextbooks.rug.nl/americanenglishphonetics2/chapter/8-3-place-of-articulation/), [Essentials of Linguistics](https://ecampusontario.pressbooks.pub/essentialsoflinguistics2/chapter/3-3-describing-consonants-place-and-phonation/).
+- **הצורות של הפה הושוו לצילומי MRI ולמדידות ממאמרים:** העיצורים th, ‏s ו-sh ([Kim 2011](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3310329/)), ‏r ([Boyce 2015](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4915106/), [Stone 2019](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6808342/)), והתנועות והגרון ([Story 2008](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2377017/)). רק השוואה: שום תמונה מהם לא באפליקציה. המגבלות: מדידות הגרון הן של דובר אחד, ל-n ול-l אין תמונה להשוואה, והלשון במנוחה לא הושוותה.
 - **r אמריקאית:** יש שתי דרכים, קצה שמתגלגל אחורה או לשון מקומרת, ובשתיהן הקצה לא נוגע. מספיק להראות אחת ([המקור](https://opentextbooks.rug.nl/americanenglishphonetics2/chapter/12-4-the-palato-velar-approximant-r/)). הר' העברית נוצרת מאחור ([המקור](https://cris.tau.ac.il/en/publications/the-phonetics-of-modern-hebrew-rhotics/)).
 - **כמה החוק מחזיק:** c רכה ב-90% עד 96% מהמילים, g רק ב-64% עד 81%. לכן ב-g אומרים "בדרך כלל".
 - **מצלמה באפליקציה לילדים:** לפי הדפים הרשמיים שנקראו מותר כשהתמונה נשארת במכשיר. לא נבדקו החוק באירופה ובישראל.
@@ -42,3 +43,4 @@ tool: claude-duet
 ## היסטוריה
 
 - 2027-01-01 14:53: נפתח, אחרי סקיצות ופה ראשון בתלת מימד.
+- 2027-01-01 19:31: נוספו המקורות שהצורות נבדקו מולם. המשחק הראשון מתוך הדף: `specs/2027-01-01-1931-mouth-on-mouth.md`.

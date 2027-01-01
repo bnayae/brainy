@@ -177,7 +177,12 @@ test("the mouths come to the phone only in the street of languages, and the stre
   await page.keyboard.press("Escape");
   // Without a net the map and the way out are open, and with one it comes by itself.
   await expect(page.getByRole("button", { name: "מפה", exact: true })).toBeEnabled();
-  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.evaluate(() => {
+    delete (window as unknown as { fake: Fake }).fake.good.mouths;
+    dispatchEvent(new Event("online"));
+  });
+  // It is asked for in a quiet moment, and not at once.
+  await expect.poll(asked, slow).toBe(true);
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.mouths?.());
   await (await find()).click();
   await expect(page).toHaveURL(/#\/game\/live-mistakes$/, slow);
