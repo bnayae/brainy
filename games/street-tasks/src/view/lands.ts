@@ -178,6 +178,7 @@ const make: MakePlay = (o) => {
     // What grows where is what is asked now, so nothing of it is there yet.
     if (s.task !== was?.task && ask.is === "weather") world.close();
     if (phase === "done" && "lat" in ask) world.open(ask.lat);
+    world.answers(w === "here" && phase !== "done" ? lat : null);
     world.show({
       // One sends the beam oneself at first. Then, as long as it is asked about, it goes there and back.
       sun: w !== "sun" ? null : ask.is === "beam" ? 0 : "sweep",
@@ -285,7 +286,8 @@ const make: MakePlay = (o) => {
         ends();
         return;
       }
-      sent.go(Countries.aim(ask.of[here] ?? 0), () => {
+      const to = ask.of[here] ?? 0;
+      sent.go(Countries.aim(to, !harmOf(ask.plant, to)), () => {
         game.choose(here);
         ends();
       });

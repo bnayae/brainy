@@ -70,7 +70,9 @@ export type Grown = keyof typeof GROWS;
 const KINDS = Object.keys(GROWS) as Grown[];
 type Lat = 0 | 15 | 30 | 45 | 60 | 75 | 90;
 /** How far from the middle of the way the one that is asked about comes up. */
-const BESIDE = 2.5;
+const BESIDE = 2.4;
+/** And how far on: behind the answers, so that it hides none of them. */
+const ON = 4.9;
 /** What a plant looks like where it can't live: dry, or frozen. It gives light of that colour, and bends. */
 export const withered = { dry: [1, 0.62, 0.26], frozen: [0.74, 0.9, 1.15] } as const satisfies Record<
   string,
@@ -541,6 +543,9 @@ export class Countries {
   readonly #hill: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #sheet: T.Texture;
   readonly #calm: boolean;
+  #answers: number | null = null;
+  /** Where the one that is asked about stands. */
+  #stands: { x: number; z: number } | null = null;
   readonly #open = new Set<Lat>();
   /** What withers soon. */
   #dying: { i: number; hue: Hue; left: number } | null = null;
@@ -657,12 +662,31 @@ export class Countries {
     this.#open.clear();
     for (const { many, i } of this.#groves) many.send(i, null, { long: 0.5 });
   }
+  /** As long as answers lie across the way at a place, nothing stands before them and the words under them. Null: nowhere. */
+  answers(lat: number | null) {
+    this.#answers = lat;
+    this.#tidy();
+  }
+  /** What is open stands there, but not before the answers, and not where the one that is asked about stands. */
+  #tidy() {
+    for (const g of this.#groves) {
+      if (!this.#open.has(g.lat)) continue;
+      const { x, z } = g.to;
+      const before = g.lat === this.#answers && zOf(g.lat) - z < 1.8 && Math.abs(x) < 3.1;
+      const there = this.#stands;
+      const near = there && Math.hypot(x - there.x, (z - there.z) * 0.8) < 1.2;
+      g.many.send(g.i, before || near ? null : g.to, { long: 0.5 });
+    }
+  }
   /** The one that is asked about comes up where somebody stands, and may wither there. */
   plant(lat: number, kind: Grown, hue: Hue | null) {
     this.clear();
     const i = this.#asked + KINDS.indexOf(kind);
-    const size = GROWS[kind][1] * 0.8;
-    const at = { x: BESIDE, y: 0, z: zOf(lat) - 0.9 };
+    const size = GROWS[kind][1] * (hue ? 0.8 : 1);
+    const [x, , z] = Countries.aim(lat, !hue);
+    const at = { x, y: 0, z };
+    this.#stands = at;
+    this.#tidy();
     this.#plants.glow(i, null);
     this.#plants.put(i, { ...at, size: size * 0.3 });
     this.#plants.send(i, { ...at, size: hue ? size * 0.72 : size }, { long: 0.8 });
@@ -672,6 +696,9 @@ export class Countries {
   clear() {
     for (let k = 0; k < KINDS.length; k++) this.#plants.send(this.#asked + k, null, { long: 0.4 });
     this.#dying = null;
+    if (!this.#stands) return;
+    this.#stands = null;
+    this.#tidy();
   }
   step(dt: number) {
     if (this.#dying) {
@@ -686,9 +713,9 @@ export class Countries {
     if (snow) snow.value = this.#snow;
     for (const m of [this.#plants, this.#herbs, this.#ball, this.#foot, this.#balloon]) m.step(dt);
   }
-  /** Where what is planted goes to. */
-  static aim(lat: number): [x: number, y: number, z: number] {
-    return [BESIDE, 0.9, zOf(lat) - 0.9];
+  /** Where what is planted goes to. `lives`: it stays there when the next thing is asked. Else one sees from close by what becomes of it. */
+  static aim(lat: number, lives: boolean): [x: number, y: number, z: number] {
+    return [BESIDE, 0.9, zOf(lat) - (lives ? ON : 0.9)];
   }
   /** Along with whoever walks from place to place. */
   static way(x: number, z: number, upright: boolean): Shot {
@@ -711,7 +738,11 @@ export class Countries {
         high + near * (upright ? 6.5 : 8),
         z + back * (1 - near),
       ],
-      to: [asideOf(lat) + (upright ? 0 : x * 0.1), 1.2 - near, z - on + near * (upright ? 5 : 15)],
+      to: [
+        asideOf(lat) + (upright ? 0 : x * 0.1),
+        1.2 - near * (upright ? 1.6 : 1),
+        z - on + near * (upright ? 8 : 15),
+      ],
       fov: upright ? 62 : 50,
     };
   }

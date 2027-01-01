@@ -150,7 +150,7 @@ export class Choices {
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + 0.12 + high / 2);
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big - 0.1 + high / 2);
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
