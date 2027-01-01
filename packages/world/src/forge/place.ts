@@ -1,6 +1,6 @@
 import type { Spot, View } from "../town/live";
 import type { TownPlace } from "../town/places";
-import { ANVIL, ahead, GIANT, onBench, SMITH, STRIKES } from "./site";
+import { ANVIL, ahead, GIANT, onBench, POSTS, SMITH, STRIKES, WORK } from "./site";
 
 /** The place itself. It belongs to a game, so it isn't one of the places of the world that one walks through. */
 export const forge: TownPlace = {
@@ -22,17 +22,34 @@ export const forge: TownPlace = {
   },
   size: 1_300_000,
   people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
+  lives: {
+    file: new URL("../../assets/town/forge/smith.glb", import.meta.url).href,
+    tall: 1.2,
+    at: POSTS.greets,
+  },
 };
 
-/** Where one can do something: at the bench one casts bronze, and at the others there is a story. */
-export const spots: readonly (Spot & { id: "bench" | "hephaestus" | "talos" | "cyclopes" | "prometheus" })[] =
-  [
-    { id: "bench", x: 0.9, z: 12.6 },
-    { id: "hephaestus", x: ahead(4.6, 0, -2.6)[0], z: ahead(4.6, 0, -2.6)[2] },
-    { id: "talos", x: GIANT[0], z: GIANT[2] + 8.6 },
-    { id: "cyclopes", x: -5.2, z: 6.6 },
-    { id: "prometheus", x: 5, z: -5.8 },
-  ];
+/** An anvil and a hammer, and an open scroll. */
+const ANVIL_DRAWING =
+  "M6 27h30c0 5-4 7.500-9 8v4.500h4M27 35H17v4.500h-4M17 35c-5-.5-10-3-11-8M30 6.500l9 5-2.500 4.500-9-5zM31.500 13 26 22";
+const SCROLL =
+  "M14 8h23c-3 0-4 2-4 4.500V35c0 3-2 5-5 5H10c-3 0-4.500-2-4.500-4.500V33H24v2.500c0 2.500 1.500 4.500 4 4.500M10.500 33V12c0-2.500 1.500-4 3.500-4M17 16h10M17 23h10";
+type Story = "hephaestus" | "talos" | "cyclopes" | "prometheus";
+const story = (id: Story, who: string, [x, z]: [number, number]) => ({
+  id,
+  x,
+  z,
+  name: `הסיפור על ${who}`,
+  drawing: SCROLL,
+});
+/** Where one can do something: at the bench one casts bronze, which is what the place is for. The others tell a story. */
+export const spots: readonly (Spot & { id: "bench" | Story })[] = [
+  { id: "bench", x: WORK[0], z: WORK[1], name: "יוצקים ברונזה", drawing: ANVIL_DRAWING, leads: true },
+  story("hephaestus", "הפייסטוס", [ahead(4.6, 0, -2.6)[0], ahead(4.6, 0, -2.6)[2]]),
+  story("talos", "טאלוס", [GIANT[0], GIANT[2] + 8.6]),
+  story("cyclopes", "הקיקלופים", [-5.2, 6.6]),
+  story("prometheus", "פרומתאוס", [5, -5.8]),
+];
 
 const [bx, , bz] = onBench(0, 0);
 const { x: ax, z: az } = ANVIL;

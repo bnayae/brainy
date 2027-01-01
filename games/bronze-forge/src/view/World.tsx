@@ -8,6 +8,7 @@ interface Told {
   onReady(town: Town | null, forge: Forge | null): void;
   onSpot(id: string | null): void;
   onGate(to: string | null): void;
+  onAside(side: "left" | "right" | null): void;
   onThrough(to: string): void;
   onTrip(to: string | null): void;
   /** This device can't show it. */
@@ -64,6 +65,7 @@ export function World({
         onProgress: setShare,
         onSpot: (id) => now.current.onSpot(id),
         onGate: (to) => now.current.onGate(to),
+        onAside: (side) => now.current.onAside(side),
         onThrough: (to) => now.current.onThrough(to),
         onTrip: (to) => now.current.onTrip(to),
         onLost: () => off("the graphics were taken away"),

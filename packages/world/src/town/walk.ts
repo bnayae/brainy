@@ -140,6 +140,16 @@ export function clear(walk: Walk, x: number, y: number, z: number, skip: Solid[]
   if (x < x0 + GAP || x > x1 - GAP || z < z0 + GAP || z > z1 - GAP) return false;
   return !walk.solids.some((q) => !skip.includes(q) && inside(q, x, y, z, GAP));
 }
+/** Whether something solid stands between an eye and what it looks for, such as a table with the circle behind it. */
+export function hides(walk: Walk, [x, y, z]: Point, [a, b, c]: Point): boolean {
+  const n = Math.ceil(Math.hypot(a - x, b - y, c - z) / 0.2);
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const at: Point = [x + (a - x) * k, y + (b - y) * k, z + (c - z) * k];
+    if (walk.solids.some((q) => inside(q, ...at, 0))) return true;
+  }
+  return false;
+}
 /**
  * Where the camera stands behind her. Nothing in the world is ever cut away or hidden to make room: the camera comes closer instead,
  * and when there is almost no room it rises and looks over her shoulder.

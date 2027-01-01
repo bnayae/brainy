@@ -43,6 +43,7 @@ import "./town.css";
 
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
+const CloudSign = lazy(() => import("./CloudSign"));
 
 const steps: Record<string, [x: number, y: number]> = {
   ArrowRight: [1, 0],
@@ -495,6 +496,13 @@ export default function Town({
           <div hidden={menu || (!!task && !more)}>
             <Suspense>
               <Explained street={street} sound={sound} loud={loud} open={more} onOpen={setMore} />
+            </Suspense>
+          </div>
+        )}
+        {street && place.cloud && !paused && (
+          <div hidden={menu || more || !!task}>
+            <Suspense>
+              <CloudSign street={street} />
             </Suspense>
           </div>
         )}

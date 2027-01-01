@@ -42,6 +42,7 @@ export default defineConfig({
         "menu.spec.ts",
         "about.spec.ts",
         "forge.spec.ts",
+        "rain.spec.ts",
         "bag.spec.ts",
       ],
       use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },

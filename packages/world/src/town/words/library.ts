@@ -407,7 +407,7 @@ export class Library implements Stage {
     const telling = this.#telling;
     const near = !!this.#pack && Math.hypot(her.x - STORIES[0], her.z - STORIES[1]) < 24;
     this.#swings(dt, calm);
-    const told = telling && telling.over && !telling.asks;
+    const told = telling?.over && !telling.asks;
     const was = this.#at;
     this.#at = -1;
     const open = here && (this.#phase === "tell" || this.#phase === "miss") && !told;
