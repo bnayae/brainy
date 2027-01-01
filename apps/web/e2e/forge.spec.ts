@@ -129,18 +129,19 @@ async function pour(page: Page) {
 }
 
 /** Pushes the stick, or a key, until one is up from the bench. */
-async function walkAway(page: Page) {
+/** To the right, or from a question on the floor towards us: to its right a shelf stands in the way. */
+async function walkAway(page: Page, [x, y, key]: [number, number, string] = [1, 0, "KeyD"]) {
   const up = () => expect(page.locator(".bf-bench")).toBeHidden(slow);
   if (test.info().project.name === "desktop") {
-    await page.keyboard.down("KeyD");
+    await page.keyboard.down(key);
     await up();
-    return page.keyboard.up("KeyD");
+    return page.keyboard.up(key);
   }
   const box = await page.locator(".b-stick").boundingBox();
   if (!box) throw new Error("there is no stick");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2, { steps: 3 });
+  await page.mouse.move(box.x + box.width / 2 + 45 * x, box.y + box.height / 2 + 45 * y, { steps: 3 });
   await up();
   await page.mouse.up();
 }
@@ -384,7 +385,7 @@ test.describe("in the forge of Hephaestus", () => {
     await says(page, "הלוח מחזיק");
     await button(page, "למה זה עבד?").click();
     await map();
-    await walkAway(page);
+    await walkAway(page, [0, 1, "KeyS"]);
     // And in the steps of the guidance.
     await help(page, "איך מחשבים?");
     const guide = page.getByRole("region", { name: "איך מחשבים?" });

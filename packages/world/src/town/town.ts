@@ -1242,7 +1242,8 @@ export class Town {
       }
       return globe.press(e.pointerId, x, y, e.timeStamp / 1000, this.#count);
     }
-    if (this.#finger || this.#view) return;
+    // While the camera stays there is nothing to look around for, but a circle may be pressed.
+    if (this.#finger || (this.#view && !this.#picks)) return;
     this.#canvas.setPointerCapture(e.pointerId);
     this.#finger = {
       id: e.pointerId,
@@ -1270,7 +1271,7 @@ export class Town {
       return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
-    if (!this.#joins) {
+    if (!this.#joins && !this.#view) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
