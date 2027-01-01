@@ -66,10 +66,25 @@ export function cut(file, { id, credit, out, pace, first = 0, parts, ...how }) {
       "afade=t=in:d=0.012",
       `afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade}:curve=qsin`,
     ].join();
-    const mp3 = `${out}/${name}.mp3`;
-    ffmpeg(...where, "-vn", "-map_metadata", "-1", "-af", filter, "-c:a", "libmp3lame", "-b:a", "96k", mp3);
+    const sound = `${out}/${name}.m4a`;
+    // AAC: every phone and browser plays it, and a clip is a quarter lighter than it was as an mp3. This coder added the least noise of those tried.
+    ffmpeg(
+      ...where,
+      "-vn",
+      "-map_metadata",
+      "-1",
+      "-af",
+      filter,
+      "-c:a",
+      "aac",
+      "-aac_coder",
+      "fast",
+      "-b:a",
+      "72k",
+      sound,
+    );
     // What is written is what is heard in the end: the clip itself is listened to, and not the piece.
-    const heard = on(listen(samplesOf(mp3), RATE), from);
+    const heard = on(listen(samplesOf(sound), RATE), from);
     const short = (v) => Math.round(v * 1000) / 1000;
     const clip = {
       id: name,
@@ -81,7 +96,7 @@ export function cut(file, { id, credit, out, pace, first = 0, parts, ...how }) {
       hits: hitsOf(heard, heard.seconds - fade * 0.7).map(([at, much]) => [short(at), short(much)]),
     };
     writeFileSync(`${out}/${name}.json`, `${JSON.stringify(clip)}\n`);
-    return { ...clip, from, to, fade, bytes: statSync(mp3).size };
+    return { ...clip, from, to, fade, bytes: statSync(sound).size };
   });
 }
 

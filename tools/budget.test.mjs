@@ -23,7 +23,7 @@ test("what is too heavy is named, and the drawn street may stay as it was", () =
   expect(heavy(file("characters/wizard.glb", 451))).toEqual([
     "character wizard.glb: 451 KB, and 450 KB is the most",
   ]);
-  expect(heavy(file("music/long.mp3", 900), file("music/long.json", 900))).toHaveLength(1);
+  expect(heavy(file("music/long.m4a", 900), file("music/long.json", 900))).toHaveLength(1);
   expect(heavy(file("space/place.bin", 4100))).toHaveLength(2);
   expect(heavy(file("street.bin", 5390))).toEqual([]);
   expect(heavy(file("street.bin", 5500))).toHaveLength(1);

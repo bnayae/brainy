@@ -4,10 +4,11 @@ import type { Doer, Doing } from "../../../characters/strike";
 import type { Made, Task, Three } from "../data";
 import { asGlass, type Form } from "../glass";
 import type { Tile } from "../table";
-import type { Fall } from "./fall";
+import { carried } from "./carried";
 import { type Atom, atoms, formOf, type Goal, handsOf, type Ladder, type Tried, tryOut } from "./goals";
 import { evening, Pointing } from "./pointing";
 import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
+import type { Waters } from "./waters";
 
 /** The stone on which the atoms take hold of each other. */
 const STONE = [-0.93, -26.3099] as const;
@@ -28,6 +29,8 @@ const SAYS = 5;
 const MANY = 1.7;
 const FALLS = 3;
 const STAYS = 16;
+/** What one keeps has no water to look at, so one can go on sooner. */
+const KEEPS = 2.5;
 /** So many more, which is as many balls as the glass draws in one go. */
 const SWARM = 30;
 const GLASSY: Three = [0.85, 0.95, 1];
@@ -55,7 +58,7 @@ export class Gather implements Stage {
   readonly #ladder: Ladder;
   readonly #sound: (name: Sounds) => void;
   readonly #over?: (make: ((o: Doer) => Doing) | null) => void;
-  readonly #compile?: (o: T.Object3D) => Promise<unknown>;
+  readonly #waters: Waters;
   readonly #aim: Aim = { at: V(0, 9, -34), much: 0, tip: V(0, -99, 0) };
   #points = false;
   #goal: Goal;
@@ -76,23 +79,20 @@ export class Gather implements Stage {
   #dark = 0;
   #seen = 0;
   #made: Made[] = [];
-  #fall: Fall | null = null;
-  #coming = false;
-  #gone = false;
 
   constructor(
     o: {
       tiles: readonly Tile[];
       onSound(name: Sounds): void;
       over?(make: ((o: Doer) => Doing) | null): void;
-      compile?(o: T.Object3D): Promise<unknown>;
     },
     ladder: Ladder,
+    waters: Waters,
   ) {
     this.#tiles = o.tiles;
     this.#sound = o.onSound;
     this.#over = o.over;
-    this.#compile = o.compile;
+    this.#waters = waters;
     this.#ladder = ladder;
     this.#goal = ladder.goal;
     this.#pointing = new Pointing();
@@ -139,23 +139,12 @@ export class Gather implements Stage {
     else if (this.#phase !== "take") this.#again();
     if (!this.#mine) return;
     if (this.#goal !== this.#ladder.goal) this.#fresh();
-    void this.#bring();
+    // What the molecule turns into comes while one looks for its atoms. Without it there is only the molecule.
+    if (this.#becomes) void this.#waters.bring();
   }
-  /** What the molecule turns into comes while one looks for its atoms. Without it there is only the molecule. */
-  async #bring() {
-    if (this.#coming || !this.#goal.becomes) return;
-    this.#coming = true;
-    try {
-      const { Fall } = await import("./fall");
-      const fall = new Fall();
-      await this.#compile?.(fall.group);
-      if (this.#gone) return fall.dispose();
-      this.#fall = fall;
-      fall.group.name = "fall";
-      this.over.add(fall.group);
-    } catch {
-      this.#coming = false;
-    }
+  /** What comes of it. Whoever keeps it for the next step has only the molecule. */
+  get #becomes() {
+    return this.#ladder.now.keeps ? undefined : this.#goal.becomes;
   }
   #fresh() {
     this.#goal = this.#ladder.goal;
@@ -184,8 +173,9 @@ export class Gather implements Stage {
     const goal = this.#goal;
     const asks = { id: `wall-${goal.id}`, missed: this.#missed, hints: this.#hints };
     if (this.#phase === "made") {
-      const then = this.#t > FALLS + 1.2 && this.#fall ? goal.becomes : undefined;
-      return { name: then?.name ?? goal.name, text: then?.text ?? goal.text, act: "bond", ready: false };
+      const then = this.#t > FALLS + 1.2 && this.#waters.here ? this.#becomes : undefined;
+      const text = then?.text ?? this.#ladder.now.keeps ?? goal.text;
+      return { name: then?.name ?? goal.name, text, act: "bond", ready: false };
     }
     if (this.#phase === "told") return { ...this.#tells(), act: "bond", ready: false, asks };
     const some = this.#taken.length;
@@ -286,18 +276,23 @@ export class Gather implements Stage {
     );
     const dark = this.#phase === "take" ? 0 : this.#phase === "made" && this.#t > FALLS + 1 ? 0.45 : 0.8;
     this.#dark += (dark - this.#dark) * (1 - Math.exp(-dt * 3.5));
-    if (on <= 0) return this.#fall?.step(0, 0, calm);
+    if (on <= 0) return;
 
     // Everything hangs on the line from her to the wall.
     const { yaw } = this.#eye;
     const right = V(Math.cos(yaw), 0, -Math.sin(yaw));
     const mid = V(mix(STONE[0], -3.7, 0.34), up ? 4.7 : 3.9, mix(STONE[1], -34.6, 0.34));
     const size = (up ? 1.35 : 1) * this.#goal.size;
+    // What was built before goes along, above the atoms of now.
+    if (this.#phase === "take")
+      (this.#ladder.now.has ?? []).forEach((shape, i) => {
+        const at = V(her.x, (up ? 3.5 : 3.1) + i * 0.5, her.z).addScaledVector(right, up ? -0.75 : -1);
+        carried(out, shape, at, yaw, on, 0);
+      });
     if (this.#phase === "take") this.#carry(now, right, out);
     else if (this.#phase === "meet") this.#meet(now, mid, size, out);
     else if (this.#phase === "told") this.#told(now, mid, size, out);
     else this.#many(now, mid, size, right, out);
-    if (this.#phase !== "made") this.#fall?.step(0, 0, calm);
   }
   /** The light goes to the tile that belongs to where she stands. */
   #point(taking: boolean, { dt, her, up, calm, on, here }: Now) {
@@ -501,8 +496,8 @@ export class Gather implements Stage {
   /** It is the right one. Many more come of it, and together they are the thing itself. */
   #many({ calm, on, her }: Now, mid: T.Vector3, size: number, right: T.Vector3, { list, dots, tags }: Drawn) {
     const t = this.#t;
-    const fall = this.#goal.becomes ? this.#fall : null;
-    const goes = fall ? 1 - ease(MANY + 1.4, MANY + 2.2, t) : 1;
+    const falls = !!this.#becomes && this.#waters.here;
+    const goes = falls ? 1 - ease(MANY + 1.4, MANY + 2.2, t) : 1;
     const turn = new T.Quaternion().setFromAxisAngle(
       UPWARDS,
       this.#eye.yaw + (calm ? 0 : 0.25 * Math.sin(t * 0.9)),
@@ -533,13 +528,18 @@ export class Gather implements Stage {
           show: (1 - r) * on,
         });
       }
-    if (fall) {
+    if (falls) {
       if (!calm) this.#swarm(shape, at, size, on, list);
       const over = ease(STAYS - 2.5, STAYS - 0.5, t);
-      fall.step(Math.max(0, t - FALLS), on * (calm ? ease(MANY, FALLS, t) : 1) * (1 - over), calm);
+      this.#waters.show({
+        t: Math.max(0, t - FALLS),
+        show: on * (calm ? ease(MANY, FALLS, t) : 1) * (1 - over),
+        calm,
+      });
     }
     // One goes on when it is over, or when one has seen it and walks off.
-    if (t > STAYS || (t > FALLS + 5 && !this.#stone.has(her))) this.#next();
+    const seen = this.#ladder.now.keeps ? KEEPS : FALLS + 5;
+    if (t > STAYS || (t > seen && !this.#stone.has(her))) this.#next();
   }
   /** Small ones rise from the one that was built to where the water comes over the roof. */
   #swarm(shape: Form, at: T.Vector3, size: number, on: number, list: Drawn["list"]) {
@@ -564,7 +564,6 @@ export class Gather implements Stage {
     }
   }
   dispose() {
-    this.#gone = true;
     if (this.#points) this.#over?.(null);
     this.#pointing.dispose();
   }
