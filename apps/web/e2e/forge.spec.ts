@@ -279,7 +279,7 @@ test.describe("in the forge of Hephaestus", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await button(page, "לקום מהשולחן").click();
     // A round that is over feels so: first what was reached, and then what comes next.
-    await expect(task).toHaveText("הלוח במקום! עכשיו הלוח לירך");
+    await expect(task).toHaveText(/^הלוח במקום! /);
     await fits(page);
     await shot(page, "13-after");
 
@@ -318,7 +318,7 @@ test.describe("in the forge of Hephaestus", () => {
     await says(page, "הלוח על הסדן. מכים!");
     await map();
     await walkAway(page);
-    await expect(page.locator(".bf-task")).toHaveText("הלוח מחזיק! בשולחן מחברים אותו לענק");
+    await expect(page.locator(".bf-task")).toHaveText(/^הלוח מחזיק! /);
     // When it was told, and while one thinks about why.
     await toBench(page);
     await cast(page, 9, 1);

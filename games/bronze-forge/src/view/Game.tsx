@@ -286,25 +286,29 @@ export default function Game({
           : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   // What was reached comes first, and then what comes next, also for whoever got up in the middle.
   const waits = state.phase === "told" || state.phase === "why";
-  const now = state.test
-    ? "המבחן מחכה לכם בשולחן"
+  const [said, next] = state.test
+    ? ["המבחן מחכה", "בשולחן ממשיכים אותו"]
     : waits && state.verdict?.right
-      ? "הלוח מחזיק! בשולחן מחברים אותו לענק"
+      ? ["הלוח מחזיק!", "בשולחן מחברים אותו לענק"]
       : waits || state.missed
-        ? "הלוח לא החזיק. בשולחן מנסים שוב"
+        ? ["הלוח לא החזיק.", "בשולחן מנסים שוב"]
         : state.made > (kept.made ?? 0)
-          ? `הלוח במקום! עכשיו ${state.order.name}`
-          : "בואו לשולחן, יוצקים לענק לוח";
+          ? ["הלוח במקום!", `עכשיו ${state.order.name}`]
+          : ["", "בואו לשולחן, יוצקים לענק לוח"];
   // The one short line of what to do here. Nothing else is explained until one asks.
   const task = gate
     ? null
     : spot === BENCH
-      ? "לוחצים על הסדן ומתחילים"
+      ? said
+        ? `${said} לוחצים על הסדן וממשיכים`
+        : "לוחצים על הסדן ומתחילים"
       : story
         ? `לוחצים על המגילה וקוראים על ${story.title}`
         : session.whole
           ? null
-          : now;
+          : said
+            ? `${said} ${next}`
+            : next;
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && state.phase === "done" ? link : undefined;
 

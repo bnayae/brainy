@@ -304,6 +304,13 @@ button.bf-part[aria-pressed="true"] {
   }
 }
 
+/* The reasons need the room below, so what is said about them gets all of the side. */
+@container (max-height: 420px) {
+  .bf-bench[data-phase="why"] .bf-ask img {
+    display: none;
+  }
+}
+
 /* ---- Why it worked */
 .bf-reasons {
   position: absolute;
