@@ -1,0 +1,359 @@
+.ms-all {
+  display: contents;
+}
+.ms {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ms p {
+  text-wrap: pretty;
+}
+.ms-world,
+.ms-canvas,
+.ms-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ms-flat {
+  background: var(--paper);
+}
+.ms-canvas {
+  display: block;
+  touch-action: none;
+}
+.ms-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ms .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.ms-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.b-frame[data-full]:has(.ms) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.ms) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* The task stands where the name of the place is otherwise. */
+.b-frame:has(.ms) > header > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- What to do, and what came of it */
+.ms-ask {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(430px, 100cqw - 28px);
+  display: grid;
+  gap: 2px;
+  padding: 4px 18px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.ms-ask h2 {
+  font-size: clamp(1.35rem, 3cqw, 1.7rem);
+}
+.ms-ask p {
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+/* Wide: between the map and the settings. */
+@container (min-width: 641px) {
+  .ms-ask {
+    top: calc(env(safe-area-inset-top) + 8px);
+    max-width: min(560px, 100cqw - 280px);
+  }
+}
+
+/* Without the 3D: her heads in two rows, and the clock alone. */
+.ms-heads {
+  position: absolute;
+  inset-inline: 70px;
+  top: 34%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(56px, 84px));
+  justify-content: center;
+  gap: 14px;
+}
+.ms-heads button {
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ms-heads button[aria-pressed="true"] {
+  border-width: 3px;
+}
+.ms-heads button[data-down] {
+  background: linear-gradient(var(--go) 0 0), var(--under);
+  box-shadow: var(--glow);
+  translate: 0 12px;
+}
+.ms-heads button[data-fed] {
+  opacity: 0.5;
+}
+.ms-heads svg {
+  width: 60%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.ms-clock {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(56cqw, 46cqh);
+  translate: -50% -50%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.ms-clock [data-does] {
+  stroke-width: 9;
+  opacity: 0.35;
+}
+.ms-clock [data-does="swallows"] {
+  stroke: var(--wrong);
+  stroke-dasharray: 3 1.5;
+  opacity: 1;
+}
+.ms-clock [data-does="blows"] {
+  opacity: 0.6;
+}
+.ms-clock [data-ours] {
+  stroke-width: 6;
+}
+
+/* ---- What explains something, at both sides */
+.ms-points {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 30cqh;
+  display: grid;
+  gap: 14px;
+  pointer-events: none;
+}
+.ms-points[data-side="left"] {
+  left: calc(env(safe-area-inset-left) + 6px);
+}
+.ms-points[data-side="right"] {
+  right: calc(env(safe-area-inset-right) + 6px);
+}
+.ms-points > div {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 56px;
+}
+.ms-points button,
+.ms-helm {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.ms-points button[aria-expanded="true"] {
+  border-width: 2px;
+  background: linear-gradient(var(--go) 0 0), var(--under);
+}
+.ms-points svg,
+.ms-helm svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+}
+.ms-points span,
+.ms-link span {
+  font: 600 1rem / 1.2 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 14px var(--halo);
+}
+/* One that was opened already has a small light. */
+.ms-points [data-seen]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  filter: drop-shadow(0 0 3px var(--halo));
+}
+@container (min-width: 641px) {
+  .ms-points {
+    inset-block-start: calc(env(safe-area-inset-top) + 74px);
+  }
+}
+/* On its side a phone is low, and the two thumbs need the corners. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ms-points {
+    grid-auto-flow: column;
+    gap: 10px;
+  }
+}
+/* The helm goes back to steering by itself: over the action, where the small buttons are. */
+.ms-helm {
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 38px);
+  bottom: calc(env(safe-area-inset-bottom) + 134px);
+}
+@media (max-height: 480px) {
+  .ms-helm {
+    right: calc(env(safe-area-inset-right) + 30px);
+    bottom: calc(env(safe-area-inset-bottom) + 108px);
+  }
+}
+
+/* ---- What is read */
+.ms-sheet {
+  z-index: 3;
+  outline: none;
+  /* What is longer than the screen begins at its top, where its X is. */
+  align-content: safe center;
+}
+.ms-why {
+  color: var(--link);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.ms-page {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 7.5em;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+.ms-sign {
+  justify-self: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--link);
+}
+.ms-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* On its side a phone is low: what is read begins at the top, between the map and the settings. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ms-sheet {
+    top: env(safe-area-inset-top);
+  }
+  .ms-sheet > .ms-board {
+    width: min(100vw - 250px, 640px);
+    gap: 4px;
+    padding-block: 10px 0;
+  }
+  .ms-page {
+    gap: 4px;
+    min-height: 6.6em;
+    font-size: 1.1rem;
+    line-height: 1.45;
+  }
+}
+
+/* ---- A quiet sign of another subject, and its name under it */
+.ms-link {
+  position: absolute;
+  z-index: 2;
+  /* Over the stick, beside nothing that goes on. */
+  left: calc(env(safe-area-inset-left) + 20px);
+  bottom: calc(env(safe-area-inset-bottom) + 178px);
+  min-width: 120px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  color: var(--link);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  animation: ms-dawn 1.6s;
+}
+.ms-link svg {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: var(--under);
+  border: 1px solid color-mix(in srgb, var(--link) 55%, transparent);
+  border-radius: 50%;
+}
+@keyframes ms-dawn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-link {
+    animation: none;
+  }
+}

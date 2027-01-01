@@ -9,6 +9,8 @@ export interface WaySpot {
   kind: keyof typeof kinds;
   /** It is there, and leads nowhere yet: it doesn't wake. */
   sleeps?: boolean;
+  /** Nobody sees it as long as the place behind it isn't open: the street is as it was. */
+  secret?: boolean;
 }
 /** By the place that they stand in, and by where they lead. */
 export const spots: Record<string, Record<string, WaySpot>> = {
@@ -22,5 +24,6 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     times: { x: 8.75, z: 24.02, turn: Math.PI, kind: "tiles" },
     forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron" },
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom" },
+    sea: { x: -16.585, z: -3.9, turn: Math.PI / 2, kind: "boat", secret: true },
   },
 };

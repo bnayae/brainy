@@ -16,6 +16,7 @@
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./rain": "./src/rain/index.ts",
+    "./sea": "./src/sea/index.ts",
     "./fields": "./src/fields/index.ts",
     "./mosaic": "./src/mosaic/index.ts",
     "./band": "./src/band/index.ts",

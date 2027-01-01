@@ -82,7 +82,8 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   test("who comes out of a gate has room, and so has the camera behind", () => {
     for (const g of data.gates) {
       const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
-      const [out, back] = wayOf(g) ? [7.2, 6] : [4.7, 4.4];
+      // The mirror stands across from the stream, so who comes out of the boat is closer to it.
+      const [out, back] = wayOf(g) && g.to !== "sea" ? [7.2, 6] : [4.7, 4.4];
       const [x, z] = [g.x + s * out, g.z + c * out];
       const [a, b] = stand(walk, x, z);
       expect(Math.hypot(a - x, b - z), g.to).toBeLessThan(0.01);
