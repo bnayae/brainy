@@ -97,6 +97,8 @@ export interface Task {
   heard?: string;
   /** The button does something now. */
   ready: boolean;
+  /** To press it is the one thing to do now. */
+  calls?: boolean;
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
   asks?: { id: string; missed: boolean; hints: number };
 }

@@ -1,14 +1,14 @@
 import * as T from "three";
 import type { PlaceScene } from "../scene";
-import type { Friend } from "./friends";
+import { BEFORE } from "./before";
+import type { Act, Friend } from "./friends";
 import { Many, own } from "./goods";
 import { Kit } from "./kit";
-import { STORIES } from "./library";
 import { mixed } from "./rounds";
 import { plain } from "./spots";
 import type { Hands, Now, Shot } from "./stage";
-import { type Question, Station } from "./station";
-import { type Ask, type Missing, type Returns, tenses, type When, type Who } from "./tenses";
+import { type Beat, type Question, Station } from "./station";
+import { type Ask, type Missing, type Returns, type Tenses, tenses, type When, type Who } from "./tenses";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 /** The seven stones lie one behind the other, into the street: time goes on that way, whichever way one reads. */
@@ -29,12 +29,21 @@ const SIDES = [
 const DOES = 1.05;
 const PASSES = 0.34;
 /** How big a thing on a stone is, in metres. */
-const BIG = 0.62;
+const BIG = 0.52;
 /** Whoever only goes over a stone doesn't light it. One stands there for a moment: in seconds, and slower than that, in metres a second. */
 const STANDS = 0.22;
 const STILL = 1;
 const DOTS = [384, 276] as const;
 type Look = "pale" | "lit" | "now" | "calls";
+
+/** The days in Hebrew, small under their names, so that one sees at once which day it is. */
+const MEANS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+/** What lies on a stone when somebody does this on that day. */
+const THING = { run: "shoe", drink: "cup", eat: "apple", read: "book" } as const;
+/** What a friend shows the first time: on one day of the week. */
+const SHOWS = { kind: "days", act: "drink", way: "mon" } as const;
+/** From where the friend comes to the stones. */
+const COMES = [X + 1.9, 16.6] as const;
 
 /** Beside the stones there is room only for a narrow sentence, so its days come under it. */
 const narrow = (text: string) => text.replace(" {", "\n{").replace(" and ", "\nand ");
@@ -115,7 +124,11 @@ class Lane {
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.direction = "ltr";
-    c.fillText(name, 26, h * 0.5);
+    c.fillText(name, 26, h * 0.4);
+    c.font = `600 50px ${FONT}`;
+    c.direction = "rtl";
+    c.textAlign = "right";
+    c.fillText(MEANS[day] ?? "", 28 + c.measureText(MEANS[day] ?? "").width, h * 0.74);
     c.restore();
     this.#map.needsUpdate = true;
   }
@@ -141,7 +154,7 @@ class Lane {
       const jump = now.at === day && !calm ? 0.16 * Math.abs(Math.sin(this.#t * 7)) : 0;
       this.things.put(
         day,
-        [X + WIDE * 0.27, 0.06 + jump + (this.things.tall * BIG * s) / 2, zOf(day) + 0.05],
+        [X + WIDE * 0.32, 0.06 + jump + (this.things.tall * BIG * s) / 2, zOf(day) + 0.05],
         -0.45 + 0.12 * Math.sin(this.#t * 1.3 + day),
         BIG * s,
       );
@@ -155,9 +168,9 @@ class Lane {
 }
 
 /** What returns: on the stones one lights the days of which a sentence speaks, and then the week goes by. */
-export class Week extends Station {
+export class Week extends Station<Ask> {
   readonly middle = [X, 12] as const;
-  readonly next = { of: "הספרייה", text: "עכשיו אל הסיפורים שבספרייה.", at: STORIES };
+  readonly next = { of: "אתמול", text: "עכשיו אל מה שכבר קרה.", at: BEFORE, opens: "before" } as const;
   readonly #lane: Lane;
   readonly #lit = new Set<number>();
   readonly #calls = new Set<number>();
@@ -174,6 +187,8 @@ export class Week extends Station {
   #about = 0;
   /** The friends in the order of the sides: first the one on the right. */
   #sides: readonly Friend[] = [];
+  /** The third of them, who shows how one plays. */
+  #guide: Friend | undefined;
 
   constructor(scene: PlaceScene, hands: Hands) {
     super(hands, "days", [
@@ -189,6 +204,7 @@ export class Week extends Station {
       const he = friends.find((f) => f.he);
       const all = [...friends].sort((a, b) => Number(b === he) - Number(a === he));
       this.#sides = all.slice(0, 2);
+      this.#guide = all[2];
       all.forEach((f, i) => {
         const side = SIDES[i];
         if (side) f.put(...side);
@@ -196,6 +212,10 @@ export class Week extends Station {
       });
     }
     super.takes(friends, mine);
+  }
+  protected all({ days }: Tenses) {
+    // What a friend shows first isn't asked right after it.
+    return this.#new ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
   }
   protected over(up: boolean) {
     // Sideways there is no room above the week, and much beside it.
@@ -222,15 +242,175 @@ export class Week extends Station {
   #who(side = this.#about): Who {
     return this.#sides[side]?.he ? "he" : "she";
   }
+  /** What returns beside what happens now, in one look. */
+  protected override sums() {
+    const [right, left] = [this.#who(0), this.#who(1)];
+    const [now, returns] = [tenses.happens(left, "run").text, tenses.returns(right, "run", "every").text];
+    return {
+      name: `${own("s")} בסוף: שוב ושוב`,
+      under: [
+        `${now.replace("} ", "}\n")}\nעכשיו`,
+        null,
+        `${returns.replace(" {every", "\n{every")}\nשוב ושוב`,
+      ],
+    };
+  }
+  protected override ways() {
+    if (!this.#days) return super.ways();
+    return this.#lit.size ? [] : [{ x: X, z: zOf(0) }];
+  }
+  /** A way to say when that is new, and the first time a friend shows how one plays. */
+  protected override teaches(now: Ask, again: boolean): readonly Beat[] {
+    if (now.kind !== "days") return [];
+    const first = again || this.#new;
+    const who = this.#who();
+    const beats: Beat[] = [];
+    const guide = this.#guide;
+    const one = this.#sides[this.#about];
+    if (first) {
+      const { act, way } = SHOWS;
+      const { text, clip } = tenses.returns(who, act, way);
+      const means = `${who === "he" ? "הוא" : "היא"} ${tenses.does(who, act)} חלב ${tenses.means(way)}`;
+      const day = (tenses.on(way) as readonly number[])[0] as number;
+      const there = [X, zOf(day)] as const;
+      const stands = () => !!guide && !guide.going && guide.at[1] === there[1];
+      const shared = { text: "", shows: text };
+      const clear = () => {
+        this.#lit.clear();
+        this.#day = -1;
+        one?.does(null);
+        for (const f of this.#sides) f.name = f === one ? who : "";
+        this.#brings(act);
+      };
+      beats.push(
+        {
+          ...shared,
+          name: means,
+          clip,
+          lasts: 3.2,
+          begins: () => {
+            clear();
+            this.meets(way);
+            guide?.put(COMES[0] + 2.4, COMES[1] + 0.6);
+            if (guide) guide.name = "";
+            guide?.goes(...COMES, -2.4);
+          },
+        },
+        {
+          ...shared,
+          name: "עומדים על היום שבמשפט, והוא נדלק",
+          lasts: 3.4,
+          begins: () => {
+            clear();
+            guide?.goes(...there, Math.PI);
+          },
+          goes: () => {
+            if (!stands() || this.#lit.has(day)) return;
+            this.#lit.add(day);
+            this.hands.sound("place");
+          },
+          way: [COMES, there],
+        },
+        {
+          ...shared,
+          name: "לוחצים, והשבוע עובר",
+          lasts: 3.6,
+          begins: () => {
+            this.#lit.add(day);
+            guide?.goes(...COMES, -2.4);
+            this.#day = 0;
+            this.#long = 0;
+            this.#acts(act);
+          },
+          goes: (dt) => {
+            if (this.#day < 0) return;
+            this.#long += dt;
+            if (this.#long < (this.#lit.has(this.#day) ? DOES * 1.3 : PASSES * 0.8)) return;
+            this.#long = 0;
+            this.#day = this.#day + 1 < DAYS ? this.#day + 1 : -1;
+            this.#acts(act);
+          },
+        },
+        {
+          ...shared,
+          name: `נכון! ${means}`,
+          clip,
+          lasts: 2.6,
+          begins: () => {
+            this.#day = -1;
+            one?.does(null);
+            this.hands.sound("right");
+            guide?.who.glad();
+          },
+        },
+      );
+    }
+    if (first)
+      beats.push({
+        name: "עכשיו תורך",
+        text: "",
+        shows: "",
+        lasts: 1.5,
+        begins: () => {
+          this.#brings(now.act);
+          this.#lit.clear();
+          this.#day = -1;
+          this.#leaves();
+        },
+      });
+    if (!this.#knows(now.way)) {
+      const { text, clip } = tenses.returns(who, now.act, now.way);
+      beats.push({
+        name: tenses.tell(who, now.act, now.way),
+        text: "",
+        shows: text,
+        clip,
+        lasts: 3,
+        begins: () => {
+          this.#lit.clear();
+          this.#day = -1;
+          one?.does(null);
+          this.meets(now.way);
+        },
+      });
+    }
+    return beats;
+  }
+  /** What lies on the stones that are lit. */
+  #brings(act: Act) {
+    const things = this.#sides[0]?.things;
+    const shape = things?.shapes.get(THING[act as keyof typeof THING]);
+    if (shape && things) this.#lane.things.lay(shape, things.painting);
+  }
+  /** Whether one has met this way to say when. */
+  #knows(way: string) {
+    return this.met(way) || tenses.days.some((d) => d.kind === "days" && d.way === way && this.met(d.id));
+  }
+  get #new() {
+    return !tenses.days.some((d) => d.kind === "days" && this.#knows(d.way));
+  }
+  /** Whoever showed it goes out of the picture. */
+  #leaves() {
+    if (this.#guide?.shown) this.#guide.goes(X + 5.5, 18);
+  }
   protected plays() {
     const now = this.round?.now;
     if (!now) return;
+    if (this.#guide?.shown && !this.#guide.going) this.#guide.away();
     const all = now.kind === "gap" && now.many;
-    const acts = this.phase !== "done" && !this.proof && now.kind === "gap";
+    const acts = !this.proof && now.kind === "gap";
+    if (this.phase === "done") {
+      for (let day = 0; day < DAYS; day++) this.#lit.add(day);
+      this.#brings("run");
+      this.#sides.forEach((f, i) => {
+        f.does(i ? "run" : null);
+        f.name = "";
+      });
+      return;
+    }
     this.#sides.forEach((f, i) => {
       f.does(acts && (all || i === this.#about) ? now.act : null);
-      const one = now.kind === "gap" || this.proof;
-      f.name = all ? "they" : !one || i === this.#about ? (f.he ? "he" : "she") : "";
+      f.name = all ? "they" : i === this.#about ? (f.he ? "he" : "she") : "";
     });
     if (this.phase !== "miss") this.#wrong = -1;
   }
@@ -239,11 +419,7 @@ export class Week extends Station {
     this.#day = -1;
     this.#wrong = -1;
     if (now.kind !== "who") this.#about = Math.floor(Math.random() * Math.max(1, this.#sides.length));
-    const thing = { run: "shoe", drink: "cup", eat: "apple", read: "book" }[now.act as "run"];
-    for (const f of this.#sides.slice(0, 1)) {
-      const shape = f.things?.shapes.get(thing);
-      if (shape && f.things) this.#lane.things.lay(shape, f.things.painting);
-    }
+    this.#brings(now.act);
     if (now.kind === "gap") return this.#missing(now);
     return this.#which(now as Returns);
   }
@@ -251,10 +427,9 @@ export class Week extends Station {
     const who = this.#who();
     const line = tenses.returns(who, now.act, now.way);
     const [says, means] = [tenses.says(now.way), tenses.means(now.way)];
-    const he = who === "he";
     return {
-      name: he ? "באילו ימים הוא עושה את זה?" : "באילו ימים היא עושה את זה?",
-      text: "נעמדים על כל יום שמתאים למשפט, ולוחצים.",
+      name: "מדליקים את הימים שבמשפט",
+      text: "עומדים על יום, והוא נדלק. בסוף לוחצים.",
       shows: line.text,
       whole: line.text,
       asks: line.clip,
@@ -290,8 +465,8 @@ export class Week extends Station {
       ? `אחרי ${own("they")} אין ${own("s")} בסוף.`
       : `אחרי ${own(who)} באה ${own("s")} בסוף.`;
     return {
-      name: "מה חסר במשפט?",
-      text: "מקשיבים, והולכים אל המילה שחסרה.",
+      name: "מה חסר? רצים אל המילה",
+      text: "",
       shows: text,
       whole: whole.text,
       asks: whole.clip,
@@ -312,7 +487,7 @@ export class Week extends Station {
     const left = Math.random() < 0.5;
     return {
       name: he ? "הוא עומד עכשיו. מה נכון?" : "היא עומדת עכשיו. מה נכון?",
-      text: "הולכים אל המשפט שעדיין נכון, ולוחצים.",
+      text: "רצים אל המשפט שעדיין נכון.",
       shows: "",
       whole: every.text,
       asks: left ? `${every.clip} ${is.clip}` : `${is.clip} ${every.clip}`,
@@ -347,6 +522,11 @@ export class Week extends Station {
   override hint() {
     if (this.phase === "acts") return;
     super.hint();
+  }
+  #acts(act: "drink") {
+    const on = this.#day >= 0 && this.#lit.has(this.#day);
+    this.#sides[this.#about]?.does(on ? act : null);
+    if (on) this.hands.sound("tap");
   }
   /** A day begins: on a stone that is lit somebody does it. */
   #opens() {
@@ -403,7 +583,10 @@ export class Week extends Station {
   override step(now: Now) {
     super.step(now);
     const near = Math.hypot(now.her.x - X, now.her.z - 12) < 34;
-    this.#lane.group.visible = near && !!this.tenses;
+    // While another sentence is read the days aren't a part of the picture: they sink into the ground.
+    const { y } = this.#lane.group.position;
+    this.#lane.group.position.y += ((now.free || now.here ? 0 : -0.1) - y) * (1 - Math.exp(-now.dt * 6));
+    this.#lane.group.visible = near && !!this.tenses && y > -0.05;
     if (!this.#lane.group.visible) return;
     this.#steps(now.her, now.dt);
     if (!now.here && this.phase === "acts") {

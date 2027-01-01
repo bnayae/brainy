@@ -10,6 +10,10 @@ export const files = {
   "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
   "en-now": new URL("../../../assets/words/voice-en-now.mp3", import.meta.url).href,
   "en-days": new URL("../../../assets/words/voice-en-days.mp3", import.meta.url).href,
+  "en-before": new URL("../../../assets/words/voice-en-before.mp3", import.meta.url).href,
+  "en-soon": new URL("../../../assets/words/voice-en-soon.mp3", import.meta.url).href,
+  "en-bell": new URL("../../../assets/words/voice-en-bell.mp3", import.meta.url).href,
+  "en-done": new URL("../../../assets/words/voice-en-done.mp3", import.meta.url).href,
   "en-stories": new URL("../../../assets/words/voice-en-stories.mp3", import.meta.url).href,
 };
 

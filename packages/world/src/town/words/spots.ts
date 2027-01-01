@@ -114,6 +114,31 @@ void main(){float r=length(q),px=fwidth(r)*.8;
   }
 }
 
+/** Where a name stands on the page, in dots, and how far off its place is. */
+export interface Name {
+  x: number;
+  y: number;
+  /** Half of how wide it is, and half of how high. */
+  half: readonly [number, number];
+  far: number;
+  shown: boolean;
+}
+/** Which names are written. Of two that would lie on one another only the nearer is, and it changes only with room to spare. */
+export function apart<N extends Name>(names: readonly N[]): Set<N> {
+  const kept = new Set<N>();
+  const order = [...names].sort((a, b) => a.far - (a.shown ? 1 : 0) - (b.far - (b.shown ? 1 : 0)));
+  for (const a of order) {
+    const more = a.shown ? 4 : 14;
+    const free = [...kept].every(
+      (b) =>
+        Math.abs(a.x - b.x) > a.half[0] + b.half[0] + more ||
+        Math.abs(a.y - b.y) > a.half[1] + b.half[1] + more,
+    );
+    if (free) kept.add(a);
+  }
+  return kept;
+}
+
 /** Words that stand in the world and look at whoever plays, always as high on the page as they can be read. */
 export class Words {
   readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
@@ -157,6 +182,10 @@ export class Words {
     this.mesh.renderOrder = 24;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+  }
+  /** Half of how wide and how high it is on the page, in dots. */
+  get half() {
+    return [this.#half * this.#size, this.#size * 0.7] as const;
   }
   /** What stands in braces is another colour, in a language that is written from the left. */
   write(marked: string, dir: "ltr" | "rtl" = "ltr") {

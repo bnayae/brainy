@@ -21,6 +21,8 @@ const JUMPS = 0.95;
 /** How fast somebody runs around their place, in metres a second, and how far from it. */
 const RUNS = 2.5;
 const ROUND = 0.52;
+/** And how fast to another place. */
+const GOES = 3;
 const soft = (dt: number, k: number) => 1 - Math.exp(-dt * k);
 const wave01 = (t: number) => 0.5 - 0.5 * Math.cos(t * 2 * Math.PI);
 
@@ -142,6 +144,10 @@ export class Friend {
   #round = 0;
   #turn = 0;
   #waved = 9;
+  #way: { z: number; speed: number } | null = null;
+  #goes: readonly [x: number, z: number] | null = null;
+  /** Where they look while they stand: 0 is to whoever plays. */
+  #looks = 0;
 
   constructor(who: Player, he: boolean, shade: T.Mesh) {
     this.who = who;
@@ -159,12 +165,29 @@ export class Friend {
   put(x: number, z: number) {
     this.#at = [x, z];
     this.#round = 0;
+    this.#way = null;
+    this.#goes = null;
+    this.#looks = 0;
     this.shown = true;
+  }
+  /** Runs there on their own feet, and looks that way then. */
+  goes(x: number, z: number, looks = 0) {
+    this.#goes = [x, z];
+    this.#looks = looks;
+  }
+  /** On the way somewhere. */
+  get going() {
+    return !!this.#goes;
+  }
+  /** Runs into the street, by somebody else's clock: how far they are, and how fast, in metres a second. */
+  runs(z: number, speed: number) {
+    this.#way = { z, speed };
   }
   /** Nobody sees them for now. */
   away() {
     this.shown = false;
     this.#act = null;
+    this.#goes = null;
     this.#runs = 0;
     if (this.#does) this.#does.act = null;
   }
@@ -189,7 +212,7 @@ export class Friend {
   step(dt: number, up: boolean, calm: boolean) {
     const d = this.#does;
     if (!d || !this.shown) return;
-    const act = this.#act;
+    const act = this.#goes ? null : this.#act;
     // What was done comes to its end before something else begins.
     if (d.act !== act) {
       d.much += (0 - d.much) * soft(dt, 9);
@@ -207,9 +230,32 @@ export class Friend {
     const k = this.#runs < 0.02 ? 0 : this.#runs;
     this.#round += (dt * RUNS * k) / ROUND;
     const [x, z] = this.#at;
+    if (this.#way) {
+      const { z: on, speed } = this.#way;
+      this.#turn += Math.atan2(-Math.sin(this.#turn), -Math.cos(this.#turn)) * soft(dt, 9);
+      this.who.move(dt, { x, y: 0, z: on, facing: this.#turn, speed, turn: 0 }, { upright: up });
+      this.#shade.position.set(x, 0.02, on);
+      return;
+    }
+    if (this.#goes) {
+      const [dx, dz] = [this.#goes[0] - x, this.#goes[1] - z];
+      const far = Math.hypot(dx, dz);
+      const step = Math.min(far, GOES * dt);
+      if (far > 0.02) {
+        const off = Math.atan2(dx, dz) - this.#turn;
+        this.#turn += Math.atan2(Math.sin(off), Math.cos(off)) * soft(dt, 12);
+        this.#at = [x + (dx / far) * step, z + (dz / far) * step];
+        const now = { x: this.#at[0], y: 0, z: this.#at[1], facing: this.#turn, speed: GOES, turn: 0 };
+        this.who.move(dt, now, { upright: up });
+        this.#shade.position.set(this.#at[0], 0.02, this.#at[1]);
+        return;
+      }
+      this.#at = this.#goes;
+      this.#goes = null;
+    }
     const px = x + Math.sin(this.#round) * ROUND * k;
     const pz = z + Math.cos(this.#round) * ROUND * k;
-    const goal = k > 0.25 ? this.#round + Math.PI / 2 : 0;
+    const goal = k > 0.25 ? this.#round + Math.PI / 2 : this.#looks;
     const off = Math.atan2(Math.sin(goal - this.#turn), Math.cos(goal - this.#turn));
     this.#turn += off * soft(dt, 10);
     this.#waved += dt;
@@ -220,4 +266,15 @@ export class Friend {
     this.who.move(dt, { x: px, y: 0, z: pz, facing: this.#turn, speed: RUNS * k, turn: 0 }, { upright: up });
     this.#shade.position.set(px, 0.02, pz);
   }
+}
+/** Only one of them is there, always the same one: she tells her story from one place to the next. */
+export function one(friends: readonly Friend[], at: readonly [x: number, z: number]): Friend | undefined {
+  const her = friends.findLast((f) => !f.he);
+  for (const f of friends) {
+    f.does(null);
+    f.name = "she";
+    if (f === her) f.put(...at);
+    else f.away();
+  }
+  return her;
 }

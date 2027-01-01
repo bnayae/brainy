@@ -4,13 +4,19 @@ import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
+import { Ahead } from "./ahead";
+import { Before } from "./before";
+import { Bell } from "./bell";
 import { Choose } from "./choose";
+import { Lead } from "./lead";
 import { Library, STORIES, TELLS } from "./library";
 import { Moment } from "./moment";
+import { OPEN, opened } from "./open";
 import { choose, chosen, type Language } from "./pack";
 import { Press } from "./press";
+import { SoFar } from "./sofar";
 import { Sounds } from "./sounds";
-import { Dusk, RADIUS, Words } from "./spots";
+import { apart, Dusk, RADIUS, Words } from "./spots";
 import type { Stage } from "./stage";
 import { ASKS, Stall } from "./stall";
 import { Station } from "./station";
@@ -27,6 +33,17 @@ const SLOW = 1.2;
 const STOPS = 0.3;
 /** From how near whoever asks at the stall is brought, in metres. */
 const NEAR = 30;
+/** The names of the stations of the tenses. */
+const TIMES: Record<string, string> = {
+  עכשיו: "now",
+  "כל יום": "days",
+  אתמול: "before",
+  "עוד מעט": "soon",
+  הפעמון: "bell",
+  הדלת: "done",
+};
+/** From how near a place has its name over it, in metres. */
+const CLOSE = 11;
 /** And whoever tells the stories, with their voice. */
 const SOON = 24;
 
@@ -67,10 +84,16 @@ export class WordStreet {
   readonly #library: Library;
   readonly #moment: Moment;
   readonly #week: Week;
+  readonly #before: Before;
+  readonly #ahead: Ahead;
+  readonly #bell: Bell;
+  readonly #soFar: SoFar;
+  readonly #tenses: readonly Station[];
   readonly #troupe: Troupe;
   readonly #dusk = new Dusk();
+  readonly #lead = new Lead();
   /** What is learned where, for whoever is on the way. */
-  readonly #signs: readonly { words: Words; at: T.Vector3 }[];
+  readonly #signs: readonly { name: string; words: Words; at: T.Vector3 }[];
   readonly #all: readonly Stage[];
   #language: Language | null = chosen();
   #now: Stage | null = null;
@@ -107,7 +130,14 @@ export class WordStreet {
     this.#library.hold();
     this.#moment = new Moment(hands);
     this.#week = new Week(o.scene, hands);
-    this.#troupe = new Troupe([this.#moment, this.#week], o.signal, () =>
+    this.#before = new Before(hands, o.signal);
+    this.#ahead = new Ahead(hands, o.signal);
+    this.#bell = new Bell(o.scene, hands, o.signal);
+    this.#soFar = new SoFar(hands, o.signal);
+    this.#tenses = [this.#moment, this.#week, this.#before, this.#ahead, this.#bell, this.#soFar].filter(
+      (s) => OPEN.includes(s.of),
+    );
+    this.#troupe = new Troupe(this.#tenses, o.signal, () =>
       Promise.all(
         // Whoever tells the stories is one of them.
         [2, 3, 1].map(async (which) => {
@@ -118,15 +148,7 @@ export class WordStreet {
       ),
     );
     o.walk.posts.push(...this.#troupe.posts);
-    this.#all = [
-      this.#choose,
-      this.#sounds,
-      this.#stall,
-      this.#press,
-      this.#moment,
-      this.#week,
-      this.#library,
-    ];
+    this.#all = [this.#choose, this.#sounds, this.#stall, this.#press, ...this.#tenses, this.#library];
     this.#signs = (
       [
         ["מילים", 4.5, 3.75, 0.9],
@@ -135,11 +157,16 @@ export class WordStreet {
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", 5.9, 1.9, 12],
+        ["אתמול", -4.9, 2.4, 2.8],
+        ["עוד מעט", -1.1, 2.7, -18.8],
+        ["הפעמון", -6.5, 1.9, 12],
+        ["הדלת", -5.5, 2.7, -24.6],
       ] as const
-    ).map(([name, ...at]) => {
+    ).flatMap(([name, ...at]) => {
+      if (TIMES[name] && !opened(TIMES[name])) return [];
       const words = new Words(18);
       words.write(name, "rtl");
-      return { words, at: new T.Vector3(...at) };
+      return [{ name, words, at: new T.Vector3(...at) }];
     });
     this.group.add(
       this.#choose.line.group,
@@ -147,6 +174,7 @@ export class WordStreet {
       ...this.#signs.map((s) => s.words.mesh),
       this.#troupe.group,
       this.#dusk.mesh,
+      this.#lead.group,
     );
     if (!this.#language) return;
     this.#learns(this.#language);
@@ -163,6 +191,10 @@ export class WordStreet {
     this.#press.speaks(language);
     this.#moment.speaks(language);
     this.#week.speaks(language);
+    this.#before.speaks(language);
+    this.#ahead.speaks(language);
+    this.#bell.speaks(language);
+    this.#soFar.speaks(language);
     this.#library.speaks(language);
   }
   #opens(language: Language, from: [number, number]) {
@@ -282,18 +314,37 @@ export class WordStreet {
         free: !this.#here,
       });
     }
-    for (const { words, at } of this.#signs) {
-      // Only what is well inside the picture has its name, so that none comes under the buttons.
+    const open = !!this.#language && !this.#here && this.#look === 0;
+    this.#lead.step(
+      { dt, her, cam, page, up, calm, here: false, look: 0, free: open },
+      this.#language?.pack && this.#language.id,
+    );
+    // Only what is close has its name, so that nothing is louder than where one goes next.
+    const lead = { name: "", words: this.#lead.words, at: this.#lead.at };
+    const close = this.#signs.filter(
+      (s) => s.name !== this.#lead.name && Math.hypot(s.at.x - her.x, s.at.z - her.z) < CLOSE,
+    );
+    const names = (this.#lead.words.shown ? [lead, ...close] : close).flatMap(({ words, at }) => {
+      // And only what is well inside the picture, so that none comes under the buttons.
+      const far = words === lead.words ? -99 : at.distanceTo(cam.position);
       const { x, y, z } = seen.copy(at).project(cam);
-      const clear = Math.abs(x) < 0.86 && Math.abs(y) < (up ? 0.72 : 0.6) && z < 1;
-      words.shown = !!this.#language && !this.#here && this.#look === 0 && clear;
+      if (!open || Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6) || z >= 1) return [];
+      const { half, shown } = words;
+      // It always stays whole on the page.
+      const most = Math.max(0, page[0] / 2 - half[0] - 10);
+      const on = T.MathUtils.clamp((x * page[0]) / 2, -most, most);
+      return { words, x: on, y: (y * page[1]) / 2, half, far, shown };
+    });
+    const kept = new Set([...apart(names)].map((n) => n.words));
+    for (const { words, at } of this.#signs) {
+      words.shown = kept.has(words);
       words.step(dt, at, cam, page, calm);
     }
     const now = this.#here ? this.#now : null;
     this.#written.quiet = now === this.#sounds;
     // Before a sentence there are no other words, and the days don't lie among other stones.
     this.#written.hushed = now instanceof Station;
-    this.#written.bare = now === this.#week;
+    this.#written.bare = now === this.#week || now === this.#before || now === this.#bell;
     this.#dusk.step(this.#now instanceof Station ? look : 0);
     this.#written.step(calm ? 99 : dt);
     this.#tell();
@@ -340,6 +391,7 @@ export class WordStreet {
     this.#gone = true;
     for (const s of this.#all) s.dispose();
     this.#troupe.dispose();
+    this.#lead.dispose();
     for (const { words } of this.#signs) words.dispose();
     this.#written.dispose();
     this.#dusk.dispose();

@@ -1,4 +1,8 @@
+import { done } from "./done";
 import type { Act } from "./friends";
+import { midst } from "./midst";
+import { past } from "./past";
+import { soon } from "./soon";
 
 /**
  * When something happens, in sentences about somebody whom one sees. What tells the time in a sentence stands in braces
@@ -119,6 +123,12 @@ export const tenses = {
     gap(2, "drink", "s"),
     gap(2, "run", "s", true),
   ],
+  /** What is over, and what is about to happen. */
+  past,
+  soon,
+  /** What was going on when something else happened, and what is done already. */
+  midst,
+  done,
   week: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   /** "She is waving." */
   happens: (who: Who, act: Act, not = false): Line => ({
@@ -165,6 +175,12 @@ export const tenses = {
   on: (way: string): When => ways[way]?.on ?? [],
   means: (way: string): string => ways[way]?.means ?? "",
   says: (way: string): string => ways[way]?.says ?? "",
+  /** The whole sentence in Hebrew: "היא רצה בכל יום". */
+  tell: (who: Who, act: Act, way: string): string => {
+    const { means, before } = ways[way] as (typeof ways)[string];
+    const [one, what] = [who === "he" ? "הוא" : "היא", tenses.does(who, act)];
+    return before ? `${one} ${means} ${what}` : `${one} ${what} ${means}`;
+  },
   /** In Hebrew what somebody does. */
   does: (who: Who, act: Act): string => (who === "they" ? many[act] : does[act][who === "he" ? 1 : 0]),
   /** The verb as one sees it happen. */
