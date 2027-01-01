@@ -5,6 +5,7 @@ import { BEFORE } from "../../../../packages/world/src/town/gates";
 import { placeById } from "../../../../packages/world/src/town/places";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
 import { streets } from "../sign";
+import { atHeights } from "./countries/heights";
 import { atHours } from "./countries/hours";
 import { atSizes } from "./countries/sizes";
 import { atTrove } from "./countries/trove";
@@ -46,6 +47,8 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       expect(atSizes(...comes, false), `${gate.to}, sizes`).toBe(false);
       expect(atTrove(...stands, true), `${gate.to}, trove`).toBe(false);
       expect(atTrove(...comes, false), `${gate.to}, trove`).toBe(false);
+      expect(atHeights(...stands, true), `${gate.to}, heights`).toBe(false);
+      expect(atHeights(...comes, false), `${gate.to}, heights`).toBe(false);
       for (const what of ["sun", "hill"] as const) {
         expect(beside(what, true, ...stands), `${gate.to}, ${what}`).toBe(false);
         expect(beside(what, false, ...comes), `${gate.to}, ${what}`).toBe(false);

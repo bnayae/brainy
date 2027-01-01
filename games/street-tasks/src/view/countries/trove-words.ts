@@ -22,7 +22,8 @@ export const REASONS: Readonly<Record<string, string>> = {
   large: "המפה גדולה",
 };
 /** "3 to the north and 1 to the east" */
-const told = (way: readonly trove.Leg[]) => way.map(({ side, many }) => `${many} ${TO[side]}`).join(" ו-");
+const told = (way: readonly trove.Leg[]) =>
+  way.map(({ side, many }) => `${many}\u00a0${TO[side]}`).join(" ו-");
 
 const asks = (t: TroveTask): Words => {
   const from = THE[t.from];

@@ -1,4 +1,5 @@
 /** All of them, for whoever checks them. The app brings each alone, with its street (sign.ts). */
+export { geoHeights } from "./view/countries/heights-street";
 export { geoHours } from "./view/countries/hours-street";
 export { geoSizes } from "./view/countries/sizes-street";
 export { geoTrove } from "./view/countries/trove-street";

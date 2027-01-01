@@ -1,0 +1,1520 @@
+{
+  "gameId": "geo-heights",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geo-heights",
+  "title": "קווי הגובה",
+  "items": [
+    {
+      "id": "heights-shape-1",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": -0.24,
+          "z": -0.04,
+          "high": 3.35,
+          "left": 0.3,
+          "right": 0.76,
+          "deep": 0.61
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.24,
+              "z": -0.04,
+              "high": 3.35,
+              "left": 0.76,
+              "right": 0.3,
+              "deep": 0.61
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.43,
+              "z": 0.11,
+              "high": 3.98,
+              "left": 0.42,
+              "right": 0.5,
+              "deep": 0.51
+            },
+            {
+              "x": 0.45,
+              "z": -0.04,
+              "high": 3.47,
+              "left": 0.45,
+              "right": 0.42,
+              "deep": 0.55
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-shape-2",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": -0.43,
+          "z": 0,
+          "high": 1.98,
+          "left": 0.42,
+          "right": 0.47,
+          "deep": 0.51
+        },
+        {
+          "x": 0.41,
+          "z": -0.09,
+          "high": 4.19,
+          "left": 0.47,
+          "right": 0.42,
+          "deep": 0.52
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.02,
+              "z": 0.09,
+              "high": 4.46,
+              "left": 0.5,
+              "right": 0.5,
+              "deep": 0.7
+            }
+          ],
+          "unlike": "tops"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.43,
+              "z": 0,
+              "high": 1.98,
+              "left": 0.47,
+              "right": 0.42,
+              "deep": 0.51
+            },
+            {
+              "x": -0.41,
+              "z": -0.09,
+              "high": 4.19,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.52
+            }
+          ],
+          "unlike": "high"
+        }
+      ],
+      "spot": 1
+    },
+    {
+      "id": "heights-shape-3",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": 0.25,
+          "z": 0.04,
+          "high": 3.89,
+          "left": 0.78,
+          "right": 0.31,
+          "deep": 0.66
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.25,
+              "z": 0.04,
+              "high": 3.89,
+              "left": 0.31,
+              "right": 0.78,
+              "deep": 0.66
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.43,
+              "z": -0.01,
+              "high": 4.38,
+              "left": 0.42,
+              "right": 0.46,
+              "deep": 0.5
+            },
+            {
+              "x": 0.44,
+              "z": 0.15,
+              "high": 3.54,
+              "left": 0.47,
+              "right": 0.42,
+              "deep": 0.54
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 2
+    },
+    {
+      "id": "heights-shape-4",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": -0.44,
+          "z": 0.1,
+          "high": 2.02,
+          "left": 0.42,
+          "right": 0.48,
+          "deep": 0.6
+        },
+        {
+          "x": 0.42,
+          "z": 0.07,
+          "high": 3.81,
+          "left": 0.46,
+          "right": 0.42,
+          "deep": 0.51
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.44,
+              "z": 0.1,
+              "high": 2.02,
+              "left": 0.48,
+              "right": 0.42,
+              "deep": 0.6
+            },
+            {
+              "x": -0.42,
+              "z": 0.07,
+              "high": 3.81,
+              "left": 0.42,
+              "right": 0.46,
+              "deep": 0.51
+            }
+          ],
+          "unlike": "high"
+        },
+        {
+          "tops": [
+            {
+              "x": 0,
+              "z": 0.08,
+              "high": 4.47,
+              "left": 0.54,
+              "right": 0.54,
+              "deep": 0.67
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-shape-5",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": 0.18,
+          "z": 0.06,
+          "high": 3.6,
+          "left": 0.7,
+          "right": 0.33,
+          "deep": 0.61
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.18,
+              "z": 0.06,
+              "high": 3.6,
+              "left": 0.33,
+              "right": 0.7,
+              "deep": 0.61
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.41,
+              "z": 0.14,
+              "high": 4.27,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.61
+            },
+            {
+              "x": 0.44,
+              "z": 0.15,
+              "high": 3.11,
+              "left": 0.47,
+              "right": 0.42,
+              "deep": 0.54
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 1
+    },
+    {
+      "id": "heights-shape-6",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": -0.43,
+          "z": -0.01,
+          "high": 4.49,
+          "left": 0.42,
+          "right": 0.45,
+          "deep": 0.57
+        },
+        {
+          "x": 0.42,
+          "z": 0.09,
+          "high": 1.98,
+          "left": 0.48,
+          "right": 0.42,
+          "deep": 0.51
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.02,
+              "z": -0.01,
+              "high": 3.45,
+              "left": 0.53,
+              "right": 0.53,
+              "deep": 0.68
+            }
+          ],
+          "unlike": "tops"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.43,
+              "z": -0.01,
+              "high": 4.49,
+              "left": 0.45,
+              "right": 0.42,
+              "deep": 0.57
+            },
+            {
+              "x": -0.42,
+              "z": 0.09,
+              "high": 1.98,
+              "left": 0.42,
+              "right": 0.48,
+              "deep": 0.51
+            }
+          ],
+          "unlike": "high"
+        }
+      ],
+      "spot": 2
+    },
+    {
+      "id": "heights-shape-7",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": 0.2,
+          "z": 0.05,
+          "high": 3.63,
+          "left": 0.73,
+          "right": 0.31,
+          "deep": 0.76
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.2,
+              "z": 0.05,
+              "high": 3.63,
+              "left": 0.31,
+              "right": 0.73,
+              "deep": 0.76
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.45,
+              "z": -0.02,
+              "high": 3.78,
+              "left": 0.42,
+              "right": 0.44,
+              "deep": 0.56
+            },
+            {
+              "x": 0.44,
+              "z": -0.02,
+              "high": 4,
+              "left": 0.47,
+              "right": 0.42,
+              "deep": 0.56
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-shape-8",
+      "level": 0,
+      "ask": "shape",
+      "tops": [
+        {
+          "x": -0.42,
+          "z": 0.12,
+          "high": 4.04,
+          "left": 0.42,
+          "right": 0.5,
+          "deep": 0.56
+        },
+        {
+          "x": 0.42,
+          "z": 0.03,
+          "high": 2.3,
+          "left": 0.47,
+          "right": 0.42,
+          "deep": 0.57
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.01,
+              "z": 0.01,
+              "high": 3.76,
+              "left": 0.52,
+              "right": 0.52,
+              "deep": 0.65
+            }
+          ],
+          "unlike": "tops"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.42,
+              "z": 0.12,
+              "high": 4.04,
+              "left": 0.5,
+              "right": 0.42,
+              "deep": 0.56
+            },
+            {
+              "x": -0.42,
+              "z": 0.03,
+              "high": 2.3,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.57
+            }
+          ],
+          "unlike": "high"
+        }
+      ],
+      "spot": 1
+    },
+    {
+      "id": "heights-steep-1",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": -0.26,
+          "z": 0.08,
+          "high": 4.43,
+          "left": 0.29,
+          "right": 0.77,
+          "deep": 0.71
+        }
+      ],
+      "ways": [2.8, 0.37]
+    },
+    {
+      "id": "heights-steep-2",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": 0.18,
+          "z": 0.06,
+          "high": 4.58,
+          "left": 0.72,
+          "right": 0.36,
+          "deep": 0.77
+        }
+      ],
+      "ways": [2.65, 0.42]
+    },
+    {
+      "id": "heights-steep-3",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": 0.02,
+          "z": 0.02,
+          "high": 4.23,
+          "left": 0.52,
+          "right": 0.52,
+          "deep": 0.6
+        }
+      ],
+      "ways": [2.8, 0.28]
+    },
+    {
+      "id": "heights-steep-4",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": -0.18,
+          "z": -0.03,
+          "high": 4.34,
+          "left": 0.33,
+          "right": 0.74,
+          "deep": 0.6
+        }
+      ],
+      "ways": [2.77, 0.26]
+    },
+    {
+      "id": "heights-steep-5",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": 0.24,
+          "z": 0.09,
+          "high": 3.89,
+          "left": 0.74,
+          "right": 0.32,
+          "deep": 0.71
+        }
+      ],
+      "ways": [2.66, 0.44]
+    },
+    {
+      "id": "heights-steep-6",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": 0.02,
+          "z": 0.01,
+          "high": 4.43,
+          "left": 0.55,
+          "right": 0.55,
+          "deep": 0.71
+        }
+      ],
+      "ways": [2.67, 0.39]
+    },
+    {
+      "id": "heights-steep-7",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": -0.24,
+          "z": 0.06,
+          "high": 3.49,
+          "left": 0.36,
+          "right": 0.8,
+          "deep": 0.77
+        }
+      ],
+      "ways": [2.75, 0.41]
+    },
+    {
+      "id": "heights-steep-8",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": 0.19,
+          "z": -0.01,
+          "high": 3.84,
+          "left": 0.73,
+          "right": 0.34,
+          "deep": 0.63
+        }
+      ],
+      "ways": [2.86, 0.45]
+    },
+    {
+      "id": "heights-steep-9",
+      "level": 1,
+      "ask": "steep",
+      "tops": [
+        {
+          "x": -0.03,
+          "z": 0.02,
+          "high": 4.69,
+          "left": 0.52,
+          "right": 0.52,
+          "deep": 0.67
+        }
+      ],
+      "ways": [2.87, 0.41]
+    },
+    {
+      "id": "heights-climb-1",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": 0.23,
+          "z": 0.04,
+          "high": 4.17,
+          "left": 0.73,
+          "right": 0.29,
+          "deep": 0.61
+        }
+      ],
+      "way": 2.46,
+      "line": 2,
+      "metres": 100,
+      "offers": [200, 300, 102]
+    },
+    {
+      "id": "heights-climb-2",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": 0.24,
+          "z": 0.09,
+          "high": 4.13,
+          "left": 0.73,
+          "right": 0.29,
+          "deep": 0.65
+        }
+      ],
+      "way": 1.06,
+      "line": 3,
+      "metres": 500,
+      "offers": [1000, 1500, 2000]
+    },
+    {
+      "id": "heights-climb-3",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": -0.26,
+          "z": 0.01,
+          "high": 4.84,
+          "left": 0.28,
+          "right": 0.79,
+          "deep": 0.76
+        }
+      ],
+      "way": 2.6,
+      "line": 4,
+      "metres": 50,
+      "offers": [250, 54, 200]
+    },
+    {
+      "id": "heights-climb-4",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": 0.17,
+          "z": 0.07,
+          "high": 5.11,
+          "left": 0.68,
+          "right": 0.29,
+          "deep": 0.73
+        }
+      ],
+      "way": 1.23,
+      "line": 5,
+      "metres": 200,
+      "offers": [1000, 800, 1200]
+    },
+    {
+      "id": "heights-climb-5",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": -0.01,
+          "z": -0.04,
+          "high": 4.34,
+          "left": 0.51,
+          "right": 0.51,
+          "deep": 0.63
+        }
+      ],
+      "way": 2.38,
+      "line": 2,
+      "metres": 250,
+      "offers": [750, 500, 252]
+    },
+    {
+      "id": "heights-climb-6",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": 0.25,
+          "z": 0.09,
+          "high": 4.29,
+          "left": 0.81,
+          "right": 0.35,
+          "deep": 0.76
+        }
+      ],
+      "way": 2.2,
+      "line": 3,
+      "metres": 100,
+      "offers": [200, 400, 300]
+    },
+    {
+      "id": "heights-climb-7",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": -0.18,
+          "z": -0.05,
+          "high": 4.93,
+          "left": 0.35,
+          "right": 0.75,
+          "deep": 0.73
+        }
+      ],
+      "way": 1.55,
+      "line": 4,
+      "metres": 500,
+      "offers": [2000, 2500, 504]
+    },
+    {
+      "id": "heights-climb-8",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": -0.22,
+          "z": 0.08,
+          "high": 5.14,
+          "left": 0.31,
+          "right": 0.77,
+          "deep": 0.62
+        }
+      ],
+      "way": 0.84,
+      "line": 5,
+      "metres": 50,
+      "offers": [200, 250, 300]
+    },
+    {
+      "id": "heights-climb-9",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": -0.24,
+          "z": 0.09,
+          "high": 4.68,
+          "left": 0.27,
+          "right": 0.77,
+          "deep": 0.67
+        }
+      ],
+      "way": 1.22,
+      "line": 2,
+      "metres": 200,
+      "offers": [600, 202, 400]
+    },
+    {
+      "id": "heights-climb-10",
+      "level": 2,
+      "ask": "climb",
+      "tops": [
+        {
+          "x": 0.19,
+          "z": 0,
+          "high": 3.47,
+          "left": 0.72,
+          "right": 0.27,
+          "deep": 0.67
+        }
+      ],
+      "way": 1.72,
+      "line": 3,
+      "metres": 250,
+      "offers": [750, 500, 1000]
+    },
+    {
+      "id": "heights-sea-1",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.46,
+          "z": -0.01,
+          "high": 3.01,
+          "left": 0.42,
+          "right": 0.46,
+          "deep": 0.59
+        },
+        {
+          "x": 0.43,
+          "z": -0.07,
+          "high": 1.49,
+          "left": 0.45,
+          "right": 0.42,
+          "deep": 0.54
+        }
+      ],
+      "up": 2,
+      "metres": 100
+    },
+    {
+      "id": "heights-sea-2",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.54,
+          "z": 0.15,
+          "high": 1.53,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.03,
+          "z": -0.27,
+          "high": 3.79,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.55,
+          "z": 0.18,
+          "high": 4.89,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 3,
+      "metres": 50
+    },
+    {
+      "id": "heights-sea-3",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.54,
+          "z": 0.14,
+          "high": 4.26,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.04,
+          "z": -0.29,
+          "high": 2.56,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.53,
+          "z": 0.17,
+          "high": 4.81,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 2,
+      "metres": 250
+    },
+    {
+      "id": "heights-sea-4",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.56,
+          "z": 0.13,
+          "high": 1.66,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0,
+          "z": -0.3,
+          "high": 4.13,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.55,
+          "z": 0.17,
+          "high": 1.69,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 3,
+      "metres": 500
+    },
+    {
+      "id": "heights-sea-5",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.53,
+          "z": 0.18,
+          "high": 4.68,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.02,
+          "z": -0.24,
+          "high": 3.94,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.57,
+          "z": 0.24,
+          "high": 2.06,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 3,
+      "metres": 200
+    },
+    {
+      "id": "heights-sea-6",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.53,
+          "z": 0.13,
+          "high": 3.88,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0,
+          "z": -0.28,
+          "high": 4.73,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.54,
+          "z": 0.19,
+          "high": 4.71,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 3,
+      "metres": 100
+    },
+    {
+      "id": "heights-sea-7",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.41,
+          "z": 0.04,
+          "high": 3.81,
+          "left": 0.42,
+          "right": 0.47,
+          "deep": 0.59
+        },
+        {
+          "x": 0.42,
+          "z": 0.04,
+          "high": 1.53,
+          "left": 0.49,
+          "right": 0.42,
+          "deep": 0.6
+        }
+      ],
+      "up": 2,
+      "metres": 50
+    },
+    {
+      "id": "heights-sea-8",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.56,
+          "z": 0.15,
+          "high": 3.94,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.03,
+          "z": -0.28,
+          "high": 1.43,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.57,
+          "z": 0.18,
+          "high": 4.42,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 3,
+      "metres": 250
+    },
+    {
+      "id": "heights-sea-9",
+      "level": 3,
+      "ask": "sea",
+      "tops": [
+        {
+          "x": -0.55,
+          "z": 0.16,
+          "high": 4.51,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.01,
+          "z": -0.31,
+          "high": 2.87,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        },
+        {
+          "x": 0.53,
+          "z": 0.2,
+          "high": 4.34,
+          "left": 0.33,
+          "right": 0.33,
+          "deep": 0.46
+        }
+      ],
+      "up": 2,
+      "metres": 500
+    },
+    {
+      "id": "heights-side-1",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": -0.24,
+          "z": 0.07,
+          "high": 4.42,
+          "left": 0.31,
+          "right": 0.78,
+          "deep": 0.61
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.42,
+              "z": -0.09,
+              "high": 4.31,
+              "left": 0.42,
+              "right": 0.44,
+              "deep": 0.54
+            },
+            {
+              "x": 0.42,
+              "z": 0.09,
+              "high": 3.48,
+              "left": 0.49,
+              "right": 0.42,
+              "deep": 0.57
+            }
+          ],
+          "unlike": "tops"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.24,
+              "z": 0.07,
+              "high": 4.42,
+              "left": 0.78,
+              "right": 0.31,
+              "deep": 0.61
+            }
+          ],
+          "unlike": "steep"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-side-2",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": -0.45,
+          "z": -0.09,
+          "high": 3.67,
+          "left": 0.42,
+          "right": 0.49,
+          "deep": 0.62
+        },
+        {
+          "x": 0.42,
+          "z": -0.04,
+          "high": 2.21,
+          "left": 0.49,
+          "right": 0.42,
+          "deep": 0.57
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.45,
+              "z": -0.09,
+              "high": 3.67,
+              "left": 0.49,
+              "right": 0.42,
+              "deep": 0.62
+            },
+            {
+              "x": -0.42,
+              "z": -0.04,
+              "high": 2.21,
+              "left": 0.42,
+              "right": 0.49,
+              "deep": 0.57
+            }
+          ],
+          "unlike": "high"
+        },
+        {
+          "tops": [
+            {
+              "x": 0,
+              "z": -0.04,
+              "high": 4.18,
+              "left": 0.52,
+              "right": 0.52,
+              "deep": 0.76
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 1
+    },
+    {
+      "id": "heights-side-3",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": 0.25,
+          "z": -0.04,
+          "high": 4.58,
+          "left": 0.79,
+          "right": 0.3,
+          "deep": 0.73
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.25,
+              "z": -0.04,
+              "high": 4.58,
+              "left": 0.3,
+              "right": 0.79,
+              "deep": 0.73
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.43,
+              "z": 0.13,
+              "high": 3.43,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.52
+            },
+            {
+              "x": 0.44,
+              "z": -0.03,
+              "high": 3.34,
+              "left": 0.46,
+              "right": 0.42,
+              "deep": 0.6
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 2
+    },
+    {
+      "id": "heights-side-4",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": -0.43,
+          "z": 0.11,
+          "high": 1.56,
+          "left": 0.42,
+          "right": 0.5,
+          "deep": 0.61
+        },
+        {
+          "x": 0.44,
+          "z": -0.06,
+          "high": 4.42,
+          "left": 0.47,
+          "right": 0.42,
+          "deep": 0.59
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.43,
+              "z": 0.11,
+              "high": 1.56,
+              "left": 0.5,
+              "right": 0.42,
+              "deep": 0.61
+            },
+            {
+              "x": -0.44,
+              "z": -0.06,
+              "high": 4.42,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.59
+            }
+          ],
+          "unlike": "high"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.01,
+              "z": -0.01,
+              "high": 4.36,
+              "left": 0.53,
+              "right": 0.53,
+              "deep": 0.61
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-side-5",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": 0.17,
+          "z": 0.06,
+          "high": 4.7,
+          "left": 0.69,
+          "right": 0.32,
+          "deep": 0.7
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.17,
+              "z": 0.06,
+              "high": 4.7,
+              "left": 0.32,
+              "right": 0.69,
+              "deep": 0.7
+            }
+          ],
+          "unlike": "steep"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.46,
+              "z": 0.08,
+              "high": 3.64,
+              "left": 0.42,
+              "right": 0.47,
+              "deep": 0.51
+            },
+            {
+              "x": 0.41,
+              "z": -0.04,
+              "high": 3.44,
+              "left": 0.45,
+              "right": 0.42,
+              "deep": 0.53
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 1
+    },
+    {
+      "id": "heights-side-6",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": -0.41,
+          "z": 0,
+          "high": 1.98,
+          "left": 0.42,
+          "right": 0.48,
+          "deep": 0.5
+        },
+        {
+          "x": 0.43,
+          "z": -0.02,
+          "high": 4.58,
+          "left": 0.44,
+          "right": 0.42,
+          "deep": 0.54
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.41,
+              "z": 0,
+              "high": 1.98,
+              "left": 0.48,
+              "right": 0.42,
+              "deep": 0.5
+            },
+            {
+              "x": -0.43,
+              "z": -0.02,
+              "high": 4.58,
+              "left": 0.42,
+              "right": 0.44,
+              "deep": 0.54
+            }
+          ],
+          "unlike": "high"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.02,
+              "z": 0.01,
+              "high": 4.45,
+              "left": 0.53,
+              "right": 0.53,
+              "deep": 0.71
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 2
+    },
+    {
+      "id": "heights-side-7",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": 0.19,
+          "z": 0.05,
+          "high": 4.51,
+          "left": 0.68,
+          "right": 0.28,
+          "deep": 0.6
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": -0.4,
+              "z": 0,
+              "high": 4.16,
+              "left": 0.42,
+              "right": 0.46,
+              "deep": 0.54
+            },
+            {
+              "x": 0.42,
+              "z": -0.09,
+              "high": 3.2,
+              "left": 0.48,
+              "right": 0.42,
+              "deep": 0.51
+            }
+          ],
+          "unlike": "tops"
+        },
+        {
+          "tops": [
+            {
+              "x": -0.19,
+              "z": 0.05,
+              "high": 4.51,
+              "left": 0.28,
+              "right": 0.68,
+              "deep": 0.6
+            }
+          ],
+          "unlike": "steep"
+        }
+      ],
+      "spot": 0
+    },
+    {
+      "id": "heights-side-8",
+      "level": 4,
+      "ask": "side",
+      "tops": [
+        {
+          "x": -0.45,
+          "z": 0.08,
+          "high": 1.55,
+          "left": 0.42,
+          "right": 0.48,
+          "deep": 0.53
+        },
+        {
+          "x": 0.4,
+          "z": 0.04,
+          "high": 3.72,
+          "left": 0.48,
+          "right": 0.42,
+          "deep": 0.57
+        }
+      ],
+      "others": [
+        {
+          "tops": [
+            {
+              "x": 0.45,
+              "z": 0.08,
+              "high": 1.55,
+              "left": 0.48,
+              "right": 0.42,
+              "deep": 0.53
+            },
+            {
+              "x": -0.4,
+              "z": 0.04,
+              "high": 3.72,
+              "left": 0.42,
+              "right": 0.48,
+              "deep": 0.57
+            }
+          ],
+          "unlike": "high"
+        },
+        {
+          "tops": [
+            {
+              "x": 0.02,
+              "z": 0.06,
+              "high": 4.67,
+              "left": 0.52,
+              "right": 0.52,
+              "deep": 0.61
+            }
+          ],
+          "unlike": "tops"
+        }
+      ],
+      "spot": 1
+    }
+  ]
+}

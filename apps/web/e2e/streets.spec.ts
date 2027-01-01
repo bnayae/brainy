@@ -194,6 +194,8 @@ test.describe("the map, the compass and the treasure", () => {
     const errors = watch(page);
     await page.goto("/#/place/countries");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // Along the way first: the earth in the sun stands between here and there.
+    await walk(page, [0, -12.5]);
     await walk(page, [5.95, -13.4], 0.3);
     await expect(told(page)).toContainText("האוצר ב-X", slow);
     await shot(page, "trove-1-map");
@@ -231,6 +233,33 @@ test.describe("the map, the compass and the treasure", () => {
     // Nothing holds one there.
     await walk(page, [0, -12]);
     await expect(told(page)).not.toContainText(/האוצר|מהדגל|מהאוהל|מהמזחלת/, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("an island and its map", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+  const three = [1.85, 0, -1.85].map((x) => [-6.2, 1.1 + x] as const);
+
+  test("one finds the map of the island, and says what its lines are", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // Along the way first: the board of the flights stands between here and there.
+    await walk(page, [0, 1]);
+    await walk(page, [-6, 1.1], 0.4);
+    await expect(told(page)).toContainText("איזו מפה היא של האי הזה?", slow);
+    await shot(page, "heights-1-island");
+    await tries(page, three, /✓ זאת המפה/, { near: 0.3 });
+    await shot(page, "heights-2-map");
+    await tries(page, three, /✓ כל קו הוא גובה אחד/, { near: 0.3 });
+    await shot(page, "heights-3-sea");
+    await press(page, "הבא");
+    await expect(told(page)).not.toContainText("✓", slow);
+    // Nothing holds one there.
+    await walk(page, [0, 1]);
+    await expect(told(page)).not.toContainText(/האי הזה/, slow);
     expect(errors).toEqual([]);
   });
 });

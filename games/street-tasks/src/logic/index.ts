@@ -11,6 +11,8 @@ export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
+export * as heights from "./heights";
+export { type HeightsTask, heightsTask, type Island, type Top, type Unlike } from "./heights-item";
 export * from "./helix";
 export * from "./helix-item";
 export * as hours from "./hours";

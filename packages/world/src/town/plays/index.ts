@@ -22,6 +22,7 @@ export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from
 export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
+export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
 export {
   BARE,
   Countries,

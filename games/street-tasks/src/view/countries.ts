@@ -1,4 +1,6 @@
 import { hoursTakes, troveTakes } from "@brainy/world/town/plays";
+import { heightsStation } from "./countries/heights";
+import { geoHeights } from "./countries/heights-street";
 import { hoursStation } from "./countries/hours";
 import { geoHours } from "./countries/hours-street";
 import { sizesStation } from "./countries/sizes";
@@ -15,6 +17,7 @@ export default together(
     hoursStation(geoHours.packs.flatMap((p) => p.items)),
     sizesStation(geoSizes.packs.flatMap((p) => p.items)),
     troveStation(geoTrove.packs.flatMap((p) => p.items)),
+    heightsStation(geoHeights.packs.flatMap((p) => p.items)),
   ]),
 );
 export { lands as street } from "./lands-street";
