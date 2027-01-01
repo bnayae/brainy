@@ -2,8 +2,9 @@ import { existsSync } from "node:fs";
 import { BoxGeometry, PerspectiveCamera, ShaderMaterial, Texture } from "three";
 import { describe, expect, test } from "vitest";
 import type { Doer, Doing } from "../characters/strike";
+import { farFrom, REACH } from "../town/crossings";
 import type { PlaceScene } from "../town/scene";
-import { picturesOf, type Ready, readyWays, viewOf, Ways } from ".";
+import { crossingOf, picturesOf, type Ready, readyWays, viewOf, Ways } from ".";
 import { Kit } from "./kit";
 import { arrivals, sheet } from "./pictures";
 import { spots } from "./spots";
@@ -68,13 +69,53 @@ test("everything that they are painted with is there, and what one sees through 
 describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
   test("opens for whoever waits there, and then waits for one more step", () => {
     const { ways, wait } = visit(w);
+    wait(2);
+    const tool = ways.tool(w.to);
+    expect(!!tool).toBe(!!w.kind.tool);
+    if (tool) {
+      expect(tool.name).toMatch(/[א-ת]/);
+      ways.open(w.to);
+    }
     wait(25);
+    expect(ways.tool(w.to)).toBeUndefined();
     expect(ways.at()).toBe(w.to);
     expect(ways.going).toBeNull();
     wait(0.2, 1);
     expect(ways.going).toBe(w.to);
     wait(2.5);
     expect(ways.done).toBe(true);
+  });
+  test("wakes and opens from every side of it, and only for whoever is close", () => {
+    const c = crossingOf(w);
+    const reach = c.reach ?? REACH;
+    for (let a = 0; a < 8; a++) {
+      const turn = (a / 4) * Math.PI;
+      const { ways, wait, at } = visit(w);
+      // As far from its edge as it is open, and a little less.
+      let far = 0;
+      const put = (out: number) => {
+        far = 0;
+        do {
+          far += 0.05;
+          [at.x, at.z] = [c.x + Math.sin(turn) * far, c.z + Math.cos(turn) * far];
+        } while (farFrom(c, at.x, at.z) < out);
+      };
+      put(reach - 0.3);
+      wait(12, 0.2);
+      const light = ways.light?.much ?? 0;
+      expect(light, `${w.to} from ${a}`).toBeGreaterThan(w.kind.tool ? 0.2 : 1);
+      // Who walks on leaves it behind, and it holds nobody.
+      expect(ways.going).toBeNull();
+      put(reach + 2.5);
+      wait(4, 1);
+      if (!w.kind.reach) expect(ways.light?.much ?? 0, `${w.to} after ${a}`).toBeLessThan(0.3);
+    }
+  });
+  test("is left alone while the button means another one", () => {
+    const { ways, at } = visit(w);
+    for (let t = 0; t < 2; t += DT)
+      expect(ways.step(DT, { ...at, turn: 0, much: 0, free: true, means: "other" }, 1000)).toBeNull();
+    expect(ways.at()).toBeNull();
   });
   test("goes no further than the street behind it has come", () => {
     const { ways, wait, o } = visit(w, 0.4);

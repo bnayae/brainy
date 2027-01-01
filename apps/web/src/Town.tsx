@@ -3,6 +3,7 @@ import {
   Action,
   Amount,
   Button,
+  Door,
   Frame,
   Help,
   Loading,
@@ -23,6 +24,7 @@ import { characterById } from "@brainy/world/characters/list";
 import { actionOf, has3D, Sound } from "@brainy/world/street";
 import {
   type Act,
+  type Door as At,
   carried,
   carry,
   figuresOf,
@@ -190,7 +192,8 @@ export default function Town({
   const [share, setShare] = useState(0);
   const [street, setStreet] = useState<Street | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
-  const [gate, setGate] = useState<string | null>(null);
+  /** What leads to another place here, and what its button does. */
+  const [door, setDoor] = useState<At | null>(null);
   /** The picture of the place before covers this one, until it is ready. */
   const [covered] = useState(() => carried());
   /** The way that one goes, while the light covers it. */
@@ -254,7 +257,7 @@ export default function Town({
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         adapt: true,
         onProgress: setShare,
-        onGate: setGate,
+        onDoor: setDoor,
         closed: (to) => bar.current.closed(to),
         onClosed: setWaits,
         files: (to) => bar.current.files(to),
@@ -351,11 +354,14 @@ export default function Town({
     if (sets) street?.steer(0, 0);
   }, [sets, street]);
   const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
-  const say = gate
-    ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
-    : walked
-      ? "לוחצים על שלט, והדמות רצה לשם לבד."
-      : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  const gate = door?.to;
+  const say = door?.tool
+    ? `כאן נכנסים אל ${titles[door.to]}. קודם לוחצים על הכלי ופותחים.`
+    : gate
+      ? `כאן נכנסים אל ${titles[gate]}. לוחצים על הדלת, או פשוט הולכים פנימה.`
+      : walked
+        ? "לוחצים על שלט, והדמות רצה לשם לבד."
+        : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   return (
     <Frame
       title={place.title}
@@ -476,22 +482,25 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {gate && !asked && (
-              <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
-                {street.breaks(gate) && characterById(character).power.helper ? (
-                  // Who has a robot sends it to break what is in the way.
-                  actionOf(character).drawing
-                ) : (
-                  // The ring of a gate, and the way into it.
-                  <svg viewBox="0 0 48 48" aria-hidden="true">
-                    <path
-                      strokeWidth="3.4"
-                      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
-                    />
-                    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
-                  </svg>
-                )}
-              </Action>
+            {door && (
+              <Door
+                name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
+                ready={!closed(door.to)}
+                beside={!!asked}
+                tool={
+                  door.tool &&
+                  // Who has a robot sends it to open what is in the way.
+                  (characterById(character).power.helper ? (
+                    actionOf(character).drawing
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.700">
+                      <path d={door.tool.drawing} />
+                    </svg>
+                  ))
+                }
+                onPress={() => street.goIn()}
+                onNext={door.more ? () => street.nextCrossing() : undefined}
+              />
             )}
             {waits && closed(waits) ? (
               <p className="tw-wait b-panel b-over">

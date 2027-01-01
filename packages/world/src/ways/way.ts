@@ -24,6 +24,13 @@ export interface Way {
   /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
   ready?(): boolean;
 }
+/** What opens a way through that is closed at first. It is on the button until it is open, and then there is a door. */
+export interface Tool {
+  /** What one does with it, for whoever hears the button and doesn't see it. */
+  name: string;
+  /** Its drawing, in lines, in a square of 24. */
+  drawing: string;
+}
 /** What a way through is told, picture by picture. */
 export interface Show {
   /** Seconds, and how many since the last picture. */
@@ -71,6 +78,8 @@ export interface WayKind {
   stand: readonly [x: number, z: number];
   /** From how near one stands at it, in metres. Without it, as at all the others: less where something else is close. */
   reach?: number;
+  /** From how near its edge it is open from every side (town/crossings.ts). Less where something else is close. */
+  opens?: number;
   /** What the camera sees meanwhile, in a tall picture and in a wide one. */
   tall: Shot;
   wide: Shot;
@@ -80,6 +89,10 @@ export interface WayKind {
   least: number;
   /** What stops one there: x, z, half width, half depth, and how high it is. */
   stops: readonly (readonly [number, number, number, number, number])[];
+  /** It is round, and so far it reaches from its middle: its light lies all around it. Without it, it stands there flat. */
+  round?: number;
+  /** One opens it first, with this. Then `ready` says when that is done. */
+  tool?: Tool;
   /** Where the sign with its name hangs, if the place has one. */
   sign?: readonly [number, number, number];
   /** Otherwise one walks straight through. */

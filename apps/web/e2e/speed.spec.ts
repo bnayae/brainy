@@ -172,7 +172,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "אזור השברים" }).click();
     // The second time the player is in a hurry, and all of the glass goes at once.
     if (time === "second") {
-      const enter = page.getByRole("button", { name: "להיכנס אל אזור השברים" });
+      const enter = page.getByRole("button", { name: "לשבור את החלון" });
       await enter.click({ timeout: 200_000 });
       await enter.click();
     }
