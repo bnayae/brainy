@@ -26,3 +26,5 @@ export * as sizes from "./sizes";
 export { PLACES, type Place, type SizesTask, STRETCH, sizesTask, TOWNS } from "./sizes-item";
 export * from "./times";
 export { homes, SIDE, type TimesTask, timesTask } from "./times-item";
+export * as trove from "./trove";
+export { type Spot, type Stands, type TroveTask, troveTask } from "./trove-item";

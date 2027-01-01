@@ -51,4 +51,14 @@ export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";
+export {
+  type Cell,
+  COLUMNS,
+  ROWS,
+  type Thing,
+  TROVE,
+  TroveField,
+  type TroveLook,
+  troveTakes,
+} from "./trove";
 export { type Row, WallBench } from "./wall";

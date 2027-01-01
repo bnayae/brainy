@@ -13,7 +13,7 @@ import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./sizes-drawings";
 import { km, latOf, REASONS, waysOf, words } from "./sizes-words";
 
-const AT = [-2.05, 0, 2.05];
+const AT = [-1.85, 0, 1.85];
 /** The country that lies far from the equator, and the other one. */
 const COLORS = ["#8fd8f2", "#f6b44a"] as const;
 /** How far to both sides and from here to there one is still at it, and how near one comes to begin. */
@@ -69,7 +69,15 @@ export const sizesStation =
       const { task: t, did, phase } = game.state;
       const picked = did.pick !== null;
       const over = phase === "why" || phase === "unsure" || phase === "done";
-      const nothing = { peeled: false, lands: [], lats: [], tiles: null, way: null, says: [] };
+      const nothing = {
+        asked: `${t.id} ${game.state.solved}`,
+        peeled: false,
+        lands: [],
+        lats: [],
+        tiles: null,
+        way: null,
+        says: [],
+      };
       if (t.ask === "larger") {
         const moves = sizes.movesOf(t.two);
         const stays = t.two[0] === moves ? t.two[1] : t.two[0];
@@ -162,7 +170,7 @@ export const sizesStation =
       if (t.ask === "where")
         return t.offers.map((l) => {
           const [deg, side] = latOf(l).split(" ");
-          return { text: deg, under: side ?? (l ? "צפון" : "קו המשווה") };
+          return { text: deg, under: side ?? (l ? "צפון" : "המשווה") };
         });
       if (t.ask === "way")
         return [
@@ -188,13 +196,13 @@ export const sizesStation =
       door: craft.spot(0, SIZES.line),
       name: craft.out([0, 3.4, 0.6]),
       side: SIZES.ground[2],
-      big: 0.94,
+      big: 0.86,
       holds: atSizes,
       shot: (_at, upright) => map.shot(upright),
       doing: () => pads,
       reasons: {
         at,
-        big: 0.94,
+        big: 0.86,
         draw: (r) => {
           const text = `${r}`;
           if (text.startsWith("=")) return { draw: reckoned(text.slice(1)) };

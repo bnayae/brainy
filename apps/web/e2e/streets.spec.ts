@@ -152,7 +152,7 @@ test.describe("what time it is there", () => {
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);
     // Nothing holds one there, and on the way one is asked about the plants.
-    await walk(page, [0, 14]);
+    await walk(page, [1, 15]);
     await expect(told(page)).not.toContainText(/השמש|מזרח|מערב/, slow);
     expect(errors).toEqual([]);
   });
@@ -171,14 +171,66 @@ test.describe("the map that lies", () => {
     await walk(page, before(0), 0.3);
     await expect(told(page)).toContainText("מי באמת גדולה יותר", slow);
     await shot(page, "sizes-1-map");
-    await tries(page, [-2.05, 0, 2.05].map(before), /✓ .*למה המפה מטעה/);
+    await tries(page, [-1.85, 0, 1.85].map(before), /✓ .*למה המפה מטעה/);
     await shot(page, "sizes-2-peeled");
-    await tries(page, [-2.05, 0, 2.05].map(before), /✓ סגרו רווחים/);
+    await tries(page, [-1.85, 0, 1.85].map(before), /✓ סגרו רווחים/);
     await press(page, "הבא");
     await expect(told(page)).toContainText(/גדולה/, slow);
     // Nothing holds one there.
     await walk(page, [0, 14]);
     await expect(told(page)).not.toContainText(/גדולה/, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the map, the compass and the treasure", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** The middle of a step of the field: so many to the east and to the south. */
+  const step = (c: number, r: number) => [5.95 + (c - 2) * 1.14, -17.1 + (r - 3) * 1.02] as const;
+  const reasons = [-1.75, 0, 1.75].map((x) => [5.95 + x, -16.9 + 3.5] as const);
+
+  test("one digs, hears to which side it is, finds it, and says where one went", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [5.95, -13.4], 0.3);
+    await expect(told(page)).toContainText("האוצר ב-X", slow);
+    await shot(page, "trove-1-map");
+    // Somebody who doesn't read the map goes by what is said after each miss.
+    let [west, east, north, south] = [0, 4, 0, 6];
+    for (let i = 0; i < 12 && !(await says(page)).includes("✓"); i++) {
+      let [c, r] = [Math.floor((west + east) / 2), Math.floor((north + south) / 2)];
+      for (const [dc, dr] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ] as const) {
+        if (c + dc < west || c + dc > east || r + dr < north || r + dr > south) continue;
+        await walk(page, step(c + dc, r + dr), 0.25);
+        [c, r] = [c + dc, r + dr];
+        // Nobody digs under the tent.
+        if (await page.getByRole("button", { name: "לחפור כאן", exact: true }).isEnabled()) break;
+      }
+      await does(page, "לחפור כאן");
+      if (i === 0) await shot(page, "trove-2-dug");
+      const said = await says(page);
+      if (said.includes("✓")) break;
+      north = said.includes("דרומה") ? r + 1 : said.includes("צפונה") ? north : r;
+      south = said.includes("צפונה") ? r - 1 : said.includes("דרומה") ? south : r;
+      west = said.includes("מזרחה") ? c + 1 : said.includes("מערבה") ? west : c;
+      east = said.includes("מערבה") ? c - 1 : said.includes("מזרחה") ? east : c;
+    }
+    await expect(told(page)).toContainText("✓ האוצר!", slow);
+    await shot(page, "trove-3-found");
+    await tries(page, reasons, /✓ הלכנו/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).not.toContainText("✓", slow);
+    // Nothing holds one there.
+    await walk(page, [0, -12]);
+    await expect(told(page)).not.toContainText(/האוצר|מהדגל|מהאוהל|מהמזחלת/, slow);
     expect(errors).toEqual([]);
   });
 });

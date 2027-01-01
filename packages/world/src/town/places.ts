@@ -276,6 +276,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     aside: [
       [9.8, 14.9, 12.7, 9.2],
       [-6.6, 20.4, -6.2, 22.9],
+      [9.4, -15, -10.7, -17.8],
     ],
   },
   {

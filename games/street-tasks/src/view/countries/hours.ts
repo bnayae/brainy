@@ -12,7 +12,7 @@ const TELL: Act = {
 const SIGNS: Readonly<Record<string, string>> = { later: "+", same: "=", earlier: "−" };
 const REASONS_AT = [-2.05, 0, 2.05];
 /** How far to both sides and from here to there one is still at it, and how near one comes to begin. */
-const STAYS = [4.1, 1.5, 5.6] as const;
+const STAYS = [3.7, 1.5, 5.2] as const;
 const BEGINS = 1.4;
 
 /** Somebody is at it. `on`: they were before. */

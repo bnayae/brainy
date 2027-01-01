@@ -9,8 +9,8 @@ export const REASONS: Readonly<Record<string, string>> = {
   ends: "מתחו את הקצוות",
   ice: "הקרח נמס",
   old: "המפה ישנה",
-  far: "רחוק מקו המשווה",
-  near: "קרוב לקו המשווה",
+  far: "רחוק מ-0°",
+  near: "קרוב ל-0°",
   cold: "קר שם",
   globe: "בגלובוס הוא ישר",
   wind: "הרוח עוזרת",
@@ -59,7 +59,7 @@ const asks = (t: SizesTask): Words => {
       };
     case "real":
       return {
-        name: `רואים ${looks(t)} אריחים. כמה יש באמת?`,
+        name: `רואים ${looks(t)} אריחים. כמה באמת?`,
         text: `על ${t.lat}° כל אריח נראה כמו ${timesAt(t.lat) ** 2}`,
       };
     case "way":

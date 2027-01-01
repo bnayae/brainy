@@ -31,6 +31,8 @@ const ROOM = 0.14;
 const REAL = -62;
 
 export interface SizesLook {
+  /** What is asked now. With something else nothing comes from where it was before. */
+  asked: string;
   /** The longitude in the middle of the map. */
   mid: number;
   /** The map is shown as the peel of a globe, in strips. */
@@ -189,8 +191,10 @@ class Piece {
     g.setAttribute("next", new T.Float32BufferAttribute(next, 4));
     return g;
   }
-  go(to: LonLat | null, mid: number) {
+  /** `once`: it is there at once. */
+  go(to: LonLat | null, mid: number, once: boolean) {
     this.#to = to ?? this.middle;
+    if (once) this.#now = this.#to;
     this.#mid = mid;
   }
   #mid = 0;
@@ -443,7 +447,7 @@ export class SizesMap {
         this.#board.add(one.piece.group);
         this.#pieces.push(one);
       }
-      one.piece.go(land.at, mid);
+      one.piece.go(land.at, mid, before?.asked !== look.asked);
       // What is pushed lies over what stays.
       one.piece.group.position.z = land.at ? 0.05 : 0;
       for (const m of one.piece.group.children) m.renderOrder = (m.renderOrder % 10) + (land.at ? 10 : 0);
@@ -551,7 +555,7 @@ export class SizesMap {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 5.8, 13.5], [0, 2.35, 0], 62)
+      ? this.craft.shot([0, 6.1, 14.6], [0, 2.3, 0], 62)
       : this.craft.shot([0, 6.4, 13.4], [0, 2.05, 0.5], 46);
   }
   dispose() {
