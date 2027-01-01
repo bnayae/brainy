@@ -461,7 +461,7 @@ export default function Town({
                 onSecond={(e) => street.join(e)}
               />
             )}
-            {globe?.act === "choose" && (
+            {globe?.act === "choose" && !shows && (
               <Zoom
                 end={globe.near === "close" ? "near" : globe.near === "far" ? "far" : undefined}
                 onZoom={(way) => street.zoom(way)}

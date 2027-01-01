@@ -62,6 +62,25 @@ export async function walk(
   if (past > near + 0.1 && past < near + 2) await walk(page, [x, z], near, false, again - 1);
 }
 
+/** The buttons that turn an example stand clear of every other button. */
+export const clear = async (page: Page) =>
+  expect(
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>("button")].filter((b) => b.checkVisibility());
+      const name = (b: HTMLElement) => b.getAttribute("aria-label") ?? b.innerText;
+      const turns = all.filter((b) => ["הקודם", "הבא", "עכשיו תורי"].includes(name(b)));
+      const box = (b: HTMLElement) => b.getBoundingClientRect();
+      return turns.flatMap((t) =>
+        all.flatMap((b) => {
+          const [p, q] = [box(t), box(b)];
+          const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          return b !== t && wide > 2 && high > 2 ? [`${name(t)} / ${name(b)}`] : [];
+        }),
+      );
+    }),
+  ).toEqual([]);
+
 /** What is asked here now, and the button that does it. */
 export const told = (page: Page) => page.locator(".tw-told");
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -196,6 +215,7 @@ export async function looksAtAnother(page: Page, shot: (name: string) => Promise
   for (let i = 1; i < 9; i++) {
     // What one sees is on its way for a moment.
     await page.waitForTimeout(1800);
+    await clear(page);
     await shot(`another-${i}`);
     if (await ends.isVisible()) break;
     await does(page, "הבא");

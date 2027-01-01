@@ -4,7 +4,7 @@ import { askedFor, looksFor } from "./globe";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
-import { looksAtAnother, showStick } from "./walk";
+import { clear, looksAtAnother, showStick } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -1133,6 +1133,7 @@ test.describe("walking between the places", () => {
       await expect(words).not.toContainText("ברזיל");
       await page.waitForTimeout(2500);
       await fits(page);
+      await clear(page);
       await shot(page, `13-globe-example-${i}`);
       await button(page, i < 3 ? "הבא" : "עכשיו תורי").click();
     }
