@@ -113,3 +113,7 @@ node packages/world/model/things/page.mjs sheet food /tmp/food.png
 ```
 
 מדף חדש במשחק: המילים ב-`en.json` עם הצליל של כל אחת, הקול עם `tools/words/say.py`, שורה ב-`pack.ts`, ב-`models.ts` וב-`voice.ts`, והקרדיטים. הבדיקות אומרות מה חסר.
+
+## השיחה ברחוב השפות
+
+`moods.mjs` מצלם כל דמות בחמישה מצבי רוח, לעיגולים של השיחה: `node packages/world/model/moods.mjs`, או רק דמות אחת לפי השם שלה. מריצים שוב כשדמות נוספה או השתנתה. הקולות והפה הם של `tools/words/talk.py`, והמשפטים ב-`src/town/words/talks.ts`.

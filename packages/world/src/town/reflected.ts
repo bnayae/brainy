@@ -1,5 +1,9 @@
 import * as T from "three";
 
+/** The layer of words and drawings that lie on the ground. Only whoever looks sees it: no water shows what lies flat. The
+ * layer before it is of whoever crosses from street to street (town.ts). */
+export const ON_GROUND = 2;
+
 /** A thing, from its lowest corner to its highest one. */
 export type Box = Pick<T.Box3, "min" | "max">;
 /**

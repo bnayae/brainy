@@ -11,6 +11,10 @@ export interface Land {
   source: string;
   /** What it wears when it has risen, instead of its colour on the map: from which longitude and latitude, and how many degrees. */
   face?: { picture: string; west: number; south: number; side: number };
+  /** It comes this much nearer than others: what belongs to it far away would keep it small. */
+  nearer?: number;
+  /** An owner hasn't seen it yet, so players don't either. */
+  waits?: true;
   /** What the place around the globe becomes. It is fetched only when the country is chosen. */
   landscape?: Landscape;
 }
@@ -61,6 +65,8 @@ export interface Landscape {
   kites?: Both<Kite[]>;
   /** What the wind brings, such as petals: how many, and how large, in metres. */
   falling?: { colours: string[]; many: number; size: number };
+  /** For what is told about the country (tour/): its flag when that has a picture on it, and the sheets of its history. */
+  told?: { flag?: string; sheets?: string };
 }
 
 const brazil = {
@@ -71,6 +77,8 @@ const brazil = {
   pave: new URL("../../../assets/town/globe-brazil/pave.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-brazil/shadow.avif", import.meta.url).href,
   wall: new URL("../../../assets/town/globe-brazil/wall.webp", import.meta.url).href,
+  flag: new URL("../../../assets/town/flags/brazil.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-brazil/sheets.avif", import.meta.url).href,
 };
 const japan = {
   face: new URL("../../../assets/town/globe-japan/face.webp", import.meta.url).href,
@@ -80,6 +88,7 @@ const japan = {
   ground: new URL("../../../assets/town/globe-japan/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-japan/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-japan/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-japan/sheets.avif", import.meta.url).href,
 };
 const egypt = {
   face: new URL("../../../assets/town/globe-egypt/face.webp", import.meta.url).href,
@@ -90,6 +99,8 @@ const egypt = {
   shadow: new URL("../../../assets/town/globe-egypt/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-egypt/edge.avif", import.meta.url).href,
   boat: new URL("../../../assets/town/globe-egypt/boat.avif", import.meta.url).href,
+  flag: new URL("../../../assets/town/flags/egypt.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-egypt/sheets.avif", import.meta.url).href,
 };
 const tanzania = {
   face: new URL("../../../assets/town/globe-tanzania/face.webp", import.meta.url).href,
@@ -99,6 +110,7 @@ const tanzania = {
   ground: new URL("../../../assets/town/globe-tanzania/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-tanzania/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-tanzania/edge.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-tanzania/sheets.avif", import.meta.url).href,
 };
 const peru = {
   face: new URL("../../../assets/town/globe-peru/face.webp", import.meta.url).href,
@@ -119,6 +131,24 @@ const israel = {
   shadow: new URL("../../../assets/town/globe-israel/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-israel/edge.webp", import.meta.url).href,
 };
+const greece = {
+  face: new URL("../../../assets/town/globe-greece/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-greece/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-greece/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-greece/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-greece/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-greece/shadow.avif", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-greece/edge.webp", import.meta.url).href,
+};
+const norway = {
+  face: new URL("../../../assets/town/globe-norway/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-norway/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-norway/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-norway/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-norway/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-norway/shadow.avif", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-norway/edge.webp", import.meta.url).href,
+};
 const iceland = {
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-iceland/far.avif", import.meta.url).href,
@@ -126,6 +156,7 @@ const iceland = {
   near: new URL("../../../assets/town/globe-iceland/near.avif", import.meta.url).href,
   ground: new URL("../../../assets/town/globe-iceland/ground.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-iceland/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-iceland/sheets.avif", import.meta.url).href,
 };
 
 /** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
@@ -201,6 +232,7 @@ export const lands: readonly Land[] = [
       ground: { picture: brazil.pave, tile: [7.85, 7.2] },
       shadow: { picture: brazil.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: brazil.wall, behind: 6.4, high: 0.62, tile: 5 },
+      told: { flag: brazil.flag, sheets: brazil.sheets },
       kites: {
         up: [
           { at: [82, 236], size: 9, behind: 24, colours: ["#e4573d", "#ffd35a"] },
@@ -239,6 +271,7 @@ export const lands: readonly Land[] = [
       ground: { picture: japan.ground, tile: [5.4, 6] },
       shadow: { picture: japan.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: japan.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: japan.sheets },
       falling: { colours: ["#ffd3e0", "#f7a8c4", "#fff0f4"], many: 70, size: 0.11 },
     },
   },
@@ -274,6 +307,7 @@ export const lands: readonly Land[] = [
       ground: { picture: egypt.ground, tile: [5.4, 6.6] },
       shadow: { picture: egypt.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: egypt.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { flag: egypt.flag, sheets: egypt.sheets },
     },
   },
   {
@@ -302,6 +336,7 @@ export const lands: readonly Land[] = [
       ground: { picture: tanzania.ground, tile: [6.4, 7.4] },
       shadow: { picture: tanzania.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: tanzania.edge, behind: 6.4, high: 0.8, tile: 4 },
+      told: { sheets: tanzania.sheets },
       falling: { colours: ["#f6e3a6", "#fff6da"], many: 26, size: 0.06 },
     },
   },
@@ -370,6 +405,66 @@ export const lands: readonly Land[] = [
       ),
       ground: { picture: iceland.ground, tile: [4.6, 5.6] },
       wall: { picture: iceland.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: iceland.sheets },
+    },
+  },
+  {
+    id: "GR",
+    fact: "יש בה כ־6,000 איים, ואנשים גרים רק ב־227 מהם.",
+    source: "https://www.visitgreece.gr/en/did-you-know",
+    waits: true,
+    face: { picture: greece.face, west: 19.2, south: 34.4, side: 9.8 },
+    // A harbour on an island in the morning, an old olive tree, and a house with a blue door.
+    landscape: {
+      boards: paintings(
+        greece,
+        0.934,
+        {
+          far: { at: [-222, -152], size: [444, 790], water: [0.02, 0.47] },
+          high: 270,
+          left: [-214, 262],
+          right: [-44, 268],
+        },
+        {
+          far: { at: [-655, -148], size: [1100, 618], water: [0.02, 0.47] },
+          high: 270,
+          left: [-416, 54],
+          right: [166, 60],
+        },
+      ),
+      ground: { picture: greece.ground, tile: [5.4, 4] },
+      shadow: { picture: greece.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: greece.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "NO",
+    fact: "בקצה הצפוני שלה השמש לא שוקעת מאמצע מאי ועד סוף יולי.",
+    source: "https://www.visitnorway.com/things-to-do/nature-attractions/midnight-sun/",
+    waits: true,
+    face: { picture: norway.face, west: 3.5, south: 57, side: 31 },
+    nearer: 1.35,
+    // A fjord at midnight in the summer, and the sun over it.
+    landscape: {
+      boards: paintings(
+        norway,
+        0.825,
+        {
+          far: { at: [-222, -172], size: [444, 790], water: [0.02, 0.4] },
+          high: 300,
+          left: [-214, 234],
+          right: [-38, 236],
+        },
+        {
+          far: { at: [-410, -140], size: [1100, 618], water: [0.02, 0.38] },
+          high: 300,
+          left: [-416, 26],
+          right: [166, 32],
+        },
+      ),
+      ground: { picture: norway.ground, tile: [5.6, 3.8] },
+      shadow: { picture: norway.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: norway.edge, behind: 6.4, high: 0.62, tile: 5 },
     },
   },
   {

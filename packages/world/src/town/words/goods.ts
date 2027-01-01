@@ -23,7 +23,7 @@ export const own = (text: string) => `\u2066${text}\u2069`;
 
 /** A thing that stands over its circle, lies down in it under whoever steps there, and goes to where it is given. */
 abstract class Good {
-  readonly #at: readonly [x: number, z: number];
+  #at: readonly [x: number, z: number];
   #to: readonly [x: number, y: number, z: number] | null = null;
   /** Since it was given, in seconds. */
   #t = 0;
@@ -33,6 +33,8 @@ abstract class Good {
   #show = 0;
   /** How wide it is, in metres. */
   size = 0.98;
+  /** It stands on the ground and doesn't float. */
+  still = false;
   /** How much of it one sees while it isn't there yet. */
   dim = 0.25;
   /** How high its middle is over the ground. */
@@ -53,6 +55,10 @@ abstract class Good {
     this.#lies = 0;
     this.#to = null;
   }
+  /** Its circle is somewhere else from now on. */
+  stand(x: number, z: number) {
+    this.#at = [x, z];
+  }
   give(to: readonly [x: number, y: number, z: number]) {
     this.#to = to;
     this.#t = 0;
@@ -66,7 +72,8 @@ abstract class Good {
     this.#show += ((to ? 1 : shown ? (off ? this.dim : 1) : 0) - this.#show) * k;
     const go = to ? (calm ? 1 : T.MathUtils.smootherstep(this.#t, 0.1, 1.15)) : 0;
     const [x, z] = this.#at;
-    const high = T.MathUtils.lerp(this.high, 0.2, this.#lies) + 0.035 * Math.sin(this.#beat * 2.1);
+    const high =
+      T.MathUtils.lerp(this.high, 0.2, this.#lies) + (this.still ? 0 : 0.035 * Math.sin(this.#beat * 2.1));
     const [tx, ty, tz] = to ?? [x, high, z];
     const at = [
       T.MathUtils.lerp(x, tx, go),
@@ -87,7 +94,7 @@ export class Goods extends Good {
   readonly #on = { value: new T.Vector4() };
   readonly #seen = { value: 0 };
 
-  constructor(map: T.Texture, at: readonly [x: number, z: number]) {
+  constructor(map: T.Texture | null, at: readonly [x: number, z: number]) {
     super(at);
     this.mesh = new T.Mesh(
       new T.PlaneGeometry(1, 1),
@@ -104,8 +111,10 @@ export class Goods extends Good {
     this.mesh.renderOrder = 21;
     this.mesh.visible = false;
   }
-  lay(on: readonly [number, number, number, number]) {
+  /** `map`: from another painting than before. */
+  lay(on: readonly [number, number, number, number], map?: T.Texture) {
     this.#on.value.set(...on);
+    if (map) (this.mesh.material.uniforms.map as { value: T.Texture }).value = map;
     this.anew();
   }
   protected put(

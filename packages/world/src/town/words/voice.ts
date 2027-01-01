@@ -1,5 +1,6 @@
 import { bytes } from "../../street/load";
 import type { Sound } from "../../street/sound";
+import talk from "./talk.json" with { type: "json" };
 import clips from "./voice.json" with { type: "json" };
 
 export const files = {
@@ -9,6 +10,9 @@ export const files = {
   "en-food": new URL("../../../assets/words/voice-en-food.mp3", import.meta.url).href,
   "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
   "en-stories": new URL("../../../assets/words/voice-en-stories.mp3", import.meta.url).href,
+  "en-talk": new URL("../../../assets/words/voice-en-talk.mp3", import.meta.url).href,
+  "en-talk-her": new URL("../../../assets/words/voice-en-talk-her.mp3", import.meta.url).href,
+  "en-talk-him": new URL("../../../assets/words/voice-en-talk-him.mp3", import.meta.url).href,
 };
 
 /** Seconds between two words that one compares. */
@@ -40,11 +44,33 @@ export class Voice {
         bytes(url, undefined, this.#signal).catch(() => null),
       );
   }
+  /** Makes a recording ready before something of it is said. */
+  async ready(name: string) {
+    const mixer = this.#mix();
+    if (mixer) await this.#sound(name, mixer.context);
+  }
+  #sound(name: string, context: BaseAudioContext) {
+    const sound =
+      this.#sounds.get(name) ??
+      (this.#files.get(name) ?? Promise.resolve(null)).then((b) =>
+        b ? context.decodeAudioData(b.slice(0)).catch(() => null) : null,
+      );
+    if (this.#files.has(name)) {
+      // A recording is big once it can be played, so only the last ones stay that way.
+      this.#sounds.delete(name);
+      this.#sounds.set(name, sound);
+      for (const old of [...this.#sounds.keys()].slice(0, -READY)) this.#sounds.delete(old);
+    }
+    return sound;
+  }
   /** Says it, or some things with a pause between them, and stops what was said before. Without sound nothing happens: the words are written too. */
   async say(language: string, what: string, loud = 1) {
     const mine = ++this.#last;
     this.hush();
-    const all = clips as unknown as Record<string, Record<string, [number, number]> | undefined>;
+    const all = { ...clips, ...talk } as unknown as Record<
+      string,
+      Record<string, [number, number]> | undefined
+    >;
     const one = what.split(" ");
     const from = Object.keys(all).find(
       (name) => `${name}-`.startsWith(`${language}-`) && all[name]?.[one[0] ?? ""],
@@ -53,18 +79,7 @@ export class Voice {
     const mixer = this.#mix();
     if (!from || !said.length || !mixer) return;
     const { context } = mixer;
-    const sound =
-      this.#sounds.get(from) ??
-      (this.#files.get(from) ?? Promise.resolve(null)).then((b) =>
-        b ? context.decodeAudioData(b.slice(0)).catch(() => null) : null,
-      );
-    if (this.#files.has(from)) {
-      // A recording is big once it can be played, so only the last ones stay that way.
-      this.#sounds.delete(from);
-      this.#sounds.set(from, sound);
-      for (const old of [...this.#sounds.keys()].slice(0, -READY)) this.#sounds.delete(old);
-    }
-    const buffer = await sound;
+    const buffer = await this.#sound(from, context);
     if (!buffer || this.#gone || mine !== this.#last) return;
     let at = context.currentTime;
     for (let i = 0; i + 1 < said.length; i += 2) {

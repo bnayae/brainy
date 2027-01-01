@@ -147,6 +147,16 @@ export const credits: Credit[] = [
     at: "https://www.naturalearthdata.com",
     files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
   },
+  // The flags that have a picture on them, such as the eagle of Egypt (packages/world/model/sheets).
+  {
+    kind: "world",
+    name: "flag-icons",
+    by: "Panayiotis Lipiridis",
+    licence: "MIT",
+    at: "https://github.com/lipis/flag-icons",
+    files: ["packages/world/assets/town/flags/"],
+    text: { copy: "MIT", notice: "Copyright (c) 2013 Panayiotis Lipiridis" },
+  },
   // The two proteins of the street of chemistry (packages/world/model/proteins.py).
   {
     kind: "science",
