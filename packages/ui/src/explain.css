@@ -51,6 +51,43 @@
   left: -24px;
   animation: b-explain-in 0.5s ease-out;
 }
+/* Words under a thing that leads somewhere. The world says where their middle is. */
+.b-way-sign {
+  visibility: hidden;
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--over-ink);
+  font: 600 var(--text-m) / 1.2 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 7px var(--halo),
+    0 0 16px var(--halo),
+    0 0 30px var(--halo);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: b-explain-in 0.5s ease-out;
+}
+.b-way-sign svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo)) drop-shadow(0 0 9px var(--halo));
+}
 .b-explain {
   position: absolute;
   z-index: 1;
@@ -168,7 +205,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .b-explain,
-  .b-explain-sign {
+  .b-explain-sign,
+  .b-way-sign {
     animation: none;
   }
 }

@@ -17,3 +17,9 @@ test("the map alone leads to every place and to every game", () => {
     expect(gates.has(gate), game.id).toBe(true);
   }
 });
+
+test("the cloud in the street of chemistry leads to a game that is there", () => {
+  const clouds = places.flatMap((p) => p.cloud ?? []);
+  expect(clouds).toEqual(["rain"]);
+  for (const to of clouds) expect(games.map((g) => g.id)).toContain(inGames[to]);
+});

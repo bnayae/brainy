@@ -23,6 +23,8 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
+  cloud?: string;
   /** Its sign breaks when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
@@ -262,6 +264,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_180_000,
     lab: true,
+    cloud: "rain",
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
 ];

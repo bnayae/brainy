@@ -292,6 +292,47 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the cloud over the pool leads to the rain cycle only when it is pressed, and one comes back to the pool", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const way = button(page, "אל מעגל הגשם");
+    await walk(page, [5.6, 23.5]);
+    await expect(way).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "25-cloud");
+    // The sign that explains the water never lies on the words.
+    const sign = button(page, "הסבר על מים");
+    await expect(sign).toBeVisible(slow);
+    const [a, b] = [await way.boundingBox(), await sign.boundingBox()];
+    if (!a || !b) throw new Error("something is missing");
+    const apart = b.y >= a.y + a.height - 1 || b.y + b.height <= a.y + 1;
+    expect(apart || b.x >= a.x + a.width - 1 || b.x + b.width <= a.x + 1).toBe(true);
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    await way.click({ force: true });
+    await expect(page).toHaveURL(/#\/game\/rain-cycle$/, slow);
+    await at(page, "מעגל הגשם");
+    await expect(page.locator(".b-stick")).toBeVisible(slow);
+    await shot(page, "26-rain");
+    // Its gate is behind the player, and says where it leads this time.
+    await walk(page, [0, 3]);
+    await walk(page, [0, 6.1]);
+    await button(page, "חזרה לרחוב הכימיה").click();
+    await expect(page).toHaveURL(/#\/place\/chemistry$/, slow);
+    await at(page, "רחוב הכימיה");
+    // Down beside the pool, and not where the street begins.
+    await expect(way).toBeVisible(slow);
+    const spot = await page.evaluate(() => {
+      type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+      return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+    });
+    expect(Math.hypot((spot?.x ?? 0) - 5.6, (spot?.z ?? 0) - 23.49)).toBeLessThan(0.2);
+    expect(errors).toEqual([]);
+  });
+
   test("in the street of chemistry the water, the gold, the air and the candle are each explained at their own place", async ({
     page,
   }) => {

@@ -79,3 +79,9 @@ export interface Task {
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
   asks?: { id: string; missed: boolean; hints: number };
 }
+/** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
+export interface Cloud {
+  at: T.Vector3;
+  wide: number;
+  low: number;
+}

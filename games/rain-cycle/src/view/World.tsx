@@ -16,6 +16,7 @@ interface Told {
 export function World({
   character,
   from,
+  home,
   calm,
   sound,
   ...told
@@ -23,6 +24,8 @@ export function World({
   character?: string;
   /** One comes out of the gate that leads there. */
   from?: string;
+  /** Where its gate leads. */
+  home: string;
   calm: boolean;
   sound: Sound;
 }) {
@@ -33,7 +36,7 @@ export function World({
   const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
-  const first = useRef({ character, from, calm, sound });
+  const first = useRef({ character, from, home, calm, sound });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "rc-canvas";
