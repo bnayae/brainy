@@ -95,6 +95,25 @@ export const words: Record<string, { said: string; slow: string }> = {
     slow: new URL("../../assets/mirrors/words/slow-sink.mp3", import.meta.url).href,
   },
 };
+/** More words, that nobody hears before they are asked for: of the page where one tongue lies on another. */
+export const more: typeof words = {
+  beg: {
+    said: new URL("../../assets/mirrors/words/beg.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-beg.mp3", import.meta.url).href,
+  },
+  bag: {
+    said: new URL("../../assets/mirrors/words/bag.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-bag.mp3", import.meta.url).href,
+  },
+  bug: {
+    said: new URL("../../assets/mirrors/words/bug.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-bug.mp3", import.meta.url).href,
+  },
+  cat: {
+    said: new URL("../../assets/mirrors/words/cat.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-cat.mp3", import.meta.url).href,
+  },
+};
 /** All that the hall is made of, for whoever brings it ahead. */
 export const mirrorFiles = () => [
   hall,

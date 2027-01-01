@@ -20,8 +20,8 @@ import {
 } from "@brainy/ui";
 import { type Hall, mirrorFiles, type Side } from "@brainy/world/mirrors";
 import { has3D, Sound } from "@brainy/world/street";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Pair, Session, told } from "../logic";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type Lay, type Pair, Session, told } from "../logic";
 import { useKeys } from "./keys";
 import { Mirrors } from "./Mirrors";
 import { Slowly } from "./Slowly";
@@ -33,16 +33,24 @@ import "./game.css";
 /** What the place is made of, for whoever brings it before one gets here. */
 export const files = mirrorFiles;
 
+/** The tongues that lie on each other: its code, its words and its voices come when one goes in. */
+const laying = () => import("./lay");
+type Laying = Awaited<ReturnType<typeof laying>>;
+
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
+  lay?: Lay;
   now?: Pick<GameProps<Pair>, "onSave" | "onFinish" | "onMoment">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.session = undefined;
+  kept.lay = undefined;
 };
 
+/** Nobody to listen to. */
+const never = () => () => {};
 /** What goes on where nothing has to be chosen, for a screen reader. */
 const on = { oops: "מה השתנה בפה?", yes: "עכשיו רק לשמוע", told: "הלאה", end: "שוב מההתחלה" } as const;
 
@@ -79,6 +87,10 @@ export default function Game({
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<Side | null>(null);
   const [near, setNear] = useState<Side | null>(null);
+  /** The page with the tongues, when it is open, and the glass that it is on. */
+  const [lay, setLay] = useState<(Laying & { session: Lay }) | null>(null);
+  const [glass, setGlass] = useState<HTMLElement | null>(null);
+  const laid = useSyncExternalStore(lay?.session.subscribe ?? never, () => lay?.session.state ?? null);
   const [menu, setMenu] = useState(false);
   const help = useHelp();
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
@@ -91,11 +103,16 @@ export default function Game({
     [scene, sound],
   );
   useEffect(() => {
-    const save = () => kept.now?.onSave?.(session.begun);
+    const save = () => {
+      const [here, there] = [session.begun, kept.lay?.begun];
+      kept.now?.onSave?.(there ? { ...here, lay: there } : here);
+    };
     save();
-    const stop = session.subscribe(save);
-    return () => void stop();
-  }, [session]);
+    const stops = [session.subscribe(save), lay?.session.subscribe(save)];
+    return () => {
+      for (const stop of stops) stop?.();
+    };
+  }, [session, lay]);
   // While the map lies over it all of it stands still.
   useEffect(() => {
     hall?.rest(!!covered);
@@ -122,7 +139,7 @@ export default function Game({
       if (session.can(side)) session.choose(side);
     } else session.next();
   }, [hall, session]);
-  const over = menu || near !== null;
+  const over = menu || near !== null || !!lay;
   const walks = !!hall && !over && !covered;
   const walk = useCallback(() => help.set(false), [help.set]);
   useKeys(hall, walks, act, walk);
@@ -137,10 +154,30 @@ export default function Game({
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(near !== null);
+  const mouth = useMemo(() => (lay && hall && glass ? lay.mouthOf(hall, glass) : null), [lay, hall, glass]);
+  const openLay = async () => {
+    sound.wake();
+    hall?.steer(0, 0);
+    try {
+      const page = await laying();
+      kept.lay ??= page.begin(content.items, saved);
+      setLay({ ...page, session: kept.lay });
+    } catch {
+      // No net now. The hall goes on, and the next press asks again.
+    }
+  };
+  /** Back to the hall, which is as it was. */
+  const closeLay = () => setLay(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !lay && hall) scene.attach(hall);
+    was.current = !!lay;
+  }, [lay, hall, scene]);
+  const deep = Number(help.open) + Number(near !== null) + Number(!!lay);
   const back = () => {
     if (menu) return signs.back();
     if (help.open) return help.set(false);
+    if (lay) return closeLay();
     setNear(null);
   };
   useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
@@ -182,11 +219,16 @@ export default function Game({
           <>
             <Help
               help={help}
-              about={`${pair.id} ${step}`}
-              missed={step === "see"}
-              hint={near === null && session.hints && { more: false, go: () => session.hint() }}
+              about={laid ? `${laid.set.id} ${laid.lay.over} ${laid.step}` : `${pair.id} ${step}`}
+              missed={laid ? laid.missed : step === "see"}
+              hint={
+                laid
+                  ? !["told", "end"].includes(laid.step) && { more: false, go: () => lay?.session.hint() }
+                  : near === null && session.hints && { more: false, go: () => session.hint() }
+              }
               steps={
                 !!hall &&
+                !lay &&
                 near === null &&
                 !ears &&
                 step !== "end" && { name: "לראות לאט איך אומרים", go: slowly }
@@ -196,7 +238,7 @@ export default function Game({
           </>
         }
       >
-        <div className="lm" data-menu={menu || undefined} data-near={near !== null || undefined}>
+        <div className="lm" data-menu={menu || undefined} data-near={near !== null || !!lay || undefined}>
           {flat ? (
             <div className="lm-flat" />
           ) : (
@@ -205,7 +247,12 @@ export default function Game({
               calm={calm}
               sound={sound}
               state={state}
-              near={near}
+              near={lay ? 0 : near}
+              bare={!!lay}
+              onWay={
+                hall && !over && ["ask", "told", "end"].includes(step) ? () => void openLay() : undefined
+              }
+              onGlass={setGlass}
               onReady={ready}
               onSpot={setSpot}
               onFrame={() => {
@@ -295,7 +342,10 @@ export default function Game({
               </p>
             </>
           )}
-          {hall && near !== null && !menu && (
+          {lay && mouth && !menu && (
+            <lay.LayView session={lay.session} mouth={mouth} frames={frames} onClose={closeLay} />
+          )}
+          {hall && near !== null && !lay && !menu && (
             <Slowly
               hall={hall}
               state={state}
@@ -313,6 +363,7 @@ export default function Game({
                   learnTopic(session, () => {
                     setMenu(false);
                     setNear(null);
+                    closeLay();
                   }),
                   soundTopic(loud, (on) => {
                     sound.on = on;

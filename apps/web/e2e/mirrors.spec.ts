@@ -16,7 +16,7 @@ async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const seen =
-      "header .b-button, .lm-ask, .lm-at, .lm-more, .b-next, .b-help-sign, .b-stick, .b-frame .b-action, .b-tip-sign, .b-close, .lm-track, .lm-ways fieldset";
+      "header .b-button, .lm-ask, .lm-at, .lm-more, .b-next, .b-help-sign, .b-stick, .b-frame .b-action, .b-tip-sign, .b-close, .lm-track, .lm-ways fieldset, .lm-words, .lm-way";
     const all = [...document.querySelectorAll(seen)]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .map((e) => [e, e.getBoundingClientRect()] as const)
@@ -272,6 +272,84 @@ test.describe("before the two mirrors", () => {
     });
     expect(Math.hypot((at?.x ?? 99) - 8.5, (at?.z ?? 99) - 7.8)).toBeLessThan(5.2);
     await shot(page, "21-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("one lays the tongue of one word over another, and finds what moved", async ({ page }) => {
+    const errors = await open(page);
+    await says(page, "איזה פה אומר three?");
+    await page.waitForTimeout(1200);
+    await shot(page, "30-way");
+    await button(page, "פה על פה").click();
+    const here = page.getByRole("region", { name: "פה על פה" });
+    await expect(here).toBeVisible(slow);
+    const word = (name: string) => here.getByRole("button", { name, exact: true });
+    await says(page, "נוגעים במילה ושומעים");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "31-hear");
+    await word("beg").click();
+    await page.waitForTimeout(3200);
+    await fits(page);
+    await shot(page, "32-slowly");
+    await word("bag").click();
+    await says(page, "שתי מילים, שתי לשונות");
+    await button(page, "להניח לשון על לשון").click();
+    await says(page, "איפה הלשון זזה?");
+    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await page.waitForTimeout(700);
+    await fits(page);
+    await shot(page, "33-laid");
+    // First a place where it hardly moved, and then the one where it did.
+    const at = async (selector: string) => {
+      const box = await page.locator(selector).boundingBox();
+      if (!box) throw new Error(`no ${selector}`);
+      return box;
+    };
+    const glass = await at(".lm-laid");
+    await here.getByRole("button", { name: "אמצע הלשון" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".lm-ask h2")).toHaveText(/כאן היא זזה רק קצת|זה ההבדל/);
+    await page.waitForTimeout(500);
+    await shot(page, "34-little");
+    if (await button(page, "הלאה").isHidden()) {
+      const wide = await at(".lm-laid g");
+      const [x, y] = [wide.x + wide.width / 2, wide.y + wide.height / 2];
+      expect(x > glass.x && x < glass.x + glass.width && y > glass.y && y < glass.y + glass.height).toBe(
+        true,
+      );
+      await page.mouse.click(x, y);
+    }
+    await says(page, "זה ההבדל");
+    await page.waitForTimeout(700);
+    await fits(page);
+    await shot(page, "35-told");
+    // All three may be tried now, and then it goes on.
+    await word("bug").click();
+    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await shot(page, "36-three");
+    await button(page, "הלאה").click();
+    await says(page, "נוגעים במילה ושומעים");
+    // The map, the help and the way out work in the middle of it, and it waits at the same place.
+    await help(page, "רמז קטן");
+    await expect(page.locator(".lm-words [data-hint]")).toHaveText("bug");
+    await word("bug").click();
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await expect(map).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(map).toBeHidden();
+    await button(page, "לחזור לאולם").click();
+    await says(page, "איזה פה אומר three?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "37-hall");
+    await button(page, "פה על פה").click();
+    await says(page, "שתי מילים, שתי לשונות");
+    await button(page, "להניח לשון על לשון").click();
+    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await page.waitForTimeout(700);
+    await shot(page, "38-bug");
     expect(errors).toEqual([]);
   });
 

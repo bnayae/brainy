@@ -24,6 +24,8 @@ interface Told {
   onOff(): void;
   /** A mirror was touched. */
   onHear(side: Side): void;
+  /** The glass of the left mirror, for whoever shows something of its own on it. */
+  onGlass(glass: HTMLElement | null): void;
 }
 /** The hall with the two mirrors, and what is written in it. */
 export function Mirrors({
@@ -32,6 +34,8 @@ export function Mirrors({
   sound,
   state,
   near,
+  bare,
+  onWay,
   children,
   ...told
 }: Told & {
@@ -41,6 +45,10 @@ export function Mirrors({
   state: State;
   /** The mirror that fills the screen. */
   near: Side | null;
+  /** Somebody else shows what lies on that one. */
+  bare?: boolean;
+  /** The way to the tongues that lie on each other, when it is open. */
+  onWay?: () => void;
   children?: ReactNode;
 }) {
   const whole = useRef<HTMLDivElement>(null);
@@ -52,11 +60,16 @@ export function Mirrors({
   const [share, setShare] = useState(0);
   /** The picture of the street before covers this place, until it is ready. */
   const [covered] = useState(() => carried());
-  const now = useRef({ ...told, state, near });
-  now.current = { ...told, state, near };
+  const now = useRef({ ...told, state, near, bare });
+  now.current = { ...told, state, near, bare };
   const first = useRef({ character, calm, sound });
   const nodes = useRef({ glass, over });
 
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    now.current.onGlass(pane.current);
+    return () => now.current.onGlass(null);
+  }, []);
   useEffect(() => {
     let gone = false;
     let mine: Hall | undefined;
@@ -71,7 +84,7 @@ export function Mirrors({
     take(whole.current?.parentElement ?? null);
     const frame = () => {
       if (!mine || gone) return;
-      overlay(mine, now.current.state, now.current.near, nodes.current.over);
+      overlay(mine, now.current.state, now.current.bare ? "none" : now.current.near, nodes.current.over);
       const [x, y] = mine.wish;
       if (wish.current) wish.current.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       now.current.onFrame(mine);
@@ -134,6 +147,7 @@ export function Mirrors({
             <div
               key={i}
               className="lm-glass"
+              ref={i ? undefined : pane}
               data-hint={(hint && step !== "ear" && i === right) || undefined}
               style={{
                 left: GLASS[i][0] - ROUND,
@@ -203,6 +217,12 @@ export function Mirrors({
             </div>
           );
         })}
+        {onWay && (
+          <button type="button" className="lm-way" onClick={onWay}>
+            <Drawn d={lines.laid} />
+            פה על פה
+          </button>
+        )}
         <div
           className="lm-wish"
           ref={wish}
@@ -240,7 +260,7 @@ function Marks({ word }: { word: Pair["want"] }) {
 function overlay(
   hall: Hall,
   state: State,
-  near: Side | null,
+  near: Side | "none" | null,
   over: readonly { current: HTMLDivElement | null }[],
 ) {
   const { step, pair, sides: says } = state;
