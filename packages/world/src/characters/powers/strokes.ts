@@ -33,8 +33,10 @@ uniform float wide;
 varying vec3 vK;
 void main() {
   vK = k;
-  vec3 side = normalize(cross(way, cameraPosition - position) + vec3(1e-6));
-  gl_Position = projectionMatrix * viewMatrix * vec4(position + side * k.x * wide * 4.0, 1.0);
+  // Whoever has it may be turned as a whole.
+  vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
+  vec3 side = normalize(cross(mat3(modelMatrix) * way, cameraPosition - at) + vec3(1e-6));
+  gl_Position = projectionMatrix * viewMatrix * vec4(at + side * k.x * wide * 4.0, 1.0);
 }`;
 /** The light of energy, and on paper a brush line on a white edge. */
 const fragment = /* glsl */ `

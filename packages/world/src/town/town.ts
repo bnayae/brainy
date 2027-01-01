@@ -540,6 +540,10 @@ export class Town {
     this.#place.lab?.hush();
     this.#o.onSaid?.(null);
   }
+  /** On the way to that place there is something to break. */
+  breaks(to: string) {
+    return this.#ways.acts(to);
+  }
   /** Runs by itself to the gate that leads to a place, and through it. False when there is no way. */
   goTo(to: string): boolean {
     const i = this.#data.gates.findIndex((g) => g.to === to);

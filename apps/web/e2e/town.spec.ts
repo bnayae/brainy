@@ -597,6 +597,9 @@ test.describe("walking between the places", () => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await small(page);
+      // The builder has a robot, and it breaks the window for him.
+      const robot = place === "fractions" && test.info().project.name === also;
+      if (robot) await page.addInitScript(() => localStorage.setItem("brainy.character", "builder"));
       await page.goto("/#/place/square");
       await at(page, "כיכר המזרקה");
       await page.evaluate(() => {
@@ -612,6 +615,7 @@ test.describe("walking between the places", () => {
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
       await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
+      await expect(button(page, `להיכנס אל ${title}`).locator("rect")).toHaveCount(robot ? 1 : 0);
       await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
