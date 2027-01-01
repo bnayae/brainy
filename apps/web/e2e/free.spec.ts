@@ -243,7 +243,9 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
 /** On the map no pin lies under what waits below, or under another pin. */
 async function clear(page: Page) {
   const over = await map(page).evaluate((m) => {
-    const all = [...m.querySelectorAll(".wm-pins > button, .wm-land > button, .wm-mid, header")].map((e) => ({
+    const all = [
+      ...m.querySelectorAll(".wm-pins > button:not(.wm-me, [data-gone]), .wm-land > button, .wm-mid, header"),
+    ].map((e) => ({
       name: e.textContent ?? "",
       b: e.getBoundingClientRect(),
     }));

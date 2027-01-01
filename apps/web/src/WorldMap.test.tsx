@@ -5,6 +5,7 @@ import WorldMap from "./WorldMap";
 
 beforeEach(() => {
   localStorage.clear();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
