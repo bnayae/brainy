@@ -1,5 +1,5 @@
 import type { Town } from "@brainy/world/town";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 const steps: Record<string, [x: number, y: number]> = {
   ArrowRight: [1, 0],
@@ -13,6 +13,9 @@ const steps: Record<string, [x: number, y: number]> = {
 };
 /** Walking from the keyboard: arrows or WASD, and space or enter for the action. */
 export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk: () => void) {
+  // What the button does changes with every circle that one comes to. Whoever holds the stick walks on through it.
+  const now = useRef({ act, onWalk });
+  now.current = { act, onWalk };
   useEffect(() => {
     if (!town || !on) return;
     const down = new Set<string>();
@@ -22,7 +25,7 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
         x += steps[k]?.[0] ?? 0;
         y += steps[k]?.[1] ?? 0;
       }
-      if (x || y) onWalk();
+      if (x || y) now.current.onWalk();
       town.steer(x, y);
     };
     const press = (e: KeyboardEvent) => {
@@ -34,7 +37,7 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
       } else if (e.code === "Space" || e.code === "Enter") {
         if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
         e.preventDefault();
-        act();
+        now.current.act();
       }
     };
     const release = (e: KeyboardEvent) => {
@@ -53,5 +56,5 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
       removeEventListener("blur", blur);
       town.steer(0, 0);
     };
-  }, [town, on, act, onWalk]);
+  }, [town, on]);
 }

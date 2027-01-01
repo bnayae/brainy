@@ -151,7 +151,7 @@ async function toBench(page: Page) {
   await choose(page, "לימוד", "בונים את הענק");
 }
 
-/** Presses the circle of a reason on the floor, waits until the player stands in it, and chooses it. */
+/** Presses a circle of a question on the floor, waits until the player stands in it, and chooses it. */
 async function reason(page: Page, i: number, text: string) {
   const at = () =>
     page.evaluate((i) => {
@@ -228,14 +228,22 @@ test.describe("in the forge of Hephaestus", () => {
     await page.waitForTimeout(2500);
     await fits(page);
     await shot(page, "2-know");
-    await button(page, "מטיל חום זהוב").click();
+    // Nobody has to answer: whoever walks away finds the question again.
+    await walkAway(page);
+    await toBench(page);
+    await says(page, /מבקש נחושת/);
+    // The bars are circles on the floor before the bench. First a wrong one: it is the last of the four.
+    await reason(page, 3, "מטיל חום זהוב");
     await expect(page.getByText("לא זה. מסתכלים על הצבע.")).toBeVisible();
-    await button(page, "מטיל אדמדם").click();
+    await reason(page, 1, "מטיל אדמדם");
+    await fits(page);
     await button(page, "הלאה").click();
-    await button(page, "מטיל כסוף").click();
+    await reason(page, 2, "מטיל כסוף");
     await button(page, "הלאה").click();
     await says(page, /איזה מהם זהב/);
-    await button(page, "מטיל צהוב מבריק").click();
+    await page.waitForTimeout(2500);
+    await shot(page, "2-scale");
+    await reason(page, 0, "מטיל צהוב מבריק");
     await fits(page);
     await button(page, "הלאה").click();
 

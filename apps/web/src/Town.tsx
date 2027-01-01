@@ -38,6 +38,7 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
+import { useKeys } from "./keys";
 import type { Here } from "./WorldMap";
 import "./town.css";
 
@@ -45,16 +46,6 @@ import "./town.css";
 const Explained = lazy(() => import("./Explained"));
 const CloudSign = lazy(() => import("./CloudSign"));
 
-const steps: Record<string, [x: number, y: number]> = {
-  ArrowRight: [1, 0],
-  ArrowLeft: [-1, 0],
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
-  KeyD: [1, 0],
-  KeyA: [-1, 0],
-  KeyW: [0, 1],
-  KeyS: [0, -1],
-};
 /** What the button does where one joins atoms and molecules. */
 const acts: Record<Task["act"], { name: string; drawing: string }> = {
   // An atom that holds out its hand.
@@ -286,64 +277,7 @@ export default function Town({
     }
   }, [street, character]);
 
-  const atGlobe = !!globe;
-  // Arrows or WASD to run, space or enter to go in.
-  useEffect(() => {
-    if (!street || menu || paused) return;
-    const down = new Set<string>();
-    // At the globe the arrows look further to their side, plus and minus come nearer and go back, and the letters walk.
-    const globes: Record<string, () => void> = {
-      ArrowLeft: () => street.spin(15, true),
-      ArrowRight: () => street.spin(-15, true),
-      ArrowUp: () => street.climb(12),
-      ArrowDown: () => street.climb(-12),
-      "+": () => street.zoom(1),
-      "=": () => street.zoom(1),
-      "-": () => street.zoom(-1),
-      _: () => street.zoom(-1),
-    };
-    const steer = () => {
-      let [x, y] = [0, 0];
-      for (const k of down) {
-        x += steps[k]?.[0] ?? 0;
-        y += steps[k]?.[1] ?? 0;
-      }
-      if (x || y) setWalked(true);
-      street.steer(x, y);
-    };
-    const on = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const globe = atGlobe ? (globes[e.code] ?? globes[e.key]) : undefined;
-      if (globe) {
-        globe();
-        e.preventDefault();
-      } else if (steps[e.code]) {
-        down.add(e.code);
-        steer();
-        e.preventDefault();
-      } else if (e.code === "Space" || e.code === "Enter") {
-        if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
-        e.preventDefault();
-        street.enter();
-      }
-    };
-    const off = (e: KeyboardEvent) => {
-      if (down.delete(e.code)) steer();
-    };
-    const blur = () => {
-      down.clear();
-      steer();
-    };
-    addEventListener("keydown", on);
-    addEventListener("keyup", off);
-    addEventListener("blur", blur);
-    return () => {
-      removeEventListener("keydown", on);
-      removeEventListener("keyup", off);
-      removeEventListener("blur", blur);
-      street.steer(0, 0);
-    };
-  }, [street, menu, paused, atGlobe]);
+  useKeys(street, !menu && !paused, !!globe, () => setWalked(true));
 
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
