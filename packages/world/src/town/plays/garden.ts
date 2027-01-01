@@ -1,17 +1,22 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
+import { sign } from "./paint";
 import type { Takes } from "./play";
 import { bright, drawn, flat, Many, type Stand } from "./things";
 
-/** The four halves of a step: their colours, whether they are long, and how many teeth they have. */
+/** The four halves of a step: their light, their own colour and their shade, whether they are long, and how many teeth. */
 const KIND = {
-  A: ["#d8493f", "#8f2a28", true, 2],
-  T: ["#e0b13a", "#936a1c", false, 2],
-  G: ["#3aa35c", "#1f6439", true, 3],
-  C: ["#3b78c9", "#224a86", false, 3],
+  A: ["#e2796a", "#a93a34", "#4f1718", true, 2],
+  T: ["#ffe391", "#c08a2a", "#6d4611", false, 2],
+  G: ["#7fcfa0", "#2f7f5a", "#123c2c", true, 3],
+  C: ["#86b6f2", "#2f5faf", "#14294f", false, 3],
 } as const;
 export type Letter = keyof typeof KIND;
 const LETTERS = ["A", "T", "G", "C"] as const;
+const SIDES = [-1, 1] as const;
+const INK = "#0e1726";
+/** The rings of the tower, where its strands are of the same stuff. */
+const RING = ["#f4f9ff", "#a9bcd8", "#55698f"] as const;
 
 /** The flat ladder at the foot of the tower. */
 const Z = -19.2;
@@ -19,11 +24,20 @@ const TOP = 5.25;
 const LOW = 0.45;
 /** From the middle to a strand, and how high a step is. */
 const WIDE = 3.45;
-const HIGH = 0.66;
-/** Two ladders side by side are as high, and narrow. */
+const HIGH = 0.8;
+/** Two ladders side by side are as high, and narrow, so everything in them is smaller. */
 const NARROW = 1.42;
+const SMALL = 0.66;
 const BESIDE = 2.05;
-const MOST = 14;
+const MOST = 10;
+/** A long half goes so far towards the other strand, and the teeth of a short one go so far into it, in its heights. */
+const FAR = 0.57;
+const TOOTH = 0.56;
+/** The rings stand out from a half, so a picture of it is so much higher than the half itself. */
+const ROOM = 1.3;
+/** How long a half is on its way to its step, and how long the light of a joint lasts. */
+const COMES = 0.6;
+const FLASH = 0.5;
 /** Where the circles are, for four and for three of them. */
 export const FOUR = [-2.18, -0.73, 0.73, 2.18].map((x) => [x, -11.9] as const);
 export const THREE = [-2, 0, 2].map((x) => [x, -11.9] as const);
@@ -31,50 +45,85 @@ export const THREE = [-2, 0, 2].map((x) => [x, -11.9] as const);
 /** The tower opens at its foot, so it is drawn here without what was there. */
 export const gardenTakes: Takes = { "dna-tower": () => true };
 
-/** The outline of a half from its strand, on the left, to its teeth or the gaps for them. */
-function outline(c: CanvasRenderingContext2D, letter: Letter, w: number, h: number) {
-  const [, , long, teeth] = KIND[letter];
-  const wide = long ? w * 0.6 : w * 0.4 - 4;
-  const [edge, deep] = [8, w / 12];
-  const each = (h - 2 * edge) / teeth;
-  c.beginPath();
-  c.moveTo(0, edge);
-  c.lineTo(wide, edge);
-  for (let i = 0; i < teeth; i++) {
-    const y = edge + i * each;
-    const out = long ? -deep : deep - 4;
-    const [a, b] = long ? [0.24, 0.32] : [0.28, 0.36];
-    for (const [x, k] of [
-      [wide, a],
-      [wide + out, b],
-      [wide + out, 1 - b],
-      [wide, 1 - a],
-      [wide, 1],
-    ] as const)
-      c.lineTo(x, y + each * k);
-  }
-  c.lineTo(0, h - edge);
-  c.closePath();
+/** How far a half goes from its strand, without its teeth. `wide`: from strand to strand. */
+const reach = (letter: Letter, wide: number) => wide * (KIND[letter][3] ? FAR : 1 - FAR);
+/** A round tube, lit from above. */
+function tube(c: CanvasRenderingContext2D, h: number, [light, own, dark]: readonly [string, string, string]) {
+  const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
+  for (const [k, hue] of [
+    [0, own],
+    [0.16, light],
+    [0.3, light],
+    [0.46, own],
+    [0.72, own],
+    [1, dark],
+  ] as const)
+    g.addColorStop(k, hue);
+  return g;
 }
-/** Draws a half in a box. It looks to the right; whoever wants it from the other strand turns the box round. */
-export function half(c: CanvasRenderingContext2D, letter: Letter, w: number, h: number) {
-  const [light, dark] = KIND[letter];
-  const g = c.createLinearGradient(0, 8, 0, h - 8);
-  g.addColorStop(0, light);
-  g.addColorStop(0.55, light);
-  g.addColorStop(1, dark);
-  outline(c, letter, w, h);
-  c.fillStyle = g;
-  c.fill();
+/**
+ * The seam between two halves, from top to bottom: round teeth that go `way` from `x`. Those of a short half are a
+ * little smaller than the gaps of a long one, so that light goes between them.
+ */
+function seam(c: CanvasRenderingContext2D, teeth: number, x: number, h: number, way: 1 | -1, more: number) {
+  const each = h / teeth;
+  const r = each * 0.29 + more;
+  const long = h * TOOTH;
+  const q = (each / 2 - r) * 0.8;
+  for (let i = 0; i < teeth; i++) {
+    const y = -h / 2 + (i + 0.5) * each;
+    c.lineTo(x, y - r - q);
+    c.quadraticCurveTo(x, y - r, x + way * q, y - r);
+    c.lineTo(x + way * (long - r), y - r);
+    c.arc(x + way * (long - r), y, r, -Math.PI / 2, Math.PI / 2, way < 0);
+    c.lineTo(x + way * q, y + r);
+    c.quadraticCurveTo(x, y + r, x, y + r + q);
+  }
+}
+/**
+ * Draws a half from its strand, at 0, towards the other one. `wide`: from strand to strand. `turned`: it comes from the
+ * right, and its letter is read all the same.
+ */
+export function half(c: CanvasRenderingContext2D, letter: Letter, wide: number, h: number, turned = false) {
+  const [light, own, dark, long, teeth] = KIND[letter];
+  const far = reach(letter, wide);
   c.save();
-  c.clip();
-  c.fillStyle = "rgba(255,255,255,.28)";
-  c.fillRect(0, h * 0.13, w, h * 0.11);
-  c.restore();
+  if (turned) c.scale(-1, 1);
   c.lineJoin = "round";
-  c.lineWidth = h * 0.06;
-  c.strokeStyle = "#14202c";
+  c.strokeStyle = INK;
+  c.beginPath();
+  c.moveTo(0, -h / 2);
+  c.lineTo(far - 0.02 * h, -h / 2);
+  seam(c, teeth, far - 0.02 * h, h, long ? -1 : 1, (long ? 0.018 : -0.018) * h);
+  c.lineTo(far - 0.02 * h, h / 2);
+  c.lineTo(0, h / 2);
+  c.closePath();
+  c.fillStyle = tube(c, h, [light, own, dark]);
+  c.fill();
+  c.lineWidth = h * 0.045;
   c.stroke();
+  const ring = h * 0.2;
+  const at = far - h * (long ? TOOTH + 0.32 : 0.34);
+  c.beginPath();
+  c.roundRect(at - ring / 2, -h * 0.58, ring, h * 1.16, ring * 0.45);
+  c.fillStyle = tube(c, h * 1.16, RING);
+  c.fill();
+  c.stroke();
+  // In the middle of what is seen between the strand and the ring. In a long one a little nearer to the ring, so that
+  // the strand doesn't hide it when the half stands out.
+  const [from, to] = [Math.min(h * 0.5, at * 0.3), at - ring / 2];
+  c.translate(from + (to - from) * (long && wide > h * 5 ? 0.58 : 0.5), h * 0.04);
+  if (turned) c.scale(-1, 1);
+  c.font = `800 ${h * 0.72}px ${sign.font}`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = sign.text;
+  c.shadowColor = "rgba(6,10,20,.9)";
+  for (const soft of [0.2, 0.1, 0.05]) {
+    c.shadowBlur = h * soft;
+    c.fillText(letter, 0, 0);
+  }
+  c.restore();
 }
 /** One half in a circle, or a whole side from top to bottom, as they will lie in the ladder. */
 export const picture =
@@ -82,15 +131,15 @@ export const picture =
   (c: CanvasRenderingContext2D, size: number): void => {
     const n = letters.length;
     const k = size / 400;
-    const each = (n > 1 ? 236 : 150) / n;
+    const [h, each] = n > 1 ? [76, 90] : [160, 0];
+    const wide = n > 1 ? 450 : 500;
     letters.forEach((letter, i) => {
-      const wide = KIND[letter][2] ? 288 : 228;
-      const q = n > 1 ? 0.86 : 1.06;
+      const far = reach(letter, wide) + (KIND[letter][3] ? 0 : h * TOOTH);
       c.save();
       // In the near part of the circle, so that whoever stands there doesn't hide it.
-      c.translate((200 + (wide * q) / 2) * k, ((n > 1 ? 112 : 152) + i * each) * k);
-      c.scale(-q * k, ((each * (n > 1 ? 0.86 : 1)) / 120) * k);
-      half(c, letter, 480, 120);
+      c.translate((200 + far / 2) * k, ((n > 1 ? 138 : 226) + i * each) * k);
+      c.scale(k, k);
+      half(c, letter, wide, h, true);
       c.restore();
     });
   };
@@ -98,34 +147,80 @@ export const picture =
 /** What a ladder shows: its steps from the top, each with its left and its right half, where there is one. */
 export type Steps = readonly (readonly [Letter | null, Letter | null])[];
 
+/** What every ladder is made with. */
+interface Made {
+  strand: T.Texture;
+  /** The light in a closed joint, for two teeth and for three. */
+  seams: readonly [T.Texture, T.Texture];
+  flash: T.Texture;
+}
+
 /** One ladder: two strands, and as many halves of each kind as there can be. */
 class Ladder {
   readonly group = new T.Group();
-  readonly #halves: Record<Letter, Many>;
+  /** By letter, and by the side they are on: on the right they are turned, and their letter isn't. */
+  readonly #halves = new Map<string, Many>();
   readonly #strands: Many;
+  readonly #seams: readonly [Many, Many];
+  readonly #flash: Many;
   readonly #wide: number;
+  readonly #tall: number;
+  readonly #paint: T.Texture;
   /** Which one is which step: by side and step. */
-  #at = new Map<string, { letter: Letter; i: number }>();
+  #at = new Map<string, { kind: string; i: number }>();
+  /** Joints that were closed already, and what is still to come. */
+  #closed = new Set<number>();
+  #soon: { after: number; go: () => void }[] = [];
 
-  constructor(stage: Stage, wide: number, halves: T.Texture, strand: T.Texture) {
+  constructor(stage: Stage, wide: number, tall: number, { strand, seams, flash }: Made) {
     this.#wide = wide;
-    const many = (letter: Letter) => {
-      const shape = flat(wide * 2, HIGH).translate(wide, 0, 0);
-      const row = LETTERS.indexOf(letter);
-      const uv = shape.getAttribute("uv");
-      for (let i = 0; i < uv.count; i++) uv.setY(i, (3 - row + uv.getY(i)) / 4);
-      const m = new Many(stage, shape, bright(halves), MOST);
-      m.mesh.renderOrder = 7;
-      return m;
-    };
-    this.#halves = { A: many("A"), T: many("T"), G: many("G"), C: many("C") };
-    this.#strands = new Many(stage, flat(0.62, TOP - LOW + 0.3), bright(strand), 2);
+    this.#tall = tall;
+    // As wide as a long half, and a short one with its teeth.
+    const box = wide * 2 * FAR + 0.06;
+    const high = tall * ROOM;
+    const px = 112 / high;
+    this.#paint = drawn(Math.ceil(box * px) * 2, 448, (c, w) => {
+      LETTERS.forEach((letter, row) => {
+        for (const side of SIDES) {
+          c.save();
+          c.translate(side < 0 ? 0 : w, (row + 0.5) * 112);
+          half(c, letter, wide * 2 * px, tall * px, side > 0);
+          c.restore();
+        }
+      });
+    });
+    LETTERS.forEach((letter, row) => {
+      for (const side of SIDES) {
+        const shape = flat(box, high).translate((-side * box) / 2, 0, 0);
+        const uv = shape.getAttribute("uv");
+        for (let i = 0; i < uv.count; i++)
+          uv.setXY(i, (uv.getX(i) + (side < 0 ? 0 : 1)) / 2, (3 - row + uv.getY(i)) / 4);
+        const m = new Many(stage, shape, bright(this.#paint), MOST);
+        m.mesh.renderOrder = 7;
+        this.#halves.set(`${side}${letter}`, m);
+      }
+    });
+    this.#strands = new Many(
+      stage,
+      flat(tall * 1.06 - (HIGH - tall) * 1.2, TOP - LOW + 0.56),
+      bright(strand),
+      2,
+    );
     this.#strands.mesh.renderOrder = 8;
-    this.group.add(this.#strands.mesh, ...Object.values(this.#halves).map((m) => m.mesh));
+    const light = (map: T.Texture) => new Many(stage, flat(tall * 1.5, tall * 1.5), bright(map), MOST);
+    this.#seams = [light(seams[0]), light(seams[1])];
+    this.#flash = new Many(stage, flat(2.6, 2.1), bright(flash), MOST);
+    for (const m of this.#seams) m.mesh.renderOrder = 9;
+    this.#flash.mesh.renderOrder = 10;
+    this.group.add(...this.#all.map((m) => m.mesh));
+  }
+  get #all() {
+    return [this.#strands, ...this.#halves.values(), ...this.#seams, this.#flash];
   }
   /** `x`: where its middle is. Null: it isn't there. */
   show(x: number | null, steps: Steps, lone: boolean) {
     const y = (TOP + LOW) / 2;
+    this.#soon = [];
     for (const i of [0, 1])
       this.#strands.send(
         i,
@@ -133,49 +228,80 @@ class Ladder {
         { long: 0.4 },
       );
     const old = this.#at;
-    const next = new Map<string, { letter: Letter; i: number }>();
-    const free = { A: new Set<number>(), T: new Set<number>(), G: new Set<number>(), C: new Set<number>() };
-    for (const l of LETTERS) for (let i = 0; i < MOST; i++) free[l].add(i);
-    const all: { key: string; letter: Letter; to: Stand }[] = [];
-    steps.forEach(([a, b], row) => {
-      if (x === null) return;
-      for (const [side, letter] of [
-        [-1, a],
-        [1, b],
-      ] as const)
-        if (letter)
-          all.push({
-            key: `${side}/${row}`,
-            letter,
-            to: {
-              x: x + side * this.#wide,
-              y: this.#high(row, steps.length),
-              z: Z,
-              turn: side > 0 ? Math.PI : 0,
-            },
-          });
+    const next = new Map<string, { kind: string; i: number }>();
+    const free = new Map(
+      [...this.#halves.keys()].map((k) => [k, new Set(Array.from({ length: MOST }, (_, i) => i))]),
+    );
+    const all: { key: string; kind: string; to: Stand }[] = [];
+    steps.forEach((step, row) => {
+      SIDES.forEach((side, i) => {
+        const letter = step[i];
+        if (x === null || !letter) return;
+        const to = { x: x + side * this.#wide, y: this.#high(row, steps.length), z: Z };
+        all.push({ key: `${side}/${row}`, kind: `${side}${letter}`, to });
+      });
     });
     // What is there already stays the one that it was.
-    for (const { key, letter } of all) {
+    for (const { key, kind } of all) {
       const was = old.get(key);
-      if (was?.letter === letter) {
-        next.set(key, was);
-        free[letter].delete(was.i);
-      }
+      if (was?.kind !== kind) continue;
+      next.set(key, was);
+      free.get(kind)?.delete(was.i);
     }
-    for (const { key, letter, to } of all) {
+    for (const { key, kind, to } of all) {
+      const halves = this.#halves.get(kind);
       let mine = next.get(key);
       if (!mine) {
-        const i = free[letter].values().next().value ?? 0;
-        free[letter].delete(i);
-        mine = { letter, i };
+        const i = free.get(kind)?.values().next().value ?? 0;
+        free.get(kind)?.delete(i);
+        mine = { kind, i };
         next.set(key, mine);
-        this.#halves[letter].put(i, { ...this.#from, turn: to.turn });
+        halves?.put(i, this.#from);
       }
-      this.#halves[letter].send(mine.i, to, { long: 0.6, high: 0.2 });
+      halves?.send(mine.i, to, { long: COMES, high: 0.2 });
     }
-    for (const l of LETTERS) for (const i of free[l]) this.#halves[l].send(i, null, { long: 0.25 });
+    for (const [kind, rest] of free)
+      for (const i of rest) this.#halves.get(kind)?.send(i, null, { long: 0.25 });
     this.#at = next;
+    this.#join(x, steps);
+  }
+  /** Light goes through a joint that closes, and stays in it. */
+  #join(x: number | null, steps: Steps) {
+    const was = this.#closed;
+    this.#closed = new Set();
+    for (let row = 0; row < MOST; row++) {
+      const [a, b] = steps[row] ?? [null, null];
+      const [p, q] = [a && KIND[a], b && KIND[b]];
+      const fits = x !== null && p && q && p[3] !== q[3] && p[4] === q[4];
+      if (!fits || !a) {
+        for (const m of [...this.#seams, this.#flash]) m.send(row, null, { long: 0.1 });
+        continue;
+      }
+      this.#closed.add(row);
+      // The teeth go from the short half into the long one.
+      const at = {
+        x: x - this.#wide + reach(a, this.#wide * 2),
+        y: this.#high(row, steps.length),
+        z: Z + 0.01,
+      };
+      const middle = { ...at, x: at.x + (p[3] ? -1 : 1) * (TOOTH / 2) * this.#tall };
+      const old = was.has(row);
+      this.#seams.forEach((m, i) => {
+        const mine = p[4] === i + 2;
+        m.send(row, mine ? { ...middle, turn: p[3] ? Math.PI : 0 } : null, {
+          after: old ? 0 : COMES,
+          long: 0.12,
+        });
+      });
+      if (old) continue;
+      this.#soon.push(
+        {
+          after: COMES,
+          go: () => this.#flash.send(row, { ...middle, z: Z + 0.06 }, { long: FLASH * 0.3 }),
+        },
+        { after: COMES + FLASH * 0.4, go: () => this.#flash.send(row, null, { long: FLASH }) },
+      );
+    }
   }
   /** Where a new half comes from: the hands of the player. */
   #from: Stand = { x: 0, y: 1.2, z: -12.5, size: 0.3 };
@@ -185,23 +311,32 @@ class Ladder {
   #high(row: number, many: number) {
     return TOP - ((row + 0.5) * (TOP - LOW)) / many;
   }
-  /** Where the missing half of a step would be. */
+  /** Where a step is. */
   gap(row: number, many: number): Stand {
     return { x: 0, y: this.#high(row, many), z: Z - 0.02 };
   }
-  /** A half that doesn't fit stays a little outside. */
+  /** A half that doesn't fit comes as far as the other one, and goes back a little. */
   aside(row: number, much: number) {
     const it = this.#at.get(`1/${row}`);
-    if (!it) return;
-    const many = this.#halves[it.letter];
-    const { x, ...to } = many.goal(it.i);
-    many.send(it.i, { ...to, x: x + much }, { long: 0.6, high: 0.2 });
+    const halves = it && this.#halves.get(it.kind);
+    if (!it || !halves) return;
+    const to = { ...halves.goal(it.i) };
+    halves.send(it.i, { ...to, x: to.x + much * 0.7 }, { long: COMES, high: 0.2 });
+    this.#soon.push({
+      after: COMES + 0.05,
+      go: () => halves.send(it.i, { ...to, x: to.x + much }, { long: 0.3 }),
+    });
   }
   step(dt: number) {
-    for (const m of [this.#strands, ...Object.values(this.#halves)]) m.step(dt);
+    const now = this.#soon;
+    for (const s of now) s.after -= dt;
+    this.#soon = now.filter((s) => s.after > 0);
+    for (const s of now) if (s.after <= 0) s.go();
+    for (const m of this.#all) m.step(dt);
   }
   dispose() {
-    for (const m of [this.#strands, ...Object.values(this.#halves)]) m.dispose();
+    for (const m of this.#all) m.dispose();
+    this.#paint.dispose();
   }
 }
 
@@ -215,8 +350,8 @@ export interface Shown {
   /** The step that waits for a half, or -1. */
   waits: number;
   /**
-   * Steps whose halves don't close. They stay apart, with a red line around them. A half never takes another colour: by
-   * its colour one knows which one it is.
+   * Steps whose halves don't close. They stay apart, without the light of a joint and with an ember between them. A half
+   * never takes another colour: by its colour one knows which one it is.
    */
   off: readonly number[];
   /** The step that is meant, in both ladders: a line goes around it. Or -1. */
@@ -234,7 +369,7 @@ export class Foot {
   readonly #now: Ladder;
   readonly #then: Ladder;
   readonly #gap: Many;
-  /** The lines around a step that doesn't close, and around the one that is meant. */
+  /** An ember in a step that doesn't close, and a line around the one that is meant. */
   readonly #open: Many;
   readonly #meant: Many;
   readonly #maps: T.Texture[];
@@ -249,69 +384,103 @@ export class Foot {
       return low.y > (out > 2.8 ? 4.55 : 5.3) || high.y < 0.5 || triangles === 188;
     });
     this.#tower.put(0, { x: 0, y: 0, z: -19.4 });
-    const halves = drawn(480, 480, (c) => {
-      LETTERS.forEach((letter, i) => {
-        c.save();
-        c.translate(0, i * 120);
-        half(c, letter, 480, 120);
-        c.restore();
-      });
-    });
-    const strand = drawn(96, 768, (c, w, h) => {
-      const [x, r] = [w / 2, w * 0.42];
+    const strand = drawn(112, 720, (c, w, h) => {
+      const [x, r] = [w / 2, w * 0.44];
       const g = c.createLinearGradient(x - r, 0, x + r, 0);
       for (const [k, hue] of [
-        [0, "#5d78a6"],
-        [0.3, "#d9e8fb"],
-        [0.55, "#aac3e6"],
-        [1, "#465f8c"],
+        [0, "#4b628f"],
+        [0.28, "#dcebfb"],
+        [0.5, "#b5cbe8"],
+        [0.8, "#7f97c0"],
+        [1, "#3c5079"],
       ] as const)
         g.addColorStop(k, hue);
-      c.beginPath();
-      c.roundRect(x - r, -20, 2 * r, h + 12, 22);
       c.fillStyle = g;
-      c.fill();
       c.lineWidth = 5;
-      c.strokeStyle = "#0f1a2c";
+      c.strokeStyle = INK;
+      c.save();
+      c.beginPath();
+      c.roundRect(x - r, 4, 2 * r, h - 8, r * 0.7);
+      c.fill();
       c.stroke();
       c.clip();
       c.lineWidth = 3;
-      c.strokeStyle = "rgba(20,34,60,.55)";
-      for (let y = 20; y < h; y += 50) {
+      c.strokeStyle = "rgba(20,34,60,.6)";
+      for (let y = 52; y < h - 40; y += 58) {
         c.beginPath();
         c.moveTo(x - r, y);
-        c.quadraticCurveTo(x, y + 16, x + r, y);
+        c.quadraticCurveTo(x, y + 20, x + r, y);
         c.stroke();
       }
+      c.restore();
     });
+    /** A joint of its own height, with room around it for its light. */
+    const light = (teeth: 2 | 3) =>
+      drawn(144, 144, (c, w) => {
+        const h = w / 1.5;
+        c.translate(w / 2, w / 2);
+        c.beginPath();
+        c.rect(-w / 2, -h / 2 + 3, w, h - 6);
+        c.clip();
+        c.beginPath();
+        c.moveTo((-h * TOOTH) / 2, -h / 2);
+        seam(c, teeth, (-h * TOOTH) / 2, h, 1, 0);
+        c.lineTo((-h * TOOTH) / 2, h / 2);
+        c.lineJoin = "round";
+        c.shadowColor = "#8feaff";
+        for (const [wide, soft] of [
+          [5, 16],
+          [3.5, 7],
+          [3, 0],
+        ] as const) {
+          c.lineWidth = wide;
+          c.shadowBlur = soft;
+          c.strokeStyle = soft ? "rgba(190,245,255,.8)" : "#f6feff";
+          c.stroke();
+        }
+      });
+    const soft = (hue: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
+      c.scale(w / 2, h / 2);
+      const g = c.createRadialGradient(1, 1, 0, 1, 1, 1);
+      for (const [k, much] of [
+        [0, 1],
+        [0.25, 0.7],
+        [0.6, 0.2],
+        [1, 0],
+      ] as const)
+        g.addColorStop(k, `rgba(${hue},${much})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 2, 2);
+    };
+    const flash = drawn(128, 128, soft("214,248,255"));
+    const ember = drawn(128, 128, soft("255,92,56"));
     const gap = drawn(480, 120, (c, w, h) => {
       const g = c.createLinearGradient(w * 0.5, 0, w, 0);
-      g.addColorStop(0, "rgba(255,255,255,0)");
-      g.addColorStop(0.3, "rgba(255,255,255,.75)");
-      g.addColorStop(0.92, "rgba(255,255,255,.75)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
+      g.addColorStop(0, "rgba(214,248,255,0)");
+      g.addColorStop(0.3, "rgba(214,248,255,.7)");
+      g.addColorStop(0.92, "rgba(214,248,255,.7)");
+      g.addColorStop(1, "rgba(214,248,255,0)");
       c.filter = "blur(7px)";
       c.fillStyle = g;
-      c.fillRect(w * 0.5, 22, w * 0.5, h - 44);
+      c.fillRect(w * 0.5, 20, w * 0.5, h - 40);
     });
-    const line = (colour: string, wide: number) =>
-      drawn(wide * 70, 70, (c, w, h) => {
-        c.strokeStyle = colour;
-        c.shadowColor = colour;
-        c.shadowBlur = 9;
-        c.lineWidth = 5;
-        c.beginPath();
-        c.roundRect(10, 10, w - 20, h - 20, 16);
-        c.stroke();
-      });
-    const [red, gold] = [line("#ff5a42", 8), line("#ffc24a", 4)];
-    this.#maps = [halves, strand, gap, red, gold];
-    this.#open = new Many(stage, flat(WIDE * 2 + 0.3, 0.92), bright(red), MOST);
-    this.#meant = new Many(stage, flat(NARROW * 2 + 0.5, 0.92), bright(gold), 2);
-    for (const m of [this.#open, this.#meant]) m.mesh.renderOrder = 9;
-    this.#ladder = new Ladder(stage, WIDE, halves, strand);
-    this.#now = new Ladder(stage, NARROW, halves, strand);
-    this.#then = new Ladder(stage, NARROW, halves, strand);
+    const gold = drawn(280, 70, (c, w, h) => {
+      c.strokeStyle = c.shadowColor = "#ffc24a";
+      c.shadowBlur = 9;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.roundRect(10, 10, w - 20, h - 20, 16);
+      c.stroke();
+    });
+    const made: Made = { strand, seams: [light(2), light(3)], flash };
+    this.#maps = [strand, ...made.seams, flash, ember, gap, gold];
+    this.#open = new Many(stage, flat(2.3, 1.5), bright(ember), MOST);
+    this.#meant = new Many(stage, flat(NARROW * 2 + 0.66, 0.98), bright(gold), 2);
+    this.#open.mesh.renderOrder = 6;
+    this.#meant.mesh.renderOrder = 9;
+    this.#ladder = new Ladder(stage, WIDE, HIGH, made);
+    this.#now = new Ladder(stage, NARROW, SMALL, made);
+    this.#then = new Ladder(stage, NARROW, SMALL, made);
     this.#gap = new Many(stage, flat(WIDE * 2, HIGH), bright(gap), 1);
     this.#gap.mesh.renderOrder = 6;
     // Two small mushrooms beside the way, whose caps tell when something in the ladder has changed.
@@ -333,10 +502,19 @@ export class Foot {
     this.#then.show(before ? BESIDE : null, before ?? [], false);
     const many = steps.length;
     for (let i = 0; i < MOST; i++) {
-      const row = off[i];
-      const to = row === undefined ? null : { ...this.#ladder.gap(row, many), z: Z + 0.05 };
-      this.#open.send(i, to, { after: to ? 0.45 : 0, long: 0.2 });
-      if (row !== undefined) this.#ladder.aside(row, 0.42);
+      const row = off[i] ?? -1;
+      const [a, b] = steps[row] ?? [null, null];
+      if (!a || !b) {
+        this.#open.send(i, null, { long: 0.2 });
+        continue;
+      }
+      // Two long halves don't get past each other, and between two short ones there is a gap anyway.
+      const [p, q] = [KIND[a][3], KIND[b][3]];
+      const over = WIDE * 2 * (2 * FAR - 1);
+      const much = p && q ? over + 0.16 : p || q ? 0.46 : 0.1;
+      const x = -WIDE + reach(a, WIDE * 2) + (p && q ? 0.1 : p || q ? 0.1 : over / 2);
+      this.#ladder.aside(row, much);
+      this.#open.send(i, { ...this.#ladder.gap(row, many), x }, { after: COMES, long: 0.25 });
     }
     for (const i of [0, 1]) {
       const x = i ? BESIDE : -BESIDE;
@@ -355,8 +533,9 @@ export class Foot {
     return [0, TOP - ((row + 0.5) * (TOP - LOW)) / many, Z + 0.1];
   }
   static readonly names = { after: [-BESIDE, 0.75, Z + 3], before: [BESIDE, 0.75, Z + 3] } as const;
+  /** In front of the ladder and not on it, so that what the power of a player leaves behind hides no joint. */
   get aim(): [x: number, y: number, z: number] {
-    return [0, 2.9, Z + 0.4];
+    return [0, 0.5, -15];
   }
   step(dt: number) {
     this.#time += dt;
