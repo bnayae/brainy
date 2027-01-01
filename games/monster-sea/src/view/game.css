@@ -241,12 +241,12 @@
   background: var(--ink);
   filter: drop-shadow(0 0 3px var(--halo));
 }
-/* Wide: in a row at the side, under what to do. */
+/* Wide: in a row on the left, over the rocks. On the right are the small steps of the clock. */
 @container (min-width: 641px) {
   .ms-points,
   .ms-points[data-above] {
-    left: auto;
-    right: calc(env(safe-area-inset-right) + 14px);
+    right: auto;
+    left: calc(env(safe-area-inset-left) + 14px);
     top: calc(env(safe-area-inset-top) + 104px);
     display: flex;
     gap: 14px;
