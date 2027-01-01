@@ -27,9 +27,12 @@ const soft = (dt: number, k: number) => 1 - Math.exp(-dt * k);
 const wave01 = (t: number) => 0.5 - 0.5 * Math.cos(t * 2 * Math.PI);
 
 /** What the arms, the knees and the eyes do. The hands go where the thing is. */
-class Does implements Doing {
+export class Does implements Doing {
   readonly look: [number, number] = [0, 2];
   act: Act | null = null;
+  /** Something that is held high in both hands: where its middle is. Whoever draws it follows. */
+  carries: T.Vector3 | null = null;
+  #high = 0;
   /** How much of it is there, from 0 to 1, and for how long it goes on, in seconds. */
   much = 0;
   t = 0;
@@ -46,7 +49,7 @@ class Does implements Doing {
     o.motion.over = this;
   }
   get ease() {
-    return this.act === "run" ? 0 : 1 - this.much;
+    return this.act === "run" ? 0 : 1 - Math.max(this.much, this.#high);
   }
   get air() {
     return this.act === "jump" ? 0.3 * Math.max(0, Math.sin(this.#jump * 2 * Math.PI)) * this.much : 0;
@@ -77,7 +80,31 @@ class Does implements Doing {
   get #sip() {
     return T.MathUtils.smootherstep(wave01(this.t / SIPS), 0.25, 0.7);
   }
-  hold() {
+  /** Nothing of it is seen any more. */
+  get rests() {
+    return !this.carries && this.#high < 0.03;
+  }
+  /** Both hands hold it over the head, so that one sees it from behind too. */
+  #lifts(dt: number) {
+    this.#high += ((this.carries ? 1 : 0) - this.#high) * soft(dt, 11);
+    if (this.#high < 0.02) return;
+    const { body, tall } = this.#o;
+    const back = this.#back.copy(body.group.matrixWorld);
+    const y = body.at("Head").y + 0.36;
+    for (const side of ["Left", "Right"] as Side[]) {
+      const s = side === "Left" ? 1 : -1;
+      const h = this.#holds[side];
+      h.at.set((s * 0.2) / tall, y - 0.06, 0.07).applyMatrix4(back);
+      h.along.set(-s * 0.15, 1, 0.1).transformDirection(back);
+      h.palm.set(-s, -0.1, 0).transformDirection(back);
+      h.elbow.set(s, -0.2, 0.25).transformDirection(back);
+      h.from = [0.085, 0.01, 0.03];
+      this.#hands.hold(side, h, this.#high);
+    }
+    this.carries?.set(0, y + 0.2 / tall, 0.07).applyMatrix4(back);
+  }
+  hold(dt = 0) {
+    this.#lifts(dt);
     const { mesh } = this.thing;
     const w = this.much;
     const has = this.act ? HOLDS[this.act] : undefined;
@@ -190,6 +217,7 @@ export class Friend {
     this.#goes = null;
     this.#runs = 0;
     if (this.#does) this.#does.act = null;
+    this.carries(null);
   }
   get at() {
     return this.#at;
@@ -203,6 +231,10 @@ export class Friend {
   }
   get act() {
     return this.#act;
+  }
+  /** Holds something high from now on, or nothing. */
+  carries(to: T.Vector3 | null) {
+    if (this.#does) this.#does.carries = to;
   }
   /** Nothing: stands there. */
   does(act: Act | null) {

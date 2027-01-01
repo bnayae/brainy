@@ -9,6 +9,7 @@ import type { Language } from "./pack";
 import { SoFar } from "./sofar";
 import type { Hands, Stage } from "./stage";
 import { Station } from "./station";
+import type { People } from "./talk";
 import { type Guest, Troupe } from "./troupe";
 import { Week } from "./week";
 
@@ -19,10 +20,16 @@ export class Times {
   /** At these no other stones lie around. */
   readonly #bare: readonly unknown[];
 
-  constructor(o: { scene: PlaceScene; hands: Hands; signal: AbortSignal; bring: () => Promise<Guest[]> }) {
+  constructor(o: {
+    scene: PlaceScene;
+    hands: Hands;
+    signal: AbortSignal;
+    people: People;
+    bring: () => Promise<Guest[]>;
+  }) {
     const { scene, hands, signal } = o;
     const [week, before, bell] = [
-      new Week(scene, hands),
+      new Week(scene, hands, o.people),
       new Before(hands, signal),
       new Bell(scene, hands, signal),
     ];

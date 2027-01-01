@@ -13,7 +13,7 @@ import { type Ask, type Line, tenses, type Who } from "./tenses";
 import clips from "./voice.json" with { type: "json" };
 
 const voices = clips as unknown as Record<string, Record<string, [number, number]>>;
-const clean = (text: string) => text.replace(/[{}]/g, "");
+const clean = (text: string) => text.replace(/[{}<>]/g, "");
 /** What is said at one station is in one recording, because it comes with it. */
 const hears =
   (at: string) =>
@@ -56,7 +56,7 @@ describe("what is over, and what is about to happen", () => {
     ];
     expect(gaps).toHaveLength(14);
     for (const { text, whole, of } of gaps) {
-      const made = of.map((o) => clean(text).replace("_", o));
+      const made = of.map((o) => clean(text.replace("_", o)));
       expect(made[0]).toBe(clean(whole.text));
       expect(new Set(made).size).toBe(of.length);
     }
@@ -115,7 +115,7 @@ describe("what was going on, and what is done already", () => {
     ];
     expect(gaps).toHaveLength(15);
     for (const { text, whole, of } of gaps) {
-      const made = of.map((o) => clean(text).replace("_", o));
+      const made = of.map((o) => clean(text.replace("_", o)));
       expect(made[0]).toBe(clean(whole.text));
       expect(new Set(made).size).toBe(of.length);
     }
@@ -127,8 +127,8 @@ describe("what was going on, and what is done already", () => {
 });
 test("a long sentence breaks into two lines, and its colour goes on in both", () => {
   const wide = (text: string) => text.length;
-  expect(halved("He run{s} {on Sundays and Wednesdays}.", wide)).toBe(
-    "He run{s} {on Sundays}\n{and Wednesdays}.",
+  expect(halved("He run<s> {on Sundays and Wednesdays}.", wide)).toBe(
+    "He run<s> {on Sundays}\n{and Wednesdays}.",
   );
   expect(halved("She {ate} the cake {yesterday}.", wide)).toBe("She {ate} the\ncake {yesterday}.");
 });
@@ -173,7 +173,7 @@ describe("what happens now, and what returns", () => {
       if (ask.kind !== "gap") continue;
       for (const who of ones) {
         const { text, whole, of } = tenses.missing(ask, who);
-        const made = of.map((o) => clean(text).replace("_", o));
+        const made = of.map((o) => clean(text.replace("_", o)));
         expect(made[0]).toBe(clean(whole.text));
         expect(new Set(made).size).toBe(of.length);
       }

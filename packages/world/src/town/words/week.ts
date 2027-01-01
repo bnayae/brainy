@@ -1,13 +1,15 @@
 import * as T from "three";
 import type { PlaceScene } from "../scene";
 import { BEFORE } from "./before";
-import type { Act, Friend } from "./friends";
+import { type Act, Does, type Friend } from "./friends";
 import { Many, own } from "./goods";
 import { Kit } from "./kit";
+import { Letter } from "./letter";
 import { mixed } from "./rounds";
-import { plain } from "./spots";
+import { Choice, plain } from "./spots";
 import type { Hands, Now, Shot } from "./stage";
 import { type Beat, type Question, Station } from "./station";
+import type { People } from "./talk";
 import { type Ask, type Missing, type Returns, type Tenses, tenses, type When, type Who } from "./tenses";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
@@ -44,6 +46,16 @@ const THING = { run: "shoe", drink: "cup", eat: "apple", read: "book" } as const
 const SHOWS = { kind: "days", act: "drink", way: "mon" } as const;
 /** From where the friend comes to the stones. */
 const COMES = [X - 1.9, 16.6] as const;
+
+/** Where the s waits that belongs in the sentence: where whoever plays isn't already. And how far into the street its gap is. */
+const LIES = [
+  [X + 2.5, 15.4],
+  [X - 1.2, 15.9],
+] as const;
+const GAP = 13.9;
+const NEAR = 0.8;
+/** So many times whoever plays puts it there before a question. After that only when it was forgotten. */
+const PUT = ["s-1", "s-2"] as const;
 
 /** Beside the stones there is room only for a narrow sentence, so its days come under it. */
 const narrow = (text: string) => text.replace(" {", "\n{").replace(" and ", "\nand ");
@@ -189,15 +201,24 @@ export class Week extends Station<Ask> {
   #sides: readonly Friend[] = [];
   /** The third of them, who shows how one plays. */
   #guide: Friend | undefined;
+  /** The s that is put into the sentence, and where one stands for that. While that goes on there are no days. */
+  readonly #letter = new Letter();
+  readonly #mark = new Choice(X, GAP);
+  #puts: "me" | "guide" | null = null;
+  readonly #people: People;
+  /** What whoever plays does with the arms for it. */
+  #arms: Does | null = null;
 
-  constructor(scene: PlaceScene, hands: Hands) {
+  constructor(scene: PlaceScene, hands: Hands, people: People) {
     super(hands, "days", [
       [X - 1.95, 15],
       [X, 15],
       [X + 1.95, 15],
     ]);
     this.#lane = new Lane(scene);
-    this.ground.add(this.#lane.group);
+    this.#people = people;
+    this.#mark.bare = true;
+    this.ground.add(this.#lane.group, this.#mark.mesh, this.#letter.mesh);
   }
   override takes(friends: readonly Friend[], mine: boolean) {
     if (mine && !this.mine) {
@@ -218,6 +239,7 @@ export class Week extends Station<Ask> {
     return this.#new ? days.filter((d) => d.kind !== "days" || d.way !== SHOWS.way) : days;
   }
   protected over(up: boolean) {
+    if (this.#puts) return [X + 0.2, up ? 3.5 : 3.9, GAP] as const;
     // Sideways there is no room above the week, and much beside it.
     return up ? ([X + 0.2, 1.1, 5.3] as const) : ([X + 4.6, 0.5, 14.9] as const);
   }
@@ -285,14 +307,23 @@ export class Week extends Station<Ask> {
       beats.push(
         {
           ...shared,
+          ...this.#places("guide", text),
+          name: `אחרי ${own(who)} באה ${own("s")} בסוף`,
+          begins: () => {
+            clear();
+            guide?.put(COMES[0] - 2.4, COMES[1] + 0.6);
+            if (guide) guide.name = "";
+            this.#lays("guide", text);
+          },
+        },
+        {
+          ...shared,
           name: means,
           clip,
           lasts: 3.2,
           begins: () => {
             clear();
             this.meets(way);
-            guide?.put(COMES[0] - 2.4, COMES[1] + 0.6);
-            if (guide) guide.name = "";
             guide?.goes(...COMES, 2.4);
           },
         },
@@ -358,6 +389,7 @@ export class Week extends Station<Ask> {
           this.#leaves();
         },
       });
+    if (!again && PUT.some((id) => !this.met(id))) beats.push(this.#my(who, now.act, now.way));
     if (!this.#knows(now.way)) {
       const { text, clip } = tenses.returns(who, now.act, now.way);
       beats.push({
@@ -375,6 +407,118 @@ export class Week extends Station<Ask> {
       });
     }
     return beats;
+  }
+  /** Whoever plays puts the s into this sentence. */
+  #my(who: Who, act: Act, way: string): Beat {
+    const { text } = tenses.returns(who, act, way);
+    return {
+      ...this.#places("me", text),
+      begins: () => {
+        this.#lit.clear();
+        this.#day = -1;
+        this.#sides[this.#about]?.does(null);
+        this.#lays("me", text);
+        const id = PUT.find((i) => !this.met(i));
+        if (id) this.meets(id);
+      },
+    };
+  }
+  /** One picks the s up where it lies, and it goes from the hands into its gap. */
+  #places(by: "me" | "guide", text: string): Omit<Beat, "begins"> {
+    const letter = this.#letter;
+    return {
+      name: "",
+      text: "",
+      shows: tenses.open(text),
+      lasts: 99,
+      ends: () => this.#rests(),
+      mine: {
+        says: () => {
+          if (by === "guide") return `אחרי ${own(this.#who())} באה ${own("s")} בסוף`;
+          return letter.is === "lies" ? `חסרה ${own("s")}. מרימים אותה` : "ושמים אותה ברווח";
+        },
+        to: () => {
+          if (by === "guide") return null;
+          if (letter.is === "lies") return { x: this.#from[0], z: this.#from[1] };
+          return letter.is === "held" ? this.#mark : null;
+        },
+        done: () => letter.is === "away",
+      },
+    };
+  }
+  #from: readonly [x: number, z: number] = LIES[0];
+  #text = "";
+  #lays(by: "me" | "guide", text: string) {
+    this.#puts = by;
+    this.#text = text;
+    const [wx = 0, wz = 0] = by === "me" ? this.#was : COMES;
+    const far = ([x, z]: readonly [number, number]) => Math.hypot(x - wx, z - wz);
+    this.#from = by === "me" ? (far(LIES[0]) > 1.6 ? LIES[0] : LIES[1]) : LIES[1];
+    this.#letter.lies(...this.#from);
+    if (by === "guide") return this.#guide?.goes(...this.#from, Math.PI);
+    this.#people.over((o) => {
+      this.#arms = new Does(o);
+      if (this.#letter.is === "held") this.#arms.carries = this.#letter.hands;
+      return this.#arms;
+    });
+  }
+  /** The s is where it belongs, or somebody didn't wait for it. */
+  #rests() {
+    this.#puts = null;
+    this.#letter.away();
+    this.#guide?.carries(null);
+    if (this.#arms) this.#arms.carries = null;
+  }
+  #carry(now: Now) {
+    const { her, cam, page } = now;
+    const letter = this.#letter;
+    const guide = this.#guide;
+    if (this.#arms?.rests && this.#puts !== "me") {
+      this.#arms = null;
+      this.#people.over(null);
+    }
+    const gap = this.sentence.gap(cam, page);
+    if (this.#puts) {
+      const who = this.#puts === "me" ? her : { x: guide?.at[0] ?? 0, z: guide?.at[1] ?? 0 };
+      const there = (x: number, z: number) => Math.hypot(who.x - x, who.z - z) < NEAR;
+      if (letter.is === "lies") {
+        this.#mark.put(...this.#from);
+        if (!there(...this.#from)) return this.#draws(now, gap);
+        // Its mark is always under the gap, wherever that is in the sentence.
+        const on = (x: number) => new T.Vector3(x, 0, GAP).project(cam).x;
+        const [a, b] = [on(X - 1), on(X + 1)];
+        const x = X - 1 + (2 * (gap.at.clone().project(cam).x - a)) / (b - a);
+        this.#mark.put(T.MathUtils.clamp(x, X - 2.4, X + 2.6), GAP);
+        letter.lifts();
+        this.hands.sound("tap");
+        if (this.#puts === "me" && this.#arms) this.#arms.carries = letter.hands;
+        else guide?.carries(letter.hands);
+        if (this.#puts === "guide") guide?.goes(this.#mark.x, GAP, Math.PI);
+      } else if (letter.is === "held" && there(this.#mark.x, GAP)) {
+        letter.flies();
+        guide?.carries(null);
+        if (this.#arms) this.#arms.carries = null;
+      }
+    }
+    this.#draws(now, gap);
+  }
+  #draws({ dt, cam, calm }: Now, gap: ReturnType<typeof this.sentence.gap>) {
+    const letter = this.#letter;
+    this.#mark.shown = this.#mark.calls = letter.is === "held" || letter.is === "lies";
+    this.#mark.step(dt, false, calm);
+    if (letter.step(dt, gap, cam, calm)) {
+      this.sentence.write(this.#text);
+      this.hands.sound("right");
+    }
+  }
+  protected override mends(): readonly Beat[] {
+    const now = this.round?.now;
+    if (now?.kind !== "gap" || now.what !== "s" || now.many) return [];
+    return [this.#my(this.#who(), now.act, "every")];
+  }
+  override leave() {
+    super.leave();
+    this.#rests();
   }
   /** What lies on the stones that are lit. */
   #brings(act: Act) {
@@ -475,7 +619,7 @@ export class Week extends Station<Ask> {
       right: choices.indexOf(of[0] as string),
       hints: ["מקשיבים לסוף של הפועל.", `${why} העיגול מאיר.`],
       good: `נכון. ${why}`,
-      bad: (i) => ({ name: own(choices[i] ?? ""), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
+      bad: (i) => ({ name: own(plain(choices[i] ?? "")), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
     };
   }
   /** Whoever did it all week stands still now: what returns is true all the same. */
@@ -582,10 +726,12 @@ export class Week extends Station<Ask> {
   }
   override step(now: Now) {
     super.step(now);
+    this.#carry(now);
     const near = Math.hypot(now.her.x - X, now.her.z - 12) < 34;
     // While another sentence is read the days aren't a part of the picture: they sink into the ground.
     const { y } = this.#lane.group.position;
-    this.#lane.group.position.y += ((now.free || now.here ? 0 : -0.1) - y) * (1 - Math.exp(-now.dt * 6));
+    this.#lane.group.position.y +=
+      (((now.free || now.here) && !this.#puts ? 0 : -0.1) - y) * (1 - Math.exp(-now.dt * 6));
     this.#lane.group.visible = near && !!this.tenses && y > -0.05;
     if (!this.#lane.group.visible) return;
     this.#steps(now.her, now.dt);
@@ -607,6 +753,7 @@ export class Week extends Station<Ask> {
   }
   override dispose() {
     super.dispose();
+    this.#letter.dispose();
     this.#lane.dispose();
   }
 }

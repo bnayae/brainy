@@ -1591,7 +1591,22 @@ test.describe("walking between the places", () => {
     await walk(page, [0, 7]);
     await walk(page, [-2, 17.5]);
     await walk(page, [-4.5, 17.6]);
-    const how = await shown(page, /^מדליקים את הימים שבמשפט/);
+    const how = await shown(page, /^חסרה/);
+    // The sentence has a gap, and the s for it lies in the street. Whoever plays carries it there.
+    await expect(said).toContainText("___", slow);
+    await pictures(page, 6);
+    await fits(page);
+    await shot(page, "45-s-lies");
+    await walk(page, [-3.8, 15.5], 0.4);
+    await expect(words).toContainText("ושמים אותה ברווח", slow);
+    await pictures(page, 4);
+    await shot(page, "45-s-carried");
+    for (let x = -4.6; x > -8.6 && /ברווח/.test(await words.innerText()); x -= 0.5) {
+      await walk(page, [x, 13.9], 0.3);
+      await pictures(page, 6);
+    }
+    await expect(said).toContainText(/(runs|reads|eats|drinks)/, slow);
+    await shown(page, /^מדליקים את הימים שבמשפט/);
     expect(how).toContain("והשבוע עובר");
     expect(how).toContain("עכשיו תורך");
     await pictures(page, 10);

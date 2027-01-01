@@ -13,8 +13,11 @@ const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
 const LINE = 78;
 /** What tells the time in a sentence, such as `is` and `ing`. */
 const TELLS = "#ffb3a0";
-/** A sentence with its braces, and without them. */
-export const plain = (text: string) => text.replace(/[{}]/g, "").replace("_", "___");
+/** What an end of a verb has besides that: it is bigger, and has a colour of its own, so that nobody takes it for another s. */
+export const ENDS = "#ffd23f";
+const BIG = 92;
+/** A sentence with its braces, and without them. An end of a verb stands in `<>`, and `<_>` is the gap where it belongs. */
+export const plain = (text: string) => text.replace(/[{}<>]/g, "").replace("_", "___");
 /** The same sentence in two lines, as even as they can be. What was in braces stays in them on both sides. */
 export function halved(line: string, wide: (text: string) => number): string {
   let best = line;
@@ -153,6 +156,8 @@ export class Words {
   #text = "";
   /** Half of how wide it is next to how high its letters are. */
   #half = 0;
+  /** The gap for an end, from the middle of its words, in dots of its canvas. */
+  #gap: readonly [x: number, y: number] = [0, 0];
   shown = false;
   /** How many dots of the page its letters are high. */
   readonly #size: number;
@@ -215,6 +220,10 @@ export class Words {
     all.forEach((line, n) => {
       const text = plain(line);
       const y = h / 2 + (n - (all.length - 1) / 2) * LINE;
+      if (line.includes("<")) {
+        this.#ends(c, line, y);
+        return;
+      }
       const long = c.measureText(text).width;
       this.#half = Math.max(this.#half, long / 2 / 64);
       lettering(c, text, [w / 2, y, Math.min(w, long + 150), 160], 64, SIGN);
@@ -229,6 +238,64 @@ export class Words {
       });
     });
     this.#map.needsUpdate = true;
+  }
+  /** A line with the end of a verb in it, or with the gap for that end. Both are as wide, so nothing moves when it comes. */
+  #ends(c: CanvasRenderingContext2D, line: string, y: number) {
+    const w = this.#canvas.width;
+    const parts = line.split(/(\{[^}]*\}|<[^>]*>)/).filter(Boolean);
+    const font = (part: string) => (part[0] === "<" ? `800 ${BIG}px ${FONT}` : `700 64px ${FONT}`);
+    c.save();
+    const wides = parts.map((part) => {
+      c.font = font(part);
+      return c.measureText(part[0] === "<" ? "s" : plain(part)).width + (part[0] === "<" ? 8 : 0);
+    });
+    const long = wides.reduce((a, b) => a + b, 0);
+    this.#half = Math.max(this.#half, long / 2 / 64);
+    lettering(c, "", [w / 2, y, Math.min(w, long + 150), 160], 64, SIGN);
+    c.textBaseline = "middle";
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.strokeStyle = `${SIGN.back}d9`;
+    for (const under of [true, false]) {
+      let x = (w - long) / 2;
+      parts.forEach((part, i) => {
+        const wide = wides[i] as number;
+        const middle = x + wide / 2;
+        x += wide;
+        const end = part[0] === "<";
+        if (end) this.#gap = [middle - w / 2, y - this.#canvas.height / 2 + 2];
+        c.font = font(part);
+        c.fillStyle = end ? ENDS : part[0] === "{" ? TELLS : SIGN.text;
+        const on = y + (end ? -2 : 64 * 0.06);
+        if (part === "<_>") {
+          if (under) return;
+          c.fillStyle = `${ENDS}38`;
+          c.strokeStyle = ENDS;
+          c.lineWidth = 5;
+          c.setLineDash([10, 7]);
+          c.beginPath();
+          c.roundRect(middle - wide / 2 + 3, y - 29, wide - 6, 62, 12);
+          c.fill();
+          c.stroke();
+          return;
+        }
+        c.lineWidth = 10;
+        if (under) c.strokeText(plain(part), middle, on);
+        else c.fillText(plain(part), middle, on);
+      });
+    }
+    c.restore();
+  }
+  /** Where the gap for an end is in the world, and how high the letter is there, in metres. */
+  gap(cam: T.PerspectiveCamera, [wide, tall]: readonly [number, number]) {
+    const k = this.#size / 64;
+    const at = this.mesh.position.clone().project(cam);
+    at.x += (this.#gap[0] * k * 2) / wide;
+    at.y -= (this.#gap[1] * k * 2) / tall;
+    at.unproject(cam);
+    const far = at.clone().applyMatrix4(cam.matrixWorldInverse).z;
+    const dot = (2 * -far * Math.tan(T.MathUtils.degToRad(cam.fov / 2))) / tall;
+    return { at, tall: BIG * 0.56 * k * dot };
   }
   /** `at`: the middle of its words. `tall` and `wide`: the page, in dots. It always stays whole on the page. */
   step(

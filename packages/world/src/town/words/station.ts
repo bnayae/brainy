@@ -20,6 +20,8 @@ const WAITS = 2.6;
 /** What is so short, in letters, is told in one line. */
 const SHORT = 28;
 
+const seen = new T.Vector3();
+
 export interface Said {
   name: string;
   text: string;
@@ -39,12 +41,16 @@ export interface Beat extends Said {
   /** In seconds. */
   lasts: number;
   begins(): void;
+  /** It is over, or somebody didn't wait for it. */
+  ends?(): void;
   /** Goes on with it. */
   goes?(dt: number, t: number): void;
   /** Where the sentence stands, when it is over somebody. */
   over?: readonly [x: number, y: number, z: number];
   /** The circle that lights, once somebody is there. */
   lit?(): number;
+  /** Whoever plays does it, and only then it goes on: what to do now, where that is, and whether it is done. */
+  mine?: { says(): string; to(): { x: number; z: number } | null; done(): boolean };
   /** Arrows from one place to another. */
   way?: readonly [from: readonly [x: number, z: number], to: readonly [x: number, z: number]];
 }
@@ -79,7 +85,9 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   readonly ground = new T.Group();
   protected readonly hands: Hands;
   protected readonly spots: { spot: Choice; under: Words }[];
-  readonly #sentence = new Words(21, 2);
+  protected readonly sentence = new Words(21, 2);
+  /** Where it stands now. */
+  readonly #over = new T.Vector3();
   protected tenses: Tenses | null = null;
   #known: Known | null = null;
   protected round: Turns<A> | null = null;
@@ -96,6 +104,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   /** What is shown before the question, and which of it is now. */
   #beats: readonly Beat[] = [];
   #beat = 0;
+  /** What is shown mends a wrong choice, and then it is right. */
+  #mended = false;
   /** What was shown already since the street was entered. */
   readonly #seen = new Set<string>();
   readonly #trails: readonly Trail[] = [new Trail(), new Trail(), new Trail()];
@@ -120,7 +130,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       return { spot, under: new Words(18, 3) };
     });
     this.ground.add(
-      this.#sentence.mesh,
+      this.sentence.mesh,
       ...this.spots.flatMap((s) => [s.spot.mesh, s.under.mesh]),
       ...this.#trails.map((t) => t.mesh),
     );
@@ -231,6 +241,10 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       { name: "עכשיו תורך", text, shows: "", lasts: 1.5, begins: () => o.ends() },
     ];
   }
+  /** What is done about a wrong choice instead of trying once more. After it the sentence is whole. */
+  protected mends(_at: number): readonly Beat[] {
+    return [];
+  }
   /** What one takes along from a round: in a few words, and under each circle a sentence. */
   protected sums(): { name: string; under: readonly (string | null)[] } | null {
     return null;
@@ -298,14 +312,20 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.t = 0;
     this.#said = false;
     this.hands.say("");
-    this.#sentence.write(beat.shows);
+    this.sentence.write(beat.shows);
     beat.begins();
   }
   /** To the next moment of what is shown, or to the question. */
   #follows() {
+    this.#beats[this.#beat]?.ends?.();
     this.#beat++;
     if (this.#beat < this.#beats.length) return this.#opens();
     this.#beats = [];
+    if (this.#mended) {
+      this.#mended = false;
+      if (this.#question) this.settle(this.#question.right);
+      return;
+    }
     if (this.#question) this.#put(this.#question, false);
   }
   get #now() {
@@ -319,7 +339,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       const written = q.choices[i];
       if (written) under.write(written);
     });
-    this.#sentence.write(q.shows);
+    this.sentence.write(q.shows);
     this.#off.clear();
     this.#bad = null;
     this.phase = "ask";
@@ -382,7 +402,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     if (at === q.right) {
       if (!this.proof) round.hit();
       this.phase = "right";
-      this.#sentence.write(q.whole);
+      this.sentence.write(q.whole);
       this.hands.sound("right");
       this.hands.glad();
     } else {
@@ -396,6 +416,11 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         this.#off.add(at);
       }
       this.hands.sound("tap");
+      const mends = this.proof ? [] : this.mends(at);
+      if (mends.length) {
+        this.#mended = true;
+        return this.#shows(q, mends);
+      }
     }
     this.plays();
   }
@@ -453,7 +478,14 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         calls: true,
       };
     const beat = this.#now;
-    if (beat) return { name: beat.name, text: beat.text, act: "next", ready: true, heard: plain(beat.shows) };
+    if (beat)
+      return {
+        name: beat.mine?.says() ?? beat.name,
+        text: beat.text,
+        act: "next",
+        ready: true,
+        heard: plain(beat.shows),
+      };
     if (this.phase === "right") {
       const good = q.good.replace(/^נכון[.,] /, "");
       const one = good.length < SHORT;
@@ -489,6 +521,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     };
   }
   circles(): readonly { x: number; z: number }[] {
+    const to = this.here ? this.#now?.mine?.to() : null;
+    if (to) return [to];
     return this.here && this.phase !== "done" && this.phase !== "show"
       ? this.spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
       : [];
@@ -516,8 +550,12 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       under.shown = (there && !beat && !!q.choices[i]) || !!sums?.under[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);
     });
-    this.#sentence.shown = open && look > 0.5 && (beat ? !!beat.shows : !!q.shows || this.phase === "right");
-    this.#sentence.step(dt, new T.Vector3(...(beat?.over ?? this.over(up))), cam, page, calm);
+    this.sentence.shown = open && look > 0.5 && (beat ? !!beat.shows : !!q.shows || this.phase === "right");
+    // To another place it floats, so that whoever reads it doesn't lose it.
+    const over = seen.set(...(beat?.over ?? this.over(up)));
+    if (calm || !this.sentence.mesh.visible) this.#over.copy(over);
+    else this.#over.lerp(over, 1 - Math.exp(-dt * 7));
+    this.sentence.step(dt, this.#over, cam, page, calm);
     this.#leads(dt, her, calm, open);
     if (!open) return;
     if (beat) {
@@ -528,7 +566,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         this.#said = true;
         if (beat.clip) this.hands.say(beat.clip);
       }
-      if (this.t > beat.lasts) this.#follows();
+      if (beat.mine ? beat.mine.done() : this.t > beat.lasts) this.#follows();
       return;
     }
     // Whoever walks out of the circle goes on without the button.
@@ -541,11 +579,21 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   #leads(dt: number, her: T.Vector3, calm: boolean, open: boolean) {
     this.#still = her.distanceTo(this.#was) > 0.02 ? 0 : this.#still + dt;
     this.#was.copy(her);
-    const way = open ? this.#now?.way : undefined;
+    const now = open ? this.#now : undefined;
+    const goal = now?.mine?.to();
+    const way = now?.way;
     const waits = open && this.phase === "ask" && this.at < 0 && this.#still > WAITS && this.t > WAITS;
     const ways = waits ? this.ways() : [];
     this.#trails.forEach((trail, i) => {
-      const to = way ? (i ? undefined : { x: way[1][0], z: way[1][1] }) : ways[i];
+      const to = way
+        ? i
+          ? undefined
+          : { x: way[1][0], z: way[1][1] }
+        : goal
+          ? i
+            ? undefined
+            : goal
+          : ways[i];
       trail.shown = !!to;
       if (to) trail.to(to.x, to.z, 0.8);
       trail.step(dt, way ? { x: way[0][0], z: way[0][1] } : her, calm);
@@ -560,7 +608,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.#said = true;
   }
   dispose() {
-    this.#sentence.dispose();
+    this.sentence.dispose();
     for (const t of this.#trails) t.dispose();
     for (const { under } of this.spots) under.dispose();
   }

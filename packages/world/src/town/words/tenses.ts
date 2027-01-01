@@ -6,7 +6,7 @@ import { soon } from "./soon";
 
 /**
  * When something happens, in sentences about somebody whom one sees. What tells the time in a sentence stands in braces
- * and is another colour, and `_` is what is missing there.
+ * and is another colour, and `_` is what is missing there. The end of a verb that one puts there stands in `<>`.
  */
 export interface Line {
   text: string;
@@ -144,12 +144,14 @@ export const tenses = {
   returns: (who: Who, act: Act, way: string): Line => {
     const { says, before } = ways[way] as (typeof ways)[string];
     const [, plain, more] = verb[act];
-    const does = `${plain}${who === "they" ? "" : "{s}"}${more}`;
+    const does = `${plain}${who === "they" ? "" : "<s>"}${more}`;
     return {
       text: before ? `${she[who]} {${says}} ${does}.` : `${she[who]} ${does} {${says}}.`,
       clip: `${who}-${way}-${act}`,
     };
   },
+  /** The same sentence with a gap where the end of its verb belongs. */
+  open: (text: string): string => text.replace("<s>", "<_>"),
   /** The sentence without what is missing, and whole. What one may choose, the right one first. */
   missing: ({ act, what, many }: Missing, who: Who): { text: string; whole: Line; of: readonly string[] } => {
     const w = many ? "they" : who;
@@ -169,7 +171,7 @@ export const tenses = {
     return {
       text: `${she[w]} {_}${more} every day.`,
       whole: tenses.returns(w, act, "every"),
-      of: many ? [plain, `${plain}s`] : [`${plain}s`, plain],
+      of: many ? [plain, `${plain}<s>`] : [`${plain}<s>`, plain],
     };
   },
   on: (way: string): When => ways[way]?.on ?? [],

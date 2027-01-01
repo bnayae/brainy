@@ -136,6 +136,7 @@ export class WordStreet {
       scene: o.scene,
       hands,
       signal: o.signal,
+      people: o.plays,
       bring: () =>
         Promise.all(
           // Whoever tells the stories is one of them.
