@@ -278,13 +278,20 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["the treasure", 5.95, -13.4],
   ],
   languages: [["the friend who talks", 5.95, 13.8]],
+  // Three friends show what happens now, and the week what happens every day.
+  "languages#": [
+    ["half way", 1, 8],
+    ["what happens now", 0.9, -1],
+    ["what happens every day", 1.55, -7.9],
+  ],
 };
 for (const [id, spots] of Object.entries(streets))
   test(`what it costs to stand in a street: ${id}`, async ({ page }) => {
     test.setTimeout(600_000);
     const m = await measure(page, `street-${id}`);
     await probe(page);
-    if (id === "languages") await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    if (id.startsWith("languages"))
+      await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
     await page.goto(`/#/place/${id.replaceAll("#", "")}`);
     await ready(page);
     await settled(page);
