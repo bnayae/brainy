@@ -9,7 +9,8 @@ const shot = async (page: Page, name: string) => {
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const at = async (page: Page, title: string) => {
-  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+  // On a narrow screen a task takes the place of the name, so it is looked for and not looked at.
+  await expect(page.locator(".b-frame h1")).toHaveText(title, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
