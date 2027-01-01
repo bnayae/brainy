@@ -12,6 +12,7 @@ import {
 } from "three";
 import { ahead, bring, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { cast } from "../characters/cast";
 import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
@@ -548,9 +549,7 @@ export class Town {
   async #guest(which: number): Promise<{ who: Player; he: boolean }> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
-    const mine = characterById(this.#o.character).id;
-    const id = ["surfer", "runner", "decoder", "builder", "android"].filter((w) => w !== mine)[which];
-    const is = characterById(id ?? "runner");
+    const is = characterById(cast(characterById(this.#o.character).id)[which] ?? "runner");
     // A guest only stands there, so nobody comes along to help.
     const alone = is.power.helper
       ? { ...is, id: `${is.id}-guest`, power: { kind: "kick" as const, color: is.power.color } }

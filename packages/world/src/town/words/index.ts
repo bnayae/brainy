@@ -10,9 +10,10 @@ import { Moment } from "./moment";
 import { choose, chosen, type Language } from "./pack";
 import { Press } from "./press";
 import { Sounds } from "./sounds";
-import { RADIUS, Words } from "./spots";
+import { Dusk, RADIUS, Words } from "./spots";
 import type { Stage } from "./stage";
 import { ASKS, Stall } from "./stall";
+import { Station } from "./station";
 import { Troupe } from "./troupe";
 import { Voice } from "./voice";
 import { Week } from "./week";
@@ -67,6 +68,7 @@ export class WordStreet {
   readonly #moment: Moment;
   readonly #week: Week;
   readonly #troupe: Troupe;
+  readonly #dusk = new Dusk();
   /** What is learned where, for whoever is on the way. */
   readonly #signs: readonly { words: Words; at: T.Vector3 }[];
   readonly #all: readonly Stage[];
@@ -144,6 +146,7 @@ export class WordStreet {
       ...this.#all.map((s) => s.ground),
       ...this.#signs.map((s) => s.words.mesh),
       this.#troupe.group,
+      this.#dusk.mesh,
     );
     if (!this.#language) return;
     this.#learns(this.#language);
@@ -261,7 +264,7 @@ export class WordStreet {
     }
     if (this.#language) {
       const at = this.#here ? this.#now : null;
-      this.#library.lent = this.#troupe.step(dt, her, { at, up, calm })
+      this.#library.lent = this.#troupe.step(dt, her, { at, cam, page, calm })
         ? (this.#troupe.last?.at ?? null)
         : null;
     }
@@ -286,7 +289,12 @@ export class WordStreet {
       words.shown = !!this.#language && !this.#here && this.#look === 0 && clear;
       words.step(dt, at, cam, page, calm);
     }
-    this.#written.quiet = this.#here && this.#now === this.#sounds;
+    const now = this.#here ? this.#now : null;
+    this.#written.quiet = now === this.#sounds;
+    // Before a sentence there are no other words, and the days don't lie among other stones.
+    this.#written.hushed = now instanceof Station;
+    this.#written.bare = now === this.#week;
+    this.#dusk.step(this.#now instanceof Station ? look : 0);
     this.#written.step(calm ? 99 : dt);
     this.#tell();
   }
@@ -334,6 +342,7 @@ export class WordStreet {
     this.#troupe.dispose();
     for (const { words } of this.#signs) words.dispose();
     this.#written.dispose();
+    this.#dusk.dispose();
     this.#voice.dispose();
   }
 }

@@ -2,7 +2,10 @@ import * as T from "three";
 import type { Player } from "../../characters";
 import { Friend } from "./friends";
 import { Shelves } from "./models";
-import type { Station } from "./station";
+import { Words } from "./spots";
+import type { Station as Any } from "./station";
+
+type Station = Pick<Any, "middle" | "takes">;
 
 export interface Guest {
   who: Player;
@@ -24,6 +27,8 @@ export class Troupe {
   #friends: readonly Friend[] = [];
   /** Nobody walks through them. */
   readonly posts: [x: number, z: number, round: number][] = Array.from({ length: 3 }, () => [0, 99, 0]);
+  /** Under each of them is the word that a sentence has for them, so that nobody has to guess it. */
+  readonly #names = Array.from({ length: 3 }, () => new Words(16));
   #called = false;
   #here = false;
   #gone = false;
@@ -32,6 +37,7 @@ export class Troupe {
     this.#stations = stations;
     this.#shelves = new Shelves(signal);
     this.#bring = bring;
+    this.group.add(...this.#names.map((n) => n.mesh));
   }
   async #come() {
     this.#called = true;
@@ -67,7 +73,17 @@ export class Troupe {
     if (on || f !== this.last) f.who.group.visible = on;
   }
   /** `at`: the station where somebody plays now. Answers whether the friends are at one of them. */
-  step(dt: number, her: T.Vector3, { at, up, calm }: { at: unknown; up: boolean; calm: boolean }): boolean {
+  step(
+    dt: number,
+    her: T.Vector3,
+    {
+      at,
+      cam,
+      page,
+      calm,
+    }: { at: unknown; cam: T.PerspectiveCamera; page: readonly [w: number, h: number]; calm: boolean },
+  ): boolean {
+    const up = cam.aspect < 1;
     const far = (s: Station) => Math.hypot(her.x - s.middle[0], her.z - s.middle[1]);
     const [near] = [...this.#stations].sort((a, b) => far(a) - far(b));
     const to = this.#stations.find((s) => s === at) ?? (!at && near && far(near) < COMES ? near : null);
@@ -78,6 +94,13 @@ export class Troupe {
       const f = this.#friends[i];
       if (f && seen && f.shown) post.splice(0, 3, ...f.at, 0.36);
       else post.splice(0, 3, 0, 99, 0);
+    });
+    this.#names.forEach((name, i) => {
+      const f = this.#friends[i];
+      if (!f) return;
+      name.write(f.he ? "he" : "she");
+      name.shown = seen && to === at && f.shown;
+      name.step(dt, new T.Vector3(f.at[0], 0.02, f.at[1] + 0.5), cam, page, calm);
     });
     if (!seen) {
       if (this.#here) this.#leave();
@@ -98,5 +121,6 @@ export class Troupe {
     // Whoever brought the last one lets go of them.
     for (const f of this.#friends.slice(0, -1)) f.who.dispose();
     this.#shelves.dispose();
+    for (const n of this.#names) n.dispose();
   }
 }

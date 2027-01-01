@@ -217,6 +217,38 @@ export class Words {
   }
 }
 
+/** Evening comes over the upper part of the picture, so that the words there stand before something quiet and dark. */
+export class Dusk {
+  readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly much = { value: 0 };
+
+  constructor() {
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { much: this.much },
+        vertexShader: "varying float h;void main(){h=uv.y;gl_Position=vec4(position.xy,0.,1.);}",
+        fragmentShader:
+          "uniform float much;varying float h;void main(){gl_FragColor=vec4(.09,.05,.13,.7*much*smoothstep(.5,.82,h));}",
+      }),
+    );
+    this.mesh.renderOrder = 20;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+  step(much: number) {
+    this.much.value = much;
+    this.mesh.visible = much > 0.01;
+  }
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
 const SIDE = 256;
 /** Pictures for circles beside each other, each in a square of 24. */
 export function drawn(all: readonly ((c: CanvasRenderingContext2D) => void)[]) {
