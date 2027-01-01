@@ -27,6 +27,12 @@ export interface Spot {
   id: string;
   x: number;
   z: number;
+  /** What is there, in two or three words. It stands by the circle when one comes near. */
+  name?: string;
+  /** The same as a drawing in the circle: a line in a square of 48, as on the buttons. */
+  drawing?: string;
+  /** This is what the place is for. It stands out, and the other circles are quiet next to it. */
+  leads?: boolean;
 }
 type Point = [x: number, y: number, z: number];
 export interface Shot {

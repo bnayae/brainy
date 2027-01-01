@@ -31,6 +31,7 @@ import type { Dial, Globe, GlobeSays } from "./globe";
 import type { Made, Task, Told } from "./lab/data";
 import type { Live, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
+import { Names, QUIET } from "./names";
 import { filesOf, type TownPlace, views } from "./places";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
@@ -181,6 +182,7 @@ export class Town {
   #ahead = 0;
   #live: Live | null = null;
   #circles: Circles | null = null;
+  #names: Names | null = null;
   #spot = -1;
   /** The circle that one just got up from, and still may go back to. */
   #back = -1;
@@ -300,7 +302,11 @@ export class Town {
       this.#circles = new Circles(paint, "#ff9a3c", spots.length, false);
       spots.forEach((s, i) => {
         this.#circles?.place(i, s.x, s.z);
+        if (s.name && !s.leads) this.#circles?.size(i, QUIET);
       });
+      this.#names = new Names(spots);
+      this.#place.scene.add(this.#names.group);
+      this.#place.glows.push(this.#names.group);
       this.#place.scene.add(this.#circles.group);
       this.#place.glows.push(this.#circles.group);
     }
@@ -451,6 +457,11 @@ export class Town {
       shadow.scale.setScalar(1.15);
       scene.add(is.group, shadow);
       this.#host = { is, shadow, post };
+      // His own place isn't in his way.
+      is.find = (from, to) => {
+        const walk = this.#data.walk;
+        return wayTo({ ...walk, posts: walk.posts.filter((p) => p !== post) }, from, to);
+      };
       this.#live?.meet?.(is);
     } catch (e) {
       if (!this.#dead) console.warn("Who lives here can't come:", e);
@@ -591,7 +602,10 @@ export class Town {
   }
   /** This circle calls, until someone stands in it. Null: none does. */
   beckon(id: string | null) {
-    if (this.#circles) this.#circles.next = this.#o.spots?.findIndex((s) => s.id === id) ?? -1;
+    if (!this.#circles) return;
+    const i = this.#o.spots?.findIndex((s) => s.id === id) ?? -1;
+    this.#circles.next = i;
+    this.#circles.leads = this.#o.spots?.[i]?.leads ? i : -1;
   }
   /**
    * The camera goes to look at something, and the player waits there. Null: back to the player. `back`: the circle whose
@@ -840,6 +854,11 @@ export class Town {
     const { clientWidth, clientHeight } = this.#canvas;
     const globe = this.#globe;
     if (!this.#seen) this.#camera.fov = upright ? 66 : 50;
+    this.#names?.step(dt, this.#camera, clientHeight, at, {
+      leads: (this.#circles?.leads ?? -1) >= 0,
+      off: !!this.#view || !!this.#seen,
+      calm: this.#o.calm,
+    });
     if (globe) {
       globe.step(dt, at.x, at.z, this.#camera, [clientWidth, clientHeight]);
       // The camera of the street waits on the same side.
@@ -1196,6 +1215,7 @@ export class Town {
     this.#gates?.dispose();
     this.#ways?.dispose();
     this.#live?.dispose();
+    this.#names?.dispose();
     this.#lying?.dispose();
     this.#warm.stop();
     this.#globe?.dispose();

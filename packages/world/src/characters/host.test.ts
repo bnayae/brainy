@@ -3,10 +3,11 @@
 import { readFileSync, statSync } from "node:fs";
 import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
-import { forge } from "../forge/place";
+import { forge, spots } from "../forge/place";
 import { CASTS, POSTS } from "../forge/site";
 import { readPlace } from "../town/data";
 import { stand } from "../town/walk";
+import { wayTo } from "../town/way";
 import { type Body, readBody } from "./body";
 import { Host, type Lives } from "./host";
 
@@ -34,7 +35,9 @@ test("the smith is as light as everyone else", () => {
 test("he walks to each of his spots, and nothing stands in his way", async () => {
   const { place } = await readPlace(forge.file, () => {}, new AbortController().signal);
   const [host, body] = await smith();
-  for (const name of ["bench", "anvil", "bench", "home"] as const) {
+  // As in the place itself (town.ts).
+  host.find = (from, to) => wayTo(place.walk, from, to);
+  for (const name of ["leads", "bench", "anvil", "bench", "leads", "bench", "home", "leads"] as const) {
     const post = POSTS[name];
     host.go(post);
     for (let t = 0; t < 9; t += 1 / 30) {
@@ -45,6 +48,19 @@ test("he walks to each of his spots, and nothing stands in his way", async () =>
     expect(Math.hypot(host.at.x - post[0], host.at.z - post[1])).toBeLessThan(0.05);
     expect(Math.cos(body.group.rotation.y - post[2])).toBeGreaterThan(0.999);
   }
+});
+
+test("one circle leads, he waits beside it, and every circle has a name and a drawing", () => {
+  expect(spots.filter((s) => s.leads).map((s) => s.id)).toEqual(["bench"]);
+  for (const s of spots) {
+    expect(s.drawing).toBeTruthy();
+    expect(s.name?.split(" ").length).toBeLessThan(4);
+  }
+  const bench = spots.find((s) => s.leads);
+  const [x, z] = POSTS.leads;
+  const far = Math.hypot(x - (bench?.x ?? 0), z - (bench?.z ?? 0));
+  expect(far).toBeGreaterThan(1.3);
+  expect(far).toBeLessThan(2);
 });
 
 test("he looks at whoever comes, and shows the plate with an open hand without touching it", async () => {

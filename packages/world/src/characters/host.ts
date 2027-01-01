@@ -16,6 +16,9 @@ export type Post = readonly [x: number, z: number, turn: number];
 const DEG = 180 / Math.PI;
 /** How fast he walks, in metres a second, and how near he looks at who comes. */
 const WALK = 1.25;
+/** When it is further than this he hurries. */
+const LONG = 3.5;
+const HURRY = 2.5;
 const NEAR = 5;
 /** An apron is one big sheet: a sharp step from light to shade would look like a seam down its middle. */
 const SOFT = 0.24;
@@ -38,6 +41,12 @@ export class Host {
   #calm: boolean;
   #turn: number;
   #post: Post;
+  /** The corners on his way to it. */
+  #way: (readonly [x: number, z: number])[] = [];
+  /** How long he still stays where he is, in seconds. */
+  #stays = 0;
+  /** Finds a way round what stands between two points. Without it he goes straight. */
+  find: ((from: [number, number], to: [number, number]) => [number, number][] | null) | null = null;
   #speed = 0;
   #shows: { at: Vector3; gone: number } | null = null;
   #sees: Vector3 | null = null;
@@ -73,10 +82,14 @@ export class Host {
     }
   }
 
-  /** Walks to another spot. With less motion he is there at once. */
-  go(to: Post) {
+  /** Walks to another spot, after a while. With less motion he is there at once. */
+  go(to: Post, after = 0) {
     this.#post = to;
-    if (!this.#calm) return;
+    this.#stays = after;
+    if (!this.#calm) {
+      this.#way = this.find?.([this.at.x, this.at.z], [to[0], to[1]]) ?? [];
+      return;
+    }
     this.at.set(to[0], this.at.y, to[1]);
     this.#turn = to[2];
   }
@@ -116,15 +129,20 @@ export class Host {
   step(dt: number, who: Vector3) {
     const [x, z, facing] = this.#post;
     const { at } = this;
-    const far = Math.hypot(x - at.x, z - at.z);
-    const goes = far > 0.04;
+    const passed = (p?: readonly [number, number]) => !!p && Math.hypot(p[0] - at.x, p[1] - at.z) < 0.3;
+    while (this.#way.length > 1 && passed(this.#way[0])) this.#way.shift();
+    const [nx, nz] = (this.#way.length > 1 && this.#way[0]) || [x, z];
+    const left = Math.hypot(x - at.x, z - at.z);
+    const far = Math.hypot(nx - at.x, nz - at.z);
+    this.#stays = Math.max(0, this.#stays - dt);
+    const goes = left > 0.04 && !this.#stays;
     // He starts and stops softly.
-    const want = goes ? Math.min(WALK, 0.25 + far * 2.2) : 0;
+    const want = goes ? Math.min(left > LONG ? HURRY : WALK, 0.25 + left * 2.2) : 0;
     this.#speed += clamp(want - this.#speed, -dt * 5, dt * 2.6);
     if (goes) {
       const step = Math.min(far, this.#speed * dt);
-      at.x += ((x - at.x) / far) * step;
-      at.z += ((z - at.z) / far) * step;
+      at.x += ((nx - at.x) / far) * step;
+      at.z += ((nz - at.z) / far) * step;
     } else this.#speed = 0;
 
     // On his way he keeps what he has to show for when he is there.
@@ -137,7 +155,7 @@ export class Host {
     this.#met = near;
     // Standing, he turns a part of the way to what he looks at, and never his back to whoever plays. The head does the rest.
     const goal = goes
-      ? Math.atan2(x - at.x, z - at.z)
+      ? Math.atan2(nx - at.x, nz - at.z)
       : near || shows
         ? facing + clamp(turnTo(to, facing) * 0.7, -0.9, 0.9)
         : facing;

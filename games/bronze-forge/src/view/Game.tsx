@@ -23,7 +23,7 @@ import type { Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { keptOf, type Order, Session, type Story } from "../logic";
 import tales from "../packs/stories.json";
-import { Bench } from "./Bench";
+import { Bench, FACE } from "./Bench";
 import greece from "./cards";
 import { Bar, enter, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
@@ -215,7 +215,7 @@ export default function Game({
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
   const act = useCallback(() => {
     if (gate) return town?.enter();
-    if (session.state.open) return;
+    if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
     if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
   }, [gate, spot, town, session]);
@@ -238,7 +238,7 @@ export default function Game({
   const walks = !!town && !over && !covered && !sets;
   useKeys(town, walks, act, onWalk);
   // Nothing moves behind a board that is read from, and the menu.
-  const busy = state.phase === "pour" || state.phase === "fit";
+  const { busy } = session;
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
@@ -280,6 +280,16 @@ export default function Game({
         : walked
           ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
           : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  // The one short line of what to do here. Nothing else is explained until one asks.
+  const task = gate
+    ? null
+    : spot === BENCH
+      ? "לוחצים על הסדן ומתחילים"
+      : story
+        ? `לוחצים על המגילה וקוראים על ${story.title}`
+        : session.whole
+          ? null
+          : "בואו לשולחן, יוצקים לענק לוח";
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && state.phase === "done" ? link : undefined;
 
@@ -374,7 +384,16 @@ export default function Game({
                   {action.drawing}
                 </Action>
               )}
-              {tips && <Tip text={say} />}
+              {tips ? (
+                <Tip text={say} />
+              ) : (
+                task && (
+                  <div className="b-over bf-ask bf-task">
+                    <img src={FACE} alt="" width="72" height="72" />
+                    <p>{task}</p>
+                  </div>
+                )
+              )}
               <p className="bf-heard" role="status">
                 {gate || spot ? action.name : ""}
               </p>

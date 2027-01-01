@@ -106,6 +106,8 @@ export class Circles {
   #call = 0;
   /** This one goes on calling, until someone stands in it. -1: none. */
   next = -1;
+  /** And this one is what the place is for: it shines all the time, and a light stands over it. -1: none. */
+  leads = -1;
   /** All of them share it. */
   #color: Color;
   #time = 0;
@@ -179,6 +181,12 @@ void main() {
     ground?.position.setY(0.015 + up);
     ground?.scale.setScalar(RADIUS * Math.max(0.001, scale));
   }
+  /** How big one is, next to a usual one. */
+  size(index: number, much: number) {
+    const c = this.#all[index];
+    c?.ground.scale.setScalar(RADIUS * much);
+    c?.beam?.scale.set(much, 1, much);
+  }
   /** This one was checked, and can't be chosen now. */
   shut(index: number, off: boolean) {
     this.#off[index] = off;
@@ -226,10 +234,12 @@ void main() {
       // Less motion: it doesn't blink, it is only bright for that moment.
       const call = this.#off[i] ? 0 : this.#call;
       const come = i === this.next && !to ? (calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#time * 4)) : 0;
-      put("call", Math.max(come, calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15))));
+      const leads = i === this.leads && !to ? (calm ? 0.9 : 0.85 + 0.15 * Math.sin(this.#time * 2.6)) : 0;
+      put("call", Math.max(come, leads, calm ? Math.ceil(call) : call * (0.6 + 0.4 * Math.cos(call * 15))));
       if (!beam) return;
-      beam.visible = lit > 0.01;
-      (beam.material.uniforms.much as { value: number }).value = lit;
+      const stands = Math.max(lit, leads);
+      beam.visible = stands > 0.01;
+      (beam.material.uniforms.much as { value: number }).value = stands;
       (beam.material.uniforms.time as { value: number }).value = calm ? 0 : this.#time;
     });
   }

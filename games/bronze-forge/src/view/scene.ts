@@ -58,7 +58,7 @@ export class Scene {
         forge?.build(this.#session.plates);
       }
       forge?.idle(!now.open);
-      forge?.guides(now.open ? "bench" : "home");
+      forge?.guides(now.open ? "bench" : this.#session.whole ? "home" : "leads");
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
     if (now.open && forge) this.#bench(forge, now, was);
@@ -75,6 +75,7 @@ export class Scene {
     }
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
+    if (now.phase === "strike") void this.#strike(now, was.phase === "pour");
     if (now.phase === "fit") void this.#fit(now);
   }
   #bench(forge: Forge, now: State, was: Partial<State>) {
@@ -133,15 +134,31 @@ export class Scene {
         forge.shows("plate");
       });
       for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
-      if (!this.#still("pour")) return;
+      if (this.#still("pour")) this.#session.poured();
+      return;
+    }
+    await wait(500);
+    if (this.#still("pour")) this.#tell(verdict.right);
+  }
+  /** The plate lies there, and nothing happens until the player strikes. `lies`: it was cast just now, and is there. */
+  async #strike({ verdict }: State, lies: boolean) {
+    const forge = this.#forge;
+    if (!verdict) return;
+    await wait(0);
+    if (forge && lies) {
+      while (this.#still("strike") && !this.#session.state.struck) await wait(40);
+      if (!this.#still("strike")) return;
       const says = { good: "clang", soft: "thud", brittle: "bell" } as const;
       await forge.test(verdict.cast, verdict.much, () => this.#sound.play(says[verdict.cast]));
-    } else await wait(500);
-    if (!this.#still("pour")) return;
-    if (verdict.right) {
+    }
+    if (this.#still("strike")) this.#tell(verdict.right);
+  }
+  /** What came out is told. */
+  #tell(right: boolean) {
+    if (right) {
       this.#sound.play("right");
       this.#town?.glad();
-      forge?.nods();
+      this.#forge?.nods();
     }
     this.#session.cast();
   }

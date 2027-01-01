@@ -1,7 +1,7 @@
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { useState } from "react";
 import type { Metal, Mix, Session, State } from "../logic";
-import { Bar, flame } from "./icons";
+import { Bar, flame, hammer } from "./icons";
 
 const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
 /** A bar in words, without telling which metal it is. */
@@ -11,7 +11,7 @@ const looks: Record<Metal, string> = {
   bronze: "מטיל חום זהוב",
   gold: "מטיל צהוב מבריק",
 };
-const FACE = new URL("../assets/face.webp", import.meta.url).href;
+export const FACE = new URL("../assets/face.webp", import.meta.url).href;
 
 /** What came out, and what one may understand from it. */
 function outcome({ verdict, order, mix, test }: State): { title: string; text: string } {
@@ -88,14 +88,22 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   let mood: "ask" | "right" | "wrong" = "ask";
   if (phase === "know" && ask) {
     title = ask.ask;
-    text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע ומנסים שוב." : null;
+    text = know.right
+      ? ask.tell
+      : know.wrong.length
+        ? "לא זה. מסתכלים על הצבע ומנסים שוב."
+        : "לוחצים על המטיל הנכון.";
     if (know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
     if (know.right) mood = "right";
   }
-  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס, ואתם יוצקים.";
+  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס.";
   if (phase === "pour") {
     title = "יוצקים";
     text = "המתכת נמסה, זורמת לתבנית, ומתקררת.";
+  }
+  if (phase === "strike") {
+    title = state.struck ? "מכים" : "הלוח על הסדן. מכים!";
+    text = state.struck ? "הפטיש מגלה אם הלוח מחזיק." : "לוחצים על הפטיש.";
   }
   if (phase === "told") {
     ({ title, text } = told);
@@ -103,7 +111,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   }
   if (phase === "why" && order.why) {
     title = order.why.ask;
-    text = reason?.tell ?? null;
+    text = reason?.tell ?? "לוחצים על הסיבה הנכונה.";
     if (reason?.right) mood = "right";
   }
   if (phase === "fit") {
@@ -119,6 +127,13 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   }
   const free = METALS.filter((m) => !session.given.includes(m));
   const [wanted, setWanted] = useState<keyof Mix>("copper");
+  // What one does now, in a few words, until one asks for more.
+  const steps =
+    mix.copper && mix.tin
+      ? "לוחצים על הלהבה ויוצקים."
+      : free.length > 1
+        ? "בוחרים כמה מכל מתכת."
+        : `בוחרים כמה ${nameOf[free[0] ?? "tin"]}.`;
   const metal = free.includes(wanted) ? wanted : free[0];
   const up = <Go to="end" look="quiet" name="לקום מהשולחן" onClick={() => session.leave()} />;
   const pick = (m: Metal) => () => session.pick(m);
@@ -131,6 +146,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
           <div>
             <h2>{title}</h2>
             {text && <p>{text}</p>}
+            {phase === "mix" && !wrongs.length && <p className="bf-do">{steps}</p>}
             {wrongs.map((h) => (
               <p key={h} className="bf-hint">
                 {h}
@@ -193,6 +209,12 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
             {flame}
           </Action>
         </>
+      )}
+
+      {phase === "strike" && !state.struck && (
+        <Action name="להכות בפטיש" ready onPress={() => session.strike()}>
+          {hammer}
+        </Action>
       )}
 
       {phase === "told" && (

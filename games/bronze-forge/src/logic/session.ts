@@ -14,10 +14,10 @@ export function keptOf(value: unknown, plates: number): Kept {
   };
 }
 /**
- * know: which bar is which. mix: choosing the parts. pour: it is cast and tried. told: what came out. why: how it is known
- * that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
+ * know: which bar is which. mix: choosing the parts. pour: it is cast. strike: the plate waits for the hammer, and is tried.
+ * told: what came out. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
  */
-export type Phase = "know" | "mix" | "pour" | "told" | "why" | "fit" | "done" | "over";
+export type Phase = "know" | "mix" | "pour" | "strike" | "told" | "why" | "fit" | "done" | "over";
 export interface Told {
   order: Order;
   mix: Mix;
@@ -32,6 +32,8 @@ export interface State {
   /** At which question about the bars one is, and what was pressed there and isn't it. */
   know: { at: number; wrong: Metal[]; right: boolean };
   verdict: Verdict | null;
+  /** The hammer was lifted, and now one sees what it does. */
+  struck: boolean;
   /** The last plate of this order didn't hold. It stays so through another try, until one holds. */
   missed: boolean;
   /** How many hints are open. */
@@ -117,7 +119,7 @@ export class Session {
   /** What is in the middle now and is worth coming back to, or null. */
   get begun(): Begun | null {
     const { order, phase, mix, hints, test } = this.#state;
-    if (test || order.know || (phase !== "mix" && phase !== "told")) return null;
+    if (test || order.know || !["mix", "strike", "told"].includes(phase)) return null;
     const { mix: first } = this.#start(order);
     if (!hints && mix.copper === first.copper && mix.tin === first.tin) return null;
     return { order: order.id, mix, hints };
@@ -173,6 +175,7 @@ export class Session {
       mix: know ? answer(ask) : { copper: ask.copper ?? 0, tin: ask.tin ?? 0 },
       know: { at: 0, wrong: [], right: false },
       verdict: null,
+      struck: false,
       missed: false,
       hints: 0,
       why: { wrong: [], picked: null },
@@ -186,7 +189,7 @@ export class Session {
   /** Goes away from it, at any moment. What was begun waits there, and what is only being shown is over at once. */
   leave() {
     if (!this.#state.open) return;
-    if (this.#state.phase === "pour") this.cast();
+    if (this.#state.phase === "pour" || this.#state.phase === "strike") this.cast();
     if (this.#state.phase === "fit") this.fitted();
     const { phase, test } = this.#state;
     if (phase === "over" || (test && phase === "done"))
@@ -226,15 +229,28 @@ export class Session {
     const { phase, hints, order, test } = this.#state;
     if (phase === "mix" && !test && hints < order.hints.length) this.#set({ hints: hints + 1 });
   }
-  /** Into the furnace. The view shows it, and then says `cast`. */
+  /** Into the furnace. The view shows it, and then says `poured`. */
   pour() {
     const { order, mix } = this.#state;
     if (!this.ready) return;
-    this.#set({ phase: "pour", verdict: judge(order.ask, mix) });
+    this.#set({ phase: "pour", struck: false, verdict: judge(order.ask, mix) });
+  }
+  /** The plate lies on the anvil, and waits for whoever plays. */
+  poured() {
+    if (this.#state.phase === "pour") this.#set({ phase: "strike" });
+  }
+  /** The hammer is lifted. The view shows what it does, and then says `cast`. */
+  strike() {
+    if (this.#state.phase === "strike" && !this.#state.struck) this.#set({ struck: true });
+  }
+  /** Something is being shown, and nothing else can begin until it is over. */
+  get busy() {
+    const { phase, struck } = this.#state;
+    return phase === "pour" || phase === "fit" || (phase === "strike" && struck);
   }
   cast() {
     const { phase, order, mix, verdict, test } = this.#state;
-    if (phase !== "pour" || !verdict) return;
+    if ((phase !== "pour" && phase !== "strike") || !verdict) return;
     this.#set({
       phase: "told",
       missed: !verdict.right,
@@ -287,7 +303,7 @@ export class Session {
   // ---- The menu
   /** A test: orders of all kinds, one try for each, and no hints. */
   examine() {
-    if (this.#state.phase === "pour" || this.#state.phase === "fit") return;
+    if (this.busy) return;
     this.#left = shuffled(
       this.#o.orders.filter((o) => o.use === "test"),
       this.#random,
@@ -310,14 +326,13 @@ export class Session {
   }
   /** Back to the plates of the giant. */
   practise() {
-    const { phase, made } = this.#state;
-    if (phase === "pour" || phase === "fit") return;
+    const { made } = this.#state;
+    if (this.busy) return;
     this.#set({ ...this.#start(this.#next(made)), test: null, open: true });
   }
   /** The giant is taken apart, and one begins with his foot. The cards stay. */
   again() {
-    const { phase } = this.#state;
-    if (phase === "pour" || phase === "fit") return;
+    if (this.busy) return;
     this.#o.keep({ made: 0 });
     this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
   }

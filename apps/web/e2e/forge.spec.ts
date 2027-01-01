@@ -107,7 +107,13 @@ async function cast(page: Page, copper: number, tin: number) {
   }
   await fits(page);
 }
-const pour = (page: Page) => button(page, "ליצוק").click();
+/** Into the fire. The plate waits on the anvil until the player strikes. */
+async function pour(page: Page) {
+  await button(page, "ליצוק").click();
+  await says(page, "הלוח על הסדן. מכים!");
+  await fits(page);
+  await button(page, "להכות בפטיש").click();
+}
 
 /** Pushes the stick, or a key, until one is up from the bench. */
 async function walkAway(page: Page) {
@@ -150,6 +156,10 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await fits(page);
+    // The place says in one line what it is for, and the smith stands by the circle that shines.
+    const task = page.locator(".bf-task");
+    await expect(task).toHaveText("בואו לשולחן, יוצקים לענק לוח");
+    await page.waitForTimeout(4000);
     await shot(page, "1-walk");
     // Straight ahead is the bench.
     const work = button(page, "לשולחן העבודה");
@@ -171,7 +181,9 @@ test.describe("in the forge of Hephaestus", () => {
     await page.waitForTimeout(1200);
     if (!(await work.isVisible())) await toBench(page);
     else {
+      await expect(task).toHaveText("לוחצים על הסדן ומתחילים");
       await fits(page);
+      await shot(page, "1-circle");
       await work.click();
     }
 
@@ -291,8 +303,12 @@ test.describe("in the forge of Hephaestus", () => {
     // In the middle of the casting.
     await toBench(page);
     await cast(page, 9, 1);
-    await pour(page);
+    await button(page, "ליצוק").click();
     await map();
+    await walkAway(page);
+    // While the plate waits for the hammer: nobody has to strike.
+    await toBench(page);
+    await button(page, "למה זה עבד?").click();
     await walkAway(page);
     // When it was told, and while one thinks about why.
     await toBench(page);

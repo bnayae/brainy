@@ -23,6 +23,7 @@ import {
   type Point,
   SMALL,
   STRIKES,
+  WORK,
 } from "./site";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -140,13 +141,16 @@ export class Forge implements Live {
     this.#lay();
   }
 
-  /** The smith has come. He goes at once to where he is needed. */
+  /** The smith is here. He greets whoever comes in, and then goes ahead to where the work begins. */
   meet(host: Host) {
     this.#host = host;
-    this.#goes();
+    host.go(POSTS[this.#where], 1.5);
+    if (this.#where === "leads") this.shows("circle");
   }
   #host: Host | null = null;
-  #where: keyof typeof POSTS = "home";
+  #where: keyof typeof POSTS = "leads";
+  /** How long ago he showed something, in seconds. */
+  #shown = 0;
   #goes() {
     this.#host?.go(POSTS[this.#where]);
   }
@@ -155,10 +159,17 @@ export class Forge implements Live {
     if (where === this.#where) return;
     this.#where = where;
     this.#goes();
+    if (where === "leads") this.shows("circle");
   }
-  /** He shows something with an open hand: what lies on the bench, the furnace, or the plate on the anvil. */
-  shows(what: "bars" | "furnace" | "plate") {
-    const at = { bars: onBench(0.3, 0.05), furnace: ahead(1.9, 1.2), plate: CASTS }[what];
+  /** He shows something with an open hand: what lies on the bench, the furnace, the plate on the anvil, or the circle where the work begins. */
+  shows(what: "bars" | "furnace" | "plate" | "circle") {
+    this.#shown = 0;
+    const at = {
+      circle: [WORK[0], 0.1, WORK[1]] as Point,
+      bars: onBench(0.3, 0.05),
+      furnace: ahead(1.9, 1.2),
+      plate: CASTS,
+    }[what];
     this.#host?.show(at);
   }
   /** He nods: well done. */
@@ -354,6 +365,9 @@ export class Forge implements Live {
   step(dt: number, _eye?: Vector3) {
     const { calm } = this.#o;
     if (!calm) this.#time.value += dt;
+    // Until one comes he shows the way again, now and then.
+    this.#shown += dt;
+    if (this.#where === "leads" && this.#shown > 9) this.shows("circle");
     for (const m of [...this.#moves]) {
       m.gone += dt;
       const k = calm ? 1 : Math.min(1, m.gone / m.long);
