@@ -259,6 +259,11 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
  */
 const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
   square: [["the board", 5, 15]],
+  // Behind the board: all four doors at once, and right before the nearest.
+  math: [
+    ["the four doors", 0, -1],
+    ["a door", -1.6, -4.45],
+  ],
   times: [["the house", -0.6, -4]],
   harbour: [["the carts", 0, 16.3]],
   fractions: [["the fountain", 9.4, 11]],

@@ -36,6 +36,8 @@ function visit(w: Ready, share = 1, calm = false) {
       doing = make;
     },
   });
+  // A secret one is tried as if somebody had worked out what is asked there.
+  ways.door(w.to)?.unlock();
   const [s, c] = [Math.sin(w.turn), Math.cos(w.turn)];
   const from = (x: number, z: number) => [w.x + z * s + x * c, w.z + z * c - x * s] as const;
   const at = { x: 0, z: 0 };
@@ -71,7 +73,8 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
     const { ways, wait } = visit(w);
     wait(2);
     const tool = ways.tool(w.to);
-    expect(!!tool).toBe(!!w.kind.tool);
+    // What opens a secret is asked beside it, and here somebody has found it out.
+    expect(!!tool).toBe(!!w.kind.tool && !w.locked);
     if (tool) {
       expect(tool.name).toMatch(/[א-ת]/);
       ways.open(w.to);
@@ -80,7 +83,10 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
     expect(ways.tool(w.to)).toBeUndefined();
     expect(ways.at()).toBe(w.to);
     expect(ways.going).toBeNull();
-    wait(0.2, 1);
+    // Whoever turns round to walk away faces it for a moment, and isn't taken in by that.
+    wait(0.15, 1);
+    expect(ways.going).toBeNull();
+    wait(0.25, 1);
     expect(ways.going).toBe(w.to);
     wait(2.5);
     expect(ways.done).toBe(true);
@@ -189,6 +195,39 @@ test("a solid thing is drawn in one go, whatever it is painted with, and its ink
   expect([...kinds].sort()).toEqual([-1, 0, 1]);
   expect((it.material as ShaderMaterial).uniforms.skin0?.value).toBe(map);
   expect((it.material as ShaderMaterial).uniforms.glows0).toBe(lights);
+});
+test("a secret way is only a thing in the street, until somebody opens it, and then closes again", () => {
+  const secret = all.filter((w) => w.locked);
+  expect(secret.length).toBeGreaterThan(0);
+  for (const w of secret) {
+    const { ways, wait, at, from } = visit(w);
+    const door = ways.door(w.to);
+    door?.lock();
+    ways.enter(w.to);
+    wait(8, 1);
+    expect(ways.at()).toBeNull();
+    expect(ways.light).toBeNull();
+    expect(door?.open).toBe(0);
+    expect(door?.beside).toBe(true);
+    expect(ways.tool(w.to)?.name).toMatch(/[א-ת]/);
+    door?.unlock();
+    expect(ways.tool(w.to)).toBeUndefined();
+    wait(8);
+    expect(ways.at()).toBe(w.to);
+    expect(door?.open).toBeGreaterThan(0.99);
+    // Nobody is pulled in. Whoever walks away leaves it shut.
+    [at.x, at.z] = from(0, 9);
+    door?.lock();
+    wait(3, 1);
+    expect(door?.beside).toBe(false);
+    expect(door?.open).toBe(0);
+    [at.x, at.z] = from(...w.kind.stand);
+    wait(8, 1);
+    expect(ways.going).toBeNull();
+  }
+  // All the others need nobody to open them.
+  const free = all.find((w) => !w.locked) as Ready;
+  expect(visit(free).ways.door(free.to)).toBeNull();
 });
 test("a way that leads nowhere yet stays asleep", () => {
   expect(readyWays("square", ["times"]).find((w) => w.to === "times")?.sleeps).toBe(true);

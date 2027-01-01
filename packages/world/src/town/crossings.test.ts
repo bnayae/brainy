@@ -51,6 +51,32 @@ describe("what somebody is at", () => {
     // It was looked at already, so nobody turns to it once more.
     expect(all.step(-1.5, 2)).toMatchObject({ to: { to: "a" }, met: true });
   });
+  test("in a place to choose from, the button means one of them from far away", () => {
+    const all = new Crossings([-6, -2, 2, 6].map((x) => ring(`${x}`, x, 0, { calls: 17, wide: 1 })));
+    all.step(0, 12);
+    // From left to right, and then round again.
+    const order = all.near.map((c) => c.to);
+    const first = order.indexOf("-6");
+    expect([...order.slice(first), ...order.slice(0, first)]).toEqual(["-6", "-2", "2", "6"]);
+    while (all.chosen?.to !== "6") all.next();
+    expect(all.step(0, 8)).toBeUndefined();
+    // Whoever walks up to another one after all wants that one.
+    expect(all.step(-6, 1)).toMatchObject({ to: { to: "-6" } });
+    expect(all.step(-2, 1)).toMatchObject({ to: { to: "-2" } });
+  });
+  test("a secret has no door while somebody finds out what opens it", () => {
+    const all = new Crossings([round("a", 0), round("b", 3)]);
+    all.skip = "a";
+    // The other one is no way past what is asked, until somebody goes right up to it.
+    all.step(0, 2);
+    expect([all.chosen, all.near.length]).toEqual([null, 0]);
+    all.step(1.5, 0.5);
+    expect([all.chosen?.to, all.near.length]).toEqual(["b", 1]);
+    all.skip = null;
+    all.choose("a");
+    all.step(1, 2);
+    expect([all.chosen?.to, all.near.length]).toEqual(["a", 2]);
+  });
   test("goes round with the arrow, and what was chosen stays while one is near it", () => {
     const all = new Crossings([round("a", -3), round("b", 0, -3), round("c", 3)]);
     all.step(0, 0.5);

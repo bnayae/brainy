@@ -7,6 +7,7 @@ import { HOURS, ISLAND, PLATES, SIZES, TROVE } from "../../../../packages/world/
 import { carry, fromGround, LINES } from "../../../../packages/world/src/town/plays/grounds";
 import { stand } from "../../../../packages/world/src/town/walk";
 import { movedBy, readyWays } from "../../../../packages/world/src/ways";
+import { COMES } from "../../../../packages/world/src/ways/way";
 import { streets } from "../sign";
 import { atHeights } from "./countries/heights";
 import { atHours } from "./countries/hours";
@@ -39,7 +40,13 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
         const [s, c] = [Math.sin(gate.turn), Math.cos(gate.turn)];
         return [gate.x + s * ahead + c * aside, gate.z + c * ahead - s * aside] as const;
       };
-      const [aside, ahead] = ways.find((w) => w.to === gate.to)?.kind.stand ?? [0, BEFORE];
+      const way = ways.find((w) => w.to === gate.to);
+      if (way?.locked) {
+        // It is opened by what is learned there, so one stands at both. Who comes out of it is asked nothing.
+        expect(reach[street](true, ...at(way.kind.out ?? COMES)), `${gate.to}, comes out`).toBe(false);
+        continue;
+      }
+      const [aside, ahead] = way?.kind.stand ?? [0, BEFORE];
       const stands = at(ahead, aside);
       const comes = at(BEFORE + 0.9);
       expect(reach[street](true, ...stands), `${gate.to}, stands`).toBe(false);

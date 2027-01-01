@@ -23,11 +23,16 @@ export interface Crossing {
   light: "around" | "along";
   /** From how near it is open, in metres from its edge. Without it, from `REACH`. */
   reach?: number;
+  /** The button means it already from here, where a place is made to choose from several. It opens as all the others do. */
+  calls?: number;
 }
 
 /** From how near it is open, in metres from its edge, and how much further one goes away until it closes again. */
 export const REACH = 3;
-const LEAVES = 0.7;
+export const LEAVES = 0.7;
+const open = (c: Crossing) => c.reach ?? REACH;
+/** Whoever is so near to one is right at it, and nowhere else. */
+const RIGHT_AT = 0.8;
 /** How much nearer another one has to be until the button means that one. */
 const NEARER = 0.5;
 /** One walks about on a large picture on the ground, so what stands beside it comes first, as if it were so much nearer. */
@@ -93,6 +98,11 @@ export class Crossings {
   also: Crossing | null = null;
   /** Somebody is on the way to this one, so nobody is at the others, which one only runs past. */
   only: string | null = null;
+  /**
+   * A secret, while somebody finds out what opens it: that has the button, and this has no door yet. Another one has its
+   * door then only for whoever is right at it, or it would look like a way past what is asked here.
+   */
+  skip: string | null = null;
   /** Somebody chose it, so it stays while they are near it. */
   #held = false;
   /** Those that somebody has looked at already since they came near them. */
@@ -108,11 +118,16 @@ export class Crossings {
   step(x: number, z: number): { to: Crossing; met: boolean } | null | undefined {
     const was = this.chosen;
     const all = this.also ? [...this.all, this.also] : this.all;
+    const mine = (c: Crossing) => c.to === this.only || (this.#held && c.to === was?.to);
+    const right = (c: Crossing) => RIGHT_AT + (c.to === was?.to ? LEAVES / 2 : 0);
     const near = all
-      .filter((c) => !this.only || c.to === this.only)
+      .filter((c) => c.to !== this.skip && (!this.only || c.to === this.only))
       .map((c) => ({ c, off: farFrom(c, x, z) }))
+      .filter(({ c, off }) => !this.skip || off < right(c) || mine(c))
       .map(({ c, off }) => ({ c, off, far: off + (c.light === "around" && c.wide !== c.deep ? WALKED : 0) }))
-      .filter(({ c, off }) => off < (c.reach ?? REACH) + (this.near.some((n) => n.to === c.to) ? LEAVES : 0));
+      .filter(
+        ({ c, off }) => off < (c.calls ?? open(c)) + (this.near.some((n) => n.to === c.to) ? LEAVES : 0),
+      );
     // From left to right, all round where one stands.
     const round = (c: Crossing) => Math.atan2(c.x - x, c.z - z);
     this.near = near.map(({ c }) => c).sort((a, b) => round(b) - round(a));
@@ -120,7 +135,10 @@ export class Crossings {
     const now = near.find(({ c }) => c.to === was?.to);
     if (!now) this.#held = false;
     const first = near.reduce<(typeof near)[number] | null>((a, b) => (a && a.far <= b.far ? a : b), null);
-    const other = !this.#held && first && now && first.far < now.far - NEARER;
+    // Whoever chose one that is further away, and then walks up to another one, wants that one.
+    const held = this.#held && !(first && now && now.off > open(now.c) + LEAVES && first.off < open(first.c));
+    const other = !held && first && now && first.far < now.far - NEARER;
+    if (other) this.#held = false;
     this.chosen = (now && !other ? now : first)?.c ?? null;
     if (this.chosen?.to === was?.to) return undefined;
     if (!this.chosen) return null;
