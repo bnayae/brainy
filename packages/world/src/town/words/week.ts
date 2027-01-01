@@ -301,7 +301,7 @@ export class Week extends Station<Ask> {
         this.#lit.clear();
         this.#day = -1;
         one?.does(null);
-        for (const f of this.#sides) f.name = f === one ? who : "";
+        this.#names();
         this.#brings(act);
       };
       beats.push(
@@ -402,11 +402,16 @@ export class Week extends Station<Ask> {
           this.#lit.clear();
           this.#day = -1;
           one?.does(null);
+          this.#names();
           this.meets(now.way);
         },
       });
     }
     return beats;
+  }
+  /** Only whoever the sentence tells about has a name. */
+  #names() {
+    for (const f of this.#sides) f.name = f === this.#sides[this.#about] ? this.#who() : "";
   }
   /** Whoever plays puts the s into this sentence. */
   #my(who: Who, act: Act, way: string): Beat {
@@ -417,6 +422,7 @@ export class Week extends Station<Ask> {
         this.#lit.clear();
         this.#day = -1;
         this.#sides[this.#about]?.does(null);
+        this.#names();
         this.#lays("me", text);
         const id = PUT.find((i) => !this.met(i));
         if (id) this.meets(id);
