@@ -94,7 +94,7 @@ export function Bench({
 }: {
   session: Session;
   flat: boolean;
-  /** The circle of a reason that the player stands in, or -1. */
+  /** The circle of a question that the player stands in, or -1. */
   here?: number;
   /** Takes the player to one of them. */
   onGo?(i: number): void;
@@ -107,6 +107,10 @@ export function Bench({
   const stands = phase === "why" && !session.understood ? order.why?.reasons[here] : undefined;
   const reason = why.picked === null ? null : order.why?.reasons[why.picked];
   const asks = !!stands && !why.wrong.includes(here);
+  // What can be chosen on the floor, in words.
+  const choice = !flat && session.choice?.found === -1 ? session.choice : null;
+  const all = phase === "why" ? order.why?.reasons.map((r) => r.text) : ask?.of.map((m) => looks[m]);
+  const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
   let title = place;
@@ -115,7 +119,7 @@ export function Bench({
   if (phase === "know" && ask) {
     title = ask.ask;
     text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע." : null;
-    if (know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
+    if (!know.right && know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
     if (know.right) mood = "right";
   }
   if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס.";
@@ -175,7 +179,7 @@ export function Bench({
         </div>
       )}
 
-      {phase === "know" && ask && !know.right && (
+      {phase === "know" && ask && !know.right && flat && (
         <div className="bf-row b-over" data-next>
           {ask.of.map((m) => (
             <button
@@ -251,18 +255,18 @@ export function Bench({
         </Next>
       )}
 
-      {/* The reasons are circles on the floor, and one walks there. */}
-      {phase === "why" && order.why && !session.understood && !flat && (
+      {/* The bars and the reasons are circles on the floor, and one walks there. */}
+      {choice && (
         <>
-          {asks && (
-            <Action name={`לבחור: ${stands.text}`} calls ready onPress={() => session.explain(here)}>
+          {at && (
+            <Action name={`לבחור: ${at}`} calls ready onPress={() => choice.pick(here)}>
               {yes}
             </Action>
           )}
-          <div className="bf-heard" data-next={!asks || undefined}>
-            {order.why.reasons.map((r, i) => (
-              <button type="button" tabIndex={-1} key={r.text} onClick={() => onGo?.(i)}>
-                {`ללכת אל: ${r.text}`}
+          <div className="bf-heard" data-next={!at || undefined}>
+            {all?.map((text, i) => (
+              <button type="button" tabIndex={-1} key={text} onClick={() => onGo?.(i)}>
+                {`ללכת אל: ${text}`}
               </button>
             ))}
           </div>

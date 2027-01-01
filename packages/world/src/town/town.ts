@@ -402,7 +402,7 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
-      picks: () => this.#picks?.offer.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
+      picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });
     this.#o.onProgress?.(1);
@@ -712,10 +712,11 @@ export class Town {
       this.#o.onPick?.(-1);
     }
     if (!offer) return;
-    this.#picks = new Picks(offer, PAINT, LIGHT);
+    this.#picks = new Picks(offer, PAINT, LIGHT, this.#camera.aspect < 1);
     this.#place.scene.add(this.#picks.group);
     this.#place.glows.push(this.#picks.group);
-    if (this.#picks.far(this.#at.x, this.#at.z)) this.#run("", [...offer.start]);
+    // In the picture, and in none of the circles yet.
+    this.#run("", [...offer.start]);
   }
   #picks: Picks | null = null;
   /** One of them was chosen: it is the right one, or it isn't. */
@@ -724,7 +725,7 @@ export class Town {
   }
   /** Runs by itself to one of them. */
   goToPick(i: number): boolean {
-    const at = this.#picks?.offer.at[i];
+    const at = this.#picks?.at[i];
     return !!at && this.#run(`${PICK}${i}`, [at[0], at[1]]);
   }
   #run(to: string, at: [number, number]): boolean {
@@ -903,6 +904,9 @@ export class Town {
     if (this.#trip && !trip) this.stay();
     if (this.#ends && Math.hypot(this.#ends[0] - this.#at.x, this.#ends[1] - this.#at.z) < 0.3) this.stay();
     if (trip) much = trip.much;
+    // Whoever is led somewhere stops there, and doesn't run on past it.
+    const ends = this.#trip?.to === "" ? this.#ends : null;
+    if (ends && Math.hypot(ends[0] - this.#at.x, ends[1] - this.#at.z) < 1.1) much = Math.min(much, 0.25);
     if (this.#waits && Math.hypot(this.#waits[0] - this.#at.x, this.#waits[1] - this.#at.z) < 0.4) {
       const { to } = this.#trip ?? {};
       this.stay();
@@ -1016,6 +1020,8 @@ export class Town {
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
+    // While one chooses, only the circles of the question are there.
+    if (this.#circles) this.#circles.group.visible = !this.#picks;
     this.#wake();
     for (const f of this.#falls) f.step(long, this.#at.x, this.#at.z, this.#camera);
     this.#gates.step(dt, this.#gate, this.#camera.position, this.#o.calm);
@@ -1025,6 +1031,7 @@ export class Town {
     const globe = this.#globe;
     this.#live?.step(long, this.#camera.position, this.#camera, [clientWidth, clientHeight, this.#pixels]);
     if (!this.#seen) this.#camera.fov = upright ? 66 : 50;
+    this.#picks?.turn(upright);
     this.#picks?.step(dt, this.#steep(), this.#o.calm);
     this.#names?.step(dt, this.#camera, clientHeight, at, {
       leads: (this.#circles?.leads ?? -1) >= 0,
@@ -1245,7 +1252,9 @@ export class Town {
     if (much > 0.1 || this.#trip) this.#back = -1;
     const picks = this.#picks;
     if (picks) {
-      const i = picks.at(x, z);
+      // On the way to somewhere the circles that one only runs through aren't chosen from.
+      const inside = picks.in(x, z);
+      const i = this.#trip && this.#trip.to !== `${PICK}${inside}` ? -1 : inside;
       if (i !== picks.here) {
         picks.here = i;
         if (i >= 0) this.#o.sound.play("tap");
@@ -1421,7 +1430,7 @@ export class Town {
   #pressed(x: number, y: number, wide: number, high: number): string | null {
     let best: string | null = null;
     let near = 44;
-    const picks = this.#picks?.offer.at.map(([a, b], i) => ({ id: `${PICK}${i}`, x: a, z: b }));
+    const picks = this.#picks?.at.map(([a, b], i) => ({ id: `${PICK}${i}`, x: a, z: b }));
     for (const s of picks ?? (this.#view ? [] : (this.#o.spots ?? []))) {
       point.set(s.x, 0, s.z).project(this.#camera);
       const far = Math.hypot(((point.x + 1) / 2) * wide - x, ((1 - point.y) / 2) * high - y);

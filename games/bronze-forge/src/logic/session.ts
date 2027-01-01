@@ -13,6 +13,14 @@ export function keptOf(value: unknown, plates: number): Kept {
     made: Number.isInteger(v.made) ? Math.min(plates, Math.max(0, v.made as number)) : 0,
   };
 }
+/** One chooses one of a few things, until it is the right one. */
+export interface Choice {
+  /** The right one, once it was found. Until then -1. */
+  found: number;
+  /** Those that were chosen and aren't it. */
+  wrong: readonly number[];
+  pick(i: number): void;
+}
 /**
  * know: which bar is which. mix: choosing the parts. pour: it is cast. strike: the plate waits for the hammer, and is tried.
  * told: what came out. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
@@ -199,6 +207,28 @@ export class Session {
       return this.#set({ ...this.#start(this.#next(this.#state.made)), test: null, open: false });
     if (phase === "done") this.#set(this.#start(this.#next(this.#state.made)));
     this.#set({ open: false });
+  }
+
+  /** What one chooses from now, in the order that it is shown: a bar or a reason. */
+  get choice(): Choice | null {
+    const { phase, know, order, why } = this.#state;
+    const ask = order.know?.[know.at];
+    if (phase === "know" && ask)
+      return {
+        found: know.right ? ask.of.indexOf(ask.right) : -1,
+        wrong: know.wrong.map((m) => ask.of.indexOf(m)),
+        pick: (i) => {
+          const metal = ask.of[i];
+          if (metal) this.pick(metal);
+        },
+      };
+    if (phase === "why" && order.why)
+      return {
+        found: this.understood ? (why.picked ?? -1) : -1,
+        wrong: why.wrong,
+        pick: (i) => this.explain(i),
+      };
+    return null;
   }
 
   // ---- Which bar is which

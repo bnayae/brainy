@@ -2,16 +2,20 @@ import { Group } from "three";
 import { type CirclePaint, Circles, RADIUS } from "../street/circles";
 import { Board } from "../yard/signs";
 
+type Places = readonly (readonly [x: number, z: number])[];
 /** What one chooses from by walking there: a circle for each, with its drawing in it. */
 export interface Offer {
-  /** Where they are, from the first one on, and how big they are next to a usual circle. */
-  at: readonly (readonly [x: number, z: number])[];
+  /**
+   * Where they are, from the first one on, on a wide screen and on a tall one, and how big they are next to a usual
+   * circle.
+   */
+  at: { wide: Places; tall: Places };
   size: number;
   /** Paints one into a square. */
   draw: readonly ((c: CanvasRenderingContext2D, wide: number) => void)[];
   /** Whoever goes further than this from the middle of them goes away from the question, in metres. */
   reach: number;
-  /** Whoever isn't there when the question comes walks here first. */
+  /** When the question comes one walks here first: in the picture, and in none of the circles. */
   start: readonly [x: number, z: number];
 }
 
@@ -27,6 +31,8 @@ const REST = 6;
 export class Picks {
   readonly group = new Group();
   readonly offer: Offer;
+  /** Where they are now. */
+  at: Places;
   #circles: Circles;
   #boards: Board[];
   #wrong: boolean[];
@@ -37,10 +43,11 @@ export class Picks {
   /** The one that the player stands in, or -1. */
   here = -1;
 
-  constructor(offer: Offer, paint: CirclePaint, light: string) {
+  constructor(offer: Offer, paint: CirclePaint, light: string, tall: boolean) {
     this.offer = offer;
-    this.#circles = new Circles(paint, light, offer.at.length, false);
-    this.#wrong = offer.at.map(() => false);
+    this.at = offer.at[tall ? "tall" : "wide"];
+    this.#circles = new Circles(paint, light, this.at.length, false);
+    this.#wrong = this.at.map(() => false);
     this.#boards = offer.draw.map((draw) => {
       const board = new Board(320, 320, 1.6);
       board.draw((c, w) => draw(c, w));
@@ -48,17 +55,29 @@ export class Picks {
       this.group.add(board.mesh);
       return board;
     });
-    offer.at.forEach(([x, z], i) => {
-      this.#circles.place(i, x, z);
+    this.#place();
+    this.at.forEach((_, i) => {
       this.#circles.size(i, offer.size);
     });
     this.group.add(this.#circles.group);
+  }
+  #place() {
+    this.at.forEach(([x, z], i) => {
+      this.#circles.place(i, x, z);
+    });
+  }
+  /** The screen may be turned in the middle of a question. */
+  turn(tall: boolean) {
+    const at = this.offer.at[tall ? "tall" : "wide"];
+    if (at === this.at) return;
+    this.at = at;
+    this.#place();
   }
   /** It was chosen and isn't it, or it is. */
   mark(i: number, right: boolean) {
     if (right) {
       this.#right = i;
-      this.offer.at.forEach((_, k) => {
+      this.at.forEach((_, k) => {
         this.#circles.show(k, k === i);
       });
       return;
@@ -67,14 +86,14 @@ export class Picks {
     this.#circles.shut(i, true);
   }
   /** Which one a point on the ground is in, or -1. `more`: metres around it that count too. */
-  at(x: number, z: number, more = 0.15): number {
-    return this.offer.at.findIndex(([a, b]) => Math.hypot(x - a, z - b) < RADIUS * this.offer.size + more);
+  in(x: number, z: number, more = 0.15): number {
+    return this.at.findIndex(([a, b]) => Math.hypot(x - a, z - b) < RADIUS * this.offer.size + more);
   }
   /** Whether that is too far to still think about it. */
   far(x: number, z: number): boolean {
-    const { at, reach } = this.offer;
+    const { at } = this;
     const mid = (k: 0 | 1) => at.reduce((sum, p) => sum + p[k], 0) / at.length;
-    return Math.hypot(x - mid(0), z - mid(1)) > reach;
+    return Math.hypot(x - mid(0), z - mid(1)) > this.offer.reach;
   }
   #came = false;
   /** Whether someone who was there went away. Whoever is still on the way there didn't. */
@@ -95,7 +114,7 @@ export class Picks {
         calm || this.#wrong[i] ? 0 : Math.min(1, Math.max(0, (this.#idle - REST - i * BETWEEN) / JUMP));
       const scale = come <= 0 ? 0 : 1 + 2.7 * (come - 1) ** 3 + 1.7 * (come - 1) ** 2;
       const up = Math.sin(Math.PI * come) * 0.5 + Math.sin(Math.PI * again) * 0.25;
-      const [x, z] = this.offer.at[i] ?? [0, 0];
+      const [x, z] = this.at[i] ?? [0, 0];
       this.#circles.jump(i, up, scale * this.offer.size);
       mesh.position.set(x, 0.024 + up, z);
       const big = DRAWING * this.offer.size * Math.max(0.001, scale);

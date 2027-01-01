@@ -104,6 +104,34 @@ test("the reasons are circles on the floor: one is told to walk there, and stand
   expect(calls()).toHaveLength(1);
 });
 
+test("the bars are circles on the floor too, and after the right one nothing says any more that it isn't", () => {
+  const s = begin(0);
+  s.come();
+  const at = (here: number) => <Bench session={s} flat={false} here={here} />;
+  const { container, rerender, getByRole } = render(at(-1));
+  const said = () => container.querySelector(".bf-do")?.textContent;
+  for (const ask of s.state.order.know ?? []) {
+    rerender(at(-1));
+    expect(container.querySelector(".bf-pick")).toBeNull();
+    expect(said()).toBe("הולכים לעיגול של המטיל הנכון.");
+    const right = ask.of.indexOf(ask.right);
+    const wrong = (right + 1) % ask.of.length;
+    for (const i of [wrong, right]) {
+      rerender(at(i));
+      expect(said()).toBe("זה המטיל? לוחצים על הווי.");
+      act(() => getByRole("button", { name: /^לבחור: מטיל/ }).click());
+      rerender(at(i));
+      expect(container.querySelector(".b-action")).toBeNull();
+      expect(container.querySelectorAll("[data-next]")).toHaveLength(1);
+      expect(s.choice?.found).toBe(i === right ? right : -1);
+    }
+    expect(container.textContent).toContain(ask.tell);
+    expect(container.textContent).not.toContain("לא זה");
+    act(() => s.known());
+  }
+  expect(s.state.phase).toBe("mix");
+});
+
 test("every reason has its drawing, or an exercise that is written there", () => {
   for (const o of game.packs[0]?.items ?? [])
     for (const r of o.why?.reasons ?? [])

@@ -178,7 +178,7 @@ export default function Game({
   const [gate, setGate] = useState<string | null>(null);
   /** On which side the circle of the bench is, while it isn't in the picture. */
   const [side, setSide] = useState<"left" | "right" | null>(null);
-  /** The circle of a reason that the player stands in, or -1. */
+  /** The circle of a question that the player stands in, or -1. */
   const [pick, setPick] = useState(-1);
   const [walked, setWalked] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -225,15 +225,15 @@ export default function Game({
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
   const act = useCallback(() => {
     if (gate) return town?.enter();
-    if (session.state.phase === "why" && session.state.open) return session.explain(pick);
+    if (session.state.open && session.choice) return session.choice.pick(pick);
     if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
     if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
   }, [gate, spot, pick, town, session]);
   const onWalk = useCallback(() => {
     setWalked(true);
-    // Between the circles of a reason one walks, and only whoever goes further leaves the question.
-    if (session.state.phase !== "why") session.leave();
+    // Between the circles of a question one walks, and only whoever goes further leaves it.
+    if (!session.choice) session.leave();
   }, [session]);
   // First one sees the plate on the giant, and then the card comes.
   const coming = state.open ? state.card : null;
