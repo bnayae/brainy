@@ -155,6 +155,19 @@ function slice(c: Draw, m: number, { amount, through, view }: MelaninShown) {
   }
 }
 
+/** A soft dark under words that stand before a bright street. It has no edge. */
+function dusk(c: Draw, x: number, y: number, wide: number, high: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(wide / high, 1);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, high);
+  g.addColorStop(0, "rgba(8,14,28,.82)");
+  g.addColorStop(0.55, "rgba(8,14,28,.7)");
+  g.addColorStop(1, "rgba(8,14,28,0)");
+  c.fillStyle = g;
+  c.fillRect(-high, -high, 2 * high, 2 * high);
+  c.restore();
+}
 /** The amount from little to much with its grains, and under it what it is made of, or the two needs. */
 function board(c: Draw, w: number, { amount, name, made, needs }: MelaninShown) {
   c.direction = "rtl";
@@ -201,6 +214,7 @@ function board(c: Draw, w: number, { amount, name, made, needs }: MelaninShown) 
   }
   c.restore();
   if (!needs.length) {
+    dusk(c, w / 2, 222, w * 0.44, 104);
     soft(c, name, w / 2, 178, 66, sign.text);
     made.forEach((f, i) => {
       formula(c, f, w / 2 + (i - (made.length - 1) / 2) * 400, 260, 62);
@@ -210,6 +224,7 @@ function board(c: Draw, w: number, { amount, name, made, needs }: MelaninShown) 
   }
   needs.forEach((need, i) => {
     const mid = w / 2 + (i ? -1 : 1) * w * 0.235;
+    dusk(c, mid, 244, w * 0.235, 82);
     const [wide, high, top] = [w * 0.4, 72, 142];
     c.save();
     c.beginPath();

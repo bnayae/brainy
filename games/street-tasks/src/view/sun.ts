@@ -28,6 +28,8 @@ const LOOKS: readonly Choice[] = [
   },
   { draw: lined(SUN, "M12 4v1M12 19v1M4 12h1M19 12h1"), under: "שמש חלשה" },
 ];
+/** While one sets the amount its dial lies where the words are, and nobody goes anywhere, so they wait. */
+const QUIET: readonly Choice[] = LOOKS.map(({ draw }) => ({ draw }));
 /** The two building blocks of melanin. It has no single formula. */
 const MADE = ["C8H7NO2", "C9H7NO4"];
 
@@ -39,7 +41,6 @@ export class SunTopic implements Topic {
   };
   readonly #shade: Shade;
   readonly thing: Melanin;
-  readonly circles = LOOKS;
   /** Where one stood when this was opened: there one hasn't chosen anything yet. */
   #stood: number | null = null;
   on = false;
@@ -55,6 +56,9 @@ export class SunTopic implements Topic {
   }
   get hints() {
     return this.#shade.state.hints;
+  }
+  get circles() {
+    return this.#shade.state.sets ? QUIET : LOOKS;
   }
   get amount() {
     const { sets, amount } = this.#shade.state;
