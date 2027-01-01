@@ -401,11 +401,16 @@ jobs:
           path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
-  # What isn't in the install of the Android app comes when it is asked for: on a phone that runs inside this computer.
+  # The build of the store, shrunk and signed, opens on a phone that runs inside this computer, and what isn't in the
+  # install comes when it is asked for. A debug build isn't shrunk, so it can't stand in for it.
   android-later:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'android-later')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ["34", "36"]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -415,18 +420,26 @@ jobs:
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - run: npm ci
       - run: npm run android:sync
-      - run: node apps/android/split.mjs
-      - run: ./gradlew --no-daemon bundleDebug
-        working-directory: apps/android/android
+      - name: The build of the store, with a key made for this run and thrown away
+        env:
+          VERSION_CODE: "2"
+        run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          bash ci/build-release.sh
       - name: A phone inside this computer
+        env:
+          ANDROID: ${{ matrix.android }}
         run: bash ci/start-phone.sh
       - run: bash ci/try-later.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: android-later
+          name: android-later-${{ matrix.android }}
           path: |
-            apps/web/shots/android.png
+            apps/web/shots/android*.png
             ${{ runner.temp }}/phone.log
           retention-days: 14
 

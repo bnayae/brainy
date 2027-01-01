@@ -1,4 +1,5 @@
-// Runs from ci/try-later.sh, on the installed app.
+// Runs from ci/try-later.sh, on the installed app. The phone is one for developers, so its web view lets itself be looked
+// into also in the build of the store.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { _android } from "@playwright/test";
@@ -20,6 +21,13 @@ const get = (file) =>
     return { status: answer.status, bytes: (await answer.arrayBuffer()).byteLength };
   }, file);
 const here = (part) => page.evaluate((part) => Capacitor.Plugins.Later.here({ part }), part);
+
+// The app opens, and the player stands in the square.
+await page.getByRole("heading", { name: "כיכר המזרקה", exact: true }).waitFor();
+await page.locator(".b-loading").waitFor({ state: "hidden" });
+mkdirSync("apps/web/shots", { recursive: true });
+await phone.screenshot({ path: "apps/web/shots/android-square.png" });
+console.log("PASS  the app opens in the square");
 
 // What is in the install is there at once.
 assert.equal((await get("later.json")).status, 200);
@@ -50,6 +58,5 @@ await page.evaluate(() => {
 });
 await page.waitForFunction(() => document.documentElement.dataset.look === "sketch");
 console.log("PASS  the drawn look opens");
-mkdirSync("apps/web/shots", { recursive: true });
 await phone.screenshot({ path: "apps/web/shots/android.png" });
 await phone.close();
