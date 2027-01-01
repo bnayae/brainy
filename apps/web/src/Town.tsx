@@ -39,11 +39,8 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
-<<<<<<< HEAD
-import { playIn } from "./plays";
-=======
 import { useKeys } from "./keys";
->>>>>>> 772c4d8ee256c52c43ddaec405a7a86da4f666f3
+import { playIn } from "./plays";
 import type { Here } from "./WorldMap";
 import "./town.css";
 
