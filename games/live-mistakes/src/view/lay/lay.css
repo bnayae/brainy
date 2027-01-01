@@ -78,6 +78,12 @@
     transform: scale(0.94);
   }
 }
+/* Upright the way out stands in the row of the words. */
+@container (max-aspect-ratio: 105 / 100) {
+  .lm-lay.lm-slow > .b-close {
+    top: calc(env(safe-area-inset-top) + 58px);
+  }
+}
 .lm-lay .lm-ask {
   top: calc(env(safe-area-inset-top) + 107px);
   max-width: calc(100cqw - 28px);
