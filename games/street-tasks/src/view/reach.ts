@@ -8,6 +8,8 @@ import {
   fromTable,
   GARDEN_LAB,
   HILL,
+  JETS_ROW,
+  NIGHTS,
   SUN,
 } from "@brainy/world/town/plays";
 import { atAny } from "./fractions/reach";
@@ -61,6 +63,24 @@ export const reach = {
     return (
       close([0, FERRY_QUAY.line], side, near) < 1.35 ||
       (Math.abs(side) < 2.9 && Math.abs(near - FERRY_QUAY.pads) < 0.9)
+    );
+  },
+  /** Before the pots in the living garden. It begins in its circle. */
+  nights: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(NIGHTS.ground, x, z);
+    if (on) return Math.abs(side) < 3.4 && near > 1.2 && near < 8.4;
+    return (
+      close([0, NIGHTS.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.8 && Math.abs(near - NIGHTS.pads) < 0.9)
+    );
+  },
+  /** Before the fountain in the square, where its jets are. It begins in its circle. */
+  jets: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(JETS_ROW.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3.4 && near < 10.4;
+    return (
+      close([0, JETS_ROW.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - JETS_ROW.pads) < 0.9)
     );
   },
   square: (on: boolean, x: number, z: number) => {

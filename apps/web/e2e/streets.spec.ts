@@ -188,6 +188,54 @@ test.describe("the boats at the quay", () => {
   });
 });
 
+test.describe("the pots in the garden", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one changes one thing, seven nights go by, and one says what came of it", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-1.6, 11.3], 0.4);
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    await shot(page, "pots-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
+    await tries(page, three, /✓ ב/, { name: "להעביר שבעה לילות", near: 0.3 });
+    await shot(page, "pots-2-grown");
+    await tries(page, three, /✓ (בחושך|המים|בקור צמחים)/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    // Nothing holds one there, and the ladder is where it was.
+    await walk(page, [0, 0]);
+    await expect(told(page)).not.toContainText("צמח צריך", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the jets in the square", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one says how high the next jet is, and what is alike in every step", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [0, 8.9], 0.4);
+    await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
+    await shot(page, "jets-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [x, 6.25] as const);
+    await tries(page, three, /✓ \d+\. מה הכלל/, { name: "להעלות את המים", near: 0.3 });
+    await shot(page, "jets-2-right");
+    await tries(page, three, /✓ כל פעם/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
+    // Nothing holds one there.
+    await walk(page, [3, 13.5]);
+    await expect(told(page)).not.toContainText("הסילון", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what time it is there", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

@@ -258,15 +258,24 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
  * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # more for each.
  */
 const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
-  square: [["the board", 5, 15]],
+  square: [
+    ["the board", 5, 15],
+    ["the jets", 0, 8.9],
+  ],
   times: [["the house", -0.6, -4]],
-  harbour: [["the carts", 0, 16.3]],
+  harbour: [
+    ["the carts", 0, 16.3],
+    ["the boats", -13, 16.9],
+  ],
   fractions: [["the fountain", 9.4, 11]],
   biology: [
     ["on the way to the laboratory", 10.7, 16.5],
     ["the laboratory", 12.8, 13.7],
   ],
-  "biology#": [["the ladder", 0, -10.6]],
+  "biology#": [
+    ["the pots", -1.6, 11.3],
+    ["the ladder", 0, -10.6],
+  ],
   chemistry: [["the table", -6.6, 22.75]],
   countries: [
     ["the globe", 0, 14],

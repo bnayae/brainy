@@ -30,6 +30,7 @@ export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
 export { Jelly, type JellyShown, threeOf } from "./jelly";
+export { JETS_ROW, type Jet, type JetsLook, JetsRow } from "./jets";
 export {
   fromLab,
   GARDEN_LAB,
@@ -59,6 +60,7 @@ export { Melanin, type MelaninShown } from "./melanin";
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
+export { drawNeed, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
   type MakePlay,
@@ -72,6 +74,7 @@ export {
   Watch,
 } from "./play";
 export { comesNext, type Looks, type SitterName } from "./portrait";
+export { NIGHTS, type PotLook, Pots, type PotsLook } from "./pots";
 export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";

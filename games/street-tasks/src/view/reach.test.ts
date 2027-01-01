@@ -8,6 +8,8 @@ import {
   FRUIT,
   HOURS,
   ISLAND,
+  JETS_ROW,
+  NIGHTS,
   PLATES,
   SIZES,
   TROVE,
@@ -55,6 +57,8 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       if (street === "biology") {
         expect(atLab(true, ...stands), `${gate.to}, the laboratory`).toBe(false);
         expect(atLab(false, ...comes), `${gate.to}, the laboratory`).toBe(false);
+        expect(reach.nights(true, ...stands), `${gate.to}, the pots`).toBe(false);
+        expect(reach.nights(false, ...comes), `${gate.to}, the pots`).toBe(false);
       }
       if (street === "times") {
         expect(reach.fruit(true, ...stands), `${gate.to}, the fruit stand`).toBe(false);
@@ -83,9 +87,12 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
   },
 );
 
-test("in the living garden one is at the ladder or at the laboratory, and never at both", () => {
+test("in the living garden one is at the ladder, at the laboratory or at the pots, and never at two of them", () => {
   for (let x = -28; x <= 28; x += 0.5)
-    for (let z = -29; z <= 28; z += 0.5) expect(reach.biology(true, x, z) && atLab(true, x, z)).toBe(false);
+    for (let z = -29; z <= 28; z += 0.5) {
+      const all = [reach.biology(true, x, z), atLab(true, x, z), reach.nights(true, x, z)];
+      expect(all.filter((on) => on).length, `${x} ${z}`).toBeLessThan(2);
+    }
 });
 
 test("nothing stands between the way through the countries and what one learns beside it", async () => {
@@ -130,6 +137,8 @@ test("nothing stands between the way through the countries and what one learns b
 test.each([
   ["times", "fruit", FRUIT],
   ["harbour", "ferry", FERRY_QUAY],
+  ["biology", "nights", NIGHTS],
+  ["square", "jets", JETS_ROW],
 ] as const)(
   "%s: nobody at the circles of the second play is at the first, and nothing stands on them",
   async (street, play, place) => {

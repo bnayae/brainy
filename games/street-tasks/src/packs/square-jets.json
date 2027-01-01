@@ -1,0 +1,553 @@
+{
+  "gameId": "square-jets",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "square-jets",
+  "title": "המזרקה שמציירת קו",
+  "items": [
+    {
+      "id": "jets-next-add-4-3",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 4,
+      "by": 3,
+      "offers": [16, 15, 18]
+    },
+    {
+      "id": "jets-next-add-2-2",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 2,
+      "by": 2,
+      "offers": [12, 10, 11]
+    },
+    {
+      "id": "jets-next-add-5-5",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 5,
+      "by": 5,
+      "offers": [23, 24, 25]
+    },
+    {
+      "id": "jets-next-add-1-4",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 1,
+      "by": 4,
+      "offers": [17, 18, 15]
+    },
+    {
+      "id": "jets-next-add-6-2",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 6,
+      "by": 2,
+      "offers": [13, 14, 16]
+    },
+    {
+      "id": "jets-next-add-10-5",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 10,
+      "by": 5,
+      "offers": [31, 28, 30]
+    },
+    {
+      "id": "jets-next-add-3-4",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 3,
+      "by": 4,
+      "offers": [19, 17, 18]
+    },
+    {
+      "id": "jets-next-add-7-3",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 7,
+      "by": 3,
+      "offers": [21, 19, 20]
+    },
+    {
+      "id": "jets-next-add-2-6",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 2,
+      "by": 6,
+      "offers": [24, 25, 26]
+    },
+    {
+      "id": "jets-next-add-9-4",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 9,
+      "by": 4,
+      "offers": [25, 26, 23]
+    },
+    {
+      "id": "jets-next-add-8-10",
+      "level": 0,
+      "ask": "next",
+      "how": "add",
+      "start": 8,
+      "by": 10,
+      "offers": [46, 48, 47]
+    },
+    {
+      "id": "jets-gap-add-4-3-2",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 4,
+      "by": 3,
+      "gap": 2,
+      "offers": [12, 11, 10]
+    },
+    {
+      "id": "jets-next-add-20-down3",
+      "level": 1,
+      "ask": "next",
+      "how": "add",
+      "start": 20,
+      "by": -3,
+      "offers": [8, 6, 7]
+    },
+    {
+      "id": "jets-gap-add-6-4-1",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 6,
+      "by": 4,
+      "gap": 1,
+      "offers": [11, 10, 8]
+    },
+    {
+      "id": "jets-next-add-30-down5",
+      "level": 1,
+      "ask": "next",
+      "how": "add",
+      "start": 30,
+      "by": -5,
+      "offers": [9, 12, 10]
+    },
+    {
+      "id": "jets-gap-add-25-down4-2",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 25,
+      "by": -4,
+      "gap": 2,
+      "offers": [17, 19, 18]
+    },
+    {
+      "id": "jets-gap-add-5-6-3",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 5,
+      "by": 6,
+      "gap": 3,
+      "offers": [21, 23, 22]
+    },
+    {
+      "id": "jets-next-add-14-down2",
+      "level": 1,
+      "ask": "next",
+      "how": "add",
+      "start": 14,
+      "by": -2,
+      "offers": [7, 4, 6]
+    },
+    {
+      "id": "jets-gap-add-45-down10-1",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 45,
+      "by": -10,
+      "gap": 1,
+      "offers": [35, 34, 37]
+    },
+    {
+      "id": "jets-gap-add-3-8-2",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 3,
+      "by": 8,
+      "gap": 2,
+      "offers": [20, 19, 17]
+    },
+    {
+      "id": "jets-gap-add-23-down5-3",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 23,
+      "by": -5,
+      "gap": 3,
+      "offers": [7, 10, 8]
+    },
+    {
+      "id": "jets-gap-add-12-7-2",
+      "level": 1,
+      "ask": "gap",
+      "how": "add",
+      "start": 12,
+      "by": 7,
+      "gap": 2,
+      "offers": [26, 27, 24]
+    },
+    {
+      "id": "jets-next-add-50-down9",
+      "level": 1,
+      "ask": "next",
+      "how": "add",
+      "start": 50,
+      "by": -9,
+      "offers": [13, 14, 16]
+    },
+    {
+      "id": "jets-far-4-3",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 4,
+      "by": 3,
+      "offers": ["steps", "times", "none"]
+    },
+    {
+      "id": "jets-far-2-5",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 2,
+      "by": 5,
+      "offers": ["none", "steps", "over"]
+    },
+    {
+      "id": "jets-far-5-2",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 5,
+      "by": 2,
+      "offers": ["over", "times", "steps"]
+    },
+    {
+      "id": "jets-far-7-4",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 7,
+      "by": 4,
+      "offers": ["steps", "none", "over"]
+    },
+    {
+      "id": "jets-far-1-3",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 1,
+      "by": 3,
+      "offers": ["none", "steps", "over"]
+    },
+    {
+      "id": "jets-far-6-5",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 6,
+      "by": 5,
+      "offers": ["over", "times", "steps"]
+    },
+    {
+      "id": "jets-far-3-2",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 3,
+      "by": 2,
+      "offers": ["steps", "times", "none"]
+    },
+    {
+      "id": "jets-far-10-4",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 10,
+      "by": 4,
+      "offers": ["none", "steps", "over"]
+    },
+    {
+      "id": "jets-far-8-3",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 8,
+      "by": 3,
+      "offers": ["over", "none", "steps"]
+    },
+    {
+      "id": "jets-far-2-4",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 2,
+      "by": 4,
+      "offers": ["steps", "times", "none"]
+    },
+    {
+      "id": "jets-far-9-5",
+      "level": 2,
+      "ask": "far",
+      "how": "add",
+      "start": 9,
+      "by": 5,
+      "offers": ["none", "steps", "over"]
+    },
+    {
+      "id": "jets-next-times-1-2",
+      "level": 3,
+      "ask": "next",
+      "how": "times",
+      "start": 1,
+      "by": 2,
+      "offers": [14, 12, 16]
+    },
+    {
+      "id": "jets-next-times-2-2",
+      "level": 3,
+      "ask": "next",
+      "how": "times",
+      "start": 2,
+      "by": 2,
+      "offers": [32, 24, 30]
+    },
+    {
+      "id": "jets-next-times-3-2",
+      "level": 3,
+      "ask": "next",
+      "how": "times",
+      "start": 3,
+      "by": 2,
+      "offers": [46, 48, 36]
+    },
+    {
+      "id": "jets-gap-times-1-2-2",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 1,
+      "by": 2,
+      "gap": 2,
+      "offers": [3, 5, 4]
+    },
+    {
+      "id": "jets-gap-times-2-2-3",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 2,
+      "by": 2,
+      "gap": 3,
+      "offers": [16, 14, 12]
+    },
+    {
+      "id": "jets-gap-times-3-2-1",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 3,
+      "by": 2,
+      "gap": 1,
+      "offers": [4, 6, 7]
+    },
+    {
+      "id": "jets-gap-times-1-2-3",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 1,
+      "by": 2,
+      "gap": 3,
+      "offers": [10, 6, 8]
+    },
+    {
+      "id": "jets-gap-times-2-2-2",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 2,
+      "by": 2,
+      "gap": 2,
+      "offers": [8, 6, 10]
+    },
+    {
+      "id": "jets-gap-times-3-2-2",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 3,
+      "by": 2,
+      "gap": 2,
+      "offers": [10, 12, 9]
+    },
+    {
+      "id": "jets-gap-times-2-2-1",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 2,
+      "by": 2,
+      "gap": 1,
+      "offers": [5, 6, 4]
+    },
+    {
+      "id": "jets-gap-times-3-2-3",
+      "level": 3,
+      "ask": "gap",
+      "how": "times",
+      "start": 3,
+      "by": 2,
+      "gap": 3,
+      "offers": [24, 22, 18]
+    },
+    {
+      "id": "jets-next-grow-1-2-1",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 1,
+      "by": 2,
+      "more": 1,
+      "offers": [14, 15, 20]
+    },
+    {
+      "id": "jets-next-grow-1-3-2",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 1,
+      "by": 3,
+      "more": 2,
+      "offers": [32, 23, 25]
+    },
+    {
+      "id": "jets-next-grow-1-1-1",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 1,
+      "by": 1,
+      "more": 1,
+      "offers": [11, 10, 14]
+    },
+    {
+      "id": "jets-next-grow-2-3-1",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 2,
+      "by": 3,
+      "more": 1,
+      "offers": [28, 20, 19]
+    },
+    {
+      "id": "jets-next-grow-5-1-1",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 5,
+      "by": 1,
+      "more": 1,
+      "offers": [14, 22, 15]
+    },
+    {
+      "id": "jets-next-grow-3-2-2",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 3,
+      "by": 2,
+      "more": 2,
+      "offers": [23, 30, 21]
+    },
+    {
+      "id": "jets-gap-grow-1-2-1-2",
+      "level": 4,
+      "ask": "gap",
+      "how": "grow",
+      "start": 1,
+      "by": 2,
+      "more": 1,
+      "gap": 2,
+      "offers": [5, 6, 7]
+    },
+    {
+      "id": "jets-next-grow-4-1-2",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 4,
+      "by": 1,
+      "more": 2,
+      "offers": [26, 18, 20]
+    },
+    {
+      "id": "jets-next-grow-1-4-3",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 1,
+      "by": 4,
+      "more": 3,
+      "offers": [35, 32, 44]
+    },
+    {
+      "id": "jets-gap-grow-1-3-2-3",
+      "level": 4,
+      "ask": "gap",
+      "how": "grow",
+      "start": 1,
+      "by": 3,
+      "more": 2,
+      "gap": 3,
+      "offers": [18, 16, 14]
+    },
+    {
+      "id": "jets-next-grow-6-2-1",
+      "level": 4,
+      "ask": "next",
+      "how": "grow",
+      "start": 6,
+      "by": 2,
+      "more": 1,
+      "offers": [19, 30, 20]
+    },
+    {
+      "id": "jets-gap-grow-2-1-1-3",
+      "level": 4,
+      "ask": "gap",
+      "how": "grow",
+      "start": 2,
+      "by": 1,
+      "more": 1,
+      "gap": 3,
+      "offers": [8, 10, 7]
+    }
+  ]
+}
