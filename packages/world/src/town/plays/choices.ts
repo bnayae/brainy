@@ -181,9 +181,11 @@ class Words {
     this.#text = text;
     this.board.draw((c, w, h) => {
       c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
-      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52, sign, 800);
       c.font = `800 ${h * 0.52}px ${sign.font}`;
       this.#wide = c.measureText(text).width / h;
+      // The shade is as wide as the words, or a short number would lie on a dark bar.
+      const shade = Math.min(w, (this.#wide + 1.1) * h);
+      lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52, sign, 800, 0.8);
     });
   }
   /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */

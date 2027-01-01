@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { harbour } from "..";
 import { Share, type SharePhase, sharedNothing } from "../logic";
 import { shareWords } from "./harbour-words";
+import { unread } from "./sums";
 
 test("whatever one did at the quay, it says what is asked and what one does next", () => {
   const seen = new Set<SharePhase>();
@@ -26,6 +27,7 @@ test("whatever one did at the quay, it says what is asked and what one does next
         for (const here of [true, false]) {
           const { name, text } = shareWords(s, here, game.best);
           expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null/);
+          expect(unread(name) + unread(text)).toBe("");
           expect(name.length).toBeGreaterThan(3);
           if (s.phase !== "done" && !(s.phase === "unsure" && s.solved >= 3)) expect(text, name).not.toBe("");
         }

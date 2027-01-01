@@ -85,14 +85,13 @@ const make: MakePlay = (o) => {
     const { task, phase, left, right, at, off, sides, chosen } = s;
     const pairs = (a: readonly Letter[], b: readonly (Letter | null)[]) =>
       a.map((half, i) => [half, b[i] ?? null] as const);
-    const none = { before: null, lone: false, waits: -1, off: -1, lit: [] };
+    const none = { before: null, lone: false, waits: -1, off: [], meant: -1 };
     if (task.ask === "changed") {
-      const row = phase === "done" || phase === "unsure" ? [{ row: chosen ?? 0, right: true }] : [];
       return {
         ...none,
         steps: pairs(sideOf(task.now), otherSide(task.now)),
         before: pairs(sideOf(task.strand), otherSide(task.strand)),
-        lit: row,
+        meant: phase === "done" || phase === "unsure" ? (chosen ?? -1) : -1,
       };
     }
     if (phase === "fill") return { ...none, steps: pairs(left, right), waits: at };
@@ -103,7 +102,7 @@ const make: MakePlay = (o) => {
           left,
           right.map((r, i) => (i === at ? off.half : r)),
         ),
-        off: at,
+        off: [at],
       };
     const gone = left.slice(-GONE);
     const side = phase === "why" ? [] : (sides[chosen ?? -1] ?? []);
@@ -111,7 +110,7 @@ const make: MakePlay = (o) => {
       ...none,
       steps: pairs(gone, side),
       lone: phase === "why",
-      lit: side.map((half, row) => ({ row, right: half === fitOf(gone[row] ?? "A") })),
+      off: side.flatMap((half, row) => (half === fitOf(gone[row] ?? "A") ? [] : [row])),
     };
   };
 

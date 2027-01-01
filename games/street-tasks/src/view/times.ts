@@ -28,8 +28,15 @@ const LIGHT: Act = {
   drawing:
     "M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.700.600 1 1.300 1 2.200h5.200c0-.900.300-1.600 1-2.200A6 6 0 0 0 12 3.500z",
 };
-/** Where the three ways to know it lie, before the house. */
-const WAYS = [-3.3, 0.2, 3.7].map((x) => [x, -13.6] as const);
+const WAYS = 3;
+/**
+ * Where the three ways to know it lie: a few steps before whoever has just lit the house, and not right before them, or
+ * they would hide the one in the middle.
+ */
+export const waysFrom = (x: number, z: number) => {
+  const mid = Math.max(-2.6, Math.min(2.6, x + (x > 0 ? -1.4 : 1.4)));
+  return [-2.75, 0, 2.75].map((a) => [mid + a, z - 3.5] as const);
+};
 
 const inside = (lit: Lit | null, r: number, c: number) => !!lit && r <= lit.floors && c <= lit.columns;
 const make: MakePlay = (o) => {
@@ -37,7 +44,7 @@ const make: MakePlay = (o) => {
   const tasks = street.packs[0]?.items ?? [];
   const game = new Times({ tasks, kept: keptOf(o.memory.read()), keep: (k) => o.memory.write(k) });
   const house = new TimesHouse(o.stage);
-  const choices = new Choices(WAYS.length, o.color);
+  const choices = new Choices(WAYS, o.color);
   const name = new Name("מדליקים את הבית", [0, 3.1, -3.2]);
   const beside = new Beside();
   const watch = new Watch(calm);
@@ -53,6 +60,7 @@ const make: MakePlay = (o) => {
   let stands = false;
   const none: readonly Choice[] = [];
   let ways: readonly Choice[] = none;
+  let lie = waysFrom(0, 0);
 
   const tell = () => {
     if (!on) {
@@ -149,7 +157,7 @@ const make: MakePlay = (o) => {
           off: s.tried.includes(i),
         }));
     } else ways = none;
-    choices.show(ways, WAYS, 1.45);
+    choices.show(ways, lie, 1.2);
     shown = s;
   };
   /** Nobody is there: a light goes over the board again and again, so that one sees from afar where to go. */
@@ -198,11 +206,13 @@ const make: MakePlay = (o) => {
         stands = !!stone;
         shown = null;
       }
+      // They stay where they came up.
+      if (!choosing || !ways.length) lie = waysFrom(at.x, at.z);
       if (on) show();
       if (calls) {
         if (was && !on) {
           shown = null;
-          choices.show(none, WAYS, 1.45);
+          choices.show(none, lie, 1.2);
           house.rounds([]);
           house.say(0, 0);
         }
@@ -214,7 +224,7 @@ const make: MakePlay = (o) => {
       }
       house.step(dt);
       const upright = cam.aspect < 1;
-      watch.step(dt, on, house.shot(at.x, at.z, upright, choosing), cam);
+      watch.step(dt, on, house.shot(at.x, at.z, upright, choosing ? lie[1]?.[0] : undefined), cam);
       choices.step(dt, [at.x, at.z], Math.abs(Math.asin(Math.min(1, cam.position.y / 14))), calm);
       name.step(1 - watch.look, cam);
       // Where she stands, and never what it comes to: that is what one finds out.

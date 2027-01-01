@@ -82,14 +82,17 @@ describe("a mistake", () => {
   });
 });
 
-test("the ways to know it: at least one works, and one is the usual mistake", () => {
-  for (let floors = 2; floors <= SIDE; floors++)
-    for (let columns = 2; columns <= SIDE; columns++) {
+test("the ways to know it: exactly one works, and the others are the usual mistake", () => {
+  for (let floors = 1; floors <= SIDE; floors++)
+    for (let columns = 1; columns <= SIDE; columns++) {
+      if (floors * columns === 1) continue;
       const ways = waysTo({ floors, columns });
       const right = ways.filter((w) => w.comes === floors * columns);
       expect(ways.length).toBe(3);
-      expect(right.length, `${floors} x ${columns}`).toBeGreaterThan(0);
-      if (floors !== columns) expect(right.length).toBeLessThan(3);
+      expect(right.length, `${floors} x ${columns}`).toBe(1);
+      // No two of them look alike.
+      const looks = ways.map((w) => `${w.base.floors} x ${w.base.columns} ${w.more}`);
+      expect(new Set(looks).size).toBe(3);
     }
   const t = new Times({ tasks: tasks.filter((x) => x.id === "light-42"), kept: nothing, keep: () => {} });
   t.step({ floors: 6, columns: 7 });
@@ -97,7 +100,8 @@ test("the ways to know it: at least one works, and one is the usual mistake", ()
   const wrong = t.state.ways.findIndex((w) => w.comes !== 42);
   t.explain(wrong);
   expect(t.state).toMatchObject({ phase: "unsure", chosen: wrong, tried: [wrong] });
-  expect(t.state.ways[wrong]).toMatchObject({ base: { floors: 6, columns: 6 }, more: 7, comes: 43 });
+  // 6 x 7 is never one window more than what was mixed up.
+  expect([41, 43]).toContain(t.state.ways[wrong]?.comes);
   t.explain(t.state.ways.findIndex((w) => w.comes === 42));
   expect(t.state.phase).toBe("done");
 });

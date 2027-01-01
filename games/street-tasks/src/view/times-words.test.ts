@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { times } from "..";
 import { homes, type Kept, nothing, type Phase, SIDE, Times } from "../logic";
+import { unread } from "./sums";
 import { words } from "./times-words";
 
 /** Like a player who walks around and presses, without knowing anything. */
@@ -32,6 +33,7 @@ test("whatever one did, it says what is asked and what one does next", () => {
         seen.add(s.phase);
         const { name, text } = words(s, !!s.under, homes(s.task.windows).length, game.helps);
         expect(name).not.toMatch(/undefined|NaN/);
+        expect(unread(name) + unread(text)).toBe("");
         expect(name.length).toBeGreaterThan(3);
         // The button goes on, or the line says where to go. Once one knows the way around, the floor shows it alone.
         const goes = s.phase === "done" || game.ready;

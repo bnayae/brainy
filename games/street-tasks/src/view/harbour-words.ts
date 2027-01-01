@@ -1,4 +1,5 @@
 import { type ShareState, totalOf } from "../logic";
+import { ltr } from "./sums";
 
 const spaced = (sum: string) => sum.replace(/[×+]/g, " $& ");
 /** For so many tasks it is also said what one does next. */
@@ -11,8 +12,7 @@ export function shareWords(s: ShareState, here: boolean, best: number): { name: 
   const { crates, carts } = task;
   const known = s.solved >= SAYS;
   const worked = counts[hints - 1];
-  // A line of numbers is read from the left, also among words that are read from the right.
-  const count = worked && `\u2066${spaced(worked.text)} = ${worked.comes}\u2069`;
+  const count = worked && ltr(`${spaced(worked.text)} = ${worked.comes}`);
   if (phase === "short" && short) {
     const lacks = short.lacks * (by === "tens" ? 10 : 1);
     return {
@@ -33,7 +33,7 @@ export function shareWords(s: ShareState, here: boolean, best: number): { name: 
       name: `יוצא ${wrong.comes}, ולא ${crates}`,
       text: count || (known ? "" : "עומדים על דרך אחרת"),
     };
-  if (phase === "done" && wrong) return { name: `✓ ${spaced(wrong.text)} = ${crates}`, text: "" };
+  if (phase === "done" && wrong) return { name: `✓ ${ltr(`${spaced(wrong.text)} = ${crates}`)}`, text: "" };
   const name = `לחלק ${crates} ארגזים ל-${carts} עגלות`;
   const rest = totalOf(left);
   const need = best * carts;

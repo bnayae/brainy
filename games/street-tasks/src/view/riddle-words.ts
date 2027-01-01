@@ -1,4 +1,5 @@
 import { bothOf, type RiddleState, type RiddleTask, type Sign, startOf, sumOf, tryOut } from "../logic";
+import { ltr } from "./sums";
 
 /** For so many tasks it is also said what one does next. */
 const SAYS = 3;
@@ -9,8 +10,6 @@ const THE: Readonly<Record<Sign, string>> = {
   x: "x",
   y: "y",
 };
-/** So that a sum reads from left to right inside Hebrew. */
-const ltr = (text: string) => `\u2066${text}\u2069`;
 const the = (sign: Sign) => (THE[sign].length > 1 ? THE[sign] : ltr(THE[sign]));
 
 /** The numbers of a line in their places, such as 10 + 10. */
@@ -51,7 +50,7 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
       ? [
           "מחברים את שתי השורות, צד עם צד",
           `${ltr("y")} נוסף ויורד, ונשאר ${ltr(`2x = ${bothOf(task)}`)}`,
-          `${ltr(`x = ${task.values[0]}`)}. שמים אותו בשורה הראשונה`,
+          `בשורה הראשונה שמים ${ltr(`x = ${task.values[0]}`)}`,
         ]
       : ["מתחילים בשורה שיש בה רק דבר אחד", way(task).first, way(task).after];
     if (phase === "unsure" && chosen !== null) {
@@ -59,7 +58,8 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
       const i = sums.findIndex((sum, k) => sum !== null && sum !== sumOf(task, k));
       return {
         name: `השורה ${WHICH[i] ?? ""} לא יוצאת`,
-        text: help[hints - 1] || `${ltr(`${numbers(task, i, values)} = ${sums[i]}`)}, ולא ${sumOf(task, i)}`,
+        text:
+          help[hints - 1] || `צריך ${sumOf(task, i)}, אבל ${ltr(`${numbers(task, i, values)} = ${sums[i]}`)}`,
       };
     }
     return { name: `כמה שווה ${the(asked)}?`, text: help[hints - 1] || (known ? "" : "עומדים על המספר") };
@@ -87,7 +87,7 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
       ? { name: `יש כאן ${ltr("x")} בכל שורה`, text: help || `אז כמה פעמים ${ltr("x")} יחד?` }
       : { name: `${ltr("y")} נוסף ויורד`, text: help || "אז מה נשאר?" };
   return {
-    name: `✓ ${task.values[task.asks]}. מה יוצא משתי השורות יחד?`,
-    text: help || (known ? "" : "מחברים צד עם צד"),
+    name: `✓ ${task.values[task.asks]}. מה יוצא כשמחברים?`,
+    text: help || (known ? "" : "את שתי השורות, צד עם צד"),
   };
 }
