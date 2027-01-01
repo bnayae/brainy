@@ -7,18 +7,18 @@ import type { StreetLook } from "../street/looks/look";
 // Each address is written whole, or the build doesn't find the file.
 const maps = {
   city: {
-    meadow: new URL("../../assets/fields/city-meadow.webp", import.meta.url).href,
-    near: new URL("../../assets/fields/city-near.webp", import.meta.url).href,
-    paving: new URL("../../assets/fields/city-paving.webp", import.meta.url).href,
-    beds: new URL("../../assets/fields/city-beds.webp", import.meta.url).href,
-    plants: new URL("../../assets/fields/city-plants.webp", import.meta.url).href,
+    meadow: new URL("../../assets/fields/city-meadow.avif", import.meta.url).href,
+    near: new URL("../../assets/fields/city-near.avif", import.meta.url).href,
+    paving: new URL("../../assets/fields/city-paving.avif", import.meta.url).href,
+    beds: new URL("../../assets/fields/city-beds.avif", import.meta.url).href,
+    plants: new URL("../../assets/fields/city-plants.avif", import.meta.url).href,
   },
   sketch: {
     meadow: new URL("../../assets/fields/sketch-meadow.webp", import.meta.url).href,
     near: new URL("../../assets/fields/sketch-near.webp", import.meta.url).href,
-    paving: new URL("../../assets/fields/sketch-paving.webp", import.meta.url).href,
-    beds: new URL("../../assets/fields/sketch-beds.webp", import.meta.url).href,
-    plants: new URL("../../assets/fields/sketch-plants.webp", import.meta.url).href,
+    paving: new URL("../../assets/fields/sketch-paving.avif", import.meta.url).href,
+    beds: new URL("../../assets/fields/sketch-beds.avif", import.meta.url).href,
+    plants: new URL("../../assets/fields/sketch-plants.avif", import.meta.url).href,
   },
 };
 

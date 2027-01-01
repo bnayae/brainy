@@ -21,7 +21,7 @@ test("what isn't needed at first is in a part, and everything else is in the ins
 });
 
 test("a file with two names is in the install when one of them is", () => {
-  expect(partOf([file("sketch-gate.webp"), file("city-gate.webp")])).toBeUndefined();
+  expect(partOf([file("sketch-gate.avif"), file("city-gate.avif")])).toBeUndefined();
 });
 
 test("every place says which part brings it, and what one sees through its gate is in the install", () => {

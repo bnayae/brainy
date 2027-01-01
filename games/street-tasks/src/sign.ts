@@ -3,6 +3,7 @@
  * there. All the rest of it comes with the street and not before, so nothing is brought here (docs/speed.md).
  */
 export const streets = {
+  fractions: () => import("./view/fractions"),
   times: () => import("./view/times"),
   harbour: () => import("./view/harbour"),
   biology: () => import("./view/garden"),

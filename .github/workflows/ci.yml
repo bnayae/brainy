@@ -92,7 +92,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|rain.spec|streets.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|rain.spec|streets.spec|fractions.spec|about.spec|speed.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -397,6 +397,42 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
+  play-fractions:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-fractions')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        what: [water, heights, ways]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx -w @brainy/web playwright install --with-deps chromium
+      # Three parts, so that no long one is left at the end. The last takes whatever the first two don't.
+      - name: Play the stations of the fractions, on ${{ matrix.size }}
+        run: |
+          WATER="fountain of the fractions|boats:|bridge:|boards:" HEIGHTS="barrels:|towers:"
+          case "${{ matrix.what }}" in
+            water) PART=(--grep "$WATER") ;;
+            heights) PART=(--grep "$HEIGHTS") ;;
+            ways) PART=(--grep-invert "$WATER|$HEIGHTS") ;;
+          esac
+          npm run build
+          npm run e2e -- fractions.spec --project=${{ matrix.size }} "${PART[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-fractions-${{ matrix.size }}-${{ matrix.what }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
   play-speed:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-speed')
@@ -531,6 +567,7 @@ jobs:
         play-forge,
         play-rain,
         play-streets,
+        play-fractions,
         play-speed,
         android,
         android-later,

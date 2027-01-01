@@ -1,3 +1,16 @@
+export * as barrels from "./fractions/barrels";
+export * as boards from "./fractions/boards";
+export * as boats from "./fractions/boats";
+export * as bridge from "./fractions/bridge";
+export * as butterfly from "./fractions/butterfly";
+export * as flow from "./fractions/flow";
+export * as fountain from "./fractions/fountain";
+export { type Fraction, fraction, inParts, simplest } from "./fractions/fraction";
+export { type FractionsTask, fractionsTask, type TowersTask } from "./fractions/item";
+export * as mosaic from "./fractions/mosaic";
+export * as pies from "./fractions/pies";
+export * as towers from "./fractions/towers";
+export * as wall from "./fractions/wall";
 export * from "./helix";
 export * from "./helix-item";
 export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";

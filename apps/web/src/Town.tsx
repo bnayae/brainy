@@ -24,8 +24,10 @@ import {
   type Act,
   carried,
   carry,
+  figuresOf,
   type GlobeSays,
   pass,
+  piecesOf,
   placeById,
   places,
   Town as Street,
@@ -36,7 +38,7 @@ import {
   views,
   waysFrom,
 } from "@brainy/world/town";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import { useKeys } from "./keys";
@@ -108,6 +110,35 @@ const acts: Record<Exclude<Task["act"], Act>, Act> = {
   next: { name: "הלאה", drawing: "M19.500 12h-15M11 5.500l-6.500 6.500 6.500 6.500" },
   go: { name: "לרוץ אל הדוכן", drawing: "M12 19.500v-15M5.500 11l6.500-6.500 6.500 6.500" },
 };
+/** A fraction in a line of words, such as 3⁄4, is drawn as in a book: one number over the other. */
+const drawn = (text: string): ReactNode[] =>
+  figuresOf(text).map((f, i) =>
+    typeof f === "string" ? (
+      f
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one line never change places
+      <bdi key={i} className="tw-part" dir="ltr">
+        {f.whole}
+        <span>
+          <span>{f.n}</span>
+          <i>⁄</i>
+          <span>{f.of}</span>
+        </span>
+      </bdi>
+    ),
+  );
+/** Numbers with signs between them are read from the left, also inside Hebrew. */
+const inLine = (text: string): ReactNode =>
+  piecesOf(text).map((p, i) =>
+    p.sum ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the same
+      <bdi key={i} dir="ltr">
+        {drawn(p.text)}
+      </bdi>
+    ) : (
+      drawn(p.text)
+    ),
+  );
 /** What the button is called when it is told what it does it to. */
 const withName: Partial<Record<Exclude<Task["act"], Act>, string>> = { pick: "לבחור", go: "לרוץ אל" };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
@@ -428,8 +459,8 @@ export default function Town({
             )}
             {words && !more && (
               <p className="tw-told">
-                <b>{words.name}</b>
-                {words.text}
+                <b>{inLine(words.name)}</b>
+                {inLine(words.text)}
               </p>
             )}
           </>
