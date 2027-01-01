@@ -92,10 +92,13 @@ test.describe("the journey in the blood vessels", () => {
   }) => {
     await page.goto("/#/place/body");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, [-0.92, -6.7], 0.3);
+    await walk(page, [-0.92, -6.4], 0.3);
     const jump = button(page, /^להיכנס אל .*כלי הדם/);
     await expect(jump).toBeVisible(slow);
     await shot(page, "0-knee");
+    // It lies in the floor, so one can also stand on it.
+    await walk(page, [-0.92, -7.3], 0.3);
+    await expect(jump).toBeVisible(slow);
     await jump.click();
     await expect(page).toHaveURL(/#\/game\/vessel-journey$/, slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);

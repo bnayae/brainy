@@ -20,7 +20,7 @@ jobs:
         run: |
           export VITE_WAITING_GAMES=1
           npm run build
-          npm run e2e -- vessel.spec --project=${{ matrix.size }}
+          npm run e2e -- vessel.spec streets.spec --project=${{ matrix.size }} --grep "knee|hall of skeletons"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
