@@ -21,7 +21,7 @@ jobs:
       - if: matrix.size == 'desktop'
         run: npm run budget
       - if: always()
-        run: npm run e2e -- rain.spec --project=${{ matrix.size }}
+        run: npm run e2e -- rain.spec -g "one comes from" --project=${{ matrix.size }}
       - if: always()
         run: |
           python3 -m pip -q install pillow

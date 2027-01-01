@@ -228,7 +228,6 @@ test.describe("in the bay of the rain cycle", () => {
     }
     const enter = button(page, "להיכנס אל מעגל הגשם");
     await expect(enter).toBeVisible({ timeout: 200_000 });
-    await page.waitForTimeout(3000);
     await shot(page, "12-gate");
     // Whoever runs there by the map goes in alone, and on foot one presses.
     if (test.info().project.name === "galaxy-a16-sideways") await enter.click();
@@ -242,8 +241,12 @@ test.describe("in the bay of the rain cycle", () => {
     await byMap(page, "רחוב הארצות");
     await expect(page).toHaveURL(/#\/place\/countries$/, slow);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    // At the same gate that one went in by.
-    await expect(enter).toBeVisible(slow);
+    // One steps out of the same gate, a few steps before it, and not where the street begins.
+    const at = await page.evaluate(() => {
+      type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+      return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+    });
+    expect(Math.hypot((at?.x ?? 99) + 4.5, (at?.z ?? 99) + 3.4)).toBeLessThan(5.2);
     await shot(page, "14-back");
     expect(errors).toEqual([]);
   });
