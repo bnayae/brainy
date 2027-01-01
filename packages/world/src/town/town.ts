@@ -24,7 +24,7 @@ import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
 import type { Breaking } from "./breaking";
-import { type PlaceData, readPlace } from "./data";
+import { enlarge, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
@@ -259,8 +259,7 @@ export class Town {
         Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
       ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
       painted(ways, this.#pictures, count),
-      // Without it the street is only walked in.
-      this.#o.play?.().catch((e) => void console.warn("What is learned here can't come:", e)),
+      place.first ? undefined : this.#learned(),
     ]);
     if (this.#dead) return who.dispose();
     // What runs over its own edge again and again, such as paving.
@@ -275,6 +274,7 @@ export class Town {
       const takes = play?.takes?.[part.name];
       if (takes) part.spots = part.spots.filter((at) => !takes(at));
     }
+    if (place.larger) enlarge(data, parts, place.larger);
     this.#data = data;
     const sign = breaks && parts.find((p) => p.name === breaks.BREAKS);
     const stands = sign ? parts.filter((p) => p !== sign) : parts;
@@ -312,20 +312,8 @@ export class Town {
       this.#live = this.#o.live({ scene: this.#place, data, parts, tex, calm });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
-    if (play)
-      this.#play = play.make({
-        stage: { scene: this.#place, data, parts, tex, calm },
-        light: small,
-        color: characterById(id).power.color,
-        memory: play.memory,
-        onTask: (task) => {
-          if (task) this.hush();
-          this.#o.onTask?.(task);
-        },
-        onSound: (name) => this.#o.sound.play(name),
-        power: (at) => this.power([...at], 0, 1.6),
-        glad: () => this.glad(),
-      });
+    const stage = { scene: this.#place, data, parts, tex, calm };
+    if (play) this.#play = this.#playing(play, stage, small);
     const { spots } = this.#o;
     if (spots?.length) {
       const paint = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
@@ -400,8 +388,48 @@ export class Town {
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     if (place.globe) void this.#earth(small);
+    if (place.first) void this.#follows(stage, small);
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
+  }
+
+  /** Without it the street is only walked in. */
+  #learned() {
+    return this.#o.play?.().catch((e) => void console.warn("What is learned here can't come:", e));
+  }
+  #playing(
+    play: NonNullable<Awaited<ReturnType<NonNullable<TownOptions["play"]>>>>,
+    stage: Stage,
+    light: boolean,
+  ) {
+    return play.make({
+      stage,
+      light,
+      color: characterById(this.#o.character).power.color,
+      memory: play.memory,
+      onTask: (task) => {
+        if (task) this.hush();
+        this.#o.onTask?.(task);
+      },
+      onSound: (name) => this.#o.sound.play(name),
+      power: (at) => this.power([...at], 0, 1.6),
+      glad: () => this.glad(),
+    });
+  }
+  /** Where the app opens, what is learned comes by itself, after one can walk. Its programs are ready before it is seen. */
+  async #follows(stage: Stage, light: boolean) {
+    await new Promise((done) => setTimeout(done, 1500));
+    const play = this.#dead ? null : await this.#learned();
+    if (!play || this.#dead) return;
+    const { scene } = this.#place;
+    const was = new Set(scene.children);
+    const made = this.#playing(play, stage, light);
+    const own = scene.children.filter((o) => !was.has(o));
+    scene.remove(...own);
+    await Promise.all(own.map((o) => this.#gl.compileAsync(o, this.#camera, scene)));
+    if (this.#dead) return made.dispose();
+    scene.add(...own);
+    this.#play = made;
   }
 
   /** The globe that turns takes the place of the painted one, when it is here. Without a net the painted one stays. */

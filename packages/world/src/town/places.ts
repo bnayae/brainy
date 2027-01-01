@@ -27,6 +27,10 @@ export interface TownPlace {
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
+  /** Parts that stand there larger than they were made, by their names. */
+  larger?: Readonly<Record<string, number>>;
+  /** The app opens there, so what is learned in it comes only after one can walk, and nothing waits for it. */
+  first?: true;
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
 }
@@ -58,6 +62,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/square/tower.webp", import.meta.url).href,
     },
     size: 2_140_000,
+    larger: { "puzzle-board": 3.2 },
+    first: true,
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {

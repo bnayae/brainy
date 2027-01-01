@@ -1,0 +1,137 @@
+{
+  "id": "places",
+  "gameId": "lands-grow",
+  "title": "מקו המשווה עד הקוטב",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "plant-banana",
+      "level": 0,
+      "ask": "plant",
+      "plant": "banana"
+    },
+    {
+      "id": "plant-fir",
+      "level": 0,
+      "ask": "plant",
+      "plant": "fir"
+    },
+    {
+      "id": "plant-palm",
+      "level": 0,
+      "ask": "plant",
+      "plant": "palm"
+    },
+    {
+      "id": "plant-oak",
+      "level": 0,
+      "ask": "plant",
+      "plant": "oak"
+    },
+    {
+      "id": "sun-cold",
+      "level": 1,
+      "ask": "sun",
+      "about": "cold"
+    },
+    {
+      "id": "weather-rain",
+      "level": 1,
+      "ask": "weather",
+      "says": "חם כל השנה, וגשם כמעט כל יום",
+      "at": [0]
+    },
+    {
+      "id": "weather-desert",
+      "level": 1,
+      "ask": "weather",
+      "says": "40° ביום, וכמעט אין גשם",
+      "at": [15, 30]
+    },
+    {
+      "id": "weather-poles",
+      "level": 1,
+      "ask": "weather",
+      "says": "קרח כל השנה, גם בקיץ",
+      "at": [75, 90]
+    },
+    {
+      "id": "weather-seasons",
+      "level": 2,
+      "ask": "weather",
+      "says": "העלים נושרים בסתיו וחוזרים באביב",
+      "at": [45]
+    },
+    {
+      "id": "weather-snow",
+      "level": 2,
+      "ask": "weather",
+      "says": "שלג חצי שנה, ובכל זאת יש יער",
+      "at": [60]
+    },
+    {
+      "id": "weather-midnight",
+      "level": 2,
+      "ask": "weather",
+      "says": "בקיץ השמש לא שוקעת בלילה",
+      "at": [75, 90]
+    },
+    {
+      "id": "weather-shadow",
+      "level": 2,
+      "ask": "weather",
+      "says": "יש צהריים שבהם הצל נעלם",
+      "at": [0, 15]
+    },
+    {
+      "id": "sun-twice",
+      "level": 3,
+      "ask": "sun",
+      "about": "twice"
+    },
+    {
+      "id": "peak-18",
+      "level": 3,
+      "ask": "peak",
+      "warm": 18
+    },
+    {
+      "id": "peak-24",
+      "level": 3,
+      "ask": "peak",
+      "warm": 24
+    },
+    {
+      "id": "weather-halfyear",
+      "level": 3,
+      "ask": "weather",
+      "says": "חצי שנה אור, וחצי שנה חושך",
+      "at": [90]
+    },
+    {
+      "id": "peak-15",
+      "level": 4,
+      "ask": "peak",
+      "warm": 15
+    },
+    {
+      "id": "peak-21",
+      "level": 4,
+      "ask": "peak",
+      "warm": 21
+    },
+    {
+      "id": "peak-27",
+      "level": 4,
+      "ask": "peak",
+      "warm": 27
+    },
+    {
+      "id": "peak-30",
+      "level": 4,
+      "ask": "peak",
+      "warm": 30
+    }
+  ]
+}

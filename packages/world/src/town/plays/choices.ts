@@ -25,6 +25,7 @@ export class Choices {
   #all: readonly Choice[] = [];
   #at: readonly (readonly [x: number, z: number])[] = [];
   #big = BIG;
+  #turn = 0;
   #time = 0;
   #here = -1;
 
@@ -57,13 +58,17 @@ export class Choices {
   get shown() {
     return this.#all.length > 0;
   }
-  /** Nothing is drawn again that is there already. */
-  show(all: readonly Choice[], at: readonly (readonly [x: number, z: number])[], big = BIG) {
+  /**
+   * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
+   * street counts it, so that words on the ground stand upright for whoever looks.
+   */
+  show(all: readonly Choice[], at: readonly (readonly [x: number, z: number])[], big = BIG, turn = 0) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
     if (all.length) {
-      this.#at = at;
+      this.#turn = this.group.rotation.y = turn;
+      this.#at = at.map((p) => this.#inside(p));
       this.#big = big;
     }
     if (!old.length) this.#time = 0;
@@ -72,7 +77,7 @@ export class Choices {
       this.#circles.show(i, !!one);
       this.#circles.shut(i, !!one?.off);
       if (!one) return;
-      const [x, z] = at[i] ?? [0, 0];
+      const [x, z] = this.#at[i] ?? [0, 0];
       this.#circles.place(i, x, z);
       const was = old[i];
       if (was?.text === one.text && was?.under === one.under && was?.draw === one.draw) return;
@@ -94,9 +99,17 @@ export class Choices {
       under.draw((c, w, h) => {
         if (!one.under) return;
         c.direction = "rtl";
-        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5, sign, 800);
+        // No wider than the circle, or the words of two of them meet.
+        c.font = `800 ${h * 0.5}px ${sign.font}`;
+        const wide = (c.measureText(one.under).width / h) * 0.95;
+        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * Math.min(1, (1.95 * big) / wide), sign, 800);
       });
     });
+  }
+  /** A point of the street, as it is for whoever looks from that side. */
+  #inside([x, z]: readonly [x: number, z: number]): [x: number, z: number] {
+    const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    return [x * c - z * s, x * s + z * c];
   }
   /** Small circles lie so close that one may be near two of them. */
   #nearest(x: number, z: number, reach: number) {
@@ -108,7 +121,8 @@ export class Choices {
     return least < reach ? far.indexOf(least) : -1;
   }
   /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
-  step(dt: number, [x, z]: readonly [x: number, z: number], tilt: number, calm: boolean) {
+  step(dt: number, where: readonly [x: number, z: number], tilt: number, calm: boolean) {
+    const [x, z] = this.#inside(where);
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
     this.#here = this.#nearest(x, z, reach);
@@ -134,10 +148,12 @@ export class Choices {
     });
   }
   /** The middle of the circle that is pointed at. */
-  tap([x, z]: readonly [x: number, z: number]): [x: number, z: number] | null {
-    const i = this.#nearest(x, z, RADIUS * this.#big + 0.5);
-    const at = this.#at[i];
-    return at ? [at[0], at[1]] : null;
+  tap(where: readonly [x: number, z: number]): [x: number, z: number] | null {
+    const [x, z] = this.#inside(where);
+    const at = this.#at[this.#nearest(x, z, RADIUS * this.#big + 0.5)];
+    if (!at) return null;
+    const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    return [at[0] * c + at[1] * s, at[1] * c - at[0] * s];
   }
   dispose() {
     this.#circles.dispose();
@@ -165,6 +181,7 @@ class Words {
     this.board.draw((c, w, h) => {
       c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
       lettering(c, text, [w / 2, h / 2, w, h], h * 0.52, sign, 800);
+      c.font = `800 ${h * 0.52}px ${sign.font}`;
       this.#wide = c.measureText(text).width / h;
     });
   }
@@ -202,6 +219,9 @@ export class Name extends Words {
     this.#at = new T.Vector3(...at);
     this.write(text);
   }
+  move(at: readonly [x: number, y: number, z: number]) {
+    this.#at.set(...at);
+  }
   step(much: number, cam: T.PerspectiveCamera) {
     this.turn(this.#at, much, cam, true);
   }
@@ -228,6 +248,9 @@ export class Mark extends Words {
     super(high);
     this.#at = new T.Vector3(...at);
     this.write(text);
+  }
+  move(at: readonly [x: number, y: number, z: number]) {
+    this.#at.set(...at);
   }
   step(much: number, cam: T.PerspectiveCamera) {
     this.turn(this.#at, much, cam, false);

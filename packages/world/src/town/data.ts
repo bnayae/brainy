@@ -163,6 +163,26 @@ export interface PlaceData {
   hole: { middle: number; reach: number[] };
 }
 
+/** Some parts stand there larger than they were made, and so does what stops one there. */
+export function enlarge(
+  { walk }: Pick<PlaceData, "walk">,
+  parts: readonly Part[],
+  larger: Readonly<Record<string, number>>,
+) {
+  for (const part of parts) {
+    const by = larger[part.name];
+    if (!by) continue;
+    for (let i = 0; i < part.xyz.length; i++) part.xyz[i] = (part.xyz[i] ?? 0) * by;
+    for (const [x = 0, , z = 0] of part.spots)
+      for (const box of [...walk.boxes, ...walk.solids]) {
+        if (Math.hypot(box[0] - x, box[1] - z) > 0.05) continue;
+        box[3] *= by;
+        box[4] *= by;
+        if (box.length > 6) (box as number[])[6] = ((box as number[])[6] ?? 0) * by;
+      }
+  }
+}
+
 type Packed = {
   name: string;
   sheet: string;
