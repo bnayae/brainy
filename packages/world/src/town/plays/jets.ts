@@ -433,7 +433,8 @@ export class JetsRow {
       const says = !!look.jumps[i] && much > 0.01;
       // As high as what was added, and never higher than one can write.
       const high = says && b > a ? Math.min(0.46, Math.max(0.3, (b - a) * 0.8)) * much : 0;
-      TO.set(this.#x(i + 1, many), WATER + (a + b) / 2, 0.3);
+      // It stands before the water, so further from the middle it is a little nearer to it.
+      TO.set(this.#x(i + 1, many) * 0.965, WATER + (a + b) / 2, 0.3);
       this.#added.setMatrixAt(i, M.compose(TO, cam.quaternion, SIZE.setScalar(high)));
       if (says && b <= a) m.move(this.craft.out([this.#x(i + 0.5, many), EDGE + 0.05, 1.1]));
       m.step(says && b <= a ? much : 0, cam);
@@ -448,7 +449,7 @@ export class JetsRow {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 7.6, 15], [0, 1.45, 1.2], 55)
-      : this.craft.shot([0, 5.8, 16.4], [0, 1.72, 1], 40);
+      : this.craft.shot([0, 5.8, 16.4], [0, 2.4, 1], 43);
   }
   dispose() {
     this.#stage.scene.cables(true);
