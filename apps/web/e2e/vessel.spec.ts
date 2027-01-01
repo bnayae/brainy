@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, help } from "./menu";
+import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -86,6 +87,23 @@ test.describe("the journey in the blood vessels", () => {
     expect(errors).toEqual([]);
   });
 
+  test("one comes from the knee of the bronze skeleton in the hall, and goes back there", async ({
+    page,
+  }) => {
+    await page.goto("/#/place/body");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-0.92, -6.7], 0.3);
+    const jump = button(page, /^להיכנס אל .*כלי הדם/);
+    await expect(jump).toBeVisible(slow);
+    await shot(page, "0-knee");
+    await jump.click();
+    await expect(page).toHaveURL(/#\/game\/vessel-journey$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(title(page)).toBeVisible(slow);
+    await byMap(page, "היכל השלדים");
+    await expect(page).toHaveURL(/#\/place\/body$/, slow);
+  });
+
   test("nobody is stuck: the help and the map work on the way, and one goes on from there", async ({
     page,
   }) => {
@@ -99,7 +117,7 @@ test.describe("the journey in the blood vessels", () => {
       .click({ timeout: 2000 })
       .catch(() => {});
     await says(page, "באיזה צד יש יותר ניצוצות?");
-    await byMap(page, "הכיכר");
+    await byMap(page, "כיכר המזרקה");
     await expect(page).toHaveURL(/#\/place\/square$|#\/$/, slow);
   });
 });

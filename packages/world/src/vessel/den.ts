@@ -10,6 +10,8 @@ export interface Exit {
   out: Vector3;
   along: Vector3;
   side: Vector3;
+  /** How wide the vessel is there. */
+  r: number;
 }
 export function exitOf(way: Way): Exit {
   // Exactly where two painted cells meet.
@@ -19,7 +21,8 @@ export function exitOf(way: Way): Exit {
   const out = f.right.clone().multiplyScalar(Math.cos(GAP.angle)).addScaledVector(f.up, Math.sin(GAP.angle));
   const r = way.radius(s) * swells(way.start + s, GAP.angle, 1);
   const at = f.at.clone().addScaledVector(out, r);
-  return { s, at, out, along: f.ahead.clone(), side: new Vector3().crossVectors(out, f.ahead).normalize() };
+  const side = new Vector3().crossVectors(out, f.ahead).normalize();
+  return { s, at, out, along: f.ahead.clone(), side, r };
 }
 
 const DEEP = 6.6;
@@ -81,11 +84,11 @@ export class Lips {
   open(k: number) {
     if (Math.abs(k - this.#open) < 0.002) return;
     this.#open = k;
-    const { at, along, side, out } = this.#exit;
+    const { at, along, side, out, r } = this.#exit;
     const [a, b] = [0.6 + 0.5 * k, 0.05 + 0.85 * k];
     const p = this.mesh.geometry.getAttribute("position") as BufferAttribute;
     const n = this.mesh.geometry.getAttribute("normal") as BufferAttribute;
-    const [mid, away, v, q] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    const [mid, away, v, q, up] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
     let i = 0;
     for (let j = 0; j <= ROUND; j++) {
       const t = (j / ROUND) * 2 * Math.PI;
@@ -94,10 +97,18 @@ export class Lips {
         .copy(at)
         .addScaledVector(along, c * a)
         .addScaledVector(side, s * b);
+      // The wall is round, and the edges lie on it all the way.
+      const rise = Math.sqrt(Math.max(0.1, r * r - s * s * b * b));
+      mid.addScaledVector(out, rise - r);
+      up.copy(out)
+        .multiplyScalar(rise)
+        .addScaledVector(side, s * b)
+        .normalize();
       away
         .set(0, 0, 0)
         .addScaledVector(along, c * b)
         .addScaledVector(side, s * a)
+        .projectOnPlane(up)
         .normalize();
       // At the two ends they meet, and there is nothing of them.
       const fat =
@@ -108,7 +119,7 @@ export class Lips {
         const u = (m / THICK) * 2 * Math.PI;
         q.copy(away)
           .multiplyScalar(Math.cos(u))
-          .addScaledVector(out, Math.sin(u) * 1.25);
+          .addScaledVector(up, Math.sin(u) * 1.25);
         v.copy(mid)
           .addScaledVector(away, fat * 0.5)
           .addScaledVector(q, fat);
