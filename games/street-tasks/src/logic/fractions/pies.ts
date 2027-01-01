@@ -38,7 +38,7 @@ const rules: Rules<PiesTask, Plates, Miss, Reason> = {
             `${of} ${w}/${n}`,
             rest * 2 === of ? `${w} ${of}/${n}` : `${w} ${of - rest}/${of}`,
           ]
-        : [`${n}/${of}`, `${w + rest}/${of}`, `${w * of}/${of}`];
+        : [`${n}/${of}`, `${w + rest}/${of}`, w + rest === w * of ? `${n}/${of * 2}` : `${w * of}/${of}`];
     const all = shuffled([right as string, ...others], random);
     return { all, right: all.indexOf(right as string) };
   },

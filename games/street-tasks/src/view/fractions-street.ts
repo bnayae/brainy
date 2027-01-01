@@ -1,10 +1,12 @@
 import { type ContentPack, defineStreet } from "@brainy/game-sdk";
 import { type FractionsTask, fractionsTask } from "../logic";
 import glass from "../packs/fractions-barrels.json";
+import planks from "../packs/fractions-boards.json";
 import lanes from "../packs/fractions-boats.json";
 import span from "../packs/fractions-bridge.json";
 import wings from "../packs/fractions-butterfly.json";
 import eighths from "../packs/fractions-fountain.json";
+import tiles from "../packs/fractions-mosaic.json";
 import slices from "../packs/fractions-pies.json";
 import blocks from "../packs/fractions-towers.json";
 import bricks from "../packs/fractions-wall.json";
@@ -26,6 +28,9 @@ export const fractions = defineStreet<FractionsTask>({
     { id: "fraction-mixed", name: "יותר משלם אחד", needs: ["fraction-add-same"] },
     { id: "fraction-common", name: "מכנה משותף", needs: ["fraction-equal", "fraction-add-same"] },
     { id: "fraction-butterfly", name: "שיטת הפרפר", needs: ["fraction-common"] },
+    { id: "fraction-of-amount", name: "חלק מתוך כמות", needs: ["fraction-part"] },
+    { id: "fraction-times", name: "כפל שברים", needs: ["fraction-of-amount", "fraction-equal"] },
+    { id: "fraction-divide", name: "חילוק שברים", needs: ["fraction-times"] },
     { id: "fraction-rest", name: "כמה חסר לשלם", needs: ["fraction-part"] },
   ],
   ages: { from: 8 },
@@ -39,5 +44,7 @@ export const fractions = defineStreet<FractionsTask>({
     wings,
     span,
     slices,
+    tiles,
+    planks,
   ] as ContentPack<unknown>[] as ContentPack<FractionsTask>[],
 });

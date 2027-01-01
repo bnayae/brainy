@@ -65,22 +65,25 @@ export const street =
     let said = "";
     /** For how long somebody has been in a circle that calls. */
     let waits = 0;
+    let glad = false;
     let pads: Pads = nowhere;
     /** The circles of the reasons, and the state that they are made for. */
     let lying: Pads = nowhere;
     let shown: unknown = null;
 
-    const choosing = (s: Station) => s.game.state.phase === "why" || s.game.state.phase === "unsure";
+    const choosing = (s: Station) =>
+      !!s.reasons && (s.game.state.phase === "why" || s.game.state.phase === "unsure");
     /** The circles are made once for each state, and not in every picture. */
     const circles = (s: Station): Pads => {
       const { phase, reasons, tried } = s.game.state;
       if (phase === "done") return nowhere;
-      if (!choosing(s) || !reasons) return s.doing() ?? nowhere;
+      const ways = s.reasons;
+      if (!choosing(s) || !reasons || !ways) return s.doing() ?? nowhere;
       if (shown === s.game.state) return lying;
       shown = s.game.state;
       lying = {
-        at: s.reasons.at,
-        all: reasons.all.map((r, i) => ({ ...s.reasons.draw(r), off: tried.includes(i) })),
+        at: ways.at,
+        all: reasons.all.map((r, i) => ({ ...ways.draw(r), off: tried.includes(i) })),
       };
       return lying;
     };
@@ -173,15 +176,17 @@ export const street =
           const near = Math.min(1, Math.max(0, (FAR - far) / (FAR - FULL)), Math.max(0, (far - CLOSE) / 3));
           n.step((1 - watch.look) * near, cam);
         });
+        // It may be over by a press of the button, and also by walking there.
+        const over = now?.game.state.phase === "done";
+        if (over && !glad) o.glad();
+        glad = over;
         tell();
       },
       act() {
         if (!now) return;
         const b = button(now);
         if (!b.ready) return;
-        const was = now.game.state.phase;
         o.onSound(b.press());
-        if (now.game.state.phase === "done" && was !== "done") o.glad();
       },
       hint: () => now?.game.hint(),
       tap(x, y, cam) {

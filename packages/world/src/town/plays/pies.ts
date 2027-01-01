@@ -6,7 +6,8 @@ import { Craft, INK } from "./craft";
 const AT = [-10.2, 4.6] as const;
 const R = 0.86;
 const HIGH = 0.8;
-export const PLATES = [-2, 0, 2] as const;
+export const plateAt = (i: number, many: number) => (i - (many - 1) / 2) * 1.95;
+const PLATES = 3;
 const MOST = 16;
 
 /** Plates, each of them one whole, and slices that go onto them. */
@@ -18,6 +19,7 @@ export class Pies {
   #shape: T.BufferGeometry | null = null;
   #paint: T.Material[] = [];
   #of = 0;
+  #many = 0;
   #was = "";
 
   constructor(stage: Stage) {
@@ -34,16 +36,16 @@ export class Pies {
       c.arc(w / 2, w / 2, w * 0.45, 0, 7);
       c.stroke();
     });
-    this.#plates = PLATES.map((x) => {
+    this.#plates = Array.from({ length: PLATES }, () => {
       const plate = craft.mesh(
         new T.CylinderGeometry(R * 1.14, R * 1.05, 0.06, 40).translate(0, 0.03, 0),
         china,
       );
-      return craft.add(plate, x, HIGH, 0.25);
+      return craft.add(plate, 0, HIGH, 0.25);
     });
     const white = craft.own(new T.LineBasicMaterial({ color: "#2b7d83", transparent: true, opacity: 0.75 }));
-    this.#gaps = PLATES.map((x) =>
-      craft.add(new T.LineSegments(new T.BufferGeometry(), white), x, HIGH + 0.075, 0.25),
+    this.#gaps = Array.from({ length: PLATES }, () =>
+      craft.add(new T.LineSegments(new T.BufferGeometry(), white), 0, HIGH + 0.075, 0.25),
     );
   }
   #cut(of: number) {
@@ -84,10 +86,17 @@ export class Pies {
     this.#was = key;
     const { craft } = this;
     this.#cut(of);
-    PLATES.forEach((_, i) => {
-      const there = i < plates;
-      for (const o of [this.#plates[i], this.#gaps[i]]) if (o) o.visible = there;
-    });
+    if (plates !== this.#many) {
+      this.#many = plates;
+      for (const { mesh } of this.#slices) craft.group.remove(mesh);
+      this.#slices = [];
+    }
+    for (let i = 0; i < PLATES; i++)
+      for (const o of [this.#plates[i], this.#gaps[i]]) {
+        if (!o) continue;
+        o.visible = i < plates;
+        o.position.x = plateAt(i, plates);
+      }
     // Each slice has a place, and keeps it as long as that place is asked for.
     const want: string[] = [];
     on.forEach((n, p) => {
@@ -118,8 +127,8 @@ export class Pies {
     if (where !== "w") {
       const turn = -(n / of) * 2 * Math.PI;
       const a = ((n + 0.5) / of) * 2 * Math.PI;
-      const x = PLATES[Number(where.slice(1))] ?? 0;
-      return [x + Math.sin(a) * 0.045, HIGH + 0.07, 0.25 - Math.cos(a) * 0.045, turn];
+      const x = plateAt(Number(where.slice(1)), this.#many);
+      return [x + Math.sin(a) * 0.07, HIGH + 0.07, 0.25 - Math.cos(a) * 0.07, turn];
     }
     // They wait in a row at the back, two high when there are many.
     const row = Math.min(MOST / 2, 8);
@@ -130,7 +139,7 @@ export class Pies {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 7.6, 9.4], [0, 0.4, 1.1], 60)
+      ? this.craft.shot([0, 8.6, 10.2], [0, 0.4, 1.5], 60)
       : this.craft.shot([0, 5.2, 8.4], [0, 0.4, 1], 48);
   }
   dispose() {

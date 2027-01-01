@@ -1,12 +1,13 @@
 import type { Act } from "@brainy/world/town";
-import { PLATES, type PlayOptions, Pies as Table } from "@brainy/world/town/plays";
+import { type PlayOptions, plateAt, Pies as Table } from "@brainy/world/town/plays";
 import { type FractionsTask, pies } from "../../logic";
 import { CHECK, tick } from "./acts";
 import { circles } from "./circles";
 import { words } from "./pies-words";
 import type { Pads, Point, Station } from "./station";
 
-const SLICE = "M12 19.500L4.500 7.500a14 14 0 0 1 15 0zM6.800 11a11 11 0 0 1 10.400 0";
+const SLICE =
+  "M4 7.500c3-2.700 13-2.700 16 0L12 20.500zM5.300 9.600c2.800-1.700 10.600-1.700 13.400 0M10.700 13.200a1 1 0 1 0 2 0a1 1 0 1 0-2 0";
 const PUT: Act = { name: "להניח פרוסה", drawing: SLICE };
 const BACK: Act = { name: "להחזיר פרוסה", drawing: `${SLICE}M4 20L20 4` };
 const LINE = 2.45;
@@ -23,11 +24,15 @@ export const piesStation =
     });
     const table = new Table(o.stage);
     const { craft } = table;
-    const spots: readonly Point[] = PLATES.map((x) => craft.spot(x, LINE));
-    const ready: readonly Point[] = [...spots, craft.spot(0, LINE + 1.75)];
+    const ready = craft.spot(0, LINE + 1.75);
+    const spotsOf = new Map(
+      [1, 2, 3].map((n) => [n, Array.from({ length: n }, (_, i): Point => craft.spot(plateAt(i, n), LINE))]),
+    );
     const drawOf = circles();
     let shown: unknown = null;
-    let pads: Pads = { all: [], at: spots };
+    let pads: Pads = { all: [], at: [] };
+    let at: readonly Point[] = [];
+    let spots: readonly Point[] = [];
     /** On a plate that is full, or where there is too much, a slice goes back. */
     const back = (here: number) => {
       const { task, did, miss } = game.state;
@@ -42,9 +47,13 @@ export const piesStation =
       const { task, did } = s;
       table.show(task.of, did, game.open ? pies.waiting(task, did) : 0, did.length);
       const order = task.does === "order";
+      const own = spotsOf.get(did.length) ?? [];
+      // The circles stay the same ones as long as they lie where they lay.
+      if (at !== own) spots = order ? [...own, ready] : own;
+      at = own;
       const plates = did.map(() => ({ draw: drawOf("+") }));
       pads = {
-        at: order ? [...spots.slice(0, did.length), ready.at(-1) as Point] : spots,
+        at: spots,
         all: order && did.some((n) => n) ? [...plates, { draw: tick }] : plates,
       };
     };
@@ -63,7 +72,10 @@ export const piesStation =
       },
       shot: (_at, upright) => table.shot(upright),
       doing: () => pads,
-      reasons: { at: spots, draw: (r) => ({ draw: drawOf(r as pies.Reason) }) },
+      reasons: {
+        at: [-1.75, 0, 1.75].map((x) => craft.spot(x, LINE)),
+        draw: (r) => ({ draw: drawOf(r as pies.Reason) }),
+      },
       button(here) {
         if (here >= game.state.did.length)
           return {

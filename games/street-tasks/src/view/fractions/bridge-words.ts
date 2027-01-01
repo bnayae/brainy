@@ -2,18 +2,20 @@ import { bridge } from "../../logic";
 import { many, over, SAYS } from "./say";
 import type { Words } from "./station";
 
-export function words(s: bridge.State): Words {
+/** `jumps`: how many were walked from the 0, or null before one was there. */
+export function words(s: bridge.State, jumps: number | null): Words {
   const { task, phase, miss, hints, solved } = s;
   const { ask, marks } = task;
   const unit = over({ n: 1, of: ask.of });
   const next = (text: string) => (solved < SAYS ? text : "");
   const name = `לעמוד על ${over(ask)} מהגשר`;
   if (phase === "why")
-    return {
-      name: `✓ כאן נמצא ${over(ask)}`,
-      text: hints ? `סופרים קפיצות מה-0. כל אחת היא ${unit}` : next("איך הגענו לכאן מה-0? הולכים אל הדרך"),
-    };
-  if (phase === "unsure") return { name: `כל קפיצה כאן היא ${unit}`, text: "כמה כאלה יש מה-0 עד המקום?" };
+    return jumps === null
+      ? { name: `✓ כאן נמצא ${over(ask)}`, text: "איך הגענו לכאן? חוזרים אל ה-0 וסופרים קפיצות" }
+      : {
+          name: jumps ? `${jumps} × ${unit} = ${over({ n: jumps, of: ask.of })}` : `כל קפיצה היא ${unit}`,
+          text: hints ? `צריך ${ask.n} קפיצות כאלה` : "הולכים לכיוון ה-1, וכל קפיצה נדלקת",
+        };
   if (phase === "done")
     return { name: `${ask.n} × ${unit} = ${over(ask)}`, text: "שבר הוא מספר, ויש לו מקום" };
   const help = [

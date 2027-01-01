@@ -1,11 +1,25 @@
 import { expect, test } from "vitest";
-import { barrels, boats, bridge, butterfly, type flow, fountain, pies, towers, wall } from "../../logic";
+import {
+  barrels,
+  boards,
+  boats,
+  bridge,
+  butterfly,
+  type flow,
+  fountain,
+  mosaic,
+  pies,
+  towers,
+  wall,
+} from "../../logic";
 import { fractions } from "../fractions-street";
 import { words as ofBarrels } from "./barrels-words";
+import { words as ofBoards } from "./boards-words";
 import { words as ofBoats } from "./boats-words";
 import { words as ofBridge } from "./bridge-words";
 import { words as ofButterfly } from "./butterfly-words";
 import { words as ofFountain } from "./fountain-words";
+import { words as ofMosaic } from "./mosaic-words";
 import { words as ofPies } from "./pies-words";
 import type { AnyFlow, Words } from "./station";
 import { words as ofTowers } from "./towers-words";
@@ -25,6 +39,8 @@ interface Lost {
   play(any: (most: number) => number): void;
   words(): Words;
   levels: number;
+  /** One shows it in another way than by choosing, so there is nothing to choose wrong. */
+  sure?: true;
 }
 const at = <T extends { at: string }>(place: string) =>
   fractions.packs.flatMap((p) => p.items).filter((t) => t.at === place) as unknown as T[];
@@ -68,8 +84,9 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
     return {
       game,
       levels: bridge.LEVELS,
+      sure: true,
       play: (any) => game.here(any(21) / 20),
-      words: () => ofBridge(game.state),
+      words: () => ofBridge(game.state, game.jumps),
     };
   },
   pies(kept, random) {
@@ -85,6 +102,27 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
         else if (task.does === "order") game.take();
       },
       words: () => ofPies(game.state),
+    };
+  },
+  boards(kept, random) {
+    const game = new boards.Boards({ tasks: at("boards"), kept, keep() {}, random });
+    return {
+      game,
+      levels: boards.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofBoards(game.state),
+    };
+  },
+  mosaic(kept, random) {
+    const game = new mosaic.Mosaic({ tasks: at("mosaic"), kept, keep() {}, random });
+    return {
+      game,
+      levels: mosaic.LEVELS,
+      play(any) {
+        const { rows, columns } = mosaic.size(game.state.task);
+        game.light({ row: any(rows), column: any(columns) });
+      },
+      words: () => ofMosaic(game.state),
     };
   },
   boats(kept, random) {
@@ -133,7 +171,8 @@ for (const [name, make] of Object.entries(stations))
             if (deed === 0) game.send();
           } else if (game.state.phase === "done") {
             if (deed < 2) game.next();
-          } else if (deed < 2) game.explain(any(3));
+          } else if (lost.sure) (game as bridge.Bridge).walk(any(21) / 20);
+          else if (deed < 2) game.explain(any(3));
           if (deed === 3 && !any(3)) game.hint();
           if (any(30) === 0) game.leave();
           const s = game.state;
@@ -152,5 +191,7 @@ for (const [name, make] of Object.entries(stations))
           if (s.phase === "why" || s.phase === "unsure") expect(s.tried).not.toContain(s.reasons?.right);
         }
       }
-    expect([...seen].sort()).toEqual(["do", "done", "off", "unsure", "why"]);
+    expect([...seen].sort()).toEqual(
+      ["do", "done", "off", "unsure", "why"].filter((p) => p !== "unsure" || !make(nobody, dice(1)).sure),
+    );
   });

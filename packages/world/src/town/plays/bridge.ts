@@ -26,10 +26,6 @@ export class Span {
   #high(x: number) {
     return height(this.#stage.data.walk, Math.min(4.75, Math.max(-4.75, x)), Z);
   }
-  /** Where a circle lies on it. A little above the stone, because the bridge is round and the circle is flat. */
-  pad(x: number): [x: number, z: number, y: number] {
-    return [x, Z + 0.35, this.#high(x) + 0.16];
-  }
   /** What covers the bridge from one place to another. */
   #deck(from: number, to: number, paint: T.Material, up = 0.035): T.Mesh {
     const many = Math.max(2, Math.ceil((to - from) * 48));
@@ -137,7 +133,7 @@ export class Span {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 11.6, 13.2], [0, 0.6, -0.2], 58)
+      ? this.craft.shot([0, 12.2, 14.2], [0, 0.6, 1.5], 62)
       : this.craft.shot([0, 6.4, 11.2], [0, 1.3, 0], 48);
   }
   dispose() {

@@ -1,4 +1,3 @@
-import { shuffled } from "../ladder";
 import { Flow, type Kept, keptOf as kept, type Options, type Rules, type State as StateOf } from "./flow";
 import type { BridgeTask } from "./item";
 
@@ -18,8 +17,8 @@ export const place = ({ ask }: BridgeTask) => ask.n / ask.of;
 /** What a place is called in the parts that are asked about. */
 export const near = ({ ask }: BridgeTask, at: number) => ({ n: Math.round(at * ask.of), of: ask.of });
 
-/** So many jumps of one size from the 0. The others mix up how many and how large. */
-export type Reason = string;
+/** One shows it by walking: from the 0, one jump after the other. There is nothing to choose. */
+export type Reason = "walk";
 const rules: Rules<BridgeTask, Here, Miss, Reason> = {
   levels: LEVELS,
   fresh: () => null,
@@ -29,21 +28,34 @@ const rules: Rules<BridgeTask, Here, Miss, Reason> = {
       ? null
       : { at: at ?? 0, more: off > 0 };
   },
-  reasons({ ask: { n, of } }, random) {
-    const right = `${n} × 1/${of}`;
-    const all = shuffled([right, `${of} × 1/${n}`, `${n} × ${of}`], random);
-    return { all, right: all.indexOf(right) };
-  },
+  reasons: () => ({ all: ["walk"], right: 0 }),
 };
 export type State = StateOf<BridgeTask, Here, Miss, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
 export class Bridge extends Flow<BridgeTask, Here, Miss, Reason> {
+  /** How many jumps were walked since the 0, or null before one was there. */
+  #jumps: number | null = null;
   constructor(o: Options<BridgeTask>) {
     super(rules, o);
+  }
+  get jumps() {
+    return this.state.phase === "done" ? this.state.task.ask.n : this.#jumps;
+  }
+  /** Somebody is there, while it is shown why. Each part that is behind them is one jump. */
+  walk(at: number) {
+    if (this.state.phase !== "why") return;
+    const { n, of } = this.state.task.ask;
+    if (at < 0.02) this.#jumps = 0;
+    if (this.#jumps === null) return;
+    // One after the other, and none is skipped.
+    const on = Math.floor(at * of + 0.12);
+    if (on > this.#jumps) this.#jumps = Math.min(n, this.#jumps + 1);
+    if (this.#jumps === n) this.explain(0);
   }
   here(at: number) {
     if (!this.open) return;
     const { marks } = this.state.task;
+    this.#jumps = null;
     this.change(marks ? Math.round(at * marks) / marks : at);
     this.send();
   }

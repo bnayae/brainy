@@ -50,8 +50,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   big?: number;
   /** What one chooses from while it is worked on. */
   doing(): Pads | null;
-  /** Where the three reasons lie, and how each of them is drawn. */
-  reasons: { at: readonly Point[]; draw(reason: unknown): Omit<Choice, "off"> };
+  /** Where the three reasons lie, and how each of them is drawn. Null: one shows it in another way. */
+  reasons: { at: readonly Point[]; draw(reason: unknown): Omit<Choice, "off"> } | null;
   /** What the button does while it is worked on. `here`: the circle that one stands in, or -1. */
   button(here: number): Button;
   words(here: number): Words;

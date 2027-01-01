@@ -109,7 +109,11 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_700_000,
     breaks: true,
-    aside: [[12.4, 12.6, 20.4, 14.6]],
+    aside: [
+      [12.4, 12.6, 20.4, 14.6],
+      [-8.4, -20.6, -7.2, -28.4],
+      [8.4, -24.4, 6.6, -28.6],
+    ],
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {

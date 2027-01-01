@@ -147,6 +147,43 @@ export const piesTask = z
   );
 export type PiesTask = z.infer<typeof piesTask>;
 
+/** Tiles to light. With `down` it is a part of a part, and without it a part of an amount that lies in so many `rows`. */
+export const mosaicTask = z
+  .object({
+    ...common,
+    at: z.literal("mosaic"),
+    across: fraction,
+    down: fraction.nullable().default(null),
+    rows: z.number().int().min(1).max(5).default(1),
+  })
+  .refine(
+    ({ across, down }) =>
+      across.n < across.of && across.of <= 6 && (!down || (down.n <= down.of && down.of <= 5)),
+    "there is room for it",
+  )
+  .refine(
+    ({ across, down, rows }) => down !== null || across.n !== rows || rows !== 2,
+    "two and two are four in every way",
+  );
+export type MosaicTask = z.infer<typeof mosaicTask>;
+
+/** A ditch so long, and boards of one length. Whole numbers are written over 1. */
+const length = z.object({ n: z.number().int().min(1).max(12), of: z.number().int().min(1).max(12) }).strict();
+export const boardsTask = z
+  .object({
+    ...common,
+    at: z.literal("boards"),
+    way: length,
+    board: length,
+    offers: z.array(z.number().int().min(1).max(16)).length(3),
+  })
+  .refine(({ offers }) => new Set(offers).size === 3, "three different numbers are offered")
+  .refine(
+    ({ way, board, offers }) => offers.includes((way.n * board.of) / (way.of * board.n)),
+    "the right one is offered",
+  );
+export type BoardsTask = z.infer<typeof boardsTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
 export const fractionsTask = z.union([
   fountainTask,
@@ -157,5 +194,7 @@ export const fractionsTask = z.union([
   butterflyTask,
   bridgeTask,
   piesTask,
+  mosaicTask,
+  boardsTask,
 ]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

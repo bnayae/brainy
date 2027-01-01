@@ -1,4 +1,5 @@
 export * as barrels from "./fractions/barrels";
+export * as boards from "./fractions/boards";
 export * as boats from "./fractions/boats";
 export * as bridge from "./fractions/bridge";
 export * as butterfly from "./fractions/butterfly";
@@ -6,6 +7,7 @@ export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";
 export { type Fraction, fraction, simplest } from "./fractions/fraction";
 export { type FractionsTask, fractionsTask } from "./fractions/item";
+export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
