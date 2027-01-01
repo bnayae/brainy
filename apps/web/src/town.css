@@ -176,3 +176,48 @@ body > .tw-canvas {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+/* The names in the landscape of a country. Each stands under its thing, and only the name itself takes a finger. */
+.tw-signs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tw-sign {
+  visibility: hidden;
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--over-ink);
+  font: 600 var(--text-s) / 1.25 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 7px var(--halo),
+    0 0 16px var(--halo),
+    0 0 30px var(--halo);
+}
+.tw-sign small {
+  font: inherit;
+}
+button.tw-sign {
+  min-height: 48px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.tw-sign[data-over] {
+  align-content: end;
+}
+.tw-sign[data-next],
+.tw-sign[data-home],
+.tw-sign[aria-pressed] {
+  color: var(--link);
+}

@@ -35,7 +35,7 @@ const shape = (all: Record<string, [values: number[], wide: number]>) => {
   return g;
 };
 /** The parts that rise, each with the holes in it, such as Lesotho in South Africa. */
-function partsOf(rings: readonly LonLat[][]) {
+export function partsOf(rings: readonly LonLat[][]) {
   const parts: { ring: T.Vector2[]; holes: T.Vector2[][]; as: LonLat[]; counts: boolean }[] = [];
   let largest = 0;
   for (const as of rings) {

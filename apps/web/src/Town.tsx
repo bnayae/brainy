@@ -50,6 +50,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const CountrySigns = lazy(() => import("./CountrySigns"));
 
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -425,7 +426,13 @@ export default function Town({
             )}
             {globe && (
               <Action
-                name={globe.act === "back" ? "לחזור לגלובוס" : "לבחור את המדינה שבסימן"}
+                name={
+                  globe.to
+                    ? `לחזור אל ${globe.to}`
+                    : globe.act === "back"
+                      ? "לחזור לגלובוס"
+                      : "לבחור את המדינה שבסימן"
+                }
                 ready
                 onPress={() => street.enter()}
               >
@@ -438,6 +445,11 @@ export default function Town({
                   )}
                 </svg>
               </Action>
+            )}
+            {globe?.act === "back" && (
+              <Suspense>
+                <CountrySigns street={street} />
+              </Suspense>
             )}
             {task && act && (
               <Action

@@ -1187,6 +1187,70 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("after Peru was found its flag opens, then its people, what they are proud of, and its history", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "PE");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText("איפה פרו?", slow);
+    for (const name of ["רמז קטן", "עוד רמז"]) {
+      await button(page, "עזרה").click();
+      await button(page, name).click();
+    }
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect
+      .poll(async () => {
+        const now = await ring.getAttribute("aria-valuenow");
+        await page.waitForTimeout(1500);
+        return now === (await ring.getAttribute("aria-valuenow"));
+      }, slow)
+      .toBe(true);
+    await button(page, "לבחור את המדינה שבסימן").click();
+    // One thing calls at a time.
+    const next = page.locator(".tw-sign[data-next]");
+    const open = async (name: string | RegExp, says: string, picture?: string) => {
+      const sign = page.locator(".tw-signs").getByRole("button", { name });
+      await expect(sign).toBeVisible(slow);
+      // The landscape sways a little all the time and its names with it, so they never stand still to be waited for.
+      await sign.click({ force: true });
+      await expect(words).toContainText(says, slow);
+      if (!picture) return;
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, picture);
+    };
+    await expect(next).toHaveText("הדגל והבירה", slow);
+    await shot(page, "18-peru-ways");
+    await open("הדגל והבירה", "לימה היא עיר הבירה", "18-peru-flag");
+    await expect(page.locator(".tw-signs")).toContainText("34 מיליון");
+    await expect(page.locator(".tw-signs")).toContainText("בישראל");
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    await open("אריגים", "אורגים כמו לפני מאות שנים", "18-peru-proud");
+    await open("קצת היסטוריה", "האינקה קשרו מספרים על חוטים");
+    await open(/1824/, "צבא העצמאות ניצח", "18-peru-history");
+    // The way back: first to the country, where everything that was opened stays, and then to the globe.
+    await button(page, "לחזור אל פרו").click();
+    await expect(words).toContainText("תפוחי אדמה", slow);
+    await expect(page.locator(".tw-signs").getByRole("button")).toHaveCount(3);
+    await expect(next).toHaveCount(0);
+    // Whoever turns the phone stays where they are.
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    const was = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.setViewportSize({ width: was.height, height: was.width });
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "אלפקות" })).toBeVisible(slow);
+    await page.setViewportSize(was);
+    await button(page, "לחזור אל פרו").click();
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(page.locator(".tw-sign")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("in the street of words one chooses a language, and then plays a round at the stall", async ({
     page,
   }) => {

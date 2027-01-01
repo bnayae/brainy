@@ -20,7 +20,7 @@ import { REST } from "./gaze";
 import { type Land, lands } from "./lands";
 import { picturesOf } from "./landscape";
 import { arrange, type Wish } from "./names";
-import { Piece } from "./piece";
+import { Piece, partsOf } from "./piece";
 
 const path = (url: string) =>
   url.startsWith("file:") ? fileURLToPath(url) : `${process.cwd()}${new URL(url, "http://x").pathname}`;
@@ -213,13 +213,15 @@ describe.each(lands.map((l): [string, Land] => [l.id, l]))("the entry of %s", (i
     }
   });
   test("its face covers all of it, and its landscape the whole picture", () => {
-    const { box } = by(id);
     if (land.face) {
       const { west, south, side } = land.face;
-      expect(west).toBeLessThanOrEqual(box[0]);
-      expect(south).toBeLessThanOrEqual(box[2]);
-      // Islands far away may stay outside: the picture goes on at its edge.
-      expect(west + side).toBeGreaterThan((box[0] + box[1]) / 2);
+      // Small islands far away stay on the globe.
+      const rises = partsOf(by(id).rings).flatMap((p) => p.as);
+      const [lons, lats] = [rises.map((a) => a[0]), rises.map((a) => a[1])];
+      expect(west).toBeLessThanOrEqual(Math.min(...lons));
+      expect(south).toBeLessThanOrEqual(Math.min(...lats));
+      // Others may stay outside: the picture goes on at its edge.
+      expect(west + side).toBeGreaterThan((Math.min(...lons) + Math.max(...lons)) / 2);
     }
     for (const [which, wide, high] of [
       ["up", 180, 780],
