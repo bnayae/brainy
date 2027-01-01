@@ -19,6 +19,7 @@ function insets(w: number, h: number, words: boolean): [top: number, bottom: num
   // What is written under the circles stands over the thumbs.
   const low = words ? 26 : 0;
   if (w <= 560) return [172, 162 + low];
+  if (w < h) return [172, 162 + low, 30];
   if (h <= 480) return [76, 10 + low, 112];
   return [150, 100 + low, 60];
 }

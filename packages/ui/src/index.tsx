@@ -477,10 +477,12 @@ export function Signpost({
   );
 }
 /** The light that one walks into on the way to another place. It covers everything until the next one is there. */
-export function Wash({ onDone }: { onDone(): void }) {
+export function Wash({ onBegin, onDone }: { onBegin?(): void; onDone(): void }) {
   const done = useRef(onDone);
   done.current = onDone;
+  const begin = useRef(onBegin);
   useEffect(() => {
+    begin.current?.();
     const id = setTimeout(() => done.current(), 430);
     return () => clearTimeout(id);
   }, []);

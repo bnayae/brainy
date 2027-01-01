@@ -41,7 +41,7 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { filesOf, placeById, type TownPlace, views } from "./places";
+import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
 import type { Held, MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
@@ -1164,10 +1164,14 @@ export class Town {
     }
     this.#tells();
   }
+  /** How it sounds to go there: further in, or back out to where this street belongs. */
+  #inOrOut(to: string) {
+    return homeOf(this.#o.place.id) === to ? "leave" : "enter";
+  }
   #off(to: string) {
     this.#gone = true;
     this.#tells();
-    this.#o.sound.play("throw");
+    this.#o.sound.play(this.#inOrOut(to));
     this.#o.onThrough?.(to);
   }
 
@@ -1560,7 +1564,7 @@ export class Town {
     if (to) this.#bring(to);
     if (ways.going && !this.#gone) {
       this.#gone = true;
-      this.#o.sound.play("throw");
+      this.#o.sound.play(this.#inOrOut(ways.going));
       this.#tells();
       // From here on it is drawn once more, over the street that opens.
       this.#shadow.layers.enable(1);

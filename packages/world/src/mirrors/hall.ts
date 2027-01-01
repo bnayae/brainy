@@ -23,6 +23,8 @@ const NEAR = 7;
 /** The part of it where somebody walks or something comes alive: from the left, and how wide. */
 const LEFT = 320;
 const PART = 360;
+/** What is wider than this is no phone that is held upright. */
+const PHONE = 560;
 /** The two mirrors: their middles, and how far to the edge of the glass. */
 export const GLASS = [
   [405.2, 288.55],
@@ -598,7 +600,9 @@ export class Hall {
     const [w, h] = [box?.clientWidth || 360, box?.clientHeight || 780];
     this.#size = { w, h };
     const wide = this.wide;
-    this.#base = wide ? Math.max(w / WIDE, h / 560) : Math.max(w / PART, h / HIGH);
+    // Sideways the whole width is seen. Upright a phone shows the middle, and a tablet more of the hall at the sides.
+    const part = w > PHONE ? WIDE : PART;
+    this.#base = Math.max(w / (wide ? WIDE : part), h / HIGH);
     const high = h / this.#base;
     this.#seen = [Math.min(HIGH - high, wide ? 200 : high < 700 ? 70 : 0), high];
     this.#view.zoom = 0;

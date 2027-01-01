@@ -35,7 +35,7 @@ const open = (c: Crossing) => c.reach ?? REACH;
 const RIGHT_AT = 0.8;
 /** How much nearer another one has to be until the button means that one. */
 const NEARER = 0.5;
-/** One walks about on a large picture on the ground, so what stands beside it comes first, as if it were so much nearer. */
+/** How much further away a large picture on the ground counts. */
 const WALKED = 2.2;
 
 /** Where a point is, seen from a crossing: x to the right of whoever stands before it, and z towards them. */
@@ -48,6 +48,15 @@ export function farFrom(c: Crossing, x: number, z: number): number {
   const [a, b] = seenFrom(c, x, z);
   if (c.light === "around" && c.wide === c.deep) return Math.max(0, Math.hypot(a, b) - c.wide);
   return Math.hypot(Math.max(0, Math.abs(a) - c.wide), Math.max(0, Math.abs(b) - c.deep));
+}
+
+/**
+ * How much further away a crossing counts when the button picks one. One walks about on a large picture on the ground, so
+ * what stands beside it comes first. And whoever is past the end of a door stands before another one.
+ */
+function behind(c: Crossing, x: number, z: number): number {
+  if (c.light === "around") return c.wide === c.deep ? 0 : WALKED;
+  return Math.max(0, Math.abs(seenFrom(c, x, z)[0]) - c.wide) / 2;
 }
 
 /** How far onto something that lies on the ground one steps until one is in it, in metres. */
@@ -124,7 +133,7 @@ export class Crossings {
       .filter((c) => c.to !== this.skip && (!this.only || c.to === this.only))
       .map((c) => ({ c, off: farFrom(c, x, z) }))
       .filter(({ c, off }) => !this.skip || off < right(c) || mine(c))
-      .map(({ c, off }) => ({ c, off, far: off + (c.light === "around" && c.wide !== c.deep ? WALKED : 0) }))
+      .map(({ c, off }) => ({ c, off, far: off + behind(c, x, z) }))
       .filter(
         ({ c, off }) => off < (c.calls ?? open(c)) + (this.near.some((n) => n.to === c.to) ? LEAVES : 0),
       );

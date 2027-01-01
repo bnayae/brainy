@@ -598,7 +598,7 @@ export default function Town({
             )}
           />
         )}
-        {leaving && <Wash onDone={() => leaving.go()} />}
+        {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
       </div>
     </Frame>
   );
