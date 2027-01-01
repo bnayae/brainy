@@ -16,13 +16,13 @@ import type { Tenses } from "./tenses";
 /** Behind the stall. The same thing stands there three times, as it was when the bell rang. */
 const X = 5;
 const NEXT = 1.75;
-const ROW = -10;
-const BACK = -12.2;
+const ROW = -11.8;
+const BACK = -14;
 const at = (i: number) => X + (i - 1) * NEXT;
 const [MIDST, STOPS] = [1, 2];
-const OFF = [X + 4.4, -13.4] as const;
+const OFF = [X + 4.4, -15.2] as const;
 /** Where one comes to. */
-export const BELL = [X - 0.6, -8.1] as const;
+export const BELL = [X - 0.6, -9.9] as const;
 /** So much of it was done when the bell rang. */
 const DONE_BY: Record<When, number> = { starts: 0, midst: 0.48, stops: 1 };
 /** Before it begins one looks for so long, in seconds, and for so long everything stands while it rings. */
@@ -122,7 +122,7 @@ export class Bell extends Station<Amid> {
   #shot(up: boolean): Shot {
     if (this.#near < 0)
       return up
-        ? { at: [X + 0.1, 4.7, BACK + 10.4], to: [X, 1.15, BACK], fov: 63 }
+        ? { at: [X + 0.1, 4.8, BACK + 11.6], to: [X, 1.2, BACK], fov: 58 }
         : { at: [X + 0.1, 3.7, BACK + 9.2], to: [X, 1.3, BACK], fov: 44 };
     const x = this.#x(this.#near);
     return up

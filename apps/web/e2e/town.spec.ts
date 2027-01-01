@@ -1725,7 +1725,7 @@ test.describe("walking between the places", () => {
     await walk(page, [0, 8]);
     await walk(page, [0.9, -1]);
     await walk(page, [2.4, -5]);
-    await walk(page, [4.4, -8.1]);
+    await walk(page, [4.4, -9.9]);
     const met = await shown(page, /^איך זה נראה כשהפעמון צלצל/);
     expect(met).toContain("הפעמון צלצל!");
     expect(met).toContain("ככה משחקים");
@@ -1735,7 +1735,7 @@ test.describe("walking between the places", () => {
     await shot(page, "54-bell");
     const sentence = await said.innerText();
     const right = /finished/.test(sentence) ? 6.75 : /(was|were) \w+ing/.test(sentence) ? 5 : 3.25;
-    await walk(page, [right, -10], 0.3);
+    await walk(page, [right, -11.8], 0.3);
     await expect(choose).toBeVisible(slow);
     await choose.click();
     await expect(words).toContainText("נכון!", slow);
@@ -1744,8 +1744,7 @@ test.describe("walking between the places", () => {
     await shot(page, "55-rang");
 
     // And what is done already one sees now.
-    await walk(page, [2, -7]);
-    await walk(page, [0.9, -12]);
+    await walk(page, [1.5, -13]);
     await walk(page, [-4, -16.5]);
     await walk(page, [-4.8, -20.4]);
     await shown(page, /^רצים אל איך שזה נראה עכשיו/);
