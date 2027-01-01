@@ -18,6 +18,8 @@ export interface Button {
 export interface Pads {
   all: readonly Choice[];
   at: readonly Point[];
+  /** When they are larger or smaller than the others of this station. */
+  big?: number;
 }
 /** Any of the stations, for whoever doesn't ask what it is about. */
 // biome-ignore lint/suspicious/noExplicitAny: each station has tasks of its own kind
@@ -51,7 +53,7 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   /** What one chooses from while it is worked on. */
   doing(): Pads | null;
   /** Where the three reasons lie, and how each of them is drawn. Null: one shows it in another way. */
-  reasons: { at: readonly Point[]; draw(reason: unknown): Omit<Choice, "off"> } | null;
+  reasons: { at: readonly Point[]; big?: number; draw(reason: unknown): Omit<Choice, "off"> } | null;
   /** What the button does while it is worked on. `here`: the circle that one stands in, or -1. */
   button(here: number): Button;
   words(here: number): Words;

@@ -20,6 +20,7 @@ export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
+export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export {
   BARE,
   Countries,

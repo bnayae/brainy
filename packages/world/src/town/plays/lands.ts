@@ -30,7 +30,7 @@ interface Spot {
   eye: number;
 }
 const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.8, near: 3.7, eye: 2.3 };
-const hilly: Spot = { at: [-6.3, 15.2], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
+const hilly: Spot = { at: [-9.6, 17.4], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
 const ahead = ({ side }: Spot) => [-Math.sin(side), -Math.cos(side)] as const;
 /** The three circles before it, side by side for whoever looks at it. */
 const before = (s: Spot, wide: number) => {

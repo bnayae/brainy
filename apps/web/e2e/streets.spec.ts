@@ -123,6 +123,41 @@ test.describe("the quay of the harbour", () => {
   });
 });
 
+test.describe("what time it is there", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** Before the map, so far to the right of its middle. */
+  const before = (aside: number) =>
+    [
+      -5.8 + aside * Math.cos(0.32) + 2.8 * Math.sin(0.32),
+      9.8 - aside * Math.sin(0.32) + 2.8 * Math.cos(0.32),
+    ] as const;
+
+  test("one walks from line to line, finds an hour, and says how one knows", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/countries");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0), 0.3);
+    await expect(told(page)).toContainText("עכשיו", slow);
+    await shot(page, "hours-1-map");
+    for (const aside of [-2.44, 0, 2.44]) {
+      if (!(await says(page)).includes("עכשיו")) break;
+      await walk(page, before(aside), 0.3);
+      await does(page, "כאן");
+      await expect(told(page)).not.toContainText("איפה", slow);
+    }
+    await expect(told(page)).toContainText("ומזרחה משם", slow);
+    await shot(page, "hours-2-why");
+    await tries(page, [-2.05, 0, 2.05].map(before), /✓ מזרחה השעה מאוחרת/);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("עכשיו", slow);
+    // Nothing holds one there.
+    await walk(page, [0, 14]);
+    await expect(told(page)).not.toContainText("עכשיו", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
@@ -191,7 +226,7 @@ test.describe("what grows in the lands", () => {
     await page.reload();
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(told(page)).toContainText("הולכים אל ההר", slow);
-    const hill = before([-6.3, 15.2], 1.47, 4.1);
+    const hill = before([-9.6, 17.4], 1.47, 4.1);
     await walk(page, hill[0] ?? [0, 0]);
     await expect(told(page)).toContainText("בכל ק״מ", slow);
     await tries(page, hill, /יש 9°/);
