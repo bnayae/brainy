@@ -1,4 +1,6 @@
 {
+  "body": { "files": ["town/body/*", "town/vessel/*"], "stays": ["town/body/boards.avif"] },
+  "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
   "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
   "places": {
     "files": [

@@ -1,55 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { choose } from "./menu";
+import { type Fake, phone } from "./phone";
+import { walk } from "./walk";
 
-// The Android app holds only what is needed at first (apps/web/later.json). Its side is played here: a file of a part
-// that didn't come yet isn't there, as on the phone.
-type Fake = {
-  here: string[];
-  good: Record<string, () => void>;
-  bad: Record<string, () => void>;
-  say?(part: string, share: number): void;
-};
-
-async function phone(page: Page, here: string[]) {
-  const asked: string[] = [];
-  await page.addInitScript((here) => {
-    localStorage.setItem("brainy.street.level", "0");
-    // In a world that is drawn slowly a picture stands for several steps: pace.ts.
-    Object.assign(window, { brainySteps: 4 });
-    const fake: Fake = { here, good: {}, bad: {} };
-    const Later = {
-      here: async ({ part }: { part: string }) => ({ here: fake.here.includes(part) }),
-      bring: ({ part }: { part: string }) =>
-        new Promise<void>((good, bad) => {
-          fake.good[part] = () => {
-            fake.here.push(part);
-            good();
-          };
-          fake.bad[part] = () => bad(new Error("no net"));
-        }),
-      addListener: (_: string, on: (e: { part: string; share: number }) => void) => {
-        fake.say = (part, share) => on({ part, share });
-      },
-    };
-    Object.assign(window, { fake, Capacitor: { Plugins: { Later } } });
-  }, here);
-  const parts: Record<string, string[]> = await (await page.request.get("/later.json")).json();
-  await page.route("**/assets/**", async (route) => {
-    const file = new URL(route.request().url()).pathname.slice(1);
-    const part = Object.keys(parts).find((p) => parts[p]?.includes(file));
-    if (!part) return route.continue();
-    if (
-      await page
-        .evaluate((p) => (window as unknown as { fake: Fake }).fake.here.includes(p), part)
-        .catch(() => false)
-    )
-      return route.continue();
-    asked.push(file);
-    return route.fulfill({ status: 404 });
-  });
-  await page.goto("/");
-  return asked;
-}
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `shots/${test.info().project.name}-later-${name}.png` });
@@ -140,6 +93,55 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   await expect(page).toHaveURL(/#\/place\/fractions$/, { timeout: 400_000 });
   await expect(page.getByRole("heading", { name: "אזור השברים", exact: true })).toBeVisible(slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("the hall of skeletons comes while one plays in the living garden, and without a net one goes on", async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const missing = await phone(page, ["places"]);
+  const fake = (does: "good" | "bad") =>
+    page.evaluate((does) => (window as unknown as { fake: Fake }).fake[does].body?.(), does);
+  const asked = () => page.evaluate(() => "body" in (window as unknown as { fake: Fake }).fake.good);
+  const waits = page.locator(".tw-wait");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  // In the square nobody needs it yet. Its address leads to the garden, and there it begins to come.
+  await page.waitForTimeout(4000);
+  expect(await asked()).toBe(false);
+  await page.goto("/#/place/body");
+  await expect(page).toHaveURL(/#\/place\/biology$/, slow);
+  await expect(page.getByRole("heading", { name: "הגן החי", exact: true })).toBeVisible(slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await expect.poll(asked, slow).toBe(true);
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("body", 0.3));
+  await walk(page, [-7.4, 17.6]);
+  await walk(page, [-14.1, 13], 0.4);
+  await expect(waits).toHaveText("היכל השלדים בדרך לכאן, 30%", slow);
+  await shot(page, "hall-coming");
+  await fake("bad");
+  await expect(waits).toHaveText("היכל השלדים: צריך אינטרנט כדי להביא", slow);
+  await shot(page, "hall-no-net");
+  // One walks away from there as always.
+  await walk(page, [-7.4, 17.6]);
+  await expect(waits).toBeHidden(slow);
+  // The net is back.
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await walk(page, [-14.1, 13], 0.4);
+  await expect(waits).toContainText("היכל השלדים בדרך לכאן", slow);
+  await page.waitForTimeout(3000);
+  await fake("good");
+  await expect(waits).toBeHidden(slow);
+  await page.waitForTimeout(3000);
+  await shot(page, "hall-open");
+  await expect(page).toHaveURL(/#\/place\/biology$/);
+  await page.getByRole("button", { name: "להיכנס אל היכל השלדים" }).click();
+  await expect(page).toHaveURL(/#\/place\/body$/, slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await shot(page, "hall-in");
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });

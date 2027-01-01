@@ -15,6 +15,22 @@ const files: Record<string, readonly [shapes: string, painting: string]> = {
     new URL("../../../assets/words/animals.bin", import.meta.url).href,
     new URL("../../../assets/words/animals.avif", import.meta.url).href,
   ],
+  tenses: [
+    new URL("../../../assets/words/tenses.bin", import.meta.url).href,
+    new URL("../../../assets/words/tenses.avif", import.meta.url).href,
+  ],
+  before: [
+    new URL("../../../assets/words/before.bin", import.meta.url).href,
+    new URL("../../../assets/words/before.avif", import.meta.url).href,
+  ],
+  soon: [
+    new URL("../../../assets/words/soon.bin", import.meta.url).href,
+    new URL("../../../assets/words/soon.avif", import.meta.url).href,
+  ],
+  past: [
+    new URL("../../../assets/words/past.bin", import.meta.url).href,
+    new URL("../../../assets/words/past.avif", import.meta.url).href,
+  ],
 };
 /** Only this many stay here at once: the one in play and the next one. */
 const KEEPS = 2;

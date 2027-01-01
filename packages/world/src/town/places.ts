@@ -15,7 +15,7 @@ export interface TownPlace {
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
-  /** The part that brings it, when it isn't in the install of the Android app (later.ts). */
+  /** The part that brings it, when it isn't in the install of the Android app (later.ts). It may use what is in "places". */
   part?: Part;
   /** The paintings by their name. */
   pictures: Record<string, string>;
@@ -325,7 +325,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "שלדים, לב שפועם ומוח, באולם אבן באור ערב",
     file: new URL("../../assets/town/body/place.bin", import.meta.url).href,
     body: new URL("../../assets/town/body/things.bin", import.meta.url).href,
-    part: "places",
+    part: "body",
     // The ring is that of the geometry, and the paving and the sky are those of the forge.
     pictures: {
       blocks: new URL("../../assets/town/body/blocks.avif", import.meta.url).href,
@@ -336,7 +336,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
       slab: new URL("../../assets/town/body/slab.avif", import.meta.url).href,
     },
-    size: 1_330_000,
+    size: 1_200_000,
     hint: { to: "biology", grows: "strand" },
     people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
   },

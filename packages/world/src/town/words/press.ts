@@ -4,7 +4,7 @@ import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { held, own } from "./goods";
 import { Kit, paper } from "./kit";
-import { STORIES } from "./library";
+import { MOMENT } from "./moment";
 import { type Deed, type Language, type Pack, type Scene, type Time, times } from "./pack";
 import { Known, Turns } from "./rounds";
 import { print, SHEET } from "./sheet";
@@ -203,9 +203,9 @@ export class Press implements Stage {
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
-        text: "עכשיו אל הסיפורים שבספרייה.",
+        text: "עכשיו אל החברים שברחבה: מי עושה מה.",
         act: "go",
-        of: "הספרייה",
+        of: "החברים",
         ready: this.#t > GOES,
       };
     if (this.#phase === "right")
@@ -243,7 +243,7 @@ export class Press implements Stage {
   act() {
     const round = this.#round;
     if (!round) return;
-    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...STORIES) : undefined;
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...MOMENT) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const time = this.#at;
     if (this.#phase === "miss" || !time) {
