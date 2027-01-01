@@ -10,7 +10,7 @@ import { FIRES, LANDS, MOVES, type PlatesTask, plates, SPOTS } from "../../logic
 import { CHOOSE } from "../acts";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./plates-drawings";
-import { LETTERS, REASONS, unders, words } from "./plates-words";
+import { shown as example, LETTERS, REASONS, unders, words } from "./plates-words";
 
 const AT = [-1.85, 0, 1.85];
 const BIG = 0.88;
@@ -150,6 +150,7 @@ export const platesStation =
         },
       }),
       words: () => words(game.state),
+      example,
       step(dt, me, cam, player) {
         show();
         ground.step(dt, cam, !!me, player);

@@ -69,7 +69,12 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
-/* What is explained in steps has its way out beside the words, and never under the map. */
+/* An example: a small word over it says that it isn't one's own. */
+.tw-told > small {
+  display: block;
+  font-size: var(--text-s);
+}
+/* Its way out is beside the words, and never under the map. */
 .tw-told:has(> .b-close) {
   --beside: max(54px, calc(50cqw - 230px));
   padding-inline: var(--beside);

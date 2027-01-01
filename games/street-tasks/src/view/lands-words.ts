@@ -6,7 +6,6 @@ import {
   enough,
   type Harm,
   harmOf,
-  homesOf,
   type LandsState,
   type Lat,
   type Plant,
@@ -15,7 +14,7 @@ import {
 /** For so many tasks it is also said what one does next. */
 const SAYS = 3;
 /** Each with its name, and as one speaks about it. */
-const PLANT: Readonly<Record<Plant, { the: string; she?: true; likes: string }>> = {
+export const PLANT: Readonly<Record<Plant, { the: string; she?: true; likes: string }>> = {
   banana: { the: "הבננה", she: true, likes: "היא צריכה חום וגשם בכל השנה" },
   palm: { the: "התמר", likes: "הוא אוהב חום, והתמרים צריכים יובש" },
   oak: { the: "האלון", likes: "הוא צריך גם קיץ חם וגם חורף קר" },
@@ -31,7 +30,7 @@ const HARM: Readonly<Record<Harm, (the: string, she: boolean) => [name: string, 
   ice: () => ["האדמה כאן קפואה", "שום עץ לא גדל כאן"],
 };
 /** What one sees at each place. */
-const LAND: Readonly<Record<Lat, string>> = {
+export const LAND: Readonly<Record<Lat, string>> = {
   0: "ג׳ונגל",
   15: "סוואנה",
   30: "מדבר",
@@ -41,7 +40,7 @@ const LAND: Readonly<Record<Lat, string>> = {
   90: "קרח",
 };
 /** What the weather is there, and the same in two words under a circle. */
-const WEATHER: Readonly<Record<Air, { says: string; short: string }>> = {
+export const WEATHER: Readonly<Record<Air, { says: string; short: string }>> = {
   wet: { says: "חם, ויורד גשם כל השנה", short: "חם ולח" },
   two: { says: "עונה של גשם, ואז עונה יבשה", short: "גשם ואז יובש" },
   dry: { says: "האוויר יבש, וכמעט אין גשם", short: "חם ויבש" },
@@ -68,50 +67,38 @@ export function underOf(ask: Ask, i: number): string {
   if (ask.is === "cold" || ask.is === "bare" || ask.is === "half") return REASON[ask.of[i] ?? "same"];
   return "";
 }
-const places = (lats: readonly Lat[]) => lats.map((lat) => `${lat}°`).join(" או ");
 
-function helps(ask: Ask): string[] {
+/** What one looks at and what one begins with. It never says which one is right. */
+export function helps(ask: Ask): readonly [string, string] {
   switch (ask.is) {
     case "look":
-      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "בכל עיגול גדל משהו אחר", "אחרי שלושה מקומות באה שאלה"];
+      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "בכל עיגול גדל משהו אחר"];
     case "beam":
-      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים על הכתם שהיא מאירה", "משווים בין 0° ל-60°"];
+      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים על הכתם שהיא מאירה"];
     case "plant":
-      return [PLANT[ask.plant].likes, "ב-0° הכי חם, וב-90° הכי קר", `מנסים ב-${places(homesOf(ask.plant))}`];
+      return [PLANT[ask.plant].likes, "עוצרים בעיגולים, וקוראים מה קורה בכל קו"];
     case "weather":
-      return [
-        "0° הוא קו המשווה, ו-90° הוא הקוטב",
-        "מסתכלים על הקרקע: יער, חול, דשא, שלג",
-        `מנסים ב-${places(ask.at)}`,
-      ];
+      return ["0° הוא קו המשווה, ו-90° הוא הקוטב", "מסתכלים על הקרקע: יער, חול, דשא, שלג"];
     case "air":
-      return ["מסתכלים מה גדל כאן", PLANT[ask.plant].likes, `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`];
-    case "grows": {
-      const fits = ask.of.find((p) => !harmOf(p, ask.lat)) ?? "fir";
-      return ["מסתכלים מה יש על הקרקע", `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`, PLANT[fits].likes];
-    }
+      return ["מסתכלים מה עוד גדל כאן", "נזכרים: היה כאן גשם, יובש או שלג?"];
+    case "grows":
+      return ["מסתכלים מה יש על הקרקע", `ב-${ask.lat}° ${WEATHER[AIR[ask.lat]].says}`];
     case "bare":
-      return ["מסתכלים מה יש על הקרקע", "עץ שותה מים מהאדמה", "ומים קפואים הוא לא יכול לשתות"];
+      return ["מסתכלים מה יש על הקרקע", "עץ שותה מים מהאדמה. אילו מים יש כאן?"];
     case "cold":
-      return [
-        "הקרן רחבה אותו דבר בכל מקום",
-        "מסתכלים איך הכתם גדל כשהיא עולה",
-        "ב-60° אותו חום מתחלק על יותר שטח",
-      ];
+      return ["הקרן רחבה אותו דבר בכל מקום", "מסתכלים מה קורה לכתם כשהקרן עולה"];
     case "twice":
-      return ["הטבעת הלבנה היא הכתם ב-0°", "הכתמים רחבים אותו דבר. רק האורך שונה", "הכתם ב-60° ארוך פי 2"];
+      return ["הטבעת הלבנה היא הכתם ב-0°", "כמה טבעות כאלה נכנסות לאורך הכתם?"];
     case "half":
-      return ["אותה קרן מביאה אותו חום", "והיא מתחלקת על שטח גדול פי 2", "1 : 2 זה חצי"];
+      return ["אותה קרן מביאה אותו חום", "עכשיו החום מתחלק על שטח גדול יותר"];
     case "freeze":
-      return [
-        `אחרי 1 ק״מ כבר ${ask.warm - COLDER}°`,
-        `אחרי 2 ק״מ כבר ${ask.warm - 2 * COLDER}°`,
-        `בודקים כמה פעמים ${COLDER} נכנס ב-${ask.warm}`,
-      ];
+      return [`מתחילים מ-${ask.warm}°, ועולים קילומטר אחר קילומטר`, `בכל קילומטר מורידים ${COLDER}°`];
     case "like":
-      return ["ב-0° חם כל השנה", "ב-90° קפוא כל השנה", "9° זה לא חם ולא קפוא"];
+      return ["איזה בגד לובשים ב-9°?", "חושבים על כל קו: איך שם כל השנה?"];
   }
 }
+/** Whether there is another question of the same kind to look at (lands-like.ts). To look around is its own example. */
+export const hasLike = ({ is }: Ask) => is !== "look" && is !== "beam" && is !== "cold";
 
 /** What is asked, and under it how one answers. */
 function asks(ask: Ask, says: string): [name: string, text: string] {

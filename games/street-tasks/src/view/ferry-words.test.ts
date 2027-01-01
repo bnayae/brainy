@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { ferry } from "../logic";
 import { dockOf } from "./ferry";
 import { harbourFerry } from "./ferry-street";
-import { words } from "./ferry-words";
+import { shown, words } from "./ferry-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = harbourFerry.packs.flatMap((p) => p.items);
 
@@ -39,4 +40,11 @@ test("whatever one did at the boats, it says what is asked and what one does nex
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new ferry.Ferry({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state, game.picked), example: shown };
+  });
 });

@@ -5,7 +5,7 @@ import { together } from "./together";
 
 /** A play that somebody is at on one side of the street. */
 const play = (at: (x: number) => boolean) => {
-  const calls = { act: vi.fn(), hint: vi.fn(), learn: vi.fn() };
+  const calls = { act: vi.fn(), hint: vi.fn(), example: vi.fn(), easier: vi.fn() };
   const make: MakePlay = () => {
     let on = false;
     return {
@@ -44,8 +44,9 @@ test("the button and the help belong to the one of the two that somebody is at",
     both.step(0.1, new T.Vector3(x, 0, 0), cam);
     both.act();
     both.hint();
-    both.learn?.(0);
-    for (const name of ["act", "hint", "learn"] as const) {
+    both.example?.("open");
+    both.easier?.();
+    for (const name of ["act", "hint", "example", "easier"] as const) {
       expect(here.calls[name], name).toHaveBeenCalledOnce();
       expect(there.calls[name], name).toHaveBeenCalledTimes(x < 0 ? 0 : 1);
     }

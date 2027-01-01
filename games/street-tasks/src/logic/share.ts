@@ -1,3 +1,4 @@
+import { alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
 import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
 import type { ShareTask } from "./share-item";
 
@@ -65,6 +66,8 @@ export interface ShareState {
   hints: number;
   helped: number;
   solved: number;
+  /** This is an example that one looks at, and which step of it. */
+  shows?: ExamplePage;
 }
 export interface ShareOptions {
   tasks: readonly ShareTask[];
@@ -72,8 +75,48 @@ export interface ShareOptions {
   keep(kept: ShareKept): void;
   random?(): number;
 }
-export const SHARE_HINTS = 3;
+export const SHARE_HINTS = 2;
+const WHYS = 1;
+/** After so many mistakes an easier one is offered too. */
+const HARD = 2;
 export const totalOf = ({ tens, ones }: { tens: number; ones: number }) => tens * 10 + ones;
+
+/** One round of an example: what every cart gets, what they have then, and what is left. */
+export interface Deal {
+  gives: number;
+  each: ShareState["each"];
+  left: ShareState["left"];
+  /** So many big crates were opened before this round. */
+  opened: number;
+}
+/** How one shares them, round after round: always the most there is enough for. */
+export function dealsOf({ crates, carts, tens }: ShareTask): Deal[] {
+  const all: Deal[] = [];
+  const each = { tens: 0, ones: 0 };
+  let rest = crates;
+  let opened = 0;
+  if (tens) {
+    const big = Math.floor(crates / 10);
+    each.tens = Math.floor(big / carts);
+    rest -= each.tens * carts * 10;
+    opened = big % carts;
+    all.push({
+      gives: each.tens * 10,
+      each: { ...each },
+      left: { tens: opened, ones: crates % 10 },
+      opened: 0,
+    });
+  }
+  while (rest >= carts) {
+    const gives = ONES.filter((n) => n * carts <= rest).at(-1) ?? 1;
+    each.ones += gives;
+    rest -= gives * carts;
+    all.push({ gives, each: { ...each }, left: { tens: 0, ones: rest }, opened });
+    opened = 0;
+  }
+  return all;
+}
+const answer = ({ crates, carts }: ShareTask) => Math.floor(crates / carts);
 
 /** Loading the carts, the same for each, without anything that is seen. */
 export class Share {
@@ -81,6 +124,8 @@ export class Share {
   #random: () => number;
   #rung: ShareKept;
   #state: ShareState;
+  readonly #example = new Example<ShareState>();
+  #looked = 0;
 
   constructor(o: ShareOptions) {
     this.#o = o;
@@ -88,14 +133,17 @@ export class Share {
     this.#rung = o.kept;
     this.#state = this.#begin(0);
   }
+  /** What is seen now: one's own, or the example. */
   get state(): ShareState {
-    return this.#state;
+    return this.#example.now ?? this.#state;
   }
   get level() {
     return this.#rung.at;
   }
   #begin(solved: number): ShareState {
-    const task = pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random);
+    return this.#fresh(pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random), solved);
+  }
+  #fresh(task: ShareTask, solved: number): ShareState {
     const { crates, tens } = task;
     return {
       task,
@@ -117,6 +165,7 @@ export class Share {
   }
   /** Every cart gets the same. */
   give(i: number) {
+    if (this.#example.on) return;
     this.back();
     const s = this.#state;
     const gives = s.options[i];
@@ -161,7 +210,8 @@ export class Share {
   explain(i: number) {
     const s = this.#state;
     const count = s.counts[i];
-    if (!count || (s.phase !== "why" && s.phase !== "unsure") || s.tried.includes(i)) return;
+    if (this.#example.on || !count || (s.phase !== "why" && s.phase !== "unsure") || s.tried.includes(i))
+      return;
     if (count.comes !== s.task.crates) {
       this.#state = { ...s, phase: "unsure", chosen: i, tried: [...s.tried, i], missed: s.missed + 1 };
       return;
@@ -178,18 +228,66 @@ export class Share {
   }
   /** Goes away in the middle: what was solved is over, and anything else waits as it is. */
   leave() {
+    this.#example.close();
     this.back();
     this.next();
   }
+  /** There is another hint about what is asked now. */
+  get more() {
+    const { phase, hints } = this.#state;
+    return phase !== "done" && hints < (phase === "why" || phase === "unsure" ? WHYS : SHARE_HINTS);
+  }
   hint() {
     const s = this.#state;
-    if (s.phase === "done" || s.hints >= SHARE_HINTS) return;
+    if (!this.more || this.#example.on) return;
     this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
   }
-  /** The most that one can give to each now. */
-  get best(): number {
-    const { by, left, options, task } = this.#state;
-    const fits = options.filter((n) => (by === "tens" ? n / 10 : n) * task.carts <= left[by]);
-    return fits.at(-1) ?? options[0] ?? 1;
+  /** Other crates, shared round after round. What was done here waits. */
+  example(way: Showing) {
+    this.back();
+    const s = this.#state;
+    if (way === "open" && s.phase === "done") return;
+    show(this.#example, way, () => {
+      const how = {
+        kind: (t: ShareTask) => `${!!t.tens}-${t.crates % t.carts > 0}`,
+        answer,
+        tells: (t: ShareTask) => [answer(t)],
+        size: (t: ShareTask) => t.crates,
+      };
+      const task = alike(this.#o.tasks, s.task, how, this.#looked++);
+      if (!task) return [];
+      this.#state = { ...s, helped: s.helped + 1 };
+      this.#rung = { ...this.#rung, lately: [...this.#rung.lately, task.id].slice(-LATELY) };
+      const fresh = this.#fresh(task, s.solved);
+      const deals = dealsOf(task);
+      const last = deals.at(-1);
+      const looks = [fresh, ...deals, ...(last ? [last] : [])];
+      return looks.map(({ each, left }, step, { length: of }) => ({
+        ...fresh,
+        each,
+        left,
+        shows: { step, of },
+      }));
+    });
+  }
+  /** What comes out of what is seen now. Only for whoever checks that no help says it. */
+  get answer() {
+    return answer(this.state.task);
+  }
+  /** It went wrong more than once, so one may take another one. */
+  get hard() {
+    return this.#state.missed >= HARD && this.#state.phase !== "done";
+  }
+  /** Leaves this one and takes an easier one. Nothing is counted. */
+  easier() {
+    const { solved, task } = this.#state;
+    this.#example.close();
+    this.#rung = {
+      at: Math.max(0, this.#rung.at - 1),
+      run: 0,
+      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+    };
+    this.#o.keep(this.#rung);
+    this.#state = this.#begin(solved);
   }
 }

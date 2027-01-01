@@ -31,7 +31,12 @@ export const nightsTask = z.union([
     .object({ ...base, ask: z.literal("dose"), kind: z.enum(KINDS), offers: three(z.enum(["1", "2", "3"])) })
     .refine(other, "all three"),
   z
-    .object({ ...base, ask: z.literal("design"), about: need, offers: three(z.enum(["1:1", "3:3", "0:6"])) })
+    .object({
+      ...base,
+      ask: z.literal("design"),
+      about: need,
+      offers: three(z.enum(["1:1", "2:2", "3:3", "0:4", "0:6"])),
+    })
     .refine(other, "all three"),
 ]);
 export type NightsTask = z.infer<typeof nightsTask>;

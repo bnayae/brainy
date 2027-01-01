@@ -20,8 +20,6 @@ const NAMES: Readonly<Record<Sign, { the: string; one: string; many: string; two
   pear: { the: "האגס", one: "אגס אחד", many: "אגסים", two: "שני אגסים" },
 };
 const WHICH = ["הראשונה", "השנייה"] as const;
-/** How the help calls that in its list. */
-export const LEARN = "איך פותרים?";
 
 /** The numbers of a line in their places, such as 10 + 10. */
 const numbers = (t: RiddleTask, i: number, values: Values) =>
@@ -66,20 +64,15 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
     ? `צריך ${sumOf(task, values, off)}, אבל ${ltr(`${numbers(task, off, tried.values)} = ${tried.sums[off]}`)}`
     : "";
   if (ask.is === "start") {
-    const help = [
-      "בודקים כמה דברים שונים יש בכל שורה",
-      "בשורה אחת יש רק דבר אחד",
-      `זו השורה ${WHICH[start]}`,
-    ][hints - 1];
+    const help = ["בודקים כמה דברים שונים יש בכל שורה", "בשורה אחת יש רק דבר אחד"][hints - 1];
     if (phase === "unsure")
       return { name: "בשורה הזאת יש שני דברים", text: help ?? "ועדיין לא יודעים אף אחד מהם" };
     return { name: "באיזו שורה מתחילים?", text: help ?? fails };
   }
-  const then = `מה שיוצא שמים בשורה ${WHICH[1 - start]}`;
   const help = (
     known
-      ? [`בודקים כמה שווה ${one.one}`, then, `ואז רואים כמה חסר ל${asked.the.slice(1)}`]
-      : ["באחת השורות יש רק דבר אחד", `מתחילים מהשורה ${WHICH[start]}`, then]
+      ? [`בודקים כמה שווה ${one.one}`, `מה שיוצא שמים בשורה ${WHICH[1 - start]}`]
+      : ["באחת השורות יש רק דבר אחד", "מה שיוצא ממנה שמים בשורה האחרת"]
   )[hints - 1];
   if (phase === "unsure") return { name: `השורה ${WHICH[off as 0 | 1]} לא יוצאת`, text: help ?? fails };
   if (known)

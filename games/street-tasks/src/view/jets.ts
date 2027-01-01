@@ -3,7 +3,7 @@ import { JETS_ROW, type Jet, type JetsLook, JetsRow, type PlayOptions } from "@b
 import { type JetsTask, jets } from "../logic";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
-import { comes, reasonOf, words } from "./jets-words";
+import { comes, shown as example, reasonOf, words } from "./jets-words";
 import { reach } from "./reach";
 
 const BIG = 0.84;
@@ -16,7 +16,7 @@ const NONE: Pads = { all: [], at: [] };
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** What one sees of a task now. `picked`: what was chosen last. `slow`: they come one by one, so that one sees what they are. */
 export function rowOf(
-  { task: t, phase, solved, hints }: jets.State,
+  { task: t, phase, solved, hints, shows }: jets.State,
   picked: jets.Offer | null,
   slow = false,
 ): JetsLook {
@@ -49,17 +49,17 @@ export function rowOf(
     return { high, says: `${high}`, hue: "water" };
   });
   const seen = Array.from({ length: many }, (_, i) => jets.highOf(t, i));
-  // In the first level one sees how much is added. Later that is what one looks for, so it is written only for whoever
-  // asked, or when it is about it.
-  const tells =
-    first || far || over || (hints > 1 && !right) || (phase !== "do" && (!right || t.how === "grow"));
-  const begins = phase === "do" && !hints;
+  // In the first level one sees how much is added. Later that is what one looks for, so it is written only in an
+  // example, or when it is about it.
+  const steps = (shows?.step ?? 0) > 0;
+  const tells = first || far || over || steps || (phase !== "do" && (!right || t.how === "grow"));
+  const begins = phase === "do" && !hints && !steps;
   return {
     // Once it is solved it is counted, and what stands there stays as it is.
-    name: `${t.id} ${over ? solved - 1 : solved}`,
+    name: `${t.id} ${over && !shows ? solved - 1 : solved}`,
     jets: row,
     most: Math.max(...seen, ...(far ? [] : t.offers)),
-    line: !far && (picked !== null || hints > 0),
+    line: !far && (picked !== null || hints > 0 || steps),
     goes: null,
     counts: far,
     pace: begins && slow ? "slow" : far || begins ? "quick" : "once",
@@ -90,12 +90,13 @@ export const jetsStation =
     let here = false;
     const show = () => {
       const s = game.state;
-      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints, here]);
+      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints, s.shows?.step, here]);
       if (key === shown) return;
       shown = key;
       // What is new comes slowly, and begins once somebody is there to see it.
       const kind = s.task.ask === "far" ? "far" : "first";
-      const slow = here && s.phase === "do" && (kind === "far" || jets.isFirst(s.task)) && !met.has(kind);
+      const slow =
+        here && !s.shows && s.phase === "do" && (kind === "far" || jets.isFirst(s.task)) && !met.has(kind);
       const look = rowOf(s, game.picked, slow);
       if (slow) {
         met.add(kind);
@@ -137,6 +138,7 @@ export const jetsStation =
         },
       }),
       words: () => (fountain.comes ? comes(game.state.task) : words(game.state, game.picked)),
+      example,
       step(dt, me, cam) {
         here = !!me;
         show();

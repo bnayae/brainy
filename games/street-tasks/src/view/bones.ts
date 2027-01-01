@@ -73,8 +73,11 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.found}`,
         missed: !!s.other,
         hints: s.hints,
+        more: s.hints < BONE_HINTS,
+        example: s.phase === "ask",
         so: { wrong: s.other ? 1 : 0, right: s.found, over: s.phase === "over", at: s.task.id },
       },
+      ...(s.shows && { act: NEXT, ready: true, asks: undefined, example: s.shows }),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
@@ -88,7 +91,7 @@ const make: MakePlay = (o) => {
     shown = s;
     if (s.phase === "over") bones?.show(null);
     else if (s.phase === "found") bones?.show(s.task.id, "all");
-    else bones?.show(s.task.id, "one", s.hints >= BONE_HINTS ? s.task.plate[0] : undefined);
+    else bones?.show(s.task.id, "one", s.shows?.step === 2 ? s.task.plate[0] : undefined);
   };
 
   return {
@@ -124,6 +127,7 @@ const make: MakePlay = (o) => {
       tell();
     },
     act() {
+      if (game.state.shows) return game.example("on");
       const { phase } = game.state;
       if (phase === "ask") return;
       game.next();
@@ -139,6 +143,16 @@ const make: MakePlay = (o) => {
     hint() {
       game.hint();
       if (game.state.phase === "ask" && game.state.hints === 1) look = { at: "person", left: LOOKS, ...at };
+    },
+    example(way) {
+      game.example(way);
+      o.onSound("tap");
+      const { shows } = game.state;
+      // First one sees where it is in the person, and then one looks at the plate.
+      look =
+        shows?.step === 0 || shows?.step === 1
+          ? { at: "person", left: Number.POSITIVE_INFINITY, ...at }
+          : null;
     },
     tap: () => null,
     dispose() {

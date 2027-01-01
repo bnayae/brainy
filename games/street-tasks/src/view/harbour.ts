@@ -15,7 +15,7 @@ import {
 import { Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { harbour as street } from "./harbour-street";
-import { shareWords } from "./harbour-words";
+import { shown as example, shareWords } from "./harbour-words";
 import { reach } from "./reach";
 
 const GIVE: Act = {
@@ -60,15 +60,22 @@ const make: MakePlay = (o) => {
     const s = game.state;
     const { here } = choices;
     const task: Task = {
-      ...shareWords(s, here >= 0, game.best),
-      act: s.phase === "done" ? NEXT : asks(s) ? CHOOSE : GIVE,
-      ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
+      ...((s.shows && example(s.task)[s.shows.step]) ?? shareWords(s, here >= 0)),
+      act: s.phase === "done" || s.shows ? NEXT : asks(s) ? CHOOSE : GIVE,
+      ready:
+        !sent.going &&
+        fresh <= 0 &&
+        (s.phase === "done" || !!s.shows || (here >= 0 && !s.tried.includes(here))),
       asks: {
         id: `${s.task.id}-${s.solved}-${asks(s)}-${totalOf(s.left)}`,
         missed: s.phase === "short" || s.phase === "unsure",
         hints: s.hints,
+        more: game.more,
+        example: s.phase !== "done",
+        easier: game.hard,
         so: soFar(s),
       },
+      ...(s.shows && { example: s.shows }),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
@@ -94,13 +101,14 @@ const make: MakePlay = (o) => {
     if (shown && phase === "why" && shown.phase !== phase) fresh = FRESH;
     if (
       !shown ||
+      shown.shows !== s.shows ||
       shown.options !== s.options ||
       shown.tried !== tried ||
       shown.counts !== counts ||
       shown.phase !== phase
     ) {
       const all: readonly Choice[] =
-        phase === "done"
+        phase === "done" || s.shows
           ? []
           : asks(s)
             ? counts.map((c, i) => ({ text: c.text, off: tried.includes(i) }))
@@ -142,7 +150,10 @@ const make: MakePlay = (o) => {
     act() {
       const { here } = choices;
       if (sent.going || fresh > 0) return;
-      if (game.state.phase === "done") {
+      if (game.state.shows) {
+        game.example("on");
+        o.onSound("place");
+      } else if (game.state.phase === "done") {
         game.next();
         o.onSound("place");
       } else if (here < 0 || game.state.tried.includes(here)) return;
@@ -156,6 +167,8 @@ const make: MakePlay = (o) => {
         });
     },
     hint: () => game.hint(),
+    example: (way) => game.example(way),
+    easier: () => game.easier(),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && choices.tap(to);

@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import {
   CircleGeometry,
   Mesh,
@@ -1083,9 +1084,22 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
-  /** The help shows the way in steps: 0 opens it, 1 and -1 turn to the next one and back, and null closes it. */
-  learn(way: 0 | 1 | -1 | null) {
-    this.#plays?.learn?.(way);
+  /** Another one of the same kind, whose steps one turns oneself. One's own waits. */
+  example(way: Showing) {
+    if (this.#globe?.on) this.#globe.example(way);
+    else {
+      this.#joins?.example(way);
+      this.#plays?.example?.(way);
+      this.#words?.example(way);
+    }
+  }
+  /** Takes an easier one instead of what is asked now. */
+  easier() {
+    if (this.#globe?.on) this.#globe.easier();
+    else {
+      this.#plays?.easier?.();
+      this.#words?.easier();
+    }
   }
   /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
   turn(by: number): number {

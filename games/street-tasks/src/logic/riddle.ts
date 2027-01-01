@@ -131,7 +131,8 @@ export interface RiddleOptions {
   keep(kept: RiddleKept): void;
   random?(): number;
 }
-export const RIDDLE_HINTS = 3;
+/** Two small ones that say what to look at. Whoever wants more looks at another riddle. */
+export const RIDDLE_HINTS = 2;
 
 /**
  * The riddle on the board of the café, without anything that is seen. Whoever works it out chooses the number, and that

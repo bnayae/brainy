@@ -1,3 +1,4 @@
+import type { ExamplePage } from "@brainy/game-sdk";
 import type * as T from "three";
 
 export type Three = [number, number, number];
@@ -71,6 +72,20 @@ export interface Act {
   name: string;
   drawing: string;
 }
+/** What is asked: its id, whether something went wrong with it, and how many hints there were. */
+export interface Asks {
+  id: string;
+  missed: boolean;
+  hints: number;
+  /** There is another hint. Without it there always is. */
+  more?: boolean;
+  /** One can look at another one of the same kind. */
+  example?: boolean;
+  /** It went wrong more than once, so one may also take an easier one. */
+  easier?: boolean;
+  /** How it goes (SoFar of the SDK): what was wrong in this one, and how many were solved. Over: nothing new was begun. */
+  so?: { wrong: number; right: number; over?: boolean; at?: string };
+}
 /** A point at the side that tells more about what one looks at. */
 export interface TaskPoint {
   id: string;
@@ -116,22 +131,14 @@ export interface Task {
   aside?: true;
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
   amount?: { name: string; value: number };
+  /** What is asked, for the help. */
+  asks?: Asks;
+  /** This is another one of the same kind, and which step of it one looks at. The button goes on. */
+  example?: ExamplePage;
   /** Points at both sides of what one looks at, that one may press to learn more. */
   points?: readonly TaskPoint[];
   /** How far an explanation is, from 0, and how many steps it has. */
   steps?: { step: number; of: number };
-  /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
-  asks?: {
-    id: string;
-    missed: boolean;
-    hints: number;
-    /** The help can also show the way in steps: how that is called there. */
-    learn?: string;
-    /** How it goes (SoFar of the SDK): what was wrong in this one, and how many were solved. Over: nothing new was begun. */
-    so?: { wrong: number; right: number; over?: boolean; at?: string };
-  };
-  /** These `steps` are of the help: nothing is done meanwhile, and whoever reads them turns to the next one (`Play.learn`). */
-  helps?: boolean;
 }
 /** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
 export interface Cloud {

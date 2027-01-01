@@ -22,6 +22,7 @@ import {
   EXAMPLE_STEPS,
   type Example,
   type Line,
+  RIDDLE_HINTS,
   Riddle,
   type RiddleState,
   type RiddleTask,
@@ -34,7 +35,7 @@ import {
 import { CHOOSE, NEXT, OPENS } from "./acts";
 import { reach } from "./reach";
 import { riddle as street } from "./riddle-street";
-import { LEARN, riddleWords } from "./riddle-words";
+import { riddleWords } from "./riddle-words";
 
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 1;
@@ -155,10 +156,11 @@ const make: MakePlay = (o) => {
         id: `${s.values}-${s.solved}-${s.ask.is}`,
         missed: s.misses >= CALLS,
         hints: s.hints,
-        ...(over ? {} : { learn: LEARN }),
+        more: s.hints < RIDDLE_HINTS,
+        example: !over,
         so: soFar(s),
       },
-      ...(s.example ? { helps: true, steps: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
+      ...(s.example ? { example: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
@@ -248,10 +250,10 @@ const make: MakePlay = (o) => {
       if (went) o.glad();
     },
     hint: () => game.hint(),
-    learn(way) {
-      if (way === null) game.close();
-      else if (way) game.turn(way);
-      else game.learn();
+    example(way) {
+      if (way === "close") game.close();
+      else if (way === "open") game.learn();
+      else game.turn(way === "on" ? 1 : -1);
       o.onSound("tap");
     },
     tap(x, y, cam) {

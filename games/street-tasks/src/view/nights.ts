@@ -13,7 +13,7 @@ import { NEEDS, type Need, type NightsTask, nights } from "../logic";
 import { CHOOSE } from "./acts";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
-import { designs, PASSING, REASONS, words } from "./nights-words";
+import { designs, PASSING, REASONS, shown as shownOf, words } from "./nights-words";
 import { reach } from "./reach";
 
 const BIG = 0.84;
@@ -214,13 +214,13 @@ export const grownOf = (pot: nights.Pot): Plant => ({
   ...(pot.kind === "cactus" ? CACTUS : FATES)[nights.fateOf(pot)],
 });
 /** What one sees of a task now. */
-export function benchOf({ task: t, phase, solved }: nights.State, offer: string | null): PotsLook {
+export function benchOf({ task: t, phase, solved, shows }: nights.State, offer: string | null): PotsLook {
   const { pots, grown } = nights.potsOf(t, offer);
   const over = phase === "why" || phase === "unsure" || phase === "done";
   const tells: readonly Need[] = t.ask === "design" ? [t.about] : NEEDS;
   return {
     // Once it is solved it is counted, and what stands there stays as it is.
-    name: `${t.id} ${phase === "done" ? solved - 1 : solved}`,
+    name: `${t.id} ${phase === "done" && !shows ? solved - 1 : solved}`,
     first: t.ask === "design" ? pots.filter((p) => p.has[t.about]).length : pots.length,
     grown,
     before: t.ask === "read",
@@ -318,9 +318,10 @@ export const nightsStation =
         },
       }),
       words: () => (waits === null ? words(game.state, game.picked) : PASSING),
+      example: shownOf,
       step(dt, me, cam) {
         // Whoever goes away in the middle finds it as it was.
-        if (!me) waits = null;
+        if (!me || game.state.shows) waits = null;
         show();
         bench.step(dt, cam, !!me);
         if (waits === null || bench.waits) return;

@@ -1,0 +1,165 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Craft } from "./craft";
+
+// Round things with a plain colour, as they are painted in the streets: light from the left above in three tones, and a
+// line of ink around each. What doesn't move by itself is joined, so a whole machine is drawn in two goes.
+
+const SUN = new T.Vector3(-0.6, 0.9, 0.55).normalize();
+const START =
+  "attribute vec3 tone;attribute vec3 out3;varying vec3 n,e,t;varying vec2 u;varying float y;uniform float thick;void main(){y=position.y;mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=modelMatrix*instanceMatrix;\n#endif\nt=tone;\n#ifdef USE_INSTANCING_COLOR\nt*=instanceColor;\n#endif\nvec4 w=m*vec4(position,1.);u=uv;";
+const LIT = {
+  vertexShader: `${START}n=mat3(m)*normal;e=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `varying vec3 n,e,t;varying vec2 u;varying float y;uniform vec3 sun;uniform float shine,clear,upto;
+#ifdef USE_MAP
+uniform sampler2D map;
+#endif
+void main(){vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.),v=normalize(e);float l=dot(m,sun)*.5+.5,a=clear;vec3 c=t;
+#ifdef UPTO
+if(y>upto)discard;
+#endif
+#ifdef USE_MAP
+vec4 p=texture2D(map,u);c*=p.rgb;a*=p.a;if(a<.02)discard;
+#endif
+vec3 d=c*vec3(.50,.40,.52),h=mix(c,vec3(1.,.96,.86),.30);c=mix(d,c,smoothstep(.20,.56,l));c=mix(c,h,smoothstep(.72,.95,l));
+c=mix(c,vec3(1.,.97,.88),shine*step(t.y,t.x+.01)*smoothstep(.962,.985,dot(m,normalize(sun+v))));
+// The lamps of the stall, behind and above.
+c+=c*vec3(1.,.55,.2)*.2*max(0.,m.y*.7-m.z*.6);
+#ifdef GLASS
+float r=1.-abs(dot(m,v)),k=smoothstep(.45,.98,r),w=smoothstep(.93,.985,abs(dot(m,normalize(sun+v))));
+c=mix(t,vec3(1.),max(k,w));a=max(mix(clear,.82,k),w*.8);
+#endif
+gl_FragColor=vec4(c,a);}`,
+};
+/** The line is as thick from near and from far. */
+const LINE = {
+  vertexShader: `${START}w.xyz+=normalize(mat3(m)*out3)*thick*distance(cameraPosition,w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: "void main(){gl_FragColor=vec4(.20,.11,.13,1.);}",
+};
+export interface Paint {
+  /** How much the light shows on it: 0 on wood, 1 on a fruit or on metal. What is green, a leaf, never shines. */
+  shine?: number;
+  /** One sees through it. */
+  clear?: number;
+  map?: T.Texture;
+  /** How thick the line around it is, and 0 for none. */
+  line?: number;
+  both?: boolean;
+  /** Clear in the middle and white towards its edges, as glass is. */
+  glass?: boolean;
+  /** Nothing of it is seen above this height of its own. */
+  upto?: { value: number };
+}
+
+/** One colour for every point of the shape, and where the line goes: away from it, also at a corner. */
+export function toned(shape: T.BufferGeometry, color: T.ColorRepresentation): T.BufferGeometry {
+  const g = shape.index ? shape.toNonIndexed() : shape;
+  const at = g.getAttribute("position");
+  const normal = g.getAttribute("normal");
+  const { r, g: green, b } = new T.Color(color).getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
+  const sum = new Map<string, T.Vector3>();
+  const key = (i: number) => [at.getX(i), at.getY(i), at.getZ(i)].map((v) => Math.round(v * 2e3)).join();
+  for (let i = 0; i < at.count; i++) {
+    const k = key(i);
+    const v = sum.get(k) ?? new T.Vector3();
+    sum.set(k, v.add(new T.Vector3().fromBufferAttribute(normal, i)));
+  }
+  const tone = new Float32Array(at.count * 3);
+  const out = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    tone.set([r, green, b], i * 3);
+    (sum.get(key(i)) as T.Vector3)
+      .clone()
+      .normalize()
+      .toArray(out, i * 3);
+  }
+  g.setAttribute("tone", new T.BufferAttribute(tone, 3));
+  g.setAttribute("out3", new T.BufferAttribute(out, 3));
+  if (!g.getAttribute("uv")) g.setAttribute("uv", new T.BufferAttribute(new Float32Array(at.count * 2), 2));
+  return g;
+}
+/** Parts that stay together, as one shape. */
+export const joined = (parts: readonly T.BufferGeometry[]) => mergeGeometries([...parts]) as T.BufferGeometry;
+
+const paints = (craft: Craft, { shine = 0, clear = 1, map, line = 0.0015, both, glass, upto }: Paint) => {
+  const uniforms = {
+    sun: { value: SUN },
+    shine: { value: shine },
+    clear: { value: clear },
+    upto: upto ?? { value: 0 },
+    map: { value: map },
+  };
+  const lit = craft.own(
+    new T.ShaderMaterial({
+      ...LIT,
+      uniforms,
+      defines: { ...(map && { USE_MAP: "" }), ...(glass && { GLASS: "" }), ...(upto && { UPTO: "" }) },
+      transparent: clear < 1,
+      depthWrite: clear === 1,
+      side: both ? T.DoubleSide : T.FrontSide,
+    }),
+  );
+  const ink = craft.own(
+    new T.ShaderMaterial({ ...LINE, uniforms: { thick: { value: line } }, side: T.BackSide }),
+  );
+  return line ? [lit, ink] : [lit];
+};
+/** Something between 0 and 1 that is always the same for the same number. */
+export const chance = (n: number) => {
+  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const LONG = new T.Vector3(0, 1, 0);
+const way = new T.Vector3();
+const turn = new T.Quaternion();
+const size3 = new T.Vector3();
+/** A drop in the air, which is the longer the faster it flies. */
+export const flying = (m: T.Matrix4, at: T.Vector3, v: T.Vector3, size: number) => {
+  const fast = v.length();
+  turn.setFromUnitVectors(LONG, way.copy(v).divideScalar(fast || 1));
+  const thin = size / (1 + fast * 0.06);
+  return m.compose(at, turn, size3.set(thin, size * (1 + fast * 0.16), thin));
+};
+/** A thing that stands or moves by itself. */
+export function thing(craft: Craft, shape: T.BufferGeometry, paint: Paint = {}): T.Group {
+  const all = new T.Group();
+  craft.own(shape);
+  for (const p of paints(craft, paint)) all.add(new T.Mesh(shape, p));
+  return all;
+}
+/** Many that are alike, each in its own place, and in two goes together with the line around them. */
+export class Crowd {
+  readonly group = new T.Group();
+  readonly #all: T.InstancedMesh[];
+  constructor(craft: Craft, shape: T.BufferGeometry, most: number, paint: Paint = {}) {
+    craft.own(shape);
+    this.#all = paints(craft, paint).map((p) => {
+      const m = craft.own(new T.InstancedMesh(shape, p, most));
+      m.frustumCulled = false;
+      m.count = 0;
+      this.group.add(m);
+      return m;
+    });
+    const [first, second] = this.#all;
+    if (first && second) second.instanceMatrix = first.instanceMatrix;
+  }
+  set(i: number, place: T.Matrix4) {
+    this.#all[0]?.setMatrixAt(i, place);
+  }
+  /** What its colour is multiplied with. */
+  tint(i: number, by: T.Color) {
+    const [first, second] = this.#all;
+    first?.setColorAt(i, by);
+    if (first && second) second.instanceColor = first.instanceColor;
+  }
+  done(count: number) {
+    for (const m of this.#all) {
+      m.count = count;
+      m.visible = count > 0;
+    }
+    const first = this.#all[0];
+    if (!first) return;
+    first.instanceMatrix.needsUpdate = true;
+    if (first.instanceColor) first.instanceColor.needsUpdate = true;
+  }
+}

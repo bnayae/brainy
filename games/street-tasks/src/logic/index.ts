@@ -17,7 +17,20 @@ export * as butterfly from "./fractions/butterfly";
 export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";
 export { type Fraction, fraction, inParts, simplest } from "./fractions/fraction";
-export { type FractionsTask, fractionsTask, type TowersTask } from "./fractions/item";
+export {
+  type BarrelsTask,
+  type BoardsTask,
+  type BoatsTask,
+  type BridgeTask,
+  type ButterflyTask,
+  type FountainTask,
+  type FractionsTask,
+  fractionsTask,
+  type MosaicTask,
+  type PiesTask,
+  type TowersTask,
+  type WallTask,
+} from "./fractions/item";
 export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
 export * as towers from "./fractions/towers";
@@ -31,7 +44,7 @@ export { type HeightsTask, heightsTask, type Island, type Top, type Unlike } fro
 export * from "./helix";
 export * from "./helix-item";
 export * as hours from "./hours";
-export { CITIES, type HoursTask, hoursTask, SKY } from "./hours-item";
+export { CITIES, type HoursTask, hoursTask, PER_HOUR, SKY } from "./hours-item";
 export * as jets from "./jets";
 export { JETS, type JetsTask, jetsTask, type Way } from "./jets-item";
 export * from "./lab";

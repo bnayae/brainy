@@ -2,9 +2,14 @@ import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, paintFace } from "./craft";
+import { melon, orange, stripes } from "./fruits";
+import { Crowd } from "./inked";
+import { Juice } from "./juice";
+import { Slices } from "./slices";
 
-/** Before the first of the fruit stands, and it looks where the stand looks. */
-const GROUND = [9.4, 1.2, -0.62] as const;
+/** Before the two fruit stands, and it looks where its stand looks. */
+const STANDS = { orange: [9.4, 1.2, -0.62], melon: [10.4, -6.3, -0.95] } as const;
+export type FruitKind = keyof typeof STANDS;
 /** The circle that calls one in, the circles to choose from, and how far apart these are. */
 const CALLS = 6.7;
 const PADS = 5.2;
@@ -14,7 +19,7 @@ const EDGE = [0.5, 3.15] as const;
 const LEANS = 0.66;
 /** The most that the places for the oranges take, and the most that one of them takes. */
 const ROOM = [4.3, 2.5] as const;
-const PLACE = 0.46;
+const PLACE = { orange: 0.46, melon: 0.62 } as const;
 const RIM = 0.13;
 const MOST = 200;
 /** Oranges that found no place lie on the ground, so many in a line. */
@@ -27,6 +32,11 @@ const POPS = 0.28;
 const TURNS = 0.9;
 const HUES = ["#8a5cf0", "#2fb5a8"] as const;
 const WRONG = "#ff6a4d";
+/** Those that weren't counted are dull. */
+const DULL = new T.Color(0.62, 0.52, 0.7);
+const FULL = new T.Color(1, 1, 1);
+/** So far the box goes up before what lies in it rolls out. */
+const LIFTS = { orange: 0.95, melon: 0 } as const;
 
 /**
  * What lies in one place: an orange, one that is counted wrong, nothing, nothing where there should be one, or nothing
@@ -46,6 +56,8 @@ export interface CrateLook {
   out: number;
   /** It was turned, so its rows are columns. */
   turned: boolean;
+  /** What happens when it is right, and whether one gets something of it. Null as long as nothing does. */
+  treat: "plain" | "prize" | null;
   /** Written beside the rows, and over the parts of the box. */
   side: string;
   over: readonly string[];
@@ -73,18 +85,9 @@ class Alike {
   }
 }
 const m4 = new T.Matrix4();
-
-/** An orange as it is painted in the stands: light from the left above, and a line of ink around it. */
-const ORANGE = {
-  vertexShader:
-    "varying vec3 n,e,p;varying float is;void main(){p=position;is=1.;\n#ifdef USE_INSTANCING_COLOR\nis=instanceColor.r;\n#endif\nvec4 w=modelMatrix*instanceMatrix*vec4(position,1.);n=normalize(mat3(modelMatrix)*normal);e=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-  fragmentShader: `varying vec3 n,e,p;varying float is;uniform vec3 sun;
-void main(){vec3 m=normalize(n),v=normalize(e);float l=dot(m,normalize(sun))*.5+.5,edge=dot(m,v);
-vec3 c=mix(vec3(.69,.27,.07),vec3(.97,.55,.13),smoothstep(.12,.62,l));c=mix(c,vec3(1.,.77,.37),smoothstep(.66,.97,l));
-c=mix(c,vec3(1.,.97,.86),smoothstep(.975,.992,dot(m,normalize(normalize(sun)+v))));
-float stem=length(p.xy-vec2(.05,.03))+step(p.z,0.)*9.;c=mix(c,vec3(.24,.36,.13),1.-smoothstep(.05,.075,stem));
-c=mix(vec3(dot(c,vec3(.3,.5,.2)))*vec3(.52,.44,.50),c,is);c=mix(vec3(.24,.11,.06),c,smoothstep(.30,.42,edge));gl_FragColor=vec4(c,1.);}`,
-};
+const M4 = new T.Matrix4();
+const V3 = new T.Vector3();
+const TILT = new T.Euler();
 
 /** A box that leans before the fruit stand, and is packed with rows of oranges that are all as long. */
 export class Crate {
@@ -97,10 +100,15 @@ export class Crate {
   readonly #rims: T.Mesh[];
   readonly #feet: T.Mesh[];
   readonly #parts: T.Mesh[];
-  readonly #fruit: Alike;
+  readonly #fruit: Crowd;
   readonly #wells: Alike;
   readonly #rings: Alike;
-  readonly #loose: Alike;
+  readonly #loose: Crowd;
+  readonly #treat: Juice | Slices;
+  readonly #kind: FruitKind;
+  /** How far up the box is, and for how long what happens goes on. */
+  #lift = 0;
+  #plays = false;
   readonly #side: Mark;
   readonly #over: Mark[];
   #look: CrateLook | null = null;
@@ -111,11 +119,13 @@ export class Crate {
   #after: number[] = [];
   #there = 0;
   /** How large one place is, and how large the box is shown now. */
-  #unit = PLACE;
+  #unit: number = PLACE.orange;
 
-  constructor(stage: Stage) {
+  constructor(stage: Stage, kind: FruitKind = "orange") {
     this.#calm = stage.calm;
-    const craft = new Craft(stage, ...GROUND);
+    this.#kind = kind;
+    const [x, z, turn] = STANDS[kind];
+    const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
     const wood = (color: string, seed: number) =>
       craft.painted(256, 128, (c, w, h) => {
@@ -141,12 +151,13 @@ export class Crate {
     });
     const plain = (color: string, opacity: number) =>
       craft.own(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-    const ball = craft.own(new T.SphereGeometry(0.43, 20, 14));
-    const peel = craft.own(
-      new T.ShaderMaterial({ ...ORANGE, uniforms: { sun: { value: new T.Vector3(-0.6, 0.9, 0.55) } } }),
-    );
-    this.#fruit = new Alike(ball, peel, MOST);
-    this.#loose = new Alike(ball, peel, MOST);
+    const fruit = (most: number) =>
+      kind === "melon"
+        ? new Crowd(craft, melon(), most, { shine: 0.7, map: stripes(craft) })
+        : new Crowd(craft, orange(), most, { shine: 1 });
+    this.#fruit = fruit(MOST);
+    this.#loose = fruit(MOST);
+    this.#treat = kind === "melon" ? new Slices(craft) : new Juice(craft);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -169,19 +180,19 @@ export class Crate {
     hot.side = T.DoubleSide;
     this.#rings = new Alike(craft.own(ring), hot, MOST);
     this.#rings.mesh.renderOrder = 5;
-    for (const a of [this.#fruit, this.#loose, this.#wells, this.#rings]) craft.own(a.mesh);
+    for (const a of [this.#wells, this.#rings]) craft.own(a.mesh);
     this.#turns.add(
       this.#board,
       ...this.#rims,
       ...this.#parts,
       this.#wells.mesh,
-      this.#fruit.mesh,
+      this.#fruit.group,
       this.#rings.mesh,
     );
     this.#leans.rotation.x = -LEANS;
     this.#leans.add(this.#turns);
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
-    craft.group.add(this.#loose.mesh);
+    craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
@@ -200,10 +211,14 @@ export class Crate {
     this.#moves = true;
     this.#time = 0;
     if (other) this.#turn = 0;
+    if (other || !look.treat) {
+      this.#plays = false;
+      this.#treat.stop();
+    }
     const { rows, cols } = look;
     const long = Math.max(rows, look.part === null ? cols : rows);
     // A box that is turned has to find room both ways, and doesn't grow or shrink meanwhile.
-    this.#unit = Math.min(PLACE, ROOM[0] / cols, ROOM[1] / long);
+    this.#unit = Math.min(PLACE[this.#kind], ROOM[0] / cols, ROOM[1] / long);
     // What lay there already stays, and the others come one row after the other.
     this.#after = look.places.map((p, i) => {
       if (p !== "fruit" && p !== "lost") return 0;
@@ -251,19 +266,72 @@ export class Crate {
     this.#wells.done(wells);
     this.#rings.done(rings);
   }
+  /** What lies in the box leaves it, from the row that is lowest to the one that is highest. */
+  #begin(look: CrateLook) {
+    this.#plays = true;
+    if (this.#calm) return;
+    const { rows, cols, places } = look;
+    const { group } = this.craft;
+    const was = this.#leans.position.y;
+    this.#leans.position.y = EDGE[0] + LIFTS[this.#kind];
+    group.updateWorldMatrix(true, true);
+    const all = places.flatMap((p, i) => {
+      if (p !== "fruit") return [];
+      const [x, y] = this.#at(i, rows, cols);
+      const at = group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34)));
+      const [r, c] = [Math.floor(i / cols), i % cols];
+      // A box that lies on its side has its columns as rows.
+      return [{ at, row: look.turned ? cols - 1 - c : rows - 1 - r }];
+    });
+    this.#leans.position.y = was;
+    const many = look.turned ? cols : rows;
+    this.#treat.start(all, {
+      rows: many,
+      size: this.#unit * 0.86,
+      prize: look.treat === "prize",
+      leans: LEANS,
+    });
+    this.#fruit.done(0);
+  }
+  /** What one gets for it is on its way. */
+  get got() {
+    return this.#plays && this.#treat.got;
+  }
+  /** What happens when it is right goes on. */
+  get plays() {
+    return this.#plays && this.#treat.goes;
+  }
   #at(i: number, rows: number, cols: number): [x: number, y: number] {
     const [r, c] = [Math.floor(i / cols), i % cols];
     return [(c - (cols - 1) / 2) * this.#unit, ((rows - 1) / 2 - r) * this.#unit];
   }
-  step(dt: number, cam: T.PerspectiveCamera, on: boolean) {
+  /** The box stands on two feet, however far up it is. */
+  #stand() {
+    const y = EDGE[0] + this.#lift;
+    this.#leans.position.y = y;
+    for (const m of this.#feet) {
+      m.scale.set(0.13, y + 0.1, 0.13);
+      m.position.y = (y + 0.1) / 2 - 0.02;
+    }
+  }
+  /** `me`: where the player is, as this place sees it. */
+  step(dt: number, cam: T.PerspectiveCamera, on: boolean, me: readonly [x: number, z: number] | null = null) {
     this.craft.step(dt, cam, on);
     const look = this.#look;
     if (!look) return;
     const k = (fast: number) => (this.#calm ? 1 : 1 - Math.exp(-dt * fast));
     this.#there += ((on ? 1 : 0) - this.#there) * k(on ? 3 : 8);
     if (this.#moves) this.#go(look, dt);
+    const up = this.#plays && !this.#calm ? LIFTS[this.#kind] : 0;
+    if (this.#lift !== up) {
+      const by = dt * 2.9;
+      this.#lift = up > this.#lift ? Math.min(up, this.#lift + by) : Math.max(up, this.#lift - by);
+      this.#stand();
+    }
+    this.#treat.step(dt, cam, me);
     const much = (this.#calm ? 1 : Math.min(1, Math.max(0, (this.#time - 0.5) * 3))) * this.#there;
-    this.#write(look, much, cam);
+    // While it goes on one counts there, and not here.
+    this.#write(look, this.#plays && !this.#calm ? 0 : much, cam);
   }
   #go(look: CrateLook, dt: number) {
     const { rows, cols, places, out } = look;
@@ -281,9 +349,9 @@ export class Crate {
     this.#turns.position.set(0, tall / 2 + RIM, Math.sin(Math.PI * t) * 0.35);
     const wide = (1 - t) * w + t * h;
     this.#feet.forEach((m, i) => {
-      m.scale.set(0.13, EDGE[0] + 0.1, 0.13);
-      m.position.set((i ? 1 : -1) * (wide / 2 - 0.05), (EDGE[0] + 0.1) / 2 - 0.02, EDGE[1] - 0.02);
+      m.position.set((i ? 1 : -1) * (wide / 2 - 0.05), 0, EDGE[1] - 0.02);
     });
+    this.#stand();
     const comes = (after: number) => {
       if (this.#calm || after < 0) return 1;
       const q = Math.min(1, Math.max(0, (this.#time - after) / POPS));
@@ -291,29 +359,36 @@ export class Crate {
     };
     let n = 0;
     places.forEach((p, i) => {
+      if (this.#plays && !this.#calm) return;
       if (p !== "fruit" && p !== "lost") return;
       const size = comes(this.#after[i] ?? 0);
       if (size <= 0) return;
       const [x, y] = this.#at(i, rows, cols);
-      // Those that weren't counted are pale, and have a ring around them.
-      this.#fruit.tint(n, p === "lost" ? "#000000" : "#ffffff");
-      this.#fruit.set(n++, x, y, u * (0.24 + (1 - size) * 1.4), u * size);
+      // Those that weren't counted are dull, and have a ring around them.
+      this.#fruit.tint(n, p === "lost" ? DULL : FULL);
+      M4.makeRotationFromEuler(TILT.set(0.9, 0, this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7)));
+      const s = u * size * 0.86;
+      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(x, y, u * (0.34 + (1 - size) * 1.4)));
     });
     this.#fruit.done(n);
     for (let i = 0; i < Math.min(out, MOST); i++) {
       const [line, at] = [Math.floor(i / LINE), i % LINE];
       const many = Math.min(LINE, out - line * LINE);
       const size = comes(0.7 + i * 0.04);
+      const s = Math.max(1e-4, LOOSE * size);
+      M4.makeRotationFromEuler(TILT.set(0.8 + i, i * 2, 0)).scale(V3.set(s, s, s));
       this.#loose.set(
         i,
-        (at - (many - 1) / 2) * LOOSE * 1.12,
-        LOOSE * 0.42,
-        EDGE[1] + 0.42 + line * LOOSE * 1.1,
-        Math.max(1e-4, LOOSE * 1.1 * size),
+        M4.setPosition(
+          (at - (many - 1) / 2) * LOOSE * 1.12,
+          LOOSE * 0.46,
+          EDGE[1] + 0.42 + line * LOOSE * 1.1,
+        ),
       );
     }
     this.#loose.done(out);
     if (this.#time > 2.6 && this.#turn === goal) this.#moves = false;
+    if (look.treat && !this.#plays && this.#turn === goal) this.#begin(look);
   }
   /** How many rows there are, and how many lie in each of them or in each part. */
   #write(look: CrateLook, much: number, cam: T.PerspectiveCamera) {
@@ -338,14 +413,16 @@ export class Crate {
     return [-NEXT, 0, NEXT].map((x) => this.craft.spot(x, PADS));
   }
   shot(upright: boolean): Shot {
+    if (this.#plays && !this.#calm) return this.craft.shot(...this.#treat.shot(upright));
     return upright
       ? this.craft.shot([0, 8.7, 14.1], [0, 0.35, 3.1], 54)
       : this.craft.shot([0, 4.9, 11.4], [0, 1.5, 3], 43);
   }
   dispose() {
     for (const m of [this.#side, ...this.#over]) m.dispose();
+    this.#treat.dispose();
     this.craft.dispose();
   }
 }
 /** Where the stand is, and the circle that calls one in. */
-export const FRUIT = { ground: GROUND, line: CALLS, pads: PADS } as const;
+export const FRUIT = { ground: STANDS.orange, stands: STANDS, line: CALLS, pads: PADS } as const;

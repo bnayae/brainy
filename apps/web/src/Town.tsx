@@ -227,11 +227,17 @@ export default function Town({
   const [more, setMore] = useState(false);
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
+  /** What is asked where one stands, or else what was touched. */
+  const asked = globe ?? task;
+  /** Another one of the same kind is looked at, and one's own waits. */
+  const shows = asked?.example;
+  /** What is explained goes on step by step, here or on the floor. */
+  const steps = shows ?? task?.steps;
   // One thing is closed at a time. The menu lies over everything, and closing it leads back to what was open.
-  useBack(menu ? signs.steps : Number(help.open || more || !!task?.helps), () => {
+  useBack(menu ? signs.steps : Number(help.open || more || !!shows), () => {
     if (menu) signs.back();
     else if (help.open) help.set(false);
-    else if (task?.helps) street?.learn(null);
+    else if (shows) street?.example("close");
     else setMore(false);
   });
   // The microphone should hear who speaks, and not the street.
@@ -356,11 +362,7 @@ export default function Town({
 
   useKeys(street, !menu && !paused, !!globe, () => setWalked(true));
 
-  /** What is asked where one stands, or else what was touched. */
-  const asked = globe ?? task;
   const words = asked ?? told;
-  /** The help explains, and whoever reads it turns its steps. */
-  const steps = (!globe && task?.helps && task.steps) || null;
   const says = useContext(SaysContext);
   const near = !!asked;
   useEffect(() => void (near && says?.("near")), [near, says]);
@@ -392,9 +394,19 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
+              hint={
+                !!asked.asks &&
+                !shows &&
+                asked.asks.more !== false && { more: asked.asks.hints > 0, go: () => street?.hint() }
+              }
+              steps={
+                !!asked.asks?.example &&
+                !shows && { name: "לראות דוגמה דומה", go: () => street?.example("open") }
+              }
+              easier={
+                !!asked.asks?.easier && !shows && { name: "תרגיל אחר, קל יותר", go: () => street?.easier() }
+              }
               so={globe ? undefined : task?.asks?.so}
-              hint={!steps && asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
-              steps={!steps && !!asked.asks?.learn && { name: asked.asks.learn, go: () => street?.learn(0) }}
             />
           )}
           {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
@@ -455,7 +467,7 @@ export default function Town({
                 onZoom={(way) => street.zoom(way)}
               />
             )}
-            {globe && (
+            {globe && !shows && (
               <Action
                 name={
                   globe.to
@@ -486,25 +498,25 @@ export default function Town({
                 <CountrySigns street={street} />
               </Suspense>
             )}
-            {steps && (
-              // What is explained waits: a step on, or a step back.
+            {shows && (
               <Next>
                 <Go
-                  to={steps.step + 1 < steps.of ? "next" : "end"}
-                  name={steps.step + 1 < steps.of ? "הבא" : "לחזור לחידה"}
+                  autoFocus
                   data-next
-                  onClick={() => street.learn(1)}
+                  to={shows.step + 1 < shows.of ? "next" : "start"}
+                  name={shows.step + 1 < shows.of ? "הבא" : "עכשיו תורי"}
+                  onClick={() => street.example("on")}
                 />
                 <Go
                   to="back"
                   look="quiet"
                   name="הקודם"
-                  disabled={!steps.step}
-                  onClick={() => street.learn(-1)}
+                  disabled={!shows.step}
+                  onClick={() => street.example("back")}
                 />
               </Next>
             )}
-            {task && act && !steps && (
+            {task && act && !shows && (
               <Action
                 name={
                   task.of
@@ -525,7 +537,7 @@ export default function Town({
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {door && !steps && (
+            {door && !shows && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}
@@ -555,11 +567,16 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <div className="tw-told b-over" data-aside={task?.aside}>
+              <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
+                {shows && (
+                  <>
+                    <Close name="בחזרה לתרגיל שלי" onPress={() => street.example("close")} />
+                    <small>דוגמה</small>
+                  </>
+                )}
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
-                {task?.steps && <Steps {...task.steps} />}
-                {steps && <Close name="לחזור לחידה" onPress={() => street.learn(null)} />}
+                {steps && <Steps {...steps} />}
               </div>
             )}
           </>
@@ -579,6 +596,7 @@ export default function Town({
           </div>
         )}
         <p className="tw-said" role="status">
+          {shows && `דוגמה, צעד ${shows.step + 1} מתוך ${shows.of}. `}
           {words
             ? `${words.name} ${words.text}`
             : trip

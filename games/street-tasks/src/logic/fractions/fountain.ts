@@ -60,6 +60,23 @@ const rules: Rules<FountainTask, Wet, Miss, Reason> = {
   fresh: ({ wet }) => first(wet),
   check,
   reasons,
+  example: {
+    kind: ({ dry, ask }) => (dry ? "dry" : ask.of === PARTS ? "eighths" : "larger"),
+    answer: goal,
+    // In a half there are four eighths, so somebody who is asked for a half looks at quarters.
+    tells: (task) => [goal(task), ...(task.ask.of === PARTS ? [] : [PARTS / task.ask.of])],
+    size: goal,
+    steps(task) {
+      const to = goal(task);
+      const some = first(task.dry || task.ask.of === PARTS ? 1 : PARTS / task.ask.of);
+      return [
+        { did: [] },
+        { did: task.dry ? [] : some },
+        { did: first(to) },
+        { did: first(to), phase: "done" },
+      ];
+    },
+  },
 };
 export type State = StateOf<FountainTask, Wet, Miss, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

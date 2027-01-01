@@ -24,6 +24,8 @@ export const jetsTask = z
     more: z.number().int().min(1).max(3).default(1),
     /** Which one is asked about in the middle, counted from 0. */
     gap: z.number().int().min(1).max(3).default(2),
+    /** Which one the far one is. Only an example asks for one that isn't the tenth. */
+    to: z.number().int().min(5).max(JETS.far).default(JETS.far),
     /** Heights, and for the tenth one how many jumps lead to it. */
     offers: z.tuple([high, high, high]),
   })

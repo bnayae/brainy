@@ -1,4 +1,4 @@
-import { CITIES, type HoursTask, hours, SKY } from "../../logic";
+import { CITIES, type HoursTask, hours, PER_HOUR, SKY } from "../../logic";
 import { SAYS } from "../fractions/say";
 import type { Words } from "../fractions/station";
 import { ltr } from "../sums";
@@ -43,6 +43,43 @@ const asks = (t: HoursTask) =>
       ? `ב-${lineOf(t.from)} ${say(t.now)}. איפה ${say(t.want)}?`
       : "איפה השעון הכי רחוק מהשמש?";
 
+/** So many hours and so many degrees to a side. */
+const SIDE = (far: number) => (far > 0 ? "מזרחה" : "מערבה");
+/** Another place, found step by step. */
+export function shown(task: HoursTask): readonly Words[] {
+  const line = linesOf(task)[rightOf(task)] ?? 0;
+  if (task.ask === "clock") {
+    const i = rightOf(task);
+    const city = CITIES[task.offers[i] ?? "london"].name;
+    return [
+      { name: asks(task), text: "בכל עיר משווים: שעת השמש מול השעון" },
+      {
+        name: `${city}: לפי השמש ${say(sunAt(task, line))}`,
+        text: `והשעון מראה ${say(hours.clockAt(task, i) ?? 0)}. בודקים גם את האחרות`,
+      },
+      { name: `✓ ב${city} ההפרש הכי גדול`, text: "השמש לא טועה. ככה בחרו לכוון שם את השעון" },
+    ];
+  }
+  const from = task.ask === "sky" ? hours.noonOf(task) : task.from;
+  const far = line - from;
+  const long = Math.abs(far) / PER_HOUR;
+  const to = task.ask === "sky" ? SKY[task.sky] : task.want;
+  const now = task.ask === "sky" ? SKY.noon : task.now;
+  return [
+    {
+      name: asks(task),
+      text: task.ask === "sky" ? `מעל ${lineOf(from)} השמש הכי גבוהה. שם צהריים` : "כל שעה היא 15°",
+    },
+    {
+      name: `בין ${say(now)} ל-${say(to)} יש ${hoursOf(long)}`,
+      text: far > 0 ? "צריך מאוחר יותר, אז הולכים מזרחה" : "צריך מוקדם יותר, אז הולכים מערבה",
+    },
+    {
+      name: `✓ ${ltr(`${long} × 15° = ${Math.abs(far)}°`)}`,
+      text: `${Math.abs(far)}° ${SIDE(far)} מ-${lineOf(from)}. שם עכשיו ${say(to)}`,
+    },
+  ];
+}
 export function words(s: hours.State, here: number): Words {
   const { task, phase, did, hints, solved } = s;
   const next = (text: string) => (solved < SAYS ? text : "");
@@ -57,7 +94,7 @@ export function words(s: hours.State, here: number): Words {
     if (task.ask === "sky")
       return {
         name: "✓ ומזרחה משם, איזו שעה?",
-        text: hints ? "כדור הארץ מסתובב מזרחה, ולכן במזרח השמש זורחת קודם" : next("הולכים אל התשובה"),
+        text: hints ? "כדור הארץ מסתובב מזרחה. מי רואה את השמש קודם?" : next("הולכים אל התשובה"),
       };
     if (task.ask === "clock")
       return {
@@ -67,13 +104,11 @@ export function words(s: hours.State, here: number): Words {
     if (task.level === 1)
       return {
         name: "✓ כמה מעלות בכל שעה?",
-        text: hints ? "סיבוב שלם הוא 360°, והוא לוקח 24 שעות" : next("הולכים אל התרגיל שמראה את זה"),
+        text: hints ? "כמה מעלות יש בסיבוב שלם? וכמה שעות הוא לוקח?" : next("הולכים אל התרגיל שמראה את זה"),
       };
     return {
       name: `✓ ${lineOf(right)}. איך מחשבים?`,
-      text: hints
-        ? `כל 15° הם שעה. ${far > 0 ? "מזרחה מוסיפים" : "מערבה מחסירים"}`
-        : next("הולכים אל התרגיל שמראה את זה"),
+      text: hints ? "כמה שעות יש בדרך? ומוסיפים אותן או מחסירים?" : next("הולכים אל התרגיל שמראה את זה"),
     };
   }
   if (phase === "unsure") {
@@ -99,22 +134,10 @@ export function words(s: hours.State, here: number): Words {
 
   const help =
     task.ask === "sky"
-      ? [
-          "החלק הכהה במפה הוא לילה",
-          "השמש נעה ממזרח למערב, אז במזרח השעה כבר מאוחרת יותר",
-          `עומדים על ${lineOf(right)}`,
-        ]
+      ? ["החלק הכהה במפה הוא לילה", "השמש נעה ממזרח למערב, אז במזרח השעה כבר מאוחרת יותר"]
       : task.ask === "clock"
-        ? [
-            "על המפה כתובה שעת השמש, ועל הלוח מה שהשעון מראה",
-            "בכל עיר משווים: כמה רחוקות שתי השעות זו מזו?",
-            `ב${city} הן הכי רחוקות`,
-          ]
-        : [
-            far > 0 ? "מזרחה השעה מאוחרת יותר" : "מערבה השעה מוקדמת יותר",
-            "כל 45° הם 3 שעות, וכל 15° הם שעה",
-            `${hoursOf(long)} הן ${Math.abs(far)}°, אז ${lineOf(right)}`,
-          ];
+        ? ["על המפה כתובה שעת השמש, ועל הלוח מה שהשעון מראה", "בכל עיר משווים: כמה רחוקות שתי השעות זו מזו?"]
+        : ["מזרחה השעה מאוחרת יותר, ומערבה מוקדמת יותר", "כל 15° הם שעה. כמה שעות צריך לעבור?"];
   const hint = help[hints - 1];
   const stands = lines[here];
   if (phase === "off" && did.pick !== null) {

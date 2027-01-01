@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { fruit } from "../logic";
 import { boxOf } from "./fruit";
 import { timesFruit } from "./fruit-street";
-import { words } from "./fruit-words";
+import { shown, words } from "./fruit-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = timesFruit.packs.flatMap((p) => p.items);
 
@@ -43,4 +44,15 @@ test("whatever one did at the fruit stand, it says what is asked and what one do
       }
     }
   expect(seen.size).toBe(20);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(
+    tasks,
+    (kept, random) => {
+      const game = new fruit.Fruit({ tasks, kept, keep() {}, random });
+      return { game, words: () => words(game.state, game.picked), example: shown };
+    },
+    [10],
+  );
 });

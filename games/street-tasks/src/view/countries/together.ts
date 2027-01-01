@@ -60,7 +60,8 @@ export const together =
       },
       act: () => now().act(),
       hint: () => now().hint(),
-      learn: (way) => now().learn?.(way),
+      example: (way) => now().example?.(way),
+      easier: () => now().easier?.(),
       get loose() {
         return !!now().loose;
       },
