@@ -410,6 +410,27 @@ const sounds = {
     ],
     touch: [712, 620],
   }),
+  /** Of bug: the tongue lies low and far from the teeth, and its back is the closest to the throat. */
+  uh: row({
+    jaw: 0.12,
+    up: 0.4,
+    low: -0.12,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [352, 622],
+      [344, 584],
+      [368, 560],
+      [430, 556],
+      [510, 542],
+      [590, 502],
+      [668, 522],
+      [721, 592],
+      [728, 740],
+    ],
+    touch: [724, 640],
+  }),
   /** The sound of coat slides: first half round, then rounder, and the back of the tongue rises. */
   o: row({
     jaw: 0.1,
