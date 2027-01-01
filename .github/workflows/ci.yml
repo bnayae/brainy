@@ -423,7 +423,7 @@ jobs:
           LANDS="what grows in the lands|what time it is there"
           MAPS="the map that lies|the map, the compass and the treasure"
           GROUND="an island and its map|the plates of the ground|the doors of the geometry"
-          QUAYS="one calls boats until|seven nights go by"
+          QUAYS="one calls boats until|seven nights go by|the jets come one by one"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
             letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
