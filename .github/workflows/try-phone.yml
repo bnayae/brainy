@@ -28,7 +28,7 @@ jobs:
           bash ci/setup/upload-key.sh --only-make "$KEY"
           export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
           bash ci/build-release.sh
-      - run: bash ci/check-app.sh || true
+      - run: OUT=apps/android/android/app/build/outputs; bash ci/check-app.sh $OUT/apk/release/app-release.apk 2 "" $OUT/bundle/release/app-release.aab || true
       - name: A phone inside this computer
         env:
           ANDROID: ${{ matrix.android }}
