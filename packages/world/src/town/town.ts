@@ -1091,6 +1091,10 @@ export class Town {
   turn(by: number): number {
     return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);
   }
+  /** One of the points at the sides of the task was pressed. */
+  point(id: string) {
+    this.#plays?.point?.(id);
+  }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
     const joins = this.#place?.lab?.joins;

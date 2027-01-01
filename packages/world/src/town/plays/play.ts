@@ -58,6 +58,8 @@ export interface Play {
   hint(): void;
   /** The help shows the way in steps that wait: 0 opens it, 1 and -1 turn to the next one and back, and null closes it. */
   learn?(way: 0 | 1 | -1 | null): void;
+  /** One of the points at the sides was pressed. */
+  point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
   /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */

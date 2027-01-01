@@ -158,7 +158,7 @@ const make: MakePlay = (o) => {
         ...(over ? {} : { learn: LEARN }),
         so: soFar(s),
       },
-      ...(s.example ? { steps: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
+      ...(s.example ? { helps: true, steps: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
     };
     const key = JSON.stringify(task);
     if (key === said) return;

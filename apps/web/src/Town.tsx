@@ -59,6 +59,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const TaskPoints = lazy(() => import("./TaskPoints"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -227,10 +228,10 @@ export default function Town({
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
   // One thing is closed at a time. The menu lies over everything, and closing it leads back to what was open.
-  useBack(menu ? signs.steps : Number(help.open || more || !!task?.steps), () => {
+  useBack(menu ? signs.steps : Number(help.open || more || !!task?.helps), () => {
     if (menu) signs.back();
     else if (help.open) help.set(false);
-    else if (task?.steps) street?.learn(null);
+    else if (task?.helps) street?.learn(null);
     else setMore(false);
   });
   // The microphone should hear who speaks, and not the street.
@@ -358,7 +359,8 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
-  const steps = (!globe && task?.steps) || null;
+  /** The help explains, and whoever reads it turns its steps. */
+  const steps = (!globe && task?.helps && task.steps) || null;
   const says = useContext(SaysContext);
   const near = !!asked;
   useEffect(() => void (near && says?.("near")), [near, says]);
@@ -518,6 +520,11 @@ export default function Town({
                 </svg>
               </Action>
             )}
+            {task?.points && (
+              <Suspense>
+                <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
+              </Suspense>
+            )}
             {door && !steps && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
@@ -551,7 +558,7 @@ export default function Town({
               <div className="tw-told b-over" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
-                {steps && <Steps {...steps} />}
+                {task?.steps && <Steps {...task.steps} />}
                 {steps && <Close name="לחזור לחידה" onPress={() => street.learn(null)} />}
               </div>
             )}
@@ -574,10 +581,10 @@ export default function Town({
         <p className="tw-said" role="status">
           {words
             ? `${words.name} ${words.text}`
-            : gate
-              ? `השער אל ${titles[gate]}`
-              : trip
-                ? `רצים אל ${titles[trip]}`
+            : trip
+              ? `רצים אל ${titles[trip]}`
+              : gate
+                ? `השער אל ${titles[gate]}`
                 : ""}
           {/* What the voice said, for whoever can't hear it. */}
           {task?.heard && !globe && (
