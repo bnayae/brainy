@@ -1374,7 +1374,7 @@ export class Town {
     const picks = this.#picks;
     if (picks) {
       // On the way to somewhere the circles that one only runs through aren't chosen from.
-      const inside = picks.in(x, z);
+      const inside = picks.stands(x, z);
       const i = this.#trip && this.#trip.to !== `${PICK}${inside}` ? -1 : inside;
       if (i !== picks.here) {
         picks.here = i;

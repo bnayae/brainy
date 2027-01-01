@@ -168,10 +168,11 @@ async function reason(page: Page, i: number, text: string) {
     const p = await at();
     if (p && !(await choice.isVisible())) await page.mouse.click(p.x, p.y);
     await expect(choice).toBeVisible({ timeout: 15_000 });
-  }).toPass(slow);
-  await fits(page);
-  await shot(page, `reason-${i}`);
-  await choice.click();
+    await fits(page);
+    await shot(page, `reason-${i}`);
+    // One may only have passed through the circle on the way to where it was before, and then one goes there again.
+    await choice.click({ timeout: 15_000 });
+  }).toPass({ timeout: 2 * slow.timeout });
 }
 
 test.describe("in the forge of Hephaestus", () => {
