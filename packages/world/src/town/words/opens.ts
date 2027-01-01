@@ -40,17 +40,18 @@ export class Open extends Happens {
   override clock(back: boolean) {
     return back ? ([-0.55, 1.95] as const) : ([0, 1.75] as const);
   }
+  /** At the left of it, because on the right the lid comes down and the balloons go up. */
   stands(many: number): readonly Stand[] {
     return many > 1
       ? [
-          [-0.46, -0.64],
-          [0.44, -0.64],
+          [-0.8, -0.16, 1.2],
+          [-0.34, -0.66, 0.3],
         ]
-      : [[-0.28, -0.64]];
+      : [[-0.58, -0.5, 0.7]];
   }
   hand(which: number, to: T.Vector3) {
     if (this.much > 0.46) return null;
-    return to.set(which ? 0.36 : -0.36, 0.03, -0.2).applyMatrix4(this.#lid.mesh.matrixWorld);
+    return to.set(-0.36, 0.03, which ? -0.24 : 0.1).applyMatrix4(this.#lid.mesh.matrixWorld);
   }
   protected moves() {
     const k = this.much;
@@ -73,9 +74,9 @@ export class Open extends Happens {
     this.#glow.visible = this.#light.much.value > 0.01;
     for (const [i, [x, y, size]] of (
       [
-        [0.06, 1.62, 0.66],
-        [0.42, 1.42, 0.56],
-        [-0.2, 1.3, 0.5],
+        [0.36, 1.68, 0.66],
+        [0.76, 1.46, 0.56],
+        [0.5, 1.2, 0.48],
       ] as const
     ).entries()) {
       const up = springs(k, 0.5 + i * 0.07, 0.86 + i * 0.07);
@@ -91,7 +92,7 @@ export class Open extends Happens {
         up < 0.02 ? 0 : size * lerp(0.4, 1, soft(up, 0, 0.8)),
       );
     }
-    this.#balloons.done();
+    this.#balloons.done(this.gone.value);
   }
   override dispose() {
     super.dispose();

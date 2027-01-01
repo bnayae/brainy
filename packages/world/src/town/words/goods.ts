@@ -235,7 +235,9 @@ export class Many {
     place.multiply(back.makeTranslation(-this.#middle.x, -this.#middle.y, -this.#middle.z));
     for (const o of this.#all) o.setMatrixAt(i, place);
   }
-  done() {
+  /** All of them stand in their places, so pale. */
+  done(pale = 0) {
+    this.#model.pale.value = pale;
     for (const o of this.#all) o.instanceMatrix.needsUpdate = true;
   }
   dispose() {

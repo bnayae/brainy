@@ -125,13 +125,13 @@ export class Cake extends Happens {
       if (p > 0.7) eaten++;
       this.#pieces.put(i, place, lerp(a, Math.PI / 2, goes), size);
     });
-    this.#pieces.done();
+    this.#pieces.done(this.gone.value);
     for (let i = 0; i < 12; i++) {
       const [a, r] = [i * 2.4, 0.06 + 0.2 * ((i * 0.37) % 1)];
       const size = i < eaten * 2 ? 0.05 + 0.03 * ((i * 0.61) % 1) : 0;
       this.#crumbs.put(i, [Math.cos(a) * r, PLATE + 0.02, Math.sin(a) * r], i, size);
     }
-    this.#crumbs.done();
+    this.#crumbs.done(this.gone.value);
     // It is shy, and comes only when nobody eats any more.
     const comes = soft(k, 0.86, 1);
     const { mesh } = this.#bird;
