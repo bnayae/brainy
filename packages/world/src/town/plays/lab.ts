@@ -262,7 +262,9 @@ export class Laboratory {
   readonly #glass: T.Mesh<T.CircleGeometry, T.ShaderMaterial>;
   readonly #coil: T.Mesh;
   readonly #pieces: T.Mesh;
-  readonly #steps: { mesh: T.Mesh; letter: Letter | null; next: Letter | null; time: number }[];
+  readonly #steps: { letter: Letter | null; next: Letter | null; time: number }[];
+  /** All the steps are one thing to draw. */
+  readonly #row: T.Mesh;
   readonly #hot: T.Mesh;
   readonly #light: T.Mesh;
   readonly #maps: T.Texture[] = [];
@@ -329,15 +331,13 @@ export class Laboratory {
         });
       }),
     );
-    this.#steps = [0, 1, 2, 3].map(() => ({
-      mesh: plane(STEP.wide, STEP.high, pairs, 8),
-      letter: null,
-      next: null,
-      time: TURN,
-    }));
+    this.#steps = [0, 1, 2, 3].map(() => ({ letter: null, next: null, time: TURN }));
+    this.#row = plane(1, 1, pairs, 8);
+    this.#row.geometry.dispose();
+    this.#row.geometry = rowOf(this.#steps.length);
+    this.#row.position.set(0, STRIP.y, STRIP.near);
     this.#light = plane(1.5, 1.5, map(halo("190,240,255")), 10);
     for (const m of [this.#coil, this.#pieces]) m.position.set(0, STRIP.y, STRIP.near + 0.02);
-    for (const { mesh } of this.#steps) mesh.position.set(0, STRIP.y, STRIP.near);
     this.group.position.set(at.x, 0, at.z);
     this.group.rotation.y = at.turn;
     this.#where = new Mark("", [0, 0, 0], 0.62);
@@ -405,11 +405,10 @@ export class Laboratory {
         if (s.next && s.time > TURN / 2) Object.assign(s, { letter: s.next, next: null });
       }
       const k = s.time / TURN;
-      s.mesh.rotation.y = k < 0.5 ? k * Math.PI : (k - 1) * Math.PI;
-      s.mesh.position.x = this.#x(i);
-      letterOn(s.mesh, s.letter);
-      see(s.mesh, i < letters.length && s.letter ? strip : 0);
+      const turn = k < 0.5 ? k * Math.PI : (k - 1) * Math.PI;
+      stand(this.#row.geometry, i, i < letters.length ? s.letter : null, this.#x(i), turn);
     });
+    see(this.#row, letters.length ? strip : 0);
     const hot = some && here >= 0 ? 1 : 0;
     this.#hot.position.set(this.#x(Math.max(0, here)), STRIP.y, STRIP.near - 0.02);
     see(this.#hot, hot * 0.8 * strip);
@@ -483,12 +482,35 @@ function see(mesh: T.Mesh, much: number) {
   if (to) to.value = much;
   mesh.visible = much > 0.01;
 }
-/** Each step shows its own part of one picture with the four pairs. */
-function letterOn(mesh: T.Mesh, letter: Letter | null) {
-  if (!letter || mesh.name === letter) return;
-  mesh.name = letter;
-  const uv = mesh.geometry.getAttribute("uv");
-  const i = LETTERS.indexOf(letter);
-  for (const [k, u] of [0, 1, 0, 1].entries()) uv.setX(k, (i + u) / 4);
-  uv.needsUpdate = true;
+/** So many steps side by side, in one thing. */
+function rowOf(many: number): T.BufferGeometry {
+  const g = new T.BufferGeometry();
+  const put = (name: string, size: number, fill = 0) =>
+    g.setAttribute(name, new T.BufferAttribute(new Float32Array(many * 4 * size).fill(fill), size));
+  put("position", 3);
+  put("uv", 2);
+  put("shade", 1, 1);
+  g.setIndex(Array.from({ length: many }, (_, i) => [0, 2, 1, 2, 3, 1].map((k) => i * 4 + k)).flat());
+  // It moves in front of the whole strip.
+  const far = new T.Vector3(STRIP.wide, STRIP.high, STEP.wide).multiplyScalar(0.5);
+  g.boundingBox = new T.Box3(far.clone().negate(), far);
+  g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
+  return g;
+}
+/** One step of them: its letter, or none, so far to the right, and turned. It shows its own part of the picture. */
+function stand(g: T.BufferGeometry, i: number, letter: Letter | null, x: number, turn: number) {
+  const [at, uv] = [g.getAttribute("position"), g.getAttribute("uv")];
+  const wide = letter ? STEP.wide / 2 : 0;
+  const part = Math.max(0, letter ? LETTERS.indexOf(letter) : 0);
+  for (const [k, u, v] of [
+    [0, 0, 1],
+    [1, 1, 1],
+    [2, 0, 0],
+    [3, 1, 0],
+  ] as const) {
+    const side = (u * 2 - 1) * wide;
+    at.setXYZ(i * 4 + k, x + side * Math.cos(turn), (v - 0.5) * STEP.high, -side * Math.sin(turn));
+    uv.setXY(i * 4 + k, (part + u) / 4, v);
+  }
+  at.needsUpdate = uv.needsUpdate = true;
 }
