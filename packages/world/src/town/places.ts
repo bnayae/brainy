@@ -297,22 +297,29 @@ export const waysFrom = (id: string) => {
   return ["square", ...games];
 };
 
-/** Where every place lies on the map: column and row. Those next to each other are close by. */
+/**
+ * Where every place lies on the map of the world: column and row. Each is on the side of the square that it is on from
+ * close too (atlas.ts), so one learns where things are only once.
+ */
 export const lies: Record<string, [column: number, row: number]> = {
-  chemistry: [1, 0],
-  fields: [0, 0],
+  biology: [0, 0],
+  countries: [1, 0],
+  chemistry: [2, 0],
   geometry: [0, 1],
-  harbour: [1, 1],
-  fractions: [2, 1],
-  biology: [0, 2],
-  square: [1, 2],
+  square: [1, 1],
+  languages: [2, 1],
+  harbour: [0, 2],
+  fractions: [1, 2],
   times: [2, 2],
-  countries: [0, 3],
-  languages: [2, 3],
-  forge: [1, 3],
+  fields: [0, 3],
+  forge: [2, 3],
 };
-/** The same on a screen that is wider than high, where a fourth row has no room: it stands beside the others. */
-export const aside: Record<string, [column: number, row: number]> = { ...lies, chemistry: [3, 2] };
+/** The same on a screen that is wider than high, where a fourth row has no room: a fourth column stands beside them. */
+export const aside: Record<string, [column: number, row: number]> = {
+  ...lies,
+  fields: [3, 0],
+  forge: [3, 2],
+};
 /** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
 const roads: Record<string, string[]> = {
   square: [
@@ -330,12 +337,12 @@ const roads: Record<string, string[]> = {
   harbour: ["square", "geometry", "fractions"],
   fractions: ["square", "harbour", "times"],
   times: ["square", "fractions", "languages"],
-  languages: ["square", "times", "countries", "forge"],
-  countries: ["square", "languages", "biology", "forge"],
-  biology: ["square", "countries", "geometry", "chemistry"],
-  chemistry: ["square", "biology"],
+  languages: ["square", "times", "chemistry"],
+  countries: ["square", "biology", "chemistry"],
+  biology: ["square", "countries", "geometry"],
+  chemistry: ["square", "countries", "languages"],
   fields: ["geometry", "harbour", "square"],
-  forge: ["square", "languages", "countries"],
+  forge: ["square"],
 };
 /** A game that has no place of its own on the map is inside the street of its gate. */
 export const nearTo = (id: string) => {
