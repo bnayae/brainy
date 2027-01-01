@@ -119,7 +119,8 @@ export class Session {
   #leads(): SpotId | null {
     const { round, done, lost, hint, wrong } = this.#state;
     if (done || lost) return null;
-    if (asks(round)) return hint ? (round.choices.find((c) => c.right && !wrong.includes(c.at))?.at ?? null) : null;
+    if (asks(round))
+      return hint ? (round.choices.find((c) => c.right && !wrong.includes(c.at))?.at ?? null) : null;
     if (round.id === "call") return "vessel";
     if (round.id === "hunt" && !hint && this.#idle < WAITS) return null;
     return this.#worst;
@@ -168,7 +169,8 @@ export class Session {
     const kind = round.id === "hunt" ? "neutrophil" : "macrophage";
     if (!this.battle.at(spot).length) return this.#tell(round, "empty", true);
     // When none of them is free, the one that always lives here goes.
-    const gone = this.battle.send(kind, spot) ?? (kind === "neutrophil" && this.battle.send("macrophage", spot));
+    const gone =
+      this.battle.send(kind, spot) ?? (kind === "neutrophil" && this.battle.send("macrophage", spot));
     this.#tell(round, gone ? "sent" : "busy", !gone);
   }
   #tell(round: Fight, what: Comes, missed = false) {

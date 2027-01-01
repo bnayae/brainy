@@ -32,7 +32,7 @@ export interface Wave {
 
 /** At most so many in one place. A phone draws all of them (docs/speed.md). */
 export const MOST = 16;
-/** A real one swallows from 3 to 20 and is finished (specs/2027-01-01-…-immune-battle.md). */
+/** A real one swallows from 3 to 20 and is finished (specs/2027-01-01-1329-immune-battle.md). */
 export const ROOM = 10;
 /** So many wait at the vessel, and another one comes after so many seconds. */
 export const WAITING = 4;
@@ -86,7 +86,8 @@ export class Battle {
       const here = this.at(place);
       const want = germs[place] ?? 0;
       for (const g of here.slice(want)) this.germs.splice(this.germs.indexOf(g), 1);
-      for (let i = here.length; i < want; i++) this.#soon.push({ place, at: (i - here.length + 1) * TIMES.enters });
+      for (let i = here.length; i < want; i++)
+        this.#soon.push({ place, at: (i - here.length + 1) * TIMES.enters });
     }
   }
   /** All of it as it is when nothing moves any more: for whoever comes back, or asked for less motion. */
@@ -106,7 +107,9 @@ export class Battle {
     return this.germs.filter((g) => g.by === null).length + this.#soon.length;
   }
   get waiting() {
-    return this.eaters.filter((e) => e.kind === "neutrophil" && (e.phase === "waits" || e.phase === "leaves"));
+    return this.eaters.filter(
+      (e) => e.kind === "neutrophil" && (e.phase === "waits" || e.phase === "leaves"),
+    );
   }
   get macrophage() {
     return this.eaters.find((e) => e.kind === "macrophage") as Eater;
@@ -135,7 +138,9 @@ export class Battle {
     const one =
       kind === "macrophage"
         ? this.macrophage
-        : this.eaters.find((e) => e.kind === kind && (e.phase === "waits" || (e.phase === "leaves" && e.since > 0.6)));
+        : this.eaters.find(
+            (e) => e.kind === kind && (e.phase === "waits" || (e.phase === "leaves" && e.since > 0.6)),
+          );
     if (!one || (one.at === place && one.phase !== "waits")) return null;
     Object.assign(one, { at: place, phase: "goes", since: 0 });
     return one;

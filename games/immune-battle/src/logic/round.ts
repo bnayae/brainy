@@ -41,7 +41,9 @@ const question = z
     /** What is seen meanwhile. */
     wave: wave.optional(),
     choices: z
-      .array(z.object({ at: z.enum(places), word: line, sign: z.string().min(2), right: z.boolean(), tell: line }))
+      .array(
+        z.object({ at: z.enum(places), word: line, sign: z.string().min(2), right: z.boolean(), tell: line }),
+      )
       .min(2)
       .max(3),
     done: line,
@@ -49,7 +51,10 @@ const question = z
     hint: line,
   })
   .refine((r) => r.choices.filter((c) => c.right).length === 1, "one of them is right")
-  .refine((r) => new Set(r.choices.map((c) => c.at)).size === r.choices.length, "each has a place of its own");
+  .refine(
+    (r) => new Set(r.choices.map((c) => c.at)).size === r.choices.length,
+    "each has a place of its own",
+  );
 
 export type Fight = z.infer<typeof battle>;
 export type Question = z.infer<typeof question>;
