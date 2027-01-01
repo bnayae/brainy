@@ -4,6 +4,7 @@ import { bytes } from "../../street/load";
 import { BELL } from "./bell";
 import { type Friend, one } from "./friends";
 import { own } from "./goods";
+import { answerOf, counting, helps, NONE } from "./helps";
 import { Shelves } from "./models";
 import { type Lying, marks, Prop } from "./props";
 import { mixed } from "./rounds";
@@ -180,9 +181,9 @@ export class Ahead extends Station<Ask> {
     };
   }
   /** What one needs for each thing that is about to happen, and the first time a friend shows how one plays. */
-  protected override teaches(now: Ask, again: boolean): readonly Beat[] {
+  protected override teaches(now: Ask): readonly Beat[] {
     if (now.kind !== "needs") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const lies = [...this.#lies] as Plan[];
     const only = (at: number) => {
       this.#props.forEach((p, i) => {
@@ -190,7 +191,7 @@ export class Ahead extends Station<Ask> {
       });
     };
     const beats: Beat[] = [0, 1, 2]
-      .filter((i) => !again && !this.met(`needs-${lies[i]}`))
+      .filter((i) => !this.met(`needs-${lies[i]}`))
       .map((i) => {
         const plan = lies[i] as Plan;
         const { text, clip } = soon.going(plan);
@@ -234,7 +235,7 @@ export class Ahead extends Station<Ask> {
     ];
   }
   protected plays() {
-    const ask = this.round?.now;
+    const ask = this.now;
     const right = this.phase === "right" && !this.proof && ask?.kind === "needs";
     this.#props.forEach((p, i) => {
       p.pale = this.phase === "miss" && i === this.at;
@@ -251,12 +252,19 @@ export class Ahead extends Station<Ask> {
     else if (!this.proof && this.phase !== "right") this.#falls = false;
     if (this.phase === "done") this.#falls = false;
   }
+  protected answer(now: Ask) {
+    return answerOf.soon(now);
+  }
+  /** All of them are about one, so that one looks at a sentence about some. */
+  protected override extra(now: Ask) {
+    return now.kind === "gap" && now.what === "is" ? counting() : null;
+  }
   protected ask(now: Ask): Question {
     if (now.kind === "gap") return this.#missing(now);
     if (now.kind === "will") return this.#promise(now);
     const { plan } = now;
     const others = this.mates(plans, plan, (p) => `needs-${p}`);
-    const lies = mixed([plan, ...others], Math.random);
+    const lies = mixed([plan, ...others], this.random);
     this.#lay(plan, lies);
     const line = soon.going(plan);
     const means = soon.means(plan);
@@ -269,10 +277,7 @@ export class Ahead extends Station<Ask> {
       told: line.clip,
       choices: ["", "", ""],
       right: lies.indexOf(plan),
-      hints: [
-        `${own("is going to")} אומרת: עומד לקרות. ${means}.`,
-        `${means}. צריך ${soon.thing(plan)}. העיגול מאיר.`,
-      ],
+      ...helps.soon(now),
       good: `נכון. ${means}, ו${soon.sign(plan)} כבר כאן.`,
       bad: (i) => {
         const other = lies[i] as Plan;
@@ -284,7 +289,7 @@ export class Ahead extends Station<Ask> {
     const { plan, what } = now;
     this.#lay(plan, [null, null, null]);
     const { text, whole, of } = soon.missing(now);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const verb = own(soon.verb(plan));
     const why =
@@ -298,7 +303,7 @@ export class Ahead extends Station<Ask> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: [what === "is" ? "סופרים: אחת, או כמה?" : "מקשיבים לסוף של הפועל.", `${why} העיגול מאיר.`],
+      ...helps.soon(now),
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),
@@ -309,10 +314,11 @@ export class Ahead extends Station<Ask> {
       }),
     };
   }
-  #promise({ plan }: Vow): Question {
+  #promise(now: Vow): Question {
+    const { plan } = now;
     this.#lay(plan, [null, null, null]);
     const { will, did, means } = soon.will(plan);
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     const short = (text: string) => text.replace(/ (an|you|the)\b/, "\n$1");
     return {
       name: `${soon.means(plan)}. מה מבטיחים?`,
@@ -323,7 +329,7 @@ export class Ahead extends Station<Ask> {
       told: will.clip,
       choices: first ? [short(will.text), null, short(did.text)] : [short(did.text), null, short(will.text)],
       right: first ? 0 : 2,
-      hints: [`${own("will")} מבטיחה משהו שעוד לא קרה.`, `${own("will")}: ${means}. העיגול מאיר.`],
+      ...helps.soon(now),
       good: `נכון. ${own("will")} מבטיחה: ${means}.`,
       bad: () => ({
         name: own(plain(did.text)),
@@ -339,7 +345,7 @@ export class Ahead extends Station<Ask> {
     const [going, is] = [soon.going(plan), soon.is(plan)];
     const falls = plan === "rain";
     const [yes, no] = falls ? [is, going] : [going, is];
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     const short = (text: string) =>
       text.includes("going to") ? text.replace("} ", "}\n") : text.replace(/ (soup|the|a)\b/, "\n$1");
     return {
@@ -351,9 +357,11 @@ export class Ahead extends Station<Ask> {
       told: yes.clip,
       choices: first ? [short(yes.text), null, short(no.text)] : [short(no.text), null, short(yes.text)],
       right: first ? 0 : 2,
-      hints: falls
-        ? ["מסתכלים: הגשם כבר יורד?", `${own("ing")} אומרת: עכשיו. העיגול מאיר.`]
-        : ["מסתכלים עליה: היא כבר עושה את זה?", `${own("is going to")} אומרת: עוד מעט. העיגול מאיר.`],
+      hints: [
+        falls ? "מסתכלים: הגשם כבר יורד?" : "מסתכלים עליה: היא כבר עושה את זה?",
+        `${own("going to")}: עוד מעט. ${own("ing")}: עכשיו.`,
+      ],
+      shown: NONE,
       good: falls
         ? `נכון. הגשם כבר יורד, ולכן ${own("ing")}.`
         : `נכון. עוד לא, אבל עוד מעט: ${own("is going to")}.`,

@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import type * as T from "three";
 import type { Task } from "../lab/data";
 
@@ -52,6 +53,10 @@ export interface Stage {
   says(): Task;
   act(): void;
   hint(): void;
+  /** Looks at another one of the same kind, and turns its steps. */
+  example?(way: Showing): void;
+  /** Takes an easier one instead. */
+  easier?(): void;
   /** The circles that a finger may send the player to. */
   circles(): readonly { x: number; z: number }[];
   dispose(): void;

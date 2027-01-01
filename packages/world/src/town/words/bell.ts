@@ -2,6 +2,7 @@ import * as T from "three";
 import type { PlaceScene } from "../scene";
 import { type Friend, one } from "./friends";
 import { Model, own } from "./goods";
+import { answerOf, helps, NONE, over } from "./helps";
 import { Kit } from "./kit";
 import { type Amid, type Lacks, midst, type Rings, type When, whens } from "./midst";
 import { Shelves } from "./models";
@@ -125,7 +126,7 @@ export class Bell extends Station<Amid> {
     return Math.atan2(X - x, MIDDLE - z);
   }
   get #runs() {
-    return this.round?.now.act === "run";
+    return this.now?.act === "run";
   }
   #knows(when: When) {
     const asks = midst.asks.filter((a) => a.kind === "bell" && a.when === when);
@@ -139,9 +140,9 @@ export class Bell extends Station<Amid> {
     };
   }
   /** The first time a friend shows how one plays, and what is new comes with its meaning. */
-  protected override teaches(now: Amid, again: boolean): readonly Beat[] {
+  protected override teaches(now: Amid): readonly Beat[] {
     if (now.kind !== "bell") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const beats: Beat[] = [];
     const rest = () => {
       this.#rings = null;
@@ -185,7 +186,7 @@ export class Bell extends Station<Amid> {
         }),
       );
     }
-    if (!again && !this.#knows(now.when)) {
+    if (!this.#knows(now.when)) {
       const { text, clip } = midst.says(now.act, now.when);
       beats.push({
         name: midst.means(now.act, now.when),
@@ -202,7 +203,7 @@ export class Bell extends Station<Amid> {
     return beats;
   }
   protected plays() {
-    const now = this.round?.now;
+    const now = this.now;
     const her = this.#her;
     if (!now || !her || this.phase === "acts") return;
     if (this.#runs) her.put(X, BEGINS);
@@ -218,16 +219,29 @@ export class Bell extends Station<Amid> {
     this.#time = FROM;
     this.#rang = 9;
   }
+  protected answer(now: Amid) {
+    return answerOf.bell(now);
+  }
+  protected override extra(now: Amid) {
+    return now.kind === "gap" && now.what === "rang" ? over() : null;
+  }
+  /** At the end of an example one sees when it rings. */
+  protected override turns(step: number, now: Amid | null) {
+    if (now?.kind !== "bell") return;
+    if (step === 2) return this.#go(now.when);
+    this.#rings = this.#time = null;
+    this.plays();
+  }
   protected ask(now: Amid): Question {
     this.#time = null;
     this.#rings = now.kind === "gap" ? "midst" : null;
     if (now.kind === "gap") return this.#missing(now);
     return this.#where(now);
   }
-  #where({ act, when }: Rings): Question {
+  #where(now: Rings): Question {
+    const { act, when } = now;
     const line = midst.says(act, when);
     const means = midst.means(act, when);
-    const key = own(midst.key(act, when));
     return {
       name: "מתי צלצל הפעמון?",
       text: "רצים אל המקום שלו. הפס האדום: הזמן שבו היא עושה את זה.",
@@ -237,7 +251,8 @@ export class Bell extends Station<Amid> {
       told: line.clip,
       choices: ["", "", ""],
       right: whens.indexOf(when),
-      hints: [`${key}, ובעברית: ${means}.`, `${means}. העיגול מאיר.`],
+      ...helps.bell(now),
+      each: (i) => midst.says(act, whens[i] as When).clip,
       good: `נכון. ${means}.`,
       bad: (i) => {
         const other = midst.says(act, whens[i] as When);
@@ -252,7 +267,7 @@ export class Bell extends Station<Amid> {
   #missing(now: Lacks): Question {
     const { what, many } = now;
     const { text, whole, of } = midst.missing(now);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const right = own(of[0] as string);
     const why =
@@ -270,7 +285,7 @@ export class Bell extends Station<Amid> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: ["הכול קרה כבר: גם מה שעשו, וגם הצלצול.", `${why} העיגול מאיר.`],
+      ...helps.bell(now),
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),
@@ -291,7 +306,7 @@ export class Bell extends Station<Amid> {
     const { act } = now;
     const when = now.when === "midst" ? "starts" : "midst";
     const [yes, no] = [midst.says(act, when), midst.says(act, now.when)];
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     const short = (text: string) => text.replace(" when", "\nwhen");
     this.#go(when);
     return {
@@ -305,8 +320,9 @@ export class Bell extends Station<Amid> {
       right: first ? 0 : 2,
       hints: [
         when === "midst" ? "כשהפעמון צלצל, היא כבר התחילה?" : "מה היה קודם: הצלצול, או מה שהיא עשתה?",
-        `${midst.means(act, when)}. העיגול מאיר.`,
+        "באמצע: היא התחילה קודם. התחילה: קודם צלצל הפעמון.",
       ],
+      shown: NONE,
       good: `נכון. ${midst.means(act, when)}.`,
       bad: () => ({
         name: own(plain(no.text)),
@@ -316,7 +332,8 @@ export class Bell extends Station<Amid> {
     };
   }
   override act() {
-    const now = this.round?.now;
+    if (this.shows) return super.act();
+    const now = this.now;
     if (now?.kind === "bell" && !this.proof && this.phase === "ask" && this.at >= 0) {
       this.#pick = this.at;
       this.phase = "acts";
@@ -357,7 +374,7 @@ export class Bell extends Station<Amid> {
   }
   #goes(dt: number) {
     if (this.#time === null) return;
-    const now = this.round?.now;
+    const now = this.now;
     const was = this.#time;
     this.#time -= dt * FAST;
     const passed = (z: number) => was > z && (this.#time as number) <= z;

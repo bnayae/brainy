@@ -1,6 +1,7 @@
 import { AHEAD } from "./ahead";
 import { type Friend, one } from "./friends";
 import { own } from "./goods";
+import { answerOf, helps, NONE } from "./helps";
 import { Shelves } from "./models";
 import { type Deed, deeds, type Lost, past, type Then } from "./past";
 import { type Lying, marks, Prop } from "./props";
@@ -107,9 +108,9 @@ export class Before extends Station<Then> {
     };
   }
   /** What is left of each thing, together with its sentence, and the first time a friend shows how one plays. */
-  protected override teaches(now: Then, again: boolean): readonly Beat[] {
+  protected override teaches(now: Then): readonly Beat[] {
     if (now.kind !== "left") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const lies = [...this.#lies] as Deed[];
     const only = (at: number) => {
       this.#props.forEach((p, i) => {
@@ -117,7 +118,7 @@ export class Before extends Station<Then> {
       });
     };
     const beats: Beat[] = [0, 1, 2]
-      .filter((i) => !again && !this.met(`left-${lies[i]}`))
+      .filter((i) => !this.met(`left-${lies[i]}`))
       .map((i) => {
         const deed = lies[i] as Deed;
         const { text, clip } = past.did(deed);
@@ -165,6 +166,9 @@ export class Before extends Station<Then> {
       p.pale = i === t;
     });
   }
+  protected answer(now: Then) {
+    return answerOf.before(now);
+  }
   #lay(deeds: (Deed | null)[]) {
     this.#lies = deeds;
     void this.#things();
@@ -173,7 +177,7 @@ export class Before extends Station<Then> {
     if (now.kind === "gap") return this.#missing(now);
     const { deed } = now;
     const others = this.mates(deeds, deed, (d) => `left-${d}`);
-    const lies = mixed([deed, ...others], Math.random);
+    const lies = mixed([deed, ...others], this.random);
     this.#lay(lies);
     const line = past.did(deed);
     return {
@@ -185,10 +189,8 @@ export class Before extends Station<Then> {
       told: line.clip,
       choices: ["", "", ""],
       right: lies.indexOf(deed),
-      hints: [
-        `${own(past.verb(deed))}, ובעברית: ${past.means(deed)}.`,
-        `מחפשים: ${past.left(deed)}. העיגול מאיר.`,
-      ],
+      ...helps.before(now),
+      each: (i) => past.did(lies[i] as Deed).clip,
       good: `נכון. היא ${past.means(deed)}, וזה נשאר: ${past.left(deed)}.`,
       bad: (i) => {
         const other = lies[i] as Deed;
@@ -201,7 +203,7 @@ export class Before extends Station<Then> {
     const { deed, asked } = now;
     this.#lay([null, deed, null]);
     const { text, whole, of } = past.missing(now);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const [right, is] = [own(of[0] as string), own(of[2] ?? "")];
     const why = asked ? `${own("did")} כבר אומרת שזה היה, ולכן ${right}.` : `${right} אומרת: זה היה, ונגמר.`;
@@ -214,10 +216,7 @@ export class Before extends Station<Then> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: [
-        asked ? `${own("did")} כבר אומרת שזה היה.` : "מסתכלים על מה שנשאר: זה כבר נגמר.",
-        `${why} העיגול מאיר.`,
-      ],
+      ...helps.before(now),
       good: `נכון. ${why}`,
       bad: (i) => {
         const wrong = own(choices[i] ?? "");
@@ -236,7 +235,7 @@ export class Before extends Station<Then> {
   protected prove(now: Then): Question | null {
     if (now.kind !== "left") return null;
     const [once, is] = [past.once(now.deed), past.is(now.deed)];
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     const short = (text: string) => text.replace(/ (the|a|here)\b/, "\n$1");
     this.#lay([null, now.deed, null]);
     return {
@@ -248,10 +247,8 @@ export class Before extends Station<Then> {
       told: once.clip,
       choices: first ? [short(once.text), null, short(is.text)] : [short(is.text), null, short(once.text)],
       right: first ? 0 : 2,
-      hints: [
-        "מסתכלים עליה: היא עושה את זה עכשיו?",
-        `${own(past.verb(now.deed))} אומרת: זה היה, ונגמר. העיגול מאיר.`,
-      ],
+      hints: ["מסתכלים עליה: היא עושה את זה עכשיו?", `${own("is")} ו-${own("ing")} ביחד אומרות: עכשיו.`],
+      shown: NONE,
       good: `נכון. היא כבר סיימה, ונשאר רק סימן: ${past.left(now.deed)}.`,
       bad: () => ({
         name: own(plain(is.text)),
