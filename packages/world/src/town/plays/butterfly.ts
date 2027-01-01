@@ -43,6 +43,7 @@ export class Meadow {
   readonly #wings: T.Object3D[] = [];
   #flies = false;
   #time = 0;
+  #upright = true;
   readonly #calm: boolean;
 
   constructor(stage: Stage) {
@@ -178,10 +179,12 @@ export class Meadow {
     const k = Math.min(1, t / 1.6);
     const e = k * k * (3 - 2 * k);
     f.scale.setScalar(0.6 + 0.9 * e);
+    // Upright it rests over the numbers. On a wide picture the words are there, and the room is beside them.
+    const [x, y, z] = this.#upright ? [0, 1.5, -1.7] : [3.3, 0.9, 0];
     f.position.set(
-      Math.sin(t * 0.9) * 0.3 * e,
-      0.3 + 1.5 * e + Math.sin(t * 2.3) * 0.12 * e,
-      (TOP + LOW) / 2 - 1.7 * e,
+      (x + Math.sin(t * 0.9) * 0.3) * e,
+      0.3 + y * e + Math.sin(t * 2.3) * 0.12 * e,
+      (TOP + LOW) / 2 + z * e,
     );
     f.rotation.set(0.35, Math.sin(t * 0.9 + 1.2) * 0.35 * e, 0);
     const flap = this.#calm ? 0.35 : 0.5 + 0.55 * Math.sin(t * 9);
@@ -190,6 +193,7 @@ export class Meadow {
     });
   }
   shot(upright: boolean): Shot {
+    this.#upright = upright;
     return upright
       ? this.craft.shot([0, 9.6, 9.6], [0, 0, 1.15], 58)
       : this.craft.shot([0, 6.4, 9], [0, 0, 1.3], 41);
