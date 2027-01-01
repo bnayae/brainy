@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { pace, quick } from "./pace";
-import { does, press, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+import { press, presses, reads, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
 const shot = shooter("streets");
@@ -84,12 +84,6 @@ test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
 
-  /** Gives again and again until it says so. */
-  async function gives(page: Page, until: RegExp) {
-    for (let i = 0; i < 14 && !until.test(await says(page)); i++) await does(page, "לתת לכל עגלה");
-    await expect(told(page)).toContainText(until, slow);
-  }
-
   test("one loads the carts alike, sees when there isn't enough, and checks that none was lost", async ({
     page,
   }) => {
@@ -102,10 +96,11 @@ test.describe("the quay of the harbour", () => {
     await shot(page, "harbour-3-on");
     // Five for each is more than there is at the beginning, or soon after.
     await circle(2);
-    await gives(page, /לא שווה|✓/);
+    await presses(page, "לתת לכל עגלה", /לא שווה|✓/);
     await shot(page, "harbour-4-short");
     await circle(0);
-    await gives(page, /✓/);
+    await presses(page, "לתת לכל עגלה", /✓/);
+    await expect(told(page)).toContainText("✓", slow);
     await expect(told(page)).toContainText("לכל עגלה", slow);
     await shot(page, "harbour-5-why");
     await tries(

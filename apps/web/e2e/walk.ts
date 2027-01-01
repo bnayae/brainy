@@ -75,6 +75,37 @@ export async function does(page: Page, name: string) {
     )
     .toBe(true);
 }
+/**
+ * Presses the button of this name whenever it is open, until something was said. Looking and pressing are one step inside
+ * the page, and whatever was said is kept, because some words stay for a moment only: where pictures come slowly they may
+ * come and go between two looks from outside, and the button may be another one by the time it is pressed.
+ */
+export async function presses(page: Page, name: string, until: RegExp) {
+  await page.evaluate(() => {
+    const all = document.querySelector(".tw-told");
+    const heard = [all?.textContent ?? ""];
+    Object.assign(window, { heard });
+    new MutationObserver(() => {
+      heard.push(document.querySelector(".tw-told")?.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([label, words]) => {
+            const { heard } = window as unknown as { heard: string[] };
+            if (heard.some((h) => new RegExp(words ?? "").test(h))) return "said";
+            const button = [...document.querySelectorAll("button")].find((b) => b.ariaLabel === label);
+            if (button && button.ariaDisabled !== "true") button.click();
+            return heard.at(-1);
+          },
+          [name, until.source],
+        ),
+      { timeout: 240_000, intervals: [500] },
+    )
+    .toBe("said");
+}
 /** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
 export async function tries(
   page: Page,

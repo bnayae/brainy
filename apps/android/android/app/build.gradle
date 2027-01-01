@@ -56,6 +56,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "com.google.android.play:asset-delivery:$playAssetDeliveryVersion"
+    implementation "com.google.android.play:app-update:$playAppUpdateVersion"
     implementation project(':capacitor-android')
 }
 
