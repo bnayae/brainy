@@ -31,7 +31,8 @@ export function dockOf({ task: t, phase, solved }: ferry.State, picked: number |
   const { full, left } = ferry.parted(t);
   const wrong = phase === "off";
   const look: FerryLook = {
-    name: `${t.id} ${solved}`,
+    // Once it is solved it is counted, and what stands there stays as it is.
+    name: `${t.id} ${phase === "done" ? solved - 1 : solved}`,
     things: t.things,
     each: t.each,
     boats: [0],

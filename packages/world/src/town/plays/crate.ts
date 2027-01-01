@@ -339,7 +339,7 @@ export class Crate {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 6.9, 15.2], [0, 0.45, 3.1], 54)
+      ? this.craft.shot([0, 8.7, 14.1], [0, 0.35, 3.1], 54)
       : this.craft.shot([0, 4.9, 11.4], [0, 1.5, 3], 43);
   }
   dispose() {

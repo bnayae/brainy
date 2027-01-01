@@ -107,7 +107,9 @@ export const fruitStation =
       const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase]);
       if (key === shown) return;
       shown = key;
-      crate.show({ name: `${s.task.id} ${s.solved}`, ...boxOf(s, game.picked) });
+      // Once it is solved it is counted, and the box stays as it is.
+      const nth = s.phase === "done" ? s.solved - 1 : s.solved;
+      crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked) });
       pads = {
         at,
         all: game.options.map((offer, i) => ({
@@ -122,7 +124,7 @@ export const fruitStation =
       title: "דוכן הפירות",
       game,
       door: craft.spot(0, FRUIT.line),
-      name: craft.out([0, 3.9, 0.6]),
+      name: craft.out([0.5, 3.9, 0.6]),
       side: FRUIT.ground[2],
       big: BIG,
       holds: (x, z, on) => reach.fruit(on, x, z),
