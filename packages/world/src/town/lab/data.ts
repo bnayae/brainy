@@ -97,6 +97,8 @@ export interface Task {
   heard?: string;
   /** The button does something now. */
   ready: boolean;
+  /** To press it is the one thing to do now. */
+  calls?: boolean;
   /** What one looks at reaches up to the top, so in a picture that is wider than high the words stand beside it. */
   aside?: true;
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */

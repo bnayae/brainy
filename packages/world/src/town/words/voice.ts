@@ -9,6 +9,12 @@ export const files = {
   "en-first": new URL("../../../assets/words/voice-en-first.mp3", import.meta.url).href,
   "en-food": new URL("../../../assets/words/voice-en-food.mp3", import.meta.url).href,
   "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
+  "en-now": new URL("../../../assets/words/voice-en-now.mp3", import.meta.url).href,
+  "en-days": new URL("../../../assets/words/voice-en-days.mp3", import.meta.url).href,
+  "en-before": new URL("../../../assets/words/voice-en-before.mp3", import.meta.url).href,
+  "en-soon": new URL("../../../assets/words/voice-en-soon.mp3", import.meta.url).href,
+  "en-bell": new URL("../../../assets/words/voice-en-bell.mp3", import.meta.url).href,
+  "en-done": new URL("../../../assets/words/voice-en-done.mp3", import.meta.url).href,
   "en-stories": new URL("../../../assets/words/voice-en-stories.mp3", import.meta.url).href,
   "en-talk": new URL("../../../assets/words/voice-en-talk.mp3", import.meta.url).href,
   "en-talk-her": new URL("../../../assets/words/voice-en-talk-her.mp3", import.meta.url).href,
@@ -73,7 +79,7 @@ export class Voice {
     >;
     const one = what.split(" ");
     const from = Object.keys(all).find(
-      (name) => `${name}-`.startsWith(`${language}-`) && all[name]?.[one[0] ?? ""],
+      (name) => `${name}-`.startsWith(`${language}-`) && one.every((w) => all[name]?.[w]),
     );
     const said = one.flatMap((w) => (from && all[from]?.[w]) || []);
     const mixer = this.#mix();

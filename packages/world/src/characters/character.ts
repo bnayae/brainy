@@ -212,9 +212,14 @@ export class Player {
     this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted, helper }) ?? null;
   }
   #doing: Doing | null = null;
-  cheer() {
-    this.#wave = 0;
-    this.#glad = 0;
+  /** Waves, or stops waving. */
+  cheer(on = true) {
+    this.#wave = on ? 0 : 9;
+    if (on) this.#glad = 0;
+  }
+  /** Drawn in fewer goes, for somebody who is one of some in the picture. */
+  gather() {
+    this.#body.gather();
   }
   /** A smile. */
   glad() {
