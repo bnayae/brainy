@@ -1,4 +1,4 @@
-import { type Forge, HAMMER, PICKS, Strike, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, LETTERS, PICKS, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { lay, type Session, type State } from "../logic";
@@ -108,12 +108,15 @@ export class Scene {
       town.look(shots[which]);
       const reasons = order.why?.reasons ?? [];
       const draw =
-        phase === "why" ? reasons.map((r) => reasonDrawing(r.draw)) : (ask?.of ?? []).map(barDrawing);
+        phase === "why"
+          ? reasons.map((r) => reasonDrawing(r.draw))
+          : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
       town.choose({ ...PICKS[which], draw });
     }
     for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
     if (choice.found < 0 || choice.found === was?.found) return;
     town.chose(choice.found, true);
+    if (which === "scale") this.#forge?.tells();
     // Whoever comes back to what was answered already only sees it.
     if (fresh) return;
     this.#sound.play("right");
@@ -175,12 +178,14 @@ export class Scene {
       const all = mix.copper + mix.tin;
       const want = order.ask.total ?? all;
       // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
-      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), () => {
+      const comes = () => {
         if (!this.#still("pour")) return;
         this.#town?.look(shots.strike);
         void forge.take(true);
         forge.shows("plate");
-      });
+      };
+      const of = mix.tin ? (mix.copper ? "bronze" : "tin") : "copper";
+      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), comes, LETTERS[of]);
       for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
       if (this.#still("pour")) this.#session.poured();
       return;
