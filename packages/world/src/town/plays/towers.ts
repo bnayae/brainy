@@ -109,7 +109,9 @@ export class Towers {
    * the middle, or the second one is taken from the first. `beside`: the same in another way, for the same height.
    */
   show(all: readonly Heap[], parts: number | null, into: "add" | "take", beside: Heap | null = null) {
-    const key = JSON.stringify([all, parts, into, beside]);
+    const key = JSON.stringify([all, parts, into]);
+    // It stands beside what is there already, and that stays as it is.
+    if (beside && !this.#line.visible) this.#again(beside);
     if (key === this.#was) return;
     this.#was = key;
     for (const o of this.#blocks) this.craft.group.remove(o);
@@ -170,11 +172,6 @@ export class Towers {
           const was = base.map((b, i) => [h.x * SIDE, (i * TALL) / b.of] as const);
           keep(this.#stack(base, to * SIDE, to === h.x ? [] : was, 0));
         }
-      if (beside) {
-        keep(this.#stack(whole(beside), CLOSE, [], 0.5));
-        this.#line.visible = true;
-        this.#line.position.set(CLOSE / 2, FOOT + tall(beside) * TALL + 0.03, 0.72);
-      }
     } else {
       // As many as the second one has go beside it, and the rest stays in the middle.
       const [a, b] = all.map((h) => broken(h, parts));
@@ -185,6 +182,12 @@ export class Towers {
       [top, x] = [rest / parts, 0];
     }
     this.craft.send(this.#hook, [x, FOOT + top * TALL + 0.45, 0], { long: 1, high: x ? 0 : 1 });
+  }
+  #again(h: Heap) {
+    const all = h.blocks.flatMap(({ n, of, color }) => Array.from({ length: n }, () => ({ of, color })));
+    this.#blocks.push(...this.#stack(all, CLOSE, [], 0.1));
+    this.#line.visible = true;
+    this.#line.position.set(CLOSE / 2, FOOT + tall(h) * TALL + 0.03, 0.72);
   }
   readonly #red = new T.MeshBasicMaterial({ color: LEFT });
   /** A question over what is left. */
