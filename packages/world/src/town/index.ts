@@ -19,4 +19,4 @@ export {
   waysFrom,
 } from "./places";
 export type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
-export { Town, type TownOptions } from "./town";
+export { type Onward, Town, type TownOptions } from "./town";

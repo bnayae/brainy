@@ -124,6 +124,30 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) 
   await pace(page, 8);
   await restore();
 }
+/** A finger turns the picture by so many radians. */
+async function look(page: Page, by: number) {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const long = width * 0.6;
+  for (let left = Math.abs(by) / 0.0052; left > 1; left -= long) {
+    const way = Math.min(left, long) * Math.sign(by);
+    const from = width / 2 + way / 2;
+    await page.mouse.move(from, height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(from - way, height * 0.3, { steps: 4 });
+    await page.mouse.up();
+  }
+  await pictures(page, 3);
+}
+/** Whoever has walked somewhere turns to what stands there. */
+async function faces(page: Page, place: string) {
+  const to = { geometry: 2.9, biology: 2.72, countries: 5.03, harbour: 2.4 }[place];
+  const ahead = await page.evaluate(() => {
+    type Place = HTMLCanvasElement & { where?(): { ahead: number } };
+    return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.().ahead;
+  });
+  if (to === undefined || ahead === undefined) throw new Error("nobody looks anywhere here");
+  await look(page, Math.atan2(Math.sin(to - ahead), Math.cos(to - ahead)));
+}
 const upright = (page: Page) => {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   return width < height;
@@ -333,6 +357,73 @@ test.describe("walking between the places", () => {
     });
     expect(Math.hypot((spot?.x ?? 0) - 5.6, (spot?.z ?? 0) - 23.49)).toBeLessThan(0.2);
     expect(errors).toEqual([]);
+  });
+
+  // Each grows out of its own street, and its name stands under it. Two of them lead to a gate that stands there.
+  const hints = [
+    { in: "square", title: "כיכר המזרקה", at: null, to: "הנפחייה", url: /#\/game\/bronze-forge$/ },
+    {
+      in: "geometry",
+      title: "שכונת הגאומטריה",
+      at: [9.5, 15.4],
+      to: "הפסיפס",
+      url: /#\/game\/geometry-mosaic$/,
+    },
+    { in: "biology", title: "הגן החי", at: [18.5, 17], to: "מעגל הגשם", url: /#\/game\/rain-cycle$/ },
+    { in: "countries", title: "רחוב הארצות", at: [-3.6, -9], to: "רחוב הכימיה", url: /#\/place\/chemistry$/ },
+    { in: "harbour", title: "נמל החילוק", at: [10.6, 19.6], to: "רחוב לוח הכפל", url: /#\/place\/times$/ },
+  ] as const;
+  for (const hint of hints)
+    test(`a hint in ${hint.in} wakes when one comes near, and leads on only when it is pressed`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`/#/place/${hint.in}`);
+      await at(page, hint.title);
+      const way = button(page, `אל ${hint.to}`);
+      if (hint.at) {
+        await expect(way).toHaveCount(0);
+        await walk(page, hint.at);
+        await faces(page, hint.in);
+      }
+      await expect(way).toBeVisible(slow);
+      // The fox takes its time until all of its stones are there.
+      await pictures(page, 30);
+      await fits(page);
+      await shot(page, `30-hint-${hint.in}`);
+      await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`));
+      if (test.info().project.name === "desktop") await way.press("Enter");
+      else await way.click({ force: true });
+      await expect(page).toHaveURL(hint.url, slow);
+      expect(errors).toEqual([]);
+      if (hint.in === "square" || hint.in === "geometry") return;
+      // And back to the same point: out of the game, or by the words at the gate behind the player.
+      if (hint.in === "biology") {
+        await at(page, hint.to);
+        await expect(page.locator(".b-stick")).toBeVisible(slow);
+        await walk(page, [0, 3]);
+        await walk(page, [0, 6.1]);
+        await button(page, "חזרה לגן החי").click();
+      } else {
+        await at(page, hint.to);
+        await look(page, Math.PI);
+        const back = button(page, `אל ${hint.title}`);
+        await expect(back).toBeVisible(slow);
+        await shot(page, `31-back-${hint.in}`);
+        await back.press("Enter");
+      }
+      await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`), slow);
+      await at(page, hint.title);
+      await expect(way).toBeVisible(slow);
+      expect(errors).toEqual([]);
+    });
+  test("a hint is there at once for whoever asked for less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    await expect(button(page, "אל הנפחייה")).toBeVisible(slow);
+    await shot(page, "32-hint-still");
   });
 
   test("in the street of chemistry the water, the gold, the air and the candle are each explained at their own place", async ({

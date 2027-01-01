@@ -40,8 +40,14 @@ test("what a sign says of a game is what the game says of itself, and it brings 
   }
 });
 
-test("the cloud in the street of chemistry leads to a game that is there", () => {
-  const clouds = places.flatMap((p) => p.cloud ?? []);
-  expect(clouds).toEqual(["rain"]);
-  for (const to of clouds) expect(games.map((g) => g.id)).toContain(inGames[to]);
+test("whatever shows a way in a street leads to a place or a game that is there, and not back into the same street", () => {
+  const ways = places.flatMap((p) =>
+    [p.cloud, p.hint?.to].flatMap((to) => (to ? [[p.id, to] as const] : [])),
+  );
+  expect(ways.length).toBe(6);
+  for (const [from, to] of ways) {
+    expect(to).not.toBe(from);
+    const there = places.some((p) => p.id === to) || games.some((g) => g.id === inGames[to]);
+    expect(there, `${from}, ${to}`).toBe(true);
+  }
 });
