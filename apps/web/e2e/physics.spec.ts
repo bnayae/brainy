@@ -12,7 +12,9 @@ async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const all = [
-      ...document.querySelectorAll("header .b-button, .ps-ask, .b-next, .b-stick, .b-frame .b-action"),
+      ...document.querySelectorAll(
+        "header .b-button, .ps-ask, .b-next, .b-stick, .b-frame .b-action, .tw-points button",
+      ),
     ]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .map((e) => [e.className, e.getBoundingClientRect()] as const)
@@ -35,9 +37,15 @@ async function fits(page: Page) {
 }
 
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
-async function pick(page: Page, stage: "tree" | "earth", i: number, name: string) {
+async function pick(page: Page, stage: "tree" | "water" | "earth", i: number, name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
-  await walk(page, [(1 - i) * (width < height ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3], 0.28);
+  const tall = width < height;
+  // The water is beside the way, so its circles go along it.
+  const at: [number, number] =
+    stage === "water"
+      ? [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)]
+      : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
+  await walk(page, at, stage === "water" ? 0.2 : 0.28);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
 }
@@ -85,6 +93,22 @@ test.describe("in the orchard of the street of physics", () => {
     await says(page, "נכון, עוד 7");
     await fits(page);
     await shot(page, "5-seven");
+    await button(page, "הלאה").click();
+    // The water: a point at the side first, then a guess that isn't it.
+    await says(page, "מי יצוף?");
+    await button(page, "גודל").click();
+    await says(page, "משווים באותו גודל");
+    await fits(page);
+    await shot(page, "5a-size");
+    await button(page, "גודל").click();
+    await pick(page, "water", 0, "המטבע");
+    await says(page, "הפתעה: הכבד צף, והקל שקע");
+    await shot(page, "5b-floats");
+    await button(page, "הלאה").click();
+    await pick(page, "water", 2, "צף");
+    await says(page, "נכון, הקרח צף");
+    await fits(page);
+    await shot(page, "5c-ice");
     await button(page, "הלאה").click();
     await pick(page, "earth", 2, "5");
     await expect(page.getByText(/לאט מדי/)).toBeVisible(slow);

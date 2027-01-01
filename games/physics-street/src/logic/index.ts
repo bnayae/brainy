@@ -1,3 +1,3 @@
-export { falls, flies, landsFirst, type Show } from "./fall";
-export { type Act, acts, type Id, type Round, round } from "./round";
+export { DENSE, falls, flies, floats, landsFirst, type Show } from "./fall";
+export { type Act, acts, type Id, type Idea, type Point, type Round, round } from "./round";
 export { type Begun, type Options, type Result, Session, type State, soFar } from "./session";

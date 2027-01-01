@@ -1,2 +1,3 @@
 export { type Hangs, Physics, type Scene, SPEEDS, views } from "./physics";
-export { AT, arrange, physics, type StageName, spots, stages } from "./place";
+export { arrange, physics, STANDS, type StageName, spots, stages } from "./place";
+export type { Dense, Idea, Wets } from "./water";

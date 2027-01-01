@@ -45,11 +45,21 @@ test("from the apple to the moon, also through a surprise and a wrong guess", as
   await press("7");
   await title("נכון, עוד 7");
   await press("הלאה");
+  // One opens a point at the side and closes it, and then one guesses.
+  fireEvent.click(await screen.findByRole("button", { name: "משקל" }));
+  await title("מי כבד יותר?");
+  fireEvent.click(button("משקל"));
+  await press("המטבע");
+  await title("הפתעה: הכבד צף, והקל שקע");
+  await press("הלאה");
+  await press("שוקע");
+  await title("הפתעה: הקרח צף");
+  await press("הלאה");
   await press("12");
   await screen.findByText(/מהר מדי/);
   await press("8");
   await title("הוא נופל, ומפספס את הארץ");
-  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 0, total: 3 }));
+  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 0, total: 5 }));
   await press("מהתחלה");
   await title("למה הירח לא נופל?");
 });
@@ -63,7 +73,7 @@ test("help is always there: a small hint, and the steps, which say that there is
   fireEvent.click(button("עזרה"));
   fireEvent.click(button("איך דברים נופלים?"));
   expect(screen.getByText(/כוח המשיכה/)).toBeTruthy();
-  for (let i = 0; i < 4; i++) fireEvent.click(button("הבא"));
+  for (let i = 0; i < 5; i++) fireEvent.click(button("הבא"));
   expect(screen.getByText(/לא בגודל האמיתי/)).toBeTruthy();
   fireEvent.click(button("הבנתי"));
   expect(screen.queryByRole("region", { name: "איך דברים נופלים?" })).toBeNull();

@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Doer, Doing } from "../characters/strike";
 import type { Live, Stage, View } from "../town/live";
+import { AT, cleared } from "./basin";
 import { Earth, MIDDLE } from "./earth";
 import { ground, moon, sky } from "./ground";
 import { type Hour, hour, type Orchard } from "./light";
@@ -9,6 +10,7 @@ import { Ouch, type Wonder } from "./ouch";
 import { Circles } from "./rings";
 import { Bodies, type Body, built, Line } from "./things";
 import { hanging, trees } from "./trees";
+import { type Dense, type Idea, Water, type Wets } from "./water";
 import { type Word, Words } from "./words";
 
 /** What hangs on the long branch: an apple beside a ball of iron, two apples on a string beside one, or an apple alone. */
@@ -19,6 +21,10 @@ export interface Scene {
   hangs: Hangs | null;
   /** How many moments of the fall stay in the air, from 0 to 4. */
   fell: number;
+  /** What is tried in the water, whether it fell in already, and the point that is open. */
+  water?: Wets | null;
+  wet?: boolean;
+  idea?: Idea | null;
   /** How much somebody guessed for the next moment. */
   guess?: number | null;
   /** The ways around the earth that were tried. */
@@ -45,6 +51,11 @@ const ROUND = 5.2;
 /** Where somebody stands to be hit on the head, which is so high, and looks at us. */
 const UNDER = { x: -0.1, z: -1.1, head: 1.66 };
 
+const basin = {
+  wide: { from: [AT.x + 7, 2.2, AT.z], to: [AT.x, 1.24, AT.z], fov: 45 },
+  tall: { from: [AT.x + 7.9, 2.5, AT.z], to: [AT.x, 1.12, AT.z], fov: 52 },
+} satisfies View;
+
 /** What the camera looks at. In a tall picture the words are over the upper fifth. */
 export const views = {
   /** All of the way, from the orchard up to the moon. It is in front of the gate that one came through, and not over it. */
@@ -66,6 +77,17 @@ export const views = {
     wide: { from: [0, 2.9, -5.2], to: [0, 2.65, MIDDLE.z], fov: 54 },
     tall: { from: [0, 2.9, -5.8], to: [0, 2.3, MIDDLE.z], fov: 60 },
     stand: { wide: [1.95, -11.7, Math.PI - 0.5], tall: [1.1, -11.9, Math.PI - 0.35] },
+  },
+  /** The water, and the circles before it. One sees it in the same way while things fall in. */
+  water: {
+    ...basin,
+    free: true,
+    circles: true,
+  },
+  /** Whoever chose steps aside, so that nothing of it is hidden. */
+  drop: {
+    ...basin,
+    stand: { wide: [-1.5, AT.z - 1.95, 0.5 - Math.PI / 2], tall: [-2.1, AT.z - 1.27, 0.35 - Math.PI / 2] },
   },
   /** While one chooses: what it is about, and all of the circles over the controls. */
   tree: {
@@ -115,6 +137,7 @@ export class Physics implements Live {
   readonly #mark = new Line("#8fd0ff", 0.018, true);
   readonly #words = new Words();
   readonly earth: Earth;
+  readonly water: Water;
   #moves: Move[] = [];
 
   // What is there now.
@@ -133,10 +156,10 @@ export class Physics implements Live {
   /** One that fell down to the earth lies there, until the next one is thrown. */
   #lies: number | null = null;
 
-  constructor(o: Stage) {
+  constructor(o: Stage, dense: Dense) {
     this.#o = o;
     const { scene, tex, data, parts } = o;
-    const orchard = (data as unknown as { orchard: Orchard }).orchard;
+    const orchard = cleared((data as unknown as { orchard: Orchard }).orchard);
     const now = hour(orchard);
     this.now = now;
     this.#sky = sky(tex, now);
@@ -151,6 +174,7 @@ export class Physics implements Live {
     const far = new Bodies("apple", 400, now, false);
     far.set(hanging(orchard).map((at, i) => ({ at, size: 0.07, lean: Math.sin(i * 3.1) * 0.2, turn: i })));
     this.earth = new Earth(tex.globe, now, SPEEDS);
+    this.water = new Water(now, dense, o.calm);
     this.glows.push(
       this.#sky,
       this.#moon,
@@ -164,6 +188,7 @@ export class Physics implements Live {
       this.#iron.mesh,
       ...[...this.#strings, ...this.#levels, ...this.#dashes, this.#mark].map((l) => l.mesh),
       this.earth.group,
+      this.water.group,
       this.#words.group,
     );
     scene.scene.add(...this.glows);
@@ -173,7 +198,7 @@ export class Physics implements Live {
   // ---- What the game asks for. Each of them is over when it was seen
 
   /** At once, without any motion. */
-  set({ night, hangs, fell, guess = null, speeds = [] }: Scene) {
+  set({ night, hangs, fell, water = null, wet = false, idea = null, guess = null, speeds = [] }: Scene) {
     this.halt();
     this.now.night.value = night ? 1 : 0;
     this.#hangs = hangs;
@@ -189,6 +214,7 @@ export class Physics implements Live {
     for (const s of speeds) this.earth.draw(s, 1);
     this.#keeps = speeds.includes(8);
     this.#lies = null;
+    this.water.set(water, wet, idea);
   }
   /** From what is seen now to another beginning, without a cut. */
   async to(next: Scene) {
@@ -299,6 +325,8 @@ export class Physics implements Live {
     this.#halo.visible = this.now.night.value > 0.01;
     const words: Word[] = [];
     this.#falls(words);
+    this.water.size(h * pixels);
+    this.water.step(dt, this.#shown, words, camera.aspect < 1 ? 1 : 0.86);
     this.earth.step(dt, h * pixels, calm);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);

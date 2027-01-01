@@ -55,7 +55,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
-const TaskPoints = lazy(() => import("./TaskPoints"));
+const TaskPoints = lazy(() => import("@brainy/ui/points"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {

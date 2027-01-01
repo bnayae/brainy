@@ -1,8 +1,8 @@
 import {
-  AT,
   type Hangs,
   type Physics,
   type Scene as Seen,
+  STANDS,
   type StageName,
   spots,
   views,
@@ -15,11 +15,14 @@ import type { Act, Id, Session, Show, State } from "../logic";
 const NEAR = 2.9;
 const AWAY = 3.6;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const stageOf = (id: Id): StageName => (id === "around" ? "earth" : "tree");
+const stageOf = (id: Id): StageName =>
+  id === "around" ? "earth" : id === "float" || id === "same" ? "water" : "tree";
 const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
-/** In the middle of a round where there is only one, and else from right to left. */
-const places = ({ choices }: State["round"]) =>
-  choices.length === 1 ? [null, choices[0] ?? null, null] : choices;
+/** From the camera for a round of each place. */
+const from = { tree: views.tree, water: views.water, earth: views.hill };
+/** From right to left. One alone is in the middle, and two have the middle between them. */
+const places = ({ choices: [a, b, c] }: State["round"]) =>
+  (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
 /** What is in this circle now, if anything. */
 export function choiceAt(state: State, spot: string | null) {
   const i = spots.findIndex((s) => s.id === spot);
@@ -28,11 +31,14 @@ export function choiceAt(state: State, spot: string | null) {
   return places(state.round)[i % 3] ?? null;
 }
 /** What is seen when nothing moves. */
-const seen = ({ round: { id }, done, tried, picked }: State): Seen => ({
+const seen = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
   night: id === "around",
   hangs: id === "story" && !done ? null : (hangs[id] ?? null),
   fell: id === "next" ? (done ? 4 : 3) : done && hangs[id] ? 4 : 0,
   guess: id === "next" && !done && tried.length ? Number(picked ?? tried.at(-1)) : null,
+  water: id === "float" ? "pair" : id === "same" ? "cubes" : null,
+  wet: done,
+  idea: point,
   speeds: id === "around" ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(Number) : [],
 });
 
@@ -90,7 +96,8 @@ export class Scene {
     const { round, opens, done, show } = this.#session.state;
     if (!this.#town || opens || done || show) return false;
     const { x, z } = this.#town.at;
-    return Math.hypot(x, z - AT[stageOf(round.id)]) < (this.#chooses ? AWAY : NEAR);
+    const at = STANDS[stageOf(round.id)];
+    return Math.hypot(x - at.x, z - at.z) < (this.#chooses ? AWAY : NEAR);
   }
   #near() {
     if (this.#close() !== this.#chooses && !this.#session.state.show) this.#back();
@@ -99,7 +106,7 @@ export class Scene {
   #back() {
     const { round, opens, done } = this.#session.state;
     this.#chooses = this.#close();
-    if (this.#chooses) this.#town?.look(stageOf(round.id) === "tree" ? views.tree : views.hill);
+    if (this.#chooses) this.#town?.look(from[stageOf(round.id)]);
     // What was solved is looked at as long as one wants to.
     else if (!done && !opens) this.#town?.look(null);
   }
@@ -109,6 +116,7 @@ export class Scene {
     const was = this.#was;
     this.#was = now;
     if (now.show && now.show !== was.show) void this.#play(now.show);
+    else if (now.point !== was.point) this.#orchard?.water.think(now.point);
     else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens) this.#begin(now);
     this.#signs();
   }
@@ -144,7 +152,14 @@ export class Scene {
     const on = () => !this.#gone && turn === this.#turn;
     const [town, orchard] = [this.#town, this.#orchard];
     if (town && orchard) {
-      const view = show.what === "story" ? views.legend : show.what === "throw" ? views.earth : views.fall;
+      const view =
+        show.what === "story"
+          ? views.legend
+          : show.what === "throw"
+            ? views.earth
+            : show.what === "drop"
+              ? views.drop
+              : views.fall;
       town.look(view);
       // First one stands there and the camera too, so that nothing of it is missed.
       for (let i = 0; i < 40 && on() && !town.stands; i++) await wait(50);
@@ -179,6 +194,12 @@ export class Scene {
         return orchard.fall(4);
       case "mark":
         return orchard.guess(show.units);
+      case "drop": {
+        const over = orchard.water.drop();
+        await wait(480);
+        this.#sound.play("thud");
+        return over;
+      }
       case "throw":
         this.#sound.play("throw");
         return orchard.throwAt(show.speed);

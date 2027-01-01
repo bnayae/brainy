@@ -177,8 +177,13 @@ export function trees(parts: readonly Part[], orchard: Orchard, tex: Record<stri
 }
 /** The places of all the apples that hang in the trees. */
 export const hanging = (orchard: Orchard) =>
-  (["hero", "tree"] as const).flatMap((kind) =>
-    stands(orchard, kind).flatMap((m) =>
-      orchard.apples[kind].slice(0, kind === "hero" ? 26 : 8).map((a) => new T.Vector3(...a).applyMatrix4(m)),
-    ),
-  );
+  (["hero", "tree"] as const)
+    .flatMap((kind) =>
+      stands(orchard, kind).flatMap((m) =>
+        orchard.apples[kind]
+          .slice(0, kind === "hero" ? 26 : 8)
+          .map((a) => new T.Vector3(...a).applyMatrix4(m)),
+      ),
+    )
+    // None is seen over the water, where others hang that one plays with.
+    .filter(({ x, z }) => x > -3 || x < -11 || Math.abs(z + 2.5) > 3.5);

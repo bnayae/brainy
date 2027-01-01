@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Circles as Floor, RADIUS } from "../street/circles";
 import type { Rings } from "../town/live";
-import { type StageName, spots } from "./place";
+import { arrange, STANDS, type StageName, spots } from "./place";
 import { type Word, Words } from "./words";
 
 /** As everywhere where one learns by choosing (town/plays/choices.ts). */
@@ -44,6 +44,7 @@ export class Circles implements Rings {
   show(stage: StageName, words: readonly (string | null)[]) {
     if (!this.any) this.#time = 0;
     this.#stage = stage;
+    arrange(undefined, stage);
     this.#now = words;
     spots.forEach((_, i) => {
       this.#floor.show(i, this.has(i));
@@ -66,6 +67,7 @@ export class Circles implements Rings {
       this.#floor.place(i, s.x, s.z);
       const k = calm || !this.has(i) ? 1 : Math.min(1, Math.max(0, (this.#time - (i % 3) * BETWEEN) / JUMP));
       const come = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+      if (s.r < 0) return;
       this.#floor.jump(i, Math.sin(Math.PI * k) * 0.3, (come * s.r) / RADIUS);
       // The light over it is as wide as it is.
       if (k === 1) this.#floor.size(i, s.r / RADIUS);
@@ -77,7 +79,8 @@ export class Circles implements Rings {
     const words: Word[] = spots.flatMap((s, i) => {
       const text = this.has(i) ? this.#now[i % 3] : null;
       if (!text) return [];
-      const at = new T.Vector3(s.x, 0.1, s.z + s.r * 0.25);
+      const [rx, rz] = STANDS[s.stage].right;
+      const at = new T.Vector3(s.x - rz * s.r * 0.25, 0.1, s.z + rx * s.r * 0.25);
       // From afar it is only a place.
       const near = Math.min(1, Math.max(0, (12.5 - at.distanceTo(eye.position)) / 2.5));
       const size = /\d/.test(text) ? 23 : 17;

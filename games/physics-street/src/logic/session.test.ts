@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import game from "../index";
 import guide from "../packs/guide.json" with { type: "json" };
 import { solves } from "./fall";
-import { type Act, falls, flies, type Options, Session } from "./index";
+import { type Act, DENSE, falls, flies, floats, type Options, Session } from "./index";
 
 const rounds = game.packs[0]?.items ?? [];
 const begin = (more: Partial<Options> = {}) => {
@@ -27,6 +27,13 @@ describe("the physics", () => {
   test("five lands, eight goes around and twelve leaves", () => {
     expect([5, 8, 12].map(flies)).toEqual(["lands", "circles", "leaves"]);
   });
+  test("what is lighter than as much water floats, whatever it weighs", () => {
+    const all = Object.keys(DENSE) as (keyof typeof DENSE)[];
+    expect(all.filter(floats)).toEqual(["apple", "ice"]);
+    // The numbers that are written are the real ones, rounded.
+    expect([DENSE.apple, DENSE.ice].map((d) => d.toFixed(1))).toEqual(["0.8", "0.9"]);
+    expect(Math.round(DENSE.copper)).toBe(9);
+  });
   test("every round has one answer, and every other choice is told why", () => {
     for (const r of rounds) {
       expect(r.choices.filter((c) => solves(r.id, c.act)).length, r.id).toBe(1);
@@ -44,12 +51,12 @@ test("whoever knows everything gets to the moon without the twins", () => {
   s.next();
   play("under");
   expect(s.told.title).toBe("ככה מספרים על ניוטון");
-  for (const a of ["together", "7", "8"] as const) {
+  for (const a of ["together", "7", "apple", "floats", "8"] as const) {
     s.next();
     play(a);
   }
-  expect(onMoment.mock.calls.flat()).toEqual(["story", "first", "next", "around"]);
-  expect(onFinish).toHaveBeenCalledWith({ correct: 3, total: 3, durationMs: 0 });
+  expect(onMoment.mock.calls.flat()).toEqual(["story", "first", "next", "float", "same", "around"]);
+  expect(onFinish).toHaveBeenCalledWith({ correct: 5, total: 5, durationMs: 0 });
   s.next();
   expect(s.state.opens).toBe(true);
 });
@@ -71,8 +78,12 @@ test("whoever is surprised sees why, and tries it once more with two apples", ()
   expect(s.told.more).toContain("עם 6");
   play("7");
   s.next();
+  play("coin");
+  s.next();
+  play("sinks");
+  s.next();
   play("12", "5", "8");
-  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 3, durationMs: 0 });
+  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 5, durationMs: 0 });
 });
 test("a hint is small, and goes away with the next choice", () => {
   const { s, play } = begin();
@@ -95,10 +106,11 @@ test("what was reached waits, and whatever else was kept is no problem", () => {
   const kept = JSON.parse(JSON.stringify(s.begun));
   const again = begin({ saved: kept });
   expect(again.s.state).toMatchObject({ round: { id: "next" }, tried: ["5"], opens: false });
-  again.play("7");
-  again.s.next();
-  again.play("8");
-  expect(again.onFinish).toHaveBeenCalledWith({ correct: 1, total: 3, durationMs: 0 });
+  for (const a of ["7", "apple", "sinks", "8"] as const) {
+    again.play(a);
+    again.s.next();
+  }
+  expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 5, durationMs: 0 });
   for (const saved of [null, 7, "x", {}, { round: "no" }, { round: "next", tried: 3, first: null }])
     expect(begin({ saved }).s.state.show).toBeNull();
 });
@@ -113,4 +125,38 @@ test("what isn't there to choose does nothing, and neither does a choice while s
 });
 test("the guide is short enough to read", () => {
   for (const { say } of guide) expect(say.length).toBeLessThan(115);
+});
+
+test("the points at the sides open one at a time, show what helps next, and never say what floats", () => {
+  const { s, play } = begin();
+  expect(s.points).toEqual([]);
+  s.begin(rounds.findIndex((r) => r.id === "float"));
+  expect(s.points.map((p) => [p.id, p.side])).toEqual([
+    ["push", "left"],
+    ["air", "left"],
+    ["fall", "left"],
+    ["size", "right"],
+    ["weight", "right"],
+    ["shape", "right"],
+  ]);
+  const next = () => s.points.filter((p) => p.next).map((p) => p.id);
+  expect(next()).toEqual(["push"]);
+  s.point("push");
+  expect(s.told.title).toBe("המים דוחפים למעלה");
+  expect(next()).toEqual(["weight"]);
+  s.point("air");
+  expect(s.points.filter((p) => p.open).map((p) => p.id)).toEqual(["air"]);
+  s.point("air");
+  expect(s.told.title).toBe("מי יצוף?");
+  for (const p of s.points) expect(`${p.title} ${p.more}`).not.toMatch(/התפוח (יצוף|צף)|המטבע (ישקע|שוקע)/);
+  // While something falls there is nothing to read, and what was opened stays known.
+  s.point("size");
+  s.act("apple");
+  expect(s.points).toEqual([]);
+  expect(s.state.point).toBeNull();
+  s.shown();
+  s.next();
+  expect(s.points.filter((p) => p.seen).map((p) => p.id)).toEqual(["push", "air", "size"]);
+  play("floats");
+  expect(s.told.title).toBe("נכון, הקרח צף");
 });

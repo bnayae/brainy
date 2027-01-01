@@ -1,5 +1,5 @@
 import { type Show, shows, solves } from "./fall";
-import type { Act, Id, Round } from "./round";
+import { type Act, type Id, type Idea, ideas, type Point, type Round } from "./round";
 
 export interface Result {
   correct: number;
@@ -22,6 +22,9 @@ export interface State {
   tried: Act[];
   hint: boolean;
   done: boolean;
+  /** The point at the side that is open, and those that were opened in this round and those like it. */
+  point: Idea | null;
+  seen: readonly Idea[];
   /** How often it wasn't what one expected, and how often it was, in all of the rounds. */
   misses: number;
   hits: number;
@@ -43,9 +46,9 @@ export interface Options {
   now?(): number;
 }
 /** The questions that count. */
-const COUNT: readonly Id[] = ["first", "next", "around"];
+const COUNT: readonly Id[] = ["first", "next", "float", "same", "around"];
 /** One sees what happens whatever one expected, so there is nothing to try again. */
-const ONCE: readonly Id[] = ["first", "twins"];
+const ONCE: readonly Id[] = ["first", "twins", "float", "same"];
 
 /** The game, without anything that is seen. The view shows `state`, and tells when what it shows is over. */
 export class Session {
@@ -103,8 +106,8 @@ export class Session {
   }
   #start(at: number): State {
     const round = this.#o.rounds[at] as Round;
-    const { misses = 0, hits = 0 } = this.#state ?? {};
-    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, misses, hits }; // biome-ignore format: in a line
+    const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
+    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, point: null, seen, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -124,6 +127,7 @@ export class Session {
     if (COUNT.includes(id)) this.#first[id] ??= right;
     this.#set({
       show: shows(id, act),
+      point: null,
       picked: act,
       missed: !right,
       tried: right || tried.includes(act) ? tried : [...tried, act],
@@ -153,6 +157,8 @@ export class Session {
     if (opens && round.opens) return round.opens;
     // While it falls one looks, and nothing is given away.
     if (show) return { title: round.title, more: round.more };
+    const open = round.points?.find((p) => p.id === this.#state.point);
+    if (open) return open;
     const why = picked && round.tells[picked];
     if (done) return missed && why ? { title: why, more: round.why } : { title: round.done, more: round.why };
     if (hint && round.hint) return { title: round.title, more: round.hint };
@@ -163,6 +169,25 @@ export class Session {
     const { done, show, at, opens } = this.#state;
     if (opens) return this.#set({ opens: false });
     if (done && !show) this.begin(this.last ? 0 : this.#after(at));
+  }
+  /** The points at the sides, as long as nothing is being shown. `next`: the one that helps most now. */
+  get points(): readonly (Point & { side: "left" | "right"; open: boolean; seen: boolean; next: boolean })[] {
+    const { round, show, opens, point, seen } = this.#state;
+    if (show || opens || !round.points) return [];
+    const next = round.points.find((p) => !seen.includes(p.id));
+    return ideas.flatMap((id, i) => {
+      const p = round.points?.find((q) => q.id === id);
+      if (!p) return [];
+      const side = i < ideas.length / 2 ? "left" : "right";
+      return [{ ...p, side, open: point === id, seen: seen.includes(id), next: p === next && point !== id }];
+    });
+  }
+  /** One of them was pressed. Another press closes it. */
+  point(id: string) {
+    const it = this.points.find((p) => p.id === id);
+    if (!it) return;
+    const { seen } = this.#state;
+    this.#set({ point: it.open ? null : it.id, seen: it.seen ? seen : [...seen, it.id] });
   }
   /** Any round, from its beginning. */
   begin(at: number) {

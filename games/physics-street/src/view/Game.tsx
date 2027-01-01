@@ -22,14 +22,16 @@ import { type Physics, physics } from "@brainy/world/physics";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { choiceAt, Scene } from "./scene";
-import { choose, Drawn, lines, Rings } from "./signs";
+import { choose, Drawn, ideas, lines, Rings } from "./signs";
 import { World } from "./World";
 import "./game.css";
+
+const SidePoints = lazy(() => import("@brainy/ui/points"));
 
 /** What the place is made of, for whoever brings it before one gets here. */
 export const files = () => [physics.file, ...Object.values(physics.pictures)];
@@ -42,6 +44,8 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   first: { name: "מי ינחת ראשון?", note: "תפוח מול כדור ברזל" },
   twins: { name: "ואם קושרים שניים?", note: "עוד ניחוש אחד" },
   next: { name: "כמה הוא ייפול עכשיו?", note: "1, 3, 5, ואז?" },
+  float: { name: "מי יצוף?", note: "תפוח ומטבע במים" },
+  same: { name: "לאן שייך קרח?", note: "משקל סגולי" },
   around: { name: "להקיף את הארץ", note: "תפוח מהר גבוה מאוד" },
 };
 
@@ -167,7 +171,13 @@ export default function Game({
 
   const { title, more } = session.told;
   const mood =
-    show || opens ? "ask" : done && !state.missed ? "right" : state.missed && !state.hint ? "wrong" : "ask";
+    show || opens || state.point
+      ? "ask"
+      : done && !state.missed
+        ? "right"
+        : state.missed && !state.hint
+          ? "wrong"
+          : "ask";
   const say = on
     ? "לוחצים על החץ כדי להמשיך."
     : choice
@@ -176,7 +186,7 @@ export default function Game({
         ? `כאן חוזרים ${homeward}.`
         : round.id === "story"
           ? "הולכים אל העיגול שעל השביל."
-          : "נכנסים לאחד משלושת העיגולים שעל השביל.";
+          : "נכנסים לאחד העיגולים שעל השביל.";
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && done && !show ? link : undefined;
   const mid = session.begun && {
@@ -243,6 +253,21 @@ export default function Game({
                   </Button>
                 ))}
             </div>
+          )}
+          {(town || flat) && !over && session.points.length > 0 && (
+            <Suspense>
+              <SidePoints
+                points={session.points.map((p) => ({
+                  ...p,
+                  drawing: ideas[p.id],
+                  open: p.open ? "last" : undefined,
+                }))}
+                onPress={(id) => {
+                  sound.play("tap");
+                  session.point(id);
+                }}
+              />
+            </Suspense>
           )}
           {walks && (
             <Stick
