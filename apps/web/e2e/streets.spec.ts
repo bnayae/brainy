@@ -170,6 +170,23 @@ test.describe("the house of the times table", () => {
   });
 });
 
+test.describe("the crate at the stand", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("whoever asks for help there sees another crate, and comes back to the same one", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [5.5, 6.65], 0.4);
+    await expect(told(page).locator("b").first()).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "crate-1-on");
+    await looksAtAnother(page, (i) => shot(page, `crate-${i}`));
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
@@ -942,7 +959,6 @@ test.describe("the table of experiments", () => {
     await expect(told(page)).toContainText("להגיע לירוק", slow);
     await page.waitForTimeout(1500);
     await shot(page, "table-1-on");
-    await looksAtAnother(page, (i) => shot(page, `table-${i}`));
     const [acid, base] = circles(page, 2);
     const sour = /בקערה יש חומצה/.test(await says(page));
     const [other, same] = sour ? [base, acid] : [acid, base];
