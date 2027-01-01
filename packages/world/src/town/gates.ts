@@ -26,6 +26,7 @@ const lights: Record<string, string> = {
   body: "#ff8f78",
   vessel: "#ff8a4a",
   math: "#9fdcea",
+  mirrors: "#ffbe7a",
 };
 
 /**

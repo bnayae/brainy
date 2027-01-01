@@ -19,16 +19,23 @@ export async function showStick(page: Page) {
   });
 }
 
-/** Walks to a place in the street with the stick. */
-export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
+/**
+ * Walks to a place in the street with the stick. Whoever `tries` stops before what stands in the way, instead of pushing
+ * against it.
+ */
+export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5, tries = false) {
   await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   await page.mouse.move(cx, cy);
   await page.mouse.down();
+  let [before, still] = [[0, 0] as readonly [number, number], 0];
   for (let i = 0; i < 500; i++) {
     const at = await where(page);
     if (!at) throw new Error("nobody walks here");
+    still = Math.hypot(at.x - before[0], at.z - before[1]) < 0.004 ? still + 1 : 0;
+    before = [at.x, at.z];
+    if (tries && still > 40) break;
     const [dx, dz] = [x - at.x, z - at.z];
     const far = Math.hypot(dx, dz);
     if (far < near) break;

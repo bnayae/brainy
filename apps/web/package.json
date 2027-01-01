@@ -15,6 +15,7 @@
     "@brainy/geometry-areas": "0.1.0",
     "@brainy/geometry-triangles": "0.1.0",
     "@brainy/quick-quiz": "0.1.0",
+    "@brainy/live-mistakes": "*",
     "@brainy/rain-cycle": "*",
     "@brainy/street-tasks": "0.1.0",
     "@brainy/ui": "0.1.0",

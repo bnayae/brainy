@@ -1,7 +1,7 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
 import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
-import { bringQuietly } from "@brainy/world/later";
+import { bringQuietly, type Part } from "@brainy/world/later";
 import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
@@ -62,11 +62,16 @@ function Screens() {
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
-  // What is in this one uses what is in those, so it is asked for after them.
-  const body = usePart("body", !!far.here && screen === "place" && id === comesIn.body);
+  // What is in these uses what is in those, so they are asked for after them.
+  const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
+  const body = usePart("body", near("body"));
+  const mouths = usePart("mouths", near("mouths"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
-  const farIs = (to: string): Far => (partFor(to) === "body" && far.here ? body : far);
+  const farIs = (to: string): Far => {
+    const part = far.here ? partFor(to) : undefined;
+    return part === "body" ? body : part === "mouths" ? mouths : far;
+  };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
   /** The place to go to first, for one that comes only when somebody is there. */
@@ -100,7 +105,7 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || far.here === undefined || body.here === undefined) return <Loading />;
+  if (!skin || [far, body, mouths].some((part) => part.here === undefined)) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")

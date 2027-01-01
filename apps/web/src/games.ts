@@ -2,6 +2,7 @@ import { sign as forge } from "@brainy/bronze-forge/sign";
 import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
+import { sign as mistakes } from "@brainy/live-mistakes/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
@@ -11,7 +12,7 @@ import type { Part } from "@brainy/world/later";
  * Every game that a player can get to, by its sign alone: the app opens with this list, and the rest comes with the game
  * (docs/speed.md). A game comes in only after an owner approved how it looks and plays (AGENTS.md).
  */
-export const games = [triangles, stage, fields, mosaic, forge, rain, vessel] as unknown as [
+export const games = [triangles, stage, fields, mosaic, forge, rain, vessel, mistakes] as unknown as [
   GameSign,
   ...GameSign[],
 ];
@@ -58,6 +59,7 @@ export const inGames: Record<string, string> = {
   forge: forge.id,
   rain: rain.id,
   vessel: vessel.id,
+  mirrors: mistakes.id,
 };
 
 /** The gate that leads into a game. */
@@ -68,10 +70,11 @@ export const partOf: Record<string, Part> = {
   [mosaic.id]: "places",
   [rain.id]: "places",
   [vessel.id]: "body",
+  [mistakes.id]: "mouths",
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
-export const comesIn: Partial<Record<Part, string>> = { body: "biology" };
+export const comesIn: Partial<Record<Part, string>> = { body: "biology", mouths: "languages" };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
 export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));

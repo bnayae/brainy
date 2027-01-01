@@ -340,7 +340,9 @@ export class WordStreet {
       // And only what is well inside the picture, so that none comes under the buttons.
       const far = words === lead.words ? -99 : at.distanceTo(cam.position);
       const { x, y, z } = seen.copy(at).project(cam);
-      if (!open || Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6) || z >= 1) return [];
+      if (!open || z >= 1) return [];
+      // Where one goes next is written there in any case, so the others make room for it.
+      if (words !== lead.words && (Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6))) return [];
       const { half, shown } = words;
       // It always stays whole on the page.
       const most = Math.max(0, page[0] / 2 - half[0] - 10);
