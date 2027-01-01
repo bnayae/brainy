@@ -15,13 +15,16 @@ import lands, { takes as landsTakes } from "./lands";
 
 export default together(
   lands,
-  streetOf([
-    hoursStation(geoHours.packs.flatMap((p) => p.items)),
-    sizesStation(geoSizes.packs.flatMap((p) => p.items)),
-    troveStation(geoTrove.packs.flatMap((p) => p.items)),
-    heightsStation(geoHeights.packs.flatMap((p) => p.items)),
-    platesStation(geoPlates.packs.flatMap((p) => p.items)),
-  ]),
+  streetOf(
+    [
+      hoursStation(geoHours.packs.flatMap((p) => p.items)),
+      sizesStation(geoSizes.packs.flatMap((p) => p.items)),
+      troveStation(geoTrove.packs.flatMap((p) => p.items)),
+      heightsStation(geoHeights.packs.flatMap((p) => p.items)),
+      platesStation(geoPlates.packs.flatMap((p) => p.items)),
+    ],
+    true,
+  ),
 );
 export { lands as street } from "./lands-street";
 /** What the plays of this street move of the things that stand in it. */

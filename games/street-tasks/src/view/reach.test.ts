@@ -13,7 +13,7 @@ import { atHours } from "./countries/hours";
 import { atPlates } from "./countries/plates";
 import { atSizes } from "./countries/sizes";
 import { atTrove } from "./countries/trove";
-import { beside, reach } from "./reach";
+import { atLab, beside, reach } from "./reach";
 
 const file = (url: string) =>
   new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
@@ -44,6 +44,10 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       const comes = at(BEFORE + 0.9);
       expect(reach[street](true, ...stands), `${gate.to}, stands`).toBe(false);
       expect(reach[street](false, ...comes), `${gate.to}, comes out`).toBe(false);
+      if (street === "biology") {
+        expect(atLab(true, ...stands), `${gate.to}, the laboratory`).toBe(false);
+        expect(atLab(false, ...comes), `${gate.to}, the laboratory`).toBe(false);
+      }
       if (street !== "countries") continue;
       expect(atHours(...stands, true), `${gate.to}, hours`).toBe(false);
       expect(atHours(...comes, false), `${gate.to}, hours`).toBe(false);
@@ -91,4 +95,9 @@ test("nothing stands between the way through the countries and what one learns b
     }
     expect(Math.hypot(door[0] - at[0], door[1] - at[1]), `${name}: ${at}`).toBeLessThan(0.1);
   }
+});
+
+test("in the living garden one is at the ladder or at the laboratory, and never at both", () => {
+  for (let x = -28; x <= 28; x += 0.5)
+    for (let z = -29; z <= 28; z += 0.5) expect(reach.biology(true, x, z) && atLab(true, x, z)).toBe(false);
 });

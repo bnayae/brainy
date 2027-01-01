@@ -5,7 +5,7 @@ import type { Takes } from "./play";
 import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** The four halves of a step: their light, their own colour and their shade, whether they are long, and how many teeth. */
-const KIND = {
+export const KIND = {
   A: ["#e2796a", "#a93a34", "#4f1718", true, 2],
   T: ["#ffe391", "#c08a2a", "#6d4611", false, 2],
   G: ["#7fcfa0", "#2f7f5a", "#123c2c", true, 3],
@@ -14,7 +14,7 @@ const KIND = {
 export type Letter = keyof typeof KIND;
 const LETTERS = ["A", "T", "G", "C"] as const;
 const SIDES = [-1, 1] as const;
-const INK = "#0e1726";
+export const INK = "#0e1726";
 /** The rings of the tower, where its strands are of the same stuff. */
 const RING = ["#f4f9ff", "#a9bcd8", "#55698f"] as const;
 
@@ -48,7 +48,11 @@ export const gardenTakes: Takes = { "dna-tower": () => true };
 /** How far a half goes from its strand, without its teeth. `wide`: from strand to strand. */
 const reach = (letter: Letter, wide: number) => wide * (KIND[letter][3] ? FAR : 1 - FAR);
 /** A round tube, lit from above. */
-function tube(c: CanvasRenderingContext2D, h: number, [light, own, dark]: readonly [string, string, string]) {
+export function tube(
+  c: CanvasRenderingContext2D,
+  h: number,
+  [light, own, dark]: readonly [string, string, string],
+) {
   const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
   for (const [k, hue] of [
     [0, own],
@@ -65,7 +69,14 @@ function tube(c: CanvasRenderingContext2D, h: number, [light, own, dark]: readon
  * The seam between two halves, from top to bottom: round teeth that go `way` from `x`. Those of a short half are a
  * little smaller than the gaps of a long one, so that light goes between them.
  */
-function seam(c: CanvasRenderingContext2D, teeth: number, x: number, h: number, way: 1 | -1, more: number) {
+export function seam(
+  c: CanvasRenderingContext2D,
+  teeth: number,
+  x: number,
+  h: number,
+  way: 1 | -1,
+  more: number,
+) {
   const each = h / teeth;
   const r = each * 0.29 + more;
   const long = h * TOOTH;

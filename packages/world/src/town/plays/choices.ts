@@ -59,6 +59,19 @@ export class Choices {
   get here() {
     return this.#here;
   }
+  /** From a circle to the board of its words, which has room around them. Less, where a control lies right below. */
+  gap = 0.12;
+  /** How wide the longest words may be, against the circle. More, where the circles lie far enough apart. */
+  broad = 1.4;
+  /** How far the words are stretched away from a low camera, which would flatten them. */
+  tall = 1.6;
+  /** Where the camera looks low over the circles: large words right at their circles, so that no control lies over them. */
+  low() {
+    this.gap = -0.1;
+    this.broad = 1.68;
+    this.tall = 2.5;
+    return this;
+  }
   get shown() {
     return this.#all.length > 0;
   }
@@ -109,7 +122,7 @@ export class Choices {
         c.font = `800 ${h * 0.5}px ${sign.font}`;
         // All of them are as large, or the shortest one looks like the one that is meant.
         const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, (1.68 * big) / wide);
+        const fits = Math.min(1, (this.broad * big) / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
     });
@@ -133,7 +146,7 @@ export class Choices {
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
     this.#here = this.#nearest(x, z, reach, this.#here);
-    const long = Math.min(2.5, 1 / Math.max(0.35, Math.sin(tilt)));
+    const long = Math.min(this.tall, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);
@@ -150,7 +163,7 @@ export class Choices {
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big - 0.1 + high / 2);
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + this.gap + high / 2);
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
