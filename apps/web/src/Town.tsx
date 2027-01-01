@@ -52,7 +52,7 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
 };
-/** What the button does where one joins atoms and molecules. */
+/** What the button does where something is asked. */
 const acts: Record<Task["act"], { name: string; drawing: string }> = {
   // An atom that holds out its hand.
   send: {
@@ -91,6 +91,15 @@ const acts: Record<Task["act"], { name: string; drawing: string }> = {
     name: "להפריד את החלבונים",
     drawing: "M9.500 5l-6 7 6 7M14.500 5l6 7-6 7",
   },
+  // In the street of words: a tick, an ear, and the way on.
+  pick: { name: "לבחור", drawing: "M4.500 12.800l5 5 10-11.300" },
+  hear: {
+    name: "לשמוע שוב",
+    drawing:
+      "M7.500 9.300a5 5 0 1 1 10 0c0 3.200-2.600 4-3.100 6.400-.500 2.700-1.700 4.500-3.800 4.500a3.200 3.200 0 0 1-3.100-3.300M10.200 9.500a2.300 2.300 0 0 1 4.600 0c0 1.300-1.400 1.600-1.400 3",
+  },
+  next: { name: "הלאה", drawing: "M19.500 12h-15M11 5.500l-6.500 6.500 6.500 6.500" },
+  go: { name: "לרוץ אל הדוכן", drawing: "M12 19.500v-15M5.500 11l6.500-6.500 6.500 6.500" },
 };
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
@@ -406,7 +415,7 @@ export default function Town({
             )}
             {task && (
               <Action
-                name={task.of ? `לקחת ${task.of}` : acts[task.act].name}
+                name={task.of ? `${task.act === "pick" ? "לבחור" : "לקחת"} ${task.of}` : acts[task.act].name}
                 ready={task.ready}
                 onPress={() => street.enter()}
               >

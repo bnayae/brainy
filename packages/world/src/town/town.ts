@@ -35,6 +35,7 @@ import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
+import type { WordStreet } from "./words";
 
 const WALK = 1.7;
 const RUN = 5.4;
@@ -101,6 +102,12 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const point = new Vector3();
 /** From how near a circle is seen, in metres. */
 const WAKES = 10;
+/** The shadow of the ground is painted, so the one that a character brings isn't drawn. */
+const unmarked = (who: Player) =>
+  who.group.traverse((o) => {
+    if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
+      o.visible = false;
+  });
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -132,6 +139,8 @@ export class Town {
   /** One is in the next street already, and this place isn't drawn any more. */
   #left = false;
   #globe: Globe | null = null;
+  /** What only the street of words has. */
+  #words: WordStreet | null = null;
   #lying?: Lying;
   #who!: Player;
   #shadow = new Mesh(
@@ -239,10 +248,11 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, lies, tex, paints] = await Promise.all([
+    const [{ place: data, parts }, who, lab, words, lies, tex, paints] = await Promise.all([
       readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
       this.#summon(id, count),
       place.lab && import("./lab"),
+      place.words && import("./words"),
       place.lying && !this.#o.shut?.includes(place.lying.to)
         ? this.#picture(lyingMap(place.lying), count)
         : undefined,
@@ -282,6 +292,7 @@ export class Town {
     this.#signs = signsOf(parts, data.gates);
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
+    if (words) await this.#writes(words.WordStreet, tex.goods as Texture);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -361,6 +372,39 @@ export class Town {
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
 
+  /** The street of words, in the language that was chosen there. */
+  async #writes(Street: typeof WordStreet, goods: Texture) {
+    const words = new Street({
+      scene: this.#place,
+      goods,
+      shade: this.#shadow.clone(),
+      signal: this.#bin.signal,
+      onTask: (task) => {
+        if (task) this.hush();
+        this.#o.onTask?.(task);
+      },
+      onSound: (name) => this.#o.sound.play(name),
+      mixer: () => this.#o.sound.mixer,
+      glad: () => this.glad(),
+      run: (x, z) => void this.#run("", [x, z]),
+      guest: () => this.#guest(),
+    });
+    this.#words = words;
+    this.#place.scene.add(words.group);
+    this.#place.glows.push(words.group);
+    await words.ready();
+  }
+  /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
+  async #guest(): Promise<Player> {
+    const { from, ...colours } = this.#o.place.people;
+    const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
+    const id = characterById(this.#o.character).id === "surfer" ? "runner" : "surfer";
+    const who = await summon(characterById(id), paint, () => this.#o.calm, this.#bin.signal);
+    unmarked(who);
+    await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
+    return who;
+  }
+
   /** The globe that turns takes the place of the painted one, when it is here. Without a net the painted one stays. */
   async #earth(light: boolean) {
     try {
@@ -436,12 +480,9 @@ export class Town {
     const old = this.#who as Player | undefined;
     this.#who = who;
     who.onSound = (name) => this.#o.sound.play(name);
-    who.group.traverse((o) => {
-      // Alone in this layer: a mirror looks only there, and so does the picture over a street that opens.
-      o.layers.enable(1);
-      if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.stencilWrite)
-        o.visible = false;
-    });
+    unmarked(who);
+    // Alone in this layer: a mirror looks only there, and so does the picture over a street that opens.
+    who.group.traverse((o) => o.layers.enable(1));
     this.#place.scene.add(who.group);
     who.over(this.#over);
     old?.group.removeFromParent();
@@ -648,6 +689,7 @@ export class Town {
   hint() {
     this.#globe?.hint();
     if (this.#joins) this.#joins.hint();
+    this.#words?.hint();
   }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
@@ -658,6 +700,7 @@ export class Town {
   enter() {
     if (this.#globe?.on) return this.#globe.act();
     if (this.#joins) return this.#joins.act();
+    if (this.#words?.asks) return this.#words.act();
     const gate = this.#data.gates[this.#gate];
     if (!gate || this.#gone) return;
     if (this.#o.closed?.(gate.to)) return;
@@ -746,7 +789,7 @@ export class Town {
           ? this.#who.wants
           : this.#globe?.on
             ? this.#globe.facing(this.#at.x, this.#at.z)
-            : (this.#joins?.facing(this.#at.x, this.#at.z) ?? null);
+            : ((this.#joins ?? this.#words)?.facing(this.#at.x, this.#at.z) ?? null);
       if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
@@ -811,8 +854,10 @@ export class Town {
       if (globe.on) this.#comes(globe.side, dt);
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
+    if (this.#words?.on) this.#comes(this.#words.side, dt);
+    if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
-    if (this.#told && !lab?.near(this.#told.key)) this.hush();
+    if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     this.#through(dt, trip ? 1 : much, drawn);
   }
   /** The camera of the street comes round to a side while something else has the picture. */
@@ -1061,7 +1106,7 @@ export class Town {
     if (this.#globe?.on) {
       this.#globe.drag(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.moved) / 1000);
       f.moved = e.timeStamp;
-    } else if (!this.#joins) {
+    } else if (!this.#joins && !this.#words?.on) {
       this.#yaw -= (e.clientX - f.x) * 0.0052;
       this.#pitch = clamp(this.#pitch + (e.clientY - f.y) * 0.0032, -0.55, 0.4);
     }
@@ -1095,11 +1140,10 @@ export class Town {
     if (this.#joins) return;
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
     if (spot) return void this.goToSpot(spot);
-    const told = this.#place.lab?.tap(
-      (e.clientX - box.left) / box.width,
-      (e.clientY - box.top) / box.height,
-      this.#camera,
-    );
+    const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+    const met = this.#words?.tap(x, y, this.#camera);
+    if (met?.to) return void this.#run("", [...met.to]);
+    const told = met?.told ?? this.#place.lab?.tap(x, y, this.#camera);
     if (!told) return this.hush();
     this.#told = told;
     this.#o.sound.play("tap");
@@ -1163,6 +1207,7 @@ export class Town {
     this.#lying?.dispose();
     this.#warm.stop();
     this.#globe?.dispose();
+    this.#words?.dispose();
     this.#who?.dispose();
     this.#place?.dispose();
     this.#gl.dispose();

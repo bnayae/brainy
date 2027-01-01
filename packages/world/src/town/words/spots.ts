@@ -1,0 +1,181 @@
+import * as T from "three";
+import { lettering } from "../../street/marks";
+
+const FONT = '"Rubik Variable", "Rubik", sans-serif';
+/** Metres from the middle of a circle to its line. */
+export const RADIUS = 0.76;
+/** A circle has room for its light around it. */
+const PLATE = 1.55;
+const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
+
+/**
+ * A circle on the ground that is a choice: what it means is painted in it. It lights up violet under whoever stands there.
+ */
+export class Choice {
+  readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly x: number;
+  readonly z: number;
+  readonly #u = {
+    map: { value: null as T.Texture | null },
+    /** Where its picture is in the painting: from u, from v, and how wide and high. */
+    on: { value: new T.Vector4(0, 0, 1, 1) },
+    lit: { value: 0 },
+    call: { value: 0 },
+    off: { value: 0 },
+    show: { value: 0 },
+    drawn: { value: 1 },
+  };
+  /** Whether it is there, lights up and calls. They follow softly. */
+  shown = false;
+  calls = false;
+  off = false;
+  /** Its picture stands over it, and lies in it only under whoever is there. */
+  lies = false;
+  #t = 0;
+
+  constructor(x: number, z: number, turn = 0) {
+    this.x = x;
+    this.z = z;
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(2 * PLATE * RADIUS, 2 * PLATE * RADIUS).rotateX(-Math.PI / 2).rotateY(turn),
+      new T.ShaderMaterial({
+        transparent: true,
+        premultipliedAlpha: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        uniforms: this.#u,
+        vertexShader: `varying vec2 q;void main(){q=(uv-.5)*${(2 * PLATE).toFixed(3)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader: `uniform sampler2D map;uniform vec4 on;uniform float lit,call,off,show,drawn;varying vec2 q;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+void main(){float r=length(q),px=fwidth(r)*.8;
+ #define BAND(at,w) (smoothstep(at-w-px,at-w+px,r)*smoothstep(at+w+px,at+w-px,r))
+ float disc=smoothstep(.97+px,.97-px,r),line=BAND(.955,mix(.028,.045,lit)),thin=BAND(.87,.009)*(1.-lit);
+ float worn=mix(.82+.18*noise(q*17.),1.,lit);
+ vec3 fill=mix(vec3(.114,.498,.525),vec3(.416,.184,.816),lit);
+ float a=disc*mix(.86,.93,lit)*worn;vec3 c=fill*a;
+ vec2 s=q/1.3+.5;vec2 dx=dFdx(s)*on.zw,dy=dFdy(s)*on.zw;
+ vec4 t=textureGrad(map,on.xy+clamp(s,0.,1.)*on.zw,dx,dy)*step(0.,s.x)*step(s.x,1.)*step(0.,s.y)*step(s.y,1.);t.a*=mix(1.,.45,off)*drawn;
+ c=mix(c,t.rgb,t.a);a=mix(a,1.,t.a);
+ float w=max(line,thin*.8)*worn;c=mix(c,vec3(1.,.98,.94),w);a=mix(a,1.,w);
+ float g=max(lit,call)*(exp(-max(0.,r-.97)*7.)*.75)*smoothstep(${PLATE.toFixed(2)},1.1,r)*(1.-disc);
+ c+=mix(vec3(1.,.95,.8),vec3(.62,.3,1.),lit)*g*(1.-a);a+=g*.55*(1.-a);
+ gl_FragColor=vec4(c,a)*show*mix(1.,.62,off);}`,
+      }),
+    );
+    this.mesh.position.set(x, 0.02, z);
+    this.mesh.renderOrder = 2;
+  }
+  /** The picture in it: a piece of a painting. */
+  paint(map: T.Texture, [u, v, w, h]: readonly [number, number, number, number]) {
+    this.#u.map.value = map;
+    this.#u.on.value.set(u, v, w, h);
+  }
+  has({ x, z }: { x: number; z: number }) {
+    return this.shown && Math.hypot(x - this.x, z - this.z) < RADIUS + 0.12;
+  }
+  step(dt: number, inside: boolean, calm: boolean) {
+    this.#t += dt;
+    const k = calm ? 1 : 1 - Math.exp(-dt * 9);
+    const to = (u: { value: number }, v: number) => {
+      u.value += (v - u.value) * k;
+    };
+    to(this.#u.lit, inside && !this.off ? 1 : 0);
+    to(this.#u.off, this.off ? 1 : 0);
+    to(this.#u.show, this.shown ? 1 : 0);
+    to(this.#u.drawn, !this.lies || inside ? 1 : 0);
+    to(this.#u.call, this.calls ? (calm ? 0.8 : 0.55 + 0.45 * Math.sin(this.#t * 3.4)) : 0);
+    this.mesh.visible = this.#u.show.value > 0.01;
+  }
+}
+
+/** Words that stand in the world and look at whoever plays, always as high on the page as they can be read. */
+export class Words {
+  readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly #canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 160 });
+  readonly #map = new T.CanvasTexture(this.#canvas);
+  readonly #u = { map: { value: this.#map }, show: { value: 0 }, wide: { value: new T.Vector2(1, 1) } };
+  #text = "";
+  /** Half of how wide it is next to how high its letters are. */
+  #half = 0;
+  shown = false;
+  /** How many dots of the page its letters are high. */
+  readonly #size: number;
+
+  constructor(size: number) {
+    this.#size = size;
+    this.#map.colorSpace = T.NoColorSpace;
+    this.#map.premultiplyAlpha = true;
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(1, 1),
+      new T.ShaderMaterial({
+        transparent: true,
+        premultipliedAlpha: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: this.#u,
+        vertexShader:
+          "uniform vec2 wide;varying vec2 q;void main(){q=uv;vec4 p=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*wide*p.w;gl_Position=p;}",
+        fragmentShader:
+          "uniform sampler2D map;uniform float show;varying vec2 q;void main(){gl_FragColor=texture2D(map,q)*show;}",
+      }),
+    );
+    this.mesh.renderOrder = 24;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+  write(text: string, dir: "ltr" | "rtl" = "ltr") {
+    if (text === this.#text) return;
+    this.#text = text;
+    const { width: w, height: h } = this.#canvas;
+    const c = this.#canvas.getContext("2d") as CanvasRenderingContext2D;
+    c.clearRect(0, 0, w, h);
+    c.font = `700 64px ${FONT}`;
+    c.direction = dir;
+    const long = c.measureText(text).width;
+    this.#half = long / 2 / 64;
+    lettering(c, text, [w / 2, h / 2, Math.min(w, long + 150), h], 64, SIGN);
+    this.#map.needsUpdate = true;
+  }
+  /** `at`: the middle of its words. `tall` and `wide`: the page, in dots. It always stays whole on the page. */
+  step(
+    dt: number,
+    at: T.Vector3,
+    cam: T.PerspectiveCamera,
+    [wide, tall]: readonly [number, number],
+    calm: boolean,
+  ) {
+    const { show } = this.#u;
+    show.value += ((this.shown ? 1 : 0) - show.value) * (calm ? 1 : 1 - Math.exp(-dt * 9));
+    this.mesh.visible = show.value > 0.01;
+    if (!this.mesh.visible) return;
+    const k = this.#size / 64;
+    this.#u.wide.value.set((1024 * k * 2) / wide, (160 * k * 2) / tall);
+    const on = at.clone().project(cam);
+    const most = 1 - ((this.#half * this.#size + 10) * 2) / wide;
+    on.x = most > 0 ? T.MathUtils.clamp(on.x, -most, most) : 0;
+    this.mesh.position.copy(on.unproject(cam));
+  }
+  dispose() {
+    this.#map.dispose();
+  }
+}
+
+/** A letter as a picture for a circle. */
+export function letters(all: readonly string[]) {
+  const S = 256;
+  const canvas = Object.assign(document.createElement("canvas"), { width: S * all.length, height: S });
+  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#fffaf0";
+  c.font = `800 190px ${FONT}`;
+  all.forEach((t, i) => {
+    c.fillText(t, S * (i + 0.5), S * 0.54);
+  });
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.NoColorSpace;
+  return { map, at: (i: number) => [i / all.length, 0, 1 / all.length, 1] as const };
+}

@@ -23,6 +23,8 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** A language is learned there. Its code comes with it (words/index.ts). */
+  words?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
   /** The colours of the hour on whoever walks there. */
@@ -186,12 +188,14 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
   {
     id: "languages",
     title: "רחוב המילים",
-    summary: "אותיות דפוס, ספרייה ומילים מכל העולם",
+    summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "places",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.webp", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.webp", import.meta.url).href,
+      goods: new URL("../../assets/town/languages/goods.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.webp", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.webp", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.webp", import.meta.url).href,
