@@ -14,6 +14,7 @@
     "other": 60
   },
   "all": 48000,
+  "parts": { "countries": 10000, "mouths": 4000 },
   "install": 16000,
   "open": { "kb": 3300, "files": 40, "seconds": 9 },
   "arrive": { "kb": 100 },

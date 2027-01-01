@@ -67,7 +67,7 @@ export const partOf: Record<string, Part> = {
   [forge.id]: "places",
   [mosaic.id]: "places",
   [rain.id]: "places",
-  [mistakes.id]: "places",
+  [mistakes.id]: "mouths",
 };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */

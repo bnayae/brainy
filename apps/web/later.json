@@ -1,4 +1,6 @@
 {
+  "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
+  "mouths": { "files": ["mouth/*", "mirrors/*/*"], "stays": [] },
   "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
   "places": {
     "files": [
@@ -6,8 +8,6 @@
       "ways/to/*",
       "explain/*.mp3",
       "words/*",
-      "mouth/*",
-      "mirrors/*/*",
       "mosaic/city-*",
       "mosaic/coat*",
       "mosaic/eye.avif",
