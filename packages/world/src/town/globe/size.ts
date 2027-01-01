@@ -30,7 +30,7 @@ export function partsIn(rings: readonly LonLat[][]): { ring: LonLat[]; holes: Lo
  * How large a country is, in square kilometres, from its shape on the globe. All of them are measured in the same way, so
  * one can be set against another. The shapes are simple, and a large country is up to 4 percent off the official number.
  */
-export function kmOf(country: Country): number {
+export function kmOf(country: Pick<Country, "rings">): number {
   let km = known.get(country);
   if (km === undefined) {
     km = 0;
@@ -40,4 +40,20 @@ export function kmOf(country: Country): number {
   }
   return km;
 }
-const known = new WeakMap<Country, number>();
+const known = new WeakMap<Pick<Country, "rings">, number>();
+/** How far it is between two places, the shortest way, in kilometres. */
+export function farOf([a, b]: LonLat, [p, q]: LonLat): number {
+  const s = Math.sin(((q - b) * RAD) / 2) ** 2;
+  const t = Math.sin(((p - a) * RAD) / 2) ** 2;
+  return 2 * EARTH * Math.asin(Math.sqrt(s + Math.cos(b * RAD) * Math.cos(q * RAD) * t));
+}
+/** How much everything is stretched on a flat map of the sea, to each side and upwards, at a latitude. */
+export const stretched = (lat: number) => 1 / Math.cos(lat * RAD);
+/** How high a latitude lies on such a map, in the degrees of its equator. */
+export const upOf = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) / RAD;
+/** The same way, straight on the map, in kilometres: one goes with the compass always to the same side. */
+export function straightOf([a, b]: LonLat, [p, q]: LonLat): number {
+  const up = upOf(q) - upOf(b);
+  const wide = Math.abs(up) < 1e-6 ? Math.cos(b * RAD) : (q - b) / up;
+  return EARTH * RAD * Math.hypot(q - b, wide * (p - a));
+}

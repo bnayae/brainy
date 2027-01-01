@@ -3,6 +3,7 @@ import {
   AIR,
   type Air,
   COLDER,
+  harmIn,
   harmOf,
   LATS,
   type LandsTask,
@@ -14,6 +15,9 @@ import {
 
 /** What is asked at one moment. A task is one or two of them, and the second one is about why. */
 export type Ask =
+  /** Nothing yet: one stops at places and sees what grows there, or moves the beam of the sun. */
+  | { is: "look"; of: readonly Lat[] }
+  | { is: "beam"; of: readonly Lat[] }
   /** Where a plant grows. */
   | { is: "plant"; plant: Plant; of: readonly Lat[] }
   /** Where the weather is like that. */
@@ -32,6 +36,14 @@ export type Ask =
   | { is: "freeze"; warm: number; of: readonly number[] }
   | { is: "like"; warm: number; high: number; of: readonly Lat[] };
 
+/** So many places one has seen before it is asked about them. */
+export const LOOKS = 3;
+/** Whether one has seen enough to go on: of the beam, where it is strongest and where it is weakest. */
+export const enough = ({ ask, open }: Pick<LandsState, "ask" | "open">): boolean =>
+  ask.is === "look"
+    ? open.length >= LOOKS
+    : ask.is === "beam" && open.includes(0) && open.includes(ask.of.at(-1) ?? 0);
+
 /** How much larger the spot of the same beam is at 60 degrees: one over the cosine. */
 export const SPREAD = Math.round(1 / Math.cos((60 * Math.PI) / 180));
 export const zeroAt = (warm: number) => warm / COLDER;
@@ -42,6 +54,9 @@ export function fits(ask: Ask, i: number): boolean {
   const it = ask.of[i];
   if (it === undefined) return false;
   switch (ask.is) {
+    case "look":
+    case "beam":
+      return false;
     case "plant":
       return !harmOf(ask.plant, it as Lat);
     case "weather":
@@ -103,7 +118,8 @@ export function thenOf(task: LandsTask, first: Ask, i: number, random: () => num
         plant: first.plant,
         of: three<Air>(
           AIR[lat],
-          (["wet", "dry", "four", "cold"] as const).filter((a) => a !== AIR[lat]),
+          // What would do as well isn't offered beside it.
+          (["wet", "two", "dry", "four", "cold"] as const).filter((a) => harmIn(first.plant, a)),
         ),
       };
     case "weather": {
@@ -152,6 +168,8 @@ export interface LandsState {
   /** What was chosen last, as an index of what one can choose. */
   chosen: number | null;
   tried: readonly number[];
+  /** The places that one has stopped at, for as long as one only looks. */
+  open: readonly Lat[];
   missed: number;
   hints: number;
   helped: number;
@@ -186,20 +204,41 @@ export class Lands {
   }
   #begin(solved: number): LandsState {
     const task = pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random);
+    // Who comes for the first time looks around before anything is asked, and the beam is always moved first.
+    const fresh = task.ask === "plant" && !solved && !this.#rung.lately.length;
+    const look: Ask | null = fresh
+      ? { is: "look", of: LATS }
+      : task.ask === "sun" && task.about === "cold"
+        ? { is: "beam", of: [0, 30, 60] }
+        : null;
     return {
       task,
-      ask: firstOf(task, this.#random),
+      ask: look ?? firstOf(task, this.#random),
       phase: "ask",
       chosen: null,
       tried: [],
+      open: [],
       missed: 0,
       hints: 0,
       helped: 0,
       solved,
     };
   }
+  /** Somebody has stopped at a place. */
+  visit(i: number) {
+    const s = this.#state;
+    const lat = s.ask.of[i] as Lat | undefined;
+    if ((s.ask.is !== "look" && s.ask.is !== "beam") || lat === undefined || s.open.includes(lat)) return;
+    this.#state = { ...s, open: [...s.open, lat] };
+  }
+  /** One has seen enough, and now it is asked. */
+  ask() {
+    const s = this.#state;
+    if (enough(s)) this.#state = { ...s, ask: firstOf(s.task, this.#random), open: [], hints: 0 };
+  }
   choose(i: number) {
     const s = this.#state;
+    if (s.ask.is === "look" || s.ask.is === "beam") return;
     if (s.phase === "done" || s.ask.of[i] === undefined || s.tried.includes(i)) return;
     if (!fits(s.ask, i)) {
       this.#state = { ...s, phase: "unsure", chosen: i, tried: [...s.tried, i], missed: s.missed + 1 };

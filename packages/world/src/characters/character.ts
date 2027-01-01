@@ -312,13 +312,14 @@ export async function summon(
   calm: () => boolean,
   signal: AbortSignal,
   onBytes: (n: number) => void = () => {},
+  far = false,
 ): Promise<Player> {
   const [skill, mine, other] = await Promise.all([
     skillOf(power.kind),
     bytes(file, onBytes, signal),
     power.helper ? bytes(power.helper, onBytes, signal) : undefined,
   ]);
-  const body = await readBody(mine, paint, power.color);
+  const body = await readBody(mine, paint, power.color, false, far);
   const helper = other && (await readBody(other, paint, power.color, true));
   return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }), stance);
 }

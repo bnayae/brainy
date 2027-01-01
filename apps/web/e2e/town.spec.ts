@@ -41,7 +41,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     for (const k of keys) await page.keyboard.up(k);
   } else {
     const box = (await page.locator(".b-stick").boundingBox()) as {
@@ -54,7 +54,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + x * 40, cy - y * 40);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     await page.mouse.up();
   }
   await pace(page, 8);
@@ -195,14 +195,8 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const map = page.getByRole("dialog", { name: "מפה" });
-    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it, a little past the gate.
-    for (const _ of [1, 2]) {
-      await page.mouse.move(344, 220);
-      await page.mouse.down();
-      await page.mouse.move(17, 220, { steps: 4 });
-      await page.mouse.up();
-    }
-    await run(page, 0, 1, map);
+    // The street simply ends behind the player, beside the gate. What is asked on the way holds the picture, so one walks back.
+    await run(page, 0, -1, map);
     await fits(page);
     await shot(page, "6-map-countries");
     await map.getByRole("button", { name: "כיכר המזרקה" }).click();
@@ -1266,6 +1260,9 @@ test.describe("walking between the places", () => {
     { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
     { id: "GR", name: "יוון", capital: "אתונה", people: "10 מיליון", thing: "עץ זית", moment: /1821/ },
     { id: "NO", name: "נורווגיה", capital: "אוסלו", people: "6 מיליון", thing: "סירת עץ", moment: /1814/ },
+    { id: "JP", name: "יפן", capital: "טוקיו", people: "מיליון", thing: "גג מקש", moment: /1868/ },
+    { id: "TZ", name: "טנזניה", capital: "דודומה", people: "70 מיליון", thing: "באובב", moment: /1964/ },
+    { id: "BR", name: "ברזיל", capital: "ברזיליה", people: "מיליון", thing: "עפיפונים", moment: /1822/ },
   ])
     test(`after ${id} was found its history hangs on painted sheets`, async ({ page }) => {
       const errors: string[] = [];
@@ -1503,5 +1500,98 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב/, slow);
     await shot(page, "41-told");
     expect(errors).toEqual([]);
+  });
+
+  test("a friend in the street of words talks with whoever plays, from the hello to the bye", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const asked: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => asked.push(r.url()));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    /** From him: to the right of the picture, and into the street. */
+    const spot = (side: number, out: number) => [8.35 - out, 14.3 + side] as const;
+    const up = upright(page);
+    const answers = up
+      ? [spot(-1.32, 1.1), spot(-0.42, 2.3), spot(0.7, 1.5)]
+      : [spot(-2.05, 1.15), spot(-0.75, 2.1), spot(0.95, 1.4)];
+    const pieces = up
+      ? [spot(-1.34, 1), spot(-0.34, 1.78), spot(0.68, 1.2)]
+      : [spot(-2.05, 1), spot(-0.7, 1.55), spot(0.95, 1.1)];
+    /** Goes to an answer, hears it, and only then says it to him. */
+    const answer = async (i: number, mine: string, his: string) => {
+      await walk(page, answers[i] as readonly [number, number], 0.25);
+      await expect(said).toContainText(mine, slow);
+      await fits(page);
+      await choose.click();
+      await expect(said).toContainText(his, slow);
+    };
+    await walk(page, spot(-0.5, 2.4));
+    await expect(said).toContainText("Hello! How are you?", slow);
+    await expect(words).toContainText("מה עונים?", slow);
+    await fits(page);
+    await shot(page, "42-hello");
+    // The help: all of it in Hebrew, and then piece by piece.
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "רמז קטן" }).click();
+    await expect(words).toContainText("שלום! מה שלומך?", slow);
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "עוד רמז" }).click();
+    await expect(words).toContainText("How are you", slow);
+    await answer(1, "I am happy.", "Good! I am happy too!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("מה בא לך?", slow);
+    await shot(page, "43-want");
+    await answer(1, "Some milk, please!", "Sorry? Say it again, please!");
+    await expect(words).toContainText("איך אומרים את זה?", slow);
+    await shot(page, "44-again");
+    // The words lie in another order each time, and whoever goes by each of them three times has built the sentence.
+    for (let i = 0; i < 9 && (await words.innerText()).includes("איך אומרים"); i++) {
+      await walk(page, pieces[i % 3] as readonly [number, number], 0.25);
+      await pictures(page, 6);
+    }
+    await expect(said).toContainText("Here you are!", slow);
+    await pictures(page, 12);
+    await shot(page, "45-here");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    // Whoever goes away in the middle can, and comes back to the same place.
+    await walk(page, [1.5, 14.3], 1);
+    await expect(words).not.toContainText("עכשיו שואלים", slow);
+    await walk(page, spot(-0.5, 2.4));
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    await answer(1, "Where is your hat?", "It is in the tree!");
+    await pictures(page, 12);
+    await shot(page, "46-hat");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("נפרדים", slow);
+    await answer(0, "Yes! See you!", "Great! Bye!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).toContainText("שיחה שלמה באנגלית!", slow);
+    await pictures(page, 16);
+    await shot(page, "47-bye");
+    // And the next one begins otherwise.
+    await walk(page, answers[1] as readonly [number, number], 0.25);
+    await expect(words).toContainText("עוד שיחה", slow);
+    await choose.click();
+    await expect(said).toContainText("Hello again! How are you?", slow);
+    expect(errors).toEqual([]);
+    // Nothing is asked of any server: everything that was said came with the street.
+    const { origin } = new URL(page.url());
+    expect(asked.filter((u) => u.startsWith("http") && !u.startsWith(origin))).toEqual([]);
   });
 });

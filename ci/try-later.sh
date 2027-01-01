@@ -73,7 +73,7 @@ if ! timeout 540 node ci/try-later.mjs; then
   adb logcat -c || true
   timeout 540 node ci/try-later.mjs
 fi
-# The phone shows our icon for it. Only said for now: this has to be seen on every Android once before it may stop a version.
+# The phone shows our icon for it, and not the one that Android gives to whoever has none.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:$APP" || true
 for i in 1 2 3 4 5 6; do
   sleep 5
@@ -82,7 +82,7 @@ for i in 1 2 3 4 5 6; do
     echo "PASS  the phone shows our own icon"
     break
   fi
-  [ "$i" -lt 6 ] || { cat "$DIR/icon.txt"; echo "::warning::Our icon wasn't seen in the settings of the phone"; }
+  [ "$i" -lt 6 ] || { cat "$DIR/icon.txt"; echo "::error::Our icon isn't seen in the settings of the phone"; exit 1; }
 done
 # Nothing in the app fell on the way, also where nobody noticed.
 if adb logcat -d -b crash | grep -q "$APP"; then

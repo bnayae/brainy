@@ -202,6 +202,10 @@ void main() {
       return { ...one, beam };
     });
   }
+  /** On which layer the plates on the ground lie. The light that stands over them stays where it was. */
+  lies(layer: number) {
+    this.#ground.layers.set(layer);
+  }
   /** Another colour of light. */
   paint(light: string) {
     this.#color.set(light);
