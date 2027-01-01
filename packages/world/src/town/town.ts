@@ -894,6 +894,7 @@ export class Town {
     this.#names?.step(dt, this.#camera, clientHeight, at, {
       leads: (this.#circles?.leads ?? -1) >= 0,
       off: !!this.#view || !!this.#seen,
+      aside: this.#side !== null,
       calm: this.#o.calm,
     });
     this.#aside(dt);

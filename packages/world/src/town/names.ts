@@ -38,14 +38,14 @@ export class Names {
   }
   /**
    * `high` is how many pixels of the page the picture is high, and `leads` whether the one that the place leads to calls
-   * now. `off`: the camera looks at something else.
+   * now. `off`: the camera looks at something else. `aside`: that one isn't seen now, and a signpost shows the way to it.
    */
   step(
     dt: number,
     eye: PerspectiveCamera,
     high: number,
     who: { x: number; z: number },
-    { leads, off, calm }: { leads: boolean; off: boolean; calm: boolean },
+    { leads, off, aside, calm }: { leads: boolean; off: boolean; aside: boolean; calm: boolean },
   ) {
     this.group.visible = !off;
     if (off) return;
@@ -55,7 +55,8 @@ export class Names {
       const calls = !!spot.leads && leads;
       // Whoever stands in it has found it: then the words make room for what is pressed.
       const near = Math.hypot(spot.x - who.x, spot.z - who.z);
-      const to = near < (calls ? FAR : NEAR) && near > RADIUS + 0.3 ? 1 : 0;
+      const lost = !!spot.leads && aside;
+      const to = near < (calls ? FAR : NEAR) && near > RADIUS + 0.3 && !lost ? 1 : 0;
       one.seen += (to - one.seen) * (calm ? 1 : 1 - Math.exp(-dt * 6));
       sign.mesh.visible = one.seen > 0.02;
       sign.mesh.material.opacity = one.seen;
