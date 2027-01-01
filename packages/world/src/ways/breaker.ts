@@ -57,9 +57,11 @@ export class Breaker implements Doing {
     body.group.parent?.add(this.#air.group);
     o.motion.over = this;
   }
-  /** The robot isn't busy with something else, such as running to a sign. */
+  /** The robot isn't busy with something else, such as running to a sign. Then nothing of this is left in the air. */
   get free() {
-    return this.#o.motion.over === this;
+    const free = this.#o.motion.over === this;
+    if (!free) this.#air.clear();
+    return free;
   }
   /** How much he builds, and how much he shows the way. */
   get #much() {

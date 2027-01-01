@@ -325,7 +325,7 @@ class Window implements Way {
     const { t, who } = s;
     const done = this.#struck.length === 4;
     const q = t - this.#since;
-    const wanted = (s.acts || s.hurry) && !done && !!this.#robot?.free;
+    const wanted = !!this.#robot?.free && (s.acts || s.hurry) && !done;
     if ((this.#at === 0 || (this.#at === 3 && q > 0.5)) && wanted) {
       if (s.hurry || Math.hypot(who.x - ASIDE[0], who.z - ASIDE[1]) < 0.5) this.#go(1);
     } else if (this.#at === 1 && q > BUILDS / (s.hurry ? QUICK : 1)) this.#go(2);
