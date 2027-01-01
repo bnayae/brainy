@@ -9,20 +9,34 @@ import {
   Pots,
   type PotsLook,
 } from "@brainy/world/town/plays";
-import { NEEDS, type Need, type NightsTask, nights } from "../logic";
-import { CHOOSE } from "./acts";
+import { NEEDS, type Need, type NightsTask, nights, plants } from "../logic";
+import { CHOOSE, NEXT } from "./acts";
 import { circles } from "./fractions/circles";
-import type { Pads, Station } from "./fractions/station";
+import type { Button, Pads, Station } from "./fractions/station";
 import { designs, PASSING, REASONS, words } from "./nights-words";
+import { drawWay, NAMES, pictureOf, plantsWords, pointsOf, WAYS } from "./plants-words";
 import { reach } from "./reach";
 
 const BIG = 0.84;
+/** The circles of the explanation lie nearer to each other, each under its plant. */
+const LEARNS = 0.63;
 const INK = "#fff8e6";
 /** A moon. */
 const MOON: Act = {
   name: "להעביר שבעה לילות",
   drawing: "M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z",
 };
+/** Back to the pots. */
+const DONE: Act = { name: "לחזור לניסוי", drawing: "M4.500 12.500l5 5L19.500 7" };
+const goes = (act: Act, then: () => void): Button => ({
+  act,
+  ready: true,
+  press() {
+    then();
+    return "place";
+  },
+});
+const DEGREES = plants.DEGREES.map((d) => `${d}°`);
 type Draw = (c: CanvasRenderingContext2D, w: number) => void;
 const pen = (c: CanvasRenderingContext2D) => {
   c.strokeStyle = c.fillStyle = INK;
@@ -284,8 +298,81 @@ export const nightsStation =
       };
     };
     show();
+    const learns = new plants.Explained();
+    const spots = bench.spots.map(([x, z]) => craft.spot(x, z));
+    /** The circles of the explanation are made once for each of its states. */
+    let lying: { of: string; pads: Pads | null } = { of: "", pads: null };
+    const more: NonNullable<Station["more"]> = {
+      get open() {
+        return learns.open;
+      },
+      pads() {
+        const { step, tried, found } = learns.state;
+        // What isn't on this device yet can't be gone to, and its circle says so.
+        const shut = plants.WAYS.map((w) => step === "on" && o.leads?.(w) === false);
+        const of = `${step} ${tried} ${found} ${shut}`;
+        if (lying.of === of) return lying.pads;
+        const names = step === "on" ? plants.WAYS.map((w) => WAYS[w]) : step === "home" ? NAMES : DEGREES;
+        const some = step === "on" || (plants.isGuess(step) && !found);
+        lying = {
+          of,
+          pads: some
+            ? {
+                at: spots,
+                big: LEARNS,
+                all: names.map((under, i) => ({
+                  under,
+                  draw: drawWay(step, i),
+                  off: tried.includes(i) || shut[i],
+                })),
+              }
+            : null,
+        };
+        return lying.pads;
+      },
+      button(i) {
+        const { step, point } = learns.state;
+        if (point) return goes(NEXT, () => learns.shut());
+        if (learns.asks)
+          return {
+            act: CHOOSE,
+            ready: learns.can(i),
+            press: () => (learns.pick(i) ? "right" : "place"),
+          };
+        if (step !== "on") return goes(NEXT, () => learns.next());
+        const way = plants.WAYS[i];
+        // Nobody is taken anywhere: one stands in a circle and presses, or goes back to the pots.
+        if (way && o.leads?.(way) !== false)
+          return goes({ name: WAYS[way], drawing: NEXT.drawing }, () => o.go?.(way));
+        return goes(DONE, () => learns.close());
+      },
+      press(what) {
+        if (what === "open") learns.start();
+        else if (what === "close") learns.close();
+        else if (what === "back") learns.back();
+        else learns.press(what);
+      },
+      hint: () => learns.hint(),
+      asks() {
+        const { step, tried, seen } = learns.state;
+        return learns.asks
+          ? { id: `${id}-learns-${step}`, missed: tried.length > 0, hints: seen.size }
+          : undefined;
+      },
+      shows() {
+        const { open, state } = learns;
+        if (!open && game.state.phase !== "done") return {};
+        const step = (plants.STEPS as readonly plants.Step[]).indexOf(state.step);
+        return {
+          guide: { name: "הצמחים", at: craft.out([0, 1.5, 0.9]), open, back: open && !learns.first },
+          ...(open && step >= 0 ? { steps: { step, of: plants.STEPS.length } } : {}),
+          ...(open ? { points: pointsOf(state) } : {}),
+        };
+      },
+    };
     return {
       id,
+      more,
       title: "ניסוי לילה",
       game,
       door: craft.spot(0, NIGHTS.line),
@@ -317,10 +404,15 @@ export const nightsStation =
           return "throw";
         },
       }),
-      words: () => (waits === null ? words(game.state, game.picked) : PASSING),
+      words: () =>
+        learns.open ? plantsWords(learns.state) : waits === null ? words(game.state, game.picked) : PASSING,
       step(dt, me, cam) {
         // Whoever goes away in the middle finds it as it was.
-        if (!me) waits = null;
+        if (!me) {
+          waits = null;
+          if (learns.open) learns.close();
+        }
+        bench.learns(learns.open ? pictureOf(learns.state) : null);
         show();
         bench.step(dt, cam, !!me);
         if (waits === null || bench.waits) return;

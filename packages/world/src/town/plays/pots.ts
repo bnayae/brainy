@@ -4,6 +4,8 @@ import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace, plainly, withPlain } from "./craft";
+import type { PlantsPicture } from "./flora/look";
+import type { PlantsView } from "./flora/view";
 import { sign } from "./paint";
 import { drawNeed, drawPlant, type Plant } from "./plant";
 
@@ -111,8 +113,13 @@ export class Pots {
   #since = 0;
   #night = -1;
   #there = 0;
+  readonly #stage: Stage;
+  /** What one learns beside them. Its code comes only when somebody opens it. */
+  #view: PlantsView | null = null;
+  #learns: PlantsPicture | null = null;
 
   constructor(stage: Stage) {
+    this.#stage = stage;
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
@@ -389,7 +396,42 @@ export class Pots {
       });
     });
   }
+  /** A picture that is before the pots now, or null. */
+  learns(look: PlantsPicture | null) {
+    this.#learns = look;
+    // When it can't come now, whoever opens it again tries again.
+    if (!look) this.#failed = false;
+    if (look && !this.#view && !this.#failed) void this.#opens();
+    this.#view?.show(look);
+  }
+  #coming = false;
+  #failed = false;
+  #dead = false;
+  async #opens() {
+    if (this.#coming) return;
+    this.#coming = true;
+    try {
+      const { PlantsView } = await import("./flora");
+      if (this.#dead) return;
+      const view = new PlantsView(
+        this.#stage,
+        this.craft,
+        this.spots.map(([x, z]) => [x, z]),
+        (upright) => this.shot(upright),
+      );
+      this.#view = view;
+      view.show(this.#learns);
+    } catch (e) {
+      this.#failed = true;
+      console.warn("What one learns of the plants can't come:", e);
+    } finally {
+      this.#coming = false;
+    }
+  }
   step(dt: number, cam: T.PerspectiveCamera, on: boolean) {
+    this.#view?.step(dt, cam);
+    const covered = !!this.#view?.covers;
+    this.craft.group.visible = !covered;
     this.craft.step(dt, cam, on);
     const look = this.#look;
     if (!look) return;
@@ -432,7 +474,7 @@ export class Pots {
     this.#moon.mesh.quaternion.copy(this.craft.group.quaternion).invert().multiply(cam.quaternion);
     this.#marks.forEach((m, i) => {
       const cups = look.pots[i]?.cups;
-      m.step(cups === undefined || cups === null ? 0 : this.#there, cam);
+      m.step(covered || cups === undefined || cups === null ? 0 : this.#there, cam);
     });
   }
   /** The moon, and which night it is. */
@@ -461,6 +503,8 @@ export class Pots {
   get waits() {
     return !!this.#look?.grown && this.#gone < 1;
   }
+  /** The circles of an explanation lie a little nearer to each other than the others. */
+  readonly spots = [-1.4, 0, 1.4].map((x) => [x, 4.3] as const);
   get pads() {
     return [-NEXT, 0, NEXT].map((x) => this.craft.spot(x, PADS));
   }
@@ -470,6 +514,8 @@ export class Pots {
       : this.craft.shot([0, 5, 11.6], [0, 1.45, 0.8], 41);
   }
   dispose() {
+    this.#dead = true;
+    this.#view?.dispose();
     for (const m of this.#marks) m.dispose();
     this.craft.dispose();
   }

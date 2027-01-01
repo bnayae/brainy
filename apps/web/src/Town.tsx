@@ -50,6 +50,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const TaskGuide = lazy(() => import("./TaskGuide"));
 const TaskPoints = lazy(() => import("./TaskPoints"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
@@ -476,6 +477,11 @@ export default function Town({
                   <path d={act.drawing} />
                 </svg>
               </Action>
+            )}
+            {task?.guide && (
+              <Suspense>
+                <TaskGuide street={street} guide={task.guide} />
+              </Suspense>
             )}
             {task?.points && (
               <Suspense>

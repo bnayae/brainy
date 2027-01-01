@@ -16,6 +16,9 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */
+  leads?(to: string): boolean;
+  go?(to: string): void;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }

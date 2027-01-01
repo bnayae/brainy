@@ -93,6 +93,7 @@ export const street =
       !!s.reasons && (s.game.state.phase === "why" || s.game.state.phase === "unsure");
     /** The circles are made once for each state, and not in every picture. */
     const circles = (s: Station): Pads => {
+      if (s.more?.open) return s.more.pads() ?? nowhere;
       const { phase, reasons, tried } = s.game.state;
       if (phase === "done") return nowhere;
       const ways = s.reasons;
@@ -109,6 +110,7 @@ export const street =
     const button = (s: Station): Button => {
       const { phase, tried } = s.game.state;
       const { here } = choices;
+      if (s.more?.open) return s.more.button(here);
       const more = phase === "done" ? s.after?.() : null;
       if (more) return more;
       if (phase === "done")
@@ -143,11 +145,14 @@ export const street =
         ...now.words(choices.here),
         act,
         ready,
-        asks: {
-          id: `${now.id}-${state.task.id}-${state.solved}-${choosing(now)}`,
-          missed: state.phase === "off" || state.phase === "unsure",
-          hints: state.hints,
-        },
+        ...now.more?.shows(),
+        asks: now.more?.open
+          ? now.more.asks()
+          : {
+              id: `${now.id}-${state.task.id}-${state.solved}-${choosing(now)}`,
+              missed: state.phase === "off" || state.phase === "unsure",
+              hints: state.hints,
+            },
       };
       const key = JSON.stringify(task);
       if (key === said) return;
@@ -233,7 +238,12 @@ export const street =
         if (!b.ready) return;
         o.onSound(b.press());
       },
-      hint: () => now?.game.hint(),
+      hint: () => (now?.more?.open ? now.more.hint() : now?.game.hint()),
+      point: (id) => {
+        if (!now?.more) return;
+        now.more.press(id);
+        o.onSound("tap");
+      },
       hold: (x, y, cam) => now?.hold?.(x, y, cam) ?? null,
       get whole() {
         return all.some((s) => s.around?.whole);
