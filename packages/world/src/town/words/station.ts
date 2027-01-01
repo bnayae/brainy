@@ -32,7 +32,7 @@ export interface Asks {
   step: number;
 }
 /** Where one learns what: the name of its recording too. */
-export type Lesson = "now" | "days" | "before" | "soon" | "bell" | "done";
+export type Lesson = "now" | "days" | "thrice" | "bell" | "done";
 /** One moment of what is shown before one plays: a new sentence, or how one plays. */
 export interface Beat extends Said {
   /** The sentence that is there, and what is heard. */
@@ -74,6 +74,7 @@ export interface Question extends Said {
   choices: readonly (string | null)[];
   /** The circle that is right, or -1 where it isn't about circles. */
   right: number;
+  /** How one finds out, first where to look and then the rule. Never the answer itself. */
   hints: readonly [string, string];
   good: string;
   /** What is said about another choice, and what is heard with it. */
@@ -115,12 +116,12 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   /** What was shown already since the street was entered. */
   readonly #seen = new Set<string>();
   readonly #trails: readonly Trail[] = [new Trail(), new Trail(), new Trail()];
-  /** Whoever came in to show how one plays. */
-  #guide: Friend | undefined;
   /** For how long nobody has moved. */
   #still = 0;
   readonly #was = new T.Vector3();
   protected hints = 0;
+  /** Where whoever plays is. */
+  protected readonly her = new T.Vector3();
   protected here = false;
   protected friends: readonly Friend[] = [];
   /** The friends are here now, and not at another station. */
@@ -176,23 +177,12 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       : [...known, ...news];
     return mixed(list.slice(0, 2), Math.random);
   }
-  /** One of the friends who isn't part of it comes in to show it, and goes out again. `off`: outside of the picture. */
-  protected comes(off: readonly [x: number, z: number]) {
-    const friend = this.friends.find((f) => f.he) ?? this.friends[0];
-    this.#guide = friend;
-    return {
-      friend,
-      in: () => {
-        if (!friend) return;
-        if (!friend.shown) friend.put(...off);
-        friend.name = "";
-      },
-      out: () => friend?.goes(...off),
-    };
-  }
-  /** A friend shows how one plays: hears the sentence, runs to the right circle, and it was right. */
+  /**
+   * Whoever plays is the only one who solves anything, here too: their own figure runs there alone, and the stick takes
+   * it back at any moment. It hears the sentence, runs to the right circle, and it was right.
+   */
   protected demo(o: {
-    friend: Friend | undefined;
+    /** Where it listens, and where it waits afterwards. */
     from: readonly [x: number, z: number];
     /** The circle. */
     of: number;
@@ -204,11 +194,13 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     begins(): void;
     /** What comes of it, before one knows that it was right. */
     acts?: Beat;
+    /** How long one looks at what was right, in seconds, and what happens there. */
+    looks?: { lasts: number; begins(): void };
     ends(): void;
   }): Beat[] {
-    const { friend, of, shows, clip } = o;
+    const { from, of, shows, clip, looks } = o;
     const { x, z } = (this.spots[of] as { spot: Choice }).spot;
-    const there = () => !!friend && !friend.going && friend.at[0] === x && friend.at[1] === z;
+    const lit = () => (Math.hypot(this.her.x - x, this.her.z - z) < RADIUS ? of : -1);
     const text = "";
     return [
       {
@@ -219,7 +211,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         lasts: 3,
         begins: () => {
           o.begins();
-          friend?.goes(...o.from, Math.PI);
+          this.hands.run(...from);
         },
       },
       {
@@ -227,24 +219,34 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         text,
         shows,
         lasts: 2.6,
-        begins: () => friend?.goes(x, z, Math.PI),
-        way: [o.from, [x, z]],
-        lit: () => (there() ? of : -1),
+        begins: () => this.hands.run(x, z),
+        way: [from, [x, z]],
+        lit,
       },
-      ...(o.acts ? [{ ...o.acts, lit: () => of }] : []),
+      ...(o.acts ? [{ ...o.acts, lit }] : []),
       {
         name: `נכון! ${o.good}`,
         text,
         shows,
         clip,
-        lasts: 2.8,
+        lasts: looks?.lasts ?? 2.8,
         begins: () => {
           this.hands.sound("right");
-          friend?.who.glad();
+          this.hands.glad();
+          looks?.begins();
         },
-        lit: () => of,
+        lit,
       },
-      { name: "עכשיו תורך", text, shows: "", lasts: 1.5, begins: () => o.ends() },
+      {
+        name: "עכשיו תורך",
+        text,
+        shows: "",
+        lasts: 1.5,
+        begins: () => {
+          o.ends();
+          this.hands.run(...from);
+        },
+      },
     ];
   }
   /** What is done about a wrong choice instead of trying once more. After it the sentence is whole. */
@@ -254,6 +256,10 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   /** What one takes along from a round: in a few words, and under each circle a sentence. */
   protected sums(): { name: string; under: readonly (string | null)[] } | null {
     return null;
+  }
+  /** What is written at the circles isn't needed now. */
+  protected get closed() {
+    return false;
   }
   /** Nobody has shown here yet how one plays, or whoever plays went away in the middle of it. */
   protected get fresh() {
@@ -460,7 +466,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   hint() {
     const now = this.round?.now;
-    // Whoever still doesn't see it after the hints is shown once more how one plays.
+    // Whoever still doesn't see it after the hints is shown once more how one plays, with another example.
     if (this.hints > 1 && !this.proof && now && this.#question) {
       const beats = this.teaches(now, true);
       if (beats.length) return this.#shows(this.#question, beats);
@@ -541,14 +547,11 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   step({ dt, her, calm, here, cam, page, up, look }: Now) {
     this.here = here;
+    this.her.copy(her);
     this.t += dt;
     const q = this.#question;
     const open = here && !!q && this.phase !== "done" && this.mine;
     const beat = this.#now;
-    if (!beat && this.mine && this.#guide?.shown && !this.#guide.going) {
-      this.#guide.away();
-      this.#guide = undefined;
-    }
     const sums = here && this.phase === "done" && this.mine ? this.sums() : null;
     this.at = -1;
     this.spots.forEach(({ spot, under }, i) => {
@@ -560,10 +563,10 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       const inside = there && !beat && !spot.off && i !== this.#stale && spot.has(her);
       if (inside) this.at = i;
       spot.shown = there;
-      const waits = this.phase === "ask" && this.at < 0 && this.#still > WAITS;
-      spot.calls = there && !beat && (this.hints > 1 ? this.phase === "ask" && i === q.right : waits);
+      // All of them call whoever waits. Which one it is, they find out themselves.
+      spot.calls = there && !beat && this.phase === "ask" && this.at < 0 && this.#still > WAITS;
       spot.step(dt, inside || beat?.lit?.() === i, calm);
-      under.shown = (there && !beat && !!q.choices[i]) || !!sums?.under[i];
+      under.shown = (there && !beat && !this.closed && !!q.choices[i]) || !!sums?.under[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);
     });
     this.stands = !open ? -1 : beat ? (beat.lit?.() ?? -1) : this.#stood;

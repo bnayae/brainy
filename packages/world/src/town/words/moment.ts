@@ -54,7 +54,12 @@ export class Moment extends Station<Ask> {
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
-      !!this.tenses && Math.abs(x - X) < 3.5 + more && z < -6.6 + more && z > -11.9 - more && (was || still)
+      !!this.tenses &&
+      x > X - 3.5 - more &&
+      x < X + 2.75 + more &&
+      z < -6.6 + more &&
+      z > -11.9 - more &&
+      (was || still)
     );
   }
   view(up: boolean): Shot {
@@ -73,7 +78,7 @@ export class Moment extends Station<Ask> {
     });
     return { name: `${own("is")} ו-${own("ing")}: קורה עכשיו`, under };
   }
-  /** Each new sentence together with whoever does it, and the first time a friend shows how one plays. */
+  /** Each new sentence together with whoever does it, and the first time one is shown how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "who") return [];
     const first = again || this.fresh;
@@ -90,9 +95,6 @@ export class Moment extends Station<Ask> {
         f.does(all.includes(i) ? (does[i] as Act) : null);
         f.name = f.he ? "he" : "she";
       });
-    };
-    const alone = () => {
-      if (friend) friend.name = "";
     };
     const home = () => {
       this.friends.forEach((f, i) => {
@@ -115,13 +117,10 @@ export class Moment extends Station<Ask> {
     if (!first) return beats;
     // The way there is on the side where whoever plays doesn't stand.
     const of = this.#about ? 0 : 1;
-    const runner = 3 - of - this.#about;
-    const friend = this.friends[runner];
     const { means, shows, clip } = said(of);
     return [
       ...beats,
       ...this.demo({
-        friend,
         from: SHOWS,
         of,
         shows,
@@ -130,8 +129,7 @@ export class Moment extends Station<Ask> {
         good: means,
         begins: () => {
           home();
-          only(of, this.#about);
-          alone();
+          only(0, 1, 2);
         },
         ends: () => {
           home();
@@ -161,7 +159,7 @@ export class Moment extends Station<Ask> {
   protected ask(now: Ask): Question {
     if (now.kind === "gap") return this.#missing(now);
     const { act } = now;
-    // The first time a friend shows how one plays on the left, and so one's own first way is another one.
+    // The first time one is shown how one plays on the left, and so one's own first way is another one.
     const first = this.fresh;
     this.#about = first ? 1 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * this.friends.length);
     const others = this.mates(ACTS, act, (a) => `who-${a}`);
@@ -169,6 +167,9 @@ export class Moment extends Station<Ask> {
     const who = this.#who(this.#about);
     const line = tenses.happens(who, act);
     const means = tenses.does(who, act);
+    // Another one of them, as an example.
+    const other = this.#about ? 0 : 1;
+    const [one, example] = [this.#who(other), this.#does[other] as Act];
     return {
       name: "רצים אל מי שעושה את זה",
       text: "",
@@ -179,8 +180,8 @@ export class Moment extends Station<Ask> {
       choices: ["", "", ""],
       right: this.#about,
       hints: [
-        `${own(tenses.ing(act))}, ובעברית: ${means}.`,
-        `${own(tenses.ing(act))}, ובעברית: ${means}. העיגול מאיר.`,
+        "מקשיבים לפועל, ומסתכלים מה כל אחד עושה.",
+        `לדוגמה ${own(tenses.ing(example))}: ${tenses.does(one, example)}. ומה שומעים עכשיו?`,
       ],
       good: `נכון. ${who === "he" ? "הוא" : "היא"} ${means} עכשיו.`,
       bad: (i) => {
@@ -217,8 +218,11 @@ export class Moment extends Station<Ask> {
       right: choices.indexOf(of[0] as string),
       hints:
         now.what === "is"
-          ? ["סופרים: אחת, או כמה?", `${is} העיגול מאיר.`]
-          : ["זה קורה עכשיו, לנגד עינינו.", `${own("ing")} אומרת: עכשיו. העיגול מאיר.`],
+          ? ["סופרים: אחת, או כמה?", `${own("is")} לאחת או לאחד, ${own("are")} לכמה ביחד.`]
+          : [
+              "זה קורה עכשיו, לנגד עינינו.",
+              `ה-s היא למה שקורה שוב ושוב, וה-ed למה שכבר קרה. ומה אומרת ${own("ing")}?`,
+            ],
       good: now.what === "is" ? `נכון. ${is}` : `נכון. ${own("ing")} בסוף: זה קורה עכשיו.`,
       bad: (i) => {
         const wrong = choices[i];
@@ -254,7 +258,7 @@ export class Moment extends Station<Ask> {
       right: left ? 0 : 2,
       hints: [
         he ? "מסתכלים עליו. מה הוא עושה עכשיו?" : "מסתכלים עליה. מה היא עושה עכשיו?",
-        `${own("not")} אומרת: לא. העיגול מאיר.`,
+        `${own("not")} אומרת: לא.`,
       ],
       good: `נכון. ${he ? "הוא עומד" : "היא עומדת"}, ולכן ${own("not")}.`,
       bad: () => ({

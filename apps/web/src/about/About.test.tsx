@@ -159,9 +159,8 @@ describe("the credits", () => {
       ...new Set([
         ...english.shelves.flatMap((s) => s.words.map((w) => w.id)),
         ...shelves.tenses,
-        ...shelves.before,
-        ...shelves.soon,
-        ...shelves.past,
+        ...shelves.thrice,
+        ...shelves.bell,
       ]),
     ];
     // Where each thing came from is written where it was made. What isn't there is our own.

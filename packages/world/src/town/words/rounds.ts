@@ -42,7 +42,7 @@ export class Known {
   /** `of`: where it is learned. */
   constructor(
     language: string,
-    of: "words" | "sounds" | "press" | "now" | "days" | "before" | "soon" | "bell" | "done" = "words",
+    of: "words" | "sounds" | "press" | "now" | "days" | "thrice" | "bell" | "done" = "words",
   ) {
     this.key = `brainy.${of}.${language}`;
     try {

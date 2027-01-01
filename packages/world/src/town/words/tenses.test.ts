@@ -6,9 +6,8 @@ import { acts } from "./friends";
 import { onward } from "./lead";
 import { whens } from "./midst";
 import { shapesOf } from "./models";
-import { deeds } from "./past";
-import { plans } from "./soon";
-import { apart, halved } from "./spots";
+import { seen, turns, whens as whensSeen } from "./seen";
+import { apart, halved, plain } from "./spots";
 import { type Ask, type Line, tenses, type Who } from "./tenses";
 import clips from "./voice.json" with { type: "json" };
 
@@ -24,105 +23,59 @@ const hears =
   };
 const ones: Who[] = ["she", "he"];
 
-describe("what is over, and what is about to happen", () => {
-  const { past, soon } = tenses;
-  const all = (lines: Line[], at: string) => lines.forEach(hears(at));
-  test("everything that can be asked is said", () => {
-    for (const ask of past.asks)
-      if (ask.kind === "left") all([past.did(ask.deed), past.once(ask.deed), past.is(ask.deed)], "before");
-      else all([past.missing(ask).whole], "before");
-    for (const ask of soon.asks)
-      if (ask.kind === "needs") all([soon.going(ask.plan), soon.is(ask.plan)], "soon");
-      else if (ask.kind === "gap") all([soon.missing(ask).whole], "soon");
-      else all([soon.will(ask.plan).will, soon.will(ask.plan).did], "soon");
-    for (const { asks } of [past, soon]) expect(new Set(asks.map((a) => a.id)).size).toBe(asks.length);
-  });
-  test("the sentences are right, and only one choice makes them whole", () => {
-    expect(deeds.map((d) => clean(past.did(d).text))).toEqual([
-      "She ate the cake yesterday.",
-      "She drank the milk yesterday.",
-      "She ran here yesterday.",
-      "She drew a star yesterday.",
-      "She wrote a letter yesterday.",
-      "She planted a flower yesterday.",
-      "She spilled the water yesterday.",
-    ]);
-    expect(clean(past.is("run").text)).toBe("She is running here.");
-    expect(clean(soon.going("rain").text)).toBe("It is going to rain.");
-    expect(clean(soon.is("cake").text)).toBe("She is cutting the cake.");
-    const gaps = [
-      ...past.asks.flatMap((a) => (a.kind === "gap" ? [past.missing(a)] : [])),
-      ...soon.asks.flatMap((a) => (a.kind === "gap" ? [soon.missing(a)] : [])),
-    ];
-    expect(gaps).toHaveLength(14);
-    for (const { text, whole, of } of gaps) {
-      const made = of.map((o) => clean(text.replace("_", o)));
-      expect(made[0]).toBe(clean(whole.text));
-      expect(new Set(made).size).toBe(of.length);
-    }
-  });
-  test("one begins with what one sees, and everything that lies there has its model", () => {
-    for (const asks of [past.asks, soon.asks] as (readonly { step: number; kind: string }[])[])
-      expect(asks.slice(0, 7).every((a) => a.step === 0 && a.kind !== "gap")).toBe(true);
-    const has = (shelf: string) => [
-      ...shapesOf(
-        new Uint8Array(gunzipSync(readFileSync(`packages/world/assets/words/${shelf}.bin`))).buffer,
-      ).keys(),
-    ];
-    expect(has("before")).toEqual(["plate", "empty", "crayon", "letter", "pen", "flower"]);
-    expect(has("soon")).toEqual(expect.arrayContaining(plans.map(soon.takes)));
-  });
-});
 describe("what was going on, and what is done already", () => {
   const { midst, done } = tenses;
   test("everything that can be asked is said", () => {
-    const heard = hears("bell");
-    for (const ask of midst.asks)
-      if (ask.kind === "gap") heard(midst.missing(ask).whole);
-      else {
-        // Each circle has its own sentence, also where it isn't the one that was asked for.
-        for (const when of whens)
-          if (when !== "starts" || ask.act !== "read") heard(midst.says(ask.act, when));
-      }
-    expect(voices["en-bell"]?.bell).toBeDefined();
+    for (const act of turns)
+      for (const when of whens) if (when !== "stops" || midst.ends(act)) hears("bell")(midst.says(act, when));
     for (const ask of done.asks)
-      if (ask.kind === "gap") hears("done")(done.missing(ask).whole);
-      else if (ask.kind === "long") hears("done")(done.long(ask.of).whole);
+      if (ask.kind === "long") hears("done")(done.long(ask.of).whole);
       else for (const line of [done.has(ask.feat), done.not(ask.feat)]) hears("done")(line);
-    for (const feat of ["open", "close"] as const) hears("done")(done.once(feat));
-    for (const { asks } of [midst, done]) expect(new Set(asks.map((a) => a.id)).size).toBe(asks.length);
+    hears("done")(done.once());
+    expect(new Set(done.asks.map((a) => a.id)).size).toBe(done.asks.length);
   });
   test("the sentences are right, and only one choice makes them whole", () => {
-    expect(whens.map((w) => clean(midst.says("run", w).text))).toEqual([
-      "She ran when the bell rang.",
-      "She was running when the bell rang.",
-      "She stopped when the bell rang.",
+    expect(whens.map((w) => clean(midst.says("paint", w).text))).toEqual([
+      "He painted the wall when the bell rang.",
+      "He was painting the wall when the bell rang.",
+      "He finished when the bell rang.",
     ]);
+    expect(clean(midst.says("open", "midst").text)).toBe("They were opening the box when the bell rang.");
+    expect(clean(midst.says("write", "midst").text)).toBe("She was writing a letter when the bell rang.");
+    expect(clean(midst.says("rain", "midst").text)).toBe("It was raining when the bell rang.");
     expect(feats.map((f) => clean(done.has(f).text))).toEqual([
-      "She has opened the door.",
-      "She has closed the door.",
-      "She has eaten the cake.",
-      "She has drunk the milk.",
       "She has planted a flower.",
-      "She has painted the box.",
+      "He has opened the box.",
+      "They have eaten the cake.",
+      "He has written a letter.",
+      "They have painted the wall.",
+      "She has spilled the milk.",
     ]);
-    expect(clean(done.not("eat").text)).toBe("She has not eaten the cake yet.");
+    expect(clean(done.not("eat").text)).toBe("They have not eaten the cake yet.");
+    expect(clean(done.once().text)).toBe("He opened the box yesterday.");
     const gaps = [
-      ...midst.asks.flatMap((a) => (a.kind === "gap" ? [midst.missing(a)] : [])),
+      ...turns.flatMap((t) => (["was", "ing", "rang"] as const).map((w) => midst.missing(t, w))),
       ...done.asks.flatMap((a) =>
         a.kind === "gap" ? [done.missing(a)] : a.kind === "long" ? [done.long(a.of)] : [],
       ),
     ];
-    expect(gaps).toHaveLength(15);
     for (const { text, whole, of } of gaps) {
       const made = of.map((o) => clean(text.replace("_", o)));
       expect(made[0]).toBe(clean(whole.text));
       expect(new Set(made).size).toBe(of.length);
     }
   });
-  test("one begins with what one sees", () => {
-    for (const asks of [midst.asks, done.asks] as readonly (readonly { step: number; kind: string }[])[])
-      expect(asks.slice(0, 6).every((a) => a.step === 0 && a.kind !== "gap")).toBe(true);
+  test("one begins with what one sees, and every time it is another thing", () => {
+    for (const a of done.asks.slice(0, 6)) expect([a.kind, a.step]).toEqual(["looks", 0]);
+    for (const knows of [() => false, (id: string) => /^midst-/.test(id)])
+      for (let i = 0; i < 40; i++) {
+        const round = midst.asks(knows, Math.random);
+        expect(round).toHaveLength(6);
+        expect(new Set(round.map((a) => a.act)).size).toBe(6);
+        expect(round.filter((a) => a.kind === "gap")).toHaveLength(knows("midst-eat") ? 2 : 0);
+        for (const a of round)
+          if (a.kind === "bell" && a.when === "stops") expect(midst.ends(a.act)).toBe(true);
+      }
   });
 });
 test("a long sentence breaks into two lines, and its colour goes on in both", () => {
@@ -147,6 +100,10 @@ describe("what happens now, and what returns", () => {
           } else if (ask.kind === "days") {
             heard(tenses.returns(who, ask.act, ask.way));
             heard(tenses.happens(who, ask.act));
+            if (!tenses.many(ask.way)) continue;
+            heard(tenses.returns("they", ask.act, ask.way));
+            heard(tenses.happens("they", ask.act));
+            expect(tenses.returns("they", ask.act, ask.way).text).not.toContain("<s>");
           } else heard(tenses.missing(ask, who).whole);
         }
     }
@@ -224,8 +181,37 @@ describe("the next step in the street", () => {
     expect(onward("en").name).toBe("מילים");
     kept.set("brainy.words.en", found(6));
     expect(onward("en")).toMatchObject({ name: "צלילים", first: false });
-    for (const of of ["sounds", "press", "now", "days", "before", "soon", "bell", "done"])
+    for (const of of ["sounds", "press", "now", "days", "thrice", "bell", "done"])
       kept.set(`brainy.${of}.en`, found(6));
     expect(onward("en").name).toBe("סיפורים");
+  });
+});
+
+describe("the same deed in three times", () => {
+  const voice = { ...clips["en-thrice"], ...clips["en-thrice-more"] };
+  test("a round has six things, and never the same one twice in a row", () => {
+    for (let n = 0; n < 50; n++) {
+      const all = seen.asks((id) => n % 2 > 0 && !id.includes("rain"), Math.random);
+      expect(all).toHaveLength(6);
+      expect(new Set(all.map((a) => a.turn)).size).toBe(6);
+      expect(all.filter((a) => a.kind === "gap")).toHaveLength(n % 2 ? 2 : 0);
+      for (const when of whensSeen) expect(all.filter((a) => a.when === when)).toHaveLength(2);
+    }
+  });
+  test("every sentence is heard, and says are with they and is with the others", () => {
+    for (const turn of turns)
+      for (const who of turn === "rain" ? (["it"] as const) : (["she", "he", "they"] as const))
+        for (const when of whensSeen) {
+          const { text, clip } = seen.line(turn, who, when);
+          expect(voice).toHaveProperty(clip);
+          expect(seen.means(turn, who, when)).not.toBe("");
+          if (when !== "past") expect(text).toContain(who === "they" ? "{are" : "{is");
+          // The word that is missing makes the sentence whole.
+          const { text: open, of } = seen.missing(turn, who, when);
+          const word = (of[whensSeen.indexOf(when)] as string).replace("\n", " ");
+          expect(clean(open.replace("{_}", word))).toBe(clean(text));
+        }
+    expect(plain(seen.line("write", "she", "now").text)).toBe("She is writing a letter now.");
+    expect(plain(seen.line("rain", "it", "soon").text)).toBe("It is going to rain.");
   });
 });
