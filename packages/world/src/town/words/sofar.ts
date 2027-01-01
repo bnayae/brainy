@@ -236,10 +236,7 @@ export class SoFar extends Station<Done> {
       told: line.clip,
       choices: ["", null, ""],
       right: this.#sides[NOW] + 1,
-      hints: [
-        `${own(`${have} ${done.form(feat)}`)}: ${done.means(feat)}, ורואים את זה עכשיו.`,
-        `${done.means(feat)}, ולכן ${done.now(feat)}. העיגול מאיר.`,
-      ],
+      hints: [`${own(have)} לפני הפועל אומרת: זה כבר נעשה.`, "אם זה כבר נעשה, מה היינו רואים עכשיו?"],
       good: `נכון. ${done.means(feat)}, ו${done.now(feat)}.`,
       bad: () => ({
         name: `לא, ${done.before(feat)}`,
@@ -267,7 +264,10 @@ export class SoFar extends Station<Done> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: [what === "has" ? "סופרים: אחד, או כמה?" : "מקשיבים לפועל שוב.", `${why} העיגול מאיר.`],
+      hints:
+        what === "has"
+          ? ["סופרים: אחד, או כמה?", `${own("has")} לאחד, ${own("have")} לכמה.`]
+          : ["מקשיבים לפועל שוב.", `אחרי ${have} בא הפועל בצורה של מה שכבר נעשה, ולא של עכשיו או של אתמול.`],
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),
@@ -291,7 +291,7 @@ export class SoFar extends Station<Done> {
       told: whole.clip,
       choices: first ? [of[0] as string, null, of[1] as string] : [of[1] as string, null, of[0] as string],
       right: first ? 0 : 2,
-      hints: [`${own("for")}: כמה זמן. ${own("since")}: ממתי.`, `${why} העיגול מאיר.`],
+      hints: [`${own("for")}: כמה זמן. ${own("since")}: ממתי.`, "זה זמן שעבר, או הרגע שבו זה התחיל?"],
       good: `נכון. ${why}`,
       bad: () => ({
         name: own(of[1] as string),
@@ -322,7 +322,7 @@ export class SoFar extends Station<Done> {
       told: not.clip,
       choices: first ? [isnt, null, is] : [is, null, isnt],
       right: first ? 0 : 2,
-      hints: [`${done.before(feat)}. זה כבר נעשה?`, `${own("not … yet")}: עוד לא. העיגול מאיר.`],
+      hints: ["מסתכלים: זה כבר נעשה?", `${own("not … yet")} אומרת: עוד לא.`],
       good: "נכון. עוד לא. ועכשיו כן!",
       bad: () => ({
         name: own(plain(has.text)),
@@ -343,7 +343,10 @@ export class SoFar extends Station<Done> {
       told: line.clip,
       choices: ["", "?", ""],
       right: 1,
-      hints: [`${own("yesterday")} אומרת מה קרה אתמול. ומה קרה מאז?`, "אי אפשר לדעת. העיגול מאיר."],
+      hints: [
+        `${own("yesterday")} אומרת מה קרה אתמול. ומה קרה מאז?`,
+        "אולי מישהו סגר אותה מאז. המשפט מספר על זה?",
+      ],
       good: `נכון, אי אפשר לדעת. רק ${own("has opened")} אומרת איך זה עכשיו.`,
       bad: () => ({
         name: "אולי, ואולי לא",

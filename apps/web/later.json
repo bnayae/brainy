@@ -1,4 +1,7 @@
 {
+  "body": { "files": ["town/body/*", "town/vessel/*"], "stays": ["town/body/boards.avif"] },
+  "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
+  "mouths": { "files": ["mouth/*", "mirrors/*/*"], "stays": [] },
   "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
   "places": {
     "files": [
@@ -14,8 +17,11 @@
     ],
     "stays": [
       "town/square/*",
+      "town/math/*",
       "town/geometry/*",
       "ways/to/geometry.avif",
+      "ways/to/math.avif",
+      "ways/to/square.avif",
       "town/views/*",
       "town/maps/around.webp",
       "town/maps/roofs.webp",

@@ -45,6 +45,17 @@ export function partsOf(files) {
   for (const [name, bytes] of areas) parts.push(["area", name, kb(bytes)]);
   return parts;
 }
+/** What a part of the app that has a number of its own weighs, and what everything else does, in kilobytes. */
+export function weighs(files, parts, own) {
+  const of = Object.fromEntries(Object.keys(own).map((part) => [part, 0]));
+  let all = 0;
+  for (const { path, bytes } of files) {
+    const part = Object.keys(own).find((p) => parts[p]?.includes(path));
+    if (part) of[part] += bytes;
+    else all += bytes;
+  }
+  return { all: kb(all), parts: Object.entries(of).map(([part, bytes]) => ["part", part, kb(bytes)]) };
+}
 const mostOf = (kind, name, most) => Math.max(most[kind], BEFORE[name] ?? 0);
 export function tooHeavy(parts, most) {
   return parts
@@ -106,8 +117,23 @@ function main() {
     if (!code.some(([k, , size]) => k === kind && size))
       problems.push(`The ${kind} code wasn't found in ${dist}`);
   problems.push(...tooHeavy(code, budget.code));
-  const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
-  if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
+  const whole = walk(dist).map((f) => ({
+    path: f
+      .slice(dist.length + 1)
+      .split(sep)
+      .join("/"),
+    bytes: statSync(f).size,
+  }));
+  const own = weighs(whole, JSON.parse(readFileSync(join(dist, "later.json"), "utf8")), budget.parts);
+  const { all } = own;
+  for (const [, part, size] of own.parts) {
+    if (!size) problems.push(`No file of the part ${part} was found in ${dist}`);
+    if (size > budget.parts[part])
+      problems.push(`The part ${part}: ${size} KB, and ${budget.parts[part]} KB is the most`);
+    console.log(`part ${part}: ${size} of ${budget.parts[part]} KB`);
+  }
+  if (all > budget.all)
+    problems.push(`Everything else together: ${all} KB, and ${budget.all} KB is the most`);
 
   for (const [list, most] of [
     [parts, budget.files],
@@ -117,7 +143,7 @@ function main() {
       const line = stands(list, kind, most);
       if (line) console.log(line);
     }
-  console.log(`everything together: ${all} of ${budget.all} KB`);
+  console.log(`everything else together: ${all} of ${budget.all} KB`);
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) {
     console.error("Load it only when it is needed, or make it lighter: docs/speed.md.");

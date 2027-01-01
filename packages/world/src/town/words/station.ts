@@ -74,6 +74,7 @@ export interface Question extends Said {
   choices: readonly (string | null)[];
   /** The circle that is right, or -1 where it isn't about circles. */
   right: number;
+  /** How one finds out, first where to look and then the rule. Never the answer itself. */
   hints: readonly [string, string];
   good: string;
   /** What is said about another choice, and what is heard with it. */
@@ -465,7 +466,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   hint() {
     const now = this.round?.now;
-    // Whoever still doesn't see it after the hints is shown once more how one plays.
+    // Whoever still doesn't see it after the hints is shown once more how one plays, with another example.
     if (this.hints > 1 && !this.proof && now && this.#question) {
       const beats = this.teaches(now, true);
       if (beats.length) return this.#shows(this.#question, beats);
@@ -562,8 +563,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       const inside = there && !beat && !spot.off && i !== this.#stale && spot.has(her);
       if (inside) this.at = i;
       spot.shown = there;
-      const waits = this.phase === "ask" && this.at < 0 && this.#still > WAITS;
-      spot.calls = there && !beat && (this.hints > 1 ? this.phase === "ask" && i === q.right : waits);
+      // All of them call whoever waits. Which one it is, they find out themselves.
+      spot.calls = there && !beat && this.phase === "ask" && this.at < 0 && this.#still > WAITS;
       spot.step(dt, inside || beat?.lit?.() === i, calm);
       under.shown = (there && !beat && !this.closed && !!q.choices[i]) || !!sums?.under[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);

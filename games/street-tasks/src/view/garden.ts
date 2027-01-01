@@ -15,7 +15,7 @@ import {
   THREE,
   Watch,
 } from "@brainy/world/town/plays";
-import { fitOf, GONE, Helix, type HelixState, helixKeptOf, KINDS, otherSide, sideOf } from "../logic";
+import { fitOf, GONE, Helix, type HelixState, helixKeptOf, KINDS, otherSide, sideOf, soFar } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { garden as street } from "./garden-street";
 import { helixWords } from "./garden-words";
@@ -72,6 +72,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${choosing(s)}-${s.at}`,
         missed: s.phase === "off" || s.phase === "unsure",
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

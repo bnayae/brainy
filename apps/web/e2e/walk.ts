@@ -9,16 +9,39 @@ type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: numb
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
 
-/** Walks to a place in the street with the stick. */
-export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+/** The stick is there on a computer too, so that one test walks in every size. */
+export async function showStick(page: Page) {
+  // A sheet of the page's own making: the headers of the site let no style in from outside, and the tests keep to them.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".b-stick { display: grid !important; }");
+    document.adoptedStyleSheets = [sheet];
+  });
+}
+
+/**
+ * Walks to a place in the street with the stick. Whoever `tries` stops before what stands in the way, instead of pushing
+ * against it.
+ */
+export async function walk(
+  page: Page,
+  [x, z]: readonly [number, number],
+  near = 0.5,
+  tries = false,
+  again = 2,
+): Promise<void> {
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   await page.mouse.move(cx, cy);
   await page.mouse.down();
+  let [before, still] = [[0, 0] as readonly [number, number], 0];
   for (let i = 0; i < 500; i++) {
     const at = await where(page);
     if (!at) throw new Error("nobody walks here");
+    still = Math.hypot(at.x - before[0], at.z - before[1]) < 0.004 ? still + 1 : 0;
+    before = [at.x, at.z];
+    if (tries && still > 40) break;
     const [dx, dz] = [x - at.x, z - at.z];
     const far = Math.hypot(dx, dz);
     if (far < near) break;
@@ -33,6 +56,10 @@ export async function walk(page: Page, [x, z]: readonly [number, number], near =
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
+  // Where a picture takes half a second one may still slide past it. Then a player would step back, and so does the test.
+  const at = tries || !again ? undefined : await where(page);
+  const past = at ? Math.hypot(x - at.x, z - at.z) : 0;
+  if (past > near + 0.1 && past < near + 2) await walk(page, [x, z], near, false, again - 1);
 }
 
 /** What is asked here now, and the button that does it. */
@@ -111,7 +138,8 @@ export async function tries(
   page: Page,
   spots: readonly (readonly [number, number])[],
   until: RegExp,
-  { name = "לבחור בדרך הזאת", near = 0.4 } = {},
+  /** `meanwhile`: what is said as long as one waits for what comes of it. */
+  { name = "לבחור בדרך הזאת", near = 0.4, meanwhile = "" } = {},
 ) {
   for (const spot of spots) {
     if (until.test(await says(page))) return;
@@ -119,6 +147,7 @@ export async function tries(
     // On a slow computer what the last one came to is told only on the way to the next.
     if (until.test(await says(page))) return;
     await does(page, name);
+    if (meanwhile) await expect(told(page)).not.toContainText(meanwhile, slow);
   }
   await expect(told(page)).toContainText(until, slow);
 }

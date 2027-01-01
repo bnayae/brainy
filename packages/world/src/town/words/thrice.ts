@@ -161,8 +161,9 @@ export class Thrice extends Station<Seen> {
     };
   }
   protected override teaches(now: Seen, again: boolean): readonly Beat[] {
-    const { turn, kind } = now;
-    if (kind === "gap") return [];
+    if (now.kind === "gap") return [];
+    // Whoever asks to see it again sees it with another thing, and solves their own.
+    const turn: Turn = again ? (now.turn === "plant" ? "spill" : "plant") : now.turn;
     const first = again || this.fresh;
     // What is new first is the time alone. Who it is changes with the questions.
     const who: Whose = turn === "rain" ? "it" : again || !first ? now.who : "she";
@@ -220,11 +221,6 @@ export class Thrice extends Station<Seen> {
     const { turn, who, when, kind } = now;
     if (kind === "gap") return this.#missing(now);
     const { text, clip } = seen.line(turn, who, when);
-    const hints = {
-      past: "זה כבר קרה, ונגמר.",
-      now: "זה קורה ממש עכשיו.",
-      soon: "זה עוד לא קרה, אבל רואים שזה מתקרב.",
-    };
     return {
       name: "מתי זה? רצים אל הזמן הנכון",
       text: "",
@@ -234,7 +230,10 @@ export class Thrice extends Station<Seen> {
       told: clip,
       choices: whens.map(seen.tells),
       right: whens.indexOf(when),
-      hints: ["מסתכלים: זה כבר קרה, קורה, או עוד יקרה?", `${hints[when]} העיגול מאיר.`],
+      hints: [
+        "מסתכלים: איפה זה כבר קרה, איפה זה קורה, ואיפה זה עוד יקרה?",
+        `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט. מה שומעים?`,
+      ],
       good: `נכון. ${seen.tells(when)} ${seen.means(turn, who, when)}.`,
       bad: (i) => {
         const other = whens[i] as (typeof whens)[number];
@@ -262,8 +261,8 @@ export class Thrice extends Station<Seen> {
       choices: order.map((i) => of[i] as string),
       right: order.indexOf(whens.indexOf(when)),
       hints: [
-        `מה רואים? ${seen.tells(when)} ${seen.means(turn, who, when)}.`,
-        `${said(whens.indexOf(when))} אומרת: ${seen.tells(when)}. העיגול מאיר.`,
+        "מסתכלים: זה כבר קרה, קורה, או עוד יקרה?",
+        `${own("going to")}: עוד לא קרה. ${own("ing")}: קורה עכשיו. בלי שניהם: כבר קרה.`,
       ],
       good: `נכון. ${seen.means(turn, who, when)}.`,
       bad: (i) => {

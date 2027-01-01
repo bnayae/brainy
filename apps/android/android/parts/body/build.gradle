@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The hall of skeletons and the journey in the blood. They come when someone comes to the living garden.
+assetPack {
+    packName = "body"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

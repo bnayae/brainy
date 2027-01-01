@@ -12,7 +12,7 @@ import {
   TABLE_SIDE,
   Watch,
 } from "@brainy/world/town/plays";
-import { FIZZ, GREY, type Option, Table, type TableState, tableKeptOf } from "../logic";
+import { FIZZ, GREY, type Option, soFar, Table, type TableState, tableKeptOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { reach } from "./reach";
 import { pictureOf } from "./table-drawings";
@@ -132,6 +132,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${s.phase === "why"}`,
         missed: s.phase === "off" || (s.phase === "why" && s.chosen !== null),
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

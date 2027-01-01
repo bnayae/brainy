@@ -2,56 +2,119 @@ import { expect, test } from "vitest";
 import { riddle } from "..";
 import {
   numbersOf,
-  RIDDLE_TOP,
   Riddle,
+  type RiddleKept,
   type RiddleTask,
+  riddleKeptOf,
   riddleNothing,
   startOf,
   sumOf,
   tryOut,
+  type Values,
+  valuesOf,
 } from "./index";
 
-const tasks = riddle.packs[0]?.items ?? [];
-const only = (task: RiddleTask, random = () => 0.4) =>
-  new Riddle({ tasks: [task], kept: { ...riddleNothing, at: task.level }, keep() {}, random });
+const task = riddle.packs[0]?.items[0] as RiddleTask;
+const dice = (seed: number) => {
+  let n = seed * 7919;
+  return () => {
+    n = (n * 16807) % 2147483647;
+    return n / 2147483647;
+  };
+};
+const right = ({ state }: Riddle) => state.of.indexOf(state.values[task.asks]);
 
-test("with the right number every line comes out, and with each other one exactly one doesn't", () => {
-  for (const task of tasks)
-    for (const chance of [0, 0.3, 0.6, 0.99]) {
-      const all = numbersOf(task, () => chance);
-      expect(all, task.id).toHaveLength(3);
-      expect(new Set(all).size).toBe(3);
-      const comes = (n: number) => tryOut(task, n).sums.filter((sum, i) => sum === sumOf(task, i)).length;
-      expect(all.map(comes).sort(), task.id).toEqual([1, 1, 2]);
-      expect(comes(task.values[task.asks])).toBe(2);
-    }
+test("it is always two cups, and a cup with a cookie, and the cookie is asked for", () => {
+  expect(riddle.packs[0]?.items).toHaveLength(1);
+  expect(task).toMatchObject({ signs: ["cup", "cookie"], lines: [[2, 0], [1, 1]], asks: 1 }); // biome-ignore format: the two lines
+  expect(startOf(task)).toBe(0);
+  // The first time it is what is painted on the board.
+  const first = valuesOf(task, [], dice(1));
+  expect([sumOf(task, first, 0), sumOf(task, first, 1)]).toEqual([24, 19]);
 });
 
-test("one begins with the line that is enough by itself, and at the top none is", () => {
-  for (const task of tasks) expect(startOf(task) < 0, task.id).toBe(task.level === RIDDLE_TOP);
-  const first = tasks.find((t) => t.id === "cafe-first") as RiddleTask;
-  expect([sumOf(first, 0), sumOf(first, 1)]).toEqual([24, 19]);
-  expect(tryOut(first, 9)).toEqual({ values: [10, 9], sums: [20, 19] });
-});
-
-test("every level has enough tasks, and each comes to its end", () => {
-  for (let level = 0; level <= RIDDLE_TOP; level++)
-    expect(tasks.filter((t) => t.level === level).length, `${level}`).toBeGreaterThan(3);
-  for (const task of tasks) {
-    const game = only(task);
-    for (const i of [0, 1, 2]) game.choose(i);
-    expect(game.state.ask.is, task.id).toBe(task.level === RIDDLE_TOP ? "both" : "start");
-    for (const i of [0, 1, 2]) game.choose(i);
-    expect(game.state.phase, task.id).toBe("done");
+test("whoever comes again finds other numbers, and the answers of the last times are of no use", () => {
+  const random = dice(3);
+  const before: Values[] = [];
+  for (let i = 0; i < 400; i++) {
+    const v = valuesOf(task, before, random);
+    const last = before.slice(-6);
+    expect(last.map((o) => o[1])).not.toContain(v[1]);
+    expect(v[0]).not.toBe(last.at(-1)?.[0]);
+    // About as hard as 24 and 19: whole, more than nothing, and not the same.
+    for (const n of v) expect(Number.isInteger(n) && n > 2 && n < 16).toBe(true);
+    expect(v[0]).not.toBe(v[1]);
+    for (const k of [0, 1]) expect(sumOf(task, v, k)).toBeLessThan(31);
+    before.push(v);
   }
+  expect(new Set(before.map(String)).size).toBeGreaterThan(60);
 });
 
-test("who leaves in the middle finds it as it was, and what is over begins anew", () => {
-  const game = only(tasks[0] as RiddleTask);
+test("with the right number both lines come out, and with each other one exactly one does", () => {
+  const random = dice(5);
+  const where = [0, 0, 0];
+  const before: Values[] = [];
+  for (let i = 0; i < 600; i++) {
+    const v = valuesOf(task, before, random);
+    before.push(v);
+    const all = numbersOf(task, v, random);
+    expect(new Set(all).size, `${v}: ${all}`).toBe(3);
+    // What the cup is worth is always one of them: it is what comes out on the way.
+    expect(all).toContain(v[0]);
+    expect(Math.min(...all)).toBeGreaterThan(0);
+    const on = all.indexOf(v[1]);
+    where[on] = (where[on] ?? 0) + 1;
+    for (const known of [false, true])
+      for (const n of all) {
+        const { values, sums } = tryOut(task, v, n, known);
+        expect(values.every((a) => a > 0 && Number.isInteger(a))).toBe(true);
+        const comes = sums.filter((sum, k) => sum === sumOf(task, v, k)).length;
+        expect(comes, `${v}: ${n}`).toBe(n === v[1] ? 2 : 1);
+      }
+  }
+  // The right one isn't always on the same side.
+  for (const n of where) expect(n).toBeGreaterThan(150);
+});
+
+test("whoever works it out is there at once, and whoever guesses shows first where one begins", () => {
+  const kept: RiddleKept[] = [];
+  const game = () =>
+    new Riddle({ task, kept: kept.at(-1) ?? riddleNothing, keep: (k) => kept.push(k), random: dice(7) });
+  const quick = game();
+  quick.choose(right(quick));
+  expect(quick.state).toMatchObject({ phase: "done", solved: 1 });
+  expect(kept).toHaveLength(1);
+
+  const slow = game();
+  expect(slow.state.values).not.toEqual(quick.state.values);
+  const good = right(slow);
+  const [a, b] = [0, 1, 2].filter((i) => i !== good) as [number, number];
+  slow.choose(a);
+  expect(slow.state).toMatchObject({ ask: { is: "start" }, phase: "ask", tried: [] });
+  slow.choose(2);
+  slow.choose(1);
+  expect(slow.state).toMatchObject({ ask: { is: "start" }, phase: "unsure", tried: [1] });
+  slow.choose(0);
+  expect(slow.state).toMatchObject({ ask: { is: "value" }, known: true, tried: [a] });
+  slow.choose(b);
+  expect(slow.state).toMatchObject({ ask: { is: "value" }, phase: "unsure", tried: [a, b] });
+  slow.choose(good);
+  expect(slow.state.phase).toBe("done");
+});
+
+test("who leaves in the middle finds it as it was, and the next time the numbers are others", () => {
+  const game = new Riddle({ task, kept: riddleNothing, keep() {}, random: dice(9) });
   const was = game.state;
-  game.leave();
+  game.next();
   expect(game.state).toBe(was);
-  for (let k = 0; k < 2; k++) for (const i of [0, 1, 2]) game.choose(i);
-  game.leave();
+  game.choose(right(game));
+  game.next();
   expect(game.state).toMatchObject({ phase: "ask", solved: 1, tried: [] });
+  expect(game.state.values).not.toEqual(was.values);
+});
+
+test("what an older version kept is read as well, and it begins anew", () => {
+  expect(riddleKeptOf({ at: 3, run: 0, lately: ["x-and-y"] })).toEqual(riddleNothing);
+  expect(riddleKeptOf({ lately: [[12, 7]] }).lately).toEqual([[12, 7]]);
+  expect(riddleKeptOf(null)).toEqual(riddleNothing);
 });

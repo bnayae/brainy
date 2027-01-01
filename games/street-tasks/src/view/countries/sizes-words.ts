@@ -6,9 +6,9 @@ import { ltr } from "../sums";
 
 const { largerOf, looks, ratioOf, rightOf, timesAt } = sizes;
 export const REASONS: Readonly<Record<string, string>> = {
-  ends: "מתחו את הקצוות",
+  ends: "היא נמתחה",
   ice: "הקרח נמס",
-  old: "המפה ישנה",
+  old: "היא ישנה",
   far: "רחוק מ-0°",
   near: "קרוב ל-0°",
   cold: "קר שם",

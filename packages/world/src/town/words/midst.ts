@@ -169,8 +169,5 @@ export const midst = {
   },
   /** What happened, in Hebrew. */
   means: (act: Turn, when: When): string => verbs[act].means[when],
-  /** The words that say it. */
-  key: (act: Turn, when: When): string =>
-    when === "midst" ? `${was(act)} ${verbs[act].ing}ing` : when === "starts" ? verbs[act].did : "finished",
   was,
 };

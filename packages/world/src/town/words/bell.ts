@@ -239,7 +239,6 @@ export class Bell extends Station<Amid> {
   #where(act: Turn, { when }: Rings): Question {
     const line = midst.says(act, when);
     const means = midst.means(act, when);
-    const key = own(midst.key(act, when));
     return {
       name: "איך זה נראה כשהפעמון צלצל?",
       text: "",
@@ -249,7 +248,10 @@ export class Bell extends Station<Amid> {
       told: line.clip,
       choices: ["עוד לא התחיל", "באמצע", "נגמר"],
       right: whens.indexOf(when),
-      hints: [`${key}, ובעברית: ${means}.`, `${means}. העיגול מאיר.`],
+      hints: [
+        "מסתכלים על הדבר: זה לפני, באמצע או אחרי?",
+        `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. פועל לבד: קודם צלצל הפעמון.`,
+      ],
       good: `נכון. ${means}.`,
       bad: (i) => {
         const other = whens[i] as When;
@@ -289,7 +291,14 @@ export class Bell extends Station<Amid> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: ["הכול כבר קרה: גם מה שעשו, וגם הצלצול.", `${why} העיגול מאיר.`],
+      hints: [
+        "הכול כבר קרה: גם מה שעשו, וגם הצלצול.",
+        what === "was"
+          ? `${own("was")} לאחד, ${own("were")} לכמה. וכמה הם כאן?`
+          : what === "ing"
+            ? `כשמשהו קרה באמצע, שומעים ${own("ing")} בסוף של הפועל.`
+            : "הפעמון מצלצל בכל יום, או צלצל פעם אחת?",
+      ],
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),

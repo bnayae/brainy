@@ -300,7 +300,8 @@ export class Week extends Station<Ask> {
   }
   /** A way to say when that is new, and the first time one is shown how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
-    if (now.kind !== "days") return [];
+    // What is shown again is another sentence, never the one that is asked.
+    if (now.kind !== "days" || (again && now.way === SHOWS.way)) return [];
     const first = again || this.fresh;
     const who = this.#who();
     const beats: Beat[] = [];
@@ -578,6 +579,7 @@ export class Week extends Station<Ask> {
     const who = this.#who();
     const line = tenses.returns(who, now.act, now.way);
     const [says, means] = [tenses.says(now.way), tenses.means(now.way)];
+    const other = now.way === SHOWS.way ? "every" : SHOWS.way;
     return {
       name: "מדליקים את הימים שבמשפט",
       text: "עומדים על יום, והוא נדלק. בסוף לוחצים.",
@@ -587,7 +589,10 @@ export class Week extends Station<Ask> {
       told: line.clip,
       choices: [null, null, null],
       right: -1,
-      hints: [`${own(says)}, ובעברית: ${means}.`, `${own(says)}, ובעברית: ${means}. האבנים מאירות.`],
+      hints: [
+        "מקשיבים מתי זה קורה: באיזה ימים?",
+        `לדוגמה ${own(tenses.says(other))}: ${tenses.means(other)}. ומה שומעים עכשיו?`,
+      ],
       good: `נכון. ${means}.`,
       bad: () => {
         if (this.#wrong < 0)
@@ -624,7 +629,10 @@ export class Week extends Station<Ask> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: ["מקשיבים לסוף של הפועל.", `${why} העיגול מאיר.`],
+      hints: [
+        "מקשיבים לסוף של הפועל.",
+        `אחרי ${own("she")} ואחרי ${own("he")} באה ${own("s")}. אחרי ${own("they")} לא.`,
+      ],
       good: `נכון. ${why}`,
       bad: (i) => ({ name: own(plain(choices[i] ?? "")), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
     };
@@ -650,10 +658,7 @@ export class Week extends Station<Ask> {
       told: every.clip,
       choices: left ? [narrow(every.text), null, is.text] : [is.text, null, narrow(every.text)],
       right: left ? 0 : 2,
-      hints: [
-        `${own("ing")} אומרת: עכשיו. וזה קורה עכשיו?`,
-        `${again}: שוב ושוב, גם כשעכשיו עומדים. העיגול מאיר.`,
-      ],
+      hints: [`${own("ing")} אומרת: עכשיו. וזה קורה עכשיו?`, `ומה אומר המשפט השני: עכשיו, או שוב ושוב?`],
       good: `נכון. ${again}: שוב ושוב, גם אם עכשיו ${stands}.`,
       bad: () => ({
         name: own(plain(is.text)),
@@ -760,10 +765,7 @@ export class Week extends Station<Ask> {
     this.#calls.clear();
     const days = this.#days;
     if (days && now.here) {
-      const on = tenses.on(days.way);
       if (this.#wrong >= 0) this.#calls.add(this.#wrong);
-      if (this.hints > 1 && this.phase === "ask")
-        for (let day = 0; day < DAYS; day++) if (!this.#right(on, day)) this.#calls.add(day);
     }
     this.#lane.step(now.dt, tenses.week, { lit: this.#lit, at: this.#day, calls: this.#calls }, now.calm);
   }

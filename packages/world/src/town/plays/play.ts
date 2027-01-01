@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
 
@@ -16,6 +17,8 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** A way through this street that is a secret, and opens only for whoever plays here well. */
+  door?(to: string): Door | null;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }
@@ -45,6 +48,8 @@ export interface Play {
   ): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
+  /** One is at it, and the camera is the one of the street: one looks around freely, or is on the way to another place of it. */
+  readonly loose?: boolean;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;
@@ -53,6 +58,10 @@ export interface Play {
   hint(): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
+  /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */
+  readonly whole?: boolean;
+  /** Draws that place over the street. `guests`: whoever plays, who stands in it too. */
+  draw?(gl: T.WebGLRenderer, cam: T.PerspectiveCamera, guests: readonly T.Object3D[]): void;
   dispose(): void;
 }
 export type MakePlay = (o: PlayOptions) => Play;

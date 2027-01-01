@@ -12,7 +12,7 @@ import {
   Sent,
   Watch,
 } from "@brainy/world/town/plays";
-import { Share, type ShareState, shareKeptOf, totalOf } from "../logic";
+import { Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { harbour as street } from "./harbour-street";
 import { shareWords } from "./harbour-words";
@@ -67,6 +67,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${asks(s)}-${totalOf(s.left)}`,
         missed: s.phase === "short" || s.phase === "unsure",
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

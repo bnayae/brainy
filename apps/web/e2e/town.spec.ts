@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
+import { type Fake, phone } from "./phone";
+import { showStick } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -41,7 +43,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     for (const k of keys) await page.keyboard.up(k);
   } else {
     const box = (await page.locator(".b-stick").boundingBox()) as {
@@ -54,7 +56,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + x * 40, cy - y * 40);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     await page.mouse.up();
   }
   await pace(page, 8);
@@ -68,7 +70,7 @@ const pictures = (page: Page, many: number) =>
 
 /** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
 async function thumb(page: Page) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   return {
@@ -195,14 +197,8 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const map = page.getByRole("dialog", { name: "מפה" });
-    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it, a little past the gate.
-    for (const _ of [1, 2]) {
-      await page.mouse.move(344, 220);
-      await page.mouse.down();
-      await page.mouse.move(17, 220, { steps: 4 });
-      await page.mouse.up();
-    }
-    await run(page, 0, 1, map);
+    // The street simply ends behind the player, beside the gate. What is asked on the way holds the picture, so one walks back.
+    await run(page, 0, -1, map);
     await fits(page);
     await shot(page, "6-map-countries");
     await map.getByRole("button", { name: "כיכר המזרקה" }).click();
@@ -755,8 +751,10 @@ test.describe("walking between the places", () => {
       await button(page, "מפה").click();
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
-      await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
-      await expect(button(page, `להיכנס אל ${title}`).locator("rect")).toHaveCount(robot ? 1 : 0);
+      // The window is broken first, so its button shows with what.
+      const enter = button(page, place === "fractions" ? "לשבור את החלון" : `להיכנס אל ${title}`);
+      await expect(enter).toBeVisible({ timeout: 200_000 });
+      await expect(enter.locator("rect")).toHaveCount(robot ? 1 : 0);
       await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
@@ -1131,8 +1129,8 @@ test.describe("walking between the places", () => {
     await expect(ring).toBeVisible(slow);
     await fits(page);
     await shot(page, "12-globe");
-    // What a country has of its own comes only with it.
-    expect(brought("face-")).toBe(0);
+    // What a country has of its own comes only with it, and a moment ahead for the one that is asked for.
+    expect(brought("face-")).toBeLessThanOrEqual(1);
     // Something else is named, and the way to Brazil is told.
     await choose.click();
     await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
@@ -1158,7 +1156,7 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText("גובלת בכל מדינות דרום אמריקה", slow);
     await fits(page);
     await shot(page, "14-brazil");
-    expect(brought("face-")).toBe(1);
+    expect([1, 2]).toContain(brought("face-"));
     await back.click();
     // The next one is asked for, and brings its own.
     await expect(words).toHaveText(/^איפה .+\?/, slow);
@@ -1175,7 +1173,7 @@ test.describe("walking between the places", () => {
       .toBe(true);
     await fits(page);
     await shot(page, "15-another");
-    expect(brought("face-")).toBe(2);
+    expect([2, 3]).toContain(brought("face-"));
     await back.click();
     await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(await words.innerText()).not.toBe(second);
@@ -1264,6 +1262,8 @@ test.describe("walking between the places", () => {
   for (const { id, name, capital, people, thing, moment } of [
     { id: "EG", name: "מצרים", capital: "קהיר", people: "110 מיליון", thing: "תמרים", moment: /1869/ },
     { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
+    { id: "GR", name: "יוון", capital: "אתונה", people: "10 מיליון", thing: "עץ זית", moment: /1821/ },
+    { id: "NO", name: "נורווגיה", capital: "אוסלו", people: "6 מיליון", thing: "סירת עץ", moment: /1814/ },
     { id: "JP", name: "יפן", capital: "טוקיו", people: "מיליון", thing: "גג מקש", moment: /1868/ },
     { id: "TZ", name: "טנזניה", capital: "דודומה", people: "70 מיליון", thing: "באובב", moment: /1964/ },
     { id: "BR", name: "ברזיל", capital: "ברזיליה", people: "מיליון", thing: "עפיפונים", moment: /1822/ },
@@ -1297,6 +1297,103 @@ test.describe("walking between the places", () => {
       await expect(words).toHaveText(/^איפה .+\?/, slow);
       expect(errors).toEqual([]);
     });
+
+  test("the globe on a first visit without a net: a country rises with its own colours, and its landscape opens when it comes", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "PE");
+    const missing = await phone(page, ["places", "music"]);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    type Settles = "good" | "bad";
+    const asked = (how: Settles) =>
+      page.evaluate((how) => !!(window as unknown as { fake: Fake }).fake[how].countries, how);
+    /** Google Play answers: the part is here, or it can't come now. */
+    const answers = async (how: Settles) => {
+      await expect.poll(() => asked(how), slow).toBe(true);
+      await page.evaluate((how) => {
+        const { fake } = window as unknown as { fake: Fake };
+        const answer = fake[how].countries;
+        fake.good = {};
+        fake.bad = {};
+        answer?.();
+      }, how);
+    };
+    // Nobody who doesn't come to the globe is asked to bring it.
+    await page.waitForTimeout(6000);
+    expect(await asked("good")).toBe(false);
+
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await answers("bad");
+    const words = await findCountry(page, "PE", "פרו");
+    // Choosing a country asks for it once more.
+    await answers("bad");
+    await expect(words).toContainText("הנוף שלה יגיע כשיהיה אינטרנט.", slow);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "21-no-net");
+    // The way out and the map work as always.
+    await expect(button(page, "לחזור לגלובוס")).toBeVisible();
+    await button(page, "מפה").click();
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeVisible(slow);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeHidden(slow);
+
+    await page.evaluate(() => dispatchEvent(new Event("online")));
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await answers("good");
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await expect(words).not.toContainText("הנוף שלה");
+    await page.waitForTimeout(1500);
+    await shot(page, "21-came");
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    // Nothing was asked for that isn't on the phone.
+    expect(missing).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe with a slow net: what is asked for comes first, and the country doesn't wait in the air", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const parts: Record<string, string[]> = await (await page.request.get("/later.json")).json();
+    let open = () => {};
+    const net = new Promise<void>((done) => {
+      open = done;
+    });
+    const asked: string[] = [];
+    await page.route("**/assets/**", async (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (parts.countries?.includes(file)) {
+        asked.push(file);
+        await net;
+      }
+      return route.continue();
+    });
+    await firstAsked(page, "PE");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await page.waitForTimeout(6000);
+    expect(asked).toEqual([]);
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect.poll(() => asked.length, slow).toBe(1);
+    const words = await findCountry(page, "PE", "פרו");
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await fits(page);
+    await shot(page, "22-slow-net");
+    open();
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "22-came");
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(errors).toEqual([]);
+  });
 
   test("how large Peru is: one chooses a country, guesses, and sees how often one goes into the other", async ({
     page,

@@ -167,6 +167,9 @@ export class Moment extends Station<Ask> {
     const who = this.#who(this.#about);
     const line = tenses.happens(who, act);
     const means = tenses.does(who, act);
+    // Another one of them, as an example.
+    const other = this.#about ? 0 : 1;
+    const [one, example] = [this.#who(other), this.#does[other] as Act];
     return {
       name: "רצים אל מי שעושה את זה",
       text: "",
@@ -177,8 +180,8 @@ export class Moment extends Station<Ask> {
       choices: ["", "", ""],
       right: this.#about,
       hints: [
-        `${own(tenses.ing(act))}, ובעברית: ${means}.`,
-        `${own(tenses.ing(act))}, ובעברית: ${means}. העיגול מאיר.`,
+        "מקשיבים לפועל, ומסתכלים מה כל אחד עושה.",
+        `לדוגמה ${own(tenses.ing(example))}: ${tenses.does(one, example)}. ומה שומעים עכשיו?`,
       ],
       good: `נכון. ${who === "he" ? "הוא" : "היא"} ${means} עכשיו.`,
       bad: (i) => {
@@ -215,8 +218,11 @@ export class Moment extends Station<Ask> {
       right: choices.indexOf(of[0] as string),
       hints:
         now.what === "is"
-          ? ["סופרים: אחת, או כמה?", `${is} העיגול מאיר.`]
-          : ["זה קורה עכשיו, לנגד עינינו.", `${own("ing")} אומרת: עכשיו. העיגול מאיר.`],
+          ? ["סופרים: אחת, או כמה?", `${own("is")} לאחת או לאחד, ${own("are")} לכמה ביחד.`]
+          : [
+              "זה קורה עכשיו, לנגד עינינו.",
+              `ה-s היא למה שקורה שוב ושוב, וה-ed למה שכבר קרה. ומה אומרת ${own("ing")}?`,
+            ],
       good: now.what === "is" ? `נכון. ${is}` : `נכון. ${own("ing")} בסוף: זה קורה עכשיו.`,
       bad: (i) => {
         const wrong = choices[i];
@@ -252,7 +258,7 @@ export class Moment extends Station<Ask> {
       right: left ? 0 : 2,
       hints: [
         he ? "מסתכלים עליו. מה הוא עושה עכשיו?" : "מסתכלים עליה. מה היא עושה עכשיו?",
-        `${own("not")} אומרת: לא. העיגול מאיר.`,
+        `${own("not")} אומרת: לא.`,
       ],
       good: `נכון. ${he ? "הוא עומד" : "היא עומדת"}, ולכן ${own("not")}.`,
       bad: () => ({

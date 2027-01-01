@@ -96,7 +96,7 @@ const joint = (of: Object3D, name: string) =>
 
 const list = characters.flatMap((c) => [0, 1.3, -2].map((side) => [c.id, side, c] as const));
 test.each(list)("the %s breaks the window by what touches it, with the camera at %s", async (_, side, c) => {
-  const { who, step, hammer, point, broken } = await visit(c, side);
+  const { who, ways, step, hammer, point, broken } = await visit(c, side);
   const bot = c.power.helper ? (who.group.children[1]?.children.at(-1) as Group) : null;
   const robot = who.group.children[1]?.children.find((o) => o.getObjectByName("RightHand"));
   expect(!!robot).toBe(!!bot);
@@ -104,6 +104,10 @@ test.each(list)("the %s breaks the window by what touches it, with the camera at
   const near: number[] = [];
   let held = 0;
   let seconds = 0;
+  // Nobody breaks anything that they weren't asked to.
+  for (let i = 0; i < 60; i++) step();
+  expect(broken()).toBe(0);
+  ways.open(window.to);
   for (; broken() < 8 && seconds < 12; seconds += DT) {
     const before = broken();
     step();
@@ -129,6 +133,9 @@ test.each(list)("the %s breaks the window by what touches it, with the camera at
   expect(held).toBeLessThan(0.09);
   for (let i = 0; i < 60; i++) step();
   if (robot) expect(robot.visible).toBe(false);
+  // It is open now, and waits for one more step.
+  expect(ways.tool(window.to)).toBeUndefined();
+  expect(ways.going).toBeNull();
   who.dispose();
 });
 
