@@ -13,6 +13,7 @@ import {
 } from "three";
 import { ahead, bring, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { cast } from "../characters/cast";
 import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
@@ -42,7 +43,8 @@ import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
-import type { WordStreet } from "./words";
+import type { Came, WordStreet } from "./words";
+import type { Times } from "./words/times";
 
 /** The circles on the ground of a place. */
 const PAINT = { inked: false, line: "#fff3d6", fill: ["#8a4a1c"], wear: 0.4 };
@@ -300,21 +302,23 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, lies, tex, paints, play] = await Promise.all([
-      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-      this.#summon(id, count),
-      place.lab && import("./lab"),
-      place.breaks && import("./breaking"),
-      place.words && import("./words"),
-      place.lying && !this.#o.shut?.includes(place.lying.to)
-        ? this.#picture(lyingMap(place.lying), count)
-        : undefined,
-      Promise.all(
-        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-      painted(ways, this.#pictures, count),
-      place.first ? undefined : this.#learned(),
-    ]);
+    const [{ place: data, parts }, who, lab, breaks, words, times, lies, tex, paints, play] =
+      await Promise.all([
+        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+        this.#summon(id, count),
+        place.lab && import("./lab"),
+        place.breaks && import("./breaking"),
+        place.words && import("./words"),
+        place.words && import("./words/times"),
+        place.lying && !this.#o.shut?.includes(place.lying.to)
+          ? this.#picture(lyingMap(place.lying), count)
+          : undefined,
+        Promise.all(
+          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+        painted(ways, this.#pictures, count),
+        place.first ? undefined : this.#learned(),
+      ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -358,7 +362,7 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words) await this.#writes(words.WordStreet, data.walk, tex);
+    if (words && times) await this.#writes(words.WordStreet, times.Times, data.walk, tex);
     await this.#chosen(who);
     if (this.#dead) return who.dispose();
     this.#become(who);
@@ -528,12 +532,14 @@ export class Town {
   /** The street of words, in the language that was chosen there. */
   async #writes(
     Street: typeof WordStreet,
+    Tenses: typeof Times,
     walk: PlaceData["walk"],
     { goods, printed }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
+      Times: Tenses,
       scene: this.#place,
       walk,
       goods: goods as Texture,
@@ -561,25 +567,22 @@ export class Town {
     await words.ready();
   }
   /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
-  async #guest(which: number | string): Promise<Player> {
+  async #guest(which: number | string): Promise<Came> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
-    const mine = characterById(this.#o.character).id;
-    const id =
-      typeof which === "string" ? which : ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
-    // Whoever is only a number stands behind a stall, and nobody comes close. A friend is seen from near.
+    const id = typeof which === "string" ? which : cast(characterById(this.#o.character).id)[which];
+    const is = characterById(id ?? "runner");
+    // Whoever is only a number stands further off, and nobody comes along to help. A friend is seen from near.
     const far = typeof which === "number";
-    const who = await summon(
-      characterById(id ?? "runner"),
-      paint,
-      () => this.#o.calm,
-      this.#bin.signal,
-      undefined,
-      far,
-    );
+    const alone =
+      far && is.power.helper
+        ? { ...is, id: `${is.id}-guest`, power: { kind: "kick" as const, color: is.power.color } }
+        : is;
+    const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal, undefined, far);
     unmarked(who);
+    if (far) who.gather();
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
-    return who;
+    return { who, id: is.id, he: is.voice === "him" };
   }
 
   #rings(spots: readonly Spot[]): Rings {
@@ -607,6 +610,11 @@ export class Town {
         onSays: (says) => this.#o.onGlobe?.(says),
         onDial: (dial) => this.#o.onDial?.(dial),
         onSound: (name) => this.#o.sound.play(name),
+        onNext: (files) => {
+          // A gate that one runs to after this asks for its place once more.
+          this.#next = "";
+          void ahead(async () => files);
+        },
       });
       if (this.#dead) return globe.dispose();
       this.#globe = globe;
@@ -1211,7 +1219,9 @@ export class Town {
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays && !this.#plays.loose) this.#comes(this.#plays.side, dt);
-    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near, [clientHeight, this.#pixels]);
+    // At the globe the picture belongs to it, and no name of something else stands on a country.
+    const other = globe?.on ? 1 : this.#hinted?.near;
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
     this.#glances(dt);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);

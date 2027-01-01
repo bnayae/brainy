@@ -466,6 +466,7 @@ export default function Town({
                     : act.name
                 }
                 ready={task.ready}
+                calls={task.calls && task.ready}
                 onPress={() => street.enter()}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">

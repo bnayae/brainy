@@ -9,9 +9,19 @@ type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: numb
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
 
+/** The stick is there on a computer too, so that one test walks in every size. */
+export async function showStick(page: Page) {
+  // A sheet of the page's own making: the headers of the site let no style in from outside, and the tests keep to them.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".b-stick { display: grid !important; }");
+    document.adoptedStyleSheets = [sheet];
+  });
+}
+
 /** Walks to a place in the street with the stick. */
 export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   await page.mouse.move(cx, cy);

@@ -40,7 +40,10 @@ export class Known {
   readonly key: string;
   readonly #all: Record<string, number> = {};
   /** `of`: where it is learned. */
-  constructor(language: string, of: "words" | "sounds" | "press" = "words") {
+  constructor(
+    language: string,
+    of: "words" | "sounds" | "press" | "now" | "days" | "before" | "soon" | "bell" | "done" = "words",
+  ) {
     this.key = `brainy.${of}.${language}`;
     try {
       const all: unknown = JSON.parse(kept(this.key) ?? "{}");
@@ -55,6 +58,10 @@ export class Known {
   }
   has(id: string) {
     return this.of(id) >= KNOWN;
+  }
+  /** How many of them were found already. */
+  get many() {
+    return Object.values(this.#all).filter((n) => n > 0).length;
   }
   /** A word that was missed begins again, so that it is asked for again soon. */
   tell(id: string, atOnce: boolean) {
