@@ -188,7 +188,12 @@ export class Breaker implements Doing {
       h.at.copy(rest).lerp(on, hit);
       const shoulder = this.#moves.at(`${side}Arm`, v9);
       const ahead = v10.set(-0.25 * w, 0.35 * (1 - wind), 1).transformDirection(group.matrixWorld);
-      h.along.copy(on).sub(shoulder).normalize().multiplyScalar(hit).addScaledVector(ahead, 1 - hit);
+      h.along
+        .copy(on)
+        .sub(shoulder)
+        .normalize()
+        .multiplyScalar(hit)
+        .addScaledVector(ahead, 1 - hit);
       h.palm.set(-w, -0.6, 0).transformDirection(group.matrixWorld);
       h.elbow.set(0.8 * w, -0.7, -0.4).transformDirection(group.matrixWorld);
       h.from = FIST;

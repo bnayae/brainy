@@ -29,7 +29,7 @@ const [BLOW, LANDS] = [0.98, 0.56];
 /** Who has a robot stands here. The robot stands there, and comes this far when it strikes. */
 const ASIDE = [-0.84, 0.86] as const;
 const [BOT, BOT_HITS] = [
-  [0.66, 1.02],
+  [0.56, 1.0],
   [0.33, 0.62],
 ] as const;
 /** How long it takes until the robot is there, and until it is light again. */

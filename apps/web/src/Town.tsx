@@ -17,7 +17,8 @@ import {
   Wash,
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
-import { has3D, Sound } from "@brainy/world/street";
+import { characterById } from "@brainy/world/characters/list";
+import { actionOf, has3D, Sound } from "@brainy/world/street";
 import {
   carried,
   carry,
@@ -417,14 +418,19 @@ export default function Town({
             )}
             {gate && !asked && (
               <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
-                {/* The ring of a gate, and the way into it. */}
-                <svg viewBox="0 0 48 48" aria-hidden="true">
-                  <path
-                    strokeWidth="3.4"
-                    d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
-                  />
-                  <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
-                </svg>
+                {street.breaks(gate) && characterById(character).power.helper ? (
+                  // Who has a robot sends it to break what is in the way.
+                  actionOf(character).drawing
+                ) : (
+                  // The ring of a gate, and the way into it.
+                  <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <path
+                      strokeWidth="3.4"
+                      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
+                    />
+                    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
+                  </svg>
+                )}
               </Action>
             )}
             {waits && closed(waits) ? (

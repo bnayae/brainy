@@ -181,6 +181,10 @@ export class Ways {
   has(to?: string) {
     return this.#all.some((s) => s.o.to === to && !s.o.sleeps);
   }
+  /** The player does something with its whole body there. */
+  acts(to: string) {
+    return this.#all.some((s) => s.o.to === to && !!s.doing);
+  }
   show(to: string, view: T.Texture) {
     for (const s of this.#all) if (s.o.to === to) s.far.show(view);
   }
