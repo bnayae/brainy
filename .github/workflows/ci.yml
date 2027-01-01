@@ -378,7 +378,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, lands, maps, letters, jellyfish, table]
+        what: [first, second, lands, maps, ground, letters, jellyfish, table]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -393,7 +393,8 @@ jobs:
           LAB="the laboratory of the living garden"
           TABLE="the table of experiments"
           LANDS="what grows in the lands|what time it is there"
-          MAPS="the map that lies|the map, the compass and the treasure|the lines of height and the plates"
+          MAPS="the map that lies|the map, the compass and the treasure"
+          GROUND="an island and its map|the plates of the ground|the doors of the geometry"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
             letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
@@ -401,7 +402,8 @@ jobs:
             table) PART=(--grep "$TABLE") ;;
             lands) PART=(--grep "$LANDS") ;;
             maps) PART=(--grep "$MAPS") ;;
-            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS") ;;
+            ground) PART=(--grep "$GROUND") ;;
+            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS|$GROUND") ;;
           esac
           npm run build
           npm run e2e -- streets.spec --project=${{ matrix.size }} "${PART[@]}"

@@ -21,6 +21,8 @@ export const ours = [
   "packages/world/assets/helpers/",
   "packages/world/assets/mosaic/",
   "packages/world/assets/stage/",
+  // The bay and the rift valley are put together from our own landscapes of the countries.
+  "packages/world/assets/town/bay/",
   "packages/world/assets/town/biology/",
   "packages/world/assets/town/chemistry/",
   "packages/world/assets/town/forge/",
@@ -32,6 +34,9 @@ export const ours = [
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
   "packages/world/assets/town/rain/",
+  // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
+  "packages/world/assets/town/plain/",
+  "packages/world/assets/town/rift/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   "packages/world/assets/town/views/",

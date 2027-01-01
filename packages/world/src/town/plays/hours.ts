@@ -2,10 +2,12 @@ import * as T from "three";
 import { Pictures } from "../../street/place/place";
 import { type Country, isIn, type LonLat, loadEarth } from "../globe/earth";
 import type { Shot, Stage } from "../live";
+import { Around } from "./around";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
-import { carry, LINES } from "./grounds";
+import { carry, fromGround, LINES } from "./grounds";
 import { sign } from "./paint";
+import type { Plain } from "./plain";
 import type { Takes } from "./play";
 import { flat, Many } from "./things";
 
@@ -56,6 +58,8 @@ export interface HoursLook {
   /** What the board shows: five signs, such as "18:00". Null: the name of the street. */
   board: string | null;
   cities: readonly Said[];
+  /** The hour of the sky, in hours. Null: the one of the line that one stands on. */
+  sky: number | null;
 }
 /** All that the board can show. The name of the street is there too. */
 const SIGNS = "0123456789: ארצות";
@@ -68,6 +72,8 @@ const CLOCKS = [9, -5, 0, 2];
 /** What time it is everywhere: a map with the sun over one line of it, night on its far side, and a board that tells the hour. */
 export class HoursMap {
   readonly craft: Craft;
+  /** An open plain, and its sky at the hour of the line that one stands on. */
+  readonly around: Around<Plain>;
   readonly #moved: Many;
   readonly #off = new AbortController();
   readonly #u = {
@@ -102,6 +108,7 @@ export class HoursMap {
   constructor(stage: Stage, color: string) {
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
+    this.around = new Around(stage, GROUND, () => import("./plain").then((m) => m.Plain));
     this.#moved = Many.of(stage, "lat-sign-23", 1);
     this.#moved.put(0, LINES.tropic.to);
     carry(stage.data.walk, LINES.tropic);
@@ -152,6 +159,7 @@ export class HoursMap {
     const m = new T.Matrix4();
     for (let i = 0; i < FLAPS; i++) this.#flaps.setMatrixAt(i, m.makeTranslation((i - 2) * 1.493, 0, 0));
     craft.add(this.#flaps, BOARD.x, 5.12, BOARD.z + 0.03);
+    this.around.leaves.push(this.#flaps);
     this.#turn();
 
     const hands = document.createElement("canvas");
@@ -164,12 +172,14 @@ export class HoursMap {
       const disc = flat(1, 1);
       const to = disc.getAttribute("uv");
       for (let k = 0; k < to.count; k++) to.setX(k, (to.getX(k) + i) / CLOCKS.length);
-      craft.add(craft.mesh(disc, faces), BOARD.x + (i - 1.5) * 2.227, 3.225, BOARD.z + 0.03);
+      this.around.leaves.push(
+        craft.add(craft.mesh(disc, faces), BOARD.x + (i - 1.5) * 2.227, 3.225, BOARD.z + 0.03),
+      );
     }
     this.#clocks(10);
 
     const words = (high: number) => new Mark("", [0, 0, 0], high);
-    this.#names = Array.from({ length: 4 }, () => words(0.62));
+    this.#names = Array.from({ length: 3 }, () => words(0.62));
     this.#says = { known: words(0.74), line: words(0.82) };
     for (const { mesh } of this.#marks) {
       for (const w of [mesh.material].flat()) w.depthTest = false;
@@ -321,7 +331,7 @@ export class HoursMap {
     const kept: typeof all = [];
     // Two names never lie on each other.
     for (const a of all.sort((x, y) => y.long - x.long))
-      if (kept.every((b) => Math.abs(b.says.at[1] - a.says.at[1]) > 13)) kept.push(a);
+      if (kept.every((b) => Math.abs(b.says.at[1] - a.says.at[1]) > 18)) kept.push(a);
     return kept;
   }
   #turn() {
@@ -336,8 +346,18 @@ export class HoursMap {
     CLOCKS.forEach((ahead, i) => void clock(c, i * 128 + 64, 64, utc + ahead));
     map.needsUpdate = true;
   }
-  step(dt: number, cam: T.Camera, on: boolean) {
+  /** `me`: where the player is, at it or not. */
+  step(dt: number, cam: T.Camera, on: boolean, me?: readonly [x: number, z: number]) {
     this.craft.step(dt, cam, on);
+    const look = this.#look;
+    const plain = this.around.now;
+    if (look && me && plain) {
+      // Whoever walks along the map walks through the hours. Where that is the question, the sky waits for the answer.
+      const [aside] = fromGround(GROUND, ...me);
+      const lon = look.mid + Math.max(-SPAN / 2, Math.min(SPAN / 2, aside / DEGREE));
+      plain.hour = look.sky ?? 12 + (lon - look.noon) / 15;
+    }
+    this.around.step(dt, on, cam as T.PerspectiveCamera, me);
     this.#moved.step(dt);
     const { much, mid, noon, pick } = this.#u;
     const g = this.#goal;
@@ -369,11 +389,12 @@ export class HoursMap {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0.2, 8.2, 13.9], [0.2, 2, -0.7], 62)
-      : this.craft.shot([0, 6.3, 12.6], [0, 2.75, -1], 52);
+      ? this.craft.shot([0, 5.7, 16.2], [0, 2.95, 0], 62)
+      : this.craft.shot([0, 4.3, 14], [0, 2.75, 0], 46);
   }
   dispose() {
     this.#off.abort();
+    this.around.dispose();
     for (const m of this.#marks) m.dispose();
     this.#moved.dispose();
     this.craft.dispose();
