@@ -115,6 +115,23 @@ export const towersTask = z
   );
 export type TowersTask = z.infer<typeof towersTask>;
 
+/** Two fractions for the butterfly. Their bottom numbers are different, or it isn't needed. */
+export const butterflyTask = z
+  .object({ ...common, at: z.literal("butterfly"), does: z.enum(["add", "take"]), a: fraction, b: fraction })
+  .refine(({ a, b }) => a.of !== b.of && a.of * b.of <= 60, "different bottom numbers, and not too large")
+  .refine(({ does, a, b }) => {
+    const sum = a.n * b.of + (does === "add" ? 1 : -1) * b.n * a.of;
+    return sum > 0 && sum <= a.of * b.of;
+  }, "what comes out is in one whole");
+export type ButterflyTask = z.infer<typeof butterflyTask>;
+
 /** What is asked in the street of the fractions, each at its own place. */
-export const fractionsTask = z.union([fountainTask, wallTask, boatsTask, barrelsTask, towersTask]);
+export const fractionsTask = z.union([
+  fountainTask,
+  wallTask,
+  boatsTask,
+  barrelsTask,
+  towersTask,
+  butterflyTask,
+]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

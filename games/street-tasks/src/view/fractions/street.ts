@@ -49,7 +49,7 @@ export const street =
       id = made.id;
       return made;
     });
-    const choices = new Choices(3, o.color);
+    const choices = new Choices(4, o.color);
     const doors = new Choices(all.length, o.color);
     const names = all.map((s) => new Name(s.title, s.name));
     const watch = new Watch(calm);

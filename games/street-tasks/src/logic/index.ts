@@ -1,5 +1,6 @@
 export * as barrels from "./fractions/barrels";
 export * as boats from "./fractions/boats";
+export * as butterfly from "./fractions/butterfly";
 export * as flow from "./fractions/flow";
 export * as fountain from "./fractions/fountain";
 export { type Fraction, fraction, simplest } from "./fractions/fraction";

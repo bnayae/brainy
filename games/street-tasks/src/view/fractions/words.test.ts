@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { barrels, boats, type flow, fountain, towers, wall } from "../../logic";
+import { barrels, boats, butterfly, type flow, fountain, towers, wall } from "../../logic";
 import { fractions } from "../fractions-street";
 import { words as ofBarrels } from "./barrels-words";
 import { words as ofBoats } from "./boats-words";
+import { words as ofButterfly } from "./butterfly-words";
 import { words as ofFountain } from "./fountain-words";
 import type { AnyFlow, Words } from "./station";
 import { words as ofTowers } from "./towers-words";
@@ -49,6 +50,15 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: barrels.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofBarrels(game.state),
+    };
+  },
+  butterfly(kept, random) {
+    const game = new butterfly.Butterfly({ tasks: at("butterfly"), kept, keep() {}, random });
+    return {
+      game,
+      levels: butterfly.LEVELS,
+      play: (any) => game.touch(any(4) as butterfly.Corner),
+      words: () => ofButterfly(game.state, game.wants),
     };
   },
   boats(kept, random) {

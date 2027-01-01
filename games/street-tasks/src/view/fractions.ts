@@ -1,6 +1,7 @@
 import { barrelTakes, boatTakes } from "@brainy/world/town/plays";
 import { barrelsStation } from "./fractions/barrels";
 import { boatsStation } from "./fractions/boats";
+import { butterflyStation } from "./fractions/butterfly";
 import { fountainStation } from "./fractions/fountain";
 import { street as streetOf } from "./fractions/street";
 import { towersStation } from "./fractions/towers";
@@ -15,6 +16,7 @@ export default streetOf([
   boatsStation(tasks),
   barrelsStation(tasks),
   towersStation(tasks),
+  butterflyStation(tasks),
 ]);
 export { fractions as street };
 /** What the plays of this street move of the things that stand in it. */

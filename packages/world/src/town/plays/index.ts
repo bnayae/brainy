@@ -1,5 +1,6 @@
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export { boatTakes, Race } from "./boats";
+export { CORNERS, Meadow, type Tie } from "./butterfly";
 export { type Choice, Choices, Name, type Place } from "./choices";
 export { Craft, figures, hueOf, inCircle } from "./craft";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
