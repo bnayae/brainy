@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
@@ -797,9 +798,23 @@ test.describe("walking between the places", () => {
     await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
   });
 
+  /** The countries of the globe and the sentence about each. It asks for another one first every time, so here it is told which. */
+  const lands = [
+    ...readFileSync(
+      new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
+      "utf8",
+    ).matchAll(/id: "([A-Z]{2})",\s+fact: "([^"]+)"/g),
+  ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
+  const firstAsked = (page: Page, id: string) =>
+    page.addInitScript(
+      (others) => localStorage.setItem("brainy.globe.asked", others),
+      lands.flatMap((l) => (l.id === id ? [] : [l.id])).join(" "),
+    );
+
   test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "BR");
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
@@ -968,7 +983,7 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
+  test("the globe asks for a country, and Brazil and another one come out of their places with their landscapes", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -976,6 +991,7 @@ test.describe("walking between the places", () => {
     const came: string[] = [];
     page.on("response", (r) => came.push(new URL(r.url()).pathname));
     const brought = (name: string) => came.filter((p) => p.includes(name)).length;
+    await firstAsked(page, "BR");
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const choose = button(page, "לבחור את המדינה שבסימן");
@@ -1017,15 +1033,24 @@ test.describe("walking between the places", () => {
     expect(brought("face-")).toBe(1);
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText("איפה יפן?", slow);
+    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    const second = await words.innerText();
+    expect(second).not.toBe("איפה ברזיל?");
     await hinted();
     await choose.click();
-    await expect(words).toContainText("בנויה מארבעה איים גדולים", slow);
+    const facts = lands.filter((l) => l.id !== "BR").map((l) => l.fact);
+    await expect
+      .poll(async () => {
+        const text = await words.innerText();
+        return facts.some((fact) => text.includes(fact));
+      }, slow)
+      .toBe(true);
     await fits(page);
-    await shot(page, "15-japan");
+    await shot(page, "15-another");
     expect(brought("face-")).toBe(2);
     await back.click();
-    await expect(words).toHaveText("איפה מצרים?", slow);
+    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    expect(await words.innerText()).not.toBe(second);
     expect(errors).toEqual([]);
   });
 
