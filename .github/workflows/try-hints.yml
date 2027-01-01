@@ -21,7 +21,7 @@ jobs:
       # don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
         run: |
-          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
+          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint in (countries|harbour)"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;

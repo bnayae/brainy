@@ -370,7 +370,7 @@ test.describe("walking between the places", () => {
       url: /#\/game\/geometry-mosaic$/,
     },
     { in: "biology", title: "הגן החי", at: [18.5, 17], to: "מעגל הגשם", url: /#\/game\/rain-cycle$/ },
-    { in: "countries", title: "רחוב הארצות", at: [-3.6, -9], to: "רחוב הכימיה", url: /#\/place\/chemistry$/ },
+    { in: "countries", title: "רחוב הארצות", at: [-3.2, -9], to: "רחוב הכימיה", url: /#\/place\/chemistry$/ },
     { in: "harbour", title: "נמל החילוק", at: [10.6, 19.6], to: "רחוב לוח הכפל", url: /#\/place\/times$/ },
   ] as const;
   for (const hint of hints)
@@ -384,6 +384,8 @@ test.describe("walking between the places", () => {
       const way = button(page, `אל ${hint.to}`);
       if (hint.at) {
         await expect(way).toHaveCount(0);
+        // Around the gate to the rain, which stands in between.
+        if (hint.in === "countries") await walk(page, [0.5, -6], 1);
         await walk(page, hint.at);
         await faces(page, hint.in);
       }

@@ -368,7 +368,16 @@ export class Town {
       this.#place.glows.push(this.#circles.group);
     }
 
-    const back = data.gates.findIndex((g) => g.to === from);
+    // Whoever pressed a hint in another street comes out of the ring too, and the way back is written at it.
+    const home = from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
+    if (from && home)
+      this.#home = {
+        to: from,
+        at: new Vector3(home.x + Math.sin(home.turn) * 0.9, 1, home.z + Math.cos(home.turn) * 0.9),
+        wide: 0,
+        low: 0.4,
+      };
+    const back = home ? 0 : data.gates.findIndex((g) => g.to === from);
     const [x, z, yaw] = data.start;
     const gate = data.gates[back];
     if (gate?.lies) {
@@ -446,15 +455,7 @@ export class Town {
 
   /** What shows where one can go on comes by itself, after one can walk. Without it the street is as it was. */
   async #grows(stage: Stage) {
-    const { place, from, shut } = this.#o;
-    const gate = this.#data.gates[0];
-    if (from && gate && placeById(from)?.hint?.to === place.id)
-      this.#home = {
-        to: from,
-        at: new Vector3(gate.x + Math.sin(gate.turn) * 0.9, 1, gate.z + Math.cos(gate.turn) * 0.9),
-        wide: 0,
-        low: 0.4,
-      };
+    const { place, shut } = this.#o;
     const { hint } = place;
     if (!hint || shut?.includes(hint.to)) return;
     await new Promise((done) => setTimeout(done, 900));

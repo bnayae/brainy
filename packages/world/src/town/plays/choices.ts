@@ -204,6 +204,8 @@ class Words {
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
     const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
     if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    // Right beside whoever stands close there is no room for all of them, and half a word says nothing.
+    if (room < 0) mesh.visible = false;
     seen.x = Math.sign(seen.x) * Math.max(0, room);
     mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
   }

@@ -264,7 +264,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_390_000,
     globe: true,
-    hint: { to: "chemistry", grows: "flake", stands: [-3.6, -9, 5.03] },
+    hint: { to: "chemistry", grows: "flake", stands: [-3.2, -9, 5.03] },
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
   {
