@@ -18,10 +18,10 @@ const make: MakePlay = (o) => {
       return here().side;
     },
     facing: (x, z) => here().facing(x, z),
-    step(dt, at, cam) {
+    step(dt, at, cam, hint) {
       // Whoever is at one of them doesn't see the name of the other one at the side of the picture.
       const busy = plays.some((p) => p.on);
-      for (const p of plays) p.step(dt, at, busy && !p.on ? away : cam);
+      for (const p of plays) p.step(dt, at, busy && !p.on ? away : cam, hint);
     },
     act: () => here().act(),
     hint: () => here().hint(),

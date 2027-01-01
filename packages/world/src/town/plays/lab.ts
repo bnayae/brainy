@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { type Choice, Mark, type Place } from "./choices";
-import type { Letter } from "./garden";
+import { INK, KIND, type Letter, seam, tube } from "./garden";
 import { sign } from "./paint";
 import { type Looks, Portrait, type SitterName } from "./portrait";
 import { bright, drawn, flat } from "./things";
@@ -42,54 +42,61 @@ export const labRow = (at: LabSpot, many: number): Place[] =>
   Array.from({ length: many }, (_, i) => from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.62), ROW));
 export const labBack = (at: LabSpot): Place => from(at, 0, ROW + 1.85);
 
-const HUES: Record<Letter, readonly [main: string, dark: string, light: string]> = {
-  A: ["#e2574c", "#8f2a28", "#ffb4a8"],
-  T: ["#e8b93c", "#936a1c", "#ffe9a6"],
-  G: ["#43b067", "#1f6439", "#b4f5c4"],
-  C: ["#4685d8", "#224a86", "#b6d8ff"],
-};
 const LETTERS = ["A", "T", "G", "C"] as const;
 const FITS: Record<Letter, Letter> = { A: "T", T: "A", G: "C", C: "G" };
 type Draw = CanvasRenderingContext2D;
 
-/** One half of a step that stands: from its strand at `from` to where the two meet, in a wave that the other goes on with. */
+/** A step whose letter isn't told here. */
+const BLANK = ["#8db3cd", "#3c5f7c", "#1b2f45"] as const;
+/** How much shorter the teeth of a step that stands are than those of the ladder: there is less room for them. */
+const TEETH = 0.52;
+/**
+ * One half of a step that stands, from its strand at `start` to where the two meet: the same joint as in the ladder of
+ * the tower, turned up, and its letter is read all the same.
+ */
 function half(c: Draw, letter: Letter | null, x: number, w: number, start: number, end: number) {
-  const [main, dark, light] = letter ? HUES[letter] : ["#3c5f7c", "#223c55", "#7fa6c4"];
-  const waves = letter === "A" || letter === "T" ? 2 : 3;
-  const r = w / 2;
+  const [light, own, dark, long, teeth] = letter ? KIND[letter] : [...BLANK, true, 0];
+  const far = Math.abs(end - start) / TEETH;
+  c.save();
+  c.translate(x, start);
+  c.rotate(end > start ? Math.PI / 2 : -Math.PI / 2);
+  c.scale(TEETH, 1);
   c.beginPath();
-  c.moveTo(x - r, start);
-  for (let i = 0; i <= 24; i++)
-    c.lineTo(x - r + (i / 24) * w, end + (letter ? w * 0.13 * Math.sin((i / 24) * waves * Math.PI) : 0));
-  c.lineTo(x + r, start);
+  c.moveTo(0, -w / 2);
+  c.lineTo(far, -w / 2);
+  if (teeth) seam(c, teeth, far, w, long ? -1 : 1, (long ? 0.018 : -0.018) * w);
+  c.lineTo(far, w / 2);
+  c.lineTo(0, w / 2);
   c.closePath();
-  const g = c.createLinearGradient(x - r, 0, x + r, 0);
-  g.addColorStop(0, dark);
-  g.addColorStop(0.28, light);
-  g.addColorStop(0.42, main);
-  g.addColorStop(1, dark);
-  c.fillStyle = g;
+  c.fillStyle = tube(c, w, [light, own, dark]);
   c.fill();
-  c.lineWidth = 5;
+  c.scale(1 / TEETH, 1);
+  c.lineWidth = w * 0.05;
   c.lineJoin = "round";
-  c.strokeStyle = "#101c2c";
+  c.strokeStyle = INK;
   c.stroke();
+  c.restore();
   if (!letter) return;
-  c.font = `800 ${w * 0.66}px ${sign.font}`;
+  c.save();
+  c.font = `800 ${w * 0.62}px ${sign.font}`;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.lineWidth = w * 0.13;
-  c.strokeStyle = "rgba(8,14,26,.6)";
-  const y = (start + end) / 2 + w * 0.05;
-  c.strokeText(letter, x, y);
-  c.fillStyle = "#fff";
-  c.fillText(letter, x, y);
+  c.fillStyle = sign.text;
+  c.shadowColor = "rgba(6,10,20,.9)";
+  // Between the strand and the teeth.
+  const room = Math.abs(end - start) - (long ? w * 0.56 * TEETH : 0);
+  const y = start + Math.sign(end - start) * room * 0.56 + w * 0.04;
+  for (const soft of [0.2, 0.1, 0.05]) {
+    c.shadowBlur = w * soft;
+    c.fillText(letter, x, y);
+  }
+  c.restore();
 }
 /** A letter on its half, in a circle on the ground. */
 const tile = (letter: Letter) => (c: Draw, size: number) => {
   c.save();
   c.scale(size / 400, size / 400);
-  half(c, letter, 200, 150, 168, 318);
+  half(c, letter, 200, 150, 160, 300);
   c.restore();
 };
 export const TILES: Readonly<Record<Letter, NonNullable<Choice["draw"]>>> = {
@@ -316,7 +323,7 @@ export class Laboratory {
         LETTERS.forEach((l, i) => {
           const x = (w / 4) * (i + 0.5);
           // The two that are longer reach a little further.
-          const meet = h / 2 + (l === "A" || l === "G" ? 1 : -1) * h * 0.045;
+          const meet = h / 2 + (KIND[l][3] ? 1 : -1) * h * 0.06;
           half(c, FITS[l], x, 112, h, meet);
           half(c, l, x, 112, 0, meet);
         });

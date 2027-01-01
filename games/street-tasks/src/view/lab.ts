@@ -171,7 +171,7 @@ const make: MakePlay = (o) => {
     },
     side: at.turn,
     facing: () => at.turn + Math.PI,
-    step(dt, { x, z }, cam) {
+    step(dt, { x, z }, cam, hint = 0) {
       const was = on;
       on = atLab(on, x, z);
       if (was && !on) game.leave();
@@ -190,7 +190,7 @@ const make: MakePlay = (o) => {
       const where = place && on ? `כרומוזום ${place.chromosome}` : "";
       const letter = far ? here : on && s.task ? 0 : -1;
       lab.step(dt, { near, on, here: letter, right: fromLab(at, x, z)[0] }, [where, watch.look], cam);
-      name.step(1 - watch.look, cam);
+      name.step((1 - watch.look) * (1 - hint), cam);
       tell();
     },
     act() {

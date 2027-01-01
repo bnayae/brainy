@@ -48,7 +48,7 @@ import "./town.css";
 
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
-const CloudSign = lazy(() => import("./CloudSign"));
+const OnwardSign = lazy(() => import("./OnwardSign"));
 
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -472,10 +472,10 @@ export default function Town({
             </Suspense>
           </div>
         )}
-        {street && place.cloud && !paused && (
-          <div hidden={menu || more || !!task}>
+        {street && !paused && (
+          <div hidden={menu || more || !!asked}>
             <Suspense>
-              <CloudSign street={street} />
+              <OnwardSign street={street} />
             </Suspense>
           </div>
         )}
