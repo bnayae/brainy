@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { choose, help } from "./menu";
+import { byMap, choose, help } from "./menu";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -51,6 +51,11 @@ async function fits(page: Page) {
 async function walk(page: Page, to: "sea" | "middle" | "mountain", name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const x = { sea: -1, middle: 0, mountain: 1 }[to] * (width < height ? 1.12 : 2.1);
+  await steer(page, x, 0);
+  await expect(button(page, name)).toBeVisible(slow);
+}
+/** With the stick to a spot, as one does who sees where the feet go: big strides from afar, and small ones close by. */
+async function steer(page: Page, x: number, z: number) {
   // A computer gets the stick too, because keys go only straight.
   await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
   const box = await page.locator(".b-stick").boundingBox();
@@ -60,14 +65,19 @@ async function walk(page: Page, to: "sea" | "middle" | "mountain", name: string)
   await page.mouse.down();
   await expect(async () => {
     for (let i = 0; i < 300; i++) {
-      const at = await page.evaluate(() => {
-        type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
-        Object.assign(window, { brainySteps: 1 });
-        return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
-      });
+      const at = await page.evaluate(
+        ([x, z]) => {
+          type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
+          const at = [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+          const far = at ? Math.hypot(x - at.x, z - at.z) : 0;
+          Object.assign(window, { brainySteps: far > 6 ? 6 : far > 3 ? 3 : 1 });
+          return at;
+        },
+        [x, z] as const,
+      );
       if (!at) throw new Error("nobody walks here");
-      if (Math.hypot(x - at.x, at.z) < 0.3) return;
-      const a = at.ahead - Math.atan2(x - at.x, -at.z);
+      if (Math.hypot(x - at.x, z - at.z) < 0.3) return;
+      const a = at.ahead - Math.atan2(x - at.x, z - at.z);
       await page.mouse.move(cx + Math.sin(a) * 18, cy - Math.cos(a) * 18);
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
@@ -75,7 +85,6 @@ async function walk(page: Page, to: "sea" | "middle" | "mountain", name: string)
   }).toPass(slow);
   await page.mouse.up();
   await page.evaluate(() => Object.assign(window, { brainySteps: 4 }));
-  await expect(button(page, name)).toBeVisible(slow);
 }
 /** Presses it once nothing else is being shown. */
 async function act(page: Page, name: string) {
@@ -194,6 +203,74 @@ test.describe("in the bay of the rain cycle", () => {
     await page.reload();
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await says(page, "הטיפה נפלה בשדה.");
+    expect(errors).toEqual([]);
+  });
+
+  test("one comes from the street of the countries, on foot or by the map, and gets back to it", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/countries");
+    await expect(page.getByRole("heading", { name: "רחוב הארצות", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    if (test.info().project.name === "galaxy-a16-sideways") {
+      await steer(page, -1, 0);
+      await steer(page, -3.9, -2);
+    } else {
+      // By the map the player runs there alone.
+      await button(page, "מפה").click();
+      const map = page.getByRole("dialog", { name: "מפה" });
+      await expect(map).toBeVisible();
+      await page.waitForTimeout(1500);
+      await shot(page, "11-on-the-map");
+      await map.getByRole("button", { name: /^מעגל הגשם/ }).click();
+    }
+    const enter = button(page, "להיכנס אל מעגל הגשם");
+    await expect(enter).toBeVisible({ timeout: 200_000 });
+    await page.waitForTimeout(3000);
+    await shot(page, "12-gate");
+    // Whoever runs there by the map goes in alone, and on foot one presses.
+    if (test.info().project.name === "galaxy-a16-sideways") await enter.click();
+    await expect(page).toHaveURL(/#\/game\/rain-cycle$/, { timeout: 300_000 });
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "להביא גשם לשדה");
+    await expect(page.locator("canvas")).toHaveCount(1, slow);
+    await page.waitForTimeout(2000);
+    await fits(page);
+    await shot(page, "13-came-in");
+    await byMap(page, "רחוב הארצות");
+    await expect(page).toHaveURL(/#\/place\/countries$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    // At the same gate that one went in by.
+    await expect(enter).toBeVisible(slow);
+    await shot(page, "14-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("whoever asked for less motion sees the same steps without it", async ({ page }) => {
+    test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/game/rain-cycle");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, "sea", "לחמם את הים");
+    await act(page, "לחמם את הים");
+    await expect(page.getByText(/יש אדי מים באוויר/)).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "15-calm-heat");
+    await walk(page, "middle", "להרים את האוויר");
+    await act(page, "להרים את האוויר");
+    await expect(page.getByText(/נעשו ענן/)).toBeVisible(slow);
+    await walk(page, "mountain", "לשלוח רוח");
+    await shot(page, "16-calm-cloud");
+    await act(page, "לשלוח רוח");
+    await page.waitForTimeout(2500);
+    await shot(page, "17-calm-rain");
+    await says(page, "ירד גשם לשדה");
+    await page.waitForTimeout(2000);
+    await shot(page, "18-calm-green");
     expect(errors).toEqual([]);
   });
 });
