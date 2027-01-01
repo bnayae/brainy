@@ -35,6 +35,7 @@ export function Bag({
   note,
   open,
   comes,
+  pocket,
   onOpen,
   onClose,
 }: {
@@ -46,6 +47,8 @@ export function Bag({
   none: string;
   note: string;
   open?: BagOpen;
+  /** What is kept in it for good, under the things. */
+  pocket?: { name: string; what: ReactNode };
   /** Comes into it now, from this place on the screen: the middle, and how high it is there. */
   comes?: { id: string; from?: readonly [x: number, y: number, high: number] };
   onOpen(id: string | null): void;
@@ -98,7 +101,11 @@ export function Bag({
           </Button>
         </span>
       </header>
-      {open ? <One {...open} /> : <All things={things} none={none} note={note} onOpen={onOpen} />}
+      {open ? (
+        <One {...open} />
+      ) : (
+        <All things={things} none={none} note={note} pocket={pocket} onOpen={onOpen} />
+      )}
     </section>
   );
 }
@@ -106,14 +113,23 @@ function All({
   things,
   none,
   note,
+  pocket,
   onOpen,
 }: {
   things: BagThing[];
   none: string;
   note: string;
+  pocket?: { name: string; what: ReactNode };
   onOpen(id: string): void;
 }) {
-  if (!things.length) return <p className="b-bag-none">{none}</p>;
+  const kept = pocket && (
+    <section className="b-bag-pocket">
+      <h3>{pocket.name}</h3>
+      {pocket.what}
+    </section>
+  );
+  if (!things.length)
+    return kept ? <div className="b-bag-all">{kept}</div> : <p className="b-bag-none">{none}</p>;
   return (
     <div className="b-bag-all">
       <ul data-many={things.length}>
@@ -127,6 +143,7 @@ function All({
         ))}
       </ul>
       <p>{note}</p>
+      {kept}
     </div>
   );
 }

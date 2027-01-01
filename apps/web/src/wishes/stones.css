@@ -1,0 +1,62 @@
+/* The pocket of the stones, in the bag and on its page, and a stone that was just found. */
+.wb-stones {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 420px;
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+.wb-stones ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 18px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wb-stones li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  text-align: center;
+}
+.wb-stones .b-stone {
+  width: 88px;
+}
+.wb-stones b {
+  font-weight: 600;
+  text-wrap: balance;
+}
+/* ---- One was found: words above, and the stone on the ground between the two thumbs. */
+.wb-found {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(env(safe-area-inset-bottom) + 34px);
+  left: 50%;
+  width: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50%;
+  cursor: pointer;
+  animation: wb-found 620ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes wb-found {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.5);
+  }
+}
+@media (max-height: 480px) {
+  .wb-found {
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    width: 84px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-found {
+    animation: none;
+  }
+}

@@ -7,6 +7,7 @@ export const he = {
   version: "גרסה",
   update: "יש גרסה חדשה. לעדכון",
   write: "כותבים לנו",
+  wishes: "מה רוצים עוד",
   /** After a note was written. */
   sent: "הפתק נשלח, תודה!",
   sentMore: "ממשיכים בדיוק מאותו מקום",

@@ -20,7 +20,7 @@ const uuid = () => {
   const hex = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 };
-function me() {
+export function me() {
   const mine = localStorage.getItem(ME) ?? uuid();
   localStorage.setItem(ME, mine);
   return mine;

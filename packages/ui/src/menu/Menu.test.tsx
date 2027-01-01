@@ -204,7 +204,10 @@ test("voice: when it can't listen it says why, and one can try again or type", a
 });
 
 const PageOfApp: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
-  <div role="dialog" aria-label={inside ? "בפנים" : "הדף"}>
+  <div role="dialog" aria-label={inside?.includes("/") ? "עמוק" : inside ? "בפנים" : "הדף"}>
+    <button type="button" onClick={() => onInside("more/3")}>
+      עוד אחד
+    </button>
     <button type="button" onClick={() => onInside("more")}>
       עוד
     </button>
@@ -231,6 +234,22 @@ test("a page that the app gives has a button at the foot, and the way back from 
   expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
   expect(close).not.toHaveBeenCalled();
   press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+});
+test("a page inside a page of it closes one at a time", () => {
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("אודות");
+  press("עוד");
+  press("עוד אחד");
+  for (const name of ["עמוק", "בפנים", "הדף"]) {
+    expect(screen.getByRole("dialog", { name })).toBeTruthy();
+    expect(close).not.toHaveBeenCalled();
+    press("חזרה");
+  }
   expect(close).toHaveBeenCalledOnce();
 });
 test("from deep inside such a page one is back in the game at once", () => {

@@ -23,6 +23,8 @@ async function catchNotes(page: Page, answer: { status: number }) {
 }
 async function open(page: Page, address: string) {
   await page.addInitScript(() => Object.assign(window, { brainySteps: 4 }));
+  // The board of wishes isn't asked for here (wishes.spec.ts).
+  await page.route("**/functions/v1/wishes", (route) => route.abort());
   await page.goto(address);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await page.getByRole("button", { name: "הגדרות" }).click();

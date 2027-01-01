@@ -7,6 +7,7 @@
     ".": "./src/index.tsx",
     "./bag": "./src/bag/index.tsx",
     "./found": "./src/bag/Found.tsx",
+    "./stone": "./src/stone/index.tsx",
     "./explain": "./src/Explain.tsx",
     "./cards": "./src/cards/index.tsx",
     "./styles.css": "./src/styles.css"

@@ -14,3 +14,7 @@ enable_anonymous_sign_ins = true
 # The box for suggestions. Anyone may write, so it asks for no sign in, and checks every note by itself.
 [functions.notes]
 verify_jwt = false
+
+# The board of wishes. Everyone sees the same board, and a heart is checked and counted in the database.
+[functions.wishes]
+verify_jwt = false

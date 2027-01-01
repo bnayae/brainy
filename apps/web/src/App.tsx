@@ -16,6 +16,7 @@ import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
+import type { Held } from "./wishes/stones";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -63,6 +64,9 @@ const about: MenuPage = {
   Page: AboutPage,
   before: NOTES ? () => rememberScreen(whereNow()) : undefined,
 };
+/** What already covers the world. A stone that was found waits until it is gone. */
+const COVERS = ".ab, .b-menu, .b-bag, .b-loading, .nt-said, [role=dialog]";
+const Found = lazy(() => import("./wishes/Found"));
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
 const GameScreen = lazy(() => import("./GameScreen"));
@@ -99,6 +103,30 @@ function Screens() {
     const id = setTimeout(() => say(undefined), 4000);
     return () => clearTimeout(id);
   }, [said]);
+  // Whoever helped may find a stone, a moment after a note has gone or some time after the app was opened.
+  const [stone, setStone] = useState<Held>();
+  const helped = said === true;
+  useEffect(() => {
+    if (!NOTES) return;
+    let id = setTimeout(
+      async function look() {
+        if (!localStorage.getItem("brainy.notes.sent")) return;
+        if (document.hidden || document.querySelector(COVERS)) {
+          id = setTimeout(look, 5000);
+          return;
+        }
+        const found = await import("./wishes/stones").then((m) => m.findStone()).catch(() => undefined);
+        if (found) setStone(found);
+      },
+      helped ? 6000 : 20_000,
+    );
+    return () => clearTimeout(id);
+  }, [helped]);
+  useEffect(() => {
+    if (!stone) return;
+    const id = setTimeout(() => setStone(undefined), 9000);
+    return () => clearTimeout(id);
+  }, [stone]);
   useEffect(() => {
     if (!NOTES) return;
     // A note that waited goes quietly, when the app has long been open and whenever the net comes back.
@@ -112,12 +140,19 @@ function Screens() {
       removeEventListener("online", go);
     };
   }, []);
-  const told = said !== undefined && (
-    <div className="nt-said b-panel b-over" role="status">
-      <h2>{said ? he.sent : he.kept}</h2>
-      <p>{said ? he.sentMore : he.keptMore}</p>
-    </div>
-  );
+  const told =
+    said !== undefined ? (
+      <div className="nt-said b-panel b-over" role="status">
+        <h2>{said ? he.sent : he.kept}</h2>
+        <p>{said ? he.sentMore : he.keptMore}</p>
+      </div>
+    ) : (
+      stone && (
+        <Suspense>
+          <Found stone={stone} onTake={() => setStone(undefined)} />
+        </Suspense>
+      )
+    );
   // What is in these uses what is in those, so they are asked for after them.
   const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
   const body = usePart("body", near("body"));
