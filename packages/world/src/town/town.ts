@@ -12,6 +12,7 @@ import {
 } from "three";
 import { ahead, bring, build, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
+import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
@@ -151,6 +152,8 @@ export class Town {
   /** Real pixels for each pixel of the page. It goes down when the phone can't keep up. */
   #pixels = 1;
   #at = new Vector3();
+  /** Who lives here, and his place on the ground, which nobody walks through. */
+  #host: { is: Host; shadow: Mesh; post: [number, number, number] } | null = null;
   /** Which way the player goes, and which way the camera looks from. */
   #turn = Math.PI;
   #yaw = 0;
@@ -357,6 +360,7 @@ export class Town {
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     if (place.globe) void this.#earth(small);
+    void this.#lives();
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
@@ -426,11 +430,34 @@ export class Town {
 
   // ---- Who walks
 
-  #summon(id: string | null | undefined, onBytes?: (n: number) => void) {
+  /** The light of the place on whoever is in it. The ground is painted, and rises: the shadow is a soft disc. */
+  #paint() {
     const { from, ...colours } = this.#o.place.people;
-    // The ground is painted, and rises on steps and bridges: the shadow is a soft disc that goes along.
-    const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
-    return summon(characterById(id), paint, () => this.#o.calm, this.#bin.signal, onBytes);
+    return { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
+  }
+  /** Who lives here comes once the place can be played: nobody waits for him. */
+  async #lives() {
+    const { lives } = this.#o.place;
+    if (!lives) return;
+    try {
+      const is = await summonHost(lives, this.#paint(), this.#o.calm, this.#bin.signal);
+      if (this.#dead) return is.dispose();
+      const { scene } = this.#place;
+      await this.#gl.compileAsync(is.group, this.#camera, scene);
+      if (this.#dead) return is.dispose();
+      const post: [number, number, number] = [is.at.x, is.at.z, 0.32];
+      this.#data.walk.posts.push(post);
+      const shadow = new Mesh(this.#shadow.geometry, this.#shadow.material);
+      shadow.scale.setScalar(1.15);
+      scene.add(is.group, shadow);
+      this.#host = { is, shadow, post };
+      this.#live?.meet?.(is);
+    } catch (e) {
+      if (!this.#dead) console.warn("Who lives here can't come:", e);
+    }
+  }
+  #summon(id: string | null | undefined, onBytes?: (n: number) => void) {
+    return summon(characterById(id), this.#paint(), () => this.#o.calm, this.#bin.signal, onBytes);
   }
   #become(who: Player) {
     const old = this.#who as Player | undefined;
@@ -779,6 +806,14 @@ export class Town {
       { upright },
     );
     this.#shadow.position.set(at.x, at.y + 0.02, at.z);
+    const host = this.#host;
+    if (host) {
+      host.is.at.y = height(walk, host.is.at.x, host.is.at.z);
+      host.is.step(dt, at);
+      const { x, y, z } = host.is.at;
+      host.shadow.position.set(x, y + 0.02, z);
+      [host.post[0], host.post[1]] = [x, z];
+    }
     this.#feel(dt, much);
 
     const far = upright ? FAR.tall : FAR.wide;
@@ -899,7 +934,8 @@ export class Town {
     ways.camera(this.#camera);
     if (!this.#left) {
       ways.before(this.#gl, this.#place.scene, this.#camera);
-      const guests = [this.#shadow, this.#who.group];
+      const host = this.#host;
+      const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
       if (!globe?.whole) this.#place.draw(this.#gl, this.#camera, guests);
       globe?.draw(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
@@ -1164,6 +1200,7 @@ export class Town {
     this.#warm.stop();
     this.#globe?.dispose();
     this.#who?.dispose();
+    this.#host?.is.dispose();
     this.#place?.dispose();
     this.#gl.dispose();
     // A phone keeps only a few of these, and frees one by itself only much later.

@@ -34,7 +34,11 @@ import "./game.css";
 
 const stories = tales as Story[];
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [forge.file, ...Object.values(forge.pictures)];
+export const files = () => [
+  forge.file,
+  ...Object.values(forge.pictures),
+  ...(forge.lives ? [forge.lives.file] : []),
+];
 
 const BENCH = "bench";
 /** The square that the gate leads back to. */

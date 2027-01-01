@@ -1,4 +1,5 @@
 import type { Files } from "../ahead";
+import type { Lives } from "../characters/host";
 import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
 import { sheet } from "../ways/pictures";
@@ -27,6 +28,8 @@ export interface TownPlace {
   globe?: true;
   /** The colours of the hour on whoever walks there. */
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { from: [number, number, number] };
+  /** Who lives there and guides, if anyone does. He comes once the place can be played. */
+  lives?: Lives;
 }
 
 // The bundler has to see every address as it is. The geometry has most of its paintings from the street with the roofs.
