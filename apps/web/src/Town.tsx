@@ -15,6 +15,7 @@ import {
   useHelp,
   useMenu,
   Wash,
+  Zoom,
 } from "@brainy/ui";
 import type { Files } from "@brainy/world/ahead";
 import { has3D, Sound } from "@brainy/world/street";
@@ -218,6 +219,7 @@ export default function Town({
         onGlobe: setGlobe,
         onTask: setTask,
         onDial: (at) => dial.current?.put(at),
+        onSecond: () => dial.current?.give() ?? null,
         onOut: () => map.current({ from: "wide", here: where(made) }),
         onLost: () => off("the graphics were taken away"),
       });
@@ -276,12 +278,16 @@ export default function Town({
   useEffect(() => {
     if (!street || menu || paused) return;
     const down = new Set<string>();
-    // At the globe the arrows turn it, and the letters still walk.
+    // At the globe the arrows look further to their side, plus and minus come nearer and go back, and the letters walk.
     const globes: Record<string, () => void> = {
-      ArrowLeft: () => street.spin(-15, true),
-      ArrowRight: () => street.spin(15, true),
-      ArrowUp: () => street.climb(6),
-      ArrowDown: () => street.climb(-6),
+      ArrowLeft: () => street.spin(15, true),
+      ArrowRight: () => street.spin(-15, true),
+      ArrowUp: () => street.climb(12),
+      ArrowDown: () => street.climb(-12),
+      "+": () => street.zoom(1),
+      "=": () => street.zoom(1),
+      "-": () => street.zoom(-1),
+      _: () => street.zoom(-1),
     };
     const steer = () => {
       let [x, y] = [0, 0];
@@ -294,8 +300,9 @@ export default function Town({
     };
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (atGlobe && globes[e.code]) {
-        globes[e.code]?.();
+      const globe = atGlobe ? (globes[e.code] ?? globes[e.key]) : undefined;
+      if (globe) {
+        globe();
         e.preventDefault();
       } else if (steps[e.code]) {
         down.add(e.code);
@@ -387,7 +394,19 @@ export default function Town({
                 street.steer(x, y);
               }}
             />
-            {place.globe && <GlobeDial handle={dial} onSpin={(by, slowly) => street.spin(by, slowly)} />}
+            {place.globe && (
+              <GlobeDial
+                handle={dial}
+                onSpin={(by, slowly) => street.spin(by, slowly)}
+                onSecond={(e) => street.join(e)}
+              />
+            )}
+            {globe?.act === "choose" && (
+              <Zoom
+                end={globe.near === "close" ? "near" : globe.near === "far" ? "far" : undefined}
+                onZoom={(way) => street.zoom(way)}
+              />
+            )}
             {globe && (
               <Action
                 name={globe.act === "back" ? "לחזור לגלובוס" : "לבחור את המדינה שבסימן"}

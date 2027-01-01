@@ -386,6 +386,51 @@ button.b-card {
   }
 }
 
+/* Nearer and further, over the action and on one line with its middle. */
+.b-zoom {
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 38px);
+  bottom: calc(env(safe-area-inset-bottom) + 130px);
+  display: grid;
+  gap: 8px;
+}
+.b-zoom button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--quick),
+    opacity var(--quick);
+}
+.b-zoom button:active {
+  transform: scale(0.92);
+}
+.b-zoom button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.b-zoom svg {
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+@media (max-height: 480px) {
+  .b-zoom {
+    right: calc(env(safe-area-inset-right) + 30px);
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+  }
+}
+
 /* ---- An explanation, for whoever asked for them */
 .b-tip {
   position: absolute;

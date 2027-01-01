@@ -4,7 +4,7 @@ import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 
-const at = { x: 180, y: 335, r: 136, turn: 0, show: 1, mark: [190, 311] as [number, number] };
+const at = { x: 180, y: 335, r: 136, turn: 0, show: 1, ring: 1, mark: [190, 311] as [number, number] };
 const R = 136 * 1.03 + 21;
 /** Where a point of the ring is, in degrees from the right side, as the hands of a clock go. */
 const on = (deg: number) => ({

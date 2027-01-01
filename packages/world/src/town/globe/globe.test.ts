@@ -5,7 +5,7 @@ import { DataTexture, type Mesh, Texture } from "three";
 import { beforeAll, describe, expect, test } from "vitest";
 import { unpack } from "../../street/load";
 import { ballUniforms } from "./ball";
-import { type Country, countryAt, type LonLat, readEarth, wayTo } from "./earth";
+import { type Country, countryAt, crowd, type Line, type LonLat, readEarth, sizeOf, wayTo } from "./earth";
 import { type Land, lands } from "./lands";
 import { picturesOf } from "./landscape";
 import { Piece } from "./piece";
@@ -13,12 +13,15 @@ import { Piece } from "./piece";
 const path = (url: string) =>
   url.startsWith("file:") ? fileURLToPath(url) : `${process.cwd()}${new URL(url, "http://x").pathname}`;
 let earth: Country[];
+let lines: Line[];
 const by = (id: string) => earth.find((c) => c.id === id) as Country;
 
 beforeAll(() => {
   const packed = readFileSync(path(new URL("../../../assets/town/globe/lands.bin", import.meta.url).href));
   const raw = gunzipSync(packed);
-  earth = readEarth(unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer));
+  ({ countries: earth, lines } = readEarth(
+    unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer),
+  ));
 });
 
 describe("the map", () => {
