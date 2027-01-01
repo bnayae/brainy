@@ -458,7 +458,7 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <p className="tw-told">
+              <p className="tw-told" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
               </p>

@@ -211,6 +211,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/biology/tower.avif", import.meta.url).href,
       turf: new URL("../../assets/town/biology/turf.avif", import.meta.url).href,
     },
+    larger: { microscope: 1.85 },
     size: 1_440_000,
     people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
   },

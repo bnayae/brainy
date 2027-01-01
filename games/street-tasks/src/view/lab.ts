@@ -1,0 +1,229 @@
+import type { Act, Task } from "@brainy/world/town";
+import {
+  type Choice,
+  Choices,
+  comesNext,
+  fromLab,
+  GARDEN_LAB,
+  Laboratory,
+  type LabShown,
+  type Looks,
+  labAt,
+  labBack,
+  labRow,
+  lined,
+  type MakePlay,
+  Name,
+  onGround,
+  Sent,
+  type SitterName,
+  skinAt,
+  TILES,
+  Watch,
+} from "@brainy/world/town/plays";
+import { Lab, type LabState, type LabTask, melanin } from "../logic";
+import { laboratory as street } from "./lab-street";
+import { labWords } from "./lab-words";
+import { atLab } from "./reach";
+
+const OPEN: Act = { name: "לבחור בזה", drawing: "M4.500 12.500l5 5L19.500 7" };
+const SWAP: Act = {
+  name: "להחליף את האות",
+  drawing: "M8 4v14M4.500 14.500L8 18l3.500-3.500M16 20V6M12.500 9.500L16 6l3.500 3.500",
+};
+const BACK: Act = { name: "לבחור משהו אחר", drawing: "M9 7L4 12l5 5M4.500 12H15a5 5 0 0 1 0 10" };
+/** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
+const FRESH = 0.6;
+/** So near somebody comes to sit before the glass, and the face is alive. */
+const WAKES = 17;
+
+const DRAWN: Record<LabTask["id"], Choice> = {
+  eyes: {
+    draw: lined(
+      "M2.500 12s3.500-6 9.500-6 9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z",
+      "M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
+    ),
+    under: "עיניים",
+  },
+  skin: {
+    draw: lined(
+      "M7 21.500c-2-2.500-3.500-5-4-7.500c-.200-1.300 1.500-1.900 2.300-.700l1.700 2.200V6.300a1.300 1.300 0 0 1 2.600 0V11V4.300a1.300 1.300 0 0 1 2.600 0V11V5a1.300 1.300 0 0 1 2.600 0v6.500V7.300a1.300 1.300 0 0 1 2.600 0V16c0 2.500-1 4.200-2 5.500",
+    ),
+    under: "עור",
+  },
+  hair: {
+    draw: lined("M4 20v-8a8 8 0 0 1 16 0v8", "M8 20v-8a4 4 0 0 1 8 0v8", "M12 4.500v3"),
+    under: "שיער",
+  },
+};
+/** Who has hair and skin whose drawing takes another colour well. */
+const SITS: Record<LabTask["id"], readonly SitterName[]> = {
+  eyes: ["decoder", "runner", "builder"],
+  skin: ["decoder", "runner", "builder"],
+  hair: ["builder", "runner"],
+};
+const BROWN = "#7a4520";
+const BLUE = "#5f9ad2";
+const HAIR = ["#a98556", "#7a5a3e"] as const;
+
+export { street };
+
+/** What one sees of it: only what this is about changes, and the rest stays as it is on whoever sits there. */
+function looksOf(s: LabState): Looks {
+  const much = melanin(s);
+  return {
+    iris: s.task?.id === "eyes" ? (much ? BROWN : BLUE) : null,
+    skin: s.task?.id === "skin" ? skinAt(1 - much) : null,
+    hair: s.task?.id === "hair" ? HAIR[much ? 1 : 0] : null,
+    close: s.task?.id === "eyes",
+  };
+}
+
+const make: MakePlay = (o) => {
+  const { calm, scene } = o.stage;
+  const at = GARDEN_LAB;
+  const tasks = street.packs[0]?.items ?? [];
+  const game = new Lab(tasks);
+  const lab = new Laboratory(o.stage, at, o.light);
+  const choices = new Choices(4, o.color);
+  const way = new Choices(1, o.color);
+  const [nx, nz] = labAt(at, 0, 0);
+  const name = new Name(street.title, [nx, 8.5, nz], 1);
+  const watch = new Watch(calm);
+  const sent = new Sent(o.power);
+  const own = [lab.group, choices.group, way.group, name.mesh, ...lab.marks.map((m) => m.mesh)];
+  scene.scene.add(...own);
+  scene.glows.push(...own);
+  const topics = tasks.map(({ id }) => DRAWN[id]);
+  const returns: readonly Choice[] = [{ draw: lined("M9 5L4 10l5 5M4.500 10H15a5 5 0 0 1 0 10h-3") }];
+  const nobody: readonly Choice[] = [];
+
+  let on = false;
+  let shown: LabState | null = null;
+  let said = "";
+  let fresh = 0;
+  let who: SitterName | null = null;
+  const invite = (id: LabTask["id"]) => {
+    // Whoever already sits there stays for the first thing that one chooses.
+    if (who && game.state.visits <= 1 && SITS[id].includes(who)) return;
+    who = comesNext(SITS[id], who, o.color, Math.random);
+    void lab.ask(who);
+  };
+
+  /** What a press would do where one stands. */
+  const does = (): { act: Act; ready: boolean } => {
+    const s = game.state;
+    if (!s.task) return { act: OPEN, ready: choices.here >= 0 };
+    if (way.here >= 0) return { act: BACK, ready: true };
+    const { here } = choices;
+    if (s.task.places.length > 1) return { act: SWAP, ready: here >= 0 };
+    return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
+  };
+  const tell = () => {
+    if (!on) {
+      if (said) o.onTask(null);
+      said = "";
+      return;
+    }
+    const s = game.state;
+    const { act, ready } = does();
+    const task: Task = {
+      ...labWords(s),
+      act,
+      aside: true,
+      ready: ready && !sent.going && fresh <= 0,
+      asks: { id: `${s.task?.id ?? "choose"}-${s.visits}`, missed: false, hints: s.hints },
+    };
+    const key = JSON.stringify(task);
+    if (key === said) return;
+    said = key;
+    o.onTask(task);
+  };
+  const show = () => {
+    const s = game.state;
+    if (s === shown) return;
+    const was = shown;
+    shown = s;
+    const { task, letters } = s;
+    const now: LabShown = {
+      letters,
+      apart: (task?.places.length ?? 0) > 1,
+      looks: looksOf(s),
+      shade: task?.id === "skin" ? 1 - melanin(s) : null,
+    };
+    lab.show(now);
+    if (was && was.task === task && was.letters === letters) return;
+    const one = task?.places.length === 1 ? task.places[0] : undefined;
+    const all = !task ? topics : (one?.letters ?? letters).map((l): Choice => ({ draw: TILES[l] }));
+    choices.show(all, labRow(at, all.length), all.length > 3 ? 0.64 : 0.74, at.turn);
+    if (was?.task === task && was) return;
+    fresh = FRESH;
+    way.show(task ? returns : nobody, [labBack(at)], 0.5, at.turn);
+  };
+  show();
+
+  return {
+    get on() {
+      return on;
+    },
+    side: at.turn,
+    facing: () => at.turn + Math.PI,
+    step(dt, { x, z }, cam) {
+      const was = on;
+      on = atLab(on, x, z);
+      if (was && !on) game.leave();
+      if (on && !was) o.onSound("tap");
+      const near = Math.hypot(x - nx, z - nz) < WAKES;
+      if (near && !who) invite("eyes");
+      sent.step(dt);
+      fresh -= dt;
+      show();
+      watch.step(dt, on, lab.shot(x, z, cam.aspect < 1), cam);
+      for (const c of [choices, way]) c.step(dt, [x, z], 0.45, calm);
+      const s = game.state;
+      const { here } = choices;
+      const far = (s.task?.places.length ?? 0) > 1;
+      const place = s.task?.places[far ? here : 0];
+      const where = place && on ? `כרומוזום ${place.chromosome}` : "";
+      const letter = far ? here : on && s.task ? 0 : -1;
+      lab.step(dt, { near, on, here: letter, right: fromLab(at, x, z)[0] }, [where, watch.look], cam);
+      name.step(1 - watch.look, cam);
+      tell();
+    },
+    act() {
+      const { act, ready } = does();
+      if (!ready || sent.going || fresh > 0) return;
+      const { here } = choices;
+      if (act === OPEN) {
+        const id = tasks[here]?.id;
+        if (!id) return;
+        game.open(id);
+        invite(id);
+        o.onSound("place");
+      } else if (act === BACK) {
+        game.back();
+        o.onSound("place");
+      } else {
+        const i = (game.state.task?.places.length ?? 0) > 1 ? here : 0;
+        sent.go(lab.aim(i), () => {
+          game.swap(i);
+          lab.changed(i);
+          o.onSound("right");
+        });
+      }
+    },
+    hint: () => game.hint(),
+    tap(x, y, cam) {
+      const to = onGround(x, y, cam);
+      return to && (choices.tap(to) ?? way.tap(to));
+    },
+    dispose() {
+      sent.drop();
+      lab.dispose();
+      choices.dispose();
+      way.dispose();
+      name.dispose();
+    },
+  };
+};
+export default make;

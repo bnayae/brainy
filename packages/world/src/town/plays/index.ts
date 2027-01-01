@@ -21,6 +21,18 @@ export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from
 export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export {
+  fromLab,
+  GARDEN_LAB,
+  Laboratory,
+  type LabShown,
+  labAt,
+  labBack,
+  labRow,
+  lined,
+  skinAt,
+  TILES,
+} from "./lab";
+export {
   BARE,
   Countries,
   type Grown,
@@ -37,6 +49,7 @@ export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
 export {
   type MakePlay,
+  nowhere,
   onGround,
   type Play,
   type PlayCamera,
@@ -45,6 +58,7 @@ export {
   type Takes,
   Watch,
 } from "./play";
+export { comesNext, type Looks, type SitterName } from "./portrait";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";

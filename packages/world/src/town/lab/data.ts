@@ -97,6 +97,8 @@ export interface Task {
   heard?: string;
   /** The button does something now. */
   ready: boolean;
+  /** What one looks at reaches up to the top, so in a picture that is wider than high the words stand beside it. */
+  aside?: true;
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
   asks?: { id: string; missed: boolean; hints: number };
 }

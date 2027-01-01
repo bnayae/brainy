@@ -163,6 +163,54 @@ test.describe("the ladder of the living garden", () => {
   });
 });
 
+test.describe("the laboratory of the living garden", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** From the middle of its glass: to the right, and towards whoever looks (GARDEN_LAB in plays/lab.ts). */
+  const before = (right: number, near: number) => {
+    const [c, s] = [Math.cos(-0.55), Math.sin(-0.55)];
+    return [15.23 + right * c + near * s, 11.01 - right * s + near * c] as const;
+  };
+  const row = (i: number, many: number) => before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.62), 3.55);
+
+  test("one changes letters, sees what becomes of it, and chooses something else", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(-1, 7));
+    await walk(page, row(0, 3), 0.3);
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await shot(page, "lab-1-topics");
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("עיניים", slow);
+    const had = /האות A/.test(await says(page)) ? "A" : "G";
+    await shot(page, "lab-2-eyes");
+    await walk(page, row(had === "A" ? 1 : 0, 2), 0.3);
+    await press(page, "להחליף את האות");
+    await expect(told(page)).toContainText(`במקום ${had}`, slow);
+    await pace(page, 8);
+    await page.waitForTimeout(2500);
+    await shot(page, "lab-3-changed");
+    // Nothing holds anybody there: one walks back, and chooses something else.
+    await walk(page, before(0, 5.4), 0.3);
+    await press(page, "לבחור משהו אחר");
+    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await walk(page, row(1, 3), 0.3);
+    await press(page, "לבחור בזה");
+    await expect(told(page)).toContainText("4 אותיות", slow);
+    for (const i of [1, 2]) {
+      await walk(page, row(i, 4), 0.25);
+      await press(page, "להחליף את האות");
+      await expect(told(page)).toContainText(/מלנין/, slow);
+    }
+    await page.waitForTimeout(2500);
+    await shot(page, "lab-4-skin");
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
