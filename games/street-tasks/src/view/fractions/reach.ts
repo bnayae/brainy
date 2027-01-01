@@ -4,7 +4,7 @@ type At = keyof typeof GROUNDS;
 /** How far in front of each thing the circles lie. The one in the middle calls whoever passes. */
 export const LINES: Readonly<Record<At, number>> = {
   barrels: 3.6,
-  boards: 3.6,
+  boards: 3.1,
   boats: 0,
   butterfly: 4.05,
   mosaic: 3.5,

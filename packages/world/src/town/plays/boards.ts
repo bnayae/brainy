@@ -104,8 +104,8 @@ export class Boards {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 8.8, 10.4], [0, 0, 1.5], 60)
-      : this.craft.shot([0, 5.8, 8.6], [0, 0, 1], 50);
+      ? this.craft.shot([0, 8.8, 10.2], [0, 0, 1.3], 60)
+      : this.craft.shot([0, 5.4, 7.8], [0, 0.6, 0.5], 48);
   }
   dispose() {
     this.craft.dispose();
