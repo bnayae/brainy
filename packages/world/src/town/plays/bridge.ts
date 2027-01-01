@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Shot, Stage } from "../live";
 import { height } from "../walk";
 import { Craft, hueOf } from "./craft";
@@ -14,7 +15,7 @@ export const alongBridge = (x: number) => Math.min(1, Math.max(0, x / LONG + 0.5
 export class Span {
   readonly craft: Craft;
   readonly #stage: Stage;
-  #marks: T.Object3D[] = [];
+  #marks: T.Mesh | null = null;
   #shown: T.Object3D[] = [];
   #wasMarks = "";
   #was = "";
@@ -48,16 +49,17 @@ export class Span {
     const key = `${of}`;
     if (key === this.#wasMarks) return;
     this.#wasMarks = key;
-    for (const o of this.#marks) this.craft.group.remove(o);
-    this.#marks = [];
+    if (this.#marks) this.craft.group.remove(this.#marks);
+    this.#marks = null;
     if (!of) return;
-    const white = this.craft.plain("#fff6dc", 0.9, { side: T.DoubleSide });
-    for (let i = 1; i < of; i++) {
-      const o = this.#deck(i / of - 0.004, i / of + 0.004, white, 0.045);
-      o.renderOrder = 3;
-      this.craft.group.add(o);
-      this.#marks.push(o);
-    }
+    // All the marks are one shape, and they are flat, so that one go is enough for both of their sides.
+    const white = this.craft.plain("#fff6dc", 0.9, { side: T.DoubleSide, forceSinglePass: true });
+    const all = Array.from({ length: of - 1 }, (_, i) =>
+      this.#deck((i + 1) / of - 0.004, (i + 1) / of + 0.004, white, 0.045),
+    );
+    this.#marks = new T.Mesh(this.craft.own(mergeGeometries(all.map((o) => o.geometry))), white);
+    this.#marks.renderOrder = 3;
+    this.craft.group.add(this.#marks);
   }
   /**
    * `said`: where one lit it and isn't right, and what is there. `right`: so many jumps of one size, which cover the way.

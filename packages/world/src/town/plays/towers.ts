@@ -1,6 +1,7 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Shot, Stage } from "../live";
-import { Craft, hueOf, INK } from "./craft";
+import { Craft, hueOf, INK, plainly, withPlain } from "./craft";
 import { GROUNDS } from "./grounds";
 import type { Row } from "./wall";
 
@@ -49,23 +50,23 @@ export class Towers {
     craft.add(craft.brick({ wide: 5.3, high: FOOT, deep: 2, color: "#d6cfc3", seed: 9 }), 0, 0, 0);
     craft.solid(0, 0, 5.3, 2);
     const white = craft.plain("#ffffff");
-    const pole = craft.own(new T.BoxGeometry(0.06, TALL, 0.06));
-    for (const e of [-1, 1]) craft.add(new T.Mesh(pole, white), e * (WIDE / 2 + 0.1), FOOT + TALL / 2, 0.7);
     this.#ticks = craft.own(
-      new T.InstancedMesh(craft.own(new T.BoxGeometry(WIDE + 0.26, 1, 0.06)), white, MOST + 1),
+      new T.InstancedMesh(craft.own(new T.BoxGeometry(WIDE + 0.26, 1, 0.06)), white, MOST + 3),
     );
+    // The two poles beside them are the same box, standing.
+    const pole = new T.Matrix4().makeScale(0.06 / (WIDE + 0.26), TALL, 1);
+    for (const i of [0, 1])
+      this.#ticks.setMatrixAt(i, pole.setPosition((i * 2 - 1) * (WIDE / 2 + 0.1), TALL / 2, -0.02));
     this.#ticks.frustumCulled = false;
     craft.add(this.#ticks, 0, FOOT, 0.72);
-    const ink = craft.plain(INK);
-    this.#hook.add(craft.brick({ wide: 0.9, high: 0.24, deep: 0.5, color: "#f0b01c" }));
-    for (const e of [-1, 1]) {
-      const rope = new T.Mesh(craft.own(new T.CylinderGeometry(0.025, 0.025, 0.62)), ink);
-      rope.position.set(e * 0.5, -0.1, 0);
-      rope.rotation.z = e * 0.62;
-      this.#hook.add(rope);
-    }
-    const cable = new T.Mesh(craft.own(new T.CylinderGeometry(0.035, 0.035, 9).translate(0, 4.7, 0)), ink);
-    this.#hook.add(cable);
+    const beam = craft.brick({ wide: 0.9, high: 0.24, deep: 0.5, color: "#f0b01c" });
+    const rope = (e: number) =>
+      new T.CylinderGeometry(0.025, 0.025, 0.62).rotateZ(e * 0.62).translate(e * 0.5, -0.1, 0);
+    const cable = new T.CylinderGeometry(0.035, 0.035, 9).translate(0, 4.7, 0);
+    const lines = [rope(-1), rope(1), cable].map((g) => plainly(g, INK));
+    this.#hook.add(
+      craft.mesh(mergeGeometries([plainly(beam.geometry), ...lines]), withPlain(beam.material as T.Material)),
+    );
     craft.add(this.#hook, SIDE, 6, 0);
     this.#line = craft.add(
       new T.Mesh(craft.own(new T.BoxGeometry(CLOSE + WIDE + 0.5, 0.07, 0.06)), craft.plain("#ffd873")),
@@ -120,10 +121,10 @@ export class Towers {
     const ticks = parts ?? 1;
     for (let i = 0; i <= ticks; i++)
       this.#ticks.setMatrixAt(
-        i,
+        i + 2,
         m.makeScale(1, i % ticks ? 0.045 : 0.08, 1).setPosition(0, (TALL * i) / ticks, 0),
       );
-    this.#ticks.count = ticks + 1;
+    this.#ticks.count = ticks + 3;
     this.#ticks.instanceMatrix.needsUpdate = true;
     const keep = (o: readonly T.Object3D[]) => this.#blocks.push(...o);
     const as = (n: number, of: number, color: string): Stack[] =>
