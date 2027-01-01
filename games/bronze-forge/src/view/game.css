@@ -121,6 +121,27 @@
   content: "✕ " / "";
   color: var(--wrong);
 }
+/* While one walks around: one line, and the walk goes on under it. */
+.bf-task {
+  pointer-events: none;
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
+}
+.bf-task p {
+  font: 600 clamp(1.1rem, 3cqw, 1.4rem) / 1.25 var(--font-title);
+}
+.bf-do {
+  font-weight: 600;
+}
+/* Only says that the circle inside it is next. */
+.bf-turns {
+  display: contents;
+}
+/* Under the words, and over the stick. */
+.bf .b-signpost {
+  top: 42%;
+}
 .bf-hint {
   margin-top: 4px;
   padding-inline-start: 10px;
@@ -277,6 +298,24 @@ button.bf-part[aria-pressed="true"] {
     right: calc(env(safe-area-inset-right) + 128px);
     bottom: calc(env(safe-area-inset-bottom) + 34px);
     width: auto;
+  }
+}
+
+/* On its side, at the anvil: the words stand beside whoever strikes, and never over a face. */
+@container (max-height: 420px) {
+  .bf-bench:is([data-phase="strike"], [data-phase="told"], [data-phase="why"]) .bf-ask {
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 12px);
+    translate: none;
+    max-width: 30cqw;
+    padding-inline: 0;
+  }
+}
+
+/* The reasons need the room below, so what is said about them gets all of the side. */
+@container (max-height: 420px) {
+  .bf-bench:is([data-phase="told"], [data-phase="why"]) .bf-ask img {
+    display: none;
   }
 }
 

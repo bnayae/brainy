@@ -111,6 +111,31 @@ describe("the orders", () => {
 });
 
 describe("a visit", () => {
+  test("the plate waits on the anvil until the player strikes, and one may leave it there", () => {
+    const { s } = begin({ made: 1 });
+    s.add("copper", 9);
+    s.add("tin", 1);
+    s.strike();
+    expect(s.state).toMatchObject({ phase: "mix", struck: false });
+    s.pour();
+    expect(s.busy).toBe(true);
+    s.poured();
+    expect(s.state).toMatchObject({ phase: "strike", struck: false });
+    expect(s.busy).toBe(false);
+    expect(s.begun).toMatchObject({ mix: { copper: 9, tin: 1 } });
+    s.strike();
+    expect(s.state.struck).toBe(true);
+    expect(s.busy).toBe(true);
+    s.cast();
+    expect(s.state).toMatchObject({ phase: "told", missed: false });
+    // Another one, and this time nobody strikes.
+    const { s: t } = begin({ made: 1 });
+    t.add("copper", 5);
+    t.pour();
+    t.poured();
+    t.leave();
+    expect(t.state).toMatchObject({ open: false, phase: "told", mix: { copper: 5, tin: 0 } });
+  });
   test("what doesn't work can be changed and tried again, and nothing is lost", () => {
     const { s } = begin({ made: 1 });
     s.add("copper", 9);

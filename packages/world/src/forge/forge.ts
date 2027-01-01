@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
 import type { Part } from "../town/data";
 import type { Live, Stage } from "../town/live";
@@ -18,9 +19,11 @@ import {
   onBench,
   PLATES,
   type Plate,
+  POSTS,
   type Point,
   SMALL,
   STRIKES,
+  WORK,
 } from "./site";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -39,6 +42,8 @@ const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
 const SCALE: Point = [-1.72, 0, -0.32];
+/** How far to the side a plate flies on its way to the giant: round whoever looks, never through the camera. */
+const ROUND = 4.2;
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -136,6 +141,42 @@ export class Forge implements Live {
     this.#metal.run.value = 1;
     this.#metal.full.value = 0.75;
     this.#lay();
+  }
+
+  /** The smith is here. He greets whoever comes in, and then goes ahead to where the work begins. */
+  meet(host: Host) {
+    this.#host = host;
+    host.go(POSTS[this.#where], 1.5);
+    if (this.#where === "leads") this.shows("circle");
+  }
+  #host: Host | null = null;
+  #where: keyof typeof POSTS = "leads";
+  /** How long ago he showed something, in seconds. */
+  #shown = 0;
+  #goes() {
+    this.#host?.go(POSTS[this.#where]);
+  }
+  /** Sends the smith to guide there. */
+  guides(where: keyof typeof POSTS) {
+    if (where === this.#where) return;
+    this.#where = where;
+    this.#goes();
+    if (where === "leads") this.shows("circle");
+  }
+  /** He shows something with an open hand: what lies on the bench, the furnace, the plate on the anvil, or the circle where the work begins. */
+  shows(what: "bars" | "furnace" | "plate" | "circle") {
+    this.#shown = 0;
+    const at = {
+      circle: [WORK[0], 0.1, WORK[1]] as Point,
+      bars: onBench(0.3, 0.05),
+      furnace: ahead(1.9, 1.2),
+      plate: CASTS,
+    }[what];
+    this.#host?.show(at);
+  }
+  /** He nods: well done. */
+  nods() {
+    this.#host?.nod();
   }
 
   // ---- What the game asks for. Each of them is over when it was seen
@@ -326,6 +367,9 @@ export class Forge implements Live {
   step(dt: number, _eye?: Vector3) {
     const { calm } = this.#o;
     if (!calm) this.#time.value += dt;
+    // Until one comes he shows the way again, now and then.
+    this.#shown += dt;
+    if (this.#where === "leads" && this.#shown > 9) this.shows("circle");
     for (const m of [...this.#moves]) {
       m.gone += dt;
       const k = calm ? 1 : Math.min(1, m.gone / m.long);
@@ -450,9 +494,10 @@ export class Forge implements Live {
       const pivot = this.#middle[flies.plate];
       const end: Point = [GIANT[0], GIANT[1], GIANT[2]];
       const start: Point = [this.#from[0] - pivot[0], this.#from[1] - pivot[1], this.#from[2] - pivot[2]];
+      const [x, y, z] = between(start, end, flies.k, 0.9);
       plates.push({
         part: `talos-plate-${flies.plate}`,
-        at: between(start, end, flies.k, 1.6),
+        at: [x + ROUND * 4 * flies.k * (1 - flies.k), y, z],
         pivot,
         size: mix(0.34, 1, flies.k),
         turn: (1 - flies.k) * 4.2,

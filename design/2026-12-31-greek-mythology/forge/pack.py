@@ -124,7 +124,8 @@ SAMPLES /= SAMPLES.sum(1, keepdims=True)
 
 
 # There is no gold bar in the paintings. It is the one of bronze, in the colour of gold, on an empty spot of its sheet.
-GOLD = dict(take=(4.5, 4.33), put=(-0.82, 4.73), side=1.2, colour=(1.12, 0.98, 0.5))
+# Its place on the sheet is nobody else's: the grip of the hammer once lay over it, and the gold was black.
+GOLD = dict(take=(4.5, 4.33), put=(-1.01, 7.69), side=1.2, colour=(1.12, 0.98, 0.5))
 
 
 def dress(name, sheets):

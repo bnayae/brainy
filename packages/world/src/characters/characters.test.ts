@@ -69,6 +69,21 @@ test("everyone who can run here has a small file, a face and the shared skeleton
   }
 });
 
+test("no file carries moves that nobody reads: the app makes them (tools/characters/bare.mjs)", () => {
+  const world = "packages/world/assets";
+  const files = [
+    ...characters.map((c) => `characters/${c.id}.glb`),
+    "helpers/bot.glb",
+    "town/forge/smith.glb",
+  ];
+  for (const f of files) {
+    const b = readFileSync(`${world}/${f}`);
+    expect(Object.keys(JSON.parse(b.toString("utf8", 20, 20 + b.readUInt32LE(12))))).not.toContain(
+      "animations",
+    );
+  }
+});
+
 test.each(characters.map((c) => c.id))(
   "the shoes of the %s stay on the ground, and the body moves as fast as they push it",
   async (id) => {

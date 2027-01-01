@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
-import type { LabData, LabUniforms, Made, Task, Three, Told } from "./data";
+import type { Cloud, LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
 import { neon } from "./neon";
@@ -8,7 +8,7 @@ import { table, tilesOf } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
 
-export type { LabData, Made, Task, Told } from "./data";
+export type { Cloud, LabData, Made, Task, Told } from "./data";
 
 export interface LabOptions extends LabUniforms {
   data: LabData;
@@ -39,6 +39,8 @@ const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust
  */
 export class Lab {
   readonly joins: Joins;
+  /** Where the pool is: x, height, z, and how wide it is from its middle. */
+  readonly pool: readonly [x: number, y: number, z: number, r: number];
   readonly #wakes: ReturnType<typeof wakes>;
   readonly #wall: ReturnType<typeof table> | null;
   /** What may stand before the wall. */
@@ -52,6 +54,7 @@ export class Lab {
 
   constructor({ data, scene, houses, mist, light, onTask, onSound, over, compile, ...own }: LabOptions) {
     const { time, low } = own;
+    this.pool = [...data.wakes.pool.at, data.wakes.pool.r ?? 1];
     this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
     const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
     if (inside) scene.add(inside);
@@ -151,6 +154,10 @@ export class Lab {
     // What is said about the water and the gas is about the pool, so the ones that somebody built aren't offered it.
     const built = this.joins.made().filter((m) => m.name === "ice" || m.name === "proteins");
     return [...built, ...this.#wakes.made()];
+  }
+  /** The cloud over the pool, as long as it is there. */
+  get cloud(): Cloud | null {
+    return this.#wakes.cloud();
   }
   /** What is in the scene of the place is let go of with it. */
   dispose() {

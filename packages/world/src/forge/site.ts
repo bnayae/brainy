@@ -32,6 +32,19 @@ export const onBench = (x: number, z: number, y = 0): Point => [
 export const ANVIL = { x: 2, y: 0.78, z: 7.4, turn: 0.66 };
 /** Which way whoever strikes looks there, and how far from the metal they stand. */
 export const SMITH = { faces: -0.6, far: 1.0 };
+/** The circle where the work begins. */
+export const WORK: [number, number] = [0.9, 12.6];
+/**
+ * Where the smith himself stands, and which way he faces: where one comes in, beside the circle where the work begins,
+ * by the furnace, behind the bench, and beside the anvil. He guides, and whoever plays does the work.
+ */
+export const POSTS = {
+  greets: [0.1, 13.9, 0.95],
+  leads: [-0.5, 12.1, 0.62],
+  home: [ahead(3.6, 0, -2.7)[0], ahead(3.6, 0, -2.7)[2], 0.75],
+  bench: [BENCH.x - 0.4, BENCH.z - 1.9, 0.2],
+  anvil: [ANVIL.x - 1.33, ANVIL.z - 0.88, 0.9],
+} as const satisfies Record<string, readonly [number, number, number]>;
 /** How big the plate is while one works on it, next to when it was made. */
 export const SMALL = 0.56;
 /** Where the plate lies, and where the hammer lands on it. */

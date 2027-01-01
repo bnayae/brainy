@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Kind, LabUniforms, Made, Spot, Three, Told } from "./data";
+import type { Cloud, Kind, LabUniforms, Made, Spot, Three, Told } from "./data";
 import { type Dot, glassMolecules, type Molecule, type Shape } from "./glass";
 import type { Drawn } from "./joins/stage";
 import { cloud, flame, surface } from "./light";
@@ -145,6 +145,8 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
   let fresh: Made[] = [];
   /** The picture is wider than high. */
   let wide = false;
+  /** How much of the cloud over the pool is there, from 0 to 1. */
+  let gathered = 0;
   /** Where the eye is, and where the player stands. */
   let eye = new T.Vector3();
   let her = new T.Vector3();
@@ -160,6 +162,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       if (s.on <= 0) {
         s.right = null;
         puff.m.visible = false;
+        gathered = 0;
         return;
       }
       // Which side is right is chosen when somebody comes, and stays.
@@ -180,7 +183,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
         // Where in the picture a place is: -1 its left edge, 1 its right.
         across = (q: T.Vector3) => q.project(cam).x;
       // the cloud keeps to the left of the pool, whole in the picture, and drifts softly when the picture turns
-      const goal = V(s.at[0], s.at[1] + high, s.at[2]).addScaledVector(R, wide ? -2.3 : -0.95),
+      const goal = V(s.at[0], s.at[1] + high, s.at[2]).addScaledVector(R, wide ? -1.7 : -0.95),
         edge = 1 - (wide ? 0.2 : 0.5),
         is = across(goal.clone()),
         inside = Math.min(edge, Math.max(-edge, is)),
@@ -325,6 +328,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       // the first drops make it: it is not there before them
       const grow = ease(5.4, 13, t) * s.on,
         c = puff;
+      gathered = grow;
       c.m.visible = grow > 0.005;
       c.m.position.copy(sky);
       c.m.position.y += 0.05 * Math.sin(t * 0.4);
@@ -668,6 +672,12 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     const said = Array.isArray(all) ? all : typeof best.shape === "string" ? all[best.shape] : null;
     return said ? { key: best.key, name: said[0], text: said[1] } : null;
   };
+  /** The cloud over the pool, once there is enough of it to be seen as one. */
+  const sky = (): Cloud | null => {
+    if (gathered < 0.6) return null;
+    const { x } = puff.m.scale;
+    return { at: puff.m.position, wide: 1.2 * x, low: 0.38 * x };
+  };
   return {
     over,
     under,
@@ -675,6 +685,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     pond: pond.m,
     step,
     tap,
+    cloud: sky,
     /** What has just come about, the clearest first. */
     made: (): readonly Made[] => fresh,
     near: (key: string) => things.some(([k, s]) => k === key && s.near),

@@ -146,6 +146,10 @@ button > .b-card-back,
 }
 
 /* ---- The sky */
+/* One title at a time: the name of the place gives its room to the sky's. */
+.b-frame:has(.b-cards[data-look="sky"]) > header > h1 {
+  visibility: hidden;
+}
 .b-sky-words {
   position: absolute;
   z-index: 1;

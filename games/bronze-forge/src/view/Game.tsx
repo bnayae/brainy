@@ -7,6 +7,7 @@ import {
   Menu,
   Progress,
   SettingsButton,
+  Signpost,
   Stick,
   signsOf,
   soundTopic,
@@ -21,12 +22,13 @@ import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { keptOf, type Order, Session, type Story } from "../logic";
+import { keptOf, type Order, Session, type Story, waitsOf } from "../logic";
 import tales from "../packs/stories.json";
-import { Bench } from "./Bench";
+import { Bench, FACE } from "./Bench";
 import greece from "./cards";
 import { Bar, enter, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
+import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
 import { World } from "./World";
@@ -34,7 +36,11 @@ import "./game.css";
 
 const stories = tales as Story[];
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [forge.file, ...Object.values(forge.pictures)];
+export const files = () => [
+  forge.file,
+  ...Object.values(forge.pictures),
+  ...(forge.lives ? [forge.lives.file] : []),
+];
 
 const BENCH = "bench";
 /** The square that the gate leads back to. */
@@ -46,11 +52,14 @@ const WAVES = 2200;
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
+  /** How many plates there were when this visit began. */
+  made?: number;
   now?: Pick<GameProps<Order>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.session = undefined;
+  kept.made = undefined;
 };
 
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
@@ -158,6 +167,7 @@ export default function Game({
       give: (c) => kept.now?.cards?.give(c),
       saved,
     });
+    kept.made ??= kept.session.state.made;
     return kept.session;
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
@@ -166,6 +176,8 @@ export default function Game({
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
   const [gate, setGate] = useState<string | null>(null);
+  /** On which side the circle of the bench is, while it isn't in the picture. */
+  const [side, setSide] = useState<"left" | "right" | null>(null);
   const [walked, setWalked] = useState(false);
   const [menu, setMenu] = useState(false);
   const [tale, setTale] = useState<Story | null>(null);
@@ -211,7 +223,7 @@ export default function Game({
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
   const act = useCallback(() => {
     if (gate) return town?.enter();
-    if (session.state.open) return;
+    if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
     if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
   }, [gate, spot, town, session]);
@@ -234,7 +246,7 @@ export default function Game({
   const walks = !!town && !over && !covered && !sets;
   useKeys(town, walks, act, onWalk);
   // Nothing moves behind a board that is read from, and the menu.
-  const busy = state.phase === "pour" || state.phase === "fit";
+  const { busy } = session;
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
@@ -276,6 +288,19 @@ export default function Game({
         : walked
           ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
           : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  // The one short line of what to do here, in every state. First what was reached, and then what comes next.
+  const [said, next] = walkLine(waitsOf(session, kept.made ?? 0), session);
+  const task = gate
+    ? "לוחצים על הטבעת וחוזרים לכיכר"
+    : spot === BENCH
+      ? said
+        ? `${said} לוחצים על הסדן וממשיכים`
+        : "לוחצים על הסדן ומתחילים"
+      : story
+        ? `לוחצים על המגילה וקוראים על ${story.title}`
+        : said
+          ? `${said} ${next}`
+          : next;
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && state.phase === "done" ? link : undefined;
 
@@ -334,6 +359,7 @@ export default function Game({
               onReady={ready}
               onSpot={setSpot}
               onGate={setGate}
+              onAside={setSide}
               onThrough={() => setLeaving({ go: () => out?.() })}
               onTrip={() => setWalked(true)}
               onOff={() => setFlat(true)}
@@ -366,9 +392,18 @@ export default function Game({
           {town && !state.open && !over && (
             <>
               {(gate || shown) && (
-                <Action name={action.name} ready onPress={act}>
+                <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
                 </Action>
+              )}
+              <div className="b-over bf-ask bf-task">
+                <img src={FACE} alt="" width="72" height="72" />
+                <p>{task}</p>
+              </div>
+              {side && !gate && !shown && (
+                <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
+                  {work}
+                </Signpost>
               )}
               {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">

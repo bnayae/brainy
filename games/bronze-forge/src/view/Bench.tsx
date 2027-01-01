@@ -1,7 +1,8 @@
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { useState } from "react";
-import type { Metal, Mix, Session, State } from "../logic";
-import { Bar, flame } from "./icons";
+import { type Metal, type Mix, type Session, type State, stepOf } from "../logic";
+import { Bar, flame, hammer } from "./icons";
+import { lineOf } from "./lines";
 
 const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
 /** A bar in words, without telling which metal it is. */
@@ -11,7 +12,7 @@ const looks: Record<Metal, string> = {
   bronze: "מטיל חום זהוב",
   gold: "מטיל צהוב מבריק",
 };
-const FACE = new URL("../assets/face.webp", import.meta.url).href;
+export const FACE = new URL("../assets/face.webp", import.meta.url).href;
 
 /** What came out, and what one may understand from it. */
 function outcome({ verdict, order, mix, test }: State): { title: string; text: string } {
@@ -20,7 +21,7 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   if (verdict.right)
     return {
       title: "הלוח מחזיק",
-      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}. מכת הפטיש לא הזיזה אותו.`,
+      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}, והפטיש לא הזיז אותו.`,
     };
   if (verdict.size)
     return {
@@ -45,11 +46,14 @@ function Part({
   metal,
   session,
   chosen,
+  calls,
   onChoose,
 }: {
   metal: keyof Mix;
   session: Session;
   chosen: boolean;
+  /** This is what to press now. */
+  calls: boolean;
   onChoose(): void;
 }) {
   const many = session.state.mix[metal];
@@ -68,7 +72,14 @@ function Part({
       </div>
     );
   return (
-    <button type="button" className="bf-part" data-metal={metal} aria-pressed={chosen} onClick={onChoose}>
+    <button
+      type="button"
+      className="bf-part"
+      data-metal={metal}
+      data-next={calls || undefined}
+      aria-pressed={chosen}
+      onClick={onChoose}
+    >
       {inside}
     </button>
   );
@@ -88,14 +99,18 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   let mood: "ask" | "right" | "wrong" = "ask";
   if (phase === "know" && ask) {
     title = ask.ask;
-    text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע ומנסים שוב." : null;
+    text = know.right ? ask.tell : know.wrong.length ? "לא זה. מסתכלים על הצבע." : null;
     if (know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
     if (know.right) mood = "right";
   }
-  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס, ואתם יוצקים.";
+  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס.";
   if (phase === "pour") {
     title = "יוצקים";
     text = "המתכת נמסה, זורמת לתבנית, ומתקררת.";
+  }
+  if (phase === "strike") {
+    title = state.struck ? "מכים" : "הלוח על הסדן. מכים!";
+    text = state.struck ? "הפטיש מגלה אם הלוח מחזיק." : null;
   }
   if (phase === "told") {
     ({ title, text } = told);
@@ -108,7 +123,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   }
   if (phase === "fit") {
     title = order.name;
-    text = null;
+    text = "הלוח עף אל הענק.";
   }
   if (phase === "done") {
     title = session.whole ? "טאלוס שלם!" : "הלוח במקום";
@@ -122,6 +137,10 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   const metal = free.includes(wanted) ? wanted : free[0];
   const up = <Go to="end" look="quiet" name="לקום מהשולחן" onClick={() => session.leave()} />;
   const pick = (m: Metal) => () => session.pick(m);
+  // The one thing to do now: it is said here, and it is what shines (`data-next`, packages/ui).
+  const step = stepOf(session);
+  const line = lineOf(step, session, metal);
+  const turns = metal && (step === metal || step === "change");
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
     <>
@@ -136,12 +155,13 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
                 {h}
               </p>
             ))}
+            {line && <p className="bf-do">{line}</p>}
           </div>
         </div>
       )}
 
       {phase === "know" && ask && !know.right && (
-        <div className="bf-row b-over">
+        <div className="bf-row b-over" data-next>
           {ask.of.map((m) => (
             <button
               type="button"
@@ -160,7 +180,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
       )}
       {phase === "know" && know.right && (
         <Next>
-          <Go autoFocus to="next" name="הלאה" onClick={() => session.known()} />
+          <Go autoFocus data-next to="next" name="הלאה" onClick={() => session.known()} />
         </Next>
       )}
 
@@ -173,6 +193,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
                 metal={m}
                 session={session}
                 chosen={free.length > 1 && m === metal}
+                calls={step === m && m !== metal}
                 onChoose={() => setWanted(m)}
               />
             ))}
@@ -181,25 +202,34 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
             </p>
           </div>
           {metal && (
-            <Amount
-              thumb
-              name={`כמה ${nameOf[metal]}`}
-              value={mix[metal]}
-              onTurn={(by) => session.add(metal, by)}
-            />
+            <div className="bf-turns" data-next={turns || undefined}>
+              <Amount
+                thumb
+                name={`כמה ${nameOf[metal]}`}
+                value={mix[metal]}
+                onTurn={(by) => session.add(metal, by)}
+              />
+            </div>
           )}
           <div className="bf-up b-over">{up}</div>
-          <Action name="ליצוק" ready={session.ready} onPress={() => session.pour()}>
+          <Action name="ליצוק" calls={step === "pour"} ready={session.ready} onPress={() => session.pour()}>
             {flame}
           </Action>
         </>
+      )}
+
+      {phase === "strike" && !state.struck && (
+        <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
+          {hammer}
+        </Action>
       )}
 
       {phase === "told" && (
         <Next>
           <Go
             autoFocus
-            to={test || verdict?.right ? (test ? "next" : "why") : "again"}
+            data-next
+            to={test || verdict?.right ? "next" : "again"}
             name={test ? "הלאה" : verdict?.right ? "למה זה עבד?" : "לנסות שוב"}
             onClick={() => session.goOn()}
           />
@@ -207,7 +237,7 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
       )}
 
       {phase === "why" && order.why && !session.understood && (
-        <div className="bf-reasons">
+        <div className="bf-reasons b-over" data-next>
           {order.why.reasons.map((r, i) => (
             <button
               type="button"
@@ -229,12 +259,12 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
       )}
       {phase === "why" && session.understood && (
         <Next>
-          <Go autoFocus to="next" name="הלוח עף אל הענק" onClick={() => session.fit()} />
+          <Go autoFocus data-next to="next" name="הלוח עף אל הענק" onClick={() => session.fit()} />
         </Next>
       )}
       {phase === "done" && !state.card && (
         <Next>
-          <Go autoFocus to="next" name="להזמנה הבאה" onClick={() => session.goOn()} />
+          <Go autoFocus data-next to="next" name="להזמנה הבאה" onClick={() => session.goOn()} />
           {up}
         </Next>
       )}
@@ -256,7 +286,9 @@ function Over({ session, test }: { session: Session; test: NonNullable<State["te
       }
       actions={
         <>
-          <Button onClick={() => session.practise()}>{session.whole ? "עוד אימון" : "לענק"}</Button>
+          <Button data-next onClick={() => session.practise()}>
+            {session.whole ? "עוד אימון" : "לענק"}
+          </Button>
           <Button look="quiet" onClick={() => session.examine()}>
             מבחן חדש
           </Button>
