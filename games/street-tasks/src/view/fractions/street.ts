@@ -3,8 +3,9 @@ import {
   type Choice,
   Choices,
   type MakePlay,
-  Mark,
+  Name,
   onGround,
+  type PlayCamera,
   type PlayOptions,
   Watch,
 } from "@brainy/world/town/plays";
@@ -13,11 +14,9 @@ import type { AnyFlow, Button, Pads, Station } from "./station";
 
 /** One who only walks by isn't stopped: it begins when somebody stays in its circle for so long, in seconds. */
 const STAYS = 0.5;
-/** From how far the name of a station is read, in metres, and from where it is there in full. */
+/** From how far the name of a station is read, in metres, and how far from the middle of the picture it may be. */
 const FAR = 24;
-const FULL = 17;
-/** Whoever is nearly there doesn't need it. */
-const CLOSE = 5;
+const AHEAD = 0.72;
 const nowhere: Pads = { all: [], at: [] };
 /** How big the circles are, next to those of a game on its own. */
 const BIG = 1.08;
@@ -51,7 +50,7 @@ export const street =
     });
     const choices = new Choices(4, o.color);
     const doors = new Choices(all.length, o.color);
-    const names = all.map((s) => new Mark(s.title, s.name, 0.9));
+    const names = all.map((s) => new Name(s.title, s.name));
     const watch = new Watch(calm);
     const made = [choices.group, doors.group, ...names.map((n) => n.mesh)];
     scene.scene.add(...made);
@@ -134,6 +133,29 @@ export const street =
       o.onTask(task);
     };
 
+    /** How much of each name is seen, and whose name it is now. */
+    const seen = all.map(() => 0);
+    let called = -1;
+    /** One name at a time: of the nearest one that the camera looks towards. The one before goes first. */
+    const named = (dt: number, [x, z]: readonly [number, number], cam: PlayCamera) => {
+      const [, , , , , , , , c = 0, , d = 0] = cam.matrixWorld.elements;
+      const far = all.map(({ name: [a, , b] }, i) => {
+        const [p, q] = [a - cam.position.x, b - cam.position.z];
+        const away = Math.hypot(p, q);
+        if (now || away > FAR || -(p * c + q * d) < away * AHEAD) return Number.POSITIVE_INFINITY;
+        // Between two that are as near it doesn't jump from one to the other.
+        return Math.hypot(a - x, b - z) - (i === called ? 1 : 0);
+      });
+      const least = Math.min(...far);
+      called = Number.isFinite(least) ? far.indexOf(least) : -1;
+      const clear = seen.every((s, i) => i === called || s < 0.05);
+      names.forEach((n, i) => {
+        const to = i === called && clear ? 1 : 0;
+        seen[i] = (seen[i] ?? 0) + (to - (seen[i] ?? 0)) * (calm ? 1 : 1 - Math.exp(-dt * 7));
+        n.step((1 - watch.look) * (seen[i] ?? 0), cam);
+      });
+    };
+
     return {
       get on() {
         return !!now;
@@ -170,12 +192,7 @@ export const street =
         const tilt = Math.abs(Math.asin(Math.min(1, cam.position.y / Math.hypot(cam.position.y, 12))));
         choices.step(dt, here, tilt, calm);
         doors.step(dt, here, tilt, calm);
-        names.forEach((n, i) => {
-          const [x, , z] = (all[i] as Station).name;
-          const far = Math.hypot(cam.position.x - x, cam.position.z - z);
-          const near = Math.min(1, Math.max(0, (FAR - far) / (FAR - FULL)), Math.max(0, (far - CLOSE) / 3));
-          n.step((1 - watch.look) * near, cam);
-        });
+        named(dt, here, cam);
         // It may be over by a press of the button, and also by walking there.
         const over = now?.game.state.phase === "done";
         if (over && !glad) o.glad();

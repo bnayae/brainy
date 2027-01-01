@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { piecesOf } from "../../../../../packages/world/src/town/lines";
 import {
   barrels,
   boards,
@@ -180,6 +181,10 @@ for (const [name, make] of Object.entries(stations))
           const { name: title, text } = lost.words();
           for (const line of [title, text]) expect(line).not.toMatch(/undefined|NaN|null|object/);
           expect(title.length).toBeGreaterThan(3);
+          // Hebrew turns the order of a sum around, unless all of it is one piece that is read from the left.
+          for (const line of [title, text])
+            for (const { text: words } of piecesOf(line).filter((p) => !p.sum))
+              expect(words, line).not.toMatch(/[\d?] ?[+−×=<>]|[+−×=<>] ?[\d?]| : /);
           // It fits over the world of a narrow phone in two lines at the most.
           expect(title.length, title).toBeLessThan(44);
           expect(text.length, text).toBeLessThan(56);

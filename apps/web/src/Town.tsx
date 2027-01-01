@@ -24,8 +24,10 @@ import {
   type Act,
   carried,
   carry,
+  figuresOf,
   type GlobeSays,
   pass,
+  piecesOf,
   placeById,
   places,
   Town as Street,
@@ -109,39 +111,34 @@ const acts: Record<Exclude<Task["act"], Act>, Act> = {
   },
 };
 /** A fraction in a line of words, such as 3⁄4, is drawn as in a book: one number over the other. */
-const FRACTION = /((?:\d+ )?\d+⁄\d+)/;
-/** Several of them with signs between them are read from the left, as in any book. */
-const SUM = /((?:\d+ )?\d+(?:⁄\d+)?(?: [+−×:=<>] (?:\d+ )?\d+(?:⁄\d+)?)+)/;
 const drawn = (text: string): ReactNode[] =>
-  text.split(FRACTION).map((t, i) => {
-    const [whole, n, of] = i % 2 ? (/^(?:(\d+) )?(\d+)⁄(\d+)$/.exec(t) ?? []).slice(1) : [];
-    return n ? (
+  figuresOf(text).map((f, i) =>
+    typeof f === "string" ? (
+      f
+    ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one line never change places
       <bdi key={i} className="tw-part" dir="ltr">
-        {whole}
+        {f.whole}
         <span>
-          <span>{n}</span>
+          <span>{f.n}</span>
           <i>⁄</i>
-          <span>{of}</span>
+          <span>{f.of}</span>
         </span>
       </bdi>
-    ) : (
-      t
-    );
-  });
+    ),
+  );
+/** Numbers with signs between them are read from the left, also inside Hebrew. */
 const inLine = (text: string): ReactNode =>
-  text.includes("⁄")
-    ? text.split(SUM).map((t, i) =>
-        i % 2 ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the same
-          <bdi key={i} dir="ltr">
-            {drawn(t)}
-          </bdi>
-        ) : (
-          drawn(t)
-        ),
-      )
-    : text;
+  piecesOf(text).map((p, i) =>
+    p.sum ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the same
+      <bdi key={i} dir="ltr">
+        {drawn(p.text)}
+      </bdi>
+    ) : (
+      drawn(p.text)
+    ),
+  );
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 

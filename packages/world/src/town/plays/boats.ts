@@ -1,9 +1,9 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
+import { boats } from "./boat";
 import { Craft, hueOf, INK } from "./craft";
 import { GROUNDS } from "./grounds";
 import type { Takes } from "./play";
-import { Many } from "./things";
 import type { Row } from "./wall";
 
 /** A landing of planks lies over the canal, where one also crosses it: where its middle is, and how deep it is. */
@@ -22,7 +22,7 @@ export const boatTakes: Takes = { boat: ([, , z = 0]) => z < 0 && z > -12 };
 /** Two lanes of one length on the canal, each cut into parts of its own, and a boat on each. */
 export class Race {
   readonly craft: Craft;
-  readonly #boats: Many;
+  readonly #boats: T.Mesh[];
   readonly #buoys: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>;
   readonly #lines: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>;
   readonly #ways: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
@@ -40,8 +40,8 @@ export class Race {
     this.craft = craft;
     this.#land(stage);
     const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.#boats = craft.own(Many.of(stage, "boat", 2));
-    stage.scene.scene.add(this.#boats.mesh);
+    this.#boats = boats(craft, LANES.length);
+    for (const b of this.#boats) craft.group.add(b);
     this.#buoys = craft.own(
       new T.InstancedMesh(
         craft.own(new T.SphereGeometry(0.17, 12, 8)),
@@ -94,10 +94,12 @@ export class Race {
     });
   }
   #sail(i: number, f: number, now = false) {
-    const [x, , z] = this.craft.out([LANES[i] ?? 0, 0, out(f) + 0.2]);
-    const to = { x, y: WATER - 0.27, z, turn: Math.PI / 2 };
-    if (now) this.#boats.put(i, to);
-    else this.#boats.send(i, to, { long: 0.9 + f * 1.1 });
+    const boat = this.#boats[i];
+    if (!boat) return;
+    const to = [LANES[i] ?? 0, WATER, out(f)] as const;
+    if (now) boat.position.set(...to);
+    else if (Math.abs(boat.position.z - to[2]) > 0.01)
+      this.craft.send(boat, [...to], { long: 0.9 + f * 1.1 });
   }
   /** The two ways, and whether the boats went out. */
   show(two: readonly [Row, Row], gone: boolean, more: readonly [Row, Row] | null) {
@@ -115,7 +117,7 @@ export class Race {
     for (const w of this.#words) this.craft.group.remove(w);
     const say = (t: Row, x: number, y: number, z: number, high: number, color?: string) =>
       this.craft.add(this.craft.words(`${t.n}/${t.of}`, high, color), x, y, z);
-    this.#words = two.map((t, i) => say(t, LANES[i] ?? 0, 2, out(gone ? t.n / t.of : 0), 1.35));
+    this.#words = two.map((t, i) => say(t, LANES[i] ?? 0, 2.9, out(gone ? t.n / t.of : 0), 1.35));
     // What each of them still needs to the end.
     more?.forEach((t, i) => {
       const from = (two[i]?.n ?? 0) / (two[i]?.of ?? 1);
@@ -148,7 +150,10 @@ export class Race {
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     this.#time += dt;
-    this.#boats.step(dt);
+    // They rock a little on the water.
+    this.#boats.forEach((b, i) => {
+      if (!this.#calm) b.rotation.z = 0.035 * Math.sin(this.#time * 1.4 + i * 2);
+    });
     this.#ways.forEach((way, i) => {
       const to = this.#to[i] ?? 0;
       const now = this.#lit[i] ?? 0;
