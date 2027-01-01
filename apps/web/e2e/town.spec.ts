@@ -1216,7 +1216,8 @@ test.describe("walking between the places", () => {
     const open = async (name: string | RegExp, says: string, picture?: string) => {
       const sign = page.locator(".tw-signs").getByRole("button", { name });
       await expect(sign).toBeVisible(slow);
-      await sign.click();
+      // The landscape sways a little all the time and its names with it, so they never stand still to be waited for.
+      await sign.click({ force: true });
       await expect(words).toContainText(says, slow);
       if (!picture) return;
       await page.waitForTimeout(2500);

@@ -225,7 +225,11 @@ export class Tour {
     const { proud, history, capital, people } = this.#journey;
     const down = (v: T.Vector3, by: number, behind: number) =>
       v.clone().addScaledVector(new T.Vector3(0, 1, 0), -by * view.point(0, 0, behind)[1]);
-    const all = this.path.ways().flatMap((w): (Sign & { spot: T.Vector3 })[] => {
+    // Names come when the things that they name are there.
+    const k = this.#k;
+    const here = { flag: k.people, proud: k.near, history: k.quipu };
+    const ways = !part || here[part] > 0.6 ? this.path.ways() : [];
+    const all = ways.flatMap((w): (Sign & { spot: T.Vector3 })[] => {
       const thing = proud.find((p) => p.id === w.id);
       if (thing) {
         const [x, y, over] = this.#spot(thing);
