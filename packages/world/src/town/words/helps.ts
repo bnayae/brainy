@@ -163,8 +163,8 @@ export const helps = {
       const [name, text] = WORDS[now.when];
       return {
         hints: [
-          "מסתכלים: איפה זה כבר קרה, איפה זה קורה, ואיפה זה עוד יקרה?",
-          `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט. מה שומעים?`,
+          "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?",
+          `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט.`,
         ],
         shown: { name: own(name), text },
       };
@@ -173,7 +173,7 @@ export const helps = {
     return {
       hints: [
         "מסתכלים: זה כבר קרה, קורה, או עוד יקרה?",
-        `${own("going to")}: עוד לא קרה. ${own("ing")}: קורה עכשיו. בלי שניהם: כבר קרה.`,
+        `${own("going to")}: עוד מעט. ${own("ing")}: עכשיו. בלי שניהם: כבר קרה.`,
       ],
       shown: { name, text },
     };
@@ -184,7 +184,7 @@ export const helps = {
       return {
         hints: [
           "מסתכלים על הדבר: זה לפני, באמצע או אחרי?",
-          `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. פועל לבד: קודם צלצל הפעמון.`,
+          `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. בלי שניהם: אחרי.`,
         ],
         shown: {
           name: { starts: "הפועל עומד לבד", midst: own("was … ing"), stops: own("finished") }[now.when],
@@ -245,10 +245,7 @@ export const helps = {
           },
         }
       : {
-          hints: [
-            "מקשיבים לפועל שוב.",
-            `אחרי ${have} בא הפועל בצורה של מה שכבר נעשה, ולא של עכשיו או של אתמול.`,
-          ],
+          hints: ["מקשיבים לפועל שוב.", `אחרי ${have} באה הצורה של מה שכבר נעשה.`],
           shown: {
             name: own(`${done.have(now.feat)} ${done.form(now.feat)}`),
             text: `אחרי ${have} באה הצורה ${own(done.form(now.feat))}.`,

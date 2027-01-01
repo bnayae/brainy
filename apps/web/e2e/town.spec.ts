@@ -1758,6 +1758,19 @@ test.describe("walking between the places", () => {
       await shot(page, `49-three-times-${asked}`);
       if (!asked) await looksAtAnother(page, (i) => shot(page, `three-times-${i}`));
       const time = /yesterday/.test(sentence) ? "past" : /going to/.test(sentence) ? "soon" : "now";
+      // Help tells where to look and then the rule, and never the answer.
+      if (asked === 1) {
+        for (const [hint, tells] of [
+          ["רמז קטן", "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?"],
+          ["עוד רמז", "עוד מעט."],
+        ] as const) {
+          await button(page, "עזרה").click();
+          await button(page, hint).click();
+          await expect(words).toContainText(tells, slow);
+        }
+        await fits(page);
+        await shot(page, "49-help");
+      }
       // A wrong one tells what it was there, and the right one happens.
       if (!asked) {
         await walk(page, [times[time === "now" ? "past" : "now"], 5.2], 0.3);
@@ -1803,7 +1816,7 @@ test.describe("walking between the places", () => {
     await walk(page, [0, 8]);
     await walk(page, [0.9, -1]);
     await walk(page, [2.4, -5]);
-    await walk(page, [4.4, -9.9]);
+    await walk(page, [4.4, -9.5]);
     const met = await shown(page, /^איך זה נראה כשהפעמון צלצל/);
     expect(met).toContain("הפעמון צלצל!");
     expect(met).toContain("ככה משחקים");
@@ -1814,7 +1827,7 @@ test.describe("walking between the places", () => {
     await looksAtAnother(page, (i) => shot(page, `bell-${i}`));
     const sentence = await said.innerText();
     const right = /finished/.test(sentence) ? 6.75 : /(was|were) \w+ing/.test(sentence) ? 5 : 3.25;
-    await walk(page, [right, -11.8], 0.3);
+    await walk(page, [right, -11.4], 0.3);
     await expect(choose).toBeVisible(slow);
     await choose.click();
     await expect(words).toContainText("נכון!", slow);
@@ -1823,7 +1836,7 @@ test.describe("walking between the places", () => {
     await shot(page, "55-rang");
 
     // And what is done already one sees now.
-    await walk(page, [1.5, -13]);
+    await walk(page, [1.5, -12.6]);
     await walk(page, [-4, -16.5]);
     await walk(page, [-4.8, -20.4]);
     await shown(page, /^רצים אל איך שזה נראה עכשיו/);
