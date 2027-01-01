@@ -82,13 +82,17 @@ async function feed(page: Page, order: readonly number[], names: readonly string
           const next = order[(at + 1) % order.length] as number;
           if (at < 0 || !left.has(next)) return;
           const marked = () => document.querySelector(".ms-heard")?.textContent;
-          const aim = (tries: number) => {
-            if (marked() === names[next]) {
+          // The next press waits until the one before it is seen: here a picture can take most of a second.
+          const aim = (tries: number, from?: string | null, waits = 60) => {
+            const at = marked();
+            if (at === names[next]) {
               document.querySelector<HTMLButtonElement>(".b-action")?.click();
               left.delete(next);
+            } else if (at === from && waits) {
+              setTimeout(() => aim(tries, from, waits - 1), 30);
             } else if (tries) {
               press("KeyE");
-              setTimeout(() => aim(tries - 1), 30);
+              setTimeout(() => aim(tries - 1, at), 30);
             }
           };
           aim(6);

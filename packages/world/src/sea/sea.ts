@@ -823,8 +823,8 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
           return 63;
         }
         eye.set(WHIRL.x - 1, 20, WHIRL.z + 14);
-        to.set(WHIRL.x - 1, 0, WHIRL.z + 1.6);
-        return 46;
+        to.set(WHIRL.x - 1, 0, WHIRL.z + 2);
+        return 49;
       case "heads":
         if (tall) {
           // The hull stays clear of the stick and the button.

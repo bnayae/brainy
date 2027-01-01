@@ -245,7 +245,8 @@
 @container (min-width: 641px) {
   .ms-points,
   .ms-points[data-above] {
-    inset-inline: auto calc(env(safe-area-inset-right) + 14px);
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 14px);
     top: calc(env(safe-area-inset-top) + 104px);
     display: flex;
     gap: 14px;
