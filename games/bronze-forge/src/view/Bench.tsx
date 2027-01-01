@@ -20,7 +20,7 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   if (verdict.right)
     return {
       title: "הלוח מחזיק",
-      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}. מכת הפטיש לא הזיזה אותו.`,
+      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}, והפטיש לא הזיז אותו.`,
     };
   if (verdict.size)
     return {
@@ -116,13 +116,13 @@ export function Bench({ session, flat }: { session: Session; flat: boolean }) {
   }
   if (phase === "fit") {
     title = order.name;
-    text = null;
+    text = "הלוח עף אל הענק.";
   }
   if (phase === "done") {
     title = session.whole ? "טאלוס שלם!" : "הלוח במקום";
     text = session.whole
       ? "שמונה לוחות, כולם מברונזה שיצקתם. הוא מנופף לכם."
-      : `מוכנים ${state.made} מתוך ${session.count}.`;
+      : `מוכנים ${state.made} מתוך ${session.count}. ממשיכים ללוח הבא.`;
     mood = "right";
   }
   const free = METALS.filter((m) => !session.given.includes(m));

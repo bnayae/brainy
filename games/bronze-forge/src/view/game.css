@@ -293,6 +293,17 @@ button.bf-part[aria-pressed="true"] {
   }
 }
 
+/* On its side, at the anvil: the words stand beside whoever strikes, and never over a face. */
+@container (max-height: 420px) {
+  .bf-bench:is([data-phase="strike"], [data-phase="told"]) .bf-ask {
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 12px);
+    translate: none;
+    max-width: 30cqw;
+    padding-inline: 0;
+  }
+}
+
 /* ---- Why it worked */
 .bf-reasons {
   position: absolute;

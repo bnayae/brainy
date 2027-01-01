@@ -50,11 +50,14 @@ const WAVES = 2200;
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
+  /** How many plates there were when this visit began. */
+  made?: number;
   now?: Pick<GameProps<Order>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
   kept.session = undefined;
+  kept.made = undefined;
 };
 
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
@@ -162,6 +165,7 @@ export default function Game({
       give: (c) => kept.now?.cards?.give(c),
       saved,
     });
+    kept.made ??= kept.session.state.made;
     return kept.session;
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
@@ -280,6 +284,17 @@ export default function Game({
         : walked
           ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
           : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  // What was reached comes first, and then what comes next, also for whoever got up in the middle.
+  const waits = state.phase === "told" || state.phase === "why";
+  const now = state.test
+    ? "המבחן מחכה לכם בשולחן"
+    : waits && state.verdict?.right
+      ? "הלוח מחזיק! בשולחן מחברים אותו לענק"
+      : waits || state.missed
+        ? "הלוח לא החזיק. בשולחן מנסים שוב"
+        : state.made > (kept.made ?? 0)
+          ? `הלוח במקום! עכשיו ${state.order.name}`
+          : "בואו לשולחן, יוצקים לענק לוח";
   // The one short line of what to do here. Nothing else is explained until one asks.
   const task = gate
     ? null
@@ -289,7 +304,7 @@ export default function Game({
         ? `לוחצים על המגילה וקוראים על ${story.title}`
         : session.whole
           ? null
-          : "בואו לשולחן, יוצקים לענק לוח";
+          : now;
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && state.phase === "done" ? link : undefined;
 

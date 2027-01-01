@@ -112,12 +112,13 @@ async function pour(page: Page) {
   await button(page, "ליצוק").click();
   await says(page, "הלוח על הסדן. מכים!");
   await fits(page);
+  await shot(page, "anvil");
   await button(page, "להכות בפטיש").click();
 }
 
 /** Pushes the stick, or a key, until one is up from the bench. */
 async function walkAway(page: Page) {
-  const up = () => expect(page.locator(".bf-ask")).toBeHidden(slow);
+  const up = () => expect(page.locator(".bf-bench")).toBeHidden(slow);
   if (test.info().project.name === "desktop") {
     await page.keyboard.down("KeyD");
     await up();
@@ -236,7 +237,7 @@ test.describe("in the forge of Hephaestus", () => {
     // One may always get up and walk, also from the middle, and it waits.
     await cast(page, 5, 5);
     await button(page, "לקום מהשולחן").click();
-    await expect(page.locator(".bf-ask")).toBeHidden();
+    await expect(page.locator(".bf-bench")).toBeHidden();
     await expect(page.locator(".b-stick")).toBeVisible({ visible: test.info().project.name !== "desktop" });
     await button(page, "לשולחן העבודה").click();
     await expect(page.locator('.bf-part[data-metal="tin"] output')).toHaveText("5");
@@ -276,7 +277,10 @@ test.describe("in the forge of Hephaestus", () => {
     await says(page, "הלוח במקום");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await button(page, "לקום מהשולחן").click();
-    await expect(page.locator(".bf-ask")).toBeHidden();
+    // A round that is over feels so: first what was reached, and then what comes next.
+    await expect(task).toHaveText("הלוח במקום! עכשיו הלוח לירך");
+    await fits(page);
+    await shot(page, "13-after");
 
     // What was made is still there the next time.
     await page.reload();

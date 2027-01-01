@@ -1,4 +1,5 @@
 import { Group, type PerspectiveCamera } from "three";
+import { RADIUS } from "../street/circles";
 import { city } from "../street/looks/city";
 import { Sign } from "../street/marks";
 import { Board } from "../yard/signs";
@@ -52,7 +53,9 @@ export class Names {
     for (const one of this.#all) {
       const { spot, sign, drawing } = one;
       const calls = !!spot.leads && leads;
-      const to = Math.hypot(spot.x - who.x, spot.z - who.z) < (calls ? FAR : NEAR) ? 1 : 0;
+      // Whoever stands in it has found it: then the words make room for what is pressed.
+      const near = Math.hypot(spot.x - who.x, spot.z - who.z);
+      const to = near < (calls ? FAR : NEAR) && near > RADIUS + 0.3 ? 1 : 0;
       one.seen += (to - one.seen) * (calm ? 1 : 1 - Math.exp(-dt * 6));
       sign.mesh.visible = one.seen > 0.02;
       sign.mesh.material.opacity = one.seen;
