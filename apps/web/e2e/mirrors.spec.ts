@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
+import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -221,7 +222,7 @@ test.describe("before the two mirrors", () => {
     expect(errors).toEqual([]);
   });
 
-  test("one comes from the street of languages by the map, and steps out of the same gate", async ({
+  test("one comes from the street of languages on foot or by the map, and steps out of the same gate", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -232,14 +233,26 @@ test.describe("before the two mirrors", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await page.waitForTimeout(1500);
     await shot(page, "17-street");
-    await button(page, "מפה").click();
-    const map = page.getByRole("dialog", { name: "מפה" });
-    await expect(map).toBeVisible();
-    await page.waitForTimeout(1500);
-    await shot(page, "18-on-the-map");
-    await map.getByRole("button", { name: /^הטעות קמה לחיים/ }).click();
-    await expect(button(page, "להיכנס אל הטעות קמה לחיים")).toBeVisible({ timeout: 200_000 });
+    const enter = button(page, "להיכנס אל הטעות קמה לחיים");
+    const feet = test.info().project.name === "galaxy-a16-sideways";
+    if (feet) {
+      // On foot, past the stall: it lets go of whoever comes to the circle of the gate.
+      await walk(page, [1, 13]);
+      await walk(page, [4.35, 6.3]);
+      await expect(page.locator(".tw-told")).toContainText("מה ביקשו ממך?", slow);
+      await walk(page, [6.5, 8.6], 0.3);
+      await expect(page.locator(".tw-told")).toBeHidden(slow);
+    } else {
+      await button(page, "מפה").click();
+      const map = page.getByRole("dialog", { name: "מפה" });
+      await expect(map).toBeVisible();
+      await page.waitForTimeout(1500);
+      await shot(page, "18-on-the-map");
+      await map.getByRole("button", { name: /^הטעות קמה לחיים/ }).click();
+    }
+    await expect(enter).toBeVisible({ timeout: 200_000 });
     await shot(page, "19-gate");
+    if (feet) await enter.click();
     await expect(page).toHaveURL(/#\/game\/live-mistakes$/, { timeout: 300_000 });
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await says(page, /^איזה פה אומר /);
@@ -253,7 +266,7 @@ test.describe("before the two mirrors", () => {
       type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
       return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
     });
-    expect(Math.hypot((at?.x ?? 99) - 8.7, (at?.z ?? 99) - 6.6)).toBeLessThan(5.2);
+    expect(Math.hypot((at?.x ?? 99) - 8.5, (at?.z ?? 99) - 7.8)).toBeLessThan(5.2);
     await shot(page, "21-back");
     expect(errors).toEqual([]);
   });

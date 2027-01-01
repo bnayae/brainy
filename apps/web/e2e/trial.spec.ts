@@ -14,7 +14,8 @@ test.describe("the gate among the stations", () => {
     await shot(page, "0-in");
     for (const [name, ...way] of [
       ["2-street", [0, 14]],
-      ["4-gate", [3.5, 9.5], [6.2, 7.2]],
+      ["4-gate", [3.5, 9.5], [6.5, 8.6]],
+      ["3-talk", [5.8, 13.9]],
       ["5-stall", [4.35, 6.3], [4.35, 3.7]],
     ] as [string, ...[number, number][]][]) {
       for (const to of way) await walk(page, to);
