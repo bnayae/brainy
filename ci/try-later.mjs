@@ -62,13 +62,22 @@ await phone.screenshot({ path: "apps/web/shots/android.png" });
 
 // Android may take away the part of the web view that draws, mostly for want of memory. The game starts over then, and
 // the app isn't closed.
-const app = async () => String(await phone.shell(`pidof ${APP}`)).trim();
-const before = await app();
-const gone = new Promise((done) => view.once("close", done));
-await phone.shell("su 0 pkill -9 -f webview:sandboxed_process");
-await gone;
-const after = await (await phone.webView({ pkg: APP }, { timeout: 120_000 })).page();
-await after.getByRole("heading", { name: "כיכר המזרקה", exact: true }).waitFor({ timeout: 120_000 });
-assert.equal(await app(), before);
-console.log("PASS  the game comes back when its drawing was taken away");
+const shell = async (command) => String(await phone.shell(command)).trim();
+const before = await shell(`pidof ${APP}`);
+await shell("su 0 pkill -9 -f webview:sandboxed_process");
+for (let i = 0; !(await shell("logcat -d -s Byebored:E")).includes("onRenderProcessGone"); i++) {
+  assert(i < 30, "nobody heard that the drawing was gone");
+  await new Promise((done) => setTimeout(done, 1000));
+}
 await phone.close();
+// The new one has the address of the one before, so one has to look at the phone afresh to find it.
+const [again] = await _android.devices();
+const square = (await (await again.webView({ pkg: APP }, { timeout: 60_000 })).page()).getByRole("heading", {
+  name: "כיכר המזרקה",
+  exact: true,
+});
+await square.waitFor({ timeout: 120_000 });
+assert.equal(String(await again.shell(`pidof ${APP}`)).trim(), before);
+await again.screenshot({ path: "apps/web/shots/android-again.png" });
+console.log("PASS  the game comes back when its drawing was taken away");
+await again.close();
