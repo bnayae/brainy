@@ -50,6 +50,16 @@ for (const [part, files] of Object.entries(parts)) {
   for (const file of files)
     assert.deepEqual(await get(file), { status: 200, bytes: statSync(`apps/web/dist/${file}`).size }, file);
   console.log(`PASS  ${part}: all ${files.length} files are on the phone`);
+  // A sound that is here and that the phone can't unpack is a silent band.
+  const sounds = files.filter((f) => /\.(mp3|m4a)$/.test(f));
+  for (const file of sounds) {
+    const seconds = await page.evaluate(async (file) => {
+      const sound = await (await fetch(`/${file}`)).arrayBuffer();
+      return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
+    }, file);
+    assert(seconds > 15, `${file}: ${seconds} seconds`);
+  }
+  if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
 }
 // Whoever chose the drawn look gets it the next time the app opens, straight from the phone.
 await page.evaluate(() => {

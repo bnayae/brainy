@@ -61,7 +61,7 @@ export interface Told {
 }
 /** What has just come about, for whoever wants to say more about it: where it is, how far it reaches, and from 0 to 1 how much of it is there. */
 export interface Made {
-  name: "water" | "carbon" | "air" | "candle" | "gold" | "rust" | "ice" | "proteins";
+  name: "water" | "carbon" | "oxygen" | "air" | "candle" | "gold" | "rust" | "ice" | "proteins";
   at: T.Vector3;
   far: number;
   show: number;
@@ -71,7 +71,7 @@ export interface Task {
   /** The aim in a few words, and what one does now. */
   name: string;
   text: string;
-  act: "send" | "take" | "bond" | "cold" | "thaw" | "join" | "part";
+  act: "send" | "take" | "bond" | "cold" | "heat" | "thaw" | "bring" | "join" | "part";
   /** What the button is about now, for whoever hears the page: the element that is pointed at. */
   of?: string;
   /** The button does something now. */

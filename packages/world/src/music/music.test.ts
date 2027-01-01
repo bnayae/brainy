@@ -163,10 +163,10 @@ test("another clip each time: all of them once before any comes again, and never
 const folder = "packages/world/assets/music";
 test("every clip in the app is light, whole, and says who made it and what allows it", () => {
   const names = existsSync(folder) ? readdirSync(folder) : [];
-  const ids = names.filter((n) => n.endsWith(".mp3")).map((n) => n.slice(0, -4));
+  const ids = names.filter((n) => n.endsWith(".m4a")).map((n) => n.slice(0, -4));
   expect(names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5))).toEqual(ids);
   for (const id of ids) {
-    expect(statSync(`${folder}/${id}.mp3`).size, id).toBeLessThan(450_000);
+    expect(statSync(`${folder}/${id}.m4a`).size, id).toBeLessThan(450_000);
     const text = readFileSync(`${folder}/${id}.json`, "utf8");
     expect(text.length, id).toBeLessThan(6_000);
     const clip = JSON.parse(text) as Clip;

@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
 import { look, probe, type Seen, settled } from "./probe";
@@ -96,6 +96,41 @@ const ready = async (page: Page) => {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 
+/** How long it takes until one can play, in a browser that has nothing of it yet. */
+async function opening(browser: Browser, url: string) {
+  const { viewport, deviceScaleFactor, isMobile, hasTouch, locale } = test.info().project.use;
+  const context = await browser.newContext({ viewport, deviceScaleFactor, isMobile, hasTouch, locale });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await probe(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", NET);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.goto(url);
+  await ready(page);
+  const { ready: ms } = await look(page);
+  await context.close();
+  return ms / 1000;
+}
+/**
+ * The computers of CI differ, and a slow one takes twice as long over the same thing. So when it took too long, what is
+ * on main is opened on this very computer too, in turns, and only whoever is slower than that is too slow.
+ */
+async function opens(browser: Browser, here: string, seconds: number) {
+  const base = process.env.SPEED_BASE;
+  if (seconds <= budget.open.seconds || !base)
+    return within("seconds until one can play", seconds, budget.open.seconds);
+  const now: number[] = [];
+  const before: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    now.push(await opening(browser, here));
+    before.push(await opening(browser, base));
+  }
+  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[1] as number;
+  console.log(`it took ${seconds} s. In turns on this computer, now: ${now}, on main: ${before}`);
+  within("seconds until one can play, beside main on the same computer", middle(now), middle(before) * 1.1);
+}
+
 test("what it costs to open, and to go from place to place", async ({ page }) => {
   test.setTimeout(1_500_000);
   const m = await measure(page, "world");
@@ -112,7 +147,6 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
   }, open.ready);
   within("kilobytes until one can play", Math.round(bytes / 1000), budget.open.kb);
   within("files until one can play", files, budget.open.files);
-  within("seconds until one can play", open.ready / 1000, budget.open.seconds);
   await m.net(false);
   // What one sees through the gates comes after one can already walk.
   await page.waitForTimeout(6000);
@@ -163,6 +197,10 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
   }
   every(m.steps, budget.picture.world);
   returns(rounds as [Step[], Step[]]);
+  // Last, with nothing else open: a 3D world that is still drawn takes the computer from whoever is measured.
+  const [browser, here] = [page.context().browser() as Browser, new URL("/", page.url()).href];
+  await page.close();
+  await opens(browser, here, open.ready / 1000);
 });
 
 test("what it costs to play, and to go from game to game", async ({ page }) => {

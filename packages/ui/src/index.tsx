@@ -379,6 +379,49 @@ export function Action<T extends string>({
   );
 }
 
+/** How long a press on nearer or further is held until it goes on, and then how long between two, in milliseconds. */
+const HELD = 380;
+const AGAIN = 170;
+/**
+ * Nearer and further, for one hand: two small buttons over the action, under the right thumb. Two fingers on the thing
+ * itself do the same, and so does the wheel of a mouse. `end`: it can't go any nearer, or any further.
+ */
+export function Zoom({ end, onZoom }: { end?: "near" | "far"; onZoom(way: 1 | -1): void }) {
+  const zoom = useRef(onZoom);
+  zoom.current = onZoom;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stop = useCallback(() => clearTimeout(timer.current), []);
+  useEffect(() => stop, [stop]);
+  const hold = (way: 1 | -1, wait = HELD) => {
+    zoom.current(way);
+    stop();
+    timer.current = setTimeout(() => hold(way, AGAIN), wait);
+  };
+  return (
+    <div className="b-zoom b-over">
+      {([1, -1] as const).map((way) => (
+        <button
+          key={way}
+          type="button"
+          aria-label={way > 0 ? "להתקרב" : "להתרחק"}
+          aria-disabled={end === (way > 0 ? "near" : "far")}
+          onPointerDown={(e) => e.button || hold(way)}
+          onPointerUp={stop}
+          onPointerCancel={stop}
+          onPointerLeave={stop}
+          // A finger did it already. This is the keyboard, and whoever hears the screen.
+          onClick={(e) => e.detail || zoom.current(way)}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={way > 0 ? "M12 5.500v13M5.500 12h13" : "M5.500 12h13"} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
  * the look of the world and the way to play, so that nothing else takes room on the screen.
