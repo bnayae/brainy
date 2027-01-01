@@ -274,7 +274,10 @@ export class Ahead extends Station<Ask> {
       good: `נכון. ${means}, ו${soon.sign(plan)} כבר כאן.`,
       bad: (i) => {
         const other = lies[i] as Plan;
-        return { name: `לא, זה ${soon.thing(other)}`, text: "מקשיבים שוב למשפט." };
+        return {
+          name: `לא, ${other === "rain" || other === "soup" ? "זו" : "זה"} ${soon.thing(other)}`,
+          text: "מקשיבים שוב למשפט.",
+        };
       },
     };
   }
