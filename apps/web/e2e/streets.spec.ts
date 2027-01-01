@@ -178,9 +178,16 @@ test.describe("the table of experiments", () => {
     );
   };
   const open = async (page: Page) => {
+    page.on("pageerror", (e) => console.log("PAGEERROR", e.message, e.stack));
+    page.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text()));
+    page.on("requestfailed", (r) => console.log("FAILED", r.url(), r.failure()?.errorText));
     await page.goto("/#/place/chemistry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [-6.6, 22.75]);
+    console.log("WHERE", JSON.stringify(await where(page)), page.url());
+    await page.waitForTimeout(6000);
+    console.log("WHERE", JSON.stringify(await where(page)), page.url(), await told(page).count());
+    await shot(page, "table-open");
   };
 
   test("one brings the bowl to the middle, says what is in it, and goes on", async ({ page }) => {

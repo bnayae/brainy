@@ -9,8 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, forge]
-        exclude: [{ size: desktop, what: forge }]
+        what: [before, forge]
+        exclude: [{ size: desktop, what: forge }, { size: desktop, what: before }, { size: galaxy-a16-sideways, what: forge }, { size: galaxy-a16, what: before }]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,7 +22,8 @@ jobs:
           case "${{ matrix.what }}" in
             first) PART=(streets.spec --grep "brings the bowl|experiment .(count|before|metals)|chemistry") ;;
             second) PART=(streets.spec --grep "experiment .(unknown|foam|silver)") ;;
-            forge) PART=(forge.spec --grep "from the first bar|without 3D") ;;
+            before) PART=(streets.spec --grep "experiment .before|brings the bowl" --repeat-each 5) ;;
+            forge) PART=(forge.spec --grep "without 3D") ;;
           esac
           npm run build
           npm run e2e -- "${PART[@]}" --project=${{ matrix.size }}
