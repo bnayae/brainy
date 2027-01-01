@@ -134,8 +134,8 @@ export class Scene {
       stageOf(round.id),
       places(round).map((c) => (c && !over ? c.word : null)),
     );
-    // The first step, and the way up to the earth: there one sees at once where to go.
-    const calls = !over && (round.id === "story" || round.id === "around") ? `${stageOf(round.id)}-1` : null;
+    // Only where there is a single one. Among several, the one that calls would be taken for the answer.
+    const calls = !over && round.choices.length === 1 ? `${stageOf(round.id)}-1` : null;
     this.#town?.beckon(calls);
   }
   async #play(show: Show) {
