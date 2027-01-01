@@ -24,7 +24,7 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
-  /** Its sign breaks when one comes near, and the code of that comes with it (breaking.ts). */
+  /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
@@ -347,10 +347,19 @@ const roads: Record<string, string[]> = {
   fields: ["geometry", "harbour", "square"],
   forge: ["square"],
 };
-/** A game that has no place of its own on the map is inside the street of its gate. */
+/** The place with a gate to this one, by what was seen from above. */
+const gateTo = (id: string) => {
+  const maps = above as unknown as Record<string, { gates: Record<string, unknown> }>;
+  return Object.keys(maps).find((from) => roads[from] && maps[from]?.gates[id]);
+};
+/**
+ * A game that has no place of its own on the map is inside the street of its gate. A new place that isn't in `roads` yet is
+ * close to the one with the gate to it, and to what is close to that.
+ */
 export const nearTo = (id: string) => {
-  const street = inside[id] ?? "geometry";
-  return roads[id] ?? [street, ...(roads[street] ?? [])];
+  const street = inside[id] ?? gateTo(id) ?? "geometry";
+  const fresh = places.map((p) => p.id).filter((to) => to !== id && !roads[to] && gateTo(to) === id);
+  return roads[id] ? [...roads[id], ...fresh] : [street, ...(roads[street] ?? [])];
 };
 
 /** What a place is made of, without whoever walks there. */

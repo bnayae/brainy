@@ -21,7 +21,6 @@ const sheet: Sway = (x, y) => {
 const afloat: Sway = (_x, _y, _z, at) => ((at[1] ?? 0) < 0 ? [0, 0.045, 0, 0, 1] : null);
 export const SWAY: Record<string, Sway> = {
   "last-quarter": (_x, y) => quarter(y, 0, 1),
-  "loose-bricks": () => [0, 0.1, 0, 0.2, 1],
   "sign-crates": (x, y) =>
     y < 5.5 && y > 1.5 && Math.abs(x) < 4.4 ? crate(y, Math.round(x / 1.72) * 0.21, 1) : null,
   crate: (_x, y, _z, [a = 0, b = 0, c = 0]) => (b > 3 ? load(y, (a * 0.13 + c * 0.07) % 1, 1) : null),

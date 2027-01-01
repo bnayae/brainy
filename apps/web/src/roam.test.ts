@@ -92,6 +92,14 @@ describe("the places as one city", () => {
   });
 });
 
+test("every game with a gate in a street stands on the map of that street", () => {
+  for (const [game, street] of Object.entries(inside)) {
+    expect(mapOf(street)?.gates[game], `${game} in ${street}: run model/maps.mjs`).toBeDefined();
+    const roam = open(street, screens["a phone"] as Screen);
+    expect(roam.pins.map((p) => p.id)).toContain(game);
+  }
+});
+
 describe.each(Object.entries(screens))("on %s", (_, screen) => {
   test("it opens on whoever plays, and something of the place beside it is seen already, with its name", () => {
     for (const spot of all) {
