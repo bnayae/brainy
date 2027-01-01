@@ -23,7 +23,8 @@ const BIG = 1.3;
 export class Choices {
   readonly group = new T.Group();
   readonly #circles: Circles;
-  readonly #boards: { inside: Board; under: Board }[];
+  /** `full`: whether anything is written in it, and under it. What is empty isn't drawn. */
+  readonly #boards: { inside: Board; under: Board; full: [inside: boolean, under: boolean] }[];
   #all: readonly Choice[] = [];
   #at: readonly Place[] = [];
   #big = BIG;
@@ -50,7 +51,7 @@ export class Choices {
         this.group.add(mesh);
       }
       this.#circles.show(i, false, true);
-      return { inside, under };
+      return { inside, under, full: [false, false] };
     });
   }
   /** The circle that somebody stands in, or -1. */
@@ -74,11 +75,13 @@ export class Choices {
       this.#big = big;
     }
     if (!old.length) this.#time = 0;
-    this.#boards.forEach(({ inside, under }, i) => {
+    this.#boards.forEach((board, i) => {
+      const { inside, under } = board;
       const one = all[i];
       this.#circles.show(i, !!one);
       this.#circles.shut(i, !!one?.off);
       if (!one) return;
+      board.full = [!!(one.text || one.draw), !!one.under];
       const [x, z] = this.#at[i] ?? [0, 0];
       this.#circles.place(i, x, z);
       const was = old[i];
@@ -130,7 +133,7 @@ export class Choices {
     this.#here = this.#nearest(x, z, reach);
     const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
-    this.#boards.forEach(({ inside, under }, i) => {
+    this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);
       const k = calm ? 1 : Math.min(1, Math.max(0, (this.#time - i * 0.14) / 0.45));
       const come = Math.max(0.001, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
@@ -139,7 +142,8 @@ export class Choices {
       this.#circles.jump(i, up + floor, this.#big * come);
       const size = 1.9 * this.#big * come;
       const off = this.#all[i]?.off ? 0.45 : 1;
-      inside.mesh.visible = under.mesh.visible = seen > 0.01;
+      inside.mesh.visible = seen > 0.01 && full[0];
+      under.mesh.visible = seen > 0.01 && full[1];
       inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;

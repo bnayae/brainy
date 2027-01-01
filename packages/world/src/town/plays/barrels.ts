@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
 import { Craft, figures, INK } from "./craft";
@@ -33,13 +34,15 @@ export interface Barrel {
 interface Glass {
   group: T.Group;
   juice: { body: T.Mesh; top: T.Mesh; now: number; to: number }[];
-  marks: T.InstancedMesh;
   name: Board;
   said: string;
 }
 export class Barrels {
   readonly craft: Craft;
   readonly #glasses: Glass[];
+  /** What all of them have alike, and the hoops. Each is drawn once for all the barrels. */
+  readonly #alike: T.InstancedMesh[];
+  readonly #hoops: T.InstancedMesh;
   readonly #ring: T.Mesh;
   #ringed: T.Mesh | null = null;
   readonly #flows: T.Group[] = [];
@@ -69,13 +72,36 @@ export class Barrels {
       new T.CylinderGeometry(WIDE * 0.88, WIDE * 0.88, 1, 32, 1, true).translate(0, 0.5, 0),
     );
     const lid = craft.own(new T.CircleGeometry(WIDE * 0.87, 32).rotateX(-Math.PI / 2));
-    const glass = craft.own(new T.CylinderGeometry(WIDE, WIDE, TALL, 32, 1, true).translate(0, TALL / 2, 0));
-    const clear = craft.plain("#e6f6fa", 0.15, { side: T.DoubleSide });
-    const shine = craft.plain("#ffffff", 0.5);
-    const hoop = craft.own(new T.TorusGeometry(WIDE * 1.02, 0.036, 6, 36).rotateX(Math.PI / 2));
-    const hoops = craft.plain("#b9924f");
-    const cap = craft.mesh(new T.CylinderGeometry(WIDE * 1.2, WIDE * 1.2, 0.2, 32), gold);
-    const roof = craft.mesh(new T.CylinderGeometry(0.12, WIDE * 1.1, 0.34, 32).translate(0, 0.17, 0), gold);
+    const glass = new T.CylinderGeometry(WIDE, WIDE, TALL, 32, 1, true).translate(0, FOOT + TALL / 2, 0);
+    const shines = (
+      [
+        [-0.55, 0.05],
+        [0.62, 0.03],
+      ] as const
+    ).map(([a, w]) =>
+      new T.PlaneGeometry(w, TALL * 0.94).translate(
+        Math.sin(a) * WIDE * 1.02,
+        FOOT + TALL / 2,
+        Math.cos(a) * WIDE * 1.02,
+      ),
+    );
+    const caps = [FOOT, FOOT + TALL].map((y) =>
+      new T.CylinderGeometry(WIDE * 1.2, WIDE * 1.2, 0.2, 32).translate(0, y, 0),
+    );
+    const roof = new T.CylinderGeometry(0.12, WIDE * 1.1, 0.34, 32).translate(0, FOOT + TALL + 0.27, 0);
+    const alike = (shape: T.BufferGeometry, paint: T.Material, most: number, order = 0) => {
+      const all = craft.many(shape, paint, most);
+      all.renderOrder = order;
+      return all;
+    };
+    this.#alike = [
+      alike(mergeGeometries([...caps, roof]), gold, MOST),
+      // Both sides at once: it is drawn in one go.
+      alike(glass, craft.plain("#e6f6fa", 0.15, { side: T.DoubleSide, forceSinglePass: true }), MOST, 8),
+      alike(mergeGeometries(shines), craft.plain("#ffffff", 0.5), MOST, 9),
+    ];
+    const hoop = new T.TorusGeometry(WIDE * 1.02, 0.036, 6, 36).rotateX(Math.PI / 2);
+    this.#hoops = alike(hoop, craft.plain("#b9924f"), MOST * 11, 7);
     craft.mesh(body, gold);
     this.#glasses = Array.from({ length: MOST }, () => {
       const group = new T.Group();
@@ -90,25 +116,11 @@ export class Barrels {
         now: 0,
         to: 0,
       }));
-      put(new T.Mesh(glass, clear), FOOT).renderOrder = 8;
-      for (const [a, w] of [
-        [-0.55, 0.05],
-        [0.62, 0.03],
-      ] as const) {
-        const line = new T.Mesh(craft.own(new T.PlaneGeometry(w, TALL * 0.94)), shine);
-        put(line, FOOT + TALL / 2, Math.sin(a) * WIDE * 1.02, Math.cos(a) * WIDE * 1.02).renderOrder = 9;
-      }
-      for (const y of [FOOT, FOOT + TALL]) put(cap.clone(), y);
-      put(roof.clone(), FOOT + TALL + 0.1);
-      const marks = craft.own(new T.InstancedMesh(hoop, hoops, 12));
-      marks.frustumCulled = false;
-      marks.renderOrder = 7;
-      put(marks, FOOT);
       const name = craft.own(new Board(200, 200, 3));
       put(name.mesh, FOOT * 0.5, 0, 0.87);
       name.mesh.scale.setScalar(FOOT * 0.94);
       craft.group.add(group);
-      return { group, juice: juices, marks, name, said: "" };
+      return { group, juice: juices, name, said: "" };
     });
     this.#ring = craft.add(
       craft.mesh(new T.TorusGeometry(WIDE * 1.32, 0.045, 8, 40).rotateX(Math.PI / 2), craft.plain("#ff6a5a")),
@@ -138,14 +150,15 @@ export class Barrels {
     if (key === this.#was) return;
     this.#was = key;
     const m = new T.Matrix4();
+    let hoops = 0;
     this.#glasses.forEach((g, i) => {
       const b = all[i];
       g.group.visible = !!b;
       if (!b) return;
       g.group.position.x = this.#x(i, all.length);
-      for (let k = 1; k < b.of; k++) g.marks.setMatrixAt(k - 1, m.makeTranslation(0, (TALL * k) / b.of, 0));
-      g.marks.count = b.of - 1;
-      g.marks.instanceMatrix.needsUpdate = true;
+      for (const o of this.#alike) o.setMatrixAt(i, m.makeTranslation(g.group.position.x, 0, 0));
+      for (let k = 1; k < b.of; k++)
+        this.#hoops.setMatrixAt(hoops++, m.makeTranslation(g.group.position.x, FOOT + (TALL * k) / b.of, 0));
       g.juice.forEach((j, k) => {
         j.to = b.full[k] ?? 0;
         if (now || this.#calm) j.now = j.to;
@@ -154,6 +167,9 @@ export class Barrels {
       g.said = b.name;
       g.name.draw((c, w, h) => figures(c, b.name, w / 2, h / 2, h * 0.84, { color: INK, most: w * 0.96 }));
     });
+    for (const o of this.#alike) o.count = all.length;
+    this.#hoops.count = hoops;
+    for (const o of [...this.#alike, this.#hoops]) o.instanceMatrix.needsUpdate = true;
     this.#ring.visible = !!ring;
     if (this.#ringed) this.craft.group.remove(this.#ringed);
     this.#ringed = null;

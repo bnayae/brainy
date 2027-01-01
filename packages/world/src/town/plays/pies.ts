@@ -15,9 +15,9 @@ export class Pies {
   readonly craft: Craft;
   readonly #plates: T.Mesh[];
   readonly #gaps: T.LineSegments[];
-  #slices: { mesh: T.Mesh; at: string }[] = [];
-  #shape: T.BufferGeometry | null = null;
-  #paint: T.Material[] = [];
+  /** Where each slice is. All of them are drawn at once, by `#all`. */
+  #slices: { mesh: T.Object3D; at: string }[] = [];
+  #all: T.InstancedMesh | null = null;
   #of = 0;
   #many = 0;
   #was = "";
@@ -66,8 +66,9 @@ export class Pies {
     const g = new T.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: false }).rotateX(-Math.PI / 2);
     const [at, uv] = [g.getAttribute("position"), g.getAttribute("uv")];
     for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / (2 * R) + 0.5, -at.getZ(i) / (2 * R) + 0.5);
-    this.#paint = [craft.painted(512, 512, crust(of)), craft.painted(64, 64, edge)];
-    this.#shape = craft.mesh(g, this.#paint[0] as T.Material).geometry;
+    const paint = [craft.painted(512, 512, crust(of)), craft.painted(64, 64, edge)];
+    if (this.#all) craft.group.remove(this.#all);
+    this.#all = craft.many(g, paint, MOST);
     const lines: number[] = [];
     for (let i = 0; i < of; i++) {
       const a = (i / of) * 2 * Math.PI;
@@ -108,11 +109,8 @@ export class Pies {
     const open = want.filter((w) => !stays.some((s) => s.at === w));
     for (const at of open) {
       const old = free.shift();
-      const mesh = old?.mesh ?? craft.mesh(this.#shape as T.BufferGeometry, this.#paint[0] as T.Material);
-      if (!old) {
-        mesh.material = this.#paint;
-        craft.group.add(mesh);
-      }
+      const mesh = old?.mesh ?? new T.Object3D();
+      if (!old) craft.group.add(mesh);
       const [x, y, z, turn] = this.#place(at, of);
       mesh.rotation.y = turn;
       craft.send(mesh, [x, y, z], old ? { long: 0.5, high: 0.8 } : { from: [x, y, z], born: 0, long: 0.3 });
@@ -136,6 +134,15 @@ export class Pies {
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     this.craft.step(dt, cam, on);
+    const all = this.#all;
+    if (!all) return;
+    all.count = 0;
+    for (const { mesh } of this.#slices) {
+      if (!mesh.visible) continue;
+      mesh.updateMatrix();
+      all.setMatrixAt(all.count++, mesh.matrix);
+    }
+    all.instanceMatrix.needsUpdate = true;
   }
   shot(upright: boolean): Shot {
     return upright

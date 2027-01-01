@@ -259,6 +259,23 @@ export class Craft {
       );
     return new T.Mesh(shape, paint);
   }
+  /**
+   * Many that are alike, drawn in one go. Its paintings are for it alone: they are told to ask for the place of each.
+   * Whoever uses it says where they stand, with `setMatrixAt` and `count`.
+   */
+  many(shape: T.BufferGeometry, paint: T.Material | T.Material[], most: number): T.InstancedMesh {
+    const all = Array.isArray(paint) ? paint : [paint];
+    for (const p of all)
+      if (p instanceof T.ShaderMaterial)
+        p.vertexShader = p.vertexShader.replace(
+          "modelMatrix*vec4(position,1.)",
+          "modelMatrix*instanceMatrix*vec4(position,1.)",
+        );
+    const mesh = this.own(new T.InstancedMesh(this.mesh(shape, all[0] as T.Material).geometry, paint, most));
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    return this.add(mesh);
+  }
   /** A brick with its middle on the floor. Those that are alike share one painting. */
   brick(b: Brick): T.Mesh {
     const key = JSON.stringify(b);
