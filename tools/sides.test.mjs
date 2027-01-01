@@ -3,6 +3,8 @@ import { checkSides, imports } from "./sides.mjs";
 
 const game = {
   "games/x/src/index.ts": 'import { item } from "./logic";\nimport { fits } from "./view/sizes";',
+  "games/x/src/sign.ts":
+    'import type { GameSign } from "@brainy/game-sdk";\nexport const sign = { game: () => import("./index") };',
   "games/x/src/logic/index.ts": 'export * from "./round";',
   "games/x/src/logic/round.ts":
     '// document the window\nimport { z } from "@brainy/game-sdk";\nconst a = "window";',
@@ -53,6 +55,17 @@ test("a file on no side, a missing side, and shared code that knows a game are c
   expect(
     check({ "packages/world/src/a.ts": 'import { item } from "../../../games/x/src/logic";' }),
   ).toContain("may not import a game");
+});
+
+test("a sign that brings more than types is caught, and so is a game without one", () => {
+  for (const text of [
+    'import { item } from "./logic";',
+    'import "./view/game.css";',
+    'export { a } from "./logic";',
+  ])
+    expect(check({ "games/x/src/sign.ts": text })).toContain("nothing but types");
+  const { "games/x/src/sign.ts": _, ...bare } = game;
+  expect(checkSides(Object.keys(bare), (f) => bare[f]).join()).toContain("games/x/src/sign.ts is missing");
 });
 
 test("every way of importing is seen, and comments aren't", () => {
