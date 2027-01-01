@@ -177,7 +177,8 @@ test.describe("the boats at the quay", () => {
     const three = [-1.68, 0, 1.68].map((x) => [-13 + x, 15.05] as const);
     await tries(page, three, /✓ .*(חישבנו|בודקים)/, { name: "להזמין סירות", near: 0.3 });
     await shot(page, "ferry-2-loaded");
-    await tries(page, three, /✓ .*=/, { near: 0.3 });
+    // While it asks how one reckons it, the sum is there already.
+    await tries(page, three, /✓ .*(ולכן|הפעם)/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
     // Nothing holds one there, and the carts are where they were.
