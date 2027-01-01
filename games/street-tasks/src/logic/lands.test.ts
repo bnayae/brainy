@@ -87,8 +87,8 @@ test("who leaves in the middle finds it as it was, and what is over begins anew"
   expect(game.state).toMatchObject({ phase: "ask", solved: 1, tried: [] });
 });
 
-test("two in a row lead up, and it is kept", () => {
-  let kept = landsNothing;
+test("for who made a mistake before, two in a row lead up, and it is kept", () => {
+  let kept: typeof landsNothing = { at: 0, run: 0, lately: [] };
   const game = new Lands({
     tasks,
     kept,

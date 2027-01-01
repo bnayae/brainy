@@ -42,7 +42,6 @@ export class Mosaic {
         60,
       ),
     );
-    this.#tiles.frustumCulled = false;
     for (let i = 0; i < 60; i++) {
       this.#now.push(new T.Color(SIDES.dark));
       this.#to.push(new T.Color(SIDES.dark));
@@ -63,6 +62,8 @@ export class Mosaic {
       this.#tiles.setMatrixAt(i, m.makeScale(w - 0.06, 1, d - 0.06).setPosition(x, 0, z));
       (this.#now[i] as T.Color).set(SIDES.dark);
     }
+    // So that it isn't drawn behind the player.
+    this.#tiles.boundingSphere = null;
     this.#tiles.count = rows * columns;
     this.#tiles.instanceMatrix.needsUpdate = true;
   }

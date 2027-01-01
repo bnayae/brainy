@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Board } from "../../yard/signs";
 import type { Shot, Stage } from "../live";
-import { Craft, figures, INK } from "./craft";
+import { Craft, figures, INK, plainly, withPlain } from "./craft";
 import { GROUNDS } from "./grounds";
 import type { Takes } from "./play";
 import { Many } from "./things";
@@ -32,10 +32,9 @@ export interface Barrel {
   name: string;
 }
 interface Glass {
-  group: T.Group;
-  juice: { body: T.Mesh; top: T.Mesh; now: number; to: number }[];
-  name: Board;
-  said: string;
+  x: number;
+  here: boolean;
+  juice: { now: number; to: number }[];
 }
 export class Barrels {
   readonly craft: Craft;
@@ -43,6 +42,12 @@ export class Barrels {
   /** What all of them have alike, and the hoops. Each is drawn once for all the barrels. */
   readonly #alike: T.InstancedMesh[];
   readonly #hoops: T.InstancedMesh;
+  /** All the juice in all the barrels, each with what one sees of it from above. */
+  readonly #juice: T.InstancedMesh;
+  /** What is written under them: one painting, with a place for each. */
+  readonly #names: Board;
+  readonly #places: T.BufferGeometry;
+  #said = "";
   readonly #ring: T.Mesh;
   #ringed: T.Mesh | null = null;
   readonly #flows: T.Group[] = [];
@@ -64,14 +69,8 @@ export class Barrels {
     craft.solid(0, 0.05, 6.1, 1.6);
 
     const gold = craft.painted(256, 64, metal);
-    const wet = JUICE.map((c) => craft.painted(256, 64, juice(c)));
-    const tops = JUICE.map((c) =>
-      craft.plain(`#${new T.Color(c).lerp(new T.Color("#ffffff"), 0.35).getHexString()}`),
-    );
-    const body = craft.own(
-      new T.CylinderGeometry(WIDE * 0.88, WIDE * 0.88, 1, 32, 1, true).translate(0, 0.5, 0),
-    );
-    const lid = craft.own(new T.CircleGeometry(WIDE * 0.87, 32).rotateX(-Math.PI / 2));
+    const body = new T.CylinderGeometry(WIDE * 0.88, WIDE * 0.88, 1, 32, 1, true).translate(0, 0.5, 0);
+    const lid = new T.CircleGeometry(WIDE * 0.87, 32).rotateX(-Math.PI / 2).translate(0, 1, 0);
     const glass = new T.CylinderGeometry(WIDE, WIDE, TALL, 32, 1, true).translate(0, FOOT + TALL / 2, 0);
     const shines = (
       [
@@ -96,32 +95,68 @@ export class Barrels {
     };
     this.#alike = [
       alike(mergeGeometries([...caps, roof]), gold, MOST),
-      // Both sides at once: it is drawn in one go.
-      alike(glass, craft.plain("#e6f6fa", 0.15, { side: T.DoubleSide, forceSinglePass: true }), MOST, 8),
-      alike(mergeGeometries(shines), craft.plain("#ffffff", 0.5), MOST, 9),
+      // Both sides at once, and the light on it after it: it is drawn in one go.
+      alike(
+        mergeGeometries([tinted(glass, "#e6f6fa", 0.15), ...shines.map((g) => tinted(g, "#ffffff", 0.5))]),
+        craft.plain("#ffffff", 1, {
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+          side: T.DoubleSide,
+          forceSinglePass: true,
+        }),
+        MOST,
+        8,
+      ),
     ];
     const hoop = new T.TorusGeometry(WIDE * 1.02, 0.036, 6, 36).rotateX(Math.PI / 2);
     this.#hoops = alike(hoop, craft.plain("#b9924f"), MOST * 11, 7);
-    craft.mesh(body, gold);
-    this.#glasses = Array.from({ length: MOST }, () => {
-      const group = new T.Group();
-      const put = <O extends T.Object3D>(o: O, y: number, x = 0, z = 0): O => {
-        o.position.set(x, y, z);
-        group.add(o);
-        return o;
-      };
-      const juices = JUICE.map((_, i) => ({
-        body: put(new T.Mesh(body, wet[i]), FOOT),
-        top: put(new T.Mesh(lid, tops[i]), FOOT),
-        now: 0,
-        to: 0,
-      }));
-      const name = craft.own(new Board(200, 200, 3));
-      put(name.mesh, FOOT * 0.5, 0, 0.87);
-      name.mesh.scale.setScalar(FOOT * 0.94);
-      craft.group.add(group);
-      return { group, juice: juices, name, said: "" };
+    // Each juice has its strip of one painting, and each place in a barrel says which strip is its own.
+    const all = MOST * JUICE.length;
+    const wet = craft.painted(256, 64 * JUICE.length, (c, w, h) => {
+      JUICE.forEach((color, i) => {
+        c.save();
+        c.translate(0, (i * h) / JUICE.length);
+        juice(color)(c, w, h / JUICE.length);
+        c.restore();
+      });
     });
+    if (wet instanceof T.ShaderMaterial)
+      wet.vertexShader = `attribute float strip;${wet.vertexShader.replace("vU=uv", `vU=vec2(uv.x,1.-(strip+.5)/${JUICE.length}.)`)}`;
+    const strips = Float32Array.from({ length: all }, (_, i) => i % JUICE.length);
+    const juices = mergeGeometries([plainly(body), plainly(lid, "#ffffff")]);
+    juices.setAttribute("strip", new T.InstancedBufferAttribute(strips, 1));
+    // What one sees from above is the same juice, lighter.
+    const tops = JUICE.map((color) => {
+      const c = new T.Color(color)
+        .lerp(new T.Color("#ffffff"), 0.35)
+        .getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
+      return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4))})`;
+    });
+    this.#juice = alike(
+      juices,
+      withPlain(wet, `vec4(strip<.5?${tops[0]}:strip<1.5?${tops[1]}:${tops[2]},plain.a)`),
+      all,
+    );
+    this.#juice.count = all;
+    this.#glasses = Array.from({ length: MOST }, () => ({
+      x: 0,
+      here: false,
+      juice: JUICE.map(() => ({ now: 0, to: 0 })),
+    }));
+    this.#names = craft.own(new Board(200 * MOST, 200, 3));
+    this.#names.mesh.geometry.dispose();
+    this.#places = mergeGeometries(
+      Array.from({ length: MOST }, (_, i) => {
+        const g = new T.PlaneGeometry(FOOT * 0.94, FOOT * 0.94);
+        const uv = g.getAttribute("uv");
+        for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / MOST);
+        return g;
+      }),
+    );
+    (this.#names.mesh as T.Mesh).geometry = this.#places;
+    this.#names.mesh.frustumCulled = false;
+    craft.add(this.#names.mesh, 0, FOOT * 0.5, 0.87);
     this.#ring = craft.add(
       craft.mesh(new T.TorusGeometry(WIDE * 1.32, 0.045, 8, 40).rotateX(Math.PI / 2), craft.plain("#ff6a5a")),
     );
@@ -151,22 +186,33 @@ export class Barrels {
     this.#was = key;
     const m = new T.Matrix4();
     let hoops = 0;
+    const places = this.#places.getAttribute("position");
     this.#glasses.forEach((g, i) => {
       const b = all[i];
-      g.group.visible = !!b;
+      g.here = !!b;
+      g.x = this.#x(i, all.length);
+      // The place of a name that isn't there has no size.
+      const half = b ? (FOOT * 0.94) / 2 : 0;
+      for (let k = 0; k < 4; k++) places.setX(i * 4 + k, g.x + (k % 2 ? half : -half));
       if (!b) return;
-      g.group.position.x = this.#x(i, all.length);
-      for (const o of this.#alike) o.setMatrixAt(i, m.makeTranslation(g.group.position.x, 0, 0));
+      for (const o of this.#alike) o.setMatrixAt(i, m.makeTranslation(g.x, 0, 0));
       for (let k = 1; k < b.of; k++)
-        this.#hoops.setMatrixAt(hoops++, m.makeTranslation(g.group.position.x, FOOT + (TALL * k) / b.of, 0));
+        this.#hoops.setMatrixAt(hoops++, m.makeTranslation(g.x, FOOT + (TALL * k) / b.of, 0));
       g.juice.forEach((j, k) => {
         j.to = b.full[k] ?? 0;
         if (now || this.#calm) j.now = j.to;
       });
-      if (g.said === b.name) return;
-      g.said = b.name;
-      g.name.draw((c, w, h) => figures(c, b.name, w / 2, h / 2, h * 0.84, { color: INK, most: w * 0.96 }));
     });
+    places.needsUpdate = true;
+    const said = JSON.stringify(all.map((b) => b.name));
+    if (said !== this.#said) {
+      this.#said = said;
+      this.#names.draw((c, w, h) => {
+        all.forEach(({ name }, i) => {
+          figures(c, name, (w * (i + 0.5)) / MOST, h / 2, h * 0.84, { color: INK, most: h * 0.96 });
+        });
+      });
+    }
     for (const o of this.#alike) o.count = all.length;
     this.#hoops.count = hoops;
     for (const o of [...this.#alike, this.#hoops]) o.instanceMatrix.needsUpdate = true;
@@ -199,23 +245,22 @@ export class Barrels {
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     let moves = false;
-    for (const { juice } of this.#glasses) {
+    const m = new T.Matrix4();
+    this.#glasses.forEach(({ x, here, juice }, i) => {
       let low = 0;
-      for (const j of juice) {
+      const highs = juice.map((j) => {
         const way = j.to - j.now;
         if (way) moves = true;
         j.now += Math.sign(way) * Math.min(Math.abs(way), dt * FAST);
-        const high = j.now * TALL;
-        j.body.visible = j.top.visible = high > 0.004;
-        j.body.position.y = FOOT + low;
-        j.body.scale.y = Math.max(0.001, high);
+        return here && j.now * TALL > 0.004 ? j.now * TALL : 0;
+      });
+      highs.forEach((high, k) => {
+        const n = i * juice.length + k;
+        this.#juice.setMatrixAt(n, m.makeScale(+!!high, high, +!!high).setPosition(x, FOOT + low, 0));
         low += high;
-        j.top.position.y = FOOT + low + 0.004;
-      }
-      // Only the upper one has a surface.
-      const upper = juice.findLast((j) => j.top.visible);
-      for (const j of juice) if (j !== upper) j.top.visible = false;
-    }
+      });
+    });
+    this.#juice.instanceMatrix.needsUpdate = true;
     for (const f of this.#flows) f.visible = moves;
     this.craft.step(dt, cam, on);
   }
@@ -229,6 +274,14 @@ export class Barrels {
   }
 }
 
+/** A shape in one colour, as much as one sees through it, so that it can be drawn together with another one. */
+function tinted(g: T.BufferGeometry, color: string, much: number) {
+  const { r, g: green, b } = new T.Color(color);
+  const many = g.getAttribute("position").count;
+  const all = new Float32Array(many * 4);
+  for (let i = 0; i < many; i++) all.set([r, green, b, much], i * 4);
+  return g.setAttribute("color", new T.BufferAttribute(all, 4));
+}
 /** Brass: light from one side, and a line of ink at each end. */
 function metal(c: CanvasRenderingContext2D, w: number, h: number) {
   const g = c.createLinearGradient(0, 0, w, 0);

@@ -1,0 +1,21 @@
+{
+  "id": "light",
+  "gameId": "garden-jelly",
+  "title": "המדוזה שמאירה",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "jelly",
+      "whole": 238,
+      "links": [
+        { "letters": "TCT", "others": ["TTC", "CTT"] },
+        { "letters": "TAT", "others": ["ATT", "TTA"] },
+        { "letters": "GGT", "others": ["TGG", "GTG"] }
+      ],
+      "changes": [{ "at": 2, "letters": ["T", "C", "A", "G"] }, { "at": 3, "letters": ["T", "C"] }],
+      "lights": { "Y": "green", "H": "blue" },
+      "sources": ["US5777079, sequence 1", "Heim 1994, PMC45466", "NCBI genetic code, table 1"]
+    }
+  ]
+}

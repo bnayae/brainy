@@ -41,13 +41,26 @@ export const press = (page: Page, name: string) => page.getByRole("button", { na
 
 export const says = async (page: Page) => (await told(page).textContent()) ?? "";
 
+/**
+ * Presses the button that has this name now. An ordinary click waits for a few pictures, and where only one is drawn in a
+ * second the same button may meanwhile answer the next question.
+ */
+export const hits = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true, disabled: false }).dispatchEvent("click", undefined, slow);
+
 /** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
 export async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
   const shut = page.getByRole("button", { name, exact: true, disabled: true });
-  await expect(button).toBeEnabled(slow);
-  await button.click();
+  try {
+    await expect(button).toBeEnabled(slow);
+  } catch (error) {
+    // Where one stands tells whether it is closed because one isn't in a circle, or for another reason.
+    console.log(`"${name}" stays closed at ${JSON.stringify(await where(page))}: ${await says(page)}`);
+    throw error;
+  }
+  await hits(page, name);
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
   let closed = 0;
   await expect
@@ -61,6 +74,37 @@ export async function does(page: Page, name: string) {
       { ...slow, intervals: [500] },
     )
     .toBe(true);
+}
+/**
+ * Presses the button of this name whenever it is open, until something was said. Looking and pressing are one step inside
+ * the page, and whatever was said is kept, because some words stay for a moment only: where pictures come slowly they may
+ * come and go between two looks from outside, and the button may be another one by the time it is pressed.
+ */
+export async function presses(page: Page, name: string, until: RegExp) {
+  await page.evaluate(() => {
+    const all = document.querySelector(".tw-told");
+    const heard = [all?.textContent ?? ""];
+    Object.assign(window, { heard });
+    new MutationObserver(() => {
+      heard.push(document.querySelector(".tw-told")?.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([label, words]) => {
+            const { heard } = window as unknown as { heard: string[] };
+            if (heard.some((h) => new RegExp(words ?? "").test(h))) return "said";
+            const button = [...document.querySelectorAll("button")].find((b) => b.ariaLabel === label);
+            if (button && button.ariaDisabled !== "true") button.click();
+            return heard.at(-1);
+          },
+          [name, until.source],
+        ),
+      { timeout: 240_000, intervals: [500] },
+    )
+    .toBe("said");
 }
 /** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
 export async function tries(

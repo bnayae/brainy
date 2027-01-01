@@ -69,10 +69,11 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
-/* On a narrow screen the line of the task takes the place of the name of the street. */
+/* On a narrow screen the line of the task takes the place of the name of the street,
+   and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {
   .b-frame[data-full]:has(.tw-told) h1 {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 /* A fraction in a line: one number over the other. */
@@ -101,6 +102,14 @@ body > .tw-canvas {
   .tw-told {
     inset-block-start: calc(env(safe-area-inset-top) + 14px);
     padding-inline: max(150px, calc(50cqw - 230px));
+  }
+}
+@media (orientation: landscape) {
+  /* Beside what is looked at, under the map and over the button. */
+  .tw-told[data-aside] {
+    inset: calc(env(safe-area-inset-top) + 84px) calc(env(safe-area-inset-right) + 14px) auto auto;
+    width: min(36cqw, 300px);
+    padding: 0;
   }
 }
 /* The ring around the globe: a thin line and a soft shadow. Only the line itself takes a finger, with room around it. */

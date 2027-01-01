@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
+import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
 import { sign } from "./paint";
@@ -58,6 +59,10 @@ export class Choices {
   get here() {
     return this.#here;
   }
+  /** From a circle to the board of its words, which has room around them. Less, where a control lies right below. */
+  gap = 0.12;
+  /** How wide the longest words may be, against the circle. More, where the circles lie far enough apart. */
+  broad = 1.4;
   get shown() {
     return this.#all.length > 0;
   }
@@ -108,7 +113,7 @@ export class Choices {
         c.font = `800 ${h * 0.5}px ${sign.font}`;
         // All of them are as large, or the shortest one looks like the one that is meant.
         const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, (1.4 * big) / wide);
+        const fits = Math.min(1, (this.broad * big) / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
     });
@@ -119,20 +124,19 @@ export class Choices {
     return [x * c - z * s, x * s + z * c];
   }
   /** Small circles lie so close that one may be near two of them. */
-  #nearest(x: number, z: number, reach: number) {
+  #nearest(x: number, z: number, reach: number, held = -1) {
     const far = this.#all.map((c, i) => {
       const [a, b] = this.#at[i] ?? [0, 0];
       return c.off ? Number.POSITIVE_INFINITY : Math.hypot(x - a, z - b);
     });
-    const least = Math.min(...far);
-    return least < reach ? far.indexOf(least) : -1;
+    return inside(far, reach, held);
   }
   /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
   step(dt: number, where: readonly [x: number, z: number], tilt: number, calm: boolean) {
     const [x, z] = this.#inside(where);
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
-    this.#here = this.#nearest(x, z, reach);
+    this.#here = this.#nearest(x, z, reach, this.#here);
     const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {
@@ -150,7 +154,7 @@ export class Choices {
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + 0.12 + high / 2);
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + this.gap + high / 2);
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
