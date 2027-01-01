@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
+import { showStick } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -69,7 +70,7 @@ const pictures = (page: Page, many: number) =>
 
 /** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
 async function thumb(page: Page) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   return {
