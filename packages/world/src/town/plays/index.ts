@@ -38,6 +38,7 @@ export {
 export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
+export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
   type MakePlay,
   onGround,

@@ -22,7 +22,7 @@ const PLACES = {
 const NEAR = 3.5;
 /** One of the two sledges is a part of the field, and the sign of the polar circle makes room on its own line. */
 const SLEDGE = [5.4, -17] as const;
-const AWAY = { x: 10.5, y: 0, z: -10.06, turn: -0.35 };
+const AWAY = { x: -6.6, y: 0, z: -10.06, turn: 0.35 };
 const close = (a = 0, b = 0, [x, z]: readonly [number, number]) => Math.hypot(a - x, b - z) < 0.1;
 export const troveTakes: Takes = {
   sledge: (at) => close(at[0], at[2], SLEDGE),

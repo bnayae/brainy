@@ -20,6 +20,8 @@ export { CITIES, type HoursTask, hoursTask, SKY } from "./hours-item";
 export { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
+export * as plates from "./plates";
+export { FIRES, LANDS, MOVES, type Move, type PlatesTask, platesTask, SHORES, SPOTS } from "./plates-item";
 export * from "./riddle";
 export * from "./riddle-item";
 export * from "./share";
