@@ -11,7 +11,7 @@ const SAIL: Act = {
   drawing:
     "M12 3v12M12 4.500c3.500 1.500 5.500 4.500 6 8.500h-6M10 7c-2 1.500-3.200 3.500-3.700 6H10M3.500 16.500h17c-.800 2.500-2.500 4-5 4h-7c-2.500 0-4.200-1.500-5-4z",
 };
-const PADS = [-2.5, 0, 2.5];
+const PADS = [-2.35, 0, 2.35];
 
 /** The canal: two boats show which of two fractions is larger. */
 export const boatsStation =
@@ -50,12 +50,12 @@ export const boatsStation =
       title: "איזה שבר גדול יותר?",
       game,
       door: race.pad(0),
-      name: craft.out([0, 3.9, 0]),
+      name: craft.out([0, 2.6, 0]),
       side: Math.PI,
-      big: 0.86,
+      big: 0.98,
       holds(x, z, on) {
         const [a, b] = craft.in(x, z);
-        return on ? Math.abs(a) < 4.9 && Math.abs(b) < 2.4 : Math.hypot(a, b) < 1.3;
+        return on ? Math.abs(a) < 4.9 && Math.abs(b) < 2 : Math.hypot(a, b) < 1.3;
       },
       shot: (_at, upright) => race.shot(upright),
       doing: () => pads,

@@ -1,15 +1,15 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
-import { height } from "../walk";
-import { Craft, hueOf } from "./craft";
+import { Craft, hueOf, INK } from "./craft";
 import type { Takes } from "./play";
 import { Many } from "./things";
 import type { Row } from "./wall";
 
-/** The bridge of the thirds: one stands on it, and two boats go out from under it. */
-const BRIDGE = -17.5;
-const START = -3.4;
-const LONG = 13.5;
+/** A landing of planks lies over the canal, where one also crosses it: where its middle is, and how deep it is. */
+const LANDING = -13.1;
+const DEEP = 3;
+const START = -2.2;
+const LONG = 12.4;
 const WATER = -0.55;
 const LANES = [-1.75, 1.75] as const;
 const MOST = 13;
@@ -32,13 +32,12 @@ export class Race {
   #to: readonly number[] = [0, 0];
   #time = 0;
   readonly #calm: boolean;
-  readonly #walk;
 
   constructor(stage: Stage) {
     this.#calm = stage.calm;
-    this.#walk = stage.data.walk;
-    const craft = new Craft(stage, 0, BRIDGE, Math.PI);
+    const craft = new Craft(stage, 0, LANDING, Math.PI);
     this.craft = craft;
+    this.#land(stage);
     const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.#boats = craft.own(Many.of(stage, "boat", 2));
     stage.scene.scene.add(this.#boats.mesh);
@@ -63,6 +62,30 @@ export class Race {
       craft.group.add(o);
     }
     this.#dock(true);
+  }
+  /** The landing itself, and a way over the canal where there was none. */
+  #land({ data: { walk } }: Stage) {
+    const { craft } = this;
+    const wood = craft.painted(900, 320, planks);
+    const top = craft.mesh(new T.BoxGeometry(8.9, 0.16, DEEP), wood);
+    craft.add(top, 0, -0.05, 0);
+    const float = craft.mesh(new T.CylinderGeometry(0.34, 0.34, DEEP + 0.3, 14).rotateX(Math.PI / 2), wood);
+    for (const x of [-2.9, -1, 1, 2.9]) craft.add(float.clone(), x, -0.44, 0);
+    const [near, far] = [LANDING - DEEP / 2, LANDING + DEEP / 2];
+    const i = walk.boxes.findIndex(
+      ([x, z, , wide, deep]) => Math.abs(x) < 1 && wide > 4 && z - deep < near && z + deep > far,
+    );
+    const canal = walk.boxes[i];
+    if (!canal) return;
+    const [x, z, turn, wide, deep] = canal;
+    const part = (from: number, to: number): typeof canal => [
+      x,
+      (from + to) / 2,
+      turn,
+      wide,
+      (to - from) / 2,
+    ];
+    walk.boxes.splice(i, 1, part(z - deep, near), part(far, z + deep));
   }
   #dock(at: boolean) {
     LANES.forEach((_, i) => {
@@ -118,10 +141,9 @@ export class Race {
     for (const o of [this.#buoys, this.#lines]) o.instanceMatrix.needsUpdate = true;
     if (this.#buoys.instanceColor) this.#buoys.instanceColor.needsUpdate = true;
   }
-  /** Where a circle lies on the bridge. */
-  pad(x: number, z = 0): [x: number, z: number, y: number] {
-    const [a, b] = this.craft.spot(x, z);
-    return [a, b, height(this.#walk, a, b) + 0.02];
+  /** Where a circle lies on the landing. */
+  pad(x: number, z = 0.1): [x: number, z: number, y: number] {
+    return [...this.craft.spot(x, z), 0.03];
   }
   step(dt: number, cam: T.Camera) {
     this.#time += dt;
@@ -140,10 +162,46 @@ export class Race {
   }
   shot(upright: boolean): Shot {
     return upright
-      ? this.craft.shot([0, 12.6, 9.2], [0, -0.6, -7.6], 64)
-      : this.craft.shot([0, 8.4, 7.6], [0, -0.5, -7.4], 50);
+      ? this.craft.shot([0, 12.8, 7], [0, -0.6, -5.6], 62)
+      : this.craft.shot([0, 8.4, 6.6], [0, -0.5, -5.2], 50);
   }
   dispose() {
     this.craft.dispose();
+  }
+}
+
+/** Boards side by side, worn and nailed. */
+function planks(c: CanvasRenderingContext2D, w: number, h: number) {
+  const many = 18;
+  for (let i = 0; i < many; i++) {
+    const k = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const [x, wide] = [(i * w) / many, w / many];
+    c.fillStyle = `hsl(${26 + k * 6} ${40 + k * 10}% ${48 + k * 10}%)`;
+    c.fillRect(x, 0, wide, h);
+    c.globalAlpha = 0.22;
+    c.strokeStyle = INK;
+    c.lineWidth = 1.6;
+    for (let j = 1; j < 4; j++) {
+      c.beginPath();
+      c.moveTo(x + (wide * j) / 4, 0);
+      c.bezierCurveTo(
+        x + wide * (j / 4 + 0.1),
+        h * 0.3,
+        x + wide * (j / 4 - 0.1),
+        h * 0.7,
+        x + (wide * j) / 4,
+        h,
+      );
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.lineWidth = 4;
+    c.strokeRect(x, 0, wide, h);
+    c.fillStyle = INK;
+    for (const y of [0.09, 0.91]) {
+      c.beginPath();
+      c.arc(x + wide / 2, h * y, 3.4, 0, 7);
+      c.fill();
+    }
   }
 }

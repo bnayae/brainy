@@ -152,6 +152,8 @@ export const street =
           now = next;
           shown = null;
         }
+        const upright = cam.aspect < 1;
+        watch.step(dt, !!now, last.shot(here, upright), cam);
         for (const s of all) s.step(dt, s === now ? here : null, cam);
         const to = now ? circles(now) : nowhere;
         if (to !== pads) {
@@ -160,8 +162,6 @@ export const street =
           choices.show(pads.all, pads.at, last.big ?? BIG, last.side);
         }
         doors.show(now ? nowhere.all : calls, at, BIG);
-        const upright = cam.aspect < 1;
-        watch.step(dt, !!now, last.shot(here, upright), cam);
         const tilt = Math.abs(Math.asin(Math.min(1, cam.position.y / Math.hypot(cam.position.y, 12))));
         choices.step(dt, here, tilt, calm);
         doors.step(dt, here, tilt, calm);

@@ -53,7 +53,7 @@ export function figures(
     c.font = `800 ${z}px ${sign.font}`;
   };
   const bits = text.split(" ");
-  const high = (b: string) => (b.includes("/") ? 0.52 : mark.test(b) ? 0.5 : 0.78);
+  const high = (b: string) => (b.includes("/") ? 0.52 : mark.test(b) ? (text.length > 1 ? 0.6 : 1.1) : 0.78);
   const widths = (s: number) =>
     bits.map((b) => {
       font(s * high(b));
