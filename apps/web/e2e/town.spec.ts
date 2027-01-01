@@ -268,6 +268,83 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("at the pool the gas that rises has an explanation of its own, and it closes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    // With less motion the pool stands still at the moment when the gas is above it.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const sign = button(page, "הסבר על פחמן דו-חמצני");
+    const stick = await thumb(page);
+    await stick.push(1, 0.1);
+    await expect(sign).toBeVisible(slow);
+    await stick.rest();
+    await fits(page);
+    await sign.click({ force: true });
+    const words = page.getByRole("region", { name: "הסבר על פחמן דו-חמצני" });
+    await expect(words).toContainText("CO2");
+    await expect(words).toContainText("וחמצן מכל צד");
+    await fits(page);
+    await shot(page, "14-gas-words");
+    await button(page, "לסגור את ההסבר").click();
+    await expect(words).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry the water, the gold, the air and the candle are each explained at their own place", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const sounds: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => r.url().endsWith(".mp3") && sounds.push(r.url()));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const visits = [
+      ["מים", "בכל אחת חמצן אחד ושני מימנים", [[6, 23.4]]],
+      // Round the pool, and past the gate.
+      [
+        "זהב",
+        "מסודרים בשורות צמודות",
+        [
+          [9.3, 18.3],
+          [8, 11.5],
+          [7.8, 9.2],
+        ],
+      ],
+      [
+        "אוויר",
+        "תערובת של גזים",
+        [
+          [3.4, 2.9],
+          [1.6, -0.6],
+        ],
+      ],
+      ["נר בוער", "השעווה נמסה", [[-2.8, -2.7]]],
+    ] as const;
+    for (const [name, says, way] of visits) {
+      for (const spot of way) await walk(page, spot, 0.6);
+      const sign = button(page, `הסבר על ${name}`);
+      await expect(sign).toBeVisible(slow);
+      await sign.click({ force: true });
+      const words = page.getByRole("region", { name: `הסבר על ${name}` });
+      await expect(words).toContainText(says);
+      await fits(page);
+      await shot(page, `24-words-${visits.findIndex((v) => v[0] === name)}`);
+      // Only whoever listens loads the sound.
+      expect(sounds).toEqual([]);
+      if (name === "נר בוער") {
+        await button(page, "להאזין לשיחה").click();
+        await expect(words).toContainText("לאן השעווה נעלמת?", { timeout: 30_000 });
+        expect(sounds).toHaveLength(1);
+      }
+      await button(page, "לסגור את ההסבר").click();
+      await expect(words).toBeHidden();
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("the rust on the iron gate is explained in words and in a conversation, and one walks on meanwhile", async ({
     page,
   }) => {
