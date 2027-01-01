@@ -740,6 +740,44 @@ test.describe("walking between the places", () => {
       // One looks further to the east, so what was in the middle goes to the left.
       expect((await land(35, 31.4)).x).toBeLessThan(before.x - 20);
     }
+    // A thumb on the stick and a finger on the globe at once: each goes on with its own, and neither takes the other.
+    if (touch) {
+      const where = () =>
+        page.evaluate(() => {
+          type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+          return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+        });
+      const stick = (await page.locator(".b-stick").boundingBox()) as { x: number; y: number; width: number };
+      const thumb = { id: 0, x: stick.x + stick.width / 2, y: stick.y + stick.width / 2 };
+      const knob = page.locator(".b-stick span");
+      const held = await land(35, 31.4);
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: (Spot & { id: number })[]) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await send("touchStart", [thumb]);
+      await send("touchStart", [thumb, { id: 1, ...held }]);
+      const to = { x: held.x + 40, y: held.y + 20 };
+      for (const k of [0.25, 0.5, 0.75, 1])
+        await send("touchMove", [
+          thumb,
+          { id: 1, x: held.x + (to.x - held.x) * k, y: held.y + (to.y - held.y) * k },
+        ]);
+      await pictures(page, 2);
+      expect(far(await land(35, 31.4), to)).toBeLessThan(6);
+      // The finger on the globe stays, and the thumb walks away from it.
+      const from = await where();
+      const push = { ...thumb, y: thumb.y + 40 };
+      await send("touchMove", [push, { id: 1, ...to }]);
+      await expect(knob).toHaveAttribute("style", /translate\(0px, 3\d/);
+      await expect
+        .poll(async () => {
+          const now = await where();
+          return from && now ? Math.hypot(now.x - from.x, now.z - from.z) : 0;
+        }, slow)
+        .toBeGreaterThan(0.3);
+      await send("touchEnd", []);
+      await cdp.detach();
+    }
     expect(errors).toEqual([]);
   });
 
