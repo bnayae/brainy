@@ -22,6 +22,10 @@ const TILES = [3.15, 1.22] as const;
 const BOW = 0.34;
 /** From one side to the next, while they are counted, in seconds. */
 const NEXT = 0.32;
+/** A door as near as this to the line from the camera to the player would hide them. */
+const AWAY = 2.6;
+/** What is written further to the side than this is cut on a narrow phone. */
+const WIDEST = 4;
 const MOST = 8;
 const HUES = ["#1fa08f", "#6f4bd1", "#e0982f"] as const;
 const WRONG = "#ff6a4d";
@@ -228,6 +232,8 @@ interface Door {
   wait: number;
   /** How much its film still shines after somebody went through it. */
   shines: number;
+  /** It stands between the camera and the player, so it isn't there for as long. */
+  hides: boolean;
 }
 
 /** Three doors in the square, each of them a shape. One walks through them, and sees of each what makes it that shape. */
@@ -317,7 +323,7 @@ export class DoorsRow {
       film.renderOrder = 3;
       group.add(frame, film);
       craft.add(group, x, SILL, 0);
-      return { group, frame, film, shape: null, size: 0, x, wait: 0, shines: 0 };
+      return { group, frame, film, shape: null, size: 0, x, wait: 0, shines: 0, hides: false };
     });
     // What stops one at the two posts of each door. They move with the shape that stands there.
     for (let i = 0; i < PLACES.length * 2; i++) {
@@ -456,7 +462,8 @@ export class DoorsRow {
         const [a, b] = [side.at[0] as Point, side.at[side.at.length - 1] as Point];
         const [mx, my] = side.at.length > 2 ? mid : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const [u, v] = normal(a, b);
-        const away = THICK + 0.2;
+        // Out there it would leave the picture of a narrow phone, so it stands inside of the side.
+        const away = Math.abs(X + (mx + u * (THICK + 0.2)) * size) > WIDEST ? -0.3 : THICK + 0.2;
         // At the ground it stands over the sill, where one sees it.
         const low = v < -0.9 && my < 0.1;
         if (!bad) n++;
@@ -553,18 +560,24 @@ export class DoorsRow {
     const d = this.#doors[i];
     if (d) d.shines = 1;
   }
-  step(dt: number, cam: T.PerspectiveCamera, on: boolean) {
+  /** `player`: where whoever plays is, also when they only walk by. */
+  step(dt: number, cam: T.PerspectiveCamera, on: boolean, player: readonly [x: number, z: number]) {
     this.craft.step(dt, cam, on);
     const look = this.#look;
     if (!look) return;
     this.#time += dt;
     this.#all += dt;
     const k = (fast: number) => (this.#calm ? 1 : 1 - Math.exp(-dt * fast));
+    const [eye, me] = [this.craft.in(cam.position.x, cam.position.z), this.craft.in(...player)];
+    // Where the line from the camera to the player goes through the row of the doors.
+    const crosses = eye[1] > 0 !== me[1] > 0 ? eye[0] + ((me[0] - eye[0]) * eye[1]) / (eye[1] - me[1]) : null;
     this.#doors.forEach((d, i) => {
       d.wait = Math.max(0, d.wait - dt);
-      const goal = look.alone === null ? 1 : look.alone === i ? LARGE : 0;
+      // Behind them the camera is close, and the frame would lie over the whole picture.
+      d.hides = !on && crosses !== null && eye[1] < 0 && Math.abs(crosses - d.x) < AWAY;
+      const goal = d.hides ? 0 : look.alone === null ? 1 : look.alone === i ? LARGE : 0;
       if (!d.wait || this.#calm) {
-        d.size += (goal - d.size) * k(6);
+        d.size = d.hides ? 0 : d.size + (goal - d.size) * k(6);
         d.x += ((look.alone === i ? 0 : (PLACES[i] ?? 0)) - d.x) * k(6);
       }
       d.shines = Math.max(0, d.shines - dt * 1.2);

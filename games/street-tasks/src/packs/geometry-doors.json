@@ -76,6 +76,27 @@
       "doors": ["gem", "ramp", "house"]
     },
     {
+      "id": "doors-name-3-funnel-wing-rock",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["funnel", "wing", "rock"]
+    },
+    {
+      "id": "doors-name-5-flag-funnel-fallen",
+      "level": 0,
+      "ask": "name",
+      "n": 5,
+      "doors": ["flag", "funnel", "fallen"]
+    },
+    {
+      "id": "doors-name-4-funnel-crown-sail",
+      "level": 0,
+      "ask": "name",
+      "n": 4,
+      "doors": ["funnel", "crown", "sail"]
+    },
+    {
       "id": "doors-sides-6-shield-boot-bucket",
       "level": 1,
       "ask": "sides",
@@ -137,6 +158,34 @@
       "ask": "sides",
       "n": 5,
       "doors": ["ramp", "boot", "rock"]
+    },
+    {
+      "id": "doors-sides-5-flag-crown-wing",
+      "level": 1,
+      "ask": "sides",
+      "n": 5,
+      "doors": ["flag", "crown", "wing"]
+    },
+    {
+      "id": "doors-sides-6-fallen-funnel-flag",
+      "level": 1,
+      "ask": "sides",
+      "n": 6,
+      "doors": ["fallen", "funnel", "flag"]
+    },
+    {
+      "id": "doors-sides-4-crown-funnel-boot",
+      "level": 1,
+      "ask": "sides",
+      "n": 4,
+      "doors": ["crown", "funnel", "boot"]
+    },
+    {
+      "id": "doors-sides-3-wing-fallen-funnel",
+      "level": 1,
+      "ask": "sides",
+      "n": 3,
+      "doors": ["wing", "fallen", "funnel"]
     },
     {
       "id": "doors-not-rock-boot-arch",
@@ -203,6 +252,32 @@
       "doors": ["broken", "bell", "shield"]
     },
     {
+      "id": "doors-not-crown-arch-wing",
+      "level": 2,
+      "ask": "not",
+      "doors": ["crown", "arch", "wing"]
+    },
+    {
+      "id": "doors-not-torn-flag-fallen",
+      "level": 2,
+      "ask": "not",
+      "doors": ["torn", "flag", "fallen"]
+    },
+    {
+      "id": "doors-name-5-pearl-flag-crown",
+      "level": 2,
+      "ask": "name",
+      "n": 5,
+      "doors": ["pearl", "flag", "crown"]
+    },
+    {
+      "id": "doors-name-6-flag-leaf-funnel",
+      "level": 2,
+      "ask": "name",
+      "n": 6,
+      "doors": ["flag", "leaf", "funnel"]
+    },
+    {
       "id": "doors-angles-3-bucket-rock-sail",
       "level": 3,
       "ask": "angles",
@@ -264,6 +339,27 @@
       "ask": "angles",
       "n": 4,
       "doors": ["ramp", "shield", "bucket"]
+    },
+    {
+      "id": "doors-angles-3-fallen-wing-funnel",
+      "level": 3,
+      "ask": "angles",
+      "n": 3,
+      "doors": ["fallen", "wing", "funnel"]
+    },
+    {
+      "id": "doors-angles-5-stone-funnel-fallen",
+      "level": 3,
+      "ask": "angles",
+      "n": 5,
+      "doors": ["stone", "funnel", "fallen"]
+    },
+    {
+      "id": "doors-angles-4-funnel-wing-fallen",
+      "level": 3,
+      "ask": "angles",
+      "n": 4,
+      "doors": ["funnel", "wing", "fallen"]
     },
     {
       "id": "doors-floor-even5-even6-even8",

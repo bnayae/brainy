@@ -21,7 +21,7 @@ jobs:
         run: |
           npm run build
           npm run budget
-          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the plates of the ground|an island and its map|what grows in the lands|what time it is there|the doors of the geometry"
+          npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the plates of the ground|an island and its map|what time it is there|the map that lies|the doors of the geometry"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

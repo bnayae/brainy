@@ -326,7 +326,8 @@ test.describe("the doors of the geometry", () => {
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
     await walk(page, [-2.72, 3.6], 0.3);
-    const circles = [-2.72, 0, 2.72].map((x) => [x, 2.95] as const);
+    // The one that was walked through stays closed.
+    const circles = [0, 2.72].map((x) => [x, 2.95] as const);
     if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
     await shot(page, "doors-3-why");
     await tries(

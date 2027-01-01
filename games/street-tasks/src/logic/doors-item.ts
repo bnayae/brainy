@@ -144,6 +144,50 @@ export const DOORS = {
       [-1.15, 0.75],
     ],
   },
+  // Turned over, leaning, or with a corner that goes in: nobody has seen them like this in a book.
+  wing: {
+    corners: [
+      [-1.1, 0],
+      [-0.1, 0],
+      [1.15, 2.95],
+    ],
+  },
+  funnel: {
+    corners: [
+      [-0.55, 0],
+      [0.55, 0],
+      [1.15, 2.95],
+      [-0.95, 2.35],
+    ],
+  },
+  fallen: {
+    corners: [
+      [-0.28, 0],
+      [0.84, 0],
+      [1.15, 2.05],
+      [-0.1, 2.95],
+      [-1.15, 1.2],
+    ],
+  },
+  crown: {
+    corners: [
+      [-1.1, 0],
+      [1.1, 0],
+      [1.1, 2.95],
+      [0, 1.95],
+      [-1.1, 2.95],
+    ],
+  },
+  flag: {
+    corners: [
+      [-0.1, 0],
+      [1.1, 0],
+      [1.1, 2.95],
+      [-1.1, 2.95],
+      [-1.1, 1.05],
+      [-0.1, 1.05],
+    ],
+  },
   even3: even(3, 2.3),
   even4: even(4, 2.1),
   even5: even(5, 2.3),

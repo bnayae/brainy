@@ -82,7 +82,7 @@ export const doorsStation =
       },
       button: (i) => ({ act: CHOOSE, ready: game.can(i), press: () => choose(i) }),
       words: () => words(game.state),
-      step(dt, me, cam) {
+      step(dt, me, cam, player) {
         // One may also simply walk through a door, from either side.
         if (me && was && game.open) {
           const i = row.through([was[0], was[1]], [me[0], me[1]]);
@@ -90,7 +90,7 @@ export const doorsStation =
         }
         was = me;
         show();
-        row.step(dt, cam, !!me);
+        row.step(dt, cam, !!me, player);
       },
       dispose: () => row.dispose(),
     };

@@ -34,6 +34,8 @@ export const ours = [
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
   "packages/world/assets/town/rain/",
+  // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
+  "packages/world/assets/town/plain/",
   "packages/world/assets/town/rift/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
