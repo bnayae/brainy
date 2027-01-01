@@ -642,7 +642,7 @@ export class Globe {
     const g = piece.group;
     g.visible = rise > 0.001 || fly > 0.001;
     if (fly) {
-      const to = this.#near(piece);
+      const to = this.#near(s);
       g.position.lerpVectors(from, to.at, fly).addScaledVector(up, Math.sin(share * Math.PI) * 0.9);
       g.quaternion.slerpQuaternions(this.#group.quaternion, to.turn, share);
       g.scale.setScalar(mix(1, to.size, fly));
@@ -657,7 +657,7 @@ export class Globe {
     piece.light.value = ease(fly, 0.05, 0.6);
     piece.shine(this.#group);
   }
-  #near(piece: Piece) {
+  #near({ piece, land }: Story) {
     const up = this.#upright;
     const eye = this.#eye;
     const time = this.#o.calm ? 0 : this.#time;
@@ -685,7 +685,7 @@ export class Globe {
       0,
     );
     const turn = flat.premultiply(eye.quaternion.clone().multiply(new T.Quaternion().setFromEuler(lean)));
-    return { at, turn, size: (up ? NEARS.up : NEARS.wide) / piece.size };
+    return { at, turn, size: ((land?.nearer ?? 1) * (up ? NEARS.up : NEARS.wide)) / piece.size };
   }
   /** Tells the page where the ring is and what is said. */
   #show(camera: T.PerspectiveCamera, w: number, h: number, open: number) {

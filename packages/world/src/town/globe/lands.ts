@@ -11,6 +11,8 @@ export interface Land {
   source: string;
   /** What it wears when it has risen, instead of its colour on the map: from which longitude and latitude, and how many degrees. */
   face?: { picture: string; west: number; south: number; side: number };
+  /** It comes this much nearer than others: what belongs to it far away would keep it small. */
+  nearer?: number;
   /** What the place around the globe becomes. It is fetched only when the country is chosen. */
   landscape?: Landscape;
 }
@@ -118,6 +120,24 @@ const israel = {
   ground: new URL("../../../assets/town/globe-israel/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-israel/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-israel/edge.webp", import.meta.url).href,
+};
+const greece = {
+  face: new URL("../../../assets/town/globe-greece/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-greece/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-greece/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-greece/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-greece/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-greece/shadow.avif", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-greece/edge.webp", import.meta.url).href,
+};
+const norway = {
+  face: new URL("../../../assets/town/globe-norway/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-norway/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-norway/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-norway/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-norway/ground.webp", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-norway/shadow.avif", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-norway/edge.webp", import.meta.url).href,
 };
 const iceland = {
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
@@ -370,6 +390,63 @@ export const lands: readonly Land[] = [
       ),
       ground: { picture: iceland.ground, tile: [4.6, 5.6] },
       wall: { picture: iceland.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "GR",
+    fact: "יש בה כ־6,000 איים, ואנשים גרים רק ב־227 מהם.",
+    source: "https://www.visitgreece.gr/en/did-you-know",
+    face: { picture: greece.face, west: 19.2, south: 34.4, side: 9.8 },
+    // A harbour on an island in the morning, an old olive tree, and a house with a blue door.
+    landscape: {
+      boards: paintings(
+        greece,
+        0.934,
+        {
+          far: { at: [-222, -152], size: [444, 790], water: [0.02, 0.47] },
+          high: 270,
+          left: [-214, 262],
+          right: [-44, 268],
+        },
+        {
+          far: { at: [-655, -148], size: [1100, 618], water: [0.02, 0.47] },
+          high: 270,
+          left: [-416, 54],
+          right: [166, 60],
+        },
+      ),
+      ground: { picture: greece.ground, tile: [5.4, 4] },
+      shadow: { picture: greece.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: greece.edge, behind: 6.4, high: 0.62, tile: 5 },
+    },
+  },
+  {
+    id: "NO",
+    fact: "בקצה הצפוני שלה השמש לא שוקעת מאמצע מאי ועד סוף יולי.",
+    source: "https://www.visitnorway.com/things-to-do/nature-attractions/midnight-sun/",
+    face: { picture: norway.face, west: 3.5, south: 57, side: 31 },
+    nearer: 1.35,
+    // A fjord at midnight in the summer, and the sun over it.
+    landscape: {
+      boards: paintings(
+        norway,
+        0.825,
+        {
+          far: { at: [-222, -172], size: [444, 790], water: [0.02, 0.4] },
+          high: 300,
+          left: [-214, 234],
+          right: [-38, 236],
+        },
+        {
+          far: { at: [-410, -140], size: [1100, 618], water: [0.02, 0.38] },
+          high: 300,
+          left: [-416, 26],
+          right: [166, 32],
+        },
+      ),
+      ground: { picture: norway.ground, tile: [5.6, 3.8] },
+      shadow: { picture: norway.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: norway.edge, behind: 6.4, high: 0.62, tile: 5 },
     },
   },
   {
