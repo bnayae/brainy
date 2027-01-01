@@ -22,6 +22,13 @@ jobs:
         run: npm run budget
       - if: always()
         run: npm run e2e -- rain.spec --project=${{ matrix.size }}
+      - if: always()
+        run: |
+          python3 -m pip -q install pillow
+          for f in apps/web/shots/*-rain-*.png; do
+            python3 -c "from PIL import Image;import sys;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((780,780));i.save('/tmp/p.jpg',quality=62)" "$f"
+            echo "PICTURE $(basename $f) $(base64 -w0 /tmp/p.jpg)"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
