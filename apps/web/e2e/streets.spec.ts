@@ -257,30 +257,6 @@ test.describe("the pots in the garden", () => {
   });
 });
 
-test.describe("the jets in the square", () => {
-  test.setTimeout(600_000);
-  test.beforeEach(({ page }) => quick(page));
-
-  test("one says how high the next jet is, and what is alike in every step", async ({ page }) => {
-    const errors = watch(page);
-    await page.goto("/#/place/square");
-    await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, [0, 8.9], 0.4);
-    await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
-    await shot(page, "jets-1-on");
-    const three = [-1.68, 0, 1.68].map((x) => [x, 6.25] as const);
-    await tries(page, three, /✓ \d+\. מה הכלל/, { name: "להעלות את המים", near: 0.3 });
-    await shot(page, "jets-2-right");
-    await tries(page, three, /✓ כל פעם/, { near: 0.3 });
-    await press(page, "הבא");
-    await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
-    // Nothing holds one there. On the other side the cauldron stands in the straight way.
-    await walk(page, [-3, 13.5]);
-    await expect(told(page)).toHaveCount(0, slow);
-    expect(errors).toEqual([]);
-  });
-});
-
 test.describe("what time it is there", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

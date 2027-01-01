@@ -11,5 +11,5 @@ export const streets = {
   chemistry: () => import("./view/table"),
   countries: () => import("./view/countries"),
   geometry: () => import("./view/geometry"),
-  square: () => import("./view/plaza"),
+  square: () => import("./view/riddle"),
 };
