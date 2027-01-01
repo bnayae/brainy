@@ -3,12 +3,16 @@ import {
   Action,
   Amount,
   Button,
+  Close,
   Door,
   Frame,
+  Go,
   Help,
   Loading,
   Menu,
+  Next,
   SettingsButton,
+  Steps,
   Stick,
   signsOf,
   soundTopic,
@@ -222,9 +226,10 @@ export default function Town({
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
   // One thing is closed at a time. The menu lies over everything, and closing it leads back to what was open.
-  useBack(menu ? signs.steps : Number(help.open || more), () => {
+  useBack(menu ? signs.steps : Number(help.open || more || !!task?.steps), () => {
     if (menu) signs.back();
     else if (help.open) help.set(false);
+    else if (task?.steps) street?.learn(null);
     else setMore(false);
   });
   // The microphone should hear who speaks, and not the street.
@@ -352,6 +357,7 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
+  const steps = (!globe && task?.steps) || null;
   const guesses = globe?.act === "guess";
   const amount = task?.amount ?? (guesses && { name: "כמה פעמים", value: globe.amount ?? 1 });
   const sets = !!amount;
@@ -380,7 +386,8 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
-              hint={asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
+              hint={!steps && asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
+              steps={!steps && !!asked.asks?.learn && { name: asked.asks.learn, go: () => street?.learn(0) }}
             />
           )}
           {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
@@ -472,7 +479,25 @@ export default function Town({
                 <CountrySigns street={street} />
               </Suspense>
             )}
-            {task && act && (
+            {steps && (
+              // What is explained waits: a step on, or a step back.
+              <Next>
+                <Go
+                  to={steps.step + 1 < steps.of ? "next" : "end"}
+                  name={steps.step + 1 < steps.of ? "הבא" : "לחזור לחידה"}
+                  data-next
+                  onClick={() => street.learn(1)}
+                />
+                <Go
+                  to="back"
+                  look="quiet"
+                  name="הקודם"
+                  disabled={!steps.step}
+                  onClick={() => street.learn(-1)}
+                />
+              </Next>
+            )}
+            {task && act && !steps && (
               <Action
                 name={
                   task.of
@@ -488,7 +513,7 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {door && (
+            {door && !steps && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}
@@ -518,10 +543,12 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <p className="tw-told" data-aside={task?.aside}>
+              <div className="tw-told b-over" data-aside={task?.aside}>
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
-              </p>
+                {steps && <Steps {...steps} />}
+                {steps && <Close name="לחזור לחידה" onPress={() => street.learn(null)} />}
+              </div>
             )}
           </>
         )}

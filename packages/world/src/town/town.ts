@@ -1083,6 +1083,10 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
+  /** The help shows the way in steps: 0 opens it, 1 and -1 turn to the next one and back, and null closes it. */
+  learn(way: 0 | 1 | -1 | null) {
+    this.#plays?.learn?.(way);
+  }
   /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
   turn(by: number): number {
     return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);

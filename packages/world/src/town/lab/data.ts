@@ -104,7 +104,15 @@ export interface Task {
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
   amount?: { name: string; value: number };
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
-  asks?: { id: string; missed: boolean; hints: number };
+  asks?: {
+    id: string;
+    missed: boolean;
+    hints: number;
+    /** The help can also show the way in steps: how that is called there. */
+    learn?: string;
+  };
+  /** Such a step is shown now, and waits for whoever reads it. */
+  steps?: { step: number; of: number };
 }
 /** The cloud over the pool: its middle, and how far it reaches to each side and down from there, in metres. */
 export interface Cloud {

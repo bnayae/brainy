@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { riddle } from "..";
 import {
+  EXAMPLE_STEPS,
+  exampleOf,
   numbersOf,
   Riddle,
   type RiddleKept,
@@ -64,13 +66,12 @@ test("with the right number both lines come out, and with each other one exactly
     expect(Math.min(...all)).toBeGreaterThan(0);
     const on = all.indexOf(v[1]);
     where[on] = (where[on] ?? 0) + 1;
-    for (const known of [false, true])
-      for (const n of all) {
-        const { values, sums } = tryOut(task, v, n, known);
-        expect(values.every((a) => a > 0 && Number.isInteger(a))).toBe(true);
-        const comes = sums.filter((sum, k) => sum === sumOf(task, v, k)).length;
-        expect(comes, `${v}: ${n}`).toBe(n === v[1] ? 2 : 1);
-      }
+    for (const n of all) {
+      const { values, sums } = tryOut(task, v, n);
+      expect(values.every((a) => a > 0 && Number.isInteger(a))).toBe(true);
+      const comes = sums.filter((sum, k) => sum === sumOf(task, v, k)).length;
+      expect(comes, `${v}: ${n}`).toBe(n === v[1] ? 2 : 1);
+    }
   }
   // The right one isn't always on the same side.
   for (const n of where) expect(n).toBeGreaterThan(150);
@@ -117,4 +118,57 @@ test("what an older version kept is read as well, and it begins anew", () => {
   expect(riddleKeptOf({ at: 3, run: 0, lately: ["x-and-y"] })).toEqual(riddleNothing);
   expect(riddleKeptOf({ lately: [[12, 7]] }).lately).toEqual([[12, 7]]);
   expect(riddleKeptOf(null)).toEqual(riddleNothing);
+});
+
+test("the help works out another riddle: the same way, other things, and none of the numbers of this one", () => {
+  for (const { items } of riddle.packs)
+    for (const t of items as RiddleTask[])
+      for (let a = t.least[0]; a <= t.most[0]; a++)
+        for (let b = t.least[1]; b <= t.most[1]; b++) {
+          if (a === b) continue;
+          const v: Values = [a, b];
+          const of = numbersOf(t, v, dice(a * 31 + b));
+          const { task: other, values, step } = exampleOf(t, v, of);
+          expect(step).toBe(0);
+          expect({ lines: other.lines, asks: other.asks }).toEqual({ lines: t.lines, asks: t.asks });
+          for (const sign of other.signs) expect(t.signs).not.toContain(sign);
+          const board = [...v, ...of, sumOf(t, v, 0), sumOf(t, v, 1)];
+          const shown = [...values, sumOf(other, values, 0), sumOf(other, values, 1)];
+          for (const n of shown) expect(board, `${v}: ${values}`).not.toContain(n);
+          expect(Math.max(...shown)).toBeLessThan(21);
+        }
+});
+
+test("the help is turned step by step, and then the riddle is there as it was", () => {
+  const game = new Riddle({ task, kept: riddleNothing, keep() {}, random: dice(11) });
+  const wrong = [0, 1, 2].filter((i) => i !== right(game)) as [number, number];
+  game.choose(wrong[0]);
+  game.choose(1);
+  expect(game.state.misses).toBe(2);
+  const was = game.state;
+  game.learn();
+  expect(game.state.example?.step).toBe(0);
+  // Nothing of the riddle moves meanwhile.
+  game.choose(0);
+  game.hint();
+  game.turn(-1);
+  expect(game.state).toMatchObject({
+    ask: was.ask,
+    tried: was.tried,
+    hints: was.hints,
+    example: { step: 0 },
+  });
+  for (let i = 1; i < EXAMPLE_STEPS; i++) {
+    game.turn(1);
+    expect(game.state.example?.step).toBe(i);
+  }
+  game.turn(1);
+  expect(game.state).toEqual({ ...was, misses: 0 });
+  game.learn();
+  game.turn(1);
+  game.close();
+  expect(game.state.example).toBe(null);
+  // And it begins anew each time.
+  game.learn();
+  expect(game.state.example?.step).toBe(0);
 });

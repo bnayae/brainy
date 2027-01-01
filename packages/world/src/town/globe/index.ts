@@ -40,7 +40,7 @@ export interface GlobeSays {
   /** How near one is: as far as it goes, as close as it goes, or between the two. */
   near: "far" | "some" | "close";
   /** The country that is asked for, as long as nobody found it, and how it goes: a wrong one was chosen, and how many hints were given. */
-  asks?: { id: string; missed: boolean; hints: number };
+  asks?: { id: string; missed: boolean; hints: number; learn?: string };
 }
 /** A name that stands in the landscape of a country, and where that is on the page, in pixels. */
 export type GlobeSign = Omit<Sign, "at"> & { x: number; y: number };

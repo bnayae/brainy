@@ -859,7 +859,7 @@ test.describe("the board in the square", () => {
       if (name) await shot(page, `${name}-where`);
       await walk(page, at(-1.4, 2.85), 0.4);
       await does(page, "לבחור בדרך הזאת");
-      await expect(told(page)).toContainText("✓ הספל", slow);
+      await expect(told(page)).toContainText("✓ מתחילים", slow);
       // The first one was wrong, and stays closed.
       await tries(page, numbers.slice(1), /✓ העוגייה/);
     }
@@ -899,6 +899,108 @@ test.describe("the board in the square", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(door(page)).toHaveCount(0);
     await shot(page, "square-7-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("the help shows the way with another riddle, step by step, and leaves this one to whoever asks", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    const help = page.getByRole("button", { name: "עזרה", exact: true });
+    const learn = page.getByRole("button", { name: "איך פותרים?", exact: true });
+    const go = page.locator(".b-next .b-go");
+    /** What is told and the way out of it lie on nothing else. */
+    const free = () =>
+      page.evaluate(() => {
+        const of = (q: string) =>
+          [...document.querySelectorAll(q)].map((e) => ({ q, b: e.getBoundingClientRect() }));
+        const all = [
+          ".tw-told > .b-close",
+          "header .b-button",
+          ".b-next",
+          ".b-stick",
+          ".tw-told > b",
+        ].flatMap(of);
+        return all.flatMap((x, i) =>
+          all
+            .slice(i + 1)
+            .filter(
+              ({ q, b }) =>
+                q !== x.q &&
+                // The line of the words is wide, and the way out stands in its margin.
+                ![q, x.q].includes(".tw-told > b") &&
+                x.b.left < b.right - 1 &&
+                b.left < x.b.right - 1 &&
+                x.b.top < b.bottom - 1 &&
+                b.top < x.b.bottom - 1,
+            )
+            .map(({ q }) => `${x.q} on ${q}`),
+        );
+      });
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, at(0, 3.4));
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    await help.click();
+    await expect(learn).toBeVisible();
+    await shot(page, "help-1-ways");
+    await learn.click();
+    const steps = [
+      /חידה אחרת, אותה דרך/,
+      /כמה שווה תפוח אחד\?/,
+      /תפוח אחד שווה \d+$/,
+      /במקום התפוח/,
+      /האגס שווה \d+\. ככה גם אצלך/,
+    ];
+    for (const [i, words] of steps.entries()) {
+      await expect(told(page)).toContainText(words, slow);
+      // Nothing is chosen meanwhile, and nobody is asked to.
+      await expect(page.locator(".b-action")).toHaveCount(0);
+      await expect(help).toBeHidden();
+      expect(await free()).toEqual([]);
+      await page.waitForTimeout(700);
+      await shot(page, `help-2-step-${i + 1}`);
+      if (i === 2) {
+        await go.nth(1).click();
+        await expect(told(page)).toContainText(/כמה שווה תפוח אחד\?/, slow);
+        await go.first().click();
+        await expect(told(page)).toContainText(words, slow);
+      }
+      await go.first().click();
+    }
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    await expect(go).toHaveCount(0);
+
+    // Whoever walks away in the middle isn't held, and finds the riddle there again.
+    await help.click();
+    await learn.click();
+    await expect(told(page)).toContainText(steps[0] as RegExp, slow);
+    await walk(page, [4, 15.5]);
+    await expect(told(page)).toHaveCount(0);
+    await walk(page, at(0, 3.4));
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+
+    // After two mistakes the sign calls. Whoever was right at once walks away, and there is another riddle.
+    for (let i = 0; i < 8; i++) {
+      await tries(page, numbers, /✓ העוגייה|מתחילים/);
+      if (/מתחילים/.test(await says(page))) break;
+      await walk(page, [4, 15.5]);
+      await expect(told(page)).toHaveCount(0);
+      await walk(page, at(0, 3.4));
+      await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    }
+    await walk(page, at(1.4, 2.85), 0.4);
+    await does(page, "לבחור בדרך הזאת");
+    await expect(told(page)).toContainText("יש שני דברים", slow);
+    await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+    await shot(page, "help-3-calls");
+    await help.click();
+    await learn.click();
+    await expect(told(page)).toContainText(steps[0] as RegExp, slow);
+    await page.locator(".tw-told > .b-close").click();
+    // It is as it was, and the sign is quiet again.
+    await expect(told(page)).toContainText("יש שני דברים", slow);
+    await expect(page.locator(".b-help[data-calls]")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
