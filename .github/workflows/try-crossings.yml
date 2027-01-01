@@ -9,42 +9,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { size: galaxy-a16, what: crossings, spec: crossings.spec, grep: "the ways to other places" }
-          - {
-              size: galaxy-a16-sideways,
-              what: crossings,
-              spec: crossings.spec,
-              grep: "the ways to other places",
-            }
-          - { size: desktop, what: crossings, spec: crossings.spec, grep: "the ways to other places" }
-          - {
-              size: galaxy-a16,
-              what: walks,
-              spec: town.spec,
-              grep: "from the fractions through the gate|a press on a sign|the way to the (fractions|forge|harbour)",
-            }
-          - {
-              size: galaxy-a16-sideways,
-              what: walks,
-              spec: town.spec,
-              grep: "a press on a sign|the way to the (fractions|languages)|the cloud over the pool",
-            }
-          - {
-              size: desktop,
-              what: walks,
-              spec: town.spec,
-              grep: "from the fractions through the gate|the way to the (geometry|biology)",
-            }
-          - { size: galaxy-a16, what: roofs, spec: triangles.spec, grep: "through the gate to another place" }
-          - { size: galaxy-a16, what: doors, spec: streets.spec, grep: "the doors of the geometry" }
-          - { size: galaxy-a16-sideways, what: games, spec: rain.spec, grep: "." }
-          - { size: galaxy-a16, what: forge, spec: forge.spec, grep: "." }
-          - {
-              size: galaxy-a16,
-              what: speed,
-              spec: speed.spec,
-              grep: "in a street: (square|geometry|countries)",
-            }
+          - { size: galaxy-a16, what: crossings, spec: crossings.spec, grep: "." }
+          - { size: galaxy-a16-sideways, what: crossings, spec: crossings.spec, grep: "." }
+          - { size: desktop, what: crossings, spec: crossings.spec, grep: "." }
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

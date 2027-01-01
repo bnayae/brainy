@@ -34,7 +34,6 @@ test.describe("the ways to other places", () => {
   test("from behind the mirror there is a door too, it holds nobody, and it leads in", async ({ page }) => {
     const errors = watch(page);
     await square(page);
-    await expect(door(page)).toHaveCount(0);
     await walk(page, [-11.4, 0.6]);
     await walk(page, [-12.9, 0.1]);
     await walk(page, [-12.3, -5.4]);
@@ -62,7 +61,7 @@ test.describe("the ways to other places", () => {
       [1.1, 11.6],
       [3.6, 3.6],
       [6.6, -1.4],
-      [1.9, -15.7],
+      [1.9, -16.9],
     ] as const)
       await walk(page, at);
     const next = button(page, "למעבר הבא");

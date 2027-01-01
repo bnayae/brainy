@@ -91,7 +91,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|rain.spec|vessel.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|crossings.spec|forge.spec|rain.spec|vessel.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|speed.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -137,7 +137,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, chemistry, hints, globe, sheets, tenses, waiting, places]
+        what: [ways, crossings, chemistry, hints, globe, sheets, tenses, waiting, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,8 +153,10 @@ jobs:
           GLOBE="the globe|Peru"
           SHEETS="its history hangs on painted sheets"
           TENSES="what happens every day|a friend in the street of words" WAITING="a cloud what is going to happen|a door shows what she has done"
+          SPEC=town.spec
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
+            crossings) SPEC=crossings.spec; PART=() ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
             hints) PART=(--grep "$HINTS") ;;
             globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
@@ -165,7 +167,7 @@ jobs:
             places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES|$WAITING") ;;
           esac
           npm run build
-          npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          npm run e2e -- "$SPEC" --project=${{ matrix.size }} "${PART[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
