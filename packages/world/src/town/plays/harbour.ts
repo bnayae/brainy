@@ -215,7 +215,7 @@ export class Quay {
   }
   shot(x: number, upright: boolean): Shot {
     return upright
-      ? { from: [x * 0.06, 6.9, 25.8], to: [x * 0.04, 0.9, 11], fov: 64 }
+      ? { from: [x * 0.06, 6.7, 24.9], to: [x * 0.04, 0.9, 11], fov: 67 }
       : { from: [x * 0.2, 5.4, 23.4], to: [x * 0.1, 1.5, 11], fov: 47 };
   }
   dispose() {
