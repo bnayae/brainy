@@ -1,5 +1,6 @@
 import { Group } from "three";
 import { type CirclePaint, Circles, RADIUS } from "../street/circles";
+import { inside } from "../street/inside";
 import { Board } from "../yard/signs";
 
 type Places = readonly (readonly [x: number, z: number])[];
@@ -88,6 +89,11 @@ export class Picks {
   /** Which one a point on the ground is in, or -1. `more`: metres around it that count too. */
   in(x: number, z: number, more = 0.15): number {
     return this.at.findIndex(([a, b]) => Math.hypot(x - a, z - b) < RADIUS * this.offer.size + more);
+  }
+  /** The one that somebody stands in now. */
+  stands(x: number, z: number): number {
+    const far = this.at.map(([a, b]) => Math.hypot(x - a, z - b));
+    return inside(far, RADIUS * this.offer.size + 0.15, this.here);
   }
   /** Whether that is too far to still think about it. */
   far(x: number, z: number): boolean {

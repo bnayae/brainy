@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PlaceScene } from "../scene";
 
 /** Cream paper, a little worn, with its edge in ink, in the manner of the street. */
@@ -52,6 +53,23 @@ export class Kit {
     const m = this.#scene.painted(t);
     this.#plain.set(colour, m);
     return m;
+  }
+  /** Whatever in it has one colour and stays where it is in it becomes one thing, so that the phone draws it in one go. */
+  join(group: T.Group) {
+    const alike = new Map<unknown, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
+    for (const o of group.children)
+      if (o instanceof T.Mesh) alike.set(o.material, [...(alike.get(o.material) ?? []), o]);
+    for (const [first, ...others] of alike.values()) {
+      if (!first || !others.length) continue;
+      const all = [first, ...others];
+      for (const o of all) {
+        o.updateMatrix();
+        o.geometry.applyMatrix4(o.matrix);
+      }
+      group.add(new T.Mesh(mergeGeometries(all.map((o) => o.geometry)), first.material));
+      group.remove(...all);
+      for (const o of all) o.geometry.dispose();
+    }
   }
   /** What is drawn on a canvas. Draw on it again, and say so to the picture of it (`map.needsUpdate`). */
   painted(canvas: HTMLCanvasElement) {

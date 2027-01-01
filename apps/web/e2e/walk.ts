@@ -46,7 +46,13 @@ export async function does(page: Page, name: string) {
   const before = await says(page);
   const button = page.getByRole("button", { name, exact: true });
   const shut = page.getByRole("button", { name, exact: true, disabled: true });
-  await expect(button).toBeEnabled(slow);
+  try {
+    await expect(button).toBeEnabled(slow);
+  } catch (error) {
+    // Where one stands tells whether it is closed because one isn't in a circle, or for another reason.
+    console.log(`"${name}" stays closed at ${JSON.stringify(await where(page))}: ${await says(page)}`);
+    throw error;
+  }
   await button.click();
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
   let closed = 0;
