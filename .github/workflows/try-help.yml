@@ -11,14 +11,30 @@ jobs:
         size: [galaxy-a16]
         what:
           - { name: streets-1, file: streets.spec, grep: "times table|quay of the harbour|boats at|pots in" }
-          - { name: streets-2, file: streets.spec, grep: "jets in|what time it is|map that lies|treasure|island and" }
-          - { name: streets-3, file: streets.spec, grep: "plates of|doors of|what grows|ladder of|hall of skel" }
+          - {
+              name: streets-2,
+              file: streets.spec,
+              grep: "jets in|what time it is|map that lies|treasure|island and",
+            }
+          - {
+              name: streets-3,
+              file: streets.spec,
+              grep: "plates of|doors of|what grows|ladder of|hall of skel",
+            }
           - { name: streets-4, file: streets.spec, grep: "board in the square|brings the bowl" }
           - { name: globe-1, file: town.spec, grep: "asks for a country|asks for Israel|how large Peru" }
           - { name: globe-2, file: town.spec, grep: "after Peru|after (EG|IS|GR|NO) was" }
-          - { name: words-1, file: town.spec, grep: "plays a round at the stall|three friends|a friend in the street" }
+          - {
+              name: words-1,
+              file: town.spec,
+              grep: "plays a round at the stall|three friends|a friend in the street",
+            }
           - { name: words-2, file: town.spec, grep: "one thing stands there|the bell rings|the press asks" }
-          - { name: wall, file: "town.spec mirrors.spec", grep: "elements of water from the wall|nobody is stuck|lays the tongue" }
+          - {
+              name: wall,
+              file: "town.spec mirrors.spec",
+              grep: "elements of water from the wall|nobody is stuck|lays the tongue",
+            }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
