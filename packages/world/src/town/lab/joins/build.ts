@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Made, Task } from "../data";
 import { type Form, SIZE } from "../glass";
-import { type Atom, atoms, formOf, type Goal, goals } from "./goals";
+import { type Atom, atoms, formOf, type Goal, goals, Ladder, type Rung } from "./goals";
 import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
 
 const LINE = -23.625;
@@ -33,9 +33,12 @@ interface Flight {
 export class Build implements Stage {
   readonly ground = new T.Group();
   readonly quiet = "wall";
+  /** The three that wait on the stones. */
+  readonly lit = KINDS;
+  readonly #ladder: Ladder;
+  #rung: Rung | null = null;
   readonly #stones: Record<Atom, Stone>;
   readonly #sound: (name: Sounds) => void;
-  #which = 0;
   #got: boolean[] = [];
   #fly: Flight | null = null;
   /** The stone that somebody stands on. */
@@ -51,25 +54,36 @@ export class Build implements Stage {
   #idle = 0;
   #flash = -1;
   #up = true;
+  /** How much of the stones is there: none while the atoms come from the wall. */
+  #seen = 1;
   #made: Made[] = [];
 
-  constructor(sound: (name: Sounds) => void) {
+  constructor(sound: (name: Sounds) => void, ladder = new Ladder()) {
     this.#sound = sound;
+    this.#ladder = ladder;
     const { stones } = PLACES.up;
     const stone = (k: Atom) => new Stone(atoms[k].colour, stones[k], LINE);
     this.#stones = { H: stone("H"), O: stone("O"), C: stone("C") };
     this.ground.add(...KINDS.map((k) => this.#stones[k].mesh));
-    this.#next(0);
+    this.#fresh();
   }
   get #goal(): Goal {
-    return goals[this.#which] ?? goals[0];
+    return goals.find((g) => g.id === this.#rung?.goal) ?? goals[0];
   }
   /** The first place that is still empty. */
   get #empty(): number {
     return this.#got.indexOf(false);
   }
-  #next(which: number) {
-    this.#which = which % goals.length;
+  /** One is through with it. What comes after it may be somewhere else. */
+  #next() {
+    this.#ladder.next();
+    if (this.#mine) this.#fresh();
+  }
+  get #mine() {
+    return this.#ladder.now.from === "stones";
+  }
+  #fresh() {
+    if (this.#mine) this.#rung = this.#ladder.now;
     this.#got = this.#goal.parts.map(() => false);
     this.#done = -1;
     this.#came = this.#idle = this.#hints = 0;
@@ -78,7 +92,7 @@ export class Build implements Stage {
   }
   holds(x: number, z: number, was: boolean) {
     const more = was ? 1 : 0;
-    return Math.abs(x + 1.86) < 5.6 + more && z < -19.2 + more && z > -28;
+    return this.#mine && Math.abs(x + 1.86) < 5.6 + more && z < -19.2 + more && z > -28;
   }
   view(up: boolean): View {
     return up
@@ -88,7 +102,8 @@ export class Build implements Stage {
   begin() {
     this.#idle = 0;
     // Whoever comes back finds something to do.
-    if (this.#done >= 0) this.#next(this.#which + 1);
+    if (this.#rung !== this.#ladder.now) this.#fresh();
+    else if (this.#done >= 0) this.#next();
   }
   says(): Task {
     const goal = this.#goal;
@@ -143,6 +158,7 @@ export class Build implements Stage {
     const S = size * goal.size;
     this.#came += on > 0 ? dt : 0;
     this.#idle += dt;
+    this.#seen += ((this.#mine ? 1 : 0) - this.#seen) * (1 - Math.exp(-dt * 3));
     const time = this.#came;
     this.#on = null;
     for (const k of KINDS) {
@@ -157,8 +173,8 @@ export class Build implements Stage {
     if (finished) {
       this.#done += dt;
       // One goes on when one has read it, or walks off the stone.
-      if (!this.#fly && !this.#own && (this.#done > STAYS || (this.#done > 4 && !this.#on)))
-        return this.#next(this.#which + 1);
+      if (this.#mine && !this.#fly && !this.#own && (this.#done > STAYS || (this.#done > 4 && !this.#on)))
+        return this.#next();
     }
     const want = finished ? null : (goal.parts[this.#empty]?.atom ?? null);
 
@@ -171,7 +187,7 @@ export class Build implements Stage {
         mine ? 1 : calls ? 0.55 + 0.45 * beat : 0,
         calls && !calm ? (time * 0.55) % 1 : -1,
         // From far only a thin line, a part of the ground.
-        mix(0.35, k === want || mine || !here ? 1 : 0.6, on),
+        this.#seen * mix(0.35, k === want || mine || !here ? 1 : 0.6, on),
       );
       this.#lift[k] += ((mine ? 1 : 0) - this.#lift[k]) * (1 - Math.exp(-dt * 9));
       const at = this.#over(k, false);

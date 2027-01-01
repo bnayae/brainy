@@ -94,6 +94,8 @@ interface Thing extends Spot {
   brown?: number;
   spot?: T.Vector3 | null;
 }
+/** The names of what somebody may want to hear more about. */
+const TOLD = ["water", "carbon", "rust"] as const;
 export interface WakesOptions extends LabUniforms {
   spots: Record<Kind, Spot>;
   /** The picture without the glass. */
@@ -610,15 +612,14 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     }
     // The clearest names first, and three at most.
     tags.sort((a, b) => b.show - a.show);
-    tags = [...more.tags, ...tags.slice(0, 3)];
+    tags = [...more.tags.filter((t) => t.show > 0.01), ...tags.slice(0, 3)];
     list.push(...more.list);
     dots.push(...more.dots);
     glass.set(list, dots, cam, w * ratio, h * ratio);
-    fresh = tags.flatMap(({ name, ...rest }) =>
-      rest.show > 0.01 && (name === "water" || name === "carbon" || name === "rust")
-        ? [{ name, at: rest.at, far: rest.far, show: rest.show }]
-        : [],
-    );
+    fresh = tags.flatMap(({ name: called, at, far, show }) => {
+      const name = TOLD.find((n) => n === called);
+      return name && show > 0.01 ? [{ name, at, far, show }] : [];
+    });
     names.forEach((n, i) => {
       const tag = tags[i];
       if (tag) n.set(tag, R, cam, h);

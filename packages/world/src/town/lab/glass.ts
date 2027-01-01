@@ -54,6 +54,11 @@ export const SIZE: Record<string, number> = {
   Fe: 0.31,
   hand: 0.085,
 };
+/** An element that no molecule of the street has becomes a ball too, with the colour of its tile. */
+export function asGlass(symbol: string, colour: Three) {
+  GLASS[symbol] ??= { rim: colour, dark: 0.2 };
+  SIZE[symbol] ??= 0.33;
+}
 const a = (104.5 / 360) * Math.PI;
 const SHAPE: Record<Shape, Form> = {
   water: {

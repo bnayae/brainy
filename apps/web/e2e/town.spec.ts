@@ -351,6 +351,57 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("in the street of chemistry one takes the elements of water from the wall, and the water falls", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const late: string[] = [];
+    page.on("requestfinished", (r) => /\/fall-[^/]*\.js/.test(r.url()) && late.push(r.url()));
+    // Whoever has built water from the stones looks for its elements alone.
+    await page.addInitScript(() => localStorage.setItem("brainy.lab.rung", "1"));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    expect(late).toEqual([]);
+    const words = page.locator(".tw-told");
+    const bond = button(page, "לחבר את האטומים");
+    await walk(page, [0.4, -21]);
+    await expect(words).toContainText("להרכיב מים", slow);
+    await expect(words).not.toContainText("חמצן");
+    await fits(page);
+    // A step to the side is a column of the wall, and one forward is a row.
+    await walk(page, [3.65, -22.7], 0.16);
+    const oxygen = button(page, "לקחת חמצן");
+    await expect(oxygen).toBeVisible(slow);
+    await shot(page, "21-points");
+    await oxygen.click();
+    await expect(words).toContainText("האבן שמאירה", slow);
+    // Without the hydrogens its hands are free, and nothing is lost.
+    await walk(page, [-0.93, -26.31]);
+    await expect(bond).toHaveAttribute("aria-disabled", "false", slow);
+    await bond.click();
+    await expect(words).toContainText("עוד לא מים", slow);
+    await expect(words).toContainText("שתי ידיים פנויות");
+    await fits(page);
+    await shot(page, "22-free-hands");
+    await walk(page, [-3.85, -23.2], 0.16);
+    const hydrogen = button(page, "לקחת מימן");
+    await expect(hydrogen).toBeVisible(slow);
+    await hydrogen.click();
+    await hydrogen.click();
+    await walk(page, [-0.93, -26.31]);
+    await expect(bond).toHaveAttribute("aria-disabled", "false", slow);
+    await bond.click();
+    await expect(words).toContainText("H₂O", slow);
+    await expect(words).toContainText("מים!", slow);
+    expect(late).toHaveLength(1);
+    await shot(page, "23-water-falls");
+    // One walks away while it falls, and nothing holds one back.
+    await walk(page, [0.4, -13], 0.8);
+    await expect(bond).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("a press on a sign sends the power to it, and the player runs there alone. The stick takes over", async ({
     page,
   }) => {

@@ -1,9 +1,10 @@
 import * as T from "three";
+import type { Doer, Doing } from "../../characters/strike";
 import type { LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
 import { neon } from "./neon";
-import { table } from "./table";
+import { table, tilesOf } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
 
@@ -21,6 +22,10 @@ export interface LabOptions extends LabUniforms {
   /** Somebody came to where one joins things oneself, and what is asked there. Null when they have left. */
   onTask(task: Task | null): void;
   onSound(name: "tap" | "right" | "place" | "throw"): void;
+  /** What the player does with the whole body, such as pointing. Null: nothing. */
+  over?(make: ((o: Doer) => Doing) | null): void;
+  /** Builds the programs of what comes later, before it is seen. */
+  compile?(o: T.Object3D): Promise<unknown>;
 }
 
 /** Rust begins in spots, joins, and leaves a paler orange where it is newest. */
@@ -45,7 +50,7 @@ export class Lab {
   /** How dark the houses are, so that what hangs before them leads. */
   readonly #dusk = { value: 0 };
 
-  constructor({ data, scene, houses, mist, light, onTask, onSound, ...own }: LabOptions) {
+  constructor({ data, scene, houses, mist, light, onTask, onSound, over, compile, ...own }: LabOptions) {
     const { time, low } = own;
     this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
     const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
@@ -53,7 +58,15 @@ export class Lab {
     scene.add(clear, ...neon({ ...data.neon, time, low }), trail({ ...data.trail, low }));
     const rust = { value: new T.Vector4() };
     this.#wakes = wakes({ ...own, spots: data.wakes, behind: this.#behind, rust });
-    this.joins = new Joins({ behind: this.#behind, light, onTask, onSound });
+    this.joins = new Joins({
+      behind: this.#behind,
+      light,
+      tiles: tilesOf(data.wall),
+      onTask,
+      onSound,
+      over,
+      compile,
+    });
     scene.add(this.#wakes.under, this.joins.ground);
     this.#wakes.over.add(this.joins.over);
     // The gate and the stalls share a painting, and only what is near the spot turns brown.
@@ -94,7 +107,7 @@ export class Lab {
     calm: boolean,
   ) {
     const more = this.joins.step(dt, at, cam, calm);
-    this.#wall?.step(dt, this.joins.quiet.wall);
+    this.#wall?.step(dt, this.joins.quiet.wall, this.joins.lit);
     this.#dusk.value = this.joins.quiet.street;
     this.#awake =
       this.#wakes.step(dt, at, cam, [w, h, ratio], calm, more, this.joins.on) || this.joins.look > 0;
@@ -139,6 +152,7 @@ export class Lab {
   /** What is in the scene of the place is let go of with it. */
   dispose() {
     this.#behind.dispose();
+    this.joins.dispose();
     this.#wakes.dispose();
     this.#wakes.over.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;

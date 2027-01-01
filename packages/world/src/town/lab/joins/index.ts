@@ -1,6 +1,10 @@
 import * as T from "three";
+import type { Doer, Doing } from "../../../characters/strike";
 import type { Made, Task } from "../data";
+import type { Tile } from "../table";
 import { Build } from "./build";
+import { Gather } from "./gather";
+import { Ladder } from "./goals";
 import { Ice } from "./ice";
 import { Proteins } from "./proteins";
 import { type Drawn, ease, type Sounds, type Stage } from "./stage";
@@ -33,11 +37,21 @@ export class Joins {
     /** The picture without the glass. */
     behind: T.Texture;
     light: boolean;
+    /** The wall of the elements, tile by tile. */
+    tiles: readonly Tile[];
     onTask(task: Task | null): void;
     onSound(name: Sounds): void;
+    over?(make: ((o: Doer) => Doing) | null): void;
+    compile?(o: T.Object3D): Promise<unknown>;
   }) {
     this.#onTask = o.onTask;
-    this.#all = [new Build(o.onSound), new Ice(o.onSound), new Proteins(o.onSound, o.behind, o.light)];
+    const ladder = new Ladder();
+    this.#all = [
+      new Build(o.onSound, ladder),
+      new Gather(o, ladder),
+      new Ice(o.onSound),
+      new Proteins(o.onSound, o.behind, o.light),
+    ];
     this.ground.add(...this.#all.map((s) => s.ground));
     this.over.add(...this.#all.flatMap((s) => s.over ?? []));
   }
@@ -51,8 +65,17 @@ export class Joins {
   }
   /** How dark the wall of the elements is, and how dark every house, from 0 to 1. */
   get quiet() {
-    const { quiet } = this.#now ?? {};
-    return { wall: quiet === "wall" ? this.look : 0, street: quiet === "street" ? this.look : 0 };
+    const { quiet, dark = 1 } = this.#now ?? {};
+    const much = this.look * dark;
+    return { wall: quiet === "wall" ? much : 0, street: quiet === "street" ? much : 0 };
+  }
+  /** The element that somebody points at now. */
+  get pointsAt(): string | undefined {
+    return this.#here ? this.#now?.pointsAt : undefined;
+  }
+  /** The elements that stay lit on the wall. */
+  get lit(): readonly string[] {
+    return this.#now?.lit ?? [];
   }
   /** From which side the eye looks at it. */
   side(up: boolean): number {
@@ -93,7 +116,7 @@ export class Joins {
         this.#now = next;
         this.#here = true;
         next.begin();
-      }
+      } else this.#here = false;
     } else if (!next) this.#here = false;
     this.#look = Math.min(1, Math.max(0, this.#look + (this.#here ? dt / COMES : -dt / GOES)));
     this.#t = this.#look > 0 ? this.#t + dt : 0;
@@ -129,6 +152,9 @@ export class Joins {
       cam.updateMatrixWorld(true);
     }
     return out;
+  }
+  dispose() {
+    for (const s of this.#all) s.dispose?.();
   }
   /** The page hears only what is new. */
   #tell() {

@@ -109,7 +109,7 @@ export class PlaceScene {
     spare = false,
     /** The code of what only that street has, when this is the one. */
     Made?: typeof Lab,
-    says?: Pick<LabOptions, "onTask" | "onSound">,
+    says?: Pick<LabOptions, "onTask" | "onSound" | "over" | "compile">,
     readonly inked = false,
   ) {
     this.#o = o;

@@ -71,7 +71,9 @@ export interface Task {
   /** The aim in a few words, and what one does now. */
   name: string;
   text: string;
-  act: "send" | "cold" | "thaw" | "join" | "part";
+  act: "send" | "take" | "bond" | "cold" | "thaw" | "join" | "part";
+  /** What the button is about now, for whoever hears the page: the element that is pointed at. */
+  of?: string;
   /** The button does something now. */
   ready: boolean;
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
