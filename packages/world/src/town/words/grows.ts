@@ -70,7 +70,7 @@ const CAKE = 0.76;
 const ORDER = [-60, -120, 0, 180, 60, 120].map((a) => (a * Math.PI) / 180);
 const PIECES = ORDER.length;
 /** How much of it all one piece takes. */
-const EACH = 0.13;
+const EACH = 0.125;
 /** A cake is eaten, piece by piece. Then a bird comes for the crumbs. */
 export class Cake extends Happens {
   readonly runs = 0.45;
@@ -133,7 +133,7 @@ export class Cake extends Happens {
     }
     this.#crumbs.done(this.gone.value);
     // It is shy, and comes only when nobody eats any more.
-    const comes = soft(k, 0.86, 1);
+    const comes = soft(k, 0.88, 1);
     const { mesh } = this.#bird;
     mesh.visible = comes > 0.01;
     const pecks =

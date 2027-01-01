@@ -241,5 +241,5 @@
     "umbrella",
     "cloud"
   ],
-  "past": ["bell", "door", "ajar", "cake", "plate", "full", "empty", "box", "painted", "flower"]
+  "bell": ["bell"]
 }

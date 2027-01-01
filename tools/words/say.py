@@ -170,15 +170,24 @@ def days() -> dict:
 
 
 # What was going on when the bell rang (midst.ts), and what is done already (done.ts).
-AMID = {"run": ("ɹˈʌnɪŋ", "ɹˈæn"), "jump": ("ʤˈʌmpɪŋ", "ʤˈʌmpt"), "read": ("ɹˈidɪŋ", "")}
+AMID = {
+    "spill": ("he", "spˈɪlɪŋ", "spˈɪld", " ðə mˈɪlk"),
+    "plant": ("they", "plˈæntɪŋ", "plˈæntᵻd", " ɐ flˈWəɹ"),
+    "eat": ("she", "ˈitɪŋ", "ˈAt", " ðə kˈAk"),
+    "open": ("they", "ˈOpənɪŋ", "ˈOpənd", " ðə bˈɑks"),
+    "write": ("she", "ɹˈITɪŋ", "ɹˈOt", " ɐ lˈɛTəɹ"),
+    "paint": ("he", "pˈAntɪŋ", "pˈAntᵻd", " ðə wˈɔl"),
+    "rain": ("it", "ɹˈAnɪŋ", "ɹˈAnd", ""),
+}
+NAMES = {"she": "ʃi", "he": "hi", "they": "ðA", "it": "ɪt"}
 RANG = "wɛn ðə bˈɛl ɹˈæŋ."
 FEATS = {
-    "open": ("ˈOpənd", "ðə dˈɔɹ"),
-    "close": ("klˈOzd", "ðə dˈɔɹ"),
-    "eat": ("ˈiTᵊn", "ðə kˈAk"),
-    "drink": ("dɹˈʌŋk", "ðə mˈɪlk"),
-    "plant": ("plˈæntᵻd", "ɐ flˈWəɹ"),
-    "paint": ("pˈAntᵻd", "ðə bˈɑks"),
+    "plant": ("she", "plˈæntᵻd", "ɐ flˈWəɹ"),
+    "open": ("he", "ˈOpənd", "ðə bˈɑks"),
+    "eat": ("they", "ˈiTᵊn", "ðə kˈAk"),
+    "write": ("he", "ɹˈɪTᵊn", "ɐ lˈɛTəɹ"),
+    "paint": ("they", "pˈAntᵻd", "ðə wˈɔl"),
+    "spill": ("she", "spˈɪld", "ðə mˈɪlk"),
 }
 LONG = {
     "ten": "fɔɹ tˈɛn mˈɪnəts",
@@ -198,24 +207,23 @@ def chime(seconds: float = 1.5) -> np.ndarray:
 
 
 def bell() -> dict:
-    out = {"bell": None, "stops-any": (ASK, f"ʃi stˈɑpt {RANG}")}
-    for act, (doing, did) in AMID.items():
-        out[f"midst-{act}"] = (ASK, f"ʃi wʌz {doing} {RANG}")
-        if did:
-            out[f"starts-{act}"] = (ASK, f"ʃi {did} {RANG}")
-    out["midst-jump-all"] = (ASK, f"ðA wɜɹ {AMID['jump'][0]} {RANG}")
+    out = {"bell": None}
+    for who in ("she", "he", "they"):
+        out[f"stops-{who}"] = (ASK, f"{NAMES[who]} fˈɪnɪʃt {RANG}")
+    for act, (who, doing, did, what) in AMID.items():
+        was = "wɜɹ" if who == "they" else "wʌz"
+        out[f"midst-{act}"] = (ASK, f"{NAMES[who]} {was} {doing}{what} {RANG}")
+        out[f"starts-{act}"] = (ASK, f"{NAMES[who]} {did}{what} {RANG}")
     return out
 
 
 def done() -> dict:
     out = {}
-    for feat, (form, what) in FEATS.items():
-        out[f"has-{feat}"] = (ASK, f"ʃi hæz {form} {what}.")
-        out[f"not-{feat}"] = (ASK, f"ʃi hæz nˈɑt {form} {what} jˈɛt.")
-    for feat in ("open", "close"):
-        form, what = FEATS[feat]
-        out[f"once-{feat}"] = (ASK, f"ʃi {form} {what} jˈɛstəɹdˌA.")
-    out["has-paint-all"] = (ASK, "ðA hæv pˈAntᵻd ðə bˈɑks.")
+    for feat, (who, form, what) in FEATS.items():
+        have = "hæv" if who == "they" else "hæz"
+        out[f"has-{feat}"] = (ASK, f"{NAMES[who]} {have} {form} {what}.")
+        out[f"not-{feat}"] = (ASK, f"{NAMES[who]} {have} nˈɑt {form} {what} jˈɛt.")
+    out["once-open"] = (ASK, "hi ˈOpənd ðə bˈɑks jˈɛstəɹdˌA.")
     for of, time in LONG.items():
         out[f"long-{of}"] = (ASK, f"ʃi hæz wˈATᵻd {time}.")
     return out

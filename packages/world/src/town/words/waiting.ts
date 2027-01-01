@@ -4,9 +4,9 @@
  * `voice.ts`.
  */
 export const models: Record<string, readonly [shapes: string, painting: string]> = {
-  past: [
-    new URL("../../../assets/words/past.bin", import.meta.url).href,
-    new URL("../../../assets/words/past.avif", import.meta.url).href,
+  bell: [
+    new URL("../../../assets/words/bell.bin", import.meta.url).href,
+    new URL("../../../assets/words/bell.avif", import.meta.url).href,
   ],
 };
 export const voices: Record<string, string> = {

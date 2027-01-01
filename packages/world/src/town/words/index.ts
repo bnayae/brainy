@@ -34,7 +34,7 @@ const TIMES: Record<string, string> = {
   "כל יום": "days",
   "שלושה זמנים": "thrice",
   הפעמון: "bell",
-  הדלת: "done",
+  כבר: "done",
 };
 /** From how near a place has its name over it, in metres. */
 const CLOSE = 11;
@@ -166,8 +166,8 @@ export class WordStreet {
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
         ["שלושה זמנים", -4.9, 2.4, 2.8],
-        ["הפעמון", 5.6, 1.9, -11],
-        ["הדלת", -5.5, 2.7, -24.6],
+        ["הפעמון", 5, 2.9, -12.2],
+        ["כבר", -5.5, 2.7, -24.6],
         ["שיחה", ...Talk.sign],
       ] as const
     ).flatMap(([name, ...at]) => {

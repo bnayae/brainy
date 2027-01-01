@@ -1705,16 +1705,14 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the bell rings where one puts it, and a door shows what she has done", async ({ page }) => {
+  test("the bell rings in the midst of things, and the thing itself shows what is done", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => {
       localStorage.setItem("brainy.language", "en");
-      const met = (ids: string[]) => JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1])));
-      const bells = ["starts-run", "starts-jump", "stops-run", "midst-jump", "midst-read"];
-      localStorage.setItem("brainy.bell.en", met(bells));
-      const looks = ["close", "eat", "drink", "plant", "paint"].map((f) => `looks-${f}`);
-      localStorage.setItem("brainy.done.en", met(looks));
+      // Everything but the box was found once, so that it comes first.
+      const looks = ["plant", "eat", "write", "paint", "spill"].map((f) => [`looks-${f}`, 1]);
+      localStorage.setItem("brainy.done.en", JSON.stringify(Object.fromEntries(looks)));
     });
     await page.goto("/#/place/languages");
     await at(page, "רחוב המילים");
@@ -1723,32 +1721,35 @@ test.describe("walking between the places", () => {
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
 
-    // The bell rings where one puts it, and the sentence that fits is another one.
+    // Three times the same thing, as it was when the bell rang.
     await walk(page, [0, 8]);
     await walk(page, [0.9, -1]);
-    await walk(page, [2.9, -5.3]);
-    await shown(page, /^מתי צלצל הפעמון\?/);
-    await expect(said).toContainText("She was running when the bell rang.", slow);
+    await walk(page, [2.4, -5]);
+    await walk(page, [4.4, -8.1]);
+    const met = await shown(page, /^איך זה נראה כשהפעמון צלצל/);
+    expect(met).toContain("הפעמון צלצל!");
+    expect(met).toContain("ככה משחקים");
+    await expect(said).toContainText("when the bell rang.", slow);
     await pictures(page, 20);
     await fits(page);
     await shot(page, "54-bell");
-    await walk(page, [3.5, -7.3], 0.3);
-    await choose.click();
-    await expect(words).toContainText("הפעמון צלצל, ואז היא התחילה לרוץ", { timeout: 60_000 });
-    await shot(page, "55-first");
-    await walk(page, [3.5, -10.5], 0.3);
+    const sentence = await said.innerText();
+    const right = /finished/.test(sentence) ? 6.75 : /(was|were) \w+ing/.test(sentence) ? 5 : 3.25;
+    await walk(page, [right, -10], 0.3);
     await expect(choose).toBeVisible(slow);
     await choose.click();
-    await expect(words).toContainText("נכון!", { timeout: 60_000 });
-    await shot(page, "56-amid");
+    await expect(words).toContainText("נכון!", slow);
+    await pictures(page, 24);
+    await fits(page);
+    await shot(page, "55-rang");
 
-    // And what she has done one sees now.
-    await walk(page, [2, -5.5]);
+    // And what is done already one sees now.
+    await walk(page, [2, -7]);
     await walk(page, [0.9, -12]);
     await walk(page, [-4, -16.5]);
     await walk(page, [-4.8, -20.4]);
     await shown(page, /^רצים אל איך שזה נראה עכשיו/);
-    await expect(said).toContainText("She has opened the door.", slow);
+    await expect(said).toContainText("He has opened the box.", slow);
     await pictures(page, 20);
     await fits(page);
     await shot(page, "57-door");
@@ -1756,11 +1757,11 @@ test.describe("walking between the places", () => {
       await walk(page, [x, -22.2], 0.3);
       if (!(await choose.isVisible())) continue;
       await choose.click();
-      await expect(words).toContainText(/נכון!|עוד לא/, slow);
+      await expect(words).toContainText(/נכון!|עוד סגורה/, slow);
       await pictures(page, 4);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("הדלת פתוחה", slow);
+    await expect(words).toContainText("הקופסה פתוחה", slow);
     await shot(page, "58-open");
     expect(errors).toEqual([]);
   });

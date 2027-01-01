@@ -26,53 +26,56 @@ const ones: Who[] = ["she", "he"];
 describe("what was going on, and what is done already", () => {
   const { midst, done } = tenses;
   test("everything that can be asked is said", () => {
-    const heard = hears("bell");
-    for (const ask of midst.asks)
-      if (ask.kind === "gap") heard(midst.missing(ask).whole);
-      else {
-        // Each circle has its own sentence, also where it isn't the one that was asked for.
-        for (const when of whens)
-          if (when !== "starts" || ask.act !== "read") heard(midst.says(ask.act, when));
-      }
-    expect(voices["en-bell"]?.bell).toBeDefined();
+    for (const act of turns)
+      for (const when of whens) if (when !== "stops" || midst.ends(act)) hears("bell")(midst.says(act, when));
     for (const ask of done.asks)
-      if (ask.kind === "gap") hears("done")(done.missing(ask).whole);
-      else if (ask.kind === "long") hears("done")(done.long(ask.of).whole);
+      if (ask.kind === "long") hears("done")(done.long(ask.of).whole);
       else for (const line of [done.has(ask.feat), done.not(ask.feat)]) hears("done")(line);
-    for (const feat of ["open", "close"] as const) hears("done")(done.once(feat));
-    for (const { asks } of [midst, done]) expect(new Set(asks.map((a) => a.id)).size).toBe(asks.length);
+    hears("done")(done.once());
+    expect(new Set(done.asks.map((a) => a.id)).size).toBe(done.asks.length);
   });
   test("the sentences are right, and only one choice makes them whole", () => {
-    expect(whens.map((w) => clean(midst.says("run", w).text))).toEqual([
-      "She ran when the bell rang.",
-      "She was running when the bell rang.",
-      "She stopped when the bell rang.",
+    expect(whens.map((w) => clean(midst.says("paint", w).text))).toEqual([
+      "He painted the wall when the bell rang.",
+      "He was painting the wall when the bell rang.",
+      "He finished when the bell rang.",
     ]);
+    expect(clean(midst.says("open", "midst").text)).toBe("They were opening the box when the bell rang.");
+    expect(clean(midst.says("write", "midst").text)).toBe("She was writing a letter when the bell rang.");
+    expect(clean(midst.says("rain", "midst").text)).toBe("It was raining when the bell rang.");
     expect(feats.map((f) => clean(done.has(f).text))).toEqual([
-      "She has opened the door.",
-      "She has closed the door.",
-      "She has eaten the cake.",
-      "She has drunk the milk.",
       "She has planted a flower.",
-      "She has painted the box.",
+      "He has opened the box.",
+      "They have eaten the cake.",
+      "He has written a letter.",
+      "They have painted the wall.",
+      "She has spilled the milk.",
     ]);
-    expect(clean(done.not("eat").text)).toBe("She has not eaten the cake yet.");
+    expect(clean(done.not("eat").text)).toBe("They have not eaten the cake yet.");
+    expect(clean(done.once().text)).toBe("He opened the box yesterday.");
     const gaps = [
-      ...midst.asks.flatMap((a) => (a.kind === "gap" ? [midst.missing(a)] : [])),
+      ...turns.flatMap((t) => (["was", "ing", "rang"] as const).map((w) => midst.missing(t, w))),
       ...done.asks.flatMap((a) =>
         a.kind === "gap" ? [done.missing(a)] : a.kind === "long" ? [done.long(a.of)] : [],
       ),
     ];
-    expect(gaps).toHaveLength(15);
     for (const { text, whole, of } of gaps) {
       const made = of.map((o) => clean(text.replace("_", o)));
       expect(made[0]).toBe(clean(whole.text));
       expect(new Set(made).size).toBe(of.length);
     }
   });
-  test("one begins with what one sees", () => {
-    for (const asks of [midst.asks, done.asks] as readonly (readonly { step: number; kind: string }[])[])
-      expect(asks.slice(0, 6).every((a) => a.step === 0 && a.kind !== "gap")).toBe(true);
+  test("one begins with what one sees, and every time it is another thing", () => {
+    for (const a of done.asks.slice(0, 6)) expect([a.kind, a.step]).toEqual(["looks", 0]);
+    for (const knows of [() => false, (id: string) => /^midst-/.test(id)])
+      for (let i = 0; i < 40; i++) {
+        const round = midst.asks(knows, Math.random);
+        expect(round).toHaveLength(6);
+        expect(new Set(round.map((a) => a.act)).size).toBe(6);
+        expect(round.filter((a) => a.kind === "gap")).toHaveLength(knows("midst-eat") ? 2 : 0);
+        for (const a of round)
+          if (a.kind === "bell" && a.when === "stops") expect(midst.ends(a.act)).toBe(true);
+      }
   });
 });
 test("a long sentence breaks into two lines, and its colour goes on in both", () => {

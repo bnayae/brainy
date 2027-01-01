@@ -1,16 +1,14 @@
 import * as T from "three";
 import { BELL } from "./bell";
+import { Cast, Eye } from "./cast";
 import { Clock, line } from "./clock";
-import { Paint, Write } from "./draws";
 import type { Friend } from "./friends";
 import { own } from "./goods";
-import { Cake, Plant } from "./grows";
 import type { Happens } from "./happens";
-import { Shelves } from "./models";
-import { Open, Rain } from "./opens";
+import type { Shelves } from "./models";
 import { mixed } from "./rounds";
+import { scenes } from "./scenes";
 import { type Seen, seen, type Turn, turns, type Whose, whens } from "./seen";
-import { Spill } from "./spill";
 import type { Hands, Now, Shot } from "./stage";
 import { type Beat, type Question, Station } from "./station";
 import type { Tenses } from "./tenses";
@@ -31,15 +29,6 @@ const TURNS = 1.5;
 /** How far beside its thing a clock is from close by, so that whoever comes has room. */
 const ASIDE = -0.62;
 const soft = (dt: number, k: number) => 1 - Math.exp(-dt * k);
-const scenes: Record<Turn, new () => Happens> = {
-  spill: Spill,
-  plant: Plant,
-  eat: Cake,
-  open: Open,
-  write: Write,
-  paint: Paint,
-  rain: Rain,
-};
 
 /** One thing in three times: what was lies there, what is happens, and what will be is about to. */
 export class Thrice extends Station<Seen> {
@@ -57,9 +46,8 @@ export class Thrice extends Station<Seen> {
   #laid = false;
   readonly #clocks = [new Clock(at(SOON), 1.9, BACK, false), new Clock(at(PAST), 1.9, BACK, true)] as const;
   readonly #line = line(X, BACK + 1.16, NEXT * 2 + 2.1);
-  readonly #reach = [new T.Vector3(), new T.Vector3()] as const;
-  /** Whoever it tells about now, and at which of the three they stand. */
-  #who: Whose = "she";
+  readonly #cast = new Cast(OFF);
+  /** At which of the three they stand. */
   #by = NOW;
   /** Whom the sentence tells about, also while they aren't there yet. */
   #about: Whose = "she";
@@ -71,21 +59,21 @@ export class Thrice extends Station<Seen> {
   #plays = -1;
   #t = 0;
   #calm = false;
-  readonly #eye = { at: new T.Vector3(), to: new T.Vector3(), fov: 0 };
+  readonly #eye = new Eye();
 
-  constructor(hands: Hands, signal: AbortSignal) {
+  constructor(hands: Hands, shelves: Shelves) {
     super(
       hands,
       "thrice",
       whens.map((_, i) => [at(i), ROW] as const),
     );
-    this.#shelves = new Shelves(signal);
+    this.#shelves = shelves;
     for (const three of this.#scenes.values()) this.ground.add(...three.map((s) => s.group));
     this.ground.add(this.#line, ...this.#clocks.map((c) => c.mesh));
   }
   override takes(friends: readonly Friend[], mine: boolean) {
     if (mine && !this.mine) {
-      for (const f of friends) f.away();
+      this.#cast.takes(friends);
       this.hands.more("thrice-more");
       void this.#things();
     }
@@ -115,7 +103,7 @@ export class Thrice extends Station<Seen> {
     return this.#near < 0
       ? ([X, up ? 2.85 : 2.74, BACK - 0.8] as const)
       : up
-        ? ([x + 0.05, 2.72, BACK - 0.4] as const)
+        ? ([x + 0.05, 2.56, BACK - 0.4] as const)
         : ([x + 1.3, 1.95, BACK - 0.4] as const);
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
@@ -132,44 +120,19 @@ export class Thrice extends Station<Seen> {
     // From beside whoever stands in the circle, so that they don't hide it.
     const x = this.#x(this.#near);
     return up
-      ? { at: [x + 2.5, 2.5, 8.6], to: [x + 0.05, 1.12, BACK], fov: 52 }
+      ? { at: [x + 2, 2.9, 9.4], to: [x - 0.1, 0.78, BACK], fov: 50 }
       : { at: [x + 2, 2.2, 7.9], to: [x + 0.1, 1.15, BACK], fov: 36 };
   }
   view(up: boolean): Shot {
-    const { at, to, fov } = this.#eye;
-    return fov ? { at: at.toArray(), to: to.toArray(), fov } : this.#shot(up);
+    return this.#eye.sees(this.#shot(up));
   }
   facing(x: number, z: number) {
     return Math.atan2(X + Math.round((x - X) / NEXT) * NEXT - x, BACK - z);
   }
-  #cast(who: Whose) {
-    if (who === "it") return [];
-    const she = this.friends.findLast((f) => !f.he);
-    const he = this.friends.find((f) => f.he);
-    return (who === "she" ? [she] : who === "he" ? [he] : [she, he]).filter((f) => f !== undefined);
-  }
-  /** Whoever it tells about comes, or goes over to another one. The others leave. */
+  /** Whoever it tells about comes, or goes over to another one. */
   #come(who: Whose, by: number) {
-    this.#who = who;
     this.#by = by;
-    const cast = this.#cast(who);
-    const stands = this.#first(this.#wants).stands(cast.length);
-    for (const f of this.friends) {
-      const i = cast.indexOf(f);
-      const stand = stands[i];
-      if (!stand) {
-        if (f.shown) f.goes(...OFF);
-        f.name = "";
-        continue;
-      }
-      if (!f.shown) f.put(OFF[0] + i * 0.7, OFF[1]);
-      f.name = who === "they" ? (i ? "" : "they") : who;
-      const [x, z, looks] = stand;
-      f.goes(this.#x(by) + x, BACK + z, looks);
-    }
-  }
-  get #there() {
-    return this.#cast(this.#who).every((f) => f.shown && !f.going);
+    this.#cast.come(who, [this.#x(by), BACK], (many) => this.#first(this.#wants).stands(many));
   }
   /** From close by nobody chooses. */
   protected override get closed() {
@@ -328,15 +291,11 @@ export class Thrice extends Station<Seen> {
     if ((plays === SOON || plays === PAST) && this.#by !== plays && t > TURNS - 0.9)
       this.#come(this.#about, plays);
     const done = T.MathUtils.clamp((t - TURNS) / lasts, 0, 1);
-    const cast = this.#cast(this.#who);
     three.forEach((s, i) => {
       s.pale = this.#near >= 0 && i !== this.#near;
       s.edge = i === SOON;
-      s.many = Math.max(1, cast.length);
       s.goes = false;
-      cast.forEach((f, n) => {
-        f.mouth(s.mouths[n ? 1 : 0]);
-      });
+      this.#cast.mouths(s);
       const mine = i === plays;
       if (i === SOON) s.much = mine ? done : Math.max(0, s.much - dt / 0.3);
       else if (i === PAST) {
@@ -345,7 +304,7 @@ export class Thrice extends Station<Seen> {
       } else if (mine) s.much = Math.min(1, s.much + dt / (lasts * 1.5));
       // It begins as soon as somebody is there, and goes on and on, because it is happening.
       else {
-        const to = this.#by === NOW && this.#there ? s.runs : 0;
+        const to = this.#by === NOW && this.#cast.there ? s.runs : 0;
         s.much += T.MathUtils.clamp(to - s.much, -dt / 0.5, dt / lasts);
         s.goes = to > 0 && s.much === to;
       }
@@ -372,13 +331,8 @@ export class Thrice extends Station<Seen> {
   /** A hand is on it as long as there is something to do. */
   #holds() {
     const s = this.#three[this.#by] as Happens;
-    const on = this.#there && this.#turn === this.#wants && (this.#by === NOW || this.#t > TURNS - 0.35);
-    const cast = this.mine ? this.#cast(this.#who) : [];
-    for (const f of this.friends) {
-      const i = cast.indexOf(f);
-      f.reaches(on && i >= 0 && f.shown ? s.hand(i, this.#reach[i ? 1 : 0]) : null);
-      if (i < 0 && f.shown && !f.going && this.mine) f.away();
-    }
+    const on = this.#turn === this.#wants && (this.#by === NOW || this.#t > TURNS - 0.35);
+    this.#cast.holds(on && this.#cast.there ? s : null);
   }
   override step(now: Now) {
     super.step(now);
@@ -407,11 +361,7 @@ export class Thrice extends Station<Seen> {
       c.mesh.position.y += ((near ? 1.95 : y) - c.mesh.position.y) * k;
       c.step(now.dt, now.calm);
     });
-    const shot = this.#shot(now.up);
-    const k = now.calm || !this.#eye.fov || now.look === 0 ? 1 : soft(now.dt, 3.4);
-    this.#eye.at.lerp(new T.Vector3(...shot.at), k);
-    this.#eye.to.lerp(new T.Vector3(...shot.to), k);
-    this.#eye.fov = T.MathUtils.lerp(this.#eye.fov || shot.fov, shot.fov, k);
+    this.#eye.step(now.dt, this.#shot(now.up), now.calm || now.look === 0);
   }
   override dispose() {
     super.dispose();
@@ -419,6 +369,5 @@ export class Thrice extends Station<Seen> {
     for (const c of this.#clocks) c.dispose();
     this.#line.geometry.dispose();
     this.#line.material.dispose();
-    this.#shelves.dispose();
   }
 }

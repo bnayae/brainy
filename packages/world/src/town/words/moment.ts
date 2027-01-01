@@ -54,7 +54,12 @@ export class Moment extends Station<Ask> {
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
-      !!this.tenses && Math.abs(x - X) < 3.5 + more && z < -6.6 + more && z > -11.9 - more && (was || still)
+      !!this.tenses &&
+      x > X - 3.5 - more &&
+      x < X + 2.75 + more &&
+      z < -6.6 + more &&
+      z > -11.9 - more &&
+      (was || still)
     );
   }
   view(up: boolean): Shot {

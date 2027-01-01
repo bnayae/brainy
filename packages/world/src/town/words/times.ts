@@ -1,6 +1,7 @@
 import type * as T from "three";
 import type { PlaceScene } from "../scene";
 import { Bell } from "./bell";
+import { Shelves } from "./models";
 import { Moment } from "./moment";
 import { OPEN } from "./open";
 import type { Language } from "./pack";
@@ -16,6 +17,8 @@ import { Week } from "./week";
 export class Times {
   readonly all: readonly Station[];
   readonly friends: Troupe;
+  /** What lies at the stations that share their scenes. */
+  readonly #things: Shelves;
   /** At these no other stones lie around. */
   readonly #bare: readonly unknown[];
 
@@ -27,13 +30,14 @@ export class Times {
     bring: () => Promise<Guest[]>;
   }) {
     const { scene, hands, signal } = o;
+    this.#things = new Shelves(signal);
     const [week, thrice, bell] = [
       new Week(scene, hands, o.people),
-      new Thrice(hands, signal),
-      new Bell(scene, hands, signal),
+      new Thrice(hands, this.#things),
+      new Bell(hands, this.#things),
     ];
     this.#bare = [week, thrice, bell];
-    this.all = [new Moment(hands), week, thrice, bell, new SoFar(hands, signal)].filter((s) =>
+    this.all = [new Moment(hands), week, thrice, bell, new SoFar(hands, this.#things)].filter((s) =>
       OPEN.includes(s.of),
     );
     this.friends = new Troupe(this.all, signal, o.bring);
@@ -53,5 +57,6 @@ export class Times {
   }
   dispose() {
     this.friends.dispose();
+    this.#things.dispose();
   }
 }

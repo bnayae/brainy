@@ -4,7 +4,7 @@ import type { Line } from "./tenses";
 /** When: one sees it in the thing itself. From left to right on the ground, because Hebrew is read from the right. */
 export const whens = ["soon", "now", "past"] as const;
 export type When = (typeof whens)[number];
-/** What one sees happen to a thing. Each has a scene of its own (`thrice.ts`). */
+/** What one sees happen to a thing. Each has a scene of its own (`scenes.ts`). */
 export const turns = ["spill", "plant", "eat", "open", "write", "paint", "rain"] as const;
 export type Turn = (typeof turns)[number];
 /** Nobody makes it rain. */

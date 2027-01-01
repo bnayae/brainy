@@ -208,7 +208,6 @@ export class Friend {
   #round = 0;
   #turn = 0;
   #waved = 9;
-  #way: { z: number; speed: number } | null = null;
   #goes: readonly [x: number, z: number] | null = null;
   /** Where they look while they stand: 0 is to whoever plays. */
   #looks = 0;
@@ -229,7 +228,6 @@ export class Friend {
   put(x: number, z: number) {
     this.#at = [x, z];
     this.#round = 0;
-    this.#way = null;
     this.#goes = null;
     this.#looks = 0;
     this.shown = true;
@@ -242,10 +240,6 @@ export class Friend {
   /** On the way somewhere. */
   get going() {
     return !!this.#goes;
-  }
-  /** Runs into the street, by somebody else's clock: how far they are, and how fast, in metres a second. */
-  runs(z: number, speed: number) {
-    this.#way = { z, speed };
   }
   /** Nobody sees them for now. */
   away() {
@@ -307,13 +301,6 @@ export class Friend {
     const k = this.#runs < 0.02 ? 0 : this.#runs;
     this.#round += (dt * RUNS * k) / ROUND;
     const [x, z] = this.#at;
-    if (this.#way) {
-      const { z: on, speed } = this.#way;
-      this.#turn += Math.atan2(-Math.sin(this.#turn), -Math.cos(this.#turn)) * soft(dt, 9);
-      this.who.move(dt, { x, y: 0, z: on, facing: this.#turn, speed, turn: 0 }, { upright: up });
-      this.#shade.position.set(x, 0.02, on);
-      return;
-    }
     if (this.#goes) {
       const [dx, dz] = [this.#goes[0] - x, this.#goes[1] - z];
       const far = Math.hypot(dx, dz);
@@ -343,15 +330,4 @@ export class Friend {
     this.who.move(dt, { x: px, y: 0, z: pz, facing: this.#turn, speed: RUNS * k, turn: 0 }, { upright: up });
     this.#shade.position.set(px, 0.02, pz);
   }
-}
-/** Only one of them is there, always the same one: she tells her story from one place to the next. */
-export function one(friends: readonly Friend[], at: readonly [x: number, z: number]): Friend | undefined {
-  const her = friends.findLast((f) => !f.he);
-  for (const f of friends) {
-    f.does(null);
-    f.name = "she";
-    if (f === her) f.put(...at);
-    else f.away();
-  }
-  return her;
 }

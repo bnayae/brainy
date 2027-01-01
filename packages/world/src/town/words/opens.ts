@@ -44,8 +44,8 @@ export class Open extends Happens {
   stands(many: number): readonly Stand[] {
     return many > 1
       ? [
-          [-0.8, -0.16, 1.2],
-          [-0.34, -0.66, 0.3],
+          [-0.62, -0.42, 0.9],
+          [-0.1, -0.74, 0.2],
         ]
       : [[-0.58, -0.5, 0.7]];
   }

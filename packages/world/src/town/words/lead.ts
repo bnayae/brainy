@@ -22,7 +22,7 @@ const ORDER = [
   ["days", "כל יום", WEEK],
   ["thrice", "שלושה זמנים", THRICE],
   ["bell", "הפעמון", BELL],
-  ["done", "הדלת", DONE],
+  ["done", "כבר", DONE],
 ] as const;
 /** From how far its circle and the arrows to it are seen, in metres. */
 const SEES = 34;
