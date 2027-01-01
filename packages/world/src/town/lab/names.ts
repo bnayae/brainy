@@ -126,10 +126,11 @@ export class Name {
         this.o.position.addScaledVector(right, (Math.sign(x) * most - x) * wing);
       return;
     }
-    this.o.position.copy(at).addScaledVector(right, far + size * 1.25);
+    const half = this.o.scale.x * 0.5 * fills;
+    // a long name begins where a short one does, and never covers the thing itself
+    this.o.position.copy(at).addScaledVector(right, far + Math.max(size * 1.25, half + size * 0.2));
     // a name is always whole in the picture: where there is no room beside the thing it stands over it
-    const half = this.o.scale.x * 0.5 * fills,
-      end = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x;
+    const end = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x;
     if (end > 0.95) {
       this.o.position.copy(at).addScaledVector(UP, up + size * 0.9);
       const over = new T.Vector3().copy(this.o.position).addScaledVector(right, half).project(cam).x - 0.95;
