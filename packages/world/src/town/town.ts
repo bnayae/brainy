@@ -28,7 +28,7 @@ import type { Falls } from "./breaking";
 import { enlarge, makeRoom, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
-import type { Dial, Globe, GlobeSays } from "./globe";
+import type { Dial, Globe, GlobeSays, GlobeSign } from "./globe";
 import type { Hinted } from "./hints";
 import type { Made, Task, Told } from "./lab/data";
 import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
@@ -963,7 +963,7 @@ export class Town {
   }
   /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
   turn(by: number): number {
-    return this.#plays?.turn?.(by) ?? 0;
+    return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);
   }
   /** The place where one joins atoms or molecules, as long as one is there. */
   get #joins() {
@@ -973,6 +973,14 @@ export class Town {
   /** What is learned in this street, as long as one is at it. */
   get #plays() {
     return this.#play?.on ? this.#play : null;
+  }
+  /** The names that stand in the landscape of a country that was found, where they are on the page now. */
+  get signs(): readonly GlobeSign[] {
+    return this.#globe?.signs ?? [];
+  }
+  /** One of them was pressed. */
+  openSign(id: string) {
+    this.#globe?.open(id);
   }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {

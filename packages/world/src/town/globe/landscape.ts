@@ -77,6 +77,9 @@ export class Landscape {
   readonly #boards: { board: Board; mesh: T.Mesh; home: T.Vector3; unit: number }[] = [];
   readonly #falling: Falling | null = null;
   readonly #across = new T.Vector3();
+  /** How far the globe went aside, in metres: its foot and its shadow go along. */
+  readonly #aside = { value: 0 };
+  #foot: T.Mesh | null = null;
   readonly #kites: Flying[] = [];
   readonly #eye: Eye;
 
@@ -109,7 +112,10 @@ export class Landscape {
     }
     this.scene.add(this.#ground(tex));
     if (entry.wall) this.scene.add(this.#wall(entry.wall, tex(entry.wall.picture)));
-    if (stand && wears) this.scene.add(foot(stand, wears));
+    if (stand && wears) {
+      this.#foot = foot(stand, wears);
+      this.scene.add(this.#foot);
+    }
     for (const k of entry.kites?.[up ? "up" : "wide"] ?? []) {
       const kite = new Flying(k, this.#kites.length);
       this.#kites.push(kite);
@@ -136,12 +142,16 @@ export class Landscape {
     const m = new T.Mesh(
       new T.PlaneGeometry(WIDE, far + NEAR).translate(0, (far - NEAR) / 2, 0),
       new T.ShaderMaterial({
-        uniforms: { t: { value: t }, leaf: { value: shadow ? tex(shadow.picture) : null } },
+        uniforms: {
+          t: { value: t },
+          leaf: { value: shadow ? tex(shadow.picture) : null },
+          aside: this.#aside,
+        },
         vertexShader:
           "varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         // The globe itself throws a shadow on it too.
-        fragmentShader: `precision highp float;varying vec2 q;uniform sampler2D t,leaf;void main(){vec3 c=mix(texture2D(t,vec2(q.x/${w.toFixed(3)},(q.y+8.8)/${d.toFixed(3)})).rgb,vec3(.80,.72,.60),.30);
- vec2 a=(q-vec2(.9,-.35))/vec2(3.6,2.3);float s=smoothstep(1.,.55,length(a))*.9;${shadow ? `s=max(s,texture2D(leaf,(q-vec2(${x.toFixed(2)},${y.toFixed(2)}))/9.+.5).a*.62);` : ""}
+        fragmentShader: `precision highp float;varying vec2 q;uniform sampler2D t,leaf;uniform float aside;void main(){vec3 c=mix(texture2D(t,vec2(q.x/${w.toFixed(3)},(q.y+8.8)/${d.toFixed(3)})).rgb,vec3(.80,.72,.60),.30);
+ vec2 a=(q-vec2(.9+aside,-.35))/vec2(3.6,2.3);float s=smoothstep(1.,.55,length(a))*.9;${shadow ? `s=max(s,texture2D(leaf,(q-vec2(${x.toFixed(2)},${y.toFixed(2)}))/9.+.5).a*.62);` : ""}
  c*=mix(vec3(1.),vec3(.52,.50,.68),s)*mix(1.,.93,smoothstep(3.,15.,abs(q.x)));gl_FragColor=vec4(c*vec3(1.03,.99,.93),1.);}`,
       }),
     );
@@ -166,6 +176,16 @@ export class Landscape {
     this.#behind(m, behind);
     return m;
   }
+  #point: (x: number, y: number, behind: number) => readonly [T.Vector3, number] = () => [new T.Vector3(), 1];
+  /** Where a point of the picture is that lies so far behind the globe, and how long a step in the picture is there, in metres. */
+  point(x: number, y: number, behind: number) {
+    return this.#point(x, y, behind);
+  }
+  /** The globe is so far to the right of its place, in metres. */
+  slide(by: number) {
+    this.#aside.value = by;
+    this.#foot?.position.copy(this.#across).multiplyScalar(by);
+  }
   /** Puts everything where it is seen at its place in the picture. After the picture has got another size it runs again. */
   lay() {
     const { camera } = this.#eye;
@@ -188,6 +208,8 @@ export class Landscape {
       return [p, d * unit] as const;
     };
     this.#across.copy(right);
+    // What belongs to a side stays there when the picture is wider.
+    this.#point = (x, y, behind) => at(x + Math.sign(x) * Math.max(0, half - HALF[which]), y, behind);
     for (const shown of this.#boards) {
       const { board: b, mesh } = shown;
       let [x, y] = b.at;

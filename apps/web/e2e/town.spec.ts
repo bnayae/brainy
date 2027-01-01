@@ -908,6 +908,36 @@ test.describe("walking between the places", () => {
       lands.flatMap((l) => (l.id === id ? [] : [l.id])).join(" "),
     );
 
+  /** Goes to the globe, is asked for Peru, and finds it with the two hints. */
+  const findPeru = async (page: Page) => {
+    await firstAsked(page, "PE");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText("איפה פרו?", slow);
+    for (const name of ["רמז קטן", "עוד רמז"]) {
+      await button(page, "עזרה").click();
+      await button(page, name).click();
+    }
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect
+      .poll(async () => {
+        const now = await ring.getAttribute("aria-valuenow");
+        await page.waitForTimeout(1500);
+        return now === (await ring.getAttribute("aria-valuenow"));
+      }, slow)
+      .toBe(true);
+    await button(page, "לבחור את המדינה שבסימן").click();
+    return words;
+  };
+  /** Presses a name in the landscape of a country. The landscape sways a little all the time and its names with it, so they never stand still to be waited for. */
+  const pressName = async (page: Page, name: string | RegExp) => {
+    const sign = page.locator(".tw-signs").getByRole("button", { name });
+    await expect(sign).toBeVisible(slow);
+    await sign.click({ force: true });
+  };
+
   test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -1184,6 +1214,97 @@ test.describe("walking between the places", () => {
     await button(page, "לחזור לגלובוס").click();
     await expect(words).toHaveText(/^איפה .+\?/, slow);
     await expect(words).not.toContainText("איפה ישראל?");
+    expect(errors).toEqual([]);
+  });
+
+  test("after Peru was found its flag opens, then its people, what they are proud of, and its history", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const words = await findPeru(page);
+    // One thing calls at a time.
+    const next = page.locator(".tw-sign[data-next]");
+    const open = async (name: string | RegExp, says: string, picture?: string) => {
+      await pressName(page, name);
+      await expect(words).toContainText(says, slow);
+      if (!picture) return;
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, picture);
+    };
+    await expect(next).toHaveText("הדגל והבירה", slow);
+    await shot(page, "18-peru-ways");
+    await open("הדגל והבירה", "לימה היא עיר הבירה", "18-peru-flag");
+    await expect(page.locator(".tw-signs")).toContainText("34 מיליון");
+    await expect(page.locator(".tw-signs")).toContainText("בישראל");
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    await open("אריגים", "אורגים כמו לפני מאות שנים", "18-peru-proud");
+    await open("קצת היסטוריה", "האינקה קשרו מספרים על חוטים");
+    await open(/1824/, "צבא העצמאות ניצח", "18-peru-history");
+    // The way back: first to the country, where everything that was opened stays, and then to the globe.
+    await button(page, "לחזור אל פרו").click();
+    await expect(words).toContainText("תפוחי אדמה", slow);
+    await expect(page.locator(".tw-signs").getByRole("button")).toHaveCount(4);
+    await expect(next).toHaveText("כמה היא גדולה?");
+    // Whoever turns the phone stays where they are.
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    const was = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.setViewportSize({ width: was.height, height: was.width });
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "אלפקות" })).toBeVisible(slow);
+    await page.setViewportSize(was);
+    await button(page, "לחזור אל פרו").click();
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(page.locator(".tw-sign")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("how large Peru is: one chooses a country, guesses, and sees how often one goes into the other", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const words = await findPeru(page);
+    const signs = page.locator(".tw-signs");
+    await pressName(page, "כמה היא גדולה?");
+    await expect(words).toContainText("כמה גדולה פרו?", slow);
+    await expect(signs.getByRole("button")).toHaveCount(3, slow);
+    await fits(page);
+    await shot(page, "19-size-choose");
+    await pressName(page, "ישראל");
+    await expect(words).toContainText("כמה פעמים ישראל נכנסת בפרו?", slow);
+    // The stick makes room for the amount.
+    const amount = page.getByRole("group", { name: "כמה פעמים" });
+    for (let i = 0; i < 4; i++) await amount.getByRole("button", { name: "עוד עשר" }).press("Enter");
+    await amount.getByRole("button", { name: "פחות אחד" }).press("Enter");
+    await expect(amount.locator("output")).toHaveText("40");
+    await button(page, "עזרה").click();
+    await button(page, "רמז קטן").click();
+    await expect(words).toContainText("אחת כבר בפנים", slow);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "19-size-guess");
+    await button(page, "לראות כמה נכנסות").click();
+    await expect(words).toContainText("כל עותק תופס בדיוק אותו שטח", slow);
+    await expect(words).toContainText("ישראל נכנסת בערך 58 פעמים", slow);
+    await expect(words).toContainText("ניחשת 40, ממש בכיוון.");
+    await expect(signs.getByRole("button")).toHaveCount(3);
+    await fits(page);
+    await shot(page, "19-size-told");
+    // The next one is chosen by walking into its circle, and whoever turns the phone stays at it.
+    await walk(page, upright(page) ? [6.66, 9.4] : [8.24, 9.46], 0.7);
+    await expect(words).toContainText("כמה פעמים", slow);
+    const was = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.setViewportSize({ width: was.height, height: was.width });
+    await expect(words).toContainText("כמה פעמים", slow);
+    await page.setViewportSize(was);
+    await button(page, "לראות כמה נכנסות").click();
+    await expect(words).toContainText("ניחשת 1", slow);
+    await button(page, "לחזור אל פרו").click();
+    await expect(words).toContainText("תפוחי אדמה", slow);
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(errors).toEqual([]);
   });
 

@@ -30,3 +30,30 @@ export function stand(eye: T.PerspectiveCamera, aspect: number, open: number, sw
   eye.updateProjectionMatrix();
   eye.updateMatrixWorld(true);
 }
+
+/** Where one chooses among other countries, before the globe: in steps of the picture, which is so high (see landscape.ts). */
+export const ROWS = {
+  up: { x: [-34, 50, 134], y: 556, high: 780, aspect: 0.46 },
+  wide: { x: [-16, 92, 200], y: 322, high: 360, aspect: 2.16 },
+} as const;
+/** The same places on the ground. They are always there, also while the picture is turned round. */
+const places = (["up", "wide"] as const).map((which) => {
+  const { x, y, high, aspect } = ROWS[which];
+  const eye = new T.PerspectiveCamera();
+  stand(eye, aspect, 1, 0);
+  const tan = Math.tan((eye.fov * T.MathUtils.DEG2RAD) / 2) * (2 / high);
+  return x.map((a) => {
+    const way = new T.Vector3(a * tan, (high / 2 - y) * tan, -1).transformDirection(eye.matrixWorld);
+    return eye.position.clone().addScaledVector(way, -eye.position.y / way.y);
+  });
+});
+/** Whoever went there to choose is still at the globe. */
+export const inRoom = (x: number, z: number) =>
+  places.some((row) =>
+    row.some((p, i) => {
+      const q = row[i + 1] ?? p;
+      const [u, v] = [q.x - p.x, q.z - p.z];
+      const t = T.MathUtils.clamp(((x - p.x) * u + (z - p.z) * v) / (u * u + v * v || 1), 0, 1);
+      return Math.hypot(p.x + u * t - x, p.z + v * t - z) < 1.9;
+    }),
+  );
