@@ -1,0 +1,345 @@
+import type { GameProps, MenuTopic } from "@brainy/game-sdk";
+import {
+  Action,
+  Button,
+  Frame,
+  Go,
+  Help,
+  Menu,
+  Next,
+  SettingsButton,
+  Stick,
+  signsOf,
+  soundTopic,
+  Tip,
+  useBack,
+  useHelp,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
+import { type Physics, physics } from "@brainy/world/physics";
+import { has3D, Sound } from "@brainy/world/street";
+import type { Town } from "@brainy/world/town";
+import { placeById, titles } from "@brainy/world/town/places";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type Round, Session } from "../logic";
+import { useKeys } from "./keys";
+import { Guide, Taste } from "./Pages";
+import { choiceAt, Scene } from "./scene";
+import { choose, Drawn, enter, lines, Rings } from "./signs";
+import { World } from "./World";
+import "./game.css";
+
+/** What the place is made of, for whoever brings it before one gets here. */
+export const files = () => [physics.file, ...Object.values(physics.pictures)];
+
+/** The street that it is in, for whoever comes from nowhere. */
+const HOME = "square";
+/** What the rounds are called where one chooses between them. */
+const names: Record<Round["id"], { name: string; note: string }> = {
+  story: { name: "למה הירח לא נופל?", note: "ניוטון והתפוח" },
+  first: { name: "מי ינחת ראשון?", note: "תפוח מול כדור ברזל" },
+  twins: { name: "ואם קושרים שניים?", note: "עוד ניחוש אחד" },
+  next: { name: "כמה הוא ייפול עכשיו?", note: "1, 3, 5, ואז?" },
+  around: { name: "להקיף את הארץ", note: "תפוח מהר גבוה מאוד" },
+};
+
+/** What stays when the player goes to another place and comes back: it waits at the very same point. */
+const kept: {
+  session?: Session;
+  now?: Pick<GameProps<Round>, "onSave" | "onFinish" | "onMoment">;
+} = {};
+/** For a test: as if the app was just opened. */
+export const forget = () => {
+  kept.session = undefined;
+};
+
+export default function Game({
+  content,
+  character,
+  onFinish,
+  onLeave,
+  onMoment,
+  onSave,
+  link,
+  topics,
+  tips,
+  ways,
+  from,
+  onMap,
+  covered,
+  saved,
+}: GameProps<Round>) {
+  const [sound] = useState(() => new Sound());
+  const [loud, setLoud] = useState(sound.on);
+  const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  kept.now = { onSave, onFinish, onMoment };
+  const [session] = useState(() => {
+    kept.session ??= new Session({
+      rounds: content.items,
+      onFinish: (r) => kept.now?.onFinish(r),
+      onMoment: (m) => kept.now?.onMoment?.(m),
+      saved,
+    });
+    return kept.session;
+  });
+  const state = useSyncExternalStore(session.subscribe, () => session.state);
+  const [scene] = useState(() => new Scene(session, sound));
+  const [town, setTown] = useState<Town | null>(null);
+  const [flat, setFlat] = useState(() => !has3D());
+  const [spot, setSpot] = useState<string | null>(null);
+  const [gate, setGate] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const [taste, setTaste] = useState(false);
+  const help = useHelp();
+  const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
+  useEffect(
+    () => () => {
+      scene.dispose();
+      sound.close();
+    },
+    [scene, sound],
+  );
+  // Whoever comes back from another place is still at the same point, and what it leads to is there again.
+  useEffect(() => {
+    const save = () => kept.now?.onSave?.(session.begun);
+    save();
+    const stop = session.subscribe(save);
+    const { done, round } = session.state;
+    if (done) kept.now?.onMoment?.(round.id);
+    return () => void stop();
+  }, [session]);
+  // While the map lies over it all of it stands still.
+  useEffect(() => {
+    town?.rest(!!covered);
+    sound.quiet(!!covered);
+  }, [town, sound, covered]);
+  // Without the 3D what is shown there is over at once.
+  useEffect(() => {
+    if (flat) scene.attach(null, null);
+  }, [flat, scene]);
+  const ready = useCallback(
+    (t: Town | null, r: Physics | null) => {
+      setTown(t);
+      if (t) scene.attach(t, r);
+    },
+    [scene],
+  );
+
+  const { round, show, done, opens } = state;
+  /** There is only one thing to do, and that is to go on. */
+  const on = opens || (done && !show);
+  // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
+  const came = ways?.find((w) => placeById(w.id));
+  const home = came?.id ?? HOME;
+  // "אל הכיכר" in one word is "לכיכר".
+  const homeward = `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
+  const out = came?.go ?? onLeave;
+  const choice = choiceAt(state, spot);
+  const act = useCallback(() => {
+    if (gate) return town?.enter();
+    const now = session.state;
+    if (now.opens || (now.done && !now.show)) return session.next();
+    const it = choiceAt(now, spot);
+    if (it) session.act(it.act);
+  }, [gate, spot, town, session]);
+  const over = menu || guide || taste;
+  const walks = !!town && !over && !covered;
+  const walk = useCallback(() => {
+    help.set(false);
+    scene.walk();
+  }, [help.set, scene]);
+  useKeys(town, walks, act, walk);
+
+  // The way back closes one thing at a time, and only then leaves.
+  const signs = useMenu(menu, () => setMenu(false));
+  const deep = Number(help.open) + Number(guide) + Number(taste);
+  const back = () => {
+    if (menu) return signs.back();
+    if (help.open) return help.set(false);
+    if (guide) return setGuide(false);
+    if (taste) return setTaste(false);
+  };
+  // Whoever goes away takes no steps along, so that the way back leads here and not into them.
+  useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
+
+  const { title, more } = session.told;
+  const mood =
+    show || opens ? "ask" : done && !state.missed ? "right" : state.missed && !state.hint ? "wrong" : "ask";
+  const say = gate
+    ? `כאן חוזרים ${homeward}.`
+    : on
+      ? "לוחצים על החץ כדי להמשיך."
+      : choice
+        ? `לוחצים על הכפתור מימין: ${choice.word}.`
+        : round.id === "story"
+          ? "הולכים אל העיגול שעל השביל."
+          : "נכנסים לאחד משלושת העיגולים שעל השביל.";
+  // It stays only as long as what led to it, and whoever goes on isn't asked again.
+  const offer = link && !over && done && !show ? link : undefined;
+  const mid = session.begun && {
+    title: names[round.id].name,
+    drawing: <Drawn d={lines.pull} />,
+    help: () => setGuide(true),
+  };
+
+  return (
+    <div className="ps-all" onPointerDownCapture={() => sound.wake()} onKeyDownCapture={() => sound.wake()}>
+      <Frame
+        title="רחוב הפיזיקה"
+        full
+        onMap={onMap && (() => onMap(mid || undefined))}
+        onBack={deep || out ? () => (deep ? back() : out?.()) : undefined}
+        aside={
+          <>
+            <Help
+              help={help}
+              about={`${round.id} ${state.picked} ${state.tried.length}`}
+              missed={state.missed}
+              hint={session.hints && { more: false, go: () => session.hint() }}
+              steps={{ name: "איך דברים נופלים?", go: () => setGuide(true) }}
+            />
+            <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
+          </>
+        }
+      >
+        <div className="ps" data-menu={menu || undefined}>
+          {flat ? (
+            <div className="ps-flat" />
+          ) : (
+            <World
+              character={character}
+              from={from === undefined ? undefined : home}
+              home={home}
+              calm={calm}
+              sound={sound}
+              onReady={ready}
+              onSpot={setSpot}
+              onGate={setGate}
+              onThrough={() => setLeaving({ go: () => out?.() })}
+              onOff={() => setFlat(true)}
+            />
+          )}
+          {(town || flat) && !over && (
+            <div className="b-panel b-over ps-ask" data-told={mood} aria-live="polite">
+              <h2>{title}</h2>
+              <p>{more}</p>
+            </div>
+          )}
+          {flat && !over && (
+            <div className="ps-choices b-over">
+              {!on &&
+                round.choices.map((c) => (
+                  <Button
+                    key={c.act}
+                    look="quiet"
+                    aria-disabled={!session.ready}
+                    onClick={() => session.act(c.act)}
+                  >
+                    {c.word}
+                  </Button>
+                ))}
+            </div>
+          )}
+          {walks && (
+            <Stick
+              onMove={(x, y) => {
+                if (x || y) walk();
+                town.steer(x, y);
+              }}
+            />
+          )}
+          {(town || flat) && !over && (
+            <>
+              {on && !gate ? (
+                <Next>
+                  <Go
+                    to={session.last && !opens ? "again" : "next"}
+                    name={session.last && !opens ? "מהתחלה" : "הלאה"}
+                    onClick={() => session.next()}
+                  />
+                </Next>
+              ) : (
+                (gate || choice) && (
+                  <Action
+                    name={gate ? `חזרה ${homeward}` : (choice?.word ?? "")}
+                    ready={!!gate || !show}
+                    onPress={act}
+                  >
+                    {gate ? enter : choose}
+                  </Action>
+                )
+              )}
+              {tips && town && <Tip text={say} />}
+              <p className="ps-heard" role="status">
+                {gate ? `השער ${homeward}` : (choice?.word ?? "")}
+              </p>
+            </>
+          )}
+          {offer && (
+            <button
+              type="button"
+              className="ps-link b-over"
+              aria-label={`קשור לנושא אחר: ${offer.title}`}
+              onClick={() => setTaste(true)}
+            >
+              <Rings />
+            </button>
+          )}
+          {taste && link && (
+            <Taste
+              link={{ ...link, go: () => setLeaving({ go: link.go }) }}
+              onClose={() => setTaste(false)}
+            />
+          )}
+          {guide && <Guide onClose={() => setGuide(false)} />}
+          {menu && (
+            <Menu
+              menu={signs}
+              topics={signsOf(
+                [
+                  learnTopic(session, () => setMenu(false)),
+                  soundTopic(loud, (on) => {
+                    sound.on = on;
+                    setLoud(on);
+                  }),
+                ],
+                topics,
+                { close: () => setMenu(false), leave: (go) => setLeaving({ go }) },
+              )}
+            >
+              {content.title}. תוכן: {content.credit}
+            </Menu>
+          )}
+          {leaving && <Wash onDone={() => leaving.go()} />}
+        </div>
+      </Frame>
+    </div>
+  );
+}
+
+/** What to do here. Whatever is chosen starts at once, so the menu closes. */
+function learnTopic(session: Session, close: () => void): MenuTopic {
+  return {
+    id: "learn",
+    name: "לימוד",
+    ask: "מה עושים עכשיו?",
+    words: ["ללמוד", "learn", "פיזיקה", "ניוטון"],
+    // The one with the twins belongs to the one before it.
+    items: session.rounds.flatMap((r, i) =>
+      r.id === "twins"
+        ? []
+        : {
+            id: r.id,
+            ...names[r.id],
+            words: ["תפוח", "ירח", "נפילה", "כוח המשיכה"],
+            on: session.state.at === i,
+            pick: () => {
+              close();
+              session.begin(i);
+            },
+          },
+    ),
+  };
+}
