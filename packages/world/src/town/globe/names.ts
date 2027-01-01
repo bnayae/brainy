@@ -197,7 +197,12 @@ export class Names {
             if (!side) return wide < room * 3 && size > SMALL * 0.6;
             const under = gaze.land(x, y + aside(side, size));
             const there = under && this.#earth.find((e) => isIn(e.country, under))?.country;
-            return there ? there === country && !small : small;
+            if (there || !small) return there === country && !small;
+            // Beside an island it stands on the water, and not on the lands around it.
+            return [-0.4, 0.4].every((end) => {
+              const at = gaze.land(x + end * wide, y + aside(side, size));
+              return !at || !this.#earth.some((e) => isIn(e.country, at));
+            });
           });
           wishes.push({ id: country.id, x, y, long: size, room, wide, sides, kept });
         }
@@ -217,11 +222,13 @@ export class Names {
       this.#name(country).side = side;
       break;
     }
+    // Far off they would run into each other, so on the way back they are gone before that.
+    const near = T.MathUtils.smoothstep(gaze.scale, FROM * 0.75, FROM * 0.95);
     for (const [id, name] of this.#all) {
       const stays = this.#shown.get(id) === name.side;
       name.much = T.MathUtils.clamp(name.much + (stays ? dt : -dt) / (calm ? 1e-3 : 0.2), 0, 1);
       const { much, off } = name.mesh.material.uniforms;
-      if (much) much.value = name.much;
+      if (much) much.value = name.much * near;
       if (off) off.value = aside(name.side, name.long * gaze.scale);
       if (name.much > 0) this.group.add(name.mesh);
       else name.mesh.removeFromParent();

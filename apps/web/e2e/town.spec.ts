@@ -703,7 +703,8 @@ test.describe("walking between the places", () => {
     await fingers([[await land(35, 31.4), middle]]);
     await expect(async () => {
       if ((await nearer.getAttribute("aria-disabled")) === "true") return;
-      await nearer.click();
+      // It may have come as near as it goes just now, and then there is nothing to press.
+      await nearer.click({ timeout: 3000 });
       await pictures(page, 2);
       throw new Error("it can come nearer");
     }).toPass(slow);

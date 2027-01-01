@@ -16,6 +16,7 @@ import {
   sizeOf,
   wayTo,
 } from "./earth";
+import { REST } from "./gaze";
 import { type Land, lands } from "./lands";
 import { picturesOf } from "./landscape";
 import { arrange, type Wish } from "./names";
@@ -87,6 +88,8 @@ describe("the map", () => {
     expect(crowd(earth, [16, 47], 3.5)).toBeGreaterThanOrEqual(3);
     for (const id of ["BR", "JP", "EG", "TZ", "PE", "IS"])
       expect(crowd(earth, by(id).at, 3.5), id).toBeLessThan(3);
+    // The mark points at one place. So the button chooses from the first moment, as it always did.
+    expect(crowd(earth, [22, REST], 5 / 2.2)).toBeLessThan(3);
     expect(sizeOf(by("IL"))).toBeLessThan(5);
     expect(sizeOf(by("BR"))).toBeGreaterThan(35);
   });

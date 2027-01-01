@@ -86,7 +86,7 @@ const SHOWS = 3.5;
 /** A finger means what is so close to it, in pixels of the page: in the sea, and on a neighbour of what is asked for. */
 const MEANS = { sea: 22, land: 12 };
 /** Where so many countries are so close together, and each so small, a touch comes nearer and doesn't guess. */
-const CROWD = { many: 3, close: 10, small: 46, nearer: 3.2 };
+const CROWD = { many: 3, finger: 10, mark: 5, small: 46, nearer: 3.2 };
 /** So large the second hint shows a country, in pixels of the page. */
 const SHOWN = 90;
 /** One press on nearer or further. */
@@ -316,7 +316,7 @@ export class Globe {
   /** The button: it chooses what is under the mark, or goes back. */
   act() {
     if (this.#story?.far) return this.back();
-    if (this.#look > 0.6) this.#pick(this.#gaze.at);
+    if (this.#look > 0.6) this.#pick(this.#gaze.at, CROWD.mark);
   }
   /** The first hint turns the globe to the side where the country is, and the next one shows it. */
   hint() {
@@ -341,13 +341,14 @@ export class Globe {
     s.home = 0.001;
     this.#o.onSound("tap");
   }
-  #pick(at: LonLat) {
+  /** `hand`: how far off, in pixels, whoever pointed there may have meant. */
+  #pick(at: LonLat, hand = CROWD.finger) {
     const wanted = this.#wanted;
     const { scale, zoom, most } = this.#gaze;
     const reach = { sea: Math.min(FAR.sea, MEANS.sea / scale), land: Math.min(FAR.land, MEANS.land / scale) };
     const country = countryAt(this.#earth, at, wanted, reach);
     const close = zoom < most * 0.8 && (!country || sizeOf(country) * scale < CROWD.small);
-    if (close && country !== wanted && crowd(this.#earth, at, CROWD.close / scale) >= CROWD.many) {
+    if (close && country !== wanted && crowd(this.#earth, at, hand / scale) >= CROWD.many) {
       this.#gaze.go({ lon: at[0], lat: at[1], zoom: zoom * CROWD.nearer });
       this.#tell("הרבה ארצות קטנות כאן", "מתקרבים, ואז בוחרים.");
       this.#o.onSound("tap");
