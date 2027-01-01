@@ -284,6 +284,13 @@ test.describe("before the two mirrors", () => {
     const here = page.getByRole("region", { name: "מה זז בפה?" });
     await expect(here).toBeVisible(slow);
     const word = (name: string) => here.getByRole("button", { name, exact: true });
+    // Both tongues are drawn, and wholly seen.
+    const bothLie = async () => {
+      for (const line of await page.locator(".lm-laid path").all()) {
+        await expect(line).toHaveAttribute("d", /^M/, slow);
+        await expect(line).toHaveCSS("opacity", "1", slow);
+      }
+    };
     await says(page, "נוגעים במילה ושומעים");
     await page.waitForTimeout(1500);
     await shot(page, "31-hear");
@@ -296,7 +303,7 @@ test.describe("before the two mirrors", () => {
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
     await says(page, "איפה הלשון זזה?");
-    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await bothLie();
     await page.waitForTimeout(1800);
     await shot(page, "33-laid");
     await fits(page);
@@ -326,7 +333,7 @@ test.describe("before the two mirrors", () => {
     await fits(page);
     // All three may be tried now, and then it goes on.
     await word("bug").click();
-    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await bothLie();
     await page.waitForTimeout(1800);
     await shot(page, "36-three");
     await button(page, "הלאה").click();
@@ -348,7 +355,7 @@ test.describe("before the two mirrors", () => {
     await button(page, "מה זז בפה?").click();
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
-    await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await bothLie();
     await page.waitForTimeout(1800);
     await shot(page, "38-bug");
     expect(errors).toEqual([]);
