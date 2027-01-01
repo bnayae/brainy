@@ -14,7 +14,7 @@ def add(name,sheet,P,U,I,S=None,live=True,spots=((0,0,0,0),)):
 def line(a,b,n,mid,tight):
     # close together around `mid`, and far apart where nobody walks
     t=np.linspace(np.arcsinh((a-mid)/tight),np.arcsinh((b-mid)/tight),n); return mid+np.sinh(t)*tight
-xs,zs=line(-46,46,56,0,9),line(-64,34,74,-9,13); gx,gz=np.meshgrid(xs,zs); y=high(gx.ravel(),gz.ravel()); y=np.where((np.abs(gx.ravel())<4)&(gz.ravel()>-12.6)&(gz.ravel()<9),0,y)
+xs,zs=line(-46,46,56,0,9),line(-64,34,74,-9,13); gx,gz=np.meshgrid(xs,zs); y=high(gx.ravel(),gz.ravel()); y=np.where((np.abs(gx.ravel())<4)&(gz.ravel()>-12.6)&(gz.ravel()<15),0,y)
 i=np.arange(len(y)).reshape(len(zs),len(xs)); a,b,e,d=i[:-1,:-1].ravel(),i[:-1,1:].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel()
 add('land','near',np.c_[gx.ravel(),y,gz.ravel()],np.zeros((len(y),2)),np.r_[np.c_[a,e,b],np.c_[b,e,d]])
 for k in ('hero','tree'): t=T[k]; add(k,'leaves',t['V'],t['U'],t['I'])
@@ -35,7 +35,11 @@ def read(where):
     b=gzip.open(f'{TOWN}/{where}/place.bin').read(); n=struct.unpack('<I',b[:4])[0]; h=json.loads(b[4:4+n]); k={'uint8':np.uint8,'uint16':np.uint16,'uint32':np.uint32}; return h,lambda e:np.frombuffer(b,k[e['type']],e['size'][0],4+n+e['at'])
 def lent(where,name,spots,live=False):
     h,get=read(where); i=next(i for i,p in enumerate(h['place']['parts']) if p['name']==name); p=h['place']['parts'][i]; real=lambda k,m:get(h[f'{k}{i}']).reshape(-1,len(m[0]))*np.array(m[1])+np.array(m[0]); add(name,p['sheet'],real('P',p['at']),real('U',p['on']),get(h[f'I{i}']),get(h[f'S{i}']),live,spots); return h['place']
-GATE=(0.,8.6,math.pi); home=lent('rain','gate',[[GATE[0],0,GATE[1],GATE[2]]]); lamp=lent('square','lamp',[[x,Y(x,z)-.02,z,0] for x,z in LAMPS],True)
+GATE=(0.,11.6,math.pi); home=lent('rain','gate',[[GATE[0],0,GATE[1],GATE[2]]]); lamp=lent('square','lamp',[[x,Y(x,z)-.02,z,0] for x,z in LAMPS],True)
+# what stops one at it, and the camera too, which sees through its opening
+g0=read('biology')[0]['place']['gates'][0]; by=GATE[2]-g0['turn']
+def moved(v): dx,dz=v[0]-g0['x'],v[1]-g0['z']; return [GATE[0]+dx*math.cos(by)+dz*math.sin(by),GATE[1]-dx*math.sin(by)+dz*math.cos(by),v[2]+by,*v[3:]]
+STOPS={k:[moved(v) for v in g0['stops'][k]] for k in ('boxes','solids')}
 def write(path,head,parts):
     slots,listed={},[]
     for i,p in enumerate(parts):
@@ -60,8 +64,8 @@ for w,(x0,x1,z0,z1) in BOX.items():
 head=dict(pictures=['near','far','noon','night','leaves','grass','paving','things','globe','gate'],boxes={},cards=[],numbers=[],cables=[],lamps=[],lights=[],
  floor=dict(side=2,map='paving',dry=True,paint='vec3 c=vec3(0.);discard;'),
  mood=dict(day=True,mist=[.75,.85,.95],shade=[1.1,1.1,1.1],dark=[.62,.6,.68],warm=[1,1,1],top=[.1,.3,.7]),start=[0,2.4,0],
- walk=dict(room=[-2.35,2.5,-12.4,9.4],posts=[[HERO[0],HERO[1],.45],*[[x,z,.2] for x,z in LAMPS[:4]]],boxes=[],solids=[]),
- gates=[dict(to='square',x=GATE[0],z=GATE[1],turn=GATE[2],stops=dict(boxes=[[GATE[0]+s*1.25,GATE[1],0,.35,.5] for s in (-1,1)],solids=[[GATE[0],GATE[1],0,1.6,.4,0,3.2]]))],hole=home['hole'],
+ walk=dict(room=[-2.35,2.5,-12.4,14.8],posts=[[HERO[0],HERO[1],.45],*[[x,z,.2] for x,z in LAMPS[:4]]],boxes=[],solids=[]),
+ gates=[dict(to='square',x=GATE[0],z=GATE[1],turn=GATE[2],stops=STOPS)],hole=home['hole'],
  orchard=dict(hero=[HERO[0],0,HERO[1]],trees=[[x,round(Y(x,z)-.05,3),z,s,t] for x,z,s,t in TREES],firs=[[x,round(Y(x,z)-.12,3),z,h,k] for x,z,h,k in PINES],stones=ST,lamps=[[x,round(Y(x,z),3),z] for x,z in LAMPS],bundles={k:[r3(c) for c in T[k]['C']] for k in T},apples={k:[r3(c) for c in T[k]['A']] for k in T},crown={k:r3(T[k]['M']) for k in T},box=BOX,top=[TOP[0],HIGH,TOP[1]],sun=r3(SUN)))
 G=[]; rr=np.random.default_rng(11)
 n=60000; x,z=rr.uniform(-12,12,n),rr.uniform(-24,12,n); ok=rr.random(n)<(1-path(x,z))*ss(1.45,1.9,dp(x,z))*(.25+.75*ss(-.2,.35,n2(x,z,.8,2,4)))*ss(19,9,np.hypot(x*1.3,z+4))*(.5+.5*ss(4,1.9,dp(x,z))); g=np.c_[x,high(x,z),z][ok][:1700]; head['orchard']['grass']=[r3(p) for p in g]; print('grass',len(g),ok.sum())

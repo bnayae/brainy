@@ -46,6 +46,7 @@ export class Scene {
   #gone = false;
   /** Counts what was begun, so that what is over already says nothing. */
   #turn = 0;
+  #changes = false;
 
   constructor(session: Session, sound: Sound) {
     this.#session = session;
@@ -58,6 +59,7 @@ export class Scene {
     this.#town = town;
     this.#orchard = orchard;
     this.#turn++;
+    this.#changes = false;
     this.#session.shown();
     const now = this.#session.state;
     this.#was = now;
@@ -85,14 +87,21 @@ export class Scene {
     this.#signs();
   }
   #begin(now: State) {
-    this.#turn++;
-    void this.#orchard?.to(seen(now));
+    const turn = ++this.#turn;
     this.#town?.look(now.opens ? views.way : null);
+    if (!this.#orchard) return;
+    // The circles come once what was there before is gone.
+    this.#changes = true;
+    void this.#orchard.to(seen(now)).then(() => {
+      if (this.#gone || turn !== this.#turn) return;
+      this.#changes = false;
+      this.#signs();
+    });
   }
   /** The circles of this round, and once it is solved there are none. */
   #signs() {
     const { round, done, show, opens } = this.#session.state;
-    const over = opens || done || !!show;
+    const over = opens || done || !!show || this.#changes;
     this.#orchard?.rings.show(
       stageOf(round.id),
       places(round).map((c) => (c && !over ? c.word : null)),
@@ -103,6 +112,7 @@ export class Scene {
   }
   async #play(show: Show) {
     const turn = ++this.#turn;
+    this.#changes = false;
     const on = () => !this.#gone && turn === this.#turn;
     const [town, orchard] = [this.#town, this.#orchard];
     if (town && orchard) {
