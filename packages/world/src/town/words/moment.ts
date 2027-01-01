@@ -76,7 +76,7 @@ export class Moment extends Station<Ask> {
   /** Each new sentence together with whoever does it, and the first time a friend shows how one plays. */
   protected override teaches(now: Ask, again: boolean): readonly Beat[] {
     if (now.kind !== "who") return [];
-    const first = again || !ACTS.some((a) => this.met(`who-${a}`));
+    const first = again || this.fresh;
     const does = [...this.#does] as Act[];
     const said = (i: number) => {
       const who = this.#who(i);
@@ -162,7 +162,7 @@ export class Moment extends Station<Ask> {
     if (now.kind === "gap") return this.#missing(now);
     const { act } = now;
     // The first time a friend shows how one plays on the left, and so one's own first way is another one.
-    const first = !ACTS.some((a) => this.met(`who-${a}`));
+    const first = this.fresh;
     this.#about = first ? 1 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * this.friends.length);
     const others = this.mates(ACTS, act, (a) => `who-${a}`);
     this.#does = this.friends.map((_, i) => (i === this.#about ? act : (others.shift() as Act)));
