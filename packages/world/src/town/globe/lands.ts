@@ -110,6 +110,9 @@ const peru = {
   edge: new URL("../../../assets/town/globe-peru/edge.avif", import.meta.url).href,
   bird: new URL("../../../assets/town/globe-peru/bird.avif", import.meta.url).href,
 };
+const israel = {
+  face: new URL("../../../assets/town/globe-israel/face.webp", import.meta.url).href,
+};
 const iceland = {
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-iceland/far.avif", import.meta.url).href,
@@ -362,5 +365,11 @@ export const lands: readonly Land[] = [
       ground: { picture: iceland.ground, tile: [4.6, 5.6] },
       wall: { picture: iceland.edge, behind: 6.4, high: 0.62, tile: 5 },
     },
+  },
+  {
+    id: "IL",
+    fact: "במכתש רמון מים ורוח חפרו עמק ענק, באורך של כ־40 קילומטר.",
+    source: "https://science.nasa.gov/earth/earth-observatory/israels-heart-shaped-crater-146528/",
+    face: { picture: israel.face, west: 33.6, south: 29.3, side: 4.3 },
   },
 ];

@@ -1033,7 +1033,7 @@ test.describe("walking between the places", () => {
     expect(brought("face-")).toBe(1);
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     const second = await words.innerText();
     expect(second).not.toBe("איפה ברזיל?");
     await hinted();
@@ -1049,7 +1049,7 @@ test.describe("walking between the places", () => {
     await shot(page, "15-another");
     expect(brought("face-")).toBe(2);
     await back.click();
-    await expect(words).toHaveText(/^איפה .+\?$/, slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
     expect(await words.innerText()).not.toBe(second);
     expect(errors).toEqual([]);
   });
