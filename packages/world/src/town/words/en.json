@@ -1,0 +1,60 @@
+{
+  "first": [
+    { "id": "ball", "means": "כדור", "sounds": "bˈɔl", "asks": "a" },
+    { "id": "bed", "means": "מיטה", "sounds": "bˈɛd", "asks": "where" },
+    { "id": "cat", "means": "חתול", "sounds": "kˈæt", "asks": "look" },
+    { "id": "dog", "means": "כלב", "sounds": "dˈɔɡ", "asks": "where" }
+  ],
+  "food": [
+    { "id": "bread", "means": "לחם", "sounds": "bɹˈɛd", "asks": "some", "never": ["sandwich"] },
+    { "id": "egg", "means": "ביצה", "sounds": "ˈɛɡ", "asks": "a" },
+    { "id": "cheese", "means": "גבינה", "sounds": "ʧˈiz", "speed": 0.8, "asks": "some" },
+    { "id": "banana", "means": "בננה", "sounds": "bənˈænə", "asks": "can" },
+    { "id": "orange", "means": "תפוז", "sounds": "ˈɔɹɪnʤ", "asks": "a" },
+    { "id": "carrot", "means": "גזר", "sounds": "kˈɛɹət", "asks": "a" },
+    { "id": "tomato", "means": "עגבנייה", "sounds": "təmˈAɾO", "asks": "can" },
+    { "id": "cake", "means": "עוגה", "sounds": "kˈAk", "asks": "look", "never": ["cookie"] },
+    { "id": "cookie", "means": "עוגייה", "sounds": "kˈʊki", "asks": "can", "never": ["cake"] },
+    { "id": "icecream", "word": "ice cream", "means": "גלידה", "sounds": "ˈIs kɹˌim", "asks": "some" },
+    { "id": "pizza", "means": "פיצה", "sounds": "pˈitsə", "asks": "some" },
+    { "id": "sandwich", "means": "כריך", "sounds": "sˈænwɪʧ", "asks": "can", "never": ["bread"] },
+    { "id": "soup", "means": "מרק", "sounds": "sˈup", "asks": "some" },
+    { "id": "strawberry", "means": "תות", "sounds": "stɹˈɔbˌɛɹi", "asks": "a" },
+    { "id": "lemon", "means": "לימון", "sounds": "lˈɛmən", "asks": "a" },
+    { "id": "potato", "means": "תפוח אדמה", "sounds": "pətˈAɾO", "asks": "a" },
+    { "id": "onion", "means": "בצל", "sounds": "ˈʌnjən", "asks": "see" },
+    { "id": "mushroom", "means": "פטרייה", "sounds": "mˈʌʃɹˌum", "asks": "look" },
+    { "id": "watermelon", "means": "אבטיח", "sounds": "wˈɔɾəɹmˌɛlən", "asks": "look" },
+    { "id": "corn", "means": "תירס", "sounds": "kˈɔɹn", "asks": "some" }
+  ],
+  "animals": [
+    { "id": "bird", "means": "ציפור", "sounds": "bˈɜɹd", "asks": "look", "never": ["chicken", "duck"] },
+    {
+      "id": "fish",
+      "means": "דג",
+      "sounds": "fˈɪʃ",
+      "alone": "ɐ fˈɪʃ",
+      "speed": 0.8,
+      "cut": 0.19,
+      "asks": "see"
+    },
+    { "id": "horse", "means": "סוס", "sounds": "hˈɔɹs", "asks": "where" },
+    { "id": "cow", "means": "פרה", "sounds": "kˈW", "asks": "see" },
+    { "id": "sheep", "means": "כבשה", "sounds": "ʃˈip", "asks": "where", "never": ["goat"] },
+    { "id": "pig", "means": "חזיר", "sounds": "pˈɪɡ", "speed": 0.8, "asks": "see" },
+    { "id": "rabbit", "means": "ארנב", "sounds": "ɹˈæbət", "asks": "look" },
+    { "id": "duck", "means": "ברווז", "sounds": "dˈʌk", "asks": "look", "never": ["bird", "chicken"] },
+    { "id": "frog", "means": "צפרדע", "sounds": "fɹˈɑɡ", "asks": "see" },
+    { "id": "lion", "means": "אריה", "sounds": "lˈIən", "asks": "look" },
+    { "id": "tiger", "means": "טיגריס", "sounds": "tˈIɡəɹ", "asks": "where" },
+    { "id": "elephant", "means": "פיל", "sounds": "ˈɛləfənt", "asks": "see" },
+    { "id": "monkey", "means": "קוף", "sounds": "mˈʌŋki", "asks": "where" },
+    { "id": "bear", "means": "דוב", "sounds": "bˈɛɹ", "speed": 0.8, "asks": "look" },
+    { "id": "snake", "means": "נחש", "sounds": "snˈAk", "asks": "look" },
+    { "id": "turtle", "means": "צב", "sounds": "tˈɜɹɾᵊl", "asks": "see" },
+    { "id": "mouse", "means": "עכבר", "sounds": "mˈWs", "asks": "where" },
+    { "id": "goat", "means": "עז", "sounds": "ɡˈOt", "asks": "see", "never": ["sheep"] },
+    { "id": "chicken", "means": "תרנגולת", "sounds": "ʧˈɪkən", "asks": "where", "never": ["bird", "duck"] },
+    { "id": "giraffe", "means": "ג'ירפה", "sounds": "ʤəɹˈæf", "asks": "see" }
+  ]
+}

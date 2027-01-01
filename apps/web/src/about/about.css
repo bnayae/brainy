@@ -111,6 +111,34 @@ body:has(.ab) .b-frame > header {
   justify-self: start;
   fill: var(--brand);
 }
+.ab-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.ab-version p {
+  font-size: var(--text-s);
+  white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ab-version small {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+.ab-update {
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border: 1px solid var(--over-line);
+  border-radius: var(--pill);
+  color: inherit;
+  background: var(--over);
+  font: 600 var(--text-m) / 1.2 var(--font-text);
+  cursor: pointer;
+}
 .ab-story h2 {
   margin-top: 4px;
   font-size: 1.75rem;

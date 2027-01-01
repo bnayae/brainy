@@ -66,16 +66,41 @@ export interface Made {
   far: number;
   show: number;
 }
+/** What the button does in a street with a task of its own (plays/): its name for whoever hears the page, and its drawing. */
+export interface Act {
+  name: string;
+  drawing: string;
+}
 /** What a stage asks for and what its button does. The page shows it as long as somebody stands there. */
 export interface Task {
   /** The aim in a few words, and what one does now. */
   name: string;
   text: string;
-  act: "send" | "take" | "bond" | "cold" | "heat" | "thaw" | "bring" | "join" | "part";
+  act:
+    | "send"
+    | "take"
+    | "bond"
+    | "cold"
+    | "heat"
+    | "thaw"
+    | "bring"
+    | "join"
+    | "part"
+    | "pick"
+    | "hear"
+    | "next"
+    | "go"
+    | Act;
   /** What the button is about now, for whoever hears the page: the element that is pointed at. */
   of?: string;
+  /** What a voice says there, for whoever reads the page. */
+  heard?: string;
   /** The button does something now. */
   ready: boolean;
+  /** What one looks at reaches up to the top, so in a picture that is wider than high the words stand beside it. */
+  aside?: true;
+  /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
+  amount?: { name: string; value: number };
   /** What is asked, for the help: its id, whether something went wrong with it, and how many hints there were. */
   asks?: { id: string; missed: boolean; hints: number };
 }

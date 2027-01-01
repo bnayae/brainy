@@ -130,6 +130,8 @@ export default function Game({
   // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
   const came = ways?.find((w) => placeById(w.id));
   const home = came?.id ?? HOME;
+  // "אל הגן" in one word is "לגן".
+  const homeward = `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
   const out = came?.go ?? onLeave;
   const choice = round.choices[places.indexOf(spot as Place)];
   const act = useCallback(() => {
@@ -162,7 +164,7 @@ export default function Game({
   const title = solved ? round.done : mood === "wrong" && round.id === "missing" ? "לא הפעם" : round.title;
   const text = told ?? round.more;
   const say = gate
-    ? `כאן חוזרים ל${titles[home]}.`
+    ? `כאן חוזרים ${homeward}.`
     : solved
       ? "לוחצים על החץ כדי להמשיך."
       : choice
@@ -257,7 +259,7 @@ export default function Game({
               ) : (
                 (gate || (choice && !done)) && (
                   <Action
-                    name={gate ? `חזרה ל${titles[home]}` : (choice?.word ?? "")}
+                    name={gate ? `חזרה ${homeward}` : (choice?.word ?? "")}
                     ready={!!gate || !show}
                     onPress={act}
                   >
@@ -267,7 +269,7 @@ export default function Game({
               )}
               {tips && town && <Tip text={say} />}
               <p className="rc-heard" role="status">
-                {gate ? `השער ל${titles[home]}` : choice && !done ? choice.word : ""}
+                {gate ? `השער ${homeward}` : choice && !done ? choice.word : ""}
               </p>
             </>
           )}

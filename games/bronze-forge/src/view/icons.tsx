@@ -43,6 +43,12 @@ export const hammer = (
     />
   </Draw>
 );
+/** This one. */
+export const yes = (
+  <Draw>
+    <path strokeWidth="4" d="M10 25.500l10 10 19-22" />
+  </Draw>
+);
 /** Fire: what is on the bench goes into the furnace. */
 export const flame = (
   <Draw>

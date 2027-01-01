@@ -61,7 +61,7 @@ const still: Way = { from: [CX, 9, 30], till: [CX, 9, 30], look: [CX, 0, CZ], en
  */
 export class MosaicSite implements Site {
   readonly group = new Group();
-  readonly weight = 3_100_000;
+  readonly weight = 3_020_000;
   readonly tilt = { up: 0.84, wide: 0.7 };
   readonly fov = { up: 42, wide: 42 };
   readonly top = TOP;
