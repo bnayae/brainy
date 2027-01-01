@@ -81,6 +81,7 @@ export class WordStreet {
       sound: o.onSound,
       say: (what: string, loud?: number) =>
         what ? void this.#voice.say(this.#language?.id ?? "", what, loud) : this.#voice.hush(),
+      more: (shelf: string) => this.#voice.more(`${this.#language?.id}-${shelf}`),
       glad: o.glad,
       run: o.run,
     };
@@ -89,7 +90,7 @@ export class WordStreet {
     this.#choose = new Choose(o.scene, hands, this.#language, (language, from) =>
       this.#opens(language, from),
     );
-    this.#stall = new Stall(hands, o.goods, o.shade);
+    this.#stall = new Stall(hands, o.shade, o.signal);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
     this.#press = new Press(o.scene, hands, o.people, o.walk);
     this.#press.hold();

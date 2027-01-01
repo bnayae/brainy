@@ -1,4 +1,4 @@
-import type { Word } from "./pack";
+import type { Shelf, Word } from "./pack";
 
 /** So many words are asked for until a round is over, and so many pictures lie before the stall. */
 export const LONG = 6;
@@ -189,3 +189,27 @@ export class Round extends Turns<Word> {
     return { word, choices: list };
   }
 }
+
+/** So many words of a shelf were found once, and the next one opens. */
+const OPENS = LONG;
+/**
+ * The shelf of the next round: one of those that are open, by chance, and not the one before. What isn't known yet comes
+ * first.
+ */
+export function shelfOf(
+  shelves: readonly Shelf[],
+  known: Known,
+  random: () => number = Math.random,
+  last: string | null = kept(`${known.key}.shelf`),
+): Shelf {
+  const met = (s: Shelf | undefined) => s?.words.filter((w) => known.of(w.id)).length ?? 0;
+  let open = 1;
+  while (open < shelves.length && met(shelves[open - 1]) >= OPENS) open++;
+  const all = shelves.slice(0, open);
+  const others = all.filter((s) => s.id !== last);
+  const news = others.filter((s) => s.words.some((w) => !known.has(w.id)));
+  const from = news.length ? news : others.length ? others : all;
+  return from[Math.floor(random() * from.length)] as Shelf;
+}
+/** Remembers on the device which shelf was played, for the next one. */
+export const played = (shelf: Shelf, known: Known) => keep(`${known.key}.shelf`, shelf.id);

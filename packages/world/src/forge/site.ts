@@ -61,5 +61,7 @@ export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "f
 export type Plate = (typeof PLATES)[number];
 export const METALS = ["copper", "tin", "bronze", "gold"] as const;
 export type Metal = (typeof METALS)[number];
+/** What each is made of, in letters. Bronze is a mixture, so it has the letters of both. */
+export const LETTERS: Record<Metal, string> = { copper: "Cu", tin: "Sn", bronze: "Cu + Sn", gold: "Au" };
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";

@@ -8,7 +8,7 @@ import { GOODS, type Language, type Pack, type Story, type Thing } from "./pack"
 import { fresh } from "./rounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
-import { clipOf, Telling } from "./story";
+import { askOf, clipOf, Telling } from "./story";
 
 /** The door of the library: its middle, and half of how wide it is. */
 const DOOR = [0, -28.6] as const;
@@ -302,7 +302,7 @@ export class Library implements Stage {
   get #sentence() {
     const { asks, story, part, at } = this.#telling as Telling;
     return asks
-      ? { says: story.ask.says, means: story.ask.means, clip: clipOf(story, "ask") }
+      ? { says: story.ask.says, means: story.ask.means, clip: askOf(story) }
       : { says: part.says, means: part.means, clip: clipOf(story, at) };
   }
   says(): Task {
@@ -346,7 +346,7 @@ export class Library implements Stage {
               ? means
               : this.#spots
                   .filter((s) => s.of && way)
-                  .map(({ of }) => `${own(of?.word ?? "")} זה ${of?.means}`)
+                  .map(({ of }) => `${own(of?.word ?? "")}: ${of?.means}`)
                   .join(", ")
                   .concat(".")
             : asks
