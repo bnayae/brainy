@@ -23,7 +23,7 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
-  /** Its sign breaks when one comes near, and the code of that comes with it (breaking.ts). */
+  /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
