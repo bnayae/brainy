@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { riddle } from "..";
 import { Riddle, riddleNothing } from "../logic";
 import { riddleWords } from "./riddle-words";
+import { unread } from "./sums";
 
 test("whatever one did at the board, it says what is asked and what one does next", () => {
   const seen = new Set<string>();
@@ -24,8 +25,9 @@ test("whatever one did at the board, it says what is asked and what one does nex
         seen.add(`${s.ask.is} ${s.phase}`);
         const { name, text } = riddleWords(s);
         expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
+        expect(unread(name) + unread(text)).toBe("");
         // Both lines fit a narrow phone.
-        expect(name.length, name).toBeLessThan(38);
+        expect(name.length, name).toBeLessThan(32);
         expect(text.length, text).toBeLessThan(48);
         if (s.solved < 3 || s.phase !== "ask") expect(text, name).not.toBe("");
         if (s.phase !== "done") expect(s.tried.length).toBeLessThan(s.ask.of.length);

@@ -106,7 +106,8 @@ export class Choices {
         c.direction = "rtl";
         // No wider than the circle, or the words of two of them meet.
         c.font = `800 ${h * 0.5}px ${sign.font}`;
-        const wide = (c.measureText(one.under).width / h) * 0.95;
+        // All of them are as large, or the shortest one looks like the one that is meant.
+        const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
         const fits = Math.min(1, (1.4 * big) / wide);
         lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
       });
@@ -191,8 +192,10 @@ class Words {
       const wide = c.measureText(text).width;
       // All of it is on the board, however long it is.
       const fits = Math.min(1, (w * 0.94) / wide);
-      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52 * fits, sign, 800);
       this.#wide = (wide * fits) / h;
+      // The shade is as wide as the words, or a short number would lie on a dark bar.
+      const shade = Math.min(w, (this.#wide + 1.1) * h);
+      lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
   /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */

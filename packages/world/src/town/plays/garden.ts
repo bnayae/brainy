@@ -1,6 +1,5 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
-import { type Hue, hues } from "./paint";
 import type { Takes } from "./play";
 import { bright, drawn, flat, Many, type Stand } from "./things";
 
@@ -175,11 +174,7 @@ class Ladder {
       }
       this.#halves[letter].send(mine.i, to, { long: 0.6, high: 0.2 });
     }
-    for (const l of LETTERS)
-      for (const i of free[l]) {
-        this.#halves[l].send(i, null, { long: 0.25 });
-        this.#halves[l].glow(i, null);
-      }
+    for (const l of LETTERS) for (const i of free[l]) this.#halves[l].send(i, null, { long: 0.25 });
     this.#at = next;
   }
   /** Where a new half comes from: the hands of the player. */
@@ -193,12 +188,6 @@ class Ladder {
   /** Where the missing half of a step would be. */
   gap(row: number, many: number): Stand {
     return { x: 0, y: this.#high(row, many), z: Z - 0.02 };
-  }
-  glow(row: number, hue: Hue | null, much = 0.6) {
-    for (const side of [-1, 1]) {
-      const it = this.#at.get(`${side}/${row}`);
-      if (it) this.#halves[it.letter].glow(it.i, hue, much);
-    }
   }
   /** A half that doesn't fit stays a little outside. */
   aside(row: number, much: number) {
@@ -225,10 +214,13 @@ export interface Shown {
   lone: boolean;
   /** The step that waits for a half, or -1. */
   waits: number;
-  /** A step whose halves don't close. */
-  off: number;
-  /** Steps that give light: where they fit, and where they don't. */
-  lit: readonly { row: number; right: boolean }[];
+  /**
+   * Steps whose halves don't close. They stay apart, with a red line around them. A half never takes another colour: by
+   * its colour one knows which one it is.
+   */
+  off: readonly number[];
+  /** The step that is meant, in both ladders: a line goes around it. Or -1. */
+  meant: number;
 }
 
 /** The foot of the tower of the living garden, opened into a ladder. */
@@ -242,6 +234,9 @@ export class Foot {
   readonly #now: Ladder;
   readonly #then: Ladder;
   readonly #gap: Many;
+  /** The lines around a step that doesn't close, and around the one that is meant. */
+  readonly #open: Many;
+  readonly #meant: Many;
   readonly #maps: T.Texture[];
   readonly #calm: boolean;
   #time = 0;
@@ -299,7 +294,21 @@ export class Foot {
       c.fillStyle = g;
       c.fillRect(w * 0.5, 22, w * 0.5, h - 44);
     });
-    this.#maps = [halves, strand, gap];
+    const line = (colour: string, wide: number) =>
+      drawn(wide * 70, 70, (c, w, h) => {
+        c.strokeStyle = colour;
+        c.shadowColor = colour;
+        c.shadowBlur = 9;
+        c.lineWidth = 5;
+        c.beginPath();
+        c.roundRect(10, 10, w - 20, h - 20, 16);
+        c.stroke();
+      });
+    const [red, gold] = [line("#ff5a42", 8), line("#ffc24a", 4)];
+    this.#maps = [halves, strand, gap, red, gold];
+    this.#open = new Many(stage, flat(WIDE * 2 + 0.3, 0.92), bright(red), MOST);
+    this.#meant = new Many(stage, flat(NARROW * 2 + 0.5, 0.92), bright(gold), 2);
+    for (const m of [this.#open, this.#meant]) m.mesh.renderOrder = 9;
     this.#ladder = new Ladder(stage, WIDE, halves, strand);
     this.#now = new Ladder(stage, NARROW, halves, strand);
     this.#then = new Ladder(stage, NARROW, halves, strand);
@@ -314,23 +323,32 @@ export class Foot {
     }
     this.group.add(this.#tower.mesh, this.#stems.mesh, this.#caps.mesh);
     this.glows.add(this.#ladder.group, this.#now.group, this.#then.group, this.#gap.mesh);
+    this.glows.add(this.#open.mesh, this.#meant.mesh);
   }
   /** `hand`: where the player stands, and so where a half comes from. */
-  show({ steps, before, lone, waits, off, lit }: Shown, hand: number) {
+  show({ steps, before, lone, waits, off, meant }: Shown, hand: number) {
     for (const l of [this.#ladder, this.#now, this.#then]) l.from(hand);
     this.#ladder.show(before ? null : 0, before ? [] : steps, lone);
     this.#now.show(before ? -BESIDE : null, before ? steps : [], false);
     this.#then.show(before ? BESIDE : null, before ?? [], false);
-    const main = before ? this.#now : this.#ladder;
-    steps.forEach((_, row) => {
-      const light = lit.find((l) => l.row === row);
-      const hue = off === row || light?.right === false ? hues.off : light ? hues.now : null;
-      main.glow(row, hue, 0.55);
-      this.#then.glow(row, light && before ? hues.now : null, 0.35);
-    });
-    if (off >= 0) this.#ladder.aside(off, 0.42);
+    const many = steps.length;
+    for (let i = 0; i < MOST; i++) {
+      const row = off[i];
+      const to = row === undefined ? null : { ...this.#ladder.gap(row, many), z: Z + 0.05 };
+      this.#open.send(i, to, { after: to ? 0.45 : 0, long: 0.2 });
+      if (row !== undefined) this.#ladder.aside(row, 0.42);
+    }
+    for (const i of [0, 1]) {
+      const x = i ? BESIDE : -BESIDE;
+      const to = before && meant >= 0 ? { ...this.#now.gap(meant, many), x, z: Z + 0.05 } : null;
+      this.#meant.send(i, to, { long: 0.25 });
+    }
     this.#gap.send(0, waits >= 0 ? this.#ladder.gap(waits, steps.length) : null, { long: 0.3 });
     for (const i of [0, 1]) this.#caps.glow(i, before ? [0.25, 0.8, 1] : null, 0.72);
+  }
+  get #all() {
+    const ladders = [this.#ladder, this.#now, this.#then];
+    return [this.#tower, this.#stems, this.#caps, ...ladders, this.#gap, this.#open, this.#meant];
   }
   /** Where the numbers of the steps stand, and the names of two ladders. */
   static label(row: number, many: number): [x: number, y: number, z: number] {
@@ -343,8 +361,7 @@ export class Foot {
   step(dt: number) {
     this.#time += dt;
     this.#gap.glow(0, [0.55, 0.9, 1], this.#calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.#time * 3.4));
-    for (const m of [this.#tower, this.#stems, this.#caps, this.#ladder, this.#now, this.#then, this.#gap])
-      m.step(dt);
+    for (const m of this.#all) m.step(dt);
   }
   shot(x: number, upright: boolean): Shot {
     return upright
@@ -352,8 +369,7 @@ export class Foot {
       : { from: [x * 0.2, 3.7, -4.7], to: [x * 0.08, 2.5, -17], fov: 50 };
   }
   dispose() {
-    for (const m of [this.#tower, this.#stems, this.#caps, this.#ladder, this.#now, this.#then, this.#gap])
-      m.dispose();
+    for (const m of this.#all) m.dispose();
     for (const t of this.#maps) t.dispose();
   }
 }

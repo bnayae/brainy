@@ -1,7 +1,8 @@
-import { type Forge, HAMMER, Strike, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, PICKS, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { lay, type Session, type State } from "../logic";
+import { barDrawing, reasonDrawing } from "./reasons";
 
 /** Bars lie to the right of the scales. */
 const ASIDE = 0.26;
@@ -52,7 +53,8 @@ export class Scene {
     this.#was = now;
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
-      town?.look(now.open ? shots.bench : null, "bench");
+      // Which bar it is one answers on the floor, and for that the camera stands elsewhere.
+      if (!now.open || now.phase !== "know") town?.look(now.open ? shots.bench : null, "bench");
       if (!now.open) {
         forge?.halt();
         forge?.build(this.#session.plates);
@@ -70,25 +72,70 @@ export class Scene {
       (now.phase === "mix" || now.phase === "know")
     ) {
       void forge.take(false);
-      if (now.open) town?.look(shots.bench);
+      if (now.open && now.phase === "mix") town?.look(shots.bench);
       if (now.open) forge.guides("bench");
     }
+    this.#asks(now);
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
     if (now.phase === "strike") void this.#strike(now, was.phase === "pour");
     if (now.phase === "fit") void this.#fit(now);
   }
+  /**
+   * What one chooses from stands on the floor, and the player walks to it: the bars in front of the bench, and the
+   * reasons beside the anvil.
+   */
+  #asks({ open, phase, order, know }: State) {
+    const town = this.#town;
+    if (!town) {
+      this.#asked = null;
+      return;
+    }
+    const choice = open ? this.#session.choice : null;
+    if (!choice) {
+      if (this.#asked) town.choose(null);
+      this.#asked = null;
+      return;
+    }
+    const ask = order.know?.[know.at];
+    const which = phase === "why" ? "why" : ask?.scale ? "scale" : "bars";
+    const id = `${order.id} ${which} ${know.at}`;
+    const fresh = this.#asked?.id !== id;
+    const was = fresh ? null : this.#asked;
+    this.#asked = { id, wrong: choice.wrong, found: choice.found };
+    if (fresh) {
+      if (phase === "why") void this.#forge?.take(false);
+      town.look(shots[which]);
+      const reasons = order.why?.reasons ?? [];
+      const draw =
+        phase === "why" ? reasons.map((r) => reasonDrawing(r.draw)) : (ask?.of ?? []).map(barDrawing);
+      town.choose({ ...PICKS[which], draw });
+    }
+    for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
+    if (choice.found < 0 || choice.found === was?.found) return;
+    town.chose(choice.found, true);
+    // Whoever comes back to what was answered already only sees it.
+    if (fresh) return;
+    this.#sound.play("right");
+    if (phase === "why") town.glad();
+    this.#forge?.nods();
+  }
+  /** What is asked on the floor now, and what was shown of the answers. */
+  #asked: { id: string; wrong: readonly number[]; found: number } | null = null;
+
   #bench(forge: Forge, now: State, was: Partial<State>) {
     const { phase, mix, order, know, test } = now;
     if (phase === "know") {
       if (was.phase === "know" && was.know?.at === know.at && was.open) return;
       const ask = order.know?.[know.at];
       const [a, b] = ask?.of ?? [];
-      // From right to left, as the buttons under them: what lies there is pressed in the same place.
+      // From right to left, as the circles before them.
       forge.weigh(ask?.scale ? (b ?? null) : null, ask?.scale ? (a ?? null) : null);
-      const n = ask?.of.length ?? 0;
+      // Those that are weighed lie only there.
+      const lie = ask?.scale ? [] : (ask?.of ?? []);
+      const n = lie.length;
       forge.bars(
-        (ask?.of ?? []).map((metal, i) => ({
+        lie.map((metal, i) => ({
           metal,
           x: ASIDE - (i - (n - 1) / 2) * 0.66,
           z: 0.05,

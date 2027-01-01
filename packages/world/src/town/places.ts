@@ -24,6 +24,8 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** A language is learned there. Its code comes with it (words/index.ts). */
+  words?: true;
   /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
   cloud?: string;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
@@ -215,12 +217,15 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
   {
     id: "languages",
     title: "רחוב המילים",
-    summary: "אותיות דפוס, ספרייה ומילים מכל העולם",
+    summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "places",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.webp", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.webp", import.meta.url).href,
+      goods: new URL("../../assets/town/languages/goods.webp", import.meta.url).href,
+      printed: new URL("../../assets/town/languages/printed.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.webp", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.webp", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.webp", import.meta.url).href,

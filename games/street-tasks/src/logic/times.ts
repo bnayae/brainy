@@ -32,22 +32,34 @@ export interface Way {
   /** What it comes to. */
   comes: number;
 }
-/** Three ways, and at least one of them works. The one that doesn't is the mistake that is made most: a row and a column mixed up. */
+/**
+ * Three ways, and exactly one of them works: one floor or one column away from what was lit. In the other two a floor and
+ * a column were mixed up, which is the mistake that is made most. Where both are as long, one window went missing.
+ */
 export function waysTo({ floors, columns }: Lit, random: () => number = Math.random): Way[] {
   const way = (r: number, c: number, more: number, along: Way["along"]): Way | null =>
-    r >= 1 && c >= 1 && r <= SIDE && c <= SIDE
+    r >= 1 && c >= 1 && r <= SIDE && c <= SIDE && more
       ? { base: { floors: r, columns: c }, more, along, comes: r * c + more }
       : null;
-  // At the edges of the house some of them aren't there, and the next one comes instead.
-  const all = [
+  const there = (all: (Way | null)[]) =>
+    shuffled(
+      all.filter((w) => w !== null),
+      random,
+    );
+  const right = there([
     way(floors - 1, columns, columns, "floor"),
-    way(floors, columns - 1, columns, "column"),
+    way(floors, columns - 1, floors, "column"),
     way(floors + 1, columns, -columns, "floor"),
     way(floors, columns + 1, -floors, "column"),
-    way(floors, columns - 2, 2 * floors, "column"),
-    way(floors - 2, columns, 2 * columns, "floor"),
-  ].filter((w) => w !== null);
-  return shuffled(all.slice(0, 3), random);
+  ])[0];
+  const [floor, column] = floors === columns ? [columns - 1, floors - 1] : [floors, columns];
+  const wrong = there([
+    way(floors - 1, columns, floor, "floor"),
+    way(floors, columns - 1, column, "column"),
+    way(floors + 1, columns, -floor, "floor"),
+    way(floors, columns + 1, -column, "column"),
+  ]).slice(0, 2);
+  return shuffled(right ? [right, ...wrong] : wrong, random);
 }
 
 /** What is remembered between visits. */

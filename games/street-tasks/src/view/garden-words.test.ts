@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { garden } from "..";
 import { Helix, type HelixPhase, helixNothing } from "../logic";
 import { helixWords } from "./garden-words";
+import { unread } from "./sums";
 
 test("whatever one did at the ladder, it says what is asked and what one does next", () => {
   const seen = new Set<HelixPhase>();
@@ -26,6 +27,7 @@ test("whatever one did at the ladder, it says what is asked and what one does ne
         seen.add(s.phase);
         const { name, text } = helixWords(s);
         expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
+        expect(unread(name) + unread(text)).toBe("");
         expect(name.length).toBeGreaterThan(3);
         if (s.solved < 3) expect(text, name).not.toBe("");
         // What isn't tried yet is always enough to go on.

@@ -204,22 +204,22 @@ export class TimesHouse {
   /**
    * What the camera sees of it. It goes along with the player. Upright all of the house is in the picture, with the
    * numbers at its edges. Sideways there is no room for that: there it stays close behind the player, and sees the board
-   * and the windows over it. `close`: what one chooses from lies right before the house.
+   * and the windows over it. `mid`: the middle of the ways to know it, while they lie on the ground.
    */
-  shot(x: number, z: number, upright: boolean, close = false): Shot {
-    if (!upright) {
-      // The further the floors go up, the further away one has to stand to see them.
-      const back = (close ? 8 : 6.4) + Math.max(0, z + 0.5) * 0.9;
-      const from: Shot["from"] = [x * 0.9, 4.2, z + back];
-      const feet = Math.atan(4.2 / back);
-      const fov = 72;
-      const look = Math.atan((close ? 0.58 : 0.86) * Math.tan((fov * Math.PI) / 360)) - feet;
-      const far = from[2] - HOUSE;
-      return { from, to: [x * (close ? 0.75 : 0.5), 4.2 + Math.tan(look) * far, HOUSE], fov };
-    }
-    if (close)
-      // As near as it can be with the player in the picture.
-      return { from: [0, 6.6, Math.min(15, Math.max(5, z + 9.6))], to: [0, 6.9, HOUSE], fov: 78 };
+  shot(x: number, z: number, upright: boolean, mid?: number): Shot {
+    /** Looks at the house from there, with the player so far under the middle of the picture, from 0 to 1. */
+    const over = (x: number, high: number, back: number, fov: number, low: number, aside = x): Shot => {
+      const look = Math.atan(low * Math.tan((fov * Math.PI) / 360)) - Math.atan(high / back);
+      const far = z + back - HOUSE;
+      return { from: [x, high, z + back], to: [aside, high + Math.tan(look) * far, HOUSE], fov };
+    };
+    // The ways lie right there: near them one sees all of their words, whoever walks, and the lowest floors.
+    if (mid !== undefined)
+      return upright
+        ? over(mid, 6.6, Math.min(12.5, 15 - z), 78, 0.5, mid * 0.5)
+        : over(x * 0.7 + mid * 0.3, 3, 6.2, 66, 0.42);
+    // The further the floors go up, the further away one has to stand to see them.
+    if (!upright) return over(x * 0.9, 4.2, 6.4 + Math.max(0, z + 0.5) * 0.9, 72, 0.86, x * 0.5);
     // The numbers over the windows are always as high in the picture, so the words of the task come under them.
     const near = 15.6 + Math.min(3.4, Math.max(-8.5, z)) * 0.42;
     const [fov, high, back] = [78, 6.6, near - HOUSE];

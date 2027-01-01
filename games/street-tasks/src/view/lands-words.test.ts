@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { lands } from "..";
 import { Lands, landsNothing } from "../logic";
 import { landsWords, underOf } from "./lands-words";
+import { unread } from "./sums";
 
 test("whatever one did in the lands, it says what is asked and what one does next", () => {
   const seen = new Set<string>();
@@ -25,6 +26,7 @@ test("whatever one did in the lands, it says what is asked and what one does nex
         for (const far of [null, "הולכים אל ההר"]) {
           const { name, text } = landsWords(s, far);
           expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
+          expect(unread(name) + unread(text)).toBe("");
           expect(name.length).toBeGreaterThan(2);
           // Both lines fit a narrow phone.
           expect(name.length, name).toBeLessThan(36);

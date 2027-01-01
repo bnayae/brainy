@@ -87,7 +87,7 @@ const make: MakePlay = (o) => {
       );
     const count = phase === "unsure" || phase === "done" ? counts[chosen ?? -1] : undefined;
     quay.count(count ? count.comes : null, hues.now);
-    if (count && count.comes > task.crates) quay.lacks(count.comes - task.crates);
+    if (count) quay.lacks(count.comes - task.crates);
     if (phase === "done") quay.sail();
     if (phase === "short") waits = SHORT;
     if (shown && phase === "why" && shown.phase !== phase) fresh = FRESH;

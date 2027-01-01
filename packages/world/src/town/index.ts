@@ -4,6 +4,7 @@ export type { Act, Made, Task, Told } from "./lab/data";
 export { type Figure, figuresOf, type Piece, piecesOf } from "./lines";
 export type { Live, Spot, Stage, View } from "./live";
 export { carried, carry, pass, take } from "./onward";
+export type { Offer } from "./picks";
 export {
   aside,
   filesOf,

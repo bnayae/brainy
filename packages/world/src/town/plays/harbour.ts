@@ -193,12 +193,14 @@ export class Quay {
     }
     for (let id = ones - 1; id >= 0; id--) this.#ones.glow(id, left-- > 0 ? hue : null, 0.75);
   }
-  /** What was added up to too much: one more would have to be on every cart. */
+  /** What was added up to too much: one more would have to be on every cart. Nothing of it stays for the next answer. */
   lacks(many: number) {
     const f = this.#now;
     if (!f) return;
-    for (let i = 0; i < Math.min(many, f.carts); i++)
-      this.#ghosts.send(i, this.#pile(f, "ones", i, f.each.ones), { after: 0.3, long: 0.3 });
+    for (let i = 0; i < MOST.ghosts; i++)
+      if (i < Math.min(many, f.carts))
+        this.#ghosts.send(i, this.#pile(f, "ones", i, f.each.ones), { after: 0.3, long: 0.3 });
+      else this.#ghosts.send(i, null, { long: 0.15 });
   }
   /** Everything is counted, and the boat sets out. */
   sail() {
@@ -213,7 +215,7 @@ export class Quay {
   }
   shot(x: number, upright: boolean): Shot {
     return upright
-      ? { from: [x * 0.06, 6.7, 24.9], to: [x * 0.04, 0.9, 11], fov: 64 }
+      ? { from: [x * 0.06, 6.7, 24.9], to: [x * 0.04, 0.9, 11], fov: 67 }
       : { from: [x * 0.2, 5.4, 23.4], to: [x * 0.1, 1.5, 11], fov: 47 };
   }
   dispose() {

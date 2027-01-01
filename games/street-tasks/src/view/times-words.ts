@@ -1,4 +1,5 @@
 import { count, type Lit, type Off, type State, type TimesTask } from "../logic";
+import { ltr } from "./sums";
 
 const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 /** What came out, and what is wrong with it: "48. One column too many". */
@@ -64,7 +65,7 @@ export function words(s: State, stands: boolean, homes: number, helps: { from: L
   if (phase === "done") {
     if (task.ask === "everywhere") return { name: `✓ ${task.windows} גר ב-${homes} מקומות`, text: "" };
     const { floors, columns } = house ?? to;
-    return { name: `✓ ${floors} × ${columns} = ${task.windows}`, text: "" };
+    return { name: `✓ ${ltr(`${floors} × ${columns} = ${task.windows}`)}`, text: "" };
   }
   const name = askOf(task, found.length);
   if (!stands) return { name, text: "עולים על הלוח" };

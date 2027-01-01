@@ -44,10 +44,12 @@ const GATE = 23.5;
 const WIDE = 2.02;
 export const SUN = { side: sunny.side, at: sunny.at, circles: before(sunny, WIDE) };
 export const HILL = { side: hilly.side, at: hilly.at, circles: before(hilly, WIDE) };
+/** They lie a little to the left, so that what was planted on the right hides none of their words. */
+const ASIDE = -0.4;
 /** The circles of a question that is asked where one stands, a few steps on. At the pole it ends, so there they lie before it. */
 export const hereOf = (lat: number) => {
   const z = zOf(lat) - (lat > 80 ? -3.4 : 3.4);
-  return [-1, 0, 1].map((i) => [i * WIDE, z] as const);
+  return [-1, 0, 1].map((i) => [ASIDE + i * WIDE, z] as const);
 };
 
 // ---- Plants
@@ -64,7 +66,7 @@ const KINDS = Object.keys(GROWS) as Grown[];
 /** One is held, and each place has one beside the way. */
 const MOST = 8;
 /** How far from the middle of the way. */
-const BESIDE = 3.3;
+const BESIDE = 3.5;
 /** What a plant looks like where it can't live: dry, or frozen. It gives light of that colour, and bends. */
 export const withered = { dry: [1, 0.62, 0.26], frozen: [0.74, 0.9, 1.15] } as const satisfies Record<
   string,
@@ -504,7 +506,7 @@ export class Countries {
   static here(lat: number, x: number, upright: boolean): Shot {
     const z = hereOf(lat)[1]?.[1] ?? 0;
     return upright
-      ? { from: [0, 6.8, z + 11.7], to: [0, 1.2, z - 6], fov: 62 }
+      ? { from: [ASIDE, 7, z + 12.4], to: [ASIDE, 1.2, z - 6], fov: 62 }
       : { from: [x * 0.2, 4.2, z + 8.7], to: [x * 0.1, 1.3, z - 8], fov: 50 };
   }
   static sun(upright: boolean): Shot {

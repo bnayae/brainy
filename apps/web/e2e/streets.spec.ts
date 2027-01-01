@@ -76,6 +76,23 @@ async function tries(
   }
   await expect(told(page)).toContainText(until, slow);
 }
+/** The numbers of what is said, from left to right as they are seen: in Hebrew a sum may be turned round. */
+const reads = (page: Page) =>
+  told(page).evaluate((all) => {
+    const seen: [left: number, number: string][] = [];
+    const walker = document.createTreeWalker(all, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      for (const { 0: number, index } of (node.textContent ?? "").matchAll(/\d+/g)) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + number.length);
+        seen.push([range.getBoundingClientRect().left, number]);
+      }
+    return seen
+      .sort((a, b) => a[0] - b[0])
+      .map(([, number]) => number)
+      .join(" ");
+  });
 /** What this device remembers of a street, so that a certain task comes next. */
 const remembers = (page: Page, street: string, at: number, lately: string[]) =>
   page.addInitScript(
@@ -144,15 +161,19 @@ test.describe("the house of the times table", () => {
     await press(page, "להדליק");
     await expect(told(page)).toContainText("איך יודעים?", slow);
     await shot(page, "times-5-why");
+    // The ways lie a few steps before whoever lit it, and a little aside.
+    const at = await where(page);
+    const mid = Math.max(-2.6, Math.min(2.6, (at?.x ?? 0) + ((at?.x ?? 0) > 0 ? -1.4 : 1.4)));
     await tries(
       page,
-      [-3.3, 0.2, 3.7].map((x) => [x, -13.6] as const),
+      [-2.75, 0, 2.75].map((x) => [mid + x, (at?.z ?? 0) - 3.5] as const),
       /=/,
     );
     await shot(page, "times-6-done");
+    expect(await reads(page)).toBe(`${floors} ${columns} ${asked}`);
     await press(page, "הבא");
-    // Away from the board it says where to go, and one may leave in the middle and come back.
-    await expect(told(page)).toContainText("עולים על הלוח", slow);
+    await expect(told(page)).not.toContainText("✓", slow);
+    // One may leave in the middle and come back.
     await walk(page, [0, 9]);
     await expect(told(page)).toHaveCount(0);
     await walk(page, stone(9, 4));
@@ -539,7 +560,7 @@ test.describe("what grows in the lands", () => {
     await expect(told(page)).toContainText("מזג האוויר", slow);
     const lat = Number(/(\d+)°/.exec(await says(page))?.[1]);
     await shot(page, "lands-5-why");
-    const here = [-2.02, 0, 2.02].map((x) => [x, way(lat)[1] - 3.4] as const);
+    const here = [-2.42, -0.4, 1.62].map((x) => [x, way(lat)[1] - 3.4] as const);
     await tries(page, here, /✓ ב-/);
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);

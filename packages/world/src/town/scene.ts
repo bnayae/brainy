@@ -80,7 +80,7 @@ export class PlaceScene {
   readonly #sharp: number;
   readonly #sky: T.Mesh;
   /** Its programs are built only before the first picture, so until then something may be added to how it is painted. */
-  readonly ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  readonly #ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
   /** How many pixels high the picture is, for the size of what glows. */
@@ -144,7 +144,7 @@ export class PlaceScene {
     this.#towers(tex);
     this.#sky = this.#dome(tex);
     this.#cables();
-    this.ground = this.#floor(tex);
+    this.#ground = this.#floor(tex);
     if (o.water) {
       this.waters = water(o.water, o.floor, this.#shared);
       const { lies, pours } = this.waters;
@@ -176,6 +176,13 @@ export class PlaceScene {
   /** Everything that wears this painting. */
   wears(sheet: string): readonly T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] {
     return this.#painted.get(sheet) ?? [];
+  }
+  /** The houses and what else stands there, by the painting they wear. */
+  get houses(): ReadonlyMap<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]> {
+    return this.#painted;
+  }
+  get ground() {
+    return this.#ground;
   }
 
   /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
@@ -583,7 +590,7 @@ export class PlaceScene {
       // Under the ground there is a canal, but a puddle doesn't show it.
       const show = [
         ...this.flat,
-        this.ground,
+        this.#ground,
         ...(this.#lying ? [this.#lying] : []),
         ...(this.lab?.shows ?? []),
       ];
