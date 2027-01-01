@@ -3,6 +3,8 @@ import type { Note } from "../../../../supabase/functions/notes/check";
 /** Notes that wait on this device for the net, and the number that the box alone knows this device by. */
 export const WAIT = "brainy.notes.wait";
 const ME = "brainy.notes.me";
+/** The numbers of the notes that have gone. Only this device knows them, and by them it can see later that a wish of its own was built. */
+export const SENT = "brainy.notes.sent";
 const DAYS = 30;
 const MOST = 10;
 interface Waiting {
@@ -31,6 +33,27 @@ function waiting(): Waiting[] {
     return [];
   }
 }
+export interface Sent {
+  id: string;
+  kind: string;
+}
+export function sent(): Sent[] {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(SENT) ?? "[]");
+    return Array.isArray(all)
+      ? all.filter((n) => typeof n?.id === "string" && typeof n.kind === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+function remember({ id, kind }: Note) {
+  try {
+    localStorage.setItem(SENT, JSON.stringify([...sent(), { id, kind }].slice(-50)));
+  } catch {
+    // No room here. The note has gone all the same.
+  }
+}
 function hold(all: Waiting[]) {
   if (!all.length) return localStorage.removeItem(WAIT);
   try {
@@ -53,6 +76,7 @@ async function post(note: Note): Promise<boolean> {
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(20_000),
     });
+    if (status === 200) remember(note);
     return status === 200 || status === 400 || status === 413;
   } catch {
     return false;

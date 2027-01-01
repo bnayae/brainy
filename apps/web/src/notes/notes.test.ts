@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { check, MOST } from "../../../../supabase/functions/notes/check";
 import { clean, isMail } from "../../../../supabase/functions/notes/clean";
-import { send, sendWaiting, WAIT } from "./send";
+import { sent as gone, send, sendWaiting, WAIT } from "./send";
 
 describe("what nobody needs is taken out of the words", () => {
   it.each([
@@ -126,6 +126,12 @@ describe("a note is kept here until it has gone", () => {
     expect(sent.map((n) => n.kind)).toEqual(["idea", "broken"]);
     expect(new Set(sent.map((n) => (n as unknown as { sender: string }).sender)).size).toBe(1);
     expect(held()).toEqual([]);
+  });
+  it("the number of a note that has gone is kept on the device, and nothing else of it", async () => {
+    await send({ kind: "idea", about: {}, words: "עוד כוכבים", email: "parent@example.com" });
+    answers.push(400);
+    await write("broken");
+    expect(gone()).toEqual([{ id: sent[0]?.id, kind: "idea" }]);
   });
   it("what the server will never take doesn't stand in the way", async () => {
     answers.push(400);
