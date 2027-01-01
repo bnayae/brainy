@@ -117,7 +117,12 @@ export class Race {
     for (const w of this.#words) this.craft.group.remove(w);
     const say = (t: Row, x: number, y: number, z: number, high: number, color?: string) =>
       this.craft.add(this.craft.words(`${t.n}/${t.of}`, high, color), x, y, z);
-    this.#words = two.map((t, i) => say(t, LANES[i] ?? 0, 2.9, out(gone ? t.n / t.of : 0), 1.35));
+    this.#words = two.map((t, i) =>
+      // Over the sail while they wait, and then behind the boat, on the way that it made.
+      gone
+        ? say(t, LANES[i] ?? 0, 0.4, out(t.n / t.of) + 2.3, 1.35)
+        : say(t, LANES[i] ?? 0, 2.9, out(0), 1.35),
+    );
     // What each of them still needs to the end.
     more?.forEach((t, i) => {
       const from = (two[i]?.n ?? 0) / (two[i]?.of ?? 1);
@@ -169,7 +174,7 @@ export class Race {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 12.8, 7], [0, -0.6, -5.6], 62)
-      : this.craft.shot([0, 8.4, 6.6], [0, -0.5, -5.2], 50);
+      : this.craft.shot([0, 11.8, 5.4], [0, -0.5, -5.1], 46);
   }
   dispose() {
     this.craft.dispose();

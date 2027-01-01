@@ -181,21 +181,21 @@ test.describe("the fountain of the fractions", () => {
     await expect(told(page)).toContainText("עולים על אחד החלקים");
     await shot(page, "fountain-1");
     const asked = Number((await page.locator(".tw-part span > :first-child").first().innerText()).trim());
-    // Three are wet on arrival. One is always wrong first.
-    const change = async (i: number, name: string) => {
-      await walk(page, part(i));
-      await press(page, name);
+    // Some are wet on arrival. The last one is never asked for: with it, it is wrong first.
+    const dry = page.getByRole("button", { name: "להציף את החלק", exact: true });
+    const wet = page.getByRole("button", { name: "לייבש את החלק", exact: true });
+    const makes = async (i: number, should: boolean) => {
+      await walk(page, part(i), 0.4);
+      await expect(dry.or(wet)).toBeVisible(slow);
+      if (await (should ? dry : wet).isVisible()) await (should ? dry : wet).click();
+      await expect(should ? wet : dry).toBeVisible(slow);
     };
-    if (asked === 4) {
-      for (const i of [3, 4]) await change(i, "להציף את החלק");
-    } else await change(3, "להציף את החלק");
-    const wet = asked === 4 ? 5 : 4;
+    await makes(7, true);
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("יצא", slow);
     await shot(page, "fountain-2");
-    for (let i = wet; i < asked; i++) await change(i, "להציף את החלק");
-    for (let i = wet - 1; i >= asked; i--) await change(i, "לייבש את החלק");
+    for (let i = 0; i < 8; i++) await makes(i, i < asked);
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("איך יודעים?", slow);
