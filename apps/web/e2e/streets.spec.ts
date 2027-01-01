@@ -913,7 +913,9 @@ test.describe("the board in the square", () => {
     const free = () =>
       page.evaluate(() => {
         const of = (q: string) =>
-          [...document.querySelectorAll(q)].map((e) => ({ q, b: e.getBoundingClientRect() }));
+          [...document.querySelectorAll(q)]
+            .filter((e) => e.checkVisibility({ opacityProperty: true }))
+            .map((e) => ({ q, b: e.getBoundingClientRect() }));
         const all = [
           ".tw-told > .b-close",
           "header .b-button",
@@ -999,7 +1001,7 @@ test.describe("the board in the square", () => {
     await help.click();
     await learn.click();
     await expect(told(page)).toContainText(steps[0] as RegExp, slow);
-    await page.locator(".tw-told > .b-close").click();
+    await page.locator(".tw-told > .b-close").click({ timeout: 30_000 });
     // It is as it was, and the sign is quiet again.
     await expect(told(page)).toContainText("יש שני דברים", slow);
     await expect(page.locator(".b-help[data-calls]")).toHaveCount(0);

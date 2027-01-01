@@ -125,6 +125,10 @@ body > .tw-canvas {
   .tw-told:has(> .b-close) {
     --beside: max(150px, calc(50cqw - 230px));
   }
+  /* Its way out stands where the name of the street does. */
+  .b-frame[data-full]:has(.tw-told > .b-close) h1 {
+    opacity: 0;
+  }
 }
 @media (orientation: landscape) {
   /* Beside what is looked at, under the map and over the button. */

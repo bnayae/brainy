@@ -1,14 +1,14 @@
 name: Try
 on: { push: { branches: [claude/design-demos-v5cg2h] } }
 permissions: { contents: read }
-concurrency: { group: try-board-6, cancel-in-progress: true }
+concurrency: { group: try-board-7, cancel-in-progress: true }
 jobs:
   try-board:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways]
+        size: [galaxy-a16-sideways, desktop]
         what: ["the help shows the way"]
     timeout-minutes: 40
     steps:
