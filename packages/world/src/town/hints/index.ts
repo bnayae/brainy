@@ -49,6 +49,10 @@ export class Hinted {
     walk.boxes.push([x, z, turn, wide, deep]);
     walk.solids.push([x, z, turn, wide, deep, 0, high]);
   }
+  /** How much of it is awake, from 0 to 1. */
+  get near() {
+    return this.#near;
+  }
   /** It is awake, so its words stand under it. */
   get awake() {
     return this.#near > SAYS;

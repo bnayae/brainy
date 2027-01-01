@@ -23,8 +23,9 @@ export interface PlayOptions {
 export interface Play {
   /** Somebody is at it now. */
   readonly on: boolean;
-  /** One picture on. `cam` stands where the street wants it, and goes to where one sees all of this. */
-  step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera): void;
+  /** One picture on. `cam` stands where the street wants it, and goes to where one sees all of this.
+   * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture. */
+  step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera, hint?: number): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
   /** Which way one faces who stands still there, or null. */

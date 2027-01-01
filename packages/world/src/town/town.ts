@@ -1162,7 +1162,7 @@ export class Town {
     }
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays) this.#comes(this.#plays.side, dt);
-    if (!this.#left) this.#play?.step(dt, at, this.#camera);
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, this.#hinted?.near);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
     const side = this.#o.spots?.[this.#spot]?.side;
