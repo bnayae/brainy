@@ -13,8 +13,8 @@ const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
  */
 export class Choice {
   readonly mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly x: number;
-  readonly z: number;
+  x: number;
+  z: number;
   readonly #u = {
     map: { value: null as T.Texture | null },
     /** Where its picture is in the painting: from u, from v, and how wide and high. */
@@ -70,6 +70,11 @@ void main(){float r=length(q),px=fwidth(r)*.8;
     this.mesh.position.set(x, 0.02, z);
     this.mesh.renderOrder = 2;
   }
+  /** It lies somewhere else from now on. */
+  put(x: number, z: number) {
+    this.x = this.mesh.position.x = x;
+    this.z = this.mesh.position.z = z;
+  }
   /** The picture in it: a piece of a painting. */
   paint(map: T.Texture, [u, v, w, h]: readonly [number, number, number, number]) {
     this.#u.map.value = map;
@@ -110,6 +115,9 @@ export class Words {
     this.#size = size;
     this.#map.colorSpace = T.NoColorSpace;
     this.#map.premultiplyAlpha = true;
+    // It is shown nearly as big as it was drawn.
+    this.#map.generateMipmaps = false;
+    this.#map.minFilter = T.LinearFilter;
     this.mesh = new T.Mesh(
       new T.PlaneGeometry(1, 1),
       new T.ShaderMaterial({
@@ -151,12 +159,15 @@ export class Words {
   ) {
     const { show } = this.#u;
     show.value += ((this.shown ? 1 : 0) - show.value) * (calm ? 1 : 1 - Math.exp(-dt * 9));
+    const was = this.mesh.visible;
     this.mesh.visible = show.value > 0.01;
+    // What nobody reads now takes no room on the graphics chip, and it is there again once it is shown.
+    if (was && !this.mesh.visible) this.#map.dispose();
     if (!this.mesh.visible) return;
     const k = this.#size / 64;
     this.#u.wide.value.set((1024 * k * 2) / wide, (160 * k * 2) / tall);
     const on = at.clone().project(cam);
-    const most = 1 - ((this.#half * this.#size + 10) * 2) / wide;
+    const most = 1 - ((this.#half * this.#size + 24) * 2) / wide;
     on.x = most > 0 ? T.MathUtils.clamp(on.x, -most, most) : 0;
     this.mesh.position.copy(on.unproject(cam));
   }

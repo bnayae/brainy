@@ -1467,4 +1467,97 @@ test.describe("walking between the places", () => {
     await shot(page, "41-told");
     expect(errors).toEqual([]);
   });
+
+  test("a friend in the street of words talks with whoever plays, from the hello to the bye", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const asked: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => asked.push(r.url()));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    /** From him: to the right of the picture, and into the street. */
+    const spot = (side: number, out: number) => [8.35 - out, 14.3 + side] as const;
+    const up = upright(page);
+    const answers = up
+      ? [spot(-1.32, 1.1), spot(-0.42, 2.3), spot(0.7, 1.5)]
+      : [spot(-2.05, 1.15), spot(-0.75, 2.1), spot(0.95, 1.4)];
+    const pieces = up
+      ? [spot(-1.34, 1), spot(-0.34, 1.78), spot(0.68, 1.2)]
+      : [spot(-2.05, 1), spot(-0.7, 1.55), spot(0.95, 1.1)];
+    /** Goes to an answer, hears it, and only then says it to him. */
+    const answer = async (i: number, mine: string, his: string) => {
+      await walk(page, answers[i] as readonly [number, number], 0.25);
+      await expect(said).toContainText(mine, slow);
+      await fits(page);
+      await choose.click();
+      await expect(said).toContainText(his, slow);
+    };
+    await walk(page, spot(-0.5, 2.4));
+    await expect(said).toContainText("Hello! How are you?", slow);
+    await expect(words).toContainText("מה עונים?", slow);
+    await fits(page);
+    await shot(page, "42-hello");
+    // The help: all of it in Hebrew, and then piece by piece.
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "רמז קטן" }).click();
+    await expect(words).toContainText("שלום! מה שלומך?", slow);
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "עוד רמז" }).click();
+    await expect(words).toContainText("How are you", slow);
+    await answer(1, "I am happy.", "Good! I am happy too!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("מה בא לך?", slow);
+    await shot(page, "43-want");
+    await answer(1, "Some milk, please!", "Sorry? Say it again, please!");
+    await expect(words).toContainText("איך אומרים את זה?", slow);
+    await shot(page, "44-again");
+    // The words lie in another order each time, and whoever goes by each of them three times has built the sentence.
+    for (let i = 0; i < 9 && (await words.innerText()).includes("איך אומרים"); i++) {
+      await walk(page, pieces[i % 3] as readonly [number, number], 0.25);
+      await pictures(page, 6);
+    }
+    await expect(said).toContainText("Here you are!", slow);
+    await pictures(page, 12);
+    await shot(page, "45-here");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    // Whoever goes away in the middle can, and comes back to the same place.
+    await walk(page, [1.5, 14.3], 1);
+    await expect(words).not.toContainText("עכשיו שואלים", slow);
+    await walk(page, spot(-0.5, 2.4));
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    await answer(1, "Where is your hat?", "It is in the tree!");
+    await pictures(page, 12);
+    await shot(page, "46-hat");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("נפרדים", slow);
+    await answer(0, "Yes! See you!", "Great! Bye!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).toContainText("שיחה שלמה באנגלית!", slow);
+    await pictures(page, 16);
+    await shot(page, "47-bye");
+    // And the next one begins otherwise.
+    await walk(page, answers[1] as readonly [number, number], 0.25);
+    await expect(words).toContainText("עוד שיחה", slow);
+    await choose.click();
+    await expect(said).toContainText("Hello again! How are you?", slow);
+    expect(errors).toEqual([]);
+    // Nothing is asked of any server: everything that was said came with the street.
+    const { origin } = new URL(page.url());
+    expect(asked.filter((u) => u.startsWith("http") && !u.startsWith(origin))).toEqual([]);
+  });
 });

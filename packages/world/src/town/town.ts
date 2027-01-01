@@ -251,7 +251,12 @@ export class Town {
   constructor(canvas: HTMLCanvasElement, options: TownOptions) {
     this.#canvas = canvas;
     this.#o = options;
-    this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.#gl = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      stencil: true,
+      powerPreference: "high-performance",
+    });
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
@@ -538,6 +543,11 @@ export class Town {
       glad: () => this.glad(),
       run: (x, z) => void this.#run("", [x, z]),
       guest: (which) => this.#guest(which),
+      plays: {
+        me: () => characterById(this.#o.character).id,
+        player: () => this.#who ?? null,
+        over: (make) => this.over(make),
+      },
     });
     this.#words = words;
     this.#place.scene.add(words.group);
@@ -545,12 +555,22 @@ export class Town {
     await words.ready();
   }
   /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
-  async #guest(which: number): Promise<Player> {
+  async #guest(which: number | string): Promise<Player> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
     const mine = characterById(this.#o.character).id;
-    const id = ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
-    const who = await summon(characterById(id ?? "runner"), paint, () => this.#o.calm, this.#bin.signal);
+    const id =
+      typeof which === "string" ? which : ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
+    // Whoever is only a number stands behind a stall, and nobody comes close. A friend is seen from near.
+    const far = typeof which === "number";
+    const who = await summon(
+      characterById(id ?? "runner"),
+      paint,
+      () => this.#o.calm,
+      this.#bin.signal,
+      undefined,
+      far,
+    );
     unmarked(who);
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
     return who;

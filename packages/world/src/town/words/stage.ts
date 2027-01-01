@@ -8,6 +8,8 @@ export interface Hands {
   say(what: string, loud?: number): void;
   /** Brings the recording of a shelf of words. */
   more(shelf: string): void;
+  /** What is said next from that recording is heard at once. */
+  ready(shelf: string): void;
   /** The player is glad for a moment. */
   glad(): void;
   /** The player runs there alone. */
@@ -42,7 +44,8 @@ export interface Stage {
   view(up: boolean): Shot;
   /** How much of the camera it may have, by where somebody is. */
   share(x: number, z: number): number;
-  facing(x: number, z: number): number;
+  /** Which way somebody there looks. Null: the way they go. */
+  facing(x: number, z: number): number | null;
   begin(): void;
   leave(): void;
   step(now: Now): void;
