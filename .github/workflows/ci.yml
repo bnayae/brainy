@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, places]
+        what: [ways, chemistry, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,11 +146,18 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      # Every way through between the streets, and apart from them everything else that one does there.
+      # Three parts, so that no long one is still running when all the others are done. The last takes whatever the first
+      # two don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
         run: |
+          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate"
+          case "${{ matrix.what }}" in
+            ways) PART=(--grep "$WAYS") ;;
+            chemistry) PART=(--grep "$CHEMISTRY") ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY") ;;
+          esac
           npm run build
-          npm run e2e -- town.spec --project=${{ matrix.size }} ${{ matrix.what == 'ways' && '--grep' || '--grep-invert' }} "the way to the"
+          npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -192,6 +199,10 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-stage')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -199,14 +210,14 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npx -w @brainy/web playwright install --with-deps chromium
-      - name: Play on the stage, on Galaxy A16 and desktop, from the street and back
+      - name: Play on the stage, on ${{ matrix.size }}, from the street and back
         run: |
           npm run build
-          npm run e2e -- areas.spec
+          npm run e2e -- areas.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screens-stage
+          name: screens-stage-${{ matrix.size }}
           path: |
             apps/web/shots
             apps/web/playwright-report
