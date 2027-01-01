@@ -178,6 +178,20 @@ describe("how it moves", () => {
     expect(roam.on(at)[0]).toBeCloseTo(now[0], 3);
   });
 
+  test("when a part of the screen is taken only after it opened, it is as if it opened so", () => {
+    for (const [free, taken] of [
+      ["a phone held sideways", "a phone held sideways in the middle of a game"],
+      ["a phone", "a phone in the middle of a game"],
+    ] as const)
+      for (const at of ["roofs", "stage", "fields", "mosaic"]) {
+        const roam = open("geometry", screens[free] as Screen, { at });
+        roam.size(screens[taken] as Screen);
+        const fresh = open("geometry", screens[taken] as Screen, { at });
+        expect(roam.look).toEqual(fresh.look);
+        expect(roam.pins).toEqual(fresh.pins);
+      }
+  });
+
   test("one good drag is enough to get from the square to the place below it", () => {
     for (const screen of [phone, screens["a phone held sideways"] as Screen]) {
       const roam = open("square", screen);

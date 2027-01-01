@@ -103,11 +103,12 @@ export class Roam {
 
   /** The screen has this size from now on. The first time it opens where whoever plays is. */
   size(screen: Screen) {
-    const first = !this.#screen.wide;
+    // Whoever hasn't dragged it yet still sees it as it opens, also when the screen turns or a part of it is taken.
+    const opens = !this.#screen.wide || this.#home;
     this.#screen = screen;
     this.scale = Math.min(18, Math.sqrt(screen.wide * screen.high) / 46);
     this.#starts = this.#rest();
-    const look = first ? this.#starts : this.#hold(this.look);
+    const look = opens ? this.#starts : this.#hold(this.look);
     this.look = this.#starts;
     this.#first.clear();
     this.#lay(0);
