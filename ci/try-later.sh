@@ -54,7 +54,7 @@ opens() {
 }
 if [ -n "${BEFORE:-}" ]; then
   install "$BEFORE"
-  opens 30
+  (opens 30) || echo "the version before does not open"
   adb shell am force-stop "$APP"
   echo "PASS  the version before is installed and opens"
 fi

@@ -6,7 +6,12 @@ permissions:
   contents: read
 jobs:
   update:
-    strategy: { fail-fast: false, matrix: { android: ["34", "36"] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "36", from: 61ca502 }
+          - { android: "34", from: 1f6684c }
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -22,7 +27,7 @@ jobs:
           echo "KEY=$KEY" >> "$GITHUB_ENV"
           bash ci/setup/upload-key.sh --only-make "$KEY"
           export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
-          git worktree add ../before 29fa61c
+          git worktree add ../before ${{ matrix.from }}
           (cd ../before && npm ci && npm run android:sync && VERSION_CODE=1 bash ci/build-release.sh)
           echo "BEFORE=$(cd ../before && pwd)/apps/android/android/app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_ENV"
           npm ci && npm run android:sync && VERSION_CODE=2 bash ci/build-release.sh
