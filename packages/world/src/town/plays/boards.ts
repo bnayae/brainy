@@ -3,7 +3,7 @@ import type { Shot, Stage } from "../live";
 import { Craft, type Frame, hueOf } from "./craft";
 
 /** East of the bridge of the thirds: a ditch in the street, and boards that cover it. One looks at it from the canal. */
-const AT = [11.6, -23] as const;
+const AT = [11.6, -23.5] as const;
 const LONG = 5.6;
 const DEEP = 1.3;
 const BACK = -0.7;

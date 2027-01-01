@@ -18,11 +18,10 @@ const rules: PickRules<BoardsTask, number, Reason> = {
   right: (task, many) => many === answer(task),
   reasons({ way, board }, random) {
     const over = say({ n: board.of, of: board.n });
+    // One whole turned over is one whole.
+    const turned = `${way.of === way.n ? board.of : say({ n: way.of, of: way.n })} × ${say(board)}`;
     const right = `${say(way)} × ${over}`;
-    const all = shuffled(
-      [right, `${say(way)} × ${say(board)}`, `${say({ n: way.of, of: way.n })} × ${say(board)}`],
-      random,
-    );
+    const all = shuffled([right, `${say(way)} × ${say(board)}`, turned], random);
     return { all, right: all.indexOf(right) };
   },
 };
