@@ -290,6 +290,19 @@ export default function Town({
     };
   }, [place, sound, flat]);
 
+  // The words under what leads on come only once something does, so that one can walk sooner.
+  const [leads, setLeads] = useState(false);
+  useEffect(() => {
+    setLeads(false);
+    if (!street) return;
+    const looks = setInterval(() => {
+      if (!street.onward) return;
+      clearInterval(looks);
+      setLeads(true);
+    }, 300);
+    return () => clearInterval(looks);
+  }, [street]);
+
   // The map covers all of it, so nothing is drawn behind it.
   useEffect(() => street?.rest(paused), [street, paused]);
 
@@ -472,7 +485,7 @@ export default function Town({
             </Suspense>
           </div>
         )}
-        {street && !paused && (
+        {street && leads && !paused && (
           <div hidden={menu || more || !!asked}>
             <Suspense>
               <OnwardSign street={street} />
