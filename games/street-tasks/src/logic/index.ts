@@ -20,5 +20,7 @@ export * from "./riddle";
 export * from "./riddle-item";
 export * from "./share";
 export { LOOSE, type ShareTask, shareTask } from "./share-item";
+export * from "./table";
+export * from "./table-item";
 export * from "./times";
 export { homes, SIDE, type TimesTask, timesTask } from "./times-item";

@@ -4,4 +4,5 @@ export { garden } from "./view/garden-street";
 export { harbour } from "./view/harbour-street";
 export { lands } from "./view/lands-street";
 export { riddle } from "./view/riddle-street";
+export { table } from "./view/table-street";
 export { times } from "./view/times-street";

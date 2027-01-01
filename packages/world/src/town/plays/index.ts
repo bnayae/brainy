@@ -45,6 +45,7 @@ export {
   type Takes,
   Watch,
 } from "./play";
+export { ExperimentTable, fromTable, inCircleOf, type OnTable, stepOf, TABLE_SIDE } from "./table";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";
