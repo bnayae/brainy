@@ -7,6 +7,10 @@ export const RADIUS = 0.76;
 /** A circle has room for its light around it. */
 const PLATE = 1.55;
 const SIGN = { back: "#080c16", text: "#ffffff", font: FONT };
+/** What tells the time in a sentence, such as `is` and `ing`. */
+const TELLS = "#ffb3a0";
+/** A sentence with its braces, and without them. */
+export const plain = (text: string) => text.replace(/[{}]/g, "").replace("_", "___");
 
 /**
  * A circle on the ground that is a choice: what it means is painted in it. It lights up violet under whoever stands there.
@@ -128,9 +132,11 @@ export class Words {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
   }
-  write(text: string, dir: "ltr" | "rtl" = "ltr") {
-    if (text === this.#text) return;
-    this.#text = text;
+  /** What stands in braces is another colour, in a language that is written from the left. */
+  write(marked: string, dir: "ltr" | "rtl" = "ltr") {
+    if (marked === this.#text) return;
+    this.#text = marked;
+    const text = plain(marked);
     const { width: w, height: h } = this.#canvas;
     const c = this.#canvas.getContext("2d") as CanvasRenderingContext2D;
     c.clearRect(0, 0, w, h);
@@ -139,6 +145,15 @@ export class Words {
     const long = c.measureText(text).width;
     this.#half = long / 2 / 64;
     lettering(c, text, [w / 2, h / 2, Math.min(w, long + 150), h], 64, SIGN);
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillStyle = TELLS;
+    let before = "";
+    marked.split(/[{}]/).forEach((part, i) => {
+      const shown = plain(part);
+      if (i % 2) c.fillText(shown, (w - long) / 2 + c.measureText(before).width, h / 2 + 64 * 0.06);
+      before += shown;
+    });
     this.#map.needsUpdate = true;
   }
   /** `at`: the middle of its words. `tall` and `wide`: the page, in dots. It always stays whole on the page. */
@@ -200,4 +215,28 @@ export function letters(all: readonly string[]) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.NoColorSpace;
   return { map, at: (i: number) => [i / all.length, 0, 1 / all.length, 1] as const };
+}
+
+/** Short words as pictures for circles. Each is as big as it finds room. */
+export function marks(all: readonly string[]) {
+  const S = 256;
+  const canvas = Object.assign(document.createElement("canvas"), { width: S * 3, height: S });
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.NoColorSpace;
+  const write = (texts: readonly string[]) => {
+    const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+    c.clearRect(0, 0, S * 3, S);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#fffaf0";
+    texts.slice(0, 3).forEach((t, i) => {
+      c.font = `800 150px ${FONT}`;
+      const k = Math.min(1, 226 / c.measureText(t).width);
+      c.font = `800 ${Math.round(150 * k)}px ${FONT}`;
+      c.fillText(t, S * (i + 0.5), S * 0.52);
+    });
+    map.needsUpdate = true;
+  };
+  write(all);
+  return { map, write, at: (i: number) => [i / 3, 0, 1 / 3, 1] as const };
 }

@@ -40,7 +40,7 @@ export class Known {
   readonly key: string;
   readonly #all: Record<string, number> = {};
   /** `of`: where it is learned. */
-  constructor(language: string, of: "words" | "sounds" | "press" = "words") {
+  constructor(language: string, of: "words" | "sounds" | "press" | "now" | "days" = "words") {
     this.key = `brainy.${of}.${language}`;
     try {
       const all: unknown = JSON.parse(kept(this.key) ?? "{}");

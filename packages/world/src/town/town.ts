@@ -545,15 +545,20 @@ export class Town {
     await words.ready();
   }
   /** Somebody else of the world, who stands somewhere. Whoever plays isn't met. */
-  async #guest(which: number): Promise<Player> {
+  async #guest(which: number): Promise<{ who: Player; he: boolean }> {
     const { from, ...colours } = this.#o.place.people;
     const paint = { inked: false, light: new Vector3(...from), shadow: 0, ...colours };
     const mine = characterById(this.#o.character).id;
-    const id = ["surfer", "runner", "decoder"].filter((w) => w !== mine)[which];
-    const who = await summon(characterById(id ?? "runner"), paint, () => this.#o.calm, this.#bin.signal);
+    const id = ["surfer", "runner", "decoder", "builder", "android"].filter((w) => w !== mine)[which];
+    const is = characterById(id ?? "runner");
+    // A guest only stands there, so nobody comes along to help.
+    const alone = is.power.helper
+      ? { ...is, id: `${is.id}-guest`, power: { kind: "kick" as const, color: is.power.color } }
+      : is;
+    const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal);
     unmarked(who);
     await this.#gl.compileAsync(who.group, this.#camera, this.#place.scene);
-    return who;
+    return { who, he: !!is.he };
   }
 
   #rings(spots: readonly Spot[]): Rings {

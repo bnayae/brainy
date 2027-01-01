@@ -6,6 +6,8 @@ import type { TrickName } from "./tricks";
 export interface Character {
   id: string;
   name: { he: string; en: string };
+  /** A sentence about him says "he". About everyone else it says "she". */
+  he?: boolean;
   /** A glTF file with the shared skeleton, made light by packages/world/model/character.mjs. */
   file: string;
   /** A small square picture of the face, for where one chooses. */
@@ -52,6 +54,7 @@ export const characters: readonly [Character, ...Character[]] = [
   {
     id: "builder",
     name: { he: "הבונה", en: "The Builder" },
+    he: true,
     file: new URL("../../assets/characters/builder.glb", import.meta.url).href,
     face: new URL("../../assets/faces/builder.webp", import.meta.url).href,
     power: {

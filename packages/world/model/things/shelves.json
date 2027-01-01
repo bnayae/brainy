@@ -218,5 +218,11 @@
     "chest",
     "lantern",
     "paddle"
+  ],
+  "tenses": [
+    "shoe",
+    "cup",
+    "apple",
+    "book"
   ]
 }
