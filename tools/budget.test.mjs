@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { partsOf, tooHeavy } from "./budget.mjs";
+import { firstOf, partsOf, tooHeavy } from "./budget.mjs";
 
 const most = { character: 450, helper: 200, face: 8, clip: 400, area: 4000, picture: 1500 };
 const file = (path, kb) => ({ path, bytes: kb * 1000 });
@@ -27,4 +27,11 @@ test("what is too heavy is named, and the drawn street may stay as it was", () =
   expect(heavy(file("space/place.bin", 4100))).toHaveLength(2);
   expect(heavy(file("street.bin", 5390))).toEqual([]);
   expect(heavy(file("street.bin", 5500))).toHaveLength(1);
+});
+
+test("the opening is what the page brings by itself, with what its code can't begin without", () => {
+  const page = `<script type="module" crossorigin src="./assets/index-a.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/runtime-b.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-c.css">`;
+  expect(firstOf(page)).toEqual(["assets/index-a.js", "assets/runtime-b.js"]);
 });

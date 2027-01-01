@@ -1,21 +1,25 @@
 import { brokenSkills } from "@brainy/game-sdk";
+import * as streets from "@brainy/street-tasks";
 import { lies, mapOf, places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
-import { games, inGames } from "./games";
-import { streets } from "./plays";
+import { games, inGames, opening } from "./games";
+import { playIn } from "./plays";
 
-test("the skills of all the games stand on each other, and nothing is missing", () => {
+test("the skills of all the games stand on each other, and nothing is missing", async () => {
+  const all = await Promise.all(games.map((g) => g.game()));
   // Some are taught in a street itself, such as the times table.
-  expect(brokenSkills([...games, ...streets].flatMap((g) => g.skills))).toEqual([]);
+  expect(
+    brokenSkills([...all.map(({ default: g }) => g), ...Object.values(streets)].flatMap((g) => g.skills)),
+  ).toEqual([]);
 });
 
-test("what is learned in a street stands in a place of the world, and its content is whole", () => {
-  for (const street of streets) {
+test("whatever is learned in a street comes with that street", async () => {
+  for (const { place, id } of Object.values(streets)) {
     expect(
-      places.some((p) => p.id === street.place),
-      street.id,
+      places.some((p) => p.id === place),
+      id,
     ).toBe(true);
-    for (const pack of street.packs) for (const item of pack.items) street.item.parse(item);
+    expect((await playIn(place))?.make, id).toBeTypeOf("function");
   }
 });
 
@@ -25,5 +29,13 @@ test("the map alone leads to every place and to every game", () => {
   for (const game of games) {
     const gate = Object.keys(inGames).find((to) => inGames[to] === game.id) ?? "";
     expect(gates.has(gate), game.id).toBe(true);
+  }
+});
+
+test("what a sign says of a game is what the game says of itself, and it brings the right one", async () => {
+  for (const sign of games) {
+    const { game, Game } = await opening(sign);
+    expect([game.id, game.title, game.summary]).toEqual([sign.id, sign.title, sign.summary]);
+    expect(Game).toBeTypeOf("function");
   }
 });

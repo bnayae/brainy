@@ -1156,12 +1156,3 @@ function disposeGroup(g: Group) {
   });
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export function has3D(): boolean {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return !!gl;
-  } catch {
-    return false;
-  }
-}

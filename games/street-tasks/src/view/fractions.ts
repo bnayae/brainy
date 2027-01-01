@@ -1,7 +1,8 @@
-import { fractions } from "../index";
 import { fountainStation } from "./fractions/fountain";
-import { street } from "./fractions/street";
+import { street as streetOf } from "./fractions/street";
+import { fractions } from "./fractions-street";
 
 const tasks = fractions.packs.flatMap((p) => p.items);
 
-export default street([fountainStation(tasks)]);
+export default streetOf([fountainStation(tasks)]);
+export { fractions as street };

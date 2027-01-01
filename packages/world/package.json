@@ -24,6 +24,9 @@
     "./characters": "./src/characters/index.ts",
     "./characters/list": "./src/characters/list.ts"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "peerDependencies": {
     "react": "19.3.1"
   },

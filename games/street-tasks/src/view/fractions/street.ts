@@ -1,4 +1,4 @@
-import type { Act, Task } from "@brainy/world/town";
+import type { Task } from "@brainy/world/town";
 import {
   type Choice,
   Choices,
@@ -8,10 +8,9 @@ import {
   type PlayOptions,
   Watch,
 } from "@brainy/world/town/plays";
+import { CHOOSE, NEXT } from "../acts";
 import type { AnyFlow, Button, Pads, Station } from "./station";
 
-const CHOOSE: Act = { name: "לבחור בציור הזה", drawing: "M4.500 12.500l5 5L19.500 7" };
-const NEXT: Act = { name: "הבא", drawing: "M19 12H5M11 6l-6 6 6 6" };
 /** From how far the name of a station is read, in metres, and from where it is there in full. */
 const FAR = 24;
 const FULL = 17;

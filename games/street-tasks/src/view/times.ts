@@ -9,13 +9,15 @@ import {
   onGround,
   places,
   type Round,
+  Sent,
   stoneAt,
   stoneOf,
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { times as street } from "../index";
 import { homes, keptOf, type Lit, type State, Times } from "../logic";
+import { CHOOSE, NEXT } from "./acts";
+import { times as street } from "./times-street";
 import { more, words } from "./times-words";
 
 /** A lamp, a tick, and on to the next one. */
@@ -24,12 +26,8 @@ const LIGHT: Act = {
   drawing:
     "M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.700.600 1 1.300 1 2.200h5.200c0-.900.300-1.600 1-2.200A6 6 0 0 0 12 3.500z",
 };
-const CHOOSE: Act = { name: "לבחור בדרך הזאת", drawing: "M4.500 12.500l5 5L19.500 7" };
-const NEXT: Act = { name: "הבא", drawing: "M19 12H5M11 6l-6 6 6 6" };
 /** Where the three ways to know it lie, before the house. */
 const WAYS = [-5.1, -1.4, 2.3].map((x) => [x, -12.3] as const);
-/** The longest that the light is on its way to the house, in seconds. */
-const LATE = 1.6;
 
 const inside = (lit: Lit | null, r: number, c: number) => !!lit && r <= lit.floors && c <= lit.columns;
 const make: MakePlay = (o) => {
@@ -46,8 +44,7 @@ const make: MakePlay = (o) => {
   let on = false;
   let shown: State | null = null;
   let said = "";
-  /** The light is on its way to the house, and for how long it is waited for. */
-  let sent: { left: number } | null = null;
+  const sent = new Sent(o.power);
   let time = 0;
   /** Somebody is on the board itself. */
   let stands = false;
@@ -66,7 +63,8 @@ const make: MakePlay = (o) => {
     const task: Task = {
       ...words(s, stands, homes(s.task.windows).length, game.helps),
       act: s.phase === "done" ? NEXT : choosing ? CHOOSE : LIGHT,
-      ready: !sent && (s.phase === "done" || (choosing ? here >= 0 && !s.tried.includes(here) : game.ready)),
+      ready:
+        !sent.going && (s.phase === "done" || (choosing ? here >= 0 && !s.tried.includes(here) : game.ready)),
       asks: {
         id: `${s.task.id}-${s.solved}-${choosing}`,
         missed: s.phase === "off" || s.phase === "unsure",
@@ -186,16 +184,13 @@ const make: MakePlay = (o) => {
         ? near && (!!stone || choosing || game.state.phase === "done" || (at.z < 3.6 && Math.abs(at.x) < 6.9))
         : !!stone;
       if (was && !on) game.leave();
-      if (sent) {
-        sent.left -= dt;
-        if (sent.left < 0) lands(sent);
-      }
-      if (on && !sent) game.step(stone);
+      sent.step(dt);
+      if (on && !sent.going) game.step(stone);
       if (on !== was) {
         shown = null;
         o.onSound("tap");
       }
-      const calls = !on || (!stone && !sent && game.state.phase === "walk");
+      const calls = !on || (!stone && !sent.going && game.state.phase === "walk");
       if (stands !== !!stone) {
         stands = !!stone;
         shown = null;
@@ -223,7 +218,7 @@ const make: MakePlay = (o) => {
     },
     act() {
       const s = game.state;
-      if (sent) return;
+      if (sent.going) return;
       if (s.phase === "done") {
         game.next();
         o.onSound("place");
@@ -233,12 +228,10 @@ const make: MakePlay = (o) => {
         ends();
       } else if (game.ready && s.under) {
         const { floors, columns } = s.under;
-        const mine = { left: LATE };
-        sent = mine;
-        void o.power(house.middle(floors, columns)).then(
-          () => lands(mine),
-          () => lands(mine),
-        );
+        sent.go(house.middle(floors, columns), () => {
+          game.light();
+          ends();
+        });
       }
     },
     hint: () => game.hint(),
@@ -251,24 +244,20 @@ const make: MakePlay = (o) => {
       return stone ? stoneAt(stone.floors, stone.columns) : null;
     },
     dispose() {
-      sent = null;
+      sent.drop();
       house.dispose();
       choices.dispose();
       name.dispose();
     },
   };
-  function lands(what: typeof sent) {
-    if (!what || sent !== what) return;
-    sent = null;
-    game.light();
-    ends();
-  }
   function ends() {
     const { phase } = game.state;
     o.onSound(phase === "off" || phase === "unsure" ? "place" : "right");
     if (phase === "done") o.glad();
   }
 };
+
+export { street };
 export default make;
 
 /** A window that is too much: the columns or the floors that are over, or else the last ones. */
