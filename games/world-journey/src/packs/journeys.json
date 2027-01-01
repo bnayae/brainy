@@ -1,0 +1,49 @@
+{
+  "id": "journeys",
+  "gameId": "world-journey",
+  "title": "מסעות מוכנים",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "first",
+      "title": "טיול ראשון",
+      "home": "haifa",
+      "lands": ["EG", "IS"],
+      "order": "given",
+      "goal": 30
+    },
+    {
+      "id": "eighty",
+      "title": "מסביב לעולם ב-80 יום",
+      "home": "haifa",
+      "lands": ["EG", "JP", "IS"],
+      "order": "given",
+      "goal": 80
+    },
+    {
+      "id": "my-order",
+      "title": "הסדר שלי",
+      "home": "haifa",
+      "lands": ["PE", "BR", "IS"],
+      "order": "free",
+      "goal": 80
+    },
+    {
+      "id": "long",
+      "title": "מסע ארוך",
+      "home": "haifa",
+      "lands": ["EG", "TZ", "JP", "IS"],
+      "order": "free",
+      "goal": 90
+    },
+    {
+      "id": "all-six",
+      "title": "כל השש",
+      "home": "haifa",
+      "lands": ["EG", "TZ", "JP", "IS", "BR", "PE"],
+      "order": "free",
+      "goal": 130
+    }
+  ]
+}
