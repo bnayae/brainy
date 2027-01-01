@@ -192,7 +192,9 @@ test.describe("what grows in the lands", () => {
     const here = [-2.42, -0.4, 1.62].map((x) => [x, way(lat)[1] - 3.4] as const);
     await tries(page, here, /✓ ב-/);
     await press(page, "הבא");
-    await expect(told(page)).toContainText("איפה", slow);
+    // Who was right at once is asked something else now, one level up.
+    await expect(told(page)).not.toContainText("✓", slow);
+    await expect(told(page)).toBeVisible(slow);
     expect(errors).toEqual([]);
   });
 
