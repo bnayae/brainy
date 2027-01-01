@@ -106,6 +106,16 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`;
 
+/** The stones around the terrace, lent from other places and turned to the colours of this one. */
+const stones = {
+  vertex:
+    "attribute float lit;varying vec2 vU;varying vec3 vP;varying float vS;void main(){vU=uv;vS=lit;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
+  fragment: `uniform sampler2D map;uniform vec4 tint,shade;varying vec2 vU;varying vec3 vP;varying float vS;
+void main(){vec3 c=texture2D(map,vU).rgb;c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),tint.a)*tint.rgb*vS;
+ c*=1.-vec3(.40,.34,.24)*shade.w*smoothstep(1.,.45,distance(vP.xz,shade.xy)/shade.z);gl_FragColor=vec4(c,1.);}`,
+  tints: { walls: [1.32, 1.24, 1.14, 0.55], caps: [1, 1.02, 1.12, 0.35] } as Record<string, number[]>,
+};
+
 /**
  * The land: everything that the painting shows beyond the terrace, each thing at its own distance. Its rim is on both
  * sides, so beyond it the same land is seen in a mirror that stands there: one bay, that closes around.
@@ -137,6 +147,19 @@ export class Land {
       if (!p.live) continue;
       const g = shape(p);
       this.#gone.push(g);
+      const tint = stones.tints[p.name];
+      if (tint) {
+        g.setAttribute("lit", new T.BufferAttribute(p.shade, 1, true));
+        const stone = new T.ShaderMaterial({
+          uniforms: { map: { value: tex[p.sheet] }, tint: { value: tint }, shade: now.shade },
+          vertexShader: stones.vertex,
+          fragmentShader: stones.fragment,
+          side: T.DoubleSide,
+        });
+        this.#gone.push(stone);
+        this.group.add(new T.Mesh(g, stone));
+        continue;
+      }
       const m = p.name === "land" ? land : leaves[p.name] ? paint({ LEAVES: leaves[p.name] }) : plain;
       this.group.add(new T.Mesh(g, m));
       // What the right rim of the painting cuts through goes on there as well.

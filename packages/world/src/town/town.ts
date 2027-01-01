@@ -811,11 +811,16 @@ export class Town {
     // A chosen element comes down from behind its words, unless a finger is turning the picture.
     if (this.#told && !this.#finger)
       this.#pitch = clamp(this.#pitch - (lab?.rise(this.#camera) ?? 0) * dt * 2.2, -0.55, 0.4);
-    follow(walk, this.#eye, at.x, at.y, at.z, this.#yaw, this.#pitch, far, dt);
+    const { holds } = this.#o.place;
+    const held = holds
+      ? holds.much * clamp(holds.near + 1 - at.z, 0, 1) * clamp(2 * Math.cos(this.#yaw) - 0.6, 0, 1)
+      : 0;
+    const middle = at.x * (1 - held);
+    follow(walk, this.#eye, middle, at.y, at.z, this.#yaw, this.#pitch, far, dt);
     const yaw = this.#yaw + this.#eye.aside;
-    this.#camera.position.set(...eyeAt(walk, at.x, at.y, at.z, yaw, this.#pitch, this.#eye.back));
+    this.#camera.position.set(...eyeAt(walk, middle, at.y, at.z, yaw, this.#pitch, this.#eye.back));
     this.#camera.lookAt(
-      at.x - Math.sin(yaw) * 2,
+      middle - Math.sin(yaw) * 2,
       at.y + 2.1 - Math.sin(this.#pitch) * 1.6,
       at.z - Math.cos(yaw) * 2,
     );

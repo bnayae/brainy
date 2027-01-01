@@ -162,12 +162,12 @@ export class Session {
   }
   /** What one reads now, or null: then only the task is there. */
   get told(): string | null {
-    const { round, came, done, hint, show } = this.#state;
+    const { round, came, done, hint, show, air } = this.#state;
     if (hint) return round.hints[hint] ?? null;
-    // The rain speaks for itself, and only then it is told. The last way of the drop is told as the others.
-    if (done && show) return round.id === "where" && came ? (round.tells[came] ?? null) : null;
-    if (done) return round.tells[round.id === "where" ? "all" : "rain"] ?? null;
-    return came ? (round.tells[came] ?? null) : null;
+    if (done && !show) return round.tells[round.id === "where" ? "all" : "rain"] ?? null;
+    // What was done stays until the next step, so one always reads what there is now.
+    if (came) return round.tells[came] ?? null;
+    return (air.cloud ? round.tells.ready : air.vapour ? round.tells.vapour : null) ?? null;
   }
   /** On to the next round, and from the last one to the beginning. */
   next() {
