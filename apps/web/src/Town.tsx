@@ -3,10 +3,12 @@ import {
   Action,
   Amount,
   Button,
+  Door,
   Frame,
   Help,
   Loading,
   Menu,
+  SaysContext,
   SettingsButton,
   Stick,
   signsOf,
@@ -23,10 +25,12 @@ import { characterById } from "@brainy/world/characters/list";
 import { actionOf, has3D, Sound } from "@brainy/world/street";
 import {
   type Act,
+  type Door as At,
   carried,
   carry,
   figuresOf,
   type GlobeSays,
+  outside,
   pass,
   piecesOf,
   placeById,
@@ -39,7 +43,8 @@ import {
   views,
   waysFrom,
 } from "@brainy/world/town";
-import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { spots } from "@brainy/world/ways/spots";
+import { lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import { useKeys } from "./keys";
@@ -146,7 +151,11 @@ const withName: Partial<Record<Exclude<Task["act"], Act>, string>> = { pick: "ל
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
-const where = (street: Street): Here => ({ ...street.at, run: (to) => street.goTo(to) });
+/** Where that is on the map. Whoever is in a place that isn't on it is where its way in stands. */
+const where = (street: Street, id: string): Here => {
+  const way = spots[outside(id) ?? ""]?.[id];
+  return way ? { x: way.x, z: way.z, run: () => false } : { ...street.at, run: (to) => street.goTo(to) };
+};
 
 /** A place of the world: one walks in it, and its gates lead to other places and to the games. */
 export default function Town({
@@ -176,8 +185,8 @@ export default function Town({
   shut: readonly string[];
   /** What isn't on this device yet: the gate is there, and it is closed for now. */
   closed(to: string): boolean;
-  /** How far what comes is. */
-  coming: { share: number; failed?: boolean };
+  /** How far something is that comes. */
+  coming(to: string): { share: number; failed?: boolean };
   /** What a game behind a gate is made of, so that it can come ahead. */
   files(to: string): Promise<Files>;
   go(to: string): void;
@@ -191,7 +200,8 @@ export default function Town({
   const [share, setShare] = useState(0);
   const [street, setStreet] = useState<Street | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
-  const [gate, setGate] = useState<string | null>(null);
+  /** What leads to another place here, and what its button does. */
+  const [door, setDoor] = useState<At | null>(null);
   /** The picture of the place before covers this one, until it is ready. */
   const [covered] = useState(() => carried());
   /** The way that one goes, while the light covers it. */
@@ -255,7 +265,7 @@ export default function Town({
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
         adapt: true,
         onProgress: setShare,
-        onGate: setGate,
+        onDoor: setDoor,
         closed: (to) => bar.current.closed(to),
         onClosed: setWaits,
         files: (to) => bar.current.files(to),
@@ -271,7 +281,7 @@ export default function Town({
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onSecond: () => dial.current?.give() ?? null,
-        onOut: () => map.current({ from: "wide", here: where(made) }),
+        onOut: () => map.current({ from: "wide", here: where(made, place.id) }),
         onLost: () => off("the graphics were taken away"),
       });
       mine = made;
@@ -309,13 +319,15 @@ export default function Town({
   useEffect(() => street?.rest(paused), [street, paused]);
 
   // The light behind the closed gates gathers as the places come, and then they open.
-  const barred = waysFrom(place.id).some(closed);
+  const next = waysFrom(place.id).find(closed);
+  const barred = !!next;
+  const much = next ? coming(next).share : 1;
   const held = useRef(false);
   useEffect(() => {
     if (!street || !(barred || held.current)) return;
     held.current = barred;
-    street.coming(coming.share);
-  }, [street, barred, coming.share]);
+    street.coming(much);
+  }, [street, barred, much]);
 
   // Long enough to read it twice.
   useEffect(() => {
@@ -342,6 +354,9 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
+  const says = useContext(SaysContext);
+  const near = !!asked;
+  useEffect(() => void (near && says?.("near")), [near, says]);
   const guesses = globe?.act === "guess";
   const amount = task?.amount ?? (guesses && { name: "כמה פעמים", value: globe.amount ?? 1 });
   const sets = !!amount;
@@ -350,16 +365,19 @@ export default function Town({
     if (sets) street?.steer(0, 0);
   }, [sets, street]);
   const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
-  const say = gate
-    ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
-    : walked
-      ? "לוחצים על שלט, והדמות רצה לשם לבד."
-      : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+  const gate = door?.to;
+  const say = door?.tool
+    ? `כאן נכנסים אל ${titles[door.to]}. קודם לוחצים על הכלי ופותחים.`
+    : gate
+      ? `כאן נכנסים אל ${titles[gate]}. לוחצים על הדלת, או פשוט הולכים פנימה.`
+      : walked
+        ? "לוחצים על שלט, והדמות רצה לשם לבד."
+        : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   return (
     <Frame
       title={place.title}
       full
-      onMap={() => onMap({ from: "near", here: street ? where(street) : undefined })}
+      onMap={() => onMap({ from: "near", here: street ? where(street, place.id) : undefined })}
       aside={
         <>
           {asked && !menu && (
@@ -367,6 +385,7 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
+              so={globe ? undefined : task?.asks?.so}
               hint={asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
             />
           )}
@@ -467,6 +486,7 @@ export default function Town({
                     : act.name
                 }
                 ready={task.ready}
+                calls={task.calls && task.ready}
                 onPress={() => street.enter()}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
@@ -479,28 +499,31 @@ export default function Town({
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {gate && !asked && (
-              <Action name={`להיכנס אל ${titles[gate]}`} ready={!closed(gate)} onPress={() => street.enter()}>
-                {street.breaks(gate) && characterById(character).power.helper ? (
-                  // Who has a robot sends it to break what is in the way.
-                  actionOf(character).drawing
-                ) : (
-                  // The ring of a gate, and the way into it.
-                  <svg viewBox="0 0 48 48" aria-hidden="true">
-                    <path
-                      strokeWidth="3.4"
-                      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
-                    />
-                    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
-                  </svg>
-                )}
-              </Action>
+            {door && (
+              <Door
+                name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
+                ready={!closed(door.to)}
+                beside={!!asked}
+                tool={
+                  door.tool &&
+                  // Who has a robot sends it to open what is in the way.
+                  (characterById(character).power.helper ? (
+                    actionOf(character).drawing
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.700">
+                      <path d={door.tool.drawing} />
+                    </svg>
+                  ))
+                }
+                onPress={() => street.goIn()}
+                onNext={door.more ? () => street.nextCrossing() : undefined}
+              />
             )}
             {waits && closed(waits) ? (
               <p className="tw-wait b-panel b-over">
-                {coming.failed
+                {coming(waits).failed
                   ? `${titles[waits]}: צריך אינטרנט כדי להביא`
-                  : `${titles[waits]} בדרך לכאן, ${Math.floor(coming.share * 100)}%`}
+                  : `${titles[waits]} בדרך לכאן, ${Math.floor(coming(waits).share * 100)}%`}
               </p>
             ) : (
               tips && !words && !more && <Tip text={say} />

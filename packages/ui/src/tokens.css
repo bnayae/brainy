@@ -60,6 +60,19 @@
   --picked: #ffffff;
   --picked-soft: #3d2a86;
 
+  /* Two words that only one sound tells apart: the one that is meant, and the one that came out. */
+  --word-meant: #8fdcff;
+  --word-other: #ffc27a;
+  /* And a third one beside them, where three are compared. */
+  --word-third: #ff9f8f;
+
+  /* How a visit ended, on the page about how one played here. Each has a drawing and a word beside it too. */
+  --visit-over: #00a888;
+  --visit-hard: #e76624;
+  --visit-peek: #9887ef;
+  --visit-some: #8d95a8;
+  --on-visit: #0d0e16;
+
   /* The name of the app, and what it stands on while a world is loading. */
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
@@ -124,6 +137,16 @@
   --wrong-soft: #ffffff;
   --picked: #111111;
   --picked-soft: #ffffff;
+
+  --word-meant: #0b5a80;
+  --word-other: #8a4600;
+  --word-third: #a3301f;
+
+  --visit-over: #ffffff;
+  --visit-hard: #ffffff;
+  --visit-peek: #ffffff;
+  --visit-some: #ffffff;
+  --on-visit: #111111;
 
   --brand: #111111;
   --brand-back: #ffffff;

@@ -1,4 +1,5 @@
 import shelves from "./en.json" with { type: "json" };
+import { type Tenses, tenses } from "./tenses";
 import type { PlaceId } from "./written";
 
 /** Something that has a word and a picture. */
@@ -93,6 +94,8 @@ export interface Pack {
   /** What the press prints. Its sentences are "she" with one of the forms. */
   deeds: readonly Deed[];
   scenes: readonly Scene[];
+  /** When something happens: what one sees now, and what returns on the days of the week. */
+  tenses: Tenses;
   /** What is told at the library. Everything one can go to there is one of the words or the things. */
   stories: readonly Story[];
   /** A thing as one would say where to go: "the tree". */
@@ -354,6 +357,7 @@ export const english: Pack = {
   ],
   deeds,
   scenes: deeds.flatMap(({ id }) => times.map((time) => scene(id, time))),
+  tenses,
   stories,
   the: (word) => (word === "milk" ? word : `the ${word}`),
   sentence: ["She ", "."],

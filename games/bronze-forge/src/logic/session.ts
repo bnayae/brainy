@@ -370,3 +370,18 @@ export class Session {
     this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
   }
 }
+
+/** How it goes, for whoever listens around the game. Each plate is a round of its own. */
+export function soFar({ phase, know, why, verdict, order, test }: State) {
+  const told = phase === "told" && verdict ? verdict.right : null;
+  const reasons = order.why?.reasons;
+  return {
+    wrong: know.wrong.length + why.wrong.length + Number(told === false),
+    right:
+      Number(know.right) +
+      Number(told === true) +
+      Number(why.picked !== null && !!reasons?.[why.picked]?.right),
+    over: phase === "over" || (phase === "done" && !test),
+    at: test ? "test" : order.id,
+  };
+}

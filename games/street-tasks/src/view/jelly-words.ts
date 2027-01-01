@@ -108,7 +108,7 @@ function testedWords({ state, goal }: Glow): Said | null {
 }
 /** What is said now, and under it what one does next or what there is to know about it. `here`: the circle one stands in. */
 export function jellyWords(glow: Glow, here = -1): Said {
-  const { state, next, links, task, goal, wanted, middle } = glow;
+  const { state, next, links, task, goal, middle } = glow;
   const { tried, hints, letters, part, point, fresh } = state;
   if (point) return pointWords(glow, point);
   const help = (all: readonly string[]) => all[hints - 1];

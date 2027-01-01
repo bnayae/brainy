@@ -9,6 +9,8 @@ export interface WaySpot {
   kind: keyof typeof kinds;
   /** It is there, and leads nowhere yet: it doesn't wake. */
   sleeps?: boolean;
+  /** It is a secret: it wakes only while whoever plays there says so (`Ways.door`). */
+  locked?: boolean;
 }
 /** By the place that they stand in, and by where they lead. */
 export const spots: Record<string, Record<string, WaySpot>> = {
@@ -22,5 +24,18 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     times: { x: 8.75, z: 24.02, turn: Math.PI, kind: "tiles" },
     forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron" },
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom" },
+    math: { x: 9.4, z: 9.6, turn: -0.45, kind: "slate", locked: true },
+  },
+  // The yard of chalk behind that board. The way back is the back of it.
+  math: {
+    square: { x: 0, z: 11.8, turn: Math.PI, kind: "board" },
+    times: { x: -2.85, z: -5.7, turn: 0.78, kind: "rows" },
+    geometry: { x: 2.95, z: -5.7, turn: -0.78, kind: "height" },
+    harbour: { x: -1.55, z: -11.4, turn: 0.16, kind: "vault" },
+    fractions: { x: 1.75, z: -11.4, turn: -0.16, kind: "thirds" },
+  },
+  // One knee of the bronze skeleton.
+  body: {
+    vessel: { x: -0.92, z: -7.2, turn: 0, kind: "vein" },
   },
 };

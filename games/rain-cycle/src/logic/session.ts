@@ -17,6 +17,9 @@ export interface State {
   came: Comes | null;
   /** It didn't bring one closer. */
   missed: boolean;
+  /** How many times it did, and how many times it didn't, in this round. */
+  closer: number;
+  misses: number;
   /** The ways that were found already. */
   found: Act[];
   /** What was tried in a question, and isn't it. */
@@ -109,6 +112,8 @@ export class Session {
       show: round.id === "where" ? { what: "fall" } : null,
       came: null,
       missed: false,
+      closer: 0,
+      misses: 0,
       found: [],
       wrong: [],
       hint: null,
@@ -135,6 +140,8 @@ export class Session {
       show: out.show,
       came: out.comes,
       missed: !closer,
+      closer: this.#state.closer + Number(closer),
+      misses: this.#state.misses + Number(!closer),
       found: ways,
       wrong: round.id === "missing" && !out.right && !wrong.includes(act) ? [...wrong, act] : wrong,
       hint: null,
@@ -197,3 +204,6 @@ export class Session {
     if (this.hints) this.#set({ hint: this.#push });
   }
 }
+
+/** How it goes, for whoever listens around the game. */
+export const soFar = (s: State) => ({ wrong: s.misses, right: s.closer, over: s.done, at: s.round.id });

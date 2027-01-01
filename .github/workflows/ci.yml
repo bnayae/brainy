@@ -3,7 +3,7 @@
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
 # While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
 # Running it by hand with "upload" ticked sends that one version to Internal testing, and the switch stays off.
-# The website is built by Vercel, which runs the same `npm run check` before anything goes live.
+# There is no website yet. When an owner opens one, Vercel builds it from vercel.json.
 name: CI
 
 on:
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: A real Supabase, on this machine only
         run: npx -y supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
       - name: Database tests
@@ -92,7 +92,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|rain.spec|streets.spec|fractions.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|crossings.spec|forge.spec|rain.spec|vessel.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|speed.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play in the street of roofs, on ${{ matrix.size }}
         run: |
           npm run build
@@ -138,31 +138,40 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, chemistry, hints, globe, sheets, places]
+        what: [ways, crossings, chemistry, hints, globe, sheets, tenses, waiting, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Parts, so that no long one is still running when all the others are done. The last takes whatever the others
       # don't.
       - name: Walk between the places, and open the map, on ${{ matrix.size }}
         run: |
           WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
           GLOBE="the globe|Peru"
-          SHEETS="its history hangs on painted sheets|a friend in the street of words"
+          SHEETS="its history hangs on painted sheets"
+          TENSES="what happens every day|a friend in the street of words" WAITING="a cloud what is going to happen|a door shows what she has done"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
+            crossings) ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
             hints) PART=(--grep "$HINTS") ;;
             globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
             sheets) PART=(--grep "$SHEETS") ;;
-            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS") ;;
+            tenses) PART=(--grep "$TENSES") ;;
+            # The stations of the tenses that wait for approval. Only here the build isn't the one of the players.
+            waiting) PART=(--grep "$WAITING"); export VITE_WAITING_GAMES=1 ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES|$WAITING") ;;
           esac
           npm run build
-          npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          if [ "${{ matrix.what }}" = crossings ]; then
+            npm run e2e -- crossings.spec --project=${{ matrix.size }}
+          else
+            npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -186,7 +195,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Walk away and leave from every state, and play with the shapes, on ${{ matrix.size }}
         run: |
           npm run build
@@ -214,7 +223,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play on the stage, on ${{ matrix.size }}, from the street and back
         run: |
           npm run build
@@ -242,7 +251,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
         run: |
           # Here the search listens in the browser too, with a recognizer that the test brings.
@@ -272,7 +281,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play in the fields, on ${{ matrix.size }}, from the stage and back, and feed the cow
         run: |
           npm run build
@@ -296,7 +305,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Play on the mosaic until the fox lives, on Galaxy A16 and desktop
         run: |
           npm run build
@@ -324,7 +333,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: Cast bronze in the forge, on ${{ matrix.size }}
         run: |
           npm run build
@@ -352,15 +361,43 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
-      - name: Bring rain to the field, on ${{ matrix.size }}
+      - run: sh ci/browser.sh
+      - name: Bring rain to the field, and swim in the blood vessels, on ${{ matrix.size }}
         run: |
           npm run build
-          npm run e2e -- rain.spec --project=${{ matrix.size }}
+          npm run e2e -- rain.spec vessel.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screens-rain-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-mirrors:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-mirrors')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: Put the mistakes right before the two mirrors, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- mirrors.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-mirrors-${{ matrix.size }}
           path: |
             apps/web/shots
             apps/web/playwright-report
@@ -374,14 +411,14 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, lands, maps, letters, jellyfish, table]
+        what: [first, second, lands, maps, ground, quays, letters, jellyfish, table]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Parts, so that no long one is left at the end. The second takes whatever the others don't.
       - name: Play in the streets, on ${{ matrix.size }}
         run: |
@@ -389,7 +426,9 @@ jobs:
           LAB="the laboratory of the living garden"
           TABLE="the table of experiments"
           LANDS="what grows in the lands|what time it is there"
-          MAPS="the map that lies|the map, the compass and the treasure|the lines of height and the plates"
+          MAPS="the map that lies|the map, the compass and the treasure"
+          GROUND="an island and its map|the plates of the ground|the doors of the geometry"
+          QUAYS="one calls boats until|seven nights go by|the jets come one by one"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST") ;;
             letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
@@ -397,7 +436,9 @@ jobs:
             table) PART=(--grep "$TABLE") ;;
             lands) PART=(--grep "$LANDS") ;;
             maps) PART=(--grep "$MAPS") ;;
-            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS") ;;
+            ground) PART=(--grep "$GROUND") ;;
+            quays) PART=(--grep "$QUAYS") ;;
+            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS|$GROUND|$QUAYS") ;;
           esac
           npm run build
           npm run e2e -- streets.spec --project=${{ matrix.size }} "${PART[@]}"
@@ -425,7 +466,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       # Three parts, so that no long one is left at the end. The last takes whatever the first two don't.
       - name: Play the stations of the fractions, on ${{ matrix.size }}
         run: |
@@ -460,7 +501,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npx -w @brainy/web playwright install --with-deps chromium
+      - run: sh ci/browser.sh
       - name: What it costs to open, to play and to go from place to place (budgets.json)
         # What is on main is built beside it. When this computer is slow, the two are compared on it.
         run: |
@@ -585,6 +626,7 @@ jobs:
         play-mosaic,
         play-forge,
         play-rain,
+        play-mirrors,
         play-streets,
         play-fractions,
         play-speed,

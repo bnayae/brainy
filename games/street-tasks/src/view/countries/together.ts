@@ -9,7 +9,11 @@ const ASIDE = 2.4;
  * time. What is beside the way comes first, or a step across the way would end it.
  */
 export const together =
-  (way: MakePlay, beside: MakePlay): MakePlay =>
+  (
+    way: MakePlay,
+    beside: MakePlay,
+    aside = ({ x }: { x: number; z: number }) => Math.abs(x) > ASIDE,
+  ): MakePlay =>
   (o) => {
     const tasks: [Task | null, Task | null] = [null, null];
     let said: Task | null = null;
@@ -50,12 +54,19 @@ export const together =
       },
       facing: (x, z) => now().facing(x, z),
       step(dt, at, cam, hint = 0) {
-        const aside = Math.abs(at.x) > ASIDE;
-        second.step(dt, at, cam, aside && !first.on ? hint : 1);
-        first.step(dt, second.on ? nowhere : at, cam, second.on || aside ? 1 : hint);
+        const off = aside(at);
+        second.step(dt, at, cam, off && !first.on ? hint : 1);
+        first.step(dt, second.on ? nowhere : at, cam, second.on || off ? 1 : hint);
       },
       act: () => now().act(),
       hint: () => now().hint(),
+      get loose() {
+        return !!now().loose;
+      },
+      get whole() {
+        return !!second.whole;
+      },
+      draw: (gl, cam, guests) => second.draw?.(gl, cam, guests),
       tap: (x, y, cam) => now().tap(x, y, cam) ?? (second.on ? null : second.tap(x, y, cam)),
       dispose() {
         for (const play of made) play.dispose();

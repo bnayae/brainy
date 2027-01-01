@@ -9,6 +9,7 @@ import {
   type PlayOptions,
   Watch,
 } from "@brainy/world/town/plays";
+import { soFar } from "../../logic";
 import { CHOOSE, NEXT } from "../acts";
 import type { AnyFlow, Button, Pads, Station } from "./station";
 
@@ -38,8 +39,11 @@ export const street =
     const { calm, scene } = o.stage;
     const read = o.memory.read();
     const memory: Record<string, unknown> = typeof read === "object" && read ? { ...read } : {};
+    /** What each of them put into the street, so that it can also stand in a place of its own. */
+    const parts: (typeof scene.scene.children)[] = [];
     const all = stations.map((make) => {
       let id = "";
+      const was = new Set(scene.scene.children);
       const made = make(
         o,
         // Whoever makes it knows its name.
@@ -50,22 +54,29 @@ export const street =
         },
       );
       id = made.id;
+      parts.push(scene.scene.children.filter((c) => !was.has(c)));
       return made;
     });
     const choices = new Choices(4, o.color);
     if (low) choices.low();
     const doors = new Choices(all.length, o.color);
+    /** The circle that calls one into a place of its own is there too, so it isn't one of the others. */
+    const gates = all.map((s) => (s.around ? new Choices(1, o.color) : null));
     const names = all.map((s) => new Name(s.title, s.name));
     // It is read whole, also when a tree stands before it.
     for (const { mesh } of names) for (const m of [mesh.material].flat()) m.depthTest = false;
     const watch = new Watch(calm);
-    const made = [choices.group, doors.group, ...names.map((n) => n.mesh)];
+    const rings = gates.flatMap((g) => (g ? [g.group] : []));
+    const made = [choices.group, doors.group, ...rings, ...names.map((n) => n.mesh)];
     scene.scene.add(...made);
     scene.glows.push(...made);
     // What lies on the ground is mirrored where it lies itself, so the mirror needn't draw it.
-    scene.flat.push(choices.group, doors.group);
-    const calls: readonly Choice[] = all.map(() => ({}));
-    const at = all.map((s) => s.door);
+    scene.flat.push(choices.group, doors.group, ...rings);
+    const open = all.filter((s) => !s.around);
+    const calls: readonly Choice[] = open.map(() => ({}));
+    const at = open.map((s) => s.door);
+    const call: readonly Choice[] = [{}];
+    const gate = all.map((s) => [s.door]);
 
     let now: Station<AnyFlow> | null = null;
     /** The one that the camera still looks at, on its way back. */
@@ -135,6 +146,7 @@ export const street =
           id: `${now.id}-${state.task.id}-${state.solved}-${choosing(now)}`,
           missed: state.phase === "off" || state.phase === "unsure",
           hints: state.hints,
+          so: soFar(state),
         },
       };
       const key = JSON.stringify(task);
@@ -143,6 +155,8 @@ export const street =
       o.onTask(task);
     };
 
+    const tapped = (to: [x: number, z: number]) =>
+      doors.tap(to) ?? gates.map((g) => g?.tap(to)).find((p) => !!p) ?? null;
     /** How much of each name is seen, and whose name it is now. */
     const seen = all.map(() => 0);
     let called = -1;
@@ -191,8 +205,9 @@ export const street =
           shown = null;
         }
         const upright = cam.aspect < 1;
+        choices.upright = upright;
         watch.step(dt, !!now, last.shot(here, upright), cam);
-        for (const s of all) s.step(dt, s === now ? here : null, cam);
+        for (const s of all) s.step(dt, s === now ? here : null, cam, here);
         const to = now ? circles(now) : nowhere;
         if (to !== pads) {
           // Others come up by themselves, and don't slide out of the ones before.
@@ -200,9 +215,11 @@ export const street =
           choices.show(pads.all, pads.at, pads.big ?? last.big ?? BIG, last.side);
         }
         doors.show(now ? nowhere.all : calls, at, BIG);
+        gates.forEach((g, i) => void g?.show(now ? nowhere.all : call, gate[i] ?? [], BIG));
         const tilt = Math.abs(Math.asin(Math.min(1, cam.position.y / Math.hypot(cam.position.y, 12))));
         choices.step(dt, here, tilt, calm);
         doors.step(dt, here, tilt, calm);
+        for (const g of gates) g?.step(dt, here, tilt, calm);
         named(dt, here, cam, 1 - hint);
         // It may be over by a press of the button, and also by walking there.
         const over = now?.game.state.phase === "done";
@@ -217,13 +234,22 @@ export const street =
         o.onSound(b.press());
       },
       hint: () => now?.game.hint(),
+      get whole() {
+        return all.some((s) => s.around?.whole);
+      },
+      draw(gl, cam, guests) {
+        all.forEach((s, i) => {
+          const ring = gates[i];
+          if (ring) s.around?.draw(gl, cam, [...(parts[i] ?? []), choices.group, ring.group, ...guests]);
+        });
+      },
       tap(x, y, cam) {
         const to = onGround(x, y, cam);
         if (!to) return null;
-        return (choices.shown ? choices.tap(to) : doors.tap(to)) ?? now?.tap?.(to) ?? null;
+        return (choices.shown ? choices.tap(to) : tapped(to)) ?? now?.tap?.(to) ?? null;
       },
       dispose() {
-        for (const d of [...all, choices, doors, ...names]) d.dispose();
+        for (const d of [...all, choices, doors, ...gates, ...names]) d?.dispose();
       },
     };
   };

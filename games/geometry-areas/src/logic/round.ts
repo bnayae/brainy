@@ -1042,6 +1042,18 @@ const guided = (phase: Both<Kind>["phase"]) =>
 const goodOf = <K extends Kind>({ area }: Lesson<K>, t: NonNullable<Both<K>["test"]>) =>
   t.items.filter((item, i) => area(item) === t.sent[i]).length;
 
+/** How it goes, for whoever listens around the game. In a test it is told only here: who plays hears it at the end. */
+export function soFar<K extends Kind>(s: StateOf<K>, lesson: Lesson<K>) {
+  const { phase, why, test, course, screen } = s as Both<K>;
+  const good = test ? goodOf(lesson, test) : 0;
+  return {
+    wrong: Number(phase === "missed") + (why?.wrong.length ?? 0) + (test ? test.sent.length - good : 0),
+    right: good + Number(!test && (phase === "right" || phase === "why")),
+    over: screen === "over",
+    at: test ? "test" : course.stage,
+  };
+}
+
 /** What the player reads about the task. The view only has to draw it. */
 export interface TaskView {
   title: string;

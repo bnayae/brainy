@@ -1,6 +1,7 @@
 import { tracks } from "@brainy/world/music";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import shelves from "../../../../packages/world/model/things/shelves.json" with { type: "json" };
 import sources from "../../../../packages/world/model/things/sources.json" with { type: "json" };
 import { english } from "../../../../packages/world/src/town/words/pack";
 import android from "../../../android/package.json";
@@ -25,9 +26,9 @@ const song: Credit = {
 };
 const show = (props: Partial<Parameters<typeof About>[0]> = {}) => {
   const onBack = vi.fn();
-  const onTexts = vi.fn();
-  render(<About texts={false} onTexts={onTexts} onBack={onBack} {...props} />);
-  return { onBack, onTexts };
+  const onInside = vi.fn();
+  render(<About onInside={onInside} onBack={onBack} {...props} />);
+  return { onBack, onInside };
 };
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -109,15 +110,15 @@ describe("the About page", () => {
     expect(screen.queryByRole("button", { name: he.update })).toBeNull();
   });
   it("goes back with its button and with Escape", () => {
-    const { onBack, onTexts } = show();
+    const { onBack, onInside } = show();
     press(he.texts);
-    expect(onTexts).toHaveBeenCalledOnce();
+    expect(onInside).toHaveBeenCalledWith("texts");
     press(he.back);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onBack).toHaveBeenCalledTimes(2);
   });
   it("shows the full licences", async () => {
-    show({ texts: true });
+    show({ inside: "texts" });
     expect(
       await screen.findAllByText(/SIL OPEN FONT LICENSE Version 1\.1/, { selector: "article p" }),
     ).toBeTruthy();
@@ -153,7 +154,16 @@ describe("the credits", () => {
   it("name the maker of every thing of the street of languages that isn't our own", () => {
     const rows = credits.filter((c) => c.kind === "things");
     expect(new Set(rows.map((c) => c.at)).size).toBe(rows.length);
-    const words = english.shelves.flatMap((s) => s.words.map((w) => w.id));
+    // The friends at the stations hold some things too.
+    const words = [
+      ...new Set([
+        ...english.shelves.flatMap((s) => s.words.map((w) => w.id)),
+        ...shelves.tenses,
+        ...shelves.before,
+        ...shelves.soon,
+        ...shelves.past,
+      ]),
+    ];
     // Where each thing came from is written where it was made. What isn't there is our own.
     const from: Record<string, { id: string; name: string; by: string } | undefined> = sources;
     expect(things.map((t) => t.word)).toEqual(words.filter((w) => from[w]));
