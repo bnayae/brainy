@@ -298,7 +298,7 @@ export class Stall implements Stage {
     const round = this.#round;
     if (!round || this.#said || !this.#here) return;
     const { id } = round.now.word;
-    if (this.#phase === "ask" && this.#t > COMES) this.#hands.say(`${id}-ask`);
+    if (this.#phase === "ask" && this.#t > (this.#wrong ? AGAIN : COMES)) this.#hands.say(`${id}-ask`);
     else if (this.#phase === "right" && this.#t > 0.45) this.#hands.say(id);
     else if (this.#phase === "miss" && this.#t > AGAIN) this.#hands.say(`${id}-ask`);
     else return;
@@ -325,7 +325,8 @@ export class Stall implements Stage {
     });
     // Once somebody steps out of the circle the next thing is asked for, without the button.
     if (this.#here && this.#phase === "right" && this.#t > GOES && this.#at < 0) this.#next();
-    if (this.#here && this.#phase === "miss" && this.#t > AGAIN && this.#at < 0) this.#phase = "ask";
+    // And once somebody stands at another picture it can be chosen, however fast they came.
+    if (this.#phase === "miss" && (this.#at >= 0 || this.#t > 4)) this.#phase = "ask";
     this.#speak();
     this.#asks.write(round?.now.word.ask ?? "");
     this.#asks.shown =

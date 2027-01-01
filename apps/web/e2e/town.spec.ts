@@ -670,4 +670,77 @@ test.describe("walking between the places", () => {
     await expect(words).toHaveText("איפה מצרים?", slow);
     expect(errors).toEqual([]);
   });
+
+  test("in the street of words one chooses a language, and then plays a round at the stall", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    await expect(words).toContainText("איזו שפה לומדים?", slow);
+    await fits(page);
+    // A page that is rolled up says that it isn't open yet, and nothing else happens.
+    const rolled: Record<string, [number, number]> = {
+      desktop: [760, 207],
+      "galaxy-a16": [247, 265],
+      "galaxy-a16-sideways": [443, 93],
+    };
+    await walk(page, [-0.2, 15.6]);
+    await shot(page, "30-languages");
+    await pictures(page, 12);
+    await page.mouse.click(...(rolled[test.info().project.name] as [number, number]));
+    await expect(words).toContainText("עברית עוד לא נפתחה", slow);
+    const pick = button(page, "לבחור אנגלית");
+    await walk(page, [-1.35, 14.2]);
+    await expect(pick).toHaveAttribute("aria-disabled", "false", slow);
+    await pick.click();
+    await expect(words).toContainText("הרחוב עבר לאנגלית", slow);
+    const run = button(page, "לרוץ אל הדוכן");
+    await expect(run).toHaveAttribute("aria-disabled", "false", slow);
+    await shot(page, "31-english");
+    await run.click();
+    await expect(words).toContainText("מה ביקשו ממך?", slow);
+    await expect(said).toContainText("An apple, please!", slow);
+    await fits(page);
+    await shot(page, "32-stall");
+    // The help says which word matters, and then what it is.
+    const help = button(page, "עזרה");
+    await help.click();
+    await page.getByRole("button", { name: "רמז קטן" }).click();
+    await expect(words).toContainText("המילה החשובה היא", slow);
+
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    // A word that was missed comes once more, so a round may be longer than six.
+    for (let asked = 0; asked < 14; asked++) {
+      for (const x of [2.5, 4.35, 6.2]) {
+        await walk(page, [x, 3.7]);
+        if (!(await choose.isVisible())) continue;
+        await choose.click();
+        await expect(words).toContainText(/נכון, זה|מקשיבים שוב/, slow);
+        if (await on.isVisible()) break;
+      }
+      await expect(words).toContainText("נכון, זה", slow);
+      if (!asked) await shot(page, "33-right");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+      await expect(words).not.toContainText("נכון, זה", slow);
+      if (await words.filter({ hasText: "סיבוב שלם!" }).isVisible()) break;
+    }
+    await expect(words).toContainText("סיבוב שלם!", slow);
+    await fits(page);
+    await shot(page, "34-round");
+    // One can always walk away, and whoever comes back finds the street in the language that was chosen.
+    await walk(page, [0, 12]);
+    await expect(words).toBeHidden(slow);
+    await page.reload();
+    await at(page, "רחוב המילים");
+    await expect(words).toBeHidden(slow);
+    await walk(page, [-1.35, 14.2]);
+    await expect(words).toContainText("איזו שפה לומדים?", slow);
+    expect(errors).toEqual([]);
+  });
 });

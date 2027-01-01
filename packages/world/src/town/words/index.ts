@@ -129,6 +129,10 @@ export class WordStreet {
       if (floor && Math.hypot(floor.x - c.x, floor.z - c.z) < RADIUS * 1.25) return { to: [c.x, c.z] };
     const page = this.#choose.line.tap(ray);
     if (!page || page.pack) return null;
+    if (this.#here && this.#now === this.#choose) {
+      this.#choose.tells(page);
+      return {};
+    }
     return {
       told: { key: page.id, name: page.name, text: "השפה הזאת עוד לא נפתחה. בינתיים לומדים אנגלית." },
     };

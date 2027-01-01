@@ -27,6 +27,8 @@ export class Choose implements Stage {
   /** Seconds since it was chosen. Below 0 it wasn't yet. */
   #since = -1;
   #hints = 0;
+  /** A page that was touched, and is still closed. */
+  #closed: Language | null = null;
 
   constructor(
     scene: PlaceScene,
@@ -75,6 +77,7 @@ export class Choose implements Stage {
   leave() {
     this.#since = -1;
     this.#hints = 0;
+    this.#closed = null;
   }
   says(): Task {
     const { pack, name } = this.#language ?? {};
@@ -87,9 +90,11 @@ export class Choose implements Stage {
       };
     return {
       name: "איזו שפה לומדים?",
-      text: this.#hints
-        ? "הולכים אל העיגול שלפני הדף הפתוח, ולוחצים. דף מגולגל הוא שפה שעוד לא נפתחה."
-        : "עומדים בעיגול ולוחצים, והרחוב נפתח.",
+      text: this.#closed
+        ? `${this.#closed.name} עוד לא נפתחה. בינתיים לומדים אנגלית.`
+        : this.#hints
+          ? "הולכים אל העיגול שלפני הדף הפתוח, ולוחצים. דף מגולגל הוא שפה שעוד לא נפתחה."
+          : "עומדים בעיגול ולוחצים, והרחוב נפתח.",
       act: "pick",
       of: this.#at?.name,
       ready: !!this.#at,
@@ -106,7 +111,14 @@ export class Choose implements Stage {
     this.#hands.glad();
     this.#onChosen(it.of, [it.spot.x, it.spot.z]);
   }
+  /** Somebody touched a page that is still rolled up. */
+  tells(page: Language) {
+    if (!this.#asks) return;
+    this.#closed = page;
+    this.#hands.sound("tap");
+  }
   hint() {
+    this.#closed = null;
     this.#hints++;
     this.#hands.sound("tap");
   }
@@ -122,7 +134,10 @@ export class Choose implements Stage {
     const near = her.z > 8;
     for (const { of, spot, name } of this.#spots) {
       const inside = here && this.#asks && spot.has(her);
-      if (inside) this.#at = of;
+      if (inside) {
+        this.#at = of;
+        this.#closed = null;
+      }
       spot.shown = near;
       spot.calls = near && !this.#language && !inside;
       spot.step(dt, inside || (here && !this.#asks && of === this.#language), calm);

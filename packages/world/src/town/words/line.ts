@@ -7,9 +7,9 @@ const FONT = '"Rubik Variable", "Rubik", sans-serif';
 const Z = 11.9;
 const HIGH = 6.1;
 const SAG = 0.9;
-const LIFT = 8;
+const LIFT = 5;
 /** Half of how long it is: from house to house. */
-const HALF = 11;
+const HALF = 12.9;
 /** The page of the first language and the one beside it, from the middle of the street. */
 export const ASIDE = 1.35;
 const WIDE = 2.15;
@@ -221,8 +221,11 @@ export class Line {
     const step = calm ? 1 : dt / 1.5;
     this.#lift += T.MathUtils.clamp(to - this.#lift, -step, step);
     this.group.position.y = T.MathUtils.smootherstep(this.#lift, 0, 1) * LIFT;
-    for (const { o, hangs, swing } of this.#pages)
+    for (const { o, hangs, swing } of this.#pages) {
       o.rotation.x = (hangs ? 0.03 : 0.012) * Math.sin(this.#t * 1.1 + swing);
+      // The open page is drawn up to the line, so that it doesn't hang behind what is written on the screen.
+      if (hangs) o.scale.y = 1 - 0.9 * T.MathUtils.smootherstep(this.#lift, 0.35, 1);
+    }
   }
   /** The page that a finger touched. */
   tap(ray: T.Raycaster): Language | null {

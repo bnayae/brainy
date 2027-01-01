@@ -374,6 +374,8 @@ export class Town {
 
   /** The street of words, in the language that was chosen there. */
   async #writes(Street: typeof WordStreet, walk: PlaceData["walk"], goods: Texture) {
+    // What is written on its pages is drawn once, and in the letters of the app.
+    await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
       scene: this.#place,
       walk,
@@ -1144,7 +1146,7 @@ export class Town {
     const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
     const met = this.#words?.tap(x, y, this.#camera);
     if (met?.to) return void this.#run("", [...met.to]);
-    const told = met?.told ?? this.#place.lab?.tap(x, y, this.#camera);
+    const told = met ? met.told : this.#place.lab?.tap(x, y, this.#camera);
     if (!told) return this.hush();
     this.#told = told;
     this.#o.sound.play("tap");

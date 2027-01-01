@@ -468,6 +468,12 @@ export default function Town({
               : trip
                 ? `רצים אל ${titles[trip]}`
                 : ""}
+          {/* What the voice said, for whoever can't hear it. */}
+          {task?.heard && !globe && (
+            <span lang="en" dir="ltr">
+              {` ${task.heard}`}
+            </span>
+          )}
         </p>
         {menu && (
           <Menu
