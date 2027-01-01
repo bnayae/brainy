@@ -21,8 +21,8 @@ export const rain: TownPlace = {
     gate: new URL("../../assets/town/rain/gate.webp", import.meta.url).href,
   },
   size: 1_040_000,
-  back: { wide: 5.6, tall: 5.98 },
-  tilt: { wide: 0.06, tall: 0.02 },
+  back: { wide: 5.6, tall: 7.2 },
+  tilt: { wide: 0.06, tall: 0.05 },
   people: { sun: "#fff4dc", shade: "#b9b4cf", edge: "#fff0c8", bright: 1.12, from: [-0.45, 0.7, 0.55] },
 };
 

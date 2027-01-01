@@ -207,7 +207,7 @@ def quad(P, U, I, S, corners, uv, shade=1.0, cuts=(1, 1)):
             I += [k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1]
 
 
-EDGE, LEFT, RIGHT, BACK, LOW, HIGH = -1.24, -5.1, 4.75, 7.5, 0.53, 2.2
+EDGE, LEFT, RIGHT, BACK, LOW, HIGH = -1.24, -5.1, 4.75, 9.4, 0.53, 2.2
 # From here on to the back the wall towards the sea is high as well, and the one on the other side begins.
 TURN, SIDE, WAIST = 3.4, 1.9, 1.05
 
@@ -282,7 +282,7 @@ def lent(where, name, spots):
     return h["place"]
 
 
-GATE = (0.0, 5.9, math.pi)
+GATE = (0.0, 8.3, math.pi)
 home = lent("countries", "gate", [[GATE[0], 0, GATE[1], GATE[2]]])
 
 
@@ -398,7 +398,7 @@ head = dict(
         paint=f"if(u.y<{EDGE}||u.x<{LEFT - 0.3}||u.x>{RIGHT + 0.3}||u.y>{BACK + 0.2})discard;vec3 c=texture2D(map,u*vec2(.52,.463)+.13).rgb;c*=.94+.1*vn(u*.7);",
     ),
     mood=dict(day=True, mist=[0.75, 0.85, 0.95], shade=[1.1, 1.1, 1.1], dark=[0.62, 0.6, 0.68], warm=[1, 1, 1], top=[0.1, 0.3, 0.7]),
-    start=[0, 0.9, 0],
+    start=[0, 0.64, 0],
     walk=dict(
         room=[LEFT, 3.75, EDGE - 0.05, BACK],
         posts=[[4.5, -1.5, 1.0], [4.9, 0.2, 0.55]],
