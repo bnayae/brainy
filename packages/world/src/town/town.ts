@@ -1099,7 +1099,11 @@ export class Town {
     this.#hold();
     // Steps and bridges are climbed smoothly.
     if (this.#ways.going) at.y = lead?.y ?? at.y;
-    else at.y += (height(walk, at.x, at.z) - at.y) * (1 - Math.exp(-dt * 14));
+    else {
+      // On steep stairs the feet hurry, or they would be inside the steps on the way up.
+      const up = height(walk, at.x, at.z) - at.y;
+      at.y += up * (1 - Math.exp(-dt * (Math.abs(up) > 0.2 ? 30 : 14)));
+    }
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
     const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
