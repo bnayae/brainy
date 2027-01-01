@@ -42,7 +42,7 @@ const COW: Tile = [-9.65, -0.75];
 /** The fields beside the city: beds in whole metres, trees, a tractor and water. It is built on its own drawing. */
 export class FieldSite implements Site {
   readonly group = new Group();
-  readonly weight = 960_000;
+  readonly weight = 760_000;
   readonly tilt = { up: 0.58, wide: 0.45 };
   readonly fov = { up: 42, wide: 42 };
   readonly top = 0.28;

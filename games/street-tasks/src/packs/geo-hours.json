@@ -1,0 +1,289 @@
+{
+  "gameId": "geo-hours",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geo-hours",
+  "title": "מה השעה שם?",
+  "items": [
+    {
+      "id": "hours-sky-0-set",
+      "level": 0,
+      "ask": "sky",
+      "noon": 0,
+      "sky": "set",
+      "offers": [-90, 0, 90]
+    },
+    {
+      "id": "hours-sky-0-rise",
+      "level": 0,
+      "ask": "sky",
+      "noon": 0,
+      "sky": "rise",
+      "offers": [-90, 0, 90]
+    },
+    {
+      "id": "hours-sky-45-set",
+      "level": 0,
+      "ask": "sky",
+      "noon": 45,
+      "sky": "set",
+      "offers": [-45, 45, 135]
+    },
+    {
+      "id": "hours-sky--75-rise",
+      "level": 0,
+      "ask": "sky",
+      "noon": -75,
+      "sky": "rise",
+      "offers": [-165, -75, 15]
+    },
+    {
+      "id": "hours-sky--60-set",
+      "level": 0,
+      "ask": "sky",
+      "noon": -60,
+      "sky": "set",
+      "offers": [-120, -60, 30]
+    },
+    {
+      "id": "hours-sky-75-rise",
+      "level": 0,
+      "ask": "sky",
+      "noon": 75,
+      "sky": "rise",
+      "offers": [-15, 75, 135]
+    },
+    {
+      "id": "hours-sky-30-noon",
+      "level": 0,
+      "ask": "sky",
+      "noon": 30,
+      "sky": "noon",
+      "offers": [-60, 30, 120]
+    },
+    {
+      "id": "hours-sky-120-midnight",
+      "level": 0,
+      "ask": "sky",
+      "noon": 120,
+      "sky": "midnight",
+      "offers": [-60, 30, 120]
+    },
+    {
+      "id": "hours-0-12-18",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 18,
+      "offers": [-90, 30, 90]
+    },
+    {
+      "id": "hours-0-12-9",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 9,
+      "offers": [-105, -45, 45]
+    },
+    {
+      "id": "hours-0-12-15",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 15,
+      "offers": [-45, 45, 105]
+    },
+    {
+      "id": "hours-0-12-6",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 6,
+      "offers": [-90, -30, 90]
+    },
+    {
+      "id": "hours-0-12-21",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 21,
+      "offers": [15, 75, 135]
+    },
+    {
+      "id": "hours-0-12-3",
+      "level": 1,
+      "ask": "hour",
+      "from": 0,
+      "now": 12,
+      "want": 3,
+      "offers": [-135, -75, -15]
+    },
+    {
+      "id": "hours-30-12-15",
+      "level": 2,
+      "ask": "hour",
+      "from": 30,
+      "now": 12,
+      "want": 15,
+      "offers": [-15, 75, 135]
+    },
+    {
+      "id": "hours-30-12-10",
+      "level": 2,
+      "ask": "hour",
+      "from": 30,
+      "now": 12,
+      "want": 10,
+      "offers": [-60, 0, 60]
+    },
+    {
+      "id": "hours--75-12-16",
+      "level": 2,
+      "ask": "hour",
+      "from": -75,
+      "now": 12,
+      "want": 16,
+      "offers": [-135, -75, -15]
+    },
+    {
+      "id": "hours-135-12-7",
+      "level": 2,
+      "ask": "hour",
+      "from": 135,
+      "now": 12,
+      "want": 7,
+      "offers": [60, 120, 210]
+    },
+    {
+      "id": "hours--45-12-17",
+      "level": 2,
+      "ask": "hour",
+      "from": -45,
+      "now": 12,
+      "want": 17,
+      "offers": [-120, -30, 30]
+    },
+    {
+      "id": "hours-90-12-8",
+      "level": 2,
+      "ask": "hour",
+      "from": 90,
+      "now": 12,
+      "want": 8,
+      "offers": [30, 90, 150]
+    },
+    {
+      "id": "hours--105-12-14",
+      "level": 2,
+      "ask": "hour",
+      "from": -105,
+      "now": 12,
+      "want": 14,
+      "offers": [-165, -75, 0]
+    },
+    {
+      "id": "hours-30-8-14",
+      "level": 3,
+      "ask": "hour",
+      "from": 30,
+      "now": 8,
+      "want": 14,
+      "offers": [-60, 60, 120]
+    },
+    {
+      "id": "hours-0-20-13",
+      "level": 3,
+      "ask": "hour",
+      "from": 0,
+      "now": 20,
+      "want": 13,
+      "offers": [-105, -45, 60]
+    },
+    {
+      "id": "hours-135-21-11",
+      "level": 3,
+      "ask": "hour",
+      "from": 135,
+      "now": 21,
+      "want": 11,
+      "offers": [-15, 45, 105]
+    },
+    {
+      "id": "hours--75-7-15",
+      "level": 3,
+      "ask": "hour",
+      "from": -75,
+      "now": 7,
+      "want": 15,
+      "offers": [-15, 45, 105]
+    },
+    {
+      "id": "hours-0-0-12",
+      "level": 3,
+      "ask": "hour",
+      "from": 0,
+      "now": 0,
+      "want": 12,
+      "offers": [60, 120, 180]
+    },
+    {
+      "id": "hours-105-18-9",
+      "level": 3,
+      "ask": "hour",
+      "from": 105,
+      "now": 18,
+      "want": 9,
+      "offers": [-30, 30, 90]
+    },
+    {
+      "id": "hours--120-5-13",
+      "level": 3,
+      "ask": "hour",
+      "from": -120,
+      "now": 5,
+      "want": 13,
+      "offers": [-60, 0, 60]
+    },
+    {
+      "id": "hours-clock-newYork-london-urumqi",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["newYork", "london", "urumqi"]
+    },
+    {
+      "id": "hours-clock-newYork-dakar-kashgar",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["newYork", "dakar", "kashgar"]
+    },
+    {
+      "id": "hours-clock-madrid-kashgar-tokyo",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["madrid", "kashgar", "tokyo"]
+    },
+    {
+      "id": "hours-clock-reykjavik-jerusalem-tokyo",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["reykjavik", "jerusalem", "tokyo"]
+    },
+    {
+      "id": "hours-clock-newYork-madrid-kashgar",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["newYork", "madrid", "kashgar"]
+    },
+    {
+      "id": "hours-clock-newYork-madrid-urumqi",
+      "level": 4,
+      "ask": "clock",
+      "offers": ["newYork", "madrid", "urumqi"]
+    }
+  ]
+}

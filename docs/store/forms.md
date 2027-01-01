@@ -14,7 +14,7 @@
 | שירות שפועל בחזית (`dataSync`) | אם הטופס מופיע: הורדה של חלקי המשחק דרך Play Asset Delivery בלבד | [פטור מהדרישות](https://support.google.com/googleplay/android-developer/answer/16559646) כשהוא משמש רק לזה |
 | חדשות, בריאות, פיננסים, ממשלה | לא | |
 
-הספרייה של Google שמורידה חלקים [אוספת נתוני מכשיר כלליים ואת גרסת האפליקציה](https://developer.android.com/guide/playcore/asset-delivery). לפני שממלאים את בטיחות הנתונים צריך להחליט אם זה נחשב איסוף שלנו. לשאול באותה פנייה לתמיכה.
+הספרייה של Google שמורידה חלקים [אוספת נתוני מכשיר כלליים ואת גרסת האפליקציה](https://developer.android.com/guide/playcore/asset-delivery). לפני שממלאים את בטיחות הנתונים צריך להחליט אם זה נחשב איסוף שלנו. לשאול באותה פנייה לתמיכה. אותו דבר נכון לספרייה שבודקת אם יש גרסה חדשה ([In-app updates](https://developer.android.com/guide/playcore/in-app-updates)).
 
 אם מבקשים הסבר על `dataSync`, זה הטקסט: "The app uses this foreground service only through Google's Play Asset Delivery library, to unpack game pictures and music that Google Play downloads after the install. It runs only while a pack is being unpacked, and it is not used for anything else."
 

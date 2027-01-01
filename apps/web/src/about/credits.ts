@@ -1,3 +1,5 @@
+import things from "./things.json" with { type: "json" };
+
 /**
  * Everything in the app that somebody else made, one row for each: the About page and the texts of the licences come from
  * here. Whatever comes in adds its row in the same change, also when its maker asks for nothing. The build stops when a
@@ -12,7 +14,7 @@ export interface Credit {
   /** Its own page. */
   at: string;
   /** It isn't as its maker made it. Some licences ask to say so. */
-  changed?: "cut" | "voices";
+  changed?: "cut" | "voices" | "models";
   /** Which packages it comes in, or which file inside one that carries work of someone else. */
   packages?: string[];
   /** Which files in the repository are it or carry it: how their paths begin. What is all ours is in `ours.ts`. */
@@ -24,7 +26,7 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "voices" | "world" | "science" | "fonts" | "code";
+export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
   | "CC0 1.0"
@@ -105,6 +107,29 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
+  // Who says the words in the street of languages (tools/words).
+  {
+    kind: "voices",
+    name: "Kokoro-82M",
+    by: "hexgrad",
+    licence: "Apache 2.0",
+    at: "https://huggingface.co/hexgrad/Kokoro-82M",
+    text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
+    files: ["packages/world/assets/words/"],
+  },
+  // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
+  // Objaverse, and each thing has the page of its maker.
+  ...things.map(
+    ({ name, by, id }): Credit => ({
+      kind: "things",
+      name,
+      by,
+      licence: "CC BY 4.0",
+      at: `https://sketchfab.com/3d-models/${id}`,
+      changed: "models",
+      files: ["packages/world/assets/words/"],
+    }),
+  ),
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",
@@ -121,6 +146,16 @@ export const credits: Credit[] = [
     licence: "Public domain",
     at: "https://www.naturalearthdata.com",
     files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
+  },
+  // The flags that have a picture on them, such as the eagle of Egypt (packages/world/model/sheets).
+  {
+    kind: "world",
+    name: "flag-icons",
+    by: "Panayiotis Lipiridis",
+    licence: "MIT",
+    at: "https://github.com/lipis/flag-icons",
+    files: ["packages/world/assets/town/flags/"],
+    text: { copy: "MIT", notice: "Copyright (c) 2013 Panayiotis Lipiridis" },
   },
   // The two proteins of the street of chemistry (packages/world/model/proteins.py).
   {

@@ -99,9 +99,9 @@ export const sketch: StreetLook = {
         street: new URL("../../../assets/street.bin", import.meta.url).href,
         maps: {
           near: new URL("../../../assets/sketch-near.webp", import.meta.url).href,
-          ground: new URL("../../../assets/sketch-ground.webp", import.meta.url).href,
-          far: new URL("../../../assets/sketch-far.webp", import.meta.url).href,
-          decal: new URL("../../../assets/sketch-decal.webp", import.meta.url).href,
+          ground: new URL("../../../assets/sketch-ground.avif", import.meta.url).href,
+          far: new URL("../../../assets/sketch-far.avif", import.meta.url).href,
+          decal: new URL("../../../assets/sketch-decal.avif", import.meta.url).href,
           sky: null,
           skyFar: new URL("../../../assets/sketch-sky-far.webp", import.meta.url).href,
         },
@@ -110,7 +110,7 @@ export const sketch: StreetLook = {
       },
       signal,
     ),
-  gateMap: new URL("../../../assets/sketch-gate.webp", import.meta.url).href,
+  gateMap: new URL("../../../assets/sketch-gate.avif", import.meta.url).href,
   people: {
     inked: true,
     sun: "#ffffff",
