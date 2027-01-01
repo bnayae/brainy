@@ -115,7 +115,8 @@ async function opening(browser: Browser, url: string) {
 }
 /**
  * The computers of CI differ, and a slow one takes twice as long over the same thing. So when it took too long, what is
- * on main is opened on this very computer too, in turns, and only whoever is slower than that is too slow.
+ * on main is opened on this very computer too, in turns, and only whoever is slower than that is too slow. Now and then
+ * one opening stands still for four seconds, on either side, so each side opens five times and the middle one counts.
  */
 async function opens(browser: Browser, here: string, seconds: number) {
   const base = process.env.SPEED_BASE;
@@ -123,11 +124,11 @@ async function opens(browser: Browser, here: string, seconds: number) {
     return within("seconds until one can play", seconds, budget.open.seconds);
   const now: number[] = [];
   const before: number[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     now.push(await opening(browser, here));
     before.push(await opening(browser, base));
   }
-  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[1] as number;
+  const middle = (all: number[]) => [...all].sort((a, b) => a - b)[2] as number;
   console.log(`it took ${seconds} s. In turns on this computer, now: ${now}, on main: ${before}`);
   within("seconds until one can play, beside main on the same computer", middle(now), middle(before) * 1.1);
 }

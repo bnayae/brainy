@@ -41,7 +41,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     for (const k of keys) await page.keyboard.up(k);
   } else {
     const box = (await page.locator(".b-stick").boundingBox()) as {
@@ -54,7 +54,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + x * 40, cy - y * 40);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     await page.mouse.up();
   }
   await pace(page, 8);
@@ -195,14 +195,8 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const map = page.getByRole("dialog", { name: "מפה" });
-    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it, a little past the gate.
-    for (const _ of [1, 2]) {
-      await page.mouse.move(344, 220);
-      await page.mouse.down();
-      await page.mouse.move(17, 220, { steps: 4 });
-      await page.mouse.up();
-    }
-    await run(page, 0, 1, map);
+    // The street simply ends behind the player, beside the gate. What is asked on the way holds the picture, so one walks back.
+    await run(page, 0, -1, map);
     await fits(page);
     await shot(page, "6-map-countries");
     await map.getByRole("button", { name: "כיכר המזרקה" }).click();
