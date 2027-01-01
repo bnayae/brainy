@@ -1,0 +1,153 @@
+import type { Act } from "@brainy/world/town";
+import { Crate, type CrateLook, type CratePlace, FRUIT, type PlayOptions } from "@brainy/world/town/plays";
+import { type FruitTask, fruit } from "../logic";
+import { CHOOSE } from "./acts";
+import { circles } from "./fractions/circles";
+import type { Pads, Station } from "./fractions/station";
+import { REASONS, words } from "./fruit-words";
+import { reach } from "./reach";
+
+const BIG = 0.84;
+/** A box, seen from a corner. */
+const PACK: Act = {
+  name: "לארוז",
+  drawing: "M12 3.500 20 8v8.500L12 21l-8-4.500V8zM4 8l8 4.500L20 8M12 12.500V21",
+};
+const signed = (t: FruitTask, o: fruit.Offer) =>
+  typeof o === "number" ? `${o}` : `${o.of}${t.ask === "near" ? "−" : "+"}${o.part}`;
+const all = (n: number, of: CratePlace): CratePlace[] => Array.from({ length: Math.max(0, n) }, () => of);
+
+/** What one sees of a task now: how the box is packed, and what is wrong with it. */
+export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null) {
+  const over = phase === "why" || phase === "unsure" || phase === "done";
+  const look = (
+    o: Omit<CrateLook, "name" | "turned" | "part" | "out" | "side" | "over"> & Partial<CrateLook>,
+  ) => ({
+    turned: false,
+    part: null,
+    out: 0,
+    side: "",
+    over: [],
+    ...o,
+  });
+  if (t.ask === "pack" || t.ask === "half") {
+    if (typeof offer !== "number") {
+      // Before the first try: the box as it was, or an empty one.
+      if (t.ask === "half")
+        return look({
+          rows: t.rows,
+          cols: t.cols,
+          places: all(t.rows * t.cols, "fruit"),
+          side: `${t.rows}`,
+          over: [`${t.cols}`],
+        });
+      return look({ rows: 4, cols: 5, places: all(20, "empty") });
+    }
+    const { rows, cols, empty, out } = fruit.packed(t, offer);
+    return look({
+      rows,
+      cols,
+      places: [...all(rows * cols - empty, "fruit"), ...all(empty, "lacks")],
+      out,
+      turned: t.ask === "pack" && over,
+      // Once it was turned one counts it, and it says its name only when that was found.
+      side: over && t.ask === "pack" ? (phase === "done" ? `${cols}` : "") : `${rows}`,
+      over: over && t.ask === "pack" ? (phase === "done" ? [`${rows}`] : []) : [`${cols}`],
+    });
+  }
+  const { each, of, part } = fruit.partOf(t);
+  const said = typeof offer === "number" || !offer ? null : offer.part;
+  const cols = t.ask === "split" ? t.cols : fruit.roundOf(t.cols);
+  const first = cols - each;
+  /** The number of a place in the second part, counted column after column, from the right when they are taken away. */
+  const taken = said ?? 0;
+  const places = Array.from({ length: t.rows * cols }, (_, i): CratePlace => {
+    const [r, c] = [Math.floor(i / cols), i % cols];
+    if (t.ask === "split") {
+      if (c < first || said === null) return "fruit";
+      return (c - first) * t.rows + r < taken ? "fruit" : "lost";
+    }
+    if (said === null) return "fruit";
+    const n = (cols - 1 - c) * t.rows + r;
+    if (n < taken) return c < first ? "lacks" : "gone";
+    return c >= first ? "lost" : "fruit";
+  });
+  const plus = t.ask === "split";
+  return look({
+    rows: t.rows,
+    cols,
+    places,
+    part: first,
+    side: `${t.rows}`,
+    // What the parts come to is said once it was found, and where it comes from stays to be told.
+    over: over
+      ? plus
+        ? [`${of}`, `${part}`]
+        : ["", `−${part}`]
+      : plus
+        ? ["10", `${each}`]
+        : ["", `${each}`],
+  });
+}
+
+/** An open box before the fruit stand, that is packed with rows that are all as long. */
+export const fruitStation =
+  (tasks: readonly FruitTask[]) =>
+  (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<fruit.Fruit> => {
+    const id = "fruit";
+    const game = new fruit.Fruit({ tasks, kept: fruit.keptOf(kept(id)), keep });
+    const crate = new Crate(o.stage);
+    const { craft, pads: at } = crate;
+    const circle = circles();
+    let pads: Pads = { all: [], at };
+    let shown = "";
+
+    const show = () => {
+      const s = game.state;
+      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase]);
+      if (key === shown) return;
+      shown = key;
+      // Once it is solved it is counted, and the box stays as it is.
+      const nth = s.phase === "done" ? s.solved - 1 : s.solved;
+      crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked) });
+      pads = {
+        at,
+        all: game.options.map((offer, i) => ({
+          draw: circle(signed(s.task, offer)),
+          off: s.did.tried.includes(i),
+        })),
+      };
+    };
+    show();
+    return {
+      id,
+      title: "דוכן הפירות",
+      game,
+      door: craft.spot(0, FRUIT.line),
+      name: craft.out([0.5, 3.9, 0.6]),
+      side: FRUIT.ground[2],
+      big: BIG,
+      holds: (x, z, on) => reach.fruit(on, x, z),
+      shot: (_at, upright) => crate.shot(upright),
+      doing: () => pads,
+      reasons: {
+        at,
+        big: BIG,
+        draw: (r) => (REASONS[`${r}`] ? { under: REASONS[`${r}`] } : { draw: circle(`${r}`) }),
+      },
+      button: (i) => ({
+        act: game.state.task.ask === "pack" || game.state.task.ask === "half" ? PACK : CHOOSE,
+        ready: game.can(i),
+        press() {
+          game.choose(i);
+          return game.state.phase === "why" ? "right" : "place";
+        },
+      }),
+      words: () => words(game.state, game.picked),
+      step(dt, me, cam) {
+        show();
+        crate.step(dt, cam, !!me);
+      },
+      dispose: () => crate.dispose(),
+    };
+  };

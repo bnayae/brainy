@@ -67,7 +67,10 @@ describe("what somebody is at", () => {
   test("a secret has no door while somebody finds out what opens it", () => {
     const all = new Crossings([round("a", 0), round("b", 3)]);
     all.skip = "a";
+    // The other one is no way past what is asked, until somebody goes right up to it.
     all.step(0, 2);
+    expect([all.chosen, all.near.length]).toEqual([null, 0]);
+    all.step(1.5, 0.5);
     expect([all.chosen?.to, all.near.length]).toEqual(["b", 1]);
     all.skip = null;
     all.choose("a");

@@ -31,6 +31,8 @@ export interface Crossing {
 export const REACH = 3;
 export const LEAVES = 0.7;
 const open = (c: Crossing) => c.reach ?? REACH;
+/** Whoever is so near to one is right at it, and nowhere else. */
+const RIGHT_AT = 0.8;
 /** How much nearer another one has to be until the button means that one. */
 const NEARER = 0.5;
 /** One walks about on a large picture on the ground, so what stands beside it comes first, as if it were so much nearer. */
@@ -96,7 +98,10 @@ export class Crossings {
   also: Crossing | null = null;
   /** Somebody is on the way to this one, so nobody is at the others, which one only runs past. */
   only: string | null = null;
-  /** A secret, while somebody finds out what opens it: that has the button, and this has no door yet. */
+  /**
+   * A secret, while somebody finds out what opens it: that has the button, and this has no door yet. Another one has its
+   * door then only for whoever is right at it, or it would look like a way past what is asked here.
+   */
   skip: string | null = null;
   /** Somebody chose it, so it stays while they are near it. */
   #held = false;
@@ -113,9 +118,12 @@ export class Crossings {
   step(x: number, z: number): { to: Crossing; met: boolean } | null | undefined {
     const was = this.chosen;
     const all = this.also ? [...this.all, this.also] : this.all;
+    const mine = (c: Crossing) => c.to === this.only || (this.#held && c.to === was?.to);
+    const right = (c: Crossing) => RIGHT_AT + (c.to === was?.to ? LEAVES / 2 : 0);
     const near = all
       .filter((c) => c.to !== this.skip && (!this.only || c.to === this.only))
       .map((c) => ({ c, off: farFrom(c, x, z) }))
+      .filter(({ c, off }) => !this.skip || off < right(c) || mine(c))
       .map(({ c, off }) => ({ c, off, far: off + (c.light === "around" && c.wide !== c.deep ? WALKED : 0) }))
       .filter(
         ({ c, off }) => off < (c.calls ?? open(c)) + (this.near.some((n) => n.to === c.to) ? LEAVES : 0),

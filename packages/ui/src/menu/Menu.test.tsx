@@ -1,6 +1,7 @@
 import type { MenuTopic } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SettingsButton } from "../index";
 import { type Listening, type Voice, VoiceContext, VoiceError } from "./Heard";
 import { Menu, type MenuPage, MenuPageContext, useMenu } from "./Menu";
 
@@ -202,10 +203,13 @@ test("voice: when it can't listen it says why, and one can try again or type", a
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
 });
 
-const PageOfApp: MenuPage["Page"] = ({ inside, onInside, onBack }) => (
+const PageOfApp: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
   <div role="dialog" aria-label={inside ? "בפנים" : "הדף"}>
-    <button type="button" onClick={onInside}>
+    <button type="button" onClick={() => onInside("more")}>
       עוד
+    </button>
+    <button type="button" onClick={onClose}>
+      למשחק
     </button>
     <button type="button" onClick={onBack}>
       חזרה
@@ -228,6 +232,31 @@ test("a page that the app gives has a button at the foot, and the way back from 
   expect(close).not.toHaveBeenCalled();
   press("חזרה");
   expect(close).toHaveBeenCalledOnce();
+});
+test("from deep inside such a page one is back in the game at once", () => {
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("אודות");
+  press("עוד");
+  press("למשחק");
+  expect(close).toHaveBeenCalledOnce();
+});
+test("the page hears that the menu is about to open, and not that it closes", () => {
+  const before = vi.fn();
+  const settings = (open: boolean) => (
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp, before }}>
+      <SettingsButton open={open} onPress={() => {}} />
+    </MenuPageContext>
+  );
+  const { rerender } = render(settings(false));
+  press("הגדרות");
+  expect(before).toHaveBeenCalledOnce();
+  rerender(settings(true));
+  press("הגדרות");
+  expect(before).toHaveBeenCalledOnce();
 });
 test("without such a page there is no button for it", () => {
   render(<Screen />);

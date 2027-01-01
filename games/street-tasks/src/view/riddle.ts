@@ -26,6 +26,7 @@ import {
   type RiddleState,
   type RiddleTask,
   riddleKeptOf,
+  soFar,
   startOf,
   sumOf,
   tryOut,
@@ -155,6 +156,7 @@ const make: MakePlay = (o) => {
         missed: s.misses >= CALLS,
         hints: s.hints,
         ...(over ? {} : { learn: LEARN }),
+        so: soFar(s),
       },
       ...(s.example ? { steps: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
     };

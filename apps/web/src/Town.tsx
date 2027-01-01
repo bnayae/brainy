@@ -11,6 +11,7 @@ import {
   Loading,
   Menu,
   Next,
+  SaysContext,
   SettingsButton,
   Steps,
   Stick,
@@ -47,7 +48,7 @@ import {
   waysFrom,
 } from "@brainy/world/town";
 import { spots } from "@brainy/world/ways/spots";
-import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
 import { inGames } from "./games";
 import { useKeys } from "./keys";
@@ -358,6 +359,9 @@ export default function Town({
   const asked = globe ?? task;
   const words = asked ?? told;
   const steps = (!globe && task?.steps) || null;
+  const says = useContext(SaysContext);
+  const near = !!asked;
+  useEffect(() => void (near && says?.("near")), [near, says]);
   const guesses = globe?.act === "guess";
   const amount = task?.amount ?? (guesses && { name: "כמה פעמים", value: globe.amount ?? 1 });
   const sets = !!amount;
@@ -386,6 +390,7 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
+              so={globe ? undefined : task?.asks?.so}
               hint={!steps && asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
               steps={!steps && !!asked.asks?.learn && { name: asked.asks.learn, go: () => street?.learn(0) }}
             />

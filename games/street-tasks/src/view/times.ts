@@ -16,7 +16,7 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, type State, Times } from "../logic";
+import { homes, keptOf, type Lit, type State, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
@@ -80,6 +80,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${choosing}`,
         missed: s.phase === "off" || s.phase === "unsure",
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);
@@ -184,7 +185,7 @@ const make: MakePlay = (o) => {
       return 0;
     },
     facing: () => Math.PI,
-    step(dt, at, cam) {
+    step(dt, at, cam, hint = 0) {
       time += dt;
       const stone = stoneOf(at.x, at.z);
       const choosing = game.state.phase === "why" || game.state.phase === "unsure";
@@ -226,7 +227,7 @@ const make: MakePlay = (o) => {
       const upright = cam.aspect < 1;
       watch.step(dt, on, house.shot(at.x, at.z, upright, choosing ? lie[1]?.[0] : undefined), cam);
       choices.step(dt, [at.x, at.z], Math.abs(Math.asin(Math.min(1, cam.position.y / 14))), calm);
-      name.step(1 - watch.look, cam);
+      name.step((1 - watch.look) * (1 - hint), cam);
       // Where she stands, and never what it comes to: that is what one finds out.
       const { under, phase } = game.state;
       const walks = on && under && (phase === "walk" || phase === "off");

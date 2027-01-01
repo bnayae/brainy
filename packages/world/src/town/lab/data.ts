@@ -110,6 +110,8 @@ export interface Task {
     hints: number;
     /** The help can also show the way in steps: how that is called there. */
     learn?: string;
+    /** How it goes (SoFar of the SDK): what was wrong in this one, and how many were solved. Over: nothing new was begun. */
+    so?: { wrong: number; right: number; over?: boolean; at?: string };
   };
   /** Such a step is shown now, and waits for whoever reads it. */
   steps?: { step: number; of: number };

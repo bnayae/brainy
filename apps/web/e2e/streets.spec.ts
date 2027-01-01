@@ -205,6 +205,86 @@ test.describe("the quay of the harbour", () => {
   });
 });
 
+test.describe("the boats at the quay", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one calls boats until no barrel is left, and says how one reckons it", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/harbour");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-13, 16.9], 0.4);
+    await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
+    await shot(page, "ferry-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [-13 + x, 15.05] as const);
+    await tries(page, three, /✓ .*(חישבנו|בודקים)/, { name: "להזמין סירות", near: 0.3 });
+    await shot(page, "ferry-2-loaded");
+    // While it asks how one reckons it, the sum is there already.
+    await tries(page, three, /✓ .*(ולכן|הפעם)/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
+    // Nothing holds one there, and the carts are where they were.
+    await walk(page, [0, 16.3]);
+    await expect(told(page)).toContainText("לחלק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the pots in the garden", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one changes one thing, seven nights go by, and one says what came of it", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-1.6, 11.3], 0.4);
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    await shot(page, "pots-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
+    await tries(page, three, /✓ ב/, {
+      name: "להעביר שבעה לילות",
+      near: 0.3,
+      meanwhile: "עוברים שבעה לילות",
+    });
+    await shot(page, "pots-2-grown");
+    await tries(page, three, /✓ (בחושך|המים|בקור צמחים)/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    // Nothing holds one there, and the ladder is where it was.
+    await walk(page, [0, 0]);
+    await expect(told(page)).toHaveCount(0, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the jets in the square", () => {
+  test.setTimeout(600_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("the jets come one by one, and one finds the next one and the one after it alone", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [0, 8.9], 0.4);
+    // It is asked only after they came, one by one.
+    await expect(told(page)).toContainText("מה הגובה של הסילון הבא", slow);
+    await shot(page, "jets-1-on");
+    const three = [-1.68, 0, 1.68].map((x) => [x, 6.25] as const);
+    await tries(page, three, /✓ \d+\. ומה יבוא אחריו/, { name: "להעלות את המים", near: 0.3 });
+    await shot(page, "jets-2-right");
+    await tries(page, three, /✓ מצאת את הכלל/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("מה הגובה של הסילון", slow);
+    // Nothing holds one there. On the other side the cauldron stands in the straight way.
+    await walk(page, [-3, 13.5]);
+    await expect(told(page)).toHaveCount(0, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("what time it is there", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
@@ -854,6 +934,8 @@ test.describe("the board in the square", () => {
   /** Chooses like somebody who doesn't know. Whoever is wrong says first where one begins. */
   const solves = async (page: Page, name = "") => {
     await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    // No door at all, not even the one of the cauldron, or it would look like a way past what is asked.
+    await expect(page.locator(".b-door")).toHaveCount(0, slow);
     await tries(page, numbers, /✓ העוגייה|מתחילים/);
     if (/מתחילים/.test(await says(page))) {
       if (name) await shot(page, `${name}-where`);
@@ -944,6 +1026,11 @@ test.describe("the board in the square", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, at(0, 3.4));
     await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    // Wherever one stands at the board, no door looks like a way past the riddle.
+    for (const to of [...numbers, at(-1.4, 2.85)]) {
+      await walk(page, to, 0.3);
+      await expect(page.locator(".b-doors")).toHaveCount(0);
+    }
     await help.click();
     await expect(learn).toBeVisible();
     // On a phone its ways open where the words are, so the words wait.
@@ -1006,6 +1093,24 @@ test.describe("the board in the square", () => {
     // It is as it was, and the sign is quiet again.
     await expect(told(page)).toContainText("יש שני דברים", slow);
     await expect(page.locator(".b-help[data-calls]")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("what was done there is counted on this device once one leaves, and only then", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, at(0, 3.4));
+    await solves(page);
+    await walk(page, [4, 15.5]);
+    await expect(told(page)).toHaveCount(0);
+    // apps/web/src/count
+    const visits = () => page.evaluate(() => localStorage.getItem("brainy.visits"));
+    expect(await visits()).toBeNull();
+    await page.evaluate(() => {
+      location.hash = "#/place/times";
+    });
+    await expect.poll(visits, slow).toMatch(/^\[\[\d+,"square",\d+,[01],"[\w-]+",0,"times"\]\]$/);
     expect(errors).toEqual([]);
   });
 
