@@ -23,6 +23,8 @@ export interface TownPlace {
   size: number;
   /** It has things of its own, whose code comes with it (lab/index.ts). */
   lab?: true;
+  /** Its sign breaks when one comes near, and the code of that comes with it (breaking.ts). */
+  breaks?: true;
   /** It has the globe that turns, which comes by itself after the place is open (globe/index.ts). */
   globe?: true;
   /** The colours of the hour on whoever walks there. */
@@ -104,6 +106,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       walls: new URL("../../assets/town/fractions/walls.webp", import.meta.url).href,
     },
     size: 1_700_000,
+    breaks: true,
     people: { sun: "#fff6ea", shade: "#b9acd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
