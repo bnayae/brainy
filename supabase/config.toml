@@ -10,3 +10,7 @@ major_version = 17
 [auth]
 site_url = "http://127.0.0.1:4173"
 enable_anonymous_sign_ins = true
+
+# The box for suggestions. Anyone may write, so it asks for no sign in, and checks every note by itself.
+[functions.notes]
+verify_jwt = false

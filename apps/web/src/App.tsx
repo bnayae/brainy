@@ -10,6 +10,7 @@ import { he } from "./about/words";
 import { backend } from "./backend";
 import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
+import { rememberScreen } from "./notes/before";
 import { type Far, usePart } from "./part";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
@@ -30,12 +31,37 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const WHO = "brainy.character";
+/** The box for suggestions is there only where its notes have somewhere to go. */
+const NOTES = !!import.meta.env.VITE_NOTES_URL;
+/** Where one is now, by the address. An address of nothing is the square. */
+const whereNow = () => {
+  const [, id = ""] = readRoute();
+  const it = gameById(id) ?? placeById(id) ?? placeById(home);
+  return { id: it?.id ?? home, place: it?.title ?? "" };
+};
+/** A note was written, and has gone or waits for the net. The page that says so is closed by then, and the game isn't. */
+const WROTE = "brainy:wrote";
 /** Every menu leads here, whatever the game. */
+const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
+  <About
+    accounts={!!backend}
+    inside={inside}
+    onInside={onInside}
+    onBack={onBack}
+    onSent={
+      NOTES
+        ? (gone) => {
+            onClose();
+            dispatchEvent(new CustomEvent(WROTE, { detail: gone }));
+          }
+        : undefined
+    }
+  />
+);
 const about: MenuPage = {
   name: he.title,
-  Page: ({ inside, onInside, onBack }) => (
-    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
-  ),
+  Page: AboutPage,
+  before: NOTES ? () => rememberScreen(whereNow()) : undefined,
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
@@ -62,6 +88,36 @@ function Screens() {
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
+  const [said, say] = useState<boolean>();
+  useEffect(() => {
+    const on = (e: Event) => say((e as CustomEvent<boolean>).detail);
+    addEventListener(WROTE, on);
+    return () => removeEventListener(WROTE, on);
+  }, []);
+  useEffect(() => {
+    if (said === undefined) return;
+    const id = setTimeout(() => say(undefined), 4000);
+    return () => clearTimeout(id);
+  }, [said]);
+  useEffect(() => {
+    if (!NOTES) return;
+    // A note that waited goes quietly, when the app has long been open and whenever the net comes back.
+    const go = () =>
+      localStorage.getItem("brainy.notes.wait") &&
+      void import("./notes/send").then((m) => m.sendWaiting()).catch(() => {});
+    const id = setTimeout(go, 15_000);
+    addEventListener("online", go);
+    return () => {
+      clearTimeout(id);
+      removeEventListener("online", go);
+    };
+  }, []);
+  const told = said !== undefined && (
+    <div className="nt-said b-panel b-over" role="status">
+      <h2>{said ? he.sent : he.kept}</h2>
+      <p>{said ? he.sentMore : he.keptMore}</p>
+    </div>
+  );
   // What is in these uses what is in those, so they are asked for after them.
   const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
   const body = usePart("body", near("body"));
@@ -177,6 +233,7 @@ function Screens() {
     const here = screen === "place" && id && placeById(id) && !closed(id) ? id : home;
     return (
       <MenuPageContext value={about}>
+        {told}
         <Suspense fallback={<Loading />}>
           {map(here)}
           <Town
@@ -212,6 +269,7 @@ function Screens() {
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
   return (
     <MenuPageContext value={about}>
+      {told}
       {map(gateTo(game.id) ?? "geometry")}
       <Suspense fallback={<Loading />}>
         <GameScreen

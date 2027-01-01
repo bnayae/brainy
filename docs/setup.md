@@ -36,6 +36,14 @@
 insert into brainy_private.admins (user_id) values ('<user id>');
 ```
 
+### תיבת הפתקים
+
+כבר חיה בפרויקט "brainy", לפני כל השאר. `20270101210146_notes.sql` עומד לבדו ולא צריך את הקבצים שלפניו. הקובץ `20261228134500_foundation.sql` עוד לא הורץ, והוא יכול לרוץ אחריו.
+
+- הפונקציה `notes` עולה מ-`supabase/functions/notes`, עם `verify_jwt` כבוי כמו ב-`supabase/config.toml`. אחרי שינוי בה מעלים אותה לפני הקוד שצריך אותה.
+- הכתובת שלה היא `VITE_NOTES_URL` ב-`apps/web/.env.production`. כשהיא ריקה אין "כותבים לנו" בדף האודות.
+- פרויקט חינמי נעצר אחרי שבוע בלי שימוש. פתקים שנכתבו בזמן הזה מחכים בטלפון עד 30 יום. הקריאה השבועית שומרת אותו ער.
+
 ## 4. Google Play
 
 הצעדים נמצאים ב-[release.md](release.md).

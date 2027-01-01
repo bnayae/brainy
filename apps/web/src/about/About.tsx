@@ -1,11 +1,13 @@
 import { Word } from "@brainy/ui";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { LicenceText } from "../../licences";
 import { type Credit, credits, type Kind, licences } from "./credits";
 import { useVersion } from "./version";
 import { he, type Words } from "./words";
 import "./about.css";
 
+/** It comes only when someone wants to write. */
+const Box = lazy(() => import("../notes/Box"));
 const KINDS: Kind[] = ["music", "voices", "world", "science", "fonts", "code"];
 /** An address as it is read, for the page has no links: children stay in the app. */
 const plain = (address: string) => address.replace(/^https:\/\/(www\.)?|\/$/g, "");
@@ -18,28 +20,33 @@ export function About({
   rows = credits,
   words = he,
   accounts,
-  texts,
-  onTexts,
+  inside,
+  onInside,
+  onSent,
   onBack,
 }: {
   rows?: Credit[];
   words?: Words;
   /** The app was built with accounts, so it also carries what they need. */
   accounts?: boolean;
-  /** The full licences are open. */
-  texts: boolean;
-  onTexts(): void;
-  /** One step back: from the licences to the page, and from the page to the game. */
+  /** What is open inside: the full licences, or the box for suggestions. */
+  inside?: string;
+  onInside(what: "texts" | "box"): void;
+  /** A note was written. Whether it has gone, or waits here for the net. Without it there is no box. */
+  onSent?(gone: boolean): void;
+  /** One step back: from what is inside to the page, and from the page to the game. */
   onBack(): void;
 }) {
+  const texts = inside === "texts";
+  const box = inside === "box" && !!onSent;
   const out = rows.filter((c) => accounts || !c.accounts);
   const kinds = KINDS.filter((k) => out.some((c) => c.kind === k));
   const [kind, setKind] = useState(kinds[0]);
   const { name, build, update } = useVersion();
   const page = useRef<HTMLElement>(null);
-  // The keyboard and a screen reader begin at the page itself, and again when the licences open or close.
+  // The keyboard and a screen reader begin at the page itself, and again when something inside it opens or closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when another thing is open.
-  useEffect(() => page.current?.focus({ preventScroll: true }), [texts]);
+  useEffect(() => page.current?.focus({ preventScroll: true }), [inside]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
@@ -65,10 +72,14 @@ export function About({
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M100 0V100H10L0 50 10 0z" />
         </svg>
-        <span>{texts ? words.texts : words.title}</span>
+        <span>{texts ? words.texts : box ? words.write : words.title}</span>
       </h1>
       {texts ? (
         <Texts words={words} />
+      ) : box ? (
+        <Suspense>
+          <Box onSent={onSent} />
+        </Suspense>
       ) : (
         <div className="b-panel ab-board">
           <div className="ab-story">
@@ -87,6 +98,17 @@ export function About({
             {update && (
               <button type="button" className="ab-update" onClick={update}>
                 {words.update}
+              </button>
+            )}
+            {onSent && (
+              <button type="button" className="ab-write" onClick={() => onInside("box")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 3.500h14V15l-5.500 5.500H5zM13.500 20.500V15H19M8.500 8h7M8.500 11.500h4.500" />
+                </svg>
+                {words.write}
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M14.500 6l-6 6 6 6" />
+                </svg>
               </button>
             )}
             <h2>{words.headline}</h2>
@@ -112,7 +134,7 @@ export function About({
                   <Row key={c.at} credit={c} words={words} />
                 ))}
             </ul>
-            <button type="button" className="ab-more" onClick={onTexts}>
+            <button type="button" className="ab-more" onClick={() => onInside("texts")}>
               {words.texts}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M14.500 6l-6 6 6 6" />

@@ -125,6 +125,30 @@ button.b-card {
   cursor: pointer;
   touch-action: manipulation;
 }
+button.b-card[aria-pressed="true"] {
+  border: 2px solid var(--primary);
+  box-shadow: var(--glow);
+}
+/* A place to write in, on a board. */
+.b-field {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 14px;
+  border: var(--edge) solid var(--over-line);
+  border-radius: 16px;
+  color: inherit;
+  background: color-mix(in srgb, var(--shade) 60%, transparent);
+  font: 400 var(--text-m) / 1.4 var(--font-text);
+  text-shadow: inherit;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.b-field::placeholder {
+  color: inherit;
+  opacity: 0.86;
+}
 
 .b-frame {
   min-height: 100dvh;
