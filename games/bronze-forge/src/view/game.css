@@ -181,16 +181,22 @@
   border-radius: 50%;
   cursor: pointer;
 }
-.bf-pick span {
+.bf-pick > span {
   position: absolute;
   font-size: 1.75rem;
   color: var(--wrong);
   text-shadow: 0 1px 3px var(--halo);
 }
+/* The letters stand in the ring over their bar. */
 .bf-pick .bf-letters {
   position: absolute;
-  top: 7px;
-  font: 700 1rem / 1 var(--font-text);
+  top: 13px;
+  font: 700 0.9375rem / 1 var(--font-text);
+  white-space: nowrap;
+}
+.bf-pick .bf-letters ~ span,
+.bf-pick .bf-bar:has(+ .bf-letters) {
+  translate: 0 8px;
 }
 .bf-pick[data-wrong] .bf-bar {
   opacity: 0.35;
