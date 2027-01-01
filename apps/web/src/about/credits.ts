@@ -26,6 +26,14 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
+/** The things of the race by ear that the sixty words of the street don't have (packages/world/model/race/things.py). */
+const raceThings = [
+  { name: "Bag", by: "afazel", id: "1ac3789442f34d17a1605eb019eea9cc" },
+  { name: "Cargo Ship", by: "niallplatt", id: "82105cda3eb541debec026cba74381ec" },
+  { name: "Beetle", by: "Softmind Game Factory", id: "1fc1cabfad294fcd91689426f8b44554" },
+];
+const RACE = ["cap", "cup", "ball"];
+
 export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
@@ -107,7 +115,7 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
-  // Who says the words in the street of languages (tools/words).
+  // Who says the words in the street of languages (tools/words), and who calls them in the race by ear.
   {
     kind: "voices",
     name: "Kokoro-82M",
@@ -115,19 +123,22 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://huggingface.co/hexgrad/Kokoro-82M",
     text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
-    files: ["packages/world/assets/words/"],
+    files: ["packages/world/assets/words/", "games/ear-race/src/assets/"],
   },
   // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
   // Objaverse, and each thing has the page of its maker.
-  ...things.map(
-    ({ name, by, id }): Credit => ({
+  ...[...things, ...raceThings.map((t) => ({ ...t, word: "race" }))].map(
+    ({ name, by, id, word }): Credit => ({
       kind: "things",
       name,
       by,
       licence: "CC BY 4.0",
       at: `https://sketchfab.com/3d-models/${id}`,
       changed: "models",
-      files: ["packages/world/assets/words/"],
+      files: [
+        ...(word === "race" ? [] : ["packages/world/assets/words/"]),
+        ...(word === "race" || RACE.includes(word) ? ["packages/world/assets/race/"] : []),
+      ],
     }),
   ),
   // These two ask for nothing. We thank them all the same.
