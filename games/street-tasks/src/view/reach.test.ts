@@ -67,6 +67,11 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
   },
 );
 
+test("in the living garden one is at the ladder or at the laboratory, and never at both", () => {
+  for (let x = -28; x <= 28; x += 0.5)
+    for (let z = -29; z <= 28; z += 0.5) expect(reach.biology(true, x, z) && atLab(true, x, z)).toBe(false);
+});
+
 test("nothing stands between the way through the countries and what one learns beside it", async () => {
   const place = placeById("countries");
   if (!place) throw new Error("There are no countries");
@@ -86,8 +91,17 @@ test("nothing stands between the way through the countries and what one learns b
     const [x, z, turn] = ground;
     const door = [x + Math.sin(turn) * line, z + Math.cos(turn) * line] as const;
     expect(fromGround(ground, ...door)[1], name).toBeCloseTo(line);
-    let at: [number, number] = [0, door[1]];
-    for (let i = 0; i < 400; i++) {
+    comes(name, [0, door[1]], door);
+  }
+  // Whoever walks straight from the gate to the globe, with the phone upright or on its side.
+  for (const door of [
+    [3.92, 8.5],
+    [3.83, 5.39],
+  ] as const)
+    comes("the globe", [0, 24], door);
+  function comes(name: string, from: readonly [number, number], door: readonly [number, number]) {
+    let at = [...from] as [number, number];
+    for (let i = 0; i < 600; i++) {
       const [dx, dz] = [door[0] - at[0], door[1] - at[1]];
       const far = Math.hypot(dx, dz);
       const k = Math.min(1, 0.05 / Math.max(far, 1e-6));
@@ -95,9 +109,4 @@ test("nothing stands between the way through the countries and what one learns b
     }
     expect(Math.hypot(door[0] - at[0], door[1] - at[1]), `${name}: ${at}`).toBeLessThan(0.1);
   }
-});
-
-test("in the living garden one is at the ladder or at the laboratory, and never at both", () => {
-  for (let x = -28; x <= 28; x += 0.5)
-    for (let z = -29; z <= 28; z += 0.5) expect(reach.biology(true, x, z) && atLab(true, x, z)).toBe(false);
 });

@@ -40,7 +40,7 @@ export function kmOf(country: Pick<Country, "rings">): number {
   }
   return km;
 }
-const known = new WeakMap<object, number>();
+const known = new WeakMap<Pick<Country, "rings">, number>();
 /** How far it is between two places, the shortest way, in kilometres. */
 export function farOf([a, b]: LonLat, [p, q]: LonLat): number {
   const s = Math.sin(((q - b) * RAD) / 2) ** 2;

@@ -158,8 +158,8 @@ export class Portrait {
       much.value += ((now ? 1 : 0) - much.value) * k;
     }
   }
-  /** Called while the street is drawn, before the glass is. */
-  draw(gl: T.WebGLRenderer) {
+  /** Called before the street is drawn. Whether it painted them now: every third picture is enough. */
+  draw(gl: T.WebGLRenderer): boolean {
     const before = gl.getRenderTarget();
     const next = this.#next;
     if (next && !this.#builds) {
@@ -182,11 +182,10 @@ export class Portrait {
       });
     }
     const it = this.#here;
-    // The puddles show the glass too, so one picture of the street may ask twice.
-    if (!it || this.#still) return;
+    if (!it || this.#still) return false;
     this.#still = true;
     this.#turn = (this.#turn + 1) % 3;
-    if (this.#turn && this.seen > 0.1) return;
+    if (this.#turn && this.seen > 0.1) return false;
     const { far, up } = it.sitter;
     const k = this.#close * this.#close * (3 - 2 * this.#close);
     const high = it.head.y + up + k * it.sitter.eyes;
@@ -200,6 +199,7 @@ export class Portrait {
     gl.render(this.#scene, this.#eye);
     gl.setRenderTarget(before);
     gl.setClearAlpha(clear);
+    return true;
   }
   #drop(it: Seated | null) {
     it?.body.group.removeFromParent();

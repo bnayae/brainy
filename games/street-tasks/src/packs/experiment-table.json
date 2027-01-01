@@ -1,0 +1,217 @@
+{
+  "id": "experiments",
+  "gameId": "experiment-table",
+  "title": "שבעה ניסויים",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "drops-1",
+      "level": 0,
+      "ask": "drops",
+      "bowl": 3
+    },
+    {
+      "id": "drops-2",
+      "level": 0,
+      "ask": "drops",
+      "bowl": -2
+    },
+    {
+      "id": "drops-3",
+      "level": 0,
+      "ask": "drops",
+      "bowl": 2
+    },
+    {
+      "id": "drops-4",
+      "level": 0,
+      "ask": "drops",
+      "bowl": -3
+    },
+    {
+      "id": "drops-5",
+      "level": 0,
+      "ask": "drops",
+      "bowl": 4
+    },
+    {
+      "id": "count-6",
+      "level": 1,
+      "ask": "count",
+      "bowl": 3
+    },
+    {
+      "id": "count-7",
+      "level": 1,
+      "ask": "count",
+      "bowl": -4
+    },
+    {
+      "id": "count-8",
+      "level": 1,
+      "ask": "count",
+      "bowl": 5
+    },
+    {
+      "id": "count-9",
+      "level": 1,
+      "ask": "count",
+      "bowl": -3
+    },
+    {
+      "id": "count-10",
+      "level": 1,
+      "ask": "count",
+      "bowl": 4
+    },
+    {
+      "id": "count-11",
+      "level": 1,
+      "ask": "count",
+      "bowl": -5
+    },
+    {
+      "id": "before-12",
+      "level": 2,
+      "ask": "before",
+      "base": 4,
+      "acid": 1
+    },
+    {
+      "id": "before-13",
+      "level": 2,
+      "ask": "before",
+      "base": 5,
+      "acid": 2
+    },
+    {
+      "id": "before-14",
+      "level": 2,
+      "ask": "before",
+      "base": 5,
+      "acid": 1
+    },
+    {
+      "id": "before-15",
+      "level": 2,
+      "ask": "before",
+      "base": 6,
+      "acid": 2
+    },
+    {
+      "id": "before-16",
+      "level": 2,
+      "ask": "before",
+      "base": 6,
+      "acid": 1
+    },
+    {
+      "id": "before-17",
+      "level": 2,
+      "ask": "before",
+      "base": 5,
+      "acid": 3
+    },
+    {
+      "id": "metals-18",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Fe", "Mg", "Cu"],
+      "want": "most"
+    },
+    {
+      "id": "metals-19",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Cu", "Zn", "Mg"],
+      "want": "none"
+    },
+    {
+      "id": "metals-20",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Zn", "Fe", "Mg", "Cu"],
+      "want": "most"
+    },
+    {
+      "id": "metals-21",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Zn", "Au", "Fe"],
+      "want": "none"
+    },
+    {
+      "id": "metals-22",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Zn", "Mg", "Au", "Fe"],
+      "want": "most"
+    },
+    {
+      "id": "metals-23",
+      "level": 3,
+      "ask": "metals",
+      "metals": ["Fe", "Cu", "Zn", "Mg"],
+      "want": "none"
+    },
+    {
+      "id": "unknown-24",
+      "level": 4,
+      "ask": "unknown",
+      "metal": "Zn"
+    },
+    {
+      "id": "unknown-25",
+      "level": 4,
+      "ask": "unknown",
+      "metal": "Mg"
+    },
+    {
+      "id": "unknown-26",
+      "level": 4,
+      "ask": "unknown",
+      "metal": "Fe"
+    },
+    {
+      "id": "foam-27",
+      "level": 5,
+      "ask": "foam",
+      "pair": "heat",
+      "why": "foam"
+    },
+    {
+      "id": "foam-28",
+      "level": 5,
+      "ask": "foam",
+      "pair": "grain",
+      "why": "helper"
+    },
+    {
+      "id": "foam-29",
+      "level": 5,
+      "ask": "foam",
+      "pair": "helper",
+      "why": "foam"
+    },
+    {
+      "id": "foam-30",
+      "level": 5,
+      "ask": "foam",
+      "pair": "heat",
+      "why": "helper"
+    },
+    {
+      "id": "silver-31",
+      "level": 6,
+      "ask": "silver",
+      "why": "silver"
+    },
+    {
+      "id": "silver-32",
+      "level": 6,
+      "ask": "silver",
+      "why": "blue"
+    }
+  ]
+}

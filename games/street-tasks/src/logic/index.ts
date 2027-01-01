@@ -41,6 +41,8 @@ export * as sizes from "./sizes";
 export { PLACES, type Place, type SizesTask, STRETCH, sizesTask, TOWNS } from "./sizes-item";
 export { Shade, SUN_HINTS, type SunState, VIEWS } from "./sun";
 export * from "./sun-item";
+export * from "./table";
+export * from "./table-item";
 export * from "./times";
 export { homes, SIDE, type TimesTask, timesTask } from "./times-item";
 export * as trove from "./trove";

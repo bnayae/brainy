@@ -63,6 +63,7 @@ export const picturesOf = (entry: Entry, up: boolean): string[] => [
     entry.ground.picture,
     ...(entry.shadow ? [entry.shadow.picture] : []),
     ...(entry.wall ? [entry.wall.picture] : []),
+    ...Object.values(entry.told ?? {}),
   ]),
 ];
 

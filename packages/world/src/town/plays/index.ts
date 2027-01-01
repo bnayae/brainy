@@ -73,6 +73,7 @@ export { comesNext, type Looks, type SitterName } from "./portrait";
 export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";
+export { ExperimentTable, fromTable, inCircleOf, type OnTable, stepOf, TABLE_SIDE } from "./table";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";

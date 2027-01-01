@@ -2,6 +2,7 @@ import * as T from "three";
 import { bytes } from "../../street/load";
 import { Wave } from "../globe/wave";
 import type { Stage } from "../live";
+import { ON_GROUND } from "../reflected";
 import { NEAR } from "./around";
 import type { Ground } from "./grounds";
 
@@ -164,6 +165,8 @@ export abstract class Setting {
     this.#guests.add(...guests);
     const seen = this.leaves.map((o) => o.visible);
     for (const o of this.leaves) o.visible = false;
+    // The circles and their words lie on the ground here too.
+    cam.layers.enable(ON_GROUND);
     gl.render(this.#scene, cam);
     this.leaves.forEach((o, i) => {
       o.visible = seen[i] as boolean;

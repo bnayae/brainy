@@ -3,6 +3,7 @@ import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
+import { ON_GROUND } from "../reflected";
 import { sign } from "./paint";
 
 /** What one can choose: a circle on the ground that one walks into. */
@@ -39,6 +40,8 @@ export class Choices {
   #all: readonly Choice[] = [];
   #at: readonly Place[] = [];
   #big = BIG;
+  /** How wide the words may be, and how much larger than usual. */
+  #fits: readonly [room: number, most: number] = [1, 1];
   #turn = 0;
   #time = 0;
   #here = -1;
@@ -50,6 +53,7 @@ export class Choices {
       most,
       false,
     );
+    this.#circles.lies(ON_GROUND);
     this.group.add(this.#circles.group);
     this.#boards = Array.from({ length: most }, (_, i) => {
       const inside = new Board(384, 384, 2);
@@ -57,6 +61,7 @@ export class Choices {
       const under = new Board(512, 256, 2);
       for (const { mesh } of [inside, under]) {
         mesh.rotation.x = -Math.PI / 2;
+        mesh.layers.set(ON_GROUND);
         mesh.material.polygonOffset = true;
         mesh.material.polygonOffsetFactor = -4;
         mesh.material.polygonOffsetUnits = -4;
@@ -100,7 +105,7 @@ export class Choices {
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
    */
-  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0) {
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0, room = this.broad * big, most = 1) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
@@ -108,6 +113,7 @@ export class Choices {
       this.#turn = this.group.rotation.y = turn;
       this.#at = at.map((p) => [...this.#inside(p), p[2] ?? 0]);
       this.#big = big;
+      this.#fits = [room, most];
     }
     if (!old.length) this.#time = 0;
     this.#boards.forEach((board, i) => {
@@ -141,19 +147,17 @@ export class Choices {
   }
   /** What is written under one of them. */
   #words(i: number, one: Choice) {
-    const [all, big] = [this.#all, this.#big];
+    const all = this.#all;
+    const [room, most] = this.#fits;
     this.#boards[i]?.under.draw((c, w, h) => {
       if (!one.under) return;
       c.direction = "rtl";
       const line = h / 2;
-      // No wider than the circle, or the words of two of them meet.
+      // No wider than there is room for, or the words of two of them meet.
       c.font = `800 ${line * 0.5}px ${sign.font}`;
       // All of them are as large, or the shortest one looks like the one that is meant.
       const fitOf = (lines: readonly string[]) =>
-        Math.min(
-          1,
-          (this.broad * big) / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)),
-        );
+        Math.min(most, room / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)));
       const every = all.map((o) => o.under ?? "");
       const whole = fitOf(every);
       // Nearer to the camera they look larger, and must not leave the picture.

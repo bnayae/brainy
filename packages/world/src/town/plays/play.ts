@@ -34,8 +34,15 @@ export interface Play {
   /** Somebody is at it now. */
   readonly on: boolean;
   /** One picture on. `cam` stands where the street wants it, and goes to where one sees all of this.
-   * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture. */
-  step(dt: number, at: T.Vector3, cam: T.PerspectiveCamera, hint?: number): void;
+   * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture.
+   * `page`: how many pixels high the picture is on the page, and how many real ones each of them has. */
+  step(
+    dt: number,
+    at: T.Vector3,
+    cam: T.PerspectiveCamera,
+    hint?: number,
+    page?: readonly [tall: number, ratio: number],
+  ): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
   /** One is at it, and the camera is the one of the street: one is on the way from one place of it to another. */

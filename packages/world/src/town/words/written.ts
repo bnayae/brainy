@@ -69,6 +69,9 @@ export class Written {
   /** How much of the writing on the ground is there. It goes while other letters stand on it. */
   readonly #ground = { value: 1 };
   quiet = false;
+  /** The same for the signs on the walls, while somebody speaks before them. */
+  readonly #walls = { value: 1 };
+  hushed = false;
   #runs = false;
 
   constructor(
@@ -82,12 +85,12 @@ export class Written {
     const head = `uniform sampler2D ink;uniform vec3 wave;float there(vec3 p){return 1.-smoothstep(wave.z-${EDGE}.,wave.z,distance(p.xz,wave.xy));}`;
     for (const sheet of ["words", "print"] as const)
       for (const m of new Set(houses.get(sheet)?.map((o) => o.material))) {
-        Object.assign(m.uniforms, { ink: this.#ink[sheet], wave: this.#wave });
+        Object.assign(m.uniforms, { ink: this.#ink[sheet], wave: this.#wave, walls: this.#walls });
         m.fragmentShader = m.fragmentShader
-          .replace("void main(){", `${head}void main(){`)
+          .replace("void main(){", `${head}uniform float walls;void main(){`)
           .replace(
             "vec4 t=texture2D(map,vU);",
-            "vec4 t=texture2D(map,vU),i=texture2D(ink,vU);i*=there(vP);t.rgb=t.rgb*(1.-i.a)+i.rgb;",
+            "vec4 t=texture2D(map,vU),i=texture2D(ink,vU);i*=there(vP)*walls;t.rgb=t.rgb*(1.-i.a)+i.rgb;",
           );
       }
     const { material: m } = ground;
@@ -120,6 +123,7 @@ export class Written {
     this.#runs = !!from;
   }
   step(dt: number) {
+    this.#walls.value += ((this.hushed ? 0 : 1) - this.#walls.value) * (1 - Math.exp(-dt * 7));
     this.#ground.value += ((this.quiet ? 0 : 1) - this.#ground.value) * (1 - Math.exp(-dt * 7));
     if (!this.#runs) return;
     this.#wave.value.z += dt * FAST;

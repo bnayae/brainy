@@ -494,7 +494,9 @@ export class Globe {
     const view = new Landscape(entry, (url) => all.get(url) as T.Texture, up, eye, foot, wears);
     const { piece, country } = story;
     const { calm, onSound: sound } = this.#o;
-    const site = { view, piece, up, calm, foot: MIDDLE, country, earth: this.#earth, sound };
+    const { flag, sheets } = entry.told ?? {};
+    const told = { flag: all.get(flag ?? ""), sheets: all.get(sheets ?? "") };
+    const site = { view, piece, up, calm, foot: MIDDLE, country, earth: this.#earth, told, sound };
     const tour = await import("./tour").then((m) => new m.Tour(site, story.tour)).catch(() => null);
     await gl.compileAsync(view.scene, this.#still);
     const drop = () => {
