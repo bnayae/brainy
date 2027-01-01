@@ -99,7 +99,7 @@
   position: absolute;
   z-index: 2;
   right: calc(env(safe-area-inset-right) + 38px);
-  bottom: calc(env(safe-area-inset-bottom) + 130px);
+  bottom: calc(env(safe-area-inset-bottom) + 118px);
   width: 48px;
   height: 48px;
   display: grid;
