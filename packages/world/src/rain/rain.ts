@@ -87,7 +87,7 @@ const CAST = Array.from({ length: 13 }, (_, i) => {
   const r = (k: number) => Math.abs((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1);
   return {
     // The one with the name is over the open sea.
-    x: i === LEADS ? -1.6 : (r(1) - 0.5) * 8.5,
+    x: i === LEADS ? -2.6 : (r(1) - 0.5) * 8.5,
     z: (r(2) - 0.5) * 7,
     from: (i * 0.618) % 1,
     size: i === LEADS ? 1.5 : 0.55 + 0.5 * r(3),
