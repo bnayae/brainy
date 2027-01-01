@@ -280,7 +280,7 @@ test.describe("what grows in the lands", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(told(page)).toContainText("הולכים אל כדור הארץ", slow);
     await walk(page, way(30));
-    const sun = before([5.2, -3.4], -0.64, 3.5);
+    const sun = before([5.2, -3.4], -0.64, 3.2);
     await walk(page, sun[0] ?? [0, 0]);
     await expect(told(page)).toContainText("עומדים על הסיבה", slow);
     await shot(page, "lands-6-sun");

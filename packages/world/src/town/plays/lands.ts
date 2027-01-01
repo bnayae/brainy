@@ -21,7 +21,7 @@ interface Spot {
   near: number;
   eye: number;
 }
-const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.5, near: 3.5, eye: 2.25 };
+const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.5, near: 3.2, eye: 1.85 };
 const hilly: Spot = { at: [-6.3, 15.2], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
 const ahead = ({ side }: Spot) => [-Math.sin(side), -Math.cos(side)] as const;
 /** The three circles before it, side by side for whoever looks at it. */
@@ -193,8 +193,8 @@ const SLOPES = `vec3 q=vP-foot;float k=q.y/${KM.toFixed(2)},w=k+(vn(q.xz*2.6+q.y
 
 const BALL = { y: 4, r: 2.5 };
 /** How large the painted globe is where the sun shines on it. */
-const SMALL = 0.7;
-const BEAM = 0.31;
+const SMALL = 0.64;
+const BEAM = 0.28;
 const LONG = 3.4;
 
 /** What is seen in the lands. */
@@ -393,7 +393,7 @@ export class Countries {
         .clone()
         .addScaledVector(hit, 1.12)
         .addScaledVector(from, 0.9)
-        .add(new T.Vector3(0, -0.52, 0));
+        .add(new T.Vector3(0, -0.48, 0));
       this.names.push([name.x, name.y, name.z]);
     }
   }
