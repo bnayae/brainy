@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        test: ["the house of the times table", "the quay of the harbour", "the ladder of the living garden", "one plants", "the sun on the earth", "the board in the square"]
+        test: ["the house of the times table", "the quay of the harbour", "the ladder of the living garden", "one plants", "the sun on the earth", "the board in the square", "one comes from the street of the countries"]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,5 +21,5 @@ jobs:
       - run: npm run build
       - run: npm run budget
         if: always()
-      - run: npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
+      - run: npm run e2e -- streets.spec rain.spec --project=${{ matrix.size }} --grep "${{ matrix.test }}"
         if: always()
