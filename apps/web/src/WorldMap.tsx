@@ -10,6 +10,8 @@ import {
   onAtlas,
   type Plot,
   plots,
+  roofs,
+  seats,
   titles,
   views,
 } from "@brainy/world/town";
@@ -73,7 +75,7 @@ export default function WorldMap({
 }) {
   useBack(1, onClose);
   // A game is inside the street of its gate.
-  const spot = lies[at] && mapOf(at) ? at : (inside[at] ?? "geometry");
+  const spot = mapOf(at) ? at : (inside[at] ?? "geometry");
   const [far, setFar] = useState<Far>(from);
   /** The place that is in the middle of the near map. */
   const [over, setOver] = useState(spot);
@@ -422,6 +424,15 @@ function Near({
       }}
     >
       <div className="wm-city" ref={land} style={{ "--metre": `${page.scale}px` } as CSSProperties}>
+        {/* Where there is nothing to go to there are plain roofs, and over them lies the light of what is beside them. */}
+        <i
+          className="wm-roofs"
+          style={{
+            ...lay(around),
+            backgroundImage: `url("${roofs.url}")`,
+            backgroundSize: `calc(${roofs.wide} * var(--metre)) calc(${roofs.high} * var(--metre))`,
+          }}
+        />
         {Object.entries(plots).map(([id, p]) => (
           <i
             key={id}
@@ -557,6 +568,8 @@ function Wide({
   );
 }
 
+const upright = seats(lies, 3);
+const wider = seats(aside, 4);
 /** Where the places lie on this screen. It may be turned while the map is open. */
 function useLying() {
   const [wide] = useState(() => matchMedia("(orientation: landscape)"));
@@ -565,7 +578,7 @@ function useLying() {
       wide.addEventListener("change", on);
       return () => wide.removeEventListener("change", on);
     },
-    () => (wide.matches ? aside : lies),
+    () => (wide.matches ? wider : upright),
   );
 }
 
