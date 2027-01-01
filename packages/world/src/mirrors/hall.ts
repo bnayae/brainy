@@ -19,7 +19,7 @@ const sides = [0, 1] as const;
 export const WIDE = 1000;
 export const HIGH = 780;
 /** How long the mirrors are close while one compares, in seconds: both have said their words by then. */
-const LOOKS = 7;
+const NEAR = 7;
 /** The part of it where somebody walks or something comes alive: from the left, and how wide. */
 const LEFT = 320;
 const PART = 360;
@@ -638,7 +638,7 @@ export class Hall {
       // then goes back, because the circles are to be seen too.
       this.#looked = this.way === "compare" ? this.#looked + dt : 0;
       const close = !this.#o.calm && !wide && this.#spot !== null && this.way === "turns";
-      const low = wide && this.#base < 1 && this.clear && this.#still > 0.2 && this.#looked < LOOKS;
+      const low = wide && this.#base < 1 && this.clear && this.#still > 0.2 && this.#looked < NEAR;
       const zoom = low ? 1.17 : this.#base * (close ? 1.22 : 1);
       const x = low ? 522 : close ? WIDE / 2 + (this.#spot ? 50 : -50) : WIDE / 2;
       const y = low ? 205 + h / 2.34 : top + high / 2 - (close ? high * 0.02 : 0);
