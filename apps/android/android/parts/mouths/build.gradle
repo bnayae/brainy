@@ -1,0 +1,10 @@
+apply plugin: 'com.android.asset-pack'
+
+// The mouths that show how a word is said in English, with their hall and their voices. They come when someone comes to the
+// street of languages.
+assetPack {
+    packName = "mouths"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

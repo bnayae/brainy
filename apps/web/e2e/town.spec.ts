@@ -1800,13 +1800,13 @@ test.describe("walking between the places", () => {
     await walk(page, [0, 7.6]);
     await walk(page, [0.9, -1]);
     await walk(page, [0.9, -12]);
-    await walk(page, [-0.25, -14.7]);
+    await walk(page, [-0.1, -13.3]);
     await shown(page, /^רצים אל מה שצריך בשביל זה/);
     await expect(said).toContainText("It is going to rain.", slow);
     await pictures(page, 20);
     await fits(page);
     await shot(page, "52-cloud");
-    const brings = [-2.8, -1.1, 0.6] as const;
+    const brings = [-3.1, -1.1, 0.9] as const;
     await find(brings, -16.6, /עומד לרדת גשם/);
     await pictures(page, 20);
     await shot(page, "53-rain");
