@@ -257,8 +257,8 @@ class Words {
       lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
-  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture, above or also at its sides. */
-  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: "above" | "all" | null) {
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: "in" keeps them inside the picture, and "whole" hides them when its top would cut them. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: "in" | "whole" | null) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
     if (!mesh.visible) return;
@@ -271,9 +271,13 @@ class Words {
     if (!stays) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
     const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
-    const room = stays === "above" ? Infinity : half * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
     // The top belongs to the map, the name of the place and the settings.
     const above = half * UNDER - size / 2;
+    if (stays === "whole") {
+      mesh.visible = seen.y <= above;
+      return;
+    }
     if (seen.z > -1 || (Math.abs(seen.x) <= room && seen.y <= above)) return;
     // Right beside whoever stands close there is no room for all of them, and half a word says nothing.
     if (room < 0) mesh.visible = false;
@@ -301,7 +305,7 @@ export class Name extends Words {
     this.#at.set(...at);
   }
   step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, "all");
+    this.turn(this.#at, much, cam, "in");
   }
 }
 /** What the player's place says, beside its head, such as the floors and the columns up to there. */
@@ -315,7 +319,7 @@ export class Beside extends Words {
   step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
     if (text) this.write(text);
     this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
-    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, "all");
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, "in");
   }
 }
 
@@ -330,8 +334,8 @@ export class Mark extends Words {
   move(at: readonly [x: number, y: number, z: number]) {
     this.#at.set(...at);
   }
-  /** `under`: it stays below the line of the map and the settings. */
-  step(much: number, cam: T.PerspectiveCamera, under = false) {
-    this.turn(this.#at, much, cam, under ? "above" : null);
+  /** `whole`: it is gone when one stands so close that the top of the picture cuts it. */
+  step(much: number, cam: T.PerspectiveCamera, whole = false) {
+    this.turn(this.#at, much, cam, whole ? "whole" : null);
   }
 }
