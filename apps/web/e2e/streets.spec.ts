@@ -42,7 +42,8 @@ test.describe("the street of the body", () => {
     const errors = watch(page);
     await page.goto("/#/place/biology");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, [-12.6, 13.4]);
+    await walk(page, [-7.4, 17.6]);
+    await walk(page, [-14.1, 13], 0.4);
     await shot(page, "body-3-gate");
     await page.getByRole("button", { name: "להיכנס אל רחוב הגוף" }).click();
     await expect(page).toHaveURL(/#\/place\/body$/, slow);
