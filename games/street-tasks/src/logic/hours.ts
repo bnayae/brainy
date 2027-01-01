@@ -44,6 +44,15 @@ export const say = (hour: number) => {
 
 /** How one knows it: to which side it is later, how many degrees an hour is, how it is reckoned, or why a clock is different. */
 export type Reason = "later" | "same" | "earlier" | "chosen" | "broken" | "fast" | `=${string}`;
+/** What one finds out: to which side and how far the sky is so, which line has that hour, or which city it is. */
+function toldOf(task: HoursTask): string {
+  const right = rightOf(task);
+  return task.ask === "clock"
+    ? `${task.offers[right]}`
+    : task.ask === "sky"
+      ? task.sky
+      : `${linesOf(task)[right]}`;
+}
 const rules: PickRules<HoursTask, number, Reason> = {
   levels: LEVELS,
   options: (task) => task.offers.map((_, i) => i),
@@ -64,6 +73,21 @@ const rules: PickRules<HoursTask, number, Reason> = {
       `=${task.now}${other}${deg}:${PER_HOUR}`,
       `=${task.now}${sign}${deg}:10`,
     );
+  },
+  example: {
+    kind: (t) => (t.ask === "hour" ? `hour ${t.level === 1}` : t.ask),
+    answer: toldOf,
+    tells: (t) => [toldOf(t)],
+    size: (t) =>
+      t.ask === "hour"
+        ? Math.abs((linesOf(t)[rightOf(t)] ?? 0) - t.from)
+        : t.ask === "sky"
+          ? // Where it rises and sets one reckons, and noon is only where the sun stands.
+            t.sky === "rise" || t.sky === "set"
+            ? 0
+            : 1
+          : offBy(t, rightOf(t)),
+    steps: () => [false, false, true],
   },
 };
 export type State = PickState<HoursTask, Reason>;

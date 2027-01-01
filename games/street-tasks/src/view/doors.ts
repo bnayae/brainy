@@ -2,7 +2,7 @@ import { type Choice, DOORWAYS, type DoorsLook, DoorsRow, type PlayOptions } fro
 import { type DoorsTask, doors, outlineOf } from "../logic";
 import { CHOOSE } from "./acts";
 import { drawingOf, go } from "./doors-drawings";
-import { NAMES, REASONS, words } from "./doors-words";
+import { shown as example, NAMES, REASONS, words } from "./doors-words";
 import { SAYS } from "./fractions/say";
 import type { Pads, Point, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -82,6 +82,7 @@ export const doorsStation =
       },
       button: (i) => ({ act: CHOOSE, ready: game.can(i), press: () => choose(i) }),
       words: () => words(game.state),
+      example,
       step(dt, me, cam, player) {
         // One may also simply walk through a door, from either side.
         if (me && was && game.open) {

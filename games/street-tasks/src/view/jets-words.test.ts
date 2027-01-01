@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { jets } from "../logic";
 import { rowOf } from "./jets";
 import { squareJets } from "./jets-street";
-import { comes, reasonOf, words } from "./jets-words";
+import { comes, reasonOf, shown, words } from "./jets-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = squareJets.packs.flatMap((p) => p.items);
 
@@ -54,4 +55,15 @@ test("at first one sees how much is added each time, and later one looks for it 
     expect(pace).toBe("slow");
     expect(jumps.filter((jump) => jump).length, task.id).toBe(task.level === 0 ? 3 : 0);
   }
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(
+    tasks,
+    (kept, random) => {
+      const game = new jets.Jets({ tasks, kept, keep() {}, random });
+      return { game, words: () => words(game.state, game.picked), example: shown };
+    },
+    [2, 3, 4],
+  );
 });

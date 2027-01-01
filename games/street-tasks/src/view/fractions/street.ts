@@ -148,7 +148,7 @@ export const street =
       const { act, ready } = button(now);
       const { shows } = state;
       const task: Task = {
-        ...((shows && now.example?.(state.task)[shows.step]) ?? now.words(choices.here)),
+        ...((shows && now.example(state.task)[shows.step]) ?? now.words(choices.here)),
         act,
         ready,
         ...(shows && { example: shows }),
@@ -157,7 +157,7 @@ export const street =
           missed: state.phase === "off" || state.phase === "unsure",
           hints: state.hints,
           more: now.game.more,
-          example: !!now.example && state.phase !== "done",
+          example: state.phase !== "done",
           easier: now.game.hard,
         },
       };

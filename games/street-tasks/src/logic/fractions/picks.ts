@@ -13,7 +13,7 @@ export interface PickRules<Task, Option, Reason> {
   right(task: Task, option: Option): boolean;
   reasons(task: Task, random: () => number): Reasons<Reason>;
   /** `tells`: for each step of the example whether one sees what comes out. */
-  example?: Omit<NonNullable<Rules<Task, Chosen, number, Reason>["example"]>, "steps"> & {
+  example: Omit<Rules<Task, Chosen, number, Reason>["example"], "steps"> & {
     steps(task: Task): readonly boolean[];
   };
 }
@@ -37,15 +37,17 @@ export class Picks<Task extends { id: string; level: number }, Option, Reason> e
           return option !== undefined && rules.right(task, option) ? null : (pick ?? -1);
         },
         reasons: rules.reasons,
-        example: rules.example && {
+        example: {
           ...rules.example,
           steps(task) {
             const pick = rules.options(task).findIndex((option) => rules.right(task, option));
-            return (rules.example?.steps(task) ?? []).map((seen) =>
-              seen
-                ? { did: { pick, tried: [] }, phase: "done" as const }
-                : { did: { pick: null, tried: [] } },
-            );
+            return rules.example
+              .steps(task)
+              .map((seen) =>
+                seen
+                  ? { did: { pick, tried: [] }, phase: "done" as const }
+                  : { did: { pick: null, tried: [] } },
+              );
           },
         },
       },

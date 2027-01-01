@@ -48,6 +48,8 @@ export function show<Step>(example: Example<Step>, way: Showing, steps: () => re
 export interface Alike<Task> {
   /** Only one of the same kind shows the way to it. */
   kind?(task: Task): string;
+  /** Others to look at, where all of its own kind come out the same and so any of them would be the answer. */
+  among?(task: Task): readonly Task[] | null;
   /** All that comes out on the way. An example with the answer of the exercise would be the answer. */
   tells(task: Task): readonly (string | number)[];
   answer(task: Task): string | number;
@@ -60,12 +62,12 @@ const TURNS = 3;
 export function alike<Task extends { id: string }>(
   all: readonly Task[],
   task: Task,
-  { kind, tells, answer, size }: Alike<Task>,
+  { kind, among, tells, answer, size }: Alike<Task>,
   turn = 0,
 ): Task | null {
   const own = answer(task);
-  const others = all
-    .filter((t) => t.id !== task.id && kind?.(t) === kind?.(task) && !tells(t).includes(own))
+  const others = (among?.(task) ?? all.filter((t) => kind?.(t) === kind?.(task)))
+    .filter((t) => t.id !== task.id && !tells(t).includes(own))
     .sort((a, b) => size(a) - size(b));
   // One that is harder than the exercise itself is taken only when there is no other.
   const easier = others.filter((t) => size(t) <= size(task));

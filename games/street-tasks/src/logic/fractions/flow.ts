@@ -42,7 +42,7 @@ export interface Rules<Task, Did, Miss, Reason> {
   /** `random` puts them in another order each time. */
   reasons(task: Task, random: () => number): Reasons<Reason>;
   /** What is alike for whoever looks at an example, and how it is solved, one step after the other. */
-  example?: Alike<Task> & { steps(task: Task): readonly Look<Did>[] };
+  example: Alike<Task> & { steps(task: Task): readonly Look<Did>[] };
 }
 /** How a step of an example looks: as what one is in the middle of, or as what is done. */
 export interface Look<Did> {
@@ -185,7 +185,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   example(way: Showing) {
     const s = this.#state;
     const { example } = this.#rules;
-    if (!example || (way === "open" && s.phase === "done")) return;
+    if (way === "open" && s.phase === "done") return;
     show(this.#example, way, () => {
       const task = alike(this.#o.tasks, s.task, example, this.#looked++);
       if (!task) return [];
@@ -203,7 +203,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   }
   /** What comes out of what is seen now. Only for whoever checks that no help says it. */
   get answer() {
-    return this.#rules.example?.answer(this.state.task);
+    return this.#rules.example.answer(this.state.task);
   }
   /** It went wrong more than once, so one may take another one. */
   get hard() {

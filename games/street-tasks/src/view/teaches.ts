@@ -24,7 +24,9 @@ const numbers = (text: string) => text.match(/\d+/g) ?? [];
 export function readable({ name, text }: Words) {
   for (const line of [name, text]) {
     expect(line).not.toMatch(/undefined|NaN|null|object/);
-    for (const { text: words } of piecesOf(line).filter((p) => !p.sum))
+    // What is kept together by `ltr` is read from the left as it is.
+    const loose = line.replace(/\u2066[^\u2069]*\u2069/g, " ");
+    for (const { text: words } of piecesOf(loose).filter((p) => !p.sum))
       expect(words, line).not.toMatch(/[\d?] ?[+−×=<>]|[+−×=<>] ?[\d?]| : /);
     // Words after a sum would stand beside its first number, as if they belonged there.
     expect(line, line).not.toMatch(/= [\d ⁄]+[,.]? [א-ת]/);

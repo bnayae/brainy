@@ -44,7 +44,7 @@ export { type HeightsTask, heightsTask, type Island, type Top, type Unlike } fro
 export * from "./helix";
 export * from "./helix-item";
 export * as hours from "./hours";
-export { CITIES, type HoursTask, hoursTask, SKY } from "./hours-item";
+export { CITIES, type HoursTask, hoursTask, PER_HOUR, SKY } from "./hours-item";
 export * as jets from "./jets";
 export { JETS, type JetsTask, jetsTask, type Way } from "./jets-item";
 export * from "./lab";

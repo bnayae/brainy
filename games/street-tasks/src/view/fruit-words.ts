@@ -1,16 +1,16 @@
 import { type FruitTask, fruit } from "../logic";
+import { jumpsOf } from "./ferry-words";
 import { rows, SAYS } from "./fractions/say";
 import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
 
-const { eachOf, fruitsOf, packed, partOf, rightOf, roundOf } = fruit;
+const { eachOf, fruitsOf, packed, partOf, roundOf } = fruit;
 /** What is written under a reason that is no sum. */
 export const REASONS: Readonly<Record<string, string>> = {
   twice: "חצי, ופי 2",
   two: "פחות 2, ועוד 2",
   same: "לא השתנה כלום",
 };
-const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const places = (n: number) => (n === 1 ? "נשאר מקום ריק אחד" : `נשארו ${n} מקומות ריקים`);
 const outside = (n: number) => (n === 1 ? "נשאר תפוז אחד בחוץ" : `נשארו ${n} תפוזים בחוץ`);
 const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
@@ -35,26 +35,15 @@ const asks = (t: FruitTask): Words => {
   }
 };
 const helps = (t: FruitTask): readonly string[] => {
-  const last = `זה העיגול ${PLACE[rightOf(t)]}`;
   switch (t.ask) {
-    case "pack": {
-      const each = eachOf(t);
-      return [
-        `מי מהמספרים מגיע בדיוק ל-${t.fruits}?`,
-        `סופרים בקפיצות: ${each}, ${each * 2}, ${each * 3}`,
-        last,
-      ];
-    }
+    case "pack":
+      return [`מי מהמספרים מגיע בדיוק ל-${t.fruits}?`, "בוחרים מספר וסופרים איתו בקפיצות"];
     case "half":
-      return [`יש ${t.rows * t.cols} תפוזים, והם לא השתנו`, "כל שתי שורות הופכות לשורה אחת", last];
-    case "split": {
-      const { each, of, part } = partOf(t);
-      return [`${t.rows} שורות של 10 הן ${of}`, `ועוד ${t.rows} שורות של ${each} הן ${part}`, last];
-    }
-    case "near": {
-      const { each, of } = partOf(t);
-      return [`${t.rows} שורות של ${roundOf(t.cols)} הן ${of}`, `מכל שורה מורידים ${each}`, last];
-    }
+      return ["התפוזים לא השתנו, רק השורות", "כל שתי שורות הופכות לשורה אחת"];
+    case "split":
+      return [`כמה הן ${t.rows} שורות של 10?`, "ומה נשאר בכל שורה? כמה זה בכל השורות ביחד?"];
+    case "near":
+      return ["קודם המספר העגול. כמה זה יוצא?", "כמה מורידים מכל שורה? וכמה מכולן ביחד?"];
   }
 };
 function why(s: fruit.State): Words {
@@ -147,6 +136,48 @@ function off(s: fruit.State, offer: fruit.Offer | null): Words {
         text: `צריך להוריד ${each} מכל שורה`,
       }
     : { name: `ירדו ${columns(each + 1)}`, text: `${t.cols} זה ${roundOf(t.cols)} פחות ${each}` };
+}
+/** Another box, packed step by step. */
+export function shown(t: FruitTask): readonly Words[] {
+  switch (t.ask) {
+    case "pack": {
+      const each = eachOf(t);
+      const many = t.fruits / each;
+      return [
+        { name: `לארוז ${t.fruits} תפוזים`, text: "מחפשים שורות שוות, בלי מקום ריק" },
+        { name: `מנסים ${each} בכל שורה`, text: `${jumpsOf(each, many)}. הגענו בדיוק` },
+        { name: `✓ ${ltr(`${many} × ${each} = ${t.fruits}`)}`, text: `${rows(many)}, ובכל אחת ${each}` },
+      ];
+    }
+    case "half":
+      return [
+        asks(t),
+        {
+          name: "כל שתי שורות הופכות לאחת",
+          text: `${t.cols} ועוד ${t.cols} הם ${t.cols * 2} בכל שורה`,
+        },
+        done(t),
+      ];
+    case "split": {
+      const { each, of, part } = partOf(t);
+      return [
+        asks(t),
+        { name: `${t.rows} שורות של 10 הן ${of}`, text: `ועוד ${t.rows} שורות של ${each} הן ${part}` },
+        done(t),
+      ];
+    }
+    case "near": {
+      const { each, of, part } = partOf(t);
+      return [
+        asks(t),
+        {
+          name: `${t.rows} שורות של ${roundOf(t.cols)} הן ${of}`,
+          text: `מכל שורה מורידים ${each}, ומכולן ${part}`,
+        },
+        done(t),
+      ];
+    }
+  }
 }
 /** `offer`: what was chosen last. */
 export function words(s: fruit.State, offer: fruit.Offer | null): Words {

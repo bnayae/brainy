@@ -11,7 +11,7 @@ import { type FruitTask, fruit } from "../logic";
 import { CHOOSE } from "./acts";
 import { circles } from "./fractions/circles";
 import type { Pads, Station, Words } from "./fractions/station";
-import { REASONS, words } from "./fruit-words";
+import { REASONS, shown as shownOf, words } from "./fruit-words";
 import { reach } from "./reach";
 
 const BIG = 0.84;
@@ -27,8 +27,10 @@ const melons = (t: string) => t.replaceAll("תפוז", "אבטיח");
 const all = (n: number, of: CratePlace): CratePlace[] => Array.from({ length: Math.max(0, n) }, () => of);
 
 /** What one sees of a task now: how the box is packed, and what is wrong with it. */
-export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null) {
+export function boxOf({ task: t, phase, shows }: fruit.State, offer: fruit.Offer | null) {
   const over = phase === "why" || phase === "unsure" || phase === "done";
+  // One finds another name for it once it is turned. An example only shows how it is packed.
+  const turned = over && t.ask === "pack" && !shows;
   const look = (
     o: Omit<CrateLook, "name" | "turned" | "part" | "out" | "side" | "over" | "treat"> & Partial<CrateLook>,
   ) => ({
@@ -59,10 +61,10 @@ export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null
       cols,
       places: [...all(rows * cols - empty, "fruit"), ...all(empty, "lacks")],
       out,
-      turned: t.ask === "pack" && over,
+      turned,
       // Once it was turned one counts it, and it says its name only when that was found.
-      side: over && t.ask === "pack" ? (phase === "done" ? `${cols}` : "") : `${rows}`,
-      over: over && t.ask === "pack" ? (phase === "done" ? [`${rows}`] : []) : [`${cols}`],
+      side: turned ? (phase === "done" ? `${cols}` : "") : `${rows}`,
+      over: turned ? (phase === "done" ? [`${rows}`] : []) : [`${cols}`],
     });
   }
   const { each, of, part } = fruit.partOf(t);
@@ -126,8 +128,9 @@ export const fruitStation =
       if (key === shown) return;
       shown = key;
       // Once it is solved it is counted, and the box stays as it is.
-      const nth = s.phase === "done" ? s.solved - 1 : s.solved;
-      const treat = s.phase !== "done" ? null : gives(s) ? "prize" : "plain";
+      const over = s.phase === "done" && !s.shows;
+      const nth = over ? s.solved - 1 : s.solved;
+      const treat = !over ? null : gives(s) ? "prize" : "plain";
       crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked), treat });
       pads = {
         at,
@@ -167,6 +170,7 @@ export const fruitStation =
         // What one got is told with what one did for it, and never with how fast or how much.
         return crate.got ? { ...said, text: GOT } : said;
       },
+      example: (task) => shownOf(task).map(named),
       step(dt, me, cam) {
         show();
         crate.step(dt, cam, !!me, me && craft.in(me[0], me[1]));
