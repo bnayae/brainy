@@ -187,9 +187,12 @@ class Words {
     this.#text = text;
     this.board.draw((c, w, h) => {
       c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
-      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52, sign, 800);
       c.font = `800 ${h * 0.52}px ${sign.font}`;
-      this.#wide = c.measureText(text).width / h;
+      const wide = c.measureText(text).width;
+      // All of it is on the board, however long it is.
+      const fits = Math.min(1, (w * 0.94) / wide);
+      lettering(c, text, [w / 2, h / 2, w, h], h * 0.52 * fits, sign, 800);
+      this.#wide = (wide * fits) / h;
     });
   }
   /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */

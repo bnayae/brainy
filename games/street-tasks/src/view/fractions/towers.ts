@@ -40,7 +40,7 @@ export const towersStation =
     show();
     return {
       id,
-      title: "מחפשים חלק שמתאים לשניהם",
+      title: "חלקים באותו גודל",
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 6.2, 0]),
