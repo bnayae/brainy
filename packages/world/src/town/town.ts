@@ -25,7 +25,7 @@ import type { Sound } from "../street/sound";
 import { type Lead, movedBy, painted, readyWays, viewOf, Ways } from "../ways";
 import { FAR } from "../ways/way";
 import type { Falls } from "./breaking";
-import { enlarge, type PlaceData, readPlace } from "./data";
+import { enlarge, makeRoom, type PlaceData, readPlace } from "./data";
 import { lyingMap } from "./finished";
 import { BEFORE, Gates } from "./gates";
 import type { Dial, Globe, GlobeSays } from "./globe";
@@ -292,6 +292,7 @@ export class Town {
       place.first ? undefined : this.#learned(),
     ]);
     if (this.#dead) return who.dispose();
+    makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {

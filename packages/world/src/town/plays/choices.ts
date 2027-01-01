@@ -14,6 +14,8 @@ export interface Choice {
   /** It was chosen, and isn't it. */
   off?: boolean;
 }
+/** Where a circle lies, and how high the ground is there when it isn't the floor of the street. */
+export type Place = readonly [x: number, z: number, y?: number];
 /** How much larger than a usual circle they are, when nothing else is said. */
 const BIG = 1.3;
 
@@ -21,9 +23,10 @@ const BIG = 1.3;
 export class Choices {
   readonly group = new T.Group();
   readonly #circles: Circles;
-  readonly #boards: { inside: Board; under: Board }[];
+  /** `full`: whether anything is written in it, and under it. What is empty isn't drawn. */
+  readonly #boards: { inside: Board; under: Board; full: [inside: boolean, under: boolean] }[];
   #all: readonly Choice[] = [];
-  #at: readonly (readonly [x: number, z: number])[] = [];
+  #at: readonly Place[] = [];
   #big = BIG;
   #turn = 0;
   #time = 0;
@@ -48,7 +51,7 @@ export class Choices {
         this.group.add(mesh);
       }
       this.#circles.show(i, false, true);
-      return { inside, under };
+      return { inside, under, full: [false, false] };
     });
   }
   /** The circle that somebody stands in, or -1. */
@@ -62,21 +65,23 @@ export class Choices {
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
    */
-  show(all: readonly Choice[], at: readonly (readonly [x: number, z: number])[], big = BIG, turn = 0) {
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
     if (all.length) {
       this.#turn = this.group.rotation.y = turn;
-      this.#at = at.map((p) => this.#inside(p));
+      this.#at = at.map((p) => [...this.#inside(p), p[2] ?? 0]);
       this.#big = big;
     }
     if (!old.length) this.#time = 0;
-    this.#boards.forEach(({ inside, under }, i) => {
+    this.#boards.forEach((board, i) => {
+      const { inside, under } = board;
       const one = all[i];
       this.#circles.show(i, !!one);
       this.#circles.shut(i, !!one?.off);
       if (!one) return;
+      board.full = [!!(one.text || one.draw), !!one.under];
       const [x, z] = this.#at[i] ?? [0, 0];
       this.#circles.place(i, x, z);
       const was = old[i];
@@ -109,7 +114,7 @@ export class Choices {
     });
   }
   /** A point of the street, as it is for whoever looks from that side. */
-  #inside([x, z]: readonly [x: number, z: number]): [x: number, z: number] {
+  #inside([x, z]: Place): [x: number, z: number] {
     const [c, s] = [Math.cos(this.#turn), Math.sin(this.#turn)];
     return [x * c - z * s, x * s + z * c];
   }
@@ -130,21 +135,22 @@ export class Choices {
     this.#here = this.#nearest(x, z, reach);
     const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
-    this.#boards.forEach(({ inside, under }, i) => {
+    this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);
       const k = calm ? 1 : Math.min(1, Math.max(0, (this.#time - i * 0.14) / 0.45));
       const come = Math.max(0.001, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
       const up = calm ? 0 : Math.sin(Math.PI * k) * 0.5;
-      this.#circles.jump(i, up, this.#big * come);
-      const [a, b] = this.#at[i] ?? [0, 0];
+      const [a, b, floor = 0] = this.#at[i] ?? [0, 0];
+      this.#circles.jump(i, up + floor, this.#big * come);
       const size = 1.9 * this.#big * come;
       const off = this.#all[i]?.off ? 0.45 : 1;
-      inside.mesh.visible = under.mesh.visible = seen > 0.01;
-      inside.mesh.position.set(a, 0.03 + up, b);
+      inside.mesh.visible = seen > 0.01 && full[0];
+      under.mesh.visible = seen > 0.01 && full[1];
+      inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
       const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031, b + RADIUS * this.#big + 0.12 + high / 2);
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + 0.12 + high / 2);
       under.mesh.scale.set(0.95, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
@@ -183,10 +189,13 @@ class Words {
     this.board.draw((c, w, h) => {
       c.direction = /[֐-׿]/.test(text) ? "rtl" : "ltr";
       c.font = `800 ${h * 0.52}px ${sign.font}`;
-      this.#wide = c.measureText(text).width / h;
+      const wide = c.measureText(text).width;
+      // All of it is on the board, however long it is.
+      const fits = Math.min(1, (w * 0.94) / wide);
+      this.#wide = (wide * fits) / h;
       // The shade is as wide as the words, or a short number would lie on a dark bar.
       const shade = Math.min(w, (this.#wide + 1.1) * h);
-      lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52, sign, 800, 0.8);
+      lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
   /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */

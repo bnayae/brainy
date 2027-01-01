@@ -1,4 +1,5 @@
 import { fromCafe, HILL, SUN } from "@brainy/world/town/plays";
+import { atAny } from "./fractions/reach";
 
 /** Who is so near to what is asked about, beside the way, sees it whole. */
 const NEAR = 4.6;
@@ -19,6 +20,7 @@ export const reach = {
     const [wide, near, far] = on ? [5, -7.6, -15.5] : [3.4, -9.4, -14.5];
     return Math.abs(x) < wide && z < near && z > far;
   },
+  fractions: (on: boolean, x: number, z: number) => atAny(x, z, on),
   /** On the way itself, and no further beside it than one goes around somebody who stands there. */
   countries: (on: boolean, x: number, z: number) =>
     Math.abs(x) < (on ? 3 : 1.9) && z < (on ? 22.3 : 21.4) && z > -25.5,

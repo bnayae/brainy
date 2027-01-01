@@ -1,115 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { pace, quick } from "./pace";
+import { does, press, reads, remembers, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
-const slow = { timeout: 90_000 };
-const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-streets-${name}.png` });
-type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
-const where = (page: Page) =>
-  page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
-
-/** Walks to a place in the street with the stick. */
-async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
-  const box = await page.locator(".b-stick").boundingBox();
-  const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  for (let i = 0; i < 500; i++) {
-    const at = await where(page);
-    if (!at) throw new Error("nobody walks here");
-    const [dx, dz] = [x - at.x, z - at.z];
-    const far = Math.hypot(dx, dz);
-    if (far < near) break;
-    await pace(page, far > 6 ? 6 : far > 3 ? 3 : 1);
-    const a = at.ahead - Math.atan2(dx, dz);
-    const much = far > 2.5 ? 1 : 0.4;
-    await page.mouse.move(cx + Math.sin(a) * much * 40, cy - Math.cos(a) * much * 40);
-    await page.evaluate(() => new Promise(requestAnimationFrame));
-  }
-  await page.mouse.up();
-  // One picture with the stick let go, before many steps are taken in each again, or one slides out of the circle.
-  await page.evaluate(() => new Promise(requestAnimationFrame));
-  await page.evaluate(() => new Promise(requestAnimationFrame));
-  await pace(page, 8);
-}
-
-/** What is asked here now, and the button that does it. */
-const told = (page: Page) => page.locator(".tw-told");
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-
-const says = async (page: Page) => (await told(page).textContent()) ?? "";
-
-/** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
-async function does(page: Page, name: string) {
-  const before = await says(page);
-  const button = page.getByRole("button", { name, exact: true });
-  const shut = page.getByRole("button", { name, exact: true, disabled: true });
-  await expect(button).toBeEnabled(slow);
-  await button.click();
-  // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
-  let closed = 0;
-  await expect
-    .poll(
-      async () => {
-        if ((await says(page)) !== before) return true;
-        // Counted and not asked, because asking waits for a button that may have changed its name.
-        closed = (await shut.count()) ? closed + 1 : 0;
-        return closed > 8;
-      },
-      { ...slow, intervals: [500] },
-    )
-    .toBe(true);
-}
-/** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
-async function tries(
-  page: Page,
-  spots: readonly (readonly [number, number])[],
-  until: RegExp,
-  { name = "לבחור בדרך הזאת", near = 0.4 } = {},
-) {
-  for (const spot of spots) {
-    if (until.test(await says(page))) return;
-    await walk(page, spot, near);
-    await does(page, name);
-  }
-  await expect(told(page)).toContainText(until, slow);
-}
-/** The numbers of what is said, from left to right as they are seen: in Hebrew a sum may be turned round. */
-const reads = (page: Page) =>
-  told(page).evaluate((all) => {
-    const seen: [left: number, number: string][] = [];
-    const walker = document.createTreeWalker(all, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode())
-      for (const { 0: number, index } of (node.textContent ?? "").matchAll(/\d+/g)) {
-        const range = document.createRange();
-        range.setStart(node, index);
-        range.setEnd(node, index + number.length);
-        seen.push([range.getBoundingClientRect().left, number]);
-      }
-    return seen
-      .sort((a, b) => a[0] - b[0])
-      .map(([, number]) => number)
-      .join(" ");
-  });
-/** What this device remembers of a street, so that a certain task comes next. */
-const remembers = (page: Page, street: string, at: number, lately: string[]) =>
-  page.addInitScript(
-    ([key, value]) => localStorage.setItem(key ?? "", value ?? ""),
-    [`brainy.keep.${street}`, JSON.stringify({ at, run: 0, lately })],
-  );
-
-/** One walks around and plays like somebody who doesn't know, and no error comes. */
-const watch = (page: Page) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  return errors;
-};
+const shot = shooter("streets");
 
 const streets = [
   ["times", "רחוב לוח הכפל", [-0.6, -4]],
   ["harbour", "נמל החילוק", [0, 17]],
+  ["fractions", "אזור השברים", [9.4, 11]],
   ["biology", "הגן החי", [0, -10]],
   ["countries", "רחוב הארצות", [0, 14]],
   ["square", "כיכר המזרקה", [5, 15]],

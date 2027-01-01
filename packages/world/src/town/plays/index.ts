@@ -1,3 +1,8 @@
+export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
+export { Boards } from "./boards";
+export { boatTakes, Race } from "./boats";
+export { alongBridge, onBridge, Span } from "./bridge";
+export { CORNERS, Meadow, type Tie } from "./butterfly";
 export {
   CAFE_SIDE,
   Cafe,
@@ -9,8 +14,11 @@ export {
   lineIn,
   NUMBERS,
 } from "./cafe";
-export { Beside, type Choice, Choices, Mark, Name } from "./choices";
+export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
+export { Craft, figures, hueOf, inCircle } from "./craft";
+export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
+export { fromGround, GROUNDS } from "./grounds";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export {
   BARE,
@@ -24,7 +32,20 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { Mosaic } from "./mosaic";
 export { type Hue, hues, places } from "./paint";
-export { type MakePlay, onGround, type Play, type PlayOptions, Sent, type Takes, Watch } from "./play";
+export { Pies, plateAt } from "./pies";
+export {
+  type MakePlay,
+  onGround,
+  type Play,
+  type PlayCamera,
+  type PlayOptions,
+  Sent,
+  type Takes,
+  Watch,
+} from "./play";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
+export { type Heap, heap, Towers } from "./towers";
+export { type Row, WallBench } from "./wall";

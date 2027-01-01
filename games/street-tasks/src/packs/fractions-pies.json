@@ -1,0 +1,169 @@
+{
+  "gameId": "fractions-street",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "fractions-pies",
+  "title": "פשטידות על צלחות",
+  "items": [
+    {
+      "id": "pies-serve-5-4",
+      "level": 0,
+      "at": "pies",
+      "does": "serve",
+      "n": 5,
+      "of": 4
+    },
+    {
+      "id": "pies-serve-4-3",
+      "level": 0,
+      "at": "pies",
+      "does": "serve",
+      "n": 4,
+      "of": 3
+    },
+    {
+      "id": "pies-serve-3-2",
+      "level": 0,
+      "at": "pies",
+      "does": "serve",
+      "n": 3,
+      "of": 2
+    },
+    {
+      "id": "pies-serve-7-4",
+      "level": 0,
+      "at": "pies",
+      "does": "serve",
+      "n": 7,
+      "of": 4
+    },
+    {
+      "id": "pies-serve-5-3",
+      "level": 0,
+      "at": "pies",
+      "does": "serve",
+      "n": 5,
+      "of": 3
+    },
+    {
+      "id": "pies-serve-7-3",
+      "level": 1,
+      "at": "pies",
+      "does": "serve",
+      "n": 7,
+      "of": 3
+    },
+    {
+      "id": "pies-serve-9-4",
+      "level": 1,
+      "at": "pies",
+      "does": "serve",
+      "n": 9,
+      "of": 4
+    },
+    {
+      "id": "pies-serve-8-5",
+      "level": 1,
+      "at": "pies",
+      "does": "serve",
+      "n": 8,
+      "of": 5
+    },
+    {
+      "id": "pies-serve-7-6",
+      "level": 1,
+      "at": "pies",
+      "does": "serve",
+      "n": 7,
+      "of": 6
+    },
+    {
+      "id": "pies-serve-8-3",
+      "level": 1,
+      "at": "pies",
+      "does": "serve",
+      "n": 8,
+      "of": 3
+    },
+    {
+      "id": "pies-order-5-4",
+      "level": 2,
+      "at": "pies",
+      "does": "order",
+      "n": 5,
+      "of": 4
+    },
+    {
+      "id": "pies-order-4-3",
+      "level": 2,
+      "at": "pies",
+      "does": "order",
+      "n": 4,
+      "of": 3
+    },
+    {
+      "id": "pies-order-7-4",
+      "level": 2,
+      "at": "pies",
+      "does": "order",
+      "n": 7,
+      "of": 4
+    },
+    {
+      "id": "pies-order-5-2",
+      "level": 2,
+      "at": "pies",
+      "does": "order",
+      "n": 5,
+      "of": 2
+    },
+    {
+      "id": "pies-order-5-3",
+      "level": 2,
+      "at": "pies",
+      "does": "order",
+      "n": 5,
+      "of": 3
+    },
+    {
+      "id": "pies-order-9-4",
+      "level": 3,
+      "at": "pies",
+      "does": "order",
+      "n": 9,
+      "of": 4
+    },
+    {
+      "id": "pies-order-7-3",
+      "level": 3,
+      "at": "pies",
+      "does": "order",
+      "n": 7,
+      "of": 3
+    },
+    {
+      "id": "pies-order-11-4",
+      "level": 3,
+      "at": "pies",
+      "does": "order",
+      "n": 11,
+      "of": 4
+    },
+    {
+      "id": "pies-order-8-3",
+      "level": 3,
+      "at": "pies",
+      "does": "order",
+      "n": 8,
+      "of": 3
+    },
+    {
+      "id": "pies-order-8-5",
+      "level": 3,
+      "at": "pies",
+      "does": "order",
+      "n": 8,
+      "of": 5
+    }
+  ]
+}
