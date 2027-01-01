@@ -5,6 +5,7 @@ import type { Part } from "../later";
 import { sheet } from "../ways/pictures";
 import { spots } from "../ways/spots";
 import { lyingMap } from "./finished";
+import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
@@ -28,6 +29,11 @@ export interface TownPlace {
   words?: true;
   /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
   cloud?: string;
+  /**
+   * Something else that grows there and shows where one can go on (hints/). `stands`: where one comes back to, and which
+   * way one looks. Without it a gate of this street leads there, and one comes out of that.
+   */
+  hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
@@ -81,6 +87,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     size: 1_490_000,
     larger: { "puzzle-board": 3.2 },
     first: true,
+    hint: { to: "forge", grows: "embers" },
     people: { sun: "#fff0f4", shade: "#a98fc0", edge: "#ffb27a", bright: 1.02, from: [0.5, 0.62, 0.6] },
   },
   {
@@ -157,6 +164,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       tower: new URL("../../assets/town/harbour/tower.avif", import.meta.url).href,
     },
     size: 1_000_000,
+    hint: { to: "times", grows: "crates", stands: [10.6, 19.6, 2.4] },
     people: { sun: "#fff4e4", shade: "#9aa2bc", edge: "#ffe2b8", bright: 1.06, from: [0.6, 0.6, 0.6] },
   },
   {
@@ -189,6 +197,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       deep: 8.4,
     },
     size: 1_690_000,
+    hint: { to: "mosaic", grows: "stones" },
     people: { sun: "#fff8ec", shade: "#b4abd0", edge: "#fff0cf", bright: 1.16, from: [0.62, 0.6, 0.6] },
   },
   {
@@ -212,6 +221,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       turf: new URL("../../assets/town/biology/turf.avif", import.meta.url).href,
     },
     size: 1_440_000,
+    hint: { to: "rain", grows: "drop", stands: [18.5, 17, 2.72] },
     people: { sun: "#d9e6ff", shade: "#6f7fb8", edge: "#7fe6c4", bright: 0.86, from: [-0.4, 0.7, 0.6] },
   },
   {
@@ -261,6 +271,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     },
     size: 1_000_000,
     globe: true,
+    hint: { to: "chemistry", grows: "flake", stands: [-3.2, -9, 5.03] },
     people: { sun: "#fffaf0", shade: "#a9b4d6", edge: "#fff0cf", bright: 1.16, from: [0.5, 0.7, 0.5] },
   },
   {

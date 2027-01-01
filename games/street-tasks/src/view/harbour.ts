@@ -120,7 +120,7 @@ const make: MakePlay = (o) => {
     },
     side: 0,
     facing: () => Math.PI,
-    step(dt, at, cam) {
+    step(dt, at, cam, hint = 0) {
       const was = on;
       on = reach.harbour(on, at.x, at.z);
       if (was && !on) game.leave();
@@ -135,7 +135,7 @@ const make: MakePlay = (o) => {
       quay.step(dt);
       watch.step(dt, on, quay.shot(at.x, cam.aspect < 1), cam);
       choices.step(dt, [at.x, at.z], 0.62, calm);
-      name.step(1 - watch.look, cam);
+      name.step((1 - watch.look) * (1 - hint), cam);
       tell();
     },
     act() {
