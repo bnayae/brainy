@@ -72,8 +72,9 @@ body > .tw-canvas {
 /* On a narrow screen the line of the task takes the place of the name of the street,
    and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {
-  .b-frame[data-full]:has(.tw-told) h1 {
+  .b-frame[data-full]:has(.tw-told) > header > h1 {
     opacity: 0;
+    pointer-events: none;
   }
 }
 /* A fraction in a line: one number over the other. */

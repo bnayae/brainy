@@ -347,6 +347,9 @@ test.describe("what one learns beside the pots", () => {
     await expect(told(page)).toContainText("מי ירגיש כאן בבית?", slow);
     await page.waitForTimeout(4000);
     await shot(page, "plants-1-guess");
+    // What cannot be pressed is seen at once, and not only at the end.
+    for (const name of ["לסגור את ההסבר", "גבעול", "אור"])
+      await page.getByRole("button", { name, exact: true }).click({ trial: true, timeout: 60_000 });
     // A point opens over the plants, and the same press closes it.
     await page.getByRole("button", { name: "גבעול", exact: true }).click();
     await expect(told(page)).toContainText("מה יש בתוך גבעול עבה?", slow);

@@ -94,6 +94,14 @@
 }
 .tw-guide-close .b-close {
   margin: 0;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+}
+/* It stands where the name of the street is, and takes its room as long as it is there. */
+.b-frame[data-full]:has(.tw-guide-close) > header > h1 {
+  opacity: 0;
+  pointer-events: none;
 }
 .tw-guide-back {
   position: absolute;

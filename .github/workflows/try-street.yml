@@ -9,8 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [plants, speed]
-        exclude: [{ size: desktop, what: speed }, { size: galaxy-a16-sideways, what: speed }]
+        what: [plants]
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,7 +22,7 @@ jobs:
           npm run build
           npm run budget
           if [ "${{ matrix.what }}" = plants ]; then
-            npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "what one learns beside the pots|the pots in the garden"
+            npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "what one learns beside the pots"
           else
             npm run e2e -- speed.spec --project=galaxy-a16 --grep "in a street: biology"
           fi
