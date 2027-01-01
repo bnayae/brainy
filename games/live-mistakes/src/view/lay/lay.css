@@ -30,6 +30,7 @@
   min-height: 56px;
   padding: 0 8px;
   color: var(--ink);
+  font-family: inherit;
   font-size: 1.9rem;
   font-weight: 800;
   background: none;
@@ -147,6 +148,10 @@
   border: 1px solid var(--line);
   animation: lm-glows 1.5s ease-in-out infinite alternate;
 }
+/* While one looks for the place a touch doesn't speak. */
+.lm-glass:has([data-calls]) .lm-hear svg {
+  opacity: 0;
+}
 /* For whoever goes with the keyboard or a screen reader: the same three places in words. They are seen once one is there. */
 .lm-parts {
   position: absolute;
@@ -161,6 +166,7 @@
   min-height: 48px;
   padding: 0 10px;
   color: var(--ink);
+  font-family: inherit;
   font-size: var(--text-s);
   font-weight: 600;
   background: none;
@@ -184,13 +190,8 @@
   }
   .lm-lay .lm-ask {
     top: calc(env(safe-area-inset-top) + 66px);
-    right: 24px;
-    width: calc(64cqw - 40cqh - 36px);
-  }
-  .lm-lay > .b-close {
-    top: calc(env(safe-area-inset-top) + 10px);
-    right: auto;
-    left: calc(36cqw + 42cqh);
+    right: 72px;
+    width: calc(64cqw - 40cqh - 84px);
   }
 }
 @container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {

@@ -89,7 +89,8 @@ export default function Lay({
       const key = slowly(word, keyTime(word));
       if (over && goes === "slow" && s >= key) {
         // Here the two words differ, so the mouth stays.
-        speech.stop();
+        soft.over();
+        speech.drag(key / soft.of(word).long);
         setHeld(true);
       }
       own.current?.setAttribute("d", mouth.tongue());

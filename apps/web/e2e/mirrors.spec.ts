@@ -286,20 +286,20 @@ test.describe("before the two mirrors", () => {
     const word = (name: string) => here.getByRole("button", { name, exact: true });
     await says(page, "נוגעים במילה ושומעים");
     await page.waitForTimeout(1500);
-    await fits(page);
     await shot(page, "31-hear");
+    await fits(page);
     await word("beg").click();
     await page.waitForTimeout(3200);
-    await fits(page);
     await shot(page, "32-slowly");
+    await fits(page);
     await word("bag").click();
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
     await says(page, "איפה הלשון זזה?");
     await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
-    await page.waitForTimeout(700);
-    await fits(page);
+    await page.waitForTimeout(1800);
     await shot(page, "33-laid");
+    await fits(page);
     // First a place where it hardly moved, and then the one where it did.
     const at = async (selector: string) => {
       const box = await page.locator(selector).boundingBox();
@@ -322,11 +322,12 @@ test.describe("before the two mirrors", () => {
     }
     await says(page, "זה ההבדל");
     await page.waitForTimeout(700);
-    await fits(page);
     await shot(page, "35-told");
+    await fits(page);
     // All three may be tried now, and then it goes on.
     await word("bug").click();
     await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
+    await page.waitForTimeout(1800);
     await shot(page, "36-three");
     await button(page, "הלאה").click();
     await says(page, "נוגעים במילה ושומעים");
@@ -342,13 +343,13 @@ test.describe("before the two mirrors", () => {
     await button(page, "לחזור לאולם").click();
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1500);
-    await fits(page);
     await shot(page, "37-hall");
+    await fits(page);
     await button(page, "פה על פה").click();
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
     await expect(page.locator(".lm-laid[data-on]")).toBeVisible(slow);
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(1800);
     await shot(page, "38-bug");
     expect(errors).toEqual([]);
   });
