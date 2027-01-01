@@ -199,15 +199,19 @@
   }
 }
 @container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {
+  /* Beside the frame of the mirror, never on it. */
+  .lm-words,
+  .lm-lay .lm-ask {
+    width: max(220px, 64cqw - 44cqh - 84px);
+  }
   .lm-words {
     top: 13%;
   }
   .lm-lay .lm-ask {
     top: 24%;
-    width: calc(64cqw - min(33cqh, 46cqw) - 90px);
   }
   .lm-lay .lm-track {
-    width: calc(64cqw - min(33cqh, 46cqw) - 70px);
+    width: max(240px, 64cqw - 44cqh - 48px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
