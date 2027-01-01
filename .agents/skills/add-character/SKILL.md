@@ -48,6 +48,7 @@ export DRAWINGS=/folder/with/the/drawings
 | `python look.py <id> --no-build` | Only the pictures |
 | `node shot.mjs "out.png\|900\|900\|c=<id>&a=40&d=1.3&y=1.4&run=1&g=1"` | One picture from any side. All it can be asked is at the top of `view/look.js` |
 | `node to-glb.mjs <id>` then `node light.mjs work/<id>.glb work/<id>-light.glb` | The full glTF file, and the small one for the game |
+| `node bare.mjs <file.glb>` | Takes out the idle, walk and run that nobody reads, about 80 KB. Last, on every file that goes into `assets/` |
 
 The kit is in `kit/`: `core.py` (camera, shapes, fitting), `head.py` (face, eyes, mouth, locks), `body.py` (skeleton, sleeves, trousers, shoes, hands, colours), `rest.py` (painted skin, neck, clothes at rest, machine parts), `locks.py` (painted locks, curls, dreadlocks). `skeleton.json` is the skeleton of everyone. `hands.npz` is the only thing from outside: hands of MakeHuman, CC0.
 

@@ -4,7 +4,20 @@ import { movedBy, type Ready, readyWays } from "../ways";
 import { type GateSpot, type PlaceData, readPlace } from "./data";
 import { BEFORE } from "./gates";
 import { places, titles, views, waysFrom } from "./places";
-import { BODY, camera, clear, type Eye, eyeAt, follow, height, round, stand, steer, type Walk } from "./walk";
+import {
+  BODY,
+  camera,
+  clear,
+  type Eye,
+  eyeAt,
+  follow,
+  height,
+  hides,
+  round,
+  stand,
+  steer,
+  type Walk,
+} from "./walk";
 import { OnFoot, wayTo } from "./way";
 
 const path = (url: string) =>
@@ -255,4 +268,18 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
         }
     }
   });
+});
+
+test("a table hides the circle behind it, and the open floor doesn't", () => {
+  const walk: Walk = {
+    room: [-9, 9, -9, 9],
+    boxes: [],
+    posts: [],
+    grounds: [],
+    solids: [[0, 0, 0, 2, 1, 0, 1]],
+  } as unknown as Walk;
+  expect(hides(walk, [0, 2, -6], [0, 0.1, 2])).toBe(true);
+  expect(hides(walk, [0, 2, 8], [0, 0.1, 2])).toBe(false);
+  // From high above one sees over it.
+  expect(hides(walk, [0, 9, -2], [0, 0.1, 2])).toBe(false);
 });
