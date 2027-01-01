@@ -12,9 +12,9 @@ import {
   Sent,
   Watch,
 } from "@brainy/world/town/plays";
-import { harbour as street } from "../index";
 import { Share, type ShareState, shareKeptOf, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { harbour as street } from "./harbour-street";
 import { shareWords } from "./harbour-words";
 
 const GIVE: Act = {
@@ -162,4 +162,6 @@ const make: MakePlay = (o) => {
     },
   };
 };
+
+export { street };
 export default make;

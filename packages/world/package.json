@@ -12,6 +12,7 @@
     "./town": "./src/town/index.ts",
     "./town/places": "./src/town/places.ts",
     "./town/plays": "./src/town/plays/index.ts",
+    "./town/atlas": "./src/town/atlas.ts",
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./fields": "./src/fields/index.ts",
@@ -23,6 +24,9 @@
     "./characters": "./src/characters/index.ts",
     "./characters/list": "./src/characters/list.ts"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "peerDependencies": {
     "react": "19.3.1"
   },

@@ -1,16 +1,26 @@
-import { harbour, times } from "@brainy/street-tasks";
 import type { MakePlay, PlayOptions, Takes } from "@brainy/world/town";
 import { keeper } from "./keep";
 
-/** What is learned in a street of the world itself, by walking in it. No gate leads to it, so it isn't in the list of games. */
-export const streets = [times, harbour] as const;
+/** What a street brings along: how it is made, its definition, and what it moves of the things that stand there. */
+interface StreetPlay {
+  default: MakePlay;
+  street: { id: string };
+  takes?: Takes;
+}
+/**
+ * What is learned in a street of the world itself, by walking in it. No gate leads to it, so it has no sign among the
+ * games. Only the name of the street is known here: the rules, the content and the looks come together, with that street
+ * and not before (docs/speed.md). The square belongs to the opening, and nothing of this may.
+ */
+const plays: Readonly<Record<string, () => Promise<StreetPlay>>> = {
+  times: () => import("@brainy/street-tasks/times"),
+  harbour: () => import("@brainy/street-tasks/harbour"),
+};
 
-/** What is learned in this place: how it is made, and what it remembers on this device. Null where there is nothing yet. */
+/** What is learned in this place, and what it remembers on this device. Null where there is nothing yet. */
 export async function playIn(
   place: string,
 ): Promise<{ make: MakePlay; takes?: Takes; memory: PlayOptions["memory"] } | null> {
-  const street = streets.find((s) => s.place === place);
-  if (!street) return null;
-  const { default: make, takes } = (await street.load()) as { default: MakePlay; takes?: Takes };
-  return { make, takes, memory: keeper(street.id) };
+  const play = await plays[place]?.();
+  return play ? { make: play.default, takes: play.takes, memory: keeper(play.street.id) } : null;
 }

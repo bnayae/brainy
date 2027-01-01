@@ -82,5 +82,7 @@ export function hammer(kit: Kit, lights: T.IUniform<number>): T.Mesh {
     );
   it.add(new T.CylinderGeometry(0.024, 0.021, 0.026, 8), bronze, [0, 0.165, 0], 0.004);
   it.add(new T.CylinderGeometry(0.02, 0.026, 0.03, 8), bronze, [0, -0.108, 0], 0.004);
-  return it.build();
+  const mesh = it.build();
+  mesh.name = "hammer";
+  return mesh;
 }

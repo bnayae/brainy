@@ -13,6 +13,8 @@ const ticks = Array.from({ length: 24 }, (_, i) => i);
 export interface DialHandle {
   /** In every picture: where the globe is now. It goes straight to the page, and React has nothing to do. */
   put(dial: Dial): void;
+  /** Gives the finger on the ring away, to whoever needs two of them. Null: there is none. */
+  give(): { id: number; x: number; y: number } | null;
 }
 /**
  * The ring around the globe, thin like every control over the world. A finger that goes round it turns the globe, and so
@@ -21,8 +23,11 @@ export interface DialHandle {
 export function GlobeDial({
   handle,
   onSpin,
+  onSecond,
 }: {
   handle: Ref<DialHandle>;
+  /** A finger came down on the ring. True: another one is on the globe already, and the two belong together. */
+  onSecond?(e: globalThis.PointerEvent): boolean;
   onSpin(by: number, slowly?: boolean): void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -32,11 +37,16 @@ export function GlobeDial({
   const line = useRef<SVGCircleElement>(null);
   const hand = useRef<SVGCircleElement>(null);
   const now = useRef({ x: 0, y: 0, r: 0, turn: 0 });
-  const held = useRef<{ id: number; angle: number; moves: boolean } | null>(null);
+  const held = useRef<{ id: number; angle: number; moves: boolean; x: number; y: number } | null>(null);
   useImperativeHandle(
     handle,
     () => ({
-      put({ x, y, r, turn, show, mark: [a, b] }) {
+      give() {
+        const h = held.current;
+        held.current = null;
+        return h && { id: h.id, x: h.x, y: h.y };
+      },
+      put({ x, y, r, turn, show, ring: much, mark: [a, b] }) {
         const s = svg.current;
         if (!s) return;
         const gone = show < 0.02;
@@ -67,6 +77,11 @@ export function GlobeDial({
           old.r = far;
         }
         Object.assign(old, { x, y, turn });
+        // Near by the globe is larger than the picture, and so would its ring be.
+        if (ring.current) {
+          ring.current.style.opacity = much.toFixed(3);
+          ring.current.style.visibility = much < 0.05 ? "hidden" : "";
+        }
         ring.current?.setAttribute(
           "transform",
           `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(FIRST + turn).toFixed(2)})`,
@@ -84,17 +99,20 @@ export function GlobeDial({
     return (Math.atan2(e.clientY - (box?.top ?? 0) - y, e.clientX - (box?.left ?? 0) - x) * 180) / Math.PI;
   };
   const down = (e: PointerEvent<SVGCircleElement>) => {
+    if (onSecond?.(e.nativeEvent)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const at = angle(e);
     const { r, turn } = now.current;
     const off = between(FIRST + turn, at);
     const near = Math.abs(off) * (Math.PI / 180) * r < HOLDS;
-    held.current = { id: e.pointerId, angle: at, moves: near };
+    held.current = { id: e.pointerId, angle: at, moves: near, x: e.clientX, y: e.clientY };
     if (!near) onSpin(off, true);
   };
   const move = (e: PointerEvent<SVGCircleElement>) => {
     const h = held.current;
     if (h?.id !== e.pointerId) return;
+    h.x = e.clientX;
+    h.y = e.clientY;
     const at = angle(e);
     const by = between(h.angle, at);
     // Touched elsewhere: it turns with the finger only after the finger has really moved.

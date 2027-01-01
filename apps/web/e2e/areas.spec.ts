@@ -201,7 +201,7 @@ test.describe("on the stage", () => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
     await page.addInitScript(() => localStorage.setItem("brainy.street.level", "1"));
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
-    const music = page.waitForResponse(/\.mp3$/, slow);
+    const music = page.waitForResponse(/\.m4a$/, slow);
     const errors = await open(page);
     await button(page, "הגדרות").click();
     await stand(page);

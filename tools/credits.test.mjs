@@ -3,7 +3,7 @@ import { checkCredits, libraries } from "./credits.mjs";
 
 const song = { name: "A song", files: ["packages/world/assets/music/a-song-"] };
 const androidx = { name: "AndroidX", android: ["androidx."] };
-const files = ["packages/world/assets/music/a-song-1.mp3", "packages/world/assets/street.bin"];
+const files = ["packages/world/assets/music/a-song-1.m4a", "packages/world/assets/street.bin"];
 const ours = ["packages/world/assets/street.bin"];
 const check = (more = [], credits = [song, androidx], own = ours, gradle = "") =>
   checkCredits([...files, ...more], credits, own, gradle).join("\n");
@@ -15,7 +15,7 @@ test("what has a credit, or is all our own, passes", () => {
 });
 
 test.each([
-  "packages/world/assets/music/other-1.mp3",
+  "packages/world/assets/music/other-1.m4a",
   "packages/world/assets/voices/readme.txt",
   "games/x/src/view/bird.webp",
   "apps/web/public/globe.json",

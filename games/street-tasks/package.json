@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./times": "./src/view/times.ts",
+    "./harbour": "./src/view/harbour.ts"
+  },
   "dependencies": {
     "@brainy/game-sdk": "0.1.0",
     "@brainy/world": "0.1.0"

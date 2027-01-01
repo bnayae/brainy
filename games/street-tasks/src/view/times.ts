@@ -15,9 +15,9 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { times as street } from "../index";
 import { homes, keptOf, type Lit, type State, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { times as street } from "./times-street";
 import { more, words } from "./times-words";
 
 /** A lamp, a tick, and on to the next one. */
@@ -256,6 +256,8 @@ const make: MakePlay = (o) => {
     if (phase === "done") o.glad();
   }
 };
+
+export { street };
 export default make;
 
 /** A window that is too much: the columns or the floors that are over, or else the last ones. */

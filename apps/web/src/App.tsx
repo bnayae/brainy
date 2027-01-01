@@ -1,33 +1,16 @@
-import {
-  type ContentPack,
-  type Finds,
-  type GameDefinition,
-  type GameProps,
-  type GameResult,
-  type Link,
-  type MenuTopic,
-  type Midway,
-  scoreOf,
-  type Way,
-} from "@brainy/game-sdk";
-import { Button, Frame, Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
-import { ahead } from "@brainy/world/ahead";
+import type { GameSign, Midway, Way } from "@brainy/game-sdk";
+import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly } from "@brainy/world/later";
 import { inside, placeById, places } from "@brainy/world/town/places";
-import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
-import { useCards } from "./cards";
-import { gameById, games, gateTo, home, inGames, partOf, shut } from "./games";
-import { keeper } from "./keep";
-import { keep, kept, waiting } from "./kept";
-import { Lobby } from "./Lobby";
+import { filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
+import { keep, waiting } from "./kept";
 import { usePart } from "./part";
-import { bestOf, saveResult } from "./results";
-import type { LiveRoom } from "./rooms";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -56,6 +39,7 @@ const about: MenuPage = {
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
+const GameScreen = lazy(() => import("./GameScreen"));
 const WorldMap = lazy(() => import("./WorldMap"));
 
 export function App() {
@@ -116,7 +100,7 @@ function Screens() {
       </Suspense>
     );
   // What holds for the whole app is chosen in the menu of any place and any game.
-  const toGame = (g: GameDefinition) => () => go(`game/${g.id}`);
+  const toGame = (g: GameSign) => () => go(`game/${g.id}`);
   const topics = (here: string) => [
     placeTopic(here, [
       ...places.map((p) =>
@@ -180,13 +164,15 @@ function Screens() {
             shut={shut}
             closed={closed}
             coming={far}
-            files={async (to) => (await gameById(inGames[to] ?? "")?.load())?.files?.(skin.id) ?? []}
+            files={(to) => filesOf(inGames[to], skin.id)}
             onMap={setMap}
           />
         </Suspense>
       </MenuPageContext>
     );
   }
+  // All that the game is made of comes at once, and not one after the other.
+  void opening(game);
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
   const out = origin[game.id] ?? inside[gateTo(game.id) ?? ""] ?? home;
@@ -200,214 +186,37 @@ function Screens() {
   return (
     <MenuPageContext value={about}>
       {map(gateTo(game.id) ?? "geometry")}
-      <GameScreen
-        key={game.id}
-        game={game}
-        onMap={(mid) => setMap({ from: "near", mid })}
-        covered={!!mapOpen}
-        look={skin.id}
-        character={character.id}
-        topics={topics(game.id)}
-        tips={tips}
-        from={before}
-        ways={ways}
-        there={there}
-        linkAfter={async (moment) => {
-          // The web between the subjects grows, so it isn't in the first load.
-          const { linkAfter } = await import("./links");
-          const link = linkAfter(game.id, moment, there);
-          return (
-            link && {
-              ...link,
-              go: () => {
-                // The map marks where one left, and leads back to the same point.
-                keep(game.id, { left: true });
-                go(`place/${link.to}`);
-              },
-            }
-          );
-        }}
-        onBack={() => go(`${gameById(out) ? "game" : "place"}/${out}`)}
-      />
-    </MenuPageContext>
-  );
-}
-
-function GameScreen({
-  game,
-  look,
-  topics,
-  character,
-  tips,
-  ways,
-  from,
-  linkAfter,
-  there,
-  onMap,
-  covered,
-  onBack,
-}: {
-  game: GameDefinition;
-  look: string;
-  topics: MenuTopic[];
-  character: string;
-  tips: boolean;
-  ways: Way[];
-  from?: string;
-  /** What a moment of the game leads to in another subject. */
-  linkAfter(moment: string): Promise<Link | undefined>;
-  /** Whether a place can be gone to now. */
-  there(place: string): boolean;
-  onMap: (mid?: Midway) => void;
-  covered: boolean;
-  onBack: () => void;
-}) {
-  // A game with its own screen and one pack has nothing to choose before it.
-  const only = game.ownScreen && game.packs.length === 1 ? game.packs[0] : undefined;
-  const [pack, setPack] = useState<ContentPack<unknown> | null>(only ?? null);
-  const [room, setRoom] = useState<LiveRoom | null>(null);
-  const [result, setResult] = useState<GameResult | null>(null);
-  const [round, setRound] = useState(0);
-  const [link, setLink] = useState<Link>();
-  const memory = useMemo(() => keeper(game.id), [game]);
-  const cards = useCards();
-  // What is found while one plays. It isn't in the first load, and most games have nothing to find yet.
-  const [finds, setFinds] = useState<Finds>();
-  const bag = useRef<{ effort(name: string): void }>(undefined);
-  const canGo = useRef(there);
-  canGo.current = there;
-  useEffect(() => {
-    let here = true;
-    import("./bag").then(
-      (m) => {
-        if (here) bag.current = m.openBag(game.id, (to) => canGo.current(to), setFinds);
-      },
-      () => {},
-    );
-    return () => {
-      here = false;
-    };
-  }, [game]);
-  // Read once: what the game keeps from here on is its own.
-  const [before] = useState(() => kept(game.id));
-  const Game = useMemo(() => lazy(game.load) as ComponentType<GameProps<unknown>>, [game]);
-  useEffect(() => () => void room?.leave(), [room]);
-  // The place that one is likely to go to comes quietly while this one is played: not the one that was just left.
-  const next = (ways.find((w) => w.id !== from) ?? ways[0])?.id;
-  useEffect(() => {
-    const load = next && gameById(next)?.load;
-    if (load) void ahead(async () => (await load()).files?.(look) ?? []);
-  }, [next, look]);
-
-  if (!pack)
-    return (
-      <Frame title={game.title} onBack={onBack}>
-        <p>{game.summary}</p>
-        <h2>במה משחקים?</h2>
-        {game.packs.map((p) => {
-          const best = bestOf(game.id, p.id);
-          return (
-            <div key={p.id} className="b-stack">
-              <Button look="quiet" onClick={() => setPack(p)}>
-                {p.title}
-              </Button>
-              <p className="b-note">
-                תוכן: {p.credit}
-                {best !== undefined && ` · השיא שלך: ${best}`}
-              </p>
-            </div>
-          );
-        })}
-        {backend && game.players.max > 1 && (
-          <Lobby
-            game={game}
-            onStart={(live) => {
-              setRoom(live);
-              setPack(game.packs.find((p) => p.id === live.room.pack_id) ?? null);
-            }}
-          />
-        )}
-      </Frame>
-    );
-
-  const save = (r: GameResult) => {
-    saveResult(game.id, pack.id, r).catch(() => {
-      // The score is kept on this device; a failed save must not spoil the end of a game.
-    });
-  };
-  if (game.ownScreen)
-    return (
       <Suspense fallback={<Loading />}>
-        <Game
-          content={pack}
-          look={look}
-          topics={topics}
-          character={character}
+        <GameScreen
+          key={game.id}
+          sign={game}
+          onMap={(mid) => setMap({ from: "near", mid })}
+          covered={!!mapOpen}
+          look={skin.id}
+          character={character.id}
+          topics={topics(game.id)}
           tips={tips}
+          from={before}
           ways={ways}
-          from={from}
-          keep={memory}
-          cards={cards}
-          finds={finds}
-          onMoment={(moment) => {
-            bag.current?.effort(moment);
-            linkAfter(moment).then(setLink, () => setLink(undefined));
+          there={there}
+          linkAfter={async (moment) => {
+            // The web between the subjects grows, so it isn't in the first load.
+            const { linkAfter } = await import("./links");
+            const link = linkAfter(game.id, moment, there);
+            return (
+              link && {
+                ...link,
+                go: () => {
+                  // The map marks where one left, and leads back to the same point.
+                  keep(game.id, { left: true });
+                  go(`place/${link.to}`);
+                },
+              }
+            );
           }}
-          link={link}
-          onMap={onMap}
-          covered={covered}
-          saved={before}
-          onSave={(value) => keep(game.id, value)}
-          onFinish={save}
-          onLeave={only ? onBack : () => setPack(null)}
+          onBack={() => go(`${gameById(out) ? "game" : "place"}/${out}`)}
         />
       </Suspense>
-    );
-
-  const again = () => {
-    setResult(null);
-    setRoom(null);
-    setPack(null);
-  };
-  if (result)
-    return (
-      <Frame title={game.title} onBack={onBack}>
-        <h2 style={{ fontSize: "var(--text-xl)" }}>
-          {result.correct} מתוך {result.total}
-        </h2>
-        <p>הציון: {scoreOf(result)}</p>
-        <div className="b-row">
-          {!room && (
-            <Button
-              onClick={() => {
-                setRound(round + 1);
-                setResult(null);
-              }}
-            >
-              עוד פעם
-            </Button>
-          )}
-          <Button look="quiet" onClick={again}>
-            משחק אחר
-          </Button>
-        </div>
-      </Frame>
-    );
-  return (
-    <Frame title={pack.title} onBack={again}>
-      <Suspense fallback={<Loading />}>
-        <Game
-          key={round}
-          content={pack}
-          room={room ?? undefined}
-          look={look}
-          onLeave={again}
-          onFinish={(r) => {
-            setResult(r);
-            save(r);
-          }}
-        />
-      </Suspense>
-    </Frame>
+    </MenuPageContext>
   );
 }

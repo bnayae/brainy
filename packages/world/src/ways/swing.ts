@@ -91,16 +91,21 @@ export class Swing implements Doing {
     const { there, shut, hook, up, fall, back, hangs, lands } = this.#blow;
     let p = REST;
     if (fall > 0) {
-      const hit = this.#aim(lands, FACE);
+      const hit = this.#aim(this.#seen(lands), FACE);
       p = between(between(UP, OVER, fall), between(OVER, hit, fall), fall);
       p = between(p, REST, back);
     } else if (up > 0) p = between(REST, UP, up);
-    if (hook > 0) p = between(p, this.#aim(hangs, 0), hook);
+    if (hook > 0) p = between(p, this.#aim(this.#seen(hangs), 0), hook);
     const h = this.#hand(p);
     this.grip.copy(h.grip);
     this.turn.setFromRotationMatrix(
       m.makeBasis(new Vector3().crossVectors(h.handle, h.front), h.handle, h.front),
     );
+    const { counted } = this.#o;
+    if (counted) {
+      counted.out(this.grip);
+      this.turn.premultiply(q.setFromAxisAngle(HIGHER, counted.side()));
+    }
     if (there <= 0) return;
     const o = this.#hold;
     o.at.copy(h.grip);
@@ -115,7 +120,11 @@ export class Swing implements Doing {
     this.#hands.lay("Right", [0.62, 0.36, 0.7], [0.7, -0.35, 0.62], there * shut);
   }
 
-  /** What a pose comes to in the world: the hand, and the hammer in it. */
+  /** A point of the world, as the body counts it. */
+  #seen(p: Vector3) {
+    return this.#o.counted?.in(v.copy(p)) ?? p;
+  }
+  /** What a pose comes to, as the body counts it: the hand, and the hammer in it. */
   #hand(p: Pose) {
     const { body, tall } = this.#o;
     const facing = body.group.getWorldQuaternion(new Quaternion());
@@ -176,3 +185,6 @@ export class Swing implements Doing {
   }
 }
 const m = new Matrix4();
+const q = new Quaternion();
+const v = new Vector3();
+const HIGHER = new Vector3(0, 1, 0);

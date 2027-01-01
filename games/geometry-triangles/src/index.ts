@@ -2,14 +2,13 @@ import { type ContentPack, defineGame } from "@brainy/game-sdk";
 // Not through the door of the logic: the app starts with this, and the rules come with the game.
 import { type Item, item } from "./logic/item";
 import triangles from "./packs/triangles.json";
+import { sign } from "./sign";
 import { fits } from "./view/sizes";
 
 export type { Item } from "./logic/item";
 
 export default defineGame<Item>({
-  id: "geometry-triangles",
-  title: "רחוב הגגות",
-  summary: "גאומטריה: רצים בעיר ומוצאים את המשולש הנכון",
+  ...sign,
   subjects: ["חשבון", "גאומטריה"],
   skills: [
     { id: "right-angle", name: "זווית ישרה", needs: [] },
@@ -24,5 +23,4 @@ export default defineGame<Item>({
     "a roof doesn't fit its house in the street, or a mark is bigger than its triangle",
   ),
   packs: [triangles] as ContentPack<unknown>[] as ContentPack<Item>[],
-  load: () => import("./view/Game"),
 });
