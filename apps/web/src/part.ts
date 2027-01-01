@@ -11,8 +11,11 @@ export interface Far {
   failed?: boolean;
 }
 
-/** Brings a part that everybody gets, and tells how far it is. In a browser everything is a request away. */
-export function usePart(part: Part): Far {
+/**
+ * Brings a part, and tells how far it is. In a browser everything is a request away. `wanted`: nobody needs it yet, so one
+ * only looks whether it came another time.
+ */
+export function usePart(part: Part, wanted = true): Far {
   const [far, setFar] = useState<Far>(() => ({ here: allHere() || undefined, share: 0 }));
   useEffect(() => {
     if (allHere()) return;
@@ -24,14 +27,16 @@ export function usePart(part: Part): Far {
       try {
         if (!(await isHere(part))) {
           if (!gone) setFar({ here: false, share: 0 });
+          if (!wanted) return;
           await bring(part, (share) => !gone && setFar({ here: false, share }));
         }
         if (!gone) setFar({ here: true, share: 1 });
         removeEventListener("online", get);
       } catch {
         if (!gone) setFar({ here: false, share: 0, failed: true });
+      } finally {
+        trying = false;
       }
-      trying = false;
     };
     addEventListener("online", get);
     void get();
@@ -39,6 +44,6 @@ export function usePart(part: Part): Far {
       gone = true;
       removeEventListener("online", get);
     };
-  }, [part]);
+  }, [part, wanted]);
   return far;
 }

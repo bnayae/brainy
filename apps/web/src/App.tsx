@@ -10,7 +10,7 @@ import { he } from "./about/words";
 import { backend } from "./backend";
 import { filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
-import { usePart } from "./part";
+import { type Far, usePart } from "./part";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -62,14 +62,32 @@ function Screens() {
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
+  // Only the street of languages leads to these, so they come when someone comes there.
+  const [speaks, setSpeaks] = useState(false);
+  const mouths = usePart("mouths", speaks);
   useEffect(() => void bringQuietly(["music"]), []);
   /** A place that isn't on this device yet. Its gate waits closed. */
-  const closed = (to: string) => !!(placeById(to)?.part ?? partOf[inGames[to] ?? to]) && !far.here;
-  // An address of such a place leads to the square, and nobody is moved from there when it comes.
-  const early = (screen === "place" || screen === "game") && !!id && far.here === false && closed(id);
+  const farOf = (to: string): Far | undefined => {
+    const part = placeById(to)?.part ?? partOf[inGames[to] ?? to];
+    return part && (part === "mouths" ? mouths : far);
+  };
+  const closed = (to: string) => !!farOf(to) && !farOf(to)?.here;
+  /** The street where it comes, for what doesn't come before someone is there. */
+  const comesIn = (to: string) => {
+    const street = inside[gateTo(to) ?? to];
+    return farOf(to) === mouths && closed(to) && street && !closed(street) ? street : undefined;
+  };
+  // An address of such a place leads to the street where it comes, or to the square, and nobody is moved from there when
+  // it comes.
+  const early = (screen === "place" || screen === "game") && !!id && farOf(id)?.here === false;
+  const first = early ? comesIn(id) : undefined;
   useEffect(() => {
-    if (early) location.replace("#/");
-  }, [early]);
+    if (early) location.replace(first ? `#/place/${first}` : "#/");
+  }, [early, first]);
+  const talks = screen === "place" && id === "languages";
+  useEffect(() => {
+    if (talks) setSpeaks(true);
+  }, [talks]);
   useEffect(() => {
     if (!skin) return;
     const root = document.documentElement;
@@ -106,7 +124,11 @@ function Screens() {
       ...places.map((p) =>
         closed(p.id) ? { ...p, summary: onItsWay(far) } : { ...p, go: () => go(`place/${p.id}`) },
       ),
-      ...games.map((g) => (closed(g.id) ? { ...g, summary: onItsWay(far) } : { ...g, go: toGame(g) })),
+      ...games.map((g) => {
+        const street = comesIn(g.id);
+        if (street && street !== here) return { ...g, go: () => go(`place/${street}`) };
+        return closed(g.id) ? { ...g, summary: onItsWay(farOf(g.id) ?? far) } : { ...g, go: toGame(g) };
+      }),
     ]),
     ...characterTopic(characters, character, (id) => {
       localStorage.setItem(WHO, id);
@@ -118,7 +140,11 @@ function Screens() {
       setTips(on);
     }),
   ];
-  const enter = (to: string) => !closed(to) && go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  const enter = (to: string) => {
+    const street = comesIn(to);
+    if (street) return street !== id && go(`place/${street}`);
+    return !closed(to) && go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
   const map = (now: string) =>
     mapOpen && (
@@ -129,7 +155,7 @@ function Screens() {
           face={character.face}
           shut={shut}
           waits={Object.keys(inGames).filter((to) => waiting(inGames[to] as string))}
-          closed={closed}
+          closed={(to) => closed(to) && [undefined, now].includes(comesIn(to))}
           go={enter}
           onClose={() => setMap(null)}
         />
@@ -163,7 +189,7 @@ function Screens() {
             paused={!!mapOpen}
             shut={shut}
             closed={closed}
-            coming={far}
+            coming={far.here ? mouths : far}
             files={(to) => filesOf(inGames[to], skin.id)}
             onMap={setMap}
           />
@@ -172,6 +198,7 @@ function Screens() {
     );
   }
   // All that the game is made of comes at once, and not one after the other.
+  if (farOf(game.id)?.here === undefined && farOf(game.id)) return <Loading />;
   void opening(game);
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
