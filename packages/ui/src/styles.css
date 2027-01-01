@@ -173,7 +173,7 @@ button.b-card {
     calc(env(safe-area-inset-left) + 12px);
   pointer-events: none;
 }
-.b-frame[data-full] > header > :not(.b-aside),
+.b-frame[data-full] > header > :not(.b-aside, h1),
 .b-frame[data-full] > header > .b-aside > * {
   pointer-events: auto;
 }

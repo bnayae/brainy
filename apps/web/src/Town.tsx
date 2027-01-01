@@ -502,6 +502,7 @@ export default function Town({
               <Next>
                 <Go
                   autoFocus
+                  data-next
                   to={shows.step + 1 < shows.of ? "next" : "start"}
                   name={shows.step + 1 < shows.of ? "הבא" : "עכשיו תורי"}
                   onClick={() => street.example("on")}
@@ -536,7 +537,7 @@ export default function Town({
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {door && (
+            {door && !shows && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}
@@ -566,7 +567,7 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <div className="tw-told" data-aside={task?.aside} data-example={!!shows || undefined}>
+              <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
                 {shows && (
                   <>
                     <Close name="בחזרה לתרגיל שלי" onPress={() => street.example("close")} />
