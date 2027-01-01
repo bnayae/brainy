@@ -98,14 +98,20 @@ export class Choices {
       });
     });
   }
+  /** Small circles lie so close that one may be near two of them. */
+  #nearest(x: number, z: number, reach: number) {
+    const far = this.#all.map((c, i) => {
+      const [a, b] = this.#at[i] ?? [0, 0];
+      return c.off ? Number.POSITIVE_INFINITY : Math.hypot(x - a, z - b);
+    });
+    const least = Math.min(...far);
+    return least < reach ? far.indexOf(least) : -1;
+  }
   /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
   step(dt: number, [x, z]: readonly [x: number, z: number], tilt: number, calm: boolean) {
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
-    this.#here = this.#all.findIndex((c, i) => {
-      const [a, b] = this.#at[i] ?? [0, 0];
-      return !c.off && Math.hypot(x - a, z - b) < reach;
-    });
+    this.#here = this.#nearest(x, z, reach);
     const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under }, i) => {
@@ -129,10 +135,7 @@ export class Choices {
   }
   /** The middle of the circle that is pointed at. */
   tap([x, z]: readonly [x: number, z: number]): [x: number, z: number] | null {
-    const i = this.#all.findIndex((c, n) => {
-      const [a, b] = this.#at[n] ?? [0, 0];
-      return !c.off && Math.hypot(x - a, z - b) < RADIUS * this.#big + 0.5;
-    });
+    const i = this.#nearest(x, z, RADIUS * this.#big + 0.5);
     const at = this.#at[i];
     return at ? [at[0], at[1]] : null;
   }
@@ -215,5 +218,18 @@ export class Beside extends Words {
     if (text) this.write(text);
     this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
     this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
+  }
+}
+
+/** A few words or a number that belong to one place, such as the steps of a ladder. */
+export class Mark extends Words {
+  readonly #at: T.Vector3;
+  constructor(text: string, at: readonly [x: number, y: number, z: number], high: number) {
+    super(high);
+    this.#at = new T.Vector3(...at);
+    this.write(text);
+  }
+  step(much: number, cam: T.PerspectiveCamera) {
+    this.turn(this.#at, much, cam, false);
   }
 }

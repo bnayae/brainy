@@ -118,6 +118,16 @@ test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
 
+  /** Gives again and again until it says so. Each time it waits until something has changed. */
+  async function gives(page: Page, until: RegExp) {
+    for (let i = 0; i < 14; i++) {
+      const before = (await told(page).textContent()) ?? "";
+      if (until.test(before)) return;
+      await press(page, "לתת לכל עגלה");
+      await expect(told(page)).not.toHaveText(before, slow);
+    }
+  }
+
   test("one loads the carts alike, sees when there isn't enough, and checks that none was lost", async ({
     page,
   }) => {
@@ -130,18 +140,10 @@ test.describe("the quay of the harbour", () => {
     await shot(page, "harbour-3-on");
     // Five for each is more than there is at the beginning, or soon after.
     await circle(2);
-    for (let i = 0; i < 6; i++) {
-      await press(page, "לתת לכל עגלה");
-      await expect(told(page)).toContainText(/נשארו|לא שווה|✓/, slow);
-      if (((await told(page).textContent()) ?? "").match(/לא שווה|✓/)) break;
-    }
+    await gives(page, /לא שווה|✓/);
     await shot(page, "harbour-4-short");
     await circle(0);
-    for (let i = 0; i < 12; i++) {
-      if (((await told(page).textContent()) ?? "").includes("✓")) break;
-      await press(page, "לתת לכל עגלה");
-      await page.waitForTimeout(1500);
-    }
+    await gives(page, /✓/);
     await expect(told(page)).toContainText("לכל עגלה", slow);
     await shot(page, "harbour-5-why");
     for (const i of [0, 1, 2]) {

@@ -24,6 +24,8 @@ const GIVE: Act = {
 };
 /** For so long one sees that there wasn't enough, before everything comes back. */
 const SHORT = 3.2;
+/** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
+const FRESH = 1;
 
 export const takes = harbourTakes;
 const make: MakePlay = (o) => {
@@ -45,6 +47,7 @@ const make: MakePlay = (o) => {
   let shown: ShareState | null = null;
   let said = "";
   let waits = 0;
+  let fresh = 0;
 
   const asks = (s: ShareState) => s.phase === "why" || s.phase === "unsure";
   const tell = () => {
@@ -58,7 +61,7 @@ const make: MakePlay = (o) => {
     const task: Task = {
       ...shareWords(s, here >= 0, game.best),
       act: s.phase === "done" ? NEXT : asks(s) ? CHOOSE : GIVE,
-      ready: !sent.going && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
+      ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
       asks: {
         id: `${s.task.id}-${s.solved}-${asks(s)}-${totalOf(s.left)}`,
         missed: s.phase === "short" || s.phase === "unsure",
@@ -86,6 +89,7 @@ const make: MakePlay = (o) => {
     if (count && count.comes > task.crates) quay.lacks(count.comes - task.crates);
     if (phase === "done") quay.sail();
     if (phase === "short") waits = SHORT;
+    if (shown && phase === "why" && shown.phase !== phase) fresh = FRESH;
     if (
       !shown ||
       shown.options !== s.options ||
@@ -122,6 +126,7 @@ const make: MakePlay = (o) => {
       if (was && !on) game.leave();
       if (on && !was) o.onSound("tap");
       sent.step(dt);
+      fresh -= dt;
       if (waits > 0) {
         waits -= dt;
         if (waits <= 0) game.back();
@@ -135,7 +140,7 @@ const make: MakePlay = (o) => {
     },
     act() {
       const { here } = choices;
-      if (sent.going) return;
+      if (sent.going || fresh > 0) return;
       if (game.state.phase === "done") {
         game.next();
         o.onSound("place");

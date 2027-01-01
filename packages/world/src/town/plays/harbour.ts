@@ -3,7 +3,7 @@ import type { Shot, Stage } from "../live";
 import type { Hue } from "./paint";
 import { sign } from "./paint";
 import type { Takes } from "./play";
-import { drawn, flat, Many, type Stand } from "./things";
+import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** What the carts hold and what stands apart: how many big crates of ten, and how many single ones. */
 export interface Load {
@@ -92,15 +92,7 @@ export class Quay {
       scene.painted(ten, { holes: true }),
       MOST.tens,
     );
-    const ghost = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { map: { value: edges } },
-      vertexShader:
-        "varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*w;}",
-      fragmentShader: "varying vec2 vU;uniform sampler2D map;void main(){gl_FragColor=texture2D(map,vU);}",
-    });
-    this.#ghosts = new Many(stage, flat(0.86, 0.86).translate(0, 0.39, 0.4), ghost, MOST.ghosts);
+    this.#ghosts = new Many(stage, flat(0.86, 0.86).translate(0, 0.39, 0.4), bright(edges), MOST.ghosts);
     this.#ghosts.mesh.renderOrder = 6;
     this.glows.add(this.#ghosts.mesh);
     this.#all = [this.#ones, this.#tens, this.#tags, this.#carts, this.#boat, this.#ghosts];

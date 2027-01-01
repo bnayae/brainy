@@ -15,6 +15,7 @@ interface StreetPlay {
 const plays: Readonly<Record<string, () => Promise<StreetPlay>>> = {
   times: () => import("@brainy/street-tasks/times"),
   harbour: () => import("@brainy/street-tasks/harbour"),
+  biology: () => import("@brainy/street-tasks/biology"),
 };
 
 /** What is learned in this place, and what it remembers on this device. Null where there is nothing yet. */
