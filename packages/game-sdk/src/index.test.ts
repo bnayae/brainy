@@ -12,7 +12,7 @@ const game = {
   players: { min: 1, max: 2 },
   item: z.number(),
   packs: [pack],
-  load: async () => ({ default: () => null }),
+  view: async () => ({ default: () => null }),
 };
 
 test("a valid game is accepted", () => {
