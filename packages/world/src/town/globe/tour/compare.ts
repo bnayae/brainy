@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Circles, RADIUS } from "../../../street/circles";
 import type { Country } from "../earth";
-import { SIDE } from "../eye";
+import { ROWS, SIDE } from "../eye";
 import { kmOf } from "../size";
 import { boxOf, deep, type Fit, finish, fitting, flat, type Point, type Shape } from "./fit";
 import { Guess, KNOWN, MANY, WITH } from "./guess";
@@ -16,14 +16,14 @@ const PLACES = {
     /** Where the small one stands on the ground, and how large it may be. */
     small: { x: -130, y: 566, wide: 130, high: 120, room: 78, past: -44 },
     /** Where one chooses: the first is on the left. */
-    row: { x: [-34, 50, 134], y: 556, wide: 66, high: 60 },
+    row: { ...ROWS.up, wide: 66, high: 60 },
     /** At the country: the way to it, a country lying in another one. */
     door: { x: 34, y: 558, wide: 92, high: 66 },
   },
   wide: {
     sheet: { x: 24, y: 158, wide: 420, high: 148 },
     small: { x: -190, y: 322, wide: 112, high: 104, room: 90, past: -84 },
-    row: { x: [-16, 92, 200], y: 322, wide: 66, high: 50 },
+    row: { ...ROWS.wide, wide: 66, high: 50 },
     door: { x: 24, y: 322, wide: 78, high: 50 },
   },
 } as const;
@@ -149,17 +149,6 @@ export class Compare {
     return this.#site.earth
       .filter((c) => KNOWN.includes(c.id) && kmOf(c) > own)
       .reduce((a, b) => (off(b) < off(a) ? b : a), this.#site.country);
-  }
-  /** Whoever stands here is still at it. */
-  near(x: number, z: number): boolean {
-    if (!this.#open) return false;
-    const all = this.#p.row.x.map((a) => this.#ground(a, this.#p.row.y).at);
-    return all.some((p, i) => {
-      const q = all[i + 1] ?? p;
-      const [u, v] = [q.x - p.x, q.z - p.z];
-      const t = T.MathUtils.clamp(((x - p.x) * u + (z - p.z) * v) / (u * u + v * v || 1), 0, 1);
-      return Math.hypot(p.x + u * t - x, p.z + v * t - z) < 2.1;
-    });
   }
   /** The middles of the circles on the ground. */
   get spots(): [x: number, z: number][] {

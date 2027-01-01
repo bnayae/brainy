@@ -13,7 +13,7 @@ import {
   sizeOf,
   wayTo,
 } from "./earth";
-import { BACK, RIGHT, SIDE, stand } from "./eye";
+import { BACK, inRoom, RIGHT, SIDE, stand } from "./eye";
 import { Fingers } from "./fingers";
 import { Gaze, REST } from "./gaze";
 import { lands as all, type Land } from "./lands";
@@ -160,6 +160,7 @@ export class Globe {
   /** 1 when the camera is at the globe. */
   #look = 0;
   #on = false;
+  #roams = false;
   /** Which point of it is at the mark, and how near one is. The fingers turn it. */
   readonly #gaze: Gaze;
   readonly #fingers: Fingers;
@@ -560,10 +561,11 @@ export class Globe {
       return Math.hypot(x - a, z - b);
     };
     // Whoever turns the phone stays at the globe.
-    const at = this.#story?.home ? null : this.#story?.tour?.compare;
     const on = this.#on
-      ? Math.min(far(true), far(false)) < RADIUS + 0.7 || !!at?.near(x, z)
+      ? Math.min(far(true), far(false)) < RADIUS + 0.7 || (this.#roams && inRoom(x, z))
       : far(this.#upright) < RADIUS + 0.25;
+    // As long as one was at it, one may walk to where other countries stand, and come back from there.
+    this.#roams = on && (this.#roams || !!this.#story?.tour);
     if (on !== this.#on) {
       this.#on = on;
       this.#own = null;
