@@ -70,7 +70,8 @@ export class Troupe {
     const on = seen && f.shown;
     if (!seen) f.away();
     f.group.visible = on;
-    if (on || f !== this.last) f.who.group.visible = on;
+    // While they are at a station the last one is theirs too, and has nothing else to do.
+    if (seen || f !== this.last) f.who.group.visible = on;
   }
   /** `at`: the station where somebody plays now. Answers whether the friends are at one of them. */
   step(

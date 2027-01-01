@@ -2,8 +2,7 @@ import { alike } from "@brainy/game-sdk";
 import type { Done } from "./done";
 import type { Amid } from "./midst";
 import type { Change, Scene } from "./pack";
-import type { Then } from "./past";
-import type { Ahead } from "./soon";
+import { type Seen, seen } from "./seen";
 import { type Ask, tenses, type Who } from "./tenses";
 
 /** A piece of the language inside of a Hebrew sentence. */
@@ -32,9 +31,9 @@ type Bare<A> = A extends unknown ? Omit<A, "id" | "step"> : never;
 export const answerOf = {
   now: (a: Ask): string =>
     a.kind === "who" ? a.act : a.kind === "days" ? a.way : (tenses.missing(a, "she").of[0] as string),
-  before: (a: Then): string => (a.kind === "left" ? a.deed : (tenses.past.missing(a).of[0] as string)),
-  soon: (a: Ahead): string => (a.kind === "gap" ? (tenses.soon.missing(a).of[0] as string) : a.plan),
-  bell: (a: Amid): string => (a.kind === "bell" ? a.when : (tenses.midst.missing(a).of[0] as string)),
+  thrice: (a: Seen): string => a.when,
+  bell: (a: Amid): string =>
+    a.kind === "bell" ? a.when : (tenses.midst.missing(a.act, a.what).of[0] as string),
   done: (a: Done): string =>
     a.kind === "looks"
       ? a.feat
@@ -80,7 +79,7 @@ export interface Extra extends Helps {
   text: string;
   whole: { text: string; clip: string };
   /** The recording that has it. */
-  of: "now" | "days" | "before";
+  of: "now" | "days" | "thrice";
   /** The right one first. */
   choices: readonly string[];
   good: string;
@@ -95,28 +94,30 @@ export const ending = (): Extra => ({
   shown: { name: own("every day"), text: `בכל יום, שוב ושוב. ולשוב ושוב יש ${own("s")} בסוף.` },
   good: "נכון. הסוף של הפועל אומר מתי זה קורה.",
 });
-/** One or some: here there are some. */
-export const counting = (): Extra => ({
-  text: "They {_} jumping.",
-  whole: { text: "They {are} jumping.", clip: "they-is-jump" },
-  of: "now",
-  choices: ["are", "is"],
-  hints: [COUNTS, counted("is", "are")],
-  shown: { name: own("They"), text: "בעברית: הם. זה כמה ביחד." },
-  good: `נכון. ${own("are")}, כי הם כמה.`,
-});
 /** What was already: another verb. */
 export const over = (): Extra => {
-  const { text, whole, of } = tenses.past.missing({ kind: "gap", deed: "eat", asked: false });
+  const [did, does] = ["ate", "eats"];
   return {
-    text,
-    whole,
-    of: "before",
-    choices: of,
+    text: seen.missing("eat", "she", "past").text,
+    whole: seen.line("eat", "she", "past"),
+    of: "thrice",
+    choices: [did, does],
     hints: ["מחפשים במשפט מתי זה קרה.", WHEN],
     shown: { name: own("yesterday"), text: "בעברית: אתמול. זה כבר נגמר." },
-    good: `נכון. ${own(of[0] as string)} אומרת: כבר אכלה.`,
+    good: `נכון. ${own(did)} אומרת: כבר אכלה.`,
   };
+};
+/** The word that tells when, and what it says. */
+const WORDS: Readonly<Record<Seen["when"], readonly [word: string, means: string]>> = {
+  past: ["yesterday", "בעברית: אתמול. זה כבר קרה."],
+  now: ["now", "בעברית: עכשיו. זה קורה ברגע זה."],
+  soon: ["going to", "עומד לקרות. זה עוד לא קרה."],
+};
+/** What one sees at the thing itself, and how the verb says so. */
+const SEES: Readonly<Record<Seen["when"], readonly [sees: string, says: string]>> = {
+  past: ["זה כבר קרה", "הפועל השתנה, והוא עומד לבד."],
+  now: ["זה קורה עכשיו", `ולזה יש ${own("ing")} בסוף.`],
+  soon: ["זה עוד לא קרה", `ולזה אומרים ${own("going to")}.`],
 };
 
 export const helps = {
@@ -157,84 +158,66 @@ export const helps = {
       shown: { name: "זה קורה לנגד עינינו", text: `עכשיו, ולזה יש ${own("ing")} בסוף.` },
     };
   },
-  before(now: Bare<Then>): Helps {
-    const { past } = tenses;
-    if (now.kind === "left")
-      return {
-        hints: [`המילה שאחרי ${own("She")} אומרת מה היא עשתה.`, HEARS],
-        shown: {
-          name: own(past.verb(now.deed)),
-          text: `בעברית: ${past.means(now.deed)}. מה נשאר מזה? ${past.left(now.deed)}.`,
-        },
-      };
-    return now.asked
-      ? {
-          hints: ["מי כבר אומר בשאלה שזה היה?", "כשהזמן כבר נאמר, הפועל לא אומר אותו שוב."],
-          shown: { name: own("Did"), text: "כבר אומרת שזה היה. הפועל נשאר פשוט." },
-        }
-      : {
-          hints: ["מחפשים במשפט מתי זה קרה.", WHEN],
-          shown: { name: own("yesterday"), text: "בעברית: אתמול. זה כבר נגמר." },
-        };
-  },
-  soon(now: Bare<Ahead>): Helps {
-    const { soon } = tenses;
-    if (now.kind === "needs")
+  thrice(now: Pick<Seen, "kind" | "when">): Helps {
+    if (now.kind === "hear") {
+      const [name, text] = WORDS[now.when];
       return {
         hints: [
-          `המילים שאחרי ${own("going to")} אומרות מה עומד לקרות.`,
-          "מסתכלים מה כבר כאן, ושואלים: מה עוד חסר בשביל זה?",
+          "מסתכלים: איפה זה כבר קרה, איפה זה קורה, ואיפה זה עוד יקרה?",
+          `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט. מה שומעים?`,
         ],
-        shown: { name: own("is going to"), text: `עומד לקרות. ${soon.means(now.plan)}.` },
+        shown: { name: own(name), text },
       };
-    if (now.kind === "will")
-      return {
-        hints: ["הבטחה היא על משהו שעוד לא קרה.", "שואלים על כל משפט: זה כבר קרה, או עוד יקרה?"],
-        shown: { name: own("will"), text: `זה עוד יקרה. בעברית: ${soon.will(now.plan).means}.` },
-      };
-    return now.what === "is"
-      ? { hints: [COUNTS, counted("is", "are")], shown: counting().shown }
-      : {
-          hints: ["מקשיבים לסוף של הפועל.", `${own("going to")} כבר אומרת שזה עוד מעט. צריך לומר את זה שוב?`],
-          shown: { name: own("going to"), text: "כבר אומרת שזה עוד מעט. הפועל נשאר פשוט." },
-        };
+    }
+    const [name, text] = SEES[now.when];
+    return {
+      hints: [
+        "מסתכלים: זה כבר קרה, קורה, או עוד יקרה?",
+        `${own("going to")}: עוד לא קרה. ${own("ing")}: קורה עכשיו. בלי שניהם: כבר קרה.`,
+      ],
+      shown: { name, text },
+    };
   },
   bell(now: Bare<Amid>): Helps {
     const { midst } = tenses;
     if (now.kind === "bell")
       return {
         hints: [
-          "שואלים: כשהפעמון צלצל, היא התחילה, הייתה באמצע, או הפסיקה?",
-          "עומדים בעיגול, ושומעים את המשפט שלו. משווים.",
+          "מסתכלים על הדבר: זה לפני, באמצע או אחרי?",
+          `${own("was … ing")}: באמצע. ${own("finished")}: נגמר. פועל לבד: קודם צלצל הפעמון.`,
         ],
         shown: {
-          name: own(midst.key(now.act, now.when)),
-          text: `בעברית: ${midst.means(now.act, now.when)}.`,
+          name: { starts: "הפועל עומד לבד", midst: own("was … ing"), stops: own("finished") }[now.when],
+          text: `${midst.means(now.act, now.when)}.`,
         },
       };
     const all = "הכול כבר קרה: גם מה שעשו, וגם הצלצול.";
+    const many = midst.who(now.act) === "they";
     if (now.what === "was")
       return {
-        hints: [all, COUNTS],
-        shown: {
-          name: own(now.many ? "They" : "She"),
-          text: now.many ? "הם כמה, וזה כבר היה." : "היא אחת, וזה כבר היה.",
-        },
+        hints: [all, `${own("was")} לאחת או לאחד, ${own("were")} לכמה. וכמה הם כאן?`],
+        shown: { name: many ? "הם כמה" : "זה על אחד", text: "וזה כבר היה, לפני הצלצול." },
       };
     if (now.what === "ing")
       return {
-        hints: [all, `${own("was")} אומרת: היה. ומה יגיד שהיא הייתה באמצע?`],
-        shown: { name: "היא הייתה באמצע", text: `${own("was")} ו-${own("ing")} ביחד אומרות את זה.` },
+        hints: [all, `${own(midst.was(now.act))} אומרת: כבר היה. ומה יגיד שזה היה באמצע?`],
+        shown: {
+          name: "זה היה באמצע",
+          text: `${own(midst.was(now.act))} ו-${own("ing")} ביחד אומרות את זה.`,
+        },
       };
-    return { hints: [all, WHEN], shown: over().shown };
+    return { hints: [all, "הפעמון מצלצל בכל יום, או צלצל פעם אחת?"], shown: over().shown };
   },
   done(now: Bare<Done>): Helps {
     const { done } = tenses;
     if (now.kind === "looks")
       return {
-        hints: [`${own("has")} כאן אומרת: זה כבר נעשה, ורואים את זה.`, HEARS],
+        hints: [
+          `${own(done.have(now.feat))} לפני הפועל אומרת: זה כבר נעשה.`,
+          "אם זה כבר נעשה, מה היינו רואים עכשיו?",
+        ],
         shown: {
-          name: own(`has ${done.form(now.feat)}`),
+          name: own(`${done.have(now.feat)} ${done.form(now.feat)}`),
           text: `בעברית: ${done.means(now.feat)}. איך זה נראה עכשיו?`,
         },
       };
@@ -251,19 +234,24 @@ export const helps = {
         },
       };
     }
+    const have = own(done.have(now.feat));
+    const many = done.who(now.feat) === "they";
     return now.what === "has"
       ? {
-          hints: [COUNTS, counted("has", "have")],
-          shown: { name: own(now.many ? "They" : "She"), text: now.many ? "הם כמה ביחד." : "היא אחת." },
+          hints: ["סופרים: אחד, או כמה?", counted("has", "have")],
+          shown: {
+            name: own(many ? "They" : done.who(now.feat) === "he" ? "He" : "She"),
+            text: many ? "הם כמה ביחד." : "זה אחד, ולא כמה.",
+          },
         }
       : {
           hints: [
             "מקשיבים לפועל שוב.",
-            `אחרי ${own(now.many ? "have" : "has")} באה צורה מיוחדת. משווים כל מילה למה ששומעים.`,
+            `אחרי ${have} בא הפועל בצורה של מה שכבר נעשה, ולא של עכשיו או של אתמול.`,
           ],
           shown: {
-            name: own(`has ${done.form(now.feat)}`),
-            text: `אחרי ${own("has")} באה הצורה ${own(done.form(now.feat))}.`,
+            name: own(`${done.have(now.feat)} ${done.form(now.feat)}`),
+            text: `אחרי ${have} באה הצורה ${own(done.form(now.feat))}.`,
           },
         };
   },

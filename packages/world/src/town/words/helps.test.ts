@@ -1,18 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  another,
-  answerOf,
-  counting,
-  ending,
-  type Helps,
-  helps,
-  NONE,
-  otherOf,
-  over,
-  pressed,
-} from "./helps";
+import { another, answerOf, ending, type Helps, helps, NONE, otherOf, over, pressed } from "./helps";
+import type { Amid } from "./midst";
 import { english, times } from "./pack";
 import { Known, Round, Turns } from "./rounds";
+import { seen, turns } from "./seen";
 import { soundsOf } from "./sounds";
 import { askedLike, buildsOf, talking } from "./talks";
 import { type Ask, tenses } from "./tenses";
@@ -24,7 +15,25 @@ beforeEach(() => {
     setItem: (k: string, v: string) => held.set(k, v),
   });
 });
-const { past, soon, midst, done } = tenses;
+const { midst, done } = tenses;
+/** All that the two stations may ask, whatever a round takes of it. */
+const asks = {
+  thrice: turns.flatMap((turn) =>
+    (turn === "rain" ? (["it"] as const) : (["she", "he", "they"] as const)).flatMap((who) =>
+      (["hear", "gap"] as const).flatMap((kind) =>
+        seen.others({ id: "", step: 0, kind, turn: turn === "eat" ? "plant" : "eat", who, when: "now" }),
+      ),
+    ),
+  ),
+  bell: ["eat", "paint"].flatMap((act) =>
+    [
+      { kind: "bell", when: "midst" },
+      { kind: "gap", what: "was" },
+      { kind: "gap", what: "ing" },
+      { kind: "gap", what: "rang" },
+    ].flatMap((a) => midst.others({ ...a, id: "", step: 0, act } as Amid)),
+  ),
+};
 const clean = (text: string) => text.replace(/[\u2066\u2069{}<>]/g, "");
 /** Whether these words are said there, as words of their own. */
 const says = (text: string, what: string) =>
@@ -50,21 +59,22 @@ describe("the help in the street of words teaches, and never says what is right"
           silent(help, [right], others);
         }
       }
-    for (const now of past.asks) {
-      const help = helps.before(now);
-      if (now.kind === "left") silent(help, [past.verb(now.deed), past.means(now.deed), past.left(now.deed)]);
-      else silent(help, [past.missing(now).of[0] as string], past.missing(now).of);
+    for (const now of asks.thrice) {
+      const { turn, who, when } = now;
+      const all = now.kind === "hear" ? ["yesterday", "now", "going to"] : ["going to", "ing"];
+      const right = now.kind === "hear" ? [all[["past", "now", "soon"].indexOf(when)] as string] : [];
+      silent(helps.thrice(now), right, all);
+      silent(helps.thrice(now), [seen.means(turn, who, when), seen.form(turn, who, when)]);
     }
-    for (const now of soon.asks) {
-      const help = helps.soon(now);
-      if (now.kind === "needs") silent(help, [soon.thing(now.plan), soon.means(now.plan)]);
-      else if (now.kind === "will") silent(help, ["will", soon.will(now.plan).means]);
-      else silent(help, [soon.missing(now).of[0] as string], soon.missing(now).of);
-    }
-    for (const now of midst.asks) {
+    for (const now of asks.bell) {
       const help = helps.bell(now);
-      if (now.kind === "bell") silent(help, [midst.key(now.act, now.when), midst.means(now.act, now.when)]);
-      else silent(help, [midst.missing(now).of[0] as string], midst.missing(now).of.slice(0, 2));
+      if (now.kind === "bell") silent(help, [midst.means(now.act, now.when) || "?"]);
+      else
+        silent(
+          help,
+          [midst.missing(now.act, now.what).of[0] as string],
+          now.what === "was" ? ["was", "were"] : [],
+        );
     }
     for (const now of done.asks) {
       const help = helps.done(now);
@@ -98,13 +108,23 @@ describe("the help in the street of words teaches, and never says what is right"
     expect(all(tenses.now as Ask[], answerOf.now).every(of("ing-"))).toBe(true);
     expect(ending().choices[0]).not.toBe("ing");
     expect(all(tenses.days as Ask[], answerOf.now)).toEqual([]);
-    expect(all(past.asks, answerOf.before)).toEqual([]);
-    expect(all(soon.asks, answerOf.soon).every(of("is-"))).toBe(true);
-    expect(counting().choices[0]).not.toBe("is");
-    expect(all(midst.asks, answerOf.bell).every(of("rang-"))).toBe(true);
+    for (const now of asks.thrice)
+      for (let turn = 0; turn < 4; turn++) {
+        const other = another(seen.others(now), now, answerOf.thrice, turn);
+        expect(other?.kind).toBe(now.kind);
+        expect(other?.turn).not.toBe(now.turn);
+        expect(other?.when).not.toBe(now.when);
+      }
+    for (const now of asks.bell)
+      for (let turn = 0; turn < 4; turn++) {
+        const other = another(midst.others(now), now, answerOf.bell, turn);
+        if (now.kind === "gap" && now.what !== "was") continue;
+        expect(other?.act).not.toBe(now.act);
+        expect(other && answerOf.bell(other)).not.toBe(answerOf.bell(now));
+      }
     expect(over().choices[0]).not.toBe("rang");
     expect(all(done.asks, answerOf.done)).toEqual([]);
-    for (const { text, whole, choices } of [ending(), counting(), over()])
+    for (const { text, whole, choices } of [ending(), over()])
       expect(clean(text.replace("_", choices[0] as string))).toBe(clean(whole.text));
     expect(NONE.text).toBe("");
   });

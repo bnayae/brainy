@@ -22,10 +22,10 @@ test("whatever one did at the board, it says what is asked and what one does nex
       if (any(9) === 0) game.learn();
       if (any(4) === 0) game.turn(any(5) ? 1 : -1);
       const s = game.state;
-      // And which line one begins with is for the player to find.
-      if (s.ask.is === "start" && s.hints) expect(text).not.toMatch(/הראשונה|השנייה/);
       seen.add(`${s.ask.is} ${s.phase} ${s.known}`);
       const { name, text } = riddleWords(s);
+      // Which line one begins with is for the player to find.
+      if (s.ask.is === "start" && s.hints && !s.example) expect(text).not.toMatch(/הראשונה|השנייה/);
       expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
       expect(unread(name) + unread(text)).toBe("");
       // Both lines fit a narrow phone.
