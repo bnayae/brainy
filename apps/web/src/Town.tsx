@@ -50,6 +50,7 @@ import "./town.css";
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
+const CountryGuess = lazy(() => import("./CountrySigns").then((m) => ({ default: m.CountryGuess })));
 
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -341,6 +342,7 @@ export default function Town({
   /** What is asked where one stands, or else what was touched. */
   const asked = globe ?? task;
   const words = asked ?? told;
+  const guesses = globe?.act === "guess";
   const act = task && (typeof task.act === "string" ? acts[task.act] : task.act);
   const say = gate
     ? `כאן נכנסים אל ${titles[gate]}. לוחצים על השער, או פשוט רצים פנימה.`
@@ -395,12 +397,14 @@ export default function Town({
         )}
         {street && !menu && !paused && (
           <>
-            <Stick
-              onMove={(x, y) => {
-                if (x || y) setWalked(true);
-                street.steer(x, y);
-              }}
-            />
+            {!guesses && (
+              <Stick
+                onMove={(x, y) => {
+                  if (x || y) setWalked(true);
+                  street.steer(x, y);
+                }}
+              />
+            )}
             {place.globe && (
               <GlobeDial
                 handle={dial}
@@ -414,7 +418,7 @@ export default function Town({
                 onZoom={(way) => street.zoom(way)}
               />
             )}
-            {globe && (
+            {globe && !guesses && (
               <Action
                 name={
                   globe.to
@@ -436,9 +440,10 @@ export default function Town({
                 </svg>
               </Action>
             )}
-            {globe?.act === "back" && (
+            {globe && globe.act !== "choose" && (
               <Suspense>
                 <CountrySigns street={street} />
+                {guesses && <CountryGuess street={street} amount={globe.amount ?? 1} />}
               </Suspense>
             )}
             {task && act && (

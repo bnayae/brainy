@@ -1,9 +1,12 @@
 import * as T from "three";
 import { place, R } from "../ball";
+import type { Country } from "../earth";
 import { BACK, RIGHT, SIDE } from "../eye";
 import type { Landscape } from "../landscape";
 import type { Piece } from "../piece";
+import { Compare } from "./compare";
 import { HOME, type Journey, journeys, peopleOf } from "./data";
+import type { Guess } from "./guess";
 import { type Part, Path } from "./path";
 import { APART, Flag, Glow, People, Quipu } from "./things";
 
@@ -32,12 +35,17 @@ export interface Site {
   calm: boolean;
   /** Where the globe stands on the ground. */
   foot: T.Vector3;
+  /** Which country it is, and all the others. */
+  country: Country;
+  earth: readonly Country[];
+  sound?(name: "tap" | "right" | "place"): void;
 }
 
 const names: Record<Part, string> = {
   flag: "הדגל והבירה",
   proud: "במה גאים כאן?",
   history: "קצת היסטוריה",
+  size: "כמה היא גדולה?",
 };
 /** What is said when a part opens, before anything in it is touched. */
 const opens: Partial<Record<Part, { name: string; text: string }>> = {
@@ -90,69 +98,89 @@ const GOES = 0.9;
 const soft = (k: number) => k * k * (3 - 2 * k);
 const mix = T.MathUtils.lerp;
 
+/** What stands in the landscape to tell about a country. */
+class Has {
+  readonly journey: Journey;
+  readonly flag: Flag;
+  readonly here: People;
+  readonly home: People;
+  readonly quipu: Quipu;
+  /** A point of light on the piece, where the capital is. */
+  readonly city: T.Mesh;
+
+  constructor(journey: Journey, { up, piece, country }: Site) {
+    this.journey = journey;
+    const { quipu } = PLACES[up ? "up" : "wide"];
+    this.flag = new Flag(country.id);
+    this.here = new People(peopleOf(journey.people.millions), "#fbf6ea");
+    this.home = new People(peopleOf(HOME.millions), "#ffd257");
+    this.quipu = new Quipu(quipu.wide, quipu.long, up ? 300 : 190, [
+      ...CORDS.map((c, i) => ({ ...c, knots: journey.history[i]?.knots })),
+      ...THIN,
+    ]);
+    const plain = (colour: string) => new T.Color().setStyle(colour, T.LinearSRGBColorSpace);
+    this.city = new T.Mesh(
+      new T.SphereGeometry(1, 18, 12),
+      new T.MeshBasicMaterial({ color: plain("#fff3b0") }),
+    );
+    this.city.add(
+      new T.Mesh(
+        new T.SphereGeometry(1.45, 18, 12),
+        new T.MeshBasicMaterial({ side: T.BackSide, color: plain("#7a3a12") }),
+      ),
+    );
+    this.city.position.copy(
+      place(journey.capital.at)
+        .multiplyScalar(R * 1.012)
+        .addScaledVector(piece.up, -R),
+    );
+    piece.group.add(this.city);
+    for (const g of this.all) g.rotation.y = SIDE;
+  }
+  get all() {
+    return [this.flag.group, this.here.group, this.home.group, this.quipu.group];
+  }
+  dispose() {
+    for (const one of [this.flag, this.here, this.home, this.quipu]) one.dispose();
+    this.city.removeFromParent();
+    this.city.traverse((m) => {
+      if (!(m instanceof T.Mesh)) return;
+      m.geometry.dispose();
+      m.material.dispose();
+    });
+  }
+}
+
 /**
  * What opens after a country was found: its flag and capital, how many people live there, what they are proud of, and a little
  * history. It lives in the landscape of the country, and the globe goes aside for it.
  */
 export class Tour {
   readonly path: Path;
-  readonly #journey: Journey;
+  /** How large it is next to others. */
+  readonly compare: Compare;
   readonly #site: Site;
   readonly #group = new T.Group();
-  readonly #flag: Flag;
-  readonly #here: People;
-  readonly #home: People;
-  readonly #quipu: Quipu;
+  /** What there is to tell about it. Not every country has that yet. */
+  readonly #has: Has | null;
   readonly #glow = new Glow();
-  readonly #lima: T.Mesh;
   /** How far each of them is there, from 0 to 1. The flag and the quipu are small first, and large when they are opened. */
   readonly #k = { aside: 0, small: 0, flag: 0, people: 0, gone: 0, hangs: 0, quipu: 0, near: 0 };
 
-  /** Null when nobody wrote a journey for this country. `path`: how far one came, when the picture is turned round. */
-  static of(id: string, site: Site, path?: Path): Tour | null {
-    const journey = journeys[id];
-    return journey ? new Tour(id, journey, site, path) : null;
-  }
-  private constructor(id: string, journey: Journey, site: Site, path?: Path) {
-    this.#journey = journey;
+  /** `before`: the one that was here until the picture was turned round. It goes on from there. */
+  constructor(site: Site, before?: Tour | null) {
     this.#site = site;
+    const journey = journeys[site.country.id];
     this.path =
-      path ??
-      new Path(["flag", "proud", "history"], {
-        proud: journey.proud.map((p) => p.id),
-        history: journey.history.map((m) => m.id),
+      before?.path ??
+      new Path(journey ? ["flag", "proud", "history", "size"] : ["size"], {
+        proud: journey?.proud.map((p) => p.id),
+        history: journey?.history.map((m) => m.id),
       });
-    const { quipu } = PLACES[site.up ? "up" : "wide"];
-    this.#flag = new Flag(id);
-    this.#here = new People(peopleOf(journey.people.millions), "#fbf6ea");
-    this.#home = new People(peopleOf(HOME.millions), "#ffd257");
-    this.#quipu = new Quipu(quipu.wide, quipu.long, site.up ? 300 : 190, [
-      ...CORDS.map((c, i) => ({ ...c, knots: journey.history[i]?.knots })),
-      ...THIN,
-    ]);
-    // A point of light on the piece, where the capital is.
-    this.#lima = new T.Mesh(
-      new T.SphereGeometry(1, 18, 12),
-      new T.MeshBasicMaterial({ color: new T.Color().setStyle("#fff3b0", T.LinearSRGBColorSpace) }),
-    );
-    const edge = new T.Mesh(
-      new T.SphereGeometry(1.45, 18, 12),
-      new T.MeshBasicMaterial({
-        side: T.BackSide,
-        color: new T.Color().setStyle("#7a3a12", T.LinearSRGBColorSpace),
-      }),
-    );
-    this.#lima.add(edge);
-    const { piece } = site;
-    this.#lima.position.copy(
-      place(journey.capital.at)
-        .multiplyScalar(R * 1.012)
-        .addScaledVector(piece.up, -R),
-    );
-    piece.group.add(this.#lima);
-    this.#group.add(this.#flag.group, this.#here.group, this.#home.group, this.#quipu.group, this.#glow.mesh);
-    for (const g of [this.#flag.group, this.#here.group, this.#home.group, this.#quipu.group])
-      g.rotation.y = SIDE;
+    this.compare = new Compare(site, before?.compare.guess);
+    this.#has = journey ? new Has(journey, site) : null;
+    if (this.#has) this.#group.add(...this.#has.all);
+    this.#group.add(this.#glow.mesh);
     site.view.scene.add(this.#group);
     this.step(0, 0);
   }
@@ -175,17 +203,25 @@ export class Tour {
   }
   get says(): { name: string; text: string } | null {
     const { part, thing } = this.path;
-    const { capital, proud, history } = this.#journey;
-    if (!part) return null;
+    if (part === "size") return this.compare.guess.says;
+    if (!part || !this.#has) return null;
+    const { capital, proud, history } = this.#has.journey;
     if (part === "flag") return { name: capital.title, text: capital.text };
     const told = [...proud, ...history].find((t) => t.id === thing);
     return told ? { name: told.title, text: told.text } : (opens[part] ?? null);
   }
   open(id: string): boolean {
-    return this.path.open(id);
+    return this.path.part === "size" ? this.compare.choose(id) : this.path.open(id);
+  }
+  /** One says now how many it is. */
+  get asks(): Guess | null {
+    const { guess } = this.compare;
+    return this.path.part === "size" && guess.phase === "guess" ? guess : null;
   }
   /** One step back. False when one is at the country already. */
   back(): boolean {
+    // Whoever leaves in the middle of a guess begins with another one.
+    if (this.path.part === "size") this.compare.guess.leave();
     return this.path.back();
   }
 
@@ -195,7 +231,7 @@ export class Tour {
     return PLACES[this.#site.up ? "up" : "wide"];
   }
   /** What the way to a part is: the thing in the landscape that it grows from. Where it is, and where its name stands under it. */
-  #door(part: Part): { spot: T.Vector3; low: number } {
+  #door(part: Exclude<Part, "size">, journey: Journey): { spot: T.Vector3; low: number } {
     const { view } = this.#site;
     const { flag } = this.#p;
     const [x, y, w] = flag.small;
@@ -204,7 +240,7 @@ export class Tour {
       const [x, y] = this.#hangs;
       return { spot: view.point(x, y + 14, BEFORE)[0], low: this.#site.up ? 34 : 26 };
     }
-    const way = this.#journey.proud
+    const way = journey.proud
       .map((p) => this.#spot(p))
       .sort((a, b) => Math.abs(a[0] - this.#p.proud) - Math.abs(b[0] - this.#p.proud))[0] ?? [0, 0];
     return { spot: view.point(way[0], way[1], 12)[0], low: 20 };
@@ -222,13 +258,21 @@ export class Tour {
   signs(): (Sign & { spot: T.Vector3 })[] {
     const { view } = this.#site;
     const { part } = this.path;
-    const { proud, history, capital, people } = this.#journey;
+    if (part === "size") return this.compare.signs();
+    const { door } = this.compare;
+    const size = this.path
+      .ways()
+      .filter((w) => w.id === "size")
+      .map((w) => ({ ...w, name: names.size, ...door }));
+    if (!this.#has) return size;
+    const { journey, here: lives, home, city: at, quipu: cords } = this.#has;
+    const { proud, history, capital, people } = journey;
     const down = (v: T.Vector3, by: number, behind: number) =>
       v.clone().addScaledVector(new T.Vector3(0, 1, 0), -by * view.point(0, 0, behind)[1]);
     // Names come when the things that they name are there.
     const k = this.#k;
     const here = { flag: k.people, proud: k.near, history: k.quipu };
-    const ways = !part || here[part] > 0.6 ? this.path.ways() : [];
+    const ways = (!part || here[part] > 0.6 ? this.path.ways() : []).filter((w) => w.id !== "size");
     const all = ways.flatMap((w): (Sign & { spot: T.Vector3 })[] => {
       const thing = proud.find((p) => p.id === w.id);
       if (thing) {
@@ -240,13 +284,13 @@ export class Tour {
       const moment = history[i];
       if (moment) {
         const { quipu } = this.#p;
-        const [x, y] = this.#quipu.begins(i);
+        const [x, y] = cords.begins(i);
         const px = (v: number) => view.point(quipu.x + x, quipu.top - y + v, BEHIND)[0];
         return [
           { ...w, name: moment.when, more: moment.name, spot: px(quipu.long / 2), at: px(quipu.long + 6) },
         ];
       }
-      const { spot, low } = this.#door(w.id as Part);
+      const { spot, low } = this.#door(w.id as Exclude<Part, "size">, journey);
       return [{ ...w, name: names[w.id as Part], spot, at: down(spot, low, BEHIND) }];
     });
     if (part === "flag" && this.#k.people > 0.6) {
@@ -255,28 +299,28 @@ export class Tour {
         all.push({ id, name, more, tells: true, next: false, now: false, at, spot: at });
       };
       const n = Math.round(people.millions);
-      under(this.#here.group, peopleOf(people.millions).length, `${n} מיליון`, "אנשים גרים כאן", "people");
-      under(this.#home.group, 1, `${Math.round(HOME.millions)} מיליון`, "בישראל", "home");
-      const at = this.#lima.getWorldPosition(new T.Vector3());
+      under(lives.group, peopleOf(people.millions).length, `${n} מיליון`, "אנשים גרים כאן", "people");
+      under(home.group, 1, `${Math.round(HOME.millions)} מיליון`, "בישראל", "home");
+      const on = at.getWorldPosition(new T.Vector3());
       const city = { id: "capital", name: capital.name, tells: true as const, next: false, now: true };
-      all.push({ ...city, at, spot: at, beside: capital.side });
+      all.push({ ...city, at: on, spot: on, beside: capital.side });
     }
-    return all;
+    return [...all, ...size];
   }
 
   // ---- One picture after another
 
   /** `there`: the landscape stands, and nobody is on the way home. */
-  step(dt: number, time: number, there = true) {
-    const { calm, view, piece } = this.#site;
+  step(dt: number, time: number, there = true, x?: number, z?: number) {
+    const { calm, view } = this.#site;
     const { part } = this.path;
     const at = there ? part : null;
     const want = {
       aside: at ? 1 : 0,
-      small: !there || part === "proud" || part === "history" ? 0 : 1,
+      small: !there || (part && part !== "flag") ? 0 : 1,
       flag: at === "flag" ? 1 : 0,
       people: at === "flag" ? 1 : 0,
-      gone: at === "proud" || at === "history" ? 1 : 0,
+      gone: at && at !== "flag" ? 1 : 0,
       // The small one hangs on the wall as soon as it leads somewhere.
       hangs: there && (at === "history" || this.path.ways().some((w) => w.id === "history")) ? 1 : 0,
       quipu: at === "history" ? 1 : 0,
@@ -286,49 +330,9 @@ export class Tour {
       const d = want[name] - this.#k[name];
       this.#k[name] += calm ? d : Math.sign(d) * Math.min(Math.abs(d), dt / GOES);
     }
-    const k = this.#k;
-    const p = this.#p;
-
-    // The flag: it goes up behind the wall, and grows when one comes to it.
-    const [f, s] = [soft(k.flag), soft(k.small)];
-    const [x, y, w] = [0, 1, 2].map((i) => mix(p.flag.small[i] ?? 0, p.flag.large[i] ?? 0, f)) as [
-      number,
-      number,
-      number,
-    ];
-    const foot = this.#site.up ? 520 : 290;
-    const [fp, fk] = view.point(x, y + (1 - s) * (foot - y + 20), BEHIND);
-    const flag = this.#flag.group;
-    flag.visible = s > 0.001;
-    flag.position.copy(fp);
-    flag.scale.setScalar(fk * w);
-    this.#flag.long = (foot - y) / w;
-    this.#flag.step(calm ? 0.4 : time);
-
-    const { here, home, near } = p.people;
-    for (const [g, to] of [
-      [this.#here, here],
-      [this.#home, home],
-    ] as const) {
-      g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);
-      g.there = k.people;
-    }
-
-    // The quipu hangs on the wall, and then between its poles.
-    const q = soft(k.quipu);
-    const quipu = this.#quipu.group;
-    const [a, ak] = view.point(...this.#hangs, BEFORE);
-    const [b, bk] = view.point(p.quipu.x, p.quipu.top, BEHIND);
-    quipu.visible = k.hangs > 0.001;
-    quipu.position.lerpVectors(a, b, q);
-    quipu.scale.setScalar(mix(ak * mix(0.2, 0.28, this.aside), bk, q) * Math.max(0.001, soft(k.hangs)));
-    this.#quipu.hung = T.MathUtils.clamp(q * 2 - 1, 0, 1);
-    this.#quipu.step(calm ? 0 : time);
-
-    this.#lima.visible = k.flag > 0.5;
-    this.#lima.scale.setScalar(
-      (0.095 / (piece.group.scale.x || 1)) * (calm ? 1 : 1 + 0.12 * Math.sin(time * 4)),
-    );
+    this.compare.show(at === "size" ? "open" : there && !part ? "leads" : null);
+    this.compare.step(dt, time, x, z);
+    if (this.#has) this.#tell(this.#has, time);
 
     // The light is on what comes next, or on what is told about.
     const ways = there ? this.path.ways() : [];
@@ -343,18 +347,56 @@ export class Tour {
       glow.scale.setScalar(view.point(0, 0, BEHIND)[1] * wide);
     }
   }
+  #tell(has: Has, time: number) {
+    const { calm, view, piece } = this.#site;
+    const k = this.#k;
+    const p = this.#p;
+
+    // The flag: it goes up behind the wall, and grows when one comes to it.
+    const [f, s] = [soft(k.flag), soft(k.small)];
+    const [x, y, w] = [0, 1, 2].map((i) => mix(p.flag.small[i] ?? 0, p.flag.large[i] ?? 0, f)) as [
+      number,
+      number,
+      number,
+    ];
+    const foot = this.#site.up ? 520 : 290;
+    const [fp, fk] = view.point(x, y + (1 - s) * (foot - y + 20), BEHIND);
+    const cloth = has.flag.group;
+    cloth.visible = s > 0.001;
+    cloth.position.copy(fp);
+    cloth.scale.setScalar(fk * w);
+    has.flag.long = (foot - y) / w;
+    has.flag.step(calm ? 0.4 : time);
+
+    const { here, home, near } = p.people;
+    for (const [g, to] of [
+      [has.here, here],
+      [has.home, home],
+    ] as const) {
+      g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);
+      g.there = k.people;
+    }
+
+    // The quipu hangs on the wall, and then between its poles.
+    const q = soft(k.quipu);
+    const quipu = has.quipu.group;
+    const [a, ak] = view.point(...this.#hangs, BEFORE);
+    const [b, bk] = view.point(p.quipu.x, p.quipu.top, BEHIND);
+    quipu.visible = k.hangs > 0.001;
+    quipu.position.lerpVectors(a, b, q);
+    quipu.scale.setScalar(mix(ak * mix(0.2, 0.28, this.aside), bk, q) * Math.max(0.001, soft(k.hangs)));
+    has.quipu.hung = T.MathUtils.clamp(q * 2 - 1, 0, 1);
+    has.quipu.step(calm ? 0 : time);
+
+    has.city.visible = k.flag > 0.5;
+    has.city.scale.setScalar(
+      (0.095 / (piece.group.scale.x || 1)) * (calm ? 1 : 1 + 0.12 * Math.sin(time * 4)),
+    );
+  }
   dispose() {
-    this.#flag.dispose();
-    this.#here.dispose();
-    this.#home.dispose();
-    this.#quipu.dispose();
+    this.#has?.dispose();
+    this.compare.dispose();
     this.#glow.dispose();
-    this.#lima.removeFromParent();
-    this.#lima.traverse((m) => {
-      if (!(m instanceof T.Mesh)) return;
-      m.geometry.dispose();
-      m.material.dispose();
-    });
     this.#group.removeFromParent();
   }
 }

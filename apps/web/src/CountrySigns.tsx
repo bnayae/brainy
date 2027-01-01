@@ -1,3 +1,4 @@
+import { Action, Amount } from "@brainy/ui";
 import type { GlobeSign, Town } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 
@@ -40,7 +41,7 @@ export default function CountrySigns({ street }: { street: Town }) {
         const words = (
           <>
             {s.name}
-            {s.more && <small>{s.more}</small>}
+            {s.more && <small> {s.more}</small>}
           </>
         );
         return s.tells ? (
@@ -63,5 +64,21 @@ export default function CountrySigns({ street }: { street: Town }) {
         );
       })}
     </div>
+  );
+}
+
+/** In the place of the stick: how many times one country goes into the other. And the button that shows it. */
+export function CountryGuess({ street, amount }: { street: Town; amount: number }) {
+  return (
+    <>
+      <Amount name="כמה פעמים" value={amount} onTurn={(by) => street.guess(by)} thumb>
+        <output aria-label="כמה פעמים">{amount}</output>
+      </Amount>
+      <Action name="לראות כמה נכנסות" ready onPress={() => street.enter()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.9">
+          <path d="M5 12.500l4.700 4.700L19 7.500" />
+        </svg>
+      </Action>
+    </>
   );
 }

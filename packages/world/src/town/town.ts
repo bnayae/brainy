@@ -978,6 +978,10 @@ export class Town {
   openSign(id: string) {
     this.#globe?.open(id);
   }
+  /** More, or less, while an amount is asked at the globe. It answers how much really changed. */
+  guess(by: number): number {
+    return this.#globe?.turn(by) ?? 0;
+  }
   /** What the button does: at the globe it chooses a country or goes back, and at a gate one goes in. */
   enter() {
     if (this.#globe?.on) return this.#globe.act();

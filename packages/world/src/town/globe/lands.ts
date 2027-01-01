@@ -15,8 +15,6 @@ export interface Land {
   nearer?: number;
   /** An owner hasn't seen it yet, so players don't either. */
   waits?: true;
-  /** There is more to know about it, in tour/data.ts. */
-  tour?: true;
   /** What the place around the globe becomes. It is fetched only when the country is chosen. */
   landscape?: Landscape;
 }
@@ -334,7 +332,6 @@ export const lands: readonly Land[] = [
     fact: "באזור אגם טיטיקקה התחילו לגדל תפוחי אדמה לפני כ־8,000 שנה.",
     source: "https://cipotato.org/potato/native-potato-varieties/",
     face: { picture: peru.face, west: -82, south: -19, side: 19.4 },
-    tour: true,
     // Terraces with potatoes in flower, high in the Andes, and a condor.
     landscape: {
       boards: withMore(
