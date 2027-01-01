@@ -230,7 +230,7 @@ export class Press implements Stage {
       name: "מה קורה בציור?",
       text:
         this.#hints > 1
-          ? `המשפט הוא ${this.#whole(now.time)} העיגול שלו מאיר.`
+          ? `${this.#whole(now.time)} העיגול שלו מאיר.`
           : this.#hints
             ? `בציור זה ${when}.`
             : "הולכים אל המשפט שמתאים לציור, ולוחצים.",
