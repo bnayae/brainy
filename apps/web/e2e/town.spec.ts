@@ -1264,6 +1264,8 @@ test.describe("walking between the places", () => {
   for (const { id, name, capital, people, thing, moment } of [
     { id: "EG", name: "מצרים", capital: "קהיר", people: "110 מיליון", thing: "תמרים", moment: /1869/ },
     { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
+    { id: "GR", name: "יוון", capital: "אתונה", people: "10 מיליון", thing: "עץ זית", moment: /1821/ },
+    { id: "NO", name: "נורווגיה", capital: "אוסלו", people: "6 מיליון", thing: "סירת עץ", moment: /1814/ },
   ])
     test(`after ${id} was found its history hangs on painted sheets`, async ({ page }) => {
       const errors: string[] = [];
