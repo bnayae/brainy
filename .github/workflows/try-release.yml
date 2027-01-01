@@ -1,0 +1,31 @@
+name: Update from the version before
+on:
+  push:
+    branches: [claude/project-thread-boj5js]
+permissions:
+  contents: read
+jobs:
+  update:
+    strategy: { fail-fast: false, matrix: { android: ["34", "36"] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Both versions, with the same key
+        run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          git worktree add ../before 29fa61c
+          (cd ../before && npm ci && npm run android:sync && VERSION_CODE=1 bash ci/build-release.sh)
+          echo "BEFORE=$(cd ../before && pwd)/apps/android/android/app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_ENV"
+          npm ci && npm run android:sync && VERSION_CODE=2 bash ci/build-release.sh
+      - run: bash ci/start-phone.sh
+        env: { ANDROID: "${{ matrix.android }}" }
+      - run: bash ci/try-later.sh
