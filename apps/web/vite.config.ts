@@ -37,6 +37,36 @@ const keepAssets = (): Plugin => ({
   },
 });
 
+/**
+ * Small pieces that the square brings every time it opens. Left alone, each of them becomes a file of its own once a new
+ * game uses it too, and the opening asks for one file more (budgets.json). Together they are three files, whoever uses them.
+ */
+const together = {
+  walking: [
+    "characters/hands",
+    "characters/powers/sparks",
+    "characters/powers/strokes",
+    "street/looks/parts",
+    "street/marks",
+    "street/meter",
+    "street/rooftops/places",
+    "street/scenery",
+    "town/onward",
+    "yard/signs",
+  ].map((file) => `/packages/world/src/${file}.ts`),
+  pressing: ["amount/turn.ts", "amount/Amount.tsx", "menu/topics.ts", "Help.tsx"].map(
+    (file) => `/packages/ui/src/${file}`,
+  ),
+  learning: [
+    "/games/street-tasks/src/view/sums.ts",
+    "/packages/game-sdk/src/define.ts",
+    "/packages/world/src/town/lab/elements.ts",
+    "/packages/world/src/town/lab/glassware.ts",
+    "/packages/world/src/town/lab/names.ts",
+    "/packages/world/src/town/plays/things.ts",
+  ],
+};
+
 // base "./": the same build also runs from inside the Android app.
 export default defineConfig({
   base: "./",
@@ -50,6 +80,24 @@ export default defineConfig({
     waitingPlugin(),
   ],
   // Nothing is written into the code as data: the security headers of the site don't let it load.
-  build: { target: "es2022", assetsInlineLimit: 0 },
+  build: {
+    target: "es2022",
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            ...Object.entries(together).map(([name, files]) => ({
+              name,
+              test: (id: string) => files.some((file) => id.replaceAll("\\", "/").endsWith(file)),
+            })),
+            // What the first file needs comes as one file too, and not in ten.
+            { name: "first", tags: ["$initial" as const] },
+          ],
+        },
+      },
+    },
+  },
   preview: { headers },
 });
