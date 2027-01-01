@@ -31,7 +31,7 @@ import type { Made, Task, Told } from "./lab/data";
 import type { Live, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { filesOf, type TownPlace, views } from "./places";
-import type { MakePlay, Play, PlayOptions } from "./plays/play";
+import type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, type Sign, signsOf } from "./signs";
 import { BODY, type Eye, eyeAt, follow, height, stand, steer } from "./walk";
@@ -92,7 +92,7 @@ export interface TownOptions {
   /** What moves here, or comes and goes, for a place that belongs to a game. */
   live?(stage: Stage): Live;
   /** What is learned in this street by walking in it, and what it remembers. Its code comes together with the place. */
-  play?(): Promise<{ make: MakePlay; memory: PlayOptions["memory"] } | null>;
+  play?(): Promise<{ make: MakePlay; takes?: Takes; memory: PlayOptions["memory"] } | null>;
   /** Circles where one can do something. */
   spots?: readonly Spot[];
   /** The player came to one of them, or left it. */
@@ -266,6 +266,10 @@ export class Town {
       if (k !== "ring") t.wrapT = RepeatWrapping;
     }
     this.#held = Object.values(tex);
+    for (const part of parts) {
+      const takes = play?.takes?.[part.name];
+      if (takes) part.spots = part.spots.filter((at) => !takes(at));
+    }
     this.#data = data;
     this.#place = new PlaceScene(data, parts, tex, small, ways.length > 0, lab?.Lab, {
       onTask: (task) => {

@@ -16,5 +16,5 @@ export {
   views,
   waysFrom,
 } from "./places";
-export type { MakePlay, Play, PlayOptions } from "./plays/play";
+export type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
 export { Town, type TownOptions } from "./town";

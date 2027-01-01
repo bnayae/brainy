@@ -36,6 +36,43 @@ export interface Play {
   dispose(): void;
 }
 export type MakePlay = (o: PlayOptions) => Play;
+/** Which things of the street a play moves by itself, by their names: the street doesn't draw those that it says yes to. */
+export type Takes = Readonly<Record<string, (at: readonly number[]) => boolean>>;
+
+/** The longest that the player's light is waited for, in seconds. */
+const LATE = 1.6;
+/** The player sends its light to something, and then it happens. Nobody waits longer than that, whatever becomes of it. */
+export class Sent {
+  #now: { left: number; then(): void } | null = null;
+  readonly #power: PlayOptions["power"];
+  constructor(power: PlayOptions["power"]) {
+    this.#power = power;
+  }
+  /** It is on its way. */
+  get going() {
+    return !!this.#now;
+  }
+  go(at: readonly [x: number, y: number, z: number], then: () => void) {
+    if (this.#now) return;
+    const mine = { left: LATE, then };
+    this.#now = mine;
+    const lands = () => this.#lands(mine);
+    void this.#power(at).then(lands, lands);
+  }
+  #lands(what: { then(): void }) {
+    if (this.#now !== what) return;
+    this.#now = null;
+    what.then();
+  }
+  step(dt: number) {
+    if (!this.#now) return;
+    this.#now.left -= dt;
+    if (this.#now.left < 0) this.#lands(this.#now);
+  }
+  drop() {
+    this.#now = null;
+  }
+}
 
 /** Seconds until the camera is where one sees all of it, and until it is back behind the player. */
 const COMES = 1;
