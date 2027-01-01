@@ -89,6 +89,12 @@ body > .tw-canvas {
     opacity: 0;
   }
 }
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .tw-told {
+    opacity: 0;
+  }
+}
 /* A fraction in a line: one number over the other. */
 .tw-part {
   display: inline-flex;

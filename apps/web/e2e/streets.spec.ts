@@ -943,6 +943,8 @@ test.describe("the board in the square", () => {
     await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
     await help.click();
     await expect(learn).toBeVisible();
+    // On a phone its ways open where the words are, so the words wait.
+    await expect(told(page)).toHaveCSS("opacity", test.info().project.name === "desktop" ? "1" : "0");
     await shot(page, "help-1-ways");
     await learn.click();
     const steps = [
