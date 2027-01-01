@@ -336,7 +336,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
       slab: new URL("../../assets/town/body/slab.avif", import.meta.url).href,
     },
-    size: 1_330_000,
+    size: 1_200_000,
     hint: { to: "biology", grows: "strand" },
     people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
   },

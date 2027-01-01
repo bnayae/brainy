@@ -10,8 +10,10 @@ import { kinds } from "../../src/town/body/kinds.ts";
 const WIDEST = 0.04;
 /** The most light that a point keeps (paint.ts). It is kept as its root, so that the dark has as many steps as the eye sees. */
 const MOST = 2.5;
-const kept = (v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v) / MOST)) * 255);
-const byte = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
+const kept = (v) => 3 * Math.round(Math.sqrt(Math.min(1, Math.max(0, v) / MOST)) * 85);
+/** In as few steps as the eye needs, because every step that is left out makes the file lighter. */
+const byte = (v) => Math.max(-126, Math.min(126, 3 * Math.round(v * 42)));
+const rough = (v) => Math.max(-126, Math.min(126, 9 * Math.round(v * 14)));
 
 /** One group of shapes that is drawn, and left out of the picture, as one. */
 class Group {
@@ -37,7 +39,7 @@ class Group {
       const three = (v) => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
       this.points.push(...three(at), line[i]);
       this.looks.push(...three(normal).map(byte), paint[i]);
-      this.inks.push(...three(ink).map(byte), tag[i]);
+      this.inks.push(...three(ink).map(rough), tag[i]);
       this.tints.push(...three(tint).map(kept), Math.round(shine[i] * 255));
     }
     for (let i = 0; i < index.length; i += 3)
@@ -126,7 +128,9 @@ export class Pack {
       const size = high.map((v, k) => v - low[k] || 1);
       const many = g.points.length / 4;
       const point = Uint16Array.from(g.points, (v, j) =>
-        Math.round(j % 4 === 3 ? (v / WIDEST) * 65535 : ((v - low[j % 4]) / size[j % 4]) * 65535),
+        j % 4 === 3
+          ? Math.round((v / WIDEST) * 65535)
+          : Math.min(65535, 4 * Math.round(((v - low[j % 4]) / size[j % 4]) * 16384)),
       );
       slots.push(
         [`P${i}`, tight(point, 4)],
