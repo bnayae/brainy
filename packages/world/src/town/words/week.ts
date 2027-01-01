@@ -229,6 +229,8 @@ export class Week extends Station {
     const acts = this.phase !== "done" && !this.proof && now.kind === "gap";
     this.#sides.forEach((f, i) => {
       f.does(acts && (all || i === this.#about) ? now.act : null);
+      const one = now.kind === "gap" || this.proof;
+      f.name = all ? "they" : !one || i === this.#about ? (f.he ? "he" : "she") : "";
     });
     if (this.phase !== "miss") this.#wrong = -1;
   }

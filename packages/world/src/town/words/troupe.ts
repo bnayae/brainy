@@ -98,8 +98,8 @@ export class Troupe {
     this.#names.forEach((name, i) => {
       const f = this.#friends[i];
       if (!f) return;
-      name.write(f.he ? "he" : "she");
-      name.shown = seen && to === at && f.shown;
+      if (f.name) name.write(f.name);
+      name.shown = seen && to === at && f.shown && !!f.name;
       name.step(dt, new T.Vector3(f.at[0], 0.02, f.at[1] + 0.5), cam, page, calm);
     });
     if (!seen) {

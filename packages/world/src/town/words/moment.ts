@@ -12,8 +12,8 @@ const X = 0.6;
 const NEXT = 1.9;
 const ROW = -9.9;
 const BACK = -11.7;
-/** Where one comes to. */
-export const MOMENT = [X + NEXT / 2, -7.9] as const;
+/** Where one comes to: seen from the camera between two of them, so that nobody is hidden. */
+export const MOMENT = [X + 0.73, -7.9] as const;
 const ACTS: readonly Act[] = ["run", "wave", "drink", "eat", "jump", "read"];
 
 /** What happens now: somebody does what the sentence says, as long as one sees it. */
@@ -59,6 +59,11 @@ export class Moment extends Station {
     const still = this.proof || this.phase === "done";
     this.friends.forEach((f, i) => {
       f.does(still && (i === this.#about || this.phase === "done") ? null : (this.#does[i] ?? null));
+      const now = this.round?.now;
+      const all = !this.proof && now?.kind === "who";
+      const many = now?.kind === "gap" && now.many;
+      // Where a sentence is about one of them, or about all, the others aren't called anything.
+      f.name = all || i === this.#about ? (many ? "they" : f.he ? "he" : "she") : "";
     });
   }
   #who(i: number): Who {

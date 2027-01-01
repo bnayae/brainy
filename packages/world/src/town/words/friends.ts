@@ -133,6 +133,8 @@ export class Friend {
   #at: readonly [x: number, z: number] = [0, 0];
   readonly #shade: T.Mesh;
   shown = true;
+  /** What a sentence calls them, and nothing when it isn't about them. */
+  name = "";
   #does: Does | null = null;
   #act: Act | null = null;
   #things: Shelf | null = null;
@@ -144,6 +146,7 @@ export class Friend {
   constructor(who: Player, he: boolean, shade: T.Mesh) {
     this.who = who;
     this.he = he;
+    this.name = he ? "he" : "she";
     this.#shade = shade;
     who.over((o) => {
       this.#does = new Does(o);
