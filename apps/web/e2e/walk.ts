@@ -41,6 +41,13 @@ export const press = (page: Page, name: string) => page.getByRole("button", { na
 
 export const says = async (page: Page) => (await told(page).textContent()) ?? "";
 
+/**
+ * Presses the button that has this name now. An ordinary click waits for a few pictures, and where only one is drawn in a
+ * second the same button may meanwhile answer the next question.
+ */
+export const hits = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true, disabled: false }).dispatchEvent("click", undefined, slow);
+
 /** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
 export async function does(page: Page, name: string) {
   const before = await says(page);
@@ -53,7 +60,7 @@ export async function does(page: Page, name: string) {
     console.log(`"${name}" stays closed at ${JSON.stringify(await where(page))}: ${await says(page)}`);
     throw error;
   }
-  await button.click();
+  await hits(page, name);
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
   let closed = 0;
   await expect

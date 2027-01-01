@@ -1,6 +1,20 @@
 import { expect, type Page, test } from "@playwright/test";
 import { pace, quick } from "./pace";
-import { does, press, reads, remembers, says, shooter, slow, told, tries, walk, watch, where } from "./walk";
+import {
+  does,
+  hits,
+  press,
+  reads,
+  remembers,
+  says,
+  shooter,
+  slow,
+  told,
+  tries,
+  walk,
+  watch,
+  where,
+} from "./walk";
 
 // The streets where one learns by walking: what stands in them is seen in a real browser, from where one plays.
 const shot = shooter("streets");
@@ -203,7 +217,7 @@ test.describe("the table of experiments", () => {
     // or the last press would already answer.
     for (let i = 0; i < 6 && !/מה יש עכשיו/.test(await says(page)); i++) {
       const before = await says(page);
-      await page.getByRole("button", { name: "להוסיף לקערה", exact: true, disabled: false }).click(slow);
+      await hits(page, "להוסיף לקערה");
       await expect(told(page)).not.toHaveText(before, slow);
     }
     await expect(told(page)).toContainText("מה יש עכשיו בקערה", slow);
@@ -242,12 +256,15 @@ test.describe("the table of experiments", () => {
       await shot(page, `table-${level + 4}-${id}-1`);
       const all = circles(page, many);
       const over = /✓|מאיפה|מה קרה/;
-      for (let i = 0; i < 12 && !over.test(await says(page)); i++) {
+      for (let i = 0; i < 20 && !over.test(await says(page)); i++) {
         await walk(page, all[i % all.length] ?? [0, 0], 0.3);
         const go = page.getByRole("button", { name: "לבחור בדרך הזאת", exact: true, disabled: false });
-        if (await go.count()) await go.click();
-        await pace(page, 8);
-        await page.waitForTimeout(4000);
+        const before = await says(page);
+        // A circle that was tried is closed, and so are all of them as long as one still looks at what came of it.
+        if (await go.count()) {
+          await hits(page, "לבחור בדרך הזאת");
+          await expect(told(page)).not.toHaveText(before, slow);
+        } else await page.waitForTimeout(1500);
         if (i < 2) await shot(page, `table-${level + 4}-${id}-${i + 2}`);
       }
       if (!/✓/.test(await says(page))) await tries(page, circles(page, 3), /✓/, { near: 0.3 });
