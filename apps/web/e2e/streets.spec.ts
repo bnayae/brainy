@@ -393,8 +393,12 @@ test.describe("the doors of the geometry", () => {
     await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
     await shot(page, "doors-1-three");
     // Nobody has to press: one walks through the one on the left, and sees what it is.
-    await walk(page, [-2.72, 3.4], 0.25);
-    await walk(page, [-2.72, 0.9], 0.3);
+    // A shape may stand on a side that isn't under its middle, and there is a post in the middle then.
+    for (const aside of [0, -0.6, 0.5]) {
+      if (/צלעות|איך יודעים/.test(await says(page))) break;
+      await walk(page, [-2.72 + aside, 3.4], 0.2, true);
+      await walk(page, [-2.72 + aside, 0.9], 0.3, true);
+    }
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
     await walk(page, [-2.72, 3.6], 0.3);

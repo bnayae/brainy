@@ -122,6 +122,7 @@ The owners want the app to stay as fast as it is, however much is added. `docs/s
 - Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
 - The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
 - What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- A new place downloads by itself when one goes to it, up to 10 MB a place, and stays on the device. The app without such places stays under 48 MB.
 - Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy
