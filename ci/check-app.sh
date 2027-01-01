@@ -27,7 +27,8 @@ perms="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | gr
 check "permissions" "$perms" "$allowed"
 
 # Tied to the fonts of Google Play services, the app is closed by Android whenever those start over (AndroidManifest.xml).
-if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q EmojiCompatInitializer; then bad "the app asks Play services for a font"; else ok "the app asks Play services for no font"; fi
+manifest="$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")"
+if grep -q EmojiCompatInitializer <<<"$manifest"; then bad "the app asks Play services for a font"; else ok "the app asks Play services for no font"; fi
 
 # Google Play doesn't accept an app for children that only shows a website, so the games must be inside.
 files="$(unzip -l "$APK")"
