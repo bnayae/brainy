@@ -1,4 +1,5 @@
 import type { Link } from "@brainy/game-sdk";
+import { divide } from "@brainy/language";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Story } from "../logic";
@@ -68,7 +69,7 @@ export function Guide({ onClose }: { onClose(): void }) {
           ))}
         </div>
         <bdi className="bf-math" dir="ltr">
-          {step.math}
+          {step.math.replace(":", divide)}
         </bdi>
       </div>
       <Turn at={at} of={guide.length} last="הבנתי" onTurn={setAt} onEnd={onClose} />

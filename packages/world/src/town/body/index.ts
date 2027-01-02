@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import * as T from "three";
 import type { Blob3D } from "../../street/load";
 import { Kit, letGo } from "../../ways/kit";
@@ -5,7 +6,7 @@ import type { DaySun } from "../data";
 import { fire } from "../flame";
 import type { Live, Stage } from "../live";
 import { Words } from "../words/spots";
-import { SAME, type Same, type Skeletons } from "./bones";
+import { calledInPlate, type InPlate, PLATE, SAME, type Same, type Skeletons } from "./bones";
 import { floors, paints } from "./paint";
 import { type BodyData, inkedOf, shapesOf } from "./shapes";
 
@@ -160,15 +161,15 @@ export class Body implements Live, Skeletons {
     ) as [number, number];
     return i < 0 || j < 0 || i >= plate.side || j >= plate.side ? 0 : (this.#bones[j * plate.side + i] ?? 0);
   }
-  under(x: number, z: number) {
-    return this.#data.plate.names[this.#boneAt(x, z) - 1] ?? null;
+  under(x: number, z: number): InPlate | null {
+    return PLATE[this.#boneAt(x, z) - 1]?.[0] ?? null;
   }
   show(bone: Same | null, who: "one" | "all" = "all", plate?: string) {
     this.#shows = {
       bone: bone ? SAME.indexOf(bone) + 1 : 0,
       one: !!bone,
       all: !!bone && who === "all",
-      plate: plate ? this.#data.plate.names.indexOf(plate) + 1 : 0,
+      plate: PLATE.findIndex(([id]) => id === plate) + 1,
     };
   }
   /** What stands out comes softly, and breathes. */
@@ -231,7 +232,7 @@ export class Body implements Live, Skeletons {
     if (told && told !== this.#under.bone.value) {
       this.#under.bone.value = told;
       lit.value = this.#calm ? 1 : Math.min(lit.value, 0.25);
-      if (bone) this.#bone.write(this.#data.plate.names[bone - 1] ?? "", "rtl");
+      if (bone) this.#bone.write(sentence(calledInPlate(PLATE[bone - 1]?.[0] ?? "")), "rtl");
     }
     lit.value += ((told ? 1 : 0) - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
     this.#bone.shown = bone > 0;

@@ -1,3 +1,4 @@
+import { divide } from "@brainy/language";
 import {
   type Choice,
   figures,
@@ -206,7 +207,7 @@ export const sizesStation =
         big: 0.86,
         draw: (r) => {
           const text = `${r}`;
-          if (text.startsWith("=")) return { draw: reckoned(text.slice(1)) };
+          if (text.startsWith("=")) return { draw: reckoned(text.slice(1).replace(":", divide)) };
           const draw = drawingOf(text);
           return { ...(draw ? { draw } : {}), under: REASONS[text] };
         },

@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { LETTERS } from "@brainy/world/forge";
 import { Formula } from "@brainy/world/formula";
@@ -104,7 +105,7 @@ function Part({
       <b className="bf-letters" aria-hidden="true">
         {LETTERS[metal]}
       </b>
-      <span>{nameOf[metal]}</span>
+      <span>{sentence(nameOf[metal])}</span>
       <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{many}</output>
     </>
   );

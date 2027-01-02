@@ -11,6 +11,8 @@ export interface Language {
   zones: readonly string[];
   /** The sign of division between two numbers, as it is taught there. */
   divide: string;
+  /** How what is left over is written after the result, as it is taught there. */
+  remainder: string;
   /** What the listening of the phone calls it, for the search by voice. */
   voice: string;
   /** One question in this language, for whoever may prefer it. */
@@ -25,6 +27,7 @@ export const languages: readonly [Language, ...Language[]] = [
     regions: ["IL"],
     zones: ["Asia/Jerusalem", "Asia/Tel_Aviv", "Israel"],
     divide: ":",
+    remainder: "(#)",
     voice: "he-IL",
     ask: "באיזו שפה נוח לך?",
   },
@@ -35,6 +38,7 @@ export const languages: readonly [Language, ...Language[]] = [
     regions: [],
     zones: [],
     divide: "÷",
+    remainder: "R#",
     voice: "en-US",
     ask: "Which language do you prefer?",
   },
@@ -100,6 +104,8 @@ export const now: Language = chosen ?? (offered.find((l) => l.id === found.id) a
 export const language = now.id;
 export const dir = now.dir;
 export const divide = now.divide;
+/** 13 : 4 = 3 (1), and elsewhere 13 ÷ 4 = 3 R1. */
+export const remains = (left: number) => now.remainder.replace("#", String(left));
 /** The two languages to ask about, when nobody chose yet and the device isn't clear. */
 export const offer = chosen
   ? undefined

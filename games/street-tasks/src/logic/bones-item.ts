@@ -14,7 +14,7 @@ export const boneTask = z.object({
   id: z.enum(SAME),
   /** As it is asked for, and as it is called. */
   name: z.string().min(3).max(16),
-  /** The names in the plate that are right. */
+  /** The bones in the plate that are right, as the hall knows them. */
   plate: z.array(z.string().min(3)).min(1),
   /** First where it is in our body, and then what it does there. */
   hints: z.tuple([words, words]),

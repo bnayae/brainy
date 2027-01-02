@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { INK } from "./garden";
 import { RoundGlass } from "./glass";
@@ -237,8 +238,13 @@ function board(c: Draw, w: number, { amount, name, made, needs }: MelaninShown) 
     fill.addColorStop(0, "#e2a93c");
     fill.addColorStop(1, "#a86a12");
     c.fillStyle = fill;
-    // From the right, as one reads.
-    c.fillRect(mid + wide / 2 - wide * need.much, top, wide * need.much, high);
+    // From where one begins to read.
+    c.fillRect(
+      dir === "ltr" ? mid - wide / 2 : mid + wide / 2 - wide * need.much,
+      top,
+      wide * need.much,
+      high,
+    );
     c.restore();
     c.lineWidth = 4.5;
     c.strokeStyle = "rgba(255,255,255,.9)";

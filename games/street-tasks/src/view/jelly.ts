@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import type { Act, Task } from "@brainy/world/town";
 import {
   type Choice,
@@ -29,9 +30,10 @@ const LAMP = [
   "M12 3.500a5.500 5.500 0 0 0-3.300 9.900c.800.700 1.300 1.500 1.300 2.400h4c0-.900.500-1.700 1.300-2.400a5.500 5.500 0 0 0-3.300-9.900z",
 ] as const;
 const LIGHTS: Act = { name: "להאיר", drawing: LAMP.join("") };
-/** On is to the left, as one reads. */
-export const ON: Act = { name: "הלאה", drawing: "M19 12H6M11.500 6l-6 6 6 6" };
-export const BEFORE: Act = { name: "צעד אחורה", drawing: "M5 12h13M12.500 6l6 6-6 6" };
+const [LEFT, RIGHT] = ["M19 12H6M11.500 6l-6 6 6 6", "M5 12h13M12.500 6l6 6-6 6"];
+/** On is where one reads to. */
+export const ON: Act = { name: "הלאה", drawing: dir === "ltr" ? RIGHT : LEFT };
+export const BEFORE: Act = { name: "צעד אחורה", drawing: dir === "ltr" ? LEFT : RIGHT };
 const on: Choice = { draw: lined(ON.drawing) };
 const before: Choice = { draw: lined(BEFORE.drawing) };
 const lamp: Choice = { draw: lined(...LAMP), under: "להאיר" };

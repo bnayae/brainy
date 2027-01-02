@@ -57,7 +57,7 @@ for p in d["parts"]:
 import solids; print("read off the shapes: %d to walk round, %d for the camera" % solids.add(walk, d["parts"], raw)); solids.ends(walk, d["parts"], raw)
 house = next((q for q in d["parts"] if q["name"] == "element-house"), None)
 if house:                                                                   # what a touch on an element says
-    M = os.path.dirname(os.path.abspath(__file__)) + "/../../packages/world/model/"; he, hue = json.load(open(M + "elements_he.json")), json.load(open(M + "element_colours.json"))
+    M = os.path.dirname(os.path.abspath(__file__)) + "/../../packages/world/model/"; he, hue = json.load(open(M + "../src/town/lab/table.json")), json.load(open(M + "element_colours.json"))
     d["wall"] = dict(spot=house["spots"][0][:4], words=[[k, *v, hue[k]] for k, v in he.items()])
 json.dump(d, open(out + "/area.json", "w"), separators=(",", ":")); shutil.copy(src + "/area.bin", out)
 print({f: os.path.getsize(f"{out}/{f}") // 1024 for f in sorted(os.listdir(out))})

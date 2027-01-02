@@ -56,8 +56,11 @@ export function read(code, path) {
           said: n.quasis.map((q, i) => (i ? `{${i - 1}}` : "") + q.value.cooked).join(""),
           values: n.expressions.map((e) => code.slice(e.start, e.end)),
         });
-    } else if (n.type === "TemplateElement") {
-      // Between two numbers it divides, and not everybody writes that in the same way.
+    } else if (
+      n.type === "TemplateElement" &&
+      !parent.quasis?.some((q) => HEBREW.test(q.value.cooked ?? ""))
+    ) {
+      // Between two numbers it divides, and not everybody writes that in the same way. Among words the translation says it.
       const from = n.start + code.slice(n.start).indexOf(n.value.raw);
       for (const m of n.value.raw.matchAll(/(?<=^|\d) : (?=$|\d)/g))
         found.texts.push({ from: from + m.index, to: from + m.index + 3, kind: "divide", said: ":" });
