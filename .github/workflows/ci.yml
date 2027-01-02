@@ -485,7 +485,7 @@ jobs:
           MAPS="the map that lies|the map, the compass and the treasure"
           GROUND="an island and its map|the plates of the ground|the doors of the geometry"
           QUAYS="one calls boats until|seven nights go by|the jets come one by one"
-          BOARD="the board in the square"
+          BOARD="the board in the square|the cart with the apples"
           HANDS="the fruit stand|what one learns beside the pots|after two mistakes one may"
           case "${{ matrix.what }}" in
             first) PART=(--grep "$FIRST" --grep-invert "$HANDS") ;;
