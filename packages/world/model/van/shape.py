@@ -2,9 +2,9 @@
 import numpy as np,json
 from PIL import Image
 from scipy import ndimage as ni
-S=.002132;SX=S*.92;GR=1433.;MX=1360.          # of the side: units in a point, the ground and the middle
+S=.002132;Q=1.16;SX=S*.92*Q;BK=.72;GR=1433.;MX=1360.          # of the side: units in a point, the ground and the middle
 S2=2.45/744.;F0=513.;R0=1360.;G2=1175.        # of both ends: the middle of the front and of the rear
-IN=(-1.098,1.157,.893,1.50,2.31)              # what opens: left, right, its sill, where both parts meet, its upper edge
+IN=(-1.098*Q,1.157*Q,.893,1.50,2.31)              # Q: so much longer than it was drawn, BK: so much flatter behind its middle. What opens: left, right, its sill, where both parts meet, its upper edge
 img=lambda n:np.asarray(Image.open(n).convert('RGB')).astype(np.float32); side=img('van.webp');ends=img('ends.webp');msk=lambda n:np.asarray(Image.open(n))>127
 def grown(a,m,by):
     d=ni.distance_transform_edt(m);i=ni.distance_transform_edt(d<by,return_distances=False,return_indices=True);return a[i[0],i[1]]
@@ -20,11 +20,11 @@ def deep(y):
 YS=np.r_[np.linspace(.40,IN[2],6),np.linspace(IN[2],IN[3],5)[1:],np.linspace(IN[3],YG,5)[1:],[YG+.05,YG+.10,IN[4]],[2.36,2.40,2.43,2.447,2.452]]
 def ring(y):
     """A rounded box from above, from the back of its front to the front, along the street, and round its rear."""
-    a,b,D=float(prof(L,y)),float(prof(Rr,y)),float(deep(y)); rf,rr=.50,.34; n=2.5
+    a,b,D=float(prof(L,y)),float(prof(Rr,y)),float(deep(y)); k=np.clip((y-YG)/.28,0,1);rf,rr=.56+.1*k,.42+.34*k; n=2.5
     t=np.linspace(0,1,9); z=np.sin(t*np.pi/2); ox=lambda z,r:r*(1-(1-np.clip(z,0,1)**n)**(1/n))
     fr=[(a+ox(q,rf),D*q) for q in z]; rb=[(b-ox(q,rr),D*q) for q in z]
     xs=np.r_[np.linspace(a+rf,IN[0],5)[1:],np.linspace(IN[0],IN[1],9)[1:],np.linspace(IN[1],b-rr,5)[1:-1]]
-    st=[(x,D) for x in xs]; h=fr+st+rb[::-1]; half=np.array(h); back=half[::-1][1:-1]*[1,-1]; return np.r_[half,back]
+    st=[(x,D) for x in xs]; h=fr+st+rb[::-1]; half=np.array(h); back=half[::-1][1:-1]*[1,-BK]; return np.r_[half,back]
 RG=[ring(y) for y in YS];N=len(RG[0]);IX=lambda i,j:i*N+j%N
 V=np.array([(p[0],y,p[1]) for y,R in zip(YS,RG) for p in R])
 nf=9;ns0=nf+3;ns1=ns0+8 # the columns between which it opens
@@ -74,8 +74,9 @@ def add(p,uv,t,part=0,ln=1.,sh=1.):
     p=np.array(p,float);n=len(p);P.append(p);UV.append(np.array(uv,float));TRI.append(np.array(t,int)+off);PART.append(np.full(n,part,float) if np.isscalar(part) else np.array(part,float));LN.append(np.full(n,ln) if np.isscalar(ln) else np.array(ln,float));SHD.append(np.full(n,sh) if np.isscalar(sh) else np.array(sh,float));off+=n
 def u_side(x,y): return (((x/SX+MX)-SB[0])/(SB[2]-SB[0])*SW/W,((GR-y/S)-SB[1])/(SB[3]-SB[1])*SH/H)
 def u_end(z,y,rear): 
+    z=z if z>0 else z/BK
     q=(R0+z/S2*-1 if rear else F0+z/S2);b=RB if rear else FB;r=(1448,412 if rear else 0,360,408);return px(r,np.clip((q-b[0])/(b[2]-b[0]),0,1),np.clip(((G2-y/S2)-b[1])/(b[3]-b[1]),0,1))
-def u_roof(x,z): return px(ROOF,np.clip((x+2.42)/4.84*1.0,0,1),np.clip(.5+z/2.14,0,1))
+def u_roof(x,z): return px(ROOF,np.clip((x+2.42*Q)/(4.84*Q),0,1),np.clip(.5+(z if z>0 else z/BK)/2.14,0,1))
 def u_shut(x,y): return px(SHUT,np.clip((x-IN[0])/(IN[1]-IN[0]),0,1),np.clip((IN[4]-y)/(IN[4]-IN[2]),0,1))
 def quad_uv(q,nr,c,street):
     if abs(nr[0])>.72 and abs(nr[0])>nr[1]: return [u_end(a[2],a[1],nr[0]>0) for a in q]
@@ -85,7 +86,7 @@ cen=V.mean(0)
 def face(q):
     n=np.cross(q[1]-q[0],q[3]-q[0])+np.cross(q[2]-q[1],q[3]-q[1]);l=np.linalg.norm(n);return n/l if l>1e-9 else np.array([0,1,0.])
 for i,j in quads:
-    q=V[[IX(i,j),IX(i,j+1),IX(i+1,j+1),IX(i+1,j)]];n=face(q);c=q.mean(0);flip=(n@(c-np.array([np.clip(c[0],-1.4,1.4),min(c[1],1.9),0])))<0
+    q=V[[IX(i,j),IX(i,j+1),IX(i+1,j+1),IX(i+1,j)]];n=face(q);c=q.mean(0);flip=(n@(c-np.array([np.clip(c[0],-1.7,1.7),min(c[1],1.9),.1])))<0
     if flip: n=-n
     t=[[0,2,1],[0,3,2]] if flip else [[0,1,2],[0,2,3]]
     if opens(i,j):
@@ -132,11 +133,11 @@ add([(x0,y1,zf),(x1,y1,zf),(x1,y1,zb),(x0,y1,zb)],[px(BACK,0,0),px(BACK,1,0),px(
 for x in(x0+.025,x1-.025): box((x,(y0+y1)/2,.60),(.05,y1-y0,.05),SHELF,0,.5,-.9)
 # its shelf at the back with small boxes, and the trays that lean to the street
 box(((x0+x1)/2,1.50,.13),(x1-x0-.06,.045,.36),SHELF,0,.7,-1.)
-for c in(-.84,-.42,0.03,.47,.90): box((c,1.60,.15),(.36,.15,.24),BOARD,0,.7,-1.05,Rx(.25))
+for c in(-.84,-.42,0.03,.47,.90): box((c*Q,1.60,.15),(.36*Q,.15,.24),BOARD,0,.7,-1.05,Rx(.25))
 TR=Rx(.50)
 for c in(-.735,.03,.795):
-    w=.735
-    o=np.array([c,1.13,.70]);place=lambda q:o+TR@np.array(q)
+    w=.735*Q
+    o=np.array([c*Q,1.13,.70]);place=lambda q:o+TR@np.array(q)
     box(place((0,-.12,0)),(w,.03,.66),BOARD,0,0,-.7,TR);box(place((0,-.03,.33)),(w,.19,.03),BOARD,0,.8,-1.15,TR);box(place((0,-.03,-.33)),(w,.19,.03),BOARD,0,.6,-.9,TR)
     for e in(-1,1): box(place((e*(w/2-.015),-.03,0)),(.03,.19,.66),BOARD,0,.5,-1.,TR)
 # ---- a line of bulbs, the rods that hold what is open, wheels, bumpers and lamps
@@ -158,8 +159,8 @@ hz=float(deep(IN[4]));HINGE=(IN[4],hz);SILL=(IN[2],float(deep(IN[2])))
 for x in(x0+.06,x1-.06): tube([(x,1.62,.93),(x,1.66,float(deep(1.66))-.04)],.014,IRON,[0,1],6,.5)
 for x,e in((xx(289),1),(xx(1090),1)):
     for s in(1,-1):
-        r=.372;n=22;zo=1.085*s;q=[(x,r,zo)];uv=[u_side(x,.369)];
-        for a in np.linspace(0,2*np.pi,n,endpoint=False): q.append((x+r*np.cos(a),r+r*np.sin(a),zo));uv.append(u_side(x+(r-.008)*np.cos(a)*.92,.369+(r-.008)*np.sin(a)))
+        r=.372;n=22;zo=1.085*(1 if s>0 else -BK);q=[(x,r,zo)];uv=[u_side(x,.369)];
+        for a in np.linspace(0,2*np.pi,n,endpoint=False): q.append((x+r*np.cos(a),r+r*np.sin(a),zo));uv.append(u_side(x+(r-.008)*np.cos(a)*.92*Q,.369+(r-.008)*np.sin(a)))
         t=[[0,1+j,1+(j+1)%n] if s>0 else [0,1+(j+1)%n,1+j] for j in range(n)];add(q,uv,t,0,0,1.)
         q=[];uv=[]
         for a in np.linspace(0,2*np.pi,n,endpoint=False):
@@ -168,8 +169,8 @@ for x,e in((xx(289),1),(xx(1090),1)):
         for j in range(n): a,b=2*j,2*((j+1)%n);t+=[[a,a+1,b],[b,a+1,b+1]] if s>0 else [[a,b,a+1],[b,b+1,a+1]]
         add(q,uv,t,0,1.,.9)
 def bumper(y,front,o=.075):
-    R=ring(y);k=[j for j in range(N) if (R[j][0]<-1.98 if front else R[j][0]>2.02)];pts=[]
-    R=np.array([R[j] for j in k]);ang=np.arctan2(R[:,1],(R[:,0]-(-1.5 if front else 1.6))*(-1 if front else 1));R=R[np.argsort(ang)];c=np.array([-1.5 if front else 1.6,0])
+    R=ring(y);k=[j for j in range(N) if (R[j][0]<-1.98*Q if front else R[j][0]>2.02*Q)];pts=[]
+    R=np.array([R[j] for j in k]);ang=np.arctan2(R[:,1],(R[:,0]-(-1.8 if front else 1.9))*(-1 if front else 1));R=R[np.argsort(ang)];c=np.array([-1.8 if front else 1.9,0])
     for p in R: d=(p-c);d/=np.linalg.norm(d);pts.append((p[0]+d[0]*o,y,p[1]+d[1]*o))
     pts=np.array(pts);m=len(pts);q=[];uv=[];t=[];K=7
     for i,p in enumerate(pts):
@@ -190,7 +191,7 @@ def dome(c,d,r,h,uvf,ln=.8):
     if (f@d).sum()<0:tt=tt[:,::-1]
     add(q,[uvf(p) for p in q],tt,0,ln,1.06)
 for e in(-1,1):
-    z=e*.685;y=.93;R=ring(y);fz=np.interp(abs(z),R[:9,1],R[:9,0]);dome((fz-.0,y,z),(-1,0,e*.25),.165,.10,lambda p:u_end(p[2],p[1],False))
+    z=e*.685;y=.93;R=ring(y);fz=np.interp(abs(z),R[:9,1],R[:9,0]);dome((fz-.0,y,z if z>0 else z*BK),(-1,0,e*.25),.165,.10,lambda p:u_end(p[2],p[1],False))
 # ---- smooth normals by place, and hard where it turns sharply
 p=np.concatenate(P);uv=np.concatenate(UV);t=np.concatenate(TRI);part=np.concatenate(PART);ln=np.concatenate(LN);sh=np.concatenate(SHD)
 ar=np.linalg.norm(np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]]),axis=1);t=t[ar>1e-9]

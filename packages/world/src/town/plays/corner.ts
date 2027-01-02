@@ -83,6 +83,8 @@ export class Corner {
     craft.solid(...BARREL, 0.6, 0.6);
     craft.solid(SEAT[0], SEAT[2], 0.6, 0.6);
     this.monkey = new Monkey(craft, calm);
+    // Under the board of the barrel a foot that hangs down looks as if it were nobody's.
+    this.monkey.hangs = false;
     const { group } = this.monkey;
     craft.add(group, SEAT[0] - 0.1, SEAT[1], SEAT[2] + 0.17);
     group.rotation.y = TURN;

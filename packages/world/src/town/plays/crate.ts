@@ -4,7 +4,7 @@ import { unmirrored } from "../reflected";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
 import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
-import { Crowd } from "./inked";
+import { Crowd, chance } from "./inked";
 import { metals } from "./metal";
 import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
 import { type ByHand, ease } from "./steps";
@@ -37,6 +37,8 @@ const ROOMS: Partial<Record<FruitKind, readonly [wide: number, high: number]>> =
   berry: [3.5, 1.8],
 };
 const RIM = 0.13;
+/** Its board is made of so many of them, one over the other. */
+const PLANKS = 3;
 const MOST = 200;
 /** Oranges that found no place lie on the ground, so many in a line. */
 const LINE = 10;
@@ -190,12 +192,24 @@ export class Crate {
     this.craft = craft;
     craft.bounds = STAND;
     const map = metals(craft);
-    const beams = ["#75503f", "#d9bfa2", "#d9bfa2", "#cdb192", "#e0c6a8"];
-    this.#box = new Timber(craft, map, beams);
+    // What lies behind its planks, its posts, its rims, the planks, and the light edge of what is above.
+    const beams = [
+      "#33231f",
+      "#b9bdba",
+      "#a6aaa8",
+      "#9a9e9b",
+      "#ccd0cc",
+      "#a3a7a3",
+      "#8c918e",
+      "#b0b4b0",
+      "#f4f0e6",
+    ];
+    this.#box = new Timber(craft, map, beams, [1, 2]);
     this.#feet = new Timber(
       craft,
       map,
-      (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => "#bfa083"),
+      (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => "#a9ada9"),
+      [0, 1, 2, 3],
     );
     craft.add(this.#feet.group);
     this.#parts = HUES.map((color) => {
@@ -337,13 +351,22 @@ export class Crate {
     const [w, h] = [cols * u, rows * u];
     const tall = 0.06 + u * 0.5;
     const z = tall / 2 - 0.06;
-    this.#box.set(0, [0, 0, -0.03], [w + 0.02, h + 0.02, 0.06]);
+    this.#box.set(0, [0, 0, -0.045], [w + 0.02, h + 0.02, 0.05]);
+    const plank = (h + 0.02) / PLANKS;
+    for (let i = 0; i < PLANKS; i++)
+      this.#box.set(5 + i, [0, (i - (PLANKS - 1) / 2) * plank, -0.015], [w + 0.02, plank - 0.022, 0.03]);
     for (const e of [-1, 1]) {
       const i = e < 0 ? 0 : 1;
-      this.#box.set(1 + i, [e * (w / 2 + RIM / 2), 0, z], [RIM, h + RIM * 2, tall]);
+      this.#box.set(
+        1 + i,
+        [e * (w / 2 + RIM / 2), 0.03, z + 0.02],
+        [RIM * 1.15, h + RIM * 2 + 0.17, tall + 0.06],
+      );
       // Those that lie are a little lower than those that stand.
       this.#box.set(3 + i, [0, e * (h / 2 + RIM / 2), z - 0.01], [w, RIM, tall - 0.02]);
     }
+    // The light lies along its upper edge, as on a board that many hands went over.
+    this.#box.set(8, [0, h / 2 + RIM - 0.008, z + tall / 2 - 0.022], [w, 0.022, 0.03]);
     this.#parts.forEach((m, i) => {
       m.visible = part !== null;
       if (part === null) return;
@@ -478,7 +501,12 @@ export class Crate {
       this.#fruit.tint(n, p === "lost" ? DULL : FULL);
       const lies = this.kind === "berry" ? 0.3 : 0.9;
       M4.makeRotationFromEuler(
-        TILT.set(lies + (1 - way) * 5, 0, this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7)),
+        TILT.set(
+          lies + (1 - way) * 5,
+          // Every apple shows another side of its skin.
+          this.kind === "apple" ? chance(i + 11) * 6.3 : 0,
+          this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7),
+        ),
       );
       const s = u * size * (this.kind === "berry" ? 0.76 : 0.86);
       const row = look.turned ? cols - 1 - (i % cols) : rows - 1 - Math.floor(i / cols);

@@ -69,14 +69,15 @@ if(i<.5)return ofMap(u,x,y);
 if(i<1.5)q.y+=chinOf/tile.w;
 q=clamp(q,vec2(.004),vec2(.996,i>2.5?.86:.996));return ofMap(tile.xy+(q+vec2(0.,i-1.))*tile.zw,x,y);}
 void main(){vec2 x=dFdx(u),y=dFdy(u),q=(u-of)/tile.zw;vec3 c;
-bool inside=u.x>face.x&&u.y<face.y+face.w&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&u.x<face.x+face.z;
-if(inside){float low=smoothstep(.42,.50,q.y);c=mix(at(does.x,q,x,y),at(does.y,q,x,y),low);
-if(does.x<1.5)for(int i=0;i<2;i++){vec2 d=(u-eyes[i])/eye;float r=length(d);if(r<1.){
-vec2 p=(u-eyes[i])/per/.0158-gaze;p.y=-p.y;float a=length(p),w=fwidth(a)+.03;
+// From afar only what is large is seen: a light face, and two dark eyes in it.
+float far=smoothstep(.10,.34,max(length(x),length(y))/per.x/.0158);bool inside=u.x>face.x&&u.y<face.y+face.w&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&u.x<face.x+face.z;
+if(inside){float low=smoothstep(.42,.50,q.y);c=mix(at(does.x,q,x,y),at(does.y,q,x,y),low);c=mix(c,c*1.1+.05,far*.9);
+if(does.x<1.5)for(int i=0;i<2;i++){vec2 d=(u-eyes[i])/eye;float r=length(d);if(r<1.+far*.5){
+vec2 p=(u-eyes[i])/per/(.0158*(1.+.3*far))-gaze*(1.-.5*far);p.y=-p.y;float a=length(p),w=fwidth(a)+.03;
 vec3 iris=mix(vec3(.43,.19,.07),vec3(.86,.53,.20),smoothstep(.35,-.75,p.y));iris=mix(iris,vec3(.16,.07,.05),smoothstep(.70,.95,a));
-iris=mix(iris,vec3(.07,.035,.035),smoothstep(.47+w,.47-w,a));
-iris=mix(iris,vec3(1.,.98,.94),smoothstep(.20+w,.20-w,length(p-vec2(-.33,.40))));iris=mix(iris,vec3(1.,.9,.75),.6*smoothstep(.11+w,.11-w,length(p-vec2(.36,-.36))));
-c=mix(c,iris,smoothstep(1.+w,1.-w,a)*smoothstep(.93,.86,r));}}
+iris=mix(iris,vec3(.07,.035,.035),max(far,smoothstep(.47+w,.47-w,a)));
+iris=mix(iris,vec3(1.,.98,.94),smoothstep(.20+.14*far+w,.20+.14*far-w,length(p-vec2(-.33,.40))));iris=mix(iris,vec3(1.,.9,.75),.6*smoothstep(.11+w,.11-w,length(p-vec2(.36,-.36))));
+c=mix(c,iris,smoothstep(1.+w,1.-w,a)*smoothstep(.93+far*.5,.86+far*.4,r));}}
 }else c=ofMap(u,x,y);
 c*=t*vec3(1.22,1.18,1.14);vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.),v=normalize(e);float l=dot(m,sun)*.5+.5;
 // The drawing has its own light and shade. The street gives it one side in the sun and one in the evening.

@@ -98,9 +98,9 @@ export interface Goods {
   wide: number;
 }
 /** Where the three trays lean to the street, and the small boxes behind them (model/van/van.py). */
-const TRAYS = { x: [-0.735, 0.03, 0.795], y: 1.13, z: 0.7, tilt: 0.5, wide: 0.69, deep: 0.62 } as const;
-const BOXES = { x: [-0.84, -0.42, 0.03, 0.47, 0.9], y: 1.66, z: 0.16, wide: 0.33, deep: 0.2 } as const;
-const MOST = 130;
+const TRAYS = { x: [-0.853, 0.035, 0.922], y: 1.13, z: 0.7, tilt: 0.5, wide: 0.81, deep: 0.62 } as const;
+const BOXES = { x: [-0.974, -0.487, 0.035, 0.545, 1.044], y: 1.66, z: 0.16, wide: 0.39, deep: 0.2 } as const;
+const MOST = 150;
 /** The box and the sack on the ground beside it (swing.ts): how far to the right, and to the front. */
 export const BOX = [2.36, 2.3] as const;
 export const SACK = [2.86, 2.2] as const;
@@ -169,12 +169,12 @@ export class Van {
     );
     const flat = craft.own(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
     const under = new T.Mesh(flat, shade);
-    under.scale.set(7.9, 1, 6.9);
+    under.scale.set(8.9, 1, 6.5);
     under.position.set(0.1, 0.018, 1.35 + back / 2);
     this.#warm = craft.own(this.#glow.clone());
     this.#warm.color.set("#ff9a50");
     const before = new T.Mesh(flat, this.#warm);
-    before.scale.set(5.6, 1, 4.2);
+    before.scale.set(6.2, 1, 4.2);
     before.position.set(0, 0.021, 4 + back);
     for (const o of [under, before]) unmirrored(o).renderOrder = 1;
     group.add(under, before);
@@ -206,7 +206,7 @@ export class Van {
       }
       group.add(this.#bulbs(craft, file.bulbs));
     });
-    craft.solid(0, -back, 4.9, 2.2);
+    craft.solid(0, -back + 0.15, 5.7, 1.9);
   }
   /** One after the other in the trays, and a second layer on them, as somebody who sells them lays them. */
   #heap(

@@ -182,7 +182,8 @@ export class Monkey {
       hands: [left, right],
       palms: [thinks > 0.5 ? [0.45, 0.75, -0.2] : scratch > 0.5 ? [1, 0, 0.1] : null, null],
       grips: [0.35 + 0.35 * thinks + 0.2 * scratch, this.holds ? 1 : 0.35],
-      nod: 0.14 + 0.1 * thinks + 0.06 * Math.sin(t * 0.8),
+      // Up in its van it looks down the street, to whoever comes, and not at its feet.
+      nod: (this.holds ? -0.12 : 0.04) + 0.14 * thinks + 0.06 * Math.sin(t * 0.8),
       side: look * 0.5 + (1 - thinks) * 0.25 * Math.sin(t * 0.47),
       tilt: 0.1 * Math.sin(t * 0.6) + 0.13 * thinks - 0.22 * scratch,
       lean: 0.1 * thinks,
