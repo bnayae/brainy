@@ -103,6 +103,19 @@ export function moveOn(r: Round): Round {
   const misses = r.misses.length > 1 ? [] : r.misses;
   return { ...r, phase: "ask", misses, chosen: null };
 }
+/**
+ * Somebody walked on to where others stand, and nothing was done with this one yet: the next one of those is asked now, and
+ * this one waits for its turn. All of them are still asked, and none of them twice.
+ */
+export function cameTo(r: Round, stand: Item["stand"]): Round {
+  if (r.phase !== "ask" || r.misses.length || taskOf(r).stand === stand) return r;
+  const i = r.items.findIndex((t, k) => k > r.index && t.stand === stand);
+  const item = r.items[i];
+  if (!item) return r;
+  const items = r.items.filter((_, k) => k !== i);
+  items.splice(r.index, 0, item);
+  return { ...r, items };
+}
 function next(r: Round): Round {
   if (r.index + 1 === r.items.length) return { ...r, phase: "over" };
   return { ...r, index: r.index + 1, misses: [], chosen: null, phase: "ask" };

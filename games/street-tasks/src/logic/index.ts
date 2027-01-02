@@ -8,6 +8,7 @@ export { buildOf } from "./code";
 export { COPY_HINTS, Copy, type CopyState } from "./copy";
 export * from "./copy-item";
 export * as doors from "./doors";
+export { type Clue, Clues, cluesOf } from "./doors-clues";
 export { type Corner, type Door, type DoorsTask, doorsTask, type Outline, outlineOf } from "./doors-item";
 export * as ferry from "./ferry";
 export { FERRY, type FerryTask, ferryTask } from "./ferry-item";
