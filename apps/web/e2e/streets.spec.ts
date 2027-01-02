@@ -712,8 +712,11 @@ test.describe("the doors of the geometry", () => {
     }
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
+    // Back beside the doors and not between them: whoever comes back through another one has tried that one too, and then
+    // its circle stays closed, as the one of the door that was walked through.
+    await walk(page, [-4.9, 1.2], 0.4, true);
+    await walk(page, [-4.9, 3.6], 0.4, true);
     await walk(page, [-2.72, 3.6], 0.3);
-    // The one that was walked through stays closed.
     const circles = [0, 2.72].map((x) => [x, 2.95] as const);
     if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
     await shot(page, "doors-3-why");
