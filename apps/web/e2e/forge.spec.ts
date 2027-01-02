@@ -399,35 +399,31 @@ test.describe("in the forge of Hephaestus", () => {
     };
     // Whoever looks the other way still sees where to go.
     const sign = page.locator(".b-signpost");
-    // The finger begins where it meets the picture: a sign to another subject comes up after a while, and when the phone
-    // lies down it is in the middle. It stays down for as long as one looks there, because the camera soon comes back.
+    const turns = async () => {
+      const { width, height } = page.viewportSize() as { width: number; height: number };
+      // A sign to another subject comes up after a while, and when the phone lies down it is in the middle. Whoever looks
+      // around puts the finger beside it.
+      const from = await page.evaluate(
+        ([w, y]) =>
+          [0.5, 0.2, 0.6].find((x) => document.elementFromPoint(x * w, y)?.matches("canvas")) ?? 0.5,
+        [width, height * 0.45] as const,
+      );
+      await page.mouse.move(width * from, height * 0.45);
+      await page.mouse.down();
+      await page.mouse.move(width * from + 170, height * 0.45, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+    };
+    // How far one turn goes depends on the computer, and it may come round to the table again.
     const away = (then: () => Promise<unknown>) =>
       expect(async () => {
-        const { width, height } = page.viewportSize() as { width: number; height: number };
-        const from = await page.evaluate(
-          ([w, y]) =>
-            [0.5, 0.6, 0.7, 0.2].find((x) => document.elementFromPoint(x * w, y)?.matches("canvas")) ?? 0.5,
-          [width, height * 0.45] as const,
-        );
-        await page.mouse.move(width * from, height * 0.45);
-        await page.mouse.down();
-        try {
-          for (let x = from; x < 0.9 && !(await sign.isVisible()); ) {
-            x += 0.1;
-            await page.mouse.move(width * x, height * 0.45, { steps: 3 });
-            await page.waitForTimeout(400);
-          }
-          await expect(sign).toBeVisible({ timeout: 1000 });
-          await then();
-        } finally {
-          await page.mouse.up();
-        }
+        if (!(await sign.isVisible())) await turns();
+        await expect(sign).toBeVisible({ timeout: 1000 });
+        await then();
       }).toPass(slow);
-    await away(async () => {
-      await fits(page);
-      await shot(page, "signpost");
-    });
-    await away(() => sign.press("Enter", { timeout: 2000 }));
+    await away(() => fits(page));
+    await shot(page, "signpost");
+    await away(() => sign.click({ timeout: 2000 }));
     await expect(button(page, "לשולחן העבודה")).toBeVisible(slow);
     // In the middle of the casting.
     await toBench(page);
