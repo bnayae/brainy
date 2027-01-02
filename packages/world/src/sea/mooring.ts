@@ -9,14 +9,14 @@ import { buoy } from "./things";
 import { swell } from "./water";
 
 /** A second boat in the sea of monsters, tied to a buoy of its own with its sails up. It leads to the sailing by the wind. */
-export const MOORED = { x: 4.3, z: -7.6, turn: 0.75 } as const;
+export const MOORED = { x: 4.3, z: -4.5, turn: 0.8 } as const;
 /** From so near it is open, in metres from its edge, as every other way from one place to another (town/crossings.ts). */
-const REACH = 2.4;
+export const REACH = 2.4;
 /** Half of how much room it takes, and how near to its middle another boat comes at most. */
-const WIDE = 1.9;
+export const WIDE = 1.9;
 export const BUMPS = 2.5;
 /** Where one comes to rest beside it, and which way one looks there. */
-export const BESIDE = { x: 1.9, z: -4.7, turn: -0.5 } as const;
+export const BESIDE = { x: 1.9, z: -2.1, turn: -0.5 } as const;
 /**
  * The way there from wherever a boat is: along the ways that lead past the whirlpool and never through it, and then beside
  * it from behind, as one comes to any berth.

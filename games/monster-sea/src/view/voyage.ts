@@ -179,7 +179,6 @@ export class Voyage {
     if (this.#gone || turn !== this.#turn) return false;
     this.#led(false);
     if (!whole) return false;
-    sea.hand = true;
     this.onHand?.(true);
     return true;
   }

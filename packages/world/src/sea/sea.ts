@@ -411,6 +411,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     this.#across = true;
     const whole = long < 1.4 || (await this.sail(to, Math.max(1.4, long / 3)));
     this.#across = false;
+    if (whole) this.hand = true;
     return whole;
   }
   /** Where the name of the other boat stands in the picture. Null: it isn't seen. */
@@ -770,6 +771,11 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     if (!this.still) this.#live(dt, calm);
     this.#follow(dt, calm);
     if (!drawn) return;
+    if (this.#mooring) {
+      // Nothing of it is drawn while it is far outside of the picture.
+      const at = this.#mooring.touched(1, v).project(this.#camera);
+      this.#mooring.group.visible = at.z < 1 && Math.abs(at.x) < 2 && Math.abs(at.y) < 2;
+    }
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
     this.#o.onDrawn?.();
@@ -828,7 +834,9 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     const m = this.#mooring;
     if (m) {
       const was = m.near;
-      m.step(dt, t, this.at, !this.#led, this.#across, calm);
+      // The boat may also only sail past it on its way.
+      const open = !this.#led && (this.hand || this.#across);
+      m.step(dt, t, this.at, open, this.#across, calm);
       if (m.near !== was) this.#o.onNear?.(m.near);
     }
     const marked = this.minds.findIndex((m) => m.marked > 0);
