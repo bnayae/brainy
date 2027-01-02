@@ -434,7 +434,8 @@ test.describe("before the two mirrors", () => {
           await fits(page);
         }
         if (where === "הגרון") {
-          // By a finger, on the place where it hums.
+          // By a finger, on the place where it hums. The row of parts is there only for a keyboard, while it is in use.
+          await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
           const box = await hums.boundingBox();
           if (!box) throw new Error("no throat");
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
