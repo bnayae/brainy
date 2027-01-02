@@ -270,8 +270,8 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
 }) => {
   const errors = watch(page);
   await opens(page, "fractions", "אזור השברים");
-  await walk(page, [-6.3, 5], 0.7);
-  await walk(page, [-1.5, 5], 0.6);
+  await walk(page, [7.6, 5], 0.6);
+  await walk(page, [2, 5], 0.6);
   await pace(page, 2);
   /** Where on the bridge one stands, from 0 to 1. Its length is the one of town/plays/bridge.ts. */
   const along = async () => ((await where(page))?.x ?? 99) / 9.64 + 0.5;
