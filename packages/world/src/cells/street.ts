@@ -523,16 +523,13 @@ export class CellStreet {
       }))
         .concat([{ at: [-3.3, 5, -45], turn: [Math.PI / 2, 0, 0], size: [1.7, 1.7, 6.6] }])
         // A collar, where it goes into the heart.
-        .concat(
-          [0, 1].map((k) => ({
-            at: from
-              .clone()
-              .lerp(to, 0.946 + k * 0.022)
-              .toArray() as Vec,
+        .concat([
+          {
+            at: from.clone().lerp(to, 0.958).toArray() as Vec,
             turn: [pitch, yaw, 0] as Vec,
-            size: [2.75 + k * 0.5, 2.75 + k * 0.5, 1.1] as Vec,
-          })),
-        ),
+            size: [3.1, 3.1, 3.2] as Vec,
+          },
+        ]),
     );
   }
   /** Where everyone stands in the drawing. */
