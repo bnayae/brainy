@@ -159,7 +159,7 @@
     "ניסוי לילה": "Night experiment"
   },
   "games/street-tasks/src/packs/garden-sun.json": {
-    "כמה מלנין": "How much melanin"
+    "כמה מלנין": "Melanin"
   },
   "games/street-tasks/src/packs/geo-heights.json": {
     "קווי הגובה": "Contour lines"
@@ -561,7 +561,7 @@
     "יש כאן צלע עקומה": "There is a curved side here",
     "במצולע כל הצלעות ישרות": "In a polygon all the sides are straight",
     "כאן חסרה צלע": "A side is missing here",
-    "{0} צלעות. זה {1}": "{0} sides. It is {0, plural, =8 {an} other {a}} {1}",
+    "{0} צלעות. זה {1}": "{0} sides: {0, plural, =8 {an} other {a}} {1}",
     "כאן יש {0} צלעות": "This one has {0} sides",
     "מחפשים שער של {0}": "Look for the gate with {0}",
     "זה כן מצולע. איפה משהו נשבר?": "This is a polygon. Where does something break?",
@@ -1685,7 +1685,7 @@
     "עומדים על המספר": "Stand on the number"
   },
   "games/street-tasks/src/view/sun-street.ts": {
-    "כמה מלנין": "How much melanin",
+    "כמה מלנין": "Melanin",
     "משנים כמות של חומר, ורואים מה קורה": "Change the amount of a substance, and see what happens",
     "מדעים": "Science",
     "ביולוגיה": "Biology",
@@ -1725,7 +1725,7 @@
     "עין": "Eye",
     "שמש חזקה": "Strong sun",
     "שמש חלשה": "Weak sun",
-    "כמה מלנין": "How much melanin",
+    "כמה מלנין": "Melanin",
     "מלנין": "Melanin",
     "ויטמין D": "Vitamin D",
     "חומצה פולית": "Folic acid"
@@ -1869,7 +1869,7 @@
     "טורים": "columns",
     "קומה אחת": "one floor",
     "קומות": "floors",
-    "{0}. {1} יותר מדי": "{0}. {1} too many",
+    "{0}. {1} יותר מדי": "{0} is {1} too many",
     "חסרים": "Missing",
     "חסרות": "Missing",
     "חסר": "Missing",

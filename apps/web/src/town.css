@@ -264,11 +264,10 @@ body > .tw-canvas {
 .tw-sign small {
   font: inherit;
 }
-/* "2,800 years ago" is twice as long as the same in Hebrew, and two of them stand side by side. */
-[dir="ltr"] .tw-sign small {
-  max-width: 7em;
+/* "2,800 years ago" is twice as long as the same in Hebrew, and three of them stand side by side. */
+[dir="ltr"] .tw-sign:has(small) {
+  max-width: calc(6em + 20px);
   text-align: center;
-  text-wrap: balance;
   white-space: normal;
 }
 button.tw-sign {
