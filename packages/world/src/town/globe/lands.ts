@@ -608,9 +608,10 @@ export const lands: readonly Land[] = [
   },
   {
     id: "MX",
-    find: ["היא בצפון אמריקה, בדרום שלה", "מדרום לארצות הברית, לחוף האוקיינוס השקט"],
-    fact: "בכל סתיו מגיעים ליערות שלה מיליוני פרפרי דנאית.",
-    source: "https://whc.unesco.org/ES/list/1290",
+    // The butterflies: https://whc.unesco.org/ES/list/1290
+    find: ["היא בצפון אמריקה, בדרום שלה", "מדרום לארצות הברית. בכל סתיו באים אליה מיליוני פרפרים"],
+    fact: "באחד העמקים שלה צומח היער הצפוף בעולם של קקטוסים גבוהים.",
+    source: "https://whc.unesco.org/en/list/1534",
     face: { picture: mexico.face, west: -118, south: 13, side: 32 },
     waits: true,
     // The cactus forest of Tehuacán in the morning, and a table for the Day of the Dead.
@@ -703,8 +704,8 @@ export const lands: readonly Land[] = [
   {
     id: "MG",
     find: ["אי גדול ליד אפריקה", "ממזרח למוזמביק, באוקיינוס ההודי"],
-    fact: "יותר מ־100 מינים של למורים חיים במדגסקר, ובשום מקום אחר בעולם אין למורים בטבע.",
-    source: "https://lemur.duke.edu/protect/overview-madagascar-conservation-programs/why-madagascar-matters",
+    fact: "יותר מ־100 מינים של למורים חיים בה, כמעט כל הלמורים שבטבע.",
+    source: "https://lemur.duke.edu/discover/meet-the-lemurs/mongoose-lemur/",
     face: { picture: madagascar.face, west: 42.6, south: -26.2, side: 15 },
     waits: true,
     // The road between the baobabs, a white lemur, and a house by the rice fields.

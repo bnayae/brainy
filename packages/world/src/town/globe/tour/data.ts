@@ -776,9 +776,9 @@ export const journeys: Readonly<Record<string, Journey>> = {
       {
         id: "cactus",
         name: "קקטוס",
-        title: "יער של קקטוסים",
-        text: "בעמק אחד גדלים יערות של קקטוסים גבוהים. להרבה מהם באים עטלפים לשתות צוף.",
-        source: "https://whc.unesco.org/en/list/1534",
+        title: "עטלפים באים לשתות",
+        text: "בלילה הם שותים צוף מהפרחים של הקקטוסים. בלי העטלפים לא היו להרבה מהם פירות.",
+        source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2803642",
         up: [-131, 320, -20, 92],
         wide: [-346, 110, 0, 96],
       },
