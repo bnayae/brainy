@@ -48,6 +48,8 @@ const LIT = 6;
 const LOW = { from: -7.5 * CW, to: 7.5 * CW, bottom: 4, top: BASE - 0.12 };
 /** One looks at what is before one's chest, and not before one's hips. */
 const CHEST = 0.35;
+/** So far past its edge an element still counts, when no other one is there. */
+const OVER = 0.8;
 const cellAt = (u: number, v: number): [column: number, row: number] => [
   Math.floor(u / CW + 9) + 1,
   7 - Math.floor((v - BASE) / CH),
@@ -175,12 +177,16 @@ export function table({
       hips: number,
       climbs = true,
     ): { z: number; symbol: string; name: string; colour: string } | null {
+      const near = (i: number, more: number) => {
+        const m = middle(i);
+        return Math.abs(u - m.x) <= CW / 2 + more && Math.abs(hips + CHEST - m.y) <= m.h / 2 + more;
+      };
       let z = 0;
-      if (climbs)
-        for (let i = 1; i <= 118 && !z; i++) {
-          const m = middle(i);
-          if (Math.abs(u - m.x) <= CW / 2 && Math.abs(hips + CHEST - m.y) <= m.h / 2) z = i;
-        }
+      if (climbs) {
+        for (let i = 1; i <= 118 && !z; i++) if (near(i, 0)) z = i;
+        // Over the edge between two rows the last one stays, so that nothing flickers.
+        if (!z && here > 0 && near(here, OVER)) z = here;
+      }
       if (z !== here) {
         here = z;
         // The one that is darker by now takes the new place.

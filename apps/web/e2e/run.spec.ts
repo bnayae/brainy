@@ -104,6 +104,8 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   const [sx, sy] = await middle(page, ".b-stick");
   const [bx, by] = await middle(page, ".b-run > button");
   const begin = await where(page);
+  // One step in each picture, or the square is over before the fingers have done all of it.
+  await pace(page, 1);
 
   // The stick alone runs as it always did.
   await fingers.down(1, sx, sy);
@@ -131,6 +133,7 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   const end = await where(page);
   expect(Math.hypot((end?.x ?? 0) - (begin?.x ?? 0), (end?.z ?? 0) - (begin?.z ?? 0))).toBeGreaterThan(2);
 
+  await pace(page, 3);
   // From standing: down is a roll, to a side is a somersault, and a short touch is a jump.
   for (const [dx, dy, what] of [
     [3, 60, /rolls.*ground/],
