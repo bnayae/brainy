@@ -120,6 +120,12 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.commits(), [])
         self.assertEqual(FakePlay.calls[-1][0], "DELETE")
 
+    def test_after_the_upload_play_is_asked_whether_it_is_live(self):
+        self.assertTrue(p.live_now(4, tries=1))
+        self.assertFalse(p.live_now(5, tries=2, pause=0))
+        self.assertEqual(self.commits(), [])
+        self.assertEqual([c[0] for c in FakePlay.calls].count("DELETE"), 3)
+
     def test_notes_keep_every_line(self):
         self.assertEqual(p.release_notes("New place\nNew menu\n"), "New place\nNew menu")
         self.assertEqual(p.release_notes(None), "")

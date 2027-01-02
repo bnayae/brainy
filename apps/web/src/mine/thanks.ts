@@ -13,7 +13,7 @@ export default {
       did: "ביקשת שהדמות תקפוץ.",
       picture: new URL("./jump.webp", import.meta.url).href,
       face: { x: 0.57, y: 0.34, zoom: 2.3 },
-      tall: [84, 84],
+      tall: [84, 88],
       wide: [88, 76],
       back: {
         title: "הרעיון היה שלך",

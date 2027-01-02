@@ -35,6 +35,21 @@ test("a slow phone keeps to the clock, in short steps, and only the last of them
   expect(taken(0.5, 0.5)[1]).toHaveLength(3);
 });
 
+test("whoever runs comes as far in a second on a quick screen as on a slow one", () => {
+  /** How the town brings the speed up, and how far that is after a second and after three. */
+  const ran = (rate: number, seconds: number) => {
+    let [speed, far] = [0, 0];
+    for (const [dt] of taken(...Array.from({ length: seconds * rate }, () => 1 / rate)).flat()) {
+      speed += (5.4 - speed) * (1 - Math.exp(-dt * 7));
+      far += speed * dt;
+    }
+    return far;
+  };
+  for (const rate of [20, 30, 90, 120, 144])
+    for (const seconds of [1, 3])
+      expect(Math.abs(ran(rate, seconds) - ran(60, seconds)), `${rate} a second`).toBeLessThan(0.2);
+});
+
 test("one late picture between quick ones doesn't make anything jump", () => {
   const [, late, next] = taken(1 / 60, 0.4, 1 / 60);
   expect(late).toEqual([[0.05, true]]);

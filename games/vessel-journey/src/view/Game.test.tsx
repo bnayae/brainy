@@ -67,7 +67,7 @@ test("what was reached is given to whoever keeps it", () => {
   const onSave = vi.fn();
   start({ onSave });
   for (const name of ["לשחות הלאה", /הרבה ניצוצות/]) press(name);
-  expect(onSave).toHaveBeenLastCalledWith({ at: 0, from: "near" });
+  expect(onSave).toHaveBeenLastCalledWith({ journey: expect.any(String), from: "near" });
 });
 
 test("at the end one goes back to where one came from, or on another journey", () => {

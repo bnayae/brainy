@@ -75,6 +75,17 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
+/* What goes on and what goes back turn with the way one reads. */
+[dir="ltr"] .b-arrow {
+  transform: rotate(-135deg);
+}
+[dir="ltr"] .b-go svg[data-way] {
+  scale: -1 1;
+}
+[dir="ltr"] [data-turns] {
+  transform-origin: 12px 12px;
+  scale: -1 1;
+}
 .b-button.b-map {
   display: grid;
   place-items: center;
@@ -207,6 +218,16 @@ button.b-card[aria-pressed="true"] {
   min-height: 48px;
   padding: 0 14px;
   font-size: 1.25rem;
+}
+/* Names are longer there, and two lines of them stand between the buttons too. */
+@media (max-width: 480px) {
+  [dir="ltr"] .b-frame[data-full] > header h1 {
+    padding: 0 4px;
+    font-size: 1.1rem;
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+  }
 }
 /* Two fingers never enlarge the page, also not here. */
 .b-frame[data-full] > header {
@@ -564,7 +585,8 @@ button.b-card[aria-pressed="true"] {
 @media (max-height: 480px) {
   .b-run {
     right: calc(env(safe-area-inset-right) + 129px);
-    bottom: calc(env(safe-area-inset-bottom) + 124px);
+    /* Low enough to leave what stands at the side of the street to read, such as the board in the square. */
+    bottom: calc(env(safe-area-inset-bottom) + 101px);
   }
 }
 
@@ -855,6 +877,30 @@ button.b-card[aria-pressed="true"] {
   stroke: currentColor;
   stroke-width: 1.9;
   stroke-linejoin: round;
+}
+/* A soft light around what one may go on to. */
+.b-glow,
+.b-over .b-button.b-glow {
+  box-shadow: 0 0 24px 5px var(--card-glow);
+}
+/* Something went well, and inside there is a way to show it. It breathes softly and asks for nothing. */
+.b-settings[data-glad] {
+  box-shadow:
+    0 0 0 2px var(--sun),
+    0 0 20px 5px var(--card-glow);
+  animation: b-glad 2.6s ease-in-out infinite;
+}
+@keyframes b-glad {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--sun),
+      0 0 8px 1px var(--card-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-settings[data-glad] {
+    animation: none;
+  }
 }
 .b-signpost {
   position: absolute;

@@ -8,13 +8,14 @@ import {
   butterfly,
   type flow,
   fountain,
+  made,
   mosaic,
   pies,
   towers,
   wall,
 } from "../../logic";
-import { fractions } from "../fractions-street";
-import { teaches } from "../teaches";
+import { chance } from "../../logic/made/seeds";
+import { readable, teaches } from "../teaches";
 import { words as ofBarrels, shown as showBarrels } from "./barrels-words";
 import { words as ofBoards, shown as showBoards } from "./boards-words";
 import { words as ofBoats, shown as showBoats } from "./boats-words";
@@ -45,8 +46,8 @@ interface Lost {
   /** One shows it in another way than by choosing, so there is nothing to choose wrong. */
   sure?: true;
 }
-const at = <T extends { at: string }>(place: string) =>
-  fractions.packs.flatMap((p) => p.items).filter((t) => t.at === place) as unknown as T[];
+const all = made.fractions(chance(2));
+const at = <T extends { at: string }>(place: string) => all.filter((t) => t.at === place) as unknown as T[];
 
 const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> = {
   fountain(kept, random) {
@@ -222,3 +223,10 @@ for (const [name, make] of Object.entries(stations))
       name === "fountain" ? [fountain.PARTS] : [],
     );
   });
+
+test("whatever is made can be read: what is asked, and every step of it as an example", () => {
+  const station = new Map(Object.entries(stations).map(([at, make]) => [at, make({ ...nobody }, () => 0)]));
+  for (const task of all)
+    for (const line of station.get(task.at)?.example(task as never) ?? [{ name: task.at, text: "" }])
+      readable(line);
+});

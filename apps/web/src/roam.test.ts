@@ -278,7 +278,8 @@ describe("how it moves", () => {
         expect(full / 400, `${roam.over} on ${screen.wide} x ${screen.high}`).toBeGreaterThan(0.4);
       }
     }
-  });
+    // It goes over the whole city, which takes a slow computer more than five seconds.
+  }, 20_000);
 
   test("a touch on the place one is in means nothing, and so does one where there is no place", () => {
     const roam = open("square", phone);

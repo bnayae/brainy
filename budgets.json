@@ -16,6 +16,7 @@
   "all": 48000,
   "parts": {
     "countries": 10000,
+    "english": 3000,
     "languages": 6000,
     "shelf_home": 650,
     "shelf_clothes": 650,

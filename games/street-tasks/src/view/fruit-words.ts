@@ -13,6 +13,7 @@ export const REASONS: Readonly<Record<string, string>> = {
 };
 const places = (n: number) => (n === 1 ? "נשאר מקום ריק אחד" : `נשארו ${n} מקומות ריקים`);
 const outside = (n: number) => (n === 1 ? "נשאר תפוז אחד בחוץ" : `נשארו ${n} תפוזים בחוץ`);
+const lacks = (n: number) => (n === 1 ? "חסר תפוז אחד" : `חסרים ${n} תפוזים`);
 const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
 const box = (t: FruitTask & { ask: "half" | "split" | "near" }) => ltr(`${t.rows}×${t.cols}`);
 
@@ -124,15 +125,12 @@ function off(s: fruit.State, offer: fruit.Offer | null): Words {
   const said = typeof offer === "number" || !offer ? 0 : offer.part;
   if (t.ask === "split")
     return {
-      name: `${outside(part - said)
-        .replace("נשאר ", "חסר ")
-        .replace("נשארו ", "חסרים ")
-        .replace(" בחוץ", "")}`,
+      name: lacks(part - said),
       text: `בכל אחת מ-${t.rows} השורות יש עוד ${each}`,
     };
   return said < part
     ? {
-        name: `ירדו רק ${said}`.replace("ירדו רק 1", "ירד רק תפוז אחד"),
+        name: said === 1 ? "ירד רק תפוז אחד" : `ירדו רק ${said}`,
         text: `צריך להוריד ${each} מכל שורה`,
       }
     : { name: `ירדו ${columns(each + 1)}`, text: `${t.cols} זה ${roundOf(t.cols)} פחות ${each}` };

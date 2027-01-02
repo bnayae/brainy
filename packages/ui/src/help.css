@@ -39,7 +39,7 @@
 /* The first times it also says so, beside the sign and with nothing behind the words. */
 .b-help-says {
   position: absolute;
-  left: calc(100% + 12px);
+  inset-inline-end: calc(100% + 12px);
   color: var(--ink);
   font: 600 1.125rem / 1.2 var(--font-text);
   white-space: nowrap;
@@ -71,8 +71,8 @@
   position: absolute;
   z-index: 3;
   top: calc(100% + 10px);
-  /* From the edge of the settings, which stand to its left. */
-  left: calc(-48px - var(--gap-s));
+  /* From the edge of the settings, which stand beside it at the end. */
+  inset-inline-end: calc(-48px - var(--gap-s));
   width: max-content;
   min-width: 208px;
   max-width: min(300px, 100vw - 96px);

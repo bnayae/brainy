@@ -89,6 +89,11 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
+  /**
+   * The round that one came for, by the id of its item, when a link of another subject leads to it. The game begins there,
+   * and what waited in the middle still waits for afterwards.
+   */
+  visit?: string;
   /** What the game remembers for good, such as what was built. What waits in the middle goes to `onSave`. */
   keep?: Keep;
   /** Something was finished or understood in the game. It doesn't know what that may lead to. */
@@ -129,6 +134,8 @@ export interface GameSign<Item = unknown> {
   id: string;
   title: string;
   summary: string;
+  /** The languages of the app that it is made for, such as a game about the sounds of another one. Without it, all. */
+  languages?: readonly string[];
   /** What it teaches, its content, and what checks that. */
   game(): Promise<{ default: GameDefinition<Item> }>;
   /** What draws it. It comes together with the game, or quietly while another one is played. */
@@ -161,6 +168,7 @@ export * from "./cards";
 export * from "./define";
 export * from "./example";
 export * from "./finds";
+export * from "./lately";
 export * from "./menu";
 export * from "./skill";
 export * from "./so";

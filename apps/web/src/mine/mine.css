@@ -63,3 +63,141 @@ body:has(.mn) .b-frame > header {
     padding-top: 14px;
   }
 }
+
+/* ---- The hill: the cards are the stars over the mountain, and whoever plays sits before it beside the bag. */
+.mn-hill {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--over-ink);
+}
+.mn .b-cards {
+  color: var(--over-ink);
+}
+.mn .b-cards[data-look="sky"] {
+  z-index: 1;
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+.mn .b-cards[data-look="sky"] :is(button, a) {
+  pointer-events: auto;
+}
+.mn .b-cards[data-look="sky"] .b-sky {
+  position: absolute;
+  inset: 122px 0 auto;
+  height: calc(var(--rows) * 106px);
+  margin-inline: auto;
+}
+.mn .b-cards[data-look="sky"] .b-star > span {
+  width: 72px;
+  height: 72px;
+}
+.mn .b-star {
+  margin-top: -36px;
+  color: var(--over-ink);
+}
+.mn-hill button {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: 600 var(--text-m) / 1.2 var(--font-title);
+  text-shadow:
+    0 1px 3px var(--night-deep),
+    0 0 12px var(--night-deep);
+  cursor: pointer;
+}
+.mn-way {
+  top: 70%;
+  right: 12px;
+  white-space: nowrap;
+  align-content: center;
+  padding-inline: 8px;
+}
+.mn-grass {
+  position: absolute;
+  inset: auto 0 -30px;
+  height: 128px;
+  filter: brightness(0.88);
+  background: url("../path/pictures/grass.webp") 40% 0 / auto 128px repeat-x;
+  pointer-events: none;
+}
+.mn-who {
+  position: absolute;
+  left: 62%;
+  bottom: 30px;
+  width: 236px;
+  translate: -50% 0;
+  /* The same as of the grass, for a little of it is in the picture. */
+  filter: brightness(0.88);
+  pointer-events: none;
+}
+.mn-bag {
+  left: 30px;
+  bottom: calc(env(safe-area-inset-bottom) + 6px);
+}
+.mn-bag img {
+  width: 104px;
+  margin-bottom: -18px;
+}
+.mn-bag span {
+  position: relative;
+}
+.mn-key {
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom) + 6px);
+}
+.mn-key .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.mn-key svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .mn .b-cards[data-look="sky"] .b-sky {
+    inset: 60px auto 0 3%;
+    width: min(56%, 760px);
+    height: calc(100% - 110px);
+  }
+  .mn-way {
+    top: 46%;
+  }
+  .mn-who {
+    left: 84%;
+  }
+  .mn-bag {
+    left: 62%;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .mn-who {
+    width: 190px;
+    bottom: 10px;
+  }
+  .mn-grass {
+    bottom: -52px;
+  }
+  .mn-bag img {
+    width: 84px;
+  }
+}
+/* While it is told what one sees here, the stars make room for the words. */
+.mn:has(.mn-help) :is(.b-sky, .mn-way) {
+  visibility: hidden;
+}

@@ -1,3 +1,4 @@
+import { divide } from "@brainy/language";
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, WallBench } from "@brainy/world/town/plays";
 import { type FractionsTask, wall } from "../../logic";
@@ -19,7 +20,7 @@ const LINE = LINES.wall;
 
 /** What was done to both numbers, written out. */
 const written = ({ kind, from, by, less }: wall.Reason) => {
-  const sign = kind === "add" ? (less ? "−" : "+") : less ? ":" : "×";
+  const sign = kind === "add" ? (less ? "−" : "+") : less ? divide : "×";
   // What is taken away leaves the same bottom number, and only the way to it is wrong.
   const amount = kind === "add" ? (less ? from.of - from.of / by : from.of * by - from.of) : by;
   return `${from.n}${kind === "one" ? "" : `${sign}${amount}`}/${from.of}${sign}${amount}`;

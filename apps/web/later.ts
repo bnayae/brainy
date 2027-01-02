@@ -29,8 +29,10 @@ export const laterPlugin = (): Plugin => ({
       const part = partOf(it.originalFileNames);
       if (part) files[part]?.push(it.fileName);
     }
+    // A build in Hebrew alone has nothing in English.
     for (const [part, list] of Object.entries(files))
-      if (!list.length) this.error(`No file of the build belongs to the part ${part} (later.json)`);
+      if (!list.length && !(part === "english" && process.env.VITE_LANGUAGES === "he"))
+        this.error(`No file of the build belongs to the part ${part} (later.json)`);
     this.emitFile({ type: "asset", fileName: "later.json", source: `${JSON.stringify(files, null, 1)}\n` });
   },
 });

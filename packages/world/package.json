@@ -15,6 +15,7 @@
     "./town/under": "./src/town/under.ts",
     "./town/plays": "./src/town/plays/index.ts",
     "./town/atlas": "./src/town/atlas.ts",
+    "./town/bones": "./src/town/body/bones.ts",
     "./ways/spots": "./src/ways/spots.ts",
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
@@ -44,6 +45,7 @@
   },
   "dependencies": {
     "@brainy/game-sdk": "0.1.0",
+    "@brainy/language": "0.1.0",
     "three": "0.188.0"
   },
   "devDependencies": {

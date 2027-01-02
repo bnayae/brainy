@@ -652,8 +652,9 @@ export class Vessel {
       this.#step(dt);
       if (drawn) this.#place(Math.min(0.1, gone));
     });
-    this.#gl.render(this.#scene, this.#camera);
+    // Another size empties the picture, so this comes before it is drawn.
     if (this.#fine.frame(now)) this.#fit();
+    this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
     this.#start();
   };

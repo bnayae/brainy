@@ -63,8 +63,8 @@ async function did(page: Page, what: RegExp) {
 class Fingers {
   readonly #down = new Map<number, { x: number; y: number }>();
   constructor(readonly cdp: CDPSession) {}
-  #send(type: "touchStart" | "touchMove" | "touchEnd") {
-    const touchPoints = [...this.#down].map(([id, at]) => ({ id, ...at }));
+  #send(type: "touchStart" | "touchMove" | "touchEnd", fingers = [...this.#down]) {
+    const touchPoints = fingers.map(([id, at]) => ({ id, ...at }));
     return this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   }
   down(id: number, x: number, y: number) {
@@ -75,9 +75,11 @@ class Fingers {
     this.#down.set(id, { x, y });
     return this.#send("touchMove");
   }
+  /** `touchEnd` lifts the fingers that it names, so it names only this one. */
   up(id: number) {
+    const lifted = [...this.#down].filter(([other]) => other === id);
     this.#down.delete(id);
-    return this.#send("touchEnd");
+    return this.#send("touchEnd", lifted);
   }
   /** A quick move from where the finger is, and where it comes to. */
   async flick(id: number, dx: number, dy: number) {
@@ -107,15 +109,32 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   // One step in each picture, or the square is over before the fingers have done all of it.
   await pace(page, 1);
 
+  // The thumb goes round on the stick, so one runs in a small circle to the left, where there is room. Straight on, a
+  // quick computer brings one to the fountain or through a gate before the next finger is down.
+  let round = true;
+  let ran = 0;
+  const circle = async () => {
+    let last = begin;
+    for (let i = 0; round; i++) {
+      await fingers.move(1, sx - 45 * Math.sin(i / 5), sy - 45 * Math.cos(i / 5));
+      const now = await where(page);
+      ran += Math.hypot((now?.x ?? 0) - (last?.x ?? 0), (now?.z ?? 0) - (last?.z ?? 0));
+      last = now;
+      await page.waitForTimeout(100);
+    }
+  };
+  const runs = (at: number) => expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(at);
+
   // The stick alone runs as it always did.
   await fingers.down(1, sx, sy);
-  await fingers.move(1, sx, sy - 45);
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(5);
+  const circling = circle();
+  circling.catch(() => {}); // when something fails meanwhile, that is what is told
+  await runs(5);
   expect((await seen(page)).speed).toBeLessThan(5.6);
   // With the other thumb it is faster, and a swipe up in the middle of it jumps.
   await fingers.down(2, bx, by);
   await expect(page.locator(".b-run")).toHaveAttribute("data-held", "true");
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(6.4);
+  await runs(6.4);
   await fingers.flick(2, 4, -60);
   const jump = await did(page, /air.*lands/);
   expect(jump.high).toBeGreaterThan(0.3);
@@ -125,13 +144,19 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   await fingers.down(3, sx, 300);
   await fingers.move(3, sx + 40, 300);
   await fingers.up(3);
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(4);
+  await expect(page.locator(".b-run")).toHaveAttribute("data-held", "true");
+  await runs(6.4);
+  // Let go, one runs as with the stick alone again.
   await fingers.up(2);
   await expect(page.locator(".b-run")).not.toHaveAttribute("data-held", "true");
+  await expect.poll(async () => (await seen(page)).speed, slow).toBeLessThan(5.6);
+  await runs(5);
+  round = false;
+  await circling;
+  await expect(page.locator(".b-frame h1")).toHaveText("כיכר המזרקה");
+  expect(ran).toBeGreaterThan(2);
   await fingers.up(1);
   await expect.poll(async () => (await seen(page)).speed, slow).toBeLessThan(0.3);
-  const end = await where(page);
-  expect(Math.hypot((end?.x ?? 0) - (begin?.x ?? 0), (end?.z ?? 0) - (begin?.z ?? 0))).toBeGreaterThan(2);
 
   await pace(page, 3);
   // From standing: down is a roll, to a side is a somersault, and a short touch is a jump.
@@ -266,7 +291,7 @@ test("one climbs the table of the elements with the stick, chooses one there, an
   expect(errors).toEqual([]);
 });
 
-test("on the bridge of the quarters a jump comes down on the next mark, and never further than one", async ({
+test("on the bridge of the fractions a jump comes down on the next mark, and never further than one", async ({
   page,
 }) => {
   const errors = watch(page);
@@ -289,9 +314,12 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
   const [first, second] = [await jumps(), await jumps()];
   await shot(page, "7-bridge");
   const part = Math.abs(second - first);
-  // The first tasks have a bridge with marks at the quarters or the eighths.
-  expect([4, 8].some((of) => Math.abs(part - 1 / of) < 0.012)).toBe(true);
-  expect(Math.abs(first / part - Math.round(first / part))).toBeLessThan(0.1);
+  // The tasks are made up, and the first ones have a mark at each of the parts that they ask about.
+  const asks = await page.locator(".tw-told .tw-part").first().innerText();
+  const of = Number(asks.match(/\d+/g)?.[1]);
+  expect(of, asks).toBeGreaterThan(1);
+  expect(Math.abs(part - 1 / of), `from ${first} to ${second}, in parts of ${of}`).toBeLessThan(0.012);
+  for (const at of [first, second]) expect(Math.abs(at * of - Math.round(at * of))).toBeLessThan(0.05);
   // It gets there, and the answer is still one's own press.
   await expect(page.locator(".tw-told")).toContainText("לעמוד על");
   expect(errors).toEqual([]);

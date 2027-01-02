@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
-import { nights } from "../logic";
+import { made, nights } from "../logic";
+import { chance } from "../logic/made/seeds";
 import { benchOf } from "./nights";
 import { gardenNights } from "./nights-street";
 import { REASONS, shown, words } from "./nights-words";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
 
-const tasks = gardenNights.packs.flatMap((p) => p.items);
+const tasks = [...gardenNights.packs.flatMap((p) => p.items), ...made.nights(chance(3))];
 
 test("whatever one did at the pots, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();

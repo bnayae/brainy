@@ -2,11 +2,14 @@ import { expect, test } from "vitest";
 import yards from "../packs/yards.json";
 import { area, cells, isOn, parts, ring, sides, spill, turnsFor } from "./floor";
 import { type FloorItem, type Item, isShape, item, MOST_TURNS, nameOf, uses } from "./item";
+import { made } from "./made";
 import { missOf, pour } from "./miss";
 import { hints } from "./words";
 
 // The shapes with sides that lean have tests of their own.
-const items = (yards.items as Item[]).filter((i) => !isShape(i)) as FloorItem[];
+const written = (yards.items as Item[]).filter((i) => !isShape(i)) as FloorItem[];
+/** Those in the pack, and everything that is made while one plays. */
+const items = [...written, ...(made().filter((i) => !isShape(i)) as FloorItem[])];
 const ell = { w: 5, h: 7, cut: { w: 3, h: 3, side: "right" as const } };
 
 test("the area is the number of tiles, and so is the sum of the two parts, whichever way it is divided", () => {
@@ -110,8 +113,8 @@ test("every floor in the pack is fair, and the tests have floors of their own", 
     expect(item.safeParse(t).success).toBe(true);
     expect(turnsFor(area(t))).toBeLessThanOrEqual(MOST_TURNS);
   }
-  expect(new Set(items.map(nameOf)).size).toBe(items.length);
-  for (const use of uses) expect(items.filter((t) => t.use === use).length).toBeGreaterThanOrEqual(5);
+  expect(new Set(written.map(nameOf)).size).toBe(written.length);
+  for (const use of uses) expect(written.filter((t) => t.use === use).length).toBeGreaterThanOrEqual(5);
   // A wrong way never leads to the right number.
   expect(item.safeParse({ use: "count", w: 4, h: 4 }).success).toBe(false);
   expect(item.safeParse({ use: "lengths", w: 3, h: 6 }).success).toBe(false);

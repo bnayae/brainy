@@ -1,3 +1,4 @@
+import { language } from "@brainy/language";
 import { Button, Drawing, listening, reasons } from "@brainy/ui";
 import { useDictation } from "@brainy/ui/dictate";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -97,7 +98,7 @@ export function Box({ onSent }: { onSent(gone: boolean): void }) {
     // Whoever had something taken out sees what is left before it goes.
     if (!tidy() || !fine) return;
     setGoing(true);
-    const about: Record<string, string | number> = { lang: "he" };
+    const about: Record<string, string | number> = { lang: language };
     if (before) {
       const { id, place, ask, done, of, width, height } = before;
       Object.assign(about, { id, place, ask, done, of, screen: `${width}x${height}` });
