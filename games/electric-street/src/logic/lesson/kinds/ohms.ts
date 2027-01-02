@@ -133,8 +133,8 @@ const changes = (long: number): Change[] => [
   },
   {
     id: "lamp",
-    name: "להוסיף נורה בטור",
-    why: "עוד נורה על אותה דרך מוסיפה התנגדות",
+    name: "להוסיף עוד נורה על אותה דרך",
+    why: "גם לנורה יש התנגדות, והיא מתווספת",
     to: (b) => ({ ...b, load: { row: [...(b.load as { row: readonly Tree[] }).row, lamp("lamp2")] } }),
   },
 ];

@@ -70,7 +70,7 @@ const more: KindOf = {
       const now = run(b);
       return { v: round(Math.abs(now.volts.lamp ?? 0)), i: amps(now, "lamp"), p: round(watts(now, "lamp")) };
     });
-    if (all.some((a) => !say(a.i) || !say(a.p))) return null;
+    if (all.some((a) => !say(a.i) || !say(a.p) || (level === 0 && !Number.isInteger(a.i)))) return null;
     const best = Math.max(...all.map((a) => a.p));
     if (new Set(all.map((a) => a.p)).size !== many) return null;
     const at = all.findIndex((a) => a.p === best);
@@ -142,10 +142,10 @@ const energy: KindOf = {
       choices: lamps.map((l, i) => ({
         id: LETTERS[i] as string,
         name: `נורה ${LETTERS[i]}`,
-        tells: `${l.p} כפול ${l.h} הם ${uses[i]} ואט־שעה`,
+        tells: `${l.p} כפול ${l.h} הם ${uses[i]}`,
       })),
       answer,
-      because: `נורה ${answer}: ${lamps[at]?.p} כפול ${lamps[at]?.h} הם ${best} ואט־שעה. ${lamps[at]?.p === Math.max(...lamps.map((l) => l.p)) ? "ההספק והזמן יחד קובעים" : "גם נורה חלשה לוקחת הרבה, אם היא דולקת זמן רב"}`,
+      because: `נורה ${answer}: ${lamps[at]?.p} כפול ${lamps[at]?.h} הם ${best}. ${lamps[at]?.p === Math.max(...lamps.map((l) => l.p)) ? "ההספק והזמן יחד קובעים" : "גם נורה חלשה לוקחת הרבה, אם היא דולקת זמן רב"}`,
       how: ["כופלים את ההספק במספר השעות", "עושים זאת לכל נורה", "משווים את התוצאות, ולא רק את ההספקים"],
     };
   },

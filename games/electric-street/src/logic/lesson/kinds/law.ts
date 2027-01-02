@@ -31,6 +31,7 @@ const third: KindOf = {
     const i = amps(run(board), "cell0");
     const whole = v / i;
     if (!Number.isInteger(Math.round(i * 2 * 1e6) / 1e6) || !say(i) || !say(whole)) return null;
+    if (level === 0 && !Number.isInteger(i)) return null;
     const ask = d.pick(level === 0 ? (["i", "v", "r"] as const) : (["i", "v"] as const));
     const right = ask === "i" ? i : ask === "v" ? v : whole;
     const unit = { i: "אמפר", v: "וולט", r: "אוהם" }[ask];

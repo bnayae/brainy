@@ -3,8 +3,10 @@ import {
   alike,
   type Exercise,
   ground,
+  hints,
   kindsOf,
   LADDER,
+  MEETS,
   make,
   draw as next,
   type Rung,
@@ -71,6 +73,7 @@ class Card {
   solved = false;
   chosen = "";
   other: Exercise | null = null;
+  hint = 0;
   step = 0;
   el: HTMLElement;
   constructor(
@@ -94,6 +97,7 @@ class Card {
       chosen: "",
       other: null,
       step: 0,
+      hint: 0,
     });
     if (still) {
       const [kind, level, one] = SHOWN[this.n - 1] as (typeof SHOWN)[number];
@@ -115,7 +119,11 @@ class Card {
       } else this.missed++;
       this.show();
     } else if (go === "next") this.fresh(Math.floor(Math.random() * 1e9));
-    else if (go === "help") {
+    else if (go === "hint") {
+      this.hint++;
+      this.helped = true;
+      this.show();
+    } else if (go === "help") {
       this.other = alike(this.e);
       this.helped = true;
       this.step = 0;
@@ -145,11 +153,13 @@ class Card {
     return `<div class="play">${boards(e, !!this.chosen, this.chosen || undefined)}<p class="ask">${esc(e.ask)}</p>
     <div class="picks">${e.choices.map((x) => `<button data-pick="${x.id}" class="${this.solved && x.id === e.answer ? "right" : x.id === this.chosen ? "near" : ""}" ${this.solved ? "disabled" : ""}>${this.solved && x.id === e.answer ? "✓ " : ""}${esc(x.name)}</button>`).join("")}</div>
     ${c ? `<p class="says ${this.solved ? "ok" : ""}" role="status">${this.solved ? esc(e.because) : `לא הפעם. ${esc(c.tells)}`}</p>` : ""}
-    <div class="ways"><button data-go="help">איך פותרים?</button><button class="${this.solved ? "lead" : ""}" data-go="next">עוד תרגיל</button><span>קושי ${this.rung.level + 1} מתוך 3</span></div></div>`;
+    ${this.hint && !this.solved ? `<p class="says hint">${esc(hints(e)[this.hint - 1] ?? "")}</p>` : ""}
+    <div class="ways">${this.solved ? "" : this.hint < 2 ? `<button data-go="hint">${this.hint ? "עוד רמז" : "רמז"}</button>` : `<button data-go="help">פותרים יחד מעגל אחר</button>`}<button class="${this.solved ? "lead" : ""}" data-go="next">עוד תרגיל</button><span>קושי ${this.rung.level + 1} מתוך 3</span></div></div>`;
   }
   show() {
     const s = this.stage;
     this.el.innerHTML = `<header><i>${this.n}</i><h2>${s.name}</h2></header><p class="makes">${s.makes}</p><p class="why">${s.why}</p>
+    <dl class="meets">${MEETS[s.id].map((m) => `<div><dt>${m.word}</dt><dd>${m.says}</dd></div>`).join("")}</dl>
     ${this.play()}
     <ul class="facts"><li><b>עוברים הלאה כשיודעים:</b> ${s.able}</li><li><b>חושבים בטעות:</b> ${s.myth}. <em>${s.truth}</em></li><li><b>נדלק ברחוב:</b> ${s.lights}</li>${s.badge ? `<li class="badge"><b>תג:</b> ${s.badge}</li>` : ""}${s.link ? `<li><b>רמז קטן אל ${s.link.to}:</b> ${s.link.why}</li>` : ""}</ul>
     <div class="points">${s.points.map((p) => `<details${still ? " open" : ""}><summary>${p.asks}</summary><p>${p.says}</p></details>`).join("")}</div>`;

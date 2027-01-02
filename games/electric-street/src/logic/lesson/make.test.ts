@@ -55,6 +55,10 @@ const PROOF: Record<string, (e: Exercise) => void> = {
     expect(e.answer).toBe(p > 0 ? "ab" : p < 0 ? "ba" : "none");
   },
   "source:turn": (e) => {
+    if (e.level === 2) {
+      const back = board(e).cells.filter((c) => c.turned).length;
+      return expect(num(e)).toBe(Math.min(back, board(e).cells.length - back));
+    }
     const after = e.choices.map((c) => Math.abs(force(c.board as Exercise["boards"][number])));
     expect(e.choices[after.indexOf(Math.max(...after))]?.id).toBe(e.answer);
   },
