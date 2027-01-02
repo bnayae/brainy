@@ -43,7 +43,7 @@ test("first what it is for, and then from a guess to the flood", async () => {
   await press("בין הגרגרים");
   await title("המים נשארו בתוך השלג");
   await press("הלאה");
-  await title(/כמה חום יפרוץ/);
+  await title(/כדי לפרוץ את החומה/);
   for (let i = 0; i < 6; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
   await press(/לתת לשלג 6/);
   await screen.findByText(/לא הגיעו אל ראש החומה/);
@@ -62,7 +62,7 @@ test("a point stops all the rest until it is closed, and never says the number",
   await title("לשמור?");
   expect(screen.getByText(/סדק קפוא/)).toBeTruthy();
   fireEvent.click(button("לשמור?"));
-  await title(/כמה חום יפרוץ/);
+  await title(/כדי לפרוץ את החומה/);
 });
 
 test("help shows another hill, in steps that wait", async () => {
@@ -81,7 +81,7 @@ test("one may begin from any of them", async () => {
   fireEvent.click(button("הגדרות"));
   fireEvent.click(button(/^לימוד/));
   fireEvent.click(button(/^לפרוץ את החומה/));
-  await title(/כמה חום יפרוץ/);
+  await title(/כדי לפרוץ את החומה/);
 });
 
 test("the numbers are others each time, and what is right follows them", async () => {
@@ -101,7 +101,8 @@ test("the numbers are others each time, and what is right follows them", async (
     await press("הלאה");
     await press("בין הגרגרים");
     await press("הלאה");
-    const keep = Number((await title(/כמה חום יפרוץ/)).textContent?.match(/\d+/)?.[0]);
+    await title(/כדי לפרוץ את החומה/);
+    const keep = Number(screen.getByText(/שומרים בו/).textContent?.match(/\d+/)?.[0]);
     for (let i = 0; i < 12 - keep; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
     await press(new RegExp(`לתת לשלג ${12 - keep}`));
     await title("השלג נמס, והחומה נפרצה");

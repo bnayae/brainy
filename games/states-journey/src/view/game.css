@@ -114,6 +114,10 @@
   .sj .tw-points {
     inset-block-start: calc(env(safe-area-inset-top) + 206px);
   }
+  /* The top of the wall stands at two fifths of the picture: the first point stays above it, and the others lie on the stones. */
+  .sj .tw-points > div:nth-child(2) {
+    margin-block-start: max(0px, calc(39.6dvh - 284px));
+  }
 }
 
 /* Without the 3D: the same three, in a row. */

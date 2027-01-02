@@ -99,10 +99,20 @@ def write(path,head,parts):
     for k,v in slots.items(): head[k]={'at':at,'type':v.dtype.name,'size':[len(v)]}; at+=-(-v.nbytes//4)*4
     text=json.dumps(head,separators=(',',':'),ensure_ascii=False).encode(); text+=b' '*(-len(text)%4); body=b''.join(v.tobytes()+b'\0'*(-v.nbytes%4) for v in slots.values()); open(path,'wb').write(gzip.compress(struct.pack('<I',len(text))+text+body,9,mtime=0))
 # the pictures
+def calm(a,p,K_):
+    """The snow far away lies in large clean shapes: small dents go, and the edge of every shade stays as sharp as it was."""
+    if p.split('-')[0] not in ('snow','bare'): return a
+    o=load(p); d=np.array(o[...,6]); al=np.array(o[...,7:10]); far=(d>21)&(d<84)&(al.min(-1)>.45); far=nd.gaussian_filter(nd.binary_erosion(far,iterations=int(2*S*K_)).astype('f4'),1.5*S*K_)
+    h,w=d.shape; k=K_*2; lo=np.asarray(Image.fromarray((np.clip(a,0,1)*255).astype('uint8')).resize((w//k,h//k),Image.BOX)).astype('f4')/255
+    lo=np.stack([nd.median_filter(lo[...,c],15 if p[0]=='s' else 11) for c in range(3)],-1); m=np.stack([np.asarray(Image.fromarray(lo[...,c]).resize((w,h),Image.BICUBIC)) for c in range(3)],-1)
+    yy_,xx_=np.mgrid[0:h,0:w]; qx,qy=(.30+.42*xx_/w,.02+.56*yy_/h) if K_==2 else (xx_/w,yy_/h); jet=np.clip(1.25-np.hypot((qx-.502)/.045,(qy-.335)/.125),0,.25)*4; far=far*(1-jet*(p[0]=='b'))   # the frozen stream keeps its own lines
+    ld=np.log(np.maximum(d,1)); jump=nd.grey_dilation(ld,size=(3,3))-nd.grey_erosion(ld,size=(3,3)); far=far*(1-nd.gaussian_filter(nd.binary_dilation(jump>.06,iterations=int(1.5*S*K_)).astype('f4'),.6*S*K_))   # a ridge keeps its line
+    t=np.clip((.36-np.abs(nd.gaussian_filter(a.mean(-1),1.2*K_)-m.mean(-1)))/.08,0,1)*far; return a*(1-t[...,None])+m*t[...,None]
 def im(p):
     """Without the dots of ink that single points of the land leave."""
-    a=np.asarray(Image.open(f'{LAB}/p-{p}-wide.png').convert('RGB')).astype('f4')/255; l=a.mean(-1); k=int(4*S)|1; md=nd.median_filter(l,k); bad=nd.binary_dilation((md-l>.10)&(nd.uniform_filter((md-l>.10).astype('f4'),k*2+1)<.12),iterations=1)
-    i=nd.distance_transform_edt(bad,return_distances=False,return_indices=True); return a[i[0],i[1]]
+    K_=2 if p.endswith('-core') else 1
+    a=np.asarray(Image.open(LAB+'/p-'+p.replace('-core','')+('-core' if K_==2 else '')+'-wide.png').convert('RGB')).astype('f4')/255; l=a.mean(-1); k=int(4*S*K_)|1; md=nd.median_filter(l,k); bad=nd.binary_dilation((md-l>.10)&(nd.uniform_filter((md-l>.10).astype('f4'),k*2+1)<.12),iterations=1)
+    i=nd.distance_transform_edt(bad,return_distances=False,return_indices=True); return calm(a[i[0],i[1]],p,K_)
 import functools; im=functools.lru_cache(None)(im)
 def spread(a,m,n=8):
     """What lies beside a thing gets its colour, so that no edge of it shows the sky it was painted on."""
@@ -132,16 +142,22 @@ box={}
 box['wall']=cut('wall',dist['wall']>0,60); box['ledge']=cut('ledge',ml,60); box['flood']=cut('flood',mf|((Pf[...,1]>.6)&(Pf[...,1]<1.1)&(zf<z*.9985)&(zf>0)),58)
 for k in ('snow','bare'):
     if not ONLY or k in ONLY: img(im(k),k,56)
+    if not ONLY or k+'-core' in ONLY: img(im(k+'-core'),k+'-core',56)   # the middle, twice as large
+box['core']=[.30,1-.58,.42,.56]
 # when it melts: first where it is thin and on the sunny side, and last high up the mountain. Green: where snow lies. Blue: the open sky.
 Pz=world(xx.ravel().astype(float),yy.ravel().astype(float),z.ravel()).reshape(H,W,3); diff=np.abs(im('snow')-im('bare')).mean(-1); g=np.random.default_rng(3)
-def nz(s): a=nd.gaussian_filter(g.standard_normal((H//4+1,W//4+1)),(s*.55,s*1.9)); a=(a-a.mean())/a.std(); return nd.zoom(a,4,order=1)[:H,:W]
-T=.46+.10*nz(3)+.09*nz(9)+.07*nz(22)+.20*np.clip((-Pz[...,2]-6)/30,0,1); T=np.where(z>80,1,np.clip(T,.10,.92)); sn=im('snow'); cov=np.clip((nd.gaussian_filter(sn.min(-1)/np.maximum(sn.max(-1),.01),1.5*S)-.62)/.12,0,1)*np.clip((nd.gaussian_filter(sn.max(-1),1.5*S)-.32)/.15,0,1)*(dist['snow']<80)
+def nz(s): a=nd.gaussian_filter(g.standard_normal((H//4+1,W//4+1)),s); a=(a-a.mean())/a.std(); return nd.zoom(a,4,order=1)[:H,:W]
+# The rocks come out first, each as a whole, and what is snow in both stays longest.
+rock=nd.gaussian_filter(np.clip((diff-.16)/.14,0,1)*(z>20),9*S)
+T=.58+.07*nz(16)+.07*nz(30)-.42*np.clip(rock*1.5,0,1)+.14*np.clip((-Pz[...,2]-6)/30,0,1); STRIP=(z>80)&nd.binary_dilation(nd.binary_closing((z>80)&(dist['snow']<80)&(dist['snow']>0),iterations=int(5*S)),iterations=1); T=np.where((z>80)&~STRIP,1,np.clip(T,.10,.88)); sn=im('snow'); cov=np.clip((nd.gaussian_filter(sn.min(-1)/np.maximum(sn.max(-1),.01),1.5*S)-.62)/.12,0,1)*np.clip((nd.gaussian_filter(sn.max(-1),1.5*S)-.32)/.15,0,1)*(dist['snow']<80)
 sky=np.asarray(Image.open(f'{LAB}/sky.png').convert('L').resize((W,H))).astype('f4')/255 if os.path.exists(f'{LAB}/sky.png') else 0*T
+# Blue, from the land to the sky: 0 the land, .3 where the snow stood higher than it and the mountain behind comes out, .6 that mountain, 1 the sky.
+sky=np.where(z>80,np.where(STRIP,.3,.6+.4*sky),0); cov=np.where(z>80,0,cov); T=np.where(z>80,.45,T)
 img(np.stack([T,cov,sky],-1),'melt',60,(W//3,H//3),'4:4:4')
 w=Image.open(f'{LAB}/p-wheel-wide.png').convert('RGB'); a=np.asarray(w).astype('f4')/255; d=np.array(load('wheel')[...,6]); m=d>0; S0=S; S=w.width/768; img(np.concatenate([spread(a,m),nd.gaussian_filter(m.astype('f4'),.5*S)[...,None]],-1),'wheel',66,(1024,1024),'4:4:4'); S=S0
 b=Image.open(f'{LAB}/../../brainy/packages/world/assets/town/globe-norway/ground.webp').size
 v=lambda a:[round(float(q),5) for q in a]
-head=dict(pictures=['snow','bare','melt','flood','wall','ledge','wheel'],boxes={},cards=[],numbers=[],cables=[],lamps=[],lights=[],floor=dict(side=2,map='ledge',dry=True,paint='vec3 c=vec3(0.);discard;'),
+head=dict(pictures=['snow','bare','snow-core','bare-core','melt','flood','wall','ledge','wheel'],boxes={},cards=[],numbers=[],cables=[],lamps=[],lights=[],floor=dict(side=2,map='ledge',dry=True,paint='vec3 c=vec3(0.);discard;'),
  mood=dict(day=True,mist=[.75,.85,.95],shade=[1.1,1.1,1.1],dark=[.62,.6,.68],warm=[1,1,1],top=[.1,.3,.7]),start=[.42,-2.5,0],
  walk=dict(room=[-3.25,1.05,-2.55,3.0],posts=[],boxes=[],solids=[]),gates=[dict(to='square',x=0,z=40,turn=3.14159,stops=dict(boxes=[],solids=[]))],hole=dict(middle=1,reach=[1]),
  valley=dict(eye=v(o-[0,DOWN,0]),to=v(t-[0,DOWN,0]),fov=fov,aspect=W/H,box=box,gap=[round(cx,3),WZ],full=.95-DOWN,bed=-3.6-DOWN))

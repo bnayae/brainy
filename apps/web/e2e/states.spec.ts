@@ -86,7 +86,7 @@ test.describe("on the mountain, before the snow and the wall", () => {
     await pick(page, 0, "בין הגרגרים");
     await says(page, "המים נשארו בתוך השלג");
     await button(page, "הלאה").click();
-    await says(page, /כמה חום יפרוץ/);
+    await says(page, /כדי לפרוץ את החומה/);
     await wheel(page);
     const more = button(page, "עוד אחד");
     await expect(more).toBeVisible(slow);
@@ -108,7 +108,7 @@ test.describe("on the mountain, before the snow and the wall", () => {
   test("a point, the guide and the way back never leave one stuck", async ({ page }) => {
     const errors = watch(page);
     await open(page, "לפרוץ את החומה");
-    await says(page, /כמה חום יפרוץ/);
+    await says(page, /כדי לפרוץ את החומה/);
     await button(page, "לשמור?").click();
     await says(page, "לשמור?");
     await fits(page);
@@ -118,7 +118,7 @@ test.describe("on the mountain, before the snow and the wall", () => {
     await expect(page.getByText(/כמו בספוג/)).toBeVisible(slow);
     await shot(page, "8-guide");
     await page.goBack();
-    await says(page, /כמה חום יפרוץ/);
+    await says(page, /כדי לפרוץ את החומה/);
     // Whoever holds the wheel lets go of it with the way back, and walks on.
     await wheel(page);
     await expect(button(page, "עוד אחד")).toBeVisible(slow);

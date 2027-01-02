@@ -176,7 +176,7 @@ export class States implements Live {
     ink.visible = broke.value >= 0 && broke.value < 4;
     stones.visible = broke.value < 4;
     // In a wide picture less of the sky is seen, so it stands over the saddle beside the peak.
-    if (camera.aspect < 1) sun.value.set(0.398, 0.87, 0.424, 0.938);
+    if (camera.aspect < 1) sun.value.set(0.398, 0.87, 0.463, 0.938);
     else sun.value.set(0.366, 0.845, 0.37, 0.9);
     const t = this.#turned;
     t.marks += (this.#to - t.marks) * (calm ? 1 : 1 - Math.exp(-dt * 7));

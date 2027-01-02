@@ -23,6 +23,7 @@ def sky(src='square/sky.avif',k=1.,cut=.60,R=120,y0=-6,y1=78,mid=-np.pi/2,arc=No
     mesh(V,F,U,paint('#000000'),{'type':'bitmap','data':mi.TensorXf(a[::-1].copy() if False else a),'raw':True,'wrap_mode':'mirror'},True)
 def sheet(fn,x0,x1,z0,z1,nx,nz,col,rough=.9,smooth=True,spec=.15):
     """A piece of land: height by fn(x,z), colour by col(x,z,y,slope) as linear rgb."""
+    k_=float(os.environ.get('QUICK','1')); nx,nz=max(40,int(nx*k_)),max(40,int(nz*k_))
     gx,gz=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(z0,z1,nz)); y=fn(gx.ravel(),gz.ravel()).reshape(nz,nx)
     dy,dx=np.gradient(y,(z1-z0)/(nz-1),(x1-x0)/(nx-1)); sl=1/np.sqrt(1+dx**2+dy**2); c=col(gx.ravel(),gz.ravel(),y.ravel(),sl.ravel()).reshape(nz,nx,3).astype('f4')
     V=np.c_[gx.ravel(),y.ravel(),gz.ravel()]; i=np.arange(nx*nz).reshape(nz,nx); a,b,e,d=i[:-1,:-1].ravel(),i[:-1,1:].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(); F=np.r_[np.c_[a,e,b],np.c_[b,e,d]]; U=np.c_[(gx.ravel()-x0)/(x1-x0)*(nx-1)/nx+.5/nx,(gz.ravel()-z0)/(z1-z0)*(nz-1)/nz+.5/nz]
@@ -197,6 +198,6 @@ def arrow3(a,b,col='#ffd35a',k=4,w=.035):
 def line3(a,b,w=.012,col='#dff4ff',k=1.1): tube([a,b],w,paint('#000000'),glow(col,k),seg=6)
 def run(cam,spp=None,depth=6,name=None,K=None,exp=None):
     K=K or float(sys.argv[3]) if len(sys.argv)>3 else 1; spp=spp or (int(sys.argv[4]) if len(sys.argv)>4 else 8)
-    n=name or f'/home/user/work/lab/o-{sys.argv[1]}-{ORI}'; p=project(cam,W,H); O={'cam':[list(map(float,cam[0])),list(map(float,cam[1])),float(cam[2])],'W':W,'H':H}
+    n=name or f'/home/user/work/lab/o-{sys.argv[1]}{os.environ.get("TAG","")}-{ORI}'; p=project(cam,W,H); O={'cam':[list(map(float,cam[0])),list(map(float,cam[1])),float(cam[2])],'W':W,'H':H}
     for k,v in J.items(): O[k]=[list(map(float,q)) for q in v] if isinstance(v,list) else list(map(float,v))
     json.dump(O,open(n+'.json','w')); finish(cam,W,H,spp,n,depth,K=K)

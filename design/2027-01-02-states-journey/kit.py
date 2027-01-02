@@ -119,11 +119,16 @@ def vessel(kind,at,h,colour,full=.6,k=1.4,seg=40,bub=0,rng=None,glass=True,dim=.
         hh=P[:,1]; top=full*h; Q=[(r*.93,max(a,.012*h)) for r,a in P if a<top]; Q.append((np.interp(top,hh,P[:,0])*.93,top)); Q.append((0.0005,top))
         lathe(Q,at,seg,paint('#000000'),swirl(colour,k,seed=3))
     return P
+def CROP_(w,h,K):
+    import os
+    c=os.environ.get('CROP')
+    if not c: return {}
+    x0,y0,x1,y1=[float(v) for v in c.split(',')]; return {'crop_offset_x':int(w*K*x0),'crop_offset_y':int(h*K*y0),'crop_width':int(w*K*(x1-x0)),'crop_height':int(h*K*(y1-y0))}
 def finish(cam,w,h,spp,out,depth=7,sky=None,K=3,hide=False):
     o,t,fov=cam; import mitsuba as mi
     f=dict(S); f['type']='scene'
     f['integrator']={'type':'aov','aovs':'nn:sh_normal,dd:depth,al:albedo','img':{'type':'path','max_depth':depth,'rr_depth':5,'hide_emitters':hide}}
-    f['sensor']={'type':'perspective','fov':fov,'fov_axis':'y','to_world':X().look_at(origin=list(o),target=list(t),up=[0,1,0]),'film':{'type':'hdrfilm','width':int(w*K),'height':int(h*K),'pixel_format':'rgb','rfilter':{'type':'box'}},'sampler':{'type':'independent','sample_count':spp}}
+    f['sensor']={'type':'perspective','fov':fov,'fov_axis':'y','to_world':X().look_at(origin=list(o),target=list(t),up=[0,1,0]),'film':{'type':'hdrfilm','width':int(w*K),'height':int(h*K),'pixel_format':'rgb','rfilter':{'type':'box'},**CROP_(w,h,K)},'sampler':{'type':'independent','sample_count':spp}}
     if sky: f['sky']=sky
     t0=time.time(); sc=mi.load_dict(f); im=None; n=max(1,int(np.ceil(spp/16)))
     for i in range(n):

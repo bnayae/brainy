@@ -10,6 +10,9 @@ export const states: TownPlace = {
   pictures: {
     snow: new URL("../../assets/town/states/snow.avif", import.meta.url).href,
     bare: new URL("../../assets/town/states/bare.avif", import.meta.url).href,
+    // The middle again, twice as large: what a phone that is held upright sees of the slopes.
+    "snow-core": new URL("../../assets/town/states/snow-core.avif", import.meta.url).href,
+    "bare-core": new URL("../../assets/town/states/bare-core.avif", import.meta.url).href,
     melt: new URL("../../assets/town/states/melt.avif", import.meta.url).href,
     flood: new URL("../../assets/town/states/flood.avif", import.meta.url).href,
     wall: new URL("../../assets/town/states/wall.avif", import.meta.url).href,
