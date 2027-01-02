@@ -2,7 +2,6 @@ import * as T from "three";
 import { Hands, type Hold, newHold } from "../characters/hands";
 import type { Bend } from "../characters/motion";
 import type { Doer, Doing } from "../characters/strike";
-import { lettering } from "../street/marks";
 import { Far } from "./far";
 import { block, chance, colour, contact, type Kit, type Look, type Moves, soft } from "./kit";
 import type { Show, Step, Way, WayKind } from "./way";
@@ -16,6 +15,8 @@ const WORD = "פיזיקה";
 const X = Array.from(WORD, (_, i) => 0.85 - i * 0.34);
 const LAST = WORD.length - 1;
 const BALL = 0.168;
+/** How far a letter goes round its ball. */
+const WIDE = 0.85;
 const [BAR, LONG, ROW] = [3.2, 1.56, 0.75];
 /** How far one pulls it, and how long one swing to one side and back takes, in seconds. */
 const PULL = 0.42;
@@ -29,7 +30,6 @@ const PARTS = WORD.length * 2 + 1;
 
 class Cradle implements Way {
   readonly group = new T.Group();
-  readonly #near = { value: 0 };
   readonly #load = { value: 0 };
   readonly #parts: T.IUniform<T.Matrix4[]> = {
     value: Array.from({ length: PARTS }, () => new T.Matrix4()),
@@ -79,6 +79,12 @@ class Cradle implements Way {
           .add(new T.CylinderGeometry(0.06, 0.12, 0.09, 10), dark, [x, 0.045, ROW + z], 0.008, still);
     }
     const thread: Look = { tint: "#e9dcc0" };
+    // They are read in the shade too.
+    const letter: Look = {
+      map: letters(),
+      cut: true,
+      more: "c=vec3(0.);own=pic(vLook.x,vU,ua,ub).rgb*.98;",
+    };
     for (const i of X.keys()) {
       all.add(new T.SphereGeometry(BALL, 18, 12), { tint: "#b0692c", metal: 0.9, shine: 0.6 }, [], 0.008, { part: [i] }); // biome-ignore format: in a line
       for (const z of [-0.45, 0.45]) {
@@ -88,6 +94,11 @@ class Cradle implements Way {
         for (let k = 0; k < p.count; k++) p.setZ(k, p.getZ(k) + p.getY(k) * z);
         all.add(line, thread, [], 0, { part: [WORD.length + i] });
       }
+      // Its letter lies on the front of the ball, and is painted in one go with all the rest.
+      const face = new T.SphereGeometry(BALL + 0.006, 10, 10, Math.PI / 2 - WIDE, 2 * WIDE, Math.PI / 2 - WIDE, 2 * WIDE); // biome-ignore format: in a line
+      const uv = face.getAttribute("uv");
+      for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / WORD.length);
+      all.add(face, letter, [], 0, { part: [i] });
     }
     this.#way = kit.pane(
       opening(R - 0.01),
@@ -108,73 +119,9 @@ class Cradle implements Way {
       "#fff0c8",
       0.035,
     );
-    this.group.add(
-      all.build(),
-      this.#letters(kit),
-      this.#way,
-      contact(3.1, 1.6),
-      this.#spill.mesh,
-      this.#dust.mesh,
-    );
-  }
-  /** Each letter lies on the front of its ball, and swings along. */
-  #letters(kit: Kit) {
-    const c = document.createElement("canvas");
-    [c.width, c.height] = [128 * WORD.length, 128];
-    const x = c.getContext("2d") as CanvasRenderingContext2D;
-    Array.from(WORD, (l, i) =>
-      lettering(x, l, [128 * i + 64, 64, 120, 120], 92, {
-        back: "#3a1c0a",
-        text: "#fff6e2",
-        font: "Rubik, sans-serif",
-      }),
-    );
-    const map = new T.CanvasTexture(c);
-    map.colorSpace = T.NoColorSpace;
-    map.anisotropy = 4;
-    const faces = X.map((_, i) => {
-      // The front of the ball, a little over it.
-      const g = new T.SphereGeometry(BALL + 0.006, 8, 8, Math.PI / 2 - 0.85, 1.7, Math.PI / 2 - 0.85, 1.7);
-      const { count } = g.getAttribute("position");
-      g.setAttribute("part", new T.BufferAttribute(new Float32Array(count).fill(i), 1));
-      return g;
-    });
-    const it = new T.BufferGeometry();
-    const at: number[] = [];
-    const uv: number[] = [];
-    const part: number[] = [];
-    const index: number[] = [];
-    faces.forEach((g, i) => {
-      const n = part.length;
-      at.push(...g.getAttribute("position").array);
-      const u = g.getAttribute("uv");
-      for (let k = 0; k < u.count; k++) {
-        uv.push((u.getX(k) + i) / WORD.length, u.getY(k));
-        part.push(i);
-      }
-      index.push(...Array.from(g.index?.array ?? [], (k) => k + n));
-    });
-    it.setAttribute("position", new T.Float32BufferAttribute(at, 3));
-    it.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    it.setAttribute("part", new T.Float32BufferAttribute(part, 1));
-    it.setIndex(index);
-    const mesh = kit.pane(
-      it,
-      "void main(){vec4 c=texture2D(map,vU);if(c.a<.02)discard;gl_FragColor=vec4(c.rgb*(.92+.14*near),c.a);}",
-      { map: { value: map }, near: this.#near, parts: this.#parts },
-      {
-        transparent: true,
-        depthWrite: false,
-        side: T.FrontSide,
-        vertexShader: `attribute float part;uniform mat4 parts[${PARTS}];varying vec3 vP,vO,vN;varying vec2 vU;void main(){vO=position;vU=uv;vN=vec3(0.,0.,1.);vec4 w=modelMatrix*parts[int(part+.5)]*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      },
-    );
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 2;
-    return mesh;
+    this.group.add(all.build(), this.#way, contact(3.1, 1.6), this.#spill.mesh, this.#dust.mesh);
   }
   step({ t, dt, near, load, open, acts, hurry, who, calm, pixels }: Show) {
-    this.#near.value = near;
     // One pulls it once one stands there. Whoever only walks through needs no hand for it.
     const [x0, z0] = kind.stand;
     const there = acts && Math.hypot(who.x - x0, who.z - z0) < 0.3;
@@ -257,6 +204,28 @@ class Pull implements Doing {
   dispose() {
     if (this.#o.motion.over === this) this.#o.motion.over = null;
   }
+}
+
+/** All the letters in one picture, each with a dark edge and nothing around it. */
+function letters() {
+  const c = document.createElement("canvas");
+  [c.width, c.height] = [128 * WORD.length, 128];
+  const x = c.getContext("2d") as CanvasRenderingContext2D;
+  x.font = "700 92px Rubik, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.lineJoin = "round";
+  x.lineWidth = 13;
+  x.strokeStyle = "#3a1c0a";
+  x.fillStyle = "#fff6e2";
+  for (const [i, l] of Array.from(WORD).entries()) {
+    x.strokeText(l, 128 * i + 64, 69);
+    x.fillText(l, 128 * i + 64, 69);
+  }
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.NoColorSpace;
+  map.anisotropy = 4;
+  return map;
 }
 
 /** What is open in the arch: straight sides and a round top. */

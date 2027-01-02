@@ -1563,7 +1563,8 @@ export class Town {
       const host = this.#host;
       const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
       const play = this.#play;
-      if (!globe?.whole && !play?.whole) this.#place.draw(this.#gl, this.#camera, guests);
+      if (!globe?.whole && !play?.whole)
+        this.#place.draw(this.#gl, this.#camera, [...guests, ...ways.far(this.#camera)]);
       globe?.draw(this.#gl, this.#camera, guests);
       play?.draw?.(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
