@@ -8,7 +8,7 @@
     "stays": ["town/body/boards.avif"]
   },
   "countries": {
-    "files": ["town/globe-*/*"],
+    "files": ["town/globe-*/*", "birds/*"],
     "stays": ["town/globe-*/face.webp"]
   },
   "shelf_home": {
