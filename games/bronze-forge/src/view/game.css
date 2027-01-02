@@ -301,6 +301,13 @@ button.bf-part[aria-pressed="true"] {
   height: 215px;
   pointer-events: none;
 }
+/* Upright the words lie above both, and they may take five lines. */
+@media (orientation: portrait) {
+  .bf-bench > .bf-glass,
+  .bf-bench > .tw-points {
+    top: calc(env(safe-area-inset-top) + max(29dvh, 226px));
+  }
+}
 /* Over the fire, in the middle of it. */
 .bf-up {
   position: absolute;
