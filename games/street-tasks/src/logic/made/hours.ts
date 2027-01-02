@@ -114,6 +114,13 @@ function clocks(): HoursTask[] {
   );
 }
 
+/** They are the same whenever somebody comes, so they are worked out once. */
+let all: readonly HoursTask[] | undefined;
+const sameClocks = () => {
+  all ??= clocks();
+  return all;
+};
+
 /** What the hour is on another line of the map, for all the levels. */
 export function hours(random: () => number): HoursTask[] {
   const froms = lines.filter((l) => l && l >= -135 && l <= 150);
@@ -132,6 +139,6 @@ export function hours(random: () => number): HoursTask[] {
         ).slice(0, 4),
       random,
     ),
-    ...clocks(),
+    ...sameClocks(),
   ].filter((t) => hoursTask.safeParse(t).success);
 }

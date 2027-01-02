@@ -57,18 +57,21 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
 
   test("the right answer is one of three, and as often in each place", () => {
     const places = [0, 0, 0];
+    // Gathered, and looked at once: there are so many that asking about each by itself took most of the time.
+    const wrong: string[] = [];
     for (let seed = 1; seed <= 100; seed++) {
       for (const { id, offers } of make(chance(seed))) {
         if (!offers) continue;
-        expect(new Set(offers).size, id).toBe(3);
+        if (new Set(offers).size !== 3) wrong.push(`${id}: ${offers}`);
         const answer = id.split("=")[1];
         // Lines of a map lie as they lie there, and what has only few answers doesn't tell them in its name.
         if (!answer) continue;
         const at = offers.findIndex((o) => `${o}` === answer);
-        expect(at, `${id}: ${offers}`).toBeGreaterThanOrEqual(0);
+        if (at < 0) wrong.push(`${id}: ${offers}`);
         places[at] = (places[at] ?? 0) + 1;
       }
     }
+    expect(wrong).toEqual([]);
     const sum = places.reduce((a, b) => a + b, 0);
     for (const n of sum ? places : []) expect(n / sum, `${places}`).toBeGreaterThan(0.28);
   });

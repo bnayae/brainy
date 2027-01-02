@@ -61,7 +61,8 @@ export function troves(random: () => number): TroveTask[] {
         scale: { scale: one([2, 3], random) },
         seen: { and: one(THINGS, random) },
       }[ask];
-      if (new Set([flag, tent, sledge, hidden].map(String)).size < 4) return null;
+      // Each is one of `cells`, so the same place is the same one.
+      if (new Set([flag, tent, sledge, hidden]).size < 4) return null;
       const numbers = [flag, tent, sledge].map((s) => s.join(""));
       const task = {
         id: called(ask, [...numbers, from, ...Object.values(more)], hidden.join("")),
@@ -72,7 +73,7 @@ export function troves(random: () => number): TroveTask[] {
         hidden,
         from,
       } as unknown as TroveTask;
-      return troveTask.safeParse(task).success && fits(task) ? task : null;
+      return fits(task) && troveTask.safeParse(task).success ? task : null;
     }),
   );
 }

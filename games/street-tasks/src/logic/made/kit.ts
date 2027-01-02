@@ -56,8 +56,10 @@ export function together<V>(
   const others = [...new Set([...telling, ...rest])].filter((v) => v !== right);
   for (const a of shuffled([...new Set(telling)], random).concat(shuffled(others, random)))
     for (const b of shuffled(others, random)) {
+      // `telling` may hold the right one.
+      if (a === b || a === right) continue;
       const three = [right, a, b];
-      if (new Set(three).size === 3 && fits(three)) return shuffled(three, random);
+      if (fits(three)) return shuffled(three, random);
     }
   return null;
 }
