@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { choose } from "./menu";
 import { type Fake, phone } from "./phone";
 import { walk } from "./walk";
+import { before, knows } from "./words";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -247,6 +248,56 @@ test("the mouths come to the phone only in the street of languages, and the stre
   await expect(page).toHaveURL(/#\/game\/live-mistakes$/, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await shot(page, "mouths-here");
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("the next shelf of words comes while one plays the shelf before it, and without it one plays on", async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Whoever knows all that is here already is about to get to the home.
+  await page.addInitScript(knows, before("home"));
+  const missing = await phone(page, ["places", "languages", "mouths"]);
+  await page.goto("/#/place/languages");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  const words = page.locator(".tw-told");
+  const choose = page.getByRole("button", { name: "לבחור", exact: true });
+  const on = page.getByRole("button", { name: "הלאה", exact: true });
+  const shelves = () =>
+    page.evaluate(() =>
+      Object.keys((window as unknown as { fake: Fake }).fake.good).filter((p) => p.startsWith("shelf_")),
+    );
+  expect(await shelves()).toEqual([]);
+  await walk(page, [4.35, 6.3]);
+  await expect(words).toContainText("מה ביקשו ממך?", slow);
+  // Only that one, and not all seven.
+  await expect.poll(shelves, slow).toEqual(["shelf_home"]);
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.shelf_home?.());
+  for (let asked = 0; asked < 14; asked++) {
+    for (const x of [2.5, 4.35, 6.2]) {
+      await walk(page, [x, 3.7]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
+      if (await on.isVisible()) break;
+    }
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).not.toContainText("נכון. בעברית", slow);
+    if (await words.filter({ hasText: "סיבוב שלם!" }).isVisible()) break;
+  }
+  await expect(words).toContainText("סיבוב שלם!", slow);
+  await walk(page, [4.35, 6.3]);
+  await walk(page, [4.35, 3.7]);
+  await expect(words).toContainText("בבית", slow);
+  await choose.click();
+  await expect(words).toContainText("מה ביקשו ממך?", slow);
+  await shot(page, "shelf-home");
+  // And now the one after it.
+  await expect.poll(shelves, slow).toEqual(["shelf_home", "shelf_clothes"]);
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });

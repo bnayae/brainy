@@ -177,7 +177,7 @@ export class Bell extends Station<Amid> {
   }
   #rings() {
     this.#rang = 0;
-    this.hands.say("bell");
+    this.hands.say("chime");
   }
   /** One thing in the middle of another, in one look. */
   protected override sums() {
