@@ -5,7 +5,8 @@ const three = z.string().regex(/^[ATGC]{3}$/);
 const light = z.enum(["green", "blue", "cyan", "faint"]);
 /**
  * A few letters of a protein that gives light, as they are known: every three letters are one link of it. The link in the
- * middle is the one that decides about the light, and the goals ask for a light. The first letters are those of nature.
+ * middle is the one that decides about the light, and the goals ask for a light. The letters here are those of nature, and the same links
+ * are written in others each time (`rewritten`).
  */
 export const glowTask = z
   .object({

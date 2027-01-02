@@ -45,7 +45,7 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
+import { filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
 import type { Held, Learned, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
@@ -280,6 +280,8 @@ export class Town {
   #signs: Sign[] = [];
   /** Where the player goes by itself, and the sign it still sends its power to before that. */
   #trip: Trip | null = null;
+  /** The player walked by itself since this picture came. */
+  #strolls = false;
   /** Where that way ends, when it doesn't lead into a ring. */
   #ends: End | null = null;
   /** What was touched and says its words now. */
@@ -565,7 +567,7 @@ export class Town {
     void this.#learn(this.#who);
     void this.#grows(stage);
     const greets = from ? place.greets?.[from] : undefined;
-    if (greets) this.#says(this.#place.lab?.greets(greets) ?? null);
+    if (greets && "text" in greets) this.#says(this.#place.lab?.greets(greets as Greets) ?? null);
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();
@@ -1147,6 +1149,7 @@ export class Town {
     if (view === this.#view) return;
     this.#back = view ? -1 : (this.#o.spots?.findIndex((s) => s.id === back) ?? -1);
     this.#view = view;
+    this.#strolls = false;
     this.stay();
     const stand = this.#stands();
     if (stand) this.#run("", [stand[0], stand[1]]);
@@ -1175,6 +1178,8 @@ export class Town {
     return !this.#trip && (!to || Math.hypot(to[0] - this.#at.x, to[1] - this.#at.z) < 0.06);
   }
   #stands() {
+    // In a picture where one walks around, whoever walked is no longer asked to stand anywhere.
+    if (this.#view?.free && this.#strolls) return undefined;
     return this.#view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
   }
   /** The player is glad for a moment. */
@@ -1394,6 +1399,7 @@ export class Town {
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
     this.#looked = this.#finger ? 0 : this.#looked + dt;
     if (want) {
+      if (!trip) this.#strolls = true;
       const to = trip
         ? trip.way
         : this.#view
@@ -1505,6 +1511,8 @@ export class Town {
       cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
+    // To look somewhere turns the camera only for the next picture, and whoever follows now asks where things are in this one.
+    this.#camera.updateMatrixWorld();
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
     // While one chooses, only the circles of the question are there.

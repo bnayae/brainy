@@ -1,5 +1,5 @@
 import { alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf, shuffled } from "./ladder";
 import type { ShareTask } from "./share-item";
 
 /** What one may give to every cart at once. */
@@ -29,7 +29,6 @@ export interface ShareKept extends Rung {
   lately: string[];
 }
 export const SHARE_TOP = 4;
-const LATELY = 4;
 export const sharedNothing: ShareKept = { ...ground, lately: [] };
 export function shareKeptOf(value: unknown): ShareKept {
   const lately = (value as Partial<ShareKept> | null)?.lately;
@@ -125,13 +124,15 @@ export class Share {
   #rung: ShareKept;
   #state: ShareState;
   readonly #example = new Example<ShareState>();
-  #looked = 0;
+  #looked: number;
 
   constructor(o: ShareOptions) {
     this.#o = o;
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
   /** What is seen now: one's own, or the example. */
   get state(): ShareState {

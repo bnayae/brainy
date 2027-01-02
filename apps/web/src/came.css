@@ -1,0 +1,6 @@
+/* Over the whole game: what lies here isn't part of it. */
+.b-came {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}

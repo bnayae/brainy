@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 /** How near to the edge of the page a name may come, in pixels. */
 const EDGE = 6;
+/** Two names in one row whose letters come nearer than this read as one word, so the second steps down a line. */
+const [APART, LINE, PADDING] = [6, 20, 10];
 
 /** What stands on the page: everything but where it is. */
 const same = (s: readonly GlobeSign[]) => JSON.stringify(s.map(({ x: _x, y: _y, ...rest }) => rest));
@@ -21,13 +23,20 @@ export default function CountrySigns({ street }: { street: Town }) {
         setSigns(street.signs);
       }
       const wide = page.current?.clientWidth ?? 0;
+      const placed: { left: number; right: number; y: number }[] = [];
       for (const s of street.signs) {
         const at = page.current?.querySelector<HTMLElement>(`[data-sign="${s.id}"]`);
         if (!at) continue;
         const [w, h] = [at.offsetWidth, at.offsetHeight];
         const left = s.beside === "left" ? s.x - w : s.beside === "right" ? s.x : s.x - w / 2;
         const x = Math.min(wide - w - EDGE, Math.max(EDGE, left));
-        at.style.transform = `translate(${x}px, ${s.y - (s.beside ? h / 2 : s.over ? h : 0)}px)`;
+        const [from, to] = [x + PADDING, x + w - PADDING];
+        const meets = (o: (typeof placed)[0], y: number) =>
+          Math.abs(o.y - y) < LINE - 2 && from < o.right + APART && o.left < to + APART;
+        let y = s.y - (s.beside ? h / 2 : s.over ? h : 0);
+        if (placed.some((o) => meets(o, y))) y += LINE;
+        placed.push({ left: from, right: to, y });
+        at.style.transform = `translate(${x}px, ${y}px)`;
         at.style.visibility = "visible";
       }
     };

@@ -1,6 +1,6 @@
 import type { GameProps } from "@brainy/game-sdk";
 import { stage, stageFiles } from "@brainy/world/yard";
-import { type Floors, type Ground, isShape, Session, subjectName } from "../../logic";
+import { type Floors, type Ground, isShape, made, Session, subjectName } from "../../logic";
 import { sunflower } from "../fields/drawings";
 import { type Around, type Kept, Screen } from "../Game";
 import type { Place } from "../place";
@@ -12,8 +12,8 @@ import { stageScene } from "./scene";
 /** The rock stage: floors of tiles, and light. */
 const place: Place<Floors, Ground> = {
   title: "רחבות האור",
-  // Here the steps are only for whoever asks for them.
-  begin: ({ seen: _, ...options }) => new Session(options),
+  // Here the steps are only for whoever asks for them. The floors are made here, and those in the pack are examples.
+  begin: ({ seen: _, ...options }) => new Session({ ...options, items: made() }),
   site: stage,
   scene: stageScene,
   pads: { aim: "aim", line: "line", split: "split", twin: "twin", shift: "shift" },

@@ -4,6 +4,7 @@ import vercel from "../../vercel.json" with { type: "json" };
 import { laterPlugin } from "./later";
 import { licencesPlugin } from "./licences";
 import { openingPlugin } from "./opening";
+import { textsPlugin } from "./texts";
 import { versionPlugin } from "./version";
 import { waitingPlugin } from "./waiting";
 
@@ -39,7 +40,7 @@ const keepAssets = (): Plugin => ({
 
 /**
  * Small pieces that the square brings every time it opens. Left alone, each of them becomes a file of its own once a new
- * game uses it too, and the opening asks for one file more (budgets.json). Together they are three files, whoever uses them.
+ * game uses it too, and the opening asks for one file more (budgets.json). Together they are a few files, whoever uses them.
  */
 const together = {
   walking: [
@@ -51,6 +52,7 @@ const together = {
     "sea/paint",
     "sea/place",
     "sea/sits",
+    "street/fine",
     "street/looks/parts",
     "street/marks",
     "street/meter",
@@ -76,7 +78,18 @@ const together = {
     "/packages/ui/src/run/Run.tsx",
     "/packages/ui/src/run/swipe.ts",
     "/packages/world/src/moves/keys.ts",
+    "/packages/world/src/characters/powers/actions.tsx",
+    "/packages/world/src/characters/tricks/drawings.tsx",
   ],
+  powers: [
+    "characters/charge",
+    "characters/dial",
+    "characters/powers/light",
+    "characters/powers/move",
+    "characters/powers/ray",
+    "instruments/maker",
+    "instruments/paint",
+  ].map((file) => `/packages/world/src/${file}.ts`),
   learning: [
     "/games/street-tasks/src/logic/fractions/flow.ts",
     "/games/street-tasks/src/logic/fractions/picks.ts",
@@ -126,6 +139,7 @@ const beside = {
 export default defineConfig({
   base: "./",
   plugins: [
+    textsPlugin(),
     react(),
     licencesPlugin(),
     versionPlugin(),
@@ -143,6 +157,15 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
+            // It brings the texts of the first file, which waits for them (texts.ts).
+            ...((process.env.VITE_LANGUAGES ?? "he,en").includes(",")
+              ? [
+                  {
+                    name: "language",
+                    test: (id: string) => /[\\/]packages[\\/]language[\\/]/.test(id),
+                  },
+                ]
+              : []),
             ...Object.entries(together).map(([name, files]) => ({
               name,
               test: (id: string) => files.some((file) => id.replaceAll("\\", "/").endsWith(file)),

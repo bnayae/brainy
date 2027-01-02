@@ -1,5 +1,6 @@
 """What is checked again and what isn't. No network."""
 import os, re, sys, unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import parts as shared
@@ -44,6 +45,10 @@ class Plan(unittest.TestCase):
         for f in (
             "games/bronze-forge/src/view/Game.tsx",
             "packages/world/src/index.ts",
+            # The words that a player reads are the app: one that is too long falls out of its place.
+            "games/physics-street/src/packs/rounds.json",
+            "languages/en/physics-street.json",
+            "apps/web/src/about/credits.ts",
             "apps/web/e2e/gate.ts",
             "apps/web/playwright.config.ts",
             "ci/parts.py",
@@ -91,7 +96,13 @@ class Try(unittest.TestCase):
 
     def test_a_try_never_takes_the_computers_of_a_version(self):
         folder = os.path.join(os.path.dirname(__file__), "..", ".github/workflows")
-        self.assertIn("max-parallel: ${{ fromJSON(needs.plan.outputs.most) }}", open(f"{folder}/try.yml", encoding="utf-8").read())
+        text = open(f"{folder}/try.yml", encoding="utf-8").read()
+        self.assertIn("      group: try-place-${{ matrix.place }}\n      queue: max\n", text)
+        self.assertIn("max-parallel: 2 ", text)
+        for first in range(7):
+            plays = p.spread(8, first)
+            self.assertEqual([one["part"] for one in plays], list(range(1, 9)))
+            self.assertEqual({one["place"] for one in plays}, {1, 2, 3})
         self.assertEqual([f for f in os.listdir(folder) if f.startswith("try-")], [], "tries go through try.yml")
 
 
@@ -105,7 +116,7 @@ class Proof(unittest.TestCase):
     }
 
     def test_only_this_workflow_in_this_repository_that_succeeded(self):
-        self.assertEqual(p.commits({"workflow_runs": [self.good]}, "a/b"), {HEAD})
+        self.assertEqual(p.rounds({"workflow_runs": [self.good]}, "a/b"), [self.good])
         for other in (
             {"conclusion": "failure"},
             {"conclusion": None},
@@ -114,7 +125,49 @@ class Proof(unittest.TestCase):
             {"head_repository": {"full_name": "x/b"}},
             {"head_repository": None},
         ):
-            self.assertEqual(p.commits({"workflow_runs": [{**self.good, **other}]}, "a/b"), set(), other)
+            self.assertEqual(p.rounds({"workflow_runs": [{**self.good, **other}]}, "a/b"), [], other)
+
+
+class Nearly(unittest.TestCase):
+    """A full round in which nothing failed but parts of the browser tests."""
+
+    def answered(self, **more):
+        ends = {"plan": "success", "release": "skipped", "android-later (34)": "success", "android-later (36)": "success"}
+        ends |= {job: "success" for job in ALL - {"play", "android-later"}} | {f"play ({i})": "success" for i in range(1, 6)}
+        return [*{**ends, "play (2)": "failure", "play (4)": "cancelled", **more}.items()]
+
+    def without(self, job):
+        return [(name, how) for name, how in self.answered() if name != job]
+
+    def test_what_is_left_is_the_parts_that_failed(self):
+        self.assertEqual(p.unplayed(self.answered(), ALL), ([2, 4], 5))
+
+    def test_anything_else_that_did_not_pass_asks_for_everything(self):
+        for job in ("check", "android", "android-later (36)", "play-speed", "play-through", "plan"):
+            for how in ("failure", "cancelled", "skipped", None):
+                self.assertIsNone(p.unplayed(self.answered(**{job: how}), ALL), (job, how))
+        for job in ("check", "android", "play-speed", "play-through", "plan", "play (3)"):
+            self.assertIsNone(p.unplayed(self.without(job), ALL), f"nobody heard of {job}")
+        self.assertIsNone(p.unplayed([one for one in self.answered() if "play (" not in one[0]], ALL))
+
+    def go(self, files, jobs=None, tests=("[desktop] › sea.spec.ts › a", "[desktop] › mine.spec.ts › b")):
+        run_ = {**Proof.good, "head_sha": OLD, "conclusion": "failure", "id": 7}
+        pages = {1: [{"name": n, "conclusion": h} for n, h in jobs or self.answered()]}
+        answer = lambda path, page=0, **_: {"jobs": pages.get(page, [])} if path.endswith("/runs/7/jobs") else {"workflow_runs": [run_]}
+        with mock.patch.object(p, "ask", answer), mock.patch.object(p, "tests_of", lambda sha, which, parts: list(tests)):
+            return p.nearly("a/b", (OLD, OLDER), {OLD: files, OLDER: files}.get, JOBS)
+
+    def test_a_mended_test_plays_with_those_whose_part_failed(self):
+        both = ["[desktop] › sea.spec.ts › a", "[desktop] › mine.spec.ts › b"]
+        self.assertEqual(self.go(["apps/web/e2e/run.spec.ts", "log/a.md"]), ({"check", "play"}, OLD, {"run"}, both))
+        # One that needs a database is mended too, and its own job runs again.
+        self.assertEqual(self.go(["apps/web/e2e/solo.spec.ts"]), ({"check", "play", "play-through"}, OLD, set(), both))
+
+    def test_once_the_app_changed_everything_is_checked(self):
+        for file in ("packages/ui/src/Help.tsx", "apps/web/e2e/gate.ts", "ci/plan.py", "ci/browser.sh"):
+            self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts", file]), file)
+        self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], tests=()), "it wasn't a full round")
+        self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], jobs=self.answered(check="failure")))
 
 
 class Confirm(unittest.TestCase):

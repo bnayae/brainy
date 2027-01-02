@@ -11,7 +11,7 @@ const OVER = 280;
  * softly and never jumps.
  */
 export class Soft {
-  readonly #said = new Map<string, Said>();
+  readonly #said = new Map<Word, Said>();
   #last: Moment | null = null;
   #from: { mix: Moment["mix"]; since: number } | null = null;
 
@@ -20,11 +20,11 @@ export class Soft {
     if (this.#last) this.#from = { mix: this.#last.mix, since: performance.now() };
   }
   of(w: Word): Said {
-    const old = this.#said.get(w.id);
+    const old = this.#said.get(w);
     if (old) return old;
     const said = saidOf(w);
     const soft: Said = { ...said, at: (t) => this.#soften(said.at(t)) };
-    this.#said.set(w.id, soft);
+    this.#said.set(w, soft);
     return soft;
   }
   #soften(now: Moment): Moment {
@@ -56,6 +56,11 @@ export interface LiveMouth {
   near(on: boolean): void;
   /** The back of the tongue, as a line from the middle of the glass: how it is now, or that of a word where it differs. */
   tongue(of?: Said): string;
+  /** Where the lips are on the glass, from its middle, and where the throat hums. */
+  readonly lips: readonly Point[];
+  readonly throat: Point;
+  /** What these words need is worked out now, a little at a time. */
+  ready(words: readonly Word[]): void;
 }
 /** The left mirror of the hall. */
 export const mouthOf = (hall: Hall, glass: HTMLElement): LiveMouth => ({
@@ -66,6 +71,16 @@ export const mouthOf = (hall: Hall, glass: HTMLElement): LiveMouth => ({
     hall.near = on ? 0 : null;
   },
   tongue: (of) => hall.tongue(0, of),
+  get lips() {
+    return hall.lips(0);
+  },
+  get throat() {
+    return hall.spotOf(0, "throat");
+  },
+  ready: (words) => {
+    const forms = new Set(words.flatMap((w) => w.keys.map(([, form]) => form)));
+    void hall.ready([...forms] as Parameters<Hall["ready"]>[0]);
+  },
 });
 
 /** The points that a line goes through: the first one, and then the end of every curve. */

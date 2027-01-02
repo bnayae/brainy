@@ -1,10 +1,10 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
-const line = z.string().min(2).max(170);
+const line = said(2, 170);
 /** A story to read. What the Greeks told and what is so are always two different things here. */
 export const story = z.object({
   id: z.enum(["hephaestus", "talos", "cyclopes", "prometheus"]),
-  title: z.string().min(2).max(40),
+  title: said(2, 40),
   /** A few short lines on each page. */
   pages: z.array(z.array(line).min(1).max(3)).min(3).max(7),
   /** What is known today about something in it. */

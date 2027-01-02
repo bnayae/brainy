@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { lettering } from "../../street/marks";
 import { place, R } from "./ball";
@@ -144,7 +145,7 @@ export class Names {
     canvas.width = w * 3;
     canvas.height = h * 3;
     const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    c.direction = "rtl";
+    c.direction = dir;
     lettering(c, country.name, [(w * 3) / 2, (h * 3) / 2, w * 3, h * 3], TEXT * 3, SIGN, 700, 0.4);
     const map = new T.Texture(canvas);
     map.minFilter = T.LinearFilter;

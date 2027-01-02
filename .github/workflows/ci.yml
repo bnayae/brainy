@@ -31,7 +31,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read # which commits already passed
@@ -40,6 +40,7 @@ jobs:
       proof: ${{ steps.plan.outputs.proof }}
       parts: ${{ steps.plan.outputs.parts }} # of the browser tests
       only: ${{ steps.plan.outputs.only }} # the browser tests that are needed, or nothing for all
+      also: ${{ steps.plan.outputs.also }} # single tests beside them, whose part failed in the round before
       release: ${{ steps.settings.outputs.AUTO_RELEASE }}
       provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
       account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
@@ -47,6 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 } # what changed since a commit that passed
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
       - id: settings
         run: grep -E '^[A-Z0-9_]+=' ci/release.env | tee -a "$GITHUB_OUTPUT"
       - id: plan
@@ -54,6 +57,29 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AGAIN: ${{ inputs.again }}
+      # The browser and its packages come once, and the other computers take them from here. On a slow day four machines of
+      # eighty waited ten minutes each for the same files. When it doesn't work out, each one brings them by itself.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+          lookup-only: true
+      - id: fetch
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm ci --ignore-scripts && sh ci/browser.sh fetch
+      - if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
 
   check:
     needs: plan
@@ -123,6 +149,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
       - name: A real Supabase, on this machine only
         # What it is made of comes from a public place that now and then says "too many requests". Half of it is then left
@@ -172,10 +204,18 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
       - name: Play part ${{ matrix.part }} of the browser tests
         run: python3 ci/parts.py run ${{ matrix.part }} ${{ strategy.job-total }}
-        env: { ONLY: "${{ needs.plan.outputs.only }}" }
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+          ALSO: ${{ needs.plan.outputs.also }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -202,6 +242,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
       - name: What it costs to open (budgets.json). What it costs to stand in a place is in the parts of `play`
         # What is on main is built beside it. When this computer is slow, the two are compared on it. It is drawn as it was

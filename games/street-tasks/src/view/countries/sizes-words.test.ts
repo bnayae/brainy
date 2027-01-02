@@ -4,13 +4,14 @@ import { expect, test } from "vitest";
 import { unpack } from "../../../../../packages/world/src/street/load";
 import { readEarth } from "../../../../../packages/world/src/town/globe/earth";
 import { kmOf } from "../../../../../packages/world/src/town/globe/size";
-import { PLACES, sizes } from "../../logic";
+import { made, PLACES, sizes } from "../../logic";
+import { chance } from "../../logic/made/seeds";
 import { unread } from "../sums";
 import { teaches } from "../teaches";
 import { geoSizes } from "./sizes-street";
 import { km, shown, waysOf, words } from "./sizes-words";
 
-const tasks = geoSizes.packs.flatMap((p) => p.items);
+const tasks = [...geoSizes.packs.flatMap((p) => p.items), ...made.sizes(chance(3))];
 
 test("how large each of them is comes from the globe", () => {
   const file = gunzipSync(readFileSync("packages/world/assets/town/globe/lands.bin"));

@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -212,7 +213,7 @@ export class Sign {
     this.#h = TEXT + 9;
     canvas.width = this.#w * 3;
     canvas.height = this.#h * 3;
-    c.direction = "rtl";
+    c.direction = dir;
     lettering(
       c,
       text,

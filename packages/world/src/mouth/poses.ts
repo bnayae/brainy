@@ -14,6 +14,8 @@ export interface Pose {
   spread: number;
   /** An actual smile: the corners back and up, the lips thinner, the cheek lifted. */
   smile: number;
+  /** The lower lip goes in, to the edge of the upper teeth. */
+  bite: number;
   /** 1: the way to the nose is closed. */
   velum: number;
   /** The tongue: a groove along it, its sides up, how wide, from where on it is free of the floor, and how thick. */
@@ -48,6 +50,7 @@ const row = ({ tongue, touch, ...o }: Row): Pose => {
     round: 0,
     spread: 0,
     smile: 0,
+    bite: 0,
     velum: 1,
     groove: 0.25,
     curl: 0,
@@ -62,7 +65,7 @@ const row = ({ tongue, touch, ...o }: Row): Pose => {
   };
 };
 
-// Set beside pictures of real mouths (MRI), all but five: o, u, ng, down and lie are drafts that nobody measured yet.
+// Set beside pictures of real mouths (MRI), all but o, u, down and lie, which are drafts that nobody measured yet.
 const sounds = {
   /** Before a word: the lips rest on each other, and the tongue lies. */
   rest: row({
@@ -240,22 +243,25 @@ const sounds = {
     touch: [560, 394],
   }),
   ng: row({
-    jaw: 0.07,
-    up: 0.36,
-    low: -0.16,
+    jaw: 0.055,
+    up: 0.34,
+    low: -0.15,
     velum: 0,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
     tongue: [
-      [306, 584],
-      [338, 560],
-      [400, 526],
-      [476, 474],
-      [548, 428],
-      [612, 410],
-      [662, 434],
-      [692, 520],
-      [692, 700],
+      [330, 600],
+      [333, 560],
+      [366, 514],
+      [428, 456],
+      [500, 408],
+      [572, 393],
+      [644, 414],
+      [702, 492],
+      [722, 645],
     ],
-    touch: [604, 408],
+    touch: [590, 394],
   }),
   /** The round tip turns up and back, near the roof, and touches nothing. Under it there is a hollow. */
   r: row({
@@ -469,6 +475,188 @@ const sounds = {
     touch: [616, 434],
   }),
 };
+/** Of the words that come only when one goes in (more in mirrors/files.ts), so each is worked out when it is first needed. */
+const later = {
+  /** The beginning of the sound of light: the mouth is open, and the tongue low and far back. */
+  ah: row({
+    jaw: 0.16,
+    up: 0.46,
+    low: -0.1,
+    round: 0.1,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [366, 664],
+      [358, 628],
+      [382, 604],
+      [440, 597],
+      [512, 574],
+      [586, 521],
+      [672, 534],
+      [722, 606],
+      [732, 740],
+    ],
+    touch: [728, 650],
+  }),
+  /** Of pool: the lips close to a small round hole, and the back of the tongue is high. */
+  oo: row({
+    jaw: 0.035,
+    up: 0.16,
+    low: -0.12,
+    round: 1,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [372, 604],
+      [366, 568],
+      [390, 540],
+      [444, 500],
+      [510, 453],
+      [590, 428],
+      [658, 452],
+      [680, 540],
+      [670, 740],
+    ],
+    touch: [620, 412],
+  }),
+  /** Of pull: the same, looser and lower. */
+  ook: row({
+    jaw: 0.055,
+    up: 0.24,
+    low: -0.16,
+    round: 0.55,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [378, 628],
+      [374, 594],
+      [400, 566],
+      [450, 526],
+      [512, 484],
+      [586, 445],
+      [660, 470],
+      [714, 560],
+      [710, 740],
+    ],
+    touch: [676, 455],
+  }),
+  /** The lips close almost all the way, with the tongue of pool, and never touch the teeth. */
+  w: row({
+    jaw: 0.03,
+    up: 0.08,
+    low: -0.05,
+    round: 1,
+    free: 0.4,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [366, 600],
+      [360, 562],
+      [386, 532],
+      [442, 492],
+      [510, 446],
+      [590, 421],
+      [660, 447],
+      [684, 540],
+      [672, 740],
+    ],
+    touch: [620, 412],
+  }),
+  /** The lower lip lies lightly at the edge of the upper teeth. f is the same, without the hum. */
+  v: row({
+    jaw: 0.02,
+    up: 0.26,
+    low: 0.3,
+    bite: 1,
+    free: 0.5,
+    root: 1.1,
+    thick: 0.85,
+    tongue: [
+      [304, 566],
+      [312, 536],
+      [350, 512],
+      [410, 498],
+      [486, 494],
+      [566, 506],
+      [634, 548],
+      [670, 626],
+      [682, 740],
+    ],
+    touch: [240, 528],
+  }),
+  /** The tip stays on the ridge, and the air goes round it, over the sides. */
+  l: row({
+    jaw: 0.06,
+    up: 0.34,
+    low: -0.16,
+    groove: 0,
+    curl: -0.5,
+    free: 1.3,
+    root: 1.3,
+    thick: 0.9,
+    tongue: [
+      [290, 497],
+      [298, 468],
+      [324, 466],
+      [380, 492],
+      [462, 506],
+      [550, 496],
+      [634, 522],
+      [690, 610],
+      [704, 745],
+    ],
+    touch: [296, 470],
+  }),
+  /** It closes behind the ridge, further back than t, and then opens into sh. j is the same, with the hum. */
+  ch: row({
+    jaw: 0.02,
+    up: 0.28,
+    low: -0.22,
+    round: 0.55,
+    groove: 0,
+    curl: 0.5,
+    free: 0.2,
+    root: 1.1,
+    thick: 0.9,
+    tongue: [
+      [316, 530],
+      [312, 492],
+      [318, 458],
+      [346, 424],
+      [404, 404],
+      [488, 418],
+      [574, 462],
+      [640, 546],
+      [676, 740],
+    ],
+    touch: [330, 440],
+  }),
+  /** The tongue of ee, still closer to the roof, and it never touches it. */
+  y: row({
+    jaw: 0.035,
+    up: 0.34,
+    low: -0.16,
+    spread: 0.35,
+    free: 0.3,
+    root: 1,
+    thick: 0.85,
+    tongue: [
+      [316, 566],
+      [312, 524],
+      [328, 474],
+      [366, 424],
+      [444, 401],
+      [540, 419],
+      [604, 487],
+      [632, 592],
+      [648, 720],
+    ],
+    touch: [430, 396],
+  }),
+};
 /** The tongue a little further on, in centimetres. */
 const moved = (o: Pose, by: (point: number) => readonly [z: number, y: number]) =>
   o.tongue.map(([z, y], i) => {
@@ -478,6 +666,7 @@ const moved = (o: Pose, by: (point: number) => readonly [z: number, y: number]) 
 const { t, e, p, i } = sounds;
 export const poses = {
   ...sounds,
+  ...later,
   /** Two sounds that meet: a t with the round lips of the vowel before it, and a mouth that just let the air go. */
   tu: { ...t, round: 0.6, up: 0.32, low: -0.18 },
   to: { ...t, jaw: 0.05, round: 0.3, up: 0.36, low: -0.16, tongue: moved(e, (n) => [0, n < 4 ? 0.25 : 0.1]) },
@@ -486,6 +675,8 @@ export const poses = {
 } satisfies Record<string, Pose>;
 export type PoseName = keyof typeof poses;
 export const poseNames = Object.keys(poses) as PoseName[];
+/** Those that nobody needs before one goes in to the words that have them. */
+export const waits = (name: PoseName) => name in later;
 
 /** Of which poses a mouth is now, and how much of each. All of it together is 1. */
 export type Mix = readonly (readonly [name: PoseName, much: number])[];

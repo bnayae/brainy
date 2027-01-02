@@ -40,6 +40,12 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/vessel/wall.avif")])).toBe("body");
   expect(partOf([file("town/maps/body.webp")])).toBe("places");
   expect(partOf([file("town/views/body.webp")])).toBeUndefined();
+  // What is in another language comes only to who plays in it, but for what one sees at first.
+  expect(partOf([file("town/times/boards.en.avif")])).toBe("english");
+  expect(partOf([file("town/body/boards.en.avif")])).toBe("english");
+  expect(partOf([file("town/maps/times.en.webp")])).toBe("english");
+  expect(partOf([file("town/square/signs.en.avif")])).toBeUndefined();
+  expect(partOf([file("town/views/times.en.webp")])).toBeUndefined();
   expect(partOf([file("characters/runner.glb")])).toBeUndefined();
   expect(partOf(["src/index.css"])).toBeUndefined();
   expect(partOf([])).toBeUndefined();

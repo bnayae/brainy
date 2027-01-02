@@ -130,19 +130,19 @@ export class Guess {
   get says(): Told {
     const { pair } = this;
     if (!pair || this.phase === "choose")
-      return { name: `כמה גדולה ${this.#me.name}?`, text: "בוחרים ארץ, ורואים מי נכנסת במי." };
+      return { name: `כמה גדולה ${this.#me.said}?`, text: "בוחרים ארץ, ורואים מי נכנסת במי." };
     const { small, large, times } = pair;
     if (this.phase === "guess")
       return {
-        name: `כמה פעמים ${small.name} נכנסת ב${large.name}?`,
+        name: `כמה פעמים ${small.said} נכנסת ב${large.said}?`,
         text: this.hinted ? "אחת כבר בפנים. כמה ייכנסו בסך הכול?" : "",
       };
     if (this.phase === "fill")
       return times < 100
         ? { name: "כל עותק תופס בדיוק אותו שטח", text: "הוא משנה צורה, ולא גודל." }
-        : { name: `כל חלק הוא 10 פעמים ${small.name}`, text: "היא כל כך קטנה כאן, שסופרים בעשרות." };
+        : { name: `כל חלק הוא 10 פעמים ${small.said}`, text: "היא כל כך קטנה כאן, שסופרים בעשרות." };
     const more = times >= 10 ? `${parts(times)}. ` : "";
-    const name = times === 1 && pair.over < SAME ? SAMES : `${small.name} נכנסת ${inWords(pair)}`;
+    const name = times === 1 && pair.over < SAME ? SAMES : `${small.said} נכנסת ${inWords(pair)}`;
     return { name, text: more + after(this.amount, pair), right: true };
   }
 }

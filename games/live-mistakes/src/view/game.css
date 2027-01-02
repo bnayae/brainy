@@ -496,6 +496,12 @@
 .lm-at .b-steps {
   margin: 0;
 }
+/* On its side the two words stand beside it. Seven steps and the words both have room so. */
+@container (min-aspect-ratio: 105 / 100) {
+  .lm-at .b-steps {
+    gap: 4px;
+  }
+}
 .lm-ask {
   position: absolute;
   z-index: 1;

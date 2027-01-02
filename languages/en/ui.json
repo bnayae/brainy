@@ -1,0 +1,127 @@
+{
+  "packages/ui/src/Door.tsx": {
+    "למעבר הבא": "To the next door"
+  },
+  "packages/ui/src/Explain.tsx": {
+    "הסבר על {0}": "About {0}",
+    "אל {0}": "To {0}",
+    "להשהות את השיחה": "Pause the conversation",
+    "להאזין לשיחה": "Listen to the conversation",
+    "לסגור את ההסבר": "Close the explanation"
+  },
+  "packages/ui/src/Help.tsx": {
+    "עוד רמז": "Another hint",
+    "רמז קטן": "A small hint",
+    "לעבור לאימון": "Switch to practice",
+    "עזרה": "Help",
+    "רוצים עזרה?": "Want help?",
+    "במבחן עונים לבד. העזרה חוזרת כשמסיימים.": "In a test you answer on your own. Help comes back when you finish.",
+    "צעד {0} מתוך {1}": "Step {0} of {1}",
+    "{0} מתוך {1} נכונות": "{0} of {1} right"
+  },
+  "packages/ui/src/amount/Amount.tsx": {
+    "עוד": "Add",
+    "פחות": "Take away",
+    "אחד": "one",
+    "עשר": "ten"
+  },
+  "packages/ui/src/bag/index.tsx": {
+    "חזרה לתיק": "Back to the bag",
+    "לסגור": "Close",
+    "לפי": "Source:",
+    ", לחלב מלא": ", for whole milk"
+  },
+  "packages/ui/src/cards/index.tsx": {
+    "קלף חדש": "A new card",
+    "קו חדש בשמיים: {0}.": "A new line in the sky: {0}.",
+    "קלף חדש, והוא כוכב בשמיים שלכם.": "A new card, and it is a star in your sky.",
+    " לוחצים כדי להפוך.": " Tap to turn it over.",
+    "הלאה": "Next",
+    "האוסף": "The collection",
+    "לוחצים כדי להפוך": "Tap to turn it over",
+    "חזרה לשמיים": "Back to the sky",
+    "קלף אחד": "one card",
+    "קלפים": "cards",
+    "קשר אחד": "one link",
+    "קשרים": "links",
+    "חזרה למשחק": "Back to the game"
+  },
+  "packages/ui/src/index.tsx": {
+    "מפה": "Map",
+    "חזרה": "Back",
+    "להתקרב": "Zoom in",
+    "להתרחק": "Zoom out",
+    "הגדרות": "Settings",
+    "לסגור את ההסבר": "Close the explanation",
+    "הסבר": "Explanation",
+    "המקום שלך ללמוד בכיף": "Your place to enjoy learning",
+    "העולם נטען": "The world is loading"
+  },
+  "packages/ui/src/menu/Heard.tsx": {
+    "אין רשות למיקרופון. אפשר לתת אותה בהגדרות הטלפון, או להקליד.": "The microphone isn't allowed. You can allow it in the phone's settings, or type.",
+    "המיקרופון תפוס. אם יש שיחה, מסיימים אותה ומנסים שוב.": "The microphone is busy. If there is a call, finish it and try again.",
+    "אין חיבור לזיהוי הדיבור. אפשר לנסות שוב, או להקליד.": "Speech recognition has no connection. You can try again, or type.",
+    "לא שמעתי כלום. אפשר לנסות שוב, או להקליד.": "I didn't hear anything. You can try again, or type.",
+    "הטלפון הזה לא מזהה דיבור בעברית. אפשר להקליד.": "This phone doesn't recognize speech in English. You can type.",
+    "פותחים את המיקרופון": "Opening the microphone",
+    "אם הטלפון שואל על המיקרופון, צריך לאשר": "If the phone asks about the microphone, allow it",
+    "מקשיבים, אפשר לדבר": "Listening, go ahead",
+    "הקול נשאר בטלפון.": "Your voice stays on the phone.",
+    "הדיבור הופך לטקסט בשירות של הטלפון, שיכול לשלוח את הקול לשרת שלו.": "The phone's own service turns speech into text, and it may send your voice to its server.",
+    "רגע, מחפשים": "Just a moment, searching",
+    "חיפוש בקול": "Voice search",
+    "הבנתי": "Got it",
+    "לא הבנתי": "I didn't understand",
+    "לא שמעתי": "I didn't hear",
+    "שומעים": "I can hear you",
+    "יתחיל מחדש": "will start over",
+    "כן, לבצע": "Yes, do it",
+    "לא, להקשיב שוב": "No, listen again",
+    "שוב": "Again",
+    "להקליד": "Type",
+    "ביטול": "Cancel"
+  },
+  "packages/ui/src/menu/Menu.tsx": {
+    "הגדרות": "Settings",
+    "חזרה": "Back",
+    "חיפוש": "Search",
+    "חיפוש בתפריט": "Search the menu",
+    "לנקות את החיפוש": "Clear the search",
+    "חיפוש בקול": "Voice search",
+    "צליל": "Sound",
+    "נושאים": "Topics",
+    "למה התכוונת?": "Did you mean one of these?",
+    "לא מצאתי כזה": "I didn't find that",
+    "אפשר לנסות:": "You can try:"
+  },
+  "packages/ui/src/menu/topics.ts": {
+    "צליל": "Sound",
+    "מה שומעים?": "What do you want to hear?",
+    "סאונד": "audio",
+    "רעש": "noise",
+    "קול": "voice",
+    "ווליום": "volume",
+    "מוזיקה": "Music",
+    "פועל": "On",
+    "מוזיקה ואפקטים": "Music and effects",
+    "להפעיל": "turn on",
+    "תפעיל": "switch on",
+    "להדליק": "start",
+    "תדליק": "enable",
+    "עם": "with",
+    "שקט": "Silent",
+    "בלי שום צליל": "No sound at all",
+    "בלי": "without",
+    "להשתיק": "mute",
+    "תשתיק": "silence",
+    "לכבות": "turn off",
+    "תכבה": "switch off",
+    "כבוי": "Off",
+    "מיוט": "quiet"
+  },
+  "packages/ui/src/run/Run.tsx": {
+    "לקפוץ": "Jump",
+    "לטפס": "Climb",
+    "לרדת מהקיר": "Get down from the wall"
+  }
+}

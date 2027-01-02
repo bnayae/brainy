@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { table } from "..";
-import { TABLE_TOP, Table, type TablePhase, tableNothing } from "../logic";
+import { made, TABLE_TOP, Table, type TablePhase, tableNothing } from "../logic";
+import { chance } from "../logic/made/seeds";
 import { unread } from "./sums";
 import { onTable, startsOver } from "./table";
 import { ONLY_HERE, optionWords, tableWords } from "./table-words";
@@ -15,7 +16,7 @@ test("whatever one did at the table, it says what is asked and what one does nex
         return n / 2147483647;
       };
       const any = (most: number) => Math.floor(random() * most);
-      const tasks = table.packs[0]?.items ?? [];
+      const tasks = made.experiments(random);
       const game = new Table({ tasks, kept: { ...tableNothing, at: level }, keep() {}, random });
       for (let i = 0; i < 150; i++) {
         if (game.state.phase === "done") game.next();
@@ -55,7 +56,7 @@ test("behind the glass it is said that it belongs only in the game, and nothing 
 });
 
 test("what came of it stays on the table until the next question, and never runs twice", () => {
-  const tasks = table.packs[0]?.items ?? [];
+  const tasks = made.experiments(chance(4));
   let solved = 0;
   for (let at = 0; at <= TABLE_TOP; at++) {
     const game = new Table({ tasks, kept: { ...tableNothing, at }, keep() {}, random: () => 0.4 });

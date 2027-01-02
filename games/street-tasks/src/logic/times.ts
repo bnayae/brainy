@@ -1,5 +1,5 @@
 import { alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf, shuffled } from "./ladder";
 import { homes, SIDE, type TimesTask } from "./times-item";
 
 /** A rectangle of windows, from the lowest floor and from the first column. */
@@ -76,7 +76,6 @@ export function keptOf(value: unknown): Kept {
 }
 export const nothing: Kept = { ...ground, lately: [] };
 export const TOP = 4;
-const LATELY = 4;
 /** The most hints that one task has. */
 export const HINTS = 2;
 const WHYS = 1;
@@ -160,13 +159,15 @@ export class Times {
   #rung: Kept;
   #state: State;
   readonly #example = new Example<State>();
-  #looked = 0;
+  #looked: number;
 
   constructor(o: Options) {
     this.#o = o;
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
   /** What is seen now: one's own, or the example. */
   get state(): State {

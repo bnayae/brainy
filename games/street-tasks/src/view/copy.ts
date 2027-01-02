@@ -45,6 +45,9 @@ export class CopyTopic implements Topic {
   get hints() {
     return this.#copy.state.hints;
   }
+  get over() {
+    return this.#copy.state.part === "family";
+  }
   open() {
     this.on = true;
     this.#copy.open();

@@ -1,4 +1,5 @@
 import type { MenuTopic } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import {
   Action,
   Amount,
@@ -530,7 +531,7 @@ export default function Town({
                 {/* A pin on the map, the way back, and a tick under a guess. */}
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
                   {globe.act === "back" ? (
-                    <path d="M4 12h15M13 6l6 6-6 6" />
+                    <path data-turns d="M4 12h15M13 6l6 6-6 6" />
                   ) : guesses ? (
                     <path d="M5 12.500l4.700 4.700L19 7.500" />
                   ) : (
@@ -637,8 +638,8 @@ export default function Town({
                     <small>דוגמה</small>
                   </>
                 )}
-                <b>{inLine(words.name)}</b>
-                {inLine(words.text)}
+                <b>{inLine(sentence(words.name))}</b>
+                {inLine(sentence(words.text))}
                 {steps && <Steps {...steps} />}
               </div>
             )}
@@ -661,7 +662,7 @@ export default function Town({
         <p className="tw-said" role="status">
           {shows && `דוגמה, צעד ${shows.step + 1} מתוך ${shows.of}. `}
           {words
-            ? `${words.name} ${words.text}`
+            ? sentence(`${words.name} ${words.text}`)
             : trip
               ? `רצים אל ${titles[trip]}`
               : gate

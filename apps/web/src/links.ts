@@ -9,6 +9,8 @@ export interface Way extends Omit<Link, "go"> {
   from: { game: string; after: string };
   /** The place it leads to. */
   to: string;
+  /** When that place is a game: the round that the link is about. The game begins there, and what waited in it still waits. */
+  round?: string;
 }
 export const links: readonly Way[] = all;
 

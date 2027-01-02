@@ -1,4 +1,5 @@
 import type { Showing } from "@brainy/game-sdk";
+import { dir } from "@brainy/language";
 import * as T from "three";
 import type { PlaceScene } from "../scene";
 import { type Act, Does, type Friend } from "./friends";
@@ -140,7 +141,7 @@ class Lane {
     c.direction = "ltr";
     c.fillText(name, 26, h * 0.4);
     c.font = `600 50px ${FONT}`;
-    c.direction = "rtl";
+    c.direction = dir;
     c.textAlign = "right";
     c.fillText(MEANS[day] ?? "", 28 + c.measureText(MEANS[day] ?? "").width, h * 0.74);
     c.restore();

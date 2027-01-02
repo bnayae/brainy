@@ -1,0 +1,7 @@
+{
+  "packages/world/src/street/quality.ts": {
+    "קל": "Light",
+    "בינוני": "Medium",
+    "עשיר": "Rich"
+  }
+}

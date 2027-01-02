@@ -5,7 +5,7 @@ import { fragment, ink, vertex } from "./glsl";
 import { type Cheek, Light } from "./light";
 import { LIP, type Place } from "./lips";
 import { lerp, smooth as sm } from "./math";
-import { blend, type Mix, type Pose, type PoseName, poseNames, poses } from "./poses";
+import { blend, type Mix, type Pose, type PoseName, poseNames, poses, waits } from "./poses";
 import { Shape } from "./shape";
 
 const url = {
@@ -26,23 +26,30 @@ const FOV = 28;
 
 /** What all the mouths share: the light, her painted skin, and every pose, which is worked out only once. */
 export class MouthKit {
-  readonly shapes = new Map<PoseName, { at: Float32Array; normal: Float32Array }[]>();
+  readonly #shapes = new Map<PoseName, { at: Float32Array; normal: Float32Array }[]>();
+  readonly #shape = new Shape();
   private constructor(
     readonly light: Light,
     readonly skin: T.Texture,
   ) {
-    const shape = new Shape();
-    for (const name of poseNames) {
-      shape.set(poses[name]);
-      this.shapes.set(
-        name,
-        shape.moves.map((m) => ({
-          at: m.at.slice(),
-          normal: ((m.shape.attributes.normal as T.BufferAttribute).array as Float32Array).slice(),
-        })),
-      );
-    }
-    shape.dispose();
+    for (const name of poseNames) if (!waits(name)) this.of(name);
+  }
+  /** A pose with its light, before a word needs it. */
+  ready(name: PoseName) {
+    this.of(name);
+    this.light.of(name, "G");
+  }
+  /** Every part that moves, in one pose. */
+  of(name: PoseName) {
+    const old = this.#shapes.get(name);
+    if (old) return old;
+    this.#shape.set(poses[name]);
+    const made = this.#shape.moves.map((m) => ({
+      at: m.at.slice(),
+      normal: ((m.shape.attributes.normal as T.BufferAttribute).array as Float32Array).slice(),
+    }));
+    this.#shapes.set(name, made);
+    return made;
   }
   static async load(onBytes?: (n: number) => void, signal?: AbortSignal): Promise<MouthKit> {
     const [light, picture] = await Promise.all([
@@ -62,6 +69,7 @@ export class MouthKit {
     return new MouthKit(light, skin);
   }
   dispose() {
+    this.#shape.dispose();
     this.skin.dispose();
     (this.skin.image as ImageBitmap).close?.();
   }
@@ -186,7 +194,7 @@ void main(){
     this.#lit = null;
     this.#shape.moves.forEach((sheet, i) => {
       const normal = sheet.shape.attributes.normal as T.BufferAttribute;
-      const from = mix.map(([name, much]) => [this.#kit.shapes.get(name)?.[i], much] as const);
+      const from = mix.map(([name, much]) => [this.#kit.of(name)[i], much] as const);
       for (const [to, what] of [
         [sheet.at, "at"],
         [normal.array as Float32Array, "normal"],
@@ -213,6 +221,11 @@ void main(){
   /** The corner of the mouth on the side that one sees. */
   get corner(): Place {
     return [...this.#shape.lips.get(LIP - 1, 0)];
+  }
+  /** The middle of the upper lip, and of the lower one. */
+  get lips(): readonly Place[] {
+    const { lips } = this.#shape;
+    return [lips.cols / 4, (lips.cols * 3) / 4].map((col) => [...lips.get(LIP - 1, col)] as Place);
   }
   /** Beside the corner on the cheek, for whoever points to the lips. */
   get edge(): Place {

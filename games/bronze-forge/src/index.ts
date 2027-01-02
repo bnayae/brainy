@@ -1,11 +1,11 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
-import { type Order, order } from "./logic";
-import orders from "./packs/orders.json";
+import { type Script, script } from "./logic";
+import bronze from "./packs/bronze.json";
 import { sign } from "./sign";
 
-export type { Order } from "./logic";
+export type { Script } from "./logic";
 
-export default defineGame<Order>({
+export default defineGame<Script>({
   ...sign,
   subjects: ["מיתולוגיה", "כימיה", "חשבון"],
   skills: [
@@ -16,6 +16,6 @@ export default defineGame<Order>({
   ages: { from: 9 },
   players: { min: 1, max: 1 },
   ownScreen: true,
-  item: order,
-  packs: [orders] as ContentPack<unknown>[] as ContentPack<Order>[],
+  item: script,
+  packs: [bronze] as ContentPack<unknown>[] as ContentPack<Script>[],
 });
