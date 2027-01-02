@@ -10,6 +10,8 @@ export const SHONE = /* glsl */ `
 uniform vec3 at[${LAMPS}],power[${LAMPS}],rest;
 /** n: which way it looks. wrap: how far light goes round it. */
 vec3 shone(vec3 P,vec3 n,float wrap){vec3 l=rest*(.75+.35*n.y);for(int i=0;i<${LAMPS};i++){vec3 d=at[i]-P;float f=max(dot(d,d),.10);d/=sqrt(f);l+=power[i]/f*max(0.,(dot(n,d)+wrap)/(1.+wrap));}return l;}
+/** All the light that gets here, whichever way a thing looks. */
+vec3 whole(vec3 P){vec3 l=rest*.9;for(int i=0;i<${LAMPS};i++){vec3 d=at[i]-P;l+=power[i]/max(dot(d,d),.10);}return l;}
 vec3 gleam(vec3 P,vec3 n,vec3 V,float hard){vec3 s=vec3(0.);for(int i=0;i<${LAMPS};i++){vec3 d=at[i]-P;float f=max(dot(d,d),.10);d/=sqrt(f);vec3 h=normalize(d+V);s+=power[i]/f*pow(max(dot(n,h),0.),hard)*max(0.,dot(n,d)+.15);}return s;}`;
 
 /** The lights that fall on one thing, asked for where it is. */
@@ -42,17 +44,22 @@ void main(){vec3 n=normalize(R*(texture2D(way,q).xyz*2.-1.)),V=cameraPosition-P;
  else d+=gleam(P,n,V,14.)*.05;
  gl_FragColor=vec4(film(misty(d,far)),show);}`;
 
+/** The ink around what is thin: all of it once more, a little larger and seen only from behind. */
+const around = /* glsl */ `uniform float line;void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);w.xyz+=n*line*clamp(distance(cameraPosition,w.xyz)*.4,.5,1.6);gl_Position=projectionMatrix*viewMatrix*w;}`;
+export const INK = new T.Color(0.114, 0.063, 0.102);
+
 /** Something that moves, and is lit where it is. */
 export class Thing {
   readonly group = new T.Group();
   readonly shone = new Shone();
   readonly material: T.ShaderMaterial;
+  readonly #ink: T.ShaderMaterial | undefined;
   #where = new T.Vector3();
   constructor(
     parts: readonly Part[],
     names: readonly string[],
     tex: Record<string, T.Texture>,
-    { soft = 0.12, clear = false, middle = [0, 0, 0] as readonly [number, number, number] } = {},
+    { soft = 0.12, clear = false, middle = [0, 0, 0] as readonly [number, number, number], line = 0 } = {},
   ) {
     this.material = new T.ShaderMaterial({
       vertexShader: vertex,
@@ -68,10 +75,18 @@ export class Thing {
       },
     });
     this.middle = new T.Vector3(...middle);
+    if (line)
+      this.#ink = new T.ShaderMaterial({
+        vertexShader: around,
+        fragmentShader: `void main(){gl_FragColor=vec4(${INK.toArray().join()},1.);}`,
+        side: T.BackSide,
+        uniforms: { line: { value: line } },
+      });
     for (const n of names) {
       const mesh = new T.Mesh(shaped(parts, n), this.material);
       mesh.name = n;
       this.group.add(mesh);
+      if (this.#ink) mesh.add(new T.Mesh(mesh.geometry, this.#ink));
     }
   }
   /** Where of it the light is asked for, as it stands in itself. */
@@ -86,6 +101,7 @@ export class Thing {
   }
   dispose() {
     this.material.dispose();
+    this.#ink?.dispose();
     this.group.traverse((o) => o instanceof T.Mesh && o.geometry.dispose());
   }
 }

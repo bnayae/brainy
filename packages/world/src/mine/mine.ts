@@ -56,7 +56,7 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const BIG = 1.3;
 /** From the floor of the cage to the top of its handle, and to where she sits. */
 const HANDLE = 0.655;
-const PERCH = 0.137;
+const PERCH = 0.1075;
 /** From how far one sees those who dig, in metres. */
 const SEES = 8.6;
 /** Where the feather comes to lie beside the ring of stones, flat on the floor. */
@@ -100,7 +100,7 @@ export class Mine implements Live {
   readonly #work: Work = atRest();
   readonly #me: LitOne;
   /** Those who dig. */
-  #crew: { who: Player; x: number; z: number; turn: number; blow: Blow; strike: Doing | null; lit: LitOne; pick: Thing; time: number; kind: "digs" | "rests"; make: Doer | null }[] = []; // biome-ignore format: in a line
+  #crew: { who: Player; x: number; z: number; turn: number; blow: Blow; strike: Doing | null; lit: LitOne; pick: Thing; time: number; kind: "digs" | "rests"; make: Doer | null; well: boolean }[] = []; // biome-ignore format: in a line
   readonly #weary = { value: 1 };
   #gone = false;
   readonly #bin = new AbortController();
@@ -156,17 +156,17 @@ export class Mine implements Live {
     this.#doors = tunnels.map((t) => new Gate(parts, tex, t.x, t.z + 0.36, 0.84, 0.905));
     this.#feather = new Thing(parts, ["feather"], tex, { soft: 0.5 });
     this.#feather.group.scale.setScalar(2.1);
-    this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, { middle: [0, 0.25, 0.05] });
+    this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, { middle: [0, 0.25, 0.05], line: 0.0032 });
     this.#cage.part("valve").position.set(0.222, 0.525, 0);
     this.#cage.part("gate").position.set(-0.146, 0.222, 0.172);
     this.#cage.group.scale.setScalar(BIG);
     this.bird = new Bird(parts, tex, calm);
     this.bird.group.position.y = PERCH;
-    this.bird.group.scale.setScalar(1.22);
+    this.bird.group.scale.setScalar(1.5);
     this.#cage.group.add(this.bird.group);
     const third = tunnels[2];
     this.#gas = new Gas(third.x, third.z, third.bend, time);
-    this.#passing = new Passing(tex.grain);
+    this.#passing = new Passing(tex.stone);
 
     const group = (...all: T.Object3D[]) => new T.Group().add(...all);
     this.#all = {
@@ -242,14 +242,16 @@ export class Mine implements Live {
         const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal, undefined, true);
         if (this.#gone) return who.dispose();
         who.gather();
-        // Nobody sees them from so close that the ink around them, or their shadow, would be missed.
+        // The shadow on the ground is a soft one, as of everything here.
         who.group.traverse((o) => {
-          if (o.name.endsWith("-line") || (o as T.Mesh).renderOrder === 2) o.layers.disableAll();
-          else if (o instanceof T.SkinnedMesh) o.geometry = thinner(o.geometry, 0.031);
+          if ((o as T.Mesh).renderOrder === 2) o.layers.disableAll();
+          // All of them is drawn in full, and only the ink around them has fewer triangles.
+          else if (o instanceof T.SkinnedMesh && (o.material as T.ShaderMaterial).uniforms?.out_)
+            o.geometry = thinner(o.geometry, 0.022);
         });
         const blow: Blow = { at: new T.Vector3(), there: 0, swing: 0, up: 0, flash: 0 };
         const pick = new Thing(this.#o.parts, ["pick"], this.#o.tex);
-        const one = { who, ...a, blow, strike: null, lit: new LitOne(() => who.group, 300), pick, time: i * 2.3, make: null }; // biome-ignore format: in a line
+        const one = { who, ...a, blow, strike: null, lit: new LitOne(() => who.group, 300), pick, time: i * 2.3, make: null, well: true }; // biome-ignore format: in a line
         this.#crew.push(one);
         const under = new T.Mesh(
           new T.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2),
@@ -751,7 +753,7 @@ export class Mine implements Live {
     this.#hearths.far.step(high);
     if (!this.#passing.mesh.visible) this.#wind.step(dt, calm);
     const at = this.where?.();
-    if (at) this.#me.step(this.lights, at);
+    if (at) this.#me.step(this.lights, at, eye);
     const me = this.#me.is;
     // Whoever isn't in the picture isn't drawn either.
     if (me && at) {
@@ -816,6 +818,11 @@ export class Mine implements Live {
       const wants = work && weary < 0.62;
       if (wants && !(c.strike instanceof Strike)) c.who.over((o) => (c.strike = new Strike(o, c.blow, 1.55))); // biome-ignore format: in a line
       if (!wants && !(c.strike instanceof Weary)) c.who.over((o) => (c.strike = new Weary(o, this.#weary))); // biome-ignore format: in a line
+      // Fresh air gets here, and whoever rested is glad.
+      const well = weary < 0.5;
+      if (well && !c.well) c.who.glad();
+      if (c.kind === "rests" && well !== c.well) c.who.cheer(well);
+      c.well = well;
       const t = (c.time % 2.1) / 2.1;
       const b = c.blow;
       b.there += ((wants ? 1 : 0) - b.there) * (1 - Math.exp(-dt * 5));
@@ -829,7 +836,7 @@ export class Mine implements Live {
       const from = camera.position;
       const near = Math.hypot(from.x - c.x, from.z - c.z) < (c.kind === "digs" || from.z < -7 ? SEES : 0);
       c.who.group.visible = near;
-      c.lit.step(this.lights, c);
+      c.lit.step(this.lights, c, camera.position);
       const p = c.pick.group;
       p.visible = near && c.kind === "digs";
       if (c.strike instanceof Strike) {

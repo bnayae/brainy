@@ -27,11 +27,11 @@ export const mine: TownPlace = {
   pictures: {
     ...AIR,
     ...SONG,
-    grain: new URL("../../assets/town/mine/grain.avif", import.meta.url).href,
+    stone: new URL("../../assets/town/mine/stone.avif", import.meta.url).href,
+    floor: new URL("../../assets/town/mine/floor.avif", import.meta.url).href,
     moving: new URL("../../assets/town/mine/moving.avif", import.meta.url).href,
     "moving-way": new URL("../../assets/town/mine/moving-way.avif", import.meta.url).href,
     bird: new URL("../../assets/town/mine/bird.avif", import.meta.url).href,
-    "bird-way": new URL("../../assets/town/mine/bird-way.avif", import.meta.url).href,
   },
   size: 4_500_000,
   back: { wide: 4.4, tall: 4.3 },

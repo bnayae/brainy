@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Part } from "../town/data";
-import { FILM, type Lights, MIST } from "./light";
+import { BRUSH, FILM, type Lights, MIST } from "./light";
 import type { HallName } from "./place";
 
 /** A part with its normals, which came as a part of their own. */
@@ -48,36 +48,31 @@ vec3 mirror(vec3 p,vec3 v){
   vec3 e=d-r*a;e.y*=.34;float q=dot(e,e);o+=lights[int(lamps[i].w)]*(1.7*exp(-q*26.)+.16*exp(-q*2.2));}
  return o*skin*2.1;}`;
 
-const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D grain;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${WATER}
+const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
- // Close to it one sees the grain of the stone, from the side that it looks to.
- vec2 s,sx,sy;vec3 u,v;
- if(w.y>w.x&&w.y>w.z){s=P.xz;sx=dx.xz;sy=dy.xz;u=vec3(1,0,0);v=vec3(0,0,1);}
- else if(w.x>w.z){s=P.zy;sx=dx.zy;sy=dy.zy;u=vec3(0,0,1);v=vec3(0,1,0);}
- else{s=P.xy;sx=dx.xy;sy=dy.xy;u=vec3(1,0,0);v=vec3(0,1,0);}
- vec3 g=textureGrad(grain,s*.62,sx*.62,sy*.62).rgb*.65+textureGrad(grain,s*2.3+.37,sx*2.3,sy*2.3).rgb*.35;
- vec2 lean=(g.gb-.5)*2.;
- vec3 c=texture2D(paint,q).rgb;c*=c;
- c*=.42+1.16*g.r;
- vec3 l=lit();
- // What is turned to the light is brighter: the light comes mostly from above and from the middle of the hall.
- n=normalize(n+(u*lean.x+v*lean.y)*.55);
- vec3 mid=normalize(vec3(0.,4.,-1.)-P);
- l*=clamp(1.+1.5*(dot(n,mid)-dot(normalize(N),mid)),.35,1.9);
+ // The stone is painted, as all of the world is: every side of it has the painting that looks at it.
+ float flat_=smoothstep(.62,.80,w.y);bool side=w.x>w.z;vec2 e=vec2(side?P.z:P.x,-P.y)*vec2(.24,.27),t=P.xz*(P.y<1.?.29:.24);
+ vec3 wallc=textureGrad(stone,e,vec2(side?dx.z:dx.x,-dx.y)*vec2(.24,.27),vec2(side?dy.z:dy.x,-dy.y)*vec2(.24,.27)).rgb;
+ vec3 over=P.y<1.?textureGrad(ground,t,dx.xz*.29,dy.xz*.29).rgb*1.18:textureGrad(stone,t,dx.xz*.24,dy.xz*.24).rgb;
+ vec3 g=mix(wallc,over,flat_);
+ // Further off it is quieter, so that one looks at what matters.
+ g=mix(g,mix(vec3(.385,.335,.35),vec3(.40,.37,.33),flat_),.42*smoothstep(5.,13.,far));
+ float gl=dot(g,vec3(.3,.59,.11));
+ // The layers of the earth give it their colours, without their own edges.
+ vec3 c=texture2D(paint,q,1.5).rgb;c*=c;float cl=dot(c,vec3(.3,.59,.11));
+ c=g*g*mix(vec3(1.),c/max(cl,.02),.55)*mix(1.,cl/.16,.45)*2.3;
+ vec3 l=brush(lit(),(gl-.38)*1.5);
  c*=l;
- // Damp stone shines a little under the shaft, and beside the lamps.
- vec3 r=reflect(-V,n);
- vec3 to=normalize(shaft-P);
- float wet=pow(max(dot(r,to),0.),18.)*.9+pow(max(dot(r,mid),0.),9.)*.10;
- c+=wet*(a_.r*lights[0]*.10+a_.g*lights[1]*.05+b_.r*lights[3]*.05+b_.g*lights[4]*.05)*(.35+1.3*g.r);
+ vec3 mid=normalize(vec3(0.,4.,-1.)-P),r=reflect(-V,n),to=normalize(shaft-P);
+ c+=pow(max(dot(r,to),0.),18.)*a_.r*lights[0]*.05*gl;
  // Here and there water stands between the stones, and in it one sees the shaft and the lamps once more.
  float pool=P.y<.16&&N.y>.8?water(P.xz):0.;
  if(pool>.001){vec3 m=mirror(P,V);c=mix(c,c*.42+m,pool);}
  gl_FragColor=vec4(film(misty(c,far)),1.);}`;
 
-const things = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform vec3 shaft;${LIT}${FILM}${MIST}
+const things = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform vec3 shaft;${LIT}${FILM}${MIST}${BRUSH}
 void main(){vec3 n=normalize(N),V=cameraPosition-P;float far=length(V);V/=far;
- vec3 c=texture2D(paint,q).rgb;c*=c;vec3 l=lit();
+ vec3 c=texture2D(paint,q).rgb;c*=c;vec3 l=brush(lit(),dot(c,vec3(.6)));
  vec3 d=c*l;
  if(M>.1){
   // Iron and bronze: a dark body, and the lamps of the hall on it as soft streaks.
@@ -105,8 +100,8 @@ export class Hall {
     lights: Lights,
     lift: { x: number; z: number },
   ) {
-    const { grain } = tex;
-    if (grain) grain.wrapS = grain.wrapT = T.RepeatWrapping;
+    const { stone: painted, floor } = tex;
+    for (const t of [painted, floor]) if (t) t.wrapS = t.wrapT = T.RepeatWrapping;
     const shaft = new T.Vector3(lift.x, 9, lift.z);
     if (name === "air") shaft.set(-3, 9, -3.4);
     const wears = (kind: "rock" | "things") =>
@@ -118,7 +113,8 @@ export class Hall {
           la: { value: tex[`${name}-${kind}-a`] },
           lb: { value: tex[`${name}-${kind}-b`] },
           paint: { value: tex[`${name}-${kind}`] },
-          grain: { value: grain },
+          stone: { value: painted },
+          ground: { value: floor },
           lights: lights.of(name),
           open: lights.open,
           door: { value: name === "air" ? 1 : 0 },

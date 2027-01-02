@@ -13,11 +13,14 @@ import sys
 
 import numpy as np
 from PIL import Image
+from painted import even, inked, wall
 from scipy import ndimage as nd
 
 A = np.asarray
 #: Which light is where: the first picture is the finer one.
 LIGHTS = {'Air': (('cold', 'lamps', 'crew'), ('fire', 'other', 'sky')), 'Song': (('cold', 'lamps', 'right'), ('left', 'middle', 'sky'))}
+
+PENS = {'leaf-left': (.011, .030), 'leaf-right': (.011, .030), 'pick': (.006, .013), 'feather': (.0008, .002)}
 
 
 def picture(im, name, size, quality, sub='4:2:0'):
@@ -30,23 +33,6 @@ def picture(im, name, size, quality, sub='4:2:0'):
 
 def squeezed(v):
     return np.sqrt(np.maximum(v, 0) / (np.maximum(v, 0) + 1))
-
-
-def grain(n=512):
-    """A bit of rough stone that goes on over its own edges: how bright, and which way it leans."""
-    rng = np.random.default_rng(3)
-    f = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
-    def waves(lo, hi, slope):
-        k = np.fft.fft2(rng.normal(size=(n, n))) * (f >= lo) * (f <= hi) / np.maximum(f, 1)**slope
-        v = np.fft.ifft2(k).real
-        return v / v.std()
-    h = .55 * waves(4, 200, 1.5) + .45 * np.abs(waves(3, 90, 1.2)) * -1 + .22 * waves(30, 250, .6)
-    # Small chips with sharp edges.
-    chips = np.clip(waves(6, 40, .9) * 2.2, -1, 1)
-    h = h + .55 * chips
-    gx, gy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0)
-    tone = .5 + .13 * nd.gaussian_filter(h, .6, mode='wrap') + .05 * waves(40, 250, .3)
-    return np.stack([tone, .5 - gx * .28, .5 - gy * .28], -1)
 
 
 def write(path, head, parts):
@@ -99,23 +85,43 @@ def main():
             rock['v'] = eased(rock['v'])
         parts += part(f'{low}-rock', rock['v'], rock['n'], rock['f'], rock['uv'], np.zeros(len(rock['v'])))
         parts += part(f'{low}-things', things['v'], things['n'], things['f'], things['uv'], things['m'])
-        for k, sizes in (('rock', (2048, 1024, 1024)), ('things', (1024, 1024, 2048))):
+        for k, sizes in (('rock', (2048, 1024, 256)), ('things', (1024, 1024, 2048))):
             paint = np.load(f'{OUT}/{name}-{k}-paint.npz')['im'].astype('f4')
             for lights, tail, size, q in ((first, 'a', sizes[0], 53), (second, 'b', sizes[1], 52)):
                 im = np.stack([squeezed(np.load(f'{OUT}/{name}-{k}-{g}.npy').astype('f4')) if os.path.exists(f'{OUT}/{name}-{k}-{g}.npy') else np.zeros(paint.shape[:2]) for g in lights], -1)
                 picture(im, f'{low}-{k}-{tail}', size, q, '4:4:4')
-            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 51)
-    picture(grain(), 'grain', 512, 55, '4:4:4')
-    for k in ('moving', 'bird'):
-        d = np.load(f'{MOVE}/{k}-sheet.npz')
-        picture((np.clip(d['im'] * (.25 + .75 * np.clip(d['open'], 0, 1)), 0, 1))**(1 / 2.2), k, 1024, 62, '4:4:4')
-        picture(d['way'] * .5 + .5, f'{k}-way', 1024, 56, '4:4:4')
-    m = np.load(f'{MOVE}/moving.npz')
+            # Of the rock only its layers are taken from here. Its stones are painted in the app, from `stone`.
+            if k == 'things':
+                paint = inked(paint, things['v'], things['f'], things['uv'])
+            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 51 if k == 'things' else 60)
+    # The stone and the floor are those of the forge, so that one walks in the same world.
+    forge = f'{os.path.dirname(os.path.abspath(__file__))}/../../assets/town/forge'
+    picture(wall(f'{forge}/cave.avif'), 'stone', 1024, 50)
+    picture(even(A(Image.open(f'{forge}/paving.avif').convert('RGB').resize((1024, 1024), Image.LANCZOS), 'f4') / 255), 'floor', 1024, 46)
+    d, m = np.load(f'{MOVE}/moving-sheet.npz'), np.load(f'{MOVE}/moving.npz')
+    im = (np.clip(d['im'], 0, 1) * (.25 + .75 * np.clip(d['open'], 0, 1))).astype('f4')
+    # A finer pen for what is small. The cage is thinner than any pen, so the app itself draws the line around it.
+    for i, name in enumerate(m['names']):
+        if str(name) in PENS:
+            on = m['who'] == i
+            im = inked(im, m['v'][on], (np.cumsum(on) - 1)[m['f'][on[m['f']].all(1)]], m['uv'][on], *PENS[str(name)])
+    picture(np.clip(im, 0, 1)**(1 / 2.2), 'moving', 1024, 62, '4:4:4')
+    picture(d['way'] * .5 + .5, 'moving-way', 1024, 56, '4:4:4')
+    # The canary's sheet is her drawing, with its own lines.
+    picture(np.clip(np.load(f'{MOVE}/bird-sheet.npz')['im'], 0, 1)**(1 / 2.2), 'bird', 1024, 62, '4:4:4')
     for i, name in enumerate(m['names']):
         on = m['who'] == i
         new = np.cumsum(on) - 1
         f = m['f'][on[m['f']].all(1)]
-        parts += part(str(name), m['v'][on], m['n'][on], new[f], m['uv'][on], m['m'][on])
+        v = m['v'][on]
+        if name == 'gate':
+            # Every second bar of her round door goes, so that one sees her face through it.
+            bar = np.any([(np.abs(v[:, 0] - x) < .006) & (np.abs(v[:, 2]) < .005) for x in (.073, .146, .219)], 0)
+            f = f[~bar[new[f]].all(1)]
+        if name == 'cage':
+            # Her perch is a little lower, so that the ring of the door is never before her face.
+            v = v - np.outer((np.abs(v[:, 1] - .1335) < .012) & (np.abs(v[:, 2]) < .01), (0, .035, 0))
+        parts += part(str(name), v, m['n'][on], new[f], m['uv'][on], m['m'][on])
     b = np.load(f'{MOVE}/bird.npz')
     # Her shade says which part of her moves with a point.
     parts += part('bird', b['v'], b['n'], b['f'], b['uv'], b['tag'] * 20 / 255)

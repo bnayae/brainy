@@ -9,15 +9,15 @@ export class Passing {
   readonly went = { value: 0 };
   /** It comes out of the dark, and goes back into it. */
   readonly lit = { value: 1 };
-  constructor(grain: T.Texture | undefined) {
+  constructor(stone: T.Texture | undefined) {
     this.mesh = new T.Mesh(
       new T.CylinderGeometry(2.15, 2.15, 15, 64, 1, true),
       new T.ShaderMaterial({
         side: T.BackSide,
-        uniforms: { went: this.went, lit: this.lit, grain: { value: grain } },
+        uniforms: { went: this.went, lit: this.lit, stone: { value: stone } },
         vertexShader:
           "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `precision highp float;varying vec3 p;uniform float went,lit;uniform sampler2D grain;${NOISE}${FILM}
+        fragmentShader: `precision highp float;varying vec3 p;uniform float went,lit;uniform sampler2D stone;${NOISE}${FILM}
 float high(vec2 s){return fbm(s*vec2(.7,1.15))+.45*fbm(s*vec2(2.1,2.9)+7.);}
 void main(){float a=atan(p.z,p.x),y=p.y-went;vec2 s=vec2(a*2.1,y);
  // The layers are not even: some thick, some thin, and all of them lean a little.
@@ -25,7 +25,7 @@ void main(){float a=atan(p.z,p.x),y=p.y-went;vec2 s=vec2(a*2.1,y);
  float cut=.28+.44*hash(vec2(k,9.));float id=k*2.+step(cut,f);float in_=f<cut?f/cut:(f-cut)/(1.-cut);
  float h0=hash(vec2(id,3.)),h1=hash(vec2(id,5.));
  vec3 c=mix(vec3(.150,.098,.072),vec3(.088,.082,.112),smoothstep(.35,.62,h0));c=mix(c,vec3(.205,.145,.090),smoothstep(.80,.9,h0));c*=.62+.7*h1;
- vec3 g=texture2D(grain,s*.5).rgb*.55+texture2D(grain,s*1.9+.3).rgb*.45;c*=.30+1.35*g.r;
+ vec3 g=texture2D(stone,s*vec2(.34,.40)).rgb;c*=g*3.1*dot(g,vec3(1.));
  // Fine lines inside a layer, and a dark joint between two of them.
  c*=.84+.16*sin(bend*46.+3.*vn(s*3.));
  float edge=min(in_,1.-in_)*(f<cut?cut:1.-cut);c*=.30+.70*smoothstep(0.,.055,edge);

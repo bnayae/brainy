@@ -162,7 +162,8 @@ export class LitOne {
       this.#sun.push(uniforms);
     });
   }
-  step(lights: Lights, at: { x: number; y?: number; z: number }) {
+  /** `eye`: who looks. Light comes from beside them, never from behind them, or whoever is lit looks like a cut of paper. */
+  step(lights: Lights, at: { x: number; y?: number; z: number }, eye?: Vector3) {
     if (this.#looked-- <= 0) {
       this.#looked = this.every;
       this.#search();
@@ -179,6 +180,14 @@ export class LitOne {
       way.addScaledVector(v3.copy(from).sub(p).normalize(), much);
     }
     way.normalize();
+    if (eye) {
+      const to = v3.copy(eye).sub(p).setY(0).normalize();
+      const front = way.dot(to);
+      if (front > 0.25) way.addScaledVector(to, 0.25 - front);
+      // Straight from behind them: a little from one side.
+      if (way.x ** 2 + way.z ** 2 < 0.2) way.add(to.set(-to.z, 0, to.x).multiplyScalar(0.8));
+      way.normalize();
+    }
     const rest = v3.copy(this.#rest);
     for (const u of this.#sun) {
       u.sun?.value.copy(way);

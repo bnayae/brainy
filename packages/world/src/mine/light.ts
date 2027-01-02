@@ -41,6 +41,10 @@ vec3 film(vec3 c){c=min(c,6.)*1.15;float l=dot(c,vec3(.2126,.7152,.0722));c=max(
 export const MIST = /* glsl */ `
 vec3 misty(vec3 c,float far){float f=1.-exp(-max(far-3.,0.)*.030);return c*(1.-f)+vec3(.045,.036,.0765)*f;}`;
 
+/** Light falls in steps, as from a brush. `by` moves the edge of a step, so that it follows what is painted there. */
+export const BRUSH = /* glsl */ `
+vec3 brush(vec3 l,float by){float x=log2(dot(l,vec3(.3,.59,.11))+1e-4)*1.05+by,k=floor(x);return l*exp2((k+smoothstep(.34,.66,x-k)-x)*.62);}`;
+
 /** One light that shines on what moves: where it is, and what reaches one metre from it. */
 interface Lamp {
   kind: Kind;
