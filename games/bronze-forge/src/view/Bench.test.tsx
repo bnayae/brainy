@@ -36,7 +36,13 @@ test("at every step one thing is said, and only one thing calls, and pressing it
       const before = s.state;
       act(() => {
         if (step === "watch")
-          return s.state.phase === "pour" ? s.poured() : s.state.phase === "fit" ? s.fitted() : s.cast();
+          return s.state.phase === "trial"
+            ? s.weighed()
+            : s.state.phase === "pour"
+              ? s.poured()
+              : s.state.phase === "fit"
+                ? s.fitted()
+                : s.cast();
         const call = calls[0] as HTMLElement;
         if (step === "pick") {
           const ask = s.state.order.know?.[s.state.know.at];
@@ -45,6 +51,7 @@ test("at every step one thing is said, and only one thing calls, and pressing it
           const button = s.state.know.wrong.length ? at : (at + 1) % (ask?.of.length ?? 1);
           return (call.children[button] as HTMLElement).click();
         }
+        if (step === "guess") return (call.children[1] as HTMLElement).click();
         if (step === "reason") {
           const right = s.state.order.why?.reasons.findIndex((r) => r.right) ?? 0;
           return (call.children[s.state.why.wrong.length ? right : (right + 1) % 3] as HTMLElement).click();
