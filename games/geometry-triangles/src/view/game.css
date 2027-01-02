@@ -202,6 +202,10 @@
   .b-frame[data-full]:has(.gt-play > .b-signpost[data-side="left"]) .b-aside .b-progress {
     margin-inline-end: 78px;
   }
+  /* The words of the help would lie over it, and the question mark calls by itself. */
+  .b-frame[data-full]:has(.gt-play > .b-signpost[data-side="left"]) .b-help-says {
+    display: none;
+  }
 }
 
 @media (max-height: 480px) and (min-width: 561px) {

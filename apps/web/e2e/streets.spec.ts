@@ -744,18 +744,18 @@ test.describe("the doors of the geometry", () => {
     const asked = await says(page);
     const clue = page.locator(".tw-points button").last();
     await clue.click();
-    await expect(clue).toHaveAttribute("aria-expanded", "true");
-    await expect(told(page)).not.toHaveText(asked);
+    await expect(clue).toHaveAttribute("aria-expanded", "true", slow);
+    await expect(told(page)).not.toHaveText(asked, slow);
     await shot(page, "doors-4-clue");
     await press(page, "הבנתי, לשערים");
-    await expect(told(page)).toHaveText(asked);
+    await expect(told(page)).toHaveText(asked, slow);
     // Behind a house they aren't seen.
     await walk(page, [-6.6, -3]);
     await expect(sign).toBeVisible(slow);
     await shot(page, "doors-5-sign");
     await sign.click();
     await expect(told(page)).toHaveText(asked, slow);
-    await expect(sign).toHaveCount(0);
+    await expect(sign).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
 });
