@@ -35,8 +35,8 @@ export class Scene {
   #gone = false;
   /** Counts what was begun, so that what is over already says nothing. */
   #turn = 0;
-  /** What was there before is still on its way out. Whoever is quick does something already, and it is shown right after. */
-  #comes: Promise<void> | null = null;
+  /** The bay on its way to another beginning. What is done meanwhile is shown only then, or its end would be lost. */
+  #coming?: Promise<void>;
 
   constructor(session: Session, sound: Sound) {
     this.#session = session;
@@ -48,8 +48,8 @@ export class Scene {
   attach(town: Town | null, rain: Rain | null) {
     this.#town = town;
     this.#rain = rain;
+    this.#coming = undefined;
     this.#turn++;
-    this.#comes = null;
     if (this.#session.state.show?.what === "fall" && rain) {
       rain.set({ ...seen(this.#session.state), drop: false });
       this.#signs();
@@ -78,8 +78,8 @@ export class Scene {
   }
   async #begin(now: State) {
     const turn = ++this.#turn;
-    this.#comes = this.#rain?.to({ ...seen(now), drop: false }) ?? null;
-    await this.#comes;
+    this.#coming = this.#rain?.to({ ...seen(now), drop: false });
+    await this.#coming;
     if (this.#gone || turn !== this.#turn) return;
     if (now.show) await this.#play(now.show);
   }
@@ -109,8 +109,7 @@ export class Scene {
         // Whoever plays does it, each in its own way.
         await Promise.race([this.#town?.power(aim, 0.35), wait(1300)]);
       }
-      // The end of it would stop what begins now, and then nobody could go on.
-      await this.#comes;
+      await this.#coming;
       for (const one of [show, ...(show.after ?? [])]) if (still()) await this.#shows(rain, one, still);
     } else await wait(300);
     if (!still()) return;

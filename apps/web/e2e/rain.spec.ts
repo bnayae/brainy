@@ -210,7 +210,8 @@ test.describe("in the bay of the rain cycle", () => {
   test("whoever presses the moment another question comes sees it to its end", async ({ page }) => {
     await page.goto("/#/game/rain-cycle");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await steer(page, 1.12, 0);
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    await steer(page, width < height ? 1.12 : 2.1, 0);
     await button(page, "הגדרות").click();
     // As whoever presses twice: the wind is called while the field still dries.
     await choose(page, "לימוד");
