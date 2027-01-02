@@ -79,7 +79,7 @@ const Share: MenuPage["Page"] = ({ inside, onInside, onBack }) => {
   };
   const [on, setOn] = useState(isAllowed);
   return (
-    <div className="sh b-over" role="dialog" aria-modal="true" aria-label="שיתוף">
+    <div className="sh b-veil b-over" role="dialog" aria-modal="true" aria-label="שיתוף">
       <button type="button" className="b-button sh-back" data-look="quiet" aria-label="חזרה" onClick={onBack}>
         <span className="b-arrow" aria-hidden="true" />
       </button>
@@ -201,8 +201,8 @@ function Round({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="sh-round" disabled={off} data-strong={strong || undefined} onClick={go}>
-      <span className="b-button" data-look="quiet">
+    <button type="button" className="sh-round" disabled={off} onClick={go}>
+      <span className={strong && !off ? "b-button b-glow" : "b-button"} data-look="quiet">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {children}
         </svg>

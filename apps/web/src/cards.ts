@@ -8,6 +8,8 @@ export const sets: Record<string, () => Promise<{ default: CardSet }>> = {
   sea: () => import("./mine/strait"),
   thanks: () => import("./mine/thanks"),
 };
+/** The card that comes when a whole game went well, for a game that has one. */
+export const forAllOf: Record<string, string> = { "monster-sea": "sea/strait" };
 const store = keeper("cards");
 /** What is held now, on this device. */
 export const heldCards = () => {

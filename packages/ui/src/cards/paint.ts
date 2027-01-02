@@ -11,7 +11,14 @@ export const soft = (from: number, to: number, at: number) => {
 };
 
 /** Words that are read on any picture. A formula is read from the left. */
-export function words(x: Ink, text: string, at: [number, number], size: number, colour = "#fff", ltr = false) {
+export function words(
+  x: Ink,
+  text: string,
+  at: [number, number],
+  size: number,
+  colour = "#fff",
+  ltr = false,
+) {
   const family = getComputedStyle(document.documentElement).getPropertyValue("--font-text");
   x.save();
   x.font = `${ltr ? 700 : 600} ${size}px ${family || "sans-serif"}`;

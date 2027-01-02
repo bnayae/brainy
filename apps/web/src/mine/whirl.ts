@@ -82,6 +82,7 @@ export async function ready() {
   }
   g.linkProgram(made);
   if (!g.getProgramParameter(made, g.LINK_STATUS)) return;
+  // biome-ignore lint/correctness/useHookAtTopLevel: this is WebGL, and no hook of React.
   g.useProgram(made);
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
   g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);

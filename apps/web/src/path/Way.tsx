@@ -157,7 +157,7 @@ export function Way({
       )}
       {told ? (
         <>
-          <div className="pw-ring" ref={ring} aria-hidden="true" />
+          <div className="pw-ring b-glow" ref={ring} aria-hidden="true" />
           <article key={told.skill}>
             <small>{told.day === null ? "מזמן" : dayName(told.day)}</small>
             <h3>{told.name}</h3>
@@ -209,7 +209,7 @@ function Window({
 }) {
   return (
     <button type="button" className="pw-window" onClick={() => onGo(place)}>
-      <img src={views[place]} alt="" />
+      <img className="b-glow" src={views[place]} alt="" />
       <span>
         <small>{say}</small>
         <b>{name}</b>

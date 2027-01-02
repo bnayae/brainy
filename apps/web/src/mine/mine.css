@@ -124,6 +124,7 @@ body:has(.mn) .b-frame > header {
   position: absolute;
   inset: auto 0 -30px;
   height: 128px;
+  filter: brightness(0.82);
   background: url("../path/pictures/grass.webp") 40% 0 / auto 128px repeat-x;
   pointer-events: none;
 }

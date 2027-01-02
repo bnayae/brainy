@@ -273,7 +273,7 @@ export function drawMountain(
     const shown = Math.ceil((line.lanterns.length + 2) / ROCK.steps);
     const fir = (x: number, z: number, k: number, kind: number) => {
       const [a, b] = [atX(x), atY(z)];
-      if (a > -40 && a < w + 40 && b > 0 && b < h + 60) put(p.firs, of(kind / 4, 1 / 4, FIR), a, b, k / 1.25);
+      if (a > -40 && a < w + 40 && b > 0 && b < h + 60) put(p.firs, of(kind / 4, 1 / 4, FIR), a, b, k);
     };
     for (const [x, down, k, kind] of firs as [number, number, number, number][]) {
       if (x < 0) {
@@ -293,8 +293,8 @@ export function drawMountain(
     const tint = (r: number, g: number, b: number, a: number) =>
       p.paper ? `rgba(255, 255, 255, ${a})` : `rgba(${r}, ${g}, ${b}, ${a})`;
     air.addColorStop(0, tint(92, 88, 176, 0.05));
-    air.addColorStop(0.6, tint(66, 60, 140, 0.28));
-    air.addColorStop(1, tint(52, 46, 120, 0.9));
+    air.addColorStop(0.6, tint(66, 60, 140, 0.2));
+    air.addColorStop(1, tint(52, 46, 120, 0.84));
     c.fillStyle = air;
     c.fillRect(0, 0, w, h);
   }

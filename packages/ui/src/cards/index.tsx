@@ -98,11 +98,11 @@ export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
   const bubbles =
     more.length > 0 &&
     (low || back) &&
-    (["left", "right"] as const).map((side) => (
+    (low ? (["all"] as const) : (["left", "right"] as const)).map((side) => (
       <div className="b-bubbles b-over" data-side={side} key={side}>
         {more.map(
           (m, i) =>
-            m.side === side && (
+            (low || m.side === side) && (
               <button
                 type="button"
                 key={m.name}

@@ -9,8 +9,6 @@
   gap: 8px;
   padding: calc(env(safe-area-inset-top) + 64px) 16px calc(env(safe-area-inset-bottom) + 12px);
   overflow: auto;
-  color: var(--over-ink);
-  backdrop-filter: var(--veil);
   text-align: center;
 }
 body:has(.sh) .b-frame > header {
@@ -44,8 +42,8 @@ body:has(.sh) .b-frame > header {
   max-width: 100%;
   max-height: 100%;
   margin: auto;
-  border-radius: 16px;
-  box-shadow: 0 10px 34px var(--halo);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
 }
 .sh-text {
   display: grid;
@@ -83,9 +81,6 @@ body:has(.sh) .b-frame > header {
   width: 64px;
   min-height: 64px;
   padding: 0;
-}
-.sh-round[data-strong]:not(:disabled) .b-button {
-  box-shadow: 0 0 22px 4px var(--card-glow);
 }
 .sh-round svg {
   width: 30px;

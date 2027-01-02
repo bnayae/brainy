@@ -258,6 +258,7 @@ button > .b-card-back,
 }
 /* Both sides next to each other. */
 .b-flip[data-low] {
+  position: relative;
   display: flex;
   gap: 12px;
   height: 100%;
@@ -298,17 +299,20 @@ button > .b-card-back,
   --wide: min(236px, 30vw);
   grid-template-rows: auto auto;
   align-content: start;
-  width: calc(var(--wide) + 262px);
+  width: calc(var(--wide) + 248px);
   padding: 14px 16px 14px calc(var(--wide) + 6px);
 }
 .b-flip[data-low]:has(> .b-bubbles) > .b-card-back > canvas {
+  inset: 0 auto 0 0;
   width: var(--wide);
   object-position: 50% 24%;
 }
 .b-flip[data-low] > .b-bubbles {
   inset: auto;
-  bottom: 12px;
-  left: calc(100% - min(236px, 30vw));
+  bottom: 8px;
+  left: calc(min(236px, 30vw) + 24px);
+  grid-auto-flow: column;
+  gap: 14px;
 }
 .b-flip[data-low] .b-card-did {
   padding-block: 6px;
@@ -424,6 +428,11 @@ button > .b-card-back,
   .b-cards {
     padding-top: calc(env(safe-area-inset-top) + 64px);
     gap: 6px;
+  }
+  .b-cards:has(.b-bubbles) {
+    padding-top: calc(env(safe-area-inset-top) + 12px);
+    /* Beside the way back. */
+    padding-inline-start: calc(env(safe-area-inset-right) + 72px);
   }
   .b-sky-words {
     top: calc(env(safe-area-inset-top) + 8px);
