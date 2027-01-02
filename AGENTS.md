@@ -44,6 +44,7 @@ Every conversation or work session that decided or changed something ends with o
 
 1. `npm run check` passes: rules, lint, types, tests, build.
 2. A change that a player sees was played in a browser at Galaxy A16 size (360 x 780) and on desktop: `npm run e2e`, with a test for what's new. Before you send a link, open that exact link in both sizes.
+   A still or a film of the 3D world for an owner is taken with the phone's own pixels: `localStorage` `brainy.street.hold` = `3` before the page loads. Without it a computer with no graphics chip draws a quarter of them, and the picture is smeared.
 3. Go over the spec's definition of done line by line and tick only what you saw working.
 4. Report in Hebrew: the result first, then what wasn't checked and what waits for an owner.
 
