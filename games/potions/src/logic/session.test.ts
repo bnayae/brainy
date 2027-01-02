@@ -130,6 +130,24 @@ test("how it is so is asked until one knows it, and a wrong answer stays open to
   expect(moments).toContain(session.state.why?.of);
 });
 
+test("whoever told how all three work, and made them alone, has the badge, once and for good", () => {
+  const { session } = begin();
+  let at = 0;
+  for (let i = 0; i < 80 && !session.state.badge; i++) {
+    if (i) session.next();
+    brew(session);
+    at = i;
+  }
+  expect(session.state.badge).toBe("now");
+  expect(session.kept.known).toHaveLength(6);
+  expect(Object.values(session.kept.rungs).every((r) => r.at > 1)).toBe(true);
+  expect(at).toBeGreaterThan(10);
+  session.next();
+  brew(session);
+  expect(session.state.badge).toBe("had");
+  expect(begin({ saved: JSON.parse(JSON.stringify(session.kept)) }).session.state.badge).toBe("had");
+});
+
 test("whoever goes away finds the same one again, and something else that was kept does no harm", () => {
   const { session } = begin();
   brew(session);

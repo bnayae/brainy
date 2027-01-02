@@ -1,11 +1,13 @@
+import { Formula } from "@brainy/world/formula";
 import { SCALE } from "@brainy/world/potions";
 import type { CSSProperties } from "react";
-import type { Point } from "./words";
+import type { Potion } from "../logic";
+import { CALLED, type Point } from "./words";
 
 const way = (o: Record<string, number | string>) => o as CSSProperties;
 const many = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** Small moving pictures of what is too small to see. They stand still for whoever asked for less motion. */
-const pictures: Record<Point["shows"], () => React.JSX.Element> = {
+const pictures: Record<Exclude<Point["shows"], "names">, () => React.JSX.Element> = {
   // Cold and warm: the same ones, slow and fast, and a spark where two meet.
   meets: () => (
     <>
@@ -171,12 +173,30 @@ const pictures: Record<Point["shows"], () => React.JSX.Element> = {
 };
 
 /** What a point at the side opens. Meanwhile everything else waits. */
-export const Look = ({ point }: { point: Point }) => (
+export const Look = ({ point, potion }: { point: Point; potion: Potion }) => (
   <section className="b-panel b-over po-look" aria-label={point.title}>
-    <svg viewBox="0 0 220 90" aria-hidden="true">
-      {pictures[point.shows]()}
-    </svg>
-    <h2>{point.title}</h2>
+    {point.shows === "names" ? (
+      <h2>{point.title}</h2>
+    ) : (
+      <svg viewBox="0 0 220 90" aria-hidden="true">
+        {pictures[point.shows]()}
+      </svg>
+    )}
+    {point.shows === "names" ? (
+      <ul className="po-names">
+        {CALLED[potion].map(([of, name, does]) => (
+          <li key={of}>
+            <b>
+              <Formula of={of} />
+            </b>
+            <span>{name}</span>
+            <small>{does}</small>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <h2>{point.title}</h2>
+    )}
     <p>{point.text}</p>
   </section>
 );

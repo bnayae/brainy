@@ -99,10 +99,34 @@ export interface Point {
   title: string;
   text: string;
   /** What moves in its picture. */
-  shows: "meets" | "same" | "cool" | "waits" | "grows" | "orders" | "pairs" | "scale" | "ten";
+  shows: "meets" | "same" | "cool" | "waits" | "grows" | "orders" | "pairs" | "scale" | "ten" | "names";
 }
+/** What each of the letters is called, and what it does here. Never how much of it, or what comes after what. */
+export const CALLED: Record<Potion, readonly (readonly [of: string, name: string, does: string])[]> = {
+  light: [
+    ["H2O2", "מימן פראוקסיד", "מגיב"],
+    ["C14H10O4", "דיפניל אוקסלט", "מגיב איתו"],
+    ["C26H18", "דיפנילאנתרצן", "ממנו יוצא האור"],
+  ],
+  ice: [
+    ["CH3COONa", "נתרן אצטט", "מומס במים"],
+    ["H2O", "מים", "מחזיקים אותו"],
+    ["CH3COONa·3H2O", "הגביש", "מים כלואים בתוכו"],
+  ],
+  colour: [
+    ["HCl", "חומצה כלורית", "חומצה"],
+    ["H2O", "מים", "באמצע הסולם"],
+    ["NaOH", "נתרן הידרוקסידי", "בסיס"],
+  ],
+};
+const names = {
+  ...({ id: "names", name: "החומרים", drawing: "names", side: "left", shows: "names" } as const),
+  title: "איך קוראים להם?",
+  text: "בחדר של המשחק בלבד, ולא בבית.",
+} satisfies Point;
 export const POINTS: Record<Potion, readonly Point[]> = {
   light: [
+    names,
     {
       ...{ id: "meets", name: "מפגשים", drawing: "pairs", side: "left", shows: "meets" },
       title: "מאיפה בא האור?",
@@ -120,6 +144,7 @@ export const POINTS: Record<Potion, readonly Point[]> = {
     },
   ],
   ice: [
+    names,
     {
       ...{ id: "waits", name: "מחכים", drawing: "waits", side: "left", shows: "waits" },
       title: "למה הוא עוד נוזל?",
@@ -137,6 +162,7 @@ export const POINTS: Record<Potion, readonly Point[]> = {
     },
   ],
   colour: [
+    names,
     {
       ...{ id: "pairs", name: "זוגות", drawing: "pairs", side: "left", shows: "pairs" },
       title: "מי פוגש את מי?",
@@ -212,6 +238,11 @@ export function said(s: State): Said {
   }
   if (phase === "fill" || phase === "done") {
     const known = why && WHY[why.of].so;
+    if (phase === "done" && s.badge === "now")
+      return {
+        title: "התג שלך: מבין בשיקויים",
+        text: "הסברת את האור, את הקרח החם ואת הצבע, וכל אחד מהם יצא בדיוק כמו שצריך.",
+      };
     if (phase === "done")
       return {
         title: s.shelf.length % 6 ? "עוד בקבוק שלך" : "שישה שיקויים, והמסלול מלא",

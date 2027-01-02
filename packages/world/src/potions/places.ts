@@ -6,6 +6,8 @@ export const PLACES = [
   [0, -1.7],
   [1.35, -1.7],
 ] as const;
+/** Between two of them and nearer to the eye, so that no sign is hidden. One begins there, and comes back to it. */
+export const START = [-0.68, -0.9] as const;
 /** From where one sees all of the cauldron. */
 export const ASIDE = [-1.9, -1.3] as const;
 /** So close one stands in it. */

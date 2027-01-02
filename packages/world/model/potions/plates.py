@@ -49,7 +49,7 @@ os.makedirs(OUT, exist_ok=True)
 what = sys.argv[1:] or ["base", "glow", "mask"]
 if "base" in what:
     c, nn, dd, al = planes("base"); K = c.shape[0] / 780; c = denoise(np.minimum(c, 60), np.clip(al, 0, 1), nn)
-    s, lum = look(c, K); line = ink(nn, dd, lum, K)[..., None]
+    s, lum = look(c, K, exp=1.24); line = ink(nn, dd, lum, K)[..., None]
     save(s * (1 - line) + np.array([.055, .04, .085]) * line, "base", (WIDE, HIGH), 62)
 if "mask" in what:
     m, nn, dd, al = planes("mask"); K = m.shape[0] / 780; line = ink(nn, dd, np.zeros(dd.shape), K)[..., None]

@@ -12,7 +12,7 @@ import { Flasks } from "./flasks";
 import { Needles, Pours } from "./life";
 import { Motes } from "./motes";
 import { type Brew, Painting } from "./painting";
-import { Places } from "./places";
+import { Places, START } from "./places";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** Whoever plays is as tall here as in the painting, and walks so fast, in metres a second. */
@@ -79,7 +79,7 @@ export class Room {
   readonly #shadow: T.Mesh;
   #painting: Painting | null = null;
   #who: Player | null = null;
-  readonly #at = { x: -1.5, z: -0.95, turn: Math.PI, was: Math.PI, speed: 0 };
+  readonly #at = { x: START[0] as number, z: START[1] as number, turn: Math.PI, was: Math.PI, speed: 0 };
   readonly #stick = { x: 0, y: 0 };
   #goal: { x: number; z: number } | null = null;
   #part: Part = { x: 0, y: 0, w: WIDE, h: HIGH };

@@ -57,6 +57,8 @@ export interface State {
   /** How often something came out another way, and how often it came out, in all. */
   misses: number;
   hits: number;
+  /** Whoever can tell how all three work has the badge. It came just now, or some time ago. */
+  badge: "now" | "had" | null;
 }
 /** Where one is with one potion: how many kinds are open, and how many in a row went well. */
 interface Rung {
@@ -75,6 +77,7 @@ export interface Kept {
   task: Task | null;
   tried: number[];
   opened: boolean;
+  badge: boolean;
 }
 export interface Options {
   recipes: readonly Recipe[];
@@ -127,6 +130,7 @@ export class Session {
       shelf: this.#kept.shelf,
       misses: 0,
       hits: 0,
+      badge: this.#kept.badge ? "had" : null,
     };
   }
   /** Reads what was kept, whatever is there. */
@@ -166,6 +170,7 @@ export class Session {
       task: mine ? waits.data : null,
       tried: isList(v.tried) ? [0, 1, 2].filter((i) => (v.tried as unknown[]).includes(i)) : [],
       opened: v.opened === true,
+      badge: v.badge === true,
     };
   }
 
@@ -314,13 +319,23 @@ export class Session {
     const of = shuffled(fresh.length ? fresh : all, this.#r)[0] as Why;
     return { of, order: shuffled([0, 1, 2], this.#r), tried: [] };
   }
+  /** Of each potion one told how it is so, all there is to tell, and made two kinds of exercises alone, each more than once,
+   * with no mistake or hint. */
+  #able() {
+    const { known, rungs } = this.#kept;
+    return this.#o.recipes.every(
+      ({ id }) => rungs[id].at > 1 && (WHYS[id] as readonly Why[]).every((w) => known.includes(w)),
+    );
+  }
   /** The potion goes into a bottle of one's own, and onto the shelf. */
   fill() {
     const { phase, potion, task: t, shelf } = this.#state;
     if (phase !== "fill") return;
     const side = t.ask === "left" ? sideOf(sum(t.pours)) : t.ask === "hid" ? sideOf(t.had + t.pour) : "even";
     const now = [...shelf, { potion, side }];
-    this.#set({ phase: "done", shelf: now });
+    const gains = !this.#kept.badge && this.#able();
+    this.#kept.badge ||= gains;
+    this.#set({ phase: "done", shelf: now, badge: gains ? "now" : this.#kept.badge ? "had" : null });
     this.#o.onMoment(t.ask);
     if (now.length < SHELF) return;
     const time = this.#now();

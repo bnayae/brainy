@@ -7,6 +7,7 @@ import {
   type Room,
   SCALE,
   type Sign,
+  START,
   stepOf,
 } from "@brainy/world/potions";
 import type { Sound } from "@brainy/world/street";
@@ -55,7 +56,7 @@ const pale = (hex: string, k: number) =>
 const brew = (colour: string, light: number, k = 0.75): Brew => ({ colour, bright: pale(colour, k), light });
 const scale = (at: number): Brew => brew(SCALE[Math.round(at)] ?? SCALE[EVEN] ?? "#ffffff", 1.25);
 /** The glow before it began, and how strong it shines by its parts. */
-const DARK = brew("#3f6f9f", 0.45);
+const DARK = brew("#4a7cab", 0.72, 0.65);
 const shines = (parts: number) =>
   brew(parts < 1.5 ? "#4a9fd8" : "#62ccff", 0.3 + 0.7 * parts, parts < 1.5 ? 0.6 : 0.85);
 const LIQUID = brew("#7fb8e8", 1.1);
@@ -182,6 +183,9 @@ export class Scene {
     if (s.phase !== was?.phase && was) {
       if (s.phase === "off" || (s.phase === "why" && was.phase === "why")) this.#sound.play("thud");
       if (s.phase === "fill" || (s.phase === "why" && was.phase === "runs")) this.#sound.play("right");
+      // To where no sign is hidden, unless one goes somewhere by oneself.
+      if (s.phase === "off" || s.phase === "ask" || (s.phase === "why" && was.phase === "runs"))
+        room?.go(START[0], START[1]);
       if (s.phase === "fill") {
         this.#t = 0;
         room?.go(ASIDE[0], ASIDE[1]);

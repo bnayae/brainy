@@ -19,10 +19,11 @@ import {
   Wash,
 } from "@brainy/ui";
 import { Formula } from "@brainy/world/formula";
-import { BOTTLES, CAULDRON, PLACES, potionFiles, type Room } from "@brainy/world/potions";
+import { BOTTLES, badge, CAULDRON, PLACES, potionFiles, type Room } from "@brainy/world/potions";
 import { has3D, Sound } from "@brainy/world/street";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { another, HINTS, type Recipe, Session, SHELF, soFar, type Task } from "../logic";
+import { BADGE, Badges, badgesTopic } from "./badges";
 import { Count } from "./Gauge";
 import { Guide, Taste } from "./Guide";
 import { useKeys } from "./keys";
@@ -85,6 +86,8 @@ export default function Game({
   const [menu, setMenu] = useState(false);
   const [look] = useState(() => new Example<Step>());
   const [shown, setShown] = useState<{ task: Task; at: number } | null>(null);
+  /** The bag with the badge lies over all of it, and the badge may be open in it. */
+  const [bag, setBag] = useState<{ open: boolean } | null>(null);
   const [taste, setTaste] = useState(false);
   const help = useHelp();
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
@@ -118,7 +121,7 @@ export default function Game({
   );
 
   const { phase, potion, task, point } = state;
-  const over = menu || !!shown || taste;
+  const over = menu || !!shown || taste || !!bag;
   scene.still = over;
   const walks = !!room && !over && !covered;
   const open = spot !== null && session.open(spot);
@@ -140,9 +143,16 @@ export default function Game({
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(taste) + Number(!!shown) + Number(!!point);
+  const deep =
+    Number(!!bag?.open) +
+    Number(!!bag) +
+    Number(help.open) +
+    Number(taste) +
+    Number(!!shown) +
+    Number(!!point);
   const back = () => {
     if (menu) return signs.back();
+    if (bag) return setBag(bag.open && state.badge ? { open: false } : null);
     if (help.open) return help.set(false);
     if (taste) return setTaste(false);
     if (shown) return showing("close");
@@ -216,6 +226,7 @@ export default function Game({
               {!over && (
                 <>
                   {phase !== "opens" &&
+                    !opened &&
                     letters.bottles.map(
                       (f, i) =>
                         f && (
@@ -302,7 +313,7 @@ export default function Game({
               )}
             </div>
           )}
-          {here && opened && <Look point={opened} />}
+          {here && opened && <Look point={opened} potion={potion} />}
           {flat && !over && session.ready && (
             <div className="po-choices b-over">
               {names.map((name, i) => (
@@ -374,6 +385,16 @@ export default function Game({
               </p>
             </>
           )}
+          {here && phase === "done" && state.badge === "now" && (
+            <button
+              type="button"
+              className="po-badge b-over"
+              aria-label={`התג שלך: ${BADGE}`}
+              onClick={() => setBag({ open: true })}
+            >
+              <img src={badge} alt="" />
+            </button>
+          )}
           {offer && (
             <button
               type="button"
@@ -405,6 +426,10 @@ export default function Game({
               topics={signsOf(
                 [
                   learnTopic(session, () => setMenu(false)),
+                  badgesTopic(() => {
+                    setMenu(false);
+                    setBag({ open: false });
+                  }),
                   soundTopic(loud, (on) => {
                     sound.on = on;
                     setLoud(on);
@@ -420,6 +445,14 @@ export default function Game({
           {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
+      {bag && (
+        <Badges
+          have={!!state.badge}
+          open={bag.open}
+          onOpen={(open) => setBag({ open })}
+          onClose={() => setBag(null)}
+        />
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ const chance = (seed: number) => {
 const at = (task: Task, more: Partial<State> = {}): State => ({
   ...{ potion: POTIONS.find((p) => (ASKS[p] as readonly Ask[]).includes(task.ask)) ?? "light", task },
   ...{ phase: "ask", chosen: null, tried: [], why: null, hints: 0, point: null, seen: [], shelf: [] },
-  ...{ misses: 0, hits: 0 },
+  ...{ misses: 0, hits: 0, badge: null },
   ...more,
 });
 const whys = POTIONS.flatMap((p) => WHYS[p] as readonly Why[]);

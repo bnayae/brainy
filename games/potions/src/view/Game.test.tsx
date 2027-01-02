@@ -107,7 +107,7 @@ test("a point at the side tells what happens to what is too small to see, and cl
   await press("מתחילים");
   const points = await waitFor(() => {
     const all = document.querySelectorAll<HTMLButtonElement>(".tw-points button");
-    expect(all.length).toBe(3);
+    expect(all.length).toBe(4);
     return all;
   });
   for (const p of points) {
@@ -130,6 +130,22 @@ test("one chooses a potion from the settings, and the map and the way out are al
   await press(now().right);
   await press("מפה");
   expect(onMap).toHaveBeenCalledTimes(2);
+});
+
+test("the badge waits in the bag with what it is for, and comes at the moment one can", async () => {
+  start();
+  await press("הגדרות");
+  await press(/^התיק/);
+  expect(screen.getByText(/הוא בא כשיודעים להסביר/)).toBeTruthy();
+  cleanup();
+  forget();
+  const rungs = { light: { at: 2, run: 0 }, ice: { at: 2, run: 0 }, colour: { at: 2, run: 0 } };
+  const known = ["gone", "fast", "heat", "melt", "even", "rules"];
+  start({ saved: { rungs, known, opened: true } });
+  await brew();
+  expect(title()).toBe("התג שלך: מבין בשיקויים");
+  await press(/^התג שלך/);
+  expect(screen.getByText(/^להסביר איך שלושת השיקויים/)).toBeTruthy();
 });
 
 test("a hint to another subject is told right here, and one stays or goes", async () => {
