@@ -45,7 +45,7 @@ export function gather(
 }
 
 /** What is beside the books: the fixed words, and what was looked at and let be. */
-const OWN = ["terms.json", "looked-at.json"];
+const OWN = ["terms.json", "looked-at.json", "signs.json"];
 const isBook = (f) => f.endsWith(".json") && !OWN.includes(f);
 
 /** All the books of a language: file, then Hebrew, then what is said. */

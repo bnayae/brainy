@@ -99,6 +99,7 @@ test.describe("somebody who reads English", () => {
     await shot(page, "square-2-jets");
     await fits(page, "the jets");
     await walk(page, [5, 15]);
+    await walk(page, [7.92, 12.66]);
     await expect(told(page)).toContainText(/line|How much/, slow);
     await shot(page, "square-3-riddle");
     await fits(page, "the riddle");
@@ -119,12 +120,15 @@ test.describe("somebody who reads English", () => {
     await page.waitForTimeout(1500);
     await shot(page, "menu-1");
     await fits(page, "the menu");
-    for (const topic of ["Language", "Character", "Look", "Tips", "Sound"]) {
-      await menu.getByRole("button", { name: new RegExp(`^${topic}:`) }).click();
+    const signs = menu.locator(".b-sign");
+    for (let i = 0; i < (await signs.count()); i++) {
+      const name = ((await signs.nth(i).getAttribute("aria-label")) ?? "").split(":")[0];
+      await signs.nth(i).click();
       await page.waitForTimeout(900);
-      await shot(page, `menu-${topic}`);
-      await fits(page, `the menu, ${topic}`);
+      await shot(page, `menu-${name}`);
+      await fits(page, `the menu, ${name}`);
       await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
     }
     await menu.getByRole("textbox", { name: "Search the menu" }).fill("fractions");
     await expect(page.getByRole("group", { name: "Search" }).getByRole("button").first()).toContainText(
@@ -229,7 +233,7 @@ test("another language costs the opening next to nothing", async ({ page }) => {
       hebrew: [],
       english: [],
     };
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 9; i++)
       for (const [way, [url, locale]] of Object.entries(ways))
         all[way]?.push(await opening(browser, `${url}${place}`, locale));
     for (const [way, runs] of Object.entries(all))

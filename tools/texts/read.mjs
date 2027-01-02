@@ -56,15 +56,12 @@ export function read(code, path) {
           said: n.quasis.map((q, i) => (i ? `{${i - 1}}` : "") + q.value.cooked).join(""),
           values: n.expressions.map((e) => code.slice(e.start, e.end)),
         });
-    } else if (n.type === "TemplateElement" && n.value.cooked === " : ")
+    } else if (n.type === "TemplateElement") {
       // Between two numbers it divides, and not everybody writes that in the same way.
-      found.texts.push({
-        from: code.indexOf(" : ", n.start - 1),
-        to: code.indexOf(" : ", n.start - 1) + 3,
-        kind: "divide",
-        said: ":",
-      });
-    else if (n.type === "ImportExpression" && n.source.type === "Literal")
+      const from = n.start + code.slice(n.start).indexOf(n.value.raw);
+      for (const m of n.value.raw.matchAll(/(?<=^|\d) : (?=$|\d)/g))
+        found.texts.push({ from: from + m.index, to: from + m.index + 3, kind: "divide", said: ":" });
+    } else if (n.type === "ImportExpression" && n.source.type === "Literal")
       found.opens.push({ from: n.start, to: n.end, what: n.source.value });
     else if (
       n.type === "NewExpression" &&

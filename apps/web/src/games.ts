@@ -103,10 +103,14 @@ export const comesIn: Partial<Record<Part, string>> = {
  * What nothing leads to: the games that wait for an owner, and what isn't for the language that was chosen. No gate leads
  * there, and they aren't on the map.
  */
-export const shut = [
-  ...Object.keys(inGames).filter((to) => !gameById(inGames[to] as string)),
-  ...all.filter((p) => !fits(p)).map((p) => p.id),
+export const shutIn = (id?: string) => [
+  ...Object.keys(inGames).filter((to) => {
+    const game = gameById(inGames[to] as string);
+    return !game || !fits(game, id);
+  }),
+  ...all.filter((p) => !fits(p, id)).map((p) => p.id),
 ];
+export const shut = shutIn();
 
 /** The place where the app opens, and where one gets to when there is nothing else to go back to. */
 export const home = "square";

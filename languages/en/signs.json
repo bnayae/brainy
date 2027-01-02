@@ -1,0 +1,16 @@
+{
+  "roofs": "Rooftops",
+  "stage": "The Stage",
+  "fields": "The Fields",
+  "square": "The Square",
+  "flaps": "WORLD",
+  "cities": ["Tokyo", "New York", "London", "Jerusalem"],
+  "biology": "Biology",
+  "forge": "Mythology",
+  "geometry": "Geometry",
+  "tags": "SHARE",
+  "fractions": "Fractions",
+  "times": "Times table",
+  "chemistry": "Chemistry",
+  "mosaic": "TIMES TABLE"
+}
