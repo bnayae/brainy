@@ -1,6 +1,6 @@
 import { brokenSkills } from "@brainy/game-sdk";
 import * as streets from "@brainy/street-tasks";
-import { lies, mapOf, places } from "@brainy/world/town/places";
+import { lies, mapOf, places, under } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { games, inGames, opening } from "./games";
 import { playIn } from "./plays";
@@ -23,12 +23,13 @@ test("whatever is learned in a street comes with that street", async () => {
   }
 });
 
-test("the map alone leads to every place and to every game", () => {
+test("the map alone leads to every place and to every game, or to the game that one finds it in", () => {
   for (const { id } of places) expect(lies[id], id).toBeTruthy();
   const gates = new Set(places.flatMap((p) => Object.keys(mapOf(p.id)?.gates ?? {})));
   for (const game of games) {
     const gate = Object.keys(inGames).find((to) => inGames[to] === game.id) ?? "";
-    expect(gates.has(gate), game.id).toBe(true);
+    // What is found only inside another game isn't told on the map (`under`), and the way to that game is on it.
+    expect(gates.has(gate) !== gates.has(under[gate] ?? ""), game.id).toBe(true);
   }
 });
 
