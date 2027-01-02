@@ -4,6 +4,8 @@ import type { Way } from "./ways";
 /** As many parts of wind as can be seen at once: twelve, and twice as many over a bigger fire. */
 const MOST = 24;
 const STEPS = 58;
+/** What is known of each point of a part: where it is, how warm, and how far along its way. */
+const EACH = 5;
 /** How far the parts are from each other, in metres. */
 const WIDE = 0.46;
 
@@ -20,7 +22,7 @@ float h1(float x){return fract(sin(x*91.7+2.3)*437.58);}
 // One fine streak: it has its own length, it thins out to both ends, and it runs with the wind.
 float streak(float at,float off,float thin,float seed){
  float h=h1(k.y*1.7+seed),run=fract(at*(1.3+1.7*h)-time*speed*(.20+.16*h)+h1(k.y+seed*3.1));
- float whole=.34+.50*h1(k.y*2.9+seed),on=smoothstep(0.,whole*.72,run)*(1.-smoothstep(whole*.80,whole,run));
+ float whole=.34+.50*h1(k.y*2.9+seed),on=smoothstep(0.,whole*.55,run)*(1.-smoothstep(whole*.50,whole,run))*1.15;
  float d=(side-off-.20*sin(at*(13.+9.*h)-time*1.1+k.y*2.+seed))/thin/(.35+.65*on);
  return on*exp(-d*d);}
 void main(){float r=abs(side),edge=1.-smoothstep(.62,1.,r);
@@ -39,6 +41,32 @@ void main(){float r=abs(side),edge=1.-smoothstep(.62,1.,r);
   float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(.30,.62,by),smoothstep(2.3,2.0,P.y));}
  gl_FragColor=vec4(c*a,a*.35);}`;
 
+/** Where along a way its points are: close together where it bends, so that a bend is round, and few where it is straight. */
+const known = new WeakMap<object, number[]>();
+function bends(curve: T.Curve<T.Vector3>) {
+  const had = known.get(curve);
+  if (had) return had;
+  const many = 240;
+  const all = [0];
+  const [a, b] = [new T.Vector3(), new T.Vector3()];
+  const long = curve.getLength() / many;
+  curve.getTangentAt(0, a);
+  for (let i = 1; i <= many; i++) {
+    curve.getTangentAt(i / many, b);
+    all.push((all[i - 1] as number) + long * 0.55 + a.angleTo(b) * 2.1);
+    a.copy(b);
+  }
+  const whole = all[many] as number;
+  let k = 0;
+  const at = Array.from({ length: STEPS }, (_, j) => {
+    const want = (whole * j) / (STEPS - 1);
+    while (k < many - 1 && (all[k + 1] as number) < want) k++;
+    const [from, to] = [all[k] as number, all[k + 1] as number];
+    return Math.min(1, (k + (want - from) / (to - from || 1)) / many);
+  });
+  known.set(curve, at);
+  return at;
+}
 /** What it carries with it: dust, and now and then a small feather. */
 const CARRIES = 54;
 const FEATHERS = 9;
@@ -55,9 +83,9 @@ export class Wind {
   readonly #behind: T.BufferAttribute;
   readonly #is: T.BufferAttribute;
   /** The line of each part: where it is now, and where it was and will be while it turns. */
-  readonly #now = new Float32Array(MOST * STEPS * 4);
-  #from = new Float32Array(MOST * STEPS * 4);
-  #to = new Float32Array(MOST * STEPS * 4);
+  readonly #now = new Float32Array(MOST * STEPS * EACH);
+  #from = new Float32Array(MOST * STEPS * EACH);
+  #to = new Float32Array(MOST * STEPS * EACH);
   #k = 1;
   #parts = 0;
   readonly #much = { value: 0 };
@@ -137,7 +165,8 @@ export class Wind {
 void main(){vec4 v=viewMatrix*vec4(at.xyz,1.);gl_Position=projectionMatrix*v;K=kind;S=time*(1.1+seed)+seed*40.;W=at.w;
  float far=-v.z;A=much*smoothstep(.7,2.2,far)*(.55+.45*sin(S*1.7))*step(-50.,at.y);if(kind>.5)A=much*smoothstep(1.2,2.6,far)*step(-50.,at.y);
  // Never before somebody's face.
- for(int i=0;i<2;i++)if(who[i].y>.5)A*=smoothstep(.34,.62,length(at.xz-who[i].xz));
+ for(int i=0;i<2;i++)if(who[i].y>.5){vec2 o=who[i].xz-cameraPosition.xz,d=at.xz-cameraPosition.xz;float l=length(d);d/=l;float t=dot(o,d);
+  A*=mix(1.,smoothstep(.34,.62,length(o-d*t)),step(l,t+.3));}
  gl_PointSize=max(1.5,projectionMatrix[1][1]*high*.5*mix(.011+.014*seed,.085+.035*seed,kind)/max(far,.1));}`,
         fragmentShader: `precision mediump float;varying float A,K,S,W;
 void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.78,.50),W);
@@ -168,8 +197,8 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
       const t = (own * 7.3 + this.#age * (0.055 + 0.045 * own)) % 1;
       const j = Math.min(STEPS - 2, Math.floor(t * (STEPS - 1)));
       const k = t * (STEPS - 1) - j;
-      const a = (part * STEPS + j) * 4;
-      const at = (c: number) => (now[a + c] as number) * (1 - k) + (now[a + 4 + c] as number) * k;
+      const a = (part * STEPS + j) * EACH;
+      const at = (c: number) => (now[a + c] as number) * (1 - k) + (now[a + EACH + c] as number) * k;
       const s = this.#age * (0.7 + own) + i;
       const gone = !this.#parts || t < 0.03 || t > 0.95;
       this.#motes.setXYZW(
@@ -191,17 +220,19 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
     return out.set(Math.cos(a) * r + wave, high * WIDE * 1.15 + wave * 0.6, Math.sin(a) * r);
   }
   #lay(ways: readonly { way: Way; parts: number }[]) {
-    const out = new Float32Array(MOST * STEPS * 4);
+    const out = new Float32Array(MOST * STEPS * EACH);
     const [p, o] = [new T.Vector3(), new T.Vector3()];
     let i = 0;
-    for (const { way, parts } of ways)
+    for (const { way, parts } of ways) {
+      const all = bends(way.curve);
       for (let n = 0; n < parts && i < MOST; n++, i++)
         for (let j = 0; j < STEPS; j++) {
-          const t = j / (STEPS - 1);
+          const t = all[j] as number;
           way.curve.getPointAt(t, p).add(this.#offset(i, t, o));
           const warm = way.warm === null ? 0 : Math.min(1, Math.max(0, (t - way.warm) / 0.07));
-          out.set([p.x, p.y, p.z, warm], (i * STEPS + j) * 4);
+          out.set([p.x, p.y, p.z, warm, t], (i * STEPS + j) * EACH);
         }
+    }
     this.#parts = i;
     return out;
   }
@@ -237,16 +268,16 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
     const now = this.#now;
     for (let i = 0; i < MOST; i++)
       for (let j = 0; j < STEPS; j++) {
-        const at = (i * STEPS + j) * 4;
-        const a = (i * STEPS + Math.min(STEPS - 1, j + 1)) * 4;
-        const b = (i * STEPS + Math.max(0, j - 1)) * 4;
+        const at = (i * STEPS + j) * EACH;
+        const a = (i * STEPS + Math.min(STEPS - 1, j + 1)) * EACH;
+        const b = (i * STEPS + Math.max(0, j - 1)) * EACH;
         const shown = i < this.#parts;
         for (let side = 0; side < 2; side++) {
           const v = (i * STEPS + j) * 2 + side;
           this.#at.setXYZ(v, now[at] as number, shown ? (now[at + 1] as number) : -99, now[at + 2] as number);
           this.#ahead.setXYZ(v, now[a] as number, now[a + 1] as number, now[a + 2] as number);
           this.#behind.setXYZ(v, now[b] as number, now[b + 1] as number, now[b + 2] as number);
-          this.#is.setXYZW(v, j / (STEPS - 1), side * 2 - 1, i, now[at + 3] as number);
+          this.#is.setXYZW(v, now[at + 4] as number, side * 2 - 1, i, now[at + 3] as number);
         }
       }
     for (const a of [this.#at, this.#ahead, this.#behind, this.#is]) a.needsUpdate = true;
@@ -257,12 +288,12 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
     if (this.group.visible) this.#drift(calm ? 0 : dt);
     if (this.#k >= 1) return;
     this.#k = calm ? 1 : Math.min(1, this.#k + dt / 2.2);
-    for (let n = 0; n < this.#now.length; n += 4) {
+    for (let n = 0; n < this.#now.length; n += EACH) {
       // It turns from where it comes from, and the rest follows.
-      const t = ((n / 4) % STEPS) / STEPS;
+      const t = ((n / EACH) % STEPS) / STEPS;
       const k = Math.min(1, Math.max(0, this.#k * 1.9 - t * 0.9));
       const e = k * k * (3 - 2 * k);
-      for (let c = 0; c < 4; c++) {
+      for (let c = 0; c < EACH; c++) {
         const [a, b] = [this.#from[n + c] as number, this.#to[n + c] as number];
         this.#now[n + c] = a + (b - a) * e;
       }
