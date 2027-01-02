@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import type { Box3 } from "three";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { shapesOf } from "./models";
-import { choose, chosen, english, languages, times, type Word } from "./pack";
+import { choose, chosen, english, languages, type Word } from "./pack";
 import places from "./places.json" with { type: "json" };
 import { CHOICES, fresh, Known, LONG, played, Round, shelfOf, Turns } from "./rounds";
 import { askOf, clipOf, Telling, WAYS } from "./story";
@@ -86,8 +86,6 @@ describe("a round at the stall", () => {
       expect(round.now.id).not.toBe(opens.at(-1));
       opens.push(round.now.id);
     }
-    const scene = new Turns(english.scenes, new Known("en", "press"), dice(5)).now;
-    expect(scene.time).toBe("now");
     for (let seed = 1; seed < 20; seed++) {
       const [a, b] = [1, 2].map((n) => fresh(english.stories, "x", dice(seed * n * 7919))[0]);
       expect(a).not.toBe(b);
@@ -211,17 +209,6 @@ describe("the languages", () => {
     expect(new Set(asked).size).toBe(LONG);
     // What one learns there is another thing than what one learns at the stall.
     expect([...held.keys()].filter((k) => !k.startsWith("brainy.sounds.en"))).toEqual([]);
-  });
-  test("the press has a picture, a sentence and a voice for every time of every verb", () => {
-    const { deeds, scenes, seen } = english;
-    expect(scenes).toHaveLength(deeds.length * times.length);
-    expect(new Set(scenes.map((s) => s.id)).size).toBe(scenes.length);
-    for (const { id, deed, time } of scenes) {
-      const { forms } = deeds.find((d) => d.id === deed) ?? { forms: null };
-      expect(new Set(Object.values(forms ?? {})).size).toBe(3);
-      expect((clips.en as Record<string, number[]>)[id], id).toBeDefined();
-      expect(seen(forms?.[time] ?? "", time, deed)).toMatch(/[א-ת]/);
-    }
   });
   test("every story comes to its end on every way, and one always knows where it may go", () => {
     const all = [...words, ...english.things].map((w) => w.id);

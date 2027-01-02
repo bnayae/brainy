@@ -8,6 +8,7 @@ export type Part =
   | "languages"
   | "mouths"
   | "music"
+  | "news"
   | "physics"
   | "places"
   | "sea"

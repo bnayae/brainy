@@ -110,6 +110,46 @@ body > .tw-canvas {
     opacity: 0;
   }
 }
+/* A page that one sees whole, over a world that is darker behind it. Its words are over it, and the stick under it. */
+.tw-paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-block-start: calc(var(--safe-top) + 76px);
+  background: var(--shade);
+  animation: tw-paper 300ms ease-out;
+  pointer-events: none;
+}
+.tw-paper > img {
+  width: min(84cqw, calc((100cqh - 340px) * 0.69));
+  min-width: min(84cqw, 300px);
+  transform: rotate(-1.5deg);
+  box-shadow: var(--lift);
+}
+@keyframes tw-paper {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-paper {
+    animation: none;
+  }
+}
+/* Sideways it takes all of the height, and its words stand beside it. */
+@media (orientation: landscape) {
+  .tw-paper {
+    align-content: center;
+    padding-block: 0;
+  }
+  .tw-paper > img {
+    width: auto;
+    min-width: 0;
+    height: calc(100cqh - 24px);
+  }
+}
 /* A fraction in a line: one number over the other. */
 .tw-part {
   display: inline-flex;

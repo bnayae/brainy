@@ -20,6 +20,8 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   // The street of the words comes by itself, and its sign, its map and what one sees through its gate don't wait for it.
   expect(partOf([file("town/languages/gate.avif")])).toBe("languages");
   expect(partOf([file("words/food.bin")])).toBe("languages");
+  expect(partOf([file("words/news-eat.avif")])).toBe("news");
+  expect(partOf([file("words/voice-en-news-more.mp3")])).toBe("news");
   expect(partOf([file("ways/to/languages.webp")])).toBe("places");
   expect(partOf([file("town/maps/languages.webp")])).toBe("places");
   expect(partOf([file("town/views/languages.webp")])).toBeUndefined();

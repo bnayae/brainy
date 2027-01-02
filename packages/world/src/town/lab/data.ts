@@ -129,6 +129,8 @@ export interface Task {
   calls?: boolean;
   /** What one looks at reaches up to the top, so in a picture that is wider than high the words stand beside it. */
   aside?: true;
+  /** A page that one sees whole, over the world: its picture, and what is written there. The stick still walks. */
+  paper?: { src: string; says: string };
   /** An amount is set now, in the place of the stick: what it is, and how much, from 0 to 100. */
   amount?: { name: string; value: number };
   /** What is asked, for the help. */

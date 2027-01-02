@@ -69,6 +69,10 @@ export class Known {
   get many() {
     return Object.values(this.#all).filter((n) => n > 0).length;
   }
+  /** How many of those were found already. */
+  count(which: (id: string) => boolean) {
+    return Object.entries(this.#all).filter(([id, n]) => n > 0 && which(id)).length;
+  }
   /** A word that was missed begins again, so that it is asked for again soon. */
   tell(id: string, atOnce: boolean) {
     this.#all[id] = atOnce ? this.of(id) + 1 : 0;

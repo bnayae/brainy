@@ -23,7 +23,10 @@ test("a shelf of words that comes by itself is an area of its own", () => {
     file("words/home.bin", 160),
     file("words/voice-en-home.mp3", 170),
     file("words/food.bin", 200),
+    file("words/news-eat.avif", 120),
+    file("words/voice-en-news-more.mp3", 110),
   ]);
+  expect(parts).toContainEqual(["area", "news, city", 230]);
   expect(parts).toContainEqual(["area", "shelf_home, city", 330]);
   expect(parts).toContainEqual(["area", "words, city", 200]);
 });

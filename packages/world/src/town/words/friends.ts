@@ -35,6 +35,8 @@ export class Does implements Doing {
   #high = 0;
   /** A point in the street that a hand is on. */
   reaches: T.Vector3 | null = null;
+  /** And one that the other hand is on, when something takes both. */
+  also: T.Vector3 | null = null;
   readonly #on = new T.Vector3();
   #out = 0;
   /** How much of it is there, from 0 to 1, and for how long it goes on, in seconds. */
@@ -130,9 +132,14 @@ export class Does implements Doing {
     const back = this.#back.copy(this.#o.body.group.matrixWorld);
     const side: Side =
       this.#near.copy(this.#on).applyMatrix4(this.#away.copy(back).invert()).x > 0.02 ? "Left" : "Right";
+    this.#puts(side, this.#on);
+    if (this.also) this.#puts(side === "Left" ? "Right" : "Left", this.also);
+  }
+  #puts(side: Side, on: T.Vector3) {
+    const back = this.#back;
     const s = side === "Left" ? 1 : -1;
     const h = this.#holds[side];
-    h.at.copy(this.#on);
+    h.at.copy(on);
     h.along.set(-s * 0.25, 0.25, 1).transformDirection(back);
     h.palm.set(-s, -0.1, 0.25).transformDirection(back);
     h.elbow.set(s * 0.6, -1, -0.2).transformDirection(back);
@@ -272,8 +279,10 @@ export class Friend {
     return this.#does?.mouth(to) ?? to;
   }
   /** Puts a hand there, or takes it away. */
-  reaches(to: T.Vector3 | null) {
-    if (this.#does) this.#does.reaches = to;
+  reaches(to: T.Vector3 | null, also: T.Vector3 | null = null) {
+    if (!this.#does) return;
+    this.#does.reaches = to;
+    this.#does.also = also;
   }
   /** Nothing: stands there. */
   does(act: Act | null) {
