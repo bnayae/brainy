@@ -48,7 +48,18 @@ vec3 mirror(vec3 p,vec3 v){
   vec3 e=d-r*a;e.y*=.34;float q=dot(e,e);o+=lights[int(lamps[i].w)]*(1.7*exp(-q*26.)+.16*exp(-q*2.2));}
  return o*skin*2.1;}`;
 
-const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}
+/** Masses of rock, many times larger than the stones in them: how far this one stands out, and how the lamps fall on it. */
+const MASSES = /* glsl */ `
+float mass(vec2 e){return dot(texture2D(stone,e*.30+.13,1.6).rgb,vec3(.3,.59,.11));}
+/** x: deep between them or out in front. y: towards the nearest lamp, or turned away from it. */
+vec2 masses(vec2 e,vec2 k,bool side,vec3 P){
+ vec3 to=vec3(0.,1.,0.);float best=1e9;
+ for(int i=0;i<8;i++){if(lamps[i].w<-.5)break;vec3 d=lamps[i].xyz-P;float f=dot(d,d);if(f<best){best=f;to=d;}}
+ vec2 way=vec2(side?to.z:to.x,-to.y);way/=max(length(way),.3);
+ float h=mass(e),lean=h-mass(e+way*k*.34);
+ return vec2(smoothstep(.17,.34,h),clamp(lean*7.,-1.,1.));}`;
+
+const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}${MASSES}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
  // The stone is painted, as all of the world is: every side of it has the painting that looks at it.
  float flat_=smoothstep(.62,.80,w.y);bool side=w.x>w.z;vec2 e=vec2(side?P.z:P.x,-P.y)*vec2(.16,.18),t=P.xz*(P.y<1.?.22:.16);
@@ -62,6 +73,13 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  vec3 c=texture2D(paint,q,1.5).rgb;c*=c;float cl=dot(c,vec3(.3,.59,.11));
  c=g*g*mix(vec3(1.),c/max(cl,.02),.55)*mix(1.,cl/.16,.45)*2.75;
  vec3 l=brush(lit(),(gl-.38)*1.5);
+ // The wall is made of great masses: the cracks between them are deep and violet, and a lamp lights the side that is turned
+ // to it. Towards the roof it gets dark.
+ float wall=1.-flat_*step(P.y,1.5);
+ if(wall>.01){vec2 m=masses(e,vec2(.16,.18),side,P);
+  vec3 big=mix(vec3(.34,.26,.44),vec3(1.28,1.20,1.10),m.x)*(1.+m.y*(m.y>0.?vec3(.95,.72,.46):vec3(.52,.50,.40)));
+  big*=mix(1.,.50,smoothstep(3.4,7.2,P.y));
+  c*=mix(vec3(1.),big,wall);}
  c*=l;
  vec3 mid=normalize(vec3(0.,4.,-1.)-P),r=reflect(-V,n),to=normalize(shaft-P);
  c+=pow(max(dot(r,to),0.),18.)*a_.r*lights[0]*.05*gl;

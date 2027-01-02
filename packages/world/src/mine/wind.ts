@@ -15,7 +15,7 @@ void main(){P=position;side=is.y;k=vec4(is.x,is.z,is.w,0.);
  P+=s*is.y*wide*(.55+.45*sin(is.x*9.+is.z*2.4))*(1.+far*.045);
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 /** k: how far along its way, which one, how warm. */
-const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts;uniform vec3 cool,hot;
+const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts;uniform vec3 cool,hot,who[2];
 void main(){float r=abs(side);
  float soft=exp(-r*r*3.2)*(1.-smoothstep(.55,1.,r));
  // Long breaths run along it, each part in its own time, so one sees which way it goes.
@@ -31,6 +31,9 @@ void main(){float r=abs(side);
  float far=length(cameraPosition-P);
  // What blows right by the one who looks is only a breath.
  a*=ghost*exp(-max(far-7.,0.)*.03)*smoothstep(.5,3.2,far)*lit;
+ // It blows past those who dig, and never over their faces.
+ for(int i=0;i<2;i++){if(who[i].y<.5)continue;vec2 d=normalize(P.xz-cameraPosition.xz),o=who[i].xz-cameraPosition.xz;float t=dot(o,d);
+  float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(.30,.62,by),smoothstep(2.3,2.0,P.y));}
  gl_FragColor=vec4(c*a,a*.35);}`;
 
 /**
@@ -55,6 +58,8 @@ export class Wind {
   /** How many of them shine, while one counts. Less than zero: all. */
   readonly #counts = { value: -1 };
   #want = 0;
+  /** Those who stand in the wind: where, and 1 while they are there. */
+  readonly who = { value: [new T.Vector3(), new T.Vector3()] };
 
   constructor(time: T.IUniform<number>) {
     const n = MOST * STEPS * 2;
@@ -94,6 +99,7 @@ export class Wind {
             speed: this.#speed,
             counts: this.#counts,
             ghost: { value: ghost },
+            who: this.who,
             wide: { value: 0.105 },
             cool: { value: new T.Vector3(0.22, 0.58, 1.0) },
             hot: { value: new T.Vector3(1.0, 0.47, 0.13) },

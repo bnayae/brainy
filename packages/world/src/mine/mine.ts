@@ -812,7 +812,8 @@ export class Mine implements Live {
   /** Those who dig: with fresh air they swing their picks, and without it they have no strength. */
   #digs(dt: number, camera: T.PerspectiveCamera, high: number) {
     const weary = this.#weary.value;
-    for (const c of this.#crew) {
+    for (const [i, c] of this.#crew.entries()) {
+      this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? 1 : 0, c.z);
       c.time += dt * (1.15 - 0.75 * weary);
       const work = c.kind === "digs" ? 1 : 0;
       const wants = work && weary < 0.62;

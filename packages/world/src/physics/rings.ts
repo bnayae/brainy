@@ -96,13 +96,17 @@ export class Circles implements Rings {
       if (!text) return [];
       const stand = stands[s.stage];
       if (!stand) return [];
-      const [rx, rz] = stand.right;
-      const at = new T.Vector3(s.x - rz * s.r * 0.25, up, s.z + rx * s.r * 0.25);
+      // The words lie a little above the floor, so they are put where whoever looks sees them over their circle.
+      const number = /\d/.test(text);
+      const { x: ex, y: ey, z: ez } = eye.position;
+      const way = Math.max(0.01, Math.hypot(ex - s.x, ez - s.z));
+      const k = Math.min(0.5, (up - 0.03) / Math.max(0.1, ey - 0.03)) + ((number ? 0.1 : 0.22) * s.r) / way;
+      const at = new T.Vector3(s.x + (ex - s.x) * k, up, s.z + (ez - s.z) * k);
       // From afar all of them are only places, and none of them is read before the others.
       const { x, z } = stand;
       const far = Math.hypot(x - eye.position.x, z - eye.position.z);
       const near = Math.min(1, Math.max(0, (9.8 - far) / 1.5));
-      const size = /\d/.test(text) ? 23 : 17;
+      const size = number ? 23 : 17;
       return [{ key: "in", text, lies: true, at, size, show: near * this.#floor.seen(i) }];
     });
     this.#words.step(words, eye, high);
