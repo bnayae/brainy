@@ -10,7 +10,6 @@ import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
-import { sign as states } from "@brainy/states-journey/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
 import { sign as winds } from "@brainy/wind-sailing/sign";
 import type { Part } from "@brainy/world/later";
@@ -33,7 +32,6 @@ const made = [
   physics,
   sea,
   winds,
-  states,
 ] as unknown as [GameSign, ...GameSign[]];
 /**
  * A place or a game that is made for some languages only isn't there at all in the others: no gate, no sign, no pin on
@@ -91,7 +89,6 @@ export const inGames: Record<string, string> = {
   race: race.id,
   sea: sea.id,
   winds: winds.id,
-  states: states.id,
 };
 
 /** The gate that leads into a game. */
@@ -107,7 +104,6 @@ export const partOf: Record<string, Part> = {
   [race.id]: "race",
   [sea.id]: "sea",
   [winds.id]: "sea",
-  [states.id]: "states",
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
@@ -118,7 +114,6 @@ export const comesIn: Partial<Record<Part, string>> = {
   physics: "square",
   race: "languages",
   sea: "square",
-  states: "chemistry",
 };
 
 /**

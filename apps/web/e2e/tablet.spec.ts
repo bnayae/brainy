@@ -31,7 +31,6 @@ const games = [
   "ear-race",
   "monster-sea",
   "wind-sailing",
-  "states-journey",
 ].map((id) => `game/${id}`);
 
 /** What lies over the world and has to stay apart from the others. */

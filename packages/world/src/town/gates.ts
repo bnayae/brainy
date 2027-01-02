@@ -60,7 +60,6 @@ export const lights: Record<string, string> = {
   vessel: "#ff8a4a",
   math: "#9fdcea",
   mirrors: "#ffbe7a",
-  states: "#a8c4ff",
   race: "#5fe8ff",
 };
 

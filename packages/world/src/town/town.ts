@@ -45,7 +45,7 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { closeUp, filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
+import { filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
 import type { Held, Learned, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
@@ -136,8 +136,6 @@ export interface TownOptions {
   play?(): Promise<{ make: MakePlay; takes?: Takes; memory: PlayOptions["memory"] } | null>;
   /** Circles where one can do something. */
   spots?: readonly Spot[];
-  /** The picture that it opens in. Without it the camera stands behind the player, and glides from there to another. */
-  opens?: View;
   /** The player came to one of them, or left it. */
   onSpot?(id: string | null): void;
   /** The player came to one of the circles of an offer, or left it: then -1. */
@@ -556,10 +554,6 @@ export class Town {
     this.#crossings.step(this.#at.x, this.#at.z);
     this.#fit();
     this.#eye.back = (this.#o.place.back ?? FAR)[this.#camera.aspect < 1 ? "tall" : "wide"];
-    if (this.#o.opens) {
-      this.look(this.#o.opens);
-      this.#there = 1;
-    }
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
     const scenes = [this.#place.scene, ...this.#ways.scenes];
     if (this.#place.lab) scenes.push(this.#place.lab.over);
@@ -820,7 +814,7 @@ export class Town {
       this.#shown.add(to);
       try {
         const way = this.#ways.has(to) && viewOf(to);
-        const view = await this.#picture(way || (closeUp[to] ?? views[to] ?? ""));
+        const view = await this.#picture(way || (views[to] ?? ""));
         if (this.#dead) return;
         if (way) this.#ways.show(to, view);
         else this.#gates.show(to, view);
