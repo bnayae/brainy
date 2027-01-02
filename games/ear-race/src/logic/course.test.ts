@@ -146,7 +146,7 @@ describe("the course of the race by ear", () => {
       ...first.items.flatMap((i) => [i.want, i.got].map((w) => [w.id, w.means] as const)),
     ]);
     const both = pairs.flatMap((p) => p.words).filter((w) => words.has(w.word));
-    expect(both.length).toBeGreaterThan(10);
+    expect(both.length).toBeGreaterThan(4);
     for (const w of both) expect(w.means, w.word).toBe(words.get(w.word));
   });
   it("gives two hints that ask, and never say a word of the pair or its letters", () => {

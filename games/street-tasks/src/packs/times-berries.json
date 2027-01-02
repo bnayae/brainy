@@ -1,0 +1,359 @@
+{
+  "gameId": "times-berries",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "times-berries",
+  "title": "דוכן התותים",
+  "items": [
+    {
+      "id": "berries-both-5-3",
+      "level": 0,
+      "ask": "both",
+      "parts": [5, 3],
+      "offers": [8, 9, 7]
+    },
+    {
+      "id": "berries-both-4-5",
+      "level": 0,
+      "ask": "both",
+      "parts": [4, 5],
+      "offers": [8, 9, 10]
+    },
+    {
+      "id": "berries-both-6-2",
+      "level": 0,
+      "ask": "both",
+      "parts": [6, 2],
+      "offers": [9, 7, 8]
+    },
+    {
+      "id": "berries-both-7-3",
+      "level": 0,
+      "ask": "both",
+      "parts": [7, 3],
+      "offers": [10, 9, 11]
+    },
+    {
+      "id": "berries-both-3-4",
+      "level": 0,
+      "ask": "both",
+      "parts": [3, 4],
+      "offers": [8, 7, 6]
+    },
+    {
+      "id": "berries-both-2-7",
+      "level": 0,
+      "ask": "both",
+      "parts": [2, 7],
+      "offers": [8, 10, 9]
+    },
+    {
+      "id": "berries-both-6-4",
+      "level": 0,
+      "ask": "both",
+      "parts": [6, 4],
+      "offers": [10, 11, 9]
+    },
+    {
+      "id": "berries-both-1-8",
+      "level": 0,
+      "ask": "both",
+      "parts": [1, 8],
+      "offers": [8, 9, 10]
+    },
+    {
+      "id": "berries-both-4-2",
+      "level": 0,
+      "ask": "both",
+      "parts": [4, 2],
+      "offers": [7, 5, 6]
+    },
+    {
+      "id": "berries-both-3-6",
+      "level": 0,
+      "ask": "both",
+      "parts": [3, 6],
+      "offers": [9, 8, 10]
+    },
+    {
+      "id": "berries-ten-8-6",
+      "level": 1,
+      "ask": "ten",
+      "parts": [8, 6],
+      "offers": [15, 14, 12]
+    },
+    {
+      "id": "berries-ten-9-5",
+      "level": 1,
+      "ask": "ten",
+      "parts": [9, 5],
+      "offers": [13, 16, 14]
+    },
+    {
+      "id": "berries-ten-7-5",
+      "level": 1,
+      "ask": "ten",
+      "parts": [7, 5],
+      "offers": [12, 13, 10]
+    },
+    {
+      "id": "berries-ten-8-4",
+      "level": 1,
+      "ask": "ten",
+      "parts": [8, 4],
+      "offers": [11, 12, 14]
+    },
+    {
+      "id": "berries-ten-9-7",
+      "level": 1,
+      "ask": "ten",
+      "parts": [9, 7],
+      "offers": [17, 14, 16]
+    },
+    {
+      "id": "berries-ten-7-6",
+      "level": 1,
+      "ask": "ten",
+      "parts": [7, 6],
+      "offers": [13, 12, 15]
+    },
+    {
+      "id": "berries-ten-6-5",
+      "level": 1,
+      "ask": "ten",
+      "parts": [6, 5],
+      "offers": [12, 11, 9]
+    },
+    {
+      "id": "berries-ten-8-8",
+      "level": 1,
+      "ask": "ten",
+      "parts": [8, 8],
+      "offers": [15, 18, 16]
+    },
+    {
+      "id": "berries-ten-9-3",
+      "level": 1,
+      "ask": "ten",
+      "parts": [9, 3],
+      "offers": [12, 13, 10]
+    },
+    {
+      "id": "berries-ten-7-8",
+      "level": 1,
+      "ask": "ten",
+      "parts": [7, 8],
+      "offers": [14, 15, 17]
+    },
+    {
+      "id": "berries-three-7-5-3",
+      "level": 2,
+      "ask": "three",
+      "parts": [7, 5, 3],
+      "offers": [14, 13, 15]
+    },
+    {
+      "id": "berries-three-4-8-6",
+      "level": 2,
+      "ask": "three",
+      "parts": [4, 8, 6],
+      "offers": [18, 17, 28]
+    },
+    {
+      "id": "berries-three-2-9-8",
+      "level": 2,
+      "ask": "three",
+      "parts": [2, 9, 8],
+      "offers": [18, 19, 17]
+    },
+    {
+      "id": "berries-three-6-7-4",
+      "level": 2,
+      "ask": "three",
+      "parts": [6, 7, 4],
+      "offers": [16, 27, 17]
+    },
+    {
+      "id": "berries-three-1-4-9",
+      "level": 2,
+      "ask": "three",
+      "parts": [1, 4, 9],
+      "offers": [14, 13, 12]
+    },
+    {
+      "id": "berries-three-5-8-5",
+      "level": 2,
+      "ask": "three",
+      "parts": [5, 8, 5],
+      "offers": [17, 18, 28]
+    },
+    {
+      "id": "berries-three-3-6-7",
+      "level": 2,
+      "ask": "three",
+      "parts": [3, 6, 7],
+      "offers": [15, 14, 16]
+    },
+    {
+      "id": "berries-three-8-7-2",
+      "level": 2,
+      "ask": "three",
+      "parts": [8, 7, 2],
+      "offers": [17, 16, 27]
+    },
+    {
+      "id": "berries-three-1-6-9",
+      "level": 2,
+      "ask": "three",
+      "parts": [1, 6, 9],
+      "offers": [15, 16, 14]
+    },
+    {
+      "id": "berries-three-4-3-6",
+      "level": 2,
+      "ask": "three",
+      "parts": [4, 3, 6],
+      "offers": [12, 23, 13]
+    },
+    {
+      "id": "berries-tens-27-15",
+      "level": 3,
+      "ask": "tens",
+      "parts": [27, 15],
+      "offers": [42, 32, 41]
+    },
+    {
+      "id": "berries-tens-23-14",
+      "level": 3,
+      "ask": "tens",
+      "parts": [23, 14],
+      "offers": [47, 37, 38]
+    },
+    {
+      "id": "berries-tens-18-24",
+      "level": 3,
+      "ask": "tens",
+      "parts": [18, 24],
+      "offers": [32, 41, 42]
+    },
+    {
+      "id": "berries-tens-36-17",
+      "level": 3,
+      "ask": "tens",
+      "parts": [36, 17],
+      "offers": [53, 43, 52]
+    },
+    {
+      "id": "berries-tens-25-25",
+      "level": 3,
+      "ask": "tens",
+      "parts": [25, 25],
+      "offers": [40, 50, 49]
+    },
+    {
+      "id": "berries-tens-14-28",
+      "level": 3,
+      "ask": "tens",
+      "parts": [14, 28],
+      "offers": [32, 41, 42]
+    },
+    {
+      "id": "berries-tens-32-16",
+      "level": 3,
+      "ask": "tens",
+      "parts": [32, 16],
+      "offers": [48, 58, 49]
+    },
+    {
+      "id": "berries-tens-19-33",
+      "level": 3,
+      "ask": "tens",
+      "parts": [19, 33],
+      "offers": [42, 52, 51]
+    },
+    {
+      "id": "berries-tens-26-26",
+      "level": 3,
+      "ask": "tens",
+      "parts": [26, 26],
+      "offers": [42, 51, 52]
+    },
+    {
+      "id": "berries-tens-21-34",
+      "level": 3,
+      "ask": "tens",
+      "parts": [21, 34],
+      "offers": [55, 45, 56]
+    },
+    {
+      "id": "berries-near-38-19",
+      "level": 4,
+      "ask": "near",
+      "parts": [38, 19],
+      "offers": [58, 57, 59]
+    },
+    {
+      "id": "berries-near-24-18",
+      "level": 4,
+      "ask": "near",
+      "parts": [24, 18],
+      "offers": [44, 46, 42]
+    },
+    {
+      "id": "berries-near-15-29",
+      "level": 4,
+      "ask": "near",
+      "parts": [15, 29],
+      "offers": [44, 45, 46]
+    },
+    {
+      "id": "berries-near-27-19",
+      "level": 4,
+      "ask": "near",
+      "parts": [27, 19],
+      "offers": [47, 46, 48]
+    },
+    {
+      "id": "berries-near-36-18",
+      "level": 4,
+      "ask": "near",
+      "parts": [36, 18],
+      "offers": [56, 58, 54]
+    },
+    {
+      "id": "berries-near-13-39",
+      "level": 4,
+      "ask": "near",
+      "parts": [13, 39],
+      "offers": [52, 53, 54]
+    },
+    {
+      "id": "berries-near-25-28",
+      "level": 4,
+      "ask": "near",
+      "parts": [25, 28],
+      "offers": [55, 53, 57]
+    },
+    {
+      "id": "berries-near-42-9",
+      "level": 4,
+      "ask": "near",
+      "parts": [42, 9],
+      "offers": [52, 53, 51]
+    },
+    {
+      "id": "berries-near-17-38",
+      "level": 4,
+      "ask": "near",
+      "parts": [17, 38],
+      "offers": [55, 57, 59]
+    },
+    {
+      "id": "berries-near-33-19",
+      "level": 4,
+      "ask": "near",
+      "parts": [33, 19],
+      "offers": [53, 52, 54]
+    }
+  ]
+}

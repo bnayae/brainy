@@ -1,9 +1,11 @@
 import * as T from "three";
+import { around } from "./bowl";
 import { BARREL, type Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { arc, Feat, LIFT, mix, put, REACH, type Troupe } from "./feat";
-import { face, orange, peel, pulp, rod, zest } from "./fruits";
-import { joined, thing, toned } from "./inked";
+import { rod } from "./fruits";
+import { thing, toned } from "./inked";
+import { half, juice, straw, whole } from "./solid";
 import { type Point, pops, turned } from "./steps";
 
 // Whoever plays opens an orange with both hands, and squeezes half of it over a glass: with each press more juice comes.
@@ -37,14 +39,8 @@ const JUICE = ["#ffa726", "#ffb640", "#f58a1f"] as const;
 /** The tip of the straw, from the foot of the glass, and how far the glass leans to whoever drinks from it. */
 const TIP = [-0.0496, 0.4286, 0] as const;
 const LEANS = 0.24;
-/** The straw goes so far into the mouth. */
-const IN = 0.022;
-
-const around = (points: readonly (readonly [number, number])[], n = 32) =>
-  new T.LatheGeometry(
-    points.map(([r, y]) => new T.Vector2(r, y)),
-    n,
-  );
+/** Its face is a painting: the straw is so far before it, so that one sees it end at the lips. */
+const BEFORE = 0.17;
 
 export class Squeeze extends Feat {
   readonly feat = "juice";
@@ -56,8 +52,8 @@ export class Squeeze extends Feat {
   readonly #halves: readonly T.Group[];
   readonly #cup = new T.Group();
   readonly #fill: T.Group;
-  readonly #top: T.Group;
-  readonly #straw: T.Group;
+  readonly #top = new T.Group();
+  readonly #straw = new T.Group();
   readonly #stream: T.Group;
   readonly #upto = { value: 0 };
   #did = 0;
@@ -67,37 +63,37 @@ export class Squeeze extends Feat {
     super(craft, calm, troupe);
     this.#corner = corner;
     const { b } = this;
-    this.#whole = thing(craft, orange(), { shine: 1, line: 0.0012 });
-    const [skin, wet] = [zest(craft), pulp(craft)];
-    this.#halves = [0, 1].map(() => {
-      const g = new T.Group();
-      g.add(
-        thing(craft, peel("#ffffff"), { map: skin, shine: 0.5, line: 0.0012 }),
-        thing(craft, face(), { map: wet, line: 0, matte: true }),
-      );
-      return g;
-    });
-    const glass = thing(
-      craft,
-      joined([
-        toned(around(SIDE), "#dcebf3"),
-        toned(new T.TorusGeometry(0.092, 0.005, 8, 36).rotateX(Math.PI / 2).translate(0, HIGH, 0), "#f4fbff"),
-      ]),
-      { clear: 0.16, glass: true, both: true, line: 0 },
-    );
-    for (const m of glass.children) m.renderOrder = 4;
-    this.#fill = thing(craft, toned(around(SIDE.map(([r, y]) => [r * 0.93, y + 0.005])), "#f0800f"), {
+    this.#whole = whole(craft, "orange");
+    this.#halves = [0, 1].map(() => half(craft, "orange"));
+    const glass = thing(craft, toned(around(SIDE), "#dcebf3"), {
+      clear: 0.16,
+      glass: true,
+      both: true,
       line: 0,
-      shine: 0.25,
-      upto: this.#upto,
     });
-    this.#top = thing(craft, rod(1, 1, 0.004, "#ffb02e", [0, 0, 0]), { line: 0, matte: true });
-    this.#straw = thing(craft, rod(0.0095, 0.0095, 0.42, "#e8483a", [-0.012, 0.222, 0], [0, 0, 0.18]), {
-      shine: 0.4,
-      line: 0.0009,
-    });
+    for (const m of glass.children) m.renderOrder = 4;
+    const edge = thing(
+      craft,
+      toned(new T.TorusGeometry(0.0925, 0.0055, 8, 40).rotateX(Math.PI / 2).translate(0, HIGH, 0), "#c3cfdd"),
+      { shine: 0.5, line: 0.001 },
+    );
+    const inside = around(SIDE.map(([r, y]) => [r * 0.965, y + 0.004]));
+    this.#fill = juice(craft, inside, 0.18, HIGH, this.#upto);
+    this.#top.add(
+      thing(craft, rod(1, 1, 0.004, "#f6a72c", [0, 0, 0]), { line: 0, matte: true }),
+      // A little foam around it.
+      thing(
+        craft,
+        toned(new T.TorusGeometry(0.965, 0.05, 6, 40).rotateX(Math.PI / 2).scale(1, 0.1, 1), "#f7e2b0"),
+        { line: 0, matte: true },
+      ),
+    );
+    const sip = straw(craft, 0.0105, 0.42);
+    sip.rotation.z = 0.18;
+    sip.position.set(-0.012, 0.222, 0);
+    this.#straw.add(sip);
     this.#stream = thing(craft, rod(0.009, 0.013, 1, "#ffab2e", [0, -0.5, 0]), { line: 0, shine: 0.5 });
-    this.#cup.add(this.#fill, this.#top, this.#straw, glass);
+    this.#cup.add(this.#fill, this.#top, this.#straw, edge, glass);
     b.group.add(this.#whole, ...this.#halves, this.#cup, this.#stream);
     this.pose(0);
   }
@@ -259,16 +255,14 @@ export class Squeeze extends Feat {
     const turn = new T.Quaternion()
       .setFromAxisAngle(new T.Vector3(0, 1, 0), c.turn)
       .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -LEANS));
-    const mouth = c.monkey.mouth();
-    mouth.z -= IN;
-    const lap = c.out(mouth.x, mouth.y, mouth.z).sub(new T.Vector3(...TIP).applyQuaternion(turn));
+    const lap = c.lips(BEFORE).sub(new T.Vector3(...TIP).applyQuaternion(turn));
     this.#cup.position.copy(arc(GLASS, lap, k, 0.16));
     this.#cup.quaternion.identity().slerp(turn, k);
     const to = (this.#did / PRESSES) * FULL;
     this.#level += (to - this.#level) * (b.calm || !dt ? 1 : 1 - Math.exp(-dt * 5));
     const high = 0.012 + this.#level * (1 - drinks);
     this.#upto.value = high;
-    const r = (0.072 + ((high - 0.014) / (HIGH - 0.014)) * 0.02) * 0.92;
+    const r = (0.072 + ((high - 0.014) / (HIGH - 0.014)) * 0.02) * 0.95;
     this.#top.scale.set(r, 1, r);
     this.#top.position.y = high;
     this.#fill.visible = this.#top.visible = high > 0.018;
@@ -298,9 +292,15 @@ export class Squeeze extends Feat {
         nod: 0.2,
         side: -0.3,
         tilt: wants ? 0.14 : 0,
+        face: wants ? "open" : "happy",
+        ...(!wants && {
+          palms: { left: [1, 0.1, 0.1], right: [-1, 0.1, 0.1] },
+          grips: { left: 0.15, right: 0.15 },
+        }),
       };
     } else if (now === "serves" || now === "gone") {
       const its = c.in(this.#cup.position);
+      if (now === "serves") m.sees = this.#cup.position.clone();
       const near = now === "gone" ? 1 : this.part(SERVES * 0.45, SERVES * 0.5);
       const sips = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * near;
       m.plays = {
@@ -309,6 +309,10 @@ export class Squeeze extends Feat {
         nod: 0.16 + sips,
         side: 0,
         tilt: 0,
+        face: "happy",
+        // Around the cup, one from each side.
+        palms: { left: [1, 0.12, -0.25], right: [-1, 0.12, -0.25] },
+        grips: { left: 0.6, right: 0.6 },
       };
     } else m.plays = null;
   }

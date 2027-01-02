@@ -1,26 +1,40 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
+import { unmirrored } from "../reflected";
+import { Board } from "./board";
 import { Mark } from "./choices";
-import { Craft, paintFace } from "./craft";
-import { apple, blush, melon, orange, stripes } from "./fruits";
-import { Crowd } from "./inked";
-import { APPLE_CART, FRUIT } from "./stands";
-import type { ByHand } from "./steps";
+import { Craft } from "./craft";
+import { CUTS, fruitOf, Painted } from "./cutouts";
+import { chance } from "./inked";
+import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
+import { type ByHand, ease } from "./steps";
 
+/** A whole stand with its van is inside this ball. */
+export const STAND = new T.Sphere(new T.Vector3(0, 1.5, 1.3), 4.9);
 /** The circles lie as far before both of them. */
 const { pads: PADS } = FRUIT;
 /** What lies in the box. The fruit stand has the first two, and one comes after the other. */
-export type FruitKind = "orange" | "melon" | "apple";
+export type FruitKind = "orange" | "melon" | "apple" | "berry";
+const GROUND = { orange: FRUIT, melon: FRUIT, apple: APPLE_CART, berry: BERRY_STAND } as const;
 /** How far apart the circles are that one chooses from. */
 const NEXT = 1.68;
 /** The lower edge of the box: how high, and how far before the stand. And how far it leans back. */
 const EDGE = [0.5, 3.15] as const;
-const LEANS = 0.66;
+const LEANS = 0.86;
+/** The box of the strawberries lies flatter, so that one sees their baskets over it. */
+const FLAT = 1.05;
+/** That of the apples is lower, and stands steeper. */
+const STEEP = 0.66;
+/** The paper that each strawberry lies in, in the colour of its basket. */
+export const PAPERS = ["#9f86e0", "#63bdb0", "#e2b45f"] as const;
 /** The most that the places for the oranges take, and the most that one of them takes. */
-const ROOM = [4.3, 2.5] as const;
-const PLACE = { orange: 0.46, melon: 0.62, apple: 0.5 } as const;
-/** The box of the apples is as wide as their cart. */
-const WIDE = 3.7;
+const ROOM = [4.3, 2.35] as const;
+const PLACE = { orange: 0.46, melon: 0.62, apple: 0.5, berry: 0.46 } as const;
+/** The box of the apples is narrower than their van, whose wheels are seen beside it. Over the box of the strawberries one still sees their baskets. */
+const ROOMS: Partial<Record<FruitKind, readonly [wide: number, high: number]>> = {
+  apple: [3.7, 2.6],
+  berry: [3.5, 1.8],
+};
 const RIM = 0.13;
 const MOST = 200;
 /** Oranges that found no place lie on the ground, so many in a line. */
@@ -32,12 +46,15 @@ const ONE = 0.018;
 const POPS = 0.28;
 const TURNS = 0.9;
 const HUES = ["#8a5cf0", "#2fb5a8"] as const;
+/** Strawberries fly out of their baskets one after the other, and wait a moment whenever a row is full. */
+const FLIES = { long: 0.5, next: 0.09, all: 2.2, full: 0.3, high: 0.5 } as const;
 const WRONG = "#ff6a4d";
 /** The ring of one that comes back to check it. What is missing has an empty ring. */
 const BACK = "#9fe8dc";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
+const HUES_OF_PAPER = PAPERS.map((p) => new T.Color().setStyle(p, T.LinearSRGBColorSpace));
 /** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
 const NEAR = 1.3;
 const STROKE = 0.55;
@@ -67,6 +84,8 @@ export interface CrateLook {
   /** Written beside the rows, and over the parts of the box. */
   side: string;
   over: readonly string[];
+  /** Out of which basket each comes, in the order in which they come: first those in the box, and then those beside it. */
+  of?: readonly number[];
 }
 
 /** Everything in the box that is alike is drawn in one go, and each has its own size. */
@@ -90,11 +109,17 @@ class Alike {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
+/** Which of its seven paintings lies in this place, so that no two alike are beside each other. */
+const KINDS = [0, 1, 2, 1, 3, 4, 5, 6] as const;
+const kindOf = (i: number, cols: number) =>
+  KINDS[((i % cols) + Math.floor(i / cols) * 3) % KINDS.length] as number;
 /** There is a fruit in it. */
 const lying = (p: Place | undefined) => p === "fruit" || p === "lost" || p === "back";
 const m4 = new T.Matrix4();
 const M4 = new T.Matrix4();
 const V3 = new T.Vector3();
+const V4 = new T.Vector3();
+const V5 = new T.Vector3();
 const TILT = new T.Euler();
 
 /** A box that leans before the fruit stand, and is packed with rows of oranges that are all as long. */
@@ -103,20 +128,23 @@ export class Crate {
   readonly #calm: boolean;
   /** It leans back, and in it lies what is turned. */
   readonly #leans = new T.Group();
+  readonly #tilt: number;
   readonly #turns = new T.Group();
-  readonly #board: T.Mesh;
-  readonly #rims: T.Mesh[];
-  readonly #feet: T.Mesh[];
+  readonly #board: Board;
   readonly #parts: T.Mesh[];
-  readonly #fruit: Crowd;
-  readonly #wells: Alike;
+  /** The places in the board, and the paper of the strawberries. */
+  readonly #holes: Painted;
+  readonly #papers: Painted | null = null;
+  readonly #fruit: Painted;
+  /** Where the baskets are that they come out of, as the ground of this stand sees it. */
+  baskets: readonly T.Vector3[] = [];
   readonly #rings: Alike;
-  readonly #loose: Crowd;
+  readonly #loose: Painted;
   /** What one does by hand with one of them. */
   readonly hand: ByHand;
   /** What lies over the box turns with it. Its middle is the middle of the box. */
   readonly lid = new T.Group();
-  readonly #kind: FruitKind;
+  readonly kind: FruitKind;
   /** One of them was taken, or may be: which place it has, and whether it is still there. */
   #one = -1;
   #glad = false;
@@ -137,44 +165,35 @@ export class Crate {
   /** `by`: what one does by hand with one of them, once it is solved. */
   constructor(stage: Stage, kind: FruitKind, by: (craft: Craft) => ByHand) {
     this.#calm = stage.calm;
-    this.#kind = kind;
-    const [x, z, turn] = (kind === "apple" ? APPLE_CART : FRUIT).ground;
+    this.kind = kind;
+    const [x, z, turn] = GROUND[kind].ground;
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
-    const wood = (color: string, seed: number) =>
-      craft.painted(256, 128, (c, w, h) => {
-        paintFace(c, w, h, color, seed, 2);
-        c.strokeStyle = "rgb(40 20 8 / 0.35)";
-        c.lineWidth = 2;
-        for (let i = 1; i < 6; i++) {
-          c.beginPath();
-          c.moveTo(0, (h * i) / 6 + 3 * Math.sin(i * 2));
-          c.bezierCurveTo(w * 0.3, (h * i) / 6 - 5, w * 0.6, (h * i) / 6 + 6, w, (h * i) / 6);
-          c.stroke();
-        }
-      });
-    const [dark, light] = [wood("#6b3a1b", 5), wood("#b06a30", 8)];
-    const box = craft.own(new T.BoxGeometry(1, 1, 1));
-    this.#board = craft.mesh(box, dark);
-    this.#rims = Array.from({ length: 4 }, () => craft.mesh(box, light));
-    this.#feet = [-1, 1].map(() => craft.add(craft.mesh(box, light)));
+    craft.bounds = STAND;
+    this.#board = new Board(craft);
+    this.#holes = new Painted(craft, ["hole"], MOST, {
+      wide: (CUTS.hole.size[0] * 0.78) / 0.84,
+      lies: true,
+    });
+    craft.add(this.#board.legs, 0, 0, EDGE[1] - 0.1);
     this.#parts = HUES.map((color) => {
-      const m = craft.mesh(craft.own(new T.PlaneGeometry(1, 1)), craft.plain(color, 0.92));
+      const m = craft.mesh(craft.own(new T.PlaneGeometry(1, 1)), craft.plain(color, 0.5));
       m.visible = false;
+      m.renderOrder = 2.3;
       return m;
     });
     const plain = (color: string, opacity: number) =>
       craft.own(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-    const fruit = (most: number) =>
-      kind === "melon"
-        ? new Crowd(craft, melon(), most, { shine: 0.7, map: stripes(craft) })
-        : kind === "apple"
-          ? new Crowd(craft, apple(), most, { shine: 0.9, map: blush(craft) })
-          : new Crowd(craft, orange(), most, { shine: 1 });
-    this.#fruit = fruit(MOST);
-    this.#loose = fruit(MOST);
+    this.#fruit = fruitOf(craft, kind, MOST);
+    this.#loose = fruitOf(craft, kind, MOST);
     this.hand = by(craft);
-    this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
+    // Each strawberry lies in paper with the colour of its basket.
+    if (kind === "berry")
+      this.#papers = new Painted(craft, ["paper"], MOST, {
+        wide: CUTS.paper.size[0] / 1.02,
+        lies: true,
+        order: 2.6,
+      });
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
     const xyz: number[] = [];
@@ -196,17 +215,18 @@ export class Crate {
     hot.side = T.DoubleSide;
     this.#rings = new Alike(craft.own(ring), hot, MOST);
     this.#rings.mesh.renderOrder = 5;
-    for (const a of [this.#wells, this.#rings]) craft.own(a.mesh);
+    craft.own(unmirrored(this.#rings.mesh));
     this.#turns.add(
-      this.#board,
-      ...this.#rims,
+      this.#board.mesh,
+      this.#holes.group,
       ...this.#parts,
-      this.#wells.mesh,
+      ...(this.#papers ? [this.#papers.group] : []),
       this.#fruit.group,
       this.#rings.mesh,
       this.lid,
     );
-    this.#leans.rotation.x = -LEANS;
+    this.#tilt = kind === "berry" ? FLAT : kind === "apple" ? STEEP : LEANS;
+    this.#leans.rotation.x = -this.#tilt;
     this.#leans.add(this.#turns);
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
@@ -216,7 +236,7 @@ export class Crate {
     for (const { mesh } of [this.#side, ...this.#over]) {
       for (const m of [mesh.material].flat()) m.depthTest = false;
       mesh.renderOrder = 8;
-      stage.scene.scene.add(mesh);
+      stage.scene.scene.add(unmirrored(mesh));
       stage.scene.glows.push(mesh);
     }
   }
@@ -247,16 +267,19 @@ export class Crate {
       this.hand.stop();
     }
     const { rows, cols } = look;
-    const turns = look.part === null && this.#kind !== "apple";
+    const own = ROOMS[this.kind];
+    const turns = look.part === null && !own;
     const long = Math.max(rows, turns ? cols : rows);
-    const room = this.#kind === "apple" ? WIDE : ROOM[0];
+    const [room, tall] = own ?? ROOM;
     // A box that is turned has to find room both ways, and doesn't grow or shrink meanwhile.
-    this.#unit = Math.min(PLACE[this.#kind], room / cols, ROOM[1] / long);
+    this.#unit = Math.min(PLACE[this.kind], room / cols, tall / long);
     // What lay there already stays, and the others come one row after the other.
-    this.#after = look.places.map((p, i) => {
+    const { places } = look;
+    this.#after = places.map((p, i) => {
       if (!lying(p)) return 0;
       const was = before?.places[i];
       if (same && lying(was)) return -9;
+      if (look.of) return this.#leaves(look, places.slice(0, i).filter(lying).length);
       const row = Math.floor(i / cols);
       return (same ? 0 : row * Math.min(ROW, 1.1 / rows)) + (i % cols) * ONE;
     });
@@ -264,23 +287,29 @@ export class Crate {
     this.#side.write(look.side);
     this.#over.forEach((m, i) => void m.write(look.over[i] ?? ""));
   }
+  /** When the one with this number leaves its basket. */
+  #leaves({ cols, of = [] }: CrateLook, nth: number) {
+    return nth * Math.min(FLIES.next, FLIES.all / of.length) + Math.floor(nth / cols) * FLIES.full;
+  }
+  /** How many have left each of the baskets. */
+  get gone(): number[] {
+    const all = this.baskets.map(() => 0);
+    const look = this.#look;
+    if (!look?.of) return all;
+    const lie = look.places.flatMap((p, i) => (lying(p) ? [this.#after[i] ?? 0] : []));
+    const many = lie.length + look.out;
+    for (let n = 0; n < many; n++) {
+      const after = lie[n] ?? this.#leaves(look, n);
+      const of = look.of[n] ?? 0;
+      if (this.#calm || this.#time >= after) all[of] = (all[of] ?? 0) + 1;
+    }
+    return all;
+  }
   /** The box itself, as large as what lies in it. */
-  #build({ rows, cols, part, places }: CrateLook) {
+  #build({ rows, cols, part, places, of }: CrateLook) {
     const u = this.#unit;
     const [w, h] = [cols * u, rows * u];
-    this.#board.scale.set(w + 0.02, h + 0.02, 0.06);
-    this.#board.position.z = -0.03;
-    this.#rims.forEach((m, i) => {
-      const e = i % 2 ? 1 : -1;
-      const tall = 0.06 + u * 0.5;
-      if (i < 2) {
-        m.scale.set(RIM, h + RIM * 2, tall);
-        m.position.set(e * (w / 2 + RIM / 2), 0, tall / 2 - 0.06);
-      } else {
-        m.scale.set(w, RIM, tall);
-        m.position.set(0, e * (h / 2 + RIM / 2), tall / 2 - 0.06);
-      }
-    });
+    this.#board.set(w, h, rows);
     this.#parts.forEach((m, i) => {
       m.visible = part !== null;
       if (part === null) return;
@@ -288,15 +317,22 @@ export class Crate {
       m.scale.set((to - from) * u - 0.03, h - 0.02, 1);
       m.position.set(((from + to) / 2 - cols / 2) * u, 0, 0.004);
     });
-    let [wells, rings] = [0, 0];
+    let [wells, rings, lie] = [0, 0, 0];
     places.forEach((p, i) => {
       const [x, y] = this.#at(i, rows, cols);
-      if (p !== "gone" || part !== null) this.#wells.set(wells++, x, y, 0.008, u);
+      if (p !== "gone" || part !== null) {
+        this.#holes.set(wells++, M4.makeScale(u, u, u).setPosition(x, y, 0.008));
+        if (this.#papers && lying(p)) {
+          this.#papers.tint(lie, HUES_OF_PAPER[of?.[lie] ?? 0] ?? FULL);
+          this.#papers.set(lie++, M4.makeScale(u, u, u).setPosition(x, y, 0.012));
+        }
+      }
       if (p !== "lost" && p !== "lacks" && p !== "back") return;
       this.#rings.tint(rings, p === "back" ? BACK : WRONG);
       this.#rings.set(rings++, x, y, p === "lacks" ? 0.02 : u * 0.62, u * (p === "back" ? 0.94 : 1.04));
     });
-    this.#wells.done(wells);
+    this.#holes.done(wells);
+    this.#papers?.done(lie);
     this.#rings.done(rings);
   }
   /** The one that is nearest to whoever takes it may be taken. */
@@ -384,51 +420,70 @@ export class Crate {
     this.#turns.rotation.z = (-t * Math.PI) / 2;
     this.#turns.position.set(0, tall / 2 + RIM, Math.sin(Math.PI * t) * 0.35);
     const wide = (1 - t) * w + t * h;
-    this.#feet.forEach((m, i) => {
-      m.scale.set(0.13, EDGE[0] + 0.1, 0.13);
-      m.position.set((i ? 1 : -1) * (wide / 2 - 0.05), (EDGE[0] + 0.1) / 2 - 0.02, EDGE[1] - 0.02);
-    });
+    this.#board.stands(wide / 2 - 0.07, EDGE[0] + 0.14);
     const comes = (after: number) => {
       if (this.#calm || after < 0) return 1;
       const q = Math.min(1, Math.max(0, (this.#time - after) / POPS));
       return q <= 0 ? 0 : 1 + 2.7 * (q - 1) ** 3 + 1.7 * (q - 1) ** 2;
     };
-    let n = 0;
+    let [n, nth] = [0, 0];
+    const from = look.of ? this.#from() : [];
     places.forEach((p, i) => {
       if (!lying(p)) return;
+      const basket = from[look.of?.[nth++] ?? -1];
       // The one that was taken is in somebody's hand.
       if (i === this.#one && this.hand.took) return;
-      const size = comes(this.#after[i] ?? 0);
+      const way = basket ? this.#flown(this.#after[i] ?? 0) : 1;
+      const size = basket ? (way > 0 ? 1 : 0) : comes(this.#after[i] ?? 0);
       if (size <= 0) return;
       const [x, y] = this.#at(i, rows, cols);
       // Those that weren't counted are dull, and have a ring around them.
       this.#fruit.tint(n, p === "lost" ? DULL : FULL);
-      M4.makeRotationFromEuler(TILT.set(0.9, 0, this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7)));
-      const s = u * size * 0.86;
+      const lies = this.kind === "berry" ? 0.3 : 0.9;
+      M4.makeRotationFromEuler(
+        TILT.set(
+          lies + (1 - way) * 5,
+          // Every apple shows another side of its skin.
+          this.kind === "apple" ? chance(i + 11) * 6.3 : 0,
+          this.#turns.rotation.z * -1 + 0.2 * Math.sin(i * 7),
+        ),
+      );
+      const s = u * size * (this.kind === "berry" ? 0.76 : 0.86);
       const row = look.turned ? cols - 1 - (i % cols) : rows - 1 - Math.floor(i / cols);
       const jump = Math.min(1, Math.max(0, (this.#joy - GLAD.after - row * GLAD.next) / GLAD.long));
       const up = this.#calm || !this.#glad ? 0 : Math.sin(Math.PI * jump) * 0.6;
-      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(x, y, u * (0.34 + (1 - size) * 1.4 + up)));
+      const at = V4.set(x, y, u * (0.34 + (1 - size) * 1.4 + up));
+      if (basket && way < 1) {
+        at.lerpVectors(basket, V5.copy(at), ease(way));
+        at.y += Math.sin(Math.PI * way) * FLIES.high;
+        at.z += Math.sin(Math.PI * way) * FLIES.high;
+      }
+      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(at), kindOf(i, cols));
     });
     this.#fruit.done(n);
     for (let i = 0; i < Math.min(out, MOST); i++) {
       const [line, at] = [Math.floor(i / LINE), i % LINE];
       const many = Math.min(LINE, out - line * LINE);
-      const size = comes(0.7 + i * 0.04);
+      const basket = this.baskets[look.of?.[nth + i] ?? -1];
+      const way = basket ? this.#flown(this.#leaves(look, nth + i)) : 1;
+      const size = basket ? (way > 0 ? 1 : 0) : comes(0.7 + i * 0.04);
       const s = Math.max(1e-4, LOOSE * size);
       M4.makeRotationFromEuler(TILT.set(0.8 + i, i * 2, 0)).scale(V3.set(s, s, s));
       this.#loose.set(
         i,
         M4.setPosition(
-          (at - (many - 1) / 2) * LOOSE * 1.12,
-          LOOSE * 0.46,
-          EDGE[1] + 0.42 + line * LOOSE * 1.1,
+          this.#lands(
+            V4.set((at - (many - 1) / 2) * LOOSE * 1.12, LOOSE * 0.46, EDGE[1] + 0.42 + line * LOOSE * 1.1),
+            basket,
+            way,
+          ),
         ),
       );
     }
     this.#loose.done(out);
     if (this.#glad) this.#joy += dt;
-    const still = this.#time > 2.6 && this.#turn === goal && (!this.#glad || this.#joy > 2.5);
+    const still =
+      this.#time > (look.of ? 5.5 : 2.6) && this.#turn === goal && (!this.#glad || this.#joy > 2.5);
     // As long as one may be taken the box is drawn again.
     if (still && !this.plays) this.#moves = false;
     if (look.treat && !this.#glad && this.#turn === goal) {
@@ -436,12 +491,28 @@ export class Crate {
       this.#begin(look);
     }
   }
+  /** How far one is on its way out of its basket, from 0 to 1. */
+  #flown(after: number) {
+    return this.#calm ? 1 : Math.min(1, Math.max(0, (this.#time - after) / FLIES.long));
+  }
+  #lands(at: T.Vector3, basket: T.Vector3 | undefined, way: number) {
+    if (!basket || way >= 1) return at;
+    at.lerpVectors(basket, V5.copy(at), way);
+    at.y += Math.sin(Math.PI * way) * FLIES.high * 2;
+    return at;
+  }
+  /** Where the baskets are, as what lies in the box sees it. */
+  #from() {
+    const { group } = this.craft;
+    group.updateWorldMatrix(true, true);
+    return this.baskets.map((b) => this.#turns.worldToLocal(group.localToWorld(b.clone())));
+  }
   /** How many rows there are, and how many lie in each of them or in each part. */
   #write(look: CrateLook, much: number, cam: T.PerspectiveCamera) {
     const u = this.#unit;
     const t = this.#turn > 0.5;
     const [w, h] = t ? [look.rows * u, look.cols * u] : [look.cols * u, look.rows * u];
-    const [s, c] = [Math.sin(LEANS), Math.cos(LEANS)];
+    const [s, c] = [Math.sin(this.#tilt), Math.cos(this.#tilt)];
     /** A point of the box that leans: to the right of its middle, and from its lower edge up. */
     const on = (x: number, up: number) => this.craft.out([x, EDGE[0] + up * c + 0.1, EDGE[1] - up * s + 0.1]);
     const turns = this.#turn > 0.02 && this.#turn < 0.98 ? 0 : much;
@@ -460,8 +531,9 @@ export class Crate {
   }
   shot(upright: boolean): Shot {
     if (this.plays) return this.craft.shot(...this.hand.shot(upright));
-    // The awning of the cart is under the words, also where the picture is low.
-    if (this.#kind === "apple" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.5, 3], 45);
+    // The roof of the van is under the words, also where the picture is low.
+    if (this.kind === "berry" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.75, 3], 47);
+    if (this.kind === "apple" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.5, 3], 45);
     return upright
       ? this.craft.shot([0, 8.7, 14.1], [0, 0.35, 3.1], 54)
       : this.craft.shot([0, 4.9, 11.4], [0, 1.5, 3], 43);

@@ -34,6 +34,12 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   // The room of potions comes to whoever is in the street of chemistry, where one sees it through its gate before.
   expect(partOf([file("town/potions/base.avif")])).toBe("potions");
   expect(partOf([file("town/views/potions.avif")])).toBeUndefined();
+  // The vans with the fruit come by themselves, and the street they stand in doesn't wait for them.
+  expect(partOf([file("town/times/stall-apples.avif")])).toBe("vans");
+  expect(partOf([file("town/times/stall.bin")])).toBe("vans");
+  expect(partOf([file("town/times/things-painted.avif")])).toBe("vans");
+  expect(partOf([file("town/times/van.avif")])).toBe("vans");
+  expect(partOf([file("town/times/things.avif")])).toBe("places");
   // The race by ear has its voices and its things in a part of its own. What one sees through its gate comes with the street.
   expect(partOf([file("race/voices.mp3")])).toBe("race");
   expect(partOf([file("race/things.bin")])).toBe("race");
@@ -55,7 +61,9 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   ])
     expect(partOf([file(name)]), name).toBe("mine");
   for (const name of readdirSync("packages/world/assets/town/forge"))
-    expect(partOf([file(`town/forge/${name}`)]), name).toBe(/^(mouth|stones)/.test(name) ? "mine" : "places");
+    expect(partOf([file(`town/forge/${name}`)]), name).toBe(
+      /^(mouth|stones)/.test(name) ? "mine" : /\.en\./.test(name) ? "english" : "places",
+    );
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();

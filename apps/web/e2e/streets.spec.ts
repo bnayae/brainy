@@ -250,8 +250,8 @@ test.describe("the fruit stand", () => {
     await expect(told(page)).toContainText("אבטיח שלם נאכל", slow);
     await shot(page, "fruit-5-halves");
     await press(page, "הבא");
-    // Whoever was right at the first try twice gets the next kind: half of the rows.
-    await expect(told(page)).toContainText(/לארוז \d+ תפוזים|עכשיו רק /, slow);
+    // Oranges again. Whoever was never wrong is a level higher now, and is asked something else about them.
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים|עכשיו רק|כמה תפוזים/, slow);
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, -2]);
     await expect(told(page)).toContainText("להדליק", slow);
@@ -296,6 +296,40 @@ test.describe("the cart with the apples", () => {
     await shot(page, "apples-5-star");
     await does(page, "לזרוק לקוף");
     await expect(told(page)).toContainText("חצי לך, וחצי לקוף", slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, 6]);
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the stand with the strawberries", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the stand, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [11.1 + side * 0.315 - near * 0.949, 14.4 + side * 0.949 + near * 0.315] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+
+  test("one packs the baskets into a box, and dips a strawberry into chocolate", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 7.6), 0.4);
+    await expect(told(page)).toContainText(/אורזים \d+ ועוד \d+ תותים/, slow);
+    await shot(page, "berries-1-baskets");
+    await tries(page, three, /✓/, { near: 0.3 });
+    await page.waitForTimeout(6000);
+    await shot(page, "berries-2-packed");
+    await tries(page, three, /לוקחים תות/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await does(page, "לטבול בשוקולד");
+    await expect(told(page)).toContainText("תות בשוקולד", slow);
+    await shot(page, "berries-3-chocolate");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/אורזים \d+ ועוד \d+/, slow);
+    await shot(page, "berries-4-next");
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, 6]);
     await walk(page, [0, -2]);
@@ -579,6 +613,15 @@ test.describe("the map, the compass and the treasure", () => {
   /** The middle of a step of the field: so many to the east and to the south. */
   const step = (c: number, r: number) => [5.95 + (c - 2) * 1.14, -17.1 + (r - 3) * 1.02] as const;
   const reasons = [-1.75, 0, 1.75].map((x) => [5.95 + x, -16.9 + 3.5] as const);
+  /** Whoever meets the tent there stops, and doesn't push against it for minutes. */
+  const reaches = async (page: Page, [x, z]: readonly [number, number]) => {
+    for (let i = 0; i < 3; i++) {
+      await walk(page, [x, z], 0.25, true);
+      const at = await where(page);
+      if (at && Math.hypot(x - at.x, z - at.z) < 0.4) return true;
+    }
+    return false;
+  };
 
   test("one digs, hears to which side it is, finds it, and says where one went", async ({ page }) => {
     const errors = watch(page);
@@ -602,7 +645,7 @@ test.describe("the map, the compass and the treasure", () => {
         [0, -1],
       ] as const) {
         if (c + dc < west || c + dc > east || r + dr < north || r + dr > south) continue;
-        await walk(page, step(c + dc, r + dr), 0.25);
+        if (!(await reaches(page, step(c + dc, r + dr)))) continue;
         [c, r] = [c + dc, r + dr];
         // Nobody digs under the tent.
         if (await page.getByRole("button", { name: "לחפור כאן", exact: true }).isEnabled()) break;

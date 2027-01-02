@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
+import { looksFor } from "./globe";
 import { byMap, choose } from "./menu";
 import { filled, look, probe, type Seen, settled } from "./probe";
 import { walk } from "./walk";
@@ -274,6 +275,7 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["the fruit stand", 4.98, 7.39],
   ],
   "times#": [["the apples", -2.52, 18.55]],
+  "times##": [["the strawberries", 2.89, 16.03]],
   harbour: [
     ["the carts", 0, 16.3],
     ["the boats", -13, 16.9],
@@ -339,6 +341,37 @@ for (const [id, spots] of Object.entries(streets))
       await page.waitForTimeout(6000);
       await m.step(`${id}: ${what}`);
     }
+    every(m.steps, budget.picture.world);
+  });
+
+// A condor in space flies over Peru and the canyon, and the animals of Madagascar move.
+for (const [id, name] of [
+  ["PE", "פרו"],
+  ["US", "ארצות הברית"],
+  ["MG", "מדגסקר"],
+] as const)
+  test(`what it costs when a country rises from the globe: ${id}`, async ({ page }) => {
+    test.setTimeout(600_000);
+    const m = await measure(page, `country-${id}`);
+    await probe(page);
+    const others = ["BR", "JP", "EG", "TZ", "PE", "IS", "GR", "NO", "IL", "CA", "MX", "NL", "US", "MG"];
+    await page.addInitScript(
+      (asked) => localStorage.setItem("brainy.globe.asked", asked),
+      others.filter((other) => other !== id).join(" "),
+    );
+    await page.goto("/#/place/countries");
+    await ready(page);
+    await settled(page);
+    await walk(page, [3.92, 8.5], 0.6);
+    await looksFor(page, name);
+    await page.waitForTimeout(3000);
+    await m.step(`${id}: the globe`);
+    await page.getByRole("button", { name: "לבחור את המדינה שבסימן", exact: true }).click();
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await page.waitForTimeout(4000);
+    await look(page);
+    await page.waitForTimeout(8000);
+    await m.step(`${id}: its landscape`);
     every(m.steps, budget.picture.world);
   });
 
