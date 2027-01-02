@@ -59,7 +59,13 @@ const blowsOf = (m: Air): Blows => {
 /** What is seen when nothing moves. */
 function seen({ round: { id }, floor, done, show, point, opens }: State): Seen {
   const over = done && !show;
-  const air = { hall: "air", blows: blowsOf(showOf(id, over).mine), idea: point } as const;
+  const now = blowsOf(showOf(id, over).mine);
+  // Where it goes is what one is asked, so the fire burns and the wind isn't seen yet.
+  const air = {
+    hall: "air",
+    blows: id === "turns" && !over ? { ...now, short: 0, crews: 0 } : now,
+    idea: point,
+  } as const;
   if (floor === "air") {
     if (id === "down" && over) return { hall: "song", blows: STILL, cage: "table" };
     return { ...air, feather: id === "enters" ? !over : id === "feather" && over };
