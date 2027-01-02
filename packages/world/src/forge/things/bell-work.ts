@@ -213,7 +213,7 @@ export class BellWork implements Work {
     const all: Told[] = [];
     const tell = (key: string, name: string, { at, size }: Pose) =>
       all.push({ key, name, at, over: -(HANGS + 0.35) * size - 0.14 });
-    const [mine, other] = this.#compares ? ["4 : 1", "9 : 1"] : ["Cu + Sn", "Cu + Sn"];
+    const [mine, other] = this.#compares ? ["4 Cu : 1 Sn", "9 Cu : 1 Sn"] : ["Cu + Sn", "Cu + Sn"];
     if (this.#bell.group.visible) tell("thing", mine as string, this.#pose);
     if (this.#plain.group.visible) tell("plain", other as string, HUNG);
     return all;

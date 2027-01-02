@@ -259,9 +259,9 @@ export class ShieldWork implements Work {
     if (this.#counts && this.#years >= 1)
       all.push({
         key: "years",
-        // While they are counted it is so many, and in the end about so many. One reads it from the right.
-        name: this.#years < YEARS ? String(Math.floor(this.#years)) : `${YEARS} בערך`,
-        at: onBench(1.12, -0.5, 0.45),
+        // While they are counted it is so many, and in the end about so many. It stands before the heaps, where there is room for words.
+        name: this.#years < YEARS ? String(Math.floor(this.#years)) : `בערך ${YEARS} שנות עבודה`,
+        at: onBench(0.28, 0.86, 0.02),
         over: 0.1,
       });
     return all;

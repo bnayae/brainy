@@ -66,15 +66,17 @@ export class Bell {
  /* A Greek key, in squares: seven wide and five high. */
  float key(vec2 q){if(q.y<0.||q.y>=1.)return 0.;float x=floor(fract(q.x)*7.),y=floor(q.y*5.);
   if(y<1.)return x==2.?0.:1.;if(y<2.)return x==1.||x==3.||x==6.?1.:0.;if(y<3.)return x==1.||x==3.||x==4.||x==6.?1.:0.;if(y<4.)return x==1.||x==6.?1.:0.;return x>=1.?1.:0.;}
+ /* Where the crack goes at each height: a few long bends, each of another length. */
+ float bends(float y){float a=abs(fract(y*1.35+.12)-.5)*4.-1.,b=abs(fract(y*3.1+.4)-.5)*4.-1.;return .11*a+.03*b;}
  void main(){vec3 w=normalize(n0);if(!gl_FrontFacing)w=-w;vec3 f=normalize(-eye),s=normalize(cross(vec3(0.,1.,0.),f)),t=cross(f,s),n=vec3(dot(w,s),dot(w,t),dot(w,f));n.z=abs(n.z);
  float a=atan(p.x,p.z),r=length(p.xz),skin=step(.45,r)*float(gl_FrontFacing);
- float d=atan(sin(a-at-.07*sin(p.y*21.)-.035*sin(p.y*53.)),cos(a-at-.07*sin(p.y*21.)-.035*sin(p.y*53.)))*r,top=-.36+crack*1.02,open=step(.001,crack)*step(p.y,top)*.021*clamp((top-p.y)*3.,0.,1.);
+ float e=a-at-bends(p.y),d=atan(sin(e),cos(e))*r,top=-.36+crack*1.02,open=step(.001,crack)*step(p.y,top)*.03*pow(clamp(top-p.y,0.,1.),.8);
  if(r>.45&&abs(d)<open)discard;
  vec3 c=metal(n,tint,1.,cloud(vec2(a*4.,p.y*14.))*.7+cloud(vec2(a*9.,p.y*33.))*.5);
  vec2 q=vec2(a*3.5014,(p.y-.43)/.11),dx=dFdx(q)*.33,dy=dFdy(q)*.33;if(abs(dx.x)>.3)dx.x=0.;if(abs(dy.x)>.3)dy.x=0.;
  float ink=(key(q)+key(q+dx)+key(q-dx)+key(q+dy)+key(q-dy))/5.*.72;
  for(int i=0;i<4;i++){float y=i==0?.405:i==1?.565:i==2?.60:-.055;ink=max(ink,.8*(1.-ease(.004,.004+1.5*fwidth(p.y),abs(p.y-y))));}
- ink=max(ink,step(.001,crack)*step(p.y,top+.02)*(1.-ease(open+.005,open+.015,abs(d))));
+ ink=max(ink,step(.001,crack)*step(p.y,top+.02)*(1.-ease(open+.002,open+.012,abs(d))));
  c=mix(c,${LINE},ink*skin);if(!gl_FrontFacing||r<.45&&p.y<-.0)c*=.42;
  float l=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(1.,.3,.05),vec3(1.,.8,.4),hot)*mix(.24+1.15*l,1.,hot*hot),min(1.,hot*1.5));
  gl_FragColor=vec4(c,1.);}`,

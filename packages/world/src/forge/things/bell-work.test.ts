@@ -30,7 +30,7 @@ test("two bells are compared, each with its parts, and the long sound is ours", 
   const hits: string[] = [];
   await work.tries("long", hand(), (says) => hits.push(says));
   expect(hits).toEqual(["bell", "clang"]);
-  expect(work.letters().map((l) => l.name)).toEqual(["4 : 1", "9 : 1"]);
+  expect(work.letters().map((l) => l.name)).toEqual(["4 Cu : 1 Sn", "9 Cu : 1 Sn"]);
 });
 test("whoever comes back to what was tried sees the same as whoever stayed", async () => {
   for (const id of ["hard", "long"]) {

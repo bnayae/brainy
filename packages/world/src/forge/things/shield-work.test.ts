@@ -55,9 +55,9 @@ test("it knows where the years of work are counted", async () => {
   const work = new ShieldWork(new Texture());
   await work.tries("cost", hand(), () => {});
   const years = work.letters().find((l) => l.key === "years");
-  expect(years?.name).toBe("40 בערך");
+  expect(years?.name).toBe("בערך 40 שנות עבודה");
   // The same as the words of the game say.
   const words = readFileSync("games/bronze-forge/src/packs/shield.json", "utf8");
   expect(words).toContain(`בערך ${YEARS} שנות עבודה`);
-  expect(new Vector3(...(years?.at ?? [0, 0, 0])).y).toBeGreaterThan(1);
+  expect(new Vector3(...(years?.at ?? [0, 0, 0])).y).toBeGreaterThan(0.9);
 });
