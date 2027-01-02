@@ -50,7 +50,7 @@ export function vary(rounds: readonly Round[], seed: number): Round[] {
     return {
       ...round,
       title: say(r.title),
-      more: say(r.more),
+      ...(r.more && { more: say(r.more) }),
       why: say(r.why),
       tells: Object.fromEntries(Object.entries(r.tells).map(([k, v]) => [k, say(v)])),
       points: r.points.map((p) => ({ ...p, text: say(p.text) })),

@@ -217,7 +217,7 @@ export class Session {
     const { at, round } = this.#state;
     return this.#o.rounds.slice(0, at + 1).findLast((r) => r.at === round.at && r.aim)?.aim;
   }
-  get told(): { title: string; more: string; made?: string } {
+  get told(): { title: string; more: string | undefined; made?: string } {
     const { round, show, last, done, opens } = this.#state;
     if (opens && round.aim) return { title: round.aim.make, more: round.aim.learn };
     if (show) return { title: round.title, more: round.more };

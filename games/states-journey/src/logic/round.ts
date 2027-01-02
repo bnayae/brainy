@@ -53,7 +53,8 @@ export const round = z
     id: z.string(),
     at: z.enum(stations),
     title: line,
-    more: line,
+    /** One short line under the question, if there is more to know. Otherwise what it is all for stands there. */
+    more: line.optional(),
     asks,
     /** From right to left. None where a number is asked. */
     choices: z.array(z.object({ act: z.string(), word: z.string().min(1).max(16) })).max(3),
