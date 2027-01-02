@@ -115,7 +115,7 @@ test("the card of whoever asked for the jump turns over, and leads back to jump"
   await mine(page).getByRole("button", { name: "לקפוץ עכשיו" }).click();
   await expect(mine(page)).toBeHidden();
   await expect(menu(page)).toBeHidden();
-  // And there one really jumps, with the button for running.
+  // And there one really jumps, with the button for running, or with the space bar on a computer.
   const high = page.evaluate(
     () =>
       new Promise<number>((done) => {
@@ -130,7 +130,8 @@ test("the card of whoever asked for the jump turns over, and leads back to jump"
         look();
       }),
   );
-  await page.locator(".b-run > button").click();
+  if (test.info().project.name === "desktop") await page.keyboard.press("Space");
+  else await page.locator(".b-run > button").click();
   expect(await high).toBeGreaterThan(0.3);
   expect(errors).toEqual([]);
 });
