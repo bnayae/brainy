@@ -1,7 +1,7 @@
 import { alike } from "@brainy/game-sdk";
 import type { Done } from "./done";
 import type { Amid } from "./midst";
-import type { Change, Scene } from "./pack";
+import type { Change } from "./pack";
 import { type Seen, seen } from "./seen";
 import { type Ask, tenses, type Who } from "./tenses";
 
@@ -59,19 +59,24 @@ export const otherOf = {
     const among = () => all.filter((c) => (now.step === 2 ? c.step === 1 : c.step === now.step));
     return alike(all, now, { among, tells: (c) => [letter(c)], answer: letter, size: (c) => c.step }, turn);
   },
-  press(all: readonly Scene[], now: Scene, turn = 0): Scene | null {
-    const among = () => all.filter((s) => s.deed !== now.deed);
-    const time = (s: Scene) => s.time;
-    return alike(all, now, { among, tells: (s) => [s.time], answer: time, size: () => 0 }, turn);
-  },
 };
 /** What the help says at the press. */
 export const pressed = {
   hints: [
-    "מחפשים בציור סימן: מתי זה קורה?",
-    `${own("s")} בסוף: כל יום. ${own("is")} ו-${own("ing")}: עכשיו. ${own("ed")}: כבר קרה.`,
+    "קודם מה כתוב על התמונה: מתי צילמו אותה? ואז הדבר עצמו: לפני, באמצע או אחרי?",
+    `לכל משפט יש סימן של זמן. הולכים אל כל עיגול, שומעים את המשפט ומשווים לתמונה.`,
   ],
-  when: { every: "קורה כל יום", now: "קורה עכשיו", before: "כבר קרה אתמול" },
+  when: {
+    now: "צילמו את זה עכשיו",
+    past: "צילמו את זה אתמול",
+    soon: "זה עוד מעט יקרה",
+    every: "אותו דבר בכל דף של לוח השנה",
+  },
+  state: {
+    before: "הדבר עוד כמו שהיה, ועוד לא נגעו בו.",
+    midst: "והדבר עצמו באמצע: עוד לא גמרו.",
+    after: "והדבר עצמו כבר השתנה: גמרו.",
+  },
 } as const;
 
 /** A sentence that isn't asked there, for where the same is right in all that are. */

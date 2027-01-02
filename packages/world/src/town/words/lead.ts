@@ -2,8 +2,9 @@ import * as T from "three";
 import { BELL } from "./bell";
 import { STORIES } from "./library";
 import { MOMENT } from "./moment";
+import { PAGES } from "./news";
 import { opened } from "./open";
-import { PRESS } from "./press";
+import { PRESS } from "./printer";
 import { Known, LONG } from "./rounds";
 import { DONE } from "./sofar";
 import { SOUNDS } from "./sounds";
@@ -27,7 +28,6 @@ const ORDER = [
     SOUNDS,
     "M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM15.300 9a4.200 4.200 0 0 1 0 6M17.800 6.500a7.800 7.800 0 0 1 0 11",
   ],
-  ["press", "משפטים", PRESS, "M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500"],
   ["now", "עכשיו", MOMENT, "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7.500v4.500"],
   [
     "days",
@@ -43,6 +43,8 @@ const ORDER = [
   ],
   ["bell", "הפעמון", BELL, "M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10.500 21h3M12 5V3"],
   ["done", "כבר", DONE, "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8 12.500l3 3 5-6"],
+  // There one mixes all of them, and its round is a newspaper.
+  ["press", "העיתון", PRESS, "M6 3.500h12v17H6zM9 7h6M9 10.500h6v3.500h-6zM9 17h6"],
 ] as const;
 const BOOK = "M12 6c-2-2-5-2.500-9-2v14c4-.500 7 0 9 2 2-2 5-2.500 9-2V4c-4-.500-7 0-9 2zM12 6v14";
 /** From how far its circle and the arrows to it are seen, in metres. */
@@ -53,7 +55,11 @@ const CONTROLS = { high: 172, stick: 152, button: 132 };
 
 /** The place that comes next for whoever plays: the first one where a round wasn't found yet. In the end there are the stories. */
 export function onward(language: string) {
-  const next = ORDER.find(([of], i) => (i < 3 || opened(of)) && new Known(language, of).many < LONG);
+  const next = ORDER.find(
+    ([of], i) =>
+      (i < 2 || of === "press" || opened(of)) &&
+      new Known(language, of).many < (of === "press" ? PAGES : LONG),
+  );
   return next
     ? { id: next[0] as string, name: next[1], at: next[2], drawing: next[3], first: next === ORDER[0] }
     : { id: "stories", name: "סיפורים", at: STORIES, drawing: BOOK, first: false };

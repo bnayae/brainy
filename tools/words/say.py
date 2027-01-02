@@ -51,19 +51,6 @@ LINES = {
     "cape": (WORD, "kˈAp."),
     "can": (WORD, "kˈæn."),
     "cane": (WORD, "kˈAn."),
-    # What the press prints.
-    "run-every": (ASK, "ʃi ɹˈʌnz."),
-    "run-now": (ASK, "ʃi ˈɪz ɹˈʌnɪŋ."),
-    "run-before": (ASK, "ʃi ɹˈæn."),
-    "wave-every": (ASK, "ʃi wˈAvz."),
-    "wave-now": (ASK, "ʃi ˈɪz wˈAvɪŋ."),
-    "wave-before": (ASK, "ʃi wˈAvd."),
-    "eat-every": (ASK, "ʃi ˈits."),
-    "eat-now": (ASK, "ʃi ˈɪz ˈitɪŋ."),
-    "eat-before": (ASK, "ʃi ˈAt."),
-    "drink-every": (ASK, "ʃi dɹˈɪŋks."),
-    "drink-now": (ASK, "ʃi ˈɪz dɹˈɪŋkɪŋ."),
-    "drink-before": (ASK, "ʃi dɹˈæŋk."),
 }
 # What is told at the library is a recording of its own, because it comes only with the library.
 STORIES = {
@@ -257,6 +244,34 @@ def thrice(deeds: str) -> dict:
     return out
 
 
+# What the street's newspaper says besides what is said at the stations already (news.ts).
+AGAIN = {
+    "spill": "spˈɪlz",
+    "plant": "plˈænts",
+    "eat": "ˈits",
+    "open": "ˈOpənz",
+    "write": "ɹˈIts",
+    "paint": "pˈAnts",
+}
+
+
+def news(deeds: str) -> dict:
+    out = {}
+    for deed in deeds.split():
+        if deed == "rain":
+            out["every-rain-it"] = (ASK, "ɪt ɹˈAnz ˈɛvɹi dˈA.")
+            continue
+        _, _, do, what = SEEN[deed]
+        for who, (name, _) in WHOSE.items():
+            out[f"every-{deed}-{who}"] = (ASK, f"{name} {do if who == 'they' else AGAIN[deed]} {what} ˈɛvɹi dˈA.")
+            if who != FEATS[deed][0]:
+                out[f"has-{deed}-{who}"] = (ASK, f"{name} {'hæv' if who == 'they' else 'hæz'} {FEATS[deed][1]} {what}.")
+            if who != AMID[deed][0]:
+                was = "wɜɹ" if who == "they" else "wʌz"
+                out[f"midst-{deed}-{who}"] = (ASK, f"{name} {was} {AMID[deed][1]} {what} {RANG}")
+    return out
+
+
 # Single words need every high sound. Whole sentences are clear with less.
 FILES = {
     "en": ("32k", LINES),
@@ -270,6 +285,8 @@ FILES = {
     "en-thrice-more": ("24k", thrice("open write paint")),
     "en-bell": ("24k", bell()),
     "en-done": ("24k", done()),
+    "en-news": ("24k", news("spill plant eat rain")),
+    "en-news-more": ("24k", news("open write paint")),
     "en-stories": ("24k", {k: (ASK, v) for k, v in STORIES.items()}),
 }
 

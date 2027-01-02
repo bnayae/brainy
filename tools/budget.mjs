@@ -14,10 +14,12 @@ const walk = (dir) =>
     .map((f) => join(f.parentPath, f.name));
 
 const later = JSON.parse(readFileSync(new URL("../apps/web/later.json", import.meta.url), "utf8"));
-/** The shelf of words that a file is of: each of them comes by itself, so nobody brings all of `words` at once. */
-const shelfOf = (folder, file) =>
-  folder === "words" &&
-  Object.keys(later).find((p) => p === `shelf_${file.split(".")[0].replace(/^voice-[a-z]+-/, "")}`);
+/** The shelf of words, or the newspaper, that a file is of: each comes by itself, so nobody brings all of `words` at once. */
+const shelfOf = (folder, file) => {
+  if (folder !== "words") return false;
+  const of = file.split(".")[0].replace(/^voice-[a-z]+-/, "");
+  return Object.keys(later).find((p) => p === `shelf_${of}` || (p === "news" && /^news(-|$)/.test(of)));
+};
 
 /** The parts that the files of packages/world/assets belong to: [kind, name, kilobytes]. */
 export function partsOf(files) {
@@ -141,7 +143,7 @@ function main() {
   // A street whose shelves come one by one is still one place, and an owner said how much a place may bring.
   for (const [street, most] of Object.entries(budget.streets)) {
     const all = own.parts
-      .filter(([, p]) => p === street || p.startsWith("shelf_"))
+      .filter(([, p]) => p === street || p === "news" || p.startsWith("shelf_"))
       .reduce((a, [, , kb]) => a + kb, 0);
     if (all > most)
       problems.push(`The street ${street} with its shelves: ${all} KB, and ${most} KB is the most`);

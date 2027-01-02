@@ -52,6 +52,7 @@ import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touc
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
 import type { Came, WordStreet } from "./words";
+import type { Press } from "./words/press";
 import type { Times } from "./words/times";
 
 /** The circles on the ground of a place. */
@@ -378,25 +379,39 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, times, body, lies, tex, paints, play, moves] =
-      await Promise.all([
-        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-        this.#summon(id, count),
-        place.lab && import("./lab"),
-        place.breaks && import("./breaking"),
-        place.words && import("./words"),
-        place.words && import("./words/times"),
-        place.body ? this.#bodily(place.body, count) : undefined,
-        place.lying && !this.#o.shut?.includes(place.lying.to)
-          ? this.#picture(lyingMap(place.lying), count)
-          : undefined,
-        Promise.all(
-          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-        painted(ways, this.#pictures, count),
-        place.first ? undefined : this.#learned(),
-        place.chalk && import("./math"),
-      ]);
+    const [
+      { place: data, parts },
+      who,
+      lab,
+      breaks,
+      words,
+      times,
+      press,
+      body,
+      lies,
+      tex,
+      paints,
+      play,
+      moves,
+    ] = await Promise.all([
+      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+      this.#summon(id, count),
+      place.lab && import("./lab"),
+      place.breaks && import("./breaking"),
+      place.words && import("./words"),
+      place.words && import("./words/times"),
+      place.words && import("./words/press"),
+      place.body ? this.#bodily(place.body, count) : undefined,
+      place.lying && !this.#o.shut?.includes(place.lying.to)
+        ? this.#picture(lyingMap(place.lying), count)
+        : undefined,
+      Promise.all(
+        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+      painted(ways, this.#pictures, count),
+      place.first ? undefined : this.#learned(),
+      place.chalk && import("./math"),
+    ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -453,7 +468,8 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words && times) await this.#writes(words.WordStreet, times.Times, data.walk, tex);
+    if (words && times && press)
+      await this.#writes(words.WordStreet, { Times: times.Times, Press: press.Press }, data.walk, tex);
     if (body) {
       this.#body = new body.Body({ scene: this.#place, data, parts, tex, calm }, body.blob);
       this.#place.scene.add(this.#body.group);
@@ -694,18 +710,17 @@ export class Town {
   /** The street of words, in the language that was chosen there. */
   async #writes(
     Street: typeof WordStreet,
-    Tenses: typeof Times,
+    more: { Times: typeof Times; Press: typeof Press },
     walk: PlaceData["walk"],
-    { goods, printed }: { [name: string]: Texture | undefined },
+    { goods }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
-      Times: Tenses,
+      ...more,
       scene: this.#place,
       walk,
       goods: goods as Texture,
-      people: printed as Texture,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,
       onTask: (task) => {

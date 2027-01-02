@@ -104,19 +104,25 @@ void main(){vec4 o=vec4(0.);for(int i=0;i<4;i++){float n=float(i),k=fract(t*.34+
 
 const ROWS = 6;
 const [WIDE, TALL] = [1, 1.16];
-/** A grey wall gets a picture, and the picture wakes up. */
+/** A grey wall gets a picture, and the picture wakes up. In print its bricks stay round the picture (`rim`). */
 export class Paint extends Happens {
   readonly runs = 0.48;
   override readonly lasts = 3.2;
   readonly #brush = this.thing("paintbrush", 0.66);
-  readonly #u = { much: { value: 0 }, wakes: { value: 0 }, t: { value: 0 }, pale: this.gone };
+  readonly #u = {
+    much: { value: 0 },
+    wakes: { value: 0 },
+    t: { value: 0 },
+    rim: { value: 0 },
+    pale: this.gone,
+  };
   readonly #wall = own(
     new T.BoxGeometry(WIDE, TALL, 0.16).translate(0, TALL / 2, 0),
     new T.ShaderMaterial({
       uniforms: this.#u,
       vertexShader:
         "varying vec2 q;varying vec3 n;void main(){q=uv;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `uniform float much,wakes,t,pale;varying vec2 q;varying vec3 n;
+      fragmentShader: `uniform float much,wakes,t,rim,pale;varying vec2 q;varying vec3 n;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
 vec3 bricks(vec2 p){float r=floor(p.y*9.);vec2 b=vec2(p.x*5.+mod(r,2.)*.5,p.y*9.);vec2 f=fract(b);float m=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));vec3 c=mix(vec3(.55,.54,.56),vec3(.68,.66,.66),h(floor(b)));return mix(vec3(.38,.37,.41),c,smoothstep(.05,.1,m));}
 vec3 picture(vec2 p){float w=t*wakes;vec3 c=mix(vec3(1.,.83,.5),vec3(.36,.74,.9),smoothstep(.42,.95,p.y));
@@ -130,8 +136,9 @@ vec3 picture(vec2 p){float w=t*wakes;vec3 c=mix(vec3(1.,.83,.5),vec3(.36,.74,.9)
 void main(){vec3 c=bricks(q);
  if(n.z>.5){float y=(1.-q.y)*${ROWS}.,r=floor(y),x=mod(r,2.)<.5?q.x:1.-q.x;float edge=.05*sin(q.y*90.)+.03*sin(q.y*230.);
   float on=step(r+x+edge*.6,much*${ROWS}.*1.02)+step(r+1.,much*${ROWS}.);float rough=.9+.1*h(floor(vec2(q.x*9.,q.y*130.)));
-  c=mix(c,picture(q)*rough*mix(.93,1.,smoothstep(.0,.12,length(bricks(q)-vec3(.38,.37,.41)))),min(1.,on));
-  float e=min(min(q.x,1.-q.x),min(q.y,1.-q.y));c=mix(${INK},c,smoothstep(.006,.013,e));}
+  float e=min(min(q.x,1.-q.x),min(q.y,1.-q.y));
+  c=mix(c,picture(q)*rough*mix(.93,1.,smoothstep(.0,.12,length(bricks(q)-vec3(.38,.37,.41)))),min(1.,on)*step(rim,e));
+  c=mix(${INK},c,smoothstep(.006,.013,e));}
  else c*=n.y>.5?1.15:.62;
  gl_FragColor=vec4(mix(c,vec3(dot(c,vec3(.33)))*.6+.2,pale),1.);}`,
     }),
