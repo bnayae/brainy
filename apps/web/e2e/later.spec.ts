@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { choose } from "./menu";
 import { type Fake, phone } from "./phone";
-import { walk } from "./walk";
+import { comes, walk } from "./walk";
 import { before, knows } from "./words";
 
 const slow = { timeout: 90_000 };
@@ -318,7 +318,7 @@ test("the next shelf of words comes while one plays the shelf before it, and wit
   for (let asked = 0; asked < 14; asked++) {
     for (const x of [2.5, 4.35, 6.2]) {
       await walk(page, [x, 3.7]);
-      if (!(await choose.isVisible())) continue;
+      if (!(await comes(choose))) continue;
       await choose.click();
       await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
       if (await on.isVisible()) break;
