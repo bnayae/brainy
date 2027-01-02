@@ -1,4 +1,5 @@
 import type { GameProps, MenuTopic } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import {
   Action,
   Button,
@@ -267,7 +268,7 @@ export default function Game({
                     aria-disabled={!session.ready}
                     onClick={() => session.act(c.act)}
                   >
-                    {c.word}
+                    {sentence(c.word)}
                   </Button>
                 ))}
             </div>
@@ -309,7 +310,7 @@ export default function Game({
                 <Door name={ores.up} ready onPress={() => town?.goIn()} />
               ) : (
                 choice && (
-                  <Action name={choice.word} ready={!show} onPress={act}>
+                  <Action name={sentence(choice.word)} ready={!show} onPress={act}>
                     {choose}
                   </Action>
                 )

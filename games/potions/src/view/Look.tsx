@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import { Formula } from "@brainy/world/formula";
 import { SCALE } from "@brainy/world/potions";
 import type { CSSProperties } from "react";
@@ -189,8 +190,8 @@ export const Look = ({ point, potion }: { point: Point; potion: Potion }) => (
             <b>
               <Formula of={of} />
             </b>
-            <span>{name}</span>
-            <small>{does}</small>
+            <span>{sentence(name)}</span>
+            <small>{sentence(does)}</small>
           </li>
         ))}
       </ul>

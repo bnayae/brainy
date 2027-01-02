@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import {
   type Blows,
   fronts,
@@ -220,7 +221,7 @@ export class Scene {
     const stage = stageOf(round.id);
     this.#mine?.rings.show(
       stage,
-      places(round).map((c) => (c && !over ? c.word : null)),
+      places(round).map((c) => (c && !over ? sentence(c.word) : null)),
     );
     // Only where there is a single one. Among several, the one that calls would be taken for the answer.
     const calls = !over && round.choices.length === 1 ? `${stage}-1` : null;
