@@ -105,7 +105,7 @@ def calm(a,p,K_):
     o=load(p); d=np.array(o[...,6]); al=np.array(o[...,7:10]); far=(d>21)&(d<84)&(al.min(-1)>.45); far=nd.gaussian_filter(nd.binary_erosion(far,iterations=int(2*S*K_)).astype('f4'),1.5*S*K_)
     h,w=d.shape; k=K_*2; lo=np.asarray(Image.fromarray((np.clip(a,0,1)*255).astype('uint8')).resize((w//k,h//k),Image.BOX)).astype('f4')/255
     lo=np.stack([nd.median_filter(lo[...,c],15 if p[0]=='s' else 11) for c in range(3)],-1); m=np.stack([np.asarray(Image.fromarray(lo[...,c]).resize((w,h),Image.BICUBIC)) for c in range(3)],-1)
-    yy_,xx_=np.mgrid[0:h,0:w]; qx,qy=(.30+.42*xx_/w,.02+.56*yy_/h) if K_==2 else (xx_/w,yy_/h); jet=np.clip(1.25-np.hypot((qx-.502)/.045,(qy-.335)/.125),0,.25)*4; far=far*(1-jet*(p[0]=='b'))   # the frozen stream keeps its own lines
+    yy_,xx_=np.mgrid[0:h,0:w]; qx,qy=(.30+.42*xx_/w,.02+.56*yy_/h) if K_==2 else (xx_/w,yy_/h); jet=np.clip(1.25-np.hypot((qx-.508)/.048,(qy-.37)/.17),0,.25)*4; far=far*(1-jet)   # the frozen stream keeps its own lines
     ld=np.log(np.maximum(d,1)); jump=nd.grey_dilation(ld,size=(3,3))-nd.grey_erosion(ld,size=(3,3)); far=far*(1-nd.gaussian_filter(nd.binary_dilation(jump>.06,iterations=int(1.5*S*K_)).astype('f4'),.6*S*K_))   # a ridge keeps its line
     t=np.clip((.36-np.abs(nd.gaussian_filter(a.mean(-1),1.2*K_)-m.mean(-1)))/.08,0,1)*far; return a*(1-t[...,None])+m*t[...,None]
 def im(p):
@@ -148,8 +148,8 @@ box['core']=[.30,1-.58,.42,.56]
 Pz=world(xx.ravel().astype(float),yy.ravel().astype(float),z.ravel()).reshape(H,W,3); diff=np.abs(im('snow')-im('bare')).mean(-1); g=np.random.default_rng(3)
 def nz(s): a=nd.gaussian_filter(g.standard_normal((H//4+1,W//4+1)),s); a=(a-a.mean())/a.std(); return nd.zoom(a,4,order=1)[:H,:W]
 # The rocks come out first, each as a whole, and what is snow in both stays longest.
-rock=nd.gaussian_filter(np.clip((diff-.16)/.14,0,1)*(z>20),9*S)
-T=.58+.07*nz(16)+.07*nz(30)-.42*np.clip(rock*1.5,0,1)+.14*np.clip((-Pz[...,2]-6)/30,0,1); STRIP=(z>80)&nd.binary_dilation(nd.binary_closing((z>80)&(dist['snow']<80)&(dist['snow']>0),iterations=int(5*S)),iterations=1); T=np.where((z>80)&~STRIP,1,np.clip(T,.10,.88)); sn=im('snow'); cov=np.clip((nd.gaussian_filter(sn.min(-1)/np.maximum(sn.max(-1),.01),1.5*S)-.62)/.12,0,1)*np.clip((nd.gaussian_filter(sn.max(-1),1.5*S)-.32)/.15,0,1)*(dist['snow']<80)
+al_=np.array(load('bare')[...,7:10]).mean(-1); rock=nd.gaussian_filter(nd.binary_dilation(nd.binary_opening((al_<.40)&(z>20)&(z<80),iterations=2),iterations=int(5*S)).astype('f4'),4*S)
+T=.58+.07*nz(16)+.07*nz(30)-.50*np.clip(rock*1.5,0,1)+.14*np.clip((-Pz[...,2]-6)/30,0,1); STRIP=(z>80)&nd.binary_dilation(nd.binary_closing((z>80)&(dist['snow']<80)&(dist['snow']>0),iterations=int(5*S)),iterations=1); T=np.where((z>80)&~STRIP,1,np.clip(T,.10,.88)); sn=im('snow'); cov=np.clip((nd.gaussian_filter(sn.min(-1)/np.maximum(sn.max(-1),.01),1.5*S)-.62)/.12,0,1)*np.clip((nd.gaussian_filter(sn.max(-1),1.5*S)-.32)/.15,0,1)*(dist['snow']<80)
 sky=np.asarray(Image.open(f'{LAB}/sky.png').convert('L').resize((W,H))).astype('f4')/255 if os.path.exists(f'{LAB}/sky.png') else 0*T
 # Blue, from the land to the sky: 0 the land, .3 where the snow stood higher than it and the mountain behind comes out, .6 that mountain, 1 the sky.
 sky=np.where(z>80,np.where(STRIP,.3,.6+.4*sky),0); cov=np.where(z>80,0,cov); T=np.where(z>80,.45,T)

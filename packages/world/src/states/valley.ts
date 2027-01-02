@@ -273,7 +273,7 @@ vec4 A=cut(at(vP-way*a*keep+way*.5*keep)),B=cut(at(vP-way*b*keep+way*.5*keep));v
 vec3 c=mix(A.a>.9?A.rgb:S.rgb,B.a>.9?B.rgb:S.rgb,abs(a*2.-1.));
 float l=dot(c,vec3(.3,.5,.2));c=mix(c,mix(vec3(.46,.72,.86),vec3(.98,1.,1.),smoothstep(.56,.93,l)),.84);c=mix(vec3(.84,.94,.98),c,.45);c*=1.+vH*.75;
 float down=vP.z*1.1+vP.y*.9,x=vP.x-gap.x+.16*(vP.z-gap.z),bent=x+.55*(vn(vec2(x*.9,down*.7-time*2.1))-.5),far=vP.z-gap.z;
-float strand=.5+.5*cos(bent*(3.1-.16*min(far,6.)))+.5*(vn(vec2(bent*2.3,down*.9-time*4.2))-.5),e=fwidth(strand)*1.1+.008;
+float strand=.5+(.5-.36*smoothstep(2.,6.,far))*cos(bent*(3.1-.16*min(far,6.)))+.5*(vn(vec2(bent*2.3,down*.9-time*4.2))-.5)+1.5*smoothstep(2.,6.,far)*(vn(vec2(bent*1.5,vP.z*.8-time*3.))-.52),e=fwidth(strand)*1.1+.008;
 c=mix(c,mix(vec3(.24,.53,.70),vec3(.44,.71,.85),smoothstep(.05,.42,strand)),smoothstep(.42+e,.42-e,strand)*.92);c=mix(c,vec3(.12,.34,.52),smoothstep(.16+e,.16-e,strand)*.8);
 c=mix(c,vec3(.09,.22,.38),smoothstep(.060+e,.060,abs(strand-.42))*.95);c=mix(c,vec3(1.),smoothstep(.80-e,.80+e,strand)*.9);c=mix(c,vec3(.20,.44,.62),smoothstep(.022+e,.022,abs(strand-.80))*.8);
 float s1=vn(vec2(x*3.9+.7*vn(vP.xz*1.7-vec2(0.,time*2.)),down-time*4.2)),e1=fwidth(s1)*1.2+.012;c=mix(c,vec3(.30,.58,.75),smoothstep(.27+e1,.27-e1,s1)*.8);c=mix(c,vec3(.08,.22,.38),smoothstep(.014+e1,.014,abs(s1-.27))*.85);c=mix(c,vec3(1.),smoothstep(.72-e1,.72+e1,s1)*.9);
@@ -284,17 +284,17 @@ c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);gl_FragColor=vec4(hour
   add(
     new T.PlaneGeometry(1, 1, 1, 12),
     { gap: { value: gap }, full: { value: o.full } },
-    `uniform vec3 gap;uniform float full;varying vec2 q;void main(){q=vec2((uv.x-.5)*2.,1.-uv.y);float t=q.y;vec3 p=vec3(gap.x+.03+q.x*(1.86+.42*t),full+.015-3.1*pow(t,2.1),gap.z-1.06+2.1*t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=.0016*gl_Position.w*smoothstep(.0,.25,t);}`,
+    `uniform vec3 gap;uniform float full;varying vec2 q;void main(){q=vec2((uv.x-.5)*2.,1.-uv.y);float t=q.y;vec3 p=vec3(gap.x+.03+q.x*(1.74+.34*t),full+.015-3.1*pow(t,2.1),gap.z-1.06+2.1*t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=.0016*gl_Position.w*smoothstep(.0,.25,t);}`,
     `precision highp float;varying vec2 q;uniform float time,broke;${HOUR}${NOISE}
 void main(){if(broke<0.)discard;float t=q.y,run=time*1.7,rough=vn(vec2(q.x*7.,t*3.-run));
-float side=abs(q.x)+.16*(vn(vec2(t*3.-run,q.x>0.?9.:2.))-.5);
-float n=vn(vec2(q.x*7.5+.5*rough,t*1.5-run*.8))*.6+vn(vec2(q.x*17.,t*3.2-run*1.4))*.4,end=.70+.55*(n-.42)-t;
-if(t>(broke-.32)*1.9-.25*n||side>.97||end<0.)discard;
+float edge=.97-.24*smoothstep(.30,.78,t),side=abs(q.x)+.16*(vn(vec2(t*3.-run,q.x>0.?9.:2.))-.5);
+float n=vn(vec2(q.x*7.5+.5*rough,t*1.5-run*.8))*.6+vn(vec2(q.x*17.,t*3.2-run*1.4))*.4,end=.80+.30*(n-.42)-.10*q.x*q.x-t;
+if(t>(broke-.32)*1.9-.25*n||side>edge||end<0.)discard;
 float u=q.x+.16*(vn(vec2(q.x*2.1,t*1.5-run*.55))-.5),strand=.5+.5*cos(u*8.6+.5)+.45*(n-.5)+.22*t,e=fwidth(strand)*1.1+.008,e2=fwidth(n)*1.2+.008;
 vec3 inside=mix(vec3(.06,.26,.40),vec3(.15,.44,.60),smoothstep(.1,.7,t)),light=mix(vec3(.62,.86,.93),vec3(.95,.99,1.),smoothstep(.45,.95,strand+.25*t));
 light=mix(light,vec3(.42,.72,.84),smoothstep(.40+e2,.40-e2,n)*.75);inside=mix(inside,vec3(.34,.66,.79),smoothstep(.58-e2,.58+e2,n)*.7);
 vec3 c=mix(inside,light,smoothstep(.46-e,.46+e,strand));c=mix(c,vec3(.05,.14,.26),smoothstep(.040+e,.040,abs(strand-.46))*.88);
-c*=mix(.72,1.,smoothstep(.10,.42,t));c=mix(c,vec3(.05,.16,.28),smoothstep(.035,.015,.97-side)*.8);c=mix(c,vec3(.95,.99,1.),smoothstep(.14,.04,end)*.9);gl_FragColor=vec4(hour(c),1.);}`,
+c*=mix(.72,1.,smoothstep(.10,.42,t));c=mix(c,vec3(.05,.16,.28),smoothstep(.035,.015,edge-side)*.8);c=mix(c,vec3(.95,.99,1.),smoothstep(.14,.04,end)*.9);gl_FragColor=vec4(hour(c),1.);}`,
   );
 
   return {

@@ -33,7 +33,8 @@ def run(f,out,exp=1.,K=3,sat=1.12,bloom=.5,ink=.42,lift=(.012,.010,.022)):
     for ax in (0,1): 
         d=np.roll(n,-w,ax)-np.roll(n,w,ax); e1=np.linalg.norm(d,axis=-1); l=np.abs(np.roll(z,-w,ax)+np.roll(z,w,ax)-2*z)/z; ed=np.maximum(ed,np.maximum(np.clip((e1-.28)/.5,0,1)*.75,np.clip((l-.018)/.05,0,1)))
     if os.environ.get('ROCKS'):   # far away the edge between rock and snow has a line of its own, as in the drawing
-        q=nd.gaussian_filter(np.clip(al,0,1).mean(-1),.55*K); g_=nd.gaussian_gradient_magnitude(q,.5*K)*K; line=np.clip((g_-.075)/.06,0,1)*(z>21)*(z<84); line*=q<nd.gaussian_filter(q,1.6*K)+.02; rock=nd.maximum_filter(line,1)
+        q=nd.gaussian_filter(np.clip(al,0,1).mean(-1),.55*K); g_=nd.gaussian_gradient_magnitude(q,.5*K)*K; line=np.clip((g_-.075)/.06,0,1)*(z>21)*(z<84); line*=q<nd.gaussian_filter(q,1.6*K)+.02; line*=nd.minimum_filter(q,int(5*K)|1)<.34;   # ice and wet snow have none
+        rock=nd.maximum_filter(line,1)
     ed=nd.gaussian_filter(nd.grey_dilation(ed,size=(K,K)),.55); fade=np.clip(1.25-z/40,.25,1); bright=np.clip(1-(lum[...,0]-1.0)/1.4,.12,1); small=nd.uniform_filter(ed,9*K); ed=np.clip(ed*fade*bright*ink*np.clip(1.25-small*1.5,.35,1),0,.88)[...,None]
     s=s*(1-ed)+np.array([.055,.04,.085])*ed
     if os.environ.get('ROCKS'): r_=(nd.gaussian_filter(rock,.3*K)*.74)[...,None]; s=s*(1-r_)+np.array([.16,.13,.27])*r_
