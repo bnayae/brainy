@@ -24,6 +24,11 @@ export interface Mood {
   /** At night: what a colour without light of its own is multiplied by, and white the same way. Every lamp has a colour. */
   night?: Three;
   white?: Three;
+  /**
+   * There is no power until somebody brings it back: x and z of where it comes from. How far it has come is `PlaceScene.power`. What
+   * it hasn't reached lies in the light of the moon, and its windows are dark.
+   */
+  power?: [x: number, z: number];
   /** A round building, so that the light of the lamps goes around it with no corners: x, z, and how far it reaches. */
   round?: Three;
 }
