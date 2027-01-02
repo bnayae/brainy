@@ -54,7 +54,7 @@ test("one guesses, rides while the days go by, counts the next way, and tries an
   press("להפליג באונייה");
   press("לדלג אל הסוף");
   press("הלאה");
-  expect(title("✓ נחזור הביתה ביום 74")).toBeTruthy();
+  expect(title("נחזור הביתה ביום 74")).toBeTruthy();
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ tried: ["ship", "train"] }));
 });
 

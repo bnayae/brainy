@@ -106,6 +106,8 @@ export default function Game({
   }, [town, sound, covered]);
   const { phase, point, choices, days } = state;
   const rides = phase === "rides";
+  /** One stands in a painting, and not at the globe. */
+  const aboard = rides && !!town && state.ride?.by !== "car";
   const still = menu || !!covered || !(town || flat);
   useEffect(() => {
     if (!rides || still) return;
@@ -204,7 +206,7 @@ export default function Game({
           </>
         }
       >
-        <div className="wj" data-menu={menu || undefined}>
+        <div className="wj" data-menu={menu || undefined} data-aboard={aboard || undefined}>
           {flat ? (
             <div className="wj-flat" />
           ) : (

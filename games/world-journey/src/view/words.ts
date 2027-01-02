@@ -26,7 +26,7 @@ export const points: Record<Point, { name: string; drawing: string; side: "left"
     side: "right",
   },
   sea: {
-    name: "הדרך בים",
+    name: "הים",
     drawing:
       "M3 9c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0M3 15c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0",
     side: "left",
@@ -84,7 +84,7 @@ function exampleSaid({ other, step, counts }: Step): Said {
     };
   const slow = all[0] as (typeof all)[number];
   return {
-    title: counts ? `✓ ${days(best.days)}` : `✓ ${vehicles[best.by].the} מגיעה קודם`,
+    title: counts ? `${days(best.days)}` : `${vehicles[best.by].the} מגיעה קודם`,
     text: counts
       ? `${sum(best)} הם ${best.days}. עכשיו תורך.`
       : speeds[best.by] === speeds[slow.by]
@@ -169,7 +169,7 @@ export function said(session: Session, state: State, spot: Vehicle | null): Said
           mood: "ask",
         };
       return {
-        title: `✓ נחזור הביתה ביום ${home}`,
+        title: `נחזור הביתה ביום ${home}`,
         text: `${days(-late)} לפני הזמן. ${session.why ? `${vehicles[session.why].the} עוברת פי שניים ביום.` : ""}`,
         mood: "right",
       };

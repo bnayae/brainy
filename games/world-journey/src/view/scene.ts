@@ -39,8 +39,14 @@ const sights: Record<string, At> = {
 /** Where the words beside a way stand: over the land the train, under it the car, and the ship on the open sea. */
 const beside: Record<Vehicle, Omit<NonNullable<Way["says"]>, "text">> = {
   ship: { at: 0.3, right: -58, up: 2 },
-  train: { at: 0.5, right: 4, up: 19 },
-  car: { at: 0.5, right: -14, up: -28 },
+  train: { at: 0.5, right: -14, up: 19 },
+  car: { at: 0.5, right: -4, up: -36 },
+};
+/** In the example the land is narrow, and the names of both places lie under it. */
+const shown: typeof beside = {
+  ship: { at: 0.4, right: -66, up: -6 },
+  train: beside.train,
+  car: { at: 0.5, right: 44, up: 24 },
 };
 const short = { at: 0.5, right: 46, up: -24 };
 const sayOf = (by: Vehicle, text: string, long = true): Way["says"] => ({
@@ -226,7 +232,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
       ways: other.ways.map((w) =>
         wayOf({ ...w, from: other.from, to: other.to }, w.by, {
           lit: n === 2 && w.by === best,
-          says: sayOf(w.by, n === 0 ? km(w.km) : days(w.days)),
+          says: { text: n === 0 ? km(w.km) : days(w.days), ...(other.ways.length > 1 ? shown[w.by] : short) },
         }),
       ),
       pins: [pin(other.from), pin(other.to)],

@@ -115,6 +115,11 @@
     top: calc(env(safe-area-inset-top) + 8px);
     max-width: min(560px, 100cqw - 280px);
   }
+  /* The globe stands at the right of it, so what is said of it is beside it. On board it is in the middle. */
+  .wj:not([data-aboard]) .wj-ask {
+    left: 35.500%;
+    max-width: min(560px, 40cqw);
+  }
 }
 
 /* How many days, in the middle of the ring. */

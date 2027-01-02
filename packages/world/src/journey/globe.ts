@@ -15,7 +15,10 @@ export interface Way {
   lit?: boolean;
   /** How much of it was travelled, from 0 to 1. Without it, all. */
   part?: number;
-  /** What is written beside it, such as its length: where along it, and how far from there to the right and up, in pixels. */
+  /**
+   * What is written beside it, such as its length: where along it, and how far from there to the right and up, in pixels of
+   * an upright phone. On a smaller globe it is closer to the side, and as high, because words are as big everywhere.
+   */
   says?: { text: string; at: number; right: number; up: number };
 }
 /** A place on the globe: where a ship lands, or home. */
@@ -45,6 +48,8 @@ type Made = { line: ReturnType<typeof measured>; ribbon: Ribbon };
 const keyOf = ({ by, from, to, look }: Way) => `${look} ${by} ${from} ${to}`;
 /** How far under the middle of a circle its name is, in metres of the circle and in pixels. */
 const UNDER = [0.2, 17] as const;
+/** How big the globe is on an upright phone, from its middle to its side, in pixels. */
+const PHONE = 148;
 /** How far the north leans to the right, as on the globe of the street. */
 const LEANS = 14 * T.MathUtils.DEG2RAD;
 const HOUSE = "M4 11.500 12 4.500l8 7M6.200 10.500v8.800h11.600v-8.800M10 19.300v-5h4v5";
@@ -192,6 +197,7 @@ export class JourneyGlobe {
       const turned = at.clone().sub(MIDDLE).normalize();
       return { at, seen: turned.dot(eye.position.clone().sub(at).normalize()) };
     };
+    const aside = T.MathUtils.clamp((metre * R) / PHONE, 0.7, 1.5) / metre;
     const words: Word[] = [];
     for (const [i, it] of this.#pins.entries()) {
       // The first one is the house.
@@ -216,7 +222,7 @@ export class JourneyGlobe {
       const { text, at, right: x, up: y } = w.says;
       const spot = on(along(this.#way(w).line, at));
       if (spot.seen < 0.05) continue;
-      spot.at.addScaledVector(right, x / metre).addScaledVector(up, y / metre);
+      spot.at.addScaledVector(right, x * aside).addScaledVector(up, y / metre);
       words.push({ key: "way", text, at: spot.at, size: 16, gold: !!w.lit });
     }
     for (const { text, lit, tall, wide } of s.under ?? []) {

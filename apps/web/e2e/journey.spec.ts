@@ -104,7 +104,7 @@ test.describe("across America", () => {
     await page.waitForTimeout(1500);
     await fits(page);
     await shot(page, "2-ship");
-    await button(page, "הדרך בים").click();
+    await button(page, "הים").click();
     await says(page, "למה האונייה מקיפה?");
     await page.waitForTimeout(2000);
     await fits(page);
@@ -142,7 +142,7 @@ test.describe("across America", () => {
     await button(page, "להפליג באונייה").click();
     await button(page, "לדלג אל הסוף").click();
     await button(page, "הלאה").click();
-    await says(page, "✓ נחזור הביתה ביום 74");
+    await says(page, "נחזור הביתה ביום 74");
     await page.waitForTimeout(2500);
     await fits(page);
     await shot(page, "8-in-time");
