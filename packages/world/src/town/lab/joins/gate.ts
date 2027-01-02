@@ -45,6 +45,17 @@ export class Gate implements Stage {
     this.#ladder = ladder;
     this.ground.add(this.#stone.mesh);
   }
+  readonly goal = {
+    id: "gate",
+    name: NAME,
+    drawing: "M4 21V9.500a8 8 0 0 1 16 0V21M9 21V4.800M15 21V4.800M4 12.500h16M2.500 21h19",
+    at: STAND,
+    sight: [STAND[0], 0.3, STAND[1]],
+    hangs: [11, 4.4, 18],
+  } as const;
+  get open() {
+    return this.#mine;
+  }
   get #mine() {
     return this.#ladder.now.from === "gate" && !this.#over;
   }
@@ -116,7 +127,7 @@ export class Gate implements Stage {
     return [];
   }
 
-  step({ dt, her, calm, on, here }: Now, out: Drawn) {
+  step({ dt, her, calm, on, here, near }: Now, out: Drawn) {
     this.#time += dt;
     this.#calm = calm;
     this.#far = Math.hypot(her.x - STAND[0], her.z - STAND[1]);
@@ -138,7 +149,7 @@ export class Gate implements Stage {
     this.#follow(her, dt, on);
     const mine = this.#mine;
     const time = calm ? 0 : this.#time;
-    const calls = mine && this.#t < 0 && !this.#on && this.#far < 20;
+    const calls = mine && this.#t < 0 && !this.#on && (near || this.#far < 20);
     this.#stone.set(
       this.#on ? 1 : calls ? (calm ? 0.8 : 0.6 + 0.35 * Math.sin(time * 3.2)) : 0,
       calls && !calm ? (time * 0.55) % 1 : -1,

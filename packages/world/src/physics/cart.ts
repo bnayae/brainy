@@ -479,7 +479,7 @@ export class Cart {
       const fx = START - f.far - BODY.wide / 2;
       line.put(new T.Vector3(fx, 0.02, 0.44), new T.Vector3(fx, 0.62, 0.44), show * 0.95);
       const under = i && Math.abs(f.far - (now.flags?.[0]?.far ?? 0)) < 0.2 ? 0.2 : 0;
-      say(f.name, Math.max(fx, -1.12), -0.06 - under, 15, "#ffe7a8", show);
+      say(f.name, Math.max(fx, now.flags?.[1] ? -1.3 : -1.12), -0.06 - under, 15, "#ffe7a8", show);
     });
   }
   /** What the balloon does to the air, and what the air does to it: as strong as one another, on two different things. */

@@ -22,7 +22,7 @@ async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const seen =
-      "header .b-button, .ws-ask, .ws-points > div, .ws-choices > button, .ws-rope, .ws-helm, .b-next, .b-frame .b-action";
+      "header .b-button, .ws-ask, .ws-points > div, .ws-choices > button, .ws-answers > button, .b-way-sign, .ws-rope, .ws-helm, .ws-badge, .b-next, .b-frame .b-action";
     const sheet = document.querySelector(".ws-sheet");
     const all = [...document.querySelectorAll(seen)]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -83,7 +83,7 @@ test.describe("sailing by the wind", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 3 });
     }),
   );
@@ -108,8 +108,8 @@ test.describe("sailing by the wind", () => {
     await fits(page);
     await shot(page, "3-hands");
     expect((await boat(page)).z).toBeLessThan(-0.5);
-    await button(page, "רוח").click();
-    await expect(page.getByText(/הקווים הלבנים/)).toBeVisible();
+    await button(page, "מפרש").click();
+    await expect(page.getByText(/כמו כף יד פרושה/)).toBeVisible();
     await page.waitForTimeout(2500);
     await fits(page);
     await shot(page, "4-point");
@@ -162,6 +162,86 @@ test.describe("sailing by the wind", () => {
     await fits(page);
     await shot(page, "9-zigzag");
     await says(page, /^הגענו למקום/);
+    expect(errors).toEqual([]);
+  });
+
+  test("a point asks first, and the balloon leads to the street of physics and back", async ({ page }) => {
+    const errors = await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "הרוח מהצד");
+    await says(page, "הרוח מהצד");
+    await button(page, "דחיפה").click();
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "11-asks");
+    await button(page, "אחורה").click();
+    await expect(button(page, "ממשיכים")).toHaveCount(0);
+    await button(page, "קדימה").click();
+    await expect(page.getByText(/החוק השלישי של ניוטון/)).toBeVisible();
+    await page.waitForTimeout(2000);
+    await fits(page);
+    await shot(page, "12-pushes");
+    await button(page, "ממשיכים").click();
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "13-balloon");
+    await button(page, "שמאלה").click();
+    const way = page.getByRole("button", { name: /^אל רחוב הפיזיקה/ });
+    await expect(way).toBeVisible(slow);
+    await page.waitForTimeout(6000);
+    await fits(page);
+    await shot(page, "14-way");
+    await way.click();
+    await expect(page).toHaveURL(/place\/physics|physics-street/, slow);
+    // It opens beside the cart with the balloon, where the same law waits.
+    await expect(page.locator(".ps-ask h2")).toHaveText("מה דוחף טיל למעלה?", slow);
+    await page.waitForTimeout(3000);
+    await shot(page, "15-cart");
+    await page.goBack();
+    await expect(page.getByText(/בדיוק כמו המפרש והרוח/)).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("what one sails alone brings a badge, and it is in the bag from then on", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.kept.wind-sailing", '{"round":"beside","own":["behind"]}');
+    });
+    const errors = await open(page);
+    await says(page, "הרוח מהצד");
+    await button(page, "חצי").click();
+    await button(page, "להפליג לבד").click({ timeout: 120_000 });
+    for (const name of [/^יד שמאל/, /^יד ימין/]) {
+      await page.getByRole("slider", { name }).focus();
+      await page.keyboard.press("ArrowUp");
+    }
+    await says(page, "ככה שטים הכי מהר");
+    const badge = button(page, "התג שלך: שוליית הרוח");
+    await expect(badge).toBeVisible();
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "15-badge");
+    await badge.click();
+    await expect(page.getByText(/להפליג לבד, עם הרוח ומצידה/)).toBeVisible(slow);
+    await page.waitForTimeout(1000);
+    await shot(page, "16-what-for");
+    await page.goBack();
+    await expect(page.getByText(/התג הבא, ארגונאוט/)).toBeVisible();
+    await shot(page, "17-bag");
+    await button(page, "לסגור").click();
+    await says(page, "ככה שטים הכי מהר");
+    expect(errors).toEqual([]);
+  });
+
+  test("with less motion one guesses, sees and sails the same", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page);
+    await button(page, "פתוחים").click();
+    await expect(page.locator(".ws-ask h2")).toHaveText(/^הגענו \d+ מטר$/, { timeout: 120_000 });
+    await button(page, "להפליג לבד").click();
+    await button(page, "הגה אוטומטי").click();
+    await says(page, /^הגענו, והרוח/);
+    await fits(page);
+    await shot(page, "18-calm");
     expect(errors).toEqual([]);
   });
 

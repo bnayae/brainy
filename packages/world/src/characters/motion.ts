@@ -150,6 +150,18 @@ export interface Over {
   hold(dt: number): void;
 }
 
+/** A jump, a roll or a climb: for that long the whole body is its own, and not what standing and running make of it. */
+export interface Acro {
+  /** The shoes aren't on the ground, so none of them is heard. */
+  readonly aloft: boolean;
+  /** Turns the joints, over everything else that the body does. */
+  pose(dt: number): void;
+  /** Moves the hips from where the shoes on the ground put them, in metres of the resting body. */
+  place(hips: Vector3): void;
+  /** Puts hands and feet where they hold on, once the body is there. */
+  hold(dt: number): void;
+}
+
 interface Lock {
   bone: Bone;
   along: Vector3;
@@ -171,6 +183,8 @@ export class Motion {
   readonly reach = { to: new Vector3(), much: 0, open: 0 };
   /** What it does now besides standing and running. */
   over: Over | null = null;
+  /** A jump, a roll or a climb that it is in the middle of. */
+  acro: Acro | null = null;
   readonly mood: Mood = { smile: 0, focus: 0, wide: 0, lift: 0, look: null };
   #body: Body;
   #time = 0;
@@ -339,7 +353,7 @@ export class Motion {
     const steps = Math.floor(this.#phase * 2);
     // The stride and the speed belong together, or the feet would slide.
     this.#phase += (dt * speed) / mix(1.12, mix(2.15, 2.9, fast), r);
-    if (Math.floor(this.#phase * 2) !== steps && go > 0.3) this.onStep?.();
+    if (Math.floor(this.#phase * 2) !== steps && go > 0.3 && !this.acro?.aloft) this.onStep?.();
     const p = this.#phase;
     const wide = mix(0.94, 1.08, fast);
     const leg = (phase: number) => ({
@@ -455,11 +469,16 @@ export class Motion {
     this.#hands(r, go, loose);
     for (const [joint, [x, y, z]] of this.#drawn) this.#add(joint, x, y, z, own);
     this.over?.pose(this.#add, dt);
+    this.acro?.pose(dt);
     this.#stand(dt, sway + Math.sign(likes) * own, s, r, go, fast);
     if (this.reach.much > 0) this.#arm();
     if (this.over) {
       this.#body.group.updateMatrixWorld(true);
       this.over.hold(dt);
+    }
+    if (this.acro) {
+      this.#body.group.updateMatrixWorld(true);
+      this.acro.hold(dt);
     }
     this.#body.soften();
     this.#body.group.updateMatrixWorld(true);
@@ -548,6 +567,7 @@ export class Motion {
     // The shoes leave the ground at once, and not softly like on a step.
     const jump = this.over?.air ?? 0;
     hips.position.set(sway * 0.018 - s * 0.012 * go, this.#hipHigh + this.#sink + jump, 0);
+    this.acro?.place(hips.position);
   }
 
   /** Turns a bone so that `from`, a direction of the resting body, points along `to` in the world. */

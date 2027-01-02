@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, WallBench } from "@brainy/world/town/plays";
 import { type FractionsTask, wall } from "../../logic";
+import { BRICKS } from "../drawings";
 import { BREAK } from "./acts";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
@@ -66,6 +67,7 @@ export const wallStation =
     return {
       id,
       title: "שוברים לבנים לחלקים שווים",
+      drawing: BRICKS,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 3.1, LINE - 3]),

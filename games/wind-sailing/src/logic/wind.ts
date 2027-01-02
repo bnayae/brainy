@@ -39,7 +39,14 @@ export interface Push {
   shakes: number;
   /** How much it presses across the boat, from 0 to 1. That is what turns it. */
   turns: number;
+  /**
+   * What the sail does to the wind that meets it, in parts of the wind: as much as the wind pushes the sail one way, the sail
+   * pushes the wind the other way. So `on` is how much of it goes back, and `aside` how much less goes over to the far side.
+   */
+  wind: { on: number; aside: number };
 }
+/** So many metres of air meet one metre of sail. */
+const MEETS = 1.25;
 /** What one metre of sail does when its rope lets it out to `boom` degrees. */
 export function push(off: number, speed: number, boom: number): Push {
   const { strong, from } = felt(off, speed);
@@ -49,9 +56,14 @@ export function push(off: number, speed: number, boom: number): Push {
   const { lift, drag } = cloth(Math.max(0, at));
   const q = 0.5 * AIR * strong ** 2;
   const full = 1 - shakes;
+  const on = q * (full * (lift * Math.sin(from * RAD) - drag * Math.cos(from * RAD)) - shakes * 0.12);
+  const aside = q * full * (lift * Math.cos(from * RAD) + drag * Math.sin(from * RAD));
+  // Every second so much air comes to the sail, and the push is what is given to it.
+  const comes = AIR * strong * MEETS * WIND || 1;
   return {
-    on: q * (full * (lift * Math.sin(from * RAD) - drag * Math.cos(from * RAD)) - shakes * 0.12),
-    aside: q * full * (lift * Math.cos(from * RAD) + drag * Math.sin(from * RAD)),
+    on,
+    aside,
+    wind: { on: on / comes, aside: aside / comes },
     shakes,
     turns: full * Math.sin(Math.min(180, Math.max(0, at)) * RAD) * Math.cos(boom * RAD),
   };
@@ -66,6 +78,11 @@ function holds(speed: number, aside: number) {
   return { back, slides };
 }
 const MASS = 130;
+/** How much both sails push the boat on, as a part of the most that they ever do. */
+export const drives = (jib: Push, main: Push) =>
+  clamp((AREA.jib * jib.on + AREA.main * main.on) / (ALL * 23));
+/** What a sail does on a course, with its rope held like that. */
+export const pushOf = (off: number, speed: number, rope: number) => push(off, speed, boomOf(rope));
 
 /** How one sail may be let out: from 0, free, to 1, pulled in all the way. */
 export const boomOf = (rope: number) => FREE + (TIGHT - FREE) * clamp(rope);

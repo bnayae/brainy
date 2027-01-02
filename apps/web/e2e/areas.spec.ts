@@ -12,7 +12,7 @@ async function open(page: Page, look = "city", street = false) {
   await page.addInitScript((skin) => {
     localStorage.setItem("brainy.skin", skin);
     // CI draws without a graphics chip, so the show is of light only, and without the band.
-    if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+    if (!localStorage.getItem("brainy.street.detail")) localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
   }, look);
@@ -199,7 +199,7 @@ test.describe("on the stage", () => {
 
   test("the settings, and the band that comes to the show", async ({ page }) => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
-    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "1"));
+    await page.addInitScript(() => localStorage.setItem("brainy.street.detail", "1"));
     const band = page.waitForResponse(/builder.*\.glb$/, slow);
     const music = page.waitForResponse(/\.m4a$/, slow);
     const errors = await open(page);
