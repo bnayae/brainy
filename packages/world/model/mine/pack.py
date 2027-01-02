@@ -1,0 +1,134 @@
+"""python pack.py OUT MOVE ASSETS : puts what hall.py and move.py made into the files that the app loads.
+
+A point of light `v` is kept as c = sqrt(v / (v + 1)), so that both a dark corner and the stone beside a lamp have enough
+steps. Three kinds of light share a picture.
+"""
+import gzip
+import json
+import math
+import os
+import pickle
+import struct
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+
+A = np.asarray
+#: Which light is where: the first picture is the finer one.
+LIGHTS = {'Air': (('cold', 'lamps', 'crew'), ('fire', 'other', 'sky')), 'Song': (('cold', 'lamps', 'right'), ('left', 'middle', 'sky'))}
+
+
+def picture(im, name, size, quality, sub='4:2:0'):
+    im = Image.fromarray((np.clip(im, 0, 1) * 255).round().astype('u1'))
+    if size != im.width:
+        im = im.resize((size, size), Image.BOX if im.width % size == 0 else Image.LANCZOS)
+    im.save(f'{TO}/{name}.avif', quality=quality, subsampling=sub, speed=4)
+    print(f'  {name:14}{size:5} {os.path.getsize(f"{TO}/{name}.avif") // 1000:5} KB')
+
+
+def squeezed(v):
+    return np.sqrt(np.maximum(v, 0) / (np.maximum(v, 0) + 1))
+
+
+def grain(n=512):
+    """A bit of rough stone that goes on over its own edges: how bright, and which way it leans."""
+    rng = np.random.default_rng(3)
+    f = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
+    def waves(lo, hi, slope):
+        k = np.fft.fft2(rng.normal(size=(n, n))) * (f >= lo) * (f <= hi) / np.maximum(f, 1)**slope
+        v = np.fft.ifft2(k).real
+        return v / v.std()
+    h = .55 * waves(4, 200, 1.5) + .45 * np.abs(waves(3, 90, 1.2)) * -1 + .22 * waves(30, 250, .6)
+    # Small chips with sharp edges.
+    chips = np.clip(waves(6, 40, .9) * 2.2, -1, 1)
+    h = h + .55 * chips
+    gx, gy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0)
+    tone = .5 + .13 * nd.gaussian_filter(h, .6, mode='wrap') + .05 * waves(40, 250, .3)
+    return np.stack([tone, .5 - gx * .28, .5 - gy * .28], -1)
+
+
+def write(path, head, parts):
+    """The same file as every place has (town/data.ts). The normals come as a part of their own, which nobody draws."""
+    slots, listed = {}, []
+    for i, p in enumerate(parts):
+        on = []
+        for k in ('P', 'U'):
+            lo, hi = p[k].min(0), p[k].max(0)
+            step = np.where(hi > lo, (hi - lo) / 65535, 1)
+            slots[f'{k}{i}'] = np.round((p[k] - lo) / step).astype('<u2').ravel()
+            on.append([lo.tolist(), step.tolist()])
+        slots[f'S{i}'] = A(p['S']).astype('u1').ravel()
+        slots[f'I{i}'] = A(p['I']).astype('<u4' if len(p['P']) > 65535 else '<u2').ravel()
+        listed.append({'name': p['name'], 'sheet': 'none', 'spots': [[0, 0, 0, 0]], 'at': on[0], 'on': on[1], 'live': True})
+    at, head = 0, {'place': {**head, 'parts': listed}}
+    for k, v in slots.items():
+        head[k] = {'at': at, 'type': v.dtype.name, 'size': [len(v)]}
+        at += -(-v.nbytes // 4) * 4
+    text = json.dumps(head, separators=(',', ':'), ensure_ascii=False).encode()
+    text += b' ' * (-len(text) % 4)
+    body = b''.join(v.tobytes() + b'\0' * (-v.nbytes % 4) for v in slots.values())
+    open(path, 'wb').write(gzip.compress(struct.pack('<I', len(text)) + text + body, 9, mtime=0))
+    print(f'  {os.path.basename(path)} {os.path.getsize(path) // 1000} KB')
+
+
+def part(name, v, n, f, uv, shade):
+    """Two parts: the shape, and which way each of its points looks."""
+    one = np.zeros((len(v), 2))
+    return [dict(name=name, P=v, U=uv, S=np.clip(A(shade) * 255, 0, 255), I=f), dict(name=name + '-way', P=n, U=one, S=one[:, 0], I=[0, 0, 0])]
+
+
+def main():
+    parts = []
+    for name, (first, second) in LIGHTS.items():
+        if not os.path.exists(f'{OUT}/{name}-light.pkl'):
+            continue
+        rock, things = pickle.load(open(f'{OUT}/{name}-light.pkl', 'rb'))
+        low = name.lower()
+        parts += part(f'{low}-rock', rock['v'], rock['n'], rock['f'], rock['uv'], np.zeros(len(rock['v'])))
+        parts += part(f'{low}-things', things['v'], things['n'], things['f'], things['uv'], things['m'])
+        for k, sizes in (('rock', (2048, 1024, 1024)), ('things', (1024, 1024, 2048))):
+            paint = np.load(f'{OUT}/{name}-{k}-paint.npz')['im'].astype('f4')
+            for lights, tail, size, q in ((first, 'a', sizes[0], 62), (second, 'b', sizes[1], 58)):
+                im = np.stack([squeezed(np.load(f'{OUT}/{name}-{k}-{g}.npy').astype('f4')) if os.path.exists(f'{OUT}/{name}-{k}-{g}.npy') else np.zeros(paint.shape[:2]) for g in lights], -1)
+                picture(im, f'{low}-{k}-{tail}', size, q, '4:4:4')
+            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 58)
+    picture(grain(), 'grain', 512, 55, '4:4:4')
+    for k in ('moving', 'bird'):
+        d = np.load(f'{MOVE}/{k}-sheet.npz')
+        picture((np.clip(d['im'] * (.25 + .75 * np.clip(d['open'], 0, 1)), 0, 1))**(1 / 2.2), k, 1024, 62, '4:4:4')
+        picture(d['way'] * .5 + .5, f'{k}-way', 1024, 62, '4:4:4')
+    m = np.load(f'{MOVE}/moving.npz')
+    for i, name in enumerate(m['names']):
+        on = m['who'] == i
+        new = np.cumsum(on) - 1
+        f = m['f'][on[m['f']].all(1)]
+        parts += part(str(name), m['v'][on], m['n'][on], new[f], m['uv'][on], m['m'][on])
+    b = np.load(f'{MOVE}/bird.npz')
+    # Her shade says which part of her moves with a point.
+    parts += part('bird', b['v'], b['n'], b['f'], b['uv'], b['tag'] * 20 / 255)
+    parts += part('bird-gloss', b['v'][:3], b['n'][:3], A([0, 1, 2]), b['uv'][:3], b['gloss'][:3])[:1]
+    from places import Air, Song
+    r = lambda v: [round(float(q), 3) for q in v]
+    air, song = Air(), Song()
+    # What stops one: x, z, radius.
+    posts = [[*air.cold, .72], [3.42, -2.3, .72], [-5.1, 1.6, .62], [-5.25, 3.4, .45], [-5.35, -.2, .45], [-4.55, 2.55, .45], [5.1, -4.6, .5], [5.25, -6.1, .45], [-4.3, -5.7, .5], [-5., -2.1, .5]]
+    head = dict(
+        pictures=[], boxes={}, cards=[], numbers=[], cables=[], lamps=[], lights=[],
+        floor=dict(side=2, map='none', dry=True, paint='vec3 c=vec3(0.);discard;'),
+        mood=dict(day=True, mist=[.05, .04, .08], shade=[1, 1, 1], dark=[1, 1, 1], warm=[1, 1, 1], top=[0, 0, 0]),
+        start=[1.85, 3.5, 0], walk=dict(room=[-5.6, 5.4, -6.9, 8.6], posts=posts, boxes=[], solids=[]), gates=[],
+        hole=dict(middle=1.6, reach=[1.3] * 24),
+        mine=dict(
+            lanterns=dict(air=[r(at) for at, _, _ in air.lanterns], crew=[r(at) for at, _, _ in air.crew_lamps], song=[r(at) for at, _, _ in song.lanterns], inner=[r(at) for at, _, _ in song.inner]),
+        ),
+    )
+    write(f'{TO}/place.bin', head, parts)
+    print('  all', sum(os.path.getsize(f'{TO}/{f}') for f in os.listdir(TO)) // 1000, 'KB')
+
+
+if __name__ == '__main__':
+    OUT, MOVE, TO = sys.argv[1:4]
+    os.makedirs(TO, exist_ok=True)
+    main()

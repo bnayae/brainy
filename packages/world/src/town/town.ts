@@ -894,6 +894,17 @@ export class Town {
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
   }
+  /** Puts the player and the camera somewhere else at once, where nobody sees it: such as from one floor to the one under it. */
+  put(x: number, z: number, turn: number, view: View) {
+    this.stay();
+    this.#at.set(x, height(this.#data.walk, x, z), z);
+    this.#turn = turn;
+    this.#yaw = turn + Math.PI;
+    this.#speed = 0;
+    this.#view = view;
+    this.#seen = view[this.#camera.aspect < 1 ? "tall" : "wide"];
+    this.#there = 1;
+  }
   /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
   get where(): { x: number; z: number; ahead: number } {
     const { from, aside } = this.#eye;
