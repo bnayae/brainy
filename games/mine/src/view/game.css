@@ -98,13 +98,13 @@
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 190px);
+  /* In one line, between the cage and the controls. */
+  bottom: calc(env(safe-area-inset-bottom) + 166px);
   translate: -50% 0;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 10px 22px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
   pointer-events: none;
   animation: mi-dawn 1.2s;
 }
