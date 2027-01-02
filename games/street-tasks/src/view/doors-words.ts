@@ -24,7 +24,7 @@ export const REASONS: Readonly<Record<string, string>> = {
 };
 /** Said after a reason that doesn't show it. */
 const NOT: Readonly<Record<string, string>> = {
-  equal: "גם צורה עקומה יכולה להתאים",
+  equal: "גם עם צלעות שונות זה מתאים",
   point: "שפיץ יש בהרבה צורות",
   many: "גם ל-100 צלעות יש מצולע",
   bent: "כל הצלעות שלו ישרות",
@@ -118,7 +118,7 @@ export const CLUES: Readonly<Record<Clue, { name: string; drawing: string; says(
 const helps = (t: DoorsTask): readonly string[] => {
   switch (t.ask) {
     case "name":
-      return [`ל${name(t.n)} יש ${t.n} צלעות`, "גם צורה עקומה נחשבת. סופרים"];
+      return [`ל${name(t.n)} יש ${t.n} צלעות`, "גם צורה נוטה נחשבת. סופרים"];
     case "sides":
       return ["מתחילים בפינה אחת וסופרים מסביב", "גם הצלע שעל הרצפה נספרת"];
     case "not":
@@ -136,7 +136,7 @@ function why(s: doors.State): Words {
   const help = (hint: string) => (hints ? hint : solved < SAYS ? "הולכים אל התשובה" : "");
   switch (t.ask) {
     case "name":
-      return { name: `✓ ${name(n)}. איך יודעים?`, text: help("מה נכון גם לצורה עקומה?") };
+      return { name: `✓ ${name(n)}. איך יודעים?`, text: help("מה נכון גם לצורה נוטה?") };
     case "sides":
       return { name: `✓ ${n} צלעות. איך קוראים לזה?`, text: help("בשם מתחבא המספר") };
     case "not":
@@ -153,7 +153,7 @@ function unsure(s: doors.State): Words {
   const reason = `${s.reasons?.all[s.chosen ?? -1] ?? ""}`;
   switch (t.ask) {
     case "name":
-      return { name: NOT[reason] ?? "", text: "מה נכון לכל אחד מהם, גם לעקום?" };
+      return { name: NOT[reason] ?? "", text: "מה נכון לכל אחד מהם, גם לנוטה?" };
     case "sides":
       return {
         name: `ל${name(Number(reason.slice(1)))} יש ${reason.slice(1)} צלעות`,
@@ -172,7 +172,7 @@ function done(t: DoorsTask): Words {
   const n = sidesOf(door);
   switch (t.ask) {
     case "name":
-      return { name: `✓ ${n} צלעות, זה ${name(n)}`, text: "לא משנה אם הוא גדול, הפוך או עקום" };
+      return { name: `✓ ${n} צלעות, זה ${name(n)}`, text: "לא משנה אם הוא גדול, הפוך או נוטה" };
     case "sides":
       return { name: `✓ ${name(n)}, מהמילה ${WORD[n]}`, text: "ככה השם מספר כמה צלעות יש" };
     case "not":
