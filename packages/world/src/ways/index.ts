@@ -53,6 +53,8 @@ export interface Ready {
   sleeps: boolean;
   /** It wakes only once it is unlocked (`Ways.door`). */
   locked?: boolean;
+  /** It is closed until the game of the place opens it (`unlock`). */
+  waits?: boolean;
 }
 /**
  * The ways through that stand in a place. The place needs to know before it is built. Whose street isn't ready yet is only
@@ -224,7 +226,7 @@ export class Ways {
         colour: colour(w.kind.light),
         mid: new T.Vector3(0, w.kind.hole[0], 0).applyMatrix4(place),
         mouth: new T.Vector3(...mouth).applyMatrix4(place),
-        locked: !!w.locked,
+        locked: !!(w.locked || w.waits),
         beside: false,
         doing: way.act ? (d: Doer) => (way.act as NonNullable<Way["act"]>)(d) : null,
         s: {
@@ -283,6 +285,18 @@ export class Ways {
         s.locked = true;
       },
     };
+  }
+  /** It is closed, and the game of this place hasn't opened it yet. */
+  waits(to: string) {
+    return this.#all.some((s) => s.o.to === to && s.o.waits && s.locked);
+  }
+  /** It isn't closed any more, for good. */
+  unlock(to: string) {
+    for (const s of this.#all)
+      if (s.o.to === to && s.locked) {
+        s.locked = false;
+        s.way.opens?.();
+      }
   }
   /** What opens it, as long as it is closed. Before a secret one has to find out something first. */
   tool(to: string): Tool | undefined {

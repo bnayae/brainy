@@ -112,6 +112,8 @@ export class Crossings {
    * door then only for whoever is right at it, or it would look like a way past what is asked here.
    */
   skip: string | null = null;
+  /** One that is still closed. Nobody is at it, and it has no light and no door. */
+  waits: (to: string) => boolean = () => false;
   /** Somebody chose it, so it stays while they are near it. */
   #held = false;
   /** Those that somebody has looked at already since they came near them. */
@@ -130,7 +132,7 @@ export class Crossings {
     const mine = (c: Crossing) => c.to === this.only || (this.#held && c.to === was?.to);
     const right = (c: Crossing) => RIGHT_AT + (c.to === was?.to ? LEAVES / 2 : 0);
     const near = all
-      .filter((c) => c.to !== this.skip && (!this.only || c.to === this.only))
+      .filter((c) => c.to !== this.skip && !this.waits(c.to) && (!this.only || c.to === this.only))
       .map((c) => ({ c, off: farFrom(c, x, z) }))
       .filter(({ c, off }) => !this.skip || off < right(c) || mine(c))
       .map(({ c, off }) => ({ c, off, far: off + behind(c, x, z) }))

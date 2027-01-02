@@ -578,6 +578,7 @@ export class Town {
   #cross(ways: readonly Ready[]) {
     const all = crossingsOf(this.#data.gates, this.#o.place.lying, ways);
     this.#crossings = new Crossings(all);
+    this.#crossings.waits = (to) => this.#ways.waits(to);
     this.#glow = new Glow(
       all,
       (to) => lights[to] ?? "#ffffff",
@@ -655,6 +656,10 @@ export class Town {
         this.#off(to);
       },
     });
+  }
+  /** Somebody found out what opens a way that was closed here. From now on it stays open. */
+  unlock(to: string) {
+    this.#ways?.unlock(to);
   }
   /** One can go there now, whether or not a gate of this street leads there. */
   #leads(to: string) {

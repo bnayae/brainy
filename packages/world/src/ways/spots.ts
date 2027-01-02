@@ -13,6 +13,8 @@ export interface WaySpot {
   secret?: boolean;
   /** It is a secret: it wakes only while whoever plays there says so (`Ways.door`). */
   locked?: boolean;
+  /** One sees it, and it stays closed until the game of this place opens it (`Town.unlock`). */
+  waits?: boolean;
 }
 /** By the place that they stand in, and by where they lead. */
 export const spots: Record<string, Record<string, WaySpot>> = {
@@ -37,6 +39,10 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     geometry: { x: 2.95, z: -5.7, turn: -0.78, kind: "height" },
     harbour: { x: -1.55, z: -11.4, turn: 0.16, kind: "vault" },
     fractions: { x: 1.75, z: -11.4, turn: -0.16, kind: "thirds" },
+  },
+  // Behind the furnace, down to where copper comes from. It opens once somebody has found that out.
+  forge: {
+    mine: { x: -8.35, z: -18, turn: 0.18, kind: "lift", secret: true, waits: true },
   },
   // One knee of the bronze skeleton.
   body: {
