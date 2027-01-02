@@ -1,0 +1,40 @@
+# Only on the branch of the languages, until it goes in: looks at the English build in a real browser.
+name: Try more
+on:
+  push:
+    branches: [claude/project-thread-08kso2]
+    paths: [.github/workflows/try-more.yml]
+permissions:
+  contents: read
+concurrency:
+  group: try-more
+  cancel-in-progress: true
+env: { VITE_LANGUAGES: "he,en" }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rain-cycle]
+        project: [galaxy-a16, galaxy-a16-sideways]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: npm run build
+      - run: npm run e2e -- languages.spec.ts --project=${{ matrix.project }} --grep "all of it"
+        env: { ACTIVITIES: "${{ matrix.part }}" }
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          cd apps/web/shots 2>/dev/null || exit 0
+          which convert > /dev/null || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick) > /dev/null
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            convert "$f" -resize 780x780 -quality 66 /tmp/p.jpg
+            echo "PICTURE $f"; base64 -w 4000 /tmp/p.jpg; echo "END"
+          done
