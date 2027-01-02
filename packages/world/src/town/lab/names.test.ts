@@ -50,3 +50,21 @@ test("what the edge of the picture cuts has whole letters, and what is far outsi
   expect(at(-1.9)).toBeGreaterThan(-0.95);
   expect(at(6)).toBeGreaterThan(1.2);
 });
+
+test("letters that come in the place of others wait until those are gone", () => {
+  const all = new NameSet(3);
+  const cam = eye();
+  const same = { ...copper(), name: "9 Cu : 1 Sn" };
+  for (let i = 0; i < 6; i++) all.step(0.1, [copper()], cam, 780, false);
+  const most = [];
+  for (let i = 0; i < 12; i++) {
+    all.step(0.1, [same], cam, 780, false);
+    most.push(shown(all).length);
+  }
+  expect(Math.max(...most)).toBe(1);
+  expect(most.at(-1)).toBe(1);
+  // Beside them there is room, and nobody waits.
+  for (let i = 0; i < 2; i++) all.step(0.1, [copper(3)], cam, 780, false);
+  expect(shown(all)).toHaveLength(2);
+  all.dispose();
+});
