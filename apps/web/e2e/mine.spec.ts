@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
-import { shooter, slow, walk, watch } from "./walk";
+import { shooter, slow, walk, watch, where } from "./walk";
 
 // It waits for an owner's word, so no gate leads to it yet: one comes by its address.
 const shot = shooter("mine");
@@ -177,9 +177,14 @@ test.describe("under the ground, in the mine", () => {
     await expect(page).toHaveURL(/#\/place\/square$|#\/$/, slow);
   });
 
-  test("with less motion one sees the same", async ({ page }) => {
+  test("with less motion one sees the same, and the keys walk too", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "לשלוח את כל הרוח");
+    await expect.poll(() => where(page), slow).toBeTruthy();
+    const from = await where(page);
+    await page.keyboard.down("ArrowUp");
+    await expect.poll(async () => ((await where(page))?.z ?? 99) < (from?.z ?? 0) - 0.4, slow).toBe(true);
+    await page.keyboard.up("ArrowUp");
     await pick(page, "air", 0, "הדלת");
     await says(page, "כל הרוח מגיעה אליהם");
     await shot(page, "17-calm");
