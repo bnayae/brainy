@@ -13,6 +13,7 @@ export const physics: TownPlace = {
     noon: new URL("../../assets/town/physics/noon.avif", import.meta.url).href,
     night: new URL("../../assets/town/physics/night.avif", import.meta.url).href,
     dusk: new URL("../../assets/town/physics/dusk.avif", import.meta.url).href,
+    lines: new URL("../../assets/town/physics/lines.avif", import.meta.url).href,
     leaves: new URL("../../assets/town/physics/leaves.avif", import.meta.url).href,
     // These are in the app already, and so they weigh nothing more.
     grass: new URL("../../assets/town/biology/turf.avif", import.meta.url).href,
@@ -25,12 +26,14 @@ export const physics: TownPlace = {
   back: { wide: 6.4, tall: 5.98 },
   holds: { much: 0.85, near: 1 },
   tilt: { wide: 0.1, tall: 0.02 },
+  // Whoever another subject leads to the cart stands before it at once.
+  greets: { cart: { stands: [-0.1, -9.7, -Math.PI / 2], tilt: 0.05 } },
   people: { sun: "#fff0d2", shade: "#a9b2d6", edge: "#ffe9b8", bright: 1.1, from: [-0.62, 0.52, 0.55] },
 };
 
-/** The places where one chooses: under the branch, at the water beside the way, and further up between the walls: at the board, and at
- * the small earth. */
-export const stages = ["tree", "water", "slope", "earth"] as const;
+/** The places where one chooses: under the branch, at the water beside the way, and further up between the walls: at the board, at the
+ * cart across from it, and at the small earth. */
+export const stages = ["tree", "water", "slope", "cart", "earth"] as const;
 export type StageName = (typeof stages)[number];
 type Both = Record<"wide" | "tall", number>;
 /** The middle of three circles, and from there to the right for whoever looks at what they are about. */
@@ -56,6 +59,13 @@ export const STANDS: Record<StageName, Stand> = {
     x: 1.2,
     z: -10.3,
     right: [0, 1],
+    ring: { wide: 0.5, tall: 0.37 },
+    apart: { wide: 1.2, tall: 0.83 },
+  },
+  cart: {
+    x: -1.2,
+    z: -10.3,
+    right: [0, -1],
     ring: { wide: 0.5, tall: 0.37 },
     apart: { wide: 1.2, tall: 0.83 },
   },

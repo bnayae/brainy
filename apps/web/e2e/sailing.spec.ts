@@ -215,6 +215,10 @@ test.describe("sailing by the wind", () => {
     await shot(page, "14-way");
     await way.click();
     await expect(page).toHaveURL(/place\/physics|physics-street/, slow);
+    // It opens beside the cart with the balloon, where the same law waits.
+    await expect(page.locator(".ps-ask h2")).toHaveText("מהסירה אל העגלה", slow);
+    await page.waitForTimeout(3000);
+    await shot(page, "15-cart");
     await page.goBack();
     await expect(page.getByText(/בדיוק כמו המפרש והרוח/)).toBeVisible(slow);
     expect(errors).toEqual([]);

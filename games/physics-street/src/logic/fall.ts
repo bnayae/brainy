@@ -1,3 +1,4 @@
+import { type Cart, rolls } from "./cart";
 import type { Act, Id } from "./round";
 import { type Layer, LOWER, MARKS, slips, stops } from "./slope";
 
@@ -17,7 +18,9 @@ export type Show =
   /** The board rises until the box slides. `two`: an empty one and a full one beside each other. */
   | { what: "raise"; on: Layer; to: number; two?: true }
   /** It slides, and the board is lowered while it does. */
-  | { what: "lower"; on: Layer; from: number; to: number };
+  | { what: "lower"; on: Layer; from: number; to: number }
+  /** The mouth of the balloon opens. `wall`: something stands behind it. */
+  | { what: "puff"; cart: Cart; wall: boolean };
 
 /** How far it falls in every equal piece of time, next to the first one: 1, 3, 5, 7. */
 export const falls = (moment: number) => 2 * moment - 1;
@@ -61,6 +64,14 @@ export function solves(id: Id, act: Act): boolean {
       return act === "together";
     case "dare":
       return act === "rough";
+    case "puff":
+      // The air goes to the right, and it pushes back.
+      return act === "left";
+    case "wall":
+      // What stands behind the mouth isn't asked for (cart.ts).
+      return act === "equal";
+    case "stones":
+      return act === (rolls("empty").far > rolls("full").far ? "light" : "heavy");
     case "around":
       return flies(Number(act)) === "circles";
   }
@@ -75,5 +86,7 @@ export function shows(id: Id, act: Act): Show {
   if (id === "tilt") return { what: "raise", on: "wood", to: slips("wood") };
   if (id === "load") return { what: "raise", on: "wood", to: slips("wood"), two: true };
   if (id === "start") return { what: "lower", on: "wood", from: slips("wood"), to: LOWER };
+  if (id === "puff" || id === "wall" || id === "stones")
+    return { what: "puff", cart: id === "stones" ? "full" : "empty", wall: id === "wall" };
   return { what: "fall" };
 }

@@ -89,6 +89,11 @@ export interface GameProps<Item> {
   ways?: Way[];
   /** The id of the place that one came from, so that one arrives at the gate that leads there. */
   from?: string;
+  /**
+   * The round that one came for, by the id of its item, when a link of another subject leads to it. The game begins there,
+   * and what waited in the middle still waits for afterwards.
+   */
+  visit?: string;
   /** What the game remembers for good, such as what was built. What waits in the middle goes to `onSave`. */
   keep?: Keep;
   /** Something was finished or understood in the game. It doesn't know what that may lead to. */

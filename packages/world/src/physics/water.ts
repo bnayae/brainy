@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { BAR, BOARD, BOUNCE, basin, IN, OWN } from "./basin";
+import { Inks, outline } from "./ink";
 import { type Hour, paint } from "./light";
 import { depth, Plunge } from "./motion";
 import { Bodies, type Body, Line } from "./things";
@@ -31,6 +32,8 @@ const see = "vec3 e_=normalize(cameraPosition-vP);float k_=pow(1.-max(0.,dot(n,e
 /** The water beside the way, and what is tried in it. */
 export class Water {
   readonly group: T.Group;
+  /** The ink around it. */
+  readonly lines: Inks;
   readonly #hits;
   readonly #apples: Bodies;
   readonly #iron: Bodies;
@@ -62,24 +65,34 @@ export class Water {
     this.#apples = new Bodies("apple", 1, now);
     this.#iron = new Bodies("iron", 1, now);
     const own = (code: string, more: object = {}) =>
-      paint(now, `${code}${BOUNCE}`, { vertex: OWN, head: "varying vec3 vO;", ...more });
+      paint(now, `ink=0.;${code}${BOUNCE}`, {
+        vertex: OWN,
+        head: "varying vec3 vO;float ink;",
+        after: "c=mix(c,vec3(.055,.040,.085),clamp(ink,0.,1.)*.9);solid=max(solid,ink);",
+        ...more,
+      });
+    /** The ink along the edges of a cube, which is so big from its middle to its side. */
+    const edges = (half: number) =>
+      `vec3 a_=abs(vO)/${half.toFixed(3)};float m_=max(a_.x,max(a_.y,a_.z)),l_=min(a_.x,min(a_.y,a_.z)),e0=a_.x+a_.y+a_.z-m_-l_;ink=smoothstep(.90,.945,e0+.03*(vn(vO.xy*40.+vO.z*31.)-.5));c*=a_.y>=m_?1.08:a_.x>=m_?.74:1.;`;
     this.#coin = new T.Mesh(
       new T.CylinderGeometry(SIZE.coin, SIZE.coin, 0.028, 40).rotateX(Math.PI / 2),
-      own(METAL(COPPER)),
+      own(
+        `${METAL(COPPER)}float r_=length(vO.xy)/${SIZE.coin};ink=max(smoothstep(.91,.95,r_),smoothstep(.03,.015,abs(r_-.78))*.8);`,
+      ),
     );
     const cube = (size: number) => new RoundedBoxGeometry(size, size, size, 2, size * 0.07);
     this.#ice = new T.Mesh(
       cube(SIZE.ice),
       own(
-        `${see}float a=vn(vO.xy*9.+vO.z*7.),b=vn(vO.yz*17.);c=mix(vec3(.66,.84,.94),vec3(1.08,1.12,1.14),clamp(k_*1.1+.5*a+.25*b-.15,0.,1.));solid=.72+.28*k_;`,
+        `${see}float a=vn(vO.xy*9.+vO.z*7.),b=vn(vO.yz*17.);c=mix(vec3(.66,.84,.94),vec3(1.08,1.12,1.14),clamp(k_*1.1+.5*a+.25*b-.15,0.,1.));solid=.72+.28*k_;${edges(SIZE.ice / 2)}`,
         { transparent: true },
       ),
     );
     this.#cubes = [
       // The inside of an apple, with its skin on top.
-      `c=mix(vec3(.97,.90,.70),vec3(.90,.80,.55),vn(vO.xy*13.+vO.z*9.));c=mix(c,vec3(.80,.11,.08),smoothstep(.118,.126,vO.y));`,
-      `${see}c=mix(vec3(.20,.62,.86),vec3(.74,.92,1.05),clamp(k_*1.2+.16*vn(vO.xy*7.+time*.4),0.,1.));solid=.80+.2*k_;`,
-      METAL(COPPER).replace(/c\*=1[^;]*;$/, ""),
+      `c=mix(vec3(.97,.90,.70),vec3(.90,.80,.55),vn(vO.xy*13.+vO.z*9.));c=mix(c,vec3(.80,.11,.08),smoothstep(.118,.126,vO.y));${edges(SIZE.cube / 2)}`,
+      `${see}c=mix(vec3(.20,.62,.86),vec3(.74,.92,1.05),clamp(k_*1.2+.16*vn(vO.xy*7.+time*.4),0.,1.));solid=.80+.2*k_;${edges(SIZE.cube / 2)}`,
+      `${METAL(COPPER).replace(/c\*=1[^;]*;$/, "")}${edges(SIZE.cube / 2)}`,
     ].map((code, i) => new T.Mesh(cube(SIZE.cube), own(code, { transparent: i === 1 })));
     this.#cubes.forEach((m, i) => {
       m.position.set(CUBES[i] ?? 0, BOARD.y + SIZE.cube / 2, BOARD.z);
@@ -89,6 +102,7 @@ export class Water {
       hull(),
       own(`${METAL("0.62,.66,.76")}c*=gl_FrontFacing?1.:.5;`, { side: T.DoubleSide }),
     );
+    this.#boat.add(outline(this.#boat.geometry, 0.009));
     this.#arrows = [0, 1].map(() => new Arrow());
     // Small rooms with air between the cells of the apple.
     this.#air = dots(46, (i) => {
@@ -107,6 +121,7 @@ export class Water {
       new Plunge(HANGS.cubes, IN.water, rest("iron", SIZE.iron * 2, true) ?? low + SIZE.iron, dense.iron < 1),
     ];
     group.add(this.#apples.mesh, this.#iron.mesh, this.#coin, this.#ice, this.#boat, this.#air, this.#rising);
+    this.lines = new Inks(group);
     group.add(...this.#cubes, ...this.#strings.map((l) => l.mesh), ...this.#arrows.map((a) => a.mesh));
     this.set(null, false);
   }
@@ -347,7 +362,7 @@ export class Arrow {
 }
 
 /** Small round lights: bubbles, and the rooms in an apple. */
-function dots(n: number, where: (i: number) => [x: number, y: number, z: number, size: number]) {
+export function dots(n: number, where: (i: number) => [x: number, y: number, z: number, size: number]) {
   const all = Array.from({ length: n }, (_, i) => where(i));
   const g = new T.BufferGeometry();
   g.setAttribute(

@@ -21,7 +21,7 @@ export class Earth {
   constructor(map: T.Texture | undefined, now: Hour, speeds: readonly { speed: number; colour: string }[]) {
     const u = { ...now, map: { value: map }, show: { value: 0 } };
     this.#ball = new T.Mesh(
-      new T.SphereGeometry(1, 56, 36),
+      new T.SphereGeometry(1, 48, 28),
       new T.ShaderMaterial({
         uniforms: u,
         vertexShader:

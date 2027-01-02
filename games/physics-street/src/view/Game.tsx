@@ -25,7 +25,7 @@ import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session, soFar } from "../logic";
+import { onRails, type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { choiceAt, Scene } from "./scene";
@@ -54,12 +54,17 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   start: { name: "ייעצר או ימשיך?", note: "חיכוך בעמידה ובתנועה" },
   load: { name: "ריק מול מלא", note: "מי מחליק ראשון" },
   dare: { name: "בדיוק בסימן", note: "אתגר של חיכוך וזווית" },
+  puff: { name: "לאן תיסע העגלה?", note: "בלון שדוחף אוויר" },
+  wall: { name: "צריך קיר?", note: "איך טיל טס בחלל" },
+  stones: { name: "ריקה מול עמוסה", note: "אותו כוח, מסה אחרת" },
   around: { name: "להקיף את הארץ", note: "תפוח מהר גבוה מאוד" },
 };
 
 const rubs = ["חיכוך", "משטח", "קרש", "החלקה", "זווית", "friction"];
+const pushes = ["ניוטון", "החוק השלישי", "פעולה ותגובה", "בלון", "טיל", "עגלה", "כוח", "newton", "rocket"];
 const words: Partial<Record<Round["id"], string[]>> = {
   ...{ layer: rubs, grain: rubs, tilt: rubs, start: rubs, load: rubs, dare: rubs },
+  ...{ puff: pushes, wall: pushes, stones: pushes },
 };
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
@@ -84,6 +89,7 @@ export default function Game({
   tips,
   ways,
   from,
+  visit,
   onMap,
   covered,
   saved,
@@ -99,6 +105,9 @@ export default function Game({
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,
     });
+    // Whoever was brought here by another subject begins at its round, and one's own place waits. Coming by the gate one is there again.
+    if (visit) kept.session.visit(visit);
+    else kept.session.leave();
     return kept.session;
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
@@ -151,10 +160,10 @@ export default function Game({
   /** There is only one thing to do, and that is to go on. */
   const on = opens || (done && !show);
   // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
-  const came = ways?.find((w) => placeById(w.id));
+  const came = visit ? undefined : ways?.find((w) => placeById(w.id));
   const home = came?.id ?? HOME;
   // "אל הכיכר" in one word is "לכיכר".
-  const homeward = `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
+  const homeward = visit ? "למקום שבאנו ממנו" : `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
   const out = came?.go ?? onLeave;
   const choice = choiceAt(state, spot);
   const act = useCallback(() => {
@@ -235,13 +244,17 @@ export default function Game({
           </>
         }
       >
-        <div className="ps" data-menu={menu || undefined}>
+        <div
+          className="ps"
+          data-menu={menu || undefined}
+          data-rails={onRails.includes(round.id) || undefined}
+        >
           {flat ? (
             <div className="ps-flat" />
           ) : (
             <World
               character={character}
-              from={from === undefined ? undefined : home}
+              from={visit ? "cart" : from === undefined ? undefined : home}
               home={home}
               calm={calm}
               sound={sound}

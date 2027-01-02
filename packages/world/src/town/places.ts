@@ -9,10 +9,13 @@ import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
-export interface Greets {
+export interface Arrives {
   stands: [x: number, z: number, turn: number];
   /** How far up one looks: less than 0 is up. */
   tilt: number;
+}
+/** And what is said about it. */
+export interface Greets extends Arrives {
   /** The signs of the elements that are lit in the house that is their table. */
   lights: readonly string[];
   name: string;
@@ -48,7 +51,7 @@ export interface TownPlace {
    */
   hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
   /** What somebody who comes from a certain place is shown first: where they stand and which way they look, what is lit, and what is said about it. */
-  greets?: Readonly<Record<string, Greets>>;
+  greets?: Readonly<Record<string, Arrives | Greets>>;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */

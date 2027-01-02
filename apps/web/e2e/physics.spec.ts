@@ -37,7 +37,12 @@ async function fits(page: Page) {
 }
 
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
-async function pick(page: Page, stage: "tree" | "water" | "slope" | "earth", i: number, name: string) {
+async function pick(
+  page: Page,
+  stage: "tree" | "water" | "slope" | "cart" | "earth",
+  i: number,
+  name: string,
+) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const tall = width < height;
   // The water and the board are beside the way, so their circles go along it.
@@ -46,8 +51,10 @@ async function pick(page: Page, stage: "tree" | "water" | "slope" | "earth", i: 
       ? [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)]
       : stage === "slope"
         ? [1.2, -10.3 + (1 - i) * (tall ? 0.83 : 1.2)]
-        : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
-  await walk(page, at, stage === "water" || stage === "slope" ? 0.2 : 0.28);
+        : stage === "cart"
+          ? [-1.2, -10.3 - (1 - i) * (tall ? 0.83 : 1.2)]
+          : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
+  await walk(page, at, stage === "tree" || stage === "earth" ? 0.28 : 0.2);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
 }
@@ -142,6 +149,40 @@ test.describe("in the orchard of the street of physics", () => {
     await says(page, "נכון, ממש ליד הסימן");
     await fits(page);
     await shot(page, "5g-slides");
+    expect(errors).toEqual([]);
+  });
+
+  test("the cart goes to the other side of the air, needs no wall, and is slower when it is full", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "לאן תיסע העגלה");
+    await says(page, "מה דוחף טיל למעלה?");
+    await fits(page);
+    await shot(page, "5h-rocket");
+    await button(page, "הלאה").click();
+    await button(page, "זוג").click();
+    await says(page, "כוחות באים בזוגות");
+    await fits(page);
+    await shot(page, "5i-pair");
+    await button(page, "זוג").click();
+    await pick(page, "cart", 0, "ימינה");
+    await says(page, "הפתעה: היא נסעה לצד השני");
+    await fits(page);
+    await shot(page, "5j-other-side");
+    await button(page, "הלאה").click();
+    await pick(page, "cart", 1, "אותו דבר");
+    await says(page, "נכון, בדיוק לאותו סימן");
+    await fits(page);
+    await shot(page, "5k-wall");
+    await button(page, "הלאה").click();
+    await pick(page, "cart", 0, "הריקה");
+    await says(page, "נכון, הריקה הגיעה רחוק יותר");
+    await fits(page);
+    await shot(page, "5l-stones");
     expect(errors).toEqual([]);
   });
 
