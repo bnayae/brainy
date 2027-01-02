@@ -134,7 +134,7 @@ export class Hall {
       (z < -8.3 ? 0 : z < -4.6 ? 1 : z < 0.5 ? 2 : 3) * 3 + (x < -1.4 ? 0 : x < 2.2 ? 1 : 2);
     const LIFT = 12;
     const isLift = (x: number, y: number, z: number) =>
-      Math.abs(z - lift.z) < 1.35 && Math.abs(x) > (y < 0.25 ? 6.02 : 5.72) && y > -1;
+      Math.abs(z - lift.z) < 1.35 && Math.abs(x) > (y < 0.25 ? 6.3 : 5.72) && y > -1;
     const stands = apart(shaped(parts, `${name}-things`), LIFT + 1, (x, y, z) =>
       isLift(x, y, z) ? LIFT : piece(x, z),
     );

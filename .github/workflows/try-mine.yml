@@ -1,9 +1,10 @@
 name: Try
 on: { push: { branches: [claude/project-thread-d2zrh8] } }
 permissions: { contents: read }
-concurrency: { group: try-mine-last, cancel-in-progress: true }
+concurrency: { group: try-mine-down, cancel-in-progress: true }
 jobs:
   play:
+    if: false
     runs-on: ubuntu-24.04
     strategy: { fail-fast: false, matrix: { size: [galaxy-a16, galaxy-a16-sideways, desktop] } }
     timeout-minutes: 40
@@ -27,7 +28,7 @@ jobs:
           done
   film:
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { part: [feather, enters, turns, door, crews, moved, down, cage, listen, half, tired, first, wash] } }
+    strategy: { fail-fast: false, matrix: { part: [down] } }
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
