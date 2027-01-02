@@ -9,6 +9,7 @@ export {
   metals,
   type Verdict,
 } from "./alloy";
+export { type Made, made, plateOf, testOf } from "./made";
 export { type Step, stepOf, waitsOf } from "./next";
 export { type Order, order, type Plate, plates } from "./order";
 export { fill, type Script, script } from "./script";

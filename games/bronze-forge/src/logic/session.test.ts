@@ -256,7 +256,7 @@ describe("a visit", () => {
     make(s);
     expect(s.state.made).toBe(8);
     s.again();
-    expect(seen.kept.at(-1)).toEqual({ made: 0 });
+    expect(seen.kept.at(-1)).toMatchObject({ made: 0 });
     // The giant is built again, and no card comes twice.
     make(s);
     expect(s.state.card).toBeNull();

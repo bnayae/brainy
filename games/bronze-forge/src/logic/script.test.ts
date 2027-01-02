@@ -11,7 +11,9 @@ const lines = (of: unknown): string[] =>
   typeof of === "string" ? [of] : typeof of === "object" && of ? Object.values(of).flatMap(lines) : [];
 
 test("what is filled in while one plays is something that is known there", () => {
-  const known = [..."base extra all and total size guess made count name right".split(" ")];
+  const known = [
+    ..."base extra all and total size guess made count name right n sets parts set added same sum".split(" "),
+  ];
   for (const s of scripts)
     for (const line of lines(s.words))
       for (const [, name] of line.matchAll(/\{(\w*)\}?/g))

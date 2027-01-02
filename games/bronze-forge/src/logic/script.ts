@@ -1,6 +1,6 @@
 import { z } from "@brainy/game-sdk";
 import { answer, metals } from "./alloy";
-import { order } from "./order";
+import { order, why } from "./order";
 import { type Waits, waits } from "./waits";
 
 const line = z.string().min(2).max(170);
@@ -10,6 +10,8 @@ const two = <T extends z.ZodType>(one: T) => z.object({ base: one, extra: one })
 /** A question about the plate that came out otherwise: how it is called when it is bad, and when it is nearly right. */
 const off = { much: short, little: short, text: line };
 
+/** An exercise that is made from numbers (made.ts says which there are). */
+const made = z.object({ say: line, hints: z.array(line).length(2), why });
 /**
  * Everything that is said about one material while one makes it. What stands in braces is filled in at that moment:
  * {base}, {extra} and {all} are how much was cast, {and} is the second metal with its amount, {total} what was asked.
@@ -48,6 +50,13 @@ const words = z.object({
     ) as Record<Exclude<Waits, "test">, z.ZodTuple<[z.ZodString, z.ZodString]>>,
   ),
   sum: z.object({ title: line, all: line, some: line }),
+  /** By what is given: much of the first metal, of the second, or of both. */
+  make: z.object({
+    test: z.object({ name: short, ask: z.object({ base: line, extra: line, total: line }) }),
+    base: made,
+    extra: made,
+    total: made,
+  }),
 });
 
 /**

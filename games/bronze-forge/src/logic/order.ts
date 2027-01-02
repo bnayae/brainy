@@ -4,7 +4,7 @@ import { metals } from "./alloy";
 const line = z.string().min(2).max(140);
 const count = z.number().int().min(1);
 /** Three ways to say why it worked, and one of them is right. Each of the others says what is wrong with it. */
-const why = z
+export const why = z
   .object({
     ask: line,
     reasons: z
@@ -12,7 +12,7 @@ const why = z
         z.object({
           text: line,
           /** What is in its circle: the name of a drawing (view/reasons.ts), or what is written there, such as 4 × 9 or 1/10. */
-          draw: z.string().min(1).max(8),
+          draw: z.string().min(1).max(20),
           right: z.literal(true).optional(),
           tell: line,
         }),
@@ -23,7 +23,7 @@ const why = z
 export const plates = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
 export type Plate = (typeof plates)[number];
 
-/** Something that Hephaestus asks for. The first eight finish the giant, and the rest are for a test. */
+/** Something that Hephaestus asks for. The first eight finish the giant, and the rest are made while one plays (made.ts). */
 export const order = z
   .object({
     id: z.string(),
@@ -56,6 +56,8 @@ export const order = z
     /** The bars lie in sets of ten, so that the ratio is seen. */
     sets: z.boolean(),
     why: why.optional(),
+    /** Its why fits every other plate too. */
+    always: z.literal(true).optional(),
   })
   .refine((o) => Object.keys(o.ask).length === 1, "one number is given")
   .refine((o) => (o.use === "build") === (!!o.plate && !!o.why), "a plate of the giant comes with a why");
