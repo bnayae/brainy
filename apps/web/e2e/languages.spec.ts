@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { looksFor } from "./globe";
 import { quick } from "./pace";
 import { probe } from "./probe";
 import { does, press, shooter, slow, told, walk, watch, where } from "./walk";
@@ -513,6 +514,63 @@ test.describe("all of it in English", () => {
       expect(errors).toEqual([]);
     });
 
+  const countries = {
+    BR: "ברזיל",
+    JP: "יפן",
+    EG: "מצרים",
+    TZ: "טנזניה",
+    PE: "פרו",
+    IS: "איסלנד",
+    GR: "יוון",
+    NO: "נורווגיה",
+    IL: "ישראל",
+  };
+  for (const [id, name] of Object.entries(countries))
+    test(`on the globe, ${id}`, async ({ page }) => {
+      test.skip(!!only && !only.includes(id));
+      await quick(page);
+      await draws(page);
+      const errors = watch(page);
+      await page.addInitScript(
+        (others) => localStorage.setItem("brainy.globe.asked", others),
+        Object.keys(countries)
+          .filter((other) => other !== id)
+          .join(" "),
+      );
+      await page.goto("/#/place/countries");
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      await walk(page, width < height ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+      await expect(button(page, "Choose the country at the marker")).toBeVisible(slow);
+      const now = look(page, `globe-${id}`);
+      await now();
+      await looksFor(page, name, "en");
+      await now();
+      await button(page, "Choose the country at the marker").click();
+      const signs = page.locator(".tw-signs").getByRole("button");
+      await expect(signs.first()).toBeVisible(slow);
+      const pressed = new Set<string>();
+      for (let i = 0; i < 22; i++) {
+        await page.waitForTimeout(2500);
+        await now((await page.locator(".tw-signs").innerText()).replace(/\n/g, " / "));
+        const names = await signs.evaluateAll((all) =>
+          all.map((b) => b.ariaLabel ?? (b as HTMLElement).innerText),
+        );
+        const next = names.findIndex((n) => !pressed.has(n));
+        if (next >= 0) {
+          pressed.add(names[next] as string);
+          await signs.nth(next).click({ force: true });
+          continue;
+        }
+        // All of this page was seen: back to the country.
+        const back = page.getByRole("button", { name: /^Back to / });
+        if (!(await back.count()) || (await button(page, "Back to the globe").count())) break;
+        await back.first().click();
+      }
+      expect.soft(await drawn(page), `Hebrew drawn in ${id}`).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
   const games = [
     "geometry-triangles",
     "geometry-areas",
@@ -552,7 +610,7 @@ test.describe("all of it in English", () => {
           if (at)
             await walk(
               page,
-              [at.x + [1.5, 0, -1.5, 0][i % 4]!, at.z - [0, 2, 0, 1][i % 4]!],
+              [at.x + ([1.5, 0, -1.5, 0][i % 4] ?? 0), at.z - ([0, 2, 0, 1][i % 4] ?? 0)],
               0.4,
               true,
             ).catch(() => {});

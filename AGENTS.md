@@ -120,6 +120,14 @@ Everything in the 3D world is made once and used again: houses, bridges, trees, 
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
 
+## Words and languages
+
+The Hebrew stays in the code, where it is used, and the build turns it into the other languages (`docs/languages.md`). Three rules keep a sentence whole (2027-01-02):
+
+- One sentence is one text, with its values inside it (`נשארו ${n} תפוחים`), never glued from pieces. Another language has another order.
+- Words in a finished sentence are never cut or replaced (`replace`, `slice`, `includes`). Write both sentences.
+- A word that is painted into a picture has its line in `packages/world/model/signs-in.py`. A picture without words is better.
+
 ## Speed
 
 The owners want the app to stay as fast as it is, however much is added. `docs/speed.md` says how, and `budgets.json` holds the most that each part may weigh. CI stops what goes over it, and only an owner raises a number.

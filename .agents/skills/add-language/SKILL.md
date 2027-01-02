@@ -15,8 +15,9 @@ No person reviews a translation here, so the way itself has to find the mistakes
 4. **Translate street by street**, with the code of the screen open. Then `node tools/texts/cli.mjs put <id> file.json`.
 5. **Two reviews**, by agents that don't see each other and don't see why the translator chose anything.
 6. **Mend, and check:** `node tools/texts/cli.mjs check <id>`.
-7. **Signs:** `languages/<id>/signs.json`, then `python packages/world/model/signs-in.py <id>`, and look at every picture.
-8. **Play it** in a browser at Galaxy A16 size, upright and sideways: `languages.spec.ts`.
+7. **Signs:** `languages/<id>/signs.json`, then `python packages/world/model/signs-in.py <id>`, and look at every picture. The neon of the street of chemistry is bent from lines (`neon-in.ts`): a test names the letters that are missing.
+8. **Pictures of the streets** that show a sign (the map, and what is seen through a gate): `VITE_LANGUAGES=he,<id> LANGUAGE=<id> node packages/world/model/arrivals.mjs map:times view:times times …`.
+9. **Play it** in a browser at Galaxy A16 size, upright and sideways: `languages.spec.ts` goes through every activity, and says where a Hebrew word is left and where a line is cut. Look at its pictures too.
 
 ## Translating
 
@@ -38,6 +39,8 @@ Give each to a fresh agent, with only what is written here.
 **Hide mistakes of your own** in the copy that the reviewers get, 20 or more of every kind: another number, up for down, row for column, "by" for "times", a wrong button, clumsy grammar. A review that misses more than one of them didn't read, and is done again. Write in the log how many each one found.
 
 The first round (829 texts, 24 hidden mistakes): each review found all 24. The screen also found 62 real ones, such as "find the right triangle" for the correct one, which in geometry is another triangle. The way back found one more kind: a button that said "start" and lights a window.
+
+The second round (4,497 texts, 35 hidden mistakes): each review missed one, and not the same one, so between them they found all. The screen found 241 real ones more, the way back 22. A third, smaller one (612 texts, most of them names, 9 hidden): one reviewer found all 9, and 2 real ones.
 
 ## Hard things
 
