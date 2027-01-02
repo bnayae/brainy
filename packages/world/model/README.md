@@ -81,7 +81,7 @@ python3 $M/pack.py <הריפו>/packages/world/assets/cow/cow 1280 82
 - `hall.mjs`: איפה הולכים, התא הלבן, והאריזה (`pack.mjs`, ‏`forms.mjs`). מה שזז נמצא ב-`src/town/body/`.
 - `boards.py`, `gate.mjs`: הקרשים שמעל שני השערים, והשער בגן החי. אחרי `town.mjs` מריצים את `gate.mjs` שוב.
 
-ספריות: numpy, scipy, pillow ו-`fast-simplification`, כולן ברישיון חופשי. את שני הקבצים `.bin` אורזים בסוף שוב עם `zopfli`, והם קטנים בעוד 5%.
+ספריות: numpy, scipy, pillow ו-`fast-simplification`, כולן ברישיון חופשי. את הקבצים `.bin` אורזים בסוף שוב עם `zopfli`: `python3 packages/world/model/tight.py` עובר על כולם, והם קטנים בעוד כמה אחוזים.
 
 ```bash
 node packages/world/model/body/sources.mjs <החבילה> /tmp/src
