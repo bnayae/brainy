@@ -4,7 +4,7 @@ import { askedFor, looksFor } from "./globe";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
-import { clear, looksAtAnother, showStick, where } from "./walk";
+import { clear, comes, looksAtAnother, showStick, where } from "./walk";
 import { before, knows, shelves } from "./words";
 
 const slow = { timeout: 90_000 };
@@ -1540,7 +1540,7 @@ test.describe("walking between the places", () => {
     for (let asked = 0; asked < 14; asked++) {
       for (const x of [2.5, 4.35, 6.2]) {
         await walk(page, [x, 3.7]);
-        if (!(await choose.isVisible())) continue;
+        if (!(await comes(choose))) continue;
         await choose.click();
         await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
         if (await on.isVisible()) break;
@@ -1611,7 +1611,7 @@ test.describe("walking between the places", () => {
     await shot(page, "34-city");
     for (const x of [2.5, 4.35, 6.2]) {
       await walk(page, [x, 3.7]);
-      if (!(await choose.isVisible())) continue;
+      if (!(await comes(choose))) continue;
       await choose.click();
       await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
       if (await words.filter({ hasText: "נכון. בעברית" }).isVisible()) break;
@@ -1660,7 +1660,7 @@ test.describe("walking between the places", () => {
     for (let part = 0; part < 9 && !(await on.isVisible()); part++) {
       const before = await said.innerText();
       await walk(page, [part % 2 ? 1.3 : -1.3, -23.4]);
-      if (!(await choose.isVisible())) continue;
+      if (!(await comes(choose))) continue;
       await choose.click();
       await expect(said).not.toHaveText(before, slow);
       await expect(on.or(button(page, "לשמוע שוב"))).toBeVisible(slow);
@@ -1675,7 +1675,7 @@ test.describe("walking between the places", () => {
     await fits(page);
     for (const x of [-1.3, 1.3]) {
       await walk(page, [x, -23.4]);
-      if (!(await choose.isVisible())) continue;
+      if (!(await comes(choose))) continue;
       await choose.click();
       await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב|עוד לא/, slow);
       if (await on.isVisible()) break;
@@ -1726,7 +1726,7 @@ test.describe("walking between the places", () => {
     const find = async (all: readonly (readonly [number, number])[], right: RegExp) => {
       for (const [i, spot] of all.entries()) {
         await walk(page, spot, 0.3);
-        if (!(await choose.isVisible())) continue;
+        if (!(await comes(choose))) continue;
         await choose.click();
         await expect(words).toContainText(/נכון!|שוב|קודם|אומר/, slow);
         await pictures(page, 4);
@@ -1950,7 +1950,7 @@ test.describe("walking between the places", () => {
     await looksAtAnother(page, (i) => shot(page, `done-${i}`));
     for (const x of [-7.2, -3.8]) {
       await walk(page, [x, -22.2], 0.3);
-      if (!(await choose.isVisible())) continue;
+      if (!(await comes(choose))) continue;
       await choose.click();
       await expect(words).toContainText(/נכון!|עוד סגורה/, slow);
       await pictures(page, 4);
