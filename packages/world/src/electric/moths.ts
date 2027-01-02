@@ -7,7 +7,7 @@ const WIDE = 0.46;
 
 /**
  * The moths of the first lamp. Each circuit that works brings one more, so one sees how far one has come, and nothing about the lamp itself
- * changes: it shines as it always does. While it shines they fly around it, and while it is dark they sit on its glass and wait.
+ * changes: it shines as it always does. While it shines they fly around it, and while it is dark they sit on the iron below its glass and wait.
  * They are drawn by the graphics card, so they are sharp from near and cost no triangles.
  */
 export class Moths {
@@ -41,8 +41,8 @@ export class Moths {
 float here=clamp(many-nth,0.,1.),a=nth*2.399,t=time*(1.05+.17*mod(nth,3.))*(mod(nth,2.)<.5?1.:-1.)+a;
 // Around the glass, never on the same way twice, and a little shaky.
 vec3 round=vec3(cos(t)*(.78+.1*mod(nth,4.)),.18+.34*sin(t*1.7+a)+.05*sin(time*9.+a*3.),sin(t)*(.78+.1*mod(nth,4.)));
-// Where it sits on the glass, on the side of the street and of the wall.
-float s=.15+nth*.42;vec3 sits=vec3(cos(s)*.50,-.30+.13*mod(nth*2.,5.),sin(s)*.50);
+// Where it sits on the iron below the glass: two on the cap, and the others down the post, once on this side and once on that one.
+float s=mod(nth,2.)<.5?2.:-.3,far=nth<1.5?.33:.13;vec3 sits=vec3(cos(s)*far,-1.-.36*nth-.06*sin(a*7.),sin(s)*far);
 vec3 p=vec3(${lamp.x.toFixed(3)},${(RISE + BULB).toFixed(3)},${lamp.z.toFixed(3)})+mix(sits,round,fly)+vec3(3.2*cos(a),2.6,4.)*pow(1.-here,2.);
 vFlap=mix(.72,abs(sin(time*17.+a*5.)),max(fly,1.-here));vTurn=mix(a,.5*sin(t*1.3),fly);vWarm=fly;
 vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=here>.001?h*projectionMatrix[1][1]*.5*${WIDE.toFixed(2)}/max(.1,-v.z):0.;v.z+=.12;gl_Position=projectionMatrix*v;}`,
