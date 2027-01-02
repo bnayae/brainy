@@ -9,6 +9,7 @@ import {
 } from "@brainy/world/town/plays";
 import { PLACES, type SizesTask, sizes, TOWNS } from "../../logic";
 import { CHOOSE } from "../acts";
+import { LARGER } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./sizes-drawings";
 import { shown as example, km, latOf, REASONS, waysOf, words } from "./sizes-words";
@@ -192,6 +193,7 @@ export const sizesStation =
     return {
       id,
       title: "המפה משקרת",
+      drawing: LARGER,
       game,
       door: craft.spot(0, SIZES.line),
       name: craft.out([0, 3.4, 0.6]),

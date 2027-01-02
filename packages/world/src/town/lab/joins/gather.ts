@@ -20,7 +20,7 @@ import {
   tryOut,
 } from "./goals";
 import { evening, Pointing } from "./pointing";
-import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
+import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View, WALL } from "./stage";
 import type { Waters } from "./waters";
 
 /** The stone on which the atoms take hold of each other. */
@@ -128,6 +128,10 @@ export class Gather implements Stage {
   }
   get pointsAt() {
     return this.#tile?.symbol;
+  }
+  readonly goal = WALL;
+  get open() {
+    return this.#mine;
   }
   get #mine() {
     return this.#ladder.now.from === "wall";
@@ -288,7 +292,7 @@ export class Gather implements Stage {
   }
 
   step(now: Now, out: Drawn) {
-    const { dt, her, up, calm, on, here } = now;
+    const { dt, her, up, calm, on, here, near } = now;
     this.#clock += dt;
     this.#t += dt;
     this.#made = [];
@@ -297,7 +301,7 @@ export class Gather implements Stage {
     this.#point(taking, now);
     this.#follow(now);
     this.#seen += ((this.#mine ? 1 : 0) - this.#seen) * (1 - Math.exp(-dt * 3));
-    const calls = taking && this.#taken.length > 0;
+    const calls = near || (taking && this.#taken.length > 0);
     const beat = calm ? 0.6 : 0.6 + 0.4 * Math.sin(this.#clock * 3.2);
     this.#stone.set(
       this.#onStone && this.#phase !== "made" ? 1 : calls ? beat : 0,

@@ -1,5 +1,6 @@
 import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
+import type { PlayGoal } from "../../plays/play";
 import type { Made, Task, Three } from "../data";
 import type { Dot, Molecule } from "../glass";
 import type { Tag } from "../names";
@@ -32,7 +33,7 @@ export interface Now {
   on: number;
   /** Somebody is on it. */
   here: boolean;
-  /** Somebody walks by, and could stop: the stone calls them. */
+  /** Somebody walks by and could stop, or walks about and doesn't get here: the stone calls them. */
   near: boolean;
 }
 /** Everything that is drawn of glass, and its letters. */
@@ -43,8 +44,16 @@ export interface Drawn {
 }
 export type Sounds = "tap" | "right" | "place" | "throw";
 
+/** Where a stage is for whoever isn't there yet, and where its name hangs. */
+export interface StageGoal extends PlayGoal {
+  hangs: readonly [x: number, y: number, z: number];
+}
 /** A place in the street where the player does something with molecules. */
 export interface Stage {
+  /** Three of them are steps of one ladder, and have the same place before the wall. */
+  readonly goal: StageGoal;
+  /** There is something to do in it now. Without it there always is. */
+  readonly open?: boolean;
   /** What lies on the ground, and belongs to the scene of the street. */
   readonly ground: T.Object3D;
   /** What hangs in the air and isn't made of balls. It is drawn over the finished picture. */
@@ -77,6 +86,17 @@ export interface Stage {
   /** The street is closed. */
   dispose?(): void;
 }
+
+/** All of them are made before the wall of the elements, one step after the other. */
+export const WALL: StageGoal = {
+  id: "wall",
+  name: "בונים מולקולות",
+  drawing:
+    "M12 11a3.200 3.200 0 1 0 0-6.400a3.200 3.200 0 0 0 0 6.400M5.800 20.500a2.300 2.300 0 1 0 0-4.600a2.300 2.300 0 0 0 0 4.600M18.200 20.500a2.300 2.300 0 1 0 0-4.600a2.300 2.300 0 0 0 0 4.600M10.300 10.600L7.200 16.200M13.700 10.600l3.100 5.600",
+  at: [-1.86, -20.6],
+  sight: [-1.86, 2.2, -24],
+  hangs: [-1.86, 3.4, -26],
+};
 
 /** The stones of the street are six-sided. This is half of how far apart two sides of one are, a little inside its joint. */
 const STONE = (0.62 * Math.sqrt(3)) / 2;

@@ -188,8 +188,8 @@ export class PlaceScene {
         this.glows.push(air);
         this.scene.add(air);
       }
-    if (Made && o.lab && says)
-      this.lab = new Made({
+    if (Made && o.lab && says) {
+      const lab = new Made({
         ...this.#shared,
         ...says,
         data: o.lab,
@@ -198,6 +198,12 @@ export class PlaceScene {
         mist: o.mood.mist,
         light,
       });
+      this.lab = lab;
+      for (const { mesh } of lab.names) {
+        this.glows.push(mesh);
+        this.scene.add(mesh);
+      }
+    }
   }
   get time() {
     return this.#shared.time;
