@@ -1300,6 +1300,17 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  for (const [id, name] of [["EG", "מצרים"], ["GR", "יוון"], ["NL", "הולנד"], ["US", "ארצות הברית"], ["CA", "קנדה"], ["MX", "מקסיקו"], ["MG", "מדגסקר"], ["MN", "מונגוליה"], ["AU", "אוסטרליה"], ["NZ", "ניו זילנד"], ["PE", "פרו"], ["TZ", "טנזניה"], ["IS", "איסלנד"], ["NO", "נורווגיה"], ["BR", "ברזיל"], ["IL", "ישראל"], ["JP", "יפן"]] as const)
+    test(`still of ${id}`, async ({ page }) => {
+      test.setTimeout(900_000);
+      await page.addInitScript(() => localStorage.setItem("brainy.street.hold", "3"));
+      const words = await findCountry(page, id, name);
+      await expect(page.locator(".tw-signs")).not.toBeEmpty(slow);
+      await page.waitForTimeout(6000);
+      await shot(page, `still-${id}`);
+      console.log("SAYS", id, await words.textContent());
+    });
+
   for (const { id, name, capital, people, thing, moment } of [
     { id: "EG", name: "מצרים", capital: "קהיר", people: "110 מיליון", thing: "תמרים", moment: /1869/ },
     { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
