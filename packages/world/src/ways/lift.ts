@@ -44,10 +44,10 @@ class Lift implements Way {
     );
     flame.position.set(...FLAME);
     flame.renderOrder = 4;
-    // Deep in there it glows too, and one doesn't see where the rock ends.
+    // Deep in there it glows too, and one doesn't see where the rock ends. It is round above, as the arch is, and hides behind it.
     const deep = kit.pane(
       new T.PlaneGeometry(3.3, 3.8),
-      "void main(){vec2 u=vec2(vO.x/1.5,(vO.y-.10)/1.75);float r=length(u),k=pow(max(0.,1.-r*.86),1.5);vec3 dark=vec3(.045,.022,.030),warm=mix(vec3(.62,.17,.035),vec3(1.,.74,.34),smoothstep(.45,.98,k));gl_FragColor=vec4(mix(dark,warm,k*burns*(.95+.05*sin(time*2.1)*sin(time*1.3))),1.);}",
+      "void main(){if(vO.y>.3&&length(vec2(vO.x/1.65,(vO.y-.3)/1.6))>1.)discard;vec2 u=vec2(vO.x/1.5,(vO.y-.10)/1.75);float r=length(u),k=pow(max(0.,1.-r*.86),1.5);vec3 dark=vec3(.045,.022,.030),warm=mix(vec3(.62,.17,.035),vec3(1.,.74,.34),smoothstep(.45,.98,k));gl_FragColor=vec4(mix(dark,warm,k*burns*(.95+.05*sin(time*2.1)*sin(time*1.3))),1.);}",
       { burns: this.#burns },
       {},
     );
