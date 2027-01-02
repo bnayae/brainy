@@ -23,6 +23,9 @@ export class Heap {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #parts: Map<string, Part>;
   #room = 0;
+  /** How many of the triangles are for whoever is near. After them come the fewer ones, for afar (model/forge-far.mjs). */
+  #near = 0;
+  #all = 0;
 
   constructor(parts: readonly Part[], material: T.ShaderMaterial) {
     this.#parts = new Map(parts.map((p) => [p.name, p]));
@@ -35,7 +38,7 @@ export class Heap {
       return part ? [{ t, part }] : [];
     });
     const n = all.reduce((s, { part }) => s + part.shade.length, 0);
-    const k = all.reduce((s, { part }) => s + part.index.length, 0);
+    const k = all.reduce((s, { part }) => s + part.index.length + (part.thin ?? part.index).length, 0);
     const g = this.mesh.geometry;
     if (n > this.#room || (g.index?.count ?? 0) < k) {
       this.#room = Math.max(64, Math.ceil(n * 1.25));
@@ -86,13 +89,28 @@ export class Heap {
       for (const q of part.index) index.array[i++] = q + v;
       v += count;
     }
-    g.setDrawRange(0, i);
+    this.#near = i;
+    v = 0;
+    for (const { part } of all) {
+      for (const q of part.thin ?? part.index) index.array[i++] = q + v;
+      v += part.shade.length;
+    }
+    this.#all = i;
+    g.setDrawRange(0, this.#near);
     for (const a of [at, uv, shade, index]) a.needsUpdate = true;
     // Around what lies there now, and not what has only room in it: where one doesn't look nothing of it is drawn.
     const box = new T.Box3();
     for (let q = 0; q < v; q++) box.expandByPoint(spot.fromBufferAttribute(at, q));
     g.boundingSphere = box.getBoundingSphere(new T.Sphere());
     this.mesh.visible = i > 0;
+  }
+  /** From this far, in metres, the fewer triangles are enough. */
+  seen(eye: T.Vector3, far: number) {
+    const ball = this.mesh.geometry.boundingSphere;
+    if (!ball) return;
+    if (eye.distanceTo(ball.center) - ball.radius > far)
+      this.mesh.geometry.setDrawRange(this.#near, this.#all - this.#near);
+    else this.mesh.geometry.setDrawRange(0, this.#near);
   }
   dispose() {
     this.mesh.geometry.dispose();

@@ -16,6 +16,46 @@ const HALF = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5,
 
 /** From how many triangles on a thing is drawn by itself, and only while it is on the screen. */
 const HEAVY = 2500;
+/**
+ * All of these parted by where they stand, until each piece is so light or is one thing alone. Cut where the triangles
+ * are halved, across the longer side, so that what is behind the camera or beside the picture isn't drawn.
+ */
+export function pieces(all: readonly Part[], most: number): Part[][] {
+  const heavy = (some: readonly Part[]) => some.reduce((n, p) => n + p.index.length / 3, 0);
+  const cut = (some: Part[]): Part[][] => {
+    const whole = heavy(some);
+    if (whole <= most || some.length < 2) return [some];
+    const at = (k: number) => (p: Part) => {
+      const [x = 0, , z = 0, turn = 0] = p.spots[0] ?? [];
+      const [a, b] = middles.get(p.xyz) ?? [0, 0];
+      return k ? z - a * Math.sin(turn) + b * Math.cos(turn) : x + a * Math.cos(turn) + b * Math.sin(turn);
+    };
+    const wide = [0, 1].map((k) => {
+      const v = some.map(at(k));
+      return Math.max(...v) - Math.min(...v);
+    }) as [number, number];
+    const along = at(wide[1] > wide[0] ? 1 : 0);
+    const row = [...some].sort((a, b) => along(a) - along(b));
+    let n = 0;
+    let i = 0;
+    while (i < row.length - 1 && (i === 0 || n < whole / 2)) n += (row[i++] as Part).index.length / 3;
+    return [...cut(row.slice(0, i)), ...cut(row.slice(i))];
+  };
+  const middles = new Map(
+    all.map((p) => {
+      const side = (k: number) => {
+        let [low, high] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+        for (let i = k; i < p.xyz.length; i += 3) {
+          low = Math.min(low, p.xyz[i] as number);
+          high = Math.max(high, p.xyz[i] as number);
+        }
+        return (low + high) / 2;
+      };
+      return [p.xyz, [side(0), side(2)] as const];
+    }),
+  );
+  return cut(all.flatMap((p) => p.spots.map((spot) => ({ ...p, spots: [spot] }))));
+}
 /** All of these in all their spots, as one shape. */
 function shapeOf(all: readonly Part[], moves: boolean): T.BufferGeometry {
   const count = (of: (p: Part) => number) => all.reduce((s, p) => s + of(p) * p.spots.length, 0);
@@ -306,7 +346,10 @@ export class PlaceScene {
     for (const p of alone) stands(p.sheet, shapeOf([p], false), wears(p.sheet));
     for (const [sheet, all] of sheets) {
       const moves = all.some((p) => SWAY[p.name]);
-      stands(sheet, shapeOf(all, moves), moves ? this.painted(tex[sheet], { moves }) : wears(sheet));
+      if (moves) stands(sheet, shapeOf(all, moves), this.painted(tex[sheet], { moves }));
+      else
+        for (const some of this.#o.pieces ? pieces(all, this.#o.pieces) : [all])
+          stands(sheet, shapeOf(some, false), wears(sheet));
     }
   }
 
@@ -420,8 +463,9 @@ export class PlaceScene {
   // or it looks like an ink blot.
   #dome(tex: Record<string, T.Texture>) {
     const M = this.#o.mood;
+    // It goes with the camera, and what one sees of it depends only on the way one looks, so a box is as good as a ball.
     const dome = new T.Mesh(
-      new T.SphereGeometry(380, 48, 24),
+      new T.BoxGeometry(438, 438, 438),
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,

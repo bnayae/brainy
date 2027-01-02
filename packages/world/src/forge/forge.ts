@@ -64,6 +64,8 @@ export const HAMMER = 0.82;
  * when it is hammered hot, and only blows on cold bronze make it harder.
  */
 const WARM = 0.5;
+/** From how far fewer triangles are enough for the giant, in metres. From the bench he is further, and at his feet nearer. */
+const AFAR = 13;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
 /** A thing that is made stands there, so the hammer lies on the floor before it. */
@@ -650,9 +652,10 @@ export class Forge implements Live {
 
   // ---- Every moment
 
-  step(dt: number, _eye?: Vector3, camera?: PerspectiveCamera, page?: readonly [number, number, number]) {
+  step(dt: number, eye?: Vector3, camera?: PerspectiveCamera, page?: readonly [number, number, number]) {
     const { calm } = this.#o;
     if (!calm) this.#time.value += dt;
+    if (eye) this.#giant.seen(eye, AFAR);
     // Until one comes he shows the way again, now and then.
     this.#shown += dt;
     if (this.#where === "leads" && this.#shown > 9) this.shows("circle");

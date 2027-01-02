@@ -23,6 +23,7 @@ export const forge: TownPlace = {
     talos: new URL("../../assets/town/forge/talos.avif", import.meta.url).href,
   },
   size: 980_000,
+  pieces: 2000,
   people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
   hint: { to: "chemistry", grows: "elements" },
   lives: {

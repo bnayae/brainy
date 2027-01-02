@@ -429,6 +429,7 @@ export class Town {
       if (takes) part.spots = part.spots.filter((at) => !takes(at));
     }
     if (place.larger) enlarge(data, parts, place.larger);
+    if (place.pieces) data.pieces = place.pieces;
     this.#data = data;
     const falls = breaks?.fallsOf(parts) ?? [];
     const stands = parts.filter((p) => !falls.includes(p));

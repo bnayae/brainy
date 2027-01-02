@@ -60,6 +60,8 @@ export interface TownPlace {
   globe?: true;
   /** Parts that stand there larger than they were made, by their names. */
   larger?: Readonly<Record<string, number>>;
+  /** What shares a painting is drawn in pieces of about so many triangles, and not what is out of the picture. */
+  pieces?: number;
   /** The app opens there, so what is learned in it comes only after one can walk, and nothing waits for it. */
   first?: true;
   /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */

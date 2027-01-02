@@ -148,6 +148,8 @@ export interface PlaceData {
   floor: Floor;
   mood: Mood;
   water?: Water;
+  /** What shares a painting is drawn in pieces of about so many triangles, and a piece only while it is in the picture. */
+  pieces?: number;
   /** What gives light of its own at night: x, height, z, red, green, blue, and how far one sees it. */
   glows?: [number, number, number, number, number, number, number][];
   /** What only the street of chemistry has. */
