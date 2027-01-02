@@ -100,6 +100,7 @@ export class Scene {
     const { scene, lesson, kept } = street;
     town.beckon(scene === "first" && !street.closed ? "switch" : null);
     live.calls(scene === "first");
+    live.still = !!street.open;
     const e = lesson.example;
     const { exercise } = lesson;
     const wall =

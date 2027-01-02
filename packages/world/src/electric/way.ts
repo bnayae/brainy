@@ -33,6 +33,30 @@ export const LAMPS = Array.from({ length: 7 }, (_, k) => [-6.2 - k * 6.6, -4 - k
 export const ORDER: readonly number[] = [0, 1].flatMap((side) =>
   LAMPS.flatMap((_, i) => (i % 2 === side ? [i] : [])),
 );
+/**
+ * The wires of the street run as in a real one: taut, and all of them as high as the brackets, one on the wall and one on every post
+ * under its glass. ARM is how high that is, APART how far each of the two is from the middle, and FITS how high on a lamp they go in.
+ */
+export const ARM = 4.43;
+export const APART = 0.24;
+export const FITS = RISE + 4.74;
+/** On each bracket, where its two wires are held. The first post across the street is a corner, so there it stands aslant. */
+export const HELD: readonly (readonly [Held, Held])[] = LAMPS.map(({ x, z }, i) => {
+  const [a, b] = i === 1 ? [0.18, 0.18] : [APART, 0];
+  return [
+    { x: x - a, z: z - b },
+    { x: x + a, z: z + b },
+  ];
+});
+/** And on the one of the wall: one near it, and one further out. */
+export const HOOKS: readonly [Held, Held] = [
+  { x: WALL.x + 0.15, z: ROOM.to - 0.43 },
+  { x: WALL.x + 0.15 + 2 * APART, z: ROOM.to - 0.26 },
+];
+interface Held {
+  x: number;
+  z: number;
+}
 /** The puddle in front of the wall: its middle, and how far it goes across the street and along it. */
 export const PUDDLE = { x: -1.5, z: 6.4, wide: 1.75, deep: 1.5 } as const;
 /** How high the middle of its bulb is over the pavement. */
@@ -84,10 +108,10 @@ export const FLOOR = `${LIGHTS}${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wid
  float thin=min(wide+far,.05)*.55;join=mix(smoothstep(.001,.014+wide,gap.x),smoothstep(press*.7,press*.7+.003+thin,back),seen2);
  float worn=vn(q*2.1)*.6+vn(q*7.)*.4,brush=rich?vn(vec2(k.x*5.+id.y*3.,k.y*26.)):0.;
  c=texture2D(map,q/2.05,-.8).rgb;c=vec3(dot(c,vec3(.33)));c=mix(vec3(.37,.355,.385),c*1.25,.52)*vec3(.80,.90,1.10)*mix(.80,1.,smoothstep(.004,.020,far));
- c*=mix(vec3(.98,.93,1.02),vec3(1.10,1.,.90),own)*mix(.74+.42*hash(id),.90,.75*smoothstep(.02,.10,far))*(.82+.30*worn);
+ c*=mix(vec3(.98,.93,1.02),vec3(1.10,1.,.90),own)*mix(.81+.29*hash(id),.92,.75*smoothstep(.02,.10,far))*(.82+.30*worn);
  // The shade lies along the side that looks at us, with a hard edge, and a dry brush catches the other one.
- float side2=(1.-in2.y)*.27;float shade=1.-smoothstep(0.,.004+thin,side2-.040-.030*vn(vec2(k.x*6.,id.y)));c*=mix(1.,mix(1.,.66,shade),seen2);
- float top2=smoothstep(.052+thin,.046,abs(in2.y*.27-.052))*smoothstep(.45,.62,brush)*step(press+.012,back);c*=1.+.40*top2*near;beam+=vec3(.27,.18,.08)*top2*near*step(.66,hash(id+9.))*min(1.,LC[0].r);
+ float side2=(1.-in2.y)*.27;float shade=1.-smoothstep(0.,.004+thin,side2-.040-.030*vn(vec2(k.x*6.,id.y)));c*=mix(1.,mix(1.,.75,shade),seen2);
+ float top2=smoothstep(.052+thin,.046,abs(in2.y*.27-.052))*smoothstep(.45,.62,brush)*step(press+.012,back);c*=1.+.24*top2*near;beam+=vec3(.16,.11,.055)*top2*near*step(.66,hash(id+9.))*min(1.,LC[0].r);
  if(rich)c*=1.-.16*near*smoothstep(.60,.68,vn(vec2(k.x*9.+k.y*30.,k.y*7.-k.x*3.)));
  c=mix(ink,c,mix(join,1.,.72*smoothstep(.025,.11,far)));gloss=mix(.25,.55+.5*hash(id+3.),join);c*=mix(1.,.55,smoothstep(-.42,0.,kb));
  // The puddles at the kerb, with the line of the pen around them and a light edge.

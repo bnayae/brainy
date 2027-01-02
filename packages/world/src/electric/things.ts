@@ -1,0 +1,161 @@
+import type { On } from "./plan";
+
+/**
+ * The real thing behind its sign, sprayed on the concrete, so that one sees what a sign stands for: the bulb behind the
+ * circle with the X, the battery behind the two lines, the switch behind its lever. They are painted for a dark street, and only the
+ * bulb changes: it is warm as long as its sign shines.
+ */
+export interface Thing {
+  kind: "battery" | "lamp" | "switch";
+  at: On;
+  turn: number;
+  mirror: boolean;
+  /** A battery that looks the other way. */
+  turned?: boolean;
+}
+
+const INK = "#0f0c18";
+/** Always the same chance, so that what is painted again stays as it was. */
+function chance(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 48271) % 2147483647;
+    return s / 2147483647;
+  };
+}
+/** A shape in units of the plan, its paint, and how strong the cloud of the spray around it is. */
+type Coat = readonly [path: string, paint: string, cloud?: number];
+
+const GLASS = "M-.24 .60C-.27 .40 -.62 .20 -.62 -.14A.62 .62 0 0 1 .62 -.14C.62 .20 .27 .40 .24 .60Z";
+const CAP = "M-.25 .60H.25V.88Q.25 .93 .20 .94L.10 1.02H-.10L-.20 .94Q-.25 .93 -.25 .88Z";
+const BODY =
+  "M-.50 -.37H.30Q.36 -.37 .36 -.31V.31Q.36 .37 .30 .37H-.50Q-.56 .37 -.56 .31V-.31Q-.56 -.37 -.50 -.37Z";
+const TOP = "M.02 -.37H.30Q.36 -.37 .36 -.31V.31Q.36 .37 .30 .37H.02Z";
+const PLATE =
+  "M-.64 -.20H.64Q.72 -.20 .72 -.12V.16Q.72 .24 .64 .24H-.64Q-.72 .24 -.72 .16V-.12Q-.72 -.20 -.64 -.20Z";
+
+const coats: Readonly<Record<Thing["kind"], (lit: boolean) => readonly Coat[]>> = {
+  battery: () => [
+    [BODY, "#4b4468", 1],
+    [TOP, "#b4603f"],
+    ["M.40 -.15H.48Q.52 -.15 .52 -.11V.11Q.52 .15 .48 .15H.40Z", "#9aa0b0"],
+  ],
+  lamp: (lit) => [
+    [GLASS, lit ? "#ffc766" : "#7f88a3", 1],
+    [CAP, lit ? "#c98f42" : "#8a6a3c"],
+  ],
+  switch: () => [
+    [PLATE, "#566083", 1],
+    ["M-.58 -.13H-.32V.17H-.58Z", "#9a6a44"],
+    ["M.32 -.13H.58V.17H.32Z", "#9a6a44"],
+  ],
+};
+/** The light edge and the lines of the pen that are inside it. */
+const inside: Readonly<Record<Thing["kind"], readonly [light: string, lines: string]>> = {
+  battery: ["M-.41 -.28H.31", "M0 -.38V.38M-.44 .26H-.07"],
+  lamp: [
+    "M-.45 -.30A.50 .50 0 0 1 -.16 -.57",
+    "M-.25 .71H.25M-.25 .82H.25M-.10 .58L-.16 .30M.10 .58L.16 .30",
+  ],
+  switch: ["M-.61 -.19H.61", "M-.45 .07V.09M.45 .07V.09M-.25 .17H.25"],
+};
+/** How far its paint goes, for the grains that fell beside it. */
+const spread: Readonly<Record<Thing["kind"], readonly [x: number, y: number, mid: number]>> = {
+  battery: [0.5, 0.42, 0],
+  lamp: [0.62, 0.72, 0.1],
+  switch: [0.72, 0.24, 0],
+};
+
+/** `u`: how many dots a unit is. The pen already stands in its middle. */
+export function spray(c: CanvasRenderingContext2D, t: Thing, u: number, lit: boolean) {
+  c.save();
+  // A bulb stands upright however its wire goes. The others lie along it.
+  if (t.kind !== "lamp") {
+    c.rotate(t.turn);
+    c.scale(t.turned ? -1 : 1, t.mirror ? -1 : 1);
+  }
+  const shape = (d: string) => {
+    const p = new Path2D();
+    p.addPath(new Path2D(d), { a: u, d: u });
+    return p;
+  };
+  c.lineCap = c.lineJoin = "round";
+  const warm = lit && t.kind === "lamp";
+  if (warm) {
+    const glow = c.createRadialGradient(0, -0.1 * u, 0.3 * u, 0, -0.1 * u, 1.35 * u);
+    glow.addColorStop(0, "#ffb63ca8");
+    glow.addColorStop(0.45, "#ffa42e4d");
+    glow.addColorStop(1, "#ffa42e00");
+    c.fillStyle = glow;
+    c.fillRect(-1.4 * u, -1.5 * u, 2.8 * u, 2.8 * u);
+  }
+  const all = coats[t.kind](lit);
+  for (const [d, paint, cloud] of all) {
+    const p = shape(d);
+    c.fillStyle = paint;
+    if (cloud) {
+      // The cloud of the can goes over the edge of the shape.
+      c.save();
+      c.shadowColor = paint;
+      c.shadowBlur = 0.2 * u;
+      c.globalAlpha = 0.75;
+      c.fill(p);
+      c.restore();
+    } else c.fill(p);
+  }
+  // Darker below, as the light comes from above, and the concrete shows through where the paint is thin.
+  const rand = chance(t.kind.length * 7919 + 13);
+  c.save();
+  for (const [d] of all) {
+    c.save();
+    c.clip(shape(d));
+    const dark = c.createLinearGradient(0, -0.6 * u, 0, 0.9 * u);
+    dark.addColorStop(0.35, "#0f0c1800");
+    dark.addColorStop(1, warm ? "#8a3a1266" : "#0f0c1880");
+    c.fillStyle = dark;
+    c.fillRect(-u, -u, 2 * u, 2.2 * u);
+    c.restore();
+  }
+  if (warm) {
+    c.clip(shape(GLASS));
+    const core = c.createRadialGradient(0, -0.08 * u, 0, 0, -0.08 * u, 0.6 * u);
+    core.addColorStop(0, "#fff3cf");
+    core.addColorStop(0.55, "#ffdf95cc");
+    core.addColorStop(1, "#ffc76600");
+    c.fillStyle = core;
+    c.fillRect(-u, -u, 2 * u, 2 * u);
+  }
+  c.restore();
+  const [wide, high, mid] = spread[t.kind];
+  const grain = (r: number, x: number, y: number) => {
+    c.beginPath();
+    c.arc(x * u, y * u, r * u, 0, 7);
+    c.fill();
+  };
+  c.save();
+  c.globalCompositeOperation = "destination-out";
+  c.globalAlpha = warm ? 0.12 : 0.4;
+  for (let i = 0; i < 70; i++)
+    grain(0.006 + 0.016 * rand() ** 2, (rand() * 2 - 1) * wide, mid + (rand() * 2 - 1) * high);
+  c.restore();
+  // The pen goes around it, and a little beside the paint, as a hand does it.
+  c.strokeStyle = INK;
+  for (const [d] of all) {
+    c.lineWidth = 0.075 * u;
+    c.stroke(shape(d));
+  }
+  const [light, lines] = inside[t.kind];
+  c.lineWidth = 0.035 * u;
+  c.stroke(shape(lines));
+  c.strokeStyle = warm ? "#fff6dd" : "#dfe6f58c";
+  c.lineWidth = 0.05 * u;
+  c.stroke(shape(light));
+  c.fillStyle = all[0]?.[1] ?? INK;
+  c.globalAlpha = 0.8;
+  for (let i = 0; i < 46; i++) {
+    const a = rand() * 2 * Math.PI;
+    const far = 1.12 + 0.5 * rand() ** 2;
+    grain(0.006 + 0.014 * rand() ** 2, Math.cos(a) * wide * far, mid + Math.sin(a) * (high + 0.12) * far);
+  }
+  c.restore();
+}

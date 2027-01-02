@@ -4,11 +4,12 @@ import type { Doer, Doing } from "../characters/strike";
 import { Circles, RADIUS } from "../street/circles";
 import type { Part } from "../town/data";
 import type { Live, Rings, Stage } from "../town/live";
+import { Arms } from "./arms";
 import { Lamps } from "./lamps";
 import { Night } from "./night";
 import { evening, pen } from "./pen";
 import { spots } from "./place";
-import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, SHINES } from "./plan";
+import { CYAN, type Drawn, draws, GREEN, leads, PINK, type Plan, SHINES } from "./plan";
 import { Strings } from "./strings";
 import { type Tube, Tubes } from "./tubes";
 import { BRIDGE, HALF, KERB, LAMPS, mid, ORDER, onBridge, RISE, STRIPES, WALL } from "./way";
@@ -29,9 +30,9 @@ const ALL = 175;
 const OPEN = 0.72;
 /** The tubes of the houses that the wet stones show once they are lit: where, from how high to how high, and their colour. */
 const HOUSES = [
-  [WALL.x + 0.07, -3.48, 1.95, 4.95, 0.08, 0.5, 0.62],
-  [WALL.x + 0.07, -3.64, 1.95, 4.95, 0.8, 0.2, 0.46],
-  [HALF + 1.24, -9.27, 1.95, 5.15, 0.7, 0.22, 0.52],
+  [WALL.x + 0.07, -3.48, 1.95, 3.5, 0.08, 0.5, 0.62],
+  [WALL.x + 0.07, -3.64, 1.95, 3.65, 0.8, 0.2, 0.46],
+  [HALF + 1.24, -9.27, 1.95, 3.58, 0.7, 0.22, 0.52],
 ] as const;
 /** What a tube of this colour throws on them. */
 const THROWS: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -47,19 +48,25 @@ function pairs(): { tubes: Tube[]; free: Tube[]; comes: number } {
   const x = WALL.x + 0.07;
   const r = HALF + 1.3 - 0.06;
   const all = [0, 0.15].flatMap((o, k): Tube[] => {
+    // Level along the houses, straight up where the bridge begins, and level again to its sign.
+    const [low, high, deep] = [3.5 + o, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12];
     const left = [
       [x, 1.95, -3.48 - o],
-      [x, 4.95 + o, -3.48 - o],
-      [x - 0.01, 4.95 + o, WALL.to + 0.05],
-      [mid(-9) - HALF + 0.02, 5.1 + o, -9.2],
-      [mid(-15.5) - HALF - 0.1, 5.3 + o, -15.5],
-      onBridge(-2.3, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12),
+      [x, low, -3.48 - o],
+      [x - 0.01, low, WALL.to + 0.05],
+      [mid(-9) - HALF + 0.02, low, -9.2],
+      [mid(-15.5) - HALF - 0.1, low, -15.5],
+      onBridge(-5.3 - o, low, deep),
+      onBridge(-5.3 - o, high, deep),
+      onBridge(-2.3, high, deep),
     ] as const;
     const right = [
       [r, 1.95, -9.2 - o],
-      [r, 5.15 + o, -9.2 - o],
-      [mid(-15) + HALF - 0.1, 5.3 + o, -15],
-      onBridge(2.3, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12),
+      [r, low, -9.2 - o],
+      [mid(-15) + HALF - 0.1, low, -15],
+      onBridge(5.3 + o, low, deep),
+      onBridge(5.3 + o, high, deep),
+      onBridge(2.3, high, deep),
     ] as const;
     const one = { colour: k ? PINK : CYAN, at: 0, r: 0.045, halo: 0.7 };
     // What hangs on the houses lights them, and the last piece goes free through the air to the sign.
@@ -199,11 +206,14 @@ export class Electric implements Live {
   readonly #hears: Hears;
   readonly #made: T.Object3D[] = [];
   readonly #lamps: Lamps;
+  readonly #arms = new Arms();
   readonly #strings = new Strings();
   readonly #night = new Night();
   readonly #pairs: Tubes;
   /** What goes through the air to the sign. On the wet stones it would only be scratches, so it isn't in their mirror. */
   readonly #free: Tubes;
+  /** The two short wires of every lamp, from its bracket into its socket. */
+  readonly #leads = new Tubes(leads(), 1);
   readonly #words = new Words();
   readonly #named = { value: 0 };
   readonly #load = newLoad();
@@ -251,11 +261,16 @@ export class Electric implements Live {
       "{float l=dot(t.rgb,vec3(.3,.59,.11)),grey=(1.-smoothstep(.07,.17,max(t.r,max(t.g,t.b))-min(t.r,min(t.g,t.b))))*smoothstep(.36,.56,l);t.rgb*=mix(vec3(.93),vec3(.64,.66,.69),grey*(1.-solid));}";
     // The houses wear the paintings of the town, which are small for a street that one sees from so near. What smears in them is drawn.
     for (const [sheet, all] of scene.houses)
-      for (const m of new Set(all.map((o) => o.material)))
+      for (const m of new Set(all.map((o) => o.material))) {
+        // At the edge of a wall a dot of the screen lies partly beside it: there too it takes the painting of the wall, and not what is next to
+        // that on its sheet. Otherwise every edge is a row of bright and dark dots.
+        for (const k of ["vertexShader", "fragmentShader"] as const)
+          m[k] = m[k].replace("varying vec2 vU;", "centroid varying vec2 vU;");
         m.fragmentShader = pen(m.fragmentShader).replace(
           "vec3 n=normalize",
           `${sheet === "left" ? BRICKS : sheet === "right" ? `${BRICKS}${ACROSS}` : ""}${/^(left|right|far)$/.test(sheet) ? DIM : ""}vec3 n=normalize`,
         );
+      }
     const add = (o: T.Object3D) => {
       this.#made.push(o);
       scene.scene.add(o);
@@ -285,14 +300,18 @@ export class Electric implements Live {
     this.#lamps = new Lamps(scene, tex.street);
     add(this.#lamps.mesh);
     add(this.#lamps.halo);
+    add(this.#arms.mesh);
     add(this.#strings.group);
     add(this.#night.light);
 
     const { tubes: lines, free, comes } = pairs();
     this.#pairs = new Tubes(lines, comes);
     this.#free = new Tubes(free, comes);
-    for (const o of [this.#pairs.group, this.#free.group, this.#swing, this.#words.mesh]) add(o);
-    scene.flat.push(this.#free.group);
+    for (const o of [this.#pairs.group, this.#free.group, this.#leads.group, this.#swing, this.#words.mesh])
+      add(o);
+    scene.flat.push(this.#free.group, this.#leads.group);
+    // Under those of the circuit, whose small lights go into the lamp.
+    for (const o of this.#leads.group.children) o.renderOrder = 5.9;
     const floor = scene.ground.material;
     Object.assign(floor.uniforms, this.#lines);
     floor.fragmentShader = floor.fragmentShader.replace(
@@ -377,6 +396,8 @@ export class Electric implements Live {
   calls(is: boolean) {
     this.rings.off = !is;
   }
+  /** Somebody reads what a point at the side says: what runs stands still until then. */
+  still = false;
   /** Somebody moves the switch by hand. */
   press(closed: boolean) {
     if (closed === this.closed && this.#hand < 0) return;
@@ -462,7 +483,7 @@ export class Electric implements Live {
     const calm = this.#stage.calm ? 1e3 : 1;
     const gone = Math.max(0, 1 - this.#dark / ENDS);
     const loop = this.#time >= 0 ? this.#time * calm : gone > 0.5 ? 9 : -1;
-    const lamp = this.#now?.plan.parts.some((p) => p.sign === "lamp" && p.on)
+    const own = this.#now?.plan.parts.some((p) => p.sign === "lamp" && p.on)
       ? this.#time >= 0
         ? glows(this.#time * calm - SHINES)
         : gone * gone
@@ -473,10 +494,11 @@ export class Electric implements Live {
     return {
       loop,
       pairs: t < 0 ? -1 : t - AFTER.line,
+      own,
       lamps: LAMPS.map((_, k) => {
         const i = ORDER.indexOf(k);
         const all = t < 0 ? 0 : glows(t - AFTER.lamps - (i - this.#kept) * AFTER.next);
-        return Math.max(i < this.#kept ? 1 : i === this.#kept ? lamp : 0, all);
+        return Math.max(i < this.#kept ? 1 : i === this.#kept ? own : 0, all);
       }),
       power: t < 0 ? 0 : Math.min(ALL, goes + goes ** 2 / 110),
       strings: t < 0 ? 0 : ease((t - AFTER.sign - 0.3) / 0.5),
@@ -506,8 +528,10 @@ export class Electric implements Live {
     }
     this.#pairs.step(now.pairs, now.pairs > 0 ? runs : 0);
     this.#free.step(now.pairs, now.pairs > 0 ? runs : 0);
+    this.#words.light(now.own > 0.3);
     this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
+    this.#leads.step(now.lamps.filter((v) => v > 0.05).length - 0.5, 0);
     this.#lines.LIT.value = now.lamps;
     this.#strings.set(now.strings, high);
     scene.power.value = now.power;
@@ -552,6 +576,7 @@ export class Electric implements Live {
     _camera: T.PerspectiveCamera,
     [, high, pixels]: readonly [number, number, number],
   ) {
+    if (this.still) return this.#set(0, high * pixels);
     if (this.#time >= 0) this.#time += dt;
     if (this.#whole >= 0) this.#whole += dt;
     this.#dark += dt;
@@ -561,11 +586,12 @@ export class Electric implements Live {
   dispose() {
     for (const o of this.#made) o.removeFromParent();
     this.#lamps.dispose();
+    this.#arms.dispose();
     this.#strings.dispose();
     this.#night.dispose();
     this.#take();
     this.#words.dispose();
-    for (const t of [this.#pairs, this.#free]) t.dispose();
+    for (const t of [this.#pairs, this.#free, this.#leads]) t.dispose();
     for (const o of this.#made)
       if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh)) {
         o.geometry.dispose();

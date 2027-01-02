@@ -1,4 +1,4 @@
-import { type Exercise, LADDER, Lesson, type Meet, type StageId } from "./lesson";
+import { type Exercise, LADDER, Lesson, type Meet, type Point, type StageId } from "./lesson";
 import { type Board, cells, lamp, run } from "./lesson/board";
 import type { Round } from "./round";
 
@@ -46,6 +46,15 @@ export function works(e: Exercise): Board {
   return good;
 }
 
+/** A point at the side, as it is now. */
+export interface SidePoint extends Point {
+  id: string;
+  open: boolean;
+  seen: boolean;
+  /** It is the one that helps now. */
+  next: boolean;
+}
+
 /** Where one is. */
 export type Scene =
   /** The first circuit, with the switch that one moves by hand. */
@@ -76,6 +85,9 @@ export class Street {
   #hint = false;
   /** What is read last: the hint that was asked for, or what came of a try. */
   #asked = false;
+  /** The point at the side that is open, and those that were opened. What runs on the wall waits until it is closed. */
+  #look: string | null = null;
+  readonly #seen = new Set<string>();
   /** All of the street came back. */
   #whole: "no" | "now" | "was" = "no";
   #since: number;
@@ -171,9 +183,38 @@ export class Street {
     else this.lesson.on();
     this.#tell();
   }
+  /** The points at the sides, while a circuit waits for an answer. They are never the answer, and nobody has to open them. */
+  get points(): readonly SidePoint[] {
+    if (this.scene !== "ask") return [];
+    const { stage } = this.lesson.exercise;
+    const all = (LADDER.find((s) => s.id === stage)?.points ?? []).map((p, i) => ({
+      ...p,
+      id: `${stage}-${i}`,
+    }));
+    // After something went wrong the first one that wasn't read yet calls, and no other.
+    const next = this.lesson.missed && !this.#look ? all.find((p) => !this.#seen.has(p.id)) : undefined;
+    return all.map((p) => ({
+      ...p,
+      open: p.id === this.#look,
+      seen: this.#seen.has(p.id),
+      next: p === next,
+    }));
+  }
+  get open() {
+    return this.points.find((p) => p.open) ?? null;
+  }
+  /** Opens a point, or closes the one that is open. */
+  look(id: string | null) {
+    const to = id === this.#look ? null : id;
+    if (to === this.#look || (to && !this.points.some((p) => p.id === to))) return;
+    this.#look = to;
+    if (to) this.#seen.add(to);
+    this.#tell();
+  }
   choose(id: string) {
     const { lesson } = this;
     if (this.scene !== "ask" || lesson.chosen === id) return;
+    this.#look = null;
     lesson.choose(id);
     this.#asked = false;
     if (lesson.phase === "solved") {
@@ -206,6 +247,7 @@ export class Street {
     return this.scene !== "ask" || !help ? null : help === "look" ? "hint" : help === "step" ? "more" : help;
   }
   ask() {
+    this.#look = null;
     this.#asked = true;
     if (this.#first) this.#hint = true;
     else this.lesson.ask();
@@ -221,6 +263,8 @@ export class Street {
       return { title: round.title, more: this.#hint ? round.hint : this.#done ? round.again : round.open };
     }
     const { scene, meet } = this;
+    const { open } = this;
+    if (open) return { title: open.asks, more: open.says };
     if (meet) return { title: meet.word, more: meet.says };
     const e = lesson.example;
     if (e) return { title: e.exercise.ask, more: e.says };

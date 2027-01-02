@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { KINDS, LADDER, make, STAGES, TOP } from "../logic";
-import { lay } from "./wall";
+import { type Board, KINDS, LADDER, make, STAGES, TOP } from "../logic";
+import { begins, lay } from "./wall";
 
 it("lays every circuit of the lesson on the wall, each part in a place of its own", () => {
   for (const stage of STAGES)
@@ -46,4 +46,17 @@ it("says at every stage what is made and why, and has a few clues at the sides",
       expect(line).not.toMatch(/[—–]/);
     }
   }
+});
+it("follows one way around through every piece of wire, also between two batteries", () => {
+  for (const kind of Object.keys(KINDS.loop))
+    for (let seed = 0; seed < 40; seed++) {
+      const e = make("loop", kind, TOP, seed);
+      const board = e.boards[0] as Board;
+      const wall = lay(board, e.laid);
+      // Only the first piece begins at nothing. Any other one that does was lost on the way.
+      expect(
+        begins(wall).from.filter((v) => v === 0),
+        e.id,
+      ).toHaveLength(1);
+    }
 });

@@ -7,6 +7,7 @@ export {
   READY,
   type Result,
   type Scene,
+  type SidePoint,
   Street,
   shines,
   soFar,

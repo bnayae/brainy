@@ -273,7 +273,6 @@ export { amps };
 
 /** Where every line begins on the way around, from the plus on, and how long the whole way is. */
 export function begins(wall: Wall): { from: number[]; around: number; at: Map<string, number> } {
-  const key = ([x, y]: At) => `${x.toFixed(2)} ${y.toFixed(2)}`;
   const far = (a: At, b: At) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const ends = (s: Spot): [At, At] => {
     const half = bodyOf(s.part) / 2;
@@ -287,20 +286,22 @@ export function begins(wall: Wall): { from: number[]; around: number; at: Map<st
     ...wall.lines.map((l) => l.points),
     ...wall.spots.filter((s) => bodyOf(s.part)).map((s) => ends(s)),
   ];
-  const known = new Map<string, number>();
+  // Two that meet are never a hair apart, and two that don't are never so near.
+  const known: [At, number][] = [];
+  const at = (p: At) => known.find(([q]) => far(p, q) < 0.02)?.[1];
   const first = wall.lines[0]?.points[0];
-  if (first) known.set(key(first), 0);
+  if (first) known.push([first, 0]);
   const from = pieces.map(() => -1);
   for (let more = true; more; ) {
     more = false;
     pieces.forEach((points, i) => {
       const [a, b] = [points[0] as At, points.at(-1) as At];
-      const start = known.get(key(a));
+      const start = at(a);
       if ((from[i] ?? 0) >= 0 || start === undefined) return;
       from[i] = start;
       more = true;
       const end = start + points.slice(1).reduce((s, p, k) => s + far(points[k] as At, p), 0);
-      if (!known.has(key(b))) known.set(key(b), end);
+      if (at(b) === undefined) known.push([b, end]);
     });
   }
   const long = pieces.map((points, i) =>

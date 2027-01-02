@@ -124,8 +124,8 @@ if(layer<1.5){float w=r+max(${INK.toFixed(3)},px);gl_FragColor=vec4(mix(vec3(.05
 if(layer<2.5){gl_FragColor=vec4(mix(vec3(.24,.26,.36),vC*.62,on),smoothstep(r+px*.6,r-px*.6,d));return;}
 if(layer<3.5){float w=r*.80;gl_FragColor=vec4(mix(vec3(.44,.48,.61),vC,on),smoothstep(w+r*.12+px*.5,w-r*.12-px*.5,d));return;}
 float w=r*.42;vec4 c=vec4(mix(vec3(.80,.84,.94),mix(vC,vec3(1.),core*(1.-.49*max(0.,vC.r-vC.b))),on),smoothstep(w+r*.16+px*.5,w-r*.16-px*.5,d));
-if(vA.y>-.5){float far=loop/many,s=(mix(vA.y,vA.z,clamp(vQ.x/max(vS.x,.001),0.,1.))-run)/far+.5,lead=step(mod(floor(s+.001),many),.5),u=(fract(s)-.5)*far;
-vec2 q=vec2(u*.8,d)/(r*mix(.74,1.02,lead));float one=length(q),ring=smoothstep(1.30,1.05,one);c=mix(c,vec4(mix(vec3(.30,.16,.05),mix(vec3(1.,.72,.26),vec3(1.,.97,.80),smoothstep(.95,.35,one)),smoothstep(1.05,.85,one)),1.),ring);}
+if(vA.y>-.5){float far=loop/many,s=(mix(vA.y,vA.z,clamp(vQ.x/max(vS.x,.001),0.,1.))-run*step(vA.x,1e6))/far+.5,lead=step(mod(floor(s+.001),many),.5),u=(fract(s)-.5)*far;
+vec2 q=vec2(u*.8,d)/(r*mix(.84,1.16,lead));float one=length(q),ring=smoothstep(1.30,1.05,one);c=mix(c,vec4(mix(vec3(.30,.16,.05),mix(vec3(1.,.72,.26),vec3(1.,.97,.80),smoothstep(.95,.35,one)),smoothstep(1.05,.85,one)),1.),ring);}
 gl_FragColor=c;}`;
 
 /**

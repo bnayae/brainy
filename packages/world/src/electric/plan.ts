@@ -1,5 +1,6 @@
+import type { Thing } from "./things";
 import type { Round, Tube } from "./tubes";
-import { LAMPS, RISE, ROOM, WALL } from "./way";
+import { ARM, FITS, HELD, HOOKS, LAMPS, ORDER, ROOM, WALL } from "./way";
 
 /**
  * Any circuit, as tubes on the wall. Whoever makes the circuit says where its parts and its wires are, in units of its
@@ -67,34 +68,33 @@ const long = (points: readonly Point[]) =>
     .slice(1)
     .reduce((s, p, i) => s + Math.hypot(...p.map((v, k) => v - ((points[i] as Point)[k] ?? 0))), 0);
 
-/** Where a wire leaves the wall for the street lamps. */
-const HOOK: Point = [WALL.x + 0.1, WALL.high - 0.16, ROOM.to - 0.35];
-/** It hangs a little between two places. */
-function hangs(from: Point, to: Point, down: number): Point[] {
-  const n = 7;
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return [
-      from[0] + (to[0] - from[0]) * t,
-      from[1] + (to[1] - from[1]) * t - down * 4 * t * (1 - t),
-      from[2] + (to[2] - from[2]) * t,
-    ] as const;
-  });
+/**
+ * From the wall to the socket of one of the street lamps, and back: two lines side by side, straight from bracket to bracket
+ * on the same side of the street, with a corner where they go up into the lamp.
+ */
+function way(lamp: number, k: 0 | 1): Point[] {
+  const stops = Array.from(
+    { length: Math.floor(lamp / 2) + 1 },
+    (_, i) => (HELD[(lamp % 2) + 2 * i] as (typeof HELD)[number])[k],
+  );
+  const all = [HOOKS[k], ...stops].map(({ x, z }): Point => [x, ARM, z]);
+  return [...all, ...goesIn(lamp, k).slice(1)];
 }
-/** From the wall to one of the street lamps, over those of the same side that come before it. */
-function way(lamp: number, k: -1 | 1): Point[] {
-  const at = (i: number): Point => {
-    const { x, z } = LAMPS[i] as (typeof LAMPS)[number];
-    const last = i === lamp;
-    return [x + (last ? 0.27 : 0.1) * k, RISE + (last ? 5.02 : 7), z + (last ? 0.1 : 0)];
-  };
-  const stops = Array.from({ length: Math.floor(lamp / 2) + 1 }, (_, i) => at((lamp % 2) + 2 * i));
-  const hook: Point = [HOOK[0], HOOK[1] + 0.11 * k, HOOK[2]];
-  return [hook, ...stops].flatMap((p, i, all) => {
-    const before = all[i - 1];
-    return before ? hangs(before, p, i === 1 ? 0.35 : 0.55).slice(1) : [p];
-  });
+/** From the bracket of a lamp up to its socket, under the glass, and into it. */
+function goesIn(lamp: number, k: 0 | 1): Point[] {
+  const { x, z } = (HELD[lamp] as (typeof HELD)[number])[k];
+  const post = LAMPS[lamp] as (typeof LAMPS)[number];
+  return [
+    [x, ARM, z],
+    [x, FITS, z],
+    [post.x + (x - post.x) * 0.7, FITS, post.z + (z - post.z) * 0.7],
+  ];
 }
+/** These two are on every lamp, whatever is on the wall, and light up with it: one lamp after the other, a second each. */
+export const leads = (): Tube[] =>
+  ORDER.flatMap((lamp, at) =>
+    ([0, 1] as const).map((k) => ({ points: goesIn(lamp, k), colour: CYAN, at, r: 0.034, halo: 0.4 })),
+  );
 
 export interface Drawn {
   tubes: Tube[];
@@ -113,6 +113,8 @@ export interface Drawn {
   words: { text: string; at: On; high: number }[];
   /** And the pieces of material that lie in the way, with their names on them. */
   bars: { name: string; at: On; upright: boolean }[];
+  /** The real things behind their signs. */
+  things: Thing[];
   /** What a ring of chalk goes around. */
   rings: On[];
 }
@@ -136,12 +138,13 @@ export function draws(plan: Plan, lamp: number, hand = false): Drawn {
     if (!bulb) return { wall: [], air: [] };
     const d: On = [Math.cos(bulb.turn), Math.sin(bulb.turn)];
     const from: On = [bulb.at[0] + d[0] * bulb.half * k, bulb.at[1] + d[1] * bulb.half * k];
-    const air = way(lamp, k);
-    const hook = air[0] as Point;
-    // The one that is nearer to the street lamp goes lower, so they never cross.
+    // The one that is nearer to the street lamp goes lower and stays near the wall, so they never cross.
+    const near = d[0] * k > 0;
+    const air = way(lamp, near ? 0 : 1);
+    const [x, , z] = air[0] as Point;
     const a = on(from);
-    const up = Math.min(a[1] + (d[0] * k > 0 ? 0.62 : 0.84) * u, hook[1] - 0.05);
-    const wall: Point[] = [a, [X, up, a[2]], [X, up, hook[2]], [X, hook[1], hook[2]]];
+    const up = Math.min(a[1] + (near ? 0.78 : 1) * u, ARM - (near ? 0.3 : 0.12));
+    const wall: Point[] = [a, [X, up, a[2]], [X, up, z], [X, ARM, z], [x, ARM, z]];
     return { wall, air };
   });
   const [there, back] = legs as [(typeof legs)[number], (typeof legs)[number]];
@@ -258,6 +261,11 @@ export function draws(plan: Plan, lamp: number, hand = false): Drawn {
     stripes,
     words,
     bars,
+    things: plan.parts.flatMap(({ sign, at: where, turn, mirror, turned }) =>
+      sign === "battery" || sign === "lamp" || sign === "switch"
+        ? [{ kind: sign, at: where, turn, mirror, turned }]
+        : [],
+    ),
     rings: plan.parts.filter((p) => p.sign === plan.shows).map((p) => p.at),
   };
 }

@@ -22,15 +22,18 @@ import { type Electric, electric } from "@brainy/world/electric";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type Round, Street, soFar } from "../logic";
 import { Flat } from "./Flat";
 import { useKeys } from "./keys";
+import { ideas, Lens } from "./Lens";
 import { Guide } from "./Pages";
 import { Scene } from "./scene";
 import { Drawn, lines, Said } from "./signs";
 import { World } from "./World";
 import "./game.css";
+
+const SidePoints = lazy(() => import("@brainy/ui/points"));
 
 /** What the place is made of, for whoever brings it before one gets here. */
 export const files = () => [electric.file, ...Object.values(electric.pictures)];
@@ -130,18 +133,21 @@ export default function Game({
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
     help.set(false);
+    street.look(null);
     show.walks();
-  }, [help.set, show]);
+  }, [help.set, street, show]);
   useKeys(town, walks, act, walk);
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
   const shown = scene === "example";
-  const deep = Number(help.open) + Number(guide) + Number(shown);
+  const reads = street.open;
+  const deep = Number(help.open) + Number(guide) + Number(shown) + Number(!!reads);
   const back = () => {
     if (menu) return signs.back();
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
+    if (reads) return street.look(null);
     if (shown) return street.close();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -240,10 +246,27 @@ export default function Game({
                 <Said>{title}</Said>
               </h2>
               <p>
-                <Said>{here ? here.name : more}</Said>
+                <Said>{here && !reads ? here.name : more}</Said>
               </p>
             </div>
           )}
+          {shows && street.points.length > 0 && (
+            <Suspense>
+              <SidePoints
+                points={street.points.map((p, i) => ({
+                  ...p,
+                  drawing: ideas[p.id] ?? lines.ring,
+                  side: i % 2 ? "left" : "right",
+                  open: p.open ? "last" : undefined,
+                }))}
+                onPress={(id) => {
+                  sound.play("tap");
+                  street.look(id);
+                }}
+              />
+            </Suspense>
+          )}
+          {shows && reads && <Lens id={reads.id} />}
           {shows && flat && (
             <div className="es-choices b-over">
               {scene === "first" && (

@@ -1,5 +1,6 @@
 import { Board } from "../yard/signs";
 import type { Drawn } from "./plan";
+import { spray } from "./things";
 import { ROOM, WALL } from "./way";
 
 /** How far it reaches over the place of the circuit, and how many dots a metre of it has. */
@@ -28,7 +29,8 @@ const INK = "#14101f";
 /** What a material looks like, wherever it is painted. */
 export const paintOf = (name: string) => BARS[name] ?? "#8b929d";
 
-/** The letters beside the parts, painted on the concrete: one picture for all of them. */
+type Painted = Pick<Drawn, "words" | "bars" | "rings" | "things" | "on">;
+/** What is painted on the concrete, in one picture: the real things behind their signs, the materials, and the letters beside them. */
 export class Words {
   readonly #board = new Board(Math.round(WIDE * DOTS), Math.round(HIGH * DOTS), 4);
   readonly mesh = this.#board.mesh;
@@ -39,9 +41,25 @@ export class Words {
     this.mesh.rotation.y = Math.PI / 2;
     this.mesh.visible = false;
   }
+  #last: { drawn: Painted; size: number } | null = null;
+  #lit = false;
   /** `size`: how many metres a unit of the plan is. */
-  write({ words, bars, rings, on }: Pick<Drawn, "words" | "bars" | "rings" | "on">, size: number) {
-    this.mesh.visible = words.length + bars.length + rings.length > 0;
+  write(drawn: Painted, size: number) {
+    this.#last = { drawn, size };
+    this.#lit = false;
+    this.#paint();
+  }
+  /** Whether the bulb behind the sign of the lamp is warm. */
+  light(is: boolean) {
+    if (is === this.#lit) return;
+    this.#lit = is;
+    this.#paint();
+  }
+  #paint() {
+    if (!this.#last) return;
+    const { drawn, size } = this.#last;
+    const { words, bars, rings, things, on } = drawn;
+    this.mesh.visible = words.length + bars.length + rings.length + things.length > 0;
     this.#board.draw((c) => {
       c.textAlign = "center";
       c.textBaseline = "middle";
@@ -52,6 +70,12 @@ export class Words {
         return [(MID[1] - z + WIDE / 2) * DOTS, (MID[0] - y + HIGH / 2) * DOTS] as const;
       };
       const u = size * DOTS;
+      for (const t of things) {
+        c.save();
+        c.translate(...place(t.at));
+        spray(c, t, u, this.#lit);
+        c.restore();
+      }
       for (const { name, at, upright } of bars) {
         c.save();
         c.translate(...place(at));

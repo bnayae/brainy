@@ -103,6 +103,195 @@
   }
 }
 
+/* ---- The points at the sides, and what they show. Upright they lie on the road, under the circles, so that the wall stays free. */
+.es > .tw-points {
+  grid-auto-flow: column;
+  gap: 8px;
+}
+@media (orientation: portrait) {
+  .es > .tw-points {
+    inset-block-start: 68.5dvh;
+  }
+}
+.es-lens {
+  --glass: #14101f;
+  --coat: #3fd6f2;
+  --charge: #ffc25a;
+  position: absolute;
+  z-index: 2;
+  top: 29dvh;
+  left: 50%;
+  translate: -50% 0;
+  width: min(262px, 72cqw, 36dvh);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 10px var(--halo));
+}
+@media (orientation: landscape) {
+  .es-lens {
+    top: auto;
+    bottom: 5dvh;
+    width: min(360px, 62dvh);
+  }
+}
+.es-lens .es-wall {
+  fill: #474a5c;
+}
+.es-lens .es-cracks {
+  stroke: #2a2b3a;
+  stroke-width: 1.6;
+}
+.es-lens .es-rim {
+  stroke: var(--line);
+  stroke-width: 1.4;
+}
+.es-skin {
+  fill: var(--coat);
+  stroke: var(--glass);
+  stroke-width: 3.4;
+}
+.es-core {
+  fill: #17475c;
+}
+.es-charges circle {
+  fill: var(--charge);
+  stroke: #6b3a10;
+  stroke-width: 1.2;
+}
+.es-charges path {
+  stroke: #6b3a10;
+  stroke-width: 1.7;
+}
+.es-way {
+  stroke: #fff8ea;
+  stroke-width: 3.4;
+}
+.es-air {
+  stroke: #cfd6e6;
+  stroke-width: 2;
+}
+.es-glass {
+  fill: #ffc766;
+  stroke: var(--glass);
+  stroke-width: 4;
+}
+.es-thread {
+  stroke: #fff3cf;
+  stroke-width: 3;
+}
+.es-ink {
+  stroke: var(--glass);
+  stroke-width: 2.6;
+}
+.es-sign {
+  stroke: var(--glass);
+  stroke-width: 8;
+}
+.es-sign path {
+  stroke: #fff3cf;
+  stroke-width: 5;
+  paint-order: stroke;
+}
+.es-sign circle {
+  stroke: #fff3cf;
+  stroke-width: 5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-runs] .es-charges {
+    animation: es-runs 0.9s linear infinite;
+  }
+  [data-waits] .es-charges {
+    animation: es-steps 5s linear infinite;
+  }
+  .es-bridge {
+    animation: es-bridge 5s ease-in-out infinite;
+  }
+  .es-air {
+    animation: es-air 5s ease-in-out infinite;
+  }
+  .es-real {
+    animation: es-real 5s ease-in-out infinite;
+  }
+  .es-sign {
+    animation: es-sign 5s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-bridge {
+    opacity: 0;
+  }
+  .es-real {
+    opacity: 0.6;
+  }
+}
+/* One charge takes the place of the next: 17 is how far they are from each other. */
+@keyframes es-runs {
+  to {
+    transform: translateX(-17px);
+  }
+}
+@keyframes es-steps {
+  0%,
+  42% {
+    transform: translateX(0);
+    animation-timing-function: linear;
+  }
+  88%,
+  100% {
+    transform: translateX(-51px);
+  }
+}
+@keyframes es-bridge {
+  0%,
+  28%,
+  96%,
+  100% {
+    transform: translateY(-46px);
+  }
+  40%,
+  88% {
+    transform: none;
+  }
+}
+@keyframes es-air {
+  0%,
+  28%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  40%,
+  88% {
+    opacity: 0;
+  }
+}
+@keyframes es-real {
+  0%,
+  30%,
+  100% {
+    opacity: 1;
+  }
+  55%,
+  85% {
+    opacity: 0.28;
+  }
+}
+@keyframes es-sign {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  50%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Without the 3D: the same choice, as a button. */
 .es-choices {
   position: absolute;

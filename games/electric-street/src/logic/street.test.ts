@@ -154,3 +154,30 @@ test("whoever can do all of it brings back the whole street, once, and finds it 
   expect(again.street.whole).toBe(true);
   expect(again.street.scene).not.toBe("first");
 });
+test("the points at the sides explain while a circuit waits, and never say the answer", () => {
+  const { street } = start();
+  expect(street.points).toEqual([]);
+  close(street);
+  expect(street.points).toEqual([]);
+  const e = asks(street);
+  expect(street.points.length).toBeGreaterThan(0);
+  expect(street.points.length).toBeLessThanOrEqual(6);
+  // None of them calls before something went wrong.
+  expect(street.points.some((p) => p.next || p.open || p.seen)).toBe(false);
+  const [first] = street.points;
+  street.look(first?.id ?? "");
+  expect(street.told).toEqual({ title: first?.asks, more: first?.says });
+  expect(street.open?.seen).toBe(true);
+  // Another press closes it, and then the question is there as it was.
+  street.look(first?.id ?? "");
+  expect([street.open, street.told.title]).toEqual([null, e.ask]);
+  street.look("nothing");
+  expect(street.open).toBeNull();
+  // After a mistake the next one that wasn't read calls. Whoever chooses has closed what was open.
+  street.look(first?.id ?? "");
+  street.choose(e.choices.find((c) => c.id !== e.answer)?.id ?? "");
+  expect(street.open).toBeNull();
+  expect(street.points.filter((p) => p.next).map((p) => p.id)).toEqual([street.points[1]?.id]);
+  street.choose(e.answer);
+  expect(street.points).toEqual([]);
+});
