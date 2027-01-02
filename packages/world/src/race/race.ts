@@ -1029,7 +1029,7 @@ export class Race {
       const [, turn = 0] = floats[word] ?? [];
       if (spin)
         spin.rotation.y =
-          turn + (calm || joy ? 0 : 0.4 * Math.sin(this.#time * 0.9 + i)) + (calm ? 0 : is.turn);
+          turn + (calm || joy ? 0 : (0.4 - 0.24 * here) * Math.sin(this.#time * 0.9 + i)) + (calm ? 0 : is.turn);
       if (thing) thing.lit += (Math.max(one.lit, one.taken ? 0.7 : 0) - thing.lit) * ease(dt, 10);
       const { letters } = one;
       letters.show = word || !f ? 0 : size;
