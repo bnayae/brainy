@@ -128,7 +128,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       things: new URL("../../assets/town/times/things.avif", import.meta.url).href,
     },
     size: 1_880_000,
-    people: { sun: "#f2e8ff", shade: "#8f8cc4", edge: "#ffab66", bright: 0.96, from: [-0.5, 0.62, 0.6] },
+    people: { sun: "#f2e8ff", shade: "#b0a4d0", edge: "#ffab66", bright: 1.24, from: [-0.5, 0.62, 0.6] },
   },
   {
     id: "fractions",

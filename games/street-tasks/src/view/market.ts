@@ -2,32 +2,21 @@ import type { Takes } from "@brainy/world/town";
 import { APPLE_CART, BERRY_STAND, FRUIT, fruitAhead } from "@brainy/world/town/plays";
 import { fruitMade } from "../logic";
 import { applesStation } from "./apples";
-import { timesApples } from "./apples-street";
 import { berriesStation } from "./berries";
-import { timesBerries } from "./berries-street";
 import { together } from "./countries/together";
 import { street as streetOf } from "./fractions/street";
 import { fruitStation } from "./fruit";
-import { timesFruit } from "./fruit-street";
 import house from "./times";
 
 /** The street of the times table: the board and its house on the way, and beside it the vans with fruit. */
 const stands = [FRUIT.ground, APPLE_CART.ground, BERRY_STAND.ground];
 export default together(
   house,
+  // Their exercises are made while one plays. What was written ahead is only for whoever checks them, and isn't brought here.
   streetOf([
-    fruitStation(
-      timesFruit.packs.flatMap((p) => p.items),
-      fruitMade.makeFruit,
-    ),
-    applesStation(
-      timesApples.packs.flatMap((p) => p.items),
-      fruitMade.makeApples,
-    ),
-    berriesStation(
-      timesBerries.packs.flatMap((p) => p.items),
-      fruitMade.makeBerries,
-    ),
+    fruitStation([], fruitMade.makeFruit),
+    applesStation([], fruitMade.makeApples),
+    berriesStation([], fruitMade.makeBerries),
   ]),
   // Whoever goes to a van reads its name, also from where its light first reaches them.
   (at) => stands.some(([x, z]) => Math.hypot(at.x - x, at.z - z) < 12),

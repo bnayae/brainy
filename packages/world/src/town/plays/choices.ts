@@ -48,7 +48,7 @@ export class Choices {
 
   constructor(most: number, color: string) {
     this.#circles = new Circles(
-      { inked: false, line: "#fffaf0", fill: ["#1d6f78"], wear: 0.25 },
+      { inked: false, line: "#dcebe3", fill: ["#1d6f78"], wear: 0.25 },
       color,
       most,
       false,
