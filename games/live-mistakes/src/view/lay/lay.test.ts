@@ -12,7 +12,7 @@ const tongue = (w: Parameters<typeof at>[0]) =>
   blend(at(w, keyTime(w)).mix as Parameters<typeof blend>[0]).tongue as readonly Point[];
 
 test("every word has its voice, and a mouth that can say it", () => {
-  const lay = begin(pairs);
+  const lay = begin(pairs, undefined, true);
   for (const set of lay.all) {
     lay.begin(set.id);
     for (const w of lay.words) {
@@ -23,7 +23,7 @@ test("every word has its voice, and a mouth that can say it", () => {
 });
 
 test("the tongues lie on each other exactly where it says so, and elsewhere one sees what moved", () => {
-  const lay = begin(pairs);
+  const lay = begin(pairs, undefined, true);
   for (const set of lay.all) {
     lay.begin(set.id);
     for (const { on, over, what, where, same = false } of set.lays) {
@@ -40,7 +40,7 @@ test("the tongues lie on each other exactly where it says so, and elsewhere one 
 });
 
 test("one sees the difference in the place where it is said to be", () => {
-  const lay = begin(pairs);
+  const lay = begin(pairs, undefined, true);
   for (const set of lay.all) {
     lay.begin(set.id);
     for (const { on, over, where, same } of set.lays) {
@@ -69,7 +69,7 @@ test("a line is taken apart into its points", () => {
 });
 
 test("the mouth goes over softly from one word to another", () => {
-  const lay = begin(pairs);
+  const lay = begin(pairs, undefined, true);
   lay.begin("beg-bag-bug");
   const [beg, bag] = lay.words as [never, never];
   const soft = new Soft();
@@ -79,4 +79,11 @@ test("the mouth goes over softly from one word to another", () => {
   // At the first moment it is still where it was.
   const much = Object.fromEntries(next.mix);
   for (const [form, k] of first.mix) expect(much[form]).toBeCloseTo(k, 2);
+});
+
+test("what is still in review isn't shown, and whoever was in the middle of it begins with something else", () => {
+  const seen = begin(pairs).all.map((s) => s.id);
+  expect(seen).toEqual(["beg-bag-bug", "sheep-ship", "pen-pan-cat", "three-tree"]);
+  const back = begin(pairs, { lay: { set: "vet-wet", lay: 0, round: ["vet-wet", "sheep-ship"] } });
+  expect(seen).toContain(back.state.set.id);
 });
