@@ -38,7 +38,9 @@ const marked = (
   for (const { x, text, now } of all) {
     c.fillStyle = now ? css.getPropertyValue("--sky-tie") : css.color;
     c.font = `${now ? 600 : 500} 16px ${css.fontFamily}`;
-    c.fillText(text, at(x), y + 26);
+    const half = c.measureText(text).width / 2 + 8;
+    // A name whose place is still in the picture is read whole.
+    c.fillText(text, at(x) >= 0 ? Math.max(half, at(x)) : at(x), y + 26);
   }
 };
 
@@ -60,7 +62,7 @@ export function Mountain({
   frame(w: number, h: number): Frame;
   chosen?: number;
   /** What lies at the foot of it, and how high, from the top. */
-  marks?: { all: readonly Mark[]; high(h: number): number };
+  marks?: { all: readonly Mark[]; high(w: number, h: number): number };
   /** The lantern that was pressed: the last one and one more is the next step. Null: beside them. */
   onPress?(i: number | null): void;
   /** Where the chosen lantern is on the screen. */
@@ -105,7 +107,7 @@ export function Mountain({
       c.drawImage(still, 0, 0);
       drawMountain(c, pictures, line, look, { scale, t, chosen, part: "alive" });
       c.setTransform(scale, 0, 0, scale, 0, 0);
-      if (marks && chosen < 0) marked(c, marks.all, (x) => (x - look.x) * look.unit, marks.high(h), css);
+      if (marks && chosen < 0) marked(c, marks.all, (x) => (x - look.x) * look.unit, marks.high(w, h), css);
       const ring = chosen < 0 ? null : lampAt(line, look, chosen);
       if (`${ring}` !== rang) {
         rang = `${ring}`;

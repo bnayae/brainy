@@ -14,7 +14,10 @@ const unitFor = (line: Line, w: number, h: number) => {
   const wide = w > h;
   const most = wide ? Math.max(76, h / 7) : 100;
   const long = line.who.x - (line.lanterns[0]?.x ?? 0);
-  return Math.max(most * 0.76, Math.min(most, ((wide ? 0.42 : 0.63) * w) / Math.max(0.1, long)));
+  const up = line.who.z - (line.lanterns[0]?.z ?? 0);
+  // On its side there is little room above the months.
+  const fits = wide ? (0.34 * h) / Math.max(0.1, up) : most;
+  return Math.max(most * (wide ? 0.66 : 0.76), Math.min(most, fits, ((wide ? 0.42 : 0.63) * w) / Math.max(0.1, long)));
 };
 /** How the mountain lies in a box: whoever plays is at the right, and the path comes to them from below. */
 export const wayFrame =
@@ -23,10 +26,10 @@ export const wayFrame =
     w,
     h,
     unit: unitFor(line, w, h),
-    end: w > h ? [0.68, 0.48] : [0.8, 0.37],
+    end: w > h ? [0.68, 0.46] : [0.8, 0.37],
     foot: w > h ? [0.3, 0.72] : [0.17, 0.68],
   });
-const markHigh = (h: number) => (h < 480 ? h * 0.86 : h * 0.79);
+const markHigh = (w: number, h: number) => h * (w > h ? 0.875 : 0.79);
 
 /** What was understood, as a mountain: every lantern is one thing, and the next step waits at the top. */
 export function Way({
