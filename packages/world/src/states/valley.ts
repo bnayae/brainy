@@ -143,9 +143,9 @@ float n=vn(q*vec2(300.,620.))*.5+vn(q*vec2(900.,1500.))*.5,stays=k.g*smoothstep(
 float gone=mix(smoothstep(-.025,.025,melt*1.06-k.r-(n-.5)*.10)*step(k.r,.97),smoothstep(.05,.95,melt),stays);
 float soak=wet*k.g*smoothstep(-.30,.45,wet*1.5-k.r+.1-n*.35)*(1.-.55*gone);
 vec3 dry=a*mix(vec3(1.),vec3(1.10,1.07,1.0),high),c=mix(dry,b*mix(vec3(.82,.86,1.),vec3(1.),high),gone);
-c=mix(c,c*vec3(.66,.83,.97)+vec3(.0,.02,.04),soak*.80);float g=vn(q*vec2(420.,1100.)+vec2(0.,time*.35))*vn(q*vec2(260.,700.)-vec2(time*.2,0.));c+=soak*smoothstep(.58,.74,g)*.22;
-float far=smoothstep(40.,62.,length(vP.xz)),land=1.-k.b,lit=dot(c,vec3(.3,.5,.2));
-c=mix(c,clamp(mix(vec3(.60,.64,.78),c,1.32),0.,1.),land*(1.-far)*smoothstep(.30,.62,lit));c=mix(c,pow(c,vec3(1.75))*vec3(.87,.85,1.06),land*far);
+c=mix(c,c*vec3(.84,.95,1.)+vec3(.0,.01,.02),soak*.70);float g=vn(q*vec2(420.,1100.)+vec2(0.,time*.35))*vn(q*vec2(260.,700.)-vec2(time*.2,0.));c+=soak*smoothstep(.62,.68,g)*.13;
+float far=smoothstep(64.,84.,length(vP.xz)),land=1.-k.b,lit=dot(c,vec3(.3,.5,.2));
+c=mix(c,clamp(mix(vec3(.60,.64,.78),c,1.32),0.,1.),land*(1.-far)*smoothstep(.30,.62,lit));c=mix(c,mix(vec3(lit),c,.62)*vec3(1.03,1.0,.99),land*(1.-far)*high*smoothstep(.35,.6,lit));c=mix(c,pow(c,vec3(1.75))*vec3(.87,.85,1.06),land*far);
 float edge=gone*(1.-gone)*4.*(1.-stays);c=mix(c,vec3(.42,.66,.82),edge*.45*k.g);
 vec2 s=mix(sun.xy,sun.zw,high);vec2 d=(q-s)*vec2(${f(o.aspect)},1.);float r=length(d);
 vec3 warm=mix(vec3(1.,.66,.40),vec3(1.,.95,.78),high);float day=1.-night;
@@ -169,6 +169,13 @@ float moss=smoothstep(.60,.74,n+.16*smoothstep(.25,.0,min(k,1.-k))+.10*smoothste
 float top=smoothstep(.0,.22,vP.y-1.02+.30*vn(vP.xy*vec2(2.6,1.))+.07*vn(vP.xy*vec2(9.,2.))-.09);
 float snow=top*(1.-smoothstep(.15,.75,wet*.35+melt+.3*n-.15)),line=smoothstep(.02,.25,snow)*(1.-smoothstep(.45,.8,snow));
 c=mix(c,mix(vec3(.66,.72,.95),vec3(1.,.95,.92),smoothstep(.2,.9,vn(vP.xy*5.)+.25)),smoothstep(.35,.6,snow));c*=1.-.45*line;gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
+  );
+  // Dark behind its joints, so that no light comes through the wall. It opens where the wall breaks.
+  add(
+    new T.PlaneGeometry(13, 4.4).translate(gap.x, -1.45, o.gap[1] - 0.5),
+    { gap: { value: gap } },
+    FLAT,
+    "varying vec3 vP;uniform vec3 gap;uniform float broke;void main(){if(broke>=0.&&abs(vP.x-gap.x)<2.6)discard;gl_FragColor=vec4(.10,.085,.17,1.);}",
   );
   const breaks = shape("breaks");
   const flies = (grown: string) =>
@@ -229,11 +236,14 @@ vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=sign(h)*${grown};
   add(
     plane,
     { ...water, full: { value: o.full }, bed: { value: o.bed } },
-    "uniform float level,full,bed;varying vec3 vP;void main(){vP=vec3(position.x,full,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(position.x,mix(bed,full,level),position.z,1.);gl_Position.z-=.0012*gl_Position.w;if(level<.004)gl_Position=vec4(2.,2.,2.,1.);}",
+    "uniform float level,full,bed,broke;varying vec3 vP;void main(){vP=vec3(position.x,full,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(position.x,mix(bed,full,level),position.z,1.);gl_Position.z-=.0012*gl_Position.w*step(0.,broke);if(level<.004)gl_Position=vec4(2.,2.,2.,1.);}",
     `precision highp float;varying vec3 vP;uniform vec3 gap;uniform float time,broke;${CUT}${HOUR}${SEEN}${NOISE}
-void main(){if(cut(at(vP)).a<.9||vP.z>gap.z-1.3&&abs(vP.x-gap.x)>2.1)discard;vec3 p=vP;p.z-=3.2*(1.-smoothstep(0.,.8,broke))*smoothstep(4.,1.5,length(p.xz-gap.xz));
+void main(){if(cut(at(vP)).a<.9||broke<0.&&vP.z>gap.z-1.1||vP.z>gap.z-1.3&&abs(vP.x-gap.x)>2.1)discard;vec3 p=vP;p.z-=3.2*(1.-smoothstep(0.,.8,broke))*smoothstep(4.,1.5,length(p.xz-gap.xz));
 p.x+=.22*(vn(p.xz*1.3+time*.35)-.5);p.z+=.55*(vn(p.xz*vec2(.9,1.6)-time*.30)-.5);p.z=min(p.z,gap.z-.95);
-vec4 C=cut(at(p));vec3 c=C.a>.9?C.rgb:cut(at(vP)).rgb;float g=vn(p.xz*vec2(1.2,4.)+vec2(time*.4,0.))*vn(p.xz*vec2(2.1,7.)-vec2(time*.3,0.));c+=smoothstep(.52,.66,g)*.28;gl_FragColor=vec4(hour(c),1.);}`,
+vec4 C=cut(at(p));vec3 c=C.a>.9?C.rgb:cut(at(vP)).rgb;vec2 w=p.xz*vec2(1.5,.62);w+=.9*vec2(vn(w*1.1+time*.12),vn(w*1.3-time*.15));float near=smoothstep(26.,4.,gap.z-vP.z);
+float a=vn(w*vec2(1.,1.)+vec2(time*.22,0.)),b=vn(w*vec2(2.3,3.1)-vec2(time*.28,time*.1)),g=a*.62+b*.38,e=fwidth(g)*1.2+.006;
+c=mix(vec3(dot(c,vec3(.3,.5,.2)))*vec3(.80,1.04,1.10),c,.35);
+c=mix(c,vec3(.20,.56,.68),smoothstep(.47-e,.47-e-.07,g)*.42);c=mix(c,vec3(.13,.44,.60),smoothstep(.35,.35-e,g)*.35);c=mix(c,vec3(.95,1.,1.),smoothstep(.66-e,.66+e,g)*.8);c=mix(c,vec3(.95,1.,1.),smoothstep(.016+e,.016,abs(g-.52))*.45*near);gl_FragColor=vec4(hour(c),1.);}`,
   );
 
   // What comes through the gap: painted water that is carried down, always a little of it anew.
@@ -245,9 +255,23 @@ vec3 p=position;p.y-=1.9*(1.-smoothstep(0.,3.5,vOn));float w=p.z*1.5-time*7.;p.y
     `precision highp float;varying vec3 vP;varying float vOn,vH;uniform vec3 gap;uniform float time;${CUT}${HOUR}${SEEN}${NOISE}
 void main(){float n=vn(vP.xz*vec2(2.6,1.4)+vec2(0.,-time*3.));if(vOn<n*1.6)discard;
 float a=fract(time*.9),b=fract(time*.9+.5);vec3 way=vec3(.10,-.24,1.)*1.9;float keep=smoothstep(.0,1.2,vP.z-gap.z+.9);
-vec4 A=cut(at(vP-way*a*keep+way*.5*keep)),B=cut(at(vP-way*b*keep+way*.5*keep));vec4 S=cut(at(vP));if(S.a<.5)discard;
+vec4 A=cut(at(vP-way*a*keep+way*.5*keep)),B=cut(at(vP-way*b*keep+way*.5*keep));vec4 S=cut(at(vP));if(S.a<.5||vP.z<gap.z-.35)discard;
 vec3 c=mix(A.a>.9?A.rgb:S.rgb,B.a>.9?B.rgb:S.rgb,abs(a*2.-1.));
-c=mix(vec3(.74,.86,.92),c,1.42);c*=1.+vH*.75;float sp=vn(vP.xz*vec2(9.,5.)+vec2(0.,-time*9.))*vn(vP.xz*vec2(17.,9.)+vec2(3.,-time*12.));c=mix(c,vec3(1.),smoothstep(.34,.46,sp)*.8);c=mix(c,vec3(.36,.66,.78),smoothstep(.10,.02,sp)*.35);c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);gl_FragColor=vec4(hour(c),1.);}`,
+c=mix(vec3(dot(c,vec3(.3,.5,.2)))*vec3(.93,1.01,1.06),c,.38);c=mix(vec3(.74,.86,.92),c,1.55);c*=1.+vH*.75;float sp=vn(vP.xz*vec2(9.,5.)+vec2(0.,-time*9.))*vn(vP.xz*vec2(17.,9.)+vec2(3.,-time*12.));c=mix(c,vec3(1.),smoothstep(.34,.46,sp)*.8);c=mix(c,vec3(.36,.66,.78),smoothstep(.10,.02,sp)*.35);c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);float s1=vn(vec2((vP.x+.22*vP.z)*3.4+.7*vn(vP.xz*1.7-vec2(0.,time*2.)),vP.z*1.1+vP.y*.9-time*4.2)),e=fwidth(s1)*1.2+.012;c=mix(c,vec3(.60,.80,.90),smoothstep(.36+e,.36-e,s1)*.55);c=mix(c,vec3(.34,.64,.78),smoothstep(.22+e,.22-e,s1)*.45);c=mix(c,vec3(1.),smoothstep(.70-e,.70+e,s1)*.8);c=mix(c,max(c,vec3(.72,.86,.92)),smoothstep(1.3,.2,vP.z-gap.z));gl_FragColor=vec4(hour(c),1.);}`,
+  );
+
+  // Where the lake bends over the edge: one sheet from its rim into the fall, in streaks that run down.
+  add(
+    new T.PlaneGeometry(1, 1, 1, 12),
+    { gap: { value: gap }, full: { value: o.full } },
+    `uniform vec3 gap;uniform float full;varying vec2 q;void main(){q=vec2((uv.x-.5)*2.,1.-uv.y);float t=q.y;vec3 p=vec3(gap.x+.03+q.x*(1.80+.42*t),full+.015-3.1*pow(t,2.1),gap.z-1.06+2.1*t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=.0016*gl_Position.w*smoothstep(.0,.25,t);}`,
+    `precision highp float;varying vec2 q;uniform float time,broke;${HOUR}${NOISE}
+void main(){if(broke<0.)discard;float x=q.x*3.,t=q.y,run=time*1.7,bend=.35*(vn(vec2(x*1.1,t*2.-run))-.5);x+=bend;
+float n=vn(vec2(x*2.6,t*2.2-run))*.6+vn(vec2(x*6.5,t*4.6-run*1.5))*.4,e=fwidth(n)*1.2+.008;
+if(t>(broke-.32)*1.9-.25*n||abs(q.x)>1.02-.20*n-.05*t||t>.68+.70*(n-.42))discard;float end=.68+.70*(n-.42)-t;
+vec3 c=mix(vec3(.30,.64,.76),vec3(.70,.87,.93),smoothstep(.0,.55,t+.5*(n-.5)));
+c=mix(c,vec3(.17,.48,.63),smoothstep(.40,.40-e-.03,n)*.5*(1.-.6*t));c=mix(c,vec3(.95,1.,1.),smoothstep(.56-.16*t-e,.56-.16*t+e,n)*.9);c=mix(c,vec3(.94,.98,1.),max(smoothstep(.42,.72,t),smoothstep(.20,.03,end))*.95);
+c=mix(c,vec3(.96,1.,1.),smoothstep(.90,.97,abs(q.x)+.20*n+.05*t)*.8);gl_FragColor=vec4(hour(c),1.);}`,
   );
 
   return {
