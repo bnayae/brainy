@@ -71,7 +71,12 @@ export default defineConfig({
       testMatch: ["tablet.spec.ts"],
       use: { viewport: { width, height }, deviceScaleFactor: 0.5, isMobile: true, hasTouch: true },
     })),
-    { name: "desktop", testIgnore: ["tablet.spec.ts"], use: { viewport: { width: 1280, height: 800 } } },
+    // What it costs is measured as on a phone.
+    {
+      name: "desktop",
+      testIgnore: ["tablet.spec.ts", "speed.spec.ts"],
+      use: { viewport: { width: 1280, height: 800 } },
+    },
   ],
   webServer: base
     ? undefined
