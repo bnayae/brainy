@@ -41,6 +41,13 @@ class Share(unittest.TestCase):
         self.assertEqual(p.ours(tests, ["a"], "two"), [tests[1]])
         self.assertEqual(p.ours(tests, (), r"^\[desktop\].*two"), [tests[2]])
 
+    def test_single_tests_play_beside_whole_files(self):
+        tests = [test("a", "one"), test("b", "two"), test("b", "three"), test("solo", "x")]
+        two = p.name(tests[1])
+        self.assertEqual(p.ours(tests, ["a"], also=[two]), tests[:2])
+        self.assertEqual(p.ours(tests, also=[two]), [tests[1]])
+        self.assertEqual(p.many({p.name(t): p.PART for t in tests}, ["a"], also=[two]), 2)
+
     def test_a_test_that_says_nothing_fails_its_part(self):
         asked = [test("a", "1"), test("a", "2")]
         self.assertEqual(p.silent(asked, asked), [])

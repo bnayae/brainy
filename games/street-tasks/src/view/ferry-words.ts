@@ -1,3 +1,4 @@
+import { remains } from "@brainy/language";
 import { type FerryTask, ferry } from "../logic";
 import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
@@ -55,7 +56,9 @@ const how = (t: FerryTask) => {
 };
 const sum = (t: FerryTask) => {
   const { full, left } = parted(t);
-  return ltr(left ? `${t.things} : ${t.each} = ${full} (${left})` : `${t.things} : ${t.each} = ${full}`);
+  return ltr(
+    left ? `${t.things} : ${t.each} = ${full} ${remains(left)}` : `${t.things} : ${t.each} = ${full}`,
+  );
 };
 function why({ task: t, hints }: ferry.State): Words {
   const { full, left } = parted(t);

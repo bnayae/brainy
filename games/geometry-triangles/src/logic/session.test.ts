@@ -1,7 +1,6 @@
 import type { GameResult } from "@brainy/game-sdk";
 import { beforeEach, expect, test } from "vitest";
-import triangles from "../packs/triangles.json";
-import { answerOf, type Item, type Shape } from "./item";
+import { answerOf, type Shape } from "./item";
 import { type Round, taskOf } from "./round";
 import { type How, type Scene, Session, taskView } from "./session";
 import { summaryOf } from "./summary";
@@ -51,7 +50,6 @@ const scene = (slow = false): Scene => ({
 });
 const start = (how: How, flat = false) =>
   new Session({
-    items: triangles.items as Item[],
     how,
     flat,
     onHow: () => {},
@@ -245,7 +243,6 @@ test("one lands in the first task, and a round that wasn't touched gives its tas
 
 test("how to play is there for every question, and not once something was told", async () => {
   const s = new Session({
-    items: triangles.items as Item[],
     how: "watch",
     flat: false,
     onHow: () => {},
@@ -308,7 +305,6 @@ test("nobody is ever stuck: one can walk and leave after every answer", async ()
 test("a practice waits for another day, and what doesn't fit any more is left out", async () => {
   const again = (saved: unknown) =>
     new Session({
-      items: triangles.items as Item[],
       how: "do",
       flat: true,
       onHow() {},

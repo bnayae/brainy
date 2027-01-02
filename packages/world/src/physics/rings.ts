@@ -85,7 +85,7 @@ export class Circles implements Rings {
       const { x, z } = STANDS[s.stage];
       const far = Math.hypot(x - eye.position.x, z - eye.position.z);
       const near = Math.min(1, Math.max(0, (9.8 - far) / 1.5));
-      const size = /\d/.test(text) ? 23 : 17;
+      const size = /^\d+$/.test(text) ? 23 : 17;
       return [{ key: "in", text, lies: true, at, size, show: near * this.#floor.seen(i) }];
     });
     this.#words.step(words, eye, high);

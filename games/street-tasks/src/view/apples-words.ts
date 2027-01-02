@@ -74,7 +74,9 @@ function off(t: ApplesTask, said: number): Words {
     name: `${x} ועוד ${y} הם ${sum}, ולא ${t.from}`,
     text:
       sum < t.from
-        ? `בודקים בארגז: חסר${t.from - sum === 1 ? "" : "ים"} ${many(t.from - sum)}`
+        ? t.from - sum === 1
+          ? "בודקים בארגז: חסר תפוח אחד"
+          : `בודקים בארגז: חסרים ${t.from - sum} תפוחים`
         : `בודקים בארגז: ${many(sum - t.from)} יותר מדי`,
   };
 }

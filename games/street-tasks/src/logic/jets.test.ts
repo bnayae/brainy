@@ -14,8 +14,10 @@ import {
   worth,
 } from "./jets";
 import { JETS, jetsTask, type Way } from "./jets-item";
+import { rows } from "./made";
+import { chance } from "./made/seeds";
 
-const all = pack.items.map((t) => jetsTask.parse(t));
+const all = [...pack.items.map((t) => jetsTask.parse(t)), ...rows(chance(3))];
 
 test("each level has enough tasks, and exactly one of the three is right, not always in the same place", () => {
   expect(new Set(all.map((t) => t.id)).size).toBe(all.length);

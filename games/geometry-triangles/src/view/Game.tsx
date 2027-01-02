@@ -67,6 +67,7 @@ export default function Game({
   covered,
   saved,
   onSave,
+  keep: memory,
 }: GameProps<Item>) {
   // One gate for now. When there are more places, the world decides where each gate stands.
   const way = to?.[0];
@@ -79,8 +80,8 @@ export default function Game({
     // Who left at the end of a round comes back to a new one.
     if (kept?.state.screen === "over") kept.begin("practice");
     kept ??= new Session({
-      items: content.items,
       saved,
+      keep: memory,
       how: savedHow(),
       flat: !has3D(),
       onHow: (how) => save(HOW, how),

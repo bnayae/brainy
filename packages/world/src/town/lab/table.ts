@@ -1,6 +1,8 @@
+import { sentence } from "@brainy/language";
 import * as T from "three";
 import type { Wall } from "../../moves";
 import type { Table, Told } from "./data";
+import called from "./table.json";
 
 // The measures of element_house in model/parts.py.
 const CW = 1.34;
@@ -24,6 +26,11 @@ export const placeOf = (z: number): [column: number, row: number] => {
   if (row < 6) return [i + 1, row];
   return i < 2 ? [i + 1, row] : i < 17 ? [i + 1, row + 2] : [i - 13, row];
 };
+/** What an element is called, and where one meets it. Its words are here and not in the file of the street, so that they are there in every language. */
+const wordsOf = (symbol: string, name: string, where: string): readonly [name: string, where: string] => {
+  const [own = name, tells = where] = (called as Record<string, string[]>)[symbol] ?? [];
+  return [own, tells];
+};
 /** One tile of the wall: where it is in the street, and its column and row as in any table of the elements. */
 export interface Tile {
   symbol: string;
@@ -35,7 +42,8 @@ export interface Tile {
   at: T.Vector3;
 }
 export const tilesOf = ({ words, spot: [x, y, z, turn] }: Table): Tile[] =>
-  words.map(([symbol, name, , colour], i) => {
+  words.map(([symbol, own, where, colour], i) => {
+    const [name] = wordsOf(symbol, own, where);
     const number = i + 1;
     const [column, row] = placeOf(number);
     const m = middle(number);
@@ -84,7 +92,7 @@ const middle = (z: number) => {
 
 /**
  * The house that is the periodic table: a touch on an element lights it, and says its name and where one meets it in life.
- * The words are in model/elements_he.json and the colours in model/element_colours.json. `mesh` is the painted house.
+ * The words are in table.json and the colours in model/element_colours.json. `mesh` is the painted house.
  */
 export function table({
   words,
@@ -179,9 +187,10 @@ export function table({
     want = z ? 1 : 0;
     const word = z ? words[z - 1] : undefined;
     if (!z || !word) return null;
-    const [symbol, name, where] = word;
+    const [symbol] = word;
+    const [name, where] = wordsOf(symbol, word[1], word[2]);
     put(z);
-    return { key: `element-${z}`, name: `${name}, ${symbol}`, text: where };
+    return { key: `element-${z}`, name: `${sentence(name)}, ${symbol}`, text: where };
   };
   return {
     group,

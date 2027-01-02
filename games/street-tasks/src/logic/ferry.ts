@@ -56,23 +56,6 @@ export const comes = (r: string) => {
   const [, a = 0, sign, b = 0, c = 0] = /^(\d+)([×+])(\d+)\+(\d+)$/.exec(r) ?? [];
   return sign ? (sign === "×" ? +a * +b : +a + +b) + +c : worth(r);
 };
-/** Only looked at, as an example. In all that is asked about the full ones there are three of them. */
-const SMALL = (
-  [
-    [7, 3],
-    [9, 4],
-    [11, 5],
-  ] as const
-).map(
-  ([things, each]): FerryTask => ({
-    id: `small-${things}-${each}`,
-    level: 1,
-    ask: "full",
-    things,
-    each,
-    offers: [2, 1, 3],
-  }),
-);
 const rules: PickRules<FerryTask, number, Reason> = {
   levels: LEVELS,
   options: (t) => t.offers,
@@ -103,7 +86,6 @@ const rules: PickRules<FerryTask, number, Reason> = {
     }
   },
   example: {
-    among: (t) => (t.ask === "full" ? SMALL : null),
     kind: (t) => `${t.ask} ${parted(t).left > 0}`,
     answer: answerOf,
     tells: (t) => (t.ask === "last" ? [answerOf(t)] : [answerOf(t), parted(t).full]),

@@ -1,3 +1,4 @@
+import { divide } from "@brainy/language";
 import { figures } from "@brainy/world/town/plays";
 
 type Draw = (c: CanvasRenderingContext2D, size: number) => void;
@@ -34,7 +35,8 @@ const LINES: Readonly<Record<string, string>> = {
 /** In the near half of a circle, so whoever stands there doesn't hide it. */
 export function drawingOf(what: string): Draw | undefined {
   if (what.startsWith("="))
-    return (c, w) => figures(c, what.slice(1), w / 2, w * 0.62, w * 0.5, { most: w * 0.8 });
+    return (c, w) =>
+      figures(c, what.slice(1).replace(":", divide), w / 2, w * 0.62, w * 0.5, { most: w * 0.8 });
   const lines = LINES[what];
   if (!lines) return undefined;
   return (c, size) => {

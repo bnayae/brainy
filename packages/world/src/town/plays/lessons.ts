@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { bead, hueOfLink, LIGHTS, type LightName, ring } from "./beads";
 import { RoundGlass } from "./glass";
@@ -29,7 +30,7 @@ const R = SIDE / 2;
 
 const name = (c: Draw, text: string, x: number, y: number, size: number, hue: string = sign.text) => {
   c.save();
-  c.direction = "rtl";
+  c.direction = dir;
   c.textAlign = "center";
   c.textBaseline = "middle";
   soft(c, text, x, y, size, hue);

@@ -1,7 +1,7 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
-const line = z.string().min(2).max(140);
-const name = z.string().min(2).max(16);
+const line = said(2, 140);
+const name = said(2, 16);
 /** One guesses, then sees it in the boat. Each answer says what it makes one think of, and one may choose again. */
 const ask = z
   .object({

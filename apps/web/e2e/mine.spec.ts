@@ -75,10 +75,11 @@ test("the card of whoever asked for the jump turns over, and leads back to jump"
   const errors = await open(page, [
     ...["hephaestus", "talos", "cyclopes", "prometheus"].map((g) => `greece/${g}`),
     "thanks/jump",
+    "sea/strait",
   ]);
   // One sky for everything, and no star over another one or over the words.
   const stars = await mine(page).locator(".b-star").all();
-  expect(stars).toHaveLength(5);
+  expect(stars).toHaveLength(6);
   const at = await Promise.all([...stars, mine(page).locator("h2")].map((s) => s.boundingBox()));
   const clear = (a: (typeof at)[0], b: (typeof at)[0]) =>
     !a ||
@@ -133,6 +134,58 @@ test("the card of whoever asked for the jump turns over, and leads back to jump"
   if (test.info().project.name === "desktop") await page.keyboard.press("Space");
   else await page.locator(".b-run > button").click();
   expect(await high).toBeGreaterThan(0.3);
+  expect(errors).toEqual([]);
+});
+
+test("the card of the sea tells one thing more in each of its buttons", async ({ page }) => {
+  const errors = await open(page, ["sea/strait"]);
+  await mine(page).getByRole("button", { name: "ים המפלצות" }).click();
+  const card = mine(page).locator(".b-flip");
+  if (await card.evaluate((e) => e.tagName === "BUTTON")) await card.click();
+  await expect(card).toContainText("מה שחוזר, אפשר לחזות");
+  const blue = () =>
+    card.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+      const x = c.getContext("2d");
+      return x ? (x.getImageData(c.width / 2, c.height * 0.75, 1, 1).data[2] ?? 0) : 0;
+    });
+  await expect.poll(blue, slow).toBeGreaterThan(20);
+  await page.waitForTimeout(700);
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "sea");
+  await mine(page).getByRole("button", { name: "מחזור", exact: true }).click();
+  await expect(card).toContainText("מה זה מחזור?");
+  await page.waitForTimeout(700);
+  await shot(page, "sea-more");
+  await mine(page).getByRole("button", { name: "מחזור", exact: true }).click();
+  await expect(card).toContainText("מה שחוזר, אפשר לחזות");
+  expect(errors).toEqual([]);
+});
+
+test("the mountain grows from what was understood, and a lantern tells when and how", async ({ page }) => {
+  await page.addInitScript(() => {
+    const day = Math.floor(Date.now() / 86_400_000);
+    const names = ["fraction-part", "fraction-add-same", "fraction-equal", "fraction-common"];
+    const kept = names.map((id, i) => [id, { n: 2, d: day - 60 + i * 14, ...(i === 3 ? { h: true } : {}) }]);
+    localStorage.setItem("brainy.keep.path", JSON.stringify(Object.fromEntries(kept)));
+  });
+  const errors = await open(page);
+  await mine(page)
+    .getByRole("button", { name: /ההתקדמות שלי/ })
+    .click();
+  await expect(mine(page).getByRole("heading", { name: "ההתקדמות שלי" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "way");
+  await mine(page).getByRole("button", { name: "4 פנסים. לעבור עליהם" }).click();
+  await expect(mine(page).getByText("בהתחלה עם רמז.")).toBeVisible();
+  await page.waitForTimeout(900);
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "lantern");
+  // Back closes the lantern, then the mountain.
+  await page.goBack();
+  await expect(mine(page).getByText("בהתחלה עם רמז.")).toBeHidden();
+  await page.goBack();
+  await expect(mine(page).getByRole("heading", { name: "האזור שלי" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

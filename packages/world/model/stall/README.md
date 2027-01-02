@@ -16,7 +16,7 @@ sh make.sh ../../assets/town/times
 | `van-green`, `van-red`, `van-blue` | The van alone, twice as large. The others have the same outline, so all of them share one shape |
 | `board-parts`, `cloth-basket` | What one works with |
 | `fruit-a` to `fruit-d` | The fruit whole and cut, the baskets, the bowl, the glass and the knife |
-| `corner` | The barrel and the boxes, painted over a picture of their very shapes. `corner.js` says where each of them is in it |
+| `corner` | The barrel and the boxes, painted over a picture of their very shapes. `corner.json` says where each of them is in it |
 | `pose-parts`, `monkey-parts` | The monkey as it hangs there, in parts, and its other faces and hands |
 
 - In the game: `src/town/plays/stall.ts` (the van), `cutouts.ts` (what moves), `puppet.ts` (the monkey), `board.ts` (the board and its cloth), `solid.ts` (what one holds: a simple round shape with the painting on it), `corner.ts` (the barrel).

@@ -59,6 +59,7 @@ export * from "./lab-item";
 export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
+export * as made from "./made";
 export * as nights from "./nights";
 export { type Kind, NEEDS, type Need, type NightsTask, nightsTask } from "./nights-item";
 export * as plants from "./plants";

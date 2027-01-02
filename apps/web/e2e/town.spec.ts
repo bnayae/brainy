@@ -29,13 +29,20 @@ async function fits(page: Page) {
     ),
   );
   const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+  // All of them in one look: she may still come to a stop, and then a sign that is counted goes away before its turn.
+  const all = await page.getByRole("button").evaluateAll((buttons) =>
+    buttons
+      .filter((b) => b.checkVisibility())
+      .map((b) => {
+        const { x, width, height } = b.getBoundingClientRect();
+        return { name: b.getAttribute("aria-label") ?? b.textContent ?? "", x, width, height };
+      }),
+  );
+  expect(all.length).toBeGreaterThan(0);
+  for (const { name, x, width, height } of all) {
+    expect(Math.min(width, height), name).toBeGreaterThanOrEqual(47.9);
+    expect(x, name).toBeGreaterThanOrEqual(0);
+    expect(x + width, name).toBeLessThanOrEqual(size.width);
   }
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */

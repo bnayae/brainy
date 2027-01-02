@@ -96,7 +96,7 @@ import math
 a_,b_=np.array([1184+1207.,122]),np.array([1184+1095.,395]);l_=b_-a_;n_=int(np.hypot(*l_));l_/=n_;e_=np.array([l_[1],-l_[0]]);yy,xx=np.mgrid[:n_,-17:18]
 q=a_+yy[...,None]*l_+xx[...,None]*e_;sd,_=key(np.asarray(pic('fruit-d')).astype(np.float32));st=np.stack([ni.map_coordinates(sd[...,j],[q[...,1],q[...,0]],order=1) for j in range(3)],-1);add('straw',st,np.ones(st.shape[:2],np.float32),.7,{})
 # the corner was painted over a picture of its shapes: where each part of that picture lies is known
-Cn=json.load(open('corner.js'));cc,ct=key(np.asarray(pic('corner')).astype(np.float32))
+Cn=json.load(open('corner.json'));cc,ct=key(np.asarray(pic('corner')).astype(np.float32))
 for n,q in Cn.items():
     (x0,y0),(w,h)=q['to'],q['size'];add(n,cc[y0:y0+h,x0:x0+w],ct[y0:y0+h,x0:x0+w],520/w if n=='barrel' else 430/w,{});items[-1]=(*items[-1][:2],(0,0,w/q['k'],h/q['k']),items[-1][3]*q['k'],dict(corner=q['at']))
 items.sort(key=lambda q:-q[1].shape[0]);rows=[];out={};pos=[]

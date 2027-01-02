@@ -136,7 +136,7 @@ export class Scene {
   #asked: { id: string; wrong: readonly number[]; found: number } | null = null;
 
   #bench(forge: Forge, now: State, was: Partial<State>) {
-    const { phase, mix, order, know, test, trial } = now;
+    const { phase, mix, order, know, test, trial, script } = now;
     if (phase === "trial") {
       if (was.phase === phase && was.open) return;
       // Whoever comes back to what was weighed already sees it as it lies.
@@ -176,7 +176,7 @@ export class Scene {
     // A second hint puts them in sets.
     const sets = !test && (order.sets || now.hints > 0);
     if (was.open && (was.hints ?? 0) < now.hints) forge.shows("bars");
-    forge.bars(lay(mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
+    forge.bars(lay(script, mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
   }
 
   /** The same weight comes down on both plates. */
@@ -192,7 +192,7 @@ export class Scene {
     const { state } = this.#session;
     return !this.#gone && state.open && state.phase === phase;
   }
-  async #pour({ verdict, order, mix }: State) {
+  async #pour({ verdict, order, mix, script }: State) {
     const forge = this.#forge;
     if (!verdict) return;
     if (forge) {
@@ -203,7 +203,7 @@ export class Scene {
       this.#town?.look(shots.runs);
       forge.guides("anvil");
       this.#sound.play("pour");
-      const all = mix.copper + mix.tin;
+      const all = mix.base + mix.extra;
       const want = order.ask.total ?? all;
       // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
       const comes = () => {
@@ -212,7 +212,7 @@ export class Scene {
         void forge.take(true);
         forge.shows("plate");
       };
-      const of = mix.tin ? (mix.copper ? "bronze" : "tin") : "copper";
+      const of = mix.extra ? (mix.base ? script.made : script.of.extra) : script.of.base;
       await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), comes, LETTERS[of]);
       for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
       if (this.#still("pour")) this.#session.poured();

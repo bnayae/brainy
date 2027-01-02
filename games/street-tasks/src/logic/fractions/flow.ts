@@ -12,8 +12,8 @@ export const HINTS = 2;
 const WHYS = 1;
 /** After so many mistakes one is also offered an exercise that is easier. */
 const HARD = 2;
-/** So many aren't asked again at once: of those that were written ahead, and of those that are drawn. */
-const LATELY = 4;
+/** What so many of the last ones were about isn't asked again at once. */
+const ABOUT = 4;
 /** An example is chosen out of so many that are drawn for it. */
 const DRAWN = 40;
 
@@ -95,7 +95,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   #state: State<Task, Did, Miss, Reason>;
   readonly #example = new Example<State<Task, Did, Miss, Reason>>();
   /** How many examples were looked at. */
-  #looked = 0;
+  #looked: number;
 
   constructor(rules: Rules<Task, Did, Miss, Reason>, o: Options<Task>) {
     this.#rules = rules;
@@ -103,6 +103,8 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
   /** What is seen now: one's own exercise, or the example. */
   get state(): State<Task, Did, Miss, Reason> {
@@ -116,7 +118,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     const { at, lately } = this.#rung;
     const next = make
       ? fresh(() => make(at, this.#random), lately)
-      : pick(this.#others(), at, lately.slice(-LATELY), this.#random);
+      : pick(this.#others(), at, lately, this.#random);
     return this.#fresh(next, solved);
   }
   /** Those about something else than the last ones, or all of them when there are none. */
@@ -125,8 +127,8 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     const { about } = this.#rules;
     const { at } = this.#rung;
     if (!about) return tasks;
-    const lately = this.#rung.lately.slice(-LATELY);
-    const asked = new Set(tasks.filter((t) => lately.includes(t.id)).map(about));
+    const last = this.#rung.lately.slice(-ABOUT);
+    const asked = new Set(tasks.filter((t) => last.includes(t.id)).map(about));
     const others = tasks.filter((t) => t.level === at && (about(t) === undefined || !asked.has(about(t))));
     return others.length ? others : tasks;
   }

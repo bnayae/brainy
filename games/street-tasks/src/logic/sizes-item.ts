@@ -5,27 +5,27 @@ const AFRICA =
   "DZ LY EG TN MA EH MR ML NE TD SD ER DJ ET SO SS CF CM NG BJ TG GH BF CI LR SL GN GW SN GM GQ GA CG CD UG KE RW BI TZ AO ZM MW MZ ZW BW NA SZ LS ZA MG";
 /**
  * What can be pushed over the map: its countries as the globe knows them, how large it is, in millions of square
- * kilometres, and on which latitude its middle lies. A test measures them on the globe.
+ * kilometres, and where its middle lies. A test measures them on the globe.
  */
 export const PLACES = {
-  greenland: { name: "גרינלנד", ids: ["GL"], km: 2.15, lat: 75 },
-  africa: { name: "אפריקה", ids: AFRICA.split(" "), km: 30, lat: 1 },
-  congo: { name: "קונגו", ids: ["CD"], km: 2.34, lat: -3 },
-  algeria: { name: "אלג׳יריה", ids: ["DZ"], km: 2.32, lat: 28 },
-  sweden: { name: "שוודיה", ids: ["SE"], km: 0.44, lat: 63 },
-  madagascar: { name: "מדגסקר", ids: ["MG"], km: 0.59, lat: -19 },
-  norway: { name: "נורווגיה", ids: ["NO"], km: 0.38, lat: 64 },
-  kenya: { name: "קניה", ids: ["KE"], km: 0.59, lat: 1 },
-  finland: { name: "פינלנד", ids: ["FI"], km: 0.33, lat: 65 },
-  vietnam: { name: "וייטנאם", ids: ["VN"], km: 0.33, lat: 17 },
-  russia: { name: "רוסיה", ids: ["RU"], km: 16.9, lat: 62 },
-  canada: { name: "קנדה", ids: ["CA"], km: 9.87, lat: 58 },
-  brazil: { name: "ברזיל", ids: ["BR"], km: 8.5, lat: -11 },
-  india: { name: "הודו", ids: ["IN"], km: 3.16, lat: 23 },
-  kazakhstan: { name: "קזחסטן", ids: ["KZ"], km: 2.71, lat: 48 },
-  ecuador: { name: "אקוודור", ids: ["EC"], km: 0.26, lat: -1 },
-  britain: { name: "בריטניה", ids: ["GB"], km: 0.24, lat: 54 },
-  uganda: { name: "אוגנדה", ids: ["UG"], km: 0.24, lat: 1 },
+  greenland: { name: "גרינלנד", ids: ["GL"], km: 2.15, lon: -41, lat: 75 },
+  africa: { name: "אפריקה", ids: AFRICA.split(" "), km: 30, lon: 17, lat: 1 },
+  congo: { name: "קונגו", ids: ["CD"], km: 2.34, lon: 24, lat: -3 },
+  algeria: { name: "אלג׳יריה", ids: ["DZ"], km: 2.32, lon: 3, lat: 28 },
+  sweden: { name: "שוודיה", ids: ["SE"], km: 0.44, lon: 17, lat: 63 },
+  madagascar: { name: "מדגסקר", ids: ["MG"], km: 0.59, lon: 47, lat: -19 },
+  norway: { name: "נורווגיה", ids: ["NO"], km: 0.38, lon: 14, lat: 64 },
+  kenya: { name: "קניה", ids: ["KE"], km: 0.59, lon: 38, lat: 1 },
+  finland: { name: "פינלנד", ids: ["FI"], km: 0.33, lon: 26, lat: 65 },
+  vietnam: { name: "וייטנאם", ids: ["VN"], km: 0.33, lon: 106, lat: 17 },
+  russia: { name: "רוסיה", ids: ["RU"], km: 16.9, lon: 100, lat: 62 },
+  canada: { name: "קנדה", ids: ["CA"], km: 9.87, lon: -102, lat: 58 },
+  brazil: { name: "ברזיל", ids: ["BR"], km: 8.5, lon: -53, lat: -11 },
+  india: { name: "הודו", ids: ["IN"], km: 3.16, lon: 80, lat: 23 },
+  kazakhstan: { name: "קזחסטן", ids: ["KZ"], km: 2.71, lon: 67, lat: 48 },
+  ecuador: { name: "אקוודור", ids: ["EC"], km: 0.26, lon: -78, lat: -1 },
+  britain: { name: "בריטניה", ids: ["GB"], km: 0.24, lon: -2, lat: 54 },
+  uganda: { name: "אוגנדה", ids: ["UG"], km: 0.24, lon: 32, lat: 1 },
 } as const;
 export type Place = keyof typeof PLACES;
 /** Where a flat map is stretched about twice, three times and four times, to each side. */

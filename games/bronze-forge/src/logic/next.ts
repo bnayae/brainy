@@ -1,8 +1,9 @@
 import type { Session } from "./session";
+import type { Waits } from "./waits";
 
 /**
  * The one thing to do now, at the bench. There is always exactly one, so nobody stands there and wonders (next.test.ts).
- * pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. copper, tin: how much of it. change: the last try didn't hold, so the same again
+ * pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. base, extra: how much of it. change: the last try didn't hold, so the same again
  * won't either. pour, strike. why: on to the reason. again: back to the parts. question, sum: on in a test. reason: which
  * one it is. fly: the plate goes to the giant. order: the next one. watch: something is being shown, and goes on by itself.
  * card, over: a page of its own has it.
@@ -13,8 +14,8 @@ export type Step =
   | "guess"
   | "peek"
   | "work"
-  | "copper"
-  | "tin"
+  | "base"
+  | "extra"
   | "change"
   | "pour"
   | "strike"
@@ -37,9 +38,9 @@ export function stepOf(session: Session): Step {
     case "trial":
       return ({ guess: "guess", load: "watch", seen: "peek", look: "work" } as const)[trial.at];
     case "mix":
-      if (!session.given.includes("copper") && !mix.copper) return "copper";
-      if (!session.given.includes("tin") && !mix.tin) return "tin";
-      if (tried && tried.mix.copper === mix.copper && tried.mix.tin === mix.tin) return "change";
+      if (!session.given.includes("base") && !mix.base) return "base";
+      if (!session.given.includes("extra") && !mix.extra) return "extra";
+      if (tried && tried.mix.base === mix.base && tried.mix.extra === mix.extra) return "change";
       return "pour";
     case "strike":
       return struck ? "watch" : "strike";
@@ -56,9 +57,6 @@ export function stepOf(session: Session): Step {
       return "watch";
   }
 }
-
-/** What waits at the bench for whoever walks around. fresh: nothing was begun. whole: the giant is. */
-export type Waits = "test" | "held" | "missed" | "begun" | "placed" | "whole" | "fresh";
 
 /** `made` is how many plates there were when this visit began. */
 export function waitsOf(session: Session, made: number): Waits {

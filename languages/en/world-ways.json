@@ -1,0 +1,11 @@
+{
+  "packages/world/src/ways/cradle.ts": {
+    "פיזיקה": "Physics"
+  },
+  "packages/world/src/ways/slate.ts": {
+    "לפתור את החידה": "Solve the riddle"
+  },
+  "packages/world/src/ways/window.ts": {
+    "לשבור את החלון": "Break the window"
+  }
+}

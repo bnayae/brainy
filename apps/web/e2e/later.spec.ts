@@ -252,6 +252,45 @@ test("the mouths come to the phone only in the street of languages, and the stre
   expect(errors).toEqual([]);
 });
 
+test("what is in Hebrew never brings the signs in English", async ({ page }) => {
+  test.setTimeout(200_000);
+  await phone(page, ["places"]);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await page.waitForTimeout(3000);
+  const asked = await page.evaluate(() =>
+    Object.keys((window as unknown as { fake: Fake }).fake.good).includes("english"),
+  );
+  expect(asked).toBe(false);
+});
+
+test.describe("somebody who plays in English", () => {
+  test.use({ locale: "en-US", timezoneId: "America/New_York" });
+  test("waits for the signs of the streets too, and then goes in", async ({ page }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const missing = await phone(page, ["places"]);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.getByRole("heading", { name: "Fountain Square", exact: true })).toBeVisible(slow);
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    const map = page.getByRole("dialog", { name: "Map" });
+    await map.getByRole("button", { name: "World" }).click();
+    const fractions = map.getByRole("button", { name: /^Fraction/ });
+    await expect(fractions).toBeDisabled();
+    await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("english", 0.5));
+    await expect(fractions).toContainText("On the way");
+    await page.waitForTimeout(800);
+    await shot(page, "english-coming");
+    await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.english?.());
+    await expect(fractions).toBeEnabled();
+    await page.goto("/#/place/fractions");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await shot(page, "english-here");
+    expect(missing).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
+
 test("the next shelf of words comes while one plays the shelf before it, and without it one plays on", async ({
   page,
 }) => {

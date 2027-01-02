@@ -4,11 +4,10 @@ import { ltr } from "./sums";
 
 const { pairOf, roundOf, stepsOf, sumOf, TRAY, worth } = berries;
 
-const all = ({ parts }: BerriesTask) => parts.join(" ועוד ");
 const sum = (t: BerriesTask) => ltr(`${t.parts.join(" + ")} = ${sumOf(t)}`);
 const pair = (t: BerriesTask) => pairOf(t).map((i) => t.parts[i] ?? 0) as [number, number, number];
-const asks = (t: BerriesTask): Words => ({
-  name: `אורזים ${all(t)} תותים`,
+const asks = ({ parts: [a = 0, b = 0, c] }: BerriesTask): Words => ({
+  name: c === undefined ? `אורזים ${a} ועוד ${b} תותים` : `אורזים ${a} ועוד ${b} ועוד ${c} תותים`,
   text: "כמה מקומות להכין, כדי שכולם ייכנסו?",
 });
 /** They teach a way. What one works out on it is left to whoever plays. */
@@ -54,7 +53,7 @@ function done(t: BerriesTask): Words {
       case "both":
         return `וגם ${ltr(`${b} + ${a} = ${sumOf(t)}`)}`;
       case "ten":
-        return `${x === 1 ? "אחד השלים" : `${x} השלימו`} שורה של 10, ועוד ${y}`;
+        return x === 1 ? `אחד השלים שורה של 10, ועוד ${y}` : `${x} השלימו שורה של 10, ועוד ${y}`;
       case "three": {
         const [p, q, r] = pair(t);
         return `${p} ועוד ${q} הם שורה של 10, ועוד ${r}`;
@@ -98,17 +97,17 @@ export function shown(t: BerriesTask): readonly Words[] {
     switch (t.ask) {
       case "both":
         return {
-          name: `מתחילים מ-${x}, ועולים ${y === 1 ? "צעד אחד" : `${y} צעדים`}`,
+          name: y === 1 ? `מתחילים מ-${x}, ועולים צעד אחד` : `מתחילים מ-${x}, ועולים ${y} צעדים`,
           text: Array.from({ length: y }, (_, i) => x + 1 + i).join(", "),
         };
       case "ten":
         return {
-          name: `${x === 1 ? "אחד" : x} מהסל השני ${x === 1 ? "משלים" : "משלימים"} ל-${TRAY}`,
+          name: x === 1 ? `אחד מהסל השני משלים ל-${TRAY}` : `${x} מהסל השני משלימים ל-${TRAY}`,
           text: y === 1 ? "ובסל השני נשאר עוד אחד" : `ובסל השני נשארו עוד ${y}`,
         };
       case "three": {
         const [p, q, r] = pair(t);
-        return { name: `${p} ועוד ${q} ממלאים שורה של 10`, text: `ונשאר הסל של ${r}` };
+        return { name: `שורה של 10: ${p} ועוד ${q}`, text: `ונשאר הסל של ${r}` };
       }
       case "tens":
         return {
@@ -118,7 +117,7 @@ export function shown(t: BerriesTask): readonly Words[] {
       case "near":
         return {
           name: `במקום ${b} מוסיפים ${roundOf(b)}`,
-          text: `יוצא ${x}, וזה ${y === 1 ? "אחד" : y} יותר מדי`,
+          text: y === 1 ? `יוצא ${x}, וזה אחד יותר מדי` : `יוצא ${x}, וזה ${y} יותר מדי`,
         };
     }
   };

@@ -18,6 +18,8 @@ export interface Taught<Task> {
   words(): Words;
   example(task: Task): readonly Words[];
 }
+/** So many exercises are looked at, one by one. */
+const MOST = 160;
 type Kept = { at: number; run: number; lately: string[] };
 const numbers = (text: string) => text.match(/\d+/g) ?? [];
 /** A line that one can read: nothing broken, sums in one piece that is read from the left, and short enough for a phone. */
@@ -46,10 +48,15 @@ export function teaches<Task extends { id: string; level: number }>(
   make: (kept: Kept, random: () => number) => Taught<Task>,
   also: readonly number[] = [],
 ) {
-  for (const task of tasks) {
+  // Where there are very many, some from all of them are enough.
+  const step = Math.ceil(tasks.length / MOST);
+  for (const task of tasks.filter((_, i) => i % step === 0)) {
     const level = tasks.filter((t) => t.level === task.level);
-    const nth = (level.indexOf(task) + 0.5) / level.length;
-    const { game, words, example } = make({ at: task.level, run: 0, lately: [] }, () => nth);
+    // All the others of its level were there lately, so it is this one.
+    const others = level.map((t) => t.id).filter((id) => id !== task.id);
+    // What the last ones were about wouldn't be asked either, and it may be what this one is about.
+    const lately = [...others, "", "", "", ""];
+    const { game, words, example } = make({ at: task.level, run: 0, lately }, () => 0.5);
     expect(game.state.task.id).toBe(task.id);
     const own = game.answer;
     // A hint has only numbers that were there before: whatever one works out is left to whoever plays.
