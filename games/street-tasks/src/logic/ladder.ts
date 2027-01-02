@@ -77,6 +77,9 @@ export const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
   return a;
 };
 
+/** The name of a task wherever else it is heard of: by the station that it stands in, and then by its own name. */
+export const named = (station: string, id: string) =>
+  id.startsWith(`${station}-`) ? id : `${station}-${id}`;
 /** How it goes in a street: each task that is solved there is a round of its own. Who listens is the business of the app. */
 export const soFar = (s: { phase: string; missed: number; solved: number; task: { id: string } }) => ({
   wrong: s.missed,
