@@ -66,15 +66,15 @@ vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0
  * strokes along one way. A phone that is asked to draw less does without.
  */
 export const KEEN = `float magnified=0.;
-vec4 keen(sampler2D s,vec2 u,vec2 x,vec2 y){if(plain>.5)return textureGrad(s,u,x,y);vec2 dots=vec2(textureSize(s,0)),a=x*dots,b=y*dots;float near=smoothstep(1.2,.5,sqrt(min(dot(a,a),dot(b,b))));
-magnified=near;if(near<.01)return textureGrad(s,u,x,y);vec2 e=1./dots;const vec3 W=vec3(.3,.59,.11);
+float nearness(sampler2D s,vec2 x,vec2 y){vec2 dots=vec2(textureSize(s,0)),a=x*dots,b=y*dots;return plain>.5?0.:smoothstep(1.2,.5,sqrt(min(dot(a,a),dot(b,b))));}
+vec2 pulled(sampler2D s,vec2 u,float near){vec2 e=1./vec2(textureSize(s,0));const vec3 W=vec3(.3,.59,.11);
 float l=dot(textureLod(s,u,0.).rgb,W),r=dot(textureLod(s,u+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(s,u+e*vec2(-.87,-.5),0.).rgb,W),o=dot(textureLod(s,u+vec2(0.,e.y),0.).rgb,W);
-vec2 g=vec2(.577*(r-m),.667*o-.333*(r+m));return textureGrad(s,u-e*g/(length(g)+.006)*clamp((r+m+o-3.*l)*18.,-1.,1.)*.85*near,x,y);}
-vec4 keen(sampler2D s,vec2 u){return keen(s,u,dFdx(u),dFdy(u));}
-vec3 marked(vec3 c,vec2 u){if(magnified<.01)return c;float w=smoothstep(.03,.006,length(fwidth(u)))*magnified;
-float where=smoothstep(.45,.70,vn(u*2.3+17.)),fleck=smoothstep(.86,.92,vn(u*67.))*smoothstep(.50,.72,vn(u*3.1+5.)),turn=vn(floor(u*.8)+3.)*6.3;
-vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;float stroke=smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*where,light=smoothstep(.70,.86,vn(vec2(h.x*6.,h.y*80.)+40.))*(1.-where)*smoothstep(.5,.7,vn(u*2.1+31.));
-return c*(1.-w*(.14*fleck+.05*stroke)+w*.035*light);}`;
+vec2 g=vec2(.577*(r-m),.667*o-.333*(r+m));return u-e*g/(length(g)+.006)*clamp((r+m+o-3.*l)*18.,-1.,1.)*.85*near;}
+vec4 keen(sampler2D s,vec2 u,vec2 x,vec2 y){float n=magnified=nearness(s,x,y);if(n>.02)u=pulled(s,u,n);return n>.98?textureLod(s,u,0.):textureGrad(s,u,x,y);}
+vec4 keen(sampler2D s,vec2 u){vec4 t=texture2D(s,u);float n=magnified=nearness(s,dFdx(u),dFdy(u));return n>.02?mix(t,textureLod(s,pulled(s,u,n),0.),min(1.,n*1.6)):t;}
+vec3 marked(vec3 c,vec2 u){float w=smoothstep(.02,.006,length(fwidth(u)))*magnified;if(w<.02)return c;float where=vn(u*2.3+17.),turn=hash(floor(u*.8)+3.)*6.3;
+if(where>.5){vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;return c*(1.-w*.05*smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*smoothstep(.5,.7,where));}
+return c*(1.-w*.14*smoothstep(.86,.92,vn(u*67.))*smoothstep(.45,.3,where));}`;
 /** The painting of a ground, read that way. A ground that knows by itself when to draw less also draws its own stones. */
 export const keen = (paint: string) =>
   paint.includes("plain") ? paint : paint.replace(/texture(?:Grad|2D)[(]/g, "keen(");
