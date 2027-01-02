@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/project-thread-glnwiw] } }
 permissions: { contents: read }
-concurrency: { group: try-sea, cancel-in-progress: true }
+concurrency: { group: try-sea-2, cancel-in-progress: true }
 jobs:
   try-sea:
     runs-on: ubuntu-24.04

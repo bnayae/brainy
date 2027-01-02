@@ -275,7 +275,7 @@ export default function Game({
               missed={!!missed}
               so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
-              steps={{ name: "איך שטים עם הרוח?", go: () => setGuide(true) }}
+              steps={!done && { name: "איך שטים עם הרוח?", go: () => setGuide(true) }}
             />
             <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
           </>
