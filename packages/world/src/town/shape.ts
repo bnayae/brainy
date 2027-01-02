@@ -28,3 +28,13 @@ export function shapeFrom(file: ArrayBuffer, name: string): T.BufferGeometry {
   g.setIndex(new T.BufferAttribute(blob[`I${it.i}`] as Uint16Array, 1));
   return g;
 }
+/** The same shape for whoever is far away, with fewer triangles on the same points (model/mine/far.mjs). */
+export function farOf(near: T.BufferGeometry, file: ArrayBuffer, name: string): T.BufferGeometry {
+  const blob = unpack(file);
+  const i = (blob.place as Head).parts.findIndex((p) => p.name === name);
+  const few = blob[`F${i}`] as Uint16Array | undefined;
+  if (!few) throw new Error(`Nothing of ${name} is made for afar`);
+  const g = new T.BufferGeometry();
+  for (const [key, all] of Object.entries(near.attributes)) g.setAttribute(key, all);
+  return g.setIndex(new T.BufferAttribute(few, 1));
+}

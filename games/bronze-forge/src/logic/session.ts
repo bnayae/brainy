@@ -645,6 +645,8 @@ export class Session {
     const { made, things } = this.#state;
     if (this.busy) return;
     this.#set({ ...this.#next(made, things), origin: null, test: null, open: true });
+    // One came to the bench by this too. The other things begin at once, as from one of them to the next.
+    if (!this.whole) this.#set(this.#asks());
   }
   /** The giant is taken apart, one begins with his foot, and the other things are gone. The cards stay. */
   again() {
