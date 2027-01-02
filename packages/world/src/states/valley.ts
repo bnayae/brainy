@@ -158,7 +158,8 @@ c=mix(c,c*vec3(.84,.95,1.)+vec3(.0,.01,.02),soak*.70);
 float away=length(vP.xz),far=behind*mix(1.,gone,strip),land=1.-k.b,lit=dot(c,vec3(.3,.5,.2));
 c=mix(c,c*vec3(.66,.74,1.18),land*(1.-far)*smoothstep(14.,22.,away)*smoothstep(.03,.14,c.r-c.b)*smoothstep(.75,.55,lit));
 c=mix(c,clamp(mix(vec3(.60,.64,.78),c,1.32),0.,1.),land*(1.-far)*smoothstep(.30,.62,lit));c=mix(c,mix(vec3(lit),c,.62)*vec3(1.03,1.0,.99),land*(1.-far)*high*smoothstep(.35,.6,lit));c=mix(c,pow(c,vec3(1.75))*vec3(.87,.85,1.06),land*far);
-c=mix(c,vec3(.15,.11,.24),max(behind*(1.-behind)*4.*gone,rim*(1.-gone))*land*.7);float edge=gone*(1.-gone)*4.*(1.-stays);c=mix(c,vec3(.42,.66,.82),edge*.45*k.g);
+c=mix(c,vec3(.15,.11,.24),max(behind*(1.-behind)*4.*gone,rim*(1.-gone))*land*.7);// The shade on the snow is as violet as the mountain's, and no bluer than anything else here.
+c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.0,.93,1.42),land*(1.-far)*smoothstep(14.,22.,away)*smoothstep(.16,.42,c.b-c.r)*.62);float edge=gone*(1.-gone)*4.*(1.-stays);c=mix(c,vec3(.42,.66,.82),edge*.45*k.g);
 vec2 s=mix(sun.xy,sun.zw,high);vec2 d=(q-s)*vec2(${f(o.aspect)},1.);float r=length(d);
 vec3 warm=mix(vec3(1.,.66,.40),vec3(1.,.95,.78),high);float day=1.-night;
 c=mix(c,c*mix(vec3(1.04,.84,.72),vec3(.72,.90,1.06),high),k.b*.75*day);c+=warm*exp(-r*mix(8.,13.,high))*(.16+.26*k.b)*day;
