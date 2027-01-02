@@ -14,7 +14,7 @@ const HINTS = {
 export function labWords(s: LabState): { name: string; text: string } {
   const { task, letters, last, changes, hints } = s;
   const help = HINTS[task?.id ?? "none"][hints - 1];
-  if (!task) return { name: "מה משנים היום?", text: help ?? "אין נכון ולא נכון. עומדים על עיגול" };
+  if (!task) return { name: "מה משנים היום ב-DNA?", text: help ?? "אין נכון ולא נכון. עומדים על עיגול" };
   const place = task.places[last?.at ?? 0];
   const now = letters[last?.at ?? 0];
   const more = now === place?.more;

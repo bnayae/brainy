@@ -1,10 +1,20 @@
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { LETTERS } from "@brainy/world/forge";
 import { Formula } from "@brainy/world/formula";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { type Metal, type Mix, type Session, type State, stepOf } from "../logic";
+import inside from "../packs/inside.json";
+import { Glass } from "./Glass";
 import { Bar, flame, hammer, yes } from "./icons";
+import type { Inside } from "./inside";
 import { lineOf } from "./lines";
+
+const SidePoints = lazy(() => import("@brainy/ui/points"));
+/** Atoms in rows, and a hammer. */
+const looksInside: Record<string, string> = {
+  tin: "M4 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 16.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 16a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0",
+  hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
+};
 
 const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
 /** A bar in words, without telling which metal it is. */
@@ -22,8 +32,8 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   if (!verdict) return { title: "", text: "" };
   if (verdict.right)
     return {
-      title: "הלוח מחזיק",
-      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}, והפטיש לא הזיז אותו.`,
+      title: "הברונזה מחזיקה",
+      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}: יחד קשים יותר מכל אחד לבד, ועוד יותר אחרי המכות.`,
     };
   if (verdict.size)
     return {
@@ -33,7 +43,10 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
   if (verdict.cast === "soft")
     return {
       title: verdict.much > 0.5 ? "הלוח התכופף" : "הלוח קצת רך",
-      text: mix.tin === 0 ? "נחושת לבד היא רכה. חסר בה בדיל." : "חסר בו בדיל, או שיש יותר מדי נחושת.",
+      text:
+        mix.tin === 0
+          ? "נחושת לבד היא רכה. חסר בה בדיל."
+          : "חסר בו בדיל שיקשה את הנחושת, או שיש יותר מדי נחושת.",
     };
   return {
     title: verdict.much > 0.5 ? "הלוח צלצל ונסדק" : "הלוח מצלצל כמו פעמון",
@@ -96,6 +109,8 @@ export function Bench({
   flat,
   here = -1,
   onGo,
+  look = null,
+  onLook,
 }: {
   session: Session;
   flat: boolean;
@@ -103,6 +118,9 @@ export function Bench({
   here?: number;
   /** Takes the player to one of them. */
   onGo?(i: number): void;
+  /** What one looks into now, at the anvil: the atoms of the plate. */
+  look?: string | null;
+  onLook?(id: string | null): void;
 }) {
   const { state } = session;
   const { phase, order, know, hints, why, test, mix, verdict } = state;
@@ -127,14 +145,29 @@ export function Bench({
     if (!know.right && know.wrong.length && ask.scale) text = "לא זה. הכבד יותר יורד למטה.";
     if (know.right) mood = "right";
   }
-  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. אל האש נוגע רק הפייסטוס.";
+  // Until the first answer it says what all of this is for.
+  if (phase === "know" && !know.right && !know.wrong.length && !know.at) text = order.say;
+  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. האש תתיך אותם לברונזה, ורק הפייסטוס נוגע בה.";
   if (phase === "pour") {
-    title = "יוצקים";
-    text = "המתכת נמסה, זורמת לתבנית, ומתקררת.";
+    title = mix.copper && mix.tin ? "יוצקים ברונזה" : "יוצקים";
+    text =
+      mix.copper && mix.tin
+        ? "הנחושת והבדיל נמסים ונעשים מתכת אחת. בתבנית היא מקבלת צורה ומתקררת."
+        : "המתכת נמסה. בתבנית היא מקבלת צורה ומתקררת.";
   }
   if (phase === "strike") {
-    title = state.struck ? "מכים" : "הלוח על הסדן. מכים!";
-    text = state.struck ? "הפטיש מגלה אם הלוח מחזיק." : null;
+    title = state.struck ? "מכים" : "מכים, והלוח מתקשה";
+    text = state.struck
+      ? "כל מכה מקשה את הלוח, ומגלה אם הוא מחזיק."
+      : "הוא כבר קר. המכות מעצבות אותו ומקשות אותו. בלעדיהן היה נשאר רך יותר.";
+  }
+  // While the plate waits for the hammer one may look into it. In a test one answers alone.
+  const waits = phase === "strike" && !state.struck && !test && !!onLook;
+  const sees = waits ? inside.find((p) => p.id === look) : undefined;
+  if (sees) {
+    title = sees.title;
+    // Whoever was asked already what the tin does is told it here. Until then the glass only shows it.
+    text = (state.made > 1 && sees.known) || sees.say;
   }
   if (phase === "told") {
     ({ title, text } = told);
@@ -153,7 +186,7 @@ export function Bench({
     title = session.whole ? "טאלוס שלם!" : "הלוח במקום";
     text = session.whole
       ? "שמונה לוחות, כולם מברונזה שיצקתם. הוא מנופף לכם."
-      : `מוכנים ${state.made} מתוך ${session.count}.`;
+      : `עוד חלק של הענק עשוי ברונזה קשה. מוכנים ${state.made} מתוך ${session.count}.`;
     mood = "right";
   }
   const free = METALS.filter((m) => !session.given.includes(m));
@@ -163,7 +196,7 @@ export function Bench({
   const pick = (m: Metal) => () => session.pick(m);
   // The one thing to do now: it is said here, and it is what shines (`data-next`, packages/ui).
   const step = stepOf(session);
-  const line = lineOf(step, session, { chosen: metal, flat, here });
+  const line = sees ? "החץ מחזיר לסדן." : lineOf(step, session, { chosen: metal, flat, here });
   const turns = metal && (step === metal || step === "change");
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
@@ -247,7 +280,29 @@ export function Bench({
         </>
       )}
 
-      {phase === "strike" && !state.struck && (
+      {waits && (
+        <Suspense>
+          <SidePoints
+            points={inside.map((p) => ({
+              id: p.id,
+              name: p.name,
+              drawing: looksInside[p.id] as string,
+              side: "left" as const,
+              open: p.id === look ? ("last" as const) : undefined,
+            }))}
+            onPress={(id) => onLook?.(id === look ? null : id)}
+          />
+        </Suspense>
+      )}
+      {sees && (
+        <>
+          <Glass key={sees.id} which={sees.id as Inside} name={sees.title} />
+          <Next>
+            <Go to="start" name="חזרה לסדן" data-next onClick={() => onLook?.(null)} />
+          </Next>
+        </>
+      )}
+      {phase === "strike" && !state.struck && !sees && (
         <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
           {hammer}
         </Action>
@@ -327,7 +382,7 @@ function Over({ session, test }: { session: Session; test: NonNullable<State["te
       title={`${right} מתוך ${test.count} לוחות החזיקו`}
       text={
         right === test.count
-          ? "היחס של 9 ל-1 אצלכם ביד."
+          ? "9 נחושת על כל בדיל: ככה יוצאת ברונזה קשה, שלא מתכופפת ולא נסדקת."
           : "על כל 9 חלקי נחושת, חלק אחד בדיל. עוד כמה לוחות, וזה יושב."
       }
       actions={

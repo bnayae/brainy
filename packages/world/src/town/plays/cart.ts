@@ -1,11 +1,10 @@
 import * as T from "three";
-import { ease, upto1 } from "./bench";
 import type { Crate } from "./crate";
 import { apple, blush } from "./fruits";
 import { Crowd, chance, joined, thing, toned } from "./inked";
 import { made, metals } from "./metal";
 import { Monkey } from "./monkey";
-import { Star } from "./star";
+import { ease, upto1 } from "./steps";
 
 // The cart with the apples: an awning over a tray on two wheels, and before it the open box (crate.ts) with a cloth over it.
 // A small monkey sits on the edge of the awning, and takes some of the apples from under the cloth.
@@ -217,7 +216,6 @@ export class AppleCart {
     this.#monkey = new Monkey(craft, calm);
     this.#monkey.group.scale.setScalar(SIZE);
     craft.add(this.#monkey.group, ...SEAT);
-    if (crate.hand instanceof Star) crate.hand.friend.copy(this.#monkey.hand);
     const cloth = { map: squares(craft), both: true, line: 0 };
     this.#sheet = thing(craft, draped(), cloth);
     this.#roll = thing(craft, toned(new T.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2), "#ffffff"), {
@@ -236,6 +234,11 @@ export class AppleCart {
     }
     this.#look = look;
   }
+  /** Who sits on the awning, and where its basket is. */
+  get monkey() {
+    return this.#monkey;
+  }
+  readonly basket = new T.Vector3(BASKET[0], BASKET[1] + 0.2, BASKET[2]);
   /** The box is covered, and the monkey has all that it wanted. */
   get ready() {
     return this.#calm || this.#time > this.#ends;
@@ -290,17 +293,7 @@ export class AppleCart {
       this.#taken.set(n++, M.compose(P, Q, S.setScalar(size)));
     }
     this.#taken.done(n);
-    const gives = hand instanceof Star ? hand.gives : 0;
-    const waits = hand.does === "share";
-    this.#monkey.do(
-      gives >= 1
-        ? "eats"
-        : waits || gives > 0
-          ? "waits"
-          : takes && t > starts - 0.2 && t < this.#ends - 0.2
-            ? "takes"
-            : "sits",
-    );
+    this.#monkey.do(hand.mood ?? (takes && t > starts - 0.2 && t < this.#ends - 0.2 ? "takes" : "sits"));
     this.#monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - SEAT[0]) / 3)) : 0);
   }
   #drape() {

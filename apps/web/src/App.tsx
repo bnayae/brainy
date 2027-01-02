@@ -25,6 +25,7 @@ import {
 } from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
+import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
 import { characterTopic, languageTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -70,7 +71,9 @@ export function App() {
   return (
     <VoiceContext value={voice}>
       <SaysContext value={tell}>
-        <Screens />
+        <Whole>
+          <Screens />
+        </Whole>
         {offer && (
           <Suspense>
             <LanguageOffer of={offer} />

@@ -1,28 +1,43 @@
 import * as T from "three";
 import type { Craft } from "./craft";
 import { ball } from "./fruits";
-import { Crowd, chance, flying, joined, thing } from "./inked";
-import { made, metals } from "./metal";
+import { Crowd, chance, flying } from "./inked";
+import { metals } from "./metal";
+import type { Mood } from "./monkey";
 
-// A small table beside the box, where one fruit is worked on by hand. Whoever plays does each step with a press, and sees
-// it from near. What both stands share is here: the table, the drops, the light, and how a step goes on.
+// What is done by hand with one of the fruits once it is solved: how it goes on step after step with a press, the drops that
+// fly, the light along a cut, and the small ways to move things that all of it shares.
 
 export type Point = readonly [x: number, y: number, z: number];
 /** What a press does now. */
-export type Does = "take" | "squeeze" | "cut" | "again" | "bite" | "share";
-/** Something that is done by hand at the table. */
+export type Does = "take" | "toss" | "twist" | "catch" | "split" | "give" | "press" | "serve" | "five";
+/** Something that is done by hand with what lies in the box. */
 export interface ByHand {
+  /** Which of them it is. */
+  readonly feat: string;
+  /** The number of the task that is in it. */
+  many: number;
+  /** Which way one looks meanwhile, as this stand sees it. Null: as one likes. */
+  readonly faces: number | null;
+  /** It takes the fruit that is nearest to this. */
+  readonly near: T.Vector3;
+  /** What somebody else does because of it, if anybody does. */
+  readonly mood?: Mood | null;
   /** What the next press does, and null when there is nothing left to do. */
   readonly does: Does | null;
   /** It waits for that press, and nothing moves meanwhile. */
   readonly waits: boolean;
   /** What one gets of it is on its way, or is there. */
   readonly got: boolean;
+  /** It has begun, and isn't over. */
+  readonly on: boolean;
   /** The fruit isn't in the box any more, and all of it is over. */
   readonly took: boolean;
   readonly over: boolean;
-  /** Where a finger may begin to go over it, as the table sees it, and how large that is. Null: there is nothing there. */
+  /** Where a finger may begin to do it too, as the stand sees it, and how large that is. Null: there is nothing there. */
   readonly under: { at: T.Vector3; wide: number } | null;
+  /** Another one comes now, when there are several. */
+  another?(): void;
   /** A fruit that lies there, as the ground of this stand sees it, and as wide as that. */
   start(at: T.Vector3, wide: number): void;
   press(): void;
@@ -30,8 +45,6 @@ export interface ByHand {
   step(dt: number, cam: T.PerspectiveCamera, me: readonly [x: number, z: number] | null): void;
   shot(upright: boolean): [from: Point, to: Point, fov: number];
 }
-/** How high the table is. */
-export const TOP = 0.86;
 const DROPS = 64;
 const SHADES = 6;
 const G = 5.5;
@@ -55,7 +68,6 @@ export interface Lies {
   at: T.Vector3;
   turn: T.Quaternion;
 }
-export const lies = (at: Point, turn = new T.Quaternion()): Lies => ({ at: new T.Vector3(...at), turn });
 const M = new T.Matrix4();
 const P = new T.Vector3();
 const Q = new T.Quaternion();
@@ -77,9 +89,9 @@ interface Drop {
   size: number;
   color: T.Color;
 }
-export class Bench {
+export class Steps {
   readonly craft: Craft;
-  /** What stands on the table. Its height counts from the top of the table. */
+  /** What is worked with. Its height counts from the ground. */
   readonly group = new T.Group();
   readonly calm: boolean;
   /** Worn wood and metal, on one sheet. */
@@ -95,37 +107,11 @@ export class Bench {
   #shone = 9;
   #many = 0;
 
-  constructor(craft: Craft, at: readonly [x: number, z: number], calm: boolean) {
+  constructor(craft: Craft, calm: boolean) {
     this.craft = craft;
     this.calm = calm;
     this.map = metals(craft);
-    this.group.position.set(at[0], TOP, at[1]);
     craft.group.add(this.group);
-    const [w, d] = [1.5, 1.02];
-    const box = (x: number, y: number, z: number) => new T.BoxGeometry(x, y, z);
-    const legs = [-1, 1].flatMap((e) =>
-      [-1, 1].map((f) =>
-        made(
-          "wood",
-          box(0.08, TOP - 0.05, 0.08),
-          [e * (w / 2 - 0.1), -TOP / 2, f * (d / 2 - 0.1)],
-          [f * -0.05, 0, e * 0.05],
-          "#a5826c",
-        ),
-      ),
-    );
-    this.group.add(
-      thing(
-        craft,
-        joined([
-          made("wood", box(w, 0.06, d), [0, -0.03, 0]),
-          made("wood", box(w - 0.14, 0.1, d - 0.14), [0, -0.1, 0], [0, 0, 0], "#94705f"),
-          made("wood", box(w - 0.2, 0.04, 0.07), [0, -0.62, 0], [0, 0, 0], "#94705f"),
-          ...legs,
-        ]),
-        { map: this.map, line: 0.0014 },
-      ),
-    );
     const glow = craft.own(soft());
     this.#shades = craft.own(
       new T.InstancedMesh(
@@ -223,7 +209,7 @@ export class Bench {
     this.#flash.scale.set(1.5 * Math.min(1, k * 3 + 0.2), 0.11 * (1 - k) + 0.008, 1);
     this.#flash.material.opacity = 1 - k * k;
   }
-  /** What lies on the table, or right over it, darkens it there: where, how wide, and from how high. */
+  /** What lies on something, or right over it, darkens it there: where, how wide, and from how high. */
   shades(all: readonly (readonly [x: number, z: number, wide: number, from: number, high?: number])[]) {
     all.forEach(([x, z, wide, from, high = 0], i) => {
       const s = wide * 1.7 * Math.max(0, 1 - high * 1.6);
@@ -235,27 +221,7 @@ export class Bench {
     this.#shades.count = all.length;
     this.#shades.instanceMatrix.needsUpdate = true;
   }
-  /** A point of the ground of this stand, as the table sees it. */
-  in(at: T.Vector3) {
-    return at.clone().sub(this.group.position);
-  }
-  /** Where whoever plays holds their bag. */
-  bag(me: readonly [x: number, z: number] | null) {
-    const { x, z } = this.group.position;
-    return me ? new T.Vector3(me[0] - x, 0.2, me[1] - z) : new T.Vector3(-1.2, 0.2, 1.4);
-  }
-  /** From near, so that one sees what the hand does. */
-  /** `high`: how much room there has to be over what stands on it, when the picture is wide and the words are near. */
-  shot(upright: boolean, high = 0): [from: Point, to: Point, fov: number] {
-    const { x, z } = this.group.position;
-    return upright
-      ? [[x - 0.1, TOP + 2.35, z + 2.55], [x, TOP + 0.06, z - 0.02], 41]
-      : [[x - 0.35, TOP + 1.75, z + 2.3], [x, TOP + 0.14 + high, z - 0.02], 32 + high * 20];
-  }
 }
-/** A round board of wood. */
-export const board = (r: number, at: Point) => made("wood", rodded(r, 0.03), at, [0, 0, 0], "#f0d2b4");
-const rodded = (r: number, high: number) => new T.CylinderGeometry(r, r, high, 36);
 
 /** A soft light. */
 function soft(): T.Texture {

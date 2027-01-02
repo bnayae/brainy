@@ -42,6 +42,10 @@ export class Scene {
       });
     this.#follow();
   }
+  /** The player looks into the plate, through a glass that stands over it. */
+  inside(on: boolean) {
+    if (this.#forge) this.#forge.inside = on;
+  }
   dispose() {
     this.#gone = true;
     this.#stop();

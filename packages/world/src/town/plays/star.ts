@@ -1,204 +1,191 @@
 import * as T from "three";
-import { Bench, type ByHand, between, board, type Does, ease, type Lies, lies, pops, turned } from "./bench";
 import type { Craft } from "./craft";
+import {
+  AWAY_WITH_IT,
+  Feat,
+  FLIES,
+  type Friend,
+  HELD,
+  LETS,
+  LIFT,
+  mix,
+  OPEN,
+  put,
+  REACH,
+  type Troupe,
+} from "./feat";
 import { apple, appleHalf, blush, face, starred } from "./fruits";
-import { Crowd, type Paint, thing } from "./inked";
-import { blade } from "./metal";
+import { thing } from "./inked";
+import type { Mood } from "./monkey";
+import { type Point, pops } from "./steps";
+import { BOTH, BOX, SIDE } from "./toss";
 
-// One apple is taken and cut across its middle, and there is a star in it: five seeds, each in its own small room. Half of
-// it goes to the monkey, and half of it goes along.
+// Whoever plays takes an apple and opens it across its middle, and there is a star in it: five seeds, each in its own small
+// room. One half flies up to the monkey, and the other one is eaten here.
 
-const WIDE = 0.34;
-const MID = WIDE / 2 + 0.03;
-const FLIES = 0.6;
-const DOWN = 0.13;
+const WIDE = 0.2;
+const TURNS = 0.4;
 const OPENS = 0.55;
-const SHARES = 3.2;
-const WET = ["#fff3cf", "#f6dfa0", "#ffffff"] as const;
-const YAW = 0.5;
-/** It lies on its side, so that the blade goes across it. */
-const SIDE = lies([0, MID, 0], turned(0, YAW, -Math.PI / 2));
-const CUT: readonly [Lies, Lies] = [
-  lies([-0.004, MID, 0], turned(0, YAW, -Math.PI / 2)),
-  lies([0.004, MID, 0], turned(0, YAW, Math.PI / 2)),
-];
-const HALVES: readonly [Lies, Lies] = [
-  lies([-0.21, MID, 0.06], turned(0.72, 0.1, -0.06)),
-  lies([0.21, MID, 0.06], turned(0.72, -0.1, 0.06)),
-];
-const REST = lies([0.04, 0.045, -0.3], turned(-Math.PI / 2, 0.05));
+const TURNED = 0.25;
+const EATS = 2.2;
+/** It looks to the street, so that one sees what is in it. */
+const SHOWS = 0.75;
+const CHEST: Point = [0, 1.2, 0.34];
+/** What lies open looks this way: up, and to whoever looks. */
+const WAY = new T.Vector3(0.08, 0.62, 0.78).normalize();
+const LIES = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), WAY);
+const GOLD = ["#ffe9a8", "#ffd35c", "#fff6dc"] as const;
 
-export class Star implements ByHand {
-  readonly #b: Bench;
-  readonly #whole: Crowd;
-  readonly #peel: Crowd;
-  readonly #face: Crowd;
-  readonly #knife: T.Group;
-  readonly #glows: readonly T.Sprite[];
-  #from: Lies = lies([0, 0, 0]);
-  #wide = WIDE;
-  #got = false;
-  #hit = false;
-  /** Where the monkey holds its hand, as this stand sees it. */
-  friend = new T.Vector3(1.2, 2.6, 1);
+export class Star extends Feat {
+  readonly feat = "star";
+  readonly spot = [-0.42, 3.9] as const;
+  readonly near = new T.Vector3(-0.5, 0.75, 3.3);
+  protected readonly next = { take: "grabs", twist: "opens", throw: "turned" };
+  readonly #friend: Friend;
+  readonly #whole: T.Group;
+  /** The one that stays here, and the one that flies. */
+  readonly #halves: readonly T.Group[];
+  readonly #glow: T.Sprite;
 
-  constructor(craft: Craft, at: readonly [x: number, z: number], calm: boolean) {
-    const b = new Bench(craft, at, calm);
-    this.#b = b;
-    const part = (shape: T.BufferGeometry, paint: Paint = {}) => thing(craft, shape, paint);
-    b.group.add(part(board(0.44, [0, 0.015, 0]).scale(1, 1, 0.74), { map: b.map, line: 0.0012 }));
-    const skin = { shine: 0.9, map: blush(craft), line: 0.0012 };
-    this.#whole = new Crowd(craft, apple(32), 1, skin);
-    this.#peel = new Crowd(craft, appleHalf(), 2, skin);
-    this.#face = new Crowd(craft, face(), 2, { matte: true, map: starred(craft), line: 0 });
-    this.#knife = part(blade(0.36, 0.07), { map: b.map, shine: 0.35, line: 0.0011 });
-    // The star is seen at once: a soft light lies around each of them.
-    this.#glows = [0, 1].map(() => b.light.clone());
-    b.group.add(this.#whole.group, this.#peel.group, this.#face.group, this.#knife, ...this.#glows);
-    this.stop();
-  }
-  get does(): Does | null {
-    const { now } = this.#b;
-    if (now === "take" || now === "flies") return "take";
-    if (now === "cut" || now === "cuts") return "cut";
-    return now === "share" || now === "shares" ? "share" : null;
-  }
-  get waits() {
-    return ["take", "cut", "share"].includes(this.#b.now);
-  }
-  get got() {
-    return this.#got;
-  }
-  get under() {
-    return this.#b.now === "cut" ? { at: SIDE.at.clone().add(this.#b.group.position), wide: WIDE } : null;
-  }
-  get took() {
-    return !["", "take"].includes(this.#b.now);
-  }
-  get over() {
-    return this.#b.now === "gone";
-  }
-  /** How far the half is on its way to the monkey, from 0 to 1. */
-  get gives() {
-    const { now } = this.#b;
-    return now === "gone" ? 1 : now === "shares" ? this.#b.part(0.1, 0.7) : 0;
-  }
-  shot(upright: boolean): ReturnType<Bench["shot"]> {
-    // One looks up to see who gets the other half.
-    if (this.#b.now === "shares") {
-      const { x, y, z } = this.friend;
-      return upright
-        ? [[x + 0.7, y + 0.75, z + 4.6], [x + 0.05, y - 0.5, z], 46]
-        : [[x + 1, y + 0.5, z + 4.2], [x + 0.3, y - 0.1, z], 34];
-    }
-    return this.#b.shot(upright, 0.1);
-  }
-  stop() {
-    this.#b.stop();
-    this.#got = this.#hit = false;
-    this.#pose();
-  }
-  start(at: T.Vector3, wide: number) {
-    this.stop();
-    this.#from = { at: this.#b.in(at), turn: turned(0.9) };
-    this.#wide = wide;
-    this.#b.go("take");
-  }
-  press() {
-    const next = { take: "flies", cut: "cuts", share: "shares" }[this.#b.now];
-    if (next) this.#b.go(next);
-  }
-  step(dt: number, _cam: T.PerspectiveCamera, me: readonly [x: number, z: number] | null) {
-    const b = this.#b;
-    b.step(dt);
-    if (!b.now) return;
-    const { now } = b;
-    if (now === "cuts" && !this.#hit && b.t >= DOWN) {
-      this.#hit = true;
-      b.flash([0, MID + 0.05, 0.22], 0.95);
-      b.spurt([0, MID + 0.08, 0], 9, 1.05, 0.014, WET);
-    }
-    if (now === "flies") b.over(FLIES + 0.15) && b.go("cut");
-    else if (now === "cuts") b.over(DOWN + OPENS + 0.5) && b.go("share");
-    else if (now === "shares") {
-      if (b.t > 0.15) this.#got = true;
-      b.over(SHARES) && b.go("gone");
-    }
-    this.#pose(me);
-  }
-  #pose(me: readonly [x: number, z: number] | null = null) {
-    const b = this.#b;
-    const { now } = b;
-    const open = (now === "cuts" && b.t >= DOWN) || now === "share" || now === "shares";
-    const whole = now === "flies" || now === "cut" || (now === "cuts" && !open);
-    if (whole) {
-      const k = now === "flies" ? ease(b.part(0, FLIES)) : 1;
-      const size = this.#wide + (WIDE - this.#wide) * k;
-      const land = now === "flies" ? Math.sin(Math.PI * b.part(FLIES, 0.15)) * 0.07 : 0;
-      this.#whole.set(0, between(this.#from, SIDE, k, 0.4, [size, size * (1 - land), size]));
-    }
-    this.#whole.done(whole ? 1 : 0);
-    let n = 0;
-    if (open)
-      for (const i of [0, 1] as const) {
-        const k = now === "cuts" ? pops(b.part(DOWN, OPENS * 0.8)) : 1;
-        let m = between(CUT[i], HALVES[i], k, 0.03, WIDE);
-        if (now === "shares") {
-          // The one at the side of the monkey goes up to it, and the other one goes along.
-          const goes = ease(b.part(i ? 0.1 : 0.45, 0.7));
-          if (goes >= 1) continue;
-          const to = i ? this.friend.clone().sub(b.group.position) : b.bag(me);
-          m = between(
-            HALVES[i],
-            { at: to, turn: turned(0.5, 0.4) },
-            goes,
-            i ? 0.35 : 0.2,
-            WIDE * (1 - goes * (i ? 0.3 : 0.8)),
-          );
-        }
-        this.#peel.set(n, m);
-        this.#face.set(n++, m);
-      }
-    this.#peel.done(n);
-    this.#face.done(n);
-    const shines =
-      now === "cuts"
-        ? b.part(DOWN + 0.15, 0.4)
-        : now === "share"
-          ? 1
-          : now === "shares"
-            ? 1 - b.part(0, 0.2)
-            : 0;
-    this.#glows.forEach((g, i) => {
-      g.visible = shines > 0.01;
-      const { at } = HALVES[i as 0 | 1];
-      g.position.set(at.x, at.y + 0.05, at.z + 0.05);
-      g.scale.setScalar(0.62 + (b.calm ? 0 : 0.04 * Math.sin(b.t * 3 + i)));
-      g.material.opacity = 0.34 * shines;
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+    super(craft, calm, troupe);
+    this.#friend = friend;
+    const [skin, inside] = [blush(craft), starred(craft)];
+    this.#whole = thing(craft, apple(24), { shine: 0.9, map: skin, line: 0.0012 });
+    this.#halves = [0, 1].map(() => {
+      const g = new T.Group();
+      g.add(
+        thing(craft, appleHalf(), { shine: 0.9, map: skin, line: 0.0012 }),
+        thing(craft, face(), { matte: true, map: inside, line: 0 }),
+      );
+      return g;
     });
-    this.#blade(now);
-    b.shades([
-      [0, 0, 0.92, 0],
-      ...(now === "flies" ? [[0, 0, WIDE * 0.9, 0.03, 0.4 * (1 - b.part(0, FLIES))] as const] : []),
-      ...(whole && now !== "flies" ? [[0, 0, WIDE * 0.9, 0.03] as const] : []),
-      ...(open && now !== "shares" ? HALVES.map(({ at }) => [at.x, at.z, WIDE * 0.9, 0.03] as const) : []),
-    ]);
+    this.#glow = this.b.light;
+    this.b.group.add(this.#whole, ...this.#halves);
+    this.pose(0);
   }
-  #blade(now: string) {
-    const b = this.#b;
-    const sways = b.calm ? 0 : Math.sin(b.t * 2.2) * 0.015;
-    const turn = turned(0, YAW - Math.PI / 2, -0.3);
-    const over = lies([0.11, MID + 0.27 + sways, 0.22], turn);
-    const low = lies([0.08, 0.07, 0.15], turned(0, YAW - Math.PI / 2, 0.02));
-    let m: T.Matrix4;
-    if (now === "flies") m = between(REST, over, ease(b.part(FLIES * 0.6, 0.3)), 0.1);
-    else if (now === "cut") m = between(over, low, 0);
-    else if (now === "cuts")
-      m =
-        b.t < DOWN + 0.1
-          ? between(over, low, ease(b.part(0, DOWN)))
-          : between(low, REST, ease(b.part(DOWN + 0.1, 0.4)), 0.14);
-    else m = between(REST, REST, 0);
-    m.decompose(this.#knife.position, this.#knife.quaternion, this.#knife.scale);
+  get does() {
+    const { now } = this.b;
+    if (["take", "grabs", "turns"].includes(now)) return "take" as const;
+    if (now === "twist" || now === "opens") return "twist" as const;
+    return ["throw", "turned", "throws"].includes(now) ? ("toss" as const) : null;
+  }
+  get mood(): Mood | null {
+    const { now } = this.b;
+    if (now === "eats" || now === "gone") return "eats";
+    return ["throw", "turned", "throws"].includes(now) ? "waits" : null;
+  }
+  override get under() {
+    return this.b.now === "throw" ? { at: this.mine(CHEST), wide: 0.85 } : null;
+  }
+  shot(upright: boolean): [Point, Point, number] {
+    const { now } = this.b;
+    if (now === "take" || now === "grabs") return BOX(upright);
+    if (["turns", "twist", "opens", "throw"].includes(now))
+      return upright ? [[0, 1.95, 8.1], [0.08, 2, 3.4], 42] : [[0.5, 1.65, 8], [0.1, 2.07, 3.4], 34];
+    return BOTH(upright);
+  }
+  protected goes() {
+    const { b } = this;
+    const ends = (long: number, next: string) => b.over(long) && b.go(next);
+    if (b.now === "grabs") ends(REACH + LIFT, "turns");
+    else if (b.now === "turns") ends(TURNS, "twist");
+    else if (b.now === "opens") ends(OPENS + 0.25, "throw");
+    else if (b.now === "turned") ends(TURNED, "throws");
+    else if (b.now === "throws") ends(LETS + FLIES, "eats");
+    else if (b.now === "eats") {
+      this.got = true;
+      ends(EATS, "gone");
+    }
+  }
+  protected override began(step: string) {
+    if (step !== "opens") return;
+    const { x, y, z } = this.mine(CHEST);
+    this.b.spurt([x, y + 0.05, z], 9, 0.9, 0.012, GOLD);
+  }
+  protected pose(_dt: number) {
+    const { b, load } = this;
+    const { now } = b;
+    const { Left } = load.hands;
+    const whole = ["grabs", "turns", "twist"].includes(now);
+    this.#whole.visible = whole;
+    const [mine, its] = this.#halves as [T.Group, T.Group];
+    mine.visible = this.took && !whole && now !== "gone";
+    its.visible = mine.visible && now !== "eats";
+    if (["turns", "twist", "opens", "throw"].includes(now)) this.faces = SHOWS;
+    else if (now === "turned" || now === "throws") this.faces = SIDE;
+    else if (now === "eats") this.faces = SIDE - 0.75;
+    const held = this.mine(CHEST);
+    if (now === "take") this.looks(this.from);
+    else if (now === "grabs") {
+      this.takes(this.#whole, WIDE, CHEST, OPEN);
+      this.looks(this.#whole.position);
+    } else if (now === "turns" || now === "twist") {
+      const k = now === "twist" ? 1 : this.part(0, TURNS);
+      this.#whole.position.copy(held);
+      this.#whole.scale.setScalar(WIDE);
+      this.has("Right", held, 1, WIDE, mix(OPEN.palm, [1, 0.1, 0], k), mix(OPEN.along, [0.2, 0.3, 0.9], k));
+      this.has("Left", held, k, WIDE, [-1, 0.1, 0], [-0.2, 0.3, 0.9]);
+      this.looks(held);
+    } else if (now === "opens" || now === "throw") this.#shows(now);
+    else if (mine.visible) {
+      this.#eats(now, mine);
+      const hand = this.#friend.at("hand");
+      if (now === "turned") {
+        const k = this.part(0, TURNED);
+        its.position.copy(this.mine(mix([-0.14, CHEST[1], CHEST[2]], HELD, k)));
+        this.has("Right", its.position, 1, WIDE, OPEN.palm, OPEN.along);
+        this.looks(hand);
+      } else if (now === "throws") {
+        const flown = this.throws(its, hand, WIDE, 0.17);
+        its.rotation.set(flown * 6.3 + 0.5, 0, 0);
+      } else {
+        load.hands.Right.much = 0;
+        this.rests();
+      }
+    }
+    if (now === "gone") Left.much = 0;
+    const light = now === "opens" ? this.part(0.2, 0.3) : now === "throw" ? 1 : 0;
+    this.#glow.visible = light > 0.01;
+    this.#glow.position.copy(held).addScaledVector(WAY, -0.12);
+    this.#glow.scale.setScalar(0.9 + (b.calm ? 0 : 0.05 * Math.sin(b.t * 3)));
+    this.#glow.material.opacity = 0.5 * light;
+  }
+  /** Both halves side by side, and the star in each. */
+  #shows(now: string) {
+    const { b } = this;
+    const k = now === "opens" ? pops(b.part(0, OPENS * 0.8)) : 1;
+    // They turn once they are apart, and not through each other.
+    const turns = now === "opens" ? this.part(OPENS * 0.25, OPENS * 0.7) : 1;
+    const out = this.way(WAY);
+    this.#halves.forEach((h, i) => {
+      const e = i ? -1 : 1;
+      const shut = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(-e, 0, 0));
+      const at = this.mine([CHEST[0] + e * 0.135 * k, CHEST[1], CHEST[2]]);
+      put(h, { at, turn: shut.slerp(LIES, turns) }, WIDE);
+      this.has(
+        i ? "Right" : "Left",
+        at,
+        1,
+        WIDE,
+        mix([-e, 0.1, 0], [out[0] - e * 0.5, out[1] + 0.3, out[2] * 0.4], turns),
+        [-e * 0.2, 0.3, 0.9],
+      );
+    });
+    this.looks(this.mine(CHEST));
+  }
+  /** The left hand keeps one, and brings it to the mouth. */
+  #eats(now: string, mine: T.Group) {
+    const { b, load } = this;
+    const up = now === "eats" ? this.part(0.35, 0.4) * (1 - this.part(1.35, 0.35)) : 0;
+    const chews = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * up;
+    const goes = now === "eats" ? this.part(EATS - 0.5, 0.45) : 0;
+    const held = mix([0.14, CHEST[1], CHEST[2]], AWAY_WITH_IT, goes);
+    const at = this.mine(mix(held, [0.03, 1.375 + chews, 0.185], up));
+    put(mine, { at, turn: LIES }, WIDE);
+    this.has("Left", at, 1, WIDE, mix([-0.3, 0.9, 0.3], [-0.5, 0.5, -0.6], up), [-0.25, 0.4, 0.85]);
+    if (now !== "eats") return;
+    load.glad = this.part(0.2, 0.3);
+    this.looks(up > 0.4 ? null : this.#friend.at("mouth"));
   }
 }
