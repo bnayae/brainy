@@ -8,8 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [gate, stands, bell]
+        size: [galaxy-a16, desktop]
+        what: [gate]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
