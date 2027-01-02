@@ -1,5 +1,20 @@
+import { SaysContext } from "@brainy/ui";
+import { renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { beforeEach, expect, test } from "vitest";
+import { soFar as falls } from "../../../../games/physics-street/src/logic";
+import { soFar as sails } from "../../../../games/wind-sailing/src/logic";
+import { useSoFar } from "../../../../packages/ui/src/went";
+import { gateTo } from "../games";
 import { lit, type Moment, Path } from "./path";
+
+/** What the two games have in common in their state, as far as it is told. */
+interface At {
+  round: { id: string };
+  misses: number;
+  hits: number;
+  done: boolean;
+}
 
 beforeEach(() => localStorage.clear());
 const at = (place: string, day = 100) => {
@@ -94,4 +109,40 @@ test("something broken in the memory is as if it wasn't there", () => {
     JSON.stringify({ "apples-take": 3, "apples-ten": { n: 2, d: 7 }, clouds: null }),
   );
   expect(names()).toEqual(["apples-ten"]);
+});
+
+test("the sailing and the cart with the balloon light their lanterns through what the games themselves say", () => {
+  for (const [game, soFar, names] of [
+    [
+      "wind-sailing",
+      (s: At) => sails(s as unknown as Parameters<typeof sails>[0]),
+      [
+        ["behind", ["wind-pushes"]],
+        ["beside", ["trims-a-sail"]],
+        ["close", ["angle-to-the-wind", "balance-of-forces"]],
+        ["strait", ["plans-a-zigzag"]],
+      ],
+    ],
+    [
+      "physics-street",
+      (s: At) => falls(s as unknown as Parameters<typeof falls>[0]),
+      [["puff", ["push-back"]]],
+    ],
+  ] as const) {
+    const { path, glad } = at(gateTo(game) as string);
+    const { rerender, unmount } = renderHook(({ s }) => useSoFar(soFar(s)), {
+      initialProps: { s: { round: { id: "" }, misses: 0, hits: 0, done: false } },
+      wrapper: ({ children }) =>
+        createElement(SaysContext.Provider, { value: (w, a) => path.hear(w, a) }, children),
+    });
+    for (const [id, skills] of names) {
+      const round = { id };
+      rerender({ s: { round, misses: 0, hits: 0, done: false } });
+      // It may go wrong on the way, and it counts when one came through it.
+      rerender({ s: { round, misses: 1, hits: 0, done: false } });
+      rerender({ s: { round, misses: 1, hits: 1, done: true } });
+      expect(glad.at(-1), id).toMatchObject({ at: id, lit: skills });
+    }
+    unmount();
+  }
 });

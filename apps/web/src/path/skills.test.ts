@@ -32,13 +32,28 @@ test("the list of the skills is what the games say (npx vitest -u writes it agai
   await expect(`${text}\n`).toMatchFileSnapshot("./skills.json");
 });
 
+interface Task {
+  id?: string;
+  use?: string;
+  stage?: string;
+  orders?: Task[];
+}
+test("what the forge makes up teaches the same as its own plates", () => {
+  for (const [kind, skill] of [
+    ["base", "ratio-bigger"],
+    ["extra", "ratio-bigger"],
+    ["total", "ratio-whole"],
+  ])
+    expect(taughtBy("forge", `made-${kind}-36`)?.skills).toEqual([skill]);
+});
 test("every task that has a name teaches something that is known here", async () => {
   const known = new Set(all.map((s) => s.id));
   const taught = new Set<string>();
   const lost: string[] = [];
+  // At the forge one item is a whole script, and its orders are what one does.
   for (const { place, packs } of await defined())
     for (const pack of packs)
-      for (const item of pack.items as { id?: string; use?: string; stage?: string }[]) {
+      for (const item of (pack.items as Task[]).flatMap((i) => i.orders ?? [i])) {
         const at = item.id ?? item.use ?? item.stage ?? "";
         // A test is told by one name for all of it.
         const to = taughtBy(place, at.startsWith("test") ? "test" : at);

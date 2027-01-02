@@ -46,8 +46,10 @@ const words = z.object({
   done: z.object({ placed: said, whole: said, next: line, more: line }),
   walk: z.object(
     Object.fromEntries(
-      waits.filter((w) => w !== "test").map((w) => [w, z.tuple([text(0, 60), line])]),
-    ) as Record<Exclude<Waits, "test">, z.ZodTuple<[z.ZodString, z.ZodString]>>,
+      waits
+        .filter((w) => w !== "test")
+        .map((w) => [w, z.tuple([z.union([z.literal(""), text(1, 60)]), line])]),
+    ) as unknown as Record<Exclude<Waits, "test">, z.ZodTuple<[z.ZodString, z.ZodString]>>,
   ),
   sum: z.object({ title: line, all: line, some: line }),
   /** By what is given: much of the first metal, of the second, or of both. */

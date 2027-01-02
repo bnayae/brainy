@@ -106,12 +106,12 @@ const about: MenuPage = {
       </Suspense>
     ),
   },
-  // A picture of the world is ready for whoever wants to share it, and one of the screen for whoever writes to us.
+  // A picture of the world is ready for whoever wants to share it, and the door to it glows after something went well.
+  // And so is the screen, for whoever writes a note about it.
   before: () => {
-    rememberWorld();
     if (NOTES) rememberScreen(whereNow());
+    rememberWorld();
   },
-  // The door to sharing glows after something went well.
   glad,
 };
 /** What already covers the world. A stone that was found waits until it is gone. */
