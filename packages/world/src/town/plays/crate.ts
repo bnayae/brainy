@@ -4,9 +4,8 @@ import { unmirrored } from "../reflected";
 import { Board } from "./board";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
-import { applesOf, CUTS, Painted } from "./cutouts";
-import { berry, melon, orange, seeded, stripes } from "./fruits";
-import { Crowd, chance } from "./inked";
+import { CUTS, fruitOf, Painted } from "./cutouts";
+import { chance } from "./inked";
 import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
 import { type ByHand, ease } from "./steps";
 
@@ -49,13 +48,13 @@ const TURNS = 0.9;
 const HUES = ["#8a5cf0", "#2fb5a8"] as const;
 /** Strawberries fly out of their baskets one after the other, and wait a moment whenever a row is full. */
 const FLIES = { long: 0.5, next: 0.09, all: 2.2, full: 0.3, high: 0.5 } as const;
-const HOLE = "#3a2116";
 const WRONG = "#ff6a4d";
 /** The ring of one that comes back to check it. What is missing has an empty ring. */
 const BACK = "#9fe8dc";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
+const HUES_OF_PAPER = PAPERS.map((p) => new T.Color().setStyle(p, T.LinearSRGBColorSpace));
 /** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
 const NEAR = 1.3;
 const STROKE = 0.55;
@@ -135,12 +134,12 @@ export class Crate {
   readonly #parts: T.Mesh[];
   /** The places in the board, and the paper of the strawberries. */
   readonly #holes: Painted;
-  readonly #papers: Alike | null = null;
-  readonly #fruit: Crowd | Painted;
+  readonly #papers: Painted | null = null;
+  readonly #fruit: Painted;
   /** Where the baskets are that they come out of, as the ground of this stand sees it. */
   baskets: readonly T.Vector3[] = [];
   readonly #rings: Alike;
-  readonly #loose: Crowd | Painted;
+  readonly #loose: Painted;
   /** What one does by hand with one of them. */
   readonly hand: ByHand;
   /** What lies over the box turns with it. Its middle is the middle of the box. */
@@ -185,21 +184,16 @@ export class Crate {
     });
     const plain = (color: string, opacity: number) =>
       craft.own(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-    const fruit = (most: number) =>
-      kind === "melon"
-        ? new Crowd(craft, melon(), most, { shine: 0.7, map: stripes(craft) })
-        : kind === "apple"
-          ? applesOf(craft, most)
-          : kind === "berry"
-            ? new Crowd(craft, berry(), most, { shine: 0.8, map: seeded(craft), line: 0.0011 })
-            : new Crowd(craft, orange(), most, { shine: 1 });
-    this.#fruit = fruit(MOST);
-    this.#loose = fruit(MOST);
+    this.#fruit = fruitOf(craft, kind, MOST);
+    this.#loose = fruitOf(craft, kind, MOST);
     this.hand = by(craft);
     // Each strawberry lies in paper with the colour of its basket.
     if (kind === "berry")
-      this.#papers = new Alike(craft.own(new T.CircleGeometry(0.47, 22)), plain("#ffffff", 0.95), MOST);
-    if (this.#papers) this.#papers.mesh.renderOrder = 2.6;
+      this.#papers = new Painted(craft, ["paper"], MOST, {
+        wide: CUTS.paper.size[0] / 1.02,
+        lies: true,
+        order: 2.6,
+      });
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
     const xyz: number[] = [];
@@ -221,12 +215,12 @@ export class Crate {
     hot.side = T.DoubleSide;
     this.#rings = new Alike(craft.own(ring), hot, MOST);
     this.#rings.mesh.renderOrder = 5;
-    for (const a of [this.#papers, this.#rings]) if (a) craft.own(unmirrored(a.mesh));
+    craft.own(unmirrored(this.#rings.mesh));
     this.#turns.add(
       this.#board.mesh,
       this.#holes.group,
       ...this.#parts,
-      ...(this.#papers ? [this.#papers.mesh] : []),
+      ...(this.#papers ? [this.#papers.group] : []),
       this.#fruit.group,
       this.#rings.mesh,
       this.lid,
@@ -329,8 +323,8 @@ export class Crate {
       if (p !== "gone" || part !== null) {
         this.#holes.set(wells++, M4.makeScale(u, u, u).setPosition(x, y, 0.008));
         if (this.#papers && lying(p)) {
-          this.#papers.tint(lie, PAPERS[of?.[lie] ?? 0] ?? HOLE);
-          this.#papers.set(lie++, x, y, 0.012, u);
+          this.#papers.tint(lie, HUES_OF_PAPER[of?.[lie] ?? 0] ?? FULL);
+          this.#papers.set(lie++, M4.makeScale(u, u, u).setPosition(x, y, 0.012));
         }
       }
       if (p !== "lost" && p !== "lacks" && p !== "back") return;

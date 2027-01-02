@@ -34,7 +34,7 @@ export class Catch extends Feat {
     this.#friend = friend;
     this.#wide = fruit.wide;
     this.#up = fruit.up ?? 0;
-    this.#one = oneOf(craft, fruit);
+    this.#one = oneOf(craft, fruit).group;
     this.b.group.add(this.#one);
     this.pose(0);
   }

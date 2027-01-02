@@ -90,6 +90,15 @@ if FIRST:
         place[n]=(x,y,rw,rh);x+=rw+4;row=max(row,rh)
     HH=y+row;HH+=-HH%4;print(place,W,HH)
 im=np.zeros((HH,W,4),np.uint8);off=0
+# the ceiling goes on as the open roof is lined: the same panels, in the shade at its edge and warm where the bulbs are
+RX,RY=place['things'][0]+place['things'][2]+6,place['things'][1]+2;RW,RH=1700,188
+def lining():
+    (bx,by)=out['lid'][:2];top,end=by+70,by+148;ks=np.linspace(end,top,RH)*H;g=np.linspace(0,1,RW);o=np.zeros((RH,RW,3),np.float32);a=c[...,:3]
+    for i,y_ in enumerate(ks):
+        k=(y_/H-top)/(end-top);l,q=(bx+84+30*k)*H,(bx+734-22*k)*H;xs__=l+(q-l)*g
+        for j in range(3): o[i,:,j]=np.interp(xs__,np.arange(w),a[int(y_),:,j])
+    v=np.linspace(0,1,RH)[:,None,None];return np.clip(o*(.46+.5*v**1.6)*np.array([1.06,.93,.74],np.float32),0,255).astype(np.uint8)
+im[RY:RY+RH,RX:RX+RW,:3]=lining();im[RY:RY+RH,RX:RX+RW,3]=255
 for li,(n,(a,m)) in enumerate(LAYERS.items()):
     b=out[n];px,py,rw,rh=place[n]
     # colours go on under the edge, so that nothing of the magenta comes in
@@ -113,10 +122,10 @@ for li,(n,(a,m)) in enumerate(LAYERS.items()):
         xs_=np.linspace(446,1109,8);e=at(xs_,np.full(8,LIP),.9);d=at(xs_,np.full(8,LIP+1),zin(xs_,np.full(8,LIP+1)));f=np.stack([d[:,0]*1.02,e[:,1],d[:,2]],-1);k0=len(p)
         # its two ends go on behind the edge of what is open, so that nothing of the street shows there from the side
         ends=np.array([426.,1129]);e0=at(ends,np.full(2,LIP),.8);e0[:,1]=e[0,1];f0=at(ends,np.full(2,LIP+1),.1);f0[:,1]=e[0,1];g0=at(ends,np.full(2,400.),.8)
-        p=np.r_[p,e,f,d];dk=[(px+(480-b[0])*S)/W,(py+(230-b[1])*S)/HH];bk_=at(np.array([440.,1114,440,1114]),np.array([205.,205,400,400]),.07);bk_[:2,1]=e[0,1];p=np.r_[p,bk_];u=np.r_[u,np.tile(dk,(28,1))];a0=off+k0+24;T+=[[a0,a0+2,a0+1],[a0+1,a0+2,a0+3]]
+        p=np.r_[p,e,f,d];dk=[(px+(480-b[0])*S)/W,(py+(230-b[1])*S)/HH];bk_=at(np.array([440.,1114,440,1114]),np.array([205.,205,400,400]),.07);bk_[:2,1]=e[0,1];p=np.r_[p,bk_];roof=lambda a,v:np.stack([(RX+4+(RW-8)*np.asarray(a))/W,np.full(len(a),(RY+2+(RH-4)*v)/HH)],-1);g8=np.linspace(.035,.965,8);u=np.r_[u,roof(g8,0),roof(g8,1),roof(g8,1),np.tile(dk,(4,1))];a0=off+k0+24;T+=[[a0,a0+2,a0+1],[a0+1,a0+2,a0+3]]
         # left and right: a strip of the ceiling, and a dark wall under it
-        h0=at(ends,np.full(2,400.),.1);ex=np.r_[e0,f0,g0,h0];k1=len(p);p=np.r_[p,ex,e[[0,7]],f[[0,7]]];u=np.r_[u,np.tile(dk,(12,1))]
-        for s_ in(0,1): w0=off+k1+s_;T+=[[w0,w0+2,w0+8],[w0+8,w0+2,w0+10],[w0,w0+4,w0+2],[w0+2,w0+4,w0+6]]
+        h0=at(ends,np.full(2,400.),.1);ex=np.r_[e0,f0,g0,h0];k1=len(p);p=np.r_[p,ex,e[[0,7]],f[[0,7]],e0,f0];u=np.r_[u,np.tile(dk,(8,1)),roof(g8[[0,7]],0),roof(g8[[0,7]],1),roof([0,1],0),roof([0,1],1)]
+        for s_ in(0,1): w0=off+k1+s_;T+=[[w0+12,w0+14,w0+8],[w0+8,w0+14,w0+10],[w0,w0+4,w0+2],[w0+2,w0+4,w0+6]]
         for r_ in range(2):
             for q in range(7): a0=off+k0+r_*8+q;T+=[[a0,a0+8,a0+1],[a0+1,a0+8,a0+9]]
     P.append(p);UV.append(u);LA.append(np.full(len(p),li));off+=len(p)

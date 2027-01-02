@@ -3,7 +3,6 @@ import { Carry, type Load, newLoad } from "../../characters/carry";
 import type { Doer, Doing } from "../../characters/strike";
 import type { Craft } from "./craft";
 import type { Painted } from "./cutouts";
-import { Crowd, type Paint, thing } from "./inked";
 import type { Monkey } from "./monkey";
 import { type ByHand, type Does, type Lies, type Point, Steps, upto1 } from "./steps";
 
@@ -16,10 +15,11 @@ export class Friend {
   /** What it took lies there. */
   readonly basket = new T.Vector3();
   /** Where a part of it is, as the stand sees it. */
-  at(part: "mouth" | "hand"): T.Vector3 {
+  at(part: "mouth" | "lips" | "hand"): T.Vector3 {
     const { monkey: m } = this;
     if (!m) return new T.Vector3();
-    return part === "hand" ? m.hand : m.mouth().multiplyScalar(m.group.scale.x).add(m.group.position);
+    if (part === "hand") return m.hand;
+    return (part === "lips" ? m.lips : m.mouth()).multiplyScalar(m.group.scale.x).add(m.group.position);
   }
 }
 /** What a stand asks of whoever plays: what their body does, and to go and stand somewhere. */
@@ -29,24 +29,20 @@ export interface Troupe {
 }
 /** What is taken, thrown and caught at a stand: how it looks, and how wide it is in a hand. */
 export interface Fruit {
-  shape(round?: number): T.BufferGeometry;
-  skin(craft: Craft): Paint;
-  /** As it was painted, where there is such a painting: many of them, each in its own place. */
-  painted?(craft: Craft, most: number): Painted;
+  /** As it was painted: many of them, each in its own place. */
+  painted(craft: Craft, most: number): Painted;
   wide: number;
   /** The monkey sits so much higher there, and where the picture is low one looks up to it. */
   up?: number;
 }
 /** One of them in a hand, and many of them in the air. */
-export function oneOf(craft: Craft, { painted, shape, skin }: Fruit): T.Group {
-  if (!painted) return thing(craft, shape(24), skin(craft));
+export function oneOf(craft: Craft, { painted }: Fruit): Painted {
   const one = painted(craft, 1);
   one.set(0, new T.Matrix4(), 2);
   one.done(1);
-  return one.group;
+  return one;
 }
-export const manyOf = (craft: Craft, { painted, shape, skin }: Fruit, most: number) =>
-  painted?.(craft, most) ?? new Crowd(craft, shape(), most, skin(craft));
+export const manyOf = (craft: Craft, { painted }: Fruit, most: number) => painted(craft, most);
 /** So near it is where it should be, and looks where it should. */
 const NEAR = 0.5;
 const TURNED = 0.5;

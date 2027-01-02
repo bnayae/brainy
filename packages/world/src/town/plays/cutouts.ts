@@ -182,13 +182,13 @@ export class Limbs {
   }
 }
 
-const MANY = `attribute float kind;varying vec2 u;varying vec3 tint;uniform vec4 cuts[7];uniform vec2 mid,size;uniform float flat3;
+const MANY = `attribute float kind;varying vec2 u;varying vec3 tint;uniform vec4 cuts[7];uniform vec2 mid,size;uniform float flat3,near;
 void main(){tint=vec3(1.);
 #ifdef USE_INSTANCING_COLOR
 tint=instanceColor;
 #endif
 vec4 k=cuts[int(kind+.5)];u=vec2(k.x+uv.x*k.z,1.-(k.y+(1.-uv.y)*k.w));mat4 m=modelMatrix*instanceMatrix;
-vec3 c=m[3].xyz,v=normalize(cameraPosition-c),up=m[1].xyz;float s=length(up);vec2 q=(vec2(uv.x,uv.y)-vec2(mid.x,1.-mid.y))*size*s;
+vec3 c=m[3].xyz,v=normalize(cameraPosition-c),up=m[1].xyz;c+=v*near;float s=length(up);vec2 q=(vec2(uv.x,uv.y)-vec2(mid.x,1.-mid.y))*size*s;
 if(flat3>.5){vec4 w=m*vec4((vec2(uv.x,uv.y)-vec2(mid.x,1.-mid.y))*size,0.,1.);gl_Position=projectionMatrix*viewMatrix*w;return;}
 // Its stem goes where the stem of the fruit goes, as one sees it.
 vec3 d=up-v*dot(up,v);vec3 y=normalize(d+vec3(0.,1e-3*s,0.)),x=cross(y,v);
@@ -196,6 +196,8 @@ gl_Position=projectionMatrix*viewMatrix*vec4(c+x*q.x+y*q.y,1.);}`;
 /** Many of them, each in its own place: what is in the matrix is its middle, how wide it is, and where it is up. */
 export class Painted {
   readonly group = new T.Group();
+  /** So much nearer to whoever looks they are than where they are: before a face that is painted too. */
+  readonly near = { value: 0 };
   readonly #mesh: T.InstancedMesh;
   readonly #kind: T.InstancedBufferAttribute;
   readonly #kinds: number;
@@ -209,7 +211,8 @@ export class Painted {
       mid = [0.5, 0.5],
       lies = false,
       only = "",
-    }: { wide: number; mid?: readonly [number, number]; lies?: boolean; only?: string },
+      order = lies ? 2.5 : 3,
+    }: { wide: number; mid?: readonly [number, number]; lies?: boolean; only?: string; order?: number },
   ) {
     const shape = craft.own(new T.PlaneGeometry(1, 1));
     this.#kinds = cuts.length;
@@ -232,6 +235,7 @@ export class Painted {
           mid: { value: new T.Vector2(...mid) },
           size: { value: new T.Vector2(first.size[0] / wide, first.size[1] / wide) },
           flat3: { value: lies ? 1 : 0 },
+          near: this.near,
         },
         transparent: true,
         depthWrite: !lies,
@@ -242,7 +246,7 @@ export class Painted {
     this.#mesh.frustumCulled = false;
     this.#mesh.count = 0;
     this.#mesh.visible = false;
-    this.#mesh.renderOrder = lies ? 2.5 : 3;
+    this.#mesh.renderOrder = order;
     this.group.add(this.#mesh);
     craft.own({
       dispose: things.use((t) => {
@@ -265,10 +269,15 @@ export class Painted {
     if (this.#mesh.instanceColor) this.#mesh.instanceColor.needsUpdate = true;
   }
 }
-/** Apples as they were painted, each of seven another one. `only`: when they are seen (stall.ts). */
-export const applesOf = (craft: Craft, most: number, only = "") =>
-  new Painted(craft, ["apple0", "apple1", "apple2", "apple3", "apple4", "apple5", "apple6"], most, {
-    wide: 240,
-    mid: CUTS.apple0.mid,
-    only,
-  });
+/** The fruit as it was painted: no two alike beside each other. `wide`: how many points of the painting are as wide as 1. */
+const FRUITS = {
+  apple: { cuts: ["apple0", "apple1", "apple2", "apple3", "apple4", "apple5", "apple6"], wide: 240 },
+  berry: { cuts: ["berry0", "berry1", "berry2", "berry3", "berry4", "berry5"], wide: 240 },
+  orange: { cuts: ["orange0", "orange1", "orange2", "orange3"], wide: 240 },
+  melon: { cuts: ["melon0", "melon1"], wide: 240 },
+} as const;
+/** `only`: when they are seen (stall.ts). */
+export function fruitOf(craft: Craft, kind: keyof typeof FRUITS, most: number, only = "") {
+  const { cuts, wide } = FRUITS[kind];
+  return new Painted(craft, cuts, most, { wide, mid: CUTS[cuts[0]].mid, only });
+}

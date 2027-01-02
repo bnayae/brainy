@@ -1,9 +1,7 @@
 import * as T from "three";
-import { bowl } from "./bowl";
 import type { Craft } from "./craft";
 import { AWAY_WITH_IT, Feat, type Fruit, LIFT, mix, REACH, type Troupe } from "./feat";
-import { coat, green } from "./fruits";
-import { thing } from "./inked";
+import { bowl, flesh, green } from "./solid";
 import { type Point, pops } from "./steps";
 import { BOX } from "./toss";
 
@@ -47,11 +45,11 @@ export class Dip extends Feat {
     super(craft, calm, troupe);
     this.#wide = fruit.wide;
     this.#up = fruit.up ?? 0;
-    this.#skin = thing(craft, fruit.shape(24), fruit.skin(craft));
-    this.#coat = thing(craft, coat(), { shine: 0.9, line: 0.0012 });
-    this.#left = thing(craft, green(), { line: 0.001 });
+    this.#skin = flesh(craft, "berry");
+    this.#coat = flesh(craft, "dipped");
+    this.#left = green(craft);
     this.#one.add(this.#skin, this.#coat, this.#left);
-    this.#bowl = thing(craft, bowl(), { shine: 0.6, both: true, line: 0.0011 });
+    this.#bowl = bowl(craft);
     this.b.group.add(this.#one, this.#bowl);
     this.pose(0);
   }
@@ -89,9 +87,9 @@ export class Dip extends Feat {
     one.visible = this.took && now !== "gone";
     this.#bowl.visible = one.visible && now !== "grabs";
     const eaten = now === "eats" && (b.calm || b.t > GONE);
-    this.#skin.visible = !eaten;
-    this.#left.visible = eaten;
-    this.#coat.visible = !eaten && (now === "eats" || (now === "dips" && b.t > DIPS * 0.42));
+    const brown = now === "eats" || (now === "dips" && b.t > DIPS * 0.42);
+    this.#skin.visible = !eaten && !brown;
+    this.#coat.visible = !eaten && brown;
     if (now === "take") this.looks(this.from);
     if (!one.visible) return;
     // One sees from the side how it goes in.

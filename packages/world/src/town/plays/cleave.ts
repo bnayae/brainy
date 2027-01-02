@@ -2,9 +2,8 @@ import * as T from "three";
 import { BARREL, Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { arc, Feat, put, type Troupe } from "./feat";
-import { face, flesh, melon, peel, stripes } from "./fruits";
-import { joined, type Paint, thing, toned } from "./inked";
-import { blade } from "./metal";
+import { joined, thing, toned } from "./inked";
+import { half, knife, whole } from "./solid";
 import { between, type Lies, type Point, pops, turned } from "./steps";
 
 // Whoever plays carries a melon to the barrel and cuts it in two with one blow, and the monkey would rather not look. Then
@@ -66,25 +65,22 @@ export class Cleave extends Feat {
     super(craft, calm, troupe);
     this.#corner = corner;
     const { b } = this;
-    const rind = { shine: 0.7, map: stripes(craft), line: 0.0013 };
-    const wet = { matte: true, map: flesh(craft), line: 0 };
-    this.#whole = thing(craft, melon(), rind);
-    const half = (): Half => {
+    this.#whole = whole(craft, "melon");
+    const one = (): Half => {
       const bites = { value: BITE.map(() => new T.Vector4(0, 9, 0, 0)) };
-      const part = (g: T.BufferGeometry, paint: Paint) => thing(craft, g, { ...paint, bites });
       const inner = thing(
         craft,
         joined(
-          BITE.map(([x, y, z, r]) => toned(new T.SphereGeometry(r, 18, 14).translate(x, y, z), "#ff918c")),
+          BITE.map(([x, y, z, r]) => toned(new T.SphereGeometry(r, 18, 14).translate(x, y, z), "#e8706a")),
         ),
         { within: true, line: 0, matte: true },
       );
-      const group = new T.Group();
-      group.add(part(peel("#ffffff"), rind), part(face(), wet), inner);
+      const group = half(craft, "melon", bites);
+      group.add(inner);
       return { group, inner, bites };
     };
-    this.#halves = [half(), half()];
-    this.#knife = thing(craft, blade(0.6, 0.125), { map: b.map, shine: 0.35, line: 0.0012 });
+    this.#halves = [one(), one()];
+    this.#knife = knife(craft);
     this.#names = [0, 1].map(() => {
       const m = craft.words("1/2", 0.001);
       m.renderOrder = 10;

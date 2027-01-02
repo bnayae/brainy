@@ -3,7 +3,6 @@ import { unmirrored } from "../reflected";
 import type { Craft } from "./craft";
 import { ball } from "./fruits";
 import { Crowd, chance, flying } from "./inked";
-import { metals } from "./metal";
 import type { Mood } from "./monkey";
 
 // What is done by hand with one of the fruits once it is solved: how it goes on step after step with a press, the drops that
@@ -96,8 +95,6 @@ export class Steps {
   /** What is worked with. Its height counts from the ground. */
   readonly group = new T.Group();
   readonly calm: boolean;
-  /** Worn wood and metal, on one sheet. */
-  readonly map: T.Texture;
   readonly light: T.Sprite;
   readonly #flash: T.Sprite;
   readonly #drops: Crowd;
@@ -112,7 +109,6 @@ export class Steps {
   constructor(craft: Craft, calm: boolean) {
     this.craft = craft;
     this.calm = calm;
-    this.map = metals(craft);
     craft.group.add(this.group);
     const glow = craft.own(soft());
     this.#shades = craft.own(

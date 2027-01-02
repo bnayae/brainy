@@ -2,8 +2,7 @@ import * as T from "three";
 import { type Corner, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { Feat, FLIES, HELD, LETS, LIFT, OPEN, REACH, type Troupe } from "./feat";
-import { orange } from "./fruits";
-import { thing } from "./inked";
+import { whole } from "./solid";
 import type { Point } from "./steps";
 
 // Whoever plays throws an orange to the monkey, and it turns on the tip of its finger like a ball.
@@ -31,7 +30,7 @@ export class Spin extends Feat {
   constructor(craft: Craft, calm: boolean, troupe: Troupe, corner: Corner) {
     super(craft, calm, troupe);
     this.#corner = corner;
-    this.#one = thing(craft, orange(), { shine: 1, line: 0.0012 });
+    this.#one = whole(craft, "orange", true);
     this.b.group.add(this.#one);
     this.pose(0);
   }

@@ -38,6 +38,8 @@ export interface Joints {
   hangs: boolean;
   /** An apple lies in its left hand, as in the painting, which goes up and down a little. Null: it does something with it. */
   has: number | null;
+  /** Half an apple, where its left hand has one. */
+  half: T.Vector3 | null;
 }
 const FACES: Record<Joints["face"], Cut> = {
   smile: "smile",
@@ -46,6 +48,8 @@ const FACES: Record<Joints["face"], Cut> = {
   thinks: "thinks",
   blink: "blink",
 };
+/** How wide half an apple is in its hand. */
+const HALF = 0.17;
 /** Into so many it is cut between two points, so that it is round. */
 const CUTS_OF = 4;
 /** The middle of its tail in the painting, and half as wide as it is there. A width is a place along a third line. */
@@ -69,6 +73,8 @@ function bent(turns: readonly number[]) {
 export class Puppet {
   /** Where its mouth is, and where its arms begin. */
   static readonly MOUTH = v(SPOTS.mouth);
+  /** The same in its painted face itself: what is there has to be drawn nearer, before it. */
+  static readonly LIPS = v([SPOTS.mouth[0] + 0.018, SPOTS.mouth[1] - 0.045, POSE.smile.from[2]]);
   static readonly SHOULDERS = SPOTS.shoulders.map(v);
   /** Where its left hand is while it has an apple. */
   static readonly HAS = v(SPOTS.palm);
@@ -139,6 +145,13 @@ export class Puppet {
     if (!j.hangs) arm(1);
     // What it brings to its mouth is before its face.
     if (j.has === null && (j.arms[0]?.palm.y ?? 0) > 0.42) arm(0);
+    if (j.half) {
+      const { size: s } = CUTS.appleHalf;
+      const r = v([0, HALF / 2, 0]);
+      const [from, to] = [at(j.half.clone().sub(r)), at(j.half.clone().add(r))];
+      const scale = (HALF / s[0]) * size;
+      l.put({ cut: "appleHalf", from, to, a: [0.5, 1], b: [0.5, 0], scale, near: 0.14 * size });
+    }
     l.done();
   }
 }

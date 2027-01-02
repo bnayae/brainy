@@ -1,7 +1,4 @@
 import * as T from "three";
-import type { Craft } from "./craft";
-import { appleHalf, blush, face, starred } from "./fruits";
-import { thing } from "./inked";
 import { reach, Spring, turnX, turnY, turnZ } from "./limbs";
 import { type Face, type Joints, Puppet } from "./puppet";
 
@@ -57,7 +54,6 @@ interface Wants {
 export class Monkey {
   readonly group = new T.Group();
   readonly #calm: boolean;
-  readonly #half: T.Group;
   #time = 0;
   #mood: Mood = "sits";
   #for = 0;
@@ -82,18 +78,10 @@ export class Monkey {
 
   readonly #puppet: Puppet;
   /** `puppet`: its painted parts. */
-  constructor(craft: Craft, calm: boolean, puppet: Puppet) {
+  constructor(calm: boolean, puppet: Puppet) {
     this.#calm = calm;
     this.#puppet = puppet;
     this.group.rotation.order = "YXZ";
-    this.#half = new T.Group();
-    this.#half.add(
-      thing(craft, appleHalf(), { map: blush(craft), shine: 0.9, line: 0.001 }),
-      thing(craft, face(), { map: starred(craft), matte: true, line: 0 }),
-    );
-    this.#half.scale.setScalar(0.17);
-    this.#half.visible = false;
-    this.group.add(this.#half);
     this.step(0, 0);
   }
   /** It hangs by its right hand, so it does everything with the left one. */
@@ -111,6 +99,11 @@ export class Monkey {
   /** Its mouth, and what hangs on its head goes with it. */
   mouth(to = new T.Vector3()) {
     return to.copy(Puppet.MOUTH);
+  }
+  /** Where its lips are in its painted face, which goes up and down a little. */
+  get lips() {
+    const [nod = 0, side = 0] = this.#look.now;
+    return Puppet.LIPS.clone().add(v(side * 0.05, -Math.max(-0.2, nod) * 0.05, 0));
   }
   /** It only looks around. */
   get idle() {
@@ -249,7 +242,7 @@ export class Monkey {
       return {
         hands: [
           hung
-            ? v(-0.24, 0.34, 0.25).lerp(Puppet.MOUTH.clone().add(v(-0.05, -0.05, 0.05)), up)
+            ? v(-0.24, 0.34, 0.25).lerp(Puppet.LIPS.clone().add(v(-0.05, -0.12, 0.08)), up)
             : v(-0.17, 0.2, 0.25),
           at,
         ],
@@ -328,6 +321,7 @@ export class Monkey {
       face: open ? "open" : this.#blinks < 0 ? "blink" : w.face === "open" ? "smile" : w.face,
       hangs: hung,
       has: hung && idle && this.#puppet.apple ? 0.05 * Math.sin(t * 0.9) - 0.1 * Math.max(0, nod) : null,
+      half: null,
     };
     SIDES.forEach((e, i) => {
       const shoulder = (Puppet.SHOULDERS[i] as T.Vector3).clone();
@@ -362,9 +356,8 @@ export class Monkey {
         shut: w.grips[i] as number,
       });
       if (i !== (hung ? 0 : 1)) return;
-      this.#half.visible = this.#mood === "eats" && !this.plays;
-      this.#half.position.copy(wrist).add(v(e * 0.06, -0.01, 0.055).applyQuaternion(hand));
-      this.#half.quaternion.setFromUnitVectors(v(0, 1, 0), v(-0.15, 0.25, 0.95).normalize());
+      // It lies in its palm, so that one sees the star in it.
+      if (this.#mood === "eats" && !this.plays) j.half = palm.clone().add(v(0, 0.05, 0));
     });
     this.group.updateWorldMatrix(true, false);
     this.#puppet.draw(j, this.group.matrixWorld);

@@ -38,7 +38,7 @@ function stand(kind: Kind) {
   const craft = new Craft(s, 0, 0, 0);
   if (kind === "orange" || kind === "melon") return { me, hand: new FruitHands(s, me).of(kind, craft) };
   const friend = new Friend();
-  friend.monkey = new Monkey(craft, false, new Puppet(craft));
+  friend.monkey = new Monkey(false, new Puppet(craft));
   return { me, hand: (kind === "apple" ? appleHand : berryHand)(craft, false, me, friend) };
 }
 const wait = (hand: ByHand, me: Somebody | null, seconds: number) => {

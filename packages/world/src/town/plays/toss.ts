@@ -26,6 +26,8 @@ const ENDS = 0.5;
 const MOST = 9;
 /** So much of it is seen in its mouth. */
 const IN = 0.6;
+/** It is before its face. */
+const BEFORE = 0.3;
 /** One sees the box and whoever takes one, and then both of them. The monkey is always below the words. */
 export const BOX = (upright: boolean, up = 0): [Point, Point, number] =>
   upright ? [[0.75, 2, 8.9], [0, 1.9, 3], 43] : [[1.1, 1.65, 8.6], [0, 2.02 + up, 2.8], 36];
@@ -48,6 +50,7 @@ export class Toss extends Feat {
   /** How wide it is in a hand, and in the air. */
   readonly #wide: number;
   readonly #up: number;
+  readonly #painted: ReturnType<typeof oneOf>;
   readonly #one: T.Group;
   readonly #ring: ReturnType<typeof manyOf>;
   #name: T.Mesh | null = null;
@@ -58,7 +61,8 @@ export class Toss extends Feat {
     this.#friend = friend;
     this.#wide = fruit.wide;
     this.#up = fruit.up ?? 0;
-    this.#one = oneOf(craft, fruit);
+    this.#painted = oneOf(craft, fruit);
+    this.#one = this.#painted.group;
     this.#ring = manyOf(craft, fruit, MOST);
     this.b.group.add(this.#one, this.#ring.group);
     this.pose(0);
@@ -95,6 +99,8 @@ export class Toss extends Feat {
     else if (now === "plays") this.faces = SIDE - 0.75;
     const one = this.#one;
     const mouth = this.#friend.at("mouth");
+    const lips = this.#friend.at("lips");
+    this.#painted.near.value = 0;
     one.visible = this.took;
     if (now === "take") this.looks(this.from);
     if (now === "grabs") {
@@ -106,14 +112,16 @@ export class Toss extends Feat {
       this.has("Right", one.position, 1, this.#wide, OPEN.palm, OPEN.along);
       this.looks(mouth);
     } else if (now === "throws") {
-      const flown = this.throws(one, mouth, this.#wide, this.#wide * IN);
+      const flown = this.throws(one, lips, this.#wide, this.#wide * IN);
+      this.#painted.near.value = BEFORE * flown ** 4;
       one.rotation.set(0, 0, flown * 5);
     } else if (now === "plays" || now === "gone") {
       load.hands.Right.much = 0;
       this.rests();
       if (now === "plays") this.#claps();
       load.glad = 1;
-      one.position.copy(mouth);
+      one.position.copy(lips);
+      this.#painted.near.value = BEFORE;
       one.scale.setScalar(this.#wide * IN);
       // First it is the monkey that one looks at, and then one shares it with whoever plays.
       this.looks(now === "plays" && b.t > 2.2 && b.t < PLAYS + 0.3 ? null : mouth);

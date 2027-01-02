@@ -3,10 +3,9 @@ import type { Stage } from "../live";
 import { unmirrored } from "../reflected";
 import { Mark } from "./choices";
 import { type Crate, PAPERS } from "./crate";
-import { berry, seeded } from "./fruits";
+import { CUTS, fruitOf, Limbs, type Painted } from "./cutouts";
 import { Hangs } from "./hangs";
-import { Crowd, chance, joined, thing, toned } from "./inked";
-import { made, metals } from "./metal";
+import { chance } from "./inked";
 import { Monkey } from "./monkey";
 import { Puppet } from "./puppet";
 import { Stall } from "./stall";
@@ -16,8 +15,11 @@ import { Stall } from "./stall";
 
 /** The counter of the painting. */
 const TABLE = { y: 0.995, z: 1.02 } as const;
-/** How large the baskets are, next to how they were made. */
-const BIG = 0.82;
+/** How wide the baskets are, and from where down the front of each was cut out once more. */
+const BROAD = 0.8;
+const FRONT = CUTS.punnetFront0.size[1] / CUTS.punnet0.size[1];
+const PUNNETS = ["punnet0", "punnet1", "punnet2"] as const;
+const FRONTS = ["punnetFront0", "punnetFront1", "punnetFront2"] as const;
 const WIDE = 0.172;
 const MOST = 60;
 /** How a basket is filled, from the lowest layer up: how many, and how far out. */
@@ -39,25 +41,6 @@ export interface BerryLook {
   parts: readonly number[];
 }
 
-/** A basket of thin wood with a band in the colour that its strawberries keep in the box. */
-const basket = (hue: string) =>
-  joined([
-    made("wood", new T.CylinderGeometry(0.47, 0.37, 0.3, 24, 1, true), [0, 0.15, 0], [0, 0, 0], "#ffd9a0"),
-    toned(
-      new T.CylinderGeometry(0.452, 0.428, 0.1, 24, 1, true).translate(0, 0.16, 0).scale(1.035, 1, 1.035),
-      hue,
-    ),
-    made("wood", new T.CylinderGeometry(0.43, 0.37, 0.02, 24), [0, 0.17, 0], [0, 0, 0], "#8a6242"),
-    ...[0.02, 0.29].map((y, i) =>
-      made(
-        "wood",
-        new T.TorusGeometry(0.375 + i * 0.097, 0.02 + i * 0.012, 6, 28),
-        [0, y, 0],
-        [Math.PI / 2, 0, 0],
-        i ? hue : "#f3cd93",
-      ),
-    ),
-  ]);
 const M = new T.Matrix4();
 const E = new T.Euler();
 const S = new T.Vector3();
@@ -71,10 +54,11 @@ export class BerryVan {
   readonly #van: Stall;
   readonly #swing: Hangs;
   readonly #crate: Crate;
-  readonly #baskets: T.Group[];
-  readonly #berries: Crowd;
+  /** The baskets, and their front edges, which are before what lies in them. */
+  readonly #baskets: readonly [Limbs, Limbs];
+  readonly #berries: Painted;
   /** What is in the basket of the monkey, and the one that it has in its hand. */
-  readonly #kept: Crowd;
+  readonly #kept: Painted;
   /** How many are in each basket, and what stands between them. */
   readonly #many: Mark[];
   readonly #and: Mark[];
@@ -86,19 +70,13 @@ export class BerryVan {
     const { calm } = stage;
     this.#crate = crate;
     const { craft } = crate;
-    const map = metals(craft);
-    const skin = { shine: 0.8, map: seeded(craft), line: 0.0011 };
-    const shape = berry();
     this.#van = new Stall(craft, calm, "berries");
-    this.monkey = new Monkey(craft, calm, new Puppet(craft, false));
+    this.monkey = new Monkey(calm, new Puppet(craft, false));
     this.#swing = new Hangs(craft, calm, this.monkey);
     this.basket = this.#swing.basket;
     const { x, y, z } = this.basket;
-    this.#baskets = PAPERS.map((hue) =>
-      craft.add(thing(craft, basket(hue), { map, both: true, line: 0.0011 }), 0, TABLE.y, TABLE.z + NEARER),
-    );
-    for (const b of this.#baskets) b.scale.setScalar(BIG);
-    const kept = new Crowd(craft, shape, KEPT + 1, skin);
+    this.#baskets = [new Limbs(craft, 3, 2.85), new Limbs(craft, 3, 3.5)];
+    const kept = fruitOf(craft, "berry", KEPT + 1);
     this.#kept = kept;
     for (let i = 0; i < KEPT; i++) {
       const a = i * 2.4;
@@ -111,7 +89,7 @@ export class BerryVan {
     }
     kept.done(KEPT);
     craft.group.add(kept.group);
-    this.#berries = new Crowd(craft, shape, MOST, skin);
+    this.#berries = fruitOf(craft, "berry", MOST);
     craft.group.add(this.#berries.group);
     this.#many = PAPERS.map(() => new Mark("", [0, 0, 0], 0.62));
     this.#and = [0, 1].map(() => new Mark("+", [0, 0, 0], 0.56));
@@ -125,9 +103,6 @@ export class BerryVan {
   show({ parts }: BerryLook) {
     this.#parts = parts;
     const spots = SPOTS[parts.length] ?? [];
-    this.#baskets.forEach((g, i) => {
-      g.position.x = spots[i] ?? 0;
-    });
     this.#many.forEach((m, i) => void m.write(`${parts[i] ?? ""}`));
     this.#crate.baskets = spots.map((x) => new T.Vector3(x, TABLE.y + RIM + 0.1, TABLE.z + NEARER));
   }
@@ -140,9 +115,7 @@ export class BerryVan {
     near: readonly [x: number, z: number] | null = me,
   ) {
     this.#van.step(dt, near);
-    this.#baskets.forEach((g, i) => {
-      g.visible = i < this.#crate.baskets.length;
-    });
+    this.#stand();
     this.#fill();
     this.#there += ((on && !this.#crate.plays ? 1 : 0) - this.#there) * (1 - Math.exp(-dt * (on ? 4 : 8)));
     const { baskets, craft } = this.#crate;
@@ -161,6 +134,30 @@ export class BerryVan {
     this.#swing.step(dt, !!this.monkey.plays || !!this.#crate.hand.mood);
     this.monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - this.monkey.group.position.x) / 3)) : 0);
     this.#holds();
+  }
+  /** The baskets stand on the counter. */
+  #stand() {
+    const { baskets, craft } = this.#crate;
+    craft.group.updateWorldMatrix(true, false);
+    const [w, h] = CUTS.punnet0.size;
+    const scale = BROAD / w;
+    this.#baskets.forEach((l, front) => {
+      l.begin();
+      baskets.forEach((b, i) => {
+        const at = (up: number) => craft.group.localToWorld(new T.Vector3(b.x, TABLE.y + up, b.z));
+        const high = h * scale * (front ? FRONT : 1);
+        l.put({
+          cut: (front ? FRONTS : PUNNETS)[i] as (typeof PUNNETS)[number],
+          from: at(0),
+          to: at(high),
+          a: [0.5, 1],
+          b: [0.5, 0],
+          scale,
+          near: front ? 0.3 : -0.12,
+        });
+      });
+      l.done();
+    });
   }
   /** As long as it has nothing else to do a strawberry lies in its open hand. */
   #holds() {

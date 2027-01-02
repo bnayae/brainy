@@ -2,7 +2,7 @@ import * as T from "three";
 import { bytes, unpack } from "../../street/load";
 import { unmirrored } from "../reflected";
 import type { Craft } from "./craft";
-import { applesOf, sheet } from "./cutouts";
+import { fruitOf, sheet } from "./cutouts";
 import { Shared } from "./shared";
 import { upto1 } from "./steps";
 import { shell, trays } from "./van";
@@ -23,10 +23,13 @@ interface File3D {
 const GOODS = {
   apples: new URL("../../../assets/town/times/stall-apples.avif", import.meta.url).href,
   berries: new URL("../../../assets/town/times/stall-berries.avif", import.meta.url).href,
+  fruit: new URL("../../../assets/town/times/stall-fruit.avif", import.meta.url).href,
 } as const;
-const COLOURS: Record<Sells, string> = { apples: "#295341", berries: "#8c2329" };
+const COLOURS: Record<Sells, string> = { apples: "#295341", berries: "#8c2329", fruit: "#28566e" };
+/** What one sees in its trays from the side. */
+const KIND = { apples: "apple", berries: "berry", fruit: "orange" } as const;
 /** How much of the colour of the light on the ground is left out. */
-const SOFT: Record<Sells, number> = { apples: 0, berries: 0.5 };
+const SOFT: Record<Sells, number> = { apples: 0, berries: 0.5, fruit: 0.5 };
 export type Sells = keyof typeof GOODS;
 export const stallFiles = {
   shape: new URL("../../../assets/town/times/stall.bin", import.meta.url).href,
@@ -54,6 +57,7 @@ const painting = (of: Sells) =>
 const paintings: Record<Sells, Shared<T.Texture>> = {
   apples: painting("apples"),
   berries: painting("berries"),
+  fruit: painting("fruit"),
 };
 const grounds = new Shared<T.Texture>(
   () => sheet(stallFiles.ground),
@@ -178,7 +182,7 @@ export class Stall {
       }),
     );
     this.#gives.push(shell(craft, COLOURS[of], this.#light, ASIDE, back));
-    const heap = applesOf(craft, 90, `${ASIDE}bool only(){return aside()>.96;}`);
+    const heap = fruitOf(craft, KIND[of], 90, `${ASIDE}bool only(){return aside()>.96;}`);
     heap.group.position.z = -back;
     craft.group.add(heap.group);
     let n = 0;

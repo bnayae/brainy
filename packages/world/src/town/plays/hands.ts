@@ -3,11 +3,10 @@ import { Catch } from "./catch";
 import { Cleave } from "./cleave";
 import { Corner } from "./corner";
 import { Craft } from "./craft";
-import { applesOf } from "./cutouts";
+import { fruitOf } from "./cutouts";
 import { Dip } from "./dip";
 import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
-import { apple, berry, blush, seeded } from "./fruits";
 import { Lately, Medley } from "./medley";
 import { Spin } from "./spin";
 import { Squeeze } from "./squeeze";
@@ -22,14 +21,11 @@ const LATELY = new Lately();
 /** One can't see that the monkey gives one of them back when that was all it had. */
 const SHARES = 2;
 const APPLE: Fruit = {
-  shape: apple,
-  skin: (craft) => ({ shine: 0.9, map: blush(craft), line: 0.0012 }),
-  painted: (craft, most) => applesOf(craft, most),
+  painted: (craft, most) => fruitOf(craft, "apple", most),
   wide: 0.2,
 };
 const BERRY: Fruit = {
-  shape: berry,
-  skin: (craft) => ({ shine: 0.8, map: seeded(craft), line: 0.0012 }),
+  painted: (craft, most) => fruitOf(craft, "berry", most),
   wide: 0.13,
   up: 0.3,
 };

@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Cloth } from "./board";
 import type { Crate } from "./crate";
-import { applesOf, type Painted } from "./cutouts";
+import { fruitOf, type Painted } from "./cutouts";
 import { Hangs } from "./hangs";
 import { chance } from "./inked";
 import { Monkey } from "./monkey";
@@ -59,9 +59,9 @@ export class AppleVan {
     this.#calm = calm;
     const { craft } = crate;
     this.#van = new Stall(craft, calm, "apples");
-    this.#taken = applesOf(craft, MOST);
+    this.#taken = fruitOf(craft, "apple", MOST);
     craft.group.add(this.#taken.group);
-    this.#monkey = new Monkey(craft, calm, new Puppet(craft));
+    this.#monkey = new Monkey(calm, new Puppet(craft));
     this.#swing = new Hangs(craft, calm, this.#monkey);
     this.basket = this.#swing.basket;
     this.#cloth = new Cloth(craft);

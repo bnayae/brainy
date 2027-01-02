@@ -16,9 +16,8 @@ import {
   REACH,
   type Troupe,
 } from "./feat";
-import { appleHalf, blush, face, starred } from "./fruits";
-import { thing } from "./inked";
 import type { Mood } from "./monkey";
+import { half } from "./solid";
 import { type Point, pops } from "./steps";
 import { BOTH, BOX, SIDE } from "./toss";
 
@@ -52,16 +51,8 @@ export class Star extends Feat {
   constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend, fruit: Fruit) {
     super(craft, calm, troupe);
     this.#friend = friend;
-    const [skin, inside] = [blush(craft), starred(craft)];
-    this.#whole = oneOf(craft, fruit);
-    this.#halves = [0, 1].map(() => {
-      const g = new T.Group();
-      g.add(
-        thing(craft, appleHalf(), { shine: 0.9, map: skin, line: 0.0012 }),
-        thing(craft, face(), { matte: true, map: inside, line: 0 }),
-      );
-      return g;
-    });
+    this.#whole = oneOf(craft, fruit).group;
+    this.#halves = [0, 1].map(() => half(craft, "apple"));
     this.#glow = this.b.light;
     this.b.group.add(this.#whole, ...this.#halves);
     this.pose(0);
@@ -151,7 +142,7 @@ export class Star extends Feat {
     this.#glow.visible = light > 0.01;
     this.#glow.position.copy(held).addScaledVector(WAY, -0.12);
     this.#glow.scale.setScalar(0.9 + (b.calm ? 0 : 0.05 * Math.sin(b.t * 3)));
-    this.#glow.material.opacity = 0.5 * light;
+    this.#glow.material.opacity = 0.3 * light;
   }
   /** Both halves side by side, and the star in each. */
   #shows(now: string) {

@@ -15,7 +15,7 @@ const made = (calm: boolean) => {
   const stage = { calm, scene: { scene: new T.Scene(), glows: [] }, data: { walk: { boxes: [] } } };
   const craft = new Craft(stage as unknown as Stage, 0, 0, 0);
   const van = new Stall(craft, calm, "apples");
-  const monkey = new Monkey(craft, calm, new Puppet(craft));
+  const monkey = new Monkey(calm, new Puppet(craft));
   const hangs = new Hangs(craft, calm, monkey);
   const go = (me: readonly [number, number] | null, seconds: number) => {
     for (let i = 0; i < seconds * 30; i++) {
