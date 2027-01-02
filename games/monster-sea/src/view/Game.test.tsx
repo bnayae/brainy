@@ -131,3 +131,17 @@ test("what was reached is kept, and one may begin from any round", async () => {
   press(/^היא בולעת פעמיים/);
   expect(title("היא בולעת פעמיים במחזור")).toBeTruthy();
 });
+
+test("from the other side one sails on to the forge, or begins again", async () => {
+  const go = vi.fn();
+  start({ ways: [{ id: "bronze-forge", title: "הנפחייה", go }] });
+  press("הגדרות");
+  press(/^לימוד/);
+  press(/^היא בולעת פעמיים/);
+  await goes(0.1);
+  await cross(15);
+  expect(button("מהתחלה")).toBeTruthy();
+  press("הלאה אל הנפחייה");
+  await goes(1);
+  expect(go).toHaveBeenCalledOnce();
+});
