@@ -7,6 +7,7 @@ import type { Live, Stage } from "../town/live";
 import { Lens } from "./lens";
 import { Circles } from "./rings";
 import { gauge, spray } from "./spray";
+import { stands } from "./stand";
 import { began, type Now, type Valley, valley } from "./valley";
 import { Voice } from "./voice";
 import { type Turned, Turns, Wheel } from "./wheel";
@@ -65,6 +66,7 @@ export class States implements Live {
     this.#lens = new Lens(this.#now);
     this.glows.push(
       this.#land.group,
+      stands(this.#now),
       gauge(gap, lake(0), lake(1), this.#now),
       this.#wheel.group,
       this.#spray,

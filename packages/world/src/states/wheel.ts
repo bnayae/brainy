@@ -85,11 +85,13 @@ float body=max(glass,rink),glow=exp(-max(0.,r-.62)*9.)*warm*.55*smoothstep(1.,.8
   }
 }
 
-/** On which ring of the wheel the hands are, where they are when it stands, and how far they go along before they let go. */
-const RING = 0.8 * WHEEL.r;
-const HANDS: Record<Side, { at: number; off: number }> = {
-  Left: { at: 3.3, off: 0.5 },
-  Right: { at: 2.05, off: 0 },
+/**
+ * On which ring of the wheel each hand is, where on it, and how far they go along before they let go. Whoever turns it
+ * stands beside its middle, so the left holds the inner ring and the right the one around the lantern, both before the chest.
+ */
+const HANDS: Record<Side, { ring: number; at: number; off: number }> = {
+  Left: { ring: 0.8 * WHEEL.r, at: 3.0, off: 0.5 },
+  Right: { ring: 0.4 * WHEEL.r, at: 2.75, off: 0 },
 };
 const GOES = 0.95;
 const THICK = 0.016;
@@ -129,15 +131,16 @@ export class Turns implements Doing {
     for (const side of ["Left", "Right"] as const) {
       const w = side === "Left" ? 1 : -1;
       const h = this.#holds[side];
-      const k = (((marks * STEP) / GOES + (HANDS[side].off as number)) % 1) + 0;
+      const k = (((marks * STEP) / GOES + HANDS[side].off) % 1) + 0;
       // It goes along with the wheel for most of the time, and comes back through the air.
       const back = Math.max(0, (k - 0.78) / 0.22);
       const along = k < 0.78 ? k / 0.78 : 1 - back;
-      const a = (HANDS[side].at as number) + GOES * 0.39 * (1 - 2 * along);
+      const { ring, at } = HANDS[side];
+      const a = at + GOES * 0.39 * (1 - 2 * along);
       const [c, s] = [Math.cos(a), Math.sin(a)];
       const off = 0.09 * Math.sin(Math.PI * back);
       // Seen from before the wheel, where the body looks away from us: its left is where x is less.
-      h.at.set(WHEEL.x + c * RING, WHEEL.y + s * RING, WHEEL.z + off);
+      h.at.set(WHEEL.x + c * ring, WHEEL.y + s * ring, WHEEL.z + off + (side === "Right" ? 0.05 : 0));
       counted?.in(h.at);
       const rod = new T.Vector3(-s, c, 0);
       if (rod.y < 0) rod.negate();

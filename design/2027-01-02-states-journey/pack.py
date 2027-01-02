@@ -7,6 +7,9 @@ DOWN=.10   # the stones of the ledge come up to the ground that one walks on
 o,t,fov=[np.array(q,float) if i<2 else q for i,q in enumerate(CJ['cam'])]
 load=lambda p:np.load(f'{LAB}/o-{p}-wide.npy',mmap_mode='r')
 dist={p:np.array(load(p)[...,6]) for p in ('snow','bare','flood','wall','ledge')}; H,W=dist['bare'].shape
+# What stands near is painted larger, so that it is as sharp as the phone: its own size for the picture, and the common one for the shape.
+FINE={p:dist[p] for p in ('wall','ledge')}
+for p in FINE: h,w=FINE[p].shape; dist[p]=FINE[p][((np.arange(H)+.5)*h/H).astype(int)][:,((np.arange(W)+.5)*w/W).astype(int)]
 f=t-o; f/=np.linalg.norm(f); r=np.cross(f,[0,1,0]); r/=np.linalg.norm(r); u=np.cross(r,f); F=H/2/np.tan(np.radians(fov)/2)
 def world(px,py,d):
     v=(px+.5-W/2)[:,None]/F*r-(py+.5-H/2)[:,None]/F*u+f; return o+v/np.linalg.norm(v,axis=1,keepdims=True)*d[:,None]-[0,DOWN,0]
@@ -27,7 +30,7 @@ parts=[]
 def add(name,sheet,V,I): V=np.asarray(V,float); I=np.asarray(I).reshape(-1); parts.append(dict(name=name,sheet=sheet,V=V,I=I,U=np.zeros((len(V),2)))); print(name,len(V),'points',len(I)//3,'triangles')
 def layer(name,sheet,z,m,n,tear=None,pad=0,more=None):
     if not m.all():   # a little wider than what was painted: the picture itself cuts the edge
-        i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True); z=z[i[0],i[1]]; m=nd.binary_dilation(m,iterations=int(3*S))
+        i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True); z=z[i[0],i[1]]; m=nd.binary_dilation(m,iterations=int(3*S)+3)
     P=points(z,m,n) if more is None else np.unique(np.concatenate([points(z,m,n),more]),axis=0); T=Delaunay(P).simplices; c=P[T].mean(1).astype(int); keep=m[c[:,1],c[:,0]]; T=T[keep]; d=z[P[:,1],P[:,0]]
     a=P[T]; k=(a[:,1,0]-a[:,0,0])*(a[:,2,1]-a[:,0,1])-(a[:,1,1]-a[:,0,1])*(a[:,2,0]-a[:,0,0]); T=np.where((k>0)[:,None],T[:,::-1],T)
     if tear: q=d[T]; T=T[q.max(1)/q.min(1)<tear]
@@ -37,7 +40,7 @@ yy,xx=np.mgrid[0:H,0:W]; Pz=world(xx.ravel().astype(float),yy.ravel().astype(flo
 layer('far','bare',zp,np.ones_like(zp,bool),9000,pad=PAD,more=by)
 # the flood in front of the gap: nearer than the dry land, and not the lake behind
 zf=dist['flood']; yy,xx=np.mgrid[0:H,0:W]; Pf=world(xx.ravel().astype(float),yy.ravel().astype(float),zf.ravel()).reshape(H,W,3); mf=(zf>0)&(zf<z*.9985)&(Pf[...,2]>WZ-.9)&(Pf[...,1]<1.2)&(Pf[...,1]>-5); lab,n=nd.label(mf); mf=lab==1+np.argmax(nd.sum(mf,lab,range(1,n+1))); mf=nd.binary_closing(mf,iterations=3); layer('flood','flood',np.where(mf,zf,1e9),mf&(zf>0),2200)
-ml=(dist['ledge']>0); layer('ledge','ledge',np.where(ml,dist['ledge'],1e9),ml,5200,1.25)
+ml=nd.binary_erosion(dist['ledge']>0,iterations=3); layer('ledge','ledge',np.where(ml,dist['ledge'],1e9),ml,4300,1.6)   # where an edge is painted half of a point is air, and so its depth isn't true
 # the stones of the wall, each a block with soft edges, that wears the picture as it stood when it was painted
 B=pickle.load(open('/home/user/work/val/blocks.pkl','rb')); s=1-.13
 def blocky(c,sz,rz):
@@ -107,8 +110,24 @@ def spread(a,m,n=8):
 def img(a,f,q,size=None,sub='4:2:0'):
     if ONLY and f not in ONLY: return
     i=Image.fromarray((np.clip(a,0,1)*255).round().astype('uint8')); i=i.resize(size,Image.LANCZOS) if size else i; i.save(f'{OUT}/{f}.avif',quality=q,subsampling=sub,speed=4); print(f,i.size,os.path.getsize(f'{OUT}/{f}.avif')//1000,'KB')
+def grout(a,d):
+    """Between the stones of the wall is a line of ink, as in the drawing that was approved."""
+    from PIL import ImageDraw
+    h,w=d.shape; k=h/H; f2=F*k; m=Image.new('L',(w*2,h*2),0); dr=ImageDraw.Draw(m)
+    for c,sz,rz in B:
+        cs,sn=np.cos(np.radians(rz)),np.sin(np.radians(rz)); q=[]
+        for x,y in ((-1,-1),(1,-1),(1,1),(-1,1)):
+            px,py=x*(sz[0]/2-.016),y*(sz[1]/2-.016); v=np.array([c[0]+px*cs-py*sn,c[1]+px*sn+py*cs,c[2]+.5])-o; zz=v@f; q.append(((w/2+v@r/zz*f2)*2,(h/2-v@u/zz*f2)*2))
+        dr.polygon(q,fill=255)
+    m=np.asarray(m.resize((w,h),Image.LANCZOS)).astype('f4')/255; n=nd.gaussian_filter(np.random.default_rng(4).standard_normal((h,w)),3*k); n/=n.std(); ink=np.clip(nd.gaussian_filter(1-m,.55*k)*(1.15+.22*n),0,1)*(d>0); soft=nd.gaussian_filter(1-m,3.2*k)*(d>0)
+    a=a*(1-.34*np.clip(soft*1.6,0,1))[...,None]; return a*(1-.88*ink[...,None])+np.array([.12,.085,.16])*.88*ink[...,None]
 def cut(name,m,q):
-    ys,xs=np.where(m); pad=int(6*S); y0,y1,x0,x1=max(0,ys.min()-pad),min(H,ys.max()+pad),max(0,xs.min()-pad),min(W,xs.max()+pad); a=spread(im(name),m) if not ONLY or name in ONLY else im('wall')*0; al=np.clip(nd.gaussian_filter(m.astype('f4'),.5*S)*1.0,0,1); img(np.concatenate([a,al[...,None]],-1)[y0:y1,x0:x1],name,q,None,'4:4:4'); return [round(float(v),5) for v in (x0/W,1-y1/H,(x1-x0)/W,(y1-y0)/H)]
+    global S
+    if name in FINE: m=FINE[name]>0
+    h,w=m.shape; was=S; S=h/864; ys,xs=np.where(m); pad=int(6*S); y0,y1,x0,x1=max(0,ys.min()-pad),min(h,ys.max()+pad),max(0,xs.min()-pad),min(w,xs.max()+pad); b_=[round(float(v),5) for v in (x0/w,1-y1/h,(x1-x0)/w,(y1-y0)/h)]
+    if not ONLY or name in ONLY:
+        a=spread(im(name),m); a=grout(a,FINE[name]) if name=='wall' else a; al=np.clip(nd.gaussian_filter(m.astype('f4'),.5*S)*1.0,0,1); side=max(x1-x0,y1-y0); k=min(1,2048/side); img(np.concatenate([a,al[...,None]],-1)[y0:y1,x0:x1],name,q,(round((x1-x0)*k),round((y1-y0)*k)),'4:4:4')
+    S=was; return b_
 box={}
 box['wall']=cut('wall',dist['wall']>0,60); box['ledge']=cut('ledge',ml,60); box['flood']=cut('flood',mf|((Pf[...,1]>.6)&(Pf[...,1]<1.1)&(zf<z*.9985)&(zf>0)),58)
 for k in ('snow','bare'):

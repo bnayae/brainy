@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Stage } from "../town/live";
+import { POSTS, TIED, WHEEL } from "./place";
 
 type Three = [x: number, y: number, z: number];
 type Box = [u: number, v: number, wide: number, high: number];
@@ -57,6 +58,9 @@ vec3 low=c*vec3(.80,.78,.90)+vec3(.02,.01,.02);low=mix(low,c*vec3(1.62,1.20,.84)
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(h2(i),h2(i+vec2(1.,0.)),q.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),q.x),q.y);}`;
 /** Where a point of the valley is in the pictures. */
+/** The stand of the wheel and the posts darken the stones that they stand on. */
+const SHADE = `vec2 w=vP.xz-vec2(${WHEEL.x.toFixed(2)},${WHEEL.z.toFixed(2)});float d=max(0.,abs(w.y+.28)-.02)+max(0.,abs(w.x-.10)-.62);for(int i=0;i<2;i++){float x=w.x-(i==0?-.46:.58);d=min(d,length(vec2(x,max(0.,abs(w.y)-.28))));}
+float dark=smoothstep(.20,.03,d)*.42;${POSTS.map((p) => `dark=max(dark,smoothstep(.24,.03,length((vP.xz-vec2(${(p.x + 0.05).toFixed(2)},${p.z.toFixed(2)}))*vec2(.8,1.)))*.42);`).join("")}c.rgb*=mix(vec3(1.),vec3(.34,.30,.48),dark);`;
 const SEEN = "uniform mat4 seen;vec2 at(vec3 p){vec4 q=seen*vec4(p,1.);return q.xy/q.w*.5+.5;}";
 
 export interface Valley {
@@ -140,6 +144,8 @@ float gone=mix(smoothstep(-.025,.025,melt*1.06-k.r-(n-.5)*.10)*step(k.r,.97),smo
 float soak=wet*k.g*smoothstep(-.30,.45,wet*1.5-k.r+.1-n*.35)*(1.-.55*gone);
 vec3 dry=a*mix(vec3(1.),vec3(1.10,1.07,1.0),high),c=mix(dry,b*mix(vec3(.82,.86,1.),vec3(1.),high),gone);
 c=mix(c,c*vec3(.66,.83,.97)+vec3(.0,.02,.04),soak*.80);float g=vn(q*vec2(420.,1100.)+vec2(0.,time*.35))*vn(q*vec2(260.,700.)-vec2(time*.2,0.));c+=soak*smoothstep(.58,.74,g)*.22;
+float far=smoothstep(40.,62.,length(vP.xz)),land=1.-k.b,lit=dot(c,vec3(.3,.5,.2));
+c=mix(c,clamp(mix(vec3(.60,.64,.78),c,1.32),0.,1.),land*(1.-far)*smoothstep(.30,.62,lit));c=mix(c,pow(c,vec3(1.75))*vec3(.87,.85,1.06),land*far);
 float edge=gone*(1.-gone)*4.*(1.-stays);c=mix(c,vec3(.42,.66,.82),edge*.45*k.g);
 vec2 s=mix(sun.xy,sun.zw,high);vec2 d=(q-s)*vec2(${f(o.aspect)},1.);float r=length(d);
 vec3 warm=mix(vec3(1.,.66,.40),vec3(1.,.95,.78),high);float day=1.-night;
@@ -160,7 +166,7 @@ gl_FragColor=vec4(c,1.);}`,
     `precision highp float;varying vec3 vP;uniform float wet,melt;${CUT}${HOUR}${SEEN}${NOISE}${STONE}void main(){vec3 c=stone(cut(at(vP)).rgb,vP);
 float k=fract((vP.y+3.6)/.44),n=vn(vP.xy*vec2(2.3,3.))*.6+vn(vP.xy*vec2(7.,9.))*.4;
 float moss=smoothstep(.60,.74,n+.16*smoothstep(.25,.0,min(k,1.-k))+.10*smoothstep(-1.5,-3.4,vP.y)-.03);c=mix(c,mix(vec3(.19,.24,.18),vec3(.43,.49,.28),vn(vP.xy*17.))*mix(vec3(.86,.84,.96),vec3(1.05),high),moss*.66);
-float top=smoothstep(.0,.30,vP.y-1.02+.34*vn(vP.xy*vec2(3.1,1.))+.16*vn(vP.xy*vec2(11.,2.))-.14);
+float top=smoothstep(.0,.22,vP.y-1.02+.30*vn(vP.xy*vec2(2.6,1.))+.07*vn(vP.xy*vec2(9.,2.))-.09);
 float snow=top*(1.-smoothstep(.15,.75,wet*.35+melt+.3*n-.15)),line=smoothstep(.02,.25,snow)*(1.-smoothstep(.45,.8,snow));
 c=mix(c,mix(vec3(.66,.72,.95),vec3(1.,.95,.92),smoothstep(.2,.9,vn(vP.xy*5.)+.25)),smoothstep(.35,.6,snow));c*=1.-.45*line;gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
   );
@@ -195,11 +201,11 @@ vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=sign(h)*${grown};
     shape("ledge"),
     { map: { value: tex.ledge }, box: box("ledge") },
     FLAT,
-    `precision highp float;varying vec3 vP;${CUT}${HOUR}${SEEN}void main(){vec4 c=cut(at(vP));if(c.a<.5)discard;gl_FragColor=vec4(hour(c.rgb),1.);}`,
+    `precision highp float;varying vec3 vP;${CUT}${HOUR}${SEEN}void main(){vec4 c=cut(at(vP));if(c.a<.5)discard;${SHADE}gl_FragColor=vec4(hour(c.rgb),1.);}`,
   );
 
   // The rope along its edge, from post to post, with its line of ink.
-  const posts = [-3.45, -0.4, 3.2].map((z) => new T.Vector3(1.41, 0.8, z));
+  const posts = POSTS.map((p) => new T.Vector3(p.x, p.y + TIED, p.z));
   const rope = (thick: number) =>
     mergeGeometries(
       posts.slice(1).map((to, i) => {
@@ -225,7 +231,7 @@ vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=sign(h)*${grown};
     { ...water, full: { value: o.full }, bed: { value: o.bed } },
     "uniform float level,full,bed;varying vec3 vP;void main(){vP=vec3(position.x,full,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(position.x,mix(bed,full,level),position.z,1.);gl_Position.z-=.0012*gl_Position.w;if(level<.004)gl_Position=vec4(2.,2.,2.,1.);}",
     `precision highp float;varying vec3 vP;uniform vec3 gap;uniform float time,broke;${CUT}${HOUR}${SEEN}${NOISE}
-void main(){if(cut(at(vP)).a<.9)discard;vec3 p=vP;p.z-=3.2*(1.-smoothstep(0.,.8,broke))*smoothstep(4.,1.5,length(p.xz-gap.xz));
+void main(){if(cut(at(vP)).a<.9||vP.z>gap.z-1.3&&abs(vP.x-gap.x)>2.1)discard;vec3 p=vP;p.z-=3.2*(1.-smoothstep(0.,.8,broke))*smoothstep(4.,1.5,length(p.xz-gap.xz));
 p.x+=.22*(vn(p.xz*1.3+time*.35)-.5);p.z+=.55*(vn(p.xz*vec2(.9,1.6)-time*.30)-.5);p.z=min(p.z,gap.z-.95);
 vec4 C=cut(at(p));vec3 c=C.a>.9?C.rgb:cut(at(vP)).rgb;float g=vn(p.xz*vec2(1.2,4.)+vec2(time*.4,0.))*vn(p.xz*vec2(2.1,7.)-vec2(time*.3,0.));c+=smoothstep(.52,.66,g)*.28;gl_FragColor=vec4(hour(c),1.);}`,
   );

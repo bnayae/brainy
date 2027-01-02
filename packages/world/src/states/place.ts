@@ -23,6 +23,10 @@ export const states: TownPlace = {
 /** Where the big wheel stands, how big it is, and where whoever turns it holds it from: a little beside it, so that the lantern in its middle is seen. */
 export const WHEEL = { x: -1.05, y: 1.12, z: -2.6, r: 0.84, before: 0.37, beside: -0.5 };
 
+/** Where the posts of the rope stand, along the edge of the ledge, and how high it is tied to them. */
+export const POSTS = [-3.45, -0.4, 3.2].map((z) => ({ x: 1.41, y: -0.04, z }));
+export const TIED = 0.84;
+
 /** The picture of the valley was made for eyes that stand about here, so the camera never goes far from it. */
 const over = {
   wide: { from: [0, 4.1, 6.0], to: [0.22, 1.45, -7], fov: 41 },

@@ -77,11 +77,7 @@ if PART=='ledge':
     X0,X1,Z0,Z1=-3.9,1.55,-3.75,3.9
     floor(X0,X1,Z0,Z1,.02,[(*STONE,2.3,.06,None,1.15,'#d8ccc8')],lambda x,z:.05+0*x)
     wall((X1-.12,-4,Z0),(X1-.12,-4,4.2),4.05,.34,.5,SC,3); wall((X0,-3,Z0+.05),(X1+.03,-3,Z0+.05),3.05,.34,.5,SC,5); wall((X0,0,Z0+.1),(-2.3,0,Z0+.1),.5,.3,.45,SC,8); wall((X0+.1,0,Z0),(X0+.1,0,4.2),.62,.34,.5,SC,11)
-    WP=np.array([-1.05,.06,-2.6]); D=metal('#5a4636',.4); y=1.16; P=lambda p:np.array(p,float)+WP
-    tube(P([(0,y,-.34),(0,y,-.04)]),.060,D,seg=12); tube(P([(-.62,.05,-.28),(.62,.05,-.28)]),.060,D,seg=10)
-    for q in (-1,1): tube(P([(q*.52,0,-.28),(q*.05,y+.02,-.28)]),.055,D,seg=10); ball(P([(q*.62,.05,-.28)])[0],.085,BRZ()); tube(P([(q*.52,.03,-.28),(q*.52,.03,.30)]),.050,D,seg=10)
-    for z in (Z0+.3,-.4,3.2): tube([(X1-.14,0,z),(X1-.14,.95,z)],.045,BRZ(),seg=10); ball((X1-.14,1.0,z),.075,BRZ())
-    pass
+    # the stand of the wheel and the posts of the rope are drawn live (packages/world/src/states/stand.ts)
 json.dump(dict(cam=CAM,W=W,H=H,cx=float(cx),WZ=WZ),open('/home/user/work/val/cam.json','w'))
 if PART=='wheel': world.W=world.H=768; go(((0,0,40),(0,0,0),float(np.degrees(2*np.arctan(1.3/40)))))
 else: go(CAM)
