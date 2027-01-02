@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import {
   answerOf,
   EVEN,
@@ -201,7 +202,7 @@ export function answers(t: Task): readonly string[] {
 export const under = (s: State): readonly string[] => {
   const all = s.why ? WHY[s.why.of].answers : answers(s.task);
   const order = s.why?.order ?? s.task.order;
-  return order.map((i) => all[i] ?? "");
+  return order.map((i) => sentence(all[i] ?? ""));
 };
 
 interface Said {

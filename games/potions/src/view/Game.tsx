@@ -1,4 +1,5 @@
 import { Example, type GameProps, type MenuTopic, show } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import {
   Action,
   Button,
@@ -295,7 +296,7 @@ export default function Game({
           {here && !opened && (
             <div className="b-panel b-over po-ask" data-phase={phase} aria-live="polite">
               <h2>{title}</h2>
-              <p>{text}</p>
+              <p>{sentence(text)}</p>
               {phase === "opens" ? (
                 <small>{ONLY_HERE}</small>
               ) : (
