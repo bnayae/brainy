@@ -7,7 +7,7 @@ const shot = shooter("crossings");
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const door = (page: Page) => page.locator(".b-door");
 async function square(page: Page) {
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => localStorage.setItem("brainy.street.detail", "0"));
   await quick(page);
   await page.goto("/#/place/square");
   await expect(page.locator(".b-loading")).toBeHidden(slow);

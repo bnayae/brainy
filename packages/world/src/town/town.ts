@@ -23,10 +23,11 @@ import { type Ask, Moves } from "../moves";
 import { RUNS } from "../moves/leap";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
+import { type Fine, fineOf } from "../street/fine";
 import { bytes, unpack } from "../street/load";
-import { Meter, struggles } from "../street/meter";
+import { Meter } from "../street/meter";
 import { Pictures } from "../street/place/place";
-import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
+import { type Level, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { gapsOf, type Lead, movedBy, painted, type Ready, readyWays, viewOf, Ways } from "../ways";
 import { FAR, type Tool } from "../ways/way";
@@ -79,8 +80,6 @@ const NEAR = 13;
 const LOOKS = 0.5;
 /** How much further back the camera goes over what one reads on the ground, in metres, and how much further down it looks. */
 const RISES = { back: 1.6, tilt: 0.3 };
-/** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
-const FEWEST = 0.7;
 
 export interface TownOptions {
   place: TownPlace;
@@ -257,8 +256,11 @@ export class Town {
     }),
   );
   #level: Level = savedLevel();
-  /** Real pixels for each pixel of the page. It goes down when the phone can't keep up. */
-  #pixels = 1;
+  /** How many real pixels this device gets, and can keep up with. */
+  readonly #fine: Fine;
+  get #pixels(): number {
+    return this.#fine.pixels;
+  }
   #at = new Vector3();
   /** Who lives here, and his place on the ground, which nobody walks through. */
   #host: { is: Host; shadow: Mesh; post: [number, number, number] } | null = null;
@@ -325,6 +327,16 @@ export class Town {
       antialias: true,
       stencil: true,
       powerPreference: "high-performance",
+    });
+    this.#fine = fineOf(canvas, this.#gl.getContext(), {
+      level: this.#level,
+      adapt: options.adapt,
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      spare: () => {
+        const more = !this.#place.sparing;
+        this.#place.sparing = true;
+        return more;
+      },
     });
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
@@ -514,7 +526,6 @@ export class Town {
     this.#at.y = height(data.walk, this.#at.x, this.#at.z);
     // Whoever comes out of a gate knows that it is there, and looks at the street.
     this.#crossings.step(this.#at.x, this.#at.z);
-    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
     this.#eye.back = (this.#o.place.back ?? FAR)[this.#camera.aspect < 1 ? "tall" : "wide"];
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.
@@ -1334,20 +1345,9 @@ export class Town {
     this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn ? clamp(gone, 0, 0.4) : 0, drawn);
     });
-    if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
-    else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    if (this.#fine.frame(now)) this.#fit();
+    if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
-  #lighten() {
-    this.meter.reset();
-    if (this.#pixels > FEWEST) {
-      this.#pixels = Math.max(FEWEST, this.#pixels * 0.82);
-      this.#fit();
-      return;
-    }
-    // The next place opens lighter.
-    if (this.#level > 0) saveLevel((this.#level - 1) as Level);
-    this.#o.adapt = false;
-  }
 
   /** `long`: on a slow phone more time has gone by than one step may take. What is shown for a while keeps to the clock. */
   #frame(dt: number, long = dt, drawn = true) {
@@ -2274,6 +2274,7 @@ export class Town {
   }
   #hide = () => {
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (document.hidden) this.#o.sound.sleep();
     else this.#o.sound.wake();

@@ -84,8 +84,10 @@ const together = {
     "/games/street-tasks/src/logic/ladder.ts",
     "/games/street-tasks/src/view/acts.ts",
     "/games/street-tasks/src/view/countries/together.ts",
+    "/games/street-tasks/src/view/drawings.ts",
     "/games/street-tasks/src/view/fractions/reach.ts",
     "/games/street-tasks/src/view/fractions/street.ts",
+    "/games/street-tasks/src/view/goal.ts",
     "/games/street-tasks/src/view/reach.ts",
     "/games/street-tasks/src/view/sums.ts",
     "/packages/game-sdk/src/define.ts",
@@ -95,6 +97,7 @@ const together = {
     "/packages/world/src/town/lab/glassware.ts",
     "/packages/world/src/town/lab/names.ts",
     "/packages/world/src/town/plays/choices.ts",
+    "/packages/world/src/town/plays/craft.ts",
     "/packages/world/src/town/plays/fountain.ts",
     "/packages/world/src/town/plays/grounds.ts",
     "/packages/world/src/town/plays/named.ts",
@@ -143,7 +146,12 @@ export default defineConfig({
           groups: [
             // It brings the texts of the first file, which waits for them (texts.ts).
             ...((process.env.VITE_LANGUAGES ?? "he,en").includes(",")
-              ? [{ name: "language", test: (id: string) => /[\\/]packages[\\/]language[\\/]/.test(id) }]
+              ? [
+                  {
+                    name: "language",
+                    test: (id: string) => /[\\/]packages[\\/]language[\\/]/.test(id),
+                  },
+                ]
               : []),
             ...Object.entries(together).map(([name, files]) => ({
               name,

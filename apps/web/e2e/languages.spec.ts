@@ -174,7 +174,9 @@ test.describe("somebody who reads English", () => {
     await page.waitForTimeout(900);
     await shot(page, "mine");
     await fits(page, "one's own area");
+    // From there one comes back to the game, and not to the menu.
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await menu.getByRole("textbox", { name: "Search the menu" }).fill("fractions");
     await expect(page.getByRole("group", { name: "Search" }).getByRole("button").first()).toContainText(
       "Fractions",
@@ -460,7 +462,10 @@ test.describe("all of it in English", () => {
       ],
     ],
   };
-  const only = process.env.ACTIVITIES?.split(",");
+  // Three hours of playing. It is for whoever translated or painted something, and not for every version:
+  // ACTIVITIES=all, or only some, such as ACTIVITIES=jets,house,EG,rain-cycle.
+  const only = process.env.ACTIVITIES?.split(",") ?? [];
+  const skips = (name: string) => !only.includes("all") && !only.includes(name);
 
   const look = (page: Page, name: string) => {
     const seen = new Set<string>();
@@ -499,9 +504,9 @@ test.describe("all of it in English", () => {
     if (await mine.count()) await mine.dispatchEvent("click");
     await page.waitForTimeout(1200);
   };
-  for (const [name, [place, there, spots]] of Object.entries(all))
+  for (const [name, [place, there, spots]] of Object.entries(all)) {
+    if (skips(name)) continue;
     test(`${name}, in ${place}`, async ({ page }) => {
-      test.skip(!!only && !only.includes(name));
       await quick(page);
       await draws(page);
       const errors = watch(page);
@@ -532,6 +537,7 @@ test.describe("all of it in English", () => {
       expect.soft(await drawn(page), `Hebrew drawn in ${name}`).toEqual([]);
       expect(errors).toEqual([]);
     });
+  }
 
   const countries = {
     BR: "ברזיל",
@@ -544,9 +550,9 @@ test.describe("all of it in English", () => {
     NO: "נורווגיה",
     IL: "ישראל",
   };
-  for (const [id, name] of Object.entries(countries))
+  for (const [id, name] of Object.entries(countries)) {
+    if (skips(id)) continue;
     test(`on the globe, ${id}`, async ({ page }) => {
-      test.skip(!!only && !only.includes(id));
       await quick(page);
       await draws(page);
       const errors = watch(page);
@@ -589,6 +595,7 @@ test.describe("all of it in English", () => {
       expect.soft(await drawn(page), `Hebrew drawn in ${id}`).toEqual([]);
       expect(errors).toEqual([]);
     });
+  }
 
   const games = [
     "geometry-triangles",
@@ -601,9 +608,9 @@ test.describe("all of it in English", () => {
     "vessel-journey",
     "physics-street",
   ];
-  for (const game of games)
+  for (const game of games) {
+    if (skips(game)) continue;
     test(`the game ${game}`, async ({ page }) => {
-      test.skip(!!only && !only.includes(game));
       await quick(page);
       await draws(page);
       const errors = watch(page);
@@ -646,6 +653,7 @@ test.describe("all of it in English", () => {
       expect.soft(await drawn(page), `Hebrew drawn in ${game}`).toEqual([]);
       expect(errors).toEqual([]);
     });
+  }
 });
 
 /** How long it takes until one can play, and what came until then, in a browser that has nothing of it yet. */

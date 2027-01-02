@@ -585,7 +585,8 @@ button.b-card[aria-pressed="true"] {
 @media (max-height: 480px) {
   .b-run {
     right: calc(env(safe-area-inset-right) + 129px);
-    bottom: calc(env(safe-area-inset-bottom) + 124px);
+    /* Low enough to leave what stands at the side of the street to read, such as the board in the square. */
+    bottom: calc(env(safe-area-inset-bottom) + 101px);
   }
 }
 

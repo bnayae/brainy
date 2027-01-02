@@ -57,7 +57,7 @@ async function open(page: Page, look = "city", address = "/#/game/geometry-trian
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
     if (!localStorage.getItem("brainy.skin")) localStorage.setItem("brainy.skin", skin);
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
   }, look);

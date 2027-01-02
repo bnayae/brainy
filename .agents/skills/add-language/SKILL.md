@@ -17,7 +17,7 @@ No person reviews a translation here, so the way itself has to find the mistakes
 6. **Mend, and check:** `node tools/texts/cli.mjs check <id>`. It also opens every game and street with the new words in them: a line that a player reads is bounded with `said(least, most)` of the game SDK and never with `z.string().max`, or a longer translation shuts the place.
 7. **Signs:** `languages/<id>/signs.json`, then `python packages/world/model/signs-in.py <id>`, and look at every picture. The neon of the street of chemistry is bent from lines (`neon-in.ts`): a test names the letters that are missing.
 8. **Pictures of the streets** that show a sign (the map, and what is seen through a gate): `VITE_LANGUAGES=he,<id> LANGUAGE=<id> node packages/world/model/arrivals.mjs map:times view:times times …`.
-9. **Play it** in a browser at Galaxy A16 size, upright and sideways: `languages.spec.ts` goes through every activity, and says where a Hebrew word is left and where a line is cut. Look at its pictures too.
+9. **Play it** in a browser at Galaxy A16 size, upright and sideways: `ACTIVITIES=all npm run e2e -- languages.spec.ts` goes through every activity, and says where a Hebrew word is left and where a line is cut. Look at its pictures too.
 
 ## Translating
 

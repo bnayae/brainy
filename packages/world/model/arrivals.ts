@@ -28,7 +28,7 @@ if (kind === "map") {
 }
 // The street of words is shown in the language that one learns there.
 localStorage.setItem("brainy.language", "en");
-localStorage.setItem("brainy.street.level", "2");
+localStorage.setItem("brainy.street.detail", "2");
 let take: ((picture: string, eye: number[]) => void) | null = null;
 const draw = PlaceScene.prototype.draw;
 PlaceScene.prototype.draw = function (gl: WebGLRenderer, eye: PerspectiveCamera, hidden: Object3D[] = []) {

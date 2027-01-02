@@ -52,12 +52,13 @@ for (const [look, address, ask] of [
     const outside: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => {
+      // Except for the board of wishes, which is asked for with nothing of the player (wishes.spec.ts).
       if (r.url().endsWith("/functions/v1/wishes")) return;
       if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:)/.test(r.url())) outside.push(r.url());
     });
     await page.addInitScript((skin) => {
       localStorage.setItem("brainy.skin", skin);
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     }, look);
@@ -183,10 +184,10 @@ test("how one played here: what really happened is counted on this device, nothi
   const errors: string[] = [];
   const sent: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // The board of wishes isn't asked for here (wishes.spec.ts).
+  // The page about the app asks what others wish for. It is asked with nothing of the player (wishes.spec.ts).
   await page.route("**/functions/v1/wishes", (route) => route.abort());
   page.on("request", (r) => {
-    if (r.url().endsWith("/functions/v1/wishes")) return;
+    if (r.method() === "GET" && r.url().endsWith("/functions/v1/wishes")) return;
     if (r.method() !== "GET" || !/^(http:\/\/(127\.0\.0\.1|localhost):|data:|blob:)/.test(r.url()))
       sent.push(`${r.method()} ${r.url()}`);
   });
