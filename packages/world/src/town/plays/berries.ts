@@ -4,18 +4,18 @@ import { unmirrored } from "../reflected";
 import { Mark } from "./choices";
 import { type Crate, PAPERS } from "./crate";
 import { berry, seeded } from "./fruits";
+import { Hangs } from "./hangs";
 import { Crowd, chance, joined, thing, toned } from "./inked";
 import { made, metals } from "./metal";
 import { Monkey } from "./monkey";
-import { Swing } from "./swing";
-import { Van } from "./van";
+import { Puppet } from "./puppet";
+import { Stall } from "./stall";
 
 // The van with the strawberries: on its counter are the baskets, and before it the open box (crate.ts) that they go into. In
-// its trays the strawberries grow. A small monkey lives on a swing under its open side.
+// its trays the strawberries grow. A small monkey hangs from its open side.
 
-/** This one is as red as what it sells. */
-const RED = "#8c2329";
-const TABLE = { y: 0.9, z: 1.2 } as const;
+/** The counter of the painting. */
+const TABLE = { y: 0.995, z: 1.02 } as const;
 /** How large the baskets are, next to how they were made. */
 const BIG = 0.82;
 const WIDE = 0.172;
@@ -39,66 +39,6 @@ export interface BerryLook {
   parts: readonly number[];
 }
 
-/** Three leaves together, with their edges up, as strawberries have them: they grow in the trays behind the baskets. */
-const GROWS = { x: [-0.735, 0.03, 0.795], y: 1.17, z: 0.66, half: 0.33 } as const;
-const leaves = () => {
-  const parts: T.BufferGeometry[] = [];
-  for (let i = 0; i < 48; i++) {
-    const tray = GROWS.x[i % 3] as number;
-    const row = Math.floor(i / 3) % 4;
-    const at = new T.Matrix4()
-      .makeRotationFromEuler(
-        new T.Euler(0.15 + 0.5 * (chance(i) - 0.3), chance(i + 5) * 6, 0.5 * (chance(i + 1) - 0.5)),
-      )
-      .setPosition(
-        tray + (chance(i + 2) - 0.5) * 2 * (GROWS.half - 0.06),
-        GROWS.y + 0.02 + 0.14 * chance(i + 20) + (1.5 - row) * 0.07,
-        GROWS.z + (row - 1.5) * 0.15,
-      );
-    const size = 0.085 + 0.045 * chance(i + 31);
-    for (let k = 0; k < 3; k++)
-      parts.push(
-        toned(
-          new T.SphereGeometry(size, 7, 4)
-            .scale(0.78, 0.13, 1)
-            .translate(0, 0, size * 0.95)
-            .rotateX(-0.35)
-            .rotateY((k - 1) * 1.45)
-            .applyMatrix4(at),
-          ["#4d8f3e", "#63a84a", "#3f7f3a", "#76b653"][(i + k) % 4] as string,
-        ),
-      );
-  }
-  // White flowers with a yellow middle: what a strawberry was before.
-  for (const [i, x] of [-0.93, -0.6, -0.1, 0.2, 0.68, 0.98].entries()) {
-    const at = [x, GROWS.y + 0.2 + 0.05 * chance(i + 70), GROWS.z + 0.12 * (chance(i) - 0.3)] as const;
-    for (let k = 0; k < 5; k++)
-      parts.push(
-        toned(
-          new T.SphereGeometry(0.036, 7, 4)
-            .scale(1, 1, 0.25)
-            .translate(Math.cos((k / 5) * Math.PI * 2) * 0.043, Math.sin((k / 5) * Math.PI * 2) * 0.043, 0)
-            .rotateX(-0.7)
-            .translate(...at),
-          "#fff9ec",
-        ),
-      );
-    parts.push(
-      toned(
-        new T.SphereGeometry(0.026, 8, 5).scale(1, 1, 0.5).translate(at[0], at[1] + 0.008, at[2] + 0.01),
-        "#f2c33c",
-      ),
-    );
-  }
-  return joined(parts);
-};
-/** Those that are ripe hang over the edge of the trays. */
-const HANGS = Array.from({ length: 9 }, (_, i) => ({
-  x: (GROWS.x[i % 3] as number) + ((Math.floor(i / 3) - 1) * 0.2 + 0.05 * Math.sin(i * 3)),
-  y: GROWS.y - 0.07 - 0.05 * chance(i + 61),
-  z: GROWS.z + 0.4,
-  ripe: chance(i + 12) > 0.22,
-}));
 /** A basket of thin wood with a band in the colour that its strawberries keep in the box. */
 const basket = (hue: string) =>
   joined([
@@ -128,12 +68,11 @@ export class BerryVan {
   readonly monkey: Monkey;
   /** Where what it took lies. */
   readonly basket: T.Vector3;
-  readonly #van: Van;
-  readonly #swing: Swing;
+  readonly #van: Stall;
+  readonly #swing: Hangs;
   readonly #crate: Crate;
   readonly #baskets: T.Group[];
   readonly #berries: Crowd;
-  readonly #grown: Crowd;
   /** How many are in each basket, and what stands between them. */
   readonly #many: Mark[];
   readonly #and: Mark[];
@@ -148,36 +87,27 @@ export class BerryVan {
     const map = metals(craft);
     const skin = { shine: 0.8, map: seeded(craft), line: 0.0011 };
     const shape = berry();
-    this.#van = new Van(craft, calm, RED, [{ shape, skin, wide: 0.15 }], { low: true, beside: true });
-    this.monkey = new Monkey(craft, calm);
-    this.#swing = new Swing(craft, calm, this.#van, this.monkey);
+    this.#van = new Stall(craft, calm, "berries");
+    this.monkey = new Monkey(craft, calm, new Puppet(craft));
+    this.#swing = new Hangs(craft, calm, this.monkey);
     this.basket = this.#swing.basket;
     const { x, y, z } = this.basket;
-    craft.add(thing(craft, leaves(), { line: 0.0008 }));
     this.#baskets = PAPERS.map((hue) =>
       craft.add(thing(craft, basket(hue), { map, both: true, line: 0.0011 }), 0, TABLE.y, TABLE.z + NEARER),
     );
     for (const b of this.#baskets) b.scale.setScalar(BIG);
-    const grown = new Crowd(craft, shape, HANGS.length + KEPT, skin);
-    HANGS.forEach((h, i) => {
-      M.makeRotationFromEuler(E.set(0.25, i * 1.7, 0.12 * Math.sin(i * 5)));
-      grown.set(i, M.scale(S.setScalar(h.ripe ? 0.14 : 0.1)).setPosition(h.x, h.y, h.z));
-      // Some of them aren't ripe yet.
-      grown.tint(i, new T.Color(h.ripe ? "#ffffff" : "#c6e08a"));
-    });
+    const kept = new Crowd(craft, shape, KEPT, skin);
     for (let i = 0; i < KEPT; i++) {
       const a = i * 2.4;
       const r = i ? 0.11 : 0;
       M.makeRotationFromEuler(E.set(0.9 * chance(i), a, 0.8 * chance(i + 4)));
-      grown.set(
-        HANGS.length + i,
+      kept.set(
+        i,
         M.scale(S.setScalar(0.15)).setPosition(x + Math.cos(a) * r, y + (i ? 0 : 0.05), z + Math.sin(a) * r),
       );
-      grown.tint(HANGS.length + i, new T.Color("#ffffff"));
     }
-    grown.done(HANGS.length + KEPT);
-    craft.group.add(grown.group);
-    this.#grown = grown;
+    kept.done(KEPT);
+    craft.group.add(kept.group);
     this.#berries = new Crowd(craft, shape, MOST, skin);
     craft.group.add(this.#berries.group);
     this.#many = PAPERS.map(() => new Mark("", [0, 0, 0], 0.62));
@@ -207,12 +137,9 @@ export class BerryVan {
     near: readonly [x: number, z: number] | null = me,
   ) {
     this.#van.step(dt, near);
-    // As long as it is shut nothing stands on the counter, because there is none.
-    const open = this.#van.open > 0.8;
     this.#baskets.forEach((g, i) => {
-      g.visible = open && i < this.#crate.baskets.length;
+      g.visible = i < this.#crate.baskets.length;
     });
-    this.#grown.group.visible = this.#berries.group.visible = open;
     this.#fill();
     this.#there += ((on && !this.#crate.plays ? 1 : 0) - this.#there) * (1 - Math.exp(-dt * (on ? 4 : 8)));
     const { baskets, craft } = this.#crate;

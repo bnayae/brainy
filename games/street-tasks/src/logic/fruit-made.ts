@@ -107,7 +107,11 @@ function parts(ask: BerryAsk, random: Random): number[] | null {
 }
 export function makeBerries(level: number, random: Random): BerriesTask {
   const ask = kindAt(random, BERRY_KINDS, level);
-  const all = until(() => parts(ask, random));
+  // The last one is said together with the word, and nobody says one and a word for many.
+  const all = until(() => {
+    const it = parts(ask, random);
+    return it?.at(-1) === 1 ? null : it;
+  });
   const [a = 0, b = 0] = all;
   const sum = all.reduce((x, y) => x + y, 0);
   const full = ones(a) + ones(b) >= 10;

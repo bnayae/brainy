@@ -20,9 +20,13 @@ interface File3D {
   index: Uint16Array;
   names: readonly string[];
 }
+/** What each of them sells, and the colour of its van where the painting ends. */
 const GOODS = {
   apples: new URL("../../../assets/town/times/stall-apples.avif", import.meta.url).href,
+  berries: new URL("../../../assets/town/times/stall-berries.avif", import.meta.url).href,
 } as const;
+const COLOURS: Record<Sells, string> = { apples: "#295341", berries: "#8c2329" };
+export type Sells = keyof typeof GOODS;
 export const stallFiles = {
   shape: new URL("../../../assets/town/times/stall.bin", import.meta.url).href,
   ground: new URL("../../../assets/town/times/stall-ground.avif", import.meta.url).href,
@@ -41,17 +45,20 @@ const shapes = new Shared<{ shape: T.BufferGeometry; file: File3D }>(
   },
   ({ shape }) => shape.dispose(),
 );
-const paintings = {
-  apples: new Shared<T.Texture>(
-    () => sheet(stallFiles.apples),
+const painting = (of: Sells) =>
+  new Shared<T.Texture>(
+    () => sheet(GOODS[of]),
     (t) => t.dispose(),
-  ),
+  );
+const paintings: Record<Sells, Shared<T.Texture>> = {
+  apples: painting("apples"),
+  berries: painting("berries"),
 };
 const grounds = new Shared<T.Texture>(
   () => sheet(stallFiles.ground),
   (t) => t.dispose(),
 );
-export const bringStall = (of: keyof typeof GOODS) =>
+export const bringStall = (of: Sells) =>
   Promise.all([shapes.bring(), grounds.bring(), paintings[of].bring()]);
 
 /**
@@ -126,7 +133,7 @@ export class Stall {
   readonly #gives: (() => void)[] = [];
   #on = 0;
   #t = 0;
-  constructor(craft: Craft, calm: boolean, of: keyof typeof GOODS) {
+  constructor(craft: Craft, calm: boolean, of: Sells) {
     this.#calm = calm;
     const paint = craft.own(
       new T.ShaderMaterial({
@@ -163,7 +170,7 @@ export class Stall {
         ground.mesh.visible = true;
       }),
     );
-    this.#gives.push(shell(craft, "#295341", this.#light, ASIDE));
+    this.#gives.push(shell(craft, COLOURS[of], this.#light, ASIDE));
     const heap = applesOf(craft, 90, `${ASIDE}bool only(){return aside()>.96;}`);
     craft.group.add(heap.group);
     let n = 0;
