@@ -10,14 +10,18 @@ function Keys({ town, act, on = true }: { town: Town; act: () => void; on?: bool
 
 test("whoever holds the stick walks on through a circle, and the button does what is there now", () => {
   const steer = vi.fn();
-  const town = { steer } as unknown as Town;
+  const does = vi.fn();
+  const town = { steer, does, run: vi.fn() } as unknown as Town;
   const [first, then] = [vi.fn(), vi.fn()];
   const { rerender } = render(<Keys town={town} act={first} />);
   // The player comes into a circle, so the button does something else.
   rerender(<Keys town={town} act={then} />);
   expect(steer).not.toHaveBeenCalled();
-  fireEvent.keyDown(window, { code: "Space" });
+  fireEvent.keyDown(window, { code: "Enter" });
   expect(first).not.toHaveBeenCalled();
+  expect(then).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(window, { code: "Space" });
+  expect(does).toHaveBeenCalledWith("tap");
   expect(then).toHaveBeenCalledTimes(1);
   // And when one can't walk any more it stands.
   rerender(<Keys town={town} act={then} on={false} />);

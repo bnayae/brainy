@@ -30,6 +30,8 @@ export {
 } from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
+export { Run } from "./run/Run";
+export type { Swipe } from "./run/swipe";
 export { type Says, SaysContext } from "./went";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {

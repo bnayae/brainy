@@ -139,11 +139,14 @@ test("whoever wrote a wish that was built finds a stone with its drawing", async
   const stone = page.getByRole("button", { name: "לקחת את האבן" });
   await expect(stone).toBeVisible(slow);
   await expect(page.getByText("הרעיון שכתבת נבנה")).toBeVisible();
-  // It lies between the stick and the action, and on neither of them.
+  // It lies between the stick and the action, under the button for running, and on none of them.
   const at = await stone.boundingBox();
   for (const other of await page.locator(".b-stick, .b-action, .b-run > button").all()) {
     const o = (await other.isVisible()) ? await other.boundingBox() : null;
-    if (at && o) expect(o.x + o.width <= at.x + 1 || o.x >= at.x + at.width - 1).toBe(true);
+    if (!at || !o) continue;
+    const beside = o.x + o.width <= at.x + 1 || o.x >= at.x + at.width - 1;
+    const above = o.y + o.height <= at.y + 1 || o.y >= at.y + at.height - 1;
+    expect(beside || above).toBe(true);
   }
   await shot(page, "found");
   await stone.click();

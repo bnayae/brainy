@@ -9,6 +9,7 @@ import {
   Vector3,
 } from "three";
 import { bytes } from "../street/load";
+import { Acrobat, type Acting } from "./acrobat";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
 import { charges } from "./charges";
@@ -111,6 +112,10 @@ export class Player {
 
   /** A light of the place that falls on it now. Its own power outshines it. */
   beside: { at: Vector3; much: number; colour: Color } | null = null;
+
+  /** What the place says about jumping and climbing now. Null: it only walks. */
+  acts: Acting | null = null;
+  #acro: Acrobat | null = null;
 
   /** Sends its power to a thing from where it stands. Ends when it lands. `side`: where the camera looks from, 0 is the front. */
   send(target: Target, side = 0): Promise<void> {
@@ -290,6 +295,12 @@ export class Player {
     if (this.#doing) m.mood.look = this.#doing.look;
     m.reach.much += (reach - m.reach.much) * (1 - Math.exp(-dt * 16));
     if (m.reach.much < 0.01) m.reach.much = 0;
+    if (this.acts && !off) {
+      this.#acro ??= new Acrobat(this.#body, TALL, { in: (p) => this.#in(p), side: () => this.#side });
+      this.#acro.now = this.acts;
+      m.acro = this.#acro.over ? null : this.#acro;
+      if (m.acro) this.wants = null;
+    } else m.acro = null;
     // Who rides doesn't run.
     m.update(dt, off ? 0 : go.speed, off ? 0 : go.turn);
     this.#power.step(dt);

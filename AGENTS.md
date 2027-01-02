@@ -106,6 +106,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 13. **A badge for a significant ability** (2027-01-01). Whoever has gained a real ability gets a badge for it, not for every success. Names of badges and ranks are civilian, never military (`docs/game-patterns.md`).
 14. **A success happens inside the activity** (2027-01-02, a guideline). Its own characters do it and the child's own press makes it go on, with the numbers of the exercise where it can. It varies and is never the same twice in a row, sometimes only something small. No cut to a separate place (`docs/game-patterns.md`).
 15. **The goal first, then the steps** (2027-01-02). Every activity says what the player makes or finds out, and what it's good for, before it says what to do, like a flat-pack sheet that opens with the finished chair. Every real step says why it's done, in a few words. The end names what was made and why it worked. A goal never gives the answer away (`docs/game-patterns.md`).
+16. **Jumping, rolling and climbing are always one more way, never the only one** (2027-01-02), and only where the move belongs to what is learned or to the place. They come from `packages/world/src/moves/`, with the one button for running, `Run`.
 
 ## Design
 

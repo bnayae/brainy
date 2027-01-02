@@ -94,6 +94,11 @@ export interface Play {
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
   /**
+   * Where a jump from here comes down, when one counts with it: the next part, or so many steps on. `turn`: which way one
+   * was walking. `runs`: one comes at a run. Null: it is an ordinary jump. Whatever it reaches is reached on foot too.
+   */
+  leaps?(at: readonly [x: number, z: number], turn: number, runs: boolean): [x: number, z: number] | null;
+  /**
    * A finger that begins on something that one moves, cuts or strokes. Gives what hears where it goes on to, and then it
    * doesn't turn the camera. From 0 to 1, as `tap`.
    */

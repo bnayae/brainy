@@ -480,6 +480,94 @@ button.b-card[aria-pressed="true"] {
   }
 }
 
+/* The button for running: always in the same place, so far from every edge that a swipe from it stays on the page, and
+   8 px from whatever else stands at the right. Everything is counted from its middle. */
+.b-run {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 129px);
+  bottom: calc(env(safe-area-inset-bottom) + 144px);
+  width: 0;
+  height: 0;
+}
+@media (any-pointer: coarse) {
+  .b-run {
+    display: block;
+  }
+}
+.b-run > button {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale var(--quick),
+    background-color var(--quick);
+}
+.b-run[data-held] > button {
+  scale: 0.94;
+}
+.b-run svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.b-run > button svg {
+  width: 62%;
+  height: 62%;
+}
+/* What a swipe can do: fine arrows the first time, and later only the one that was just swiped. */
+.b-run > svg {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
+  opacity: 0;
+  transition: opacity var(--calm);
+}
+.b-run > svg[data-to="up"] {
+  translate: 0 -44px;
+}
+.b-run > svg[data-to="down"] {
+  translate: 0 44px;
+}
+.b-run > svg[data-to="left"] {
+  translate: -44px 0;
+}
+.b-run > svg[data-to="right"] {
+  translate: 44px 0;
+}
+.b-run[data-teaches] > svg {
+  opacity: 0.85;
+}
+.b-run > svg[data-did] {
+  opacity: 1;
+  transition-duration: 0s;
+}
+@media (max-height: 480px) {
+  .b-run {
+    right: calc(env(safe-area-inset-right) + 129px);
+    bottom: calc(env(safe-area-inset-bottom) + 124px);
+  }
+}
+
 /* Nearer and further, over the action and on one line with its middle. */
 .b-zoom {
   position: absolute;

@@ -1,6 +1,6 @@
 import type { Act } from "@brainy/world/town";
-import { alongBridge, type PlayOptions, Span } from "@brainy/world/town/plays";
-import { bridge, type FractionsTask } from "../../logic";
+import { alongBridge, onBridge, type PlayOptions, Span } from "@brainy/world/town/plays";
+import { along, bridge, type FractionsTask, nextPart } from "../../logic";
 import { shown as example, words } from "./bridge-words";
 import { holds, SHORE } from "./reach";
 import { plain } from "./say";
@@ -12,6 +12,8 @@ const HERE: Act = {
     "M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11zM9.700 10a2.300 2.300 0 1 0 4.600 0a2.300 2.300 0 1 0-4.600 0",
 };
 
+/** Nobody jumps further than this, in metres. */
+const MOST = 3.7;
 /** The bridge of the quarters, as a line of numbers that one walks on. */
 export const bridgeStation =
   (tasks: readonly FractionsTask[]) =>
@@ -67,6 +69,16 @@ export const bridgeStation =
         }
         show();
         span.step(dt, cam, !!now);
+      },
+      // From one mark to the next, and once it was found from one part to the next: that is how one counts them. Where the
+      // bridge has no marks one has to feel the place, so a jump there is only a jump.
+      leaps([x, z], turn) {
+        const way = along(turn);
+        const { task } = game.state;
+        if (!way || Math.abs(z - 5) > 1.7) return null;
+        const to = nextPart(alongBridge(x), game.open ? task.marks : task.ask.of, way);
+        const there = to === null ? null : onBridge(to);
+        return there !== null && Math.abs(there - x) < MOST ? [there, z] : null;
       },
       tap: ([x, z]) => (Math.abs(x) < 5 && Math.abs(z - 5) < 3 ? [x, 5] : null),
       dispose: () => span.dispose(),

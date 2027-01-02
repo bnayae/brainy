@@ -56,3 +56,22 @@ test("the button and the whole help belong to the one of the two that somebody i
     }
   }
 });
+
+test("a jump counts where somebody is, and nowhere else", () => {
+  const way = play((x) => x < 0);
+  const beside = play((x) => x > 0);
+  const counts: MakePlay = (o) => Object.assign(beside.make(o), { leaps: () => [7, 7] as [number, number] });
+  const both = together(
+    way.make,
+    counts,
+  )({
+    stage: { scene: { scene: new T.Scene() } },
+    memory: { read: () => null, write() {} },
+    onTask() {},
+  } as unknown as PlayOptions);
+  const cam = new T.PerspectiveCamera();
+  both.step(0.1, new T.Vector3(5, 0, 0), cam);
+  expect(both.leaps?.([5, 0], 0, false)).toEqual([7, 7]);
+  both.step(0.1, new T.Vector3(-5, 0, 0), cam);
+  expect(both.leaps?.([-5, 0], 0, false)).toBe(null);
+});
