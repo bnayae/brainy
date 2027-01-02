@@ -17,12 +17,12 @@ const INK = `float l=dot(c,vec3(.3,.59,.11)),e=smoothstep(.035,.16,fwidth(l)),k=
  * The light of a place. The paintings already hold it, so nothing here is lit again: only graded for the hour, with
  * the glow of the lamps, a little mist far away, and the sun.
  */
-export const grade = (m: Mood & { sharp: number; inked?: boolean }) => `
+export const grade = (m: Mood & { sharp: number; inked?: boolean }) => `${m.power ? noPower(m.power) : ""}
 vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,c.r-c.b)*smoothstep(.42,.72,l);
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
- vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return mix(cool,c*${V(m.warm)},w);}
+ vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return ${m.power ? `dimmed(mix(cool,c*${V(m.warm)},w),c,s)` : `mix(cool,c*${V(m.warm)},w)`};}
 vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}${m.round ? `vec2 o=p.xz-${V(m.round.slice(0, 2))};float q=length(o);vec3 k=vec3(o/max(q,.01)*length(n.xz),n.y);if(q<${f(m.round[2])}&&dot(n,k)>.96)n=k;` : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=LC[i]*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
-vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);${m.inked ? INK : `return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);`}}
+vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);${m.inked ? INK : `return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*${f(m.haze ?? 0.8)});`}}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${
@@ -35,6 +35,20 @@ ${m.sun.roofs.map(([a, b, h]) => ` if(z>=${f(a)}&&z<${f(b)})H=${f(h)};`).join("\
  float lit=smoothstep(-.05,.12,h-H)*smoothstep(.06,.24,dot(n,normalize(D)));return mix(c,c*${V(m.sun.colour)}+vec3(.05,.015,0.),lit);}`
       : "vec3 sunny(vec3 c,vec3 p,vec3 n){return c;}"
 }`;
+/**
+ * Without power a lit window is dark glass, and everything lies in the light of the moon. What is `STEADY` holds no light of its own,
+ * and only looks as if it did.
+ */
+const noPower = (from: readonly number[]) => `uniform float power;
+// What is warm and gives no light, such as bricks: whoever paints them says so.
+float solid=0.;
+float reached(vec3 p){return smoothstep(0.,5.,power-length(p.xz-${V(from)})-.35*p.y);}
+vec3 dimmed(vec3 lit,vec3 c,float s){float on=reached(vP),l=dot(c,vec3(.3,.59,.11)),w=0.,ink=mix(.42,1.,smoothstep(.05,.30,l));lit*=ink;if(on>=1.)return lit;
+#ifndef STEADY
+ w=smoothstep(.09,.22,c.r-c.b)*smoothstep(.02,.07,c.g-c.b)*smoothstep(.10,.24,l)*(1.-solid);
+#endif
+ c=mix(c,mix(vec3(.15,.20,.31)*(.45+.75*l),vec3(.52,.58,.70),smoothstep(.80,.96,l)*.8),w);l=dot(c,vec3(.3,.59,.11));
+ return mix(mix(vec3(l),c,.72)*vec3(.60,.69,.98)*mix(.62,.92,s)*ink,lit,on);}`;
 /** By day everything throws a real shadow. Nothing moves, so the shadows are worked out once, when the place opens. */
 export const day = (s: DaySun, size: number) => `
 uniform sampler2D shadeMap;uniform mat4 castM;uniform float asDepth;

@@ -87,6 +87,8 @@ export interface View {
   free?: true;
   /** What one chooses from is in this picture, so its circles are there as well, and one walks into them. */
   circles?: true;
+  /** It is a room and not a street, so one walks there and never runs. */
+  small?: true;
   /** Whoever stands still turns this way, to what one looks at here. */
   faces?: number;
 }

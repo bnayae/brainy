@@ -97,6 +97,7 @@ export class Inside {
       wide: shot(wide),
       free: true,
       circles: true,
+      small: true,
       faces: Math.atan2(-BACK.x, -BACK.z),
     };
   }

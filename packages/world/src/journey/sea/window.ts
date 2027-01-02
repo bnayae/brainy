@@ -45,8 +45,8 @@ const SPOTS: Ways<readonly { at: readonly [number, number, number]; long: number
     { at: [0.12, 1.98, -2.9], long: 2.6 },
   ],
   wide: [
-    { at: [-2.35, 2.5, -2.9], long: 2.7 },
-    { at: [2.4, 2.45, -2.9], long: 2.7 },
+    { at: [-2.05, 1.9, -2.9], long: 2.4 },
+    { at: [2.5, 2.05, -2.9], long: 2.4 },
   ],
 };
 const LARGE: Ways<{
@@ -63,14 +63,14 @@ const [WATER, DEEP] = ["#1a70a8", "#0e4a7e"];
 const PASSES = {
   kind: "grey-whale",
   far: 0.5,
-  tall: { at: [1.72, -0.2, -9.6], turn: [-0.06, 0.42, 0.5], long: 3.3 },
-  wide: { at: [4.9, 0.3, -9.6], turn: [-0.06, 0.42, 0.5], long: 3.9 },
+  tall: { at: [1.85, -0.25, -9.6], turn: [-0.05, 0.72, 0.5], long: 4.6 },
+  wide: { at: [3.9, -0.1, -9.6], turn: [-0.05, 0.5, 0.5], long: 6.4 },
 } satisfies { kind: Kind; far: number } & Ways<Pose>;
 /** In a tall picture, and in a wide one, the sea goes up so high before one is at the surface. */
 const SURFACE: Ways<number> = { tall: 4.75, wide: 3.25 };
 const JELLY: Ways<readonly [x: number, y: number, size: number]> = {
   tall: [-1.3, 1.12, 1.18],
-  wide: [-2.75, 1.62, 1.1],
+  wide: [-2.45, 1.15, 1.05],
 };
 /** Seconds: going up to breathe, staying there, and coming back. */
 const [UP, STAYS, DOWN] = [1.7, 1.2, 1.5];
@@ -459,18 +459,18 @@ export class SeaWindow implements Room {
       const [x, y, z] = pose.at;
       if (t < UP)
         a.go(
-          { ...pose, at: [x, y + (top - y) * 1.15, z], turn: [-0.5, pose.turn[1], pose.turn[2] * 0.6] },
+          { ...pose, at: [x, y + (top - y) * 1.15, z + 0.9], turn: [-0.5, pose.turn[1], pose.turn[2] * 0.6] },
           { much: 0.7, often: 0.9 },
         );
       else if (t < UP + STAYS)
         a.go(
-          { ...pose, at: [x, top, z], turn: [-0.04, pose.turn[1], pose.turn[2] * 0.5] },
+          { ...pose, at: [x, top, z + 0.9], turn: [-0.04, pose.turn[1], pose.turn[2] * 0.5] },
           { much: 0.3, often: 0.4 },
         );
       else a.go(pose, { much: 0.45, often: 0.5 });
       if (t > UP && !this.#puffed) {
         this.#puffed = true;
-        const from = a.point(0.16, 0.09);
+        const from = a.point(0.187, 0.088);
         for (let i = 0; i < 14; i++) this.#blow(from, 0.9);
       }
     }
@@ -501,7 +501,7 @@ export class SeaWindow implements Room {
         this.#next = s.tells === "head" ? 0.16 : 0.34;
         for (const k of s.pair) {
           const a = this.#animal(k);
-          if (a.shape.flat) this.#blow(a.point(0.16, 0.085));
+          if (a.shape.flat) this.#blow(a.point(0.187, 0.084));
         }
       }
     }

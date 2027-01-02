@@ -1,4 +1,5 @@
 import { sign as forge } from "@brainy/bronze-forge/sign";
+import { sign as electric } from "@brainy/electric-street/sign";
 import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
@@ -35,7 +36,7 @@ export const games = [
  * the checks, so the code they share doesn't break meanwhile.
  */
 const waiting = (import.meta.env.VITE_WAITING_GAMES
-  ? [quickQuiz, journey, neighbours]
+  ? [quickQuiz, journey, neighbours, electric]
   : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);

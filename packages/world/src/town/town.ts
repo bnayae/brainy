@@ -331,10 +331,11 @@ export class Town {
     this.#fine = fineOf(canvas, this.#gl.getContext(), {
       level: this.#level,
       adapt: options.adapt,
-      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before, and there are fewer strokes.
       spare: () => {
         const more = !this.#place.sparing;
         this.#place.sparing = true;
+        this.#place.plain.value = 1;
         return more;
       },
     });
@@ -1386,6 +1387,7 @@ export class Town {
     // Whoever is led somewhere stops there, and doesn't run on past it.
     const ends = this.#trip?.to === "" ? this.#ends : null;
     if (ends && Math.hypot(ends.x - this.#at.x, ends.z - this.#at.z) < 1.1) much = Math.min(much, 0.25);
+    if (this.#view?.small) much = Math.min(much, 0.25);
     const before = this.#turn;
     const want = trip
       ? WALK + ((RUN - WALK) * (much - 0.25)) / 0.75

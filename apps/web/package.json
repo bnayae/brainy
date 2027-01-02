@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@brainy/bronze-forge": "*",
+    "@brainy/electric-street": "0.1.0",
     "@brainy/game-sdk": "0.1.0",
     "@brainy/geometry-areas": "0.1.0",
     "@brainy/geometry-triangles": "0.1.0",

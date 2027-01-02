@@ -188,10 +188,17 @@ save(
         6,
         "rgba(16,26,44,.55)",
       );
-      c.fillStyle = INK;
-      c.beginPath();
-      c.ellipse(0.16 * W, 0, 20, 40, 0, 0, 7);
-      c.fill();
+      // The blowhole: a thin crescent across the top of its head, with its ends to the front.
+      line(
+        c,
+        [
+          [0.19, 0],
+          [0.189, 0.03],
+          [0.185, 0.058],
+          [0.179, 0.078],
+        ],
+        5,
+      );
     },
   ),
 );
