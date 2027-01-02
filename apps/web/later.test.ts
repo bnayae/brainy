@@ -24,7 +24,8 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   // Who lives in the sea comes with it, and the boat is one that everybody sees in the square.
   expect(partOf([file("town/sea/beast.avif")])).toBe("sea");
   expect(partOf([file("town/sea/boat.bin")])).toBe("places");
-  expect(partOf([file("ways/to/sea.avif")])).toBe("places");
+  // Through a closed gate one sees only light, so what one sees behind it comes with the sea too.
+  expect(partOf([file("ways/to/sea.avif")])).toBe("sea");
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
