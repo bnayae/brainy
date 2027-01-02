@@ -69,10 +69,13 @@ const PAINT = { inked: false, line: "#d8fbff", fill: ["#123a5c"], wear: 0.25 };
 const SMALL = 9;
 /** Seconds between two words that one compares. */
 const PAUSE = 0.55;
-/** While she stopped to learn the two: how far before her they stand, how far from the middle, how high, and how big. */
+/**
+ * While she stopped to learn the two: how far before her they stand, how far from the middle, how high they and their words
+ * are, how much nearer their circles lie, and how big they are.
+ */
 const NEAR = {
-  upright: { ahead: 4.6, side: 1.42, y: 2.75, word: 1.5, size: 0.8, halo: 0.72 },
-  wide: { ahead: 3.4, side: 2.5, y: 2.55, word: 1.2, size: 0.86, halo: 0.8 },
+  upright: { ahead: 4.6, side: 1.42, y: 2.75, word: 1.5, ring: 0, size: 0.8, halo: 0.74 },
+  wide: { ahead: 3.4, side: 2.5, y: 2.62, word: 1.32, ring: 1.35, size: 0.84, halo: 0.8 },
 };
 /** Where the two words stand in the picture, left and right, as shares of its width and height. */
 export type Spots = readonly [readonly [x: number, y: number], readonly [x: number, y: number]];
@@ -455,11 +458,12 @@ export class Race {
       thing = this.#things.make(word);
       const [size = 2, , tilt = 0] = floats[word] ?? [];
       thing.group.scale.setScalar(size);
-      thing.group.rotation.x = tilt;
       // It turns around its middle.
       thing.group.position.y = (-thing.size.y * size) / 2;
       const spin = new T.Group().add(thing.group);
       spin.name = word;
+      // It leans towards whoever looks, however it is turned.
+      spin.rotation.x = tilt;
       one.holder.add(spin);
       one.things.set(word, thing);
     }
@@ -808,6 +812,8 @@ export class Race {
         ...(this.#giant ? [this.#giant.shadow] : []),
         // Nobody sees the ink in a puddle.
         ...this.#lines,
+        ...this.#floats.flatMap((f) => [...f.things.values()].map((t) => t.line)),
+        ...(this.#both ?? []).map((t) => t.line),
         ...this.#callers.flatMap((c) => (c ? [c.shadow] : [])),
       ]);
   }
@@ -931,7 +937,7 @@ export class Race {
     if (right && mine) this.#hang(mine, { ...f, shows: shape ? "things" : "sounds", letters: f.words }, i);
     this.#joy = !right ? null : this.#o.calm ? "round" : another(this.#joy, shape ? joys : flat);
     if (this.#joy === "giant") this.#grows(f.words[i] as string);
-    if (this.#joy === "many") this.#small.be(shape as T.BufferGeometry);
+    if (this.#joy === "many") this.#small.be(this.#things.few(f.words[i] as string) as T.BufferGeometry);
     if (mine) mine.taken = 0.001;
     if (other) other.wants = 0;
     this.#o.onPicked(f, right);
@@ -976,9 +982,10 @@ export class Race {
           (calm ? 0 : (0.1 - 0.05 * here) * Math.sin(this.#time * 2.1 + i * 2)),
         z: T.MathUtils.lerp(at, -this.#s - side * learns.side * sin - learns.ahead * cos, here),
       };
-      this.#rings.place(i, from.x, from.z);
+      // The circle lies a little nearer, so that the words have the ground behind them and not its edge.
+      this.#rings.place(i, from.x + learns.ring * sin * here, from.z + learns.ring * cos * here);
       // Side by side there is less room, so a long thing such as a ship isn't longer than the others.
-      const long = Math.min(1, 2.5 / (floats[one.name]?.[0] ?? 2.5));
+      const long = Math.min(1, 2.9 / (floats[one.name]?.[0] ?? 2.9));
       const close = T.MathUtils.lerp(1, learns.size * long, here);
       // A taken one comes along over her head, or does something of its own.
       const k = one.taken ? ease(one.taken, 9) : 0;

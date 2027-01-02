@@ -33,6 +33,10 @@ export class Things {
   shape(name: string): T.BufferGeometry | undefined {
     return this.#shapes.get(name);
   }
+  /** The same, made of less when it is a fine one: for many small ones at once. */
+  few(name: string): T.BufferGeometry | undefined {
+    return this.#shapes.get(`few-${name}`) ?? this.#shapes.get(name);
+  }
   /** Some small ones of a thing, as many as `n`, that are drawn in one go. */
   some(n: number): Some {
     return new Some(this.#shapes.values().next().value as T.BufferGeometry, this.#map, n);
@@ -98,6 +102,8 @@ export class Some {
 /** One thing, in the two tones and the ink of the characters. It can light up while its word is said. */
 export class Thing {
   readonly group = new T.Group();
+  /** The ink around it. */
+  readonly line: T.Mesh;
   readonly #lit = { value: 0 };
   /** How high and how wide it is, when its longest side is one metre. */
   readonly size: T.Vector3;
@@ -122,12 +128,11 @@ export class Thing {
         },
         vertexShader: solid.vertex,
         // In the evening it has a light of its own, or one wouldn't see from afar what it is.
-        fragmentShader: solid.fragment
-          .replace("void main(){", "uniform float lit;void main(){")
-          .replace(
-            "gl_FragColor=",
-            "{float rim=pow(1.-max(0.,dot(N,E)),2.2);k=k*(1.04+.5*lit)+vec3(.28,.85,1.)*rim*(.20+.9*lit);}gl_FragColor=",
-          ),
+        fragmentShader: solid.fragment.replace("void main(){", "uniform float lit;void main(){").replace(
+          "gl_FragColor=",
+          // More light never burns a pale thing out: what is bright already gets only a little of it.
+          "{float rim=pow(1.-max(0.,dot(N,E)),2.2);k=min(k,.97);k+=k*(1.-k)*.9*lit;k=mix(k,vec3(.42,.9,1.),rim*(.16+.5*lit));}gl_FragColor=",
+        ),
       }),
     );
     const line = new T.Mesh(
@@ -139,6 +144,7 @@ export class Thing {
         fragmentShader: ink.fragment,
       }),
     );
+    this.line = line;
     const { min, max } = shape.boundingBox as T.Box3;
     const long = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
     this.size = new T.Vector3().subVectors(max, min).divideScalar(long);
@@ -196,16 +202,16 @@ export const meetings: Readonly<Record<string, readonly [Put, Put]>> = {
 };
 /** How big each thing is where it floats over its circle, next to the others. */
 export const floats: Readonly<Record<string, readonly [size: number, turn: number, tilt?: number]>> = {
-  ship: [3.3, 1.2, 0.22],
-  sheep: [2.5, -1.1],
+  ship: [3.3, 1.2, 0.2],
+  sheep: [2.3, -0.5, 0.06],
   cap: [2.4, -0.6, 0.15],
   cup: [2.5, 0.5, 0.3],
-  bag: [2.5, 0.3],
+  bag: [2.3, 0.3],
   bug: [2.5, 0.6, 0.55],
   ball: [2.2, 0.3],
   bowl: [2.7, 0, 0.35],
-  pen: [2.7, 0.3, 0.1],
+  pen: [2.5, 0.3, 0.1],
   pan: [2.9, -0.5, 0.75],
   three: [2.4, 0.15],
-  tree: [3, 0.4],
+  tree: [2.7, 0.4],
 };
