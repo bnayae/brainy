@@ -536,8 +536,8 @@ export class Town {
           return Math.hypot(u - p, v - q) < 0.01;
         }) ?? (free[3] as [number, number]);
       this.#at.set(a, 0, b);
-      this.#turn = gate.turn;
-      this.#yaw = gate.turn + Math.PI;
+      this.#turn = gate.looks ?? gate.turn;
+      this.#yaw = this.#turn + Math.PI;
     } else {
       // Out of the cloud one comes down beside the pool, and looks at it. And so at what else shows a way.
       const pool = from && from === place.cloud && this.#place.lab?.pool;

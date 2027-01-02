@@ -208,6 +208,16 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^turning-wind$/, "trims-a-sail", "angle-to-the-wind"],
     [/^(one-turn|strait|storm)$/, "plans-a-zigzag"],
   ],
+  potions: [
+    [/^(need|mend|gone|fast)$/, "chemistry-warm-is-faster"],
+    [/^half$/, "chemistry-halving"],
+    [/^(last|meet)$/, "chemistry-crystal-grows"],
+    [/^when$/, "chemistry-even-pace"],
+    [/^(left|hid|even|rules)$/, "chemistry-what-is-left"],
+    [/^water$/, "chemistry-tenfold"],
+    // The warmth of the ice is told there, and isn't a skill of the room.
+    [/^(heat|melt)$/],
+  ],
   mine: [
     [/^(enters|moved)$/, "warm-air-rises"],
     [/^(turns|door)$/, "wind-easy-way"],
