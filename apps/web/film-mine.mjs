@@ -211,7 +211,7 @@ async function guesses(many, filmed = true) {
     const it = page.getByRole("button", { name: /^לבחור: / });
     for (let j = 0; j < 6 * FPS && !(await it.count()); j++) await step();
     if (filmed) await press(/^לבחור: /);
-    else await it.click();
+    else await it.evaluate((e) => e.click());
     for (let j = 0; j < (filmed ? 3.4 * FPS : 8); j++) await step();
   }
 }
@@ -242,10 +242,16 @@ await page.locator(".b-loading").waitFor({ state: "hidden" });
 // Those who dig come a moment later, and the camera comes to rest.
 await page.waitForTimeout(FORGE[part] ? 8_000 : 25_000);
 if (FORGE[part]) {
-  await named("הגדרות").click();
+  // Pressed from inside: so slow a picture never stands still long enough for a real press.
+  const does = async (what) => {
+    await what.waitFor({ state: "attached" });
+    await what.evaluate((e) => e.click());
+    await page.waitForTimeout(3_000);
+  };
+  await does(named("הגדרות"));
   const menu = page.getByRole("region", { name: "הגדרות" });
-  await menu.getByRole("button", { name: /^לימוד:/ }).click();
-  await menu.getByRole("group").getByRole("button", { name: /^בונים את הענק/ }).click();
+  await does(menu.getByRole("button", { name: /^לימוד:/ }));
+  await does(menu.getByRole("group").getByRole("button", { name: /^בונים את הענק/ }));
   await page.waitForTimeout(12_000);
   // What comes before it was filmed already.
   if (part === "stone") await guesses(3, false);

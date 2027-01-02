@@ -103,10 +103,10 @@ export class Chips {
         uniforms: { t: this.#t, of: this.#of, high: this.#high, at: { value: at }, side: { value: side } },
         vertexShader: `attribute float dust;uniform float t,of,high;uniform vec3 at;uniform float side;varying float D,K;varying vec3 s;
 void main(){s=fract(position+of*vec3(.37,.61,.83));D=dust;float a=(s.x-.35)*3.4,v=.5+1.5*s.y;
- vec3 go=vec3(-side*(sin(a)*.55+.55),0.,cos(a)*.9)*v*mix(1.,.28,dust);vec3 p=at+go*t*mix(1.,exp(-t),dust);
+ vec3 go=vec3(-side*(sin(a)*.55+.55),0.,cos(a)*.5)*v*mix(1.,.28,dust);vec3 p=at+go*t*mix(1.,exp(-t),dust);
  p.y+=mix((1.+2.1*s.z)*t-4.9*t*t,.20*t+(s.z-.4)*.2,dust);float low=.05+.03*s.x;if(dust<.5&&p.y<low)p.y=low;
  K=t/${FLY.toFixed(2)};vec4 w=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*w;
- gl_PointSize=projectionMatrix[1][1]*high*.5*mix(.055+.10*s.y*s.y,.30+.60*K,dust)/-w.z;}`,
+ gl_PointSize=projectionMatrix[1][1]*high*.5*mix(.035+.06*s.y*s.y,.30+.60*K,dust)/-w.z;}`,
         fragmentShader: `precision mediump float;varying float D,K;varying vec3 s;
 void main(){vec2 q=gl_PointCoord*2.-1.;
  if(D>.5){float r=length(q);gl_FragColor=vec4(.80,.60,.44,.38*pow(max(1.-r,0.),1.3)*(1.-K)*smoothstep(0.,.10,K));return;}
