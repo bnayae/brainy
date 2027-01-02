@@ -6,9 +6,9 @@ import type { measured } from "./lines";
 export type Look = "gold" | "ship" | "train" | "car";
 const KIND: Record<Look, number> = { gold: 0, ship: 1, train: 2, car: 3 };
 /** How wide it is, in pixels of the page. */
-const WIDE: Record<Look, number> = { gold: 6.5, ship: 7, train: 10, car: 6.5 };
+const WIDE: Record<Look, number> = { gold: 6.5, ship: 7, train: 6.5, car: 6.5 };
 /** The railway and the road lie close to each other, so each of them keeps to its own side: so many pixels aside. */
-const ASIDE: Record<Look, number> = { gold: 0, ship: 0, train: 4.5, car: -4.5 };
+const ASIDE: Record<Look, number> = { gold: 0, ship: 0, train: 3.8, car: -3.8 };
 
 // Each piece knows also the point before it and the one after, so that two pieces meet in one edge, without a gap or a corner.
 const vertexShader = `attribute vec3 o,a,b,c;attribute vec2 along;uniform vec2 size;uniform float wide,px,side,whole;varying float across,d,w,f;
@@ -31,7 +31,7 @@ void main(){float x=abs(across)/one,g=d/one,a=0.,h=w*.5/one-1.;vec3 c=vec3(1.);v
  if(kind<.5){a=s(h,x);c=mix(ink,mix(sun,vec3(1.,.97,.78),s(.7,x)),s(h-1.2,x));}
  else{vec3 on=mix(vec3(1.),sun,lit);
   if(kind<1.5){float r=length(vec2(near(g,7.5),x));a=s(3.4,r);c=mix(ink,on,s(2.2,r));}
-  else if(kind<2.5){float t=near(g,6.),b=max(s(.8,t)*s(4.2,x),s(.9,x)),k=max(s(1.8,t)*s(5.2,x),s(1.9,x));a=k;c=mix(ink,on,b);}
+  else if(kind<2.5){float t=near(g,4.5),y=abs(x-1.3),b=max(s(.4,t)*s(2.9,x),s(.38,y)),k=max(s(1.1,t)*s(3.6,x),s(2.3,x));a=k;c=mix(ink,on,b);}
   else{a=s(h,x);c=mix(ink,on,s(h-1.2,x));}
   a*=mix(.9,1.,lit);}
  gl_FragColor=vec4(c,a*show);}`;
