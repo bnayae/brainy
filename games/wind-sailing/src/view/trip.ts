@@ -1,6 +1,6 @@
 import type { Sailing } from "@brainy/world/sea";
 import type { Sound } from "@brainy/world/street";
-import { boomOf, offOf, type Session, SHOWS, STEP, type State, type Step, windAt } from "../logic";
+import { boomOf, drives, felt, offOf, pushOf, type Session, SHOWS, STEP, type State, type Step, windAt } from "../logic";
 
 /** What comes of a guess is seen faster than it goes. */
 const FASTER = 1.9;
@@ -94,7 +94,7 @@ export class Trip {
   #stand() {
     const sea = this.#sea;
     if (!sea) return;
-    const { ropes, push, state } = this.#session;
+    const { ropes, state } = this.#session;
     const { shown, phase } = state;
     const at = this.at;
     const trying = phase === "shows" && shown;
@@ -104,16 +104,27 @@ export class Trip {
     s.turn = at.turn;
     s.speed = at.speed;
     s.wind = this.wind;
+    // The same that moves the boat is what is drawn: how full each sail is, what it does to the wind, and the push.
+    const off = offOf(at.turn, s.wind);
+    const does = { jib: pushOf(off, at.speed, ropes.jib), main: pushOf(off, at.speed, ropes.main) };
     for (const k of ["jib", "main"] as const) {
-      s[k].out = boomOf(trying ? trying.rope : ropes[k]);
-      s[k].shakes = trying ? at.shakes : phase === "sails" && push ? push[k].shakes : 0.25;
+      const rope = trying ? trying.rope : ropes[k];
+      if (trying) does[k] = pushOf(off, at.speed, rope);
+      const { shakes, wind } = does[k];
+      // A loose sail lies along the wind, however long its rope is.
+      s[k].out = Math.min(boomOf(rope), Math.max(2, felt(off, at.speed).from));
+      s[k].shakes = shakes;
+      s[k].wind = wind;
     }
+    s.push = phase === "guess" || phase === "plans" ? 0 : drives(does.jib, does.main);
     const { mark } = state;
     // Whoever is there sees only the water, or the boat would sail through its float.
     sea.mark(mark && (phase !== "sails" || Math.hypot(mark.x - at.x, mark.z - at.z) > 3.5) ? mark : null);
     // Close to the wind it leans the most, and with the wind from behind it stands upright.
-    const off = Math.abs(offOf(at.turn, s.wind));
-    s.leans = Math.min(1, at.speed / 2.2) * Math.sin((Math.min(180, off) * Math.PI) / 180) * (1 - at.shakes);
+    s.leans =
+      Math.min(1, at.speed / 2.2) *
+      Math.sin((Math.min(180, Math.abs(off)) * Math.PI) / 180) *
+      (1 - does.main.shakes);
   }
   /** What is drawn on the water. */
   #marks() {

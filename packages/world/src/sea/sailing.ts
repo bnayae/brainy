@@ -9,6 +9,7 @@ import { type Level, qualities, savedLevel, saveLevel } from "../street/quality"
 import type { Sound } from "../street/sound";
 import { Boat, LAMP, SEAT } from "./boat";
 import { Crew } from "./crew";
+import { Flow, type Turned } from "./flow";
 import { Breeze, Never, Trace } from "./marks";
 import { air, clamp, Halo, LIGHT, mix, NOISE, soft } from "./paint";
 import { sea as place } from "./place";
@@ -29,6 +30,8 @@ const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export interface Cloth {
   out: number;
   shakes: number;
+  /** What it does to the wind that meets it. */
+  wind: Turned;
 }
 /** How everything stands now. Places are in metres, ahead is less z, and angles are in degrees to the left. */
 export interface Stand {
@@ -42,6 +45,8 @@ export interface Stand {
   main: Cloth;
   /** How much it leans away from the wind, from 0 to 1. */
   leans: number;
+  /** How much the wind pushes it on, from 0 to 1. */
+  push: number;
 }
 export interface Spot {
   x: number;
@@ -93,6 +98,7 @@ export class Sailing {
   #crew = new Crew(SEAT);
   readonly #halo = new Halo("#ffad4d", 1.25, 0.62);
   readonly #breeze = new Breeze();
+  #flow!: Flow;
   #traces: Trace[] = [];
   #never!: Never;
   #goal!: T.Group;
@@ -109,9 +115,10 @@ export class Sailing {
     turn: 0,
     speed: 0,
     wind: 180,
-    jib: { out: 20, shakes: 0 },
-    main: { out: 20, shakes: 0 },
+    jib: { out: 20, shakes: 0, wind: { on: 0, aside: 0 } },
+    main: { out: 20, shakes: 0, wind: { on: 0, aside: 0 } },
     leans: 0,
+    push: 0,
   };
   look: View = "behind";
   /** What all of the way is, for the look from high up: from there to there. */
@@ -123,6 +130,8 @@ export class Sailing {
   never = false;
   /** Everything on the water waits, while something is explained. One still looks at it. */
   still = false;
+  /** And while it waits the wind goes on, for it is what is explained. */
+  blows = false;
   #turning = 0;
   #sides = { jib: 1, main: 1 };
   #outs = { jib: 20, main: 20 };
@@ -191,6 +200,8 @@ export class Sailing {
     this.#traces = [new Trace(this.#air, boat), new Trace(this.#air, boat)];
     this.#never = new Never(this.#air, boat, 42 * RAD);
     this.#boat = new Boat(hull, skin, { head: `${NOISE}${LIGHT}`, uniforms: { nz, lamp } }, time, true);
+    this.#flow = new Flow(this.#boat);
+    this.#breeze.leaves.value.set(3.1, 6.6);
     const light = lantern(this.#air).group;
     light.position.set(...LAMP);
     this.#halo.mesh.position.set(...LAMP);
@@ -210,7 +221,7 @@ export class Sailing {
       h.position.y = 1.6;
       g.add(h);
     }
-    const marks = [this.#breeze, ...this.#traces, this.#never].map((m) => m.mesh);
+    const marks = [this.#breeze, this.#flow, ...this.#traces, this.#never].map((m) => m.mesh);
     this.#hidden = [...marks, ...this.#floats];
     this.#scene.add(skyOf(sky), this.#water.mesh, this.#boat.group, ...marks);
     this.#crew.become(who);
@@ -300,11 +311,24 @@ export class Sailing {
     const s = this.#leeward;
     this.#sides = { jib: s, main: s };
     this.#turning = 0;
+    this.#flow.now(this.#wind);
     this.#cameraNow();
   }
   /** The side that the wind blows to, as one sits in the boat: 1 is right. */
   get #leeward() {
     return angle((this.stand.wind - this.stand.turn) * RAD) >= 0 ? 1 : -1;
+  }
+
+  get #wind() {
+    const { wind, turn, jib, main, push } = this.stand;
+    return {
+      from: wind * RAD,
+      turn: turn * RAD,
+      lee: this.#leeward,
+      jib: jib.wind,
+      main: main.wind,
+      push,
+    };
   }
 
   // ---- Every moment
@@ -346,6 +370,7 @@ export class Sailing {
   #frame(dt: number, drawn: boolean) {
     const { calm } = this.#o;
     if (!this.still) this.#live(dt, calm);
+    else if (this.blows && !calm) this.#blow(dt);
     this.#follow(dt, calm);
     // It comes also while the boat waits: then it is what is explained.
     const { much } = this.#never;
@@ -353,6 +378,8 @@ export class Sailing {
     if (!drawn) return;
     const t = this.#air.time.value;
     for (const trace of this.#traces) trace.step(t, this.#camera.position);
+    this.#flow.arrow = this.look === "above" || this.look === "over" ? 0 : 1;
+    this.#flow.draw(this.#camera.position);
     const { x, z, wind } = this.stand;
     this.#never.step(wind * RAD, x + FAR, z, t);
     const { y } = this.#camera.position;
@@ -360,6 +387,11 @@ export class Sailing {
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
     this.#o.onDrawn?.();
+  }
+  #blow(dt: number) {
+    const { x, z, wind } = this.stand;
+    this.#breeze.step(wind * RAD, x + FAR, z, swell(x + FAR, z, this.#air.time.value), dt);
+    this.#flow.step(this.#wind, dt);
   }
   #live(dt: number, calm: boolean) {
     const { time, lamp } = this.#air;
@@ -421,8 +453,7 @@ export class Sailing {
     c.step(dt, this.#turning);
     c.lit(lamp.value, 0.5);
 
-    const wind = s.wind * RAD;
-    this.#breeze.step(wind, x, z, high, calm ? 0 : dt);
+    this.#blow(calm ? 0 : dt);
     for (const [i, o] of [this.#goal, this.#mark, ...this.#floats].entries()) {
       if (!o.visible) continue;
       o.position.y = swell(o.position.x, o.position.z, t) - 0.02;
