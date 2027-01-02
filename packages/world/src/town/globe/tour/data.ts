@@ -669,6 +669,162 @@ export const journeys: Readonly<Record<string, Journey>> = {
       },
     ],
   },
+  CA: {
+    capital: {
+      name: "אוטווה",
+      at: [-75.7, 45.42],
+      side: "left",
+      title: "אוטווה היא עיר הבירה",
+      text: "השם בא כנראה ממילה של עם האלגונקין, שפירושה לסחור.",
+      source: "https://thecanadianencyclopedia.ca/en/article/Ottawa",
+    },
+    people: {
+      millions: 41.9,
+      year: 2026,
+      source:
+        "https://www.cp24.com/news/canada/2026/12/16/statcan-reports-population-up-01-per-cent-at-41859936-in-third-quarter/",
+    },
+    door: { up: [112, 392], wide: [300, 190] },
+    proud: [
+      {
+        id: "beaver",
+        name: "בונה",
+        title: "בונה וסמל של ארץ",
+        text: "הבונה מקים סכרים בנחלים. מאז 1975 הוא סמל רשמי של קנדה.",
+        source: "https://www.canada.ca/en/canadian-heritage/services/official-symbols-canada.html",
+        up: [-98, 446],
+        wide: [-300, 178],
+      },
+      {
+        id: "canoe",
+        name: "קאנו",
+        title: "סירה מקליפה של עץ",
+        text: "עמים ראשונים בנו קאנו מקליפת עץ לבנה. הוא קל, ואפשר לשאת אותו מנהר לנהר.",
+        source: "https://thecanadianencyclopedia.ca/en/article/birchbark-canoe",
+        up: [78, 372],
+        wide: [284, 168],
+      },
+      {
+        id: "hockey",
+        name: "מקל הוקי",
+        title: "מקל מחתיכת עץ אחת",
+        text: "בני המיקמאק עשו מקלות הוקי מהגזע ומהשורש של עץ אחד, ולכן הם היו חזקים מאוד.",
+        source: "https://canadashistory.ca/explore/first-nations-inuit-metis/the-mi-kmaw-hockey-stick",
+        up: [150, 420],
+        wide: [356, 198],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "אמנים אינואיטים חורטים ציור באבן, ומדפיסים אותו על נייר. נוגעים בהדפס.",
+      source: "https://historymuseum.ca/capedorsetprints/history/1950s.php",
+    },
+    history: [
+      {
+        id: "peace",
+        when: "1701",
+        name: "השלום הגדול",
+        title: "השלום הגדול במונטריאול, 1701",
+        text: "ההאודנושוני, הצרפתים ועוד עמים נלחמו כמעט מאה שנה. כ־40 עמים באו ועשו שלום.",
+        source: "https://www.historymuseum.ca/blog/great-peace-of-montreal/",
+      },
+      {
+        id: "union",
+        when: "1867",
+        name: "איחוד",
+        title: "מושבות מתאחדות, 1867",
+        text: "שלוש מושבות של בריטניה התאחדו לקנדה. את העמים הראשונים לא שיתפו בהחלטה.",
+        source:
+          "https://thecanadianencyclopedia.ca/index.php/en/article/confederation-plain-language-summary",
+      },
+      {
+        id: "nunavut",
+        when: "1999",
+        name: "נונאווט",
+        title: "הארץ שלנו, 1999",
+        text: "המפה של קנדה צוירה מחדש, ונוסף בה נונאווט. בשפה של האינואיטים זה הארץ שלנו.",
+        source: "https://canadashistory.ca/explore/politics-law/the-creation-of-nunavut",
+      },
+    ],
+  },
+  MX: {
+    capital: {
+      name: "מקסיקו סיטי",
+      at: [-99.13, 19.43],
+      side: "left",
+      title: "מקסיקו סיטי היא עיר הבירה",
+      text: "היא נבנתה על קרקעית של אגם עתיק, והיא שוקעת קצת בכל שנה.",
+      source:
+        "https://www.opb.org/article/2026/05/01/mexico-city-is-sinking-so-quickly-it-can-be-seen-from-space/",
+    },
+    people: {
+      millions: 130.9,
+      year: 2025,
+      source: "https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/ei/EIC2025-def_CP.pdf",
+    },
+    door: { up: [118, 352], wide: [300, 176] },
+    proud: [
+      {
+        id: "skull",
+        name: "גולגולת סוכר",
+        title: "מתוק לזכר מי שאהבו",
+        text: "ביום המתים שמים על השולחן גולגולות צבעוניות מסוכר. על חלק מהן כתוב שם.",
+        source: "https://www.mexicodesconocido.com.mx/calaveras-de-azucar.html",
+        up: [102, 380],
+        wide: [292, 156],
+      },
+      {
+        id: "cactus",
+        name: "קקטוס",
+        title: "יער של קקטוסים",
+        text: "בעמק אחד גדלים יערות של קקטוסים גבוהים. להרבה מהם באים עטלפים לשתות צוף.",
+        source: "https://whc.unesco.org/en/list/1534",
+        up: [-104, 302],
+        wide: [-318, 104],
+      },
+      {
+        id: "marigold",
+        name: "ציפורני חתול",
+        title: "פרח שמראה את הדרך",
+        text: "השם סמפסוצ'יל אומר עשרים פרחים. מספרים שהפרחים מראים למתים את הדרך הביתה.",
+        source: "https://nuevaescuelamexicana.sep.gob.mx/contenido/recurso/florecitas-del-sol-cempasuchil/",
+        up: [146, 430],
+        wide: [350, 190],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "אמנים מעם הנאווה מציירים על אמטה, נייר מקליפה של עץ. נוגעים בציור.",
+      source: "https://mexiconewsdaily.com/?p=143596",
+    },
+    history: [
+      {
+        id: "eagle",
+        when: "1325",
+        name: "נשר על קקטוס",
+        title: "עיר על אי באגם, 1325",
+        text: "בני המשיקה בנו עיר על אי. באגדה נשר על קקטוס הראה להם איפה, והוא על דגל מקסיקו.",
+        source:
+          "https://www.ksat.com/news/world/2025/11/15/why-a-centuries-old-mexica-myth-became-mexicos-enduring-symbol/",
+      },
+      {
+        id: "spain",
+        when: "1521",
+        name: "הספרדים",
+        title: "הספרדים באים, 1521",
+        text: "ספרדים ועמים שכנים, כמו אנשי טלשקלה, ניצחו את המשיקה. על העיר נבנתה מקסיקו סיטי.",
+        source: "https://www.worldhistory.org/article/2028/the-fall-of-tenochtitlan/",
+      },
+      {
+        id: "bell",
+        when: "1810",
+        name: "הפעמון",
+        title: "הפעמון של העצמאות, 1810",
+        text: "הכומר הידלגו צלצל בפעמון וקרא לאנשים לקום. ב־1821 מקסיקו הייתה עצמאית מספרד.",
+        source: "https://www.eluniversal.com.mx/english/story-behind-mexicos-independence-day/",
+      },
+    ],
+  },
 };
 
 /** So many people, as one says it. */

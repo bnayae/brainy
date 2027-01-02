@@ -162,6 +162,28 @@ const iceland = {
   edge: new URL("../../../assets/town/globe-iceland/edge.webp", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-iceland/sheets.avif", import.meta.url).href,
 };
+const canada = {
+  face: new URL("../../../assets/town/globe-canada/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-canada/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-canada/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-canada/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-canada/ground.avif", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-canada/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-canada/edge.webp", import.meta.url).href,
+  flag: new URL("../../../assets/town/flags/canada.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-canada/sheets.avif", import.meta.url).href,
+};
+const mexico = {
+  face: new URL("../../../assets/town/globe-mexico/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-mexico/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-mexico/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-mexico/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-mexico/ground.avif", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-mexico/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-mexico/edge.webp", import.meta.url).href,
+  flag: new URL("../../../assets/town/flags/mexico.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-mexico/sheets.avif", import.meta.url).href,
+};
 
 /** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
 const paintings = (
@@ -507,6 +529,58 @@ export const lands: readonly Land[] = [
       shadow: { picture: israel.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: israel.edge, behind: 6.4, high: 0.8, tile: 4 },
       falling: { colours: ["#f3ddb0", "#fff1d0"], many: 22, size: 0.05 },
+    },
+  },
+  {
+    id: "CA",
+    find: ["היא בצפון אמריקה, ומשתרעת מאוקיינוס עד אוקיינוס", "שכנה של ארצות הברית, וממזרח לה גרינלנד"],
+    fact: "השטח של כל האגמים שלה יחד גדול יותר מאשר בכל ארץ אחרת.",
+    source: "https://www.canada.ca/en/environment-climate-change/services/water-overview/sources/lakes.html",
+    face: { picture: canada.face, west: -141.5, south: 41, side: 90 },
+    waits: true,
+    // An inlet of the Pacific in the morning: spruces, a beaver, and a cabin with a canoe.
+    landscape: {
+      boards: paintings(
+        canada,
+        0.808,
+        {
+          far: { at: [-222, -152], size: [444, 790], water: [0.02, 0.41] },
+          high: 262,
+          left: [-204, 234],
+          right: [-2, 234],
+        },
+        {
+          far: { at: [-470, -92], size: [940, 529], water: [0.02, 0.41] },
+          high: 236,
+          left: [-412, 34],
+          right: [226, 34],
+        },
+      ),
+      ground: { picture: canada.ground, tile: [5.6, 3.8] },
+      shadow: { picture: canada.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: canada.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { flag: canada.flag, sheets: canada.sheets },
+    },
+  },
+  {
+    id: "MX",
+    find: ["היא בצפון אמריקה, בדרום שלה", "מדרום לארצות הברית, לחוף האוקיינוס השקט"],
+    fact: "בכל סתיו מגיעים ליערות שלה מיליוני פרפרי דנאית.",
+    source: "https://whc.unesco.org/ES/list/1290",
+    face: { picture: mexico.face, west: -118, south: 13, side: 32 },
+    waits: true,
+    // The cactus forest of Tehuacán in the morning, and a table for the Day of the Dead.
+    landscape: {
+      boards: paintings(
+        mexico,
+        0.783,
+        { far: { at: [-222, -130], size: [444, 790] }, high: 262, left: [-204, 234], right: [3, 234] },
+        { far: { at: [-470, -92], size: [940, 529] }, high: 236, left: [-412, 34], right: [230, 34] },
+      ),
+      ground: { picture: mexico.ground, tile: [5.4, 4.1] },
+      shadow: { picture: mexico.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: mexico.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { flag: mexico.flag, sheets: mexico.sheets },
     },
   },
 ];

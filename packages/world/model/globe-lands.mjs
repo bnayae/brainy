@@ -385,6 +385,7 @@ const LANDS = {
     rivers: { Waal: 7, Rhine: 7, Rhein: 7, Lek: 5, Nederrijn: 5 },
     lakes: ["IJsselmeer"],
     shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
   },
   usa: {
     id: "us",
@@ -438,6 +439,7 @@ const LANDS = {
     rivers: { Mississippi: 6, Missouri: 5, Ohio: 4, Colorado: 4, Yukon: 4 },
     lakes: ["Great Salt Lake"],
     shadow: "crown",
+    edge: { from: "ground", n: 4, dark: 0.95 },
   },
   canada: {
     id: "ca",
@@ -475,6 +477,7 @@ const LANDS = {
     rivers: { Mackenzie: 5, "St. Lawrence": 6, Nelson: 4 },
     lakes: ["Lake Winnipeg", "Great Bear Lake", "Great Slave Lake", "Lake Athabasca", "Lake Winnipegosis"],
     shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
   },
   mexico: {
     id: "mx",
@@ -520,6 +523,7 @@ const LANDS = {
     lakes: ["Lago de Chapala"],
     peaks: [[-97.27, 19.03, 1.1]],
     shadow: "crown",
+    edge: { from: "ground", n: 4, dark: 0.97 },
   },
   madagascar: {
     id: "mg",
@@ -550,6 +554,7 @@ const LANDS = {
     size: 0.25,
     trees: (_a, _b, colours, r) => colours === FOREST || (colours === GREEN && r < 0.4),
     shadow: "crown",
+    edge: { grass: true },
   },
   mongolia: {
     id: "mn",
