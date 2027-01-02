@@ -15,6 +15,7 @@ page.on("pageerror", (e) => console.log("error:", e.message));
 page.on("console", (m) => m.type() === "error" && console.log("console:", m.text()));
 await page.addInitScript(() => {
   localStorage.setItem("brainy.street.detail", "1");
+  localStorage.setItem("brainy.states.seed", "0");
   localStorage.setItem("brainy.street.hold", "3");
   const native = window.requestAnimationFrame.bind(window);
   const now = performance.now.bind(performance);
