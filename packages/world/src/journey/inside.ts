@@ -101,6 +101,13 @@ export class Inside {
       faces: Math.atan2(-BACK.x, -BACK.z),
     };
   }
+  /** The same picture, while whoever plays goes to a spot of the floor and looks at another one from there. */
+  stands(at: Spot, to: Spot): View {
+    const [x, z] = this.at(at);
+    const [a, b] = this.at(to);
+    const there: [number, number, number] = [x, z, Math.atan2(a - x, b - z)];
+    return { ...this.view, stand: { tall: there, wide: there } };
+  }
   /** What stops one there, as the street knows it: a wall along each side of its floor. */
   walls(tall: boolean): Pick<Walk, "boxes" | "room"> {
     const [left, right, far, near] = this.room.floor[which(tall)];
@@ -127,6 +134,11 @@ export class Inside {
   step(dt: number, time: number, page: readonly [number, number, number]) {
     const aspect = page[0] / page[1];
     this.room.step(dt, time, aspect < 1);
+    // The light may change while one is there, when it gets dark.
+    const { sun, shade, edge } = this.room.light;
+    this.#sun.set(sun);
+    this.#shade.set(shade);
+    this.#edge.set(edge);
     this.#looks(aspect);
     this.#names.step(this.room.group, this.under, this.eye, page, 1);
   }

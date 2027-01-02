@@ -10,7 +10,7 @@ export interface Look {
 }
 const vertexShader =
   "varying vec3 n,eye;varying vec2 u;void main(){u=uv;n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);eye=cameraPosition-p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}";
-const fragmentShader = `uniform vec3 color,shade,sun;uniform float shine;
+const fragmentShader = `uniform vec3 color,shade,sun,dim;uniform float shine;
 #ifdef PAINTED
 uniform sampler2D map;
 #endif
@@ -19,7 +19,7 @@ void main(){vec3 N=normalize(n);float k=smoothstep(-.12,.32,dot(N,sun));vec3 c=c
 #ifdef PAINTED
  c*=texture2D(map,u).rgb;
 #endif
- c+=shine*smoothstep(.25,.6,pow(max(0.,dot(N,normalize(sun+normalize(eye)))),38.));gl_FragColor=vec4(c,1.);
+ c+=shine*smoothstep(.25,.6,pow(max(0.,dot(N,normalize(sun+normalize(eye)))),38.));gl_FragColor=vec4(c*dim,1.);
  #include <colorspace_fragment>
 }`;
 const inkVertex =
@@ -31,6 +31,8 @@ const inkFragment =
 export class Solids {
   readonly #sun: T.Vector3;
   readonly #own: { dispose(): void }[] = [];
+  /** How much of the light is left, when it gets dark. */
+  readonly dim = new T.Color(1, 1, 1);
   /** `sun`: where the light comes from, in the street. */
   constructor(sun: T.Vector3) {
     this.#sun = sun;
@@ -58,6 +60,7 @@ export class Solids {
       shade: { value: new T.Color(shade) },
       shine: { value: shine },
       sun: { value: this.#sun },
+      dim: { value: this.dim },
       map: { value: map ?? null },
     };
     this.#own.push(g);

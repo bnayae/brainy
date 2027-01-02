@@ -24,7 +24,7 @@ import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Route } from "../logic";
-import { type Point, Session, soFar } from "../logic";
+import { isPlace, type Place, type Point, Session, soFar } from "../logic";
 import { Jelly } from "./Jelly";
 import { useKeys } from "./keys";
 import { useOver } from "./over";
@@ -119,7 +119,7 @@ export default function Game({
     sound.quiet(!!covered);
   }, [town, sound, covered]);
   const { phase } = state;
-  const now = phase === "paper" || phase === "sea" ? state[phase] : null;
+  const now = isPlace(phase) ? state[phase] : null;
   const follows = session.looks;
   const still = menu || !!covered || !(town || flat);
   useEffect(() => {
@@ -358,34 +358,36 @@ export default function Game({
 
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
 function learnTopic(session: Session, close: () => void): MenuTopic {
+  const places: Record<Place, { name: string; note: string; words: string[] }> = {
+    paper: {
+      name: "חג במקסיקו",
+      note: "מה מניחים על השולחן ביום המתים, ואיך גוזרים לו נייר",
+      words: ["מקסיקו", "יום המתים", "נייר", "אזמל", "חג", "פרחים"],
+    },
+    way: {
+      name: "מי השכנה הבאה?",
+      note: "מוצאים על הגלובוס מי נוגעת במקסיקו, לפי רמז",
+      words: ["גבול", "שכנות", "גלובוס", "פרפרים", "ארצות הברית"],
+    },
+    sea: {
+      name: "חלון בתוך הים",
+      note: "מי עולה לנשום, ואיך הזנב מספר את זה",
+      words: ["לווייתן", "דולפין", "כריש", "מדוזה", "ים"],
+    },
+  };
   return {
     id: "learn",
     name: "לימוד",
     ask: "מה עושים עכשיו?",
     words: ["ללמוד", "learn", "גיאוגרפיה", "שכנים", "מדינות"],
-    items: [
-      {
-        id: "paper",
-        name: "נייר גזור במקסיקו",
-        note: "איזה אזמל משאיר כל צורה, וכמה דפים נחתכים יחד",
-        words: ["מקסיקו", "נייר", "אזמל", "צורות", "חג"],
-        on: session.state.phase === "paper",
-        pick: () => {
-          close();
-          session.restart("paper");
-        },
+    items: (Object.keys(places) as Place[]).map((id) => ({
+      id,
+      ...places[id],
+      on: session.state.phase === id,
+      pick: () => {
+        close();
+        session.restart(id);
       },
-      {
-        id: "sea",
-        name: "חלון בתוך הים",
-        note: "מי עולה לנשום, ואיך הזנב מספר את זה",
-        words: ["לווייתן", "דולפין", "כריש", "מדוזה", "ים"],
-        on: session.state.phase === "sea",
-        pick: () => {
-          close();
-          session.restart("sea");
-        },
-      },
-    ],
+    })),
   };
 }

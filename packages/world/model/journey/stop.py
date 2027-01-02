@@ -241,6 +241,28 @@ def wall(wide=1280, seed=11):
     return Image.fromarray(np.dstack([picture_.clip(0, 255), alpha]).astype("uint8"), "RGBA"), [int(t) for t in tops]
 
 
+def petals(near, size=192):
+    """Three petals and a flower that lie on the ground of the painting, one beside the other."""
+    row = Image.new("RGBA", (size * 4, size))
+    for i, (x, y, r) in enumerate(((1792, 1435, 24), (2056, 1396, 24), (2208, 1414, 24), (2142, 1382, 34))):
+        im = np.asarray(near.convert("RGB").crop((x - r, y - r, x + r, y + r)).resize((size, size), Image.LANCZOS)).astype(float)
+        red, green, blue = (im[..., k] for k in range(3))
+        orange = (red > 175) & (green > 62) & (green < 205) & (blue < 96) & (red - blue > 110)
+        spots, _ = nd.label(nd.binary_opening(orange, iterations=2))
+        mid = spots[size // 4 : -size // 4, size // 4 : -size // 4]
+        mine = spots == np.argmax(np.bincount(mid[mid > 0]))
+        mine = nd.binary_fill_holes(nd.binary_closing(np.pad(mine, 20), iterations=9))[20:-20, 20:-20]
+        # Its line of ink is drawn anew, where the painting has the glow of the magenta.
+        out = nd.gaussian_filter(nd.distance_transform_edt(~mine) - nd.distance_transform_edt(mine), 1.6)
+        ink = np.clip((out + 3) / 2.5, 0, 1)[..., None]
+        _, (iy, ix) = nd.distance_transform_edt(out > -5, return_indices=True)
+        c = im[iy, ix] * (1 - ink) + np.array([92, 40, 22]) * ink
+        row.paste(Image.fromarray(np.dstack([c, np.clip((5 - out) / 2, 0, 1) * 255]).astype("uint8"), "RGBA"), (i * size, 0))
+    return row
+
+
+if NAME == "mexico":
+    keep("petals", petals(Image.open(NEAR)), 62)
 if NAME == "canyon":
     rock, tops_ = wall()
     print("layers end at", tops_)

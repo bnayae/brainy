@@ -48,7 +48,7 @@ export type Sheet = T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
 // Who stands there breathes: from the hips up they go a little to the side and back, and their feet stay.
 const whoVertex =
   "uniform float time;varying vec2 v;void main(){v=uv;vec3 p=position;float k=smoothstep(.32,1.,uv.y);p.x+=k*.012*sin(time*.9);p.y+=k*.007*sin(time*1.7);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}";
-const whoFragment = `uniform sampler2D map;varying vec2 v;void main(){gl_FragColor=texture2D(map,v);if(gl_FragColor.a<.01)discard;
+const whoFragment = `uniform sampler2D map;uniform vec3 dim;varying vec2 v;void main(){gl_FragColor=texture2D(map,v);if(gl_FragColor.a<.01)discard;gl_FragColor.rgb*=dim;
  #include <colorspace_fragment>
 }`;
 
@@ -65,7 +65,7 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     wide: { from: [0, 2.5, 7], to: [0, 1.6, 0], fov: 32 },
   } satisfies Room["shot"];
   readonly start: Room["start"] = { tall: [0.46, -0.14], wide: [1.98, 0.1] };
-  readonly floor: Room["floor"] = { tall: [-1.7, 1.7, -0.4, 2], wide: [-4.2, 4.2, -0.4, 1.8] };
+  readonly floor: Room["floor"] = { tall: [-1.7, 1.7, -1.1, 2], wide: [-4.2, 4.2, -1.1, 1.8] };
   protected readonly calm: boolean;
   protected readonly tex: Partial<Record<keyof F, T.Texture>> = {};
   /** For which picture it stands there now. Null: it isn't built yet. */
@@ -134,6 +134,23 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     m.material.map = texture(el);
     m.material.needsUpdate = true;
   }
+  readonly #dim = new T.Color(1, 1, 1);
+  #ground: Sheet | null = null;
+  /** It gets dark: from 0, the day, to 1. Whoever stands near something that shines stays brighter than what is far. */
+  protected darkens(k: number) {
+    const to = (c: T.Color, [r, g, b]: Spot) =>
+      c.setRGB(1 + (r - 1) * k, 1 + (g - 1) * k, 1 + (b - 1) * k, T.LinearSRGBColorSpace);
+    to(this.#dim, [0.62, 0.5, 0.58]);
+    to(this.solids.dim, [0.4, 0.34, 0.5]);
+    for (const [name, c] of [
+      ["far", [0.13, 0.15, 0.36]],
+      ["left", [0.16, 0.17, 0.36]],
+      ["right", [0.5, 0.36, 0.42]],
+    ] as const)
+      to((this.#stand.get(name) as Sheet).material.color, c);
+    const ground = this.#ground?.material.color;
+    if (ground) ground.set(this.#places.ground.color).multiply(to(new T.Color(), [0.3, 0.25, 0.42]));
+  }
   /** A soft shadow on the ground: where it lies, and how wide and deep it is. */
   protected shadow(x: number, z: number, wide: number, deep: number): T.Mesh {
     this.#dark ??= this.#shade();
@@ -179,6 +196,7 @@ export abstract class Country<F extends Painted = Painted> implements Room {
       ground,
       this.own(new T.MeshBasicMaterial({ map: t.floor, color, vertexColors: true, transparent: true })),
     );
+    this.#ground = earth;
     earth.rotation.x = -Math.PI / 2;
     earth.position.z = -0.4;
     earth.renderOrder = -8;
@@ -202,7 +220,7 @@ export abstract class Country<F extends Painted = Painted> implements Room {
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { map: { value: t.who }, time: { value: 0 } },
+        uniforms: { map: { value: t.who }, time: { value: 0 }, dim: { value: this.#dim } },
         vertexShader: whoVertex,
         fragmentShader: whoFragment,
       }),

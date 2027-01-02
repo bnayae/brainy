@@ -48,10 +48,22 @@ test.describe("from the yard in Mexico to the sea", () => {
 
     // The yard in Mexico
     await expect(page.locator('.nb[data-down="paper"]')).toBeVisible(slow);
-    await says(page, "מקסיקו: נייר גזור לחג");
+    await says(page, "מקסיקו: מתכוננים ליום המתים");
     await page.waitForTimeout(3000);
     await fits(page);
     await shot(page, "mexico-1-guess");
+    await button(page, "השולחן").click();
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "mexico-1-table");
+    await button(page, "ממשיכים").click();
+    await into(page, "פרחים");
+    await button(page, "פרחים").click();
+    await says(page, "הפרחים מראים את הדרך");
+    await fits(page);
+    await shot(page, "mexico-1-path");
+    await button(page, "הלאה").click();
+    await says(page, "מכינים נייר לשולחן");
     await button(page, "האזמלים").click();
     await page.waitForTimeout(1500);
     await fits(page);
@@ -59,29 +71,33 @@ test.describe("from the yard in Mexico to the sea", () => {
     await button(page, "ממשיכים").click();
     await into(page, "קשת");
     await button(page, "קשת").click();
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(3600);
     await shot(page, "mexico-3-cuts");
     await says(page, "שתי קשתות, וזה עלה");
     await fits(page);
     await button(page, "הלאה").click();
-    // How many blows is another question each time, so one tries until it falls.
-    for (let i = 0; i < 3; i++) {
-      await says(page, "כמה מכות צריך?");
-      await into(page, /^(מכה אחת|\d מכות)$/);
-      await button(page, /^(מכה אחת|\d מכות)$/).click();
-      await button(page, "לדלג אל הסוף").click();
-      const right = await page.locator('.nb-ask[data-told="right"]').count();
-      await button(page, "הלאה").click();
-      if (right) break;
-    }
-    await says(page, "וכמה דפים נחתכו?");
+    await says(page, "נייר לכל הרחוב");
     await into(page, "50 דפים");
     await button(page, "50 דפים").click();
     await says(page, "כן, 50 דפים במכה אחת");
     await fits(page);
     await shot(page, "mexico-4-fifty");
     await button(page, "הלאה").click();
-    await says(page, "הנייר תלוי לכבוד החג");
+    await says(page, "ערב יום המתים");
+    await button(page, "הלאה").click();
+
+    // Before the globe: who is next?
+    await says(page, "מי השכנה הבאה?");
+    await button(page, "הגבולות").click();
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "way-1-borders");
+    await button(page, "ממשיכים").click();
+    await into(page, "ארצות הברית");
+    await button(page, "ארצות הברית").click();
+    await says(page, "ארצות הברית, מצפון");
+    await fits(page);
+    await shot(page, "way-2-found");
     await button(page, "הלאה").click();
 
     await expect(page.locator('.nb[data-down="sea"]')).toBeVisible(slow);

@@ -1,6 +1,7 @@
 import type { Showing, SoFar } from "@brainy/game-sdk";
 import { Paper, type PaperAnswer, type PaperPoint, type PaperState } from "./paper";
 import { type Answer, Sea, type SeaPoint, type SeaState } from "./sea";
+import { type Neighbour, Way, type WayPoint, type WayState } from "./way";
 
 export interface Result {
   correct: number;
@@ -8,18 +9,30 @@ export interface Result {
   durationMs: number;
 }
 /** What one chooses, and what one may look at from the side, in any of the places. */
-export type Choice = Answer | PaperAnswer;
-export type Point = SeaPoint | PaperPoint;
+export type Choice = Answer | PaperAnswer | Neighbour;
+export type Point = SeaPoint | PaperPoint | WayPoint;
 /**
- * `opens` says what one finds out on this way, `paper` is the yard in Mexico, `sea` is the window under the ship, and at
- * the end one sees all of it.
+ * Where one has something to find out, in the order of the way: `paper` is the yard in Mexico, `way` is before the globe,
+ * where one looks for the next neighbour, and `sea` is the window under the ship.
  */
-export type Phase = "opens" | "paper" | "sea" | "over";
+export const places = ["paper", "way", "sea"] as const;
+export type Place = (typeof places)[number];
+/** `opens` says what one finds out on this way, and at the end one sees all of it. */
+export type Phase = "opens" | Place | "over";
+export const isPlace = (p: unknown): p is Place => places.some((q) => q === p);
 export interface State {
   phase: Phase;
   paper: PaperState;
+  way: WayState;
   sea: SeaState;
 }
+interface All {
+  paper: Paper;
+  way: Way;
+  sea: Sea;
+}
+/** What the app hears of when one goes on from there. */
+const MOMENTS: Partial<Record<Place, string>> = { paper: "paper-cut", sea: "sea-breath" };
 export interface Options {
   onFinish(result: Result): void;
   onMoment(name: string): void;
@@ -36,8 +49,7 @@ export class Session {
   readonly #now: () => number;
   #since: number;
   #phase: Phase = "opens";
-  #paper: Paper;
-  #sea: Sea;
+  #all: All;
   #state: State;
 
   constructor(o: Options) {
@@ -45,27 +57,24 @@ export class Session {
     this.#random = o.random ?? Math.random;
     this.#now = o.now ?? Date.now;
     this.#since = this.#now();
-    const saved =
-      typeof o.saved === "object" && o.saved
-        ? (o.saved as { phase?: unknown; paper?: unknown; sea?: unknown })
-        : null;
-    this.#paper = this.#cuts(!saved, saved?.paper);
-    this.#sea = this.#dives(!saved, saved?.sea);
-    if (saved?.phase === "sea" || saved?.phase === "paper") this.#phase = saved.phase;
+    const saved = typeof o.saved === "object" && o.saved ? (o.saved as Record<string, unknown>) : null;
+    this.#all = this.#begins(!saved, saved ?? {});
+    if (isPlace(saved?.phase)) this.#phase = saved.phase;
     this.#state = this.#make();
   }
-  #cuts(first: boolean, kept?: unknown): Paper {
-    const paper = new Paper(this.#random, first, kept);
-    paper.onChange = () => this.#changed();
-    return paper;
-  }
-  #dives(first: boolean, kept?: unknown): Sea {
-    const sea = new Sea(this.#random, first, kept);
-    sea.onChange = () => this.#changed();
-    return sea;
+  #begins(first: boolean, kept: Record<string, unknown>): All {
+    const r = this.#random;
+    const all = {
+      paper: new Paper(r, first, kept.paper),
+      way: new Way(r, first, kept.way),
+      sea: new Sea(r, first, kept.sea),
+    };
+    for (const p of places) all[p].onChange = () => this.#changed();
+    return all;
   }
   #make(): State {
-    return { phase: this.#phase, paper: this.#paper.state, sea: this.#sea.state };
+    const { paper, way, sea } = this.#all;
+    return { phase: this.#phase, paper: paper.state, way: way.state, sea: sea.state };
   }
   #changed() {
     this.#state = this.#make();
@@ -75,14 +84,17 @@ export class Session {
     return this.#state;
   }
   get paper() {
-    return this.#paper;
+    return this.#all.paper;
+  }
+  get way() {
+    return this.#all.way;
   }
   get sea() {
-    return this.#sea;
+    return this.#all.sea;
   }
   /** Where one has something to find out now. Null: one only reads. */
-  get here(): Paper | Sea | null {
-    return this.#phase === "paper" ? this.#paper : this.#phase === "sea" ? this.#sea : null;
+  get here(): Paper | Way | Sea | null {
+    return isPlace(this.#phase) ? this.#all[this.#phase] : null;
   }
   subscribe = (f: () => void) => {
     this.#listeners.add(f);
@@ -90,35 +102,40 @@ export class Session {
   };
   /** What is kept of it, in the middle. */
   get begun() {
-    return this.here ? { phase: this.#phase, paper: this.#paper.keeps, sea: this.#sea.keeps } : null;
+    const { paper, way, sea } = this.#all;
+    return this.here ? { phase: this.#phase, paper: paper.keeps, way: way.keeps, sea: sea.keeps } : null;
   }
 
   /** Goes on from what one only reads. */
   next() {
     const { here } = this;
-    if (here && here.state.phase !== "over") return here.next();
-    if (this.#phase === "opens") this.#phase = "paper";
-    else if (this.#phase === "paper") {
-      this.#phase = "sea";
-      this.#o.onMoment("paper-cut");
-    } else if (this.#phase === "sea") {
-      this.#phase = "over";
-      const [a, b] = [this.#paper.state, this.#sea.state];
-      const right = a.right + b.right;
+    if (here && here.state.phase !== "over") {
+      here.next();
+      // Before the globe nothing is left to read after that, so one sets off at once.
+      if (!(here instanceof Way) || this.#all.way.state.phase !== "over") return;
+    }
+    const was = this.#phase;
+    if (was === "over") return;
+    const on = was === "opens" ? places[0] : places[places.indexOf(was) + 1];
+    this.#phase = on ?? "over";
+    if (!on) {
+      const all = places.map((p) => this.#all[p].state);
+      const sum = (k: "right" | "wrong") => all.reduce((n, s) => n + s[k], 0);
+      const correct = sum("right");
       this.#o.onFinish({
-        correct: right,
-        total: right + a.wrong + b.wrong,
+        correct,
+        total: correct + sum("wrong"),
         durationMs: this.#now() - this.#since,
       });
-      this.#o.onMoment("sea-breath");
-    } else return;
+    }
+    const moment = was === "opens" ? undefined : MOMENTS[was];
+    if (moment) this.#o.onMoment(moment);
     this.#changed();
   }
   /** Once more, with another paper and other animals. */
-  restart(phase: "paper" | "sea" = "paper") {
+  restart(phase: Place = "paper") {
     this.#since = this.#now();
-    this.#paper = this.#cuts(false);
-    this.#sea = this.#dives(false);
+    this.#all = this.#begins(false, {});
     this.#phase = phase;
     this.#changed();
   }
@@ -130,13 +147,13 @@ export class Session {
     return this.here?.state.tried ?? [];
   }
   choose(a: Choice) {
-    if (this.#phase === "paper") this.#paper.choose(a as PaperAnswer);
-    else if (this.#phase === "sea") this.#sea.choose(a as Answer);
+    // Each place only takes what it offers.
+    (this.here as { choose(a: Choice): void } | null)?.choose(a);
   }
   /** One looks at what comes of it, and it goes on by itself. */
   get looks(): boolean {
     const phase = this.here?.state.phase;
-    return phase === "follows" || phase === "cuts";
+    return phase === "follows" || phase === "looks";
   }
   saw() {
     this.here?.saw();
@@ -148,8 +165,7 @@ export class Session {
     return this.here?.points ?? [];
   }
   point(id: Point | null) {
-    if (this.#phase === "paper") this.#paper.point(id as PaperPoint | null);
-    else if (this.#phase === "sea") this.#sea.point(id as SeaPoint | null);
+    (this.here as { point(id: Point | null): void } | null)?.point(id);
   }
   /** What one looks at from the side now. */
   get open(): Point | null {
@@ -173,7 +189,8 @@ export class Session {
   }
 }
 /** How it goes, for the door to help. */
-export const soFar = ({ phase, paper, sea }: State): SoFar => {
-  const { wrong, right, round } = phase === "paper" ? paper : sea;
+export const soFar = (state: State): SoFar => {
+  const { phase } = state;
+  const { wrong, right, round } = state[isPlace(phase) ? phase : "paper"];
   return { wrong, right, over: phase === "over", at: `${phase} ${round}` };
 };

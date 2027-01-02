@@ -1,4 +1,4 @@
-import { Example, type Showing, show } from "@brainy/game-sdk";
+import { isWhole, mixed, Stop, type StopState, whole } from "./stop";
 
 /** The chisels of whoever cuts paper: each leaves the form of its own edge. */
 export const tools = ["ring", "gouge", "flat", "corner"] as const;
@@ -16,73 +16,70 @@ export type Form = keyof typeof forms;
 const also: Partial<Record<Form, readonly Tool[]>> = { circle: ["gouge"], diamond: ["flat"] };
 const all = Object.keys(forms) as Form[];
 
+/**
+ * What one finds out about the day for which the paper is made. `way`: what shows those who are missed the way home.
+ * `food`: whose favourite food they cook. The first answer is the right one.
+ */
+export const feasts = {
+  way: ["petals", "sign", "string"],
+  food: ["loved", "children", "cook"],
+} as const;
+export type Feast = keyof typeof feasts;
+export type FeastAnswer = (typeof feasts)[Feast][number];
+const days = Object.keys(feasts) as Feast[];
+
 /** So many sheets lie on each other. One blow goes through them all. */
 export const SHEETS = 50;
 const counts = ["blows-1", "blows-2", "blows-3", "blows-4"] as const;
 const piles = ["sheets-1", "sheets-10", "sheets-50"] as const;
-export type PaperAnswer = Tool | (typeof counts)[number] | (typeof piles)[number];
+export type PaperAnswer = FeastAnswer | Tool | (typeof counts)[number] | (typeof piles)[number];
 const many = (a: PaperAnswer) => Number(a.split("-")[1]);
 
-/** `chisels`: what each of them leaves. `side`: how the sheets look from the side. `feast`: for which days it is made. */
-export type PaperPoint = "chisels" | "side" | "feast";
-/** One guesses, looks at what the blows make, and reads what was seen (`saw`) or why it is so (`right`). */
-export type PaperPhase = "guess" | "cuts" | "saw" | "right" | "over";
+/**
+ * `table`: what lies on the table and before it. `evening`: what the family does then. `chisels`: what each of them
+ * leaves. `side`: how the sheets look from the side. `flower`: why there is a flower on the paper.
+ */
+export type PaperPoint = "table" | "evening" | "chisels" | "side" | "flower";
+/** What is asked about the craft: which chisel makes the form, or how many blows it takes. */
+export type Craft = "tool" | "blows";
 export interface PaperTask {
-  /** The one that one finds a chisel for, and the one whose blows one counts. */
-  forms: readonly [Form, Form];
+  feast: Feast;
+  offers: readonly FeastAnswer[];
+  form: Form;
+  craft: Craft;
   tools: readonly Tool[];
   blows: readonly PaperAnswer[];
   /** From 0 to 4: the colour that lies on top. */
   colour: number;
-  /** From 0 to 7: where the form is missing. */
+  /** 0 or 1: where the form is missing, at the left or at the right. */
   spot: number;
 }
-export interface PaperState {
-  task: PaperTask;
-  /** 0: which chisel. 1: how many blows. 2: how many sheets it went through. */
-  round: 0 | 1 | 2;
-  phase: PaperPhase;
-  chosen: PaperAnswer | null;
-  /** What was chosen before in this round and isn't it. */
-  tried: readonly PaperAnswer[];
-  point: PaperPoint | null;
-  seen: readonly PaperPoint[];
-  hints: number;
-  wrong: number;
-  right: number;
-}
+/** 0: the day it is for. 1: the craft. 2: how many sheets one blow goes through. */
+export type PaperState = StopState<PaperTask, PaperAnswer, PaperPoint>;
 export interface PaperKept {
-  forms: readonly [Form, Form];
+  feast: Feast;
+  form: Form;
+  craft: Craft;
   colour: number;
   spot: number;
   round: number;
 }
-const HINTS = 2;
-/** Seconds: until the chisel stands on the paper, for one blow, and until one has seen what came of it. */
-export const BLOW = { begins: 0.9, each: 0.62, ends: 1.1 } as const;
-/** And so long the sheets fly up to their strings. */
-export const OPENS = 4.2;
+/** Seconds: until one stands at the board with the chisel, for one blow, and until one has seen what came of it. */
+export const BLOW = { begins: 2.3, each: 0.62, ends: 1.1 } as const;
+/** And so long the sheets fly up to their strings, and it is evening. */
+export const OPENS = 5.4;
+/** So long one goes to the table, and sees what lies there. */
+export const GOES = 2.8;
+export const SPOTS = 2;
 
-function mixed<A>(list: readonly A[], random: () => number): A[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const k = Math.floor(random() * (i + 1));
-    [out[i], out[k]] = [out[k] as A, out[i] as A];
-  }
-  return out;
-}
-const whole = (random: () => number, n: number) => Math.min(n - 1, Math.floor(random() * n));
-
-function taskOf(two: readonly [Form, Form], colour: number, spot: number, random: () => number): PaperTask {
-  const [one, next] = two;
-  const { tool } = forms[one];
-  const others = tools.filter((t) => t !== tool && !also[one]?.includes(t));
-  const is = forms[next].blows;
+type Made = Omit<PaperKept, "round">;
+function taskOf(made: Made, random: () => number): PaperTask {
+  const { tool, blows: is } = forms[made.form];
+  const others = tools.filter((t) => t !== tool && !also[made.form]?.includes(t));
   const near = counts.filter((_, i) => i + 1 !== is);
   return {
-    forms: two,
-    colour,
-    spot,
+    ...made,
+    offers: mixed(feasts[made.feast], random),
     tools: mixed([tool, ...mixed(others, random).slice(0, 2)], random),
     // In the order of the numbers, and never at the same place.
     blows: [counts[is - 1] as PaperAnswer, ...mixed(near, random).slice(0, 2)].sort(
@@ -92,154 +89,80 @@ function taskOf(two: readonly [Form, Form], colour: number, spot: number, random
 }
 /** The first time a leaf, where it is easy to see that its sides are bent, and afterwards any form. */
 export function paperTask(random: () => number, first = false): PaperTask {
-  const one = first ? "leaf" : (mixed(all, random)[0] as Form);
-  // Another chisel than before, and one that has to strike more than once.
-  const next = mixed(
-    all.filter((f) => forms[f].tool !== forms[one].tool && forms[f].blows > 1),
+  const craft = first ? "tool" : (mixed(["tool", "blows"], random)[0] as Craft);
+  // Whoever counts blows needs a form that takes more than one.
+  const can = craft === "blows" ? all.filter((f) => forms[f].blows > 1) : all;
+  return taskOf(
+    {
+      feast: first ? "way" : (mixed(days, random)[0] as Feast),
+      form: first ? "leaf" : (mixed(can, random)[0] as Form),
+      craft,
+      colour: whole(random, 5),
+      spot: whole(random, SPOTS),
+    },
     random,
-  )[0] as Form;
-  return taskOf([one, next], whole(random, 5), whole(random, 8), random);
+  );
+}
+/** What one finds again after the app was closed: the same paper, and the same question. */
+function found(kept: unknown): PaperKept | null {
+  if (typeof kept !== "object" || !kept) return null;
+  const { feast, form, craft, colour, spot, round } = kept as Partial<PaperKept>;
+  if (!feast || !days.includes(feast) || !form || !all.includes(form)) return null;
+  if (craft !== "tool" && !(craft === "blows" && forms[form].blows > 1)) return null;
+  if (!isWhole(colour, 5) || !isWhole(spot, SPOTS) || !isWhole(round, 3)) return null;
+  return { feast, form, craft, colour, spot, round };
 }
 
-/** The yard of whoever cuts paper in Mexico, without anything that is seen. */
-export class Paper {
-  #state: PaperState;
-  #gone = 0;
-  readonly #random: () => number;
-  onChange: () => void = () => {};
-  /** The steps of an example: a square, which is asked of nobody. */
-  readonly example = new Example<number>();
+/** The yard of whoever cuts paper in Mexico, before the day on which one remembers those who aren't there any more. */
+export class Paper extends Stop<PaperTask, PaperAnswer, PaperPoint> {
+  protected readonly rounds = 3;
 
   constructor(random: () => number, first = false, kept?: unknown) {
-    this.#random = random;
-    this.#state = this.#begin(paperTask(random, first));
-    this.#again(kept);
-  }
-  #begin(task: PaperTask): PaperState {
-    return {
-      task,
-      round: 0,
-      phase: "guess",
-      chosen: null,
-      tried: [],
-      point: null,
-      seen: [],
-      hints: 0,
-      wrong: 0,
-      right: 0,
-    };
-  }
-  /** What one finds again after the app was closed: the same paper, and the same question. */
-  #again(kept: unknown) {
-    if (typeof kept !== "object" || !kept) return;
-    const { forms: two, colour, spot, round } = kept as Partial<PaperKept>;
-    const is = (n: unknown, most: number): n is number =>
-      Number.isInteger(n) && Number(n) >= 0 && Number(n) < most;
-    if (!Array.isArray(two) || two.length !== 2 || !two.every((f) => all.includes(f))) return;
-    const [one, next] = two as [Form, Form];
-    if (forms[one].tool === forms[next].tool || forms[next].blows < 2) return;
-    if (!is(colour, 5) || !is(spot, 8) || !is(round, 3)) return;
-    const task = taskOf([one, next], colour, spot, this.#random);
-    this.#state = { ...this.#begin(task), round: round as PaperState["round"] };
-  }
-  get state() {
-    return this.#state;
+    const was = found(kept);
+    super(was ? taskOf(was, random) : paperTask(random, first), was?.round);
   }
   get keeps(): PaperKept {
-    const { task, round } = this.#state;
-    return { forms: task.forms, colour: task.colour, spot: task.spot, round };
+    const { task, round } = this.state;
+    const { feast, form, craft, colour, spot } = task;
+    return { feast, form, craft, colour, spot, round };
   }
-  #set(s: Partial<PaperState>) {
-    this.#state = { ...this.#state, ...s };
-    this.onChange();
-  }
-  /** What is cut now, and with what. */
   get form(): Form {
-    const { task, round } = this.#state;
-    return task.forms[round ? 1 : 0];
+    return this.state.task.form;
   }
   get tool(): Tool {
     return forms[this.form].tool;
   }
-  get answers(): readonly PaperAnswer[] {
-    const { phase, round, task } = this.#state;
-    if (phase !== "guess" || this.example.on) return [];
-    return [task.tools, task.blows, piles][round] as readonly PaperAnswer[];
+  protected get offers() {
+    const { round, task } = this.state;
+    if (!round) return task.offers;
+    return round === 1 ? (task.craft === "tool" ? task.tools : task.blows) : piles;
   }
-  get #is(): PaperAnswer {
-    const { round } = this.#state;
-    if (!round) return this.tool;
-    return round === 1 ? (counts[forms[this.form].blows - 1] as PaperAnswer) : "sheets-50";
+  protected get is(): PaperAnswer {
+    const { round, task } = this.state;
+    if (!round) return feasts[task.feast][0];
+    if (round === 2) return "sheets-50";
+    return task.craft === "tool" ? this.tool : (counts[forms[this.form].blows - 1] as PaperAnswer);
   }
-  get correct(): boolean {
-    return this.#state.chosen === this.#is;
-  }
-  choose(a: PaperAnswer) {
-    const { tried, wrong, right } = this.#state;
-    if (!this.answers.includes(a) || tried.includes(a)) return;
-    const hit = a === this.#is;
-    this.#gone = 0;
-    this.#set({ phase: "cuts", chosen: a, point: null, wrong: wrong + +!hit, right: right + +hit });
+  /** All the sheets hang there already. */
+  protected override get tells() {
+    return this.state.round === 2;
   }
   /** The blows that one looks at now: with which chisel, and how many. */
   get blows(): { tool: Tool; many: number } | null {
-    const { phase, chosen, round } = this.#state;
-    if (phase !== "cuts" || !chosen || round === 2) return null;
-    if (round) return { tool: this.tool, many: many(chosen) };
+    const { phase, chosen, round, task } = this.state;
+    if (phase !== "looks" || !chosen || round !== 1) return null;
+    if (task.craft === "blows") return { tool: this.tool, many: many(chosen) };
     // A chisel that isn't the right one leaves its form once, on a sheet for trying.
     return { tool: chosen as Tool, many: this.correct ? forms[this.form].blows : 1 };
   }
-  get #takes(): number {
+  protected get takes(): number {
     const { blows } = this;
-    return blows ? BLOW.begins + blows.many * BLOW.each + BLOW.ends : OPENS;
+    if (blows) return BLOW.begins + blows.many * BLOW.each + BLOW.ends;
+    return this.state.round ? OPENS : GOES;
   }
-  /** Time goes on, in seconds. */
-  tick(dt: number) {
-    if (this.#state.phase !== "cuts") return;
-    this.#gone += dt;
-    if (this.#gone >= this.#takes) this.saw();
-  }
-  /** One has seen what the blows make, also whoever doesn't want to see the rest of it. */
-  saw() {
-    if (this.#state.phase === "cuts") this.#set({ phase: this.correct ? "right" : "saw" });
-  }
-  next() {
-    const { phase, round, tried, chosen } = this.#state;
-    const clean = { chosen: null, hints: 0, point: null };
-    // All the sheets hang there already, so nobody has to guess that once more.
-    if ((phase === "saw" || phase === "right") && round === 2)
-      this.#set({ ...clean, phase: "over", tried: [] });
-    else if (phase === "saw")
-      this.#set({ ...clean, phase: "guess", tried: chosen ? [...tried, chosen] : tried });
-    else if (phase === "right")
-      this.#set({ ...clean, phase: "guess", tried: [], round: (round + 1) as PaperState["round"] });
-  }
-
-  // ---- What one finds out, and help
-
-  get points(): readonly PaperPoint[] {
-    const { phase, round } = this.#state;
-    if (this.example.on || phase !== "guess") return [];
-    return [round === 2 ? "side" : "chisels", "feast"];
-  }
-  point(id: PaperPoint | null) {
-    const { point, seen } = this.#state;
-    if (id && !this.points.includes(id)) return;
-    const to = id === point ? null : id;
-    this.#set({ point: to, seen: to && !seen.includes(to) ? [...seen, to] : seen });
-  }
-  get asks(): boolean {
-    return this.#state.phase === "guess" && !this.example.on;
-  }
-  get hints(): boolean {
-    return this.asks && this.#state.hints < HINTS;
-  }
-  hint() {
-    if (this.hints) this.#set({ hints: this.#state.hints + 1, point: null });
-  }
-  shows(way: Showing) {
-    if (!this.asks && !this.example.on) return;
-    show(this.example, way, () => [0, 1, 2]);
-    this.#set({ point: null });
+  protected get sides(): readonly PaperPoint[] {
+    return [["table", "evening"] as const, ["chisels", "flower"] as const, ["side", "flower"] as const][
+      this.state.round
+    ] as readonly PaperPoint[];
   }
 }

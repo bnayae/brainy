@@ -2,8 +2,13 @@
 
 export {
   BLOW,
+  type Craft,
+  type Feast,
+  type FeastAnswer,
   type Form,
+  feasts,
   forms,
+  GOES,
   Paper,
   type PaperAnswer,
   type PaperPoint,
@@ -28,11 +33,15 @@ export {
 } from "./sea";
 export {
   type Choice,
+  isPlace,
   type Options,
   type Phase,
+  type Place,
   type Point,
+  places,
   type Result,
   Session,
   type State,
   soFar,
 } from "./session";
+export { type Clue, clues, type Neighbour, Way, type WayPoint, type WayState } from "./way";

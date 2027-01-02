@@ -2,7 +2,20 @@ import type { ContentPack } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
-import { type Answer, BLOW, breathes, FOLLOWS, forms, isAnimal, type Route, Session } from "../logic";
+import {
+  type Answer,
+  BLOW,
+  breathes,
+  type Choice,
+  FOLLOWS,
+  forms,
+  GOES,
+  isAnimal,
+  type Paper,
+  type Route,
+  Session,
+  type Way,
+} from "../logic";
 import Game, { forget } from "./Game";
 import { answers, said } from "./words";
 
@@ -32,29 +45,33 @@ const inSea = {
 };
 const quiet = { onFinish: vi.fn(), onMoment: vi.fn() };
 
-test("one finds the chisel, counts the blows, and sees through how many sheets one of them goes", async () => {
+test("one finds out about the day, cuts paper for it, and then looks for the next neighbour", async () => {
   const onSave = vi.fn();
   start({ onSave });
   expect(title("קופצים לשכנים")).toBeTruthy();
   press("הלאה");
-  expect(title("מקסיקו: נייר גזור לחג")).toBeTruthy();
+  expect(title("מקסיקו: מתכוננים ליום המתים")).toBeTruthy();
+  press("שלט");
+  await goes(GOES + 0.2);
+  expect(title("לא שלט")).toBeTruthy();
+  press("הלאה");
+  expect(screen.queryByRole("button", { name: "שלט" })).toBe(null);
+  press("פרחים");
+  press("לדלג אל הסוף");
+  expect(title("הפרחים מראים את הדרך")).toBeTruthy();
+  press("הלאה");
+  expect(title("מכינים נייר לשולחן")).toBeTruthy();
   const other = ["ישר", "עגול", "זווית"].find((name) => screen.queryByRole("button", { name })) as string;
   press(other);
   await goes(BLOW.begins + BLOW.each + BLOW.ends + 0.2);
   expect(title(/משאיר/)).toBeTruthy();
   press("הלאה");
-  expect(screen.queryByRole("button", { name: other })).toBe(null);
   press("קשת");
   press("לדלג אל הסוף");
   expect(title("שתי קשתות, וזה עלה")).toBeTruthy();
   press("הלאה");
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "paper" }));
-  for (let i = 0; i < 3 && title("כמה מכות צריך?"); i++) {
-    fireEvent.click(screen.getAllByRole("button", { name: /מכות$|^מכה אחת$/ })[0] as HTMLElement);
-    press("לדלג אל הסוף");
-    press("הלאה");
-  }
-  expect(title("וכמה דפים נחתכו?")).toBeTruthy();
+  expect(title("נייר לכל הרחוב")).toBeTruthy();
   // The points at the sides come by themselves, a moment after the rest.
   await act(async () => void (await import("@brainy/ui/points")));
   press("הערימה");
@@ -64,6 +81,16 @@ test("one finds the chisel, counts the blows, and sees through how many sheets o
   press("לדלג אל הסוף");
   expect(title("היו שם 50 דפים")).toBeTruthy();
   press("הלאה");
+  expect(title("ערב יום המתים")).toBeTruthy();
+  press("הלאה");
+  expect(title("מי השכנה הבאה?")).toBeTruthy();
+  press("גואטמלה");
+  press("לדלג אל הסוף");
+  expect(title("גואטמלה נמצאת מדרום")).toBeTruthy();
+  press("הלאה");
+  press("ארצות הברית");
+  press("לדלג אל הסוף");
+  expect(title("ארצות הברית, מצפון")).toBeTruthy();
   press("הלאה");
   expect(title("חלון בתוך הים")).toBeTruthy();
 });
@@ -94,7 +121,7 @@ test("one guesses, looks who goes up, and then knows another one by its tail", a
   press("הלאה");
   expect(onFinish).toHaveBeenCalledOnce();
   press("עוד פעם");
-  expect(title("מקסיקו: נייר גזור לחג")).toBeTruthy();
+  expect(title("מקסיקו: מתכוננים ליום המתים")).toBeTruthy();
 });
 
 test("the jelly tells a little, and leads to the DNA only whoever presses that too", async () => {
@@ -142,12 +169,12 @@ test("nothing that helps or explains names the one that goes up, and every word 
     };
     reads();
     s.next();
-    for (let guard = 0; s.state.phase === "paper" && guard < 30; guard++) {
-      const { paper } = s;
-      const { phase, round, tried } = paper.state;
+    for (let guard = 0; ["paper", "way"].includes(s.state.phase) && guard < 40; guard++) {
+      const here = s.here as Paper | Way;
+      const { phase, round, tried } = here.state;
       if (phase === "guess") {
         const told = [reads()];
-        for (const p of paper.points) {
+        for (const p of here.points) {
           s.point(p);
           told.push(reads());
         }
@@ -161,14 +188,19 @@ test("nothing that helps or explains names the one that goes up, and every word 
           told.push(reads());
           s.shows("on");
         }
-        // No number that is the answer, and not the name of the chisel beside that of the form.
-        if (round === 2) expect(told.join(" ")).not.toMatch(/50|חמישים/);
-        if (!round) for (const t of told) expect(t).not.toMatch(/האזמל (העגול|המקושת|הישר)|אזמל הזווית/);
-        const left = paper.answers.filter((a) => !tried.includes(a));
-        s.choose(left[seed % left.length] as Answer);
+        // No number that is the answer, no name of a country, and not the chisel where one looks for it.
+        const all = told.join(" ");
+        if (s.state.phase === "way") expect(all).not.toMatch(/ארצות הברית|גואטמלה|בליז/);
+        else if (round === 2) expect(all).not.toMatch(/50|חמישים/);
+        else if (round && s.paper.state.task.craft === "tool")
+          expect(all).not.toMatch(/האזמל (העגול|המקושת|הישר)|אזמל הזווית/);
+        const left = (here.answers as readonly Choice[]).filter(
+          (a) => !(tried as readonly Choice[]).includes(a),
+        );
+        s.choose(left[seed % left.length] as Choice);
       } else {
         reads();
-        if (phase === "cuts") s.saw();
+        if (phase === "looks") s.saw();
         else s.next();
       }
     }

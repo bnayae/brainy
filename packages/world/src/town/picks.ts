@@ -18,6 +18,8 @@ export interface Offer {
   reach: number;
   /** When the question comes one walks here first: in the picture, and in none of the circles. */
   start: readonly [x: number, z: number];
+  /** All of them come up at once, where their names are written beside them from the start. */
+  together?: true;
 }
 
 /** Metres: how wide a drawing is in a usual circle. */
@@ -117,7 +119,8 @@ export class Picks {
     const low = Math.min(1, this.offer.size / 0.6);
     const long = Math.min(1.5, 1 / Math.max(0.3, Math.sin(tilt)));
     this.#boards.forEach(({ mesh }, i) => {
-      const come = calm ? 1 : Math.min(1, Math.max(0, (this.#time - WAIT - i * BETWEEN) / JUMP));
+      const begins = this.offer.together ? 0 : WAIT + i * BETWEEN;
+      const come = calm ? 1 : Math.min(1, Math.max(0, (this.#time - begins) / JUMP));
       const again =
         calm || this.#wrong[i] ? 0 : Math.min(1, Math.max(0, (this.#idle - REST - i * BETWEEN) / JUMP));
       const scale = come <= 0 ? 0 : 1 + 2.7 * (come - 1) ** 3 + 1.7 * (come - 1) ** 2;
