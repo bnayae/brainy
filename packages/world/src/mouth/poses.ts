@@ -14,7 +14,7 @@ export interface Pose {
   spread: number;
   /** An actual smile: the corners back and up, the lips thinner, the cheek lifted. */
   smile: number;
-  /** The lower lip goes in, to the edge of the upper teeth. */
+  /** How far the lower lip is drawn in, under the upper teeth. The chin below it stays. */
   bite: number;
   /** 1: the way to the nose is closed. */
   velum: number;
@@ -29,6 +29,8 @@ export interface Pose {
   blunt: number;
   /** Its upper side from the tip to the root, in the middle: [z, to the back, and y, up]. */
   tongue: readonly (readonly [z: number, y: number])[];
+  /** How much of the light at the place of the sound is seen. On the lips it would wash them out. */
+  shine: number;
   /** Where it touches, or comes nearest. */
   touch: readonly [x: number, y: number, z: number];
 }
@@ -59,6 +61,7 @@ const row = ({ tongue, touch, ...o }: Row): Pose => {
     root: 1.5,
     thick: 1,
     blunt: 0,
+    shine: 1,
     ...o,
     tongue: tongue.map(at),
     touch: [0, y, z],
@@ -107,7 +110,7 @@ const sounds = {
     ],
     touch: [205, 536],
   }),
-  /** Soft and flat, and the tip lies between the teeth. */
+  /** Soft and flat, and the tip lies between the teeth and touches the edge of the upper ones. */
   th: row({
     jaw: 0.034,
     up: 0.18,
@@ -118,12 +121,12 @@ const sounds = {
     free: 0.9,
     thick: 0.72,
     tongue: [
-      [246, 537],
-      [272, 537],
-      [322, 536],
-      [398, 532],
-      [486, 534],
-      [566, 550],
+      [244, 526],
+      [272, 525],
+      [322, 526],
+      [398, 526],
+      [486, 531],
+      [566, 549],
       [630, 592],
       [664, 668],
       [676, 760],
@@ -351,19 +354,20 @@ const sounds = {
     ],
     touch: [316, 550],
   }),
-  /** Of ship: lower and looser than ee. */
+  /** Of ship: lower and looser than ee. In i, e, a and y the tip rests behind the lower front teeth. */
   i: row({
     jaw: 0.055,
     low: -0.18,
     spread: 0.25,
+    narrow: 0.72,
     free: 0.4,
     root: 1.1,
     thick: 0.85,
     tongue: [
-      [318, 578],
-      [318, 540],
-      [338, 500],
-      [382, 463],
+      [296, 580],
+      [298, 542],
+      [326, 501],
+      [378, 463],
       [450, 440],
       [548, 454],
       [624, 524],
@@ -378,14 +382,15 @@ const sounds = {
     up: 0.4,
     low: -0.14,
     spread: 0.3,
+    narrow: 0.72,
     free: 0.4,
     root: 1.1,
     thick: 0.85,
     tongue: [
-      [330, 604],
-      [330, 568],
-      [352, 528],
-      [398, 493],
+      [308, 604],
+      [311, 568],
+      [341, 528],
+      [392, 493],
       [462, 470],
       [550, 466],
       [626, 508],
@@ -400,14 +405,15 @@ const sounds = {
     up: 0.5,
     low: -0.1,
     spread: 0.4,
+    narrow: 0.72,
     free: 0.4,
     root: 1.1,
     thick: 0.85,
     tongue: [
-      [356, 644],
-      [352, 608],
-      [374, 568],
-      [414, 518],
+      [327, 648],
+      [328, 612],
+      [360, 568],
+      [408, 518],
       [472, 476],
       [556, 460],
       [634, 500],
@@ -565,25 +571,29 @@ const later = {
     ],
     touch: [620, 412],
   }),
-  /** The lower lip lies lightly at the edge of the upper teeth. f is the same, without the hum. */
+  /**
+   * The lower lip is drawn in and up until its inner edge touches the upper teeth, and the tongue lies low. f is the same,
+   * without the hum.
+   */
   v: row({
-    jaw: 0.02,
-    up: 0.26,
-    low: 0.3,
-    bite: 1,
+    jaw: 0.055,
+    up: 0.33,
+    low: 0.7,
+    bite: 2,
+    shine: 0.2,
     free: 0.5,
     root: 1.1,
     thick: 0.85,
     tongue: [
-      [304, 566],
-      [312, 536],
-      [350, 512],
-      [410, 498],
-      [486, 494],
-      [566, 506],
-      [634, 548],
-      [670, 626],
-      [682, 740],
+      [302, 574],
+      [310, 548],
+      [348, 530],
+      [410, 521],
+      [486, 518],
+      [566, 524],
+      [634, 558],
+      [672, 634],
+      [684, 745],
     ],
     touch: [240, 528],
   }),
@@ -640,14 +650,15 @@ const later = {
     up: 0.34,
     low: -0.16,
     spread: 0.35,
+    narrow: 0.72,
     free: 0.3,
     root: 1,
     thick: 0.85,
     tongue: [
-      [316, 566],
-      [312, 524],
-      [328, 474],
-      [366, 424],
+      [296, 570],
+      [298, 526],
+      [320, 474],
+      [364, 424],
       [444, 401],
       [540, 419],
       [604, 487],

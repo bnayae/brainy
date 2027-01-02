@@ -93,7 +93,7 @@ export class Air {
     this.before = mesh(10);
   }
   /** Where it goes in this pose. */
-  set({ tongue, touch: [, gy, gz] }: Pose, flow: Flow) {
+  set({ tongue, bite, touch: [, gy, gz] }: Pose, flow: Flow) {
     const { open } = flow;
     const way: [number, number][] = [
       [-7.9, -4.6],
@@ -108,7 +108,15 @@ export class Air {
     way.push([gz, gy + 0.06 + open * 0.2]);
     if (gz < -0.3) way.push([-0.12, -0.05 - open * 0.3]);
     const out = Math.max(tongue[0]?.[0] ?? 0, gz, 0.2);
-    way.push([out + 0.7, -0.42], [out + 1.9, -0.75], [out + 4.2, -1.1], [out + 7.5, -1.5]);
+    // Between the teeth and a lip that is drawn in it goes straight out, and not over the lip.
+    const straight = clamp(bite);
+    for (const [z, free, held] of [
+      [0.7, -0.42, -0.02],
+      [1.9, -0.75, -0.1],
+      [4.2, -1.1, -0.22],
+      [7.5, -1.5, -0.32],
+    ] as const)
+      way.push([out + z, lerp(free, held, straight)]);
     this.#way = way;
     this.#flow = flow;
   }

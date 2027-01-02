@@ -280,7 +280,7 @@ void main(){
     const u = this.#u;
     u.eye.value.copy(this.camera.position);
     u.time.value = this.#calm ? 0.5 : this.#time;
-    u.glow.value = this.glow * 0.55;
+    u.glow.value = this.glow * this.pose.shine * 0.55;
     u.glass.value = glass;
     for (const o of this.#clear) o.visible = glass > 0.01;
     return this.#blows > 0.01;

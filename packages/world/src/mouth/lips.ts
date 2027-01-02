@@ -93,6 +93,8 @@ export class Face extends Sheet {
     const lower = swing(-0.16, 0.9, jaw)[0] + low;
     const open = sm(0.4, 2.8, up - lower);
     const middle = lerp(up, lower, lerp(0.5, 0.42, open));
+    /** How far the lower lip is drawn in, most of all in its middle. */
+    const tuck = (cos: number) => 0.42 * bite * (1 - 0.6 * cos * cos);
     const around = Array.from({ length: this.cols }, (_, i) => {
       const t = (i / this.cols) * Math.PI * 2;
       const [cos, sin] = [Math.cos(t), Math.sin(t)];
@@ -115,7 +117,7 @@ export class Face extends Sheet {
         lerp(0.36, 0.3, open) * x * x +
         0.45 * smile * Math.abs(cos) ** 4 -
         down * (1.5 * (1 - Math.cos(jaw)) + 0.55 * Math.sin(jaw)) -
-        down * 0.42 * bite * (1 - 0.6 * cos * cos);
+        down * tuck(cos);
       const tight = 1 - 0.95 * smile * cos ** 4;
       const over = [
         [0.62 * tight, z - 0.92],
@@ -166,7 +168,9 @@ export class Face extends Sheet {
       const [x, y, z] = move(was(row, col));
       const [x0, y0, z0] = move(was(LIP - 1, col));
       const k = clamp(1 - f) ** 2.4;
-      return [x + (ex - x0) * k, y + (ey - y0) * k, z + (ez - z0) * k];
+      // The lip that is drawn in takes little of the chin with it.
+      const inward = sm(0.45, -0.45, c.sin) * tuck(c.cos);
+      return [x + (ex - x0) * k, y + (ey - y0) * k, z + (ez - z0 + inward) * k - inward * clamp(1 - f) ** 7];
     };
   }
 }
