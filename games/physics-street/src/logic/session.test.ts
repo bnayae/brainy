@@ -48,7 +48,7 @@ const jumps = (s: Session) => {
       const { world, mark, step, n } = s.state.trip as Trip;
       const [over, under] = PULLS[world];
       s.mark(step === "share" ? over - n : step === "one" ? under - n : under - mark);
-      s.leap();
+      if (step !== "guess") s.leap();
     }
     // Nothing stands over whoever jumps but what the jump is for.
     expect(s.told.more).toBe("");

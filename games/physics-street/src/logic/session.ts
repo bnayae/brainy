@@ -1,5 +1,5 @@
 import { leaps, type Show, shows, solves } from "./fall";
-import { counts, fill, further, hintOf, kindOf, land, leaves, marked, offered, type Trip, testedOf, toldOf, turned, type WorldId } from "./leap"; // biome-ignore format: in a line
+import { counts, fill, further, hintOf, kindOf, land, leaves, marked, offered, reachOf, type Side, type Trip, testedOf, toldOf, turned, type WorldId } from "./leap"; // biome-ignore format: in a line
 import { type Chance, type Made, make, ordered, told } from "./made";
 import {
   type Act,
@@ -265,6 +265,10 @@ export class Session {
   mark(by: number): number {
     const { trip, show, done } = this.#state;
     if (!trip || show || done) return 0;
+    if (trip.step === "guess") {
+      this.guess(by > 0 ? "more" : "less");
+      return 0;
+    }
     const now = turned(trip, by);
     if (now === trip) return 0;
     // After the jump it is over once both are the same.
@@ -273,10 +277,18 @@ export class Session {
     if (over) this.#over();
     return counts(now) ? now.n - trip.n : now.mark - trip.mark;
   }
+  /** Higher than a metre, or not so high. Whoever guesses it goes on to work it out. */
+  guess(side: Side) {
+    const { trip, show } = this.#state;
+    if (trip?.step !== "guess" || show) return;
+    const right = side === reachOf(trip.world);
+    if (!right) this.#row = 0;
+    this.#set({ trip: right ? further(trip) : { ...trip, guessed: side, off: true }, point: null, hint: false, missed: !right }); // biome-ignore format: in a line
+  }
   /** What the button does there: the next step of the sum, and after it the jump. */
   leap() {
     const { trip, show, done, misses, hits, been } = this.#state;
-    if (!trip || show || done || trip.came) return;
+    if (!trip || show || done || trip.came || trip.step === "guess") return;
     const right = marked(trip);
     if (!leaves(trip)) {
       if (!right) this.#row = 0;

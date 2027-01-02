@@ -180,7 +180,6 @@ function leapsOf({ trip, all, been, done, show, round, opens }: State): Leaps {
   const aim = aimOf(trip);
   const [all_, under] = PULLS[world];
   const place = `הכבידה ב${NAMES[world]}`;
-  const guess = aim > 1 ? "יותר ממטר" : aim < 1 ? "פחות ממטר" : "";
   return {
     world,
     tall: Math.max(seenOf(trip), over ? Math.min(16, Math.ceil(came) + 1) : 0),
@@ -188,16 +187,17 @@ function leapsOf({ trip, all, been, done, show, round, opens }: State): Leaps {
     parts: parts === 1 ? 10 : parts,
     levels: [
       metre,
-      // Where both are the same there is only one of them.
-      ...(over && Math.abs(aim - came) < 1e-6
+      // Nothing is marked while one only guesses, and where both are the same there is only one of them.
+      ...(step === "guess" || (over && Math.abs(aim - came) < 1e-6)
         ? []
-        : [{ kind: "mine", at: aim, name: step === "guess" ? guess : over ? (step === "alone" ? "הסימן" : "") : writtenOf(aim, trip) } as const]), // biome-ignore format: in a line
+        : [{ kind: "mine", at: aim, name: over ? (step === "alone" ? "הסימן" : "") : writtenOf(aim, trip) } as const]), // biome-ignore format: in a line
       ...(over ? [{ kind: "came", at: came, name: high(world) } as const] : []),
     ],
     trail: over ? came : 0,
     pull: [all_, under],
     // First as if only one of its parts were there.
     shares: step === "one" && all_ > 1 ? [1, under, "רק חלק אחד"] : [all_, under, place],
+    cuts: counts(trip) && !trip.came,
     stack: step === "one" ? { metres: n, by: 1 } : step === "share" ? { metres: under, by: n } : undefined,
   };
 }

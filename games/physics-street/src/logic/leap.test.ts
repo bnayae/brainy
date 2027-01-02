@@ -152,10 +152,11 @@ describe("a round beside the ruler", () => {
   const sets = (s: Session, right = true) => {
     const { world, step } = trip(s);
     const [over, under] = PULLS[world];
-    const goal = step === "guess" ? over + Math.sign(under - over) : step === "share" ? over : under;
+    if (step === "guess") return s.guess(under > over === right ? "more" : "less");
+    const goal = step === "share" ? over : under;
     const now = counts(trip(s)) ? trip(s).n : trip(s).mark;
     s.mark(goal - now);
-    if (!right) s.mark(step === "guess" ? 2 * Math.sign(over - under) : goal > 2 ? -1 : 1);
+    if (!right) s.mark(goal > 2 ? -1 : 1);
     s.leap();
   };
   const jump = (s: Session, right = true) => {
@@ -181,7 +182,9 @@ describe("a round beside the ruler", () => {
     const s = begin();
     s.act("jupiter");
     sets(s, false);
-    expect([trip(s).step, trip(s).off, s.state.missed]).toEqual(["guess", true, true]);
+    expect([trip(s).step, trip(s).guessed, s.state.missed]).toEqual(["guess", "more", true]);
+    s.leap();
+    expect(s.state.show).toBe(null);
     sets(s);
     expect([trip(s).step, trip(s).n, s.state.missed]).toEqual(["one", 1, false]);
     sets(s, false);

@@ -71,11 +71,11 @@ test("one goes to other worlds, sets the mark, jumps, and sees the sum and then 
     for (let i = 0; i < Math.abs(by); i++) fireEvent.click(button(by > 0 ? "עוד אחד" : "פחות אחד"));
   };
   // First one guesses on which side of a metre it is, and then the sum is built out of metres.
-  sets("איפה הסימן: 1 מטר");
-  await press("זה הניחוש");
+  expect(screen.queryByRole("button", { name: "לקפוץ בירח" })).toBeNull();
+  await press("פחות ממטר");
   await title("רגע, יותר ממטר או פחות?");
-  more(4);
-  await press("זה הניחוש");
+  expect(button("פחות ממטר").getAttribute("aria-disabled")).toBe("true");
+  await press("יותר ממטר");
   await title("פי כמה גבוה?");
   expect(screen.getByRole("img", { name: "1 : 1/6 = 1 × 1" })).toBeTruthy();
   more(3);
@@ -90,12 +90,11 @@ test("one goes to other worlds, sets the mark, jumps, and sees the sum and then 
   await press("הלאה");
   await title("כמה גבוה נקפוץ בעולם אחר?");
   for (const [name, world, guess, one, share] of [
-    ["מאדים 3/8", "מאדים", 4, 7, 2],
-    ["צדק 2 1/2", "צדק", -2, 1, 4],
+    ["מאדים 3/8", "מאדים", "יותר ממטר", 7, 2],
+    ["צדק 2 1/2", "צדק", "פחות ממטר", 1, 4],
   ] as const) {
     await press(name);
-    more(guess);
-    await press("זה הניחוש");
+    await press(guess);
     await title("קודם, רק חלק אחד");
     more(one);
     await press("זה מה שיוצא");
@@ -170,10 +169,13 @@ test("help is always there: a small hint, and the steps, which say that there is
   expect(screen.queryByRole("region", { name: "איך דברים נופלים?" })).toBeNull();
 });
 
-test("beside the ruler help works out another world from beginning to end, and one comes back to the same mark", async () => {
+test("beside the ruler help works out another world from beginning to end, and one comes back to the same sum", async () => {
   start({ saved: { round: "leap", tried: [] } });
   await press("צדק 2 1/2");
-  const before = screen.getByRole("group", { name: /איפה הסימן/ }).getAttribute("aria-label");
+  await press("פחות ממטר");
+  fireEvent.click(button("עוד אחד"));
+  const set = () => screen.getByRole("group", { name: "כמה מטרים: 2" });
+  expect(set()).toBeTruthy();
   fireEvent.click(button("עזרה"));
   fireEvent.click(button("איך מחשבים?"));
   const sheet = screen.getByRole("region", { name: "איך מחשבים כמה גבוה קופצים?" });
@@ -184,7 +186,7 @@ test("beside the ruler help works out another world from beginning to end, and o
   fireEvent.click(button("הבא"));
   expect(sheet.textContent).toMatch(/קצת פישטנו/);
   fireEvent.click(button("הבנתי"));
-  expect(screen.getByRole("group", { name: /איפה הסימן/ }).getAttribute("aria-label")).toBe(before);
+  expect(set()).toBeTruthy();
 });
 
 test("one may begin from any round", async () => {

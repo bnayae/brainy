@@ -201,6 +201,60 @@
 .ps-sum [data-tone="came"] {
   color: var(--right);
 }
+/* The first guess: two that one points at, above the metre and under it. */
+.ps-ways {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+}
+.ps-ways[data-stands] {
+  inset: 0 auto auto 0;
+  display: grid;
+  /* Between them is the name of the metre. */
+  gap: 34px;
+}
+.ps-ways button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 76px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 1rem / 1.2 var(--font-text);
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 14px var(--halo);
+  cursor: pointer;
+}
+.ps-ways button > i {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+}
+.ps-ways svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* This one was tried. */
+.ps-ways [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
 /* What one sets now, as an empty box that is being filled. */
 .ps-sum [data-tone="set"] {
   min-width: 1.5em;

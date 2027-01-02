@@ -42,6 +42,8 @@ export interface Leaps {
   pull?: readonly [over: number, under: number];
   /** So many of its parts one looks at, of how many that the pull of the earth has, and what they are called. */
   shares?: readonly [over: number, under: number, name: string];
+  /** They are wholes at first, and then one sees them cut. */
+  cuts?: boolean;
   /** Metres that stand one on the other beside it, and by how many they are shared. */
   stack?: { metres: number; by: number };
   /** Up to how many metres it goes, and into how many parts each of them is cut. */
@@ -430,23 +432,28 @@ export class Ruler {
     // All of the pull of the earth, and under it what is there of it: the parts that are too many fall out.
     this.#bars.visible = true;
     // As large in every step.
-    const all = (wide ? 2.5 : 2.16) * big;
+    const all = (wide ? 2.5 : 1.98) * big;
     const long = all * Math.min(1, under / over);
     const each = long / of;
-    const [mid, high] = [LEAP.z - (wide ? 168 * metre : 0.61 * big), 0.34 * big];
+    const [mid, high] = [LEAP.z - (wide ? 168 * metre : 0.63 * big), 0.32 * big];
     const left = mid - all / 2;
     let n = 0;
+    // First there are wholes, and then one sees how each of them is cut.
+    const cut = is.cuts ? Math.min(1, Math.max(0, this.#since - 0.5) / 0.35) : 1;
     const put = (i: number, y: number, falls: number, lean: number, bright: number) => {
-      o3.position.set(3, y - falls, left + (i + 0.5) * each);
+      // Until it is cut, the parts of a whole lie close together around its middle.
+      const from = Math.floor(i / of) * of;
+      const middle = (from + Math.min(from + of, Math.max(there, of))) / 2;
+      o3.position.set(3, y - falls, left + (i + 0.5 - (1 - cut) * 0.14 * (i + 0.5 - middle)) * each);
       o3.rotation.set(lean, 0, 0);
       o3.scale.set(0.05, high, each * 0.86);
       o3.updateMatrix();
       this.#bars.setMatrixAt(n, o3.matrix);
       this.#bars.setColorAt(n++, bright ? GOLDEN : FALLEN); // biome-ignore format: in a line
     };
-    const [top, low] = wide ? [1.75 * big, 0.6 * big] : [4.1 * big, 3.05 * big];
+    const [top, low] = wide ? [1.75 * big, 0.6 * big] : [3.62 * big, 2.72 * big];
     for (let i = 0; i < of; i++) put(i, top, 0, 0, 1);
-    const falls = Math.min(1, Math.max(0, this.#since - 0.9) / 0.7) ** 2;
+    const falls = Math.min(1, Math.max(0, this.#since - 1.2) / 0.7) ** 2;
     for (let i = 0; i < Math.max(there, of); i++) {
       // Those on the left fall, so that what is left is counted from the ruler.
       const stays = i >= of - there;

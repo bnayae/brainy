@@ -58,13 +58,17 @@ export const seenOf = (t: Trip) => {
  * well sets the mark `alone`.
  */
 export type Step = "guess" | "one" | "share" | "alone";
+/** The first guess: it goes higher than a metre, or not so high. */
+export type Side = "more" | "less";
 export interface Trip {
   world: WorldId;
-  /** What one guessed, or worked out alone, in parts of a metre. */
+  /** What one worked out alone, in parts of a metre. */
   mark: number;
   step: Step;
   /** How many metres stand there, or by how many they are shared. */
   n: number;
+  /** What one guessed, and it wasn't so. */
+  guessed?: Side;
   /** What one answered before the jump, and it wasn't so. */
   off?: boolean;
   /** One has jumped, and now sets right what wasn't so. */
@@ -89,12 +93,10 @@ export const leaves = ({ step, world }: Trip) =>
 /** What is set now, and what it should be. */
 const setOf = (t: Trip) => (counts(t) ? t.n : t.mark);
 const goalOf = ({ world, step }: Trip) => PULLS[world][step === "share" ? 0 : 1];
-/** It is where one comes to, or for the first guess at least on the right side of a metre. */
-export const marked = (t: Trip) => {
-  if (t.step !== "guess") return setOf(t) === goalOf(t);
-  const [over, under] = PULLS[t.world];
-  return Math.sign(t.mark - over) === Math.sign(under - over);
-};
+/** It is where one comes to. */
+export const marked = (t: Trip) => t.step !== "guess" && setOf(t) === goalOf(t);
+/** On which side of a metre it is. */
+export const reachOf = (world: WorldId): Side => (PULLS[world][0] < PULLS[world][1] ? "more" : "less");
 /** So high what one set says that one comes, as one amount over another. */
 const saysOf = ({ world, step, n, mark }: Trip): readonly [over: number, under: number] =>
   step === "one" ? [n, 1] : step === "share" ? [PULLS[world][1], n] : [mark, partsOf(world)];
@@ -110,11 +112,11 @@ export function turned(t: Trip, by: number): Trip {
   return { ...t, off: false, ...(counts(t) ? { n: now } : { mark: now }) };
 }
 /** The next step, before one jumps. */
-export const further = (t: Trip): Trip => ({
-  ...t,
-  step: t.step === "guess" ? "one" : "share",
+export const further = ({ world, mark, step }: Trip): Trip => ({
+  world,
+  mark,
+  step: step === "guess" ? "one" : "share",
   n: 1,
-  off: false,
 });
 
 /** From what is easy to work out to what is hard. */
@@ -158,13 +160,15 @@ const then = (...all: Piece[]): Piece[] => [{ text: "=" }, ...all];
 /** More than one is first written as one fraction. */
 const whole = ([over, under]: readonly [over: number, under: number]) =>
   over > under ? [then({ text: "1" }, { text: ":" }, { text: `${over}/${under}`, tone: "pull" })] : [];
+/** Every whole was cut into so many, so what stands on both sides has grown alike. */
+const both = (n: number, under: number): Piece => ({ text: `${n}`, under: `פי ${under}` });
 /** 1 : 3/8 = 8 : 3 = 2 2/3. First what one begins with, and then each step: as if only one part were there, and then all of them. */
 export function sumOf(pull: readonly [over: number, under: number]): Piece[][] {
   const [over, under] = pull;
   const begin = begins(written(over, under));
   const came = then({ text: written(under, over), under: "מטר", tone: "came" });
   if (over === 1) return [begin, then({ text: "1" }, { text: "×" }, { text: `${under}` }), came];
-  return [begin, ...whole(pull), then({ text: `${under}` }, { text: ":" }, { text: `${over}` }), came];
+  return [begin, ...whole(pull), then(both(under, under), { text: ":" }, both(over, under)), came];
 }
 /** As much of it as is there before the jump, with what one sets now. */
 export function buildsOf({ world, step, n, mark }: Trip): Piece[][] {
@@ -174,7 +178,10 @@ export function buildsOf({ world, step, n, mark }: Trip): Piece[][] {
   if (step === "alone") return [begins(written(over, under)), then(set(written(mark, over)))];
   // For one part of the pull, and for the moon that is all of it.
   if (step === "one") return [begins(`1/${under}`), then({ text: "1" }, { text: "×" }, set(`${n}`))];
-  return [begins(written(over, under)), then({ text: `${under}` }, { text: ":" }, set(`${n}`))];
+  return [
+    begins(written(over, under)),
+    then(both(under, under), { text: ":" }, { ...both(n, under), tone: "set" }),
+  ];
 }
 
 /** What one reads there: before the jump, and once one is down again. In all of it {in} is the world, and so on. */

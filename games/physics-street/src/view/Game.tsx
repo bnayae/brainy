@@ -20,7 +20,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { type Physics, physics } from "@brainy/world/physics";
+import { type Physics, POST, physics } from "@brainy/world/physics";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
@@ -46,6 +46,7 @@ import { Example, Guide, Taste } from "./Pages";
 import { Say, Sum } from "./Say";
 import { choiceAt, Scene } from "./scene";
 import { choose, Drawn, ideas, jump, lines, Rings } from "./signs";
+import { Ways } from "./Ways";
 import { World } from "./World";
 import "./game.css";
 
@@ -177,7 +178,10 @@ export default function Game({
   /** The board is turned up by hand now. */
   const rises = angle !== null && !show;
   /** The mark on the ruler is set now, in another world. */
-  const marks = !!trip && !done && !show;
+  const works = !!trip && !done && !show;
+  /** Only on which side of a metre it is. */
+  const guesses = works && trip.step === "guess";
+  const marks = works && !guesses;
   const turns = rises || marks;
   /** There is only one thing to do, and that is to go on. */
   const on = opens || (done && !show);
@@ -203,17 +207,17 @@ export default function Game({
     help.set(false);
     scene.walk();
   }, [help.set, scene]);
-  useKeys(town, walks, act, walk, turns ? turn : null);
+  useKeys(town, walks, act, walk, turns || guesses ? turn : null);
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(guide) + Number(taste) + Number(turns);
+  const deep = Number(help.open) + Number(guide) + Number(taste) + Number(turns || guesses);
   const back = () => {
     if (menu) return signs.back();
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
     if (taste) return setTaste(false);
-    if (marks) return session.home();
+    if (works) return session.home();
     if (turns) return session.let();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -230,21 +234,23 @@ export default function Game({
           : "ask";
   const say = on
     ? "לוחצים על החץ כדי להמשיך."
-    : turns
-      ? marks
-        ? trip.step === "one"
-          ? "מסובבים את הגלגל כדי להוסיף מטרים."
-          : trip.step === "share"
-            ? "מסובבים את הגלגל כדי לחלק את המטרים."
-            : "מסובבים את הגלגל כדי להזיז את הסימן."
-        : "מסובבים את הגלגל עם האצבע, כמו שעון."
-      : choice
-        ? `לוחצים על הכפתור מימין: ${choice.word}.`
-        : door
-          ? `כאן חוזרים ${homeward}.`
-          : round.id === "story"
-            ? "הולכים אל העיגול שעל השביל."
-            : "נכנסים לאחד העיגולים שעל השביל.";
+    : guesses
+      ? "נוגעים בחץ למעלה או בחץ למטה."
+      : turns
+        ? marks
+          ? trip.step === "one"
+            ? "מסובבים את הגלגל כדי להוסיף מטרים."
+            : trip.step === "share"
+              ? "מסובבים את הגלגל כדי לחלק את המטרים."
+              : "מסובבים את הגלגל כדי להזיז את הסימן."
+          : "מסובבים את הגלגל עם האצבע, כמו שעון."
+        : choice
+          ? `לוחצים על הכפתור מימין: ${choice.word}.`
+          : door
+            ? `כאן חוזרים ${homeward}.`
+            : round.id === "story"
+              ? "הולכים אל העיגול שעל השביל."
+              : "נכנסים לאחד העיגולים שעל השביל.";
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && done && !show ? link : undefined;
   const mid = session.begun && {
@@ -281,7 +287,9 @@ export default function Game({
           className="ps"
           data-menu={menu || undefined}
           data-sum={marks || undefined}
-          data-high={onRails.includes(round.id) || onBoard.includes(round.id) || !!state.wet || undefined}
+          data-high={
+            onRails.includes(round.id) || onBoard.includes(round.id) || !!state.wet || guesses || undefined
+          }
         >
           {flat ? (
             <div className="ps-flat" />
@@ -359,6 +367,16 @@ export default function Game({
               onTurn={(by) => session.mark(by)}
             />
           )}
+          {guesses && (town || flat) && !over && (
+            <Ways
+              trip={trip}
+              at={town && (() => town.seen([POST.x, 1, POST.z]))}
+              onGuess={(side) => {
+                sound.play("tap");
+                session.guess(side);
+              }}
+            />
+          )}
           {walks && !turns && (
             <Stick
               onMove={(x, y) => {
@@ -387,15 +405,10 @@ export default function Game({
                   />
                 </Next>
               ) : trip ? (
-                !trip.came && (
+                !trip.came &&
+                !guesses && (
                   <Action
-                    name={
-                      leaves(trip)
-                        ? `לקפוץ ב${NAMES[trip.world]}`
-                        : trip.step === "guess"
-                          ? "זה הניחוש"
-                          : "זה מה שיוצא"
-                    }
+                    name={leaves(trip) ? `לקפוץ ב${NAMES[trip.world]}` : "זה מה שיוצא"}
                     ready={marks}
                     onPress={act}
                   >

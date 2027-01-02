@@ -11,6 +11,8 @@ export {
   type Piece,
   PULLS,
   partsOf,
+  reachOf,
+  type Side,
   seenOf,
   sumOf,
   type Trip,
