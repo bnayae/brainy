@@ -15,6 +15,11 @@ const places: Readonly<Record<string, readonly [lon: number, lat: number]>> = {
   יוון: [22, 39.4],
   נורווגיה: [9, 61.5],
   ישראל: [34.95, 31],
+  קנדה: [-102, 58],
+  מקסיקו: [-102, 24],
+  הולנד: [5.7, 52.3],
+  "ארצות הברית": [-99, 39.5],
+  מדגסקר: [46.7, -19.5],
 };
 const land = (page: Page, at: readonly [number, number]) =>
   page.evaluate(([lon, lat]) => {
