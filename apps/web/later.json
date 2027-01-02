@@ -59,6 +59,10 @@
     "files": ["town/sea/*", "ways/to/sea.avif"],
     "stays": []
   },
+  "states": {
+    "files": ["town/states/*"],
+    "stays": []
+  },
   "places": {
     "files": [
       "town/*/*",

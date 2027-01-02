@@ -1,14 +1,17 @@
 import { describe, expect, test, vi } from "vitest";
 import game from "../index";
+import coming from "../packs/coming.json" with { type: "json" };
 import { answer } from "./answer";
 import { freeze, give } from "./heat";
-import { came, counts, example, FULL, type Options, range, Session, stations, vary } from "./index";
+import { came, counts, example, FULL, type Options, range, round, Session, stations, vary } from "./index";
 import { carries } from "./lake";
 import { comesOut, crosses, depth, HARD_MS, hardness } from "./pool";
 import { lifts, needs } from "./ship";
 import { atWall, least, melt } from "./snow";
 
-const written = game.packs[0]?.items ?? [];
+/** The stations that wait for their own place (packs/coming.json) are checked as well. They come in the order of the way. */
+const all = [...(game.packs[0]?.items ?? []), ...coming.items.map((r) => round.parse(r))];
+const written = stations.flatMap((at) => all.filter((r) => r.at === at));
 /** As it was written, with its words filled in. */
 const rounds = vary(written, 0);
 const of = (id: string) => rounds.find((r) => r.id === id) as (typeof rounds)[number];

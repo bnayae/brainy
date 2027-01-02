@@ -27,7 +27,8 @@
     "shelf_adventure": 650,
     "mouths": 2000,
     "physics": 2000,
-    "sea": 2000
+    "sea": 2000,
+    "states": 2000
   },
   "streets": { "languages": 10000 },
   "install": 16000,

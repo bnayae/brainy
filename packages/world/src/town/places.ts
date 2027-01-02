@@ -325,6 +325,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       elements: new URL("../../assets/town/chemistry/elements.avif", import.meta.url).href,
       gate: new URL("../../assets/town/chemistry/gate.avif", import.meta.url).href,
       hexes: new URL("../../assets/town/chemistry/hexes.avif", import.meta.url).href,
+      journey: new URL("../../assets/town/chemistry/journey.avif", import.meta.url).href,
       "labs-1": new URL("../../assets/town/chemistry/labs-1.avif", import.meta.url).href,
       "labs-2": new URL("../../assets/town/chemistry/labs-2.avif", import.meta.url).href,
       "labs-3": new URL("../../assets/town/chemistry/labs-3.avif", import.meta.url).href,
@@ -408,6 +409,7 @@ export const intoGames = {
   winds: "השיט ברוח",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
+  states: "מסע בהר",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -422,6 +424,7 @@ export const inside: Record<string, string> = {
   winds: "sea",
   vessel: "body",
   mirrors: "languages",
+  states: "chemistry",
 };
 /** The street on whose map a place or a game stands. A game can be entered from another one, such as the sailing from the sea. */
 export const streetOf = (id: string): string =>
@@ -560,6 +563,7 @@ export const views: Record<string, string> = {
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
   mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
+  states: new URL("../../assets/town/views/states.avif", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

@@ -1,8 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { choose, help } from "./menu";
-import { shooter, slow, walk, watch } from "./walk";
+import { byMap, choose, help } from "./menu";
+import { shooter, slow, walk, watch, where } from "./walk";
 
-// It waits for an owner's word, so no gate leads to it yet: one comes by its address.
 const shot = shooter("states");
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const says = (page: Page, words: string | RegExp) =>
@@ -129,6 +128,39 @@ test.describe("on the mountain, before the snow and the wall", () => {
     await page.goBack();
     await walk(page, [0.4, -1], 0.4);
     await expect(page.locator(".b-stick")).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("one gets there from the street of chemistry, on foot or by the map, and steps out of the same gate", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/chemistry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const enter = button(page, "להיכנס אל מסע בהר");
+    const feet = test.info().project.name === "galaxy-a16-sideways";
+    if (feet) {
+      // Along the line of light, past the pool and the stall.
+      for (const at of [
+        [1.6, 16.4],
+        [5, 8.9],
+        [5.4, 0.2],
+      ] as const)
+        await walk(page, at, 0.5);
+    } else await byMap(page, "מסע בהר");
+    await expect(enter).toBeVisible({ timeout: 200_000 });
+    await page.waitForTimeout(1500);
+    await shot(page, "9-gate");
+    if (feet) await enter.click();
+    await expect(page).toHaveURL(/#\/game\/states-journey$/, { timeout: 300_000 });
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "עושים שיטפון שיפרוץ את החומה");
+    await byMap(page, "רחוב הכימיה");
+    await expect(page).toHaveURL(/#\/place\/chemistry$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const at = await where(page);
+    expect(Math.hypot((at?.x ?? 99) - 6, (at?.z ?? 99) + 3.4)).toBeLessThan(5.2);
+    await shot(page, "10-gate-back");
     expect(errors).toEqual([]);
   });
 });
