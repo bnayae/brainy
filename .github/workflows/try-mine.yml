@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/project-thread-d2zrh8] } }
 permissions: { contents: read }
-concurrency: { group: try-mine-song, cancel-in-progress: true }
+concurrency: { group: try-mine-first, cancel-in-progress: true }
 jobs:
   play:
     if: false
@@ -28,7 +28,7 @@ jobs:
           done
   film:
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { part: [listen, half, tired, wash] } }
+    strategy: { fail-fast: false, matrix: { part: [first] } }
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
