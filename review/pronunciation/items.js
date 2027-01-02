@@ -82,5 +82,11 @@ export const RACE = [
 ];
 export const FILM = [{ id: "film-round", type: "film", src: "./pics/round.mp4" }];
 export const LAST = [{ id: "overall", type: "overall" }];
-export const SECTIONS = [["sounds", SOUNDS], ["words", WORD_ITEMS], ["groups", GROUPS], ["mistakes", MISTAKES], ["race", RACE], ["film", FILM], ["overall", LAST]];
+// The second round. Which positions were corrected, and how: an item that uses one of them says so.
+const FIXED = { v: "lip", f: "lip", th: "tip", dh: "tip", i: "low", e: "low", a: "low", h: "low", y: "low" };
+const posesOf = (i) => (i.pose ? [i.pose] : ["word", "group", "mistake"].includes(i.type) ? (i.words ?? [i.word]).flatMap((w) => WORDS[w].keys.map((k) => k[1])) : []);
+const FIRST = ["word-vet", "word-fan", "word-van", "word-this", "word-yet", "word-think", "sound-v", "sound-f", "sound-th", "sound-dh"]; // what the comments were about comes first, with a picture of before and now
+const REST = [["sounds", SOUNDS], ["words", WORD_ITEMS], ["groups", GROUPS], ["mistakes", MISTAKES], ["race", RACE], ["film", FILM], ["overall", LAST]].map(([s, l]) => [s, l.map((i) => ({ ...i, fixed: [...new Set(posesOf(i).map((p) => FIXED[p]).filter(Boolean))], pair: FIRST.includes(i.id) }))]);
+const ALL = REST.flatMap((x) => x[1]);
+export const SECTIONS = [["changed", FIRST.map((id) => ALL.find((i) => i.id === id))], ...REST.map(([s, l]) => [s, l.filter((i) => !i.pair)])];
 export const ITEMS = SECTIONS.flatMap(([s, l]) => l.map((i) => ({ ...i, section: s })));

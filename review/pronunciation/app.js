@@ -35,7 +35,7 @@ function home() {
 const filter = (k, on) => { const b = el("button", { onclick: () => { only = k === "left"; home(); } }, t(k)); press(b, on); return b; };
 function card(i) {
   const done = Mine.said(i.id), look = i.type === "sound" ? el("img", { src: `./thumbs/${i.id}.webp`, alt: "", loading: "lazy", width: 96, height: 96 }) : i.type === "word" ? pic(i.word) : ["group", "mistake"].includes(i.type) ? el("span.pair", {}, i.words.map(pic)) : el("span.round", {}, svg(i.type === "overall" ? I.list : I.play));
-  return el(`button.card.bare${done ? ".done" : ""}`, { onclick: () => go(i.id) }, look, el("b", {}, title(i)), i.ipa ? el("span.small.soft.word", {}, `/${i.ipa}/`) : null, done ? el("span.tick", { "aria-label": t("saved") }, "✓") : null);
+  return el(`button.card.bare${done ? ".done" : ""}`, { onclick: () => go(i.id) }, look, el("b", {}, title(i)), i.ipa ? el("span.small.soft.word", {}, `/${i.ipa}/`) : null, i.fixed?.length && !i.pair ? el("span.new.small", {}, t("new_")) : null, done ? el("span.tick", { "aria-label": t("saved") }, "✓") : null);
 }
 
 // one item
@@ -79,6 +79,7 @@ function living(i, see) {
   see.append(...[i.pic ? el("div", {}, el("img.awake", { src: `./pics/${i.pic}.webp`, alt: "" }), el("p.small.soft", { style: "" }, `${t("wanted")}: `, el("b.word", {}, i.words[0]), ` · ${t("got")}: `, el("b.word", {}, i.words[1]))) : null, tabs, box, telling, words ? range : null, keys, views, el("div.row", {}, line), lays].filter(Boolean));
   if (i.pic) see.querySelector(".awake + p").style.textAlign = "center";
   if (!words) { what.textContent = L() ? (ROWS[i.pose].how || "הפה במנוחה, לפני מילה ואחריה.") : i.en; he.textContent = L() ? "" : ROWS[i.pose].how; }
+  if (i.fixed?.length) { const box_ = el("section.changed", {}, el("h3", {}, t("changed")), ...i.fixed.map((k) => el("p", {}, t(`f_${k}`)))); if (i.pair) box_.append(el("div.two-pics", {}, ["before", "now"].map((k) => el("figure", {}, el("img", { src: `./pics/${k}-${i.id}.webp`, alt: "", loading: "lazy", width: 200, height: 200 }), el("figcaption.small", {}, t(k)))))); see.append(box_); }
   see.append(el("div.facts", {}, i.teach ? el("p", {}, el("span", {}, `${t("teach")}: `), of(i.teach)) : null, i.say ? el("p", {}, el("span", {}, `${t("teach")}: `), of(i.say)) : null, i.basis ? el("p", {}, el("span", {}, `${t("basis")}: `), `${t(`b_${i.basis}`)}.`) : null, i.ask ? el("p.ask", {}, el("span", {}, `${t("ask")}: `), of(i.ask)) : null, el("p.small.soft", {}, t("turn"))));
   if (words) { choose(words[0]); for (const w of words) ahead(w); } mark();
   // the mouth itself: made once, and moved from item to item

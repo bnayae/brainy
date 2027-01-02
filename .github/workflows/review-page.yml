@@ -1,0 +1,34 @@
+# Only on this branch, which never goes to main: the review page of the pronunciation, in a real browser.
+name: Review page
+on: push
+permissions:
+  contents: read
+concurrency:
+  group: review-page
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ["412 892", "1280 800"]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - run: mkdir -p /tmp/shots /tmp/run && cp review/check/check.mjs /tmp/run && cd /tmp/run && npm init -y >/dev/null && npm i playwright@1.66.1 >/dev/null
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
+      - run: |
+          url=$(cat review/check/address.txt)
+          if [ "$url" = "here" ]; then (cd review/pronunciation && python3 -m http.server 8080 >/dev/null 2>&1 &) ; sleep 2; url=http://127.0.0.1:8080/; fi
+          cd /tmp/run && node check.mjs "$url" ${{ matrix.size }} /tmp/shots
+      - name: The pictures in the log
+        if: always()
+        run: |
+          python3 -m pip -q install pillow
+          for f in /tmp/shots/*.png; do
+            python3 -c "from PIL import Image;import sys;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((900,1700));i.save('/tmp/p.jpg',quality=70)" "$f"
+            echo "PICTURE $(basename $f) $(base64 -w0 /tmp/p.jpg)"
+          done

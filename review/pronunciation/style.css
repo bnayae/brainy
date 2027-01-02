@@ -53,6 +53,8 @@ textarea{min-height:112px;resize:vertical;display:block}::placeholder{color:#aab
 input[type=range]{padding:0;border:0;background:none;height:48px;accent-color:#fff;width:min(100%,440px);margin:0 auto;display:block;direction:ltr}
 .facts{display:grid;gap:10px}.facts p>span:first-child{color:var(--ink-soft)}
 .facts .ask{border-inline-start:3px solid var(--link);padding-inline-start:12px}
+.changed{display:grid;gap:10px;border-inline-start:3px solid var(--right);padding-inline-start:14px}.two-pics{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:420px}.two-pics figure{margin:0;display:grid;gap:6px;justify-items:center}.two-pics img{width:100%;height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1.5px var(--over-line),var(--lift)}.card .new{color:var(--right)}
+[dir=rtl] :is(textarea,input):placeholder-shown{direction:rtl}
 .say{border:var(--edge) solid var(--thin);border-radius:var(--radius);background:rgb(14 18 46/.5);padding:18px;display:grid;gap:18px;align-content:start}
 .q{display:grid;gap:8px;border:0;margin:0;padding:0}.q legend{padding:0;font-weight:600;margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{padding:8px 15px}

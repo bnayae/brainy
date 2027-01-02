@@ -12,12 +12,12 @@ export const SOUNDS = {
   // Between two sounds, and before a sound is made again: the lips a little apart, the tongue lying down.
   easy: row({ sign: "", word: ["", ""], how: "", place: "", glow: 0, jaw: 0.03, up: 0.10, low: -0.02, velum: 0.6, clear: 1, free: 0.9,
     tongue: [[296, 552], [320, 532], [382, 510], [470, 498], [560, 508], [628, 546], [664, 618], [676, 690], [676, 760]] }),
-  // Checked against real pictures (see comparison sheet 11): flat and low, its tip lightly between the teeth, no arch.
+  // Checked against real pictures (see comparison sheet 11): flat and low, its tip lightly between the teeth, no arch. Second round of the review: raised 1.5 mm, so that it touches the edge of the upper teeth.
   th: row({ sign: "th", word: ["th", "ink"], how: "הלשון שטוחה ורפויה, ורק הקצה נוגע קלות בשיניים.", place: "בין השיניים", jaw: 0.034, up: 0.18, low: -0.08, spread: 0.05, clear: 1, groove: 0.3, flat: 1,
-    tongue: [[246, 537], [272, 537], [322, 536], [398, 532], [486, 534], [566, 550], [630, 592], [664, 668], [676, 760]], free: 0.9, thick: 0.72, narrow: 0.86, touch: [250, 530] }),
+    tongue: [[244, 526], [272, 525], [322, 526], [398, 526], [486, 531], [566, 549], [630, 592], [664, 668], [676, 760]], free: 0.9, thick: 0.72, narrow: 0.86, touch: [250, 530] }),
   // The th of this and mother: the same mouth, and the throat hums.
   dh: row({ sign: "th", word: ["th", "is"], how: "אותו פה בדיוק, והגרון מזמזם.", place: "בין השיניים, והגרון", jaw: 0.034, up: 0.18, low: -0.08, spread: 0.05, clear: 1, groove: 0.3, flat: 1, voice: 1, lit: "th",
-    tongue: [[246, 537], [272, 537], [322, 536], [398, 532], [486, 534], [566, 550], [630, 592], [664, 668], [676, 760]], free: 0.9, thick: 0.72, narrow: 0.86, touch: [250, 530] }),
+    tongue: [[244, 526], [272, 525], [322, 526], [398, 526], [486, 531], [566, 549], [630, 592], [664, 668], [676, 760]], free: 0.9, thick: 0.72, narrow: 0.86, touch: [250, 530] }),
   // The s that is said with the tip down: the tip rests behind the lower front teeth, and the blade behind it comes up close to the ridge, with a groove along the middle.
   s: row({ sign: "s", word: ["s", "ink"], how: "קצה הלשון נח למטה, והשיניים סגורות.", place: "מעל הלשון, ליד הרכס", jaw: -0.016, up: 0.25, low: -0.27, spread: 0.35, clear: 1, groove: 0.95, curl: 0.3,
     tongue: [[300, 566], [299, 528], [314, 492], [346, 464], [404, 452], [486, 462], [570, 494], [636, 566], [674, 740]], free: 0.1, root: 0.9, thick: 0.8, touch: [318, 462] }),
@@ -33,14 +33,15 @@ export const SOUNDS = {
   // --- the first group after the corrections. The vowels follow the openness measured by MRI along the mouth and the throat (Story 2008, Table I, one American speaker), put into our own mouth by fit/area.py; p, t, k and ee also follow outlines drawn on MRI (Sorensen 2019, Figure 1).
   ee: row({ sign: "ee", word: ["ee", ""], how: "הלשון גבוהה וקדימה, קרוב מאוד לחיך, והגרון מאחוריה פתוח.", place: "ליד החיך", jaw: 0.03, up: 0.42, low: -0.16, spread: 1.0, smile: 1, voice: 1, clear: 1, groove: 0.12,
     tongue: [[316, 566], [312, 526], [328, 478], [366, 430], [444, 408], [540, 426], [604, 490], [632, 592], [648, 720]], free: 0.3, root: 1.0, thick: 0.85, touch: [410, 404] }),
+  // Second round of the review: in i, e, a, h and y the tip rests behind the lower front teeth (it stood about 4 mm behind them), and it is narrower there.
   i: row({ sign: "i", word: ["i", ""], how: "הלשון קצת יותר נמוכה ורפויה, והחלק האחורי שלה זז מעט אחורה.", place: "מתחת לחיך", jaw: 0.055, up: 0.34, low: -0.18, spread: 0.25, voice: 1, clear: 1,
-    tongue: [[318, 578], [318, 540], [338, 500], [382, 463], [450, 440], [548, 454], [624, 524], [666, 630], [680, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [440, 420] }),
+    tongue: [[296, 580], [298, 542], [326, 501], [378, 463], [450, 440], [548, 454], [624, 524], [666, 630], [680, 740]], free: 0.4, root: 1.1, narrow: 0.72, thick: 0.85, touch: [440, 420] }),
   e: row({ sign: "e", word: ["e", ""], how: "הלסת יורדת קצת, והלשון באמצע הגובה.", place: "באמצע הפה", jaw: 0.10, up: 0.40, low: -0.14, spread: 0.3, voice: 1, clear: 1,
-    tongue: [[330, 604], [330, 568], [352, 528], [398, 493], [462, 470], [550, 466], [626, 508], [670, 606], [694, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [470, 440] }),
+    tongue: [[308, 604], [311, 568], [341, 528], [392, 493], [462, 470], [550, 466], [626, 508], [670, 606], [694, 740]], free: 0.4, root: 1.1, narrow: 0.72, thick: 0.85, touch: [470, 440] }),
   u: row({ sign: "u", word: ["u", ""], how: "הלשון נמוכה ורחוקה מהשיניים, וגבה הכי קרוב לגרון.", place: "בגרון", jaw: 0.12, up: 0.40, low: -0.12, spread: 0, voice: 1, clear: 1,
     tongue: [[352, 622], [344, 584], [368, 560], [430, 556], [510, 542], [590, 502], [668, 522], [721, 592], [728, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [724, 640] }),
   a: row({ sign: "a", word: ["a", ""], how: "הלסת יורדת עוד, החלק הקדמי של הלשון נמוך, והחלק האחורי קרוב לגרון.", place: "בגרון", jaw: 0.17, up: 0.50, low: -0.10, spread: 0.4, voice: 1, clear: 1,
-    tongue: [[356, 644], [352, 608], [374, 568], [414, 518], [472, 476], [556, 460], [634, 500], [698, 600], [718, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [712, 620] }),
+    tongue: [[327, 648], [328, 612], [360, 568], [408, 518], [472, 476], [556, 460], [634, 500], [698, 600], [718, 740]], free: 0.4, root: 1.1, narrow: 0.72, thick: 0.85, touch: [712, 620] }),
   p: row({ sign: "p", word: ["p", ""], how: "השפתיים נסגרות ועוצרות את האוויר.", place: "השפתיים", jaw: 0.035, up: -0.14, low: 0.37, press: 0.8, clear: 1, glow: 0.12,
     tongue: [[308, 580], [308, 546], [336, 512], [388, 486], [462, 474], [550, 478], [624, 520], [666, 620], [684, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [205, 536] }),
   t: row({ sign: "t", word: ["t", ""], how: "קצה הלשון נוגע מאחורי השיניים ועוצר את האוויר.", place: "הרכס", jaw: 0.03, up: 0.32, low: -0.18, curl: 0.4, clear: 1,
@@ -61,9 +62,9 @@ export const SOUNDS = {
   // The lips make w, with the tongue of the long oo.
   w: row({ sign: "w", word: ["w", ""], how: "השפתיים נסגרות כמעט לגמרי לעיגול קטן, והשיניים לא נוגעות בהן.", place: "השפתיים", jaw: 0.03, up: 0.08, low: -0.05, round: 1, spread: 0, voice: 1, clear: 1, glow: 0.12, lit: "oo",
     tongue: [[366, 600], [360, 562], [386, 532], [442, 492], [510, 446], [590, 421], [660, 447], [684, 540], [672, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [620, 412] }),
-  // The lower lip at the edge of the upper teeth (Kim 2011, Figure 5, f between two a).
-  v: row({ sign: "v", word: ["v", ""], how: "השפה התחתונה נוגעת קלות בשיניים העליונות.", place: "השיניים והשפה", jaw: 0.02, up: 0.26, low: 0.30, bite: 1, press: 0, voice: 1, clear: 1, glow: 0.12,
-    tongue: [[304, 566], [312, 536], [350, 512], [410, 498], [486, 494], [566, 506], [634, 548], [670, 626], [682, 740]], free: 0.5, root: 1.1, thick: 0.85, touch: [240, 528] }),
+  // The lower lip at the edge of the upper teeth (Kim 2011, Figure 5, f between two a). Second round of the review: the lip is drawn in and up until its inner edge touches the teeth, and the tongue lies low.
+  v: row({ sign: "v", word: ["v", ""], how: "השפה התחתונה נוגעת קלות בשיניים העליונות.", place: "השיניים והשפה", jaw: 0.055, up: 0.33, low: 0.70, bite: 2.0, press: 0, voice: 1, clear: 1, glow: 0.12,
+    tongue: [[302, 574], [310, 548], [348, 530], [410, 521], [486, 518], [566, 524], [634, 558], [672, 634], [684, 745]], free: 0.5, root: 1.1, thick: 0.85, touch: [240, 528] }),
   m: row({ sign: "m", word: ["m", ""], how: "השפתיים סגורות, והאוויר יוצא מהאף.", place: "השפתיים, והאף", jaw: 0.035, up: -0.14, low: 0.37, press: 0.8, velum: 0, voice: 1, clear: 1, glow: 0.12, lit: "p",
     tongue: [[308, 580], [308, 546], [336, 512], [388, 486], [462, 474], [550, 478], [624, 520], [666, 620], [684, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [205, 536] }),
   // The tip stays at the ridge, and the air goes round it, over the sides. Built from what articles say, without a picture beside it yet.
@@ -72,13 +73,13 @@ export const SOUNDS = {
   ng: row({ sign: "ng", word: ["", "ng"], how: "החלק האחורי נצמד לחיך כמו ב-k, והאוויר יוצא מהאף.", place: "החיך מאחור, והאף", jaw: 0.055, up: 0.34, low: -0.15, velum: 0, voice: 1, clear: 1, lit: "k",
     tongue: [[330, 600], [333, 560], [366, 514], [428, 456], [500, 408], [572, 393], [644, 414], [702, 492], [722, 645]], free: 0.4, root: 1.1, thick: 0.85, touch: [590, 394] }),
   // --- the third group. f is v without the hum, z is s with it (Kim 2011 took the pairs together).
-  f: row({ sign: "f", word: ["f", ""], how: "השפה התחתונה נוגעת קלות בשיניים, והגרון שקט.", place: "השיניים והשפה", jaw: 0.02, up: 0.26, low: 0.30, bite: 1, press: 0, clear: 1, glow: 0.12, lit: "v",
-    tongue: [[304, 566], [312, 536], [350, 512], [410, 498], [486, 494], [566, 506], [634, 548], [670, 626], [682, 740]], free: 0.5, root: 1.1, thick: 0.85, touch: [240, 528] }),
+  f: row({ sign: "f", word: ["f", ""], how: "השפה התחתונה נוגעת קלות בשיניים, והגרון שקט.", place: "השיניים והשפה", jaw: 0.055, up: 0.33, low: 0.70, bite: 2.0, press: 0, clear: 1, glow: 0.12, lit: "v",
+    tongue: [[302, 574], [310, 548], [348, 530], [410, 521], [486, 518], [566, 524], [634, 558], [672, 634], [684, 745]], free: 0.5, root: 1.1, thick: 0.85, touch: [240, 528] }),
   z: row({ sign: "z", word: ["z", ""], how: "אותו פה כמו s, והגרון מזמזם.", place: "מעל הלשון, ליד הרכס, והגרון", jaw: -0.016, up: 0.25, low: -0.27, spread: 0.35, voice: 1, clear: 1, groove: 0.95, curl: 0.3, lit: "s",
     tongue: [[300, 566], [299, 528], [314, 492], [346, 464], [404, 452], [486, 462], [570, 494], [636, 566], [674, 740]], free: 0.1, root: 0.9, thick: 0.8, touch: [318, 462] }),
   // The mouth is already that of the vowel that comes next (here the a of hat), and the breath is heard from the throat.
   h: row({ sign: "h", word: ["h", ""], how: "הפה כבר מוכן לצליל הבא, ורק נשיפה יוצאת מהגרון.", place: "בגרון", jaw: 0.15, up: 0.46, low: -0.10, spread: 0.35, clear: 1, lit: "a",
-    tongue: [[356, 644], [352, 608], [374, 568], [414, 518], [472, 476], [556, 460], [634, 500], [698, 600], [718, 740]], free: 0.4, root: 1.1, thick: 0.85, touch: [722, 740] }),
+    tongue: [[327, 648], [328, 612], [360, 568], [408, 518], [472, 476], [556, 460], [634, 500], [698, 600], [718, 740]], free: 0.4, root: 1.1, narrow: 0.72, thick: 0.85, touch: [722, 740] }),
   // First the tongue closes, further back than t and with more of it (seven English speakers, measured on a plate at the roof of the mouth), and then it opens into sh.
   ch: row({ sign: "ch", word: ["ch", ""], how: "הלשון נצמדת אחרי הרכס, ונפתחת לתוך sh.", place: "אחרי הרכס", jaw: 0.02, up: 0.28, low: -0.22, round: 0.55, clear: 1, curl: 0.5, groove: 0, lit: "sh",
     tongue: [[316, 530], [312, 492], [318, 458], [346, 424], [404, 404], [488, 418], [574, 462], [640, 546], [676, 740]], free: 0.2, root: 1.1, thick: 0.9, touch: [330, 440] }),
@@ -89,7 +90,7 @@ export const SOUNDS = {
     tongue: [[324, 536], [325, 500], [336, 466], [362, 436], [418, 420], [492, 428], [574, 466], [640, 546], [676, 740]], free: 0.2, root: 1.1, thick: 0.9, touch: [350, 430] }),
   // The tongue of ee, a little closer still to the roof, and never touching it. The lips don't smile: they are on their way to the vowel.
   y: row({ sign: "y", word: ["y", ""], how: "הלשון עולה כמעט עד החיך, לא נוגעת, וגולשת מיד הלאה.", place: "ליד החיך", jaw: 0.035, up: 0.34, low: -0.16, spread: 0.35, voice: 1, clear: 1, lit: "ee",
-    tongue: [[316, 566], [312, 524], [328, 474], [366, 424], [444, 401], [540, 419], [604, 487], [632, 592], [648, 720]], free: 0.3, root: 1.0, thick: 0.85, touch: [430, 396] }),
+    tongue: [[296, 570], [298, 526], [320, 474], [364, 424], [444, 401], [540, 419], [604, 487], [632, 592], [648, 720]], free: 0.3, root: 1.0, narrow: 0.72, thick: 0.85, touch: [430, 396] }),
   resh: row({ sign: "ר", word: ["ר", " בעברית"], how: "כאן הלשון עולה מאחור, ליד הענבל, והקצה למטה.", place: "ליד הענבל", jaw: 0.08, up: 0.25, low: -0.1, voice: 1,
     tongue: [[304, 590], [336, 566], [400, 538], [480, 506], [560, 470], [632, 442], [690, 448], [726, 510], [722, 680]], touch: [690, 430], hold: 5.5, reach: 1.5, cheek: [[4.1, -1.7, -4.2], [0, 0.6, -5.4]], back: [[0, 0.5, -0.75], [0, 0.4, -6]] }),
   // The o of coat and goat, as the game has it today: first half round, then rounder. Drafts that nobody measured. tu: a t with the lips still round. g: k with the hum.
