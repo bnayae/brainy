@@ -30,6 +30,7 @@ import {
   type State,
   soFar,
 } from "../logic";
+import { Badges, badgeOf, badgesTopic, named } from "./badges";
 import { Chart } from "./Chart";
 import { Forces } from "./Forces";
 import { useKeys } from "./keys";
@@ -43,12 +44,6 @@ import "./game.css";
 /** What the place is made of, for whoever brings it before one gets here. */
 export const files = () => sailingFiles();
 
-const ranks: Record<Rank, string> = {
-  apprentice: "שוליית הרוח",
-  argonaut: "ארגונאוט",
-  tamer: "מאלף הסערות",
-  legend: "אגדת הים",
-};
 /** So much of a rope one press of a key gives or takes. */
 const PRESS = 0.04;
 const CLOSE = "M7 7l10 10M17 7L7 17";
@@ -100,6 +95,8 @@ export default function Game({
   const [flat, setFlat] = useState(() => !has3D());
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
+  /** The bag with the badges lies over all of it, and one of them may be open. */
+  const [bag, setBag] = useState<{ open: Rank | null } | null>(null);
   /** How far each guess of this round came, in metres. */
   const [came, setCame] = useState<Record<string, number>>({});
   const help = useHelp();
@@ -158,7 +155,7 @@ export default function Game({
 
   const out = ways?.find((w) => w.id === from)?.go ?? onLeave;
   const open = round.points.find((p) => p.id === point);
-  const over = menu || guide;
+  const over = menu || guide || !!bag;
   const { asks, answered } = session;
   const picked = asks?.choices.find((c) => c.id === state.ask?.picked);
   // What was understood in the balloon goes on in another street. Nobody is taken there.
@@ -222,9 +219,10 @@ export default function Game({
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(guide) + Number(!!point);
+  const deep = bag ? (bag.open ? 2 : 1) : Number(help.open) + Number(guide) + Number(!!point);
   const back = () => {
     if (menu) return signs.back();
+    if (bag) return setBag(bag.open ? { open: null } : null);
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
     if (point) return session.point(null);
@@ -430,6 +428,16 @@ export default function Game({
               </div>
             </>
           )}
+          {shows && done && rank && (
+            <button
+              type="button"
+              className="ws-badge b-over"
+              aria-label={`התג שלך: ${named[rank].name}`}
+              onClick={() => setBag({ open: rank })}
+            >
+              <img src={badgeOf(rank)} alt="" />
+            </button>
+          )}
           {shows && done && (
             <Next>
               <Go
@@ -451,6 +459,10 @@ export default function Game({
               topics={signsOf(
                 [
                   learnTopic(session, () => setMenu(false)),
+                  badgesTopic(() => {
+                    setMenu(false);
+                    setBag({ open: null });
+                  }),
                   soundTopic(loud, (on) => {
                     sound.on = on;
                     setLoud(on);
@@ -462,6 +474,14 @@ export default function Game({
             >
               {content.title}. תוכן: {content.credit}
             </Menu>
+          )}
+          {bag && (
+            <Badges
+              have={state.ranks}
+              open={bag.open}
+              onOpen={(open) => setBag({ open })}
+              onClose={() => setBag(null)}
+            />
           )}
           {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
@@ -477,7 +497,7 @@ function saysOf(s: State, seen: boolean, rank: Rank | null, told: string) {
     return {
       title: round.done,
       text: rank
-        ? `דרגה חדשה: ${ranks[rank]}.`
+        ? `דרגה חדשה: ${named[rank].name}.`
         : led
           ? "הפעם ההגה שט. אפשר לשוט את זה גם לבד, ולקבל על זה דרגה."
           : "",
@@ -516,7 +536,7 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
     items: session.rounds.map((r, i) => ({
       id: r.id,
       name: r.title,
-      note: r.rank ? `דרגה: ${ranks[r.rank]}` : "",
+      note: r.rank ? `דרגה: ${named[r.rank].name}` : "",
       words: ["שיט", "רוח"],
       on: session.state.at === i,
       pick: () => {

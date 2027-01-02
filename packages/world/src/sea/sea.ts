@@ -13,6 +13,7 @@ import { Beast, HEADS, type Mind } from "./beast";
 import { Boat, LAMP, SEAT } from "./boat";
 import { Crew, LETS_GO } from "./crew";
 import { Dial } from "./dial";
+import { BUMPS, MOORED, Mooring, wayAcross } from "./mooring";
 import { air, clamp, first, Halo, INK, LIGHT, mix, NOISE, PEN, Ring, shape, soft } from "./paint";
 import { type Berth, berths, HERS, sea as place, REACH, rocks } from "./place";
 import { SIZE } from "./sits";
@@ -56,6 +57,16 @@ export interface SeaOptions {
   onHead?(i: number): void;
   /** A finger goes round the clock on the water: so much of a round further. Null: it let go. */
   onRound?(by: number | null): void;
+  /** Another boat lies here, and this is where it leads. */
+  leads?: string;
+  /** The boat is at the other one now, or isn't any more. */
+  onNear?(near: boolean): void;
+  /** A finger touched the other boat. */
+  onMoored?(): void;
+  /** Somebody steered right into the other boat. */
+  onInto?(): void;
+  /** After each picture: whatever lies over it finds its place. */
+  onDrawn?(): void;
   onLost?(): void;
 }
 interface Move {
@@ -86,6 +97,7 @@ export class Sea {
   #beast!: Beast;
   #dial!: Dial;
   #spray!: Spray;
+  #mooring?: Mooring;
   #crew = new Crew(SEAT);
   #fish: { group: T.Group; busy: boolean }[] = [];
   #halo = new Halo("#ffad4d", 1.25, 0.62);
@@ -105,6 +117,9 @@ export class Sea {
   /** Somebody steers it. */
   hand = false;
   #was = { hers: false, reach: false, berth: -1 };
+  /** Right at the other boat, and on the way to it. */
+  #bumps = false;
+  #across = false;
   #moves: Move[] = [];
   look: Look = "heads";
   #eye = new T.Vector3();
@@ -206,6 +221,12 @@ export class Sea {
       ...this.#spray.all,
       ...this.#glow(),
     );
+    if (this.#o.leads) {
+      this.#mooring = new Mooring(this.#o.leads, hull, skin, this.#air);
+      this.#water.lies.value.set(MOORED.x, MOORED.z, MOORED.turn, 1);
+      this.#hidden.push(...this.#mooring.inks);
+      this.#scene.add(this.#mooring.group);
+    }
     this.#buoys = berths.map((b) => {
       const g = buoy(this.#air).group;
       g.scale.setScalar(0.8);
@@ -241,6 +262,7 @@ export class Sea {
       heads: () => this.#beast.noses.map((n) => this.seen(n)),
       down: () => this.minds.findIndex((m) => m.down > 0),
       clock: (k: number) => this.seen(at2(k, (5.1 + 6.5) / 2)),
+      moored: () => this.#mooring && this.seen(this.#mooring.sails(v)),
       boat: () => ({ x: this.at.x, z: this.at.z, turn: this.turn, hand: this.hand, led: this.#led }),
     });
     this.#o.onProgress?.(1);
@@ -378,6 +400,23 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
       },
       true,
     );
+  }
+  /** To the other boat, from wherever it is, and never through the whirlpool. False: somebody took the helm. */
+  async across() {
+    const to = wayAcross(this.at);
+    const long = to.reduce((sum, [x, z], i) => {
+      const [a, b] = to[i - 1] ?? [x, z];
+      return sum + Math.hypot(x - a, z - b);
+    }, 0);
+    this.#across = true;
+    const whole = long < 1.4 || (await this.sail(to, Math.max(1.4, long / 3)));
+    this.#across = false;
+    return whole;
+  }
+  /** Where the name of the other boat stands in the picture. Null: it isn't seen. */
+  get foot() {
+    const m = this.#mooring;
+    return m ? this.seen(m.foot(this.#camera.position, v)) : null;
   }
   /** Throws a fish to one of her heads. It flies for so long. `hit`: she is there when it comes. */
   async feed(i: number, long: number, hit: boolean) {
@@ -586,6 +625,18 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
       this.at.x = a + (dx / d) * least;
       this.at.z = b + (dz / d) * least;
     }
+    if (this.#mooring) {
+      const [dx, dz] = [this.at.x - MOORED.x, this.at.z - MOORED.z];
+      const d = Math.hypot(dx, dz) || 1;
+      const into = d < BUMPS;
+      // Whoever goes on into it goes along. Whoever only came too near is let go again.
+      if (into && !this.#bumps && this.#speed > 0.8) this.#o.onInto?.();
+      this.#bumps = into || (this.#bumps && d < BUMPS + 1);
+      if (into) {
+        this.at.x = MOORED.x + (dx / d) * BUMPS;
+        this.at.z = MOORED.z + (dz / d) * BUMPS;
+      }
+    }
     // Where this sea ends, the water brings one back.
     this.at.x = clamp(this.at.x, -18, 11.5);
     this.at.z = clamp(this.at.z, -44, 7);
@@ -658,7 +709,9 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
         const far = s ? Math.hypot(s.x - (e.clientX - box.left), s.y - (e.clientY - box.top)) : 999;
         if (far < least) [best, least] = [i, far];
       }
-    if (best >= 0) this.#o.onHead?.(best);
+    if (best >= 0) return this.#o.onHead?.(best);
+    const s = this.#mooring && this.seen(this.#mooring.sails(v));
+    if (s && Math.hypot(s.x - (e.clientX - box.left), s.y - (e.clientY - box.top)) < 64) this.#o.onMoored?.();
   };
   /** Where something is in the picture, in pixels of the page. Null: behind the camera. */
   seen(p: T.Vector3): { x: number; y: number } | null {
@@ -717,6 +770,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     if (!drawn) return;
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
+    this.#o.onDrawn?.();
   }
   #live(dt: number, calm: boolean) {
     const { time, lamp } = this.#air;
@@ -769,6 +823,12 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     c.step(dt, this.#turning);
     c.lit(lamp.value, 0.5);
     this.#beast.step(dt, this.at, calm);
+    const m = this.#mooring;
+    if (m) {
+      const was = m.near;
+      m.step(dt, t, this.at, !this.#led, this.#across, calm);
+      if (m.near !== was) this.#o.onNear?.(m.near);
+    }
     const marked = this.minds.findIndex((m) => m.marked > 0);
     const [head, nose] = [this.#beast.heads[marked], this.#beast.noses[marked]];
     this.#ring.step(head && nose ? v.copy(head).lerp(nose, 0.42) : null, this.#beast.big(marked) * 1.12, dt);
@@ -924,6 +984,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     this.#crew.dispose();
     this.#beast?.dispose();
     this.#water?.dispose();
+    this.#mooring?.dispose();
     this.#scene.traverse((o) => {
       if (!(o instanceof T.Mesh || o instanceof T.Points)) return;
       o.geometry.dispose();

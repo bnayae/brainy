@@ -1,6 +1,7 @@
 import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
+  Door,
   Frame,
   Go,
   Help,
@@ -16,10 +17,11 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
+import { WaySign } from "@brainy/ui/explain";
 import { files as made, type Sea } from "@brainy/world/sea";
 import { has3D, Sound } from "@brainy/world/street";
 import { placeById } from "@brainy/world/town/places";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Round, Session, type State, soFar } from "../logic";
 import { Flat, names } from "./Flat";
 import { useKeys } from "./keys";
@@ -35,6 +37,11 @@ export const files = () => made();
 
 /** So much of a round one press turns our way on the clock. */
 const NUDGE = 1 / 24;
+/** The gate to the sailing by the wind, and how one calls it. */
+const WINDS = "winds";
+const SAILING = "השיט ברוח";
+/** How near to the edge of the page its name may come, in pixels. */
+const EDGE = 6;
 /** Which point explains what went wrong. It is only lit, and nobody has to open it. */
 const explains: Record<string, string> = {
   late: "flight",
@@ -91,6 +98,9 @@ export default function Game({
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [taste, setTaste] = useState(false);
+  /** The boat is at the other one, which leads to the sailing. */
+  const [near, setNear] = useState(false);
+  const sign = useRef<HTMLButtonElement>(null);
   const help = useHelp();
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   useEffect(() => {
@@ -131,6 +141,9 @@ export default function Game({
   const out = ways?.find((w) => w.id === from && placeById(w.id))?.go ?? onLeave;
   /** The mountain that glows at the end of this sea is the forge, and one sails on to it. */
   const onward = ways?.find((w) => w.id === "bronze-forge");
+  /** Another boat with its sails up lies in this sea, and from it one goes to the sailing by the wind. */
+  const winds = ways?.find((w) => w.id === "wind-sailing");
+  const sails = winds && (() => setLeaving((was) => was ?? { go: winds.go }));
   const feeds = round.kind === "feed";
   const open = round.points.find((p) => p.id === point);
   const over = menu || guide || taste;
@@ -155,6 +168,19 @@ export default function Game({
     (by: 1 | -1) => (session.state.round.kind === "feed" ? session.step(by) : session.turn(by * NUDGE)),
     [session],
   );
+  // Its name stays under it in the picture.
+  const drawn = useCallback(() => {
+    const s = sign.current;
+    if (!s) return;
+    const page = s.offsetParent;
+    const at = sea?.foot;
+    const wide = page?.clientWidth ?? 0;
+    const here = at && at.x > 0 && at.x < wide && at.y > 90 && at.y < (page?.clientHeight ?? 0) - 48;
+    s.style.visibility = here ? "visible" : "hidden";
+    if (!here) return;
+    const x = Math.max(EDGE, Math.min(wide - s.offsetWidth - EDGE, at.x - s.offsetWidth / 2));
+    s.style.transform = `translate(${Math.round(x)}px, ${Math.round(at.y)}px)`;
+  }, [sea]);
   const steers = !!sea && !over && !covered;
   const steer = useCallback(
     (x: number, y: number) => {
@@ -242,6 +268,11 @@ export default function Game({
               onReach={() => voyage.reach()}
               onHead={(i) => session.mark(i)}
               onRound={(by) => by !== null && session.turn(by)}
+              leads={winds && WINDS}
+              onNear={setNear}
+              onMoored={() => void voyage.across()}
+              onInto={() => sails?.()}
+              onDrawn={drawn}
               onOff={() => setFlat(true)}
             />
           )}
@@ -327,6 +358,16 @@ export default function Game({
               </p>
             </>
           )}
+          {shown && sails && !open && (flat || done || hand || near) && (
+            <div className="ms-across" data-flat={flat || undefined}>
+              <WaySign
+                to={SAILING}
+                at={sign}
+                onPress={() => (flat ? sails() : void voyage.across().then((there) => there && sails()))}
+              />
+            </div>
+          )}
+          {shown && sails && near && !open && <Door name={`אל ${SAILING}`} ready beside onPress={sails} />}
           {offer && (
             <button
               type="button"

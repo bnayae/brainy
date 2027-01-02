@@ -447,14 +447,8 @@ jobs:
       - run: sh ci/browser.sh
       - name: Sail between the monsters, and by the wind, on ${{ matrix.size }}
         run: |
-          # Sailing by the wind waits for an owner. The monsters are played in the build of the players.
-          if [ "${{ matrix.what }}" = sailing ]; then export VITE_WAITING_GAMES=1; fi
           npm run build
-          if [ "${{ matrix.what }}" = sea ]; then
-            npm run e2e -- sea.spec --project=${{ matrix.size }}
-          else
-            npm run e2e -- sailing.spec --project=${{ matrix.size }}
-          fi
+          npm run e2e -- ${{ matrix.what }}.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

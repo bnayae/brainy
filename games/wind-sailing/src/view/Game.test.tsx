@@ -157,4 +157,21 @@ test("a rank comes only with one's own hands", async () => {
   }
   expect(title("ככה שטים הכי מהר")).toBeTruthy();
   expect(screen.getByText("דרגה חדשה: שוליית הרוח.")).toBeTruthy();
+  press("התג שלך: שוליית הרוח");
+  expect(title("שוליית הרוח")).toBeTruthy();
+  expect(screen.getByText(/להפליג לבד, עם הרוח ומצידה/)).toBeTruthy();
+  press("חזרה לתיק");
+  expect(title("התגים שלי")).toBeTruthy();
+  press("לסגור");
+  expect(title("ככה שטים הכי מהר")).toBeTruthy();
+});
+
+test("the badges are in the bag at any time, and the bag says what the next one is for", async () => {
+  start({ saved: { round: "close", own: ["behind", "beside"] } });
+  press("הגדרות");
+  press(/^התיק/);
+  expect(button("שוליית הרוח")).toBeTruthy();
+  expect(screen.getByText(/התג הבא, ארגונאוט/)).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("region", { name: "התגים שלי" }), { key: "Escape" });
+  expect(title("התגים שלי")).toBeNull();
 });

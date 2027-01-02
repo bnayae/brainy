@@ -578,3 +578,35 @@
   left: 50%;
   translate: -50% 0;
 }
+
+/* A badge that came just now. A press shows what it is for. */
+.ws-badge {
+  position: absolute;
+  z-index: 1;
+  top: 42%;
+  left: 50%;
+  width: min(190px, 44cqh);
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -50%;
+  filter: drop-shadow(0 6px 18px var(--halo));
+  cursor: pointer;
+  animation: ws-badge-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.ws-badge img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+@keyframes ws-badge-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-badge {
+    animation: none;
+  }
+}

@@ -236,7 +236,8 @@ function Screens() {
   void opening(game);
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
-  const out = origin[game.id] ?? inside[gateTo(game.id) ?? ""] ?? home;
+  const around = inside[gateTo(game.id) ?? ""] ?? home;
+  const out = origin[game.id] ?? inGames[around] ?? around;
   const came = placeById(place);
   const ways: Way[] = games
     .filter((g) => g !== game)

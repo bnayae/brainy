@@ -22,7 +22,7 @@ async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const seen =
-      "header .b-button, .ws-ask, .ws-points > div, .ws-choices > button, .ws-answers > button, .b-way-sign, .ws-rope, .ws-helm, .b-next, .b-frame .b-action";
+      "header .b-button, .ws-ask, .ws-points > div, .ws-choices > button, .ws-answers > button, .b-way-sign, .ws-rope, .ws-helm, .ws-badge, .b-next, .b-frame .b-action";
     const sheet = document.querySelector(".ws-sheet");
     const all = [...document.querySelectorAll(seen)]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -195,6 +195,35 @@ test.describe("sailing by the wind", () => {
     await expect(page).toHaveURL(/place\/physics|physics-street/, slow);
     await page.goBack();
     await expect(page.getByText(/בדיוק כמו המפרש והרוח/)).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("what one sails alone brings a badge, and it is in the bag from then on", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.kept.wind-sailing", '{"round":"beside","own":["behind"]}');
+    });
+    const errors = await open(page);
+    await says(page, "הרוח מהצד");
+    await button(page, "חצי").click();
+    await button(page, "להפליג לבד").click({ timeout: 120_000 });
+    for (const name of [/^יד שמאל/, /^יד ימין/]) {
+      await page.getByRole("slider", { name }).focus();
+      await page.keyboard.press("ArrowUp");
+    }
+    await says(page, "ככה שטים הכי מהר");
+    const badge = button(page, "התג שלך: שוליית הרוח");
+    await expect(badge).toBeVisible();
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "15-badge");
+    await badge.click();
+    await expect(page.getByText(/להפליג לבד, עם הרוח ומצידה/)).toBeVisible(slow);
+    await shot(page, "16-what-for");
+    await page.goBack();
+    await expect(page.getByText(/התג הבא, ארגונאוט/)).toBeVisible();
+    await shot(page, "17-bag");
+    await page.goBack();
+    await says(page, "ככה שטים הכי מהר");
     expect(errors).toEqual([]);
   });
 
