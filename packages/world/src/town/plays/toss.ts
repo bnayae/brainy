@@ -190,6 +190,7 @@ export class Toss extends Feat {
         palms: { left: [0.1, 1, 0.1], right: [-0.1, 1, 0.1] },
       };
     } else m.plays = null;
+    if (["throw", "throws"].includes(now)) m.sees = this.#one.position.clone();
     let seen = 0;
     if (now === "plays") {
       const ends = PLAYS + n * JOINS;
@@ -223,6 +224,8 @@ export class Toss extends Feat {
         from.x += 0.1 * Math.cos(i * 2.4);
         from.z += 0.1 * Math.sin(i * 2.4);
         const to = arc(from, at, comes * (1 - goes), 0.3 * (1 - goes));
+        // It looks at one of them, and goes up and down with that.
+        if (i === 0) m.sees = to.clone();
         Q.setFromEuler(new T.Euler(0, 0, b.t * 3 + i));
         this.#ring.set(seen++, M.compose(to, Q, S.setScalar(this.#wide)));
       }

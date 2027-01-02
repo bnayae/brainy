@@ -32,21 +32,25 @@ void main(){vec4 c=texture2D(map,u,-.6);if(c.a<.04)discard;gl_FragColor=vec4(c.r
  * how far its mouth is open, how much of it is seen, and whether it is a head (1), one whose
  * chin goes down (2), and one whose neck isn't seen beside it (4 more).
  */
-const PARTS = `uniform sampler2D map;uniform vec2 cell;varying vec2 u,w,q;varying vec3 tint;varying vec4 k;
+const PARTS = `uniform sampler2D map;uniform vec2 cell;uniform vec4 looks;varying vec2 u,w,q0;varying vec3 tint;varying vec4 k;
 float flat2(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
-void main(){vec4 c=texture2D(map,u,-.6);if(k.w>.5){bool neck=k.w<3.5;float chins=neck?k.w:k.w-4.;
+void main(){vec4 c;vec2 q=q0;if(k.w<.5)c=texture2D(map,u,-.6);else{
+// To look somewhere its face goes a little to there on its head, and its eyes go further.
+vec2 f=(q-vec2(.34,.6))/vec2(.3,.36),e=(q-vec2(q.x<.34+looks.z?.237:.443,.54)-looks.zw)/vec2(.075,.075);
+q-=looks.zw*(1.-flat2(.1,1.,dot(f,f)))+looks.xy*(1.-flat2(.15,1.,dot(e,e)));
+c=texture2D(map,u+(q-q0)*cell,-.6);bool neck=k.w<3.5;float chins=neck?k.w:k.w-4.;
 // What is open lies between the edges of its lids, which go up from below. A mouth opens from its upper lip down.
 float s=chins>1.5?mix(.69,1.,k.y):1.,chin=.77+.16*s,y=q.y<.77?q.y:q.y<chin?.77+(q.y-.77)/s:mix(.93,1.,(q.y-chin)/(1.-chin));
-vec4 d=texture2D(map,w+vec2(0.,y-q.y)*cell,-.6);
+vec4 d=texture2D(map,w+(vec2(q.x,y)-q0)*cell,-.6);
 float edge=mix(.615,.468,k.x),eyes=flat2(edge-.006,edge+.006,q.y),brow=flat2(.5,1.,k.x);
 c=mix(c,d,mix(mix(brow,eyes,flat2(.455,.475,q.y)),flat2(0.,.4,k.y),flat2(.61,.64,q.y)));
 vec2 p=(q-vec2(q.x<.34?.237:.443,.54))/vec2(.066,.064);
 c.rgb*=1.-.8*(1.-flat2(.75,1.,dot(p,p)))*(1.-flat2(.005,.014,abs(q.y-edge)))*min(1.,8.*k.x*(1.-k.x));
-if(!neck&&q.y>.4&&q.x>.46){vec2 n=(q-vec2(.46,.52))/vec2(.345,.5);c.a*=1.-max(flat2(.97,1.03,length(n))*flat2(.49,.51,q.y),flat2(.905,.915,q.x));}}
+if(!neck&&q0.y>.4&&q0.x>.46){vec2 n=(q-vec2(.46,.52))/vec2(.345,.5);c.a*=1.-max(flat2(.97,1.03,length(n))*flat2(.49,.51,q.y),flat2(.905,.915,q.x));}}
 c.a*=k.z;if(c.a<.04)discard;gl_FragColor=vec4(c.rgb*tint,c.a);}`;
 /** A part that hangs between two points: its painting goes from one of them to the other. */
-const LIMB = `attribute vec3 from,to,tone;attribute vec4 lies,does;attribute vec2 also,own;varying vec2 u,w,q;varying vec3 tint;varying vec4 k;
-void main(){u=uv;w=also;q=own;k=does;tint=tone;vec3 v=normalize(cameraPosition-from),d=to-from;float whole=length(d);d-=v*dot(d,v);float seen=length(d);
+const LIMB = `attribute vec3 from,to,tone;attribute vec4 lies,does;attribute vec2 also,own;varying vec2 u,w,q0;varying vec3 tint;varying vec4 k;
+void main(){u=uv;w=also;q0=own;k=does;tint=tone;vec3 v=normalize(cameraPosition-from),d=to-from;float whole=length(d);d-=v*dot(d,v);float seen=length(d);
 vec3 y=seen>1e-4?d/seen:vec3(0.,1.,0.),x=cross(y,v);
 // Seen from its end a part is never as short as it would be: it would look broken.
 float far=max(seen,whole*lies.z);
@@ -82,6 +86,8 @@ const WHITE = new T.Vector3(1, 1, 1);
 /** Painted parts that move, all of them drawn in one go, one over the other in the order in which they are given. */
 export class Limbs {
   readonly mesh: T.Mesh;
+  /** Where its eyes look (to the right and down), and how far its face is turned to there, in shares of a head. */
+  readonly looks = new T.Vector4();
   readonly #g = new T.BufferGeometry();
   readonly #a: Record<"from" | "to" | "tone" | "lies" | "does" | "also" | "own" | "uv", T.BufferAttribute>;
   readonly #index: T.BufferAttribute;
@@ -105,6 +111,7 @@ export class Limbs {
       uniforms: {
         map: { value: null },
         cell: { value: new T.Vector2(CUTS.smile.at[2], -CUTS.smile.at[3]) },
+        looks: { value: this.looks },
       },
       transparent: true,
       depthWrite: false,

@@ -36,6 +36,8 @@ const ARM = { at: [0.145, 0.512, 0], fore: [0.326, 0.487, 0], hand: [0.4716, 0.5
 /** From its wrist to the middle of its palm: along its fingers, and out of it. */
 const PALM = [0.056, 0.022] as const;
 const SIDES = [-1, 1] as const;
+/** The middle of its face, as it sees it. */
+const FACE = new T.Vector3(-0.06, 0.6, 0.05);
 const AHEAD = new T.Vector3(0, 0, 1);
 
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -67,6 +69,8 @@ export class Monkey {
   /** As long as this is there its hands go where it says. */
   plays: Plays | null = null;
   #played = false;
+  /** What it follows with its eyes, as the stand sees it. It is asked again for each picture. */
+  sees: T.Vector3 | null = null;
   /** Something beside it that it holds on to while its hands are free, as it sees it. */
   holds: T.Vector3 | null = null;
   /** How fast what it sits on goes, sideways and to the front. Its tail is late. */
@@ -85,6 +89,7 @@ export class Monkey {
   readonly keeps = new T.Vector3(0.5, 0.42, 0);
   /** How fast its free hand goes to a side: what it hangs on feels that. */
   pulls = 0;
+  readonly #gaze = new Spring([0, 0], 4.2, 0.8);
   readonly #jaw = new Spring([0], 7, 0.8);
   readonly #turns = SIDES.map(() => new T.Quaternion());
   readonly #palms = SIDES.map((e) => v(e * 0.2, 0.2, 0.25));
@@ -112,6 +117,20 @@ export class Monkey {
   out(p: T.Vector3) {
     const { scale, quaternion, position } = this.group;
     return p.multiplyScalar(scale.x).applyQuaternion(quaternion).add(position);
+  }
+  /** To which side and how high that is, from its face. What is right before its mouth it can't look at. */
+  #follows(): [number, number] {
+    const flown = this.hung ? this.#treat.flown : null;
+    const own = flown ? this.treat : null;
+    const { scale, quaternion, position } = this.group;
+    const at =
+      own ??
+      this.sees?.clone().sub(position).applyQuaternion(quaternion.clone().invert()).divideScalar(scale.x);
+    this.sees = null;
+    if (!at) return [0, 0];
+    at.sub(FACE);
+    const much = ease(upto1(at.length() / 0.42)) / Math.max(1e-3, at.length());
+    return [at.x * much, at.y * much];
   }
   /** Its body hangs from its shoulder, and everything on it swings with that. */
   #swung(p: T.Vector3) {
@@ -323,7 +342,8 @@ export class Monkey {
       // It goes around its body and not through it.
       (arms[i] as number[])[0] = x + (SIDES[i] as number) * 0.4 * Math.max(0, far - 0.12);
     });
-    const far = [w.nod, w.side, w.tilt];
+    const [gx, gy] = this.#follows();
+    const far = [w.nod - gy * 0.55, w.side + gx * 0.9, w.tilt - gx * 0.3];
     if (live && dt > 0) {
       const [a, b] = this.#were;
       this.#back.step(dt, back);
@@ -331,6 +351,7 @@ export class Monkey {
       this.#arms.forEach((s, i) => void s.step(dt, arms[i] as number[], eager ? 0 : 0.35, [a, b][i]));
       this.#wags.step(dt, [-this.goes.x * 0.5, -this.goes.y * 0.5]);
       this.#jaw.step(dt, [w.jaw]);
+      this.#gaze.step(dt, [gx, gy]);
       this.pulls = ((this.#arms[0]?.now[0] ?? 0) - (were[0]?.[0] ?? 0)) / dt;
       // A hand that goes to one side pushes the body to the other.
       const [own, other] = this.#arms.map((a, i) => ((a.now[0] ?? 0) - (were[i]?.[0] ?? 0)) / dt);
@@ -360,6 +381,7 @@ export class Monkey {
       this.#look.set(far);
       this.#arms.forEach((s, i) => void s.set(arms[i] as number[]));
       this.#jaw.set([w.jaw]);
+      this.#gaze.set([gx, gy]);
     }
     this.#were = [arms[0] as number[], arms[1] as number[], far];
     if (live) this.#blinks -= dt;
@@ -397,6 +419,7 @@ export class Monkey {
       mien: this.#mien,
       sways,
       legs: this.#legs.map((l) => l.now[0] ?? 0) as [number, number],
+      gaze: this.#gaze.now as unknown as [number, number],
       breath: this.#calm ? 0 : Math.sin(t * 2.1),
       hangs: hung,
       has:

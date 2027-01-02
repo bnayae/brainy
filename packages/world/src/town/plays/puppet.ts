@@ -38,6 +38,8 @@ export interface Joints {
   sways: number;
   /** What hangs from its knees is late: how far each leg is turned. */
   legs: readonly [number, number];
+  /** To which side and how high it looks, from -1 to 1 each. */
+  gaze: readonly [number, number];
   /** From -1 to 1. */
   breath: number;
   /** It hangs by its right hand, and does everything with the other one. */
@@ -228,6 +230,8 @@ export class Puppet {
       const turned = h.was ? 0.62 + 0.38 * Math.abs(2 * h.k - 1) : 1;
       lies(cut, r.palm, r.ahead, cut === "grip" ? 0.92 : 0.72, 0.11, flips, turned);
     };
+    const [gx, gy] = j.gaze;
+    l.looks.set(gx * 0.018, -gy * 0.016, gx * 0.034, -gy * 0.03);
     l.begin();
     l.bends(
       "tail",

@@ -117,6 +117,7 @@ export class Catch extends Feat {
       one.position.copy(at);
       one.rotation.set(0, 0, 0);
     }
+    if (now === "flies") m.sees = one.position.clone();
     if (now === "gone") return;
     // Both hands are open until it is there, and then they close on it.
     const shut = this.part(SWINGS + FLIES - 0.07, 0.1) * (now === "flies" ? 1 : 0);

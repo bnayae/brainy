@@ -131,12 +131,16 @@ export class Star extends Feat {
         this.looks(hand);
       } else if (now === "throws") {
         const flown = this.throws(its, hand, WIDE, 0.17);
-        its.rotation.set(flown * 6.3 + 0.5, 0, 0);
+        // It turns once and a little more, and comes with its star to whoever looks.
+        its.rotation.set(0.5 + flown * (Math.PI * 2.5 - 0.5), 0, 0);
       } else {
         load.hands.Right.much = 0;
         this.rests();
       }
     }
+    const { monkey: m } = this.#friend;
+    if (m && ["turns", "twist", "opens", "throw"].includes(now)) m.sees = held.clone();
+    else if (m && its.visible) m.sees = its.position.clone();
     if (now === "gone") Left.much = 0;
     const light = now === "opens" ? this.part(0.2, 0.3) : now === "throw" ? 1 : 0;
     this.#glow.visible = light > 0.01;

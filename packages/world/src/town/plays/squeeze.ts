@@ -300,6 +300,7 @@ export class Squeeze extends Feat {
       };
     } else if (now === "serves" || now === "gone") {
       const its = c.in(this.#cup.position);
+      if (now === "serves") m.sees = this.#cup.position.clone();
       const near = now === "gone" ? 1 : this.part(SERVES * 0.45, SERVES * 0.5);
       const sips = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * near;
       m.plays = {

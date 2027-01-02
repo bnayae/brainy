@@ -95,6 +95,7 @@ export class Spin extends Feat {
       one.rotation.set(0, this.#turned, 0.15 + (b.calm ? 0 : 0.05 * Math.sin(b.t * 6) * (1 - down)));
       this.looks(b.t > 1.5 && now === "spins" ? null : one.position);
     }
+    if (one.visible && now !== "gone") m.sees = one.position.clone();
     if (now === "throw" || now === "throws")
       m.plays = {
         left: FINGER.clone(),
