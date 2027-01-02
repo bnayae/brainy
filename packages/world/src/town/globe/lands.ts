@@ -47,6 +47,8 @@ export interface Board {
   falls?: [left: number, low: number, right: number, high: number];
   /** Northern lights in the sky above this height. */
   lights?: number;
+  /** Its edge is soft: the picture knows its colours also where nothing is (`soft` in model/globe-plants.mjs). */
+  soft?: true;
   /** It goes to and fro, such as a boat or a bird: how far to each side and up, as in `Spot`, and how long it takes. */
   goes?: { far: number; high: number; seconds: number; looks: "left" | "right" };
 }
@@ -64,6 +66,8 @@ export interface Landscape {
   shadow?: { picture: string } & Both<Spot>;
   /** What ends it, such as a low wall or tall grass: how far behind the globe, how high, and how many metres one of it is. */
   wall?: { picture: string; behind: number; high: number; tile: number };
+  /** What grows at the foot of the wall and over it, so that the street belongs to the place: how high, and how many metres one of it is. */
+  plants?: { picture: string; high: number; tile: number };
   kites?: Both<Kite[]>;
   /** What the wind brings, such as petals: how many, and how large, in metres. */
   falling?: { colours: string[]; many: number; size: number };
@@ -170,6 +174,7 @@ const canada = {
   ground: new URL("../../../assets/town/globe-canada/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-canada/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-canada/edge.webp", import.meta.url).href,
+  plants: new URL("../../../assets/town/globe-canada/plants.avif", import.meta.url).href,
   flag: new URL("../../../assets/town/flags/canada.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-canada/sheets.avif", import.meta.url).href,
 };
@@ -181,6 +186,7 @@ const mexico = {
   ground: new URL("../../../assets/town/globe-mexico/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-mexico/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-mexico/edge.webp", import.meta.url).href,
+  plants: new URL("../../../assets/town/globe-mexico/plants.avif", import.meta.url).href,
   flag: new URL("../../../assets/town/flags/mexico.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-mexico/sheets.avif", import.meta.url).href,
 };
@@ -192,6 +198,7 @@ const netherlands = {
   ground: new URL("../../../assets/town/globe-netherlands/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-netherlands/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-netherlands/edge.webp", import.meta.url).href,
+  plants: new URL("../../../assets/town/globe-netherlands/plants.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-netherlands/sheets.avif", import.meta.url).href,
 };
 const usa = {
@@ -202,6 +209,8 @@ const usa = {
   ground: new URL("../../../assets/town/globe-usa/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-usa/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-usa/edge.webp", import.meta.url).href,
+  bird: new URL("../../../assets/town/globe-usa/bird.avif", import.meta.url).href,
+  plants: new URL("../../../assets/town/globe-usa/plants.avif", import.meta.url).href,
   flag: new URL("../../../assets/town/flags/usa.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-usa/sheets.avif", import.meta.url).href,
 };
@@ -224,9 +233,11 @@ const paintings = (
   up: { far: Partial<Board>; high: number; left: Spot; right: Spot },
   wide: { far: Partial<Board>; high: number; left: Spot; right: Spot },
 ): Both<Board[]> => {
+  // The newer paintings were saved with a soft edge, as AVIF.
+  const soft = near.includes(".avif") ? { soft: true as const } : {};
   const sides = ({ high, left, right }: typeof up): Board[] => [
-    { picture: near, part: [0.5, 1], behind: 17, at: right, size: [high * a, high] },
-    { picture: near, part: [0, 0.5], behind: 13, at: left, size: [high * a, high] },
+    { picture: near, part: [0.5, 1], behind: 17, at: right, size: [high * a, high], ...soft },
+    { picture: near, part: [0, 0.5], behind: 13, at: left, size: [high * a, high], ...soft },
   ];
   return {
     up: [
@@ -243,6 +254,7 @@ const paintings = (
 /** How a boat sails, and how a large bird glides. */
 const SAILING = { far: 74, high: 0, seconds: 64, looks: "left" } as const;
 const GLIDING = { far: 120, high: 16, seconds: 40, looks: "left" } as const;
+const CIRCLING = { far: 52, high: 10, seconds: 26, looks: "left" } as const;
 /** Between the far painting and what is near. */
 const withMore = (
   { up: [u, ...us], wide: [w, ...ws] }: Both<Board[]>,
@@ -590,6 +602,7 @@ export const lands: readonly Land[] = [
       ground: { picture: canada.ground, tile: [5.6, 3.8] },
       shadow: { picture: canada.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: canada.edge, behind: 6.4, high: 0.62, tile: 5 },
+      plants: { picture: canada.plants, high: 1.86, tile: 10 },
       told: { flag: canada.flag, sheets: canada.sheets },
     },
   },
@@ -611,6 +624,7 @@ export const lands: readonly Land[] = [
       ground: { picture: mexico.ground, tile: [5.4, 4.1] },
       shadow: { picture: mexico.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: mexico.edge, behind: 6.4, high: 0.62, tile: 5 },
+      plants: { picture: mexico.plants, high: 1.86, tile: 10 },
       told: { flag: mexico.flag, sheets: mexico.sheets },
     },
   },
@@ -642,6 +656,7 @@ export const lands: readonly Land[] = [
       ground: { picture: netherlands.ground, tile: [5.4, 4.2] },
       shadow: { picture: netherlands.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: netherlands.edge, behind: 6.4, high: 0.62, tile: 5 },
+      plants: { picture: netherlands.plants, high: 1.86, tile: 10 },
       told: { sheets: netherlands.sheets },
     },
   },
@@ -654,25 +669,34 @@ export const lands: readonly Land[] = [
     waits: true,
     // The Grand Canyon towards evening, with a condor over it and a cabin on its edge.
     landscape: {
-      boards: paintings(
-        usa,
-        0.834,
+      boards: withMore(
+        paintings(
+          usa,
+          0.834,
+          {
+            far: { at: [-222, -60], size: [444, 790], water: [0, 0.37] },
+            high: 262,
+            left: [-204, 234],
+            right: [-9, 234],
+          },
+          {
+            far: { at: [-470, -60], size: [940, 529], water: [0, 0.28] },
+            high: 236,
+            left: [-412, 34],
+            right: [216, 34],
+          },
+        ),
         {
-          far: { at: [-222, -20], size: [444, 790], water: [0, 0.37] },
-          high: 262,
-          left: [-204, 234],
-          right: [-9, 234],
-        },
-        {
-          far: { at: [-395, -20], size: [940, 529], water: [0, 0.28] },
-          high: 236,
-          left: [-412, 34],
-          right: [216, 34],
+          up: [{ picture: usa.bird, behind: 30, at: [-10, 168], size: [74, 60], goes: GLIDING, soft: true }],
+          wide: [
+            { picture: usa.bird, behind: 30, at: [150, 104], size: [72, 58], goes: CIRCLING, soft: true },
+          ],
         },
       ),
       ground: { picture: usa.ground, tile: [5.8, 3.7] },
       shadow: { picture: usa.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: usa.edge, behind: 6.4, high: 0.62, tile: 5 },
+      plants: { picture: usa.plants, high: 1.86, tile: 10 },
       told: { flag: usa.flag, sheets: usa.sheets },
     },
   },

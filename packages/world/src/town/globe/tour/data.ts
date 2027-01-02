@@ -2,8 +2,8 @@
  * What there is to know about a country after it was found. Another country is another entry here, and no code: its flag is
  * drawn in flags.ts, and where things are in its paintings is said here. Every fact says where it was read.
  */
-/** `over`: its name stands above it, where something else is under it. */
-type Spot = [x: number, y: number, over?: true];
+/** Its name stands beside it and never on it: so far `under` it, or above it when that is less than nothing, and so far `aside`. */
+type Spot = [x: number, y: number, under?: number, aside?: number];
 interface Told {
   title: string;
   text: string;
@@ -234,8 +234,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "כמעט כולם גרים לידו",
         text: "בלילה רואים מהחלל את אורות הערים, כמו פרח ארוך ומאיר.",
         source: "https://science.nasa.gov/earth/earth-observatory/city-lights-illuminate-the-nile-79807/",
-        up: [16, 424, true],
-        wide: [-20, 214, true],
+        up: [16, 424, -18],
+        wide: [-20, 214, -18],
       },
       {
         id: "dates",
@@ -314,7 +314,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "לג'ירפות של טנזניה יש כתמים משוננים, כמו עלים של גפן.",
         source: "https://giraffeconservation.org/giraffe-species/masai-giraffe/",
         up: [-112, 424],
-        wide: [-236, 204, true],
+        wide: [-236, 204, -18],
       },
       {
         id: "baobab",
@@ -383,7 +383,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "באי טקילה כולם אורגים: נשים וגברים, צעירים ומבוגרים.",
         source: "https://ich.unesco.org/en/RL/taquile-and-its-textile-art-00166",
         up: [82, 447],
-        wide: [252, 236, true],
+        wide: [252, 236, -18],
       },
       {
         id: "potatoes",
@@ -391,8 +391,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "אלפי סוגים של תפוחי אדמה",
         text: "בהרי האנדים מגדלים יותר מ־4,000 סוגים, בהרבה צבעים וצורות.",
         source: "https://cipotato.org/potato/native-potato-varieties/",
-        up: [-106, 462, true],
-        wide: [-296, 240, true],
+        up: [-106, 462, -18],
+        wide: [-296, 240, -18],
       },
       {
         id: "alpaca",
@@ -464,7 +464,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "מיליוני תוכי ים באים לקנן באיסלנד מדי שנה.",
         source: "https://fuglavernd.is/english/puffins/",
         up: [-118, 436],
-        wide: [-292, 172, true],
+        wide: [-292, 172, -18],
       },
       {
         id: "house",
@@ -482,7 +482,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "כמעט כל החשמל בא ממים זורמים ומהחום שבתוך האדמה.",
         source: "https://government.is/topics/business-and-industry/energy",
         up: [124, 318],
-        wide: [112, 160, true],
+        wide: [112, 160, -18],
       },
     ],
     line: {
@@ -692,8 +692,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "בונה וסמל של ארץ",
         text: "הבונה מקים סכרים בנחלים. מאז 1975 הוא סמל רשמי של קנדה.",
         source: "https://www.canada.ca/en/canadian-heritage/services/official-symbols-canada.html",
-        up: [-98, 446],
-        wide: [-300, 178],
+        up: [-98, 462, -24],
+        wide: [-305, 238, -34],
       },
       {
         id: "canoe",
@@ -701,8 +701,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "סירה מקליפה של עץ",
         text: "עמים ראשונים בנו קאנו מקליפת עץ לבנה. הוא קל, ואפשר לשאת אותו מנהר לנהר.",
         source: "https://thecanadianencyclopedia.ca/en/article/birchbark-canoe",
-        up: [78, 372],
-        wide: [284, 168],
+        up: [71, 390, 56],
+        wide: [292, 172, 14, -54],
       },
       {
         id: "hockey",
@@ -710,8 +710,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "מקל מחתיכת עץ אחת",
         text: "בני המיקמאק עשו מקלות הוקי מהגזע ומהשורש של עץ אחד, ולכן הם היו חזקים מאוד.",
         source: "https://canadashistory.ca/explore/first-nations-inuit-metis/the-mi-kmaw-hockey-stick",
-        up: [150, 420],
-        wide: [356, 198],
+        up: [166, 420, 22, -16],
+        wide: [372, 200, 20],
       },
     ],
     line: {
@@ -770,8 +770,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "מתוק לזכר מי שאהבו",
         text: "ביום המתים שמים על השולחן גולגולות צבעוניות מסוכר. על חלק מהן כתוב שם.",
         source: "https://www.mexicodesconocido.com.mx/calaveras-de-azucar.html",
-        up: [102, 380],
-        wide: [292, 156],
+        up: [116, 384, -20],
+        wide: [332, 169, -20],
       },
       {
         id: "cactus",
@@ -779,8 +779,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "יער של קקטוסים",
         text: "בעמק אחד גדלים יערות של קקטוסים גבוהים. להרבה מהם באים עטלפים לשתות צוף.",
         source: "https://whc.unesco.org/en/list/1534",
-        up: [-104, 302],
-        wide: [-318, 104],
+        up: [-131, 320, -20, 92],
+        wide: [-346, 110, 0, 96],
       },
       {
         id: "marigold",
@@ -788,8 +788,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "פרח שמראה את הדרך",
         text: "השם סמפסוצ'יל אומר עשרים פרחים. מספרים שהפרחים מראים למתים את הדרך הביתה.",
         source: "https://nuevaescuelamexicana.sep.gob.mx/contenido/recurso/florecitas-del-sol-cempasuchil/",
-        up: [146, 430],
-        wide: [350, 190],
+        up: [52, 430, 30],
+        wide: [273, 212, 8, -44],
       },
     ],
     line: {
@@ -847,8 +847,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "טחנה ששואבת מים",
         text: "האדמה כאן נמוכה. הרוח סובבה את הטחנה, והטחנה העלתה את המים מהשדות אל הנהר.",
         source: "https://kinderdijk.com/about-kinderdijk/story/windmills-pumps",
-        up: [-99, 407],
-        wide: [-318, 112],
+        up: [-103, 360, 40, 84],
+        wide: [-321, 130, 10, 90],
       },
       {
         id: "bicycle",
@@ -856,8 +856,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "יותר אופניים מאנשים",
         text: "גרים בה כ־18 מיליון אנשים, ויש להם יותר מ־22 מיליון זוגות אופניים.",
         source: "https://government.nl/topics/bicycles",
-        up: [89, 474],
-        wide: [300, 206],
+        up: [91, 444, 28],
+        wide: [306, 222, -4, -64],
       },
       {
         id: "tulips",
@@ -865,8 +865,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "פרח שבא מרחוק",
         text: "הצבעונים הגיעו מהאימפריה העות'מאנית. ב־1593 שתל אותם חוקר צמחים בגן בעיר ליידן.",
         source: "https://amsterdamtulipmuseum.com/pages/part-3-arriving-in-holland",
-        up: [-136, 492],
-        wide: [-292, 182],
+        up: [-138, 464, 28],
+        wide: [-352, 240, -12, 128],
       },
     ],
     line: {
@@ -924,8 +924,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "הקונדור חזר לשמיים",
         text: "ב־1982 נשארו בטבע רק 22. גידלו גוזלים ושחררו אותם, ושוב רואים קונדורים בגרנד קניון.",
         source: "https://www.azgfd.com/?p=3891",
-        up: [71, 185],
-        wide: [188, 139],
+        up: [27, 198, 42],
+        wide: [186, 133, 40],
       },
       {
         id: "glove",
@@ -933,8 +933,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "הכפפה שהתביישו בה",
         text: "ב־1875 שחקן בייסבול אחד לבש כפפה, וקצת התבייש בה. אחר כך כולם התחילו ללבוש.",
         source: "https://www.smithsonianmag.com/arts-culture/the-invention-of-the-baseball-mitt-12799848/",
-        up: [149, 489],
-        wide: [352, 202],
+        up: [140, 438, 34, -14],
+        wide: [350, 217, 2, -96],
       },
       {
         id: "layers",
@@ -942,8 +942,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "ספר עם דפים מאבן",
         text: "כל שכבה היא כמו דף. בתחתית הקניון יש אבנים בנות יותר ממיליארד וחצי שנה.",
         source: "https://www.nps.gov/grca/learn/education/geology.htm",
-        up: [-98, 391],
-        wide: [-316, 176],
+        up: [-36, 300, 34],
+        wide: [-141, 176, 34],
       },
     ],
     line: {
@@ -997,8 +997,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "על הקרקע היא קופצת הצידה על שתי רגליים, והזרועות שלה מורמות.",
         source:
           "https://www.worldwildlife.org/news/magazine/winter-2024/in-madagascar-community-members-help-protect-a-rare-lemur/",
-        up: [-50, 391],
-        wide: [-273, 176],
+        up: [-69, 360, 12, 74],
+        wide: [-291, 150, 10, 80],
       },
       {
         id: "baobab",
@@ -1007,8 +1007,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "כך קוראים במלגשית לבאובב הענק. שישה מיני באובב גדלים בטבע רק במדגסקר.",
         source:
           "https://www.livescience.com/planet-earth/plants/avenue-of-the-baobabs-madagascars-natural-monument-with-dozens-of-mother-of-the-forest-trees",
-        up: [-144, 344],
-        wide: [-358, 133],
+        up: [-31, 265, 68],
+        wide: [-61, 146, 56],
       },
       {
         id: "rice",
@@ -1016,8 +1016,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "אורז בבוקר, בצהריים ובערב",
         text: "אורז הוא המאכל העיקרי כאן. הרבה משפחות אוכלות אותו שלוש פעמים ביום.",
         source: "https://ricetoday.irri.org/?p=2901",
-        up: [73, 474],
-        wide: [289, 204],
+        up: [70, 445, 26],
+        wide: [287, 224, -4, -64],
       },
     ],
     line: {
