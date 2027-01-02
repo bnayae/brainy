@@ -431,9 +431,21 @@
 .ws-edge[data-to="right"] {
   right: 4px;
 }
+/* Beside the points, and never over their words. */
 .ws-edge[data-to="left"] {
-  left: 4px;
+  left: calc(env(safe-area-inset-left) + 68px);
   scale: -1 1;
+}
+/* Wide: the points are in a row above it, and on a low screen it stands after them. */
+@container (min-width: 641px) {
+  .ws-edge[data-to="left"] {
+    left: calc(env(safe-area-inset-left) + 4px);
+  }
+}
+@media (max-height: 480px) {
+  .ws-edge[data-to="left"] {
+    left: calc(env(safe-area-inset-left) + 222px);
+  }
 }
 .ws-edge svg {
   width: 100%;
