@@ -34,7 +34,7 @@ test("one brings air to those who dig, with a surprise on the way", async () => 
   await press("נוצה");
   await title("הנוצה נפלה ישר");
   await press("הלאה");
-  await press("הפיר הרחוק");
+  await press("הרחוק");
   await title("שם הוא דווקא יוצא");
   expect(screen.getByText(/נעשה קל ועולה/)).toBeTruthy();
   await press("הלאה");

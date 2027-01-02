@@ -83,13 +83,13 @@ test.describe("under the ground, in the mine", () => {
     await shot(page, "2-feather");
     await on(page);
     // A point at the side first, and then a guess that isn't it.
-    await says(page, "מאיפה ייכנס אוויר טרי?");
+    await says(page, "מאיזה פיר ייכנס אוויר טרי?");
     await button(page, "אוויר חם").click();
     await says(page, "למה אוויר חם עולה?");
     await fits(page);
     await shot(page, "3-point");
     await button(page, "אוויר חם").click();
-    await pick(page, "air", 0, "הפיר הרחוק");
+    await pick(page, "air", 0, "הרחוק");
     await says(page, "שם הוא דווקא יוצא");
     await fits(page);
     await shot(page, "4-wind");
@@ -124,7 +124,12 @@ test.describe("under the ground, in the mine", () => {
     await shot(page, "9-down");
     await on(page);
     await says(page, "מגלים איפה מסתתר הגז");
-    await on(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("one takes the cage in the hand, and the canary sings", async ({ page }) => {
+    const errors = watch(page);
+    await open(page, "מי שרה כאן");
     await pick(page, "cage", 1, "הכלוב");
     await says(page, "8 צלילים");
     await fits(page);
@@ -168,7 +173,7 @@ test.describe("under the ground, in the mine", () => {
     page,
   }) => {
     await open(page, "מאיפה ייכנס אוויר");
-    await pick(page, "air", 2, "הפיר שכאן");
+    await pick(page, "air", 2, "הקרוב");
     await walk(page, [2, 5], 0.6);
     await help(page, "איך אוויר זז?");
     await shot(page, "16-guide");
