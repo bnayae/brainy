@@ -157,7 +157,7 @@ export class Bird {
     // Her feet stay on the perch when she sinks.
     this.#parts[LEG]?.makeTranslation(0, 0.0095 * tired, 0);
     // The head sinks between the shoulders.
-    this.#turn(HEAD, l.pitch + 0.08 * tired - 0.34 * lift - 0.1 * note, l.yaw * (1 - 0.35 * lift), l.roll);
+    this.#turn(HEAD, l.pitch + 0.08 * tired - 0.14 * lift - 0.1 * note, l.yaw, l.roll);
     const head = this.#parts[HEAD] as T.Matrix4;
     head.premultiply(move.makeTranslation(0, -0.0075 * tired + 0.003 * lift, -0.004 * tired));
     this.#turn(JAW, 0.62 * Math.min(1, note * 1.4) + 0.1 * tired * Math.max(0, wave), 0, 0, head);
@@ -181,7 +181,7 @@ export class Bird {
     const m = this.#mesh;
     this.#strolls(dt, tired);
     m.position.x = this.#stands;
-    m.rotation.x = -0.12 * lift + 0.05 * tired;
+    m.rotation.x = -0.07 * lift + 0.05 * tired;
     m.position.y = jump * 0.035 - 0.009 * tired;
     m.scale.set(1 + 0.03 * tired, 1 - 0.05 * tired, 1 + 0.02 * tired);
     this.group.updateWorldMatrix(true, true);
@@ -217,7 +217,15 @@ export class Bird {
         l.toRoll = 0.22 * Math.sign(l.toYaw || 1);
       }
     }
-    if (this.#sings > 0.3) l.toPitch = 0;
+    if (this.#sings > 0.3) {
+      // Whoever listens sees her face, and her beak a little from the side.
+      l.toPitch = 0;
+      l.toRoll = 0.08;
+      if (this.sees) {
+        const p = this.group.worldToLocal(this.#where.copy(this.sees));
+        l.toYaw = Math.max(-1.1, Math.min(1.1, Math.atan2(p.x, p.z) - 0.42));
+      }
+    }
     const k = 1 - Math.exp(-dt * (15 - 9 * tired));
     l.yaw += (l.toYaw - l.yaw) * k;
     l.pitch += (l.toPitch - l.pitch) * k;

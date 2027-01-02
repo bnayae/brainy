@@ -51,16 +51,16 @@ vec3 mirror(vec3 p,vec3 v){
 const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
  // The stone is painted, as all of the world is: every side of it has the painting that looks at it.
- float flat_=smoothstep(.62,.80,w.y);bool side=w.x>w.z;vec2 e=vec2(side?P.z:P.x,-P.y)*vec2(.24,.27),t=P.xz*(P.y<1.?.29:.24);
- vec3 wallc=textureGrad(stone,e,vec2(side?dx.z:dx.x,-dx.y)*vec2(.24,.27),vec2(side?dy.z:dy.x,-dy.y)*vec2(.24,.27)).rgb;
- vec3 over=P.y<1.?textureGrad(ground,t,dx.xz*.29,dy.xz*.29).rgb*1.18:textureGrad(stone,t,dx.xz*.24,dy.xz*.24).rgb;
+ float flat_=smoothstep(.62,.80,w.y);bool side=w.x>w.z;vec2 e=vec2(side?P.z:P.x,-P.y)*vec2(.16,.18),t=P.xz*(P.y<1.?.22:.16);
+ vec3 wallc=textureGrad(stone,e,vec2(side?dx.z:dx.x,-dx.y)*vec2(.16,.18),vec2(side?dy.z:dy.x,-dy.y)*vec2(.16,.18)).rgb;
+ vec3 over=P.y<1.?textureGrad(ground,t,dx.xz*.22,dy.xz*.22).rgb*1.18:textureGrad(stone,t,dx.xz*.16,dy.xz*.16).rgb;
  vec3 g=mix(wallc,over,flat_);
  // Further off it is quieter, so that one looks at what matters.
  g=mix(g,mix(vec3(.385,.335,.35),vec3(.40,.37,.33),flat_),.42*smoothstep(5.,13.,far));
  float gl=dot(g,vec3(.3,.59,.11));
  // The layers of the earth give it their colours, without their own edges.
  vec3 c=texture2D(paint,q,1.5).rgb;c*=c;float cl=dot(c,vec3(.3,.59,.11));
- c=g*g*mix(vec3(1.),c/max(cl,.02),.55)*mix(1.,cl/.16,.45)*2.3;
+ c=g*g*mix(vec3(1.),c/max(cl,.02),.55)*mix(1.,cl/.16,.45)*2.75;
  vec3 l=brush(lit(),(gl-.38)*1.5);
  c*=l;
  vec3 mid=normalize(vec3(0.,4.,-1.)-P),r=reflect(-V,n),to=normalize(shaft-P);
