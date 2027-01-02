@@ -207,7 +207,7 @@ test.describe("the fruit stand", () => {
     await tries(page, three, /✓ .*=/, { near: 0.3 });
   };
 
-  test("one packs a box, squeezes one orange, cuts one melon with a finger and bites into it", async ({
+  test("one packs a box, squeezes an orange for the monkey, and shares a melon that a finger cuts", async ({
     page,
   }) => {
     const errors = watch(page);
@@ -219,9 +219,11 @@ test.describe("the fruit stand", () => {
     await packs(page);
     await expect(told(page)).toContainText("לוקחים תפוז אחד", slow);
     await page.waitForTimeout(2500);
-    await shot(page, "fruit-2-table");
+    await shot(page, "fruit-2-solved");
     await does(page, "לקחת אחד");
-    await presses(page, "לסחוט", /מיץ טרי/);
+    await presses(page, "לסחוט", /הכוס מלאה/);
+    await does(page, "להגיש לקוף");
+    await expect(told(page)).toContainText("מיץ טרי", slow);
     await shot(page, "fruit-3-juice");
     await press(page, "הבא");
     // The same stand has melons now.
@@ -229,29 +231,32 @@ test.describe("the fruit stand", () => {
     await packs(page);
     await expect(told(page)).toContainText("לוקחים אבטיח אחד", slow);
     await does(page, "לקחת אחד");
-    await expect(page.getByRole("button", { name: "לחתוך", exact: true, disabled: false })).toBeVisible(slow);
+    await expect(
+      page.getByRole("button", { name: "לחתוך לשניים", exact: true, disabled: false }),
+    ).toBeVisible(slow);
     await page.waitForTimeout(1500);
+    await shot(page, "fruit-4-knife");
     // A finger goes over it, and the camera stays where it is.
     const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
-    const sideways = width > height;
     const at = (x: number, y: number) => [width * x, height * y] as const;
-    const [from, to] = sideways ? [at(0.38, 0.5), at(0.62, 0.6)] : [at(0.24, 0.4), at(0.76, 0.62)];
+    const [from, to] = width > height ? [at(0.42, 0.6), at(0.58, 0.74)] : [at(0.3, 0.57), at(0.74, 0.74)];
     await page.mouse.move(...from);
     await page.mouse.down();
     await page.mouse.move(...to, { steps: 8 });
     await page.mouse.up();
-    await expect(told(page)).toContainText("יש חצי", slow);
-    await expect(page.getByRole("button", { name: "לחתוך שוב", exact: true, disabled: false })).toBeVisible(
-      slow,
-    );
-    await shot(page, "fruit-4-halves");
-    await does(page, "לחתוך שוב");
-    await expect(page.getByRole("button", { name: "לנגוס", exact: true, disabled: false })).toBeVisible(slow);
-    await shot(page, "fruit-5-quarters");
-    await does(page, "לנגוס");
-    await expect(told(page)).toContainText("פחות ביס אחד", slow);
+    await expect(told(page)).toContainText("יש שני חצאים", slow);
+    await does(page, "חצי לכל אחד");
+    await expect(told(page)).toContainText("אבטיח שלם נאכל", slow);
+    await shot(page, "fruit-5-halves");
     await press(page, "הבא");
     await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    // This time it is another one.
+    await packs(page);
+    await expect(told(page)).toContainText("הקוף רוצה להראות משהו", slow);
+    await does(page, "לקחת אחד");
+    await does(page, "לזרוק לקוף");
+    await expect(told(page)).toContainText("על קצה האצבע", slow);
+    await shot(page, "fruit-6-spins");
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, -2]);
     await expect(told(page)).toContainText("להדליק", slow);
@@ -267,7 +272,7 @@ test.describe("the cart with the apples", () => {
     [-9.6 + side * 0.362 + near * 0.932, 15.8 - side * 0.932 + near * 0.362] as const;
   const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
 
-  test("a monkey takes some, one finds out how many are left, and shares an apple with a star in it", async ({
+  test("a monkey takes some, one finds out how many are left, throws it an apple, and finds a star in the next", async ({
     page,
   }) => {
     const errors = watch(page);
@@ -280,19 +285,22 @@ test.describe("the cart with the apples", () => {
     await shot(page, "apples-2-cloth");
     await tries(page, three, /איזה חיבור בודק/, { near: 0.3 });
     await shot(page, "apples-3-left");
-    await tries(page, three, /לוקחים אחד/, { near: 0.3 });
+    await tries(page, three, /לוקחים תפוח אחד/, { near: 0.3 });
     await does(page, "לקחת אחד");
-    await expect(page.getByRole("button", { name: "לחתוך", exact: true, disabled: false })).toBeVisible(slow);
-    await shot(page, "apples-4-knife");
-    await does(page, "לחתוך");
-    await expect(told(page)).toContainText("כוכב של חמישה זרעים", slow);
-    await expect(page.getByRole("button", { name: "לחלק", exact: true, disabled: false })).toBeVisible(slow);
-    await shot(page, "apples-5-star");
-    await does(page, "לחלק");
-    await expect(told(page)).toContainText("חצי לך, וחצי לקוף", slow);
-    await shot(page, "apples-6-shared");
+    await does(page, "לזרוק לקוף");
+    await expect(told(page)).toContainText(/\d+ באוויר/, slow);
+    await shot(page, "apples-4-juggles");
     await press(page, "הבא");
     await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
+    // This time it is another one.
+    await tries(page, three, /איזה חיבור בודק/, { near: 0.3 });
+    await tries(page, three, /יש בתוכו הפתעה/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await does(page, "לפתוח");
+    await expect(told(page)).toContainText("כוכב של חמישה זרעים", slow);
+    await shot(page, "apples-5-star");
+    await does(page, "לזרוק לקוף");
+    await expect(told(page)).toContainText("חצי לך, וחצי לקוף", slow);
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, 6]);
     await walk(page, [0, -2]);

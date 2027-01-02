@@ -75,7 +75,7 @@ export class Five extends Feat {
     // It meets the hand of the monkey, wherever that is.
     const ahead = v(Math.sin(FACES), 0, Math.cos(FACES));
     const { x, y, z } = m.palm;
-    const hand = c.out(x, y, z).addScaledVector(ahead, 0.05);
+    const hand = c.out(x, y + 0.05, z).addScaledVector(ahead, 0.02);
     const at = this.mine(mix(wait, BACK, swings))
       .lerp(hand, hits)
       .lerp(this.mine(DOWN), off);
