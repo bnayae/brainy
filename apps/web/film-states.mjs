@@ -8,13 +8,14 @@ const FPS = 30;
 mkdirSync(out, { recursive: true });
 const args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({ args });
-const context = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "he-IL" }); // biome-ignore format: in a line
+const context = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "he-IL" }); // biome-ignore format: in a line
 const page = await context.newPage();
 page.setDefaultTimeout(240_000);
 page.on("pageerror", (e) => console.log("error:", e.message));
 page.on("console", (m) => m.type() === "error" && console.log("console:", m.text()));
 await page.addInitScript(() => {
-  localStorage.setItem("brainy.street.level", "2");
+  localStorage.setItem("brainy.street.detail", "1");
+  localStorage.setItem("brainy.street.hold", "3");
   const native = window.requestAnimationFrame.bind(window);
   const now = performance.now.bind(performance);
   const later = window.setTimeout.bind(window);
@@ -140,11 +141,11 @@ async function walk(x, z) {
   const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  for (let i = 0; i < 9 * FPS; i++) {
+  for (let i = 0; i < 7 * FPS; i++) {
     const at = await where();
     const [dx, dz] = [x - at.x, z - at.z];
     const far = Math.hypot(dx, dz);
-    if (far < 0.13) break;
+    if (far < 0.2) break;
     const a = at.ahead - Math.atan2(dx, dz);
     const much = far > 1.1 ? 1 : 0.42;
     await page.mouse.move(cx + Math.sin(a) * much * 40, cy - Math.cos(a) * much * 40);
@@ -180,7 +181,7 @@ const plays = {
 }[part];
 await page.goto("http://127.0.0.1:4173/#/game/states-journey");
 await page.locator(".b-loading").waitFor({ state: "hidden" });
-await page.waitForTimeout(15_000);
+await page.waitForTimeout(5_000);
 await page.evaluate(() => window.film.stop());
 const t0 = Date.now();
 try {
