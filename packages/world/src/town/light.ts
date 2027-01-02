@@ -1,3 +1,4 @@
+import { keenOf } from "../street/keen";
 import type { DaySun, Mood } from "./data";
 
 /** Numbers as the graphics card writes them. */
@@ -61,18 +62,10 @@ vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0
  return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
 
 /**
- * The ground lies nearer to the eye than anything else, and there one dot of its painting covers several of the screen and smears. So
- * every edge in it is pulled together again, and stone that comes near gets the fine marks that a painter puts there: specks, and short
- * strokes along one way. A phone that is asked to draw less does without.
+ * What one stands beside (keen.ts). And stone that comes near gets the fine marks that a painter puts there: specks, and short strokes
+ * along one way. A phone that is asked to draw less does without.
  */
-export const KEEN = `float magnified=0.;
-float nearness(sampler2D s,vec2 x,vec2 y){vec2 dots=vec2(textureSize(s,0)),a=x*dots,b=y*dots;return plain>.5?0.:smoothstep(1.2,.5,sqrt(min(dot(a,a),dot(b,b))));}
-vec2 pulled(sampler2D s,vec2 u,float near){vec2 e=1./vec2(textureSize(s,0));const vec3 W=vec3(.3,.59,.11);
-float l=dot(textureLod(s,u,0.).rgb,W),r=dot(textureLod(s,u+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(s,u+e*vec2(-.87,-.5),0.).rgb,W),o=dot(textureLod(s,u+vec2(0.,e.y),0.).rgb,W);
-vec2 g=vec2(.577*(r-m),.667*o-.333*(r+m));return u-e*g/(length(g)+.006)*clamp((r+m+o-3.*l)*18.,-1.,1.)*.85*near;}
-vec4 keen(sampler2D s,vec2 u,vec2 x,vec2 y){float n=magnified=nearness(s,x,y);if(n>.02)u=pulled(s,u,n);return n>.98?textureLod(s,u,0.):textureGrad(s,u,x,y);}
-vec4 keen(sampler2D s,vec2 u){vec4 t=texture2D(s,u);float n=magnified=nearness(s,dFdx(u),dFdy(u));return n>.02?mix(t,textureLod(s,pulled(s,u,n),0.),min(1.,n*1.6)):t;}
-vec3 marked(vec3 c,vec2 u){float w=smoothstep(.02,.006,length(fwidth(u)))*magnified;if(w<.02)return c;float where=vn(u*2.3+17.),turn=hash(floor(u*.8)+3.)*6.3;
+export const KEEN = `${keenOf("plain>.5")}vec3 marked(vec3 c,vec2 u){float w=smoothstep(.02,.006,length(fwidth(u)))*magnified;if(w<.02)return c;float where=vn(u*2.3+17.),turn=hash(floor(u*.8)+3.)*6.3;
 if(where>.5){vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;return c*(1.-w*.05*smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*smoothstep(.5,.7,where));}
 return c*(1.-w*.14*smoothstep(.86,.92,vn(u*67.))*smoothstep(.45,.3,where));}`;
 /** The painting of a ground, read that way. A ground that knows by itself when to draw less also draws its own stones. */

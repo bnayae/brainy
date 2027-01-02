@@ -1,4 +1,5 @@
 import * as T from "three";
+import { keenOf } from "../street/keen";
 import type { Part } from "../town/data";
 import type { Stage } from "../town/live";
 
@@ -46,7 +47,7 @@ uniform float time,stream,river,soaked,green,warm,gust;uniform vec4 shade;
 varying vec2 vU;varying vec3 vP;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-vec2 in_(vec2 u){return vec2(u.x,1.-clamp((1.-u.y-${crop[0]})/${crop[1] - crop[0]},.002,.998));}
+${keenOf("false", 1.5)}vec2 in_(vec2 u){return vec2(u.x,1.-clamp((1.-u.y-${crop[0]})/${crop[1] - crop[0]},.002,.998));}
 void main(){
  vec2 p=vec2(vU.x*${SIZE[0]}.,(1.-vU.y)*${SIZE[1]});
  #ifdef BACK
@@ -67,14 +68,14 @@ void main(){
  #ifdef LEAVES
  u.x+=(.0004+.0016*gust)*sin(time*2.1+p.x*.03+p.y*.05)*smoothstep(0.,90.,LEAVES-p.y);
  #endif
- vec3 c=texture2D(dry,u).rgb;
+ vec3 c=keen(dry,u).rgb;
  float n=vn(p*.05)*.6+vn(p*.17)*.4;
  float in1=smoothstep(.0,.05,stream*1.1-s-n*.06),in2=smoothstep(0.,.09,river*1.15-s-n*.08);
  float wetness=mix(smoothstep(n,n+.25,soaked*1.25),in1,bed),grows=mix(smoothstep(n*.8,n*.8+.35,green*1.15),in2,bed);
  float rows=smoothstep(${crop[0] + 0.01},${crop[0] + 0.06},1.-vU.y)*step(1.-vU.y,${crop[1]});
  if(rows>0.&&(wetness>0.||grows>0.)){
   vec2 v=in_(u);
-  vec3 w=texture2D(wet,v).rgb,a=texture2D(after,v).rgb;
+  vec3 w=keen(wet,v).rgb,a=keen(after,v).rgb;
   // what runs is drawn twice along its way, and the two take turns
   float runs=bed*smoothstep(.02,.1,max(w.b-c.b+.04*(w.b-w.r),a.b-a.r));
   if(runs>0.){
@@ -111,7 +112,8 @@ const stones = {
   vertex:
     "attribute float lit;varying vec2 vU;varying vec3 vP;varying float vS;void main(){vU=uv;vS=lit;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
   fragment: `uniform sampler2D map;uniform vec4 tint,shade;varying vec2 vU;varying vec3 vP;varying float vS;
-void main(){vec3 c=texture2D(map,vU).rgb;c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),tint.a)*tint.rgb*vS;
+${keenOf("false", 1.5)}
+void main(){vec3 c=keen(map,vU).rgb;c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),tint.a)*tint.rgb*vS;
  c*=1.-vec3(.40,.34,.24)*shade.w*smoothstep(1.,.45,distance(vP.xz,shade.xy)/shade.z);gl_FragColor=vec4(c,1.);}`,
   tints: { walls: [1.32, 1.24, 1.14, 0.55], caps: [1, 1.02, 1.12, 0.35] } as Record<string, number[]>,
 };
