@@ -255,7 +255,7 @@
     "שיט ופיזיקה": "Sailing and physics",
     "המפרש דוחף את הרוח אחורה, והרוח דוחפת את הסירה קדימה.": "The sail pushes the wind backward, and the wind pushes the boat forward.",
     "זה החוק השלישי של ניוטון, והוא נכון גם לבלון ולטיל.": "This is Newton's third law, and it is true for a balloon and a rocket too.",
-    "ברחוב הפיזיקה יש עוד חוקים של ניוטון.": "On Physics Street there are more of Newton's laws."
+    "ברחוב הפיזיקה בודקים את זה עם בלון על עגלה.": "On Physics Street you can check it with a balloon on a cart."
   },
   "apps/web/src/mine/Mine.tsx": {
     "האזור שלי": "My space",

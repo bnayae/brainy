@@ -240,7 +240,7 @@ test.describe("all of it in English", () => {
     actionTimeout: 30_000,
     deviceScaleFactor: 1.5,
   });
-  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.detail", "0")));
   test.setTimeout(1_500_000);
   type Spot = readonly [x: number, z: number];
   /** Before a thing that stands there, turned so far: to its right, and towards whoever looks at it. */

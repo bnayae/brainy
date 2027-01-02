@@ -25,7 +25,12 @@ export interface Rails {
   /** One moment of it, held: the air comes out, and both forces are there. */
   blows?: boolean;
   wall?: boolean;
-  stones?: boolean;
+  /** How many lie in it. */
+  stones?: number;
+  /** A small balloon: the same rubber with less air in it. */
+  small?: boolean;
+  /** Where its mouth points, as one sees it. */
+  mouth?: "right" | "left";
   flags?: readonly Flag[];
   /** One has seen already what comes back, so a point may show both of the two. */
   knows?: boolean;
@@ -44,6 +49,10 @@ const RAIL = 0.41;
 const BODY = { wide: 0.76, tall: 0.38, deep: 0.5 };
 const MOUTH = { x: 0.65, y: 0.915 };
 const BIG = 1.12;
+/** How much air is in a small one, next to a big one. */
+const SMALL = 0.32;
+/** As many stones as can lie in it. */
+const MOST = 6;
 /** The wall: where the side is that the air meets, and how high it is. */
 const WALL = { x: 1.54, tall: 1.72 };
 /** As long as one another, whatever is pushed. */
@@ -171,12 +180,14 @@ float line=smoothstep(-edge-.03,-edge,d),low=smoothstep(.02,.10,blob(q*1.12+vec2
 /** A cart on rails with a balloon on it. Its air goes to one side, and the cart to the other. */
 export class Cart {
   readonly group = new T.Group();
+  /** All that has a side. It is mirrored when the mouth points to the left. */
+  readonly #sides = new T.Group();
   readonly #cart = new T.Group();
   readonly #moves = new Moves();
   readonly #rubber: T.Mesh;
   readonly #wheels: T.Object3D[];
   readonly #wall: T.Mesh;
-  readonly #stones: T.Mesh;
+  readonly #stones: readonly T.Mesh[];
   readonly #flaps = { value: 0 };
   readonly #empty = { value: 0 };
   readonly #puffs: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
@@ -191,6 +202,9 @@ export class Cart {
   #full = 1;
   #stands = 0;
   #loaded = 0;
+  #air_ = 1;
+  /** It turns around to the other side, from 0 to 1. */
+  #turns = 0;
   /** The air comes out, from 0 to 1. */
   #blows = 0;
   #shows: Push | null = null;
@@ -200,6 +214,7 @@ export class Cart {
   constructor(now: Hour, calm: boolean) {
     this.#calm = calm;
     const { group } = this;
+    const sides = this.#sides;
     const both = [-1, 1];
     /** A thing with the ink around it. */
     const add = (to: T.Object3D, g: T.BufferGeometry, m: T.Material, line = 0.014) => {
@@ -320,21 +335,16 @@ export class Cart {
     );
     this.#rubber.add(outline(skin, 0.016, { uniforms, ...FLUTTERS }));
     c.add(this.#rubber);
-    this.#stones = add(
-      c,
-      one(
-        Array.from({ length: 11 }, (_, i) => {
-          const r = 0.085 + 0.035 * chance(i, 3);
-          const x = ((i % 6) / 5 - 0.5) * 0.56 + (i > 5 ? 0.05 : 0);
-          return part(new T.DodecahedronGeometry(r).rotateY(i * 1.7).scale(1, 0.85, 1).translate(x, 0.03 * chance(i), i > 5 ? -0.14 : 0.15)); // biome-ignore format: in a line
-        }),
-      ),
-      inked(now, ROCK),
-      0.011,
-    );
-    this.#stones.position.y = 0.3 + BODY.tall / 2;
-    group.add(c);
-    this.#wall = add(group, bricks(), inked(now, BRICKS), 0.011);
+    // Each of them by itself, because one may count them.
+    this.#stones = Array.from({ length: MOST }, (_, i) => {
+      const g = new T.DodecahedronGeometry(0.068 + 0.008 * chance(i, 3)).rotateY(i * 1.7).scale(0.92, 1.3, 1);
+      const stone = add(c, part(g, 0, i + 1), inked(now, ROCK), 0.009);
+      // All of them in front, side by side.
+      stone.position.set((i - (MOST - 1) / 2) * 0.117, 0.315 + BODY.tall / 2 + 0.03 * chance(i), 0.17);
+      return stone;
+    });
+    sides.add(c);
+    this.#wall = add(sides, bricks(), inked(now, BRICKS), 0.011);
     this.#air = streaks(now);
     this.#air.position.set(MOUTH.x + 0.04, MOUTH.y, 0);
     this.#puffs = puffs(now);
@@ -348,7 +358,8 @@ export class Cart {
     });
     this.#inside.position.set(0, MOUTH.y, 0);
     c.add(this.#inside);
-    group.add(...this.#arrows.map((a) => a.mesh), ...this.#flags.map((f) => f.mesh));
+    sides.add(...this.#arrows.map((a) => a.mesh), ...this.#flags.map((f) => f.mesh));
+    group.add(sides);
     group.position.set(AT.x, 0, AT.z);
     group.rotation.y = AT.turn;
     this.lines = new Inks(group);
@@ -361,12 +372,15 @@ export class Cart {
   set(now: Rails | null) {
     this.#moves.halt();
     this.#now = now ?? REST;
-    const { far, full, blows, wall, stones } = this.#now;
+    const { far, full, blows, wall, stones = 0, small, mouth } = this.#now;
     this.#far = far;
     this.#full = full;
     this.#stands = Number(!!wall);
-    this.#loaded = Number(!!stones);
+    this.#loaded = stones;
+    this.#air_ = small ? SMALL : 1;
     this.#blows = Number(!!blows);
+    this.#sides.scale.x = mouth === "left" ? -1 : 1;
+    this.#turns = 0;
   }
   think(idea: Push | null) {
     this.#now = { ...this.#now, idea };
@@ -376,17 +390,23 @@ export class Cart {
   }
   /** From what is seen now to what is seen next. Its time runs back, when it was somewhere already. */
   async go(next: Rails) {
-    const was = { far: this.#far, full: this.#full, wall: this.#stands, stones: this.#loaded, blows: this.#blows }; // biome-ignore format: in a line
+    const was = { far: this.#far, full: this.#full, wall: this.#stands, stones: this.#loaded, blows: this.#blows, air: this.#air_ }; // biome-ignore format: in a line
     const same = Math.abs(was.far - next.far) < 0.01 && Math.abs(was.full - next.full) < 0.01;
+    const side = next.mouth === "left" ? -1 : 1;
+    const turns = side !== this.#sides.scale.x;
     this.#now = { ...next, idea: null, blows: false };
-    await this.#moves.add(same ? 0.45 : 1.15, (k) => {
+    await this.#moves.add(same && !turns ? 0.45 : 1.15, (k) => {
       const e = soft(0, 1, k);
       this.#far = mix(was.far, next.far, e);
       this.#full = mix(was.full, next.full, e);
       this.#stands = mix(was.wall, Number(!!next.wall), e);
-      this.#loaded = mix(was.stones, Number(!!next.stones), e);
+      this.#loaded = mix(was.stones, next.stones ?? 0, e);
+      this.#air_ = mix(was.air, next.small ? SMALL : 1, e);
+      this.#turns = turns ? e : 0;
       this.#blows = was.blows * (1 - soft(0, 0.3, k));
     });
+    this.#turns = 0;
+    this.#sides.scale.x = side;
     this.#now = { ...next };
     if (next.blows) await this.#moves.add(0.35, (k) => (this.#blows = k));
   }
@@ -416,11 +436,13 @@ export class Cart {
 
     const shaken = idea === "moves" && !this.#calm ? 0.07 * Math.sin(this.#time * 2.2) * k : 0;
     const x = START - this.#far + shaken;
-    this.#cart.position.set(x, RAIL, 0);
+    // Somebody lifts it, and turns it around.
+    this.#cart.position.set(x, RAIL + 0.16 * Math.sin(this.#turns * Math.PI), 0);
+    this.#cart.rotation.y = this.#turns * Math.PI;
     for (const w of this.#wheels) w.rotation.z = -x / 0.13;
     // Less air: it gets smaller, and its mouth stays in the ring.
-    const size = BIG * mix(0.6, 1, this.#full);
-    const long = BIG * mix(0.74, 1, this.#full);
+    const size = BIG * mix(0.6, 1, this.#full * this.#air_);
+    const long = BIG * mix(0.74, 1, this.#full * this.#air_);
     // With little air in it it leans on the crate.
     const leans = 0.3 * (1 - this.#full) ** 2;
     this.#flaps.value = this.#calm ? 0 : this.#blows * (0.35 + 0.65 * (1 - this.#full));
@@ -431,9 +453,13 @@ export class Cart {
     const wall = Math.max(this.#stands, idea === "brick" ? k : 0);
     this.#wall.visible = wall > 0.01;
     this.#wall.position.set(WALL.x + 0.1, WALL.tall / 2 - (1 - wall) * (WALL.tall + 0.1), -0.55);
-    const loaded = Math.max(this.#loaded, idea === "mass" ? k : 0);
-    this.#stones.visible = loaded > 0.02;
-    this.#stones.scale.setScalar(Math.max(0.01, loaded));
+    // One after the other. Where there are none, a thought of them shows a few.
+    const loaded = Math.max(this.#loaded, idea === "mass" ? k * 4 : 0);
+    this.#stones.forEach((stone, i) => {
+      const much_ = clamp(loaded - i);
+      stone.visible = much_ > 0.02;
+      stone.scale.setScalar(Math.max(0.01, much_));
+    });
     type Told = Record<"much" | "stop", T.IUniform<number>>;
     const { much, stop } = this.#air.material.uniforms as Told;
     much.value = this.#blows;
@@ -443,14 +469,15 @@ export class Cart {
     const cloud = this.#puffs.material.uniforms as Told;
     cloud.much.value = much.value;
     cloud.stop.value = stop.value;
+    this.#inside.scale.setScalar(size / BIG);
     this.#inside.visible = idea === "gas" && k > 0.02;
     (this.#inside.material.uniforms.show as T.IUniform<number>).value = k;
 
     const say = (text: string, px: number, y: number, size_: number, colour: string | undefined, m: number) =>
-      words.push({ key: "cart", text, colour, size: size_ * big, at: this.group.localToWorld(new T.Vector3(px, y, 0.3)), show: m }); // biome-ignore format: in a line
+      words.push({ key: "cart", text, colour, size: size_ * big, at: this.#sides.localToWorld(new T.Vector3(px, y, 0.3)), show: m }); // biome-ignore format: in a line
     this.#pushes(x, idea, k, beat, show, say);
     if (idea === "gas") say(AIR, x - 0.03, MOUTH.y + RAIL + 0.56, 16, GOLD, k);
-    // How far it came. Two that came equally far have their names under one another.
+    // How far each of them came. Their names are under one another, because both may have come equally far.
     this.#flags.forEach((line, i) => {
       const f = now.flags?.[i];
       if (!f || show < 0.02) {
@@ -459,7 +486,7 @@ export class Cart {
       }
       const fx = START - f.far - BODY.wide / 2;
       line.put(new T.Vector3(fx, 0.02, 0.44), new T.Vector3(fx, 0.62, 0.44), show * 0.95);
-      const under = i && Math.abs(f.far - (now.flags?.[0]?.far ?? 0)) < 0.2 ? 0.2 : 0;
+      const under = i ? 0.2 : 0;
       say(f.name, Math.max(fx, now.flags?.[1] ? -1.3 : -1.12), -0.06 - under, 15, "#ffe7a8", show);
     });
   }
@@ -503,7 +530,7 @@ export class Cart {
       }
       put(air, WALL.x - 0.62, high, 0.2, 0.56, true, k);
       put(back, WALL.x - 0.04, high - 0.3, 0.2, 0.56, false, k);
-      say("דוחפים", WALL.x - 0.4, high + 0.2, 15, GOLD, k);
+      say("דוחפים", WALL.x - 0.5, high + 0.2, 15, GOLD, k);
       say("הקיר", WALL.x - 0.4, high - 0.52, 15, BLUE, k);
     }
   }

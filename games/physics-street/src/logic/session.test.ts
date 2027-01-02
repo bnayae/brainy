@@ -3,14 +3,14 @@ import game from "../index";
 import guide from "../packs/guide.json" with { type: "json" };
 import { rolls } from "./cart";
 import { solves } from "./fall";
-import { type Act, DENSE, falls, flies, floats, layers, type Options, Session, slips } from "./index";
+import { type Act, DENSE, falls, flies, floats, layers, make, type Options, Session, slips } from "./index";
 import { LOWER, MARKS, stops } from "./slope";
 
 const rounds = game.packs[0]?.items ?? [];
 const begin = (more: Partial<Options> = {}) => {
   const onFinish = vi.fn();
   const onMoment = vi.fn();
-  const s = new Session({ rounds, onFinish, onMoment, now: () => 0, ...more });
+  const s = new Session({ rounds, onFinish, onMoment, now: () => 0, chance: () => 0, ...more });
   const play = (...all: Act[]) => {
     for (const a of all) {
       s.act(a);
@@ -22,9 +22,10 @@ const begin = (more: Partial<Options> = {}) => {
 
 /** What is right at the board, one round after the other. */
 const slope = ["rubber", "coarse", "mid", "goes", "together", "rough"] as const;
-/** And at the cart. */
-const cart = ["left", "equal", "light"] as const;
-const at = (id: string) => rounds.findIndex((r) => r.id === id);
+/** And at the cart, where it depends on how it came out. */
+const answer = ({ state }: Session) =>
+  state.round.choices.find((c) => solves(state.round.id, c.act, state))?.act as Act;
+const wrong = (s: Session) => s.state.round.choices.find((c) => c.act !== answer(s))?.act as Act;
 /** Somebody turns the wheel until the box slides. */
 const up = (s: Session) => {
   for (let i = 0; i < 60 && !s.state.show; i++) s.turn(1);
@@ -42,10 +43,10 @@ describe("the physics", () => {
   });
   test("what is lighter than as much water floats, whatever it weighs", () => {
     const all = Object.keys(DENSE) as (keyof typeof DENSE)[];
-    expect(all.filter(floats)).toEqual(["apple", "ice"]);
+    expect(all.filter(floats)).toEqual(["apple", "ice", "candle"]);
     // The numbers that are written are the real ones, rounded.
     expect([DENSE.apple, DENSE.ice].map((d) => d.toFixed(1))).toEqual(["0.8", "0.9"]);
-    expect(Math.round(DENSE.copper)).toBe(9);
+    expect(Math.round(DENSE.coin)).toBe(9);
   });
   test("what slides is held less than what stands, and so it goes on where it wouldn't begin", () => {
     for (const on of layers) expect(stops(on), on).toBeLessThan(slips(on));
@@ -59,7 +60,7 @@ describe("the physics", () => {
     expect(Object.values(MARKS).filter((m) => Math.abs(m - slips("wood")) < 5)).toEqual([MARKS.mid]);
   });
   test("the same air pushes the same cart equally far, and a heavier one less far", () => {
-    const [empty, full] = [rolls("empty"), rolls("full")];
+    const [empty, full] = [rolls({ stones: 0, big: true }), rolls({ stones: 6, big: true })];
     expect(empty.lasts).toBe(full.lasts);
     expect(full.far).toBeLessThan(empty.far / 2);
     expect(full.far).toBeGreaterThan(0.2);
@@ -72,7 +73,8 @@ describe("the physics", () => {
     }
   });
   test("every round has one answer, and every other choice is told why", () => {
-    for (const r of rounds) {
+    // The others are in made.test.ts, because each time they come out another way.
+    for (const r of rounds.filter((r) => !make(r.id, () => 0))) {
       expect(r.choices.filter((c) => solves(r.id, c.act)).length, r.id).toBe(1);
       for (const { act } of r.choices)
         if (!solves(r.id, act)) expect(r.tells[act], `${r.id} ${act}`).toBeTruthy();
@@ -88,11 +90,11 @@ test("whoever knows everything gets to the moon without the twins", () => {
   s.next();
   play("under");
   expect(s.told.title).toBe("ככה מספרים על ניוטון");
-  for (const a of ["together", "7", "apple", "floats", ...slope, ...cart, "8"] as const) {
+  for (const a of ["together", "7", "apple", "floats", ...slope, "cart", "cart", "cart", "8"] as const) {
     s.next();
     // The cart has a question of its own before its first step.
     if (s.state.opens) s.next();
-    play(a);
+    play(a === "cart" ? answer(s) : a);
     // The board is turned up by hand.
     if (a === "mid") up(s);
   }
@@ -105,7 +107,7 @@ test("whoever knows everything gets to the moon without the twins", () => {
 });
 test("whoever is surprised sees why, and tries it once more with two apples", () => {
   const { s, play, onFinish } = begin();
-  s.begin(1);
+  s.begin("first");
   s.act("iron");
   // While it falls nothing is given away.
   expect(s.told.title).toBe("מי ינחת ראשון?");
@@ -124,14 +126,14 @@ test("whoever is surprised sees why, and tries it once more with two apples", ()
   play("coin");
   s.next();
   play("sinks");
-  s.begin(rounds.length - 1);
+  s.begin("around");
   play("12", "5", "8");
   expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 14, durationMs: 0 });
 });
 test("a hint is small, and goes away with the next choice", () => {
   const { s, play } = begin();
   expect(s.hints).toBe(false);
-  s.begin(3);
+  s.begin("next");
   s.hint();
   expect(s.told.more).toContain("בכמה 3 גדול");
   expect(s.hints).toBe(false);
@@ -141,10 +143,10 @@ test("a hint is small, and goes away with the next choice", () => {
 test("what was reached waits, and whatever else was kept is no problem", () => {
   const { s, play } = begin();
   expect(s.begun).toBeNull();
-  s.begin(1);
+  s.begin("first");
   play("iron");
   expect(s.begun).toEqual({ round: "twins", tried: [], first: { first: false } });
-  s.begin(3);
+  s.begin("next");
   play("5");
   const kept = JSON.parse(JSON.stringify(s.begun));
   const again = begin({ saved: kept });
@@ -154,7 +156,7 @@ test("what was reached waits, and whatever else was kept is no problem", () => {
     again.s.next();
   }
   expect(again.s.begun).toMatchObject({ first: { next: false, float: true, same: false, layer: false } });
-  again.s.begin(rounds.length - 1);
+  again.s.begin("around");
   again.play("8");
   expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 14, durationMs: 0 });
   for (const saved of [null, 7, "x", {}, { round: "no" }, { round: "next", tried: 3, first: null }])
@@ -162,7 +164,7 @@ test("what was reached waits, and whatever else was kept is no problem", () => {
 });
 test("what isn't there to choose does nothing, and neither does a choice while something falls", () => {
   const { s } = begin();
-  s.begin(1);
+  s.begin("first");
   s.act("8");
   expect(s.state.show).toBeNull();
   s.act("iron");
@@ -176,7 +178,7 @@ test("the guide is short enough to read", () => {
 test("the points at the sides open one at a time, show what helps next, and never say what floats", () => {
   const { s, play } = begin();
   expect(s.points).toEqual([]);
-  s.begin(rounds.findIndex((r) => r.id === "float"));
+  s.begin("float");
   expect(s.points.map((p) => [p.id, p.side])).toEqual([
     ["push", "left"],
     ["air", "left"],
@@ -209,7 +211,7 @@ test("the points at the sides open one at a time, show what helps next, and neve
 
 test("first one sets a mark, then turns the board up by hand, and the box slides by itself", () => {
   const { s } = begin();
-  s.begin(at("tilt"));
+  s.begin("tilt");
   expect(s.turn(5)).toBe(0);
   s.act("high");
   expect(s.state).toMatchObject({ angle: 0, picked: "high", show: null, done: false });
@@ -231,7 +233,7 @@ test("first one sets a mark, then turns the board up by hand, and the box slides
 });
 test("the points at the board are others, and none of them says what holds best", () => {
   const { s } = begin();
-  s.begin(at("layer"));
+  s.begin("layer");
   expect(s.points.map((p) => [p.id, p.side])).toEqual([
     ["rub", "left"],
     ["pulls", "left"],
@@ -247,7 +249,7 @@ test("the points at the board are others, and none of them says what holds best"
 });
 test("the points at the cart are others too, and none of them says where it goes, or who wins", () => {
   const { s } = begin();
-  s.begin(at("puff"));
+  s.begin("puff");
   expect(s.told.title).toBe("מה דוחף טיל למעלה?");
   expect(s.points).toEqual([]);
   s.next();
@@ -267,19 +269,19 @@ test("the points at the cart are others too, and none of them says where it goes
 });
 test("another subject leads to the cart, and one's own place in the street waits", () => {
   const { s, play } = begin();
-  s.begin(at("next"));
+  s.begin("next");
   play("5");
   const mine = s.begun;
   s.visit("puff");
   expect(s.told.title).toBe("מהסירה אל העגלה");
   expect(s.begun).toEqual(mine);
   s.next();
-  play("right");
+  play(wrong(s));
   expect(s.begun).toMatchObject({ round: "next", tried: ["5"] });
   s.next();
-  play("equal");
+  play(answer(s));
   s.next();
-  play("light");
+  play(answer(s));
   // After the last round of the cart one is where one was, and nothing of it is lost.
   s.next();
   expect(s.state).toMatchObject({ round: { id: "next" }, tried: ["5"], visits: false });
@@ -295,7 +297,7 @@ test("whoever was nowhere in the street goes on to the moon after the cart", () 
   s.visit("stones");
   expect(s.state.opens).toBe(false);
   expect(s.begun).toBeNull();
-  play("light");
+  play(answer(s));
   s.next();
   expect(s.state).toMatchObject({ round: { id: "around" }, visits: false });
   s.visit("puff");

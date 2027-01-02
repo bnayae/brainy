@@ -8,7 +8,17 @@ import { pathToFileURL } from "node:url";
 import { books, gather, write } from "./books.mjs";
 import { HEBREW } from "./read.mjs";
 
-const marks = (s) => [...new Set([...s.matchAll(/\{(\d+)/g)].map((m) => m[1]))].sort().join();
+/** The values in it: {0}, and {name} where the content itself is filled in. What stands in the ways of a plural isn't one. */
+const marks = (s) =>
+  [
+    ...new Set(
+      [...s.replace(/(\{\d+), plural,([^{}]*\{[^{}]*\})+[^{}]*\}/g, "$1}").matchAll(/\{(\w+)\}/g)].map(
+        (m) => m[1],
+      ),
+    ),
+  ]
+    .sort()
+    .join();
 const edges = (s) => [/^\s*/.exec(s)[0], /\s*$/.exec(s)[0]].join("|");
 /** Numbers written as digits. They are facts, and none may change on the way. */
 const digits = (s) =>

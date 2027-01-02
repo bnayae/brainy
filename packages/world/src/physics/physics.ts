@@ -76,6 +76,21 @@ const cart = (aside: number, fov: { wide: number; tall: number }) => {
     tall: { from: [RAILS.x + 7.15, 2.4, z], to: [RAILS.x, 1.78, z], fov: fov.tall },
   } satisfies View;
 };
+/**
+ * The same from the other side, for a cart that goes to the right. `z`: what it is mirrored around. `tall`: how much further to
+ * the left a tall picture is, and `stand`: how much nearer to the cart one stands, because of the points at that side.
+ */
+const other = (v: View, z: number, { tall: more = 0, stand: near = 0 } = {}): View => {
+  const shot = ({ from, to, fov }: View["wide"], left = 0): View["wide"] => ({
+    from: [from[0], from[1], 2 * z - from[2] + left],
+    to: [to[0], to[1], 2 * z - to[2] + left],
+    fov,
+  });
+  type At = [x: number, z: number, turn: number];
+  const turned = ([x, at, turn]: At, left = 0): At => [x, 2 * BOARD.z - at + left, -Math.PI - turn];
+  const { wide, tall, stand } = v;
+  return { ...v, wide: shot(wide), tall: shot(tall, more), stand: stand && { wide: turned(stand.wide, -near), tall: turned(stand.tall, more) } }; // biome-ignore format: in a line
+};
 /** So close to one of the two across from one another the camera would stand in it. */
 const CLEAR = { x: 1.75, z: 2.4 };
 
@@ -167,6 +182,12 @@ export const views = {
     circles: true,
   },
 } satisfies Record<string, View>;
+/** The same of the cart while its mouth points to the left, and it goes to the right. */
+export const mirrored = {
+  cart: other(views.cart, BOARD.z, { tall: 0.14 }),
+  rolls: other(views.rolls, RAILS.z, { stand: 0.28 }),
+  apart: other(views.apart, RAILS.z),
+} satisfies Partial<Record<keyof typeof views, View>>;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (a: number, b: number, x: number) => {
