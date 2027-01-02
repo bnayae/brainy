@@ -251,11 +251,6 @@
     "כבר ביוון העתיקה חיפשו את סקילה ואת כריבדיס במפה, ורבים הצביעו על מצר מסינה, בין איטליה לסיציליה.": "As far back as ancient Greece, people looked for Scylla and Charybdis on the map, and many pointed to the Strait of Messina, between Italy and Sicily.",
     "שם שני ימים נפגשים במעבר צר, והזרם באמת עושה מערבולות. הן קטנות בהרבה מאלה שבסיפור.": "There two seas meet in a narrow passage, and the current really does make whirlpools. They are much smaller than the ones in the story.",
     "אפשר לחפש את איטליה על הגלובוס.": "You can look for Italy on the globe.",
-    "לאן הנחל הולך?": "Where does the stream go?",
-    "מים וגאוגרפיה": "Water and geography",
-    "השלג שנמס ירד בנחל, והנחל ממשיך עד הים.": "The melted snow ran down the stream, and the stream goes on to the sea.",
-    "בים השמש מחממת את המים, וחלק מהם עולים לאוויר כאדים.": "At sea the sun warms the water, and some of it rises into the air as vapor.",
-    "גבוה למעלה קר, והאדים נעשים ענן. אם קר מספיק יורד ממנו שלג, והוא שוב על ההר.": "High up it is cold, and the vapor becomes a cloud. If it is cold enough, snow falls from it and lands on the mountain again.",
     "מי שדוחף נדחף בחזרה": "Push, and you get pushed back",
     "שיט ופיזיקה": "Sailing and physics",
     "המפרש דוחף את הרוח אחורה, והרוח דוחפת את הסירה קדימה.": "The sail pushes the wind backward, and the wind pushes the boat forward.",
@@ -520,9 +515,7 @@
     "מוצאים את הזווית שבה המפרש מלא": "Finding the angle where the sail is full",
     "רואים מה נשאר משני כוחות שמושכים לצדדים": "Seeing what is left of two forces that pull to two sides",
     "יודעים לאן אפשר לשוט ולאן לא, לפי זווית": "Knowing by the angle where you can sail and where you can't",
-    "מתכננים דרך משני קווים במקום אחד ישר": "Planning a way of two lines instead of one straight one",
-    "מים שקופאים נותנים חום, וקרח שנמס לוקח אותו": "Water gives off heat when it freezes, and ice takes it in when it melts",
-    "שלג מתמלא במים לפני שהוא משחרר אותם": "Snow fills up with water before it lets any out"
+    "מתכננים דרך משני קווים במקום אחד ישר": "Planning a way of two lines instead of one straight one"
   },
   "apps/web/src/path/steps.ts": {
     "חשבון": "Math",

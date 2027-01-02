@@ -527,7 +527,7 @@
     "המפה של קנדה צוירה מחדש, ונוסף בה נונאווט. בשפה של האינואיטים זה הארץ שלנו.": "The map of Canada was redrawn, and Nunavut was added to it. In the language of the Inuit, the name means our land.",
     "מקסיקו סיטי": "Mexico City",
     "מקסיקו סיטי היא עיר הבירה": "Mexico City is the capital",
-    "היא נבנתה על קרקעית של אגם עתיק, והיא שוקעת קצת בכל שנה.": "It was built on the bed of an ancient lake, and it keeps sinking every year.",
+    "היא נבנתה על קרקעית של אגם עתיק, ויש בה מקומות ששוקעים עד חצי מטר בשנה.": "It was built on the bed of an ancient lake, and some parts of it sink by up to half a meter a year.",
     "גולגולת סוכר": "Sugar skull",
     "מתוק לזכר מי שאהבו": "A sweet in memory of loved ones",
     "ביום המתים שמים על השולחן גולגולות צבעוניות מסוכר. על חלק מהן כתוב שם.": "On the Day of the Dead, people put colorful sugar skulls on the table. Some have a name written on them.",
@@ -541,8 +541,8 @@
     "נשר על קקטוס": "Eagle on a cactus",
     "עיר על אי באגם, 1325": "A city on an island in a lake, 1325",
     "בני המשיקה בנו עיר על אי. באגדה נשר על קקטוס הראה להם איפה, והוא על דגל מקסיקו.": "The Mexica built a city on an island. In a legend, an eagle on a cactus showed them where, and it is on the flag of Mexico.",
-    "הספרדים באים, 1521": "The Spanish conquest, 1521",
-    "ספרדים ועמים שכנים, כמו אנשי טלשקלה, ניצחו את המשיקה. על העיר נבנתה מקסיקו סיטי.": "The Spanish and neighboring peoples, such as the Tlaxcalans, defeated the Mexica. Mexico City was built on top of their city.",
+    "העיר נכבשה, 1521": "The city is conquered, 1521",
+    "הספרדים הגיעו ב־1519. הם ניצחו יחד עם עמים שכנים, ועל העיר נבנתה מקסיקו סיטי.": "The Spanish arrived in 1519. Together with neighboring peoples they won, and Mexico City was built on top of the city.",
     "הפעמון": "The bell",
     "הפעמון של העצמאות, 1810": "The bell of independence, 1810",
     "הכומר הידלגו צלצל בפעמון וקרא לאנשים לקום. ב־1821 מקסיקו הייתה עצמאית מספרד.": "The priest Hidalgo rang a bell and called on people to rise up. In 1821 Mexico became independent of Spain.",
@@ -571,7 +571,7 @@
     "היא לא שייכת לאף מדינה ממדינות הארץ. הנשיא הראשון, ג'ורג' וושינגטון, בחר את המקום.": "It doesn't belong to any of the country's states. The first president, George Washington, chose the place.",
     "קונדור": "Condor",
     "הקונדור חזר לשמיים": "The condor is back in the sky",
-    "ב־1982 נשארו בטבע רק 22. גידלו גוזלים ושחררו אותם, ושוב רואים קונדורים בגרנד קניון.": "In 1982 only 22 were left. People raised chicks and set them free, and condors are seen in the Grand Canyon again.",
+    "ב־1982 נשארו בכל העולם רק כ־22. גידלו גוזלים ושחררו אותם, והם חזרו לגרנד קניון.": "In 1982 only about 22 were left in the whole world. People raised chicks and set them free, and they returned to the Grand Canyon.",
     "כפפת בייסבול": "Baseball glove",
     "הכפפה שהתביישו בה": "An embarrassing glove",
     "ב־1875 שחקן בייסבול אחד לבש כפפה, וקצת התבייש בה. אחר כך כולם התחילו ללבוש.": "In 1875 one baseball player wore a glove, and was a little embarrassed by it. Later everyone started to wear one.",
@@ -1092,8 +1092,7 @@
     "השיט ברוח": "Sailing with the Wind",
     "המסע בכלי הדם": "Journey Through the Blood",
     "הטעות קמה לחיים": "The Mistake Comes Alive",
-    "מרוץ לפי האוזן": "Race by ear",
-    "מסע בהר": "Mountain journey"
+    "מרוץ לפי האוזן": "Race by ear"
   },
   "packages/world/src/town/plays/copying.ts": {
     "הרבה דורות": "Many generations"
