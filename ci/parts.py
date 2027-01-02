@@ -20,6 +20,8 @@ OWN = {"rooms": "", "solo": "", "site": "", "speed": r"^what it costs to open"}
 # Most tests play the build of the players. These need another one, with the microphone, as in the app.
 BUILDS = {
     "voice": ({"VITE_VOICE": "1"}, {"menu", "mine", "characters", "about", "notes", "wishes"}),
+    # A street that waits for an owner isn't in the build of the players (apps/web/src/games.ts).
+    "waiting": ({"VITE_WAITING_GAMES": "1"}, {"electric"}),
 }
 # Seconds of tests in one part, and a test that nobody measured yet. Shorter parts are sooner played again when one
 # fails, and each costs about a minute before it begins.

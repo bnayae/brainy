@@ -46,6 +46,10 @@ export const arrivals: Record<string, { url: string; seen: Arrival }> = {
     url: new URL("../../assets/ways/to/physics.avif", import.meta.url).href,
     seen: seen.physics,
   },
+  mine: {
+    url: new URL("../../assets/ways/to/mine.avif", import.meta.url).href,
+    seen: seen.mine,
+  },
   math: {
     url: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
     seen: seen.math,

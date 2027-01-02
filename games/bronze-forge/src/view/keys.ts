@@ -12,6 +12,15 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
 };
+/** How far a thumb goes at a question until one walks. One that only rests there goes nowhere yet. */
+const RESTS = 0.3;
+/** Walking with the stick. `asks`: one chooses at the bench now. Whoever lets go stands still, in every state. */
+export const thumb =
+  (town: Pick<Town, "steer">, asks: () => boolean, onWalk: () => void) => (x: number, y: number) => {
+    if ((!x && !y) || (asks() && Math.hypot(x, y) < RESTS)) return town.steer(0, 0);
+    onWalk();
+    town.steer(x, y);
+  };
 /**
  * Walking from the keyboard: arrows or WASD, and enter for the action. The space bar jumps (moves/keys.ts), and `works`: at
  * the bench nobody jumps, and it is the action too.

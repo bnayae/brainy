@@ -185,7 +185,7 @@ void main() {
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
   // From far away the line of the pen stays as fine as a pen is, and doesn't vanish: at least a dot and a bit of a sharp phone.
-  float fine = clamp(-view.z / projectionMatrix[1][1] * 0.0030 / max(wide, 0.0001), 1.0, 4.0);
+  float fine = clamp(-view.z / projectionMatrix[1][1] * 0.0026 / max(wide, 0.0001), 1.0, 3.6);
   view.xy += n * wide * fine * out_ * pow(paint.a, 1.0 / fine);
   view.z -= deep;
   gl_Position = projectionMatrix * view;

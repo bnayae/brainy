@@ -152,6 +152,9 @@
   "games/street-tasks/src/packs/garden-jelly.json": {
     "המדוזה שמאירה": "The glowing jellyfish"
   },
+  "games/street-tasks/src/packs/garden-kin.json": {
+    "מי קרוב למי": "Who is more closely related"
+  },
   "games/street-tasks/src/packs/garden-lab.json": {
     "אותיות שמשנות": "Letters that change things"
   },
@@ -580,7 +583,6 @@
     "איזו צורה סוגרת את הרצפה?": "Which shape tiles the floor?"
   },
   "games/street-tasks/src/view/doors.ts": {
-    "הבנתי, לשערים": "Got it, to the gates",
     "מכירים צורות": "Getting to know shapes"
   },
   "games/street-tasks/src/view/ferry-street.ts": {
@@ -703,14 +705,18 @@
     "שבר הוא מספר, עם מקום בין 0 ל-1": "A fraction is a number, with a place between 0 and 1",
     "אותו חלק, בחלקים קטנים יותר": "The same part, in smaller pieces",
     "שברים שווים, הרחבה וצמצום": "Equivalent fractions, scaling up and simplifying",
+    "עשרוני ואחוזים": "Decimals and percents",
     "השוואה בין שברים": "Comparing fractions",
+    "סדר וגודל על הקו מ-0 עד 1, ואחריו": "Order and size on the number line, from 0 to 1 and beyond",
     "חיבור וחיסור במכנה זהה": "Adding and subtracting with like denominators",
     "יותר משלם אחד": "More than one whole",
+    "חיבור וחיסור של מספרים מעורבים": "Adding and subtracting mixed numbers",
     "מכנה משותף": "Common denominator",
     "שיטת הפרפר": "The butterfly method",
     "חלק מתוך כמות": "A fraction of an amount",
     "כפל שברים": "Multiplying fractions",
     "חילוק שברים": "Dividing fractions",
+    "חילוק שלא יוצא שלם": "Division that doesn't come out even",
     "כמה חסר לשלם": "How much more makes a whole"
   },
   "games/street-tasks/src/view/fruit-street.ts": {
@@ -1113,6 +1119,77 @@
     "להעלות את המים": "Raise the water",
     "מה הסילון הבא?": "What is the next jet?"
   },
+  "games/street-tasks/src/view/kin-sign.ts": {
+    "קרובים": "Relatives"
+  },
+  "games/street-tasks/src/view/kin-street.ts": {
+    "מי קרוב למי": "Who is more closely related",
+    "משווים חלבון אחד אצל שלושה יצורים, ומגלים מי נפרד ממי מאוחר יותר": "Compare one protein in three living things, and discover which two parted ways later",
+    "מדעים": "Science",
+    "ביולוגיה": "Biology",
+    "אצל יצורים קרובים יש פחות הבדלים": "Close relatives have fewer differences",
+    "מעט הבדלים אומרים שנפרדו מאוחר": "Few differences mean they parted ways late"
+  },
+  "games/street-tasks/src/view/kin-words.ts": {
+    "לווייתן": "whale",
+    "פרה": "cow",
+    "כלב": "dog",
+    "ארנב": "rabbit",
+    "קנגורו": "kangaroo",
+    "תרנגולת": "chicken",
+    "ברווז": "duck",
+    "פינגווין": "penguin",
+    "צב": "turtle",
+    "צפרדע": "frog",
+    "טונה": "tuna",
+    "זבוב": "fly",
+    "עש": "moth",
+    "חיטה": "wheat",
+    "קרובה": "closer",
+    "קרוב": "closer",
+    "הצורה יכולה להטעות. גם מי ששוחה יכול להיות רחוק": "Looks can fool you. Two animals that swim can still be distant relatives",
+    "חושבים מי מהם חי וגדל בדרך דומה": "Think about how each one is born, breathes and grows",
+    "אין צורך לדעת. מנחשים, ואז סופרים": "You don't need to know. Guess, then count",
+    "סופרים רק את המקומות שבהם החרוז אחר": "Count only the places where the bead is different",
+    "משווים את שני המספרים: איפה יש פחות?": "Compare the two numbers: which one is smaller?",
+    "זוכרים את המספר הראשון, ומסתכלים על השני": "Remember the first number, then look at the second",
+    "קוראים מלמטה: כל פיצול הוא פרידה": "Read from the bottom up: at every fork, two parted ways",
+    "פיצול נמוך היה מזמן, וגבוה היה אחריו": "A low fork was long ago, and a high one came after it",
+    "הצבע הזהוב מוביל אל שני הקרובים": "The gold branch leads to the two closer relatives",
+    "למה יש הבדלים?": "Why are there differences?",
+    "עם הזמן נכנסות עוד ועוד אותיות חדשות": "Over time, more and more letters in the DNA change",
+    "חלבון אחד הוא רק רמז": "One protein is only a hint",
+    "בודקים עוד חלבונים כדי להיות בטוחים": "Check more proteins to be sure",
+    "הטבעת מראה כמה, ולא איפה": "The ring shows how many, not where",
+    "המקומות שעליה רק מסומנים. המספר אמיתי": "The marked places are only an example. The number is real",
+    "החלבון: ציטוכרום c": "The protein: cytochrome c",
+    "עוזר לתא להפיק אנרגיה. ה-DNA בונה אותו": "It helps the cell get energy. The DNA says how to build it",
+    "כמעט הכול אותו דבר": "Almost all the beads are the same",
+    "רוב החרוזים אותו דבר": "Most of the beads are the same",
+    "הרבה חרוזים אחרים": "Many beads are different",
+    "למי ה{0} {1} יותר?": "Who is the {0}'s {1} relative?",
+    "מנחשים, ואז משווים מה ה-DNA בונה": "Guess, then compare a protein they all have",
+    "פחות הבדלים: נפרדו אחר כך": "Fewer differences: they parted ways later",
+    "ה{0} {1} יותר ל{2}": "The {2} is the {0}'s {1} relative",
+    "כמו שניחשת": "Just as you guessed",
+    "הפוך ממה שניחשת": "The opposite of what you guessed",
+    "אותו חלבון אצל שניהם": "Both have the same protein",
+    "חרוז מול חרוז. סופרים כמה מהם אחרים": "Compare bead by bead. How many are different?",
+    "שוחים": "swim",
+    "עפים": "fly",
+    "שניהם {0}, ועדיין רחוקים": "Both {0}, but they are still distant relatives",
+    "{0} ו{1}: {2} מתוך {3}": "{0} and {1}: {2} of {3} differ",
+    "{0}. ומה עם ה{1}?": "{0}. What about the {1}?"
+  },
+  "games/street-tasks/src/view/kin.ts": {
+    "לנחש": "Guess",
+    "להשוות": "Compare",
+    "חלבון": "Protein",
+    "בטוח?": "Sure?",
+    "זמן": "Time",
+    "חרוזים אחרים": "different beads",
+    "חרוזים שמשווים": "beads compared"
+  },
   "games/street-tasks/src/view/lab-street.ts": {
     "מעבדת ה-DNA": "The DNA lab",
     "מחליפים אות, ורואים מה משתנה": "Change a letter, and see what changes",
@@ -1129,6 +1206,13 @@
     "מלנין הוא החומר שצובע עיניים, עור ושיער": "Melanin is the substance that colors eyes, skin and hair",
     "מלנין צובע את העור, וגם מגן עליו מהשמש": "Melanin colors the skin, and also protects it from the sun",
     "גם את השיער צובע המלנין": "Melanin colors the hair too",
+    "הרבה מלנין נראה כהה, ומעט נראה בהיר": "A lot of melanin looks dark, and a little looks light",
+    "מנחשים קודם, ואז רואים מה קורה": "Guess first, then see what happens",
+    "אותה אות יכולה לעשות אחרת במקום אחר": "The same letter can act differently in another place",
+    "{0} במקום {1}: מה יקרה?": "{0} instead of {1}: what will happen?",
+    "מנחשים: יותר מלנין, החומר שצובע, או פחות?": "Guess: more or less melanin, the substance that gives color?",
+    "כמו שניחשת: ": "Just as you guessed. ",
+    "הפוך ממה שניחשת: ": "The opposite of what you guessed. ",
     "מה משנים היום ב-DNA?": "What will you change in the DNA today?",
     "אין נכון ולא נכון. עומדים על עיגול": "There is no right or wrong. Stand on a circle",
     "4 אותיות, וכל אחת מזיזה קצת": "4 letters, and each one makes a small difference",
@@ -1136,6 +1220,8 @@
     "{0} במקום {1}: {2} מלנין": "{0} instead of {1}: {2} melanin",
     "יותר": "more",
     "פחות": "less",
+    "במקום אחר {0} עשתה הפוך. גם המקום חשוב": "In another place, {0} did the opposite. The place matters too",
+    "{0}הגוון זז קצת": "{0}The shade shifted a little",
     "אלה 4 מקומות. באמת יש הרבה יותר": "These are 4 places. Really there are many more",
     "הגוון זז קצת. אפשר להחליף עוד אחת": "The shade shifted a little. You can change another one",
     "עיניים {0}": "{0} eyes",
@@ -1157,6 +1243,7 @@
   },
   "games/street-tasks/src/view/lab.ts": {
     "לבחור בזה": "Choose this",
+    "לנחש ולראות": "Guess and see",
     "לבחור משהו אחר": "Choose something else",
     "מה עושים במעבדה?": "What will you do in the lab?",
     "עומדים על עיגול ובוחרים": "Stand on a circle and choose",
@@ -1164,6 +1251,8 @@
     "עור": "Skin",
     "שיער": "Hair",
     "דמות": "Character",
+    "יותר": "More",
+    "פחות": "Less",
     "כרומוזום {0}": "Chromosome {0}"
   },
   "games/street-tasks/src/view/lands-like.ts": {

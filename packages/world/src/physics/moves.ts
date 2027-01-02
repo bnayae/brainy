@@ -23,6 +23,10 @@ export class Moves {
       m.done();
     }
   }
+  /** Nothing goes on now. */
+  get idle() {
+    return !this.#all.length;
+  }
   /** Nobody waits for the end of any of them. */
   halt() {
     this.#all = [];

@@ -342,6 +342,26 @@ for (const [id, spots] of Object.entries(streets))
     every(m.steps, budget.picture.world);
   });
 
+test("what it costs to stand in the room of potions, and to come back to it", async ({ page }) => {
+  test.setTimeout(600_000);
+  const m = await measure(page, "potions");
+  await probe(page);
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
+    await page.goto("/#/game/potions");
+    await ready(page);
+    await settled(page);
+    await page.waitForTimeout(3000);
+    rounds.push([await m.step(`${time}: the room`)]);
+    if (time === "second") break;
+    await byMap(page, "רחוב הכימיה");
+    await expect(page).toHaveURL(/#\/place\/chemistry$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+  }
+  every(m.steps, budget.picture.triangles);
+  returns(rounds as [Step[], Step[]]);
+});
+
 test("what it costs to stand before the two mirrors, and to come back to them", async ({ page }) => {
   test.setTimeout(600_000);
   const m = await measure(page, "mirrors");

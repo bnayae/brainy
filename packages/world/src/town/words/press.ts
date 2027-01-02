@@ -320,9 +320,7 @@ export class Press implements Stage {
     const story = this.#story;
     const { page } = this.#example;
     // It breaks only after the colon.
-    const part = `מדפיסים את עיתון הרחוב:|תמונה ${this.#on + 1} מתוך ${PAGES}`
-      .replaceAll(" ", "\u00a0")
-      .replace("|", " ");
+    const part = `מדפיסים\u00a0את\u00a0עיתון\u00a0הרחוב: תמונה\u00a0${this.#on + 1}\u00a0מתוך\u00a0${PAGES}`;
     if (!story || this.#phase === "waits")
       return { name: "עיתון הרחוב", text: "המכונה מכינה את התמונות.", act: "hear", ready: false };
     if (page) {
@@ -336,7 +334,7 @@ export class Press implements Stage {
     if (this.#phase === "done")
       return {
         name: "העיתון מוכן!",
-        text: `${PAGES === 4 ? "ארבע" : PAGES} תמונות, וכל אחת בזמן שלה`,
+        text: "ארבע תמונות, וכל אחת בזמן שלה",
         act: "go",
         of: "הספרייה",
         ready: this.#t > GOES,

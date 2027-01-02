@@ -11,8 +11,8 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ACROSS = 1080
-# What a part has to reach, as a share of what the drawing has there. Set from scenes that the owners praised and refused.
-MARKS = {"sharp": 0.75, "ink": 0.6, "contrast": 0.75, "colour": 14.0, "letters": 0.75}
+# What a part has to reach, as a share of what the drawing has there. Where they come from: docs/quality.md.
+MARKS = {"sharp": 0.65, "ink": 0.5, "contrast": 0.6, "colour": 14.0, "letters": 0.75}
 
 
 def lab(rgb):

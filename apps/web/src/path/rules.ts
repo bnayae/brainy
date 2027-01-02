@@ -44,9 +44,14 @@ export const solved: Readonly<Record<string, Of>> = {
     [/^towers-/, "fraction-common"],
     [/^butterfly-/, "fraction-butterfly"],
     [/^bridge-/, "fraction-number"],
+    [/^lights-/, "fraction-hundred"],
+    [/^lanterns-/, "fraction-order"],
+    // Whoever knows the pies goes on at the same table to sums, and so at the ditch.
+    [/^pies-(together|away)-/, "fraction-mixed-sums"],
     [/^pies-/, "fraction-mixed"],
     [/^mosaic-(part|.*-times)-/, "fraction-times"],
     [/^mosaic-/, "fraction-of-amount"],
+    [/^boards-left-/, "fraction-divide-rest"],
     [/^boards-/, "fraction-divide"],
   ],
   biology: [
@@ -144,6 +149,7 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^jelly$/, "dna-threes"],
     [/^(eyes|skin|hair)$/, "dna-says", "dna-many"],
     [/^melanin$/, "dna-amount", "dna-balance"],
+    [/^kin$/, "dna-compares", "dna-branches"],
   ],
   rain: [
     [/^bring$/, "water-vapour", "clouds"],

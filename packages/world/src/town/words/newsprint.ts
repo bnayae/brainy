@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { bytes, kindOf } from "../../street/load";
 import { type Form, line, photos, type Story } from "./news";
 import table from "./news.json" with { type: "json" };
@@ -216,7 +217,7 @@ function calendar(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h
     c.font = `800 ${Math.round(Math.min(head * 0.62, wide * 0.24))}px ${FONT}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.direction = "rtl";
+    c.direction = dir;
     c.fillText(day, px + wide / 2, py + head * 0.55);
     c.strokeStyle = INK;
     c.lineWidth = Math.max(2.5, w / 220);
@@ -274,7 +275,7 @@ export function photograph(
       bell(c, x + size * (wide ? 0.95 : 0.74), y + size * (wide ? 0.95 : 0.68), size);
     } else figures(c, pictures, of, [x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.97]);
     c.font = `800 ${stamp}px ${FONT}`;
-    c.direction = "rtl";
+    c.direction = dir;
     c.textAlign = "left";
     c.textBaseline = "middle";
     const long = c.measureText(TELLS[when]).width + stamp;
@@ -421,7 +422,7 @@ export function printBeside(c: Ink, pictures: Pictures, of: Omit<Story, "id">, c
     c.fillStyle = INK;
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
-    c.direction = "rtl";
+    c.direction = dir;
     c.fillText(name as string, (x as number) + 190, 138);
   });
   photograph(c, pictures, of, [454, 160, 380, 420], 38);
@@ -440,7 +441,7 @@ export function printFront(c: Ink, pictures: Pictures, all: readonly Story[], nu
   double(c, x, 148, wide, 3);
   c.font = `600 28px ${FONT}`;
   c.fillStyle = INK;
-  c.direction = "rtl";
+  c.direction = dir;
   c.textBaseline = "alphabetic";
   c.textAlign = "right";
   c.fillText("העיתון של הרחוב", x + wide, 192);

@@ -1,9 +1,10 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { flies, leaves } from "./air";
+import { basin } from "./basin";
 import type { Part, PlaceData } from "./data";
 import type { Lab, LabOptions } from "./lab";
-import { day, f, grade, unit, V } from "./light";
+import { day, f, grade, KEEN, keen, unit, V } from "./light";
 import { boxOf, cornersOf, ON_GROUND, reflected } from "./reflected";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, WAVES, water } from "./water";
@@ -72,11 +73,13 @@ export interface Gap {
   z: number;
   turn: number;
   gap: readonly [x0: number, x1: number, z0: number, z1: number, high: number];
+  /** It is there only once what fills it has come. */
+  fills: boolean;
 }
-const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high] }: Gap) => {
+const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high], fills }: Gap) => {
   const f = (v: number) => v.toFixed(4);
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
-  return `{vec2 d=vP.xz-vec2(${f(x)},${f(z)}),q=vec2(d.x*${f(c)}-d.y*${f(s)},d.x*${f(s)}+d.y*${f(c)});if(vP.y>.012&&vP.y<${f(high)}&&q.x>${f(x0)}&&q.x<${f(x1)}&&q.y>${f(z0)}&&q.y<${f(z1)})discard;}`;
+  return `${fills ? "if(filled>.5)" : ""}{vec2 d=vP.xz-vec2(${f(x)},${f(z)}),q=vec2(d.x*${f(c)}-d.y*${f(s)},d.x*${f(s)}+d.y*${f(c)});if(vP.y>.012&&vP.y<${f(high)}&&q.x>${f(x0)}&&q.x<${f(x1)}&&q.y>${f(z0)}&&q.y<${f(z1)})discard;}`;
 };
 
 /**
@@ -90,6 +93,8 @@ export class PlaceScene {
   readonly #light: boolean;
   /** What leaves the holes out, in the code of everything that is painted. */
   readonly #gaps: string;
+  /** 1 once what waits at the ways through has come, and then the holes for it open (`Gap.fills`). */
+  readonly filled = { value: 0 };
   readonly #shared: Shared;
   readonly #mirror: T.WebGLRenderTarget;
   readonly #mirrorEye = new T.PerspectiveCamera();
@@ -160,7 +165,7 @@ export class PlaceScene {
     const lamps: number[][] = spare ? [...lit, [0, -99, 0, 0, 0, 0]] : lit;
     const M = { ...o.mood, sharp: this.#sharp, inked };
     this.#shared = {
-      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low,plain;\n${grade(M)}`,
+      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low,plain;\n${grade(M)}${KEEN}`,
       VERT,
       light: {
         plain: this.plain,
@@ -243,12 +248,21 @@ export class PlaceScene {
         ).replace("vec4(position,1.)", "vec4(swayed(position,sway,time),1.)")
       : VERT;
     const cut = `if(t.a<.5)discard;${leaf ? `if(t.g>t.r*.98)t.rgb*=${V(leaf)};` : ""}`;
-    return new T.ShaderMaterial({
-      uniforms: { ...light, map: { value: map }, low, time },
+    const m = new T.ShaderMaterial({
+      uniforms: { ...light, map: { value: map }, low, time, filled: this.filled },
       vertexShader,
       side: single ? T.FrontSide : T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;${this.#gaps}vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}uniform float filled;void main(){if(vP.y<low)discard;${this.#gaps}vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
+    // What is cut out keeps the edge that it was cut along.
+    const near = holes
+      ? "t=texture2D(map,vU);{vec4 k=keen(map,vU);if(k.a>.5)t.rgb=k.rgb;}"
+      : "t=keen(map,vU);";
+    // Only now, because whoever makes a thing of its own out of this may read the painting in another way.
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace("t=texture2D(map,vU);", near);
+    };
+    return m;
   }
   /** While the shadows are worked out a thing doesn't give its colour, but how far it is from the sun. */
   get #end() {
@@ -264,6 +278,8 @@ export class PlaceScene {
     const wears = (sheet: string) => {
       const m = still.get(sheet) ?? this.painted(tex[sheet]);
       still.set(sheet, m);
+      const steps = parts.find((p) => p.sheet === sheet && p.name === "fountain-ring")?.spots[0];
+      if (steps) m.fragmentShader = basin(m.fragmentShader, [steps[0] ?? 0, steps[2] ?? 0]);
       return m;
     };
     const stands = (sheet: string, shape: T.BufferGeometry, m: T.ShaderMaterial) => {
@@ -530,7 +546,7 @@ export class PlaceScene {
         vertexShader:
           "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
         fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
+ void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${keen(F.paint)}c=mix(marked(c,u),c,on);
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`

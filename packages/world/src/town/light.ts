@@ -1,3 +1,4 @@
+import { keenOf } from "../street/keen";
 import type { DaySun, Mood } from "./data";
 
 /** Numbers as the graphics card writes them. */
@@ -59,3 +60,14 @@ float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,
  return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
 vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:(seen(q.xy,q.z-.0007)+seen(q.xy+vec2(1.3,.6)/${f(size)},q.z-.0009)+seen(q.xy-vec2(.6,1.3)/${f(size)},q.z-.0009))/3.;}
  return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
+
+/**
+ * What one stands beside (keen.ts). And stone that comes near gets the fine marks that a painter puts there: specks, and short strokes
+ * along one way. A phone that is asked to draw less does without.
+ */
+export const KEEN = `${keenOf("plain>.5")}vec3 marked(vec3 c,vec2 u){float w=smoothstep(.02,.006,length(fwidth(u)))*magnified;if(w<.02)return c;float where=vn(u*2.3+17.),turn=hash(floor(u*.8)+3.)*6.3;
+if(where>.5){vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;return c*(1.-w*.05*smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*smoothstep(.5,.7,where));}
+return c*(1.-w*.14*smoothstep(.86,.92,vn(u*67.))*smoothstep(.45,.3,where));}`;
+/** The painting of a ground, read that way. A ground that knows by itself when to draw less also draws its own stones. */
+export const keen = (paint: string) =>
+  paint.includes("plain") ? paint : paint.replace(/texture(?:Grad|2D)[(]/g, "keen(");

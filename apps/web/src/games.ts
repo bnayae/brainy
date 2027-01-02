@@ -6,8 +6,10 @@ import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
 import { fits } from "@brainy/language";
 import { sign as mistakes } from "@brainy/live-mistakes/sign";
+import { sign as mine } from "@brainy/mine/sign";
 import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
+import { sign as potions } from "@brainy/potions/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
@@ -25,11 +27,13 @@ const made = [
   fields,
   mosaic,
   forge,
+  mine,
   rain,
   vessel,
   mistakes,
   race,
   physics,
+  potions,
   sea,
   winds,
 ] as unknown as [GameSign, ...GameSign[]];
@@ -54,7 +58,9 @@ interface Opened {
   view: GameView;
 }
 /** Places that something in a game leads on to, next to where one came from. */
-export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
+export const leadsOn: Readonly<Record<string, readonly string[]>> = {
+  "bronze-forge": ["chemistry", "mine"],
+};
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {
@@ -86,9 +92,11 @@ export const inGames: Record<string, string> = {
   vessel: vessel.id,
   physics: physics.id,
   mirrors: mistakes.id,
+  potions: potions.id,
   race: race.id,
   sea: sea.id,
   winds: winds.id,
+  mine: mine.id,
 };
 
 /** The gate that leads into a game. */
@@ -100,7 +108,9 @@ export const partOf: Record<string, Part> = {
   [rain.id]: "places",
   [vessel.id]: "body",
   [physics.id]: "physics",
+  [mine.id]: "mine",
   [mistakes.id]: "mouths",
+  [potions.id]: "potions",
   [race.id]: "race",
   [sea.id]: "sea",
   [winds.id]: "sea",
@@ -110,8 +120,10 @@ export const partOf: Record<string, Part> = {
 export const comesIn: Partial<Record<Part, string>> = {
   body: "biology",
   languages: "square",
+  mine: "forge",
   mouths: "languages",
   physics: "square",
+  potions: "chemistry",
   race: "languages",
   sea: "square",
 };

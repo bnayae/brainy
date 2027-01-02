@@ -336,9 +336,23 @@
     "subject": "math"
   },
   {
+    "id": "fraction-hundred",
+    "name": "עשרוני ואחוזים",
+    "needs": ["fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
     "id": "fraction-compare",
     "name": "השוואה בין שברים",
     "needs": ["fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-order",
+    "name": "סדר וגודל על הקו מ-0 עד 1, ואחריו",
+    "needs": ["fraction-number", "fraction-compare"],
     "place": "fractions",
     "subject": "math"
   },
@@ -353,6 +367,13 @@
     "id": "fraction-mixed",
     "name": "יותר משלם אחד",
     "needs": ["fraction-add-same"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-mixed-sums",
+    "name": "חיבור וחיסור של מספרים מעורבים",
+    "needs": ["fraction-mixed", "fraction-add-same"],
     "place": "fractions",
     "subject": "math"
   },
@@ -388,6 +409,13 @@
     "id": "fraction-divide",
     "name": "חילוק שברים",
     "needs": ["fraction-times"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-divide-rest",
+    "name": "חילוק שלא יוצא שלם",
+    "needs": ["fraction-divide", "fraction-mixed"],
     "place": "fractions",
     "subject": "math"
   },
@@ -523,6 +551,20 @@
     "needs": ["jets-gap"],
     "place": "square",
     "subject": "math"
+  },
+  {
+    "id": "dna-compares",
+    "name": "אצל יצורים קרובים יש פחות הבדלים",
+    "needs": ["dna-new"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-branches",
+    "name": "מעט הבדלים אומרים שנפרדו מאוחר",
+    "needs": ["dna-compares"],
+    "place": "biology",
+    "subject": "science"
   },
   {
     "id": "dna-says",

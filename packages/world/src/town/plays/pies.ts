@@ -30,20 +30,9 @@ export class Pies {
     this.craft = craft;
     craft.add(craft.brick({ wide: 6.3, high: HIGH, deep: 3.3, color: "#b98a5c", seed: 4 }), 0, 0, -0.5);
     craft.solid(0, -0.5, 6.3, 3.3);
-    const china = craft.painted(256, 256, (c, w) => {
-      c.fillStyle = "#f4efe2";
-      c.fillRect(0, 0, w, w);
-      c.strokeStyle = "#2b7d83";
-      c.lineWidth = 8;
-      c.beginPath();
-      c.arc(w / 2, w / 2, w * 0.45, 0, 7);
-      c.stroke();
-    });
+    const plates = craft.painted(256, 256, china);
     this.#plates = Array.from({ length: PLATES }, () => {
-      const plate = craft.mesh(
-        new T.CylinderGeometry(R * 1.14, R * 1.05, 0.06, 40).translate(0, 0.03, 0),
-        china,
-      );
+      const plate = craft.mesh(dish(), plates);
       return craft.add(plate, 0, HIGH, 0.25);
     });
     const white = craft.own(new T.LineBasicMaterial({ color: "#2b7d83", transparent: true, opacity: 0.75 }));
@@ -57,23 +46,7 @@ export class Pies {
     const { craft } = this;
     for (const { mesh } of this.#slices) craft.group.remove(mesh);
     this.#slices = [];
-    const s = new T.Shape();
-    const many = Math.max(4, Math.round(48 / of));
-    const point = (i: number): [number, number] => {
-      const a = (i / many) * ((2 * Math.PI) / of);
-      return [Math.sin(a) * R, Math.cos(a) * R];
-    };
-    s.moveTo(0, 0);
-    for (let i = 0; i <= many; i++) s.lineTo(...point(i));
-    s.closePath();
-    const g = new T.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: false }).rotateX(-Math.PI / 2);
-    const [at, uv] = [g.getAttribute("position"), g.getAttribute("uv")];
-    // What is above and under comes first, and then the sides, which are all of one colour: that of a corner.
-    const sides = g.groups[1]?.start ?? at.count;
-    for (let i = 0; i < at.count; i++)
-      if (i < sides) uv.setXY(i, at.getX(i) / (2 * R) + 0.5, -at.getZ(i) / (2 * R) + 0.5);
-      else uv.setXY(i, EDGE / 2, 1 - EDGE / 2);
-    g.clearGroups();
+    const g = slice(of);
     const paint = craft.painted(512, 512, crust(of));
     if (this.#all) craft.group.remove(this.#all);
     this.#all = craft.many(g, paint, MOST);
@@ -90,6 +63,14 @@ export class Pies {
       gap.geometry = new T.BufferGeometry();
       gap.geometry.setAttribute("position", new T.Float32BufferAttribute(lines, 3));
     }
+  }
+  /** Something else is on the table now: what belongs to this is there only while it is asked for. */
+  away(gone: boolean) {
+    const { craft } = this;
+    if (gone) this.#was = "";
+    for (const o of [...this.#plates, ...this.#gaps]) o.visible &&= !gone;
+    if (this.#all) this.#all.visible = !gone;
+    craft.group.updateMatrix();
   }
   /** `on`: how many slices lie on each plate. `wait`: how many wait behind them. `plates`: how many plates there are. */
   show(of: number, on: readonly number[], wait: number, plates: number) {
@@ -166,41 +147,78 @@ export class Pies {
 }
 /** How much of the painting its corner takes, which no slice reaches: it has the colour of the sides. */
 const EDGE = 0.12;
-const crust = (of: number) => (c: CanvasRenderingContext2D, w: number) => {
-  c.fillStyle = "#d9964a";
+/** A plate, and its painting. */
+export const dish = () => new T.CylinderGeometry(R * 1.14, R * 1.05, 0.06, 40).translate(0, 0.03, 0);
+export function china(c: CanvasRenderingContext2D, w: number) {
+  c.fillStyle = "#f4efe2";
   c.fillRect(0, 0, w, w);
-  for (const color of ["#c47f38", "rgb(51 32 46 / 0.28)"]) {
-    c.fillStyle = color;
-    c.fillRect(0, 0, w * EDGE, w * EDGE);
-  }
-  c.fillStyle = "#c9382f";
+  c.strokeStyle = "#2b7d83";
+  c.lineWidth = 8;
   c.beginPath();
-  c.arc(w / 2, w / 2, w * 0.4, 0, 7);
-  c.fill();
-  c.strokeStyle = "#f0bd72";
-  c.lineWidth = w * 0.05;
-  for (let i = -3; i <= 3; i++) {
-    const at = w * (0.5 + i * 0.13);
+  c.arc(w / 2, w / 2, w * 0.45, 0, 7);
+  c.stroke();
+}
+/** One of so many slices of a pie, or all of it. It begins at the far side and goes on as a clock does. */
+export function slice(of: number) {
+  const s = new T.Shape();
+  const many = Math.max(4, Math.round(48 / of));
+  const point = (i: number): [number, number] => {
+    const a = (i / many) * ((2 * Math.PI) / of);
+    return [Math.sin(a) * R, Math.cos(a) * R];
+  };
+  if (of > 1) s.moveTo(0, 0);
+  else s.moveTo(...point(0));
+  for (let i = of > 1 ? 0 : 1; i <= many; i++) s.lineTo(...point(i));
+  s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  const [at, uv] = [g.getAttribute("position"), g.getAttribute("uv")];
+  // What is above and under comes first, and then the sides, which are all of one colour: that of a corner.
+  const sides = g.groups[1]?.start ?? at.count;
+  for (let i = 0; i < at.count; i++)
+    if (i < sides) uv.setXY(i, at.getX(i) / (2 * R) + 0.5, -at.getZ(i) / (2 * R) + 0.5);
+    else uv.setXY(i, EDGE / 2, 1 - EDGE / 2);
+  g.clearGroups();
+  return g;
+}
+/** What is in a pie. */
+export const FILLINGS = { red: "#c9382f", blue: "#6a4bb0" } as const;
+export const crust =
+  (of: number, filling: string = FILLINGS.red) =>
+  (c: CanvasRenderingContext2D, w: number) => {
+    c.fillStyle = "#d9964a";
+    c.fillRect(0, 0, w, w);
+    for (const color of ["#c47f38", "rgb(51 32 46 / 0.28)"]) {
+      c.fillStyle = color;
+      c.fillRect(0, 0, w * EDGE, w * EDGE);
+    }
+    c.fillStyle = filling;
     c.beginPath();
-    c.moveTo(at, 0);
-    c.lineTo(at, w);
-    c.moveTo(0, at);
-    c.lineTo(w, at);
-    c.stroke();
-  }
-  c.strokeStyle = INK;
-  c.lineWidth = w * 0.014;
-  for (const r of [0.49, 0.4]) {
-    c.beginPath();
-    c.arc(w / 2, w / 2, w * r, 0, 7);
-    c.stroke();
-  }
-  for (const k of [0, 1]) {
-    const a = (k / of) * 2 * Math.PI - Math.PI / 2;
-    c.beginPath();
-    c.moveTo(w / 2, w / 2);
-    c.lineTo(w / 2 + Math.cos(a) * w * 0.5, w / 2 + Math.sin(a) * w * 0.5);
-    c.lineWidth = w * 0.022;
-    c.stroke();
-  }
-};
+    c.arc(w / 2, w / 2, w * 0.4, 0, 7);
+    c.fill();
+    c.strokeStyle = "#f0bd72";
+    c.lineWidth = w * 0.05;
+    for (let i = -3; i <= 3; i++) {
+      const at = w * (0.5 + i * 0.13);
+      c.beginPath();
+      c.moveTo(at, 0);
+      c.lineTo(at, w);
+      c.moveTo(0, at);
+      c.lineTo(w, at);
+      c.stroke();
+    }
+    c.strokeStyle = INK;
+    c.lineWidth = w * 0.014;
+    for (const r of [0.49, 0.4]) {
+      c.beginPath();
+      c.arc(w / 2, w / 2, w * r, 0, 7);
+      c.stroke();
+    }
+    for (const k of of > 1 ? [0, 1] : []) {
+      const a = (k / of) * 2 * Math.PI - Math.PI / 2;
+      c.beginPath();
+      c.moveTo(w / 2, w / 2);
+      c.lineTo(w / 2 + Math.cos(a) * w * 0.5, w / 2 + Math.sin(a) * w * 0.5);
+      c.lineWidth = w * 0.022;
+      c.stroke();
+    }
+  };

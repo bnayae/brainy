@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   Mesh,
   NoColorSpace,
+  type Object3D,
   PerspectiveCamera,
   Quaternion,
   RepeatWrapping,
@@ -482,7 +483,14 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      this.#live = live({ scene: this.#place, data, parts, tex, calm });
+      this.#live = live({
+        scene: this.#place,
+        data,
+        parts,
+        tex,
+        calm,
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.scene),
+      });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
@@ -597,6 +605,7 @@ export class Town {
   #cross(ways: readonly Ready[]) {
     const all = crossingsOf(this.#data.gates, this.#o.place.lying, ways);
     this.#crossings = new Crossings(all);
+    this.#crossings.waits = (to) => this.#ways.waits(to);
     this.#glow = new Glow(
       all,
       (to) => lights[to] ?? "#ffffff",
@@ -674,6 +683,20 @@ export class Town {
         this.#off(to);
       },
     });
+  }
+  /** Somebody found out what opens a way that was closed here. From now on it stays open. */
+  unlock(to: string) {
+    this.#ways?.unlock(to);
+  }
+  /** And it is closed, until it is opened again. */
+  lock(to: string) {
+    this.#ways?.lock(to);
+  }
+  /** Something that came later, such as what one is asked about. Its programs are ready before it is seen. */
+  async adds(it: Object3D) {
+    if (this.#dead) return;
+    await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
+    if (!this.#dead) this.#place.scene.add(it);
   }
   /** One can go there now, whether or not a gate of this street leads there. */
   #leads(to: string) {
@@ -838,7 +861,9 @@ export class Town {
         const it = await bring();
         if (this.#dead) return;
         await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
-        if (!this.#dead) it.visible = true;
+        if (this.#dead) return;
+        it.visible = true;
+        this.#place.filled.value = 1;
       } catch (e) {
         if (!this.#dead) console.warn("What waits at a way through can't come:", e);
       }
@@ -1005,9 +1030,24 @@ export class Town {
     // A hand on the stick always decides.
     this.stay();
   }
+  /** The picture is upright. */
+  get tall() {
+    return this.#camera.aspect < 1;
+  }
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
+  }
+  /** Puts the player and the camera somewhere else at once, where nobody sees it: such as from one floor to the one under it. */
+  put(x: number, z: number, turn: number, view: View) {
+    this.stay();
+    this.#at.set(x, height(this.#data.walk, x, z), z);
+    this.#turn = turn;
+    this.#yaw = turn + Math.PI;
+    this.#speed = 0;
+    this.#view = view;
+    this.#seen = view[this.#camera.aspect < 1 ? "tall" : "wide"];
+    this.#there = 1;
   }
   /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
   get where(): { x: number; z: number; ahead: number } {

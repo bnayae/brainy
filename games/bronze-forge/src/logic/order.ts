@@ -23,11 +23,14 @@ export const why = z
 export const plates = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
 export type Plate = (typeof plates)[number];
 
-/** Something that Hephaestus asks for. The first eight finish the giant, and the rest are made while one plays (made.ts). */
+/**
+ * Something that Hephaestus asks for. The first eight finish the giant, and the rest are made while one plays (made.ts): a
+ * plate, a question of a test, or a thing of another material.
+ */
 export const order = z
   .object({
     id: z.string(),
-    use: z.enum(["build", "test"]),
+    use: z.enum(["build", "test", "thing"]),
     plate: z.enum(plates).optional(),
     /** The card that comes when it was understood. */
     card: z.string().optional(),
@@ -56,9 +59,12 @@ export const order = z
     /** The bars lie in sets of ten, so that the ratio is seen. */
     sets: z.boolean(),
     why: why.optional(),
+    /** What is tried with the thing once it was made: which of `thing.tries` of its material, in order. */
+    tries: z.array(z.number().int().min(0)).optional(),
     /** Its why fits every other plate too. */
     always: z.literal(true).optional(),
   })
   .refine((o) => Object.keys(o.ask).length === 1, "one number is given")
-  .refine((o) => (o.use === "build") === (!!o.plate && !!o.why), "a plate of the giant comes with a why");
+  .refine((o) => (o.use === "build") === !!o.plate, "only what goes onto the giant is a plate")
+  .refine((o) => (o.use === "test") === !o.why, "whatever isn't a test comes with a why");
 export type Order = z.infer<typeof order>;

@@ -47,6 +47,10 @@
     "files": ["town/languages/*", "town/views/race.avif", "words/*"],
     "stays": []
   },
+  "mine": {
+    "files": ["town/mine/*", "town/forge/mouth*", "town/forge/stones.*", "ways/to/mine.avif"],
+    "stays": []
+  },
   "mouths": {
     "files": ["mouth/*", "mirrors/*/*"],
     "stays": []
@@ -63,15 +67,22 @@
     "files": ["town/physics/*"],
     "stays": []
   },
+  "potions": {
+    "files": ["town/potions/*"],
+    "stays": []
+  },
   "sea": {
     "files": ["town/sea/*", "ways/to/sea.avif"],
+    "stays": []
+  },
+  "talks": {
+    "files": ["explain/*.mp3"],
     "stays": []
   },
   "places": {
     "files": [
       "town/*/*",
       "ways/to/*",
-      "explain/*.mp3",
       "mosaic/city-*",
       "mosaic/coat*",
       "mosaic/eye.avif",
