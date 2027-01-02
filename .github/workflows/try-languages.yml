@@ -3,6 +3,7 @@ name: Try languages
 on:
   push:
     branches: [claude/project-thread-08kso2]
+    paths: [never]
 permissions:
   contents: read
 concurrency:
