@@ -5,6 +5,7 @@ import { keeper } from "./keep";
 /** Every subject that has cards, and who brings them. Loaded only when the collection is opened. */
 export const sets: Record<string, () => Promise<{ default: CardSet }>> = {
   greece: () => import("@brainy/bronze-forge/cards"),
+  sea: () => import("./mine/strait"),
   thanks: () => import("./mine/thanks"),
 };
 const store = keeper("cards");

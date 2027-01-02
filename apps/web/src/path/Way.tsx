@@ -17,7 +17,10 @@ const unitFor = (line: Line, w: number, h: number) => {
   const up = line.who.z - (line.lanterns[0]?.z ?? 0);
   // On its side there is little room above the months.
   const fits = wide ? (0.34 * h) / Math.max(0.1, up) : most;
-  return Math.max(most * (wide ? 0.66 : 0.76), Math.min(most, fits, ((wide ? 0.42 : 0.63) * w) / Math.max(0.1, long)));
+  return Math.max(
+    most * (wide ? 0.66 : 0.76),
+    Math.min(most, fits, ((wide ? 0.42 : 0.63) * w) / Math.max(0.1, long)),
+  );
 };
 /** How the mountain lies in a box: whoever plays is at the right, and the path comes to them from below. */
 export const wayFrame =

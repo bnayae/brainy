@@ -27,7 +27,9 @@ const OFF = of(1 / 2, 1 / 2, LAMP);
 /** Where the light is in them, from where they stand. */
 const LIGHT = { lamp: [0.06, 0.19], who: [0.14, 0.45] } as const;
 /** So far one part of the rock goes on over the next one. Up to here its first step is flat. */
-const SOFT = ROCK.run / 2;
+const SOFT = 0.35;
+/** Where the rock goes on under the end of its picture. */
+const LOWER = 3.3;
 /** Lanterns are never drawn smaller than in a mountain of this unit. */
 const LEAST = 88;
 /** The moon in the picture of the sky, and what the picture is wide and high, in pixels of a phone. */
@@ -212,44 +214,61 @@ export function drawMountain(
       c.drawImage(R, left, 0, Math.max(0.5, (to - from) * px), highOf(R), 0, 0, b - a, tall * U);
       c.restore();
     };
-    // Before the first step: the slope of the picture, and on a wide screen another side of the same mountain.
-    const edge = atX(-ROCK.left);
-    if (edge > 0) {
-      const drop = line.at(-ROCK.left) - HIGHER;
-      for (let k = 0; edge - k * PERIOD * U > 0; k++)
-        lay(0, PERIOD, edge - (k + 1) * PERIOD * U, edge - k * PERIOD * U, drop - k * HIGHER);
-    }
-    lay(-ROCK.left, ROCK.run / 2, edge, atX(0), 0);
-    for (const s of line.strips) {
-      const turn = Math.floor(s.from / ROCK.steps);
-      const [from, to] = [s.from, s.to].map((v) => (v - turn * ROCK.steps) * ROCK.run) as [number, number];
-      lay(from, to, atX(s.x), atX(s.x + s.w), turn * HIGHER);
-    }
-    // What nobody knows yet is the slope again, in short parts that rise more and more.
     const ends = atX(line.end);
-    const PART = 0.05;
-    const z = (over: number) => line.at(line.end + over);
-    for (let k = 0; ends + k * ROCK.left * U < w; k++) {
-      const start = k * ROCK.left;
-      for (let x = 0; x < ROCK.left - 1e-6 && ends + (start + x) * U < w; x += PART) {
-        const from = x - ROCK.left;
-        const over = start + x;
-        const to = over + PART;
-        lay(
-          from,
-          from + PART,
-          ends + over * U,
-          ends + to * U,
-          z(over) - before(from),
-          z(to) - before(from + PART),
-        );
-        // The one before it goes on a little over the new one, and fades.
-        if (!k || x >= SOFT) continue;
-        c.globalAlpha = 1 - (x + PART / 2) / SOFT;
-        lay(x, x + PART, ends + over * U, ends + to * U, z(over), z(to));
-        c.globalAlpha = 1;
+    const rock = (down: number) => {
+      // Before the first step: the slope of the picture, and on a wide screen another side of the same mountain.
+      const edge = atX(-ROCK.left);
+      if (edge > 0) {
+        const drop = line.at(-ROCK.left) - HIGHER;
+        for (let k = 0; edge - k * PERIOD * U > 0; k++)
+          lay(0, PERIOD, edge - (k + 1) * PERIOD * U, edge - k * PERIOD * U, drop - k * HIGHER - down);
       }
-    }
+      lay(-ROCK.left, ROCK.run / 2, edge, atX(0), -down);
+      let [last, top] = [0, 0];
+      for (const s of line.strips) {
+        const turn = Math.floor(s.from / ROCK.steps);
+        const [from, to] = [s.from, s.to].map((v) => (v - turn * ROCK.steps) * ROCK.run) as [number, number];
+        lay(from, to, atX(s.x), atX(s.x + s.w), turn * HIGHER - down);
+        [last, top] = [to, turn * HIGHER];
+      }
+      // What nobody knows yet is the slope again, in short parts that rise more and more.
+      const PART = 0.05;
+      const z = (over: number) => line.at(line.end + over);
+      for (let k = 0; ends + k * ROCK.left * U < w; k++) {
+        const start = k * ROCK.left;
+        for (let x = 0; x < ROCK.left - 1e-6 && ends + (start + x) * U < w; x += PART) {
+          const from = x - ROCK.left;
+          const over = start + x;
+          const to = over + PART;
+          lay(
+            from,
+            from + PART,
+            ends + over * U,
+            ends + to * U,
+            z(over) - before(from) - down,
+            z(to) - before(from + PART) - down,
+          );
+          // The one before it goes on a little over the new one, and fades.
+          if (x >= SOFT) continue;
+          c.globalAlpha = 1 - (x + PART / 2) / SOFT;
+          if (k) lay(x, x + PART, ends + over * U, ends + to * U, z(over) - down, z(to) - down);
+          else {
+            // So do the steps, but for what stands above the slope.
+            const [at, high] = last + x > PERIOD ? [last + x - PERIOD, top + HIGHER] : [last + x, top];
+            c.save();
+            c.beginPath();
+            c.rect(0, atY(z(over) - down - 0.03), w, h * 9);
+            c.clip();
+            lay(at, at + PART, ends + over * U, ends + to * U, high - down);
+            c.restore();
+          }
+          c.globalAlpha = 1;
+        }
+      }
+    };
+    // The picture ends somewhere, and fades there. On a high screen it goes on lower down, behind itself.
+    rock(LOWER);
+    rock(0);
     // Trees, from those that are far to those that are close.
     const shown = Math.ceil((line.lanterns.length + 2) / ROCK.steps);
     const fir = (x: number, z: number, k: number, kind: number) => {

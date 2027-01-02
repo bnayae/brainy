@@ -265,7 +265,7 @@ export function Menu({
               type="button"
               className="b-sign"
               data-topic={t.id}
-              aria-label={onlyOf(t) ? t.name : `${t.name}: ${chosenIn(t)}`}
+              aria-label={onlyOf(t) || !chosenIn(t) ? t.name : `${t.name}: ${chosenIn(t)}`}
               aria-expanded={onlyOf(t) ? undefined : t === topic}
               onClick={() => {
                 const only = onlyOf(t);

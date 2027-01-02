@@ -11,6 +11,7 @@
     "./points.css": "./src/points/points.css",
     "./explain": "./src/Explain.tsx",
     "./cards": "./src/cards/index.tsx",
+    "./cards/paint": "./src/cards/paint.ts",
     "./styles.css": "./src/styles.css"
   },
   "sideEffects": [

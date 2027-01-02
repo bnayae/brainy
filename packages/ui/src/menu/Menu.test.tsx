@@ -249,6 +249,63 @@ test("a sign can lead to a page of its own, and what is open inside it closes on
   expect(close).toHaveBeenCalledOnce();
   topics.pop();
 });
+const Shared: MenuPage["Page"] = ({ inside, onInside, onBack }) => (
+  <div role="dialog" aria-label={inside}>
+    <button type="button" onClick={() => onInside(`${inside}/yes`)}>
+      עוד
+    </button>
+    <button type="button" onClick={onBack}>
+      חזרה
+    </button>
+  </div>
+);
+test("from a sign with more on it, each choice opens the page, and the way back is through the choices", () => {
+  const items = ["mountain", "summary"].map((id) => ({ id, name: id }));
+  topics.push({ id: "share", name: "שיתוף", ask: "מה?", items });
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: () => null, signs: { share: Shared } }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("שיתוף");
+  press("summary");
+  press("עוד");
+  expect(screen.getByRole("dialog", { name: "summary/yes" })).toBeTruthy();
+  press("חזרה");
+  expect(screen.getByRole("dialog", { name: "summary" })).toBeTruthy();
+  press("חזרה");
+  expect(button("mountain")).toBeTruthy();
+  press("חזרה");
+  expect(close).not.toHaveBeenCalled();
+  press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+  topics.pop();
+});
+test("the button glows after something went well, until it is pressed", () => {
+  let now: unknown;
+  const told = new Set<() => void>();
+  const glad = { now: () => now, on: (one: () => void) => (told.add(one), () => void told.delete(one)) };
+  const say = (to: unknown) =>
+    act(() => {
+      now = to;
+      for (const one of told) one();
+    });
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: PageOfApp, glad }}>
+      <SettingsButton open={false} onPress={() => {}} />
+    </MenuPageContext>,
+  );
+  const glows = () => button("הגדרות").hasAttribute("data-glad");
+  expect(glows()).toBe(false);
+  say({});
+  expect(glows()).toBe(true);
+  press("הגדרות");
+  expect(glows()).toBe(false);
+  say({});
+  expect(glows()).toBe(true);
+  say(undefined);
+  expect(glows()).toBe(false);
+});
 test("from deep inside such a page one is back in the game at once", () => {
   render(
     <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>

@@ -26,8 +26,8 @@ import {
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
 import { glad } from "./path/hear";
-import { rememberWorld } from "./share/before";
 import { Whole } from "./Stuck";
+import { rememberWorld } from "./share/before";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, shareTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";

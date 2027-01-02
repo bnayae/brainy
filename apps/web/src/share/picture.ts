@@ -2,9 +2,9 @@ import { Line } from "../path/line";
 import { drawMountain, type Frame, lookAt, type Pictures } from "../path/mountain";
 import { dayName, subjects, type Told } from "../path/steps";
 import { site, store } from "./links";
-import type { Says } from "./words";
 import onDark from "./word-on-dark.svg";
 import onLight from "./word-on-light.svg";
+import type { Says } from "./words";
 
 /** As large as most places show it, and of a page for whoever prints it. */
 export const PICTURE = [1080, 1350] as const;
@@ -16,7 +16,14 @@ const css = (name: string) => getComputedStyle(document.documentElement).getProp
 const title = (size: number) => `700 ${size}px ${css("--font-title")}`;
 const text = (size: number, weight = 500) => `${weight} ${size}px ${css("--font-text")}`;
 /** The colours of the picture itself. It looks the same wherever it is sent, and whatever the look of the app. */
-const INK = { white: "#ffffff", gold: "#ffd98a", night: "#141030", page: "#fbf6e9", word: "#1b1b3a", blue: "#3c3f96" };
+const INK = {
+  white: "#ffffff",
+  gold: "#ffd98a",
+  night: "#141030",
+  page: "#fbf6e9",
+  word: "#1b1b3a",
+  blue: "#3c3f96",
+};
 const LINES = ["#4b4fae", "#2f8a78", "#a04b8f", "#b0752a", "#2f76a8"];
 
 const pictureAt = async (src: string) => {
@@ -27,14 +34,17 @@ const pictureAt = async (src: string) => {
 };
 /** The letters have to be here before anything is written with them. */
 export const ready = () =>
-  Promise.all([title(80), text(36), text(36, 600)].map((f) => document.fonts.load(f, "אבג abc 123"))).catch(() => []);
+  Promise.all([title(80), text(36), text(36, 600)].map((f) => document.fonts.load(f, "אבג abc 123"))).catch(
+    () => [],
+  );
 
 /** Words in lines that are no longer than this. */
 function lines(x: Ink, words: string, wide: number): string[] {
   const out: string[] = [];
   for (const word of words.split(" ")) {
     const last = out.at(-1);
-    if (last !== undefined && x.measureText(`${last} ${word}`).width <= wide) out[out.length - 1] = `${last} ${word}`;
+    if (last !== undefined && x.measureText(`${last} ${word}`).width <= wide)
+      out[out.length - 1] = `${last} ${word}`;
     else out.push(word);
   }
   return out;
@@ -48,7 +58,8 @@ function write(x: Ink, words: string, right: number, y: number, wide: number, hi
   }
   return down;
 }
-const PHONE = "M7 9.500v8h10v-8zM7 9.500a5 5 0 0 1 10 0zM8.500 4 7.300 2.500M15.500 4l1.200-1.500M9.500 17.500v3M14.500 17.500v3";
+const PHONE =
+  "M7 9.500v8h10v-8zM7 9.500a5 5 0 0 1 10 0zM8.500 4 7.300 2.500M15.500 4l1.200-1.500M9.500 17.500v3M14.500 17.500v3";
 const GLOBE = "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18";
 /** Where to find the app, and its name. */
 async function foot(x: Ink, h: number, dark: boolean) {
@@ -105,7 +116,10 @@ async function told(x: Ink, h: number, says: Says) {
     return x.measureText(`${says.first} ${says.second}`).width <= wide;
   };
   const one = both();
-  if (!one) while (x.measureText(says.second).width > wide && size > 48) x.font = title((size -= 4));
+  while (!one && size > 48 && x.measureText(says.second).width > wide) {
+    size -= 4;
+    x.font = title(size);
+  }
   const first = one ? y : y - size * 1.08;
   x.fillStyle = INK.white;
   x.fillText(says.first, w - SIDE, first);
@@ -176,7 +190,14 @@ export async function ofSummary(
     today,
   );
   const size = [w / 2, TOP / 2] as const;
-  const look = lookAt(line, { w: size[0], h: size[1], unit: 150, end: [0.52, 0.72], foot: [0.2, 0.9], moon: 0.25 });
+  const look = lookAt(line, {
+    w: size[0],
+    h: size[1],
+    unit: 150,
+    end: [0.52, 0.72],
+    foot: [0.2, 0.9],
+    moon: 0.25,
+  });
   drawMountain(x, p, line, look, { scale: 2, t: 1 });
   x.restore();
   x.fillStyle = INK.white;

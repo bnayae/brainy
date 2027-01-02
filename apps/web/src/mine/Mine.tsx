@@ -2,6 +2,7 @@ import type { Card, CardSet } from "@brainy/game-sdk";
 import { Go, type MenuPage } from "@brainy/ui";
 import { type Onward, Sky } from "@brainy/ui/cards";
 import { characterById } from "@brainy/world/characters/list";
+import { titles, views } from "@brainy/world/town/places";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BagPage from "../bag/Page";
 import { areas } from "../bag/things";
@@ -24,6 +25,12 @@ const BAG = "bag";
 /** An open card in the name of what is open: one name, for a stroke would be a page inside a page. */
 const inName = (card: string) => card.replace("/", ".");
 const outOf = (name?: string) => (name?.includes(".") ? name.replace(".", "/") : null);
+
+/** Where one goes on from a card: back to where it comes from, and places with the same idea. */
+const LEADS: Record<string, [place: string, name?: string][]> = {
+  "sea/strait": [["sea", "לחזור לים"], ["physics"], ["forge"]],
+  "greece/talos": [["forge", "לחזור לנפחייה"], ["chemistry"], ["fractions"]],
+};
 
 /** What is one's own, in one place and from every menu. It lies over the game, and the way back leads to the same point. */
 const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) => {
@@ -62,19 +69,25 @@ const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) =
       ]
     : [];
   /** One jumps in the streets, so whoever is in a game goes out to the square. */
-  const ways = (card: Card): Onward[] =>
-    card.id === "thanks/jump"
-      ? [
-          {
-            name: "לקפוץ עכשיו",
-            picture: card.picture,
-            go() {
-              onClose();
-              if (location.hash.startsWith("#/game/")) location.hash = `#/place/${home}`;
-            },
-          },
-        ]
-      : [];
+  const ways = (card: Card): Onward[] => {
+    if (card.id !== "thanks/jump")
+      return (LEADS[card.id] ?? []).map(([place, name], i) => ({
+        name: name ?? (titles[place] as string),
+        picture: views[place] as string,
+        again: !i,
+        go: () => go(place),
+      }));
+    return [
+      {
+        name: "לקפוץ עכשיו",
+        picture: card.picture,
+        go() {
+          onClose();
+          if (location.hash.startsWith("#/game/")) location.hash = `#/place/${home}`;
+        },
+      },
+    ];
+  };
   const card = outOf(page);
   const area = !page || page === BAG;
   const open = one === undefined ? null : one;

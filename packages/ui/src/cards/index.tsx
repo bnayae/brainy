@@ -1,4 +1,4 @@
-import { CARD, type Card, type CardSet, type Paint, tiesOf } from "@brainy/game-sdk";
+import { CARD, type Card, type CardSet, type Living, tiesOf } from "@brainy/game-sdk";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Go } from "../index";
 import "./cards.css";
@@ -17,23 +17,27 @@ function useLow() {
 }
 
 /** The drawing of a back that lives. It moves only while it is seen. */
-function Lives({ card, seen }: { card: Card; seen: boolean }) {
+function Lives({ paint: bring, from, seen }: { paint: Living["paint"]; from: string; seen: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const bring = card.back?.paint;
   useEffect(() => {
     const e = canvas.current;
     const x = e?.getContext("2d");
-    if (!e || !x || !bring || !seen) return;
+    if (!e || !x || !seen) return;
     const sharp = Math.min(3, devicePixelRatio || 1);
     e.width = CARD.w * sharp;
     e.height = CARD.h * sharp;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const picture = new Image();
-    picture.src = card.picture;
+    picture.src = from;
     let frame = 0;
     let gone = false;
-    const begin = ([{ default: paint }]: [{ default: Paint }, void]) => {
+    let close: (() => void) | undefined;
+    const begin = async () => {
+      const [it] = await Promise.all([bring(), picture.decode()]);
+      await it.ready?.();
       if (gone) return;
+      close = it.close;
+      const paint = it.default;
       const from = performance.now();
       const draw = (now: number) => {
         x.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -44,12 +48,13 @@ function Lives({ card, seen }: { card: Card; seen: boolean }) {
       draw(from);
     };
     // Without the drawing the picture itself stays behind the words.
-    Promise.all([bring(), picture.decode()]).then(begin, () => {});
+    begin().catch(() => {});
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
+      close?.();
     };
-  }, [bring, card.picture, seen]);
+  }, [bring, from, seen]);
   return <canvas ref={canvas} />;
 }
 
@@ -57,6 +62,9 @@ function Lives({ card, seen }: { card: Card; seen: boolean }) {
 export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
   const [back, setBack] = useState(false);
   const low = useLow();
+  const more = card.back?.more ?? [];
+  const [open, setOpen] = useState<number>();
+  const told = open === undefined ? undefined : more[open];
   const front = (
     <span className="b-card-side" aria-hidden={!low && back}>
       <img src={card.picture} alt="" />
@@ -69,9 +77,9 @@ export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
   const behind = card.back ? (
     <span className="b-card-side b-card-back" data-lives aria-hidden={!low && !back}>
       <img src={card.picture} alt="" />
-      <Lives card={card} seen={low || back} />
-      <b>{card.back.title}</b>
-      <span>{card.back.say}</span>
+      <Lives paint={told?.paint ?? card.back.paint} from={card.picture} seen={low || back} />
+      <b>{(told ?? card.back).title}</b>
+      <span>{(told ?? card.back).say}</span>
     </span>
   ) : (
     <span className="b-card-side b-card-back" aria-hidden={!low && !back}>
@@ -86,24 +94,60 @@ export function Flip({ card, ties }: { card: Card; ties: readonly string[] }) {
       ))}
     </span>
   );
+  // A button can't be inside a button, so these lie over the card.
+  const bubbles =
+    more.length > 0 &&
+    (low || back) &&
+    (["left", "right"] as const).map((side) => (
+      <div className="b-bubbles b-over" data-side={side} key={side}>
+        {more.map(
+          (m, i) =>
+            m.side === side && (
+              <button
+                type="button"
+                key={m.name}
+                aria-pressed={open === i}
+                onClick={() => setOpen(open === i ? undefined : i)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={open === i ? "M7 7l10 10M17 7 7 17" : m.icon} />
+                </svg>
+                {m.name}
+              </button>
+            ),
+        )}
+      </div>
+    ));
   if (low)
     return (
       <div className="b-flip" data-low data-thanks={card.thanks && ""}>
         {front}
         {behind}
+        {bubbles}
       </div>
     );
-  return (
+  const whole = (
     <button
       type="button"
       className="b-flip"
       data-back={back || undefined}
       data-thanks={card.thanks && ""}
-      onClick={() => setBack(!back)}
+      onClick={() => {
+        setBack(!back);
+        setOpen(undefined);
+      }}
     >
       {front}
       {behind}
     </button>
+  );
+  return more.length ? (
+    <div className="b-living">
+      {whole}
+      {bubbles}
+    </div>
+  ) : (
+    whole
   );
 }
 
@@ -182,6 +226,8 @@ const counted = (n: number, one: string, many: string) => (n === 1 ? one : `${n}
 export interface Onward {
   name: string;
   picture: string;
+  /** Back to where the card comes from. */
+  again?: boolean;
   go(): void;
 }
 /** A heart, on the star of whoever asked for something that was built. */
@@ -249,7 +295,14 @@ export function Sky({
           {title && !low && <p>לוחצים כדי להפוך</p>}
           {ways?.(open).map((w) => (
             <button type="button" className="b-onward" key={w.name} onClick={w.go}>
-              <img src={w.picture} alt="" />
+              <span>
+                <img src={w.picture} alt="" />
+                {w.again && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19 12a7 7 0 1 1-2.200-5.100M17.500 3v4.200h-4.200" />
+                  </svg>
+                )}
+              </span>
               {w.name}
             </button>
           ))}
@@ -367,7 +420,11 @@ function Ties({ lines, bare }: { lines: [Card, Card][]; bare?: boolean }) {
           return halves.map(
             ([from, to], i) =>
               (i ? from - to : to - from) > 8 && (
-                <path key={`${ends[0].id}-${ends[1].id}-${i}`} pathLength={1} d={`M${on(from)}L${on(to)}`} />
+                <path
+                  key={`${ends[0].id}-${ends[1].id}-${i ? "back" : "on"}`}
+                  pathLength={1}
+                  d={`M${on(from)}L${on(to)}`}
+                />
               ),
           );
         })}

@@ -39,14 +39,38 @@ export const textOf = (title: string) =>
   [title, store && `לאנדרואיד: ${store}`, site && `לכל דפדפן: ${site}`].filter(Boolean).join("\n");
 
 const ONES = ["", "אחת", "שתיים", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע"];
-const TEENS = ["עשר", "אחת עשרה", "שתים עשרה", "שלוש עשרה", "ארבע עשרה", "חמש עשרה", "שש עשרה", "שבע עשרה", "שמונה עשרה", "תשע עשרה"];
+const TEENS = [
+  "עשר",
+  "אחת עשרה",
+  "שתים עשרה",
+  "שלוש עשרה",
+  "ארבע עשרה",
+  "חמש עשרה",
+  "שש עשרה",
+  "שבע עשרה",
+  "שמונה עשרה",
+  "תשע עשרה",
+];
 const TENS = ["", "", "עשרים", "שלושים", "ארבעים", "חמישים", "שישים", "שבעים", "שמונים", "תשעים"];
 const HUNDREDS = ["", "מאה", "מאתיים", ...ONES.slice(3).map((n) => `${n} מאות`)];
-const THOUSANDS = ["", "אלף", "אלפיים", "שלושת אלפים", "ארבעת אלפים", "חמשת אלפים", "ששת אלפים", "שבעת אלפים", "שמונת אלפים", "תשעת אלפים"];
+const THOUSANDS = [
+  "",
+  "אלף",
+  "אלפיים",
+  "שלושת אלפים",
+  "ארבעת אלפים",
+  "חמשת אלפים",
+  "ששת אלפים",
+  "שבעת אלפים",
+  "שמונת אלפים",
+  "תשעת אלפים",
+];
 /** A number of four digits in words, for whoever reads them well. */
 export function inWords(n: number): string {
   const [th, h, t, o] = [...`${n}`].map(Number) as [number, number, number, number];
-  const all = [THOUSANDS[th], HUNDREDS[h], ...(t === 1 ? [TEENS[o]] : [TENS[t], ONES[o]])].filter(Boolean) as string[];
+  const all = [THOUSANDS[th], HUNDREDS[h], ...(t === 1 ? [TEENS[o]] : [TENS[t], ONES[o]])].filter(
+    Boolean,
+  ) as string[];
   const last = all.pop() as string;
   return all.length ? `${all.join(" ")} ו${last}` : last;
 }

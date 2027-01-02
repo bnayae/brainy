@@ -183,7 +183,9 @@ function Shown({ picture, title }: { picture: HTMLCanvasElement | null; title: s
   useEffect(() => {
     if (picture) box.current?.replaceChildren(picture);
   }, [picture]);
-  return <div ref={box} className="sh-picture" role="img" aria-label={title} data-ready={!!picture || undefined} />;
+  return (
+    <div ref={box} className="sh-picture" role="img" aria-label={title} data-ready={!!picture || undefined} />
+  );
 }
 function Round({
   name,

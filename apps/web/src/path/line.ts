@@ -4,7 +4,7 @@
 export const ROCK = {
   /** So much of a slope before the first step, and above the line in the picture. */
   left: 2.2,
-  top: 3.95,
+  top: 3.55,
   deep: 5.2,
   /** One step of the picture, and how much higher it ends. After `steps` of them it begins anew, that much higher. */
   run: 0.3,
