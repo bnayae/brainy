@@ -568,7 +568,8 @@
   /* The mirror under it can be touched. */
   pointer-events: none;
 }
-.lm-slow > :not(.lm-shade, .lm-ask) {
+/* The row of parts is for a keyboard, and while it isn't in use a finger reaches the mouth through it (lay/lay.css). */
+.lm-slow > :not(.lm-shade, .lm-ask, .lm-parts) {
   pointer-events: auto;
 }
 .lm-slow > .b-close {

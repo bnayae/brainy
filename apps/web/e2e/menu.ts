@@ -4,7 +4,10 @@ import type { Page } from "@playwright/test";
 export async function choose(page: Page, topic: string, ...names: string[]) {
   const menu = page.getByRole("region", { name: "הגדרות" });
   // After its name comes what is chosen there, if anything is.
-  await menu.getByRole("button", { name: new RegExp(`^${topic}(:|$)`) }).click();
+  await menu
+    .locator(".b-sign")
+    .and(menu.getByRole("button", { name: new RegExp(`^${topic}(:|$)`) }))
+    .click();
   for (const name of names)
     await menu
       .getByRole("group")
