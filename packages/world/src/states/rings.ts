@@ -22,8 +22,8 @@ export interface Ground {
   spots: readonly Spot[];
   sizes: readonly number[];
   only(now: readonly boolean[]): void;
-  /** They lie far away and flat, so no word is broken into two lines. */
-  whole?: boolean;
+  /** The words stand below the circles and not in them, as where the circles lie far away and flat. */
+  below?: boolean;
 }
 /** Three circles to choose from, with what each stands for written in it, and the one before the wheel. */
 export class Circles implements Rings {
@@ -79,13 +79,20 @@ export class Circles implements Rings {
   }
   /** The words in them face whoever looks. */
   write(eye: T.PerspectiveCamera, high: number) {
-    const { spots, sizes, whole } = this.#on;
+    const { spots, sizes, below } = this.#on;
     const words: Word[] = spots.flatMap((s, i) => {
       const text = i < 3 && this.has(i) ? this.#now[i] : null;
       if (!text) return [];
       // Two words that are wider than the circle stand one over the other.
-      const cut = text.length > 7 && !whole ? between(text) : -1;
+      const cut = text.length > 7 && !below ? between(text) : -1;
       const lines = cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+      if (below) {
+        // Nearer than its circle, and yet straight under it as one sees it.
+        const z = s.z + (sizes[i] ?? 0) + 0.34;
+        const k = (eye.position.z - z) / (eye.position.z - s.z);
+        const at = new T.Vector3(eye.position.x + (s.x - eye.position.x) * k, 0, z);
+        return [{ key: "in", text, at, size: 16, show: this.#floor.seen(i) }];
+      }
       return lines.map((line, k) => {
         const down = (k - (lines.length - 1) / 2) * (sizes[i] ?? 0) * 0.95;
         const at = new T.Vector3(s.x, 0.1, s.z - (sizes[i] ?? 0) * 0.38 + down);

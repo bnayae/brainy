@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Now } from "./ice";
+import { EVENING, NOISE, type Now } from "./ice";
 import { HOLE, LANTERN, SLUSH } from "./place";
 import { poleShape } from "./pole";
 
@@ -11,39 +11,49 @@ const rod = (from: At, to: At, thick: number): T.BufferGeometry => {
   return new T.TubeGeometry(way, 1, thick, 10);
 };
 const box = (at: At, size: At): T.BufferGeometry => new T.BoxGeometry(...size).translate(...at);
-/** Turned on a lathe: how far from its middle, and how high. */
-const turned = (line: readonly (readonly [r: number, y: number])[], at: At): T.BufferGeometry =>
-  new T.LatheGeometry(
-    line.map(([r, y]) => new T.Vector2(r, y)),
-    28,
-  ).translate(...at);
+/** Turned on a lathe: how far from its middle, and how high. Between the points it is round. */
+const turned = (
+  line: readonly (readonly [r: number, y: number])[],
+  at: At,
+  round = true,
+): T.BufferGeometry => {
+  const points = line.map(([r, y]) => new T.Vector2(r, y));
+  const all = round ? new T.SplineCurve(points).getPoints(line.length * 6) : points;
+  return new T.LatheGeometry(all, 40).translate(...at);
+};
+/** A block whose edges are worn: a box whose points were drawn in a little at its corners. */
+const worn = ([a, b, c]: At, soft: number): T.BufferGeometry => {
+  const g = new T.BoxGeometry(a, b, c, 10, 8, 8);
+  const p = g.getAttribute("position") as T.BufferAttribute;
+  const half = new T.Vector3(a / 2 - soft, b / 2 - soft, c / 2 - soft);
+  const [v, core] = [new T.Vector3(), new T.Vector3()];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    core.copy(v).clamp(half.clone().negate(), half);
+    v.sub(core);
+    if (v.lengthSq() > 0) v.setLength(soft);
+    v.add(core);
+    const wave = 0.006 * Math.sin(v.x * 23 + v.z * 31) + 0.004 * Math.sin(v.y * 40 + v.x * 17);
+    p.setXYZ(i, v.x + wave, v.y + wave * 0.8, v.z + wave);
+  }
+  g.computeVertexNormals();
+  return g;
+};
 
-/** The light of the morning, from behind and the right. */
+/** The low light of the evening, from the left. */
 const SUN = "normalize(vec3(-.55,.62,.42))";
 const VERTEX =
   "varying vec3 vN,vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*p;}";
-/** Two colours with an edge between them, and a shine. */
-export const skin = (dark: string, light: string, shine: number) =>
-  new T.ShaderMaterial({
-    vertexShader: VERTEX,
-    fragmentShader: `varying vec3 vN,vP;void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vP);float l=dot(n,${SUN}),s=smoothstep(-.25,-.10,l)*.55+smoothstep(.38,.50,l)*.45;
-vec3 c=mix(${dark},${light},s);c+=vec3(1.,.90,.70)*smoothstep(.45,.62,pow(max(0.,dot(reflect(-e,n),${SUN})),12.))*${shine.toFixed(2)};gl_FragColor=vec4(c,1.);}`,
-  });
-/** The same shape again behind it, a little bigger: its line of ink. */
-export const ink = (wide = 0.011) =>
-  new T.ShaderMaterial({
-    side: T.BackSide,
-    vertexShader: `void main(){vec3 n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(p.xyz+n*${wide.toFixed(4)},1.);}`,
-    fragmentShader: "void main(){gl_FragColor=vec4(.085,.06,.12,1.);}",
-  });
-const BRASS = () => skin("vec3(.45,.21,.09)", "vec3(.98,.68,.28)", 0.8);
+const LIT = `varying vec3 vN,vP;${NOISE}${EVENING}`;
+const PAINT = { dark: "vec3(.20,.11,.13)", light: "vec3(.66,.41,.26)" };
+
 /** How thick the ice is where it was cut. */
-const THICK = 0.3;
-/** Ice swims with nine parts of ten under the water, so that is how high the water stands in the hole. */
+const THICK = 0.42;
+/** Ice swims with one part of ten over the water, so that is how low the water stands in the hole. */
 const WATER = -THICK / 10;
 
 /** What stands on the ice: the hole that was cut, with its block and the measure, and the lantern that holds the heat. */
-export function things(now: Now): { group: T.Group; pole: T.Group; dispose(): void } {
+export function things(now: Now): { group: T.Group; pole: T.Group; step(): void; dispose(): void } {
   const group = new T.Group();
   const all: T.Mesh<T.BufferGeometry, T.Material>[] = [];
   const add = (g: T.BufferGeometry, m: T.Material, into: T.Object3D = group) => {
@@ -52,73 +62,89 @@ export function things(now: Now): { group: T.Group; pole: T.Group; dispose(): vo
     all.push(mesh);
     return mesh;
   };
-  const inked = (parts: T.BufferGeometry[], m: T.Material, into?: T.Object3D, wide?: number) => {
-    const g = mergeGeometries(parts);
-    for (const p of parts) p.dispose();
-    add(g, m, into);
-    add(g, ink(wide), into);
-  };
-  /** A box has corners, so its line of ink is a box as well, a little bigger. */
-  const inkedBox = (at: At, [a, b, c]: At, m: T.Material, into?: T.Object3D, wide = 0.009) => {
-    add(box(at, [a, b, c]), m, into);
-    add(box(at, [a + 2 * wide, b + 2 * wide, c + 2 * wide]), ink(0), into);
-  };
-  const { x, z, w, l } = HOLE;
-
-  // The walls of the hole show how thick the ice is: white on top, and clear below. Under them it is dark.
-  const where = `(vP.xz-vec2(${x.toFixed(3)},${z.toFixed(3)}))/vec2(${w.toFixed(3)},${l.toFixed(3)})`;
-  add(
-    new T.BoxGeometry(2 * w, 0.9, 2 * l).translate(x, -0.45, z),
+  const paint = (fragmentShader: string, more: T.ShaderMaterialParameters = {}) =>
+    new T.ShaderMaterial({
+      uniforms: { ...now },
+      vertexShader: VERTEX,
+      fragmentShader: LIT + fragmentShader,
+      ...more,
+    });
+  /** The same shape again behind it, a little bigger: its line of ink, in a dark tone of its own colour. */
+  const ink = (colour: string, wide: number) =>
     new T.ShaderMaterial({
       side: T.BackSide,
-      vertexShader: VERTEX,
-      fragmentShader: `varying vec3 vN,vP;void main(){if(vP.y>-.002&&abs(vN.y)>.5)discard;float d=-vP.y/${THICK.toFixed(3)};vec3 c=mix(vec3(.93,.96,1.),vec3(.70,.87,.96),smoothstep(.30,.33,d));c=mix(c,vec3(.45,.74,.86),smoothstep(.62,.65,d));c*=abs(vN.x)>.5?(vN.x>0.?.84:1.02):.95;c=mix(c,vec3(.05,.12,.24),smoothstep(.955,.975,d));c=mix(c,mix(vec3(.02,.13,.22),vec3(.01,.06,.12),smoothstep(1.,2.,d)),smoothstep(1.,1.02,d));gl_FragColor=vec4(c,1.);}`,
-    }),
+      vertexShader: `void main(){vec3 n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(p.xyz+n*${wide.toFixed(4)},1.);}`,
+      fragmentShader: `void main(){gl_FragColor=vec4(${colour},1.);}`,
+    });
+  const inked = (g: T.BufferGeometry, m: T.Material, colour: string, wide = 0.006, into?: T.Object3D) => {
+    add(g, m, into);
+    add(g, ink(colour, wide), into);
+  };
+  const joined = (parts: T.BufferGeometry[]) => {
+    const g = mergeGeometries(parts);
+    for (const p of parts) p.dispose();
+    return g;
+  };
+  /** Wood: its light goes round it softly, and its grain runs along it. */
+  const wood = (along: string) =>
+    paint(
+      `void main(){vec3 n=normalize(vN);float l=dot(n,${SUN})*.5+.5,g=vn(${along})-.5;vec3 c=mix(${PAINT.dark},${PAINT.light},smoothstep(.15,.95,l+g*.28));c=evening(c);c+=c*vec3(2.6,1.5,.5)*lantern(vP,n);gl_FragColor=vec4(c,1.);}`,
+    );
+  const { x, z, w, l } = HOLE;
+  const put = (v: number) => `(${v.toFixed(3)})`;
+
+  // The walls of the hole show how thick the ice is: white on top, and clear below. Under them it is dark.
+  add(
+    new T.BoxGeometry(2 * w, 1.1, 2 * l).translate(x, -0.55, z),
+    paint(
+      `void main(){if(vP.y>-.002&&abs(vN.y)>.5)discard;float d=-vP.y/${put(THICK)},n=vn(vP.xy*vec2(9.,26.)+vP.z*9.)-.5,n2=vn((vP.xz+vP.y)*vec2(31.))-.5;vec3 c=mix(vec3(.86,.90,.98),vec3(.50,.70,.86),smoothstep(.10,.55,d+n*.25));c=mix(c,vec3(.20,.46,.64),smoothstep(.45,1.,d+n*.2));c*=1.+n2*.10;
+c*=abs(vN.x)>.5?(vN.x>0.?.74:1.0):.90;c=mix(c,mix(vec3(.02,.12,.23),vec3(.006,.035,.09),smoothstep(1.,1.9,d)),smoothstep(.97,1.05,d+n*.06));c=evening(c);c+=c*vec3(.9,.45,.0)*lantern(vP,-normalize(vN));gl_FragColor=vec4(c,1.);}`,
+      { side: T.BackSide },
+    ),
   );
-  // The block that was cut out swims in it, and one sees through the water how much of it is below.
+  // The block that was cut out swims in it. One sees through the water how much of it is below.
   const block = new T.Group();
-  const size: At = [0.4, THICK, 0.27];
-  block.position.set(x - 0.11, WATER + THICK * 0.1 - THICK / 2 + 0.012, z - 0.13);
-  block.rotation.set(0.05, 0.13, 0.035);
+  const size: At = [0.45, THICK, 0.3];
   group.add(block);
-  const ice = new T.ShaderMaterial({
-    vertexShader: `varying vec3 vN,vP,vO;void main(){vO=position;vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `varying vec3 vN,vP,vO;void main(){float up=step(.5,abs(vN.y)),d=.5-vO.y/${THICK.toFixed(3)};vec3 c=mix(vec3(.90,.95,1.),vec3(.66,.85,.95),smoothstep(.30,.33,d));c=mix(c,vec3(.45,.74,.86),smoothstep(.62,.65,d));c=mix(c,vec3(.96,.98,1.),up);if(up<.5&&abs(vN.x)>.5)c*=.88;
-float a=abs(vO.x*.7+vO.z*.5-.03+.02*sin(vO.z*30.));c=mix(c,vec3(.60,.80,.94),smoothstep(.006,.003,a)*up*.9);gl_FragColor=vec4(c,1.);}`,
-  });
-  inkedBox([0, 0, 0], size, ice, block, 0.007);
+  const wet = put(WATER);
+  inked(
+    worn(size, 0.022),
+    paint(
+      `void main(){vec3 n=normalize(vN);float l=dot(n,${SUN})*.5+.5,g=vn(vP.xz*vec2(13.,19.)+vP.y*17.)-.5,g2=vn(vP.xy*41.+vP.z*23.)-.5;vec3 c=mix(vec3(.50,.58,.80),vec3(.97,.97,1.),smoothstep(.28,.92,l+g*.14));c=mix(c,vec3(.72,.88,.97),(1.-abs(n.y))*.45);c*=1.+g2*.06;
+float over=vP.y-(${wet}+.004*sin(vP.x*40.+time*2.)),low=smoothstep(.004,-.004,over);c=mix(c,mix(vec3(.50,.76,.88),vec3(.17,.45,.62),smoothstep(0.,-.30,over))*(.75+.4*l),low);c=mix(c,vec3(.97,1.,1.),smoothstep(.010,.003,abs(over-.004))*(1.-smoothstep(.7,.9,n.y))*.85);
+c=evening(c);c+=c*vec3(1.25,.55,.0)*lantern(vP,n)*(1.-.6*low);gl_FragColor=vec4(c,1.);}`.replace(
+        "void main",
+        "uniform float time;void main",
+      ),
+    ),
+    "vec3(.20,.25,.44)",
+    0.0045,
+    block,
+  );
   const water = add(
     new T.PlaneGeometry(2 * w, 2 * l).rotateX(-Math.PI / 2).translate(x, WATER, z),
-    new T.ShaderMaterial({
-      transparent: true,
-      uniforms: { time: now.time },
-      vertexShader: VERTEX,
-      fragmentShader: `varying vec3 vN,vP;uniform float time;void main(){vec2 p=${where};float side=1.-max(abs(p.x),abs(p.y)),v=sin(p.x*5.+time*.9+sin(p.y*4.+time*.6)*1.3)*.5+.5;float line=max(smoothstep(.95,.985,v)*.55,smoothstep(.055,.03,side)*.8);gl_FragColor=vec4(mix(vec3(.03,.30,.44),vec3(.80,.96,1.),line),max(.40,line));}`,
-    }),
+    paint(
+      `uniform float time;void main(){vec2 q=vP.xz-vec2(${put(x)},${put(z)}),p=q/vec2(${put(w)},${put(l)});float side=(1.-abs(p.x))*${put(w)};side=min(side,(1.-abs(p.y))*${put(l)});
+float v=vn(q*vec2(7.,13.)+time*.35)*.6+vn(q*vec2(16.,27.)-time*.5)*.4;vec3 see=normalize(vP-cameraPosition);float sky=pow(1.+see.y,2.2);
+vec3 c=mix(vec3(.02,.20,.34),vec3(.34,.52,.72),sky*.7);float shine=smoothstep(.66,.76,v)*.35+smoothstep(.022,.006,side+.008*(v-.5))*.7;vec3 warmly=vec3(1.,.66,.28)*lantern(vP,vec3(0.,1.,0.))*smoothstep(.45,.75,v)*1.1;gl_FragColor=vec4(evening(mix(c,vec3(.82,.93,1.),shine))+warmly,clamp(.24+sky*.20+shine*.6,0.,1.));}`,
+      { transparent: true },
+    ),
   );
   water.renderOrder = 1;
 
-  // Crumbs of ice swim in the slush, and lie on one another.
-  const many = 420;
+  // Crumbs of ice swim in the slush: small, grey and wet, and most of each is under the water.
+  const many = 620;
   const crumb = new T.IcosahedronGeometry(1, 0);
-  crumb.computeVertexNormals();
-  const swims = { uniforms: { time: now.time } };
-  const sways =
-    "uniform float time;varying vec3 vN,vP;void main(){vec3 o=instanceMatrix[3].xyz;vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);p.y+=.012*sin(time*1.1+o.x*5.+o.z*3.);vP=p.xyz;vN=normalize(mat3(instanceMatrix)*normal);p.xyz+=GROW;gl_Position=projectionMatrix*viewMatrix*p;}";
-  const faces = `varying vec3 vN,vP;void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float l=dot(n,${SUN});vec3 c=mix(vec3(.47,.58,.84),vec3(.72,.82,.97),smoothstep(-.1,.05,l));c=mix(c,vec3(.97,.98,1.),smoothstep(.45,.55,l));gl_FragColor=vec4(c,1.);}`;
-  const crumbs = [
+  const crumbs = new T.InstancedMesh(
+    crumb,
     new T.ShaderMaterial({
-      ...swims,
-      vertexShader: sways.replace("GROW", "vec3(0.)"),
-      fragmentShader: faces,
+      uniforms: { ...now },
+      vertexShader:
+        "uniform float time;varying vec3 vN,vP;varying float vH;void main(){vec3 o=instanceMatrix[3].xyz;vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);float far=o.x*5.+o.z*3.;p.y+=.020*sin(time*1.5+far);p.x+=.012*sin(time*1.1+far*1.7);vP=p.xyz;vH=fract(o.x*7.3+o.z*3.1);vN=normal;gl_Position=projectionMatrix*viewMatrix*p;}",
+      fragmentShader: `varying float vH;${LIT}void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float l=dot(n,${SUN})*.5+.5;vec3 c=mix(vec3(.30,.38,.60),vec3(.72,.77,.90),smoothstep(.25,.95,l))*(.84+.28*vH);c=mix(c,vec3(.24,.36,.55),smoothstep(.035,-.01,vP.y)*.75);gl_FragColor=vec4(evening(c),1.);}`,
     }),
-    new T.ShaderMaterial({
-      ...swims,
-      side: T.BackSide,
-      vertexShader: sways.replace("GROW", "normalize(p.xyz-(modelMatrix*vec4(o,1.)).xyz)*.013"),
-      fragmentShader: "void main(){gl_FragColor=vec4(.10,.15,.32,1.);}",
-    }),
-  ].map((m) => new T.InstancedMesh(crumb, m, many));
+    many,
+  );
   const by = new T.Object3D();
   let seed = 7;
   const chance = () => {
@@ -127,89 +153,121 @@ float a=abs(vO.x*.7+vO.z*.5-.03+.02*sin(vO.z*30.));c=mix(c,vec3(.60,.80,.94),smo
   };
   for (let i = 0; i < many; i++) {
     const a = chance() * 2 * Math.PI;
-    const r = Math.sqrt(chance()) * 0.86;
-    by.position.set(SLUSH.x + Math.cos(a) * r * SLUSH.w, 0.0, SLUSH.z + Math.sin(a) * r * SLUSH.l);
+    const r = chance() ** 0.55 * 0.94;
+    by.position.set(SLUSH.x + Math.cos(a) * r * SLUSH.w, 0, SLUSH.z + Math.sin(a) * r * SLUSH.l);
     by.rotation.set(chance() * 6, chance() * 6, chance() * 6);
-    const big = 0.05 + 0.13 * chance() ** 2.2 * (1.15 - r);
-    by.scale.set(big * 1.3, big * 0.8, big);
+    const big = 0.028 + 0.062 * chance() ** 2 * (1.2 - r);
+    by.scale.set(big * 1.5, big * 0.8, big * 1.1);
     by.updateMatrix();
-    for (const m of crumbs) m.setMatrixAt(i, by.matrix);
+    crumbs.setMatrixAt(i, by.matrix);
   }
-  for (const m of crumbs) {
-    m.frustumCulled = false;
-    group.add(m);
-    all.push(m);
-  }
+  crumbs.frustumCulled = false;
+  group.add(crumbs);
+  all.push(crumbs);
 
   // The measure stands in it, with a mark for every step.
-  const [mx, mz] = [x + w - 0.1, z - l + 0.1];
-  inkedBox([mx, 0.24, mz], [0.055, 0.86, 0.022], skin("vec3(.52,.27,.14)", "vec3(.90,.62,.34)", 0.2));
+  const [mx, mz] = [x + w - 0.075, z - l + 0.1];
+  inked(rod([mx, -0.5, mz], [mx, 0.66, mz], 0.015), wood("vec2(vP.y*6.,vP.x*90.)"), "vec3(.11,.07,.12)");
   inked(
-    Array.from({ length: 8 }, (_, i) =>
-      box([mx + (i % 2 ? 0.009 : 0), 0.0 + i * 0.085, mz + 0.013], [i % 2 ? 0.03 : 0.05, 0.011, 0.004]),
+    joined(
+      Array.from({ length: 11 }, (_, i) =>
+        rod(
+          [mx - (i % 2 ? 0.034 : 0.05), -0.36 + i * 0.094, mz + 0.006],
+          [mx + (i % 2 ? 0.034 : 0.05), -0.36 + i * 0.094, mz + 0.006],
+          0.0065,
+        ),
+      ),
     ),
-    skin("vec3(.14,.08,.10)", "vec3(.16,.09,.11)", 0),
-    undefined,
-    0.001,
+    wood("vP.xy*30."),
+    "vec3(.11,.07,.12)",
+    0.004,
   );
 
   // The pole that one knocks with. Whoever holds it moves it (pole.ts).
   const pole = new T.Group();
   group.add(pole);
-  const { wood, iron } = poleShape();
-  inked([wood], skin("vec3(.30,.15,.11)", "vec3(.72,.43,.24)", 0.25), pole, 0.009);
-  inked([iron], skin("vec3(.26,.27,.38)", "vec3(.76,.80,.90)", 0.9), pole, 0.009);
+  const shape = poleShape();
+  inked(shape.wood, wood("vec2(vP.y*4.,(vP.x+vP.z)*60.)"), "vec3(.10,.06,.11)", 0.006, pole);
+  inked(
+    shape.iron,
+    paint(
+      `void main(){vec3 n=normalize(vN);float l=dot(n,${SUN})*.5+.5;vec3 c=mix(vec3(.16,.17,.28),vec3(.80,.84,.94),smoothstep(.3,.98,l));c=evening(c);c+=vec3(1.,.6,.25)*lantern(vP,n)*.5;gl_FragColor=vec4(c,1.);}`,
+    ),
+    "vec3(.10,.08,.14)",
+    0.005,
+    pole,
+  );
   for (const m of pole.children) m.frustumCulled = false;
 
-  // The lantern.
+  // The lantern. Its brass mirrors the dark trees, the pale sky and the snow, and its own fire from below.
   const at: At = [LANTERN.x, 0, LANTERN.z];
   const rods = Array.from({ length: 6 }, (_, i) => {
     const a = (i * Math.PI) / 3 + 0.26;
-    const [c, s] = [Math.cos(a) * 0.135, Math.sin(a) * 0.135];
-    return rod([at[0] + c, 0.05, at[2] + s], [at[0] + c, 0.39, at[2] + s], 0.0095);
+    const [c, s] = [Math.cos(a) * 0.136, Math.sin(a) * 0.136];
+    return rod([at[0] + c, 0.05, at[2] + s], [at[0] + c, 0.385, at[2] + s], 0.0075);
   });
-  const ring = new T.TorusGeometry(0.082, 0.012, 8, 32).translate(at[0], 0.6, at[2]);
+  const ring = new T.TorusGeometry(0.084, 0.0105, 10, 40).translate(at[0], 0.598, at[2]);
+  const brass = paint(
+    `void main(){vec3 n=normalize(vN),e=normalize(vP-cameraPosition),r=reflect(e,n);float g=(vn(vP.xy*vec2(34.,80.)+vP.z*30.)-.5)*.10;
+float h=r.y+g;vec3 c=mix(vec3(.24,.105,.07),vec3(.58,.29,.10),smoothstep(-.75,-.05,h));c=mix(c,vec3(.23,.11,.085),smoothstep(-.05,.12,h)*smoothstep(.55,.25,h)*.85);c=mix(c,vec3(.93,.62,.26),smoothstep(.30,.80,h));
+float s=max(0.,dot(r,normalize(vec3(-.60,.66,.45))));c+=vec3(1.,.90,.66)*(smoothstep(.955,.992,s)*.85+pow(s,9.)*.26);float s2=max(0.,dot(r,normalize(vec3(.75,.35,.55))));c+=vec3(.50,.52,.75)*pow(s2,14.)*.30;
+c=evening(c);float fire=warm*smoothstep(.16,.02,abs(vP.y-.25)-.11)*smoothstep(-.2,.5,-n.y+.45);c+=vec3(1.,.55,.16)*fire*.42;c+=vec3(1.,.60,.2)*warm*smoothstep(.10,.0,vP.y)*max(0.,n.y)*.35;gl_FragColor=vec4(c,1.);}`,
+  );
   inked(
-    [
-      turned([[0.001, 0], [0.155, 0], [0.165, 0.028], [0.135, 0.06], [0.11, 0.07], [0.001, 0.07]], at), // biome-ignore format: in a line
-      turned([[0.13, 0.372], [0.163, 0.385], [0.155, 0.405], [0.105, 0.465], [0.05, 0.505], [0.022, 0.52], [0.001, 0.522]], at), // biome-ignore format: in a line
+    joined([
+      turned([[0.001, 0.001], [0.14, 0.001], [0.163, 0.012], [0.166, 0.028], [0.15, 0.048], [0.125, 0.06], [0.11, 0.068], [0.001, 0.07]], at), // biome-ignore format: in a line
+      turned([[0.118, 0.368], [0.15, 0.372], [0.166, 0.384], [0.16, 0.404], [0.138, 0.436], [0.104, 0.468], [0.062, 0.492], [0.028, 0.506], [0.02, 0.518], [0.001, 0.522]], at), // biome-ignore format: in a line
       ...rods,
       ring,
-    ],
-    BRASS(),
+    ]),
+    brass,
+    "vec3(.17,.075,.07)",
+    0.0055,
   );
-  const light = (fragmentShader: string, more: T.ShaderMaterialParameters = {}) =>
-    new T.ShaderMaterial({ uniforms: { ...now }, vertexShader: VERTEX, fragmentShader, ...more });
-  // The heat in it stands as high as there is of it.
+  // The heat in it stands as high as there is of it, and turns slowly like something that lives.
   add(
-    turned([[0.001, 0.07], [0.108, 0.07], [0.112, 0.09], [0.112, 0.36], [0.001, 0.362]], at), // biome-ignore format: in a line
-    light(`varying vec3 vN,vP;uniform float warm,time;void main(){float h=(vP.y-.07)/.29,top=warm+.018*sin(vP.x*60.+time*2.2);vec3 n=normalize(vN),e=normalize(cameraPosition-vP);float f=clamp(dot(n,e),0.,1.);
-float s=sin(vP.y*42.-time*1.6+sin(vP.x*38.+time)*1.4);vec3 hot=mix(vec3(1.,.50,.12),vec3(1.,.80,.34),smoothstep(.15,.65,f));hot=mix(hot,vec3(1.,.95,.70),smoothstep(.55,.9,f)*.8+.25*smoothstep(.6,.9,s)*f);
-vec3 glass=mix(vec3(.38,.40,.58),vec3(.22,.22,.36),f);vec3 c=mix(glass,hot,step(h,top));c=mix(c,vec3(1.,.97,.78),smoothstep(.035,.015,abs(h-top))*step(.03,warm));c=mix(c,vec3(1.),smoothstep(.02,.008,abs(dot(n,normalize(vec3(-.5,0.,1.)))-.86))*.6);gl_FragColor=vec4(c,1.);}`),
+    turned([[0.001, 0.07], [0.1, 0.07], [0.112, 0.082], [0.113, 0.35], [0.1, 0.362], [0.001, 0.364]], at, false), // biome-ignore format: in a line
+    paint(
+      `uniform float time;void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vP);float f=clamp(dot(n,e),0.,1.),h=(vP.y-.07)/.29,a=atan(vP.x-${put(at[0])},vP.z-${put(at[2])});
+float q=vn(vec2(a*2.2+time*.25,vP.y*17.-time*.5))*.6+vn(vec2(a*5.-time*.3,vP.y*41.-time*.9))*.4,top=warm*.96+.012*sin(a*6.+time*2.);
+vec3 hot=mix(vec3(.94,.42,.07),vec3(1.,.74,.27),smoothstep(.10,.62,f+(q-.5)*.5));hot=mix(hot,vec3(1.,.95,.70),smoothstep(.50,.98,f*.8+q*.42));hot*=mix(.90,1.06,smoothstep(0.,.5,h));
+vec3 r=reflect(-e,n);vec3 glass=mix(vec3(.17,.16,.27),vec3(.40,.37,.50),pow(1.-f,1.6));glass+=vec3(1.,.52,.16)*warm*smoothstep(.45,.0,h-top)*.45;glass=evening(glass);
+vec3 c=mix(glass,hot,smoothstep(top+.012,top-.012,h));c=mix(c,vec3(1.,.98,.84),smoothstep(.035,.0,abs(h-top))*.75*step(.03,warm));
+c+=vec3(.85,.90,1.)*smoothstep(.90,.985,dot(r,normalize(vec3(-.62,.10,.78))))*.34;c=mix(c,c*vec3(.72,.50,.40),smoothstep(.34,.05,f)*.7);gl_FragColor=vec4(c,1.);}`,
+    ),
   );
-  // And its glow in the air.
+  // And its light in the air.
   const halo = add(
-    new T.PlaneGeometry(1.5, 1.5),
+    new T.PlaneGeometry(2.3, 2.3),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
       uniforms: { ...now },
-      vertexShader: `varying vec2 q;void main(){q=uv*2.-1.;vec4 p=viewMatrix*vec4(${at[0].toFixed(3)},.23,${at[2].toFixed(3)},1.);p.xy+=position.xy;p.z+=.2;gl_Position=projectionMatrix*p;}`,
+      vertexShader: `varying vec2 q;void main(){q=uv*2.-1.;vec4 p=viewMatrix*vec4(${put(at[0])},.22,${put(at[2])},1.);p.xy+=position.xy;p.z+=.2;gl_Position=projectionMatrix*p;}`,
       fragmentShader:
-        "varying vec2 q;uniform float warm;void main(){float r=length(q);gl_FragColor=vec4(vec3(1.,.62,.24)*exp(-r*4.2)*smoothstep(1.,.6,r)*.55*warm,1.);}",
+        "varying vec2 q;uniform float warm;void main(){float r=length(q);gl_FragColor=vec4(vec3(1.,.58,.22)*(exp(-r*r*38.)*.50+exp(-r*4.6)*.30)*smoothstep(1.,.5,r)*warm,1.);}",
     }),
   );
   halo.frustumCulled = false;
   halo.renderOrder = 4;
+  const float = () => {
+    const t = now.time.value;
+    // Its top is as high over the water as a tenth of it, and it rocks a little.
+    block.position.set(x - 0.105, WATER + THICK * 0.17 - THICK / 2 + 0.011 * Math.sin(t * 1.5), z - 0.14);
+    block.rotation.set(0.045 + 0.028 * Math.sin(t * 1.1), 0.14, 0.035 + 0.03 * Math.sin(t * 1.35 + 1));
+  };
+  float();
   return {
     group,
     pole,
+    step: float,
     dispose() {
-      for (const m of all) {
+      for (const m of new Set(all)) {
         m.geometry.dispose();
         m.material.dispose();
       }
+      crumbs.dispose();
     },
   };
 }
