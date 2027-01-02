@@ -85,8 +85,7 @@ export class Street {
   #hint = false;
   /** What is read last: the hint that was asked for, or what came of a try. */
   #asked = false;
-  /** The point at the side that is open, and those that were opened. What runs on the wall waits until it is closed. */
-  #look: string | null = null;
+  /** The points at the sides that were opened. What runs on the wall waits while one is open. */
   readonly #seen = new Set<string>();
   /** All of the street came back. */
   #whole: "no" | "now" | "was" = "no";
@@ -192,10 +191,11 @@ export class Street {
       id: `${stage}-${i}`,
     }));
     // After something went wrong the first one that wasn't read yet calls, and no other.
-    const next = this.lesson.missed && !this.#look ? all.find((p) => !this.#seen.has(p.id)) : undefined;
-    return all.map((p) => ({
+    const { point, missed } = this.lesson;
+    const next = missed && point === null ? all.find((p) => !this.#seen.has(p.id)) : undefined;
+    return all.map((p, i) => ({
       ...p,
-      open: p.id === this.#look,
+      open: i === point,
       seen: this.#seen.has(p.id),
       next: p === next,
     }));
@@ -205,16 +205,16 @@ export class Street {
   }
   /** Opens a point, or closes the one that is open. */
   look(id: string | null) {
-    const to = id === this.#look ? null : id;
-    if (to === this.#look || (to && !this.points.some((p) => p.id === to))) return;
-    this.#look = to;
-    if (to) this.#seen.add(to);
+    const at = this.points.findIndex((p) => p.id === id);
+    const to = at < 0 || at === this.lesson.point ? null : at;
+    if (to === this.lesson.point) return;
+    this.lesson.look(to);
+    if (to !== null && id) this.#seen.add(id);
     this.#tell();
   }
   choose(id: string) {
     const { lesson } = this;
     if (this.scene !== "ask" || lesson.chosen === id) return;
-    this.#look = null;
     lesson.choose(id);
     this.#asked = false;
     if (lesson.phase === "solved") {
@@ -247,7 +247,7 @@ export class Street {
     return this.scene !== "ask" || !help ? null : help === "look" ? "hint" : help === "step" ? "more" : help;
   }
   ask() {
-    this.#look = null;
+    this.lesson.look(null);
     this.#asked = true;
     if (this.#first) this.#hint = true;
     else this.lesson.ask();

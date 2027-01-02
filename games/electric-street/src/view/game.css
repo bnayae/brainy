@@ -129,7 +129,9 @@
 @media (orientation: landscape) {
   .es-lens {
     top: auto;
-    bottom: 5dvh;
+    bottom: 4dvh;
+    /* Beside the circuit, which stays in sight. */
+    left: 29%;
     width: min(360px, 62dvh);
   }
 }
@@ -148,6 +150,18 @@
   fill: var(--es-coat);
   stroke: var(--es-ink);
   stroke-width: 3.4;
+}
+.es-skin {
+  filter: drop-shadow(0 0 5px var(--es-coat));
+}
+.es-shine,
+.es-gleam {
+  stroke: var(--es-chalk);
+  stroke-width: 2;
+  opacity: 0.85;
+}
+.es-gleam {
+  stroke-width: 5;
 }
 .es-core {
   fill: var(--es-core);
@@ -186,14 +200,13 @@
   stroke: var(--es-ink);
   stroke-width: 8;
 }
-.es-sign path {
-  stroke: var(--es-hot);
-  stroke-width: 5;
-  paint-order: stroke;
+.es-sign :first-child,
+.es-sign :nth-child(2) {
+  stroke-width: 12;
 }
-.es-sign circle {
+.es-sign :nth-child(n + 3) {
   stroke: var(--es-hot);
-  stroke-width: 5;
+  stroke-width: 5.5;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-runs] .es-charges {
@@ -272,7 +285,7 @@
   }
   55%,
   85% {
-    opacity: 0.28;
+    opacity: 0.5;
   }
 }
 @keyframes es-sign {
