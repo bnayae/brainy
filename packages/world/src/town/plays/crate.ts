@@ -2,25 +2,25 @@ import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, paintFace } from "./craft";
-import { melon, orange, stripes } from "./fruits";
+import { apple, blush, melon, orange, stripes } from "./fruits";
 import { Crowd } from "./inked";
-import { Juicer } from "./juicer";
-import { Machete } from "./machete";
+import { APPLE_CART, FRUIT } from "./stands";
+import type { ByHand } from "./steps";
 
-/** Before the fruit stand, and it looks where the stand looks. */
-const STAND = [9.4, 1.2, -0.62] as const;
-/** What lies in the box. The same stand has both, and one comes after the other. */
-export type FruitKind = "orange" | "melon";
-/** The circle that calls one in, the circles to choose from, and how far apart these are. */
-const CALLS = 6.7;
-const PADS = 5.2;
+/** The circles lie as far before both of them. */
+const { pads: PADS } = FRUIT;
+/** What lies in the box. The fruit stand has the first two, and one comes after the other. */
+export type FruitKind = "orange" | "melon" | "apple";
+/** How far apart the circles are that one chooses from. */
 const NEXT = 1.68;
 /** The lower edge of the box: how high, and how far before the stand. And how far it leans back. */
 const EDGE = [0.5, 3.15] as const;
 const LEANS = 0.66;
 /** The most that the places for the oranges take, and the most that one of them takes. */
 const ROOM = [4.3, 2.5] as const;
-const PLACE = { orange: 0.46, melon: 0.62 } as const;
+const PLACE = { orange: 0.46, melon: 0.62, apple: 0.5 } as const;
+/** The box of the apples is as wide as their cart. */
+const WIDE = 3.7;
 const RIM = 0.13;
 const MOST = 200;
 /** Oranges that found no place lie on the ground, so many in a line. */
@@ -33,11 +33,11 @@ const POPS = 0.28;
 const TURNS = 0.9;
 const HUES = ["#8a5cf0", "#2fb5a8"] as const;
 const WRONG = "#ff6a4d";
+/** The ring of one that comes back to check it. What is missing has an empty ring. */
+const BACK = "#9fe8dc";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
-/** The small table stands beside the box, with room behind it. */
-const BENCH = [3.55, 5.1] as const;
 /** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
 const NEAR = 1.3;
 const STROKE = 0.55;
@@ -46,9 +46,9 @@ const GLAD = { after: 0.25, next: 0.12, long: 0.4 } as const;
 
 /**
  * What lies in one place: an orange, one that is counted wrong, nothing, nothing where there should be one, or nothing
- * because it was taken away.
+ * because it was taken away. `back`: one that was taken and is put back, to check it.
  */
-export type Place = "fruit" | "lost" | "empty" | "lacks" | "gone";
+export type Place = "fruit" | "lost" | "empty" | "lacks" | "gone" | "back";
 export interface CrateLook {
   /** Another name is another box, which is packed from the beginning. */
   name: string;
@@ -90,6 +90,8 @@ class Alike {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
+/** There is a fruit in it. */
+const lying = (p: Place | undefined) => p === "fruit" || p === "lost" || p === "back";
 const m4 = new T.Matrix4();
 const M4 = new T.Matrix4();
 const V3 = new T.Vector3();
@@ -111,7 +113,9 @@ export class Crate {
   readonly #rings: Alike;
   readonly #loose: Crowd;
   /** What one does by hand with one of them. */
-  readonly hand: Juicer | Machete;
+  readonly hand: ByHand;
+  /** What lies over the box turns with it. Its middle is the middle of the box. */
+  readonly lid = new T.Group();
   readonly #kind: FruitKind;
   /** One of them was taken, or may be: which place it has, and whether it is still there. */
   #one = -1;
@@ -130,10 +134,12 @@ export class Crate {
   /** How large one place is, and how large the box is shown now. */
   #unit: number = PLACE.orange;
 
-  constructor(stage: Stage, kind: FruitKind = "orange") {
+  /** `by`: what one does by hand with one of them, once it is solved. */
+  constructor(stage: Stage, kind: FruitKind, by: (craft: Craft) => ByHand) {
     this.#calm = stage.calm;
     this.#kind = kind;
-    const craft = new Craft(stage, ...STAND);
+    const [x, z, turn] = (kind === "apple" ? APPLE_CART : FRUIT).ground;
+    const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
     const wood = (color: string, seed: number) =>
       craft.painted(256, 128, (c, w, h) => {
@@ -162,10 +168,12 @@ export class Crate {
     const fruit = (most: number) =>
       kind === "melon"
         ? new Crowd(craft, melon(), most, { shine: 0.7, map: stripes(craft) })
-        : new Crowd(craft, orange(), most, { shine: 1 });
+        : kind === "apple"
+          ? new Crowd(craft, apple(), most, { shine: 0.9, map: blush(craft) })
+          : new Crowd(craft, orange(), most, { shine: 1 });
     this.#fruit = fruit(MOST);
     this.#loose = fruit(MOST);
-    this.hand = new (kind === "melon" ? Machete : Juicer)(craft, BENCH, stage.calm);
+    this.hand = by(craft);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -196,13 +204,13 @@ export class Crate {
       this.#wells.mesh,
       this.#fruit.group,
       this.#rings.mesh,
+      this.lid,
     );
     this.#leans.rotation.x = -LEANS;
     this.#leans.add(this.#turns);
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
-    craft.solid(...BENCH, 1.4, 0.95);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
     for (const { mesh } of [this.#side, ...this.#over]) {
@@ -217,6 +225,12 @@ export class Crate {
     this.craft.group.visible = false;
     this.hand.stop();
     for (const { mesh } of [this.#side, ...this.#over]) mesh.visible = false;
+  }
+  /** How large the box is now, how wide one place is, and how far what lies in it comes out of it. */
+  get size() {
+    const { rows = 1, cols = 1 } = this.#look ?? {};
+    const u = this.#unit;
+    return { wide: cols * u, high: rows * u, place: u, over: u * 0.92 };
   }
   show(look: CrateLook) {
     this.craft.group.visible = true;
@@ -233,14 +247,16 @@ export class Crate {
       this.hand.stop();
     }
     const { rows, cols } = look;
-    const long = Math.max(rows, look.part === null ? cols : rows);
+    const turns = look.part === null && this.#kind !== "apple";
+    const long = Math.max(rows, turns ? cols : rows);
+    const room = this.#kind === "apple" ? WIDE : ROOM[0];
     // A box that is turned has to find room both ways, and doesn't grow or shrink meanwhile.
-    this.#unit = Math.min(PLACE[this.#kind], ROOM[0] / cols, ROOM[1] / long);
+    this.#unit = Math.min(PLACE[this.#kind], room / cols, ROOM[1] / long);
     // What lay there already stays, and the others come one row after the other.
     this.#after = look.places.map((p, i) => {
-      if (p !== "fruit" && p !== "lost") return 0;
+      if (!lying(p)) return 0;
       const was = before?.places[i];
-      if (same && (was === "fruit" || was === "lost")) return -9;
+      if (same && lying(was)) return -9;
       const row = Math.floor(i / cols);
       return (same ? 0 : row * Math.min(ROW, 1.1 / rows)) + (i % cols) * ONE;
     });
@@ -276,14 +292,14 @@ export class Crate {
     places.forEach((p, i) => {
       const [x, y] = this.#at(i, rows, cols);
       if (p !== "gone" || part !== null) this.#wells.set(wells++, x, y, 0.008, u);
-      if (p !== "lost" && p !== "lacks") return;
-      this.#rings.tint(rings, WRONG);
-      this.#rings.set(rings++, x, y, p === "lost" ? u * 0.62 : 0.02, u * 1.04);
+      if (p !== "lost" && p !== "lacks" && p !== "back") return;
+      this.#rings.tint(rings, p === "back" ? BACK : WRONG);
+      this.#rings.set(rings++, x, y, p === "lacks" ? 0.02 : u * 0.62, u * (p === "back" ? 0.94 : 1.04));
     });
     this.#wells.done(wells);
     this.#rings.done(rings);
   }
-  /** The one that lies nearest to the table may be taken. */
+  /** The one that is nearest to whoever takes it may be taken. */
   #begin({ rows, cols, places, treat }: CrateLook) {
     this.#glad = true;
     if (treat !== "prize") return;
@@ -296,14 +312,17 @@ export class Crate {
         { i, at: group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34))) },
       ];
     });
-    const near = all.sort((a, b) => b.at.x - a.at.x + a.at.y - b.at.y)[0];
+    this.hand.another?.();
+    const { near: to } = this.hand;
+    const far = ({ at }: { at: T.Vector3 }) => at.distanceTo(to);
+    const near = all.sort((a, b) => far(a) - far(b))[0];
     if (!near) return;
     this.#one = near.i;
     this.hand.start(near.at, this.#unit * 0.86);
   }
-  /** One does something by hand at the table, and sees it from near. */
+  /** One does something by hand, and sees it from near. */
   get plays() {
-    return this.hand.does !== null || (this.hand.took && !this.hand.over);
+    return this.hand.on;
   }
   /** Where the thing that one works on is in the picture, and how wide: both from 0 to 1, as the picture is high. */
   #seen(cam: T.PerspectiveCamera) {
@@ -376,8 +395,8 @@ export class Crate {
     };
     let n = 0;
     places.forEach((p, i) => {
-      if (p !== "fruit" && p !== "lost") return;
-      // The one that was taken lies on the table.
+      if (!lying(p)) return;
+      // The one that was taken is in somebody's hand.
       if (i === this.#one && this.hand.took) return;
       const size = comes(this.#after[i] ?? 0);
       if (size <= 0) return;
@@ -441,6 +460,8 @@ export class Crate {
   }
   shot(upright: boolean): Shot {
     if (this.plays) return this.craft.shot(...this.hand.shot(upright));
+    // The awning of the cart is under the words, also where the picture is low.
+    if (this.#kind === "apple" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.5, 3], 45);
     return upright
       ? this.craft.shot([0, 8.7, 14.1], [0, 0.35, 3.1], 54)
       : this.craft.shot([0, 4.9, 11.4], [0, 1.5, 3], 43);
@@ -450,5 +471,3 @@ export class Crate {
     this.craft.dispose();
   }
 }
-/** Where the stand is, and the circle that calls one in. */
-export const FRUIT = { ground: STAND, line: CALLS, pads: PADS } as const;

@@ -3,7 +3,7 @@
   "locale": "he",
   "credit": "Byebored",
   "id": "geometry-doors",
-  "title": "עוברים בצורה",
+  "title": "מכירים צורות",
   "items": [
     {
       "id": "doors-name-3-frame-house-tent",
@@ -95,6 +95,48 @@
       "ask": "name",
       "n": 4,
       "doors": ["funnel", "crown", "sail"]
+    },
+    {
+      "id": "doors-name-3-even6-tent-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["even6", "tent", "even8"]
+    },
+    {
+      "id": "doors-name-6-tent-even6-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["tent", "even6", "even8"]
+    },
+    {
+      "id": "doors-name-8-even6-frame-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["even6", "frame", "even8"]
+    },
+    {
+      "id": "doors-name-8-tent-even8-house",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["tent", "even8", "house"]
+    },
+    {
+      "id": "doors-name-6-even8-bucket-even6",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["even8", "bucket", "even6"]
+    },
+    {
+      "id": "doors-name-8-barrel-shield-sail",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["barrel", "shield", "sail"]
     },
     {
       "id": "doors-sides-6-shield-boot-bucket",

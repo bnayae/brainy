@@ -8,11 +8,10 @@ import type { PlantsPicture } from "./flora/look";
 import type { PlantsView } from "./flora/view";
 import { sign } from "./paint";
 import { drawNeed, drawPlant, type Plant } from "./plant";
+import { NIGHTS } from "./stands";
 
 /** Beside the way through the garden, before the circle of life, and the tower stands behind it. */
-const GROUND = [-1.6, 5.2, 0] as const;
-const CALLS = 6.1;
-const PADS = 3.9;
+const { ground: GROUND, pads: PADS } = NIGHTS;
 const NEXT = 1.68;
 const MOST = 6;
 /** So long the seven nights take, in seconds, and so often a plant is drawn again meanwhile. */
@@ -520,5 +519,3 @@ export class Pots {
     this.craft.dispose();
   }
 }
-/** Where the pots stand, and the circle that calls one in. */
-export const NIGHTS = { ground: GROUND, line: CALLS, pads: PADS } as const;

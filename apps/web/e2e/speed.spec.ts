@@ -269,8 +269,9 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
   ],
   times: [
     ["the house", -0.6, -4],
-    ["the fruit stand", 5.5, 6.65],
+    ["the fruit stand", 4.98, 7.39],
   ],
+  "times#": [["the apples", -2.52, 18.55]],
   harbour: [
     ["the carts", 0, 16.3],
     ["the boats", -13, 16.9],
@@ -307,6 +308,13 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["half way", 1, 8],
     ["what happens now", 0.9, -1],
     ["what happens every day", 1.55, -7.9],
+  ],
+  "languages##": [
+    ["half way", 1, 8],
+    ["before the friends", 0.9, -1],
+    ["the bell", 4.4, -9.5],
+    ["beyond it", 1.5, -12.6],
+    ["what is done already", -4.8, -20.4],
   ],
 };
 for (const [id, spots] of Object.entries(streets))

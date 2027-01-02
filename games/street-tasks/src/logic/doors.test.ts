@@ -85,3 +85,24 @@ test("only one of the three reasons shows it", () => {
     if (t.ask === "sides") expect(right).toBe(`#${t.n}`);
   }
 });
+
+test("one meets three other shapes by their names before one counts, also when all of it goes well", () => {
+  for (let seed = 1; seed < 30; seed++) {
+    let n = seed * 7919;
+    const random = () => {
+      n = (n * 16807) % 2147483647;
+      return n / 2147483647;
+    };
+    const game = new Doors({ tasks: all, kept: keptOf(null), keep() {}, random });
+    const met: number[] = [];
+    while (game.state.task.ask === "name" && met.length < 9) {
+      const { task } = game.state;
+      met.push(task.n);
+      game.choose(rightOf(task));
+      game.explain(game.state.reasons?.right ?? -1);
+      game.next();
+    }
+    expect(met.length).toBe(3);
+    expect(new Set(met).size).toBe(3);
+  }
+});

@@ -17,6 +17,12 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/globe-peru/face.webp")])).toBe("places");
   expect(partOf([file("town/globe/map.avif")])).toBe("places");
   expect(partOf([file("town/countries/gate.avif")])).toBe("places");
+  // The street of the words comes by itself, and its sign, its map and what one sees through its gate don't wait for it.
+  expect(partOf([file("town/languages/gate.avif")])).toBe("languages");
+  expect(partOf([file("words/food.bin")])).toBe("languages");
+  expect(partOf([file("ways/to/languages.webp")])).toBe("places");
+  expect(partOf([file("town/maps/languages.webp")])).toBe("places");
+  expect(partOf([file("town/views/languages.webp")])).toBeUndefined();
   // The mouths come with their hall, and what one sees through their gate is in the install.
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");

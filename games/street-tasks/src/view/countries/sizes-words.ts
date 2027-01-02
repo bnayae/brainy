@@ -54,7 +54,7 @@ const asks = (t: SizesTask): Words => {
       };
     case "times":
       return {
-        name: "כמה אריחים נכנסים בגדול?",
+        name: "פי כמה המפה הגדילה את האריח?",
         text: `על ${t.lat}° הכול נמתח פי ${timesAt(t.lat)} לרוחב ופי ${timesAt(t.lat)} לגובה`,
       };
     case "real":
