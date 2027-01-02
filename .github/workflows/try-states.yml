@@ -3,28 +3,6 @@ on: { push: { branches: [claude/project-thread-eiv2t9] } }
 permissions: { contents: read }
 concurrency: { group: "try-states-${{ github.sha }}", cancel-in-progress: true }
 jobs:
-  play:
-    runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { size: [galaxy-a16, galaxy-a16-sideways, desktop] } }
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - run: |
-          export VITE_WAITING_GAMES=1
-          npm run build
-          npm run e2e -- states.spec --project=${{ matrix.size }}
-      - name: Small pictures
-        if: always()
-        run: |
-          command -v convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick) > /dev/null
-          for f in $(find apps/web/shots -name '*.png' | sort | head -14); do
-            convert "$f" -resize '780x780>' -quality 70 /tmp/p.jpg
-            base64 -w 3000 /tmp/p.jpg | sed "s#^#PIC $(basename "$f" .png) #"
-          done
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
