@@ -1,5 +1,5 @@
 import type { ContentPack } from "@brainy/game-sdk";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
 import type { Round } from "../logic";
@@ -148,6 +148,23 @@ test("help is always there: a small hint, and the steps, which say that there is
   expect(screen.getByText(/לא בגודל האמיתי/)).toBeTruthy();
   fireEvent.click(button("הבנתי"));
   expect(screen.queryByRole("region", { name: "איך דברים נופלים?" })).toBeNull();
+});
+
+test("beside the ruler help works out another world from beginning to end, and one comes back to the same mark", async () => {
+  start({ saved: { round: "leap", tried: [] } });
+  await press("צדק 2 1/2");
+  const before = screen.getByRole("group", { name: /איפה הסימן/ }).getAttribute("aria-label");
+  fireEvent.click(button("עזרה"));
+  fireEvent.click(button("איך מחשבים?"));
+  const sheet = screen.getByRole("region", { name: "איך מחשבים כמה גבוה קופצים?" });
+  expect(sheet.textContent).toMatch(/נמציא עולם/);
+  for (let i = 0; i < 3; i++) fireEvent.click(button("הבא"));
+  const sum = within(sheet).getByRole("img", { name: /^1 : / }).getAttribute("aria-label");
+  expect(sum).not.toContain("2/5");
+  fireEvent.click(button("הבא"));
+  expect(sheet.textContent).toMatch(/קצת פישטנו/);
+  fireEvent.click(button("הבנתי"));
+  expect(screen.getByRole("group", { name: /איפה הסימן/ }).getAttribute("aria-label")).toBe(before);
 });
 
 test("one may begin from any round", async () => {

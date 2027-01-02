@@ -28,7 +28,7 @@ describe("how high one comes", () => {
     expect(lastsOf("pluto")).toBeGreaterThan(14);
   });
   it("is worked out step by step", () => {
-    const line = (w: WorldId) => sumOf(w).flat().map((p) => p.text).join(" "); // biome-ignore format: in a line
+    const line = (w: WorldId) => sumOf(PULLS[w]).flat().map((p) => p.text).join(" "); // biome-ignore format: in a line
     expect(line("moon")).toBe("1 : 1/6 = 1 × 6 = 6");
     expect(line("mars")).toBe("1 : 3/8 = 8/3 = 2 2/3");
     expect(line("jupiter")).toBe("1 : 2 1/2 = 1 : 5/2 = 2/5");

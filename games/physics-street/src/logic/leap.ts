@@ -99,8 +99,7 @@ export interface Piece {
   tone?: "pull" | "came";
 }
 /** 1 : 1/6 = 1 × 6 = 6. First what one begins with, and then each step. */
-export function sumOf(world: WorldId): Piece[][] {
-  const [over, under] = PULLS[world];
+export function sumOf([over, under]: readonly [over: number, under: number]): Piece[][] {
   const pull = { text: written(over, under), under: "הכבידה", tone: "pull" } as const;
   const came = { text: written(under, over), under: "מטר", tone: "came" } as const;
   const begin: Piece[] = [{ text: "1", under: "מטר" }, { text: ":" }, pull];

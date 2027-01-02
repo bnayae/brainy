@@ -38,7 +38,7 @@ import {
   written,
 } from "../logic";
 import { useKeys } from "./keys";
-import { Guide, Taste } from "./Pages";
+import { Example, Guide, Taste } from "./Pages";
 import { Say, Sum } from "./Say";
 import { choiceAt, Scene } from "./scene";
 import { choose, Drawn, ideas, jump, lines, Rings } from "./signs";
@@ -260,7 +260,10 @@ export default function Game({
               missed={state.missed}
               so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
-              steps={{ name: "איך דברים נופלים?", go: () => setGuide(true) }}
+              steps={{
+                name: round.id === "leap" ? "איך מחשבים?" : "איך דברים נופלים?",
+                go: () => setGuide(true),
+              }}
             />
             <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
           </>
@@ -292,7 +295,7 @@ export default function Game({
               <h2>
                 <Say text={title} />
               </h2>
-              {trip && done && !show && <Sum steps={sumOf(trip.world)} />}
+              {trip && done && !show && <Sum steps={sumOf(PULLS[trip.world])} />}
               <p>
                 <Say text={more} />
               </p>
@@ -400,7 +403,12 @@ export default function Game({
               onClose={() => setTaste(false)}
             />
           )}
-          {guide && <Guide onClose={() => setGuide(false)} />}
+          {guide &&
+            (round.id === "leap" ? (
+              <Example world={trip?.world} onClose={() => setGuide(false)} />
+            ) : (
+              <Guide onClose={() => setGuide(false)} />
+            ))}
           {menu && (
             <Menu
               menu={signs}

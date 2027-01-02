@@ -1,7 +1,9 @@
 import type { Link } from "@brainy/game-sdk";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { example, type Page, type WorldId } from "../logic";
 import guide from "../packs/guide.json";
+import { Say, Sum } from "./Say";
 import { Drawn, lines } from "./signs";
 
 /** What is read, over the world. The keyboard goes into it, and it closes with its X or with the way back. */
@@ -18,24 +20,32 @@ function Board({ name, onClose, children }: { name: string; onClose(): void; chi
   );
 }
 
-/** How things fall, in steps that wait for whoever reads. */
-export function Guide({ onClose }: { onClose(): void }) {
+/** Steps that wait for whoever reads. */
+function Turned({
+  name,
+  pages,
+  onClose,
+}: {
+  name: string;
+  pages: readonly { drawn: ReactNode; say: string }[];
+  onClose(): void;
+}) {
   const [at, setAt] = useState(0);
-  const step = guide[at];
+  const step = pages[at];
   if (!step) return null;
-  const last = at === guide.length - 1;
+  const last = at === pages.length - 1;
   return (
-    <Board name="איך דברים נופלים?" onClose={onClose}>
-      <h2>איך דברים נופלים?</h2>
+    <Board name={name} onClose={onClose}>
+      <h2>{name}</h2>
       <div className="ps-page" aria-live="polite">
-        <div className="ps-signs">
-          <Drawn className="ps-icon" d={lines[step.sign as keyof typeof lines]} />
-        </div>
-        <p>{step.say}</p>
+        <div className="ps-signs">{step.drawn}</div>
+        <p>
+          <Say text={step.say} />
+        </p>
       </div>
       <div className="ps-turn">
         <Go to="back" look="quiet" name="הקודם" disabled={!at} onClick={() => setAt(at - 1)} />
-        <Steps step={at} of={guide.length} />
+        <Steps step={at} of={pages.length} />
         {last ? (
           <Go to="end" name="הבנתי" onClick={onClose} />
         ) : (
@@ -43,6 +53,55 @@ export function Guide({ onClose }: { onClose(): void }) {
         )}
       </div>
     </Board>
+  );
+}
+
+/** How things fall. */
+export const Guide = ({ onClose }: { onClose(): void }) => (
+  <Turned
+    name="איך דברים נופלים?"
+    pages={guide.map(({ sign, say }) => ({
+      say,
+      drawn: <Drawn className="ps-icon" d={lines[sign as keyof typeof lines]} />,
+    }))}
+    onClose={onClose}
+  />
+);
+
+/** The pull of the earth in equal parts, and under it how many of them are there. */
+function Shares({ over, under }: { over: number; under: number }) {
+  const all = Math.max(over, under);
+  const row = (name: string, full: number, of: number) => (
+    <div>
+      <small>{name}</small>
+      <span>
+        {Array.from({ length: all }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: one is like the other
+          <i key={i} data-full={i < full || undefined} data-gone={(i >= full && i < of) || undefined} />
+        ))}
+      </span>
+    </div>
+  );
+  return (
+    <div className="ps-shares">
+      {row("בכדור הארץ", under, under)}
+      {row("שם", over, under)}
+    </div>
+  );
+}
+const drawnOf = ({ shares, sum }: Page) =>
+  sum ? (
+    <Sum steps={sum} />
+  ) : shares ? (
+    <Shares over={shares[0]} under={shares[1]} />
+  ) : (
+    <Drawn className="ps-icon" d={lines.pull} />
+  );
+/** How a jump is worked out, in a world that is made up each time it opens. */
+export function Example({ world, onClose }: { world: WorldId | undefined; onClose(): void }) {
+  const [{ title, pages }] = useState(() => example(world, Math.random));
+  return (
+    <Turned name={title} pages={pages.map((p) => ({ say: p.say, drawn: drawnOf(p) }))} onClose={onClose} />
   );
 }
 

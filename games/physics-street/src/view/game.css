@@ -200,6 +200,40 @@
   font-size: 2.1rem;
   color: var(--link);
 }
+/* The pull in equal parts: golden where it is, and only its outline where it is missing. */
+.ps-shares {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+}
+.ps-shares > div {
+  display: grid;
+  grid-template-columns: 6em auto;
+  align-items: center;
+  gap: 8px;
+}
+.ps-shares small {
+  font: 500 1rem / 1.2 var(--font-text);
+  text-align: end;
+}
+.ps-shares span {
+  display: flex;
+  gap: 4px;
+  direction: ltr;
+}
+.ps-shares span > i {
+  width: 24px;
+  height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+.ps-shares span > i[data-full] {
+  background: var(--link);
+}
+.ps-shares span > i[data-gone] {
+  border: 2px dashed currentColor;
+  opacity: 0.6;
+}
 .ps-turn {
   display: flex;
   align-items: center;
