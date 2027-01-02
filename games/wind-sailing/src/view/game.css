@@ -413,7 +413,18 @@
   border-width: 2px;
   background: linear-gradient(var(--go) 0 0), var(--under);
 }
+/* Wide: on the right, and the boat tries them on the left (packages/world/src/sea/sailing.ts). */
+@container (min-width: 641px) {
+  .ws-choices {
+    inset-inline-start: calc(env(safe-area-inset-right) + 92px);
+    inset-inline-end: 44cqw;
+  }
+}
 @media (max-height: 480px) {
+  /* Beside the hand, and not over the boat. */
+  .ws-helm {
+    left: calc(env(safe-area-inset-left) + 178px);
+  }
   .ws-choices {
     bottom: calc(env(safe-area-inset-bottom) + 8px);
   }

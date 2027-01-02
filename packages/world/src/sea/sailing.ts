@@ -19,6 +19,8 @@ import { swell, Water } from "./water";
 const RAD = Math.PI / 180;
 /** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
 const FEWEST = 0.7;
+/** How far aside one looks at a boat that tries something, in metres, for a picture as wide as it is high. */
+const SIDE = 1.5;
 /** This part of the sea is far from her and from the whirlpool: so far to the right of them, in metres. */
 const FAR = 300;
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -470,6 +472,9 @@ export class Sailing {
     }
     from(eye, tall ? 5 : 4.5, tall ? 9.6 : 9.4);
     from(to, tall ? 1.5 : 1.9, tall ? -4.2 : -5);
+    // Wide, the choices are on the right, so the boat tries them on the left.
+    if (this.look === "tries")
+      for (const o of [eye, to]) o.addScaledVector(v4.set(c, 0, -s), SIDE * this.#camera.aspect);
     return tall ? 62 : 46;
   }
   #cameraNow() {
@@ -581,6 +586,6 @@ export class Sailing {
     this.#gl.forceContextLoss();
   }
 }
-const [v, v2, v3] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+const [v, v2, v3, v4] = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
 const p2 = new T.Vector2();
 const ray = new T.Raycaster();

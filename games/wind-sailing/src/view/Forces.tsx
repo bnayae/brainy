@@ -43,8 +43,8 @@ export function Forces({ session, wind }: { session: Session; wind: number }) {
     });
     if (point === "keel" && forces.aside > 0.12)
       arrows.push({
-        from: [-lee * 14, 40],
-        to: [-lee * 14 - x, 40],
+        from: [-lee * 14, 84],
+        to: [-lee * 14 - x, 84],
         look: "water",
         name: "המים דוחפים",
         at: [-lee * -18, 24],
