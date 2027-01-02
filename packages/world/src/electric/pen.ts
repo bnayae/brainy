@@ -12,7 +12,7 @@ export const pen = (shader: string) =>
   shader.replace(
     "vec4 t=texture2D(map,vU);",
     `vec4 t=texture2D(map,vU,-.7);vec3 soft=texture2D(map,vU,1.9).rgb;{vec2 dots=vec2(textureSize(map,0)),ax=dFdx(vU)*dots,ay=dFdy(vU)*dots;
-float near=smoothstep(1.3,.55,sqrt(min(dot(ax,ax),dot(ay,ay))));if(near>.01){vec2 e=1./dots;const vec3 W=vec3(.3,.59,.11);
+float near=smoothstep(1.3,.55,sqrt(min(dot(ax,ax),dot(ay,ay))));if(near>.01&&plain<.5){vec2 e=1./dots;const vec3 W=vec3(.3,.59,.11);
 float l=dot(textureLod(map,vU,0.).rgb,W),r=dot(textureLod(map,vU+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(map,vU+e*vec2(-.87,-.5),0.).rgb,W),u=dot(textureLod(map,vU+vec2(0.,e.y),0.).rgb,W);
 vec2 g=vec2(.577*(r-m),.667*u-.333*(r+m));t=texture2D(map,vU-e*g/(length(g)+.006)*clamp((r+m+u-3.*l)*18.,-1.,1.)*.85*near,-.7);}
 float d=dot(t.rgb-soft,vec3(.3,.59,.11));

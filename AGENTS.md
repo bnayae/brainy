@@ -120,6 +120,8 @@ Whatever leads to another place opens from every side and is reached the same wa
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
+**What runs in the game has the quality of the drawing that an owner approved** (2027-01-02), sharp and clear, and we get there before we show it, not in rounds of corrections. `docs/quality.md` says how: a drawing that is offered says how each thing in it is built; one corner is built in the game first; it passes `tools/quality/gate.py` beside the drawing; somebody who didn't build it compares the two; only then comes the rest, and only then an owner sees it, as a real picture of the game beside the drawing.
+
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
 
 ## Speed

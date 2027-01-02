@@ -106,6 +106,8 @@ export class PlaceScene {
   readonly paints: ((gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean)[] = [];
   /** The phone can't keep up, so the water shows something new only in every second picture. */
   sparing = false;
+  /** 1 on a device that can't keep up: the same lines, with fewer strokes of the brush between them. */
+  readonly plain = { value: 0 };
   /** The water shows something already, and it is from this very picture. */
   #mirrors = { any: false, fresh: false };
   /** How many pixels high the picture is, for the size of what glows. */
@@ -158,9 +160,10 @@ export class PlaceScene {
     const lamps: number[][] = spare ? [...lit, [0, -99, 0, 0, 0, 0]] : lit;
     const M = { ...o.mood, sharp: this.#sharp, inked };
     this.#shared = {
-      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
+      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low,plain;\n${grade(M)}`,
       VERT,
       light: {
+        plain: this.plain,
         L: { value: lamps.map(([x, y, z]) => new T.Vector3(x, y, z)) },
         LC: { value: lamps.map(([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b)) },
         ...(o.mood.sun?.cast ? { shadeMap: this.#cast, castM: this.#castM, asDepth: this.#asDepth } : {}),
@@ -535,7 +538,7 @@ export class PlaceScene {
        ? "c=lamps(grade(c,1.),vP,vec3(0.,1.,0.))+beam;gl_FragColor=vec4(mist(c,vP),1.);}"
        : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;pud=max(pud,pool);edge*=1.-pool;
- vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0006,pud))).rgb;r/=5.;
+ vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)if(plain<.5||k==2)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0006,pud))).rgb;r/=plain<.5?5.:1.;
  float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud+.22*pool,0.,.88)*(1.-.45*on)*mix(gloss,1.,pud))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
  }`,
       }),
