@@ -10,11 +10,14 @@ const content = game.packs[0] as ContentPack<Round>;
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   localStorage.clear();
+  // At the cart: the mouth to the right, and then the same with other stones.
+  vi.spyOn(Math, "random").mockReturnValue(0);
 });
 afterEach(() => {
   cleanup();
   forget();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const title = (name: string | RegExp) => screen.findByRole("heading", { name });
@@ -91,7 +94,7 @@ test("at the board one tries surfaces, turns it up by hand, and goes on to the m
   await title("נכון, בדיוק לאותו סימן");
   await press("הלאה");
   await press("העמוסה");
-  await title("הפתעה: העמוסה נעצרה קודם");
+  await title("הפתעה: הריקה המשיכה הלאה");
   await press("הלאה");
   await press("12");
   await screen.findByText(/מהר מדי/);

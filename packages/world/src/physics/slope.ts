@@ -27,6 +27,8 @@ export interface Tilt {
   angle: number;
   /** The box slid down already. */
   slid?: boolean;
+  /** It slid, and stopped on its way. */
+  halted?: boolean;
   /** An empty one and a full one. */
   two?: boolean;
   marks?: readonly Mark[];
@@ -40,7 +42,7 @@ export interface Tilt {
 /** The hinge, how long and wide the board is, and how far the box is from the hinge, above and below. */
 const HINGE = [-1.4, 0.62] as const;
 const [LONG, WIDE] = [2.75, 1.3];
-const [HIGH_UP, LOW_DOWN] = [1.72, 0.4];
+const [HIGH_UP, LOW_DOWN, HALFWAY] = [1.72, 0.4, 1.02];
 const BOX = { wide: 0.44, tall: 0.32 };
 const RAIL = 0.95;
 const FRONT = WIDE / 2 + 0.19;
@@ -246,7 +248,7 @@ export class Slope {
     this.#now = now ?? { on: "wood", angle: 6 };
     this.#kind.value = KINDS.indexOf(this.#now.on);
     this.#angle = this.#now.angle;
-    this.#s = this.#now.slid ? LOW_DOWN : HIGH_UP;
+    this.#s = this.#now.halted ? HALFWAY : this.#now.slid ? LOW_DOWN : HIGH_UP;
     this.#lift = 0;
     this.#runs = false;
     this.#hand = false;
@@ -261,7 +263,7 @@ export class Slope {
   /** Turned by hand. */
   turn(angle: number) {
     this.#hand = true;
-    this.#now = { ...this.#now, angle, slid: false };
+    this.#now = { ...this.#now, angle, slid: false, halted: false };
   }
   /** Back up with the box, on another surface if it is another one. */
   async #back(on: Kind, two: boolean, low: number) {
@@ -280,7 +282,7 @@ export class Slope {
   async raise(on: Kind, to: number, two = false, from = 2) {
     const turned = this.#hand;
     this.#hand = false;
-    this.#now = { ...this.#now, on, two, slid: false, idea: null };
+    this.#now = { ...this.#now, on, two, slid: false, halted: false, idea: null };
     if (!turned) await this.#back(on, two, from);
     this.#kind.value = KINDS.indexOf(on);
     const was = this.#angle;
@@ -289,17 +291,17 @@ export class Slope {
     });
     this.#now = { ...this.#now, angle: to };
   }
-  /** It slides down to the stop. `to`: meanwhile the board is lowered. */
-  async slide(to?: number) {
+  /** It slides down to the stop. `to`: meanwhile the board is lowered. `halts`: so far that it comes to rest on its way. */
+  async slide(to?: number, halts = false) {
     this.#runs = true;
     const was = this.#angle;
     await this.#moves.add(to === undefined ? 0.95 : 1.9, (k) => {
-      const e = to === undefined ? k * k : 0.35 * k * k + 0.65 * k;
-      this.#s = mix(HIGH_UP, LOW_DOWN, e);
-      if (to !== undefined) this.#angle = mix(was, to, ease(clamp(k * 2.2 - 0.25)));
+      const e = to === undefined ? k * k : halts ? 1 - (1 - k) ** 2.2 : 0.35 * k * k + 0.65 * k;
+      this.#s = mix(HIGH_UP, halts ? HALFWAY : LOW_DOWN, e);
+      if (to !== undefined) this.#angle = mix(was, to, ease(clamp(k * 2.2 - (halts ? 0 : 0.25))));
     });
     this.#runs = false;
-    this.#now = { ...this.#now, slid: true, angle: this.#angle };
+    this.#now = { ...this.#now, slid: !halts, halted: halts, angle: this.#angle };
   }
 
   step(dt: number, show: number, words: Word[], big: number) {
