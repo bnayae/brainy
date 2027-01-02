@@ -359,7 +359,7 @@ export default function Game({
               </p>
             </>
           )}
-          {shown && sails && !open && (flat || done || hand || near) && (
+          {shown && sails && !open && (flat || (done && feeds) || hand || near) && (
             <div className="ms-across" data-flat={flat || undefined}>
               <WaySign
                 to={SAILING}
