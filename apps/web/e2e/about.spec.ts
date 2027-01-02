@@ -124,7 +124,7 @@ for (const [look, address, ask] of [
     await expect(about(page)).toHaveCount(0);
     expect(await page.locator(ask).innerText()).toBe(task);
     await page.getByRole("button", { name: "הגדרות" }).click();
-    await expect(menu(page).locator(".b-sign")).toHaveCount(5);
+    await expect(menu(page).locator(".b-sign")).toHaveCount(7);
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);
   });

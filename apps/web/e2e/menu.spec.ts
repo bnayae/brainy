@@ -8,8 +8,10 @@ const shot = (page: Page, name: string) =>
 const menu = (page: Page) => page.getByRole("region", { name: "הגדרות" });
 const field = (page: Page) => page.getByRole("textbox", { name: "חיפוש בתפריט" });
 const sign = (page: Page, topic: string) =>
-  menu(page).getByRole("button", { name: new RegExp(`^${topic}:`) });
-const topics = ["לימוד", "דמות", "צליל", "מראה", "הסברים"];
+  menu(page)
+    .locator(".b-sign")
+    .and(page.getByRole("button", { name: new RegExp(`^${topic}(:|$)`) }));
+const topics = ["לימוד", "שיתוף", "דמות", "צליל", "מראה", "הסברים"];
 const results = (page: Page) => page.getByRole("group", { name: "חיפוש" }).getByRole("button");
 
 /** Nothing of the menu runs off the screen, is cut, lies on another part of it, or is too small for a small finger. */
@@ -121,9 +123,9 @@ test.describe("the signs", () => {
         await expect(page.getByRole("group", { name: topic })).toBeVisible();
         // Only this one is open, and the others are still there.
         await expect(menu(page).getByRole("group")).toHaveCount(1);
-        // The bag of the fields has nothing to choose from, so it opens at once and isn't one of these.
+        // The bag of the fields has nothing to choose from, so it opens at once and isn't one of these. One's own area too.
         const bag = address.endsWith("-fields") ? 1 : 0;
-        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + bag);
+        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + 1 + bag);
         await whole(page);
         await shot(page, `${at}-${i}`);
       }
