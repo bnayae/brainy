@@ -262,7 +262,7 @@ export class Sea {
       heads: () => this.#beast.noses.map((n) => this.seen(n)),
       down: () => this.minds.findIndex((m) => m.down > 0),
       clock: (k: number) => this.seen(at2(k, (5.1 + 6.5) / 2)),
-      moored: () => this.#mooring && this.seen(this.#mooring.sails(v)),
+      moored: () => this.#mooring && this.seen(this.#mooring.touched(0, v)),
       boat: () => ({ x: this.at.x, z: this.at.z, turn: this.turn, hand: this.hand, led: this.#led }),
     });
     this.#o.onProgress?.(1);
@@ -710,8 +710,10 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
         if (far < least) [best, least] = [i, far];
       }
     if (best >= 0) return this.#o.onHead?.(best);
-    const s = this.#mooring && this.seen(this.#mooring.sails(v));
-    if (s && Math.hypot(s.x - (e.clientX - box.left), s.y - (e.clientY - box.top)) < 64) this.#o.onMoored?.();
+    const m = this.#mooring;
+    const on = (s: { x: number; y: number } | null) =>
+      s && Math.hypot(s.x - (e.clientX - box.left), s.y - (e.clientY - box.top)) < 52;
+    if (m && [0, 1, 2].some((i) => on(this.seen(m.touched(i, v))))) this.#o.onMoored?.();
   };
   /** Where something is in the picture, in pixels of the page. Null: behind the camera. */
   seen(p: T.Vector3): { x: number; y: number } | null {

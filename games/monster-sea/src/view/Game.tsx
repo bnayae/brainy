@@ -346,6 +346,7 @@ export default function Game({
                 <button
                   type="button"
                   className="ms-helm b-over"
+                  data-beside={near || undefined}
                   aria-label="שההגה יחזיר את הסירה"
                   onClick={() => void voyage.helm()}
                 >

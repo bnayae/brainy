@@ -475,17 +475,17 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {bag && (
-            <Badges
-              have={state.ranks}
-              open={bag.open}
-              onOpen={(open) => setBag({ open })}
-              onClose={() => setBag(null)}
-            />
-          )}
           {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
+      {bag && (
+        <Badges
+          have={state.ranks}
+          open={bag.open}
+          onOpen={(open) => setBag({ open })}
+          onClose={() => setBag(null)}
+        />
+      )}
     </div>
   );
 }

@@ -3,21 +3,6 @@ on: { push: { branches: [claude/project-thread-glnwiw] } }
 permissions: { contents: read }
 concurrency: { group: try-sea, cancel-in-progress: true }
 jobs:
-  try-others:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [tablet.spec --project=tablet, tablet.spec --project=tablet-sideways, menu.spec --project=galaxy-a16, later.spec --project=galaxy-a16]
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - run: npm run build
-      - run: npm run e2e -- ${{ matrix.run }}
   try-sea:
     runs-on: ubuntu-24.04
     strategy:

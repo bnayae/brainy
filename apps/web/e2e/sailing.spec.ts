@@ -220,11 +220,12 @@ test.describe("sailing by the wind", () => {
     await shot(page, "15-badge");
     await badge.click();
     await expect(page.getByText(/להפליג לבד, עם הרוח ומצידה/)).toBeVisible(slow);
+    await page.waitForTimeout(1000);
     await shot(page, "16-what-for");
     await page.goBack();
     await expect(page.getByText(/התג הבא, ארגונאוט/)).toBeVisible();
     await shot(page, "17-bag");
-    await page.goBack();
+    await button(page, "לסגור").click();
     await says(page, "ככה שטים הכי מהר");
     expect(errors).toEqual([]);
   });

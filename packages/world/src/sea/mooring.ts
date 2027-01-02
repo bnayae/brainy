@@ -107,9 +107,17 @@ export class Mooring {
     const far = Math.hypot(eye.x - x, eye.z - z) || 1;
     return out.set(x + ((eye.x - x) / far) * 1.9, 0, z + ((eye.z - z) / far) * 1.9);
   }
-  /** The middle of its sails, where a finger looks for it. */
-  sails(out: T.Vector3) {
-    return out.set(MOORED.x, 1.5, MOORED.z);
+  /** Where a finger finds it: at its bow, at the sail over that, and at the large sail. */
+  touched(i: number, out: T.Vector3) {
+    const { x, z, turn } = MOORED;
+    const [ahead, high] = (
+      [
+        [1.5, 0.55],
+        [1, 1.5],
+        [-0.3, 1.6],
+      ] as const
+    )[i] ?? [0, 1];
+    return out.set(x - Math.sin(turn) * ahead, high, z - Math.cos(turn) * ahead);
   }
   dispose() {
     this.#boat.dispose();

@@ -265,6 +265,10 @@
     bottom: calc(env(safe-area-inset-bottom) + 108px);
   }
 }
+/* The door to the other boat stands here now, and it stands beside it. */
+.ms-helm[data-beside] {
+  right: calc(env(safe-area-inset-right) + 106px);
+}
 
 /* ---- What is read */
 .ms-sheet {

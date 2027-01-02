@@ -48,7 +48,7 @@ async function fits(page: Page) {
     }
     for (const e of document.querySelectorAll("button")) {
       const b = e.getBoundingClientRect();
-      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility())
+      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility({ visibilityProperty: true }))
         out.push(`${e.getAttribute("aria-label") ?? e.textContent} is small`);
     }
     return out;
