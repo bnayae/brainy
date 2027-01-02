@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { pace } from "./pace";
 
 // How one walks and presses in the streets where one learns by walking, in a real browser.
@@ -227,3 +227,10 @@ export async function looksAtAnother(page: Page, shot: (name: string) => Promise
   await expect(label).toHaveCount(0, slow);
   await expect(line).toHaveText(own ?? "", slow);
 }
+
+/** Whether a button is there. Where a picture takes long it comes only a picture or two after one stands in the circle. */
+export const comes = (button: Locator) =>
+  button.waitFor({ timeout: 6000 }).then(
+    () => true,
+    () => false,
+  );
