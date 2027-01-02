@@ -42,7 +42,20 @@ const cut = (page: Page) =>
       },
     ),
   );
+/** The name of the place and what is asked there, when they lie on each other. */
+const crowded = (page: Page) =>
+  page.evaluate(() => {
+    const [a, b] = ["header h1", ".tw-told > b"].map((q) => {
+      const e = document.querySelector<HTMLElement>(q);
+      if (!e?.checkVisibility({ opacityProperty: true })) return null;
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return range.getBoundingClientRect();
+    });
+    return !!a && !!b && a.left < b.right + 8 && b.left < a.right + 8 && a.top < b.bottom && b.top < a.bottom;
+  });
 const fits = async (page: Page, where: string) => {
+  expect.soft(await crowded(page), `the name lies on the words in ${where}`).toBe(false);
   expect.soft(await hebrew(page), `Hebrew in ${where}`).toEqual([]);
   expect.soft(await cut(page), `cut in ${where}`).toEqual([]);
 };

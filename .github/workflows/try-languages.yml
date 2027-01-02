@@ -16,9 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: phone, project: galaxy-a16, grep: "the square, the menu" }
-          - { name: sideways, project: galaxy-a16-sideways, grep: "the square, the menu" }
-          - { name: desktop, project: desktop, grep: "the square, the menu" }
+          - { name: phone, project: galaxy-a16, grep: "somebody who" }
+          - { name: sideways, project: galaxy-a16-sideways, grep: "somebody who" }
+          - { name: desktop, project: desktop, grep: "somebody who" }
     env: { VITE_LANGUAGES: "he,en" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
