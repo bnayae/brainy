@@ -25,6 +25,8 @@ const GOODS = {
   berries: new URL("../../../assets/town/times/stall-berries.avif", import.meta.url).href,
 } as const;
 const COLOURS: Record<Sells, string> = { apples: "#295341", berries: "#8c2329" };
+/** How much of the colour of the light on the ground is left out. */
+const SOFT: Record<Sells, number> = { apples: 0, berries: 0.5 };
 export type Sells = keyof typeof GOODS;
 export const stallFiles = {
   shape: new URL("../../../assets/town/times/stall.bin", import.meta.url).href,
@@ -68,12 +70,15 @@ const LIGHT = {
   corners: [-3.8917, 0.012, -0.0815, 3.8917, 0.012, -0.0815, -2.512, 0.012, 7.2843, 2.512, 0.012, 7.2843],
   // How far each of them is from where it was seen: so it is straight on the way between them too.
   vertexShader: `attribute vec3 seen;varying vec3 u;void main(){u=seen;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform sampler2D map;uniform float lit;varying vec3 u;
+  fragmentShader: `uniform sampler2D map;uniform float lit,soft;varying vec3 u;
 void main(){vec3 c=texture2D(map,u.xy/u.z).rgb;
+// It was taken from the stones before the green van. On others its colour would be too strong, and only its light is right.
+// And what is in the shade there is dark, but not blue.
+float l=dot(c,vec3(.3,.55,.15)),b=max(c.b-max(c.r,c.g),0.)/max(c.b,.02);c=mix(c,vec3(l),max(soft,smoothstep(.05,.3,b)*.95));
 // Without its bulbs only the shadow is left.
 gl_FragColor=vec4(mix(min(c,vec3(.502)),c,lit),1.);}`,
 } as const;
-function light(craft: Craft, lit: { value: number }) {
+function light(craft: Craft, lit: { value: number }, soft: number) {
   const g = craft.own(new T.BufferGeometry());
   g.setAttribute("position", new T.Float32BufferAttribute(LIGHT.corners, 3));
   const [far, near] = [3.8917 / 2, 2.512 / 2];
@@ -86,7 +91,7 @@ function light(craft: Craft, lit: { value: number }) {
     new T.ShaderMaterial({
       vertexShader: LIGHT.vertexShader,
       fragmentShader: LIGHT.fragmentShader,
-      uniforms: { map: { value: null }, lit },
+      uniforms: { map: { value: null }, lit, soft: { value: soft } },
       transparent: true,
       depthWrite: false,
       blending: T.CustomBlending,
@@ -164,7 +169,7 @@ export class Stall {
         shows();
       }),
     );
-    const ground = light(craft, this.#light);
+    const ground = light(craft, this.#light, SOFT[of]);
     ground.mesh.position.z = -back;
     this.#gives.push(
       grounds.use((t) => {
