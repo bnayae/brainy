@@ -1,8 +1,9 @@
 import { brokenSkills } from "@brainy/game-sdk";
 import * as streets from "@brainy/street-tasks";
+import { physics } from "@brainy/world/physics";
 import { lies, mapOf, places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
-import { games, inGames, opening } from "./games";
+import { games, gatesTo, inGames, leadsOn, opening } from "./games";
 import { playIn } from "./plays";
 
 test("the skills of all the games stand on each other, and nothing is missing", async () => {
@@ -49,5 +50,16 @@ test("whatever shows a way in a street leads to a place or a game that is there,
     expect(to).not.toBe(from);
     const there = places.some((p) => p.id === to) || games.some((g) => g.id === inGames[to]);
     expect(there, `${from}, ${to}`).toBe(true);
+  }
+});
+
+test("a gate that a game has of its own leads to a place that the game may go on to", () => {
+  expect(physics.gates?.map((g) => g.to)).toEqual([gatesTo["physics-street"]]);
+  for (const [game, to] of Object.entries(gatesTo)) {
+    expect(leadsOn[game], game).toContain(to);
+    expect(
+      places.some((p) => p.id === to),
+      to,
+    ).toBe(true);
   }
 });

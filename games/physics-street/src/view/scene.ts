@@ -269,6 +269,7 @@ export class Scene {
     const now = this.#session.state;
     this.#was = now;
     orchard?.set(seen(now));
+    this.#think(now);
     this.#chooses = false;
     if (orchard) {
       orchard.every = () => this.#near();

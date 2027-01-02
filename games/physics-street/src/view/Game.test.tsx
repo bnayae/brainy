@@ -189,6 +189,20 @@ test("beside the ruler help works out another world from beginning to end, and o
   expect(set()).toBeTruthy();
 });
 
+test("whoever goes to learn in the street of fractions comes back to the same world and the same sum", async () => {
+  const ways = [{ id: "fractions", title: "", summary: "", go: vi.fn() }];
+  const one = start({ saved: { round: "leap", tried: [] }, ways });
+  await press("צדק 2 1/2");
+  await press("פחות ממטר");
+  fireEvent.click(button("עוד אחד"));
+  const set = () => screen.getByRole("group", { name: "כמה מטרים: 2" });
+  expect(set()).toBeTruthy();
+  one.unmount();
+  start({ saved: { round: "leap", tried: [] }, ways, from: "fractions" });
+  await waitFor(() => expect(set()).toBeTruthy());
+  expect(screen.queryByRole("button", { name: /^פחות ממטר/ })).toBeNull();
+});
+
 test("one may begin from any round", async () => {
   start();
   fireEvent.click(button("הגדרות"));

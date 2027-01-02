@@ -1104,8 +1104,12 @@ export class Town {
     const i = this.#data.gates.findIndex((g) => g.to === to);
     const gate = this.#data.gates[i];
     if (!gate || this.#gone) return false;
-    const way = this.#wayIn(to, i);
+    // Where the place put somebody off its ways, as in another world, one goes straight round to the front of its own gate.
+    const strays = !!gate.own && !!this.#stands();
+    const front = [gate.x + 0.9 * Math.sin(gate.turn), gate.z + 0.9 * Math.cos(gate.turn)] as const;
+    const way = strays ? { by: [[...front], [gate.x, gate.z]] as [number, number][], end: null } : this.#wayIn(to, i); // biome-ignore format: in a line
     if (!way) return false;
+    this.#strays = strays;
     this.#calls = null;
     this.#trip = new OnFoot(to, way.by);
     this.#hurries = false;
@@ -1116,6 +1120,8 @@ export class Town {
     return true;
   }
   #hurries = false;
+  /** On this way there is no ground of the street to keep to. */
+  #strays = false;
   #comesIn(to: string) {
     this.#ways.enter(to);
     if (this.#hurries) this.#ways.enter(to);
@@ -1489,12 +1495,13 @@ export class Town {
     const moves = this.#moves;
     // A roll gets one on, also from standing.
     const goes = Math.max(this.#speed, this.#ways.going ? 0 : moves.leap.pushes);
-    if (goes > 0.05 && !moves.leads)
-      [at.x, at.z] = stand(
-        walk,
+    if (goes > 0.05 && !moves.leads) {
+      const on: [number, number] = [
         at.x + Math.sin(this.#turn) * goes * dt,
         at.z + Math.cos(this.#turn) * goes * dt,
-      );
+      ];
+      [at.x, at.z] = trip && this.#strays ? on : stand(walk, ...on);
+    }
     if (lead && !want) this.#led(lead, dt);
     this.#hold();
     // Steps and bridges are climbed smoothly.
