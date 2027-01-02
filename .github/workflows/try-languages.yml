@@ -40,3 +40,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "shots-${{ matrix.run.name }}", path: apps/web/shots, if-no-files-found: ignore }
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          cd apps/web/shots 2>/dev/null || exit 0
+          which convert || sudo apt-get install -y -qq imagemagick > /dev/null
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            convert "$f" -resize 900x900 -quality 72 /tmp/p.jpg
+            echo "PICTURE $f"; base64 -w 4000 /tmp/p.jpg; echo "END"
+          done
