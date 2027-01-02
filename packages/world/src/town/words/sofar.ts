@@ -6,7 +6,7 @@ import { own } from "./goods";
 import type { Happens, Stand } from "./happens";
 import { answerOf, helps, NONE } from "./helps";
 import type { Shelves } from "./models";
-import { PRESS } from "./press";
+import { PRESS } from "./printer";
 import { mixed } from "./rounds";
 import { scenes } from "./scenes";
 import { plain } from "./spots";

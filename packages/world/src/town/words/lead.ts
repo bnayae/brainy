@@ -4,7 +4,7 @@ import { STORIES } from "./library";
 import { MOMENT } from "./moment";
 import { PAGES } from "./news";
 import { opened } from "./open";
-import { PRESS } from "./press";
+import { PRESS } from "./printer";
 import { Known, LONG } from "./rounds";
 import { DONE } from "./sofar";
 import { SOUNDS } from "./sounds";

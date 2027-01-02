@@ -37,7 +37,7 @@ INKS = np.array(
         ink(h)
         for h in (
             "#8f9197 #fbf1d8 #e9d3a4 #f0b83c #d9534a #a8352f #f2a3a0 #8a5a38 #c08a58 #2f9d97 #1f6f6c #7cc4bd #5d9a3e "
-            "#d9924a #e6a75e #b9a58c #5b5f68 #3f6fb0 #3b3f8f #cfe2e6 #a9c6ce #b9bac0"
+            "#d9924a #e6a75e #b9a58c #5b5f68 #3f6fb0 #3b3f8f #cfe2e6 #a9c6ce #b9bac0 #fffdf7"
         ).split()
     ]
 )

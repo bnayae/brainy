@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The pictures of the street's newspaper, with its voices. They come while somebody plays elsewhere in the street of words.
+assetPack {
+    packName = "news"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

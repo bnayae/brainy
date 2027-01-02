@@ -69,9 +69,10 @@ export function fits(form: Form, { when, state }: Photo, yesterday = false): boo
       return state === "after" && !yesterday;
     case "did":
       // It is over, and that is true as well of what one sees now.
-      return state === "after";
+      return state === "after" || when === "past";
     case "was":
-      return when === "past" && state === "midst";
+      // "She was painting yesterday" can be said of a finished wall too, and "she painted when the bell rang" can be said.
+      return when === "past";
     case "going":
       return when === "soon";
     default:
@@ -162,7 +163,7 @@ const CLOSE: Record<Form, readonly Form[]> = {
   did: ["has", "is"],
   every: ["is", "did"],
   has: ["is", "going"],
-  was: ["is", "did"],
+  was: ["is"],
   going: ["is", "every"],
 };
 export function ask(
@@ -172,7 +173,9 @@ export function ask(
 ): Asked {
   const { turn, who, form } = of;
   const photo = photos[form];
-  const yesterday = form === "did" && may.includes("has") && told(turn, "has");
+  // Only whoever knows both well meets "ate yesterday" beside "has eaten": there one word tells them apart.
+  const yesterday =
+    form === "did" && may.includes("has") && told(turn, "has") && knows("did") && knows("has");
   const others = mixed(
     may.filter((f) => f !== form && told(turn, f) && !fits(f, photo, yesterday)),
     random,
@@ -181,7 +184,8 @@ export function ask(
   const close = CLOSE[form].find((f) => others.includes(f) && knows(f) && knows(form));
   if (close) others.unshift(...others.splice(others.indexOf(close), 1));
   const choices = mixed([form, ...others.slice(0, 2)], random);
-  const more = photo.bell ? RANG : yesterday ? " yesterday" : "";
+  // Without "every day" one could say of its calendar that they ate, or that they are eating.
+  const more = photo.bell ? RANG : yesterday ? " yesterday" : form === "every" ? " every day" : "";
   return {
     story: of,
     text: `${NAMES[who]} {_}${WHAT[turn]}${more}.`,

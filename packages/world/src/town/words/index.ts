@@ -11,7 +11,7 @@ import { Lead } from "./lead";
 import { Library, STORIES, TELLS } from "./library";
 import { opened } from "./open";
 import { choose, chosen, type Language } from "./pack";
-import { Press } from "./press";
+import type { Press } from "./press";
 import { FRIEND } from "./shots";
 import { Sounds } from "./sounds";
 import { apart, Dusk, RADIUS, Words } from "./spots";
@@ -62,6 +62,8 @@ export interface Came {
 export interface WordsOptions {
   /** The stations of the tenses, which are a file of their own. */
   Times: typeof Times;
+  /** The press and its newspaper, another one. */
+  Press: typeof Press;
   scene: PlaceScene;
   walk: Walk;
   /** The pictures of the words. */
@@ -135,7 +137,7 @@ export class WordStreet implements Learned {
     );
     this.#stall = new Stall(hands, o.shade, o.signal);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
-    this.#press = new Press(o.scene, hands, o.walk, o.signal);
+    this.#press = new o.Press(o.scene, hands, o.walk, o.signal);
     this.#library = new Library(o.scene, hands, o.goods, o.shade.clone());
     this.#library.hold();
     this.#times = new o.Times({

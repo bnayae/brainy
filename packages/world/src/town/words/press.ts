@@ -1,5 +1,6 @@
 import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
+import { bring, bringOne, isHere } from "../../later";
 import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
@@ -28,25 +29,18 @@ import {
 } from "./news";
 import { FRONT, Plates, printBeside, printFront, printSheet, SHARP, SHEET } from "./newsprint";
 import type { Language, Pack } from "./pack";
+import { AT, COS, from, PRESS, SIN, TURN } from "./printer";
 import { HARD, HINTS, Known, STEPS } from "./rounds";
 import { Choice, plain, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import { recordingOf } from "./voice";
 
-/** The printing press, and how it is turned. The sheet hangs before it, and the circles are before the sheet. */
-const AT = [-4.8, -6] as const;
-const TURN = 0.42;
-const [SIN, COS] = [Math.sin(TURN), Math.cos(TURN)];
 const SHEET_AT = 4.78;
 const ROW = 8.7;
 const NEXT = 1.72;
 /** The sheet: how wide and how high it is, and where its middle is. */
 const [WIDE, TALL, MIDDLE] = [4.18, 3.8, 2.72];
 const TOP = MIDDLE + TALL / 2 + 0.06;
-/** So far to the side of the press, and so far before it. */
-const from = (u: number, v: number) => [AT[0] + u * COS + v * SIN, AT[1] - u * SIN + v * COS] as const;
-/** Where somebody stops before the circles: between two of them, so that they hide no words. */
-export const PRESS = from(0.86, 10.1);
 /** Seconds until the button goes on, until something is said, how long a new picture is looked at from close by, how long the press prints, and how long a new sheet rolls down. */
 const GOES = 1.2;
 const COMES = 0.5;
@@ -58,6 +52,13 @@ const WAYS = 3;
 /** So often the sentence is drawn while it is printed. */
 const DRAWN = 12;
 
+/** Whether what the newspaper is made of is on this device, or comes now. */
+const comes = async () =>
+  (await isHere("news")) ||
+  bring("news").then(
+    () => true,
+    () => false,
+  );
 /**
  * The press prints the newspaper of the street. Each picture tells when something happens, its sentence has no verb yet,
  * and one finds the one that is true of the picture. Four of them make a newspaper, and each one is another.
@@ -153,6 +154,8 @@ export class Press implements Stage {
     this.#pack = pack;
     this.#language = id;
     this.#known = new Known(id, "press");
+    // In the Android app its pictures come by themselves, while one is busy elsewhere in the street.
+    void bringOne("news");
     this.#all = [];
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
@@ -249,9 +252,10 @@ export class Press implements Stage {
     this.#asked = null;
     this.#drops();
     this.#number = counted(language, this.#all[0]?.id ?? "");
-    for (const clip of clipsOf(this.#all, this.#may)) this.#hands.more(recordingOf(language, clip));
     const mine = this.#all;
-    const here = await this.#plates.bring([...new Set(mine.map((s) => s.turn))]);
+    const part = await comes();
+    for (const clip of clipsOf(mine, this.#may)) this.#hands.more(recordingOf(language, clip));
+    const here = part && (await this.#plates.bring([...new Set(mine.map((s) => s.turn))]));
     if (this.#gone || mine !== this.#all) return;
     if (here) this.#lay();
     // Without a net they may come another time.

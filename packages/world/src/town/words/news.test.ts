@@ -48,6 +48,7 @@ describe("the newspaper of the street", () => {
           expect(new Set(choices.map((form) => verb({ ...story, form }))).size).toBe(3);
           expect(text).toContain("{_}");
           expect(text.includes("yesterday")).toBe(yesterday);
+          expect(text.includes("every day")).toBe(story.form === "every");
           seen++;
         }
     expect(seen).toBeGreaterThan(5000);

@@ -35,6 +35,10 @@
     "files": ["words/adventure.*", "words/voice-*-adventure.mp3"],
     "stays": []
   },
+  "news": {
+    "files": ["words/news-*.avif", "words/voice-*-news*.mp3"],
+    "stays": []
+  },
   "languages": {
     "files": ["town/languages/*", "words/*"],
     "stays": []

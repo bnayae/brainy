@@ -112,7 +112,7 @@ const CLOSER: Record<Turn, number> = {
   spill: 1,
   plant: 1.06,
   eat: 1.16,
-  open: 1.02,
+  open: 0.97,
   write: 1.1,
   paint: 1.06,
   rain: 1,
@@ -178,14 +178,14 @@ function bell(c: Ink, x: number, y: number, size: number) {
   c.stroke(body);
   c.restore();
 }
-/** The same on each of three pages of a calendar: it happens again and again. */
+/** The same yesterday, today and tomorrow: only what happens again and again is true of all three. */
 function calendar(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h]: Box) {
   c.fillStyle = PAPER;
   c.fillRect(x, y, w, h);
   const gap = w * 0.022;
   const wide = (w - gap * 4) / 3;
   const head = h * 0.17;
-  ["ג", "ב", "א"].forEach((day, i) => {
+  ["מחר", "היום", "אתמול"].forEach((day, i) => {
     const px = x + gap + i * (wide + gap);
     const [py, high] = [y + h * 0.07, h * 0.87];
     c.fillStyle = "#fffcf3";
@@ -199,11 +199,11 @@ function calendar(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h
     c.fillStyle = TEAL;
     c.fillRect(px, py, wide, head);
     c.fillStyle = "#fffcf3";
-    c.font = `800 ${Math.round(Math.min(head * 0.62, wide * 0.25))}px ${FONT}`;
+    c.font = `800 ${Math.round(Math.min(head * 0.62, wide * 0.24))}px ${FONT}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.direction = "rtl";
-    c.fillText(`יום ${day}׳`, px + wide / 2, py + head * 0.55);
+    c.fillText(day, px + wide / 2, py + head * 0.55);
     c.strokeStyle = INK;
     c.lineWidth = Math.max(2.5, w / 220);
     c.strokeRect(px, py, wide, high);
@@ -247,17 +247,17 @@ export function photograph(
     c.fillRect(x, line - 1, w, 2);
     const wide = w > h * 1.25;
     if (rings) {
-      const size = Math.min(w * 0.26, h * 0.4);
+      const size = Math.min(w * 0.22, h * 0.34);
       figures(
         c,
         pictures,
         of,
         wide
-          ? [x + w * 0.24, y + h * 0.03, w * 0.74, h * 0.97]
+          ? [x + w * 0.35, y + h * 0.03, w * 0.63, h * 0.97]
           : [x + w * 0.16, y + h * 0.18, w * 0.82, h * 0.82],
         wide ? CLOSER[of.turn] : 1,
       );
-      bell(c, x + size * (wide ? 0.98 : 0.74), y + size * (wide ? 0.9 : 0.68), size);
+      bell(c, x + size * (wide ? 0.95 : 0.74), y + size * (wide ? 0.95 : 0.68), size);
     } else figures(c, pictures, of, [x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.97]);
     c.font = `800 ${stamp}px ${FONT}`;
     c.direction = "rtl";
@@ -314,8 +314,18 @@ function write(c: Ink, line: readonly Run[], x: number, y: number) {
     x += c.measureText(text).width;
   }
 }
+/** Where a sentence that tells of two things goes on in a second line. */
+const HALF = / (?=when |\{?(yesterday|every day))/;
 /** A sentence in the middle, as large as there is room for it. `_` is the gap. `much`: so much of it is printed already. */
 function sentence(c: Ink, marked: string, [x, y, w, h]: Box, size: number, much = 1, way = 0) {
+  const at = marked.search(HALF);
+  if (at < 0) return inked(c, marked, [x, y, w, h], size, much, way);
+  // Both of them are as large as the longer one may be, and the second one is printed after the first.
+  const small = size * 0.8;
+  inked(c, marked.slice(0, at), [x, y - h * 0.12, w, h * 0.6], small, Math.min(1, much * 2), way);
+  inked(c, marked.slice(at + 1), [x, y + h * 0.52, w, h * 0.6], small, Math.max(0, much * 2 - 1), way);
+}
+function inked(c: Ink, marked: string, [x, y, w, h]: Box, size: number, much = 1, way = 0) {
   c.font = `800 ${size}px ${FONT}`;
   const gap = size * 3.2;
   const all = runs(marked);
