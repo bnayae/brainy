@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import pack from "../packs/geometry-doors.json";
 import { angleOf, around, Doors, isPolygon, isRight, keptOf, LEVELS, rightOf, sidesOf, sumOf } from "./doors";
 import { type Corner, DOORS, type Door, doorsTask, outlineOf } from "./doors-item";
+import { gates } from "./made";
+import { chance } from "./made/seeds";
 
-const all = pack.items.map((t) => doorsTask.parse(t));
+const all = [...pack.items, ...gates(chance(3))].map((t) => doorsTask.parse(t));
 const names = Object.keys(DOORS) as Door[];
 /** What each corner measures inside, in degrees. */
 const angles = (corners: readonly Corner[]) =>

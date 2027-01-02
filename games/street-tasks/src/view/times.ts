@@ -16,7 +16,7 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, SIDE, type State, sideOfTurn, soFar, Times } from "../logic";
+import { homes, keptOf, type Lit, made, SIDE, type State, sideOfTurn, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { HOUSE } from "./drawings";
 import { onePlace } from "./goal";
@@ -47,8 +47,11 @@ export const waysFrom = (x: number, z: number) => {
 const inside = (lit: Lit | null, r: number, c: number) => !!lit && r <= lit.floors && c <= lit.columns;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
-  const tasks = street.packs[0]?.items ?? [];
-  const game = new Times({ tasks, kept: keptOf(o.memory.read()), keep: (k) => o.memory.write(k) });
+  const game = new Times({
+    tasks: made.windows(),
+    kept: keptOf(o.memory.read()),
+    keep: (k) => o.memory.write(k),
+  });
   const house = new TimesHouse(o.stage);
   const choices = new Choices(WAYS, o.color);
   const name = new Name("מדליקים את הבית", [0, 3.1, -3.2]);

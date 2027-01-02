@@ -23,6 +23,8 @@ export type Ask = "tap" | "up" | "down" | "aside";
 export type Did = "jump" | "flip" | "rolls" | "climbs" | "off";
 /** So long after the stick was let go one still glides to a stop, in seconds. */
 const GLIDES = 0.8;
+/** Where one is after a step, and what came about in it. */
+type To = { x: number; z: number; turn: number; did: ReturnType<Leap["step"]> };
 /** From how near one reaches for a wall, in metres before it, and how much one may look past it. */
 const REACHES = 2;
 const FACES = 0.5;
@@ -130,8 +132,14 @@ export class Moves {
     this.leap.rest();
     this.climb = this.#to = this.#down = this.#hop = null;
   }
-  /** Moves everything on. Where one is now comes back, when that isn't up to walking. */
-  step(dt: number, at: Mover): { x: number; z: number; turn: number; did: ReturnType<Leap["step"]> } {
+  /** Moves everything on. Where one is now comes back, and `leads` says when that isn't up to walking: also
+   * in the step that ends it, or one would come down a little before the mark. */
+  step(dt: number, at: Mover): To & { leads: boolean } {
+    const led = this.leads;
+    const to = this.#on(dt, at);
+    return { ...to, leads: led || this.leads };
+  }
+  #on(dt: number, at: Mover): To {
     // Where one wants to go, and not where one looks: whoever comes to a stop turns to what is shown there, and the last of
     // the way bends with that. Without the stick it is where one really went.
     const [went, on] = [at.x - this.#at.x, at.z - this.#at.z];

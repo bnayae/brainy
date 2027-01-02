@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
 import pack from "../packs/garden-nights.json";
+import { range } from "./made/kit";
+import { nights } from "./made/nights";
+import { chance } from "./made/seeds";
 import { fateOf, keptOf, LEVELS, Nights, potsOf, rightOf } from "./nights";
 import { nightsTask } from "./nights-item";
 
-const all = pack.items.map((t) => nightsTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => nights(chance(seed)))].map((t) => [
+      t.id,
+      nightsTask.parse(t),
+    ]),
+  ).values(),
+];
 
 test("each level has enough tasks, and the right one isn't always in the same place", () => {
   expect(new Set(all.map((t) => t.id)).size).toBe(all.length);

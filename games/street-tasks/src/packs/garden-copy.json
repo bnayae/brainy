@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "copy",
-      "strands": ["GATCCAGT", "CTAGACTG", "TGCAAGTC", "ACTGTGCA"],
+      "long": 8,
       "puts": 5,
       "fresh": 70,
       "sources": [

@@ -1,4 +1,6 @@
-import { answerOf, type Item } from "./item";
+import type { Lately } from "@brainy/game-sdk";
+import { answerOf, type Item, nameOf } from "./item";
+import { asks, type From, make } from "./made";
 import { type Kind, kindOf } from "./triangle";
 
 export type Stage = Item["stage"];
@@ -24,51 +26,32 @@ export interface Round {
   chosen: number | null;
 }
 
-const shuffled = <T>(a: T[], random: () => number) =>
-  a
-    .map((v) => [random(), v] as const)
-    .sort((x, y) => x[0] - y[0])
-    .map((x) => x[1]);
 const hard = (t: Item) =>
   -Math.min(
     ...t.things.filter((x) => kindOf(x.angles) !== "right").map((x) => Math.abs(Math.max(...x.angles) - 90)),
   );
 
+/** The triangles of a round, for whoever remembers what was there. */
+export const namesIn = (items: readonly Item[]) =>
+  items.flatMap((t) => t.things.map((x) => nameOf(x.angles)));
 /**
- * Five tasks that weren't played yet: roofs first and turned statues after them, each part from easy to hard,
- * and all three kinds are asked. `used` remembers what was played, until everything was.
+ * Five tasks that are made now, of triangles that weren't there lately: roofs first and turned statues after them, each
+ * part from easy to hard, and all three kinds are asked.
  */
-export function newRound(pool: Item[], stage: Stage, used: Set<Item>, random = Math.random): Round {
-  const mine = pool.filter((t) => t.stage === stage);
-  const take = (stand: Item["stand"], n: number, asked: Item[]) => {
-    const all = mine.filter((t) => t.stand === stand);
-    if (all.filter((t) => !used.has(t)).length < n) for (const t of all) used.delete(t);
-    const free = shuffled(
-      all.filter((t) => !used.has(t)),
-      random,
-    );
-    const got: Item[] = [];
-    while (got.length < n && free.length) {
-      const times = (k: Kind) => [...asked, ...got].filter((t) => t.ask === k).length;
-      const least = Math.min(...free.map((t) => times(t.ask)));
-      got.push(
-        ...free.splice(
-          free.findIndex((t) => times(t.ask) === least),
-          1,
-        ),
-      );
-    }
-    for (const t of got) used.add(t);
-    return got.sort((a, b) => hard(a) - hard(b));
+export function newRound(stage: Stage, lately: Lately, random: () => number = Math.random): Round {
+  const from: From = {
+    taken: new Set(),
+    other: (all, name) => lately.other(all, name, random),
+    random,
   };
-  const roofs = take("roof", stage === "practice" ? 3 : 2, []);
-  const statues = take("statue", PER_ROUND - roofs.length, roofs).map((t) => ({
-    ...t,
-    things: shuffled(t.things, random) as Item["things"],
-  }));
+  const roofs = stage === "practice" ? 3 : 2;
+  const items = asks(PER_ROUND, random).map((ask, i) =>
+    make(ask, stage, i < roofs ? "roof" : "statue", from),
+  );
+  const easyFirst = (all: Item[]) => all.sort((a, b) => hard(a) - hard(b));
   return {
     stage,
-    items: [...roofs, ...statues],
+    items: [...easyFirst(items.slice(0, roofs)), ...easyFirst(items.slice(roofs))],
     index: 0,
     answers: [],
     misses: [],

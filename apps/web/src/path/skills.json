@@ -1,0 +1,989 @@
+[
+  {
+    "id": "apples-take",
+    "name": "חיסור עד 10, ובדיקה בחיבור",
+    "needs": [],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "apples-ten",
+    "name": "חיסור דרך ה-10",
+    "needs": ["apples-take"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "apples-took",
+    "name": "מוצאים את ההפרש בהשלמה",
+    "needs": ["apples-ten"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "apples-rows",
+    "name": "חיסור של עשרות שלמות",
+    "needs": ["apples-ten"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "apples-near",
+    "name": "חיסור ליד מספר עגול",
+    "needs": ["apples-rows"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "bones-names",
+    "name": "איפה נמצאות העצמות הגדולות בגוף",
+    "needs": [],
+    "place": "body",
+    "subject": "science"
+  },
+  {
+    "id": "bones-same",
+    "name": "אותן עצמות נמצאות בגופים שונים, בצורה ובאורך אחרים",
+    "needs": ["bones-names"],
+    "place": "body",
+    "subject": "science"
+  },
+  {
+    "id": "dna-where",
+    "name": "ה-DNA שמור בגרעין, וארוז בכרומוזומים",
+    "needs": [],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-copies",
+    "name": "כל צד של הסליל בונה את הצד השני",
+    "needs": ["dna-pairs"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-new",
+    "name": "לפעמים נכנסת אות חדשה, והיא עוברת הלאה",
+    "needs": ["dna-copies"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "heights-shape",
+    "name": "להתאים מפת קווי גובה לאי",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "heights-steep",
+    "name": "קווים צפופים הם עלייה תלולה",
+    "needs": ["heights-shape"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "heights-climb",
+    "name": "לקרוא גובה לפי קווים",
+    "needs": ["heights-shape"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "heights-sea",
+    "name": "מה נשאר כשהים עולה",
+    "needs": ["heights-climb"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "heights-side",
+    "name": "לדמיין את האי מהצד",
+    "needs": ["heights-steep"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "hours-sky",
+    "name": "יום במקום אחד, ולילה במקום אחר",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "hours-degrees",
+    "name": "15 מעלות הן שעה",
+    "needs": ["hours-sky"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "hours-reckon",
+    "name": "לחשב את השעה בקו אורך אחר",
+    "needs": ["hours-degrees"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "hours-clock",
+    "name": "שעון של ארץ ושעת השמש",
+    "needs": ["hours-reckon"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "plates-make",
+    "name": "איך נוצרים הרים, בקעים ושברים",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "plates-comes",
+    "name": "מה יקרה כשלוחות זזים",
+    "needs": ["plates-make"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "plates-sinks",
+    "name": "למה יש הרי געש ליד הים",
+    "needs": ["plates-comes"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "plates-years",
+    "name": "כמה זז לוח בהרבה שנים",
+    "needs": ["plates-make"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "plates-quakes",
+    "name": "איפה האדמה רועדת",
+    "needs": ["plates-sinks"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "sizes-larger",
+    "name": "הגודל על הגלובוס והגודל במפה",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "sizes-where",
+    "name": "איפה המפה מותחת יותר",
+    "needs": ["sizes-larger"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "sizes-times",
+    "name": "פי 2 לרוחב ולגובה הם פי 4 בשטח",
+    "needs": ["sizes-where"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "sizes-real",
+    "name": "מהגודל במפה אל הגודל האמיתי",
+    "needs": ["sizes-times"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "sizes-way",
+    "name": "הדרך הקצרה על הגלובוס",
+    "needs": ["sizes-larger"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "trove-map",
+    "name": "למצוא מקום לפי מפה",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "trove-compass",
+    "name": "ללכת לפי צפון, דרום, מזרח ומערב",
+    "needs": ["trove-map"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "trove-turned",
+    "name": "לקרוא מפה שהצפון שלה לא למעלה",
+    "needs": ["trove-compass"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "trove-scale",
+    "name": "קנה מידה",
+    "needs": ["trove-compass"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "trove-seen",
+    "name": "למצוא איפה אני לפי שני כיוונים",
+    "needs": ["trove-compass"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "doors-name",
+    "name": "לזהות מצולע לפי מספר הצלעות",
+    "needs": [],
+    "place": "geometry",
+    "subject": "geometry"
+  },
+  {
+    "id": "doors-sides",
+    "name": "לספור צלעות ולקרוא למצולע בשם",
+    "needs": ["doors-name"],
+    "place": "geometry",
+    "subject": "geometry"
+  },
+  {
+    "id": "doors-not",
+    "name": "להבדיל בין מצולע לצורה שאינה מצולע",
+    "needs": ["doors-sides"],
+    "place": "geometry",
+    "subject": "geometry"
+  },
+  {
+    "id": "doors-angles",
+    "name": "סכום הזוויות במצולע לפי משולשים",
+    "needs": ["doors-sides"],
+    "place": "geometry",
+    "subject": "geometry"
+  },
+  {
+    "id": "doors-floor",
+    "name": "אילו צורות מרצפות בלי רווח",
+    "needs": ["doors-angles"],
+    "place": "geometry",
+    "subject": "geometry"
+  },
+  {
+    "id": "ferry-boats",
+    "name": "חילוק עם שארית, כשגם השארית צריכה מקום",
+    "needs": [],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "ferry-full",
+    "name": "חילוק עם שארית, כשסופרים רק שלמים",
+    "needs": ["ferry-boats"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "ferry-rope",
+    "name": "להבין מהשאלה מה עושים עם השארית",
+    "needs": ["ferry-full"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "ferry-last",
+    "name": "השארית עצמה היא התשובה",
+    "needs": ["ferry-rope"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "ferry-back",
+    "name": "חוזרים מהמנה ומהשארית אל המספר",
+    "needs": ["ferry-last"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-part",
+    "name": "שבר הוא חלק מתוך שלם",
+    "needs": [],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-number",
+    "name": "שבר הוא מספר, עם מקום בין 0 ל-1",
+    "needs": ["fraction-part"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-eighths",
+    "name": "אותו חלק, בחלקים קטנים יותר",
+    "needs": ["fraction-part"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-equal",
+    "name": "שברים שווים, הרחבה וצמצום",
+    "needs": ["fraction-eighths"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-compare",
+    "name": "השוואה בין שברים",
+    "needs": ["fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-add-same",
+    "name": "חיבור וחיסור במכנה זהה",
+    "needs": ["fraction-part"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-mixed",
+    "name": "יותר משלם אחד",
+    "needs": ["fraction-add-same"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-common",
+    "name": "מכנה משותף",
+    "needs": ["fraction-equal", "fraction-add-same"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-butterfly",
+    "name": "שיטת הפרפר",
+    "needs": ["fraction-common"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-of-amount",
+    "name": "חלק מתוך כמות",
+    "needs": ["fraction-part"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-times",
+    "name": "כפל שברים",
+    "needs": ["fraction-of-amount", "fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-divide",
+    "name": "חילוק שברים",
+    "needs": ["fraction-times"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-rest",
+    "name": "כמה חסר לשלם",
+    "needs": ["fraction-part"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fruit-rows",
+    "name": "כפל כשורות שוות, והיפוך הסדר",
+    "needs": [],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "fruit-large",
+    "name": "גורמים של מספרים גדולים",
+    "needs": ["fruit-rows"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "fruit-half",
+    "name": "חצי מהשורות ופי שניים בכל שורה",
+    "needs": ["fruit-large"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "fruit-split",
+    "name": "כפל במספר דו-ספרתי בפירוק לעשר ועוד",
+    "needs": ["fruit-half"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "fruit-near",
+    "name": "כפל ליד מספר עגול",
+    "needs": ["fruit-split"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "dna-pairs",
+    "name": "הזוגות שבונים את הסליל",
+    "needs": [],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-sides",
+    "name": "מצד אחד יודעים את השני",
+    "needs": ["dna-pairs"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-change",
+    "name": "מוצאים זוג שהתחלף",
+    "needs": ["dna-sides"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "divide-equal",
+    "name": "מחלקים שווה בשווה",
+    "needs": ["times-table"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "divide-rest",
+    "name": "מה עושים עם השארית",
+    "needs": ["divide-equal"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "divide-check",
+    "name": "בודקים חילוק בעזרת כפל",
+    "needs": ["divide-equal"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "divide-long",
+    "name": "קודם עשרות, ואז אחדות",
+    "needs": ["divide-rest"],
+    "place": "harbour",
+    "subject": "math"
+  },
+  {
+    "id": "dna-threes",
+    "name": "3 אותיות, בסדר הנכון, בונות חרוז בחלבון",
+    "needs": ["dna-pairs"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "jets-next",
+    "name": "ממשיכים סדרה עם קפיצות שוות",
+    "needs": [],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "jets-gap",
+    "name": "משלימים מספר באמצע, וגם כשיורדים",
+    "needs": ["jets-next"],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "jets-times",
+    "name": "סדרה שבה כל מספר הוא פי כמה מהקודם",
+    "needs": ["jets-gap"],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "jets-grow",
+    "name": "סדרה שבה גם הקפיצה גדלה",
+    "needs": ["jets-times"],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "jets-far",
+    "name": "מוצאים כלל ומגיעים רחוק בלי לספור",
+    "needs": ["jets-gap"],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "dna-says",
+    "name": "אות ב-DNA משנה כמה חומר הגוף עושה",
+    "needs": ["dna-pairs"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-many",
+    "name": "הרבה אותיות, וכל אחת מזיזה קצת",
+    "needs": ["dna-says"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "climate-plants",
+    "name": "צמחים חיים לפי מזג האוויר",
+    "needs": [],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "climate-latitude",
+    "name": "מזג האוויר לפי קו הרוחב",
+    "needs": ["climate-plants"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "climate-sun",
+    "name": "למה ליד הקוטב קר",
+    "needs": ["climate-latitude"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "climate-height",
+    "name": "ככל שעולים קר יותר",
+    "needs": ["climate-latitude"],
+    "place": "countries",
+    "subject": "geography"
+  },
+  {
+    "id": "nights-change",
+    "name": "בניסוי משנים דבר אחד",
+    "needs": [],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "nights-fair",
+    "name": "מוצאים מה לא הוגן בניסוי, ומתקנים",
+    "needs": ["nights-change"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "nights-read",
+    "name": "מבינים מהצמח מה היה חסר לו",
+    "needs": ["nights-change"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "nights-dose",
+    "name": "יותר זה לא תמיד טוב יותר",
+    "needs": ["nights-read"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "nights-design",
+    "name": "למה חוזרים על ניסוי, ועם מה משווים",
+    "needs": ["nights-fair"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "unknown-number",
+    "name": "מוצאים מספר שלא יודעים",
+    "needs": [],
+    "place": "square",
+    "subject": "math"
+  },
+  {
+    "id": "dna-amount",
+    "name": "אותו חומר, וכמות אחרת נותנת צבע אחר",
+    "needs": ["dna-says"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-balance",
+    "name": "איזון הוא בין שני צרכים, ותלוי בשמש",
+    "needs": ["dna-amount"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "acid-base",
+    "name": "חומצה, בסיס ומה שביניהם",
+    "needs": [],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "acid-parts",
+    "name": "כמה חלקים צריך כדי להגיע לאמצע",
+    "needs": ["acid-base"],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "metals-acid",
+    "name": "מי מגיב בחומצה, ומאיפה בא הגז",
+    "needs": ["acid-base"],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "metals-order",
+    "name": "מסדרים מתכות לפי הבועות",
+    "needs": ["metals-acid"],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "what-speeds",
+    "name": "מה מזרז תגובה",
+    "needs": ["metals-acid"],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "metal-swap",
+    "name": "מתכת אחת מחליפה אחרת",
+    "needs": ["metals-order"],
+    "place": "chemistry",
+    "subject": "science"
+  },
+  {
+    "id": "times-table",
+    "name": "לוח הכפל",
+    "needs": [],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "times-from-known",
+    "name": "מגיעים לכפל ממה שמכירים",
+    "needs": ["times-table"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "times-homes",
+    "name": "כל הדרכים אל אותו מספר",
+    "needs": ["times-table"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "times-missing",
+    "name": "מוצאים את הגורם החסר",
+    "needs": ["times-from-known"],
+    "place": "times",
+    "subject": "math"
+  },
+  {
+    "id": "right-angle",
+    "name": "זווית ישרה",
+    "needs": [],
+    "place": "roofs",
+    "subject": "geometry"
+  },
+  {
+    "id": "triangle-kinds",
+    "name": "סוגי משולשים לפי הזוויות",
+    "needs": ["right-angle"],
+    "place": "roofs",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-count",
+    "name": "סופרים ריבועים בתוך צורה",
+    "needs": [],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-rows",
+    "name": "שורות שלמות",
+    "needs": ["area-count"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-rectangle",
+    "name": "שטח של מלבן",
+    "needs": ["area-rows", "times-table"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-big",
+    "name": "מחלקים מלבן גדול",
+    "needs": ["area-rectangle"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-corner",
+    "name": "שטח של צורה משני מלבנים",
+    "needs": ["area-rectangle"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-parallelogram",
+    "name": "שטח של מקבילית",
+    "needs": ["area-rectangle"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-trapezoid",
+    "name": "שטח של טרפז",
+    "needs": ["area-parallelogram"],
+    "place": "stage",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-half",
+    "name": "משולש ישר זווית הוא חצי מלבן",
+    "needs": ["area-rectangle"],
+    "place": "fields",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-road",
+    "name": "שטח בלי דרך שחוצה אותו",
+    "needs": ["area-rectangle"],
+    "place": "fields",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-triangle",
+    "name": "שטח של כל משולש",
+    "needs": ["area-half"],
+    "place": "fields",
+    "subject": "geometry"
+  },
+  {
+    "id": "area-compose",
+    "name": "צורה שבנויה מכמה צורות",
+    "needs": ["area-triangle", "area-parallelogram", "area-trapezoid"],
+    "place": "mosaic",
+    "subject": "geometry"
+  },
+  {
+    "id": "ratio-parts",
+    "name": "יחס בין שני חלקים",
+    "needs": ["times-table"],
+    "place": "forge",
+    "subject": "math"
+  },
+  {
+    "id": "ratio-bigger",
+    "name": "מגדילים ושומרים על היחס",
+    "needs": ["ratio-parts"],
+    "place": "forge",
+    "subject": "math"
+  },
+  {
+    "id": "ratio-whole",
+    "name": "מהכמות כולה אל החלקים",
+    "needs": ["ratio-bigger"],
+    "place": "forge",
+    "subject": "math"
+  },
+  {
+    "id": "water-vapour",
+    "name": "מים מתאדים ועולים לאוויר",
+    "needs": [],
+    "place": "rain",
+    "subject": "geography"
+  },
+  {
+    "id": "clouds",
+    "name": "אדים מתקררים ונעשים ענן",
+    "needs": ["water-vapour"],
+    "place": "rain",
+    "subject": "geography"
+  },
+  {
+    "id": "mountain-rain",
+    "name": "רוח, הר וגשם",
+    "needs": ["clouds"],
+    "place": "rain",
+    "subject": "geography"
+  },
+  {
+    "id": "water-returns",
+    "name": "הדרכים של המים בחזרה",
+    "needs": ["mountain-rain"],
+    "place": "rain",
+    "subject": "geography"
+  },
+  {
+    "id": "blood-flows",
+    "name": "הדם זורם במעגל ונושא תאים",
+    "needs": [],
+    "place": "vessel",
+    "subject": "science"
+  },
+  {
+    "id": "body-signals",
+    "name": "הגוף מסמן איפה נפצעו",
+    "needs": ["blood-flows"],
+    "place": "vessel",
+    "subject": "science"
+  },
+  {
+    "id": "vessels-narrow",
+    "name": "כלי הדם נעשים צרים עד הנימים",
+    "needs": ["blood-flows"],
+    "place": "vessel",
+    "subject": "science"
+  },
+  {
+    "id": "cells-leave",
+    "name": "תא דם לבן יוצא בין תאי הדופן",
+    "needs": ["body-signals", "vessels-narrow"],
+    "place": "vessel",
+    "subject": "science"
+  },
+  {
+    "id": "english-tongue-and-teeth",
+    "name": "הלשון בין השיניים או מאחוריהן",
+    "needs": [],
+    "place": "mirrors",
+    "subject": "english"
+  },
+  {
+    "id": "english-open-mouth",
+    "name": "כמה הפה נפתח בתנועה",
+    "needs": [],
+    "place": "mirrors",
+    "subject": "english"
+  },
+  {
+    "id": "english-humming-throat",
+    "name": "גרון שמזמזם וגרון ששותק",
+    "needs": [],
+    "place": "mirrors",
+    "subject": "english"
+  },
+  {
+    "id": "english-long-and-short",
+    "name": "תנועה ארוכה ותנועה קצרה",
+    "needs": ["english-open-mouth"],
+    "place": "mirrors",
+    "subject": "english"
+  },
+  {
+    "id": "english-words-apart",
+    "name": "שומעים את ההבדל בין שתי מילים",
+    "needs": ["english-tongue-and-teeth"],
+    "place": "mirrors",
+    "subject": "english"
+  },
+  {
+    "id": "fall-together",
+    "name": "כבד וקל נופלים יחד",
+    "needs": [],
+    "place": "physics",
+    "subject": "science"
+  },
+  {
+    "id": "fall-faster",
+    "name": "מה שנופל מאיץ: 1, 3, 5, 7",
+    "needs": ["fall-together"],
+    "place": "physics",
+    "subject": "science"
+  },
+  {
+    "id": "push-back",
+    "name": "מי שדוחף נדחף בחזרה, באותו כוח",
+    "needs": [],
+    "place": "physics",
+    "subject": "science"
+  },
+  {
+    "id": "fall-around",
+    "name": "להקיף זה ליפול ולפספס",
+    "needs": ["fall-faster"],
+    "place": "physics",
+    "subject": "science"
+  },
+  {
+    "id": "repeating-pattern",
+    "name": "מוצאים סדר שחוזר על עצמו, ויודעים מה הבא",
+    "needs": [],
+    "place": "sea",
+    "subject": "science"
+  },
+  {
+    "id": "lead-time",
+    "name": "מכוונים למה שיהיה, ולא למה שיש עכשיו",
+    "needs": ["repeating-pattern"],
+    "place": "sea",
+    "subject": "science"
+  },
+  {
+    "id": "cycle-on-a-clock",
+    "name": "מחזור כעיגול, וזמן כקשת",
+    "needs": ["repeating-pattern"],
+    "place": "sea",
+    "subject": "science"
+  },
+  {
+    "id": "fits-in-the-gap",
+    "name": "בודקים אם דרך נכנסת בזמן פנוי",
+    "needs": ["cycle-on-a-clock"],
+    "place": "sea",
+    "subject": "science"
+  },
+  {
+    "id": "wind-pushes",
+    "name": "מבינים מאיפה הרוח באה, ומתי מפרש תופס אותה",
+    "needs": [],
+    "place": "winds",
+    "subject": "science"
+  },
+  {
+    "id": "trims-a-sail",
+    "name": "מוצאים את הזווית שבה המפרש מלא",
+    "needs": ["wind-pushes"],
+    "place": "winds",
+    "subject": "science"
+  },
+  {
+    "id": "balance-of-forces",
+    "name": "רואים מה נשאר משני כוחות שמושכים לצדדים",
+    "needs": ["trims-a-sail"],
+    "place": "winds",
+    "subject": "science"
+  },
+  {
+    "id": "angle-to-the-wind",
+    "name": "יודעים לאן אפשר לשוט ולאן לא, לפי זווית",
+    "needs": ["trims-a-sail"],
+    "place": "winds",
+    "subject": "science"
+  },
+  {
+    "id": "plans-a-zigzag",
+    "name": "מתכננים דרך משני קווים במקום אחד ישר",
+    "needs": ["angle-to-the-wind"],
+    "place": "winds",
+    "subject": "science"
+  }
+]

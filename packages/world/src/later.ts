@@ -4,6 +4,7 @@ import { quiet } from "./ahead";
 export type Part =
   | "body"
   | "countries"
+  | "english"
   | "languages"
   | "mouths"
   | "music"

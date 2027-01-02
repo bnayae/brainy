@@ -19,6 +19,7 @@ export {
   written,
 } from "./floor";
 export { type Item, isShape, item } from "./item";
+export { made } from "./made";
 export { comesTo, type Mark, type Token, type Trace } from "./marks";
 export type { Pour } from "./miss";
 /** The third place: a fox out of shapes, on the square. */

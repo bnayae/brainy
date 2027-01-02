@@ -6,13 +6,13 @@
 
 - הריפו הוא https://github.com/bnayae/brainy, פתוח לציבור. הענף הראשי הוא `main`.
 - **בעלים:** לתת גישה לריפו לכל כלי שכותב אליו: ‏Claude, ‏Codex (כשעובדים איתו בענן) ו-Vercel. מי שעוד עובד על הפרויקט מצטרף כ-collaborator.
-- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-street` בשלושת הגדלים, ‏`play-stage` ו-`play-menu` בשלושת הגדלים, ‏`play-fields`, ‏`play-mosaic` ו-`android` כחובה.
+- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-speed`, ‏`android`, ‏`android-later` וכל החלקים של `play` כחובה.
 
 ## 2. האתר ב-Vercel
 
-עוד לא נעשה. מחכה לאישור של הבעלים.
+נעשה ב-2027-01-02: https://byebored.vercel.app, פרויקט בשם `byebored` בתוכנית החינמית.
 
-- יוצרים פרויקט מהריפו. ההגדרות כבר נמצאות ב-`vercel.json`, אז אין מה לשנות.
+- הפרויקט נוצר מהריפו עם ההגדרה Other. שאר ההגדרות נמצאות ב-`vercel.json`. ל-Vercel יש גישה לריפו הזה ב-GitHub, והבעלים יכול להסיר אותה שם.
 - התוכנית החינמית של Vercel מיועדת לשימוש אישי ולא מסחרי.
 - רק `main` עולה. הוא מגיע רק ל-commit שעבר את הבדיקות, ולכן ב-Vercel רק בונים. ענפים אחרים לא נבנים שם (`git.deploymentEnabled`).
 - אחרי שהאתר עולה מריצים ב-GitHub את `Site` עם הכתובת שלו. הוא פותח כל מקום וכל משחק, בטלפון ובמחשב.

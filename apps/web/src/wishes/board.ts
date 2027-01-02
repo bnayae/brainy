@@ -1,3 +1,4 @@
+import { language } from "@brainy/language";
 import { useEffect, useState } from "react";
 import { me } from "../notes/send";
 
@@ -42,11 +43,14 @@ const isNumbers = (it: unknown): it is number[] =>
   Array.isArray(it) && it.every((n) => Number.isSafeInteger(n) && n >= 0);
 
 const LINE = /^[MmLlHhVvCcSsAaZz0-9 .,-]{5,400}$/;
+/** The words of a wish come from the board itself, in Hebrew. Who plays in another language sees only what they can read. */
+const reads = (words: string) => language === "he" || !/[\u0590-\u05ff]/.test(words);
 /** Only what a wish is. Whatever else came is left out. */
 export function wishesIn(sent: unknown): Wish[] {
   if (!Array.isArray(sent)) return [];
   return sent.slice(0, 60).flatMap((w): Wish[] => {
     if (!isMap(w) || !Number.isSafeInteger(w.id) || typeof w.title !== "string" || !w.title) return [];
+    if (!reads(`${w.title}${w.more ?? ""}`)) return [];
     const state = (["noted", "building", "next", "built"] as const).find((s) => s === w.state);
     if (!state) return [];
     return [

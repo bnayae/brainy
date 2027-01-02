@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { Action, Amount, Button, Close, Go, Next, Repeat, Steps, Stick, Tip, Verdicts } from "@brainy/ui";
 import { actionsOf, changeOf, type Pad, type PowerName, wayPads, type Yard } from "@brainy/world/yard";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -174,13 +175,14 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     if (!aiming || !open) turner.stop();
   }, [aiming, open, turner]);
   useEffect(() => () => turner.stop(), [turner]);
-  // The arrows go from step to step as one reads: to the left is on.
+  // The arrows go from step to step as one reads: in Hebrew to the left is on.
   useEffect(() => {
     if (!demo || covered) return;
     const turn = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || session.state.menu) return;
-      if (e.key === "ArrowLeft") session.turnPage(1);
-      if (e.key === "ArrowRight") session.turnPage(-1);
+      const [left, right] = dir === "ltr" ? ([-1, 1] as const) : ([1, -1] as const);
+      if (e.key === "ArrowLeft") session.turnPage(left);
+      if (e.key === "ArrowRight") session.turnPage(right);
     };
     addEventListener("keydown", turn);
     return () => removeEventListener("keydown", turn);

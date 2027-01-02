@@ -3,6 +3,7 @@ import type { LabData } from "./lab/data";
 import type { TownPlace } from "./places";
 import { arms, turned } from "./signs";
 import type { Walk } from "./walk";
+import { whole } from "./whole";
 
 type Three = [number, number, number];
 /** The colours of an hour of the day. Three numbers are red, green and blue, and 1 leaves a colour as it was painted. */
@@ -290,7 +291,7 @@ export async function readPlace(
     const xyz = real(blob[`P${i}`] as Uint16Array, at);
     const gate = moved.find((w) => !w.sleeps && w.to === arms[name]);
     const wide = gate ? xyz.reduce((most, v, k) => (k % 3 ? most : Math.max(most, v)), 0) : 0;
-    return {
+    return whole({
       name,
       sheet,
       live,
@@ -304,7 +305,7 @@ export async function readPlace(
       shade: blob[`S${i}`] as Uint8Array,
       index: blob[`I${i}`] as Uint16Array | Uint32Array,
       thin: blob[`T${i}`] as Uint16Array | Uint32Array | undefined,
-    };
+    });
   });
   const ring = place.parts.find((p) => p.name === "gate");
   const rings = ring ? spotsOf("gate", ring.spots) : [];

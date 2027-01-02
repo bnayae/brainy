@@ -125,9 +125,9 @@ export function words(s: hours.State, here: number): Words {
     if (task.ask === "sky") return { name: "✓ מזרחה השעה מאוחרת יותר", text: "ומערבה היא מוקדמת יותר" };
     if (task.ask === "clock")
       return { name: "✓ כל ארץ בוחרת את השעון שלה", text: "לפי השעון שם, השמש זורחת מאוחר יותר" };
-    if (task.level === 1) return { name: `✓ ${ltr("360 : 24 = 15")}`, text: "15° בכל שעה" };
+    if (task.level === 1) return { name: `✓ ${ltr(`${360} : ${24} = 15`)}`, text: "15° בכל שעה" };
     return {
-      name: `✓ ⁦${task.ask === "hour" ? task.now : 0} ${far > 0 ? "+" : "−"} ${Math.abs(far)}:15 = ${hour}⁩`,
+      name: `✓ ⁦${task.ask === "hour" ? task.now : 0} ${far > 0 ? "+" : "−"} ${Math.abs(far)} : ${15} = ${hour}⁩`,
       text: `${Math.abs(far)}° הם ${hoursOf(long)}`,
     };
   }

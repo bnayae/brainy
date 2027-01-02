@@ -4,6 +4,7 @@ export { stepOf } from "../together";
 export { type Help, joined, type Stage, type Subject, stages } from "./course";
 export { area, bare, type Field, lies, type Point, type Portion, piece, roads, sown, trees } from "./field";
 export { type FieldItem, item } from "./item";
+export { made } from "./made";
 export type { Watered } from "./miss";
 export {
   type Fields,

@@ -12,6 +12,13 @@ export interface Far {
   failed?: boolean;
 }
 
+/** Two parts that are of use only together. */
+export const together = (a: Far, b: Far): Far => ({
+  here: a.here === undefined || b.here === undefined ? undefined : a.here && b.here,
+  share: ((a.here ? 1 : a.share) + (b.here ? 1 : b.share)) / 2,
+  ...(a.failed || b.failed ? { failed: true } : {}),
+});
+
 /**
  * Brings a part, and tells how far it is. In a browser everything is a request away. Everybody gets it at once, or only
  * who comes near it, while `near` says so: then it is fetched quietly, after the place one is in was built. What began to

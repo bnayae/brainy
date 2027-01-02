@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { lettering } from "../street/marks";
 
@@ -33,7 +34,7 @@ export class Words {
     const x = c.getContext("2d") as CanvasRenderingContext2D;
     x.font = `700 ${PX}px ${FONT}`;
     [c.width, c.height] = [Math.ceil(x.measureText(text).width) + 76, 128];
-    x.direction = "rtl";
+    x.direction = dir;
     lettering(x, text, [c.width / 2, 64, c.width - 4, 124], PX, { back: "#0b1220", text: ink, font: FONT }); // biome-ignore format: in a line
     const map = new T.CanvasTexture(c);
     map.colorSpace = T.NoColorSpace;

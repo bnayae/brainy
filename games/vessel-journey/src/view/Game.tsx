@@ -57,6 +57,7 @@ export default function Game({
   onMap,
   covered,
   saved,
+  keep,
 }: GameProps<Journey>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
@@ -68,6 +69,7 @@ export default function Game({
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,
+      keep,
     });
     // Whoever left at the end begins another journey.
     kept.session.next();

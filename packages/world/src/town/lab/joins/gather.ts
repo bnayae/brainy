@@ -239,7 +239,7 @@ export class Gather implements Stage {
         text: extra.length > 1 ? "מה שלא מתאים חוזר לטבלה." : "האטום הזה חוזר לטבלה.",
       };
     const hub = atoms[this.#goal.middle];
-    const name = this.#goal.ask.replace("להרכיב", "עוד לא");
+    const name = this.#goal.yet;
     if (middle < 0) return { name, text: `חסר אטום עם ${handsOf(hub.hands)}. הוא מחכה בטבלה.` };
     return {
       name,

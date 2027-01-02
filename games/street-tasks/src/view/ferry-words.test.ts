@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
-import { ferry } from "../logic";
+import { ferry, made } from "../logic";
+import { chance } from "../logic/made/seeds";
 import { dockOf } from "./ferry";
-import { harbourFerry } from "./ferry-street";
 import { shown, words } from "./ferry-words";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
 
-const tasks = harbourFerry.packs.flatMap((p) => p.items);
+const tasks = made.ferries(chance(6));
 
 test("whatever one did at the boats, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();

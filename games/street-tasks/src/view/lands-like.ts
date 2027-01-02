@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { AIR, type Ask, COLDER, harmOf, homesOf, type Lat, PLANTS, type Plant } from "../logic";
 import { LAND, PLANT, WEATHER } from "./lands-words";
 
@@ -89,7 +90,10 @@ export function shownLike(
       return {
         says: [
           { name: `למטה ${warm}°. באיזה גובה 0°?`, text: `בכל ק״מ מורידים ${COLDER}°` },
-          { name: [warm, ...down].map((w) => `${w}°`).join(" ← "), text: "כל ירידה היא קילומטר אחד למעלה" },
+          {
+            name: [warm, ...down].map((w) => `${w}°`).join(dir === "ltr" ? " → " : " ← "),
+            text: "כל ירידה היא קילומטר אחד למעלה",
+          },
           { name: `✓ ב-${down.length} ק״מ`, text: `${down.length} ירידות של ${COLDER}° עד 0°` },
         ],
       };

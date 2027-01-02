@@ -1,0 +1,210 @@
+{
+  "גג": {
+    "is": "roof",
+    "not": ["ceiling"]
+  },
+  "דוכן": {
+    "is": "stand",
+    "not": ["booth", "counter"]
+  },
+  "חילוק": {
+    "is": "division"
+  },
+  "טור": {
+    "is": "column",
+    "not": ["row", "line"]
+  },
+  "כיכר": {
+    "is": "square",
+    "not": ["plaza", "loaf"]
+  },
+  "כריבדיס": {
+    "is": "Charybdis"
+  },
+  "לוח הכפל": {
+    "is": "times table",
+    "not": ["multiplication board"]
+  },
+  "סילון": {
+    "is": "jet",
+    "not": ["spout", "stream"]
+  },
+  "סקילה": {
+    "is": "Scylla"
+  },
+  "קומה": {
+    "is": "floor",
+    "not": ["storey", "story"]
+  },
+  "קומות": {
+    "is": "floors",
+    "not": ["stories", "storeys"]
+  },
+  "קפיצה": {
+    "is": "jump",
+    "not": ["leap", "hop"]
+  },
+  "קפיצות": {
+    "is": "jumps",
+    "not": ["leaps", "hops"]
+  },
+  "רמז": {
+    "is": "hint",
+    "not": ["clue"]
+  },
+  "שברים": {
+    "is": "fractions"
+  },
+  "שורה": {
+    "is": "row",
+    "not": ["column"]
+  },
+  "הפייסטוס": {
+    "is": "Hephaestus"
+  },
+  "מכנה משותף": {
+    "is": "common denominator"
+  },
+  "מכנה": {
+    "is": "denominator",
+    "not": ["numerator"]
+  },
+  "מונה": {
+    "is": "numerator",
+    "not": ["denominator"]
+  },
+  "שטח": {
+    "is": "area",
+    "not": ["surface"]
+  },
+  "היקף": {
+    "is": "perimeter",
+    "not": ["area"]
+  },
+  "מקבילית": {
+    "is": "parallelogram"
+  },
+  "מלבן": {
+    "is": "rectangle"
+  },
+  "מעוין": {
+    "is": "rhombus",
+    "not": ["diamond"]
+  },
+  "טרפז": {
+    "is": "trapezoid",
+    "not": ["trapezium"]
+  },
+  "משושה": {
+    "is": "hexagon"
+  },
+  "מחומש": {
+    "is": "pentagon"
+  },
+  "מתומן": {
+    "is": "octagon"
+  },
+  "צלע": {
+    "is": "side",
+    "not": ["edge"]
+  },
+  "אלכסון": {
+    "is": "diagonal"
+  },
+  "אריח": {
+    "is": "tile"
+  },
+  "זווית ישרה": {
+    "is": "right angle"
+  },
+  "זווית חדה": {
+    "is": "acute angle"
+  },
+  "זווית קהה": {
+    "is": "obtuse angle"
+  },
+  "ישר זווית": {
+    "is": "right triangle"
+  },
+  "מצולע": {
+    "is": "polygon"
+  },
+  "ברונזה": {
+    "is": "bronze",
+    "not": ["brass"]
+  },
+  "נחושת": {
+    "is": "copper"
+  },
+  "בדיל": {
+    "is": "tin"
+  },
+  "טאלוס": {
+    "is": "Talos"
+  },
+  "אודיסאוס": {
+    "is": "Odysseus"
+  },
+  "יחס": {
+    "is": "ratio"
+  },
+  "כוח המשיכה": {
+    "is": "gravity"
+  },
+  "חיכוך": {
+    "is": "friction"
+  },
+  "אדים": {
+    "is": "vapor",
+    "not": ["steam"]
+  },
+  "קו המשווה": {
+    "is": "the equator"
+  },
+  "קו אורך": {
+    "is": "line of longitude"
+  },
+  "קו גובה": {
+    "is": "contour line"
+  },
+  "עיר בירה": {
+    "is": "capital"
+  },
+  "כלי הדם": {
+    "is": "blood vessels"
+  },
+  "נימים": {
+    "is": "capillaries"
+  },
+  "חלבון": {
+    "is": "protein"
+  },
+  "סליל כפול": {
+    "is": "double helix"
+  },
+  "חומצה": {
+    "is": "acid"
+  },
+  "פחמן": {
+    "is": "carbon"
+  },
+  "חמצן": {
+    "is": "oxygen"
+  },
+  "מימן": {
+    "is": "hydrogen"
+  },
+  "לוחות": {
+    "is": "plates (of the Earth), boards (of wood)"
+  },
+  "בקע": {
+    "is": "rift"
+  },
+  "הר געש": {
+    "is": "volcano"
+  },
+  "משטח": {
+    "is": "surface",
+    "not": ["area"]
+  }
+}

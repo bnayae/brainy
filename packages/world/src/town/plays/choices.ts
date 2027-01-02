@@ -1,3 +1,4 @@
+import { asking, dir } from "@brainy/language";
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
@@ -159,7 +160,7 @@ export class Choices {
     const [room, most] = this.#fits;
     this.#boards[i]?.under.draw((c, w, h) => {
       if (!one.under) return;
-      c.direction = "rtl";
+      c.direction = dir;
       const line = h / 2;
       // No wider than there is room for, or the words of two of them meet.
       c.font = `800 ${line * 0.5}px ${sign.font}`;
@@ -168,14 +169,17 @@ export class Choices {
         Math.min(most, room / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)));
       const every = all.map((o) => o.under ?? "");
       const whole = fitOf(every);
-      // Nearer to the camera they look larger, and must not leave the picture.
-      const split = fitOf(every.flatMap(halved)) * 0.86;
+      // Nearer to the camera they look larger, and must not leave the picture. Latin words are longer and reach its edge.
+      const split = fitOf(every.flatMap(halved)) * (dir === "ltr" ? 0.76 : 0.86);
       // Small words are hard to read on a phone, so they rather go on in a second line.
       const two = this.#upright && whole < SMALL && split > whole * 1.15;
       (two ? halved(one.under) : [one.under]).forEach((text, k) => {
         const size = line * 0.5 * (two ? split : whole);
+        // The shade is only as wide as the words, or it would lie over the end of the words beside them.
+        c.font = `800 ${size}px ${sign.font}`;
+        const wide = Math.min(w, c.measureText(text).width + line * 0.5);
         // The second line comes right under the first.
-        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, w, line], size, sign, 800, two ? 0.6 : 0.8);
+        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, wide, line], size, sign, 800, two ? 0.6 : 0.8);
       });
     });
   }
@@ -276,13 +280,17 @@ class Words {
     const size = this.#high * Math.min(2.4, Math.max(0.5, far / 14));
     mesh.scale.setScalar(size);
     mesh.position.copy(at);
-    if (!stays) return;
+    if (!stays && !asking.down) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
     const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
     const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
     // The top belongs to the map, the name of the place and the settings.
-    const above = half * UNDER - size / 2;
-    if (stays === "whole") {
+    const wide = (this.#wide / 2) * size;
+    const on = (share: number) => (2 * share - 1) * half * cam.aspect;
+    const asked = asking.down && seen.x + wide > on(asking.from) && seen.x - wide < on(asking.to);
+    const above = half * (asked ? Math.min(UNDER, 1 - 2 * asking.down) : UNDER) - size / 2;
+    if (!stays && !asked) return;
+    if (stays !== "in") {
       mesh.visible = seen.y <= above;
       return;
     }
