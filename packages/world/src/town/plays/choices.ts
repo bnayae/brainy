@@ -174,8 +174,11 @@ export class Choices {
       const two = this.#upright && whole < SMALL && split > whole * 1.15;
       (two ? halved(one.under) : [one.under]).forEach((text, k) => {
         const size = line * 0.5 * (two ? split : whole);
+        // The shade is only as wide as the words, or it would lie over the end of the words beside them.
+        c.font = `800 ${size}px ${sign.font}`;
+        const wide = Math.min(w, c.measureText(text).width + line * 0.5);
         // The second line comes right under the first.
-        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, w, line], size, sign, 800, two ? 0.6 : 0.8);
+        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, wide, line], size, sign, 800, two ? 0.6 : 0.8);
       });
     });
   }

@@ -28,6 +28,8 @@ import { CopyTopic } from "./copy";
 import { FLASK } from "./drawings";
 import { onePlace } from "./goal";
 import { JellyTopic, SWAP } from "./jelly";
+import type { KinTopic } from "./kin";
+import { KIN_SIGN } from "./kin-sign";
 import { laboratory as street } from "./lab-street";
 import { labWords } from "./lab-words";
 import { Opening } from "./opening";
@@ -111,7 +113,7 @@ const make: MakePlay = (o) => {
   const tasks = street.packs[0]?.items ?? [];
   const game = new Lab(tasks);
   const lab = new Laboratory(o.stage, at, o.light);
-  const choices = new Choices(4, o.color);
+  const choices = new Choices(5, o.color);
   choices.gap = -0.2;
   choices.broad = 1.95;
   const way = new Choices(1, o.color);
@@ -124,7 +126,7 @@ const make: MakePlay = (o) => {
   const copy = new CopyTopic(calm);
   const sun = new SunTopic(calm);
   const opening = new Opening(calm);
-  const deep: readonly Topic[] = [cell, jelly, copy, sun, opening];
+  const deep: Topic[] = [cell, jelly, copy, sun, opening];
   lab.group.add(opening.thing.group);
   const own = [
     lab.group,
@@ -140,12 +142,28 @@ const make: MakePlay = (o) => {
   scene.scene.add(...own);
   scene.glows.push(...own);
   /** First what there is to do, and then what one can change on whoever sits there. */
-  const first = [cell.sign, PERSON, jelly.sign, copy.sign];
+  const first = [cell.sign, PERSON, jelly.sign, copy.sign, KIN_SIGN];
   const person = [...tasks.map(({ id }) => DRAWN[id]), sun.sign];
   const returns: readonly Choice[] = [{ draw: lined("M9 5L4 10l5 5M4.500 10H15a5 5 0 0 1 0 10h-3") }];
   const nobody: readonly Choice[] = [];
+  /** Who is close to whom has pictures of its own, and is loaded when somebody comes near. */
+  let kin: KinTopic | null = null;
+  let gone = false;
+  const bring = async () => {
+    if (kin) return;
+    try {
+      const { KinTopic } = await import("./kin");
+      if (gone || kin) return;
+      kin = new KinTopic(calm);
+      deep.push(kin);
+      lab.group.add(kin.thing.group);
+    } catch {
+      // No way to it just now: the next time that somebody comes near.
+    }
+  };
 
   let on = false;
+  let near = false;
   let open = "";
   /** One chose whoever sits there, and not yet what to change. */
   let chose = false;
@@ -156,6 +174,8 @@ const make: MakePlay = (o) => {
   let said = "";
   let words = labWords(game.state);
   let fresh = 0;
+  /** The picture is lower than it is wide. */
+  let low = false;
   let tiles: { key: string; all: readonly Choice[] } = { key: "", all: [] };
   let who: SitterName | null = null;
   /** The letters that one can change now, or all that one can choose from. It is the same thing until they change. */
@@ -183,7 +203,7 @@ const make: MakePlay = (o) => {
     const now = topic();
     if (way.here >= 0) return { act: BACK, ready: true };
     if (now) return { act: now.act, ready: now.ready(here) };
-    if (!s.task) return { act: OPEN, ready: here >= 0 };
+    if (!s.task) return { act: OPEN, ready: here >= 0 && (lies[here] !== KIN_SIGN || !!kin) };
     if (s.asks) return { act: GUESS, ready: here >= 0 };
     if (s.task.places.length > 1) return { act: SWAP, ready: here >= 0 };
     return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
@@ -219,7 +239,7 @@ const make: MakePlay = (o) => {
     o.onTask(task);
   };
   /** Where words lie under two or three circles, the way back lies beside them. Between four of them there is room for it. */
-  const aside = (now: string) => now === sun.sign.under || now === GUESSING;
+  const aside = (now: string) => [sun.sign.under, KIN_SIGN.under, GUESSING].includes(now);
   const show = () => {
     const s = game.state;
     if (s !== shown) {
@@ -239,7 +259,15 @@ const make: MakePlay = (o) => {
     lies = all;
     const now = own?.sign.under ?? (s.asks ? GUESSING : s.task?.id) ?? (chose ? "person" : "");
     // The way back lies beside the circles that have words under them.
-    choices.show(all, labRow(at, all.length, aside(now) ? 0.4 : 0), all.length > 3 ? 0.64 : 0.7, at.turn);
+    // The fifth lies before the four, where the way back lies as soon as one chose. On its side there is no room there,
+    // so all five lie closer together, as far as the bench.
+    const five = all.length > 4;
+    const places =
+      five && low
+        ? all.map((_, i) => labAt(at, 1.25 * i - 2.13, 3.55))
+        : [...labRow(at, Math.min(4, all.length), aside(now) ? 0.4 : 0), labAt(at, 0, 5.8)];
+    const big = all.length > 3 ? 0.64 : 0.7;
+    choices.show(all, places, big, at.turn, five && low ? 1.1 : choices.broad * big);
     if (now === open) return;
     open = now;
     fresh = FRESH;
@@ -269,10 +297,18 @@ const make: MakePlay = (o) => {
         for (const t of deep) t.leave();
       }
       if (on && !was) o.onSound("tap");
-      const near = Math.hypot(x - nx, z - nz) < WAKES;
+      const close = near;
+      near = Math.hypot(x - nx, z - nz) < WAKES;
+      if (near && !close) void bring();
       if (near && !who) invite("eyes");
       sent.step(dt);
       fresh -= dt;
+      if (low !== cam.aspect > 1) {
+        low = !low;
+        // The same circles lie elsewhere now.
+        lies = nobody;
+        choices.show(nobody, []);
+      }
       show();
       watch.step(dt, on, lab.shot(x, z, cam.aspect < 1), cam);
       for (const c of [choices, way]) c.step(dt, [x, z], 0.45, calm);
@@ -308,7 +344,7 @@ const make: MakePlay = (o) => {
           chose = true;
           // Whoever heard what DNA is, here or at the jellyfish, goes straight on.
           if (!opening.over && !jelly.knows) opening.open();
-        } else (here ? deep[here - 1] : cell)?.open();
+        } else [cell, null, jelly, copy, kin][here]?.open();
         o.onSound("place");
       } else if (act === BACK) {
         // One step back: from what one changes to what else there is, and from there to the beginning.
@@ -353,6 +389,8 @@ const make: MakePlay = (o) => {
       cell.thing.dispose();
       jelly.dispose();
       opening.thing.dispose();
+      gone = true;
+      kin?.thing.dispose();
       copy.thing.dispose();
       sun.thing.dispose();
       choices.dispose();

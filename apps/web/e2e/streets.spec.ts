@@ -1205,6 +1205,48 @@ test.describe("the laboratory of the living garden", () => {
     expect(errors).toEqual([]);
   });
 
+  test("one guesses who is close to whom, counts, and sees it on the tree", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const size = page.viewportSize();
+    const wide = !!size && size.width > size.height;
+    await walk(page, before(1, 7.4));
+    // The fifth lies before the four, and in one row with them where the screen is low.
+    await walk(page, wide ? before(2.7, 3.55) : before(0, 5.8), 0.25);
+    await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
+    await press(page, "לבחור בזה");
+    // Twice, so that one sees that somebody else comes.
+    const asked = new Set<string>();
+    for (let round = 0; round < 2; round++) {
+      await expect(told(page)).toContainText(/למי .+ יותר\?/, slow);
+      asked.add(await says(page));
+      if (!round) await shot(page, "kin-1-ask");
+      await walk(page, row(0, 2, 0.4), 0.25);
+      await press(page, "לנחש");
+      await expect(told(page)).toContainText("אותו חלבון אצל שניהם", slow);
+      await press(page, "להשוות");
+      await expect(told(page)).toContainText(/\d+ מתוך 104/, slow);
+      const first = Number(/(\d+) מתוך/.exec(await says(page))?.[1]);
+      if (!round) await shot(page, "kin-2-count");
+      await walk(page, row(1, 2, 0.4), 0.25);
+      await press(page, "להשוות");
+      await expect(told(page)).not.toContainText(`: ${first} מתוך`, slow);
+      const second = Number(/(\d+) מתוך/.exec(await says(page))?.[1]);
+      await walk(page, row(0, 1, 0.4), 0.3);
+      await press(page, "הלאה");
+      // One thought of the first, and the one with fewer differences is the closer one.
+      await expect(told(page)).toContainText(first < second ? "כמו שניחשת" : "הפוך ממה שניחשת", slow);
+      await page.waitForTimeout(1500);
+      if (!round) await shot(page, "kin-3-tree");
+      await press(page, "הלאה");
+    }
+    expect(asked.size).toBe(2);
+    await walk(page, before(-6, 8));
+    await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("one sets how much melanin there is, and it is balanced with the sun", async ({ page }) => {
     const errors = watch(page);
     await page.goto("/#/place/biology");

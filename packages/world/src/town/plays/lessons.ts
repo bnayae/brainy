@@ -21,9 +21,13 @@ export type Lesson =
   | { id: "more"; yellow: string; red: string }
   | { id: "place" }
   | { id: "colours"; rows: readonly { link: Material; light: LightName; says: string }[] }
-  | { id: "letters"; rows: readonly { link: Material; threes: readonly string[] }[] };
+  | { id: "letters"; rows: readonly { link: Material; threes: readonly string[] }[] }
+  /** A picture that whoever shows it brings along, so that only what is opened is loaded. `r`: from the middle to the edge. */
+  | { id: "own"; paint(c: CanvasRenderingContext2D, r: number): void };
 
 const SIDE = 768;
+/** What has very small things in it is painted finer. */
+const FINE = 1024;
 /** From the middle of the glass to its edge. */
 const R = SIDE / 2;
 
@@ -220,6 +224,9 @@ const PAINTS: { [K in Lesson["id"]]: (c: Draw, l: Extract<Lesson, { id: K }>) =>
       name(c, says, -R * 0.64, y, 54, LIGHTS[light]);
     });
   },
+  own(c, { paint }) {
+    paint(c, R);
+  },
   letters(c, { rows }) {
     rows.forEach(({ link, threes }, i) => {
       const y = [-0.5, -0.02, 0.44][i] ?? 0;
@@ -284,7 +291,11 @@ export class Lessons {
     const had = this.#shown;
     this.#shown = lesson;
     if (!lesson) return;
-    const map = drawn(SIDE, SIDE, (c) => paintLesson(c, lesson));
+    const side = lesson.id === "own" ? FINE : SIDE;
+    const map = drawn(side, side, (c) => {
+      c.scale(side / SIDE, side / SIDE);
+      paintLesson(c, lesson);
+    });
     map.generateMipmaps = false;
     map.minFilter = T.LinearFilter;
     this.#maps.push(map);
