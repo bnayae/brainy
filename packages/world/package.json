@@ -22,6 +22,7 @@
     "./physics": "./src/physics/index.ts",
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
+    "./potions": "./src/potions/index.ts",
     "./mirrors": "./src/mirrors/index.ts",
     "./sea": "./src/sea/index.ts",
     "./fields": "./src/fields/index.ts",
