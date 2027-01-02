@@ -60,6 +60,10 @@ export const round = z
     tells: z.record(z.string(), line),
     done: line,
     why: line,
+    /** With the first round of a station: what one is making here, and what one finds out by it. Before any step. */
+    aim: z.object({ make: line, learn: line }).optional(),
+    /** With the last one: what came of it, by its name. */
+    made: line.optional(),
     points: z.array(point).max(6),
   })
   .refine((r) => counts(r.asks) === !r.choices.length, "a number is turned, and everything else is chosen")

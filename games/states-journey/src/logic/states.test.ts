@@ -105,6 +105,15 @@ describe("the content", () => {
     const right = asks.ways.find((w) => w.act === answer(of("lake-way")));
     expect(Math.min(...asks.ways.map((w) => w.marks))).toBe(right?.marks);
   });
+  test("every station says first what is made and found out there, and names it at the end", () => {
+    const names = { lake: "קפאו", wall: "שיטפון", pool: "עמילן ומים", ship: "הליום" };
+    for (const at of stations) {
+      const here = rounds.filter((r) => r.at === at);
+      expect(here.map((r) => !!r.aim)).toEqual(here.map((_, i) => i === 0));
+      expect(here.map((r) => !!r.made)).toEqual(here.map((_, i) => i === here.length - 1));
+      expect(here.at(-1)?.made).toContain(names[at]);
+    }
+  });
   test("no point says the number that is asked", () => {
     for (const r of rounds.filter((r) => counts(r.asks)))
       for (const p of r.points) expect(p.text.match(/\d+/g) ?? [], p.id).not.toContain(String(answer(r)));
@@ -132,6 +141,7 @@ const begin = (more: Partial<Options> = {}) => {
     }
   };
   const right = () => {
+    if (s.state.opens) s.next();
     give(answer(s.state.round) as string | number);
     s.shown();
   };
@@ -164,6 +174,7 @@ describe("the game", () => {
     const { s, give, right, onMoment } = begin();
     s.station("wall");
     expect(s.state.heat).toBe(12);
+    s.next();
     give("breaks");
     expect(s.told.more).toBe(of("wall-sees").more);
     s.shown();
@@ -185,8 +196,27 @@ describe("the game", () => {
     expect(s.state).toMatchObject({ heat: 3, done: true, tried: [6, 11] });
     expect(onMoment.mock.calls.flat()).toEqual(["over-wall"]);
   });
+  test("the aim comes before any step, stays in sight, and is named when it is reached", () => {
+    const { s, give, right } = begin();
+    s.station("wall");
+    const { aim } = of("wall-sees");
+    expect(s.told).toEqual({ title: aim?.make, more: aim?.learn });
+    expect(s.shines).toBeNull();
+    give("nothing");
+    expect(s.state.show).toBeNull();
+    for (const id of ["wall-sees", "wall-why", "wall-heat"]) {
+      right();
+      expect(s.state.round.id).toBe(id);
+      expect(s.aim).toBe(aim);
+      expect(s.told.made).toBe(of(id).made);
+      s.next();
+    }
+    expect(s.aim).toBe(of("pool-gait").aim);
+    expect(s.state.opens).toBe(true);
+  });
   test("a point pauses, and only the next clue shines", () => {
     const { s, give } = begin();
+    s.next();
     expect(s.shines?.id).toBe("knock");
     s.read("knock");
     give("clear");

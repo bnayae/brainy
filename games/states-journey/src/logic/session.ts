@@ -10,6 +10,8 @@ export interface Result {
 export interface State {
   at: number;
   round: Round;
+  /** What this station is for is being told, before its first step. */
+  opens: boolean;
   /** What is in the lantern. It goes along from station to station. */
   heat: number;
   /** What the ring is turned to, where a number is asked. */
@@ -97,6 +99,7 @@ export class Session {
     return {
       at,
       round,
+      opens: !!round.aim,
       heat: has,
       turned: range(round)?.from ?? 0,
       show: null,
@@ -111,8 +114,8 @@ export class Session {
   }
 
   get ready() {
-    const { show, done, reads } = this.#state;
-    return !show && !done && !reads;
+    const { show, done, reads, opens } = this.#state;
+    return !show && !done && !reads && !opens;
   }
   /** Turns the ring. Warm and cold are the two ways of it. */
   turn(by: number) {
@@ -186,18 +189,25 @@ export class Session {
   }
   /** The next point that is worth a look. Only one of them shines. */
   get shines(): Point | null {
-    const { round, read, done } = this.#state;
-    if (done) return null;
+    const { round, read, done, opens } = this.#state;
+    if (done || opens) return null;
     return round.points.find((p) => p.side === "right" && !read.includes(p.id)) ?? null;
   }
-  get told(): { title: string; more: string } {
-    const { round, show, last, done } = this.#state;
+  /** What this station is for. It stays in sight through all of its steps. */
+  get aim() {
+    const { at, round } = this.#state;
+    return this.#o.rounds.slice(0, at + 1).findLast((r) => r.at === round.at && r.aim)?.aim;
+  }
+  get told(): { title: string; more: string; made?: string } {
+    const { round, show, last, done, opens } = this.#state;
+    if (opens && round.aim) return { title: round.aim.make, more: round.aim.learn };
     if (show) return { title: round.title, more: round.more };
-    if (done) return { title: round.done, more: round.why };
+    if (done) return { title: round.done, more: round.why, ...(round.made && { made: round.made }) };
     return { title: round.title, more: (last && round.tells[last]) || round.more };
   }
   next() {
-    const { done, show, at, heat } = this.#state;
+    const { done, show, at, heat, opens } = this.#state;
+    if (opens) return this.#set({ opens: false });
     if (done && !show) this.begin(this.last ? 0 : at + 1, heat);
   }
   begin(at: number, heat = 0) {
