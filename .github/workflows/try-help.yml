@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/help-teaches-6zhuf0] } }
 permissions: { contents: read }
-concurrency: { group: try-help-2, cancel-in-progress: true }
+concurrency: { group: try-help-3, cancel-in-progress: true }
 jobs:
   try-help:
     runs-on: ubuntu-24.04
@@ -22,28 +22,10 @@ jobs:
               grep: "one thing stands there|the bell rings",
             }
           - {
-              name: globe,
+              name: wall,
               size: galaxy-a16-sideways,
               file: "town.spec",
-              grep: "asks for a country|elements of water from the wall",
-            }
-          - {
-              name: streets-1,
-              size: galaxy-a16-sideways,
-              file: "streets.spec",
-              grep: "times table|quay of the harbour|boats at|pots in",
-            }
-          - {
-              name: streets-2,
-              size: galaxy-a16-sideways,
-              file: "streets.spec",
-              grep: "jets in|what time it is|map that lies|treasure|island and",
-            }
-          - {
-              name: streets-3,
-              size: galaxy-a16-sideways,
-              file: "streets.spec",
-              grep: "plates of|doors of|what grows|ladder of|hall of skel|shows the way with",
+              grep: "elements of water from the wall",
             }
     timeout-minutes: 40
     steps:

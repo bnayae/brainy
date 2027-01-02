@@ -144,6 +144,17 @@ body > .tw-canvas {
     opacity: 0;
   }
 }
+/* Where the world writes a sentence of its own high up, an example is told beside it, between the settings and the stick. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tw-told[data-example="beside"] {
+    inset: calc(env(safe-area-inset-top) + 58px) auto auto calc(env(safe-area-inset-left) + 14px);
+    width: min(28cqw, 250px);
+    padding: 0;
+  }
+  .tw-told[data-example="beside"] > .b-close {
+    right: -46px;
+  }
+}
 @media (orientation: landscape) {
   /* Beside what is looked at, under the map and over the button. */
   .tw-told[data-aside] {

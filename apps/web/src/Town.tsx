@@ -567,7 +567,11 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
+              <div
+                className="tw-told b-over"
+                data-aside={task?.aside}
+                data-example={shows ? (place.id === "languages" ? "beside" : "over") : undefined}
+              >
                 {shows && (
                   <>
                     <Close name="בחזרה לתרגיל שלי" onPress={() => street.example("close")} />
