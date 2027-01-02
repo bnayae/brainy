@@ -68,6 +68,23 @@ export const PICKS = {
     reach: 3.8,
     start: [3.9, 8],
   },
+  /** One of two guesses about what stands on the anvil, in the same place. */
+  guess: {
+    // An upright screen is narrow, and there one stands behind the other.
+    at: {
+      wide: [
+        [4.25, 9.35],
+        [2.45, 9.75],
+      ],
+      tall: [
+        [2.95, 9.4],
+        [2.95, 11.25],
+      ],
+    },
+    size: 0.8,
+    reach: 3.8,
+    start: [3.75, 8.05],
+  },
   /** Which of four bars it is, in front of the bench that they lie on. Only a wide screen has room for one row. */
   bars: {
     at: {
@@ -128,7 +145,10 @@ const pour: View = {
   tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
 };
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<keyof typeof PICKS | "bench" | "pour" | "runs" | "strike" | "giant", View> = {
+export const shots: Record<
+  keyof typeof PICKS | "bench" | "pour" | "runs" | "strike" | "beside" | "mirror" | "coins" | "giant",
+  View
+> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
@@ -144,11 +164,38 @@ export const shots: Record<keyof typeof PICKS | "bench" | "pour" | "runs" | "str
     tall: { from: [ax + 2.97, 1.98, az + 3.72], to: [ax + 0.09, 0.98, az - 0.25], fov: 51 },
     stand: { wide: stand, tall: stand },
   },
+  /** The same, and there is room for what leans on the floor beside it. */
+  beside: {
+    wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.05, 1.05, az - 0.35], fov: 37 },
+    tall: { from: [ax + 2.62, 2.1, az + 4.02], to: [ax - 0.2, 0.86, az], fov: 54 },
+    stand: { wide: stand, tall: stand },
+  },
+  /**
+   * The same, for a mirror on the anvil. Whoever plays stands on the other side of it than the camera, so that one sees
+   * them in it: it is turned half way between the two.
+   */
+  mirror: {
+    wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.22, 1.2, az - 0.35], fov: 32 },
+    tall: { from: [ax + 2.68, 1.9, az + 3.55], to: [ax + 0.22, 1.0, az - 0.09], fov: 58 },
+    stand: { wide: [ax + 1.1, az + 0.02, -Math.PI / 2], tall: [ax + 1.05, az, -Math.PI / 2] },
+  },
   /** The floor in front of the anvil, with the circles of a question. One walks there, and the camera stays. */
   why: {
     wide: { from: [3.75, 5.3, 16.1], to: [3.75, 0.5, 9.15], fov: 42 },
     tall: { from: [3.75, 7.4, 16.2], to: [3.75, 0.2, 9.1], fov: 56 },
     free: true,
+  },
+  /** The same, and a little nearer. */
+  guess: {
+    wide: { from: [3.75, 2.95, 12.9], to: [3.05, 0.55, 7.9], fov: 42 },
+    tall: { from: [3.7, 4.9, 15.2], to: [2.5, 0.2, 9.1], fov: 52 },
+    free: true,
+  },
+  /** The bench from near: what lies on it is small, and there is a lot of it. */
+  coins: {
+    wide: { from: onBench(0.42, 2.5, 1.35), to: onBench(0.3, -0.1, 0.2), fov: 44 },
+    tall: { from: onBench(0.35, 4.5, 2.7), to: onBench(0.28, 0.1, 0.1), fov: 64 },
+    stand: { wide: [bx + 2.3, bz - 1.85, 0.05], tall: [bx + 1.1, bz - 1.75, 0.05] },
   },
   /** The bars on the bench, and the circles in front of it. A wide screen is low: there the words end over the bars. */
   bars: {

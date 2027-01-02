@@ -13,6 +13,8 @@ export interface Stage {
   tex: Record<string, Texture>;
   /** Less motion: nothing moves by itself. */
   calm: boolean;
+  /** Makes ready what comes later, so that the first picture of it doesn't stop everything. */
+  compile?(what: Object3D): Promise<unknown>;
   /** Only in the hall of skeletons. */
   bones?: Skeletons;
 }

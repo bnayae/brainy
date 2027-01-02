@@ -1,5 +1,13 @@
 import { fill, type Mix, type Session, type Step, type Waits } from "../logic";
 
+/** What the button shows: what is in the hands of whoever does it. */
+const presses = {
+  hammer: "לוחצים על הפטיש.",
+  cloth: "לוחצים על המטלית.",
+  turn: "לוחצים על החץ שמסתובב.",
+  balance: "לוחצים על המאזניים.",
+};
+
 /**
  * What to do now, in one short sentence. `chosen`: which of the two metals the circle sets now. `here`: the circle
  * of a question that one stands in, or -1; without the 3D (`flat`) there are buttons. What is only watched, and what has a page of its own, says nothing here.
@@ -25,7 +33,7 @@ export function lineOf(
     case "peek":
       return "לוחצים על החץ ומציצים פנימה.";
     case "work":
-      return trial.work.line;
+      return trial?.work.line ?? null;
     case "base":
       return `בוחרים כמה ${base.name}.`;
     case "extra":
@@ -37,11 +45,15 @@ export function lineOf(
     case "pour":
       return session.given.length > 1 ? "לוחצים על הלהבה ויוצקים." : "הכמויות נכונות? לוחצים על הלהבה.";
     case "strike":
-      return "לוחצים על הפטיש.";
+      return presses[script.words.strike.tool ?? "hammer"];
     case "why":
-      return "לוחצים על החץ ומגלים למה.";
+      return script.thing ? "לוחצים על החץ ומגלים למה הוא טוב." : "לוחצים על החץ ומגלים למה.";
     case "again":
       return "לוחצים על החץ העגול ומנסים שוב.";
+    case "hit":
+      return presses[session.attempt?.act?.tool ?? "hammer"];
+    case "on":
+      return "לוחצים על החץ וממשיכים.";
     case "question":
       return "לוחצים על החץ לשאלה הבאה.";
     case "sum":
