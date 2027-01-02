@@ -1,35 +1,72 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { HALF, mid } from "./way";
 
 type Point = readonly [number, number, number];
-/** Small bulbs on cables over the street: from, to, how low they hang, and how many there are. */
-const CABLES: readonly (readonly [Point, Point, number, number])[] = [
-  [[-6.9, 12.2, -3.5], [6.9, 13.6, -7.5], 1.7, 15],
-  [[-7.2, 11.2, -14], [6.9, 12.6, -11.5], 1.5, 14],
+/** A cable between two hooks: from, to, how low it hangs, and into how many parts its bulbs divide it. */
+type Cable = readonly [Point, Point, number, number];
+/** Over the street. All of them light up together. */
+export const OVER: readonly (readonly Cable[])[] = [
+  [
+    [[-6.9, 12.2, -3.5], [6.9, 13.6, -7.5], 1.7, 15],
+    [[-7.2, 11.2, -14], [6.9, 12.6, -11.5], 1.5, 14],
+  ],
+];
+/** Along a house, from hook to hook: on which side of the street, from where to where along it, and how high. */
+const along = (side: -1 | 1, from: number, to: number, y: number): Cable[] => {
+  const n = Math.max(1, Math.round(Math.abs(to - from) / 3));
+  const hook = (i: number): Point => {
+    const z = from + ((to - from) * i) / n;
+    return [mid(z) + side * (HALF - 0.16), y, z];
+  };
+  return Array.from({ length: n }, (_, i): Cable => [hook(i), hook(i + 1), 0.34, 5]);
+};
+/** In a row along the houses, one house after another to the last one, in the order in which they light up. */
+export const HOUSES: readonly (readonly Cable[])[] = [
+  along(-1, 2.6, -4.9, 5.2),
+  along(-1, -5.5, -11.7, 5.35),
+  along(1, 4.3, -5.9, 5.75),
+  along(1, -7.6, -13.7, 5.75),
+  along(-1, -12.1, -17.9, 5.35),
+  along(-1, 11.5, 3.2, 5.2),
 ];
 /** A bulb with the light around it, in metres. */
 const WIDE = 0.95;
 
-/** They hang over the street also while there is no power: then they are grey glass. Each bulb is drawn by the graphics card, with its cap, a
+/** They hang also while there is no power: then they are grey glass. Each bulb is drawn by the graphics card, with its cap, a
  * line of ink around the glass and the light around it, so it is sharp from near and from far, and costs no triangles. */
 export class Strings {
   readonly group = new T.Group();
   readonly halo: T.Points<T.BufferGeometry, T.ShaderMaterial>;
-  readonly #u = { h: { value: 1 }, on: { value: 0 } };
+  readonly #u = { h: { value: 1 } };
+  readonly #on: T.BufferAttribute;
+  /** To which of the groups each bulb belongs. */
+  readonly #of: readonly number[];
 
-  constructor() {
+  constructor(groups: readonly (readonly Cable[])[]) {
     const bulbs: T.Vector3[] = [];
-    const ropes = new T.MeshBasicMaterial({ color: "#12121c" });
-    for (const [a, b, sag, count] of CABLES) {
-      const at = (t: number) =>
-        new T.Vector3(...a)
-          .lerp(new T.Vector3(...b), t)
-          .setY(a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t));
-      const line = new T.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => at(i / 12)));
-      this.group.add(new T.Mesh(new T.TubeGeometry(line, 24, 0.024, 3), ropes));
-      for (let i = 1; i < count; i++) bulbs.push(at(i / count).add(new T.Vector3(0, -0.2, 0)));
-    }
+    const of: number[] = [];
+    const ropes: T.BufferGeometry[] = [];
+    groups.forEach((cables, k) => {
+      for (const [a, b, sag, count] of cables) {
+        const at = (t: number) =>
+          new T.Vector3(...a)
+            .lerp(new T.Vector3(...b), t)
+            .setY(a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t));
+        const line = new T.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => at(i / 12)));
+        ropes.push(new T.TubeGeometry(line, sag > 1 ? 24 : 10, 0.024, 3));
+        for (let i = 1; i < count; i++) {
+          bulbs.push(at(i / count).add(new T.Vector3(0, -0.2, 0)));
+          of.push(k);
+        }
+      }
+    });
+    this.#of = of;
+    this.#on = new T.Float32BufferAttribute(new Float32Array(of.length), 1);
+    this.group.add(new T.Mesh(mergeGeometries(ropes), new T.MeshBasicMaterial({ color: "#12121c" })));
+    for (const g of ropes) g.dispose();
     this.halo = new T.Points(
-      new T.BufferGeometry().setFromPoints(bulbs),
+      new T.BufferGeometry().setFromPoints(bulbs).setAttribute("lit", this.#on),
       new T.ShaderMaterial({
         uniforms: this.#u,
         transparent: true,
@@ -37,8 +74,8 @@ export class Strings {
         blending: T.CustomBlending,
         blendSrc: T.OneFactor,
         blendDst: T.OneMinusSrcAlphaFactor,
-        vertexShader: `uniform float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=h*projectionMatrix[1][1]*.5*${WIDE.toFixed(2)}/max(.1,-p.z);gl_Position=projectionMatrix*p;}`,
-        fragmentShader: `precision highp float;uniform float on;void main(){vec2 p=(gl_PointCoord-.5)*${WIDE.toFixed(2)};p.y=-p.y;float w=fwidth(p.x);
+        vertexShader: `uniform float h;attribute float lit;varying float on;void main(){on=lit;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=h*projectionMatrix[1][1]*.5*${WIDE.toFixed(2)}/max(.1,-p.z);gl_Position=projectionMatrix*p;}`,
+        fragmentShader: `precision highp float;varying float on;void main(){vec2 p=(gl_PointCoord-.5)*${WIDE.toFixed(2)};p.y=-p.y;float w=fwidth(p.x);
 // The glass is round below and narrow where the cap holds it.
 float d=length(vec2(p.x/(1.-.34*smoothstep(-.02,.13,p.y)),p.y))-.105,cap=max(abs(p.x)-.050,abs(p.y-.155)-.050);
 float glass=smoothstep(w,-w,d),line=smoothstep(.016+w,.016-w,d),hat=smoothstep(w,-w,cap);
@@ -51,9 +88,12 @@ gl_FragColor=vec4(mix(vec3(1.,.66,.28)*(pow(k,2.6)*.62)*on,c,a),a);}`,
     this.halo.renderOrder = 5;
     this.group.add(this.halo);
   }
-  /** `high`: how many real pixels high the picture is. */
-  set(much: number, high: number) {
-    this.#u.on.value = much;
+  /** How much each group of them gives light. `high`: how many real pixels high the picture is. */
+  set(much: readonly number[], high: number) {
+    this.#of.forEach((k, i) => {
+      this.#on.setX(i, much[k] ?? 0);
+    });
+    this.#on.needsUpdate = true;
     this.#u.h.value = high;
   }
   dispose() {

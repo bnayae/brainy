@@ -208,6 +208,51 @@
   stroke: var(--es-chalk);
   stroke-width: 4;
 }
+.es-case {
+  fill: var(--es-crack);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-face {
+  fill: var(--es-ink);
+  stroke: var(--es-chalk);
+  stroke-width: 4;
+}
+.es-count,
+.es-unit {
+  fill: var(--es-lit);
+  font: 700 38px var(--font-text);
+  text-anchor: middle;
+}
+.es-unit {
+  fill: var(--es-chalk);
+  font-size: 15px;
+}
+.es-chain path {
+  stroke: var(--es-ink);
+  stroke-width: 15;
+}
+.es-chain .es-links {
+  stroke: var(--es-charge);
+  stroke-width: 8;
+  stroke-dasharray: 0.1 13.15;
+}
+.es-wheel {
+  stroke: var(--es-air);
+  stroke-width: 5;
+}
+.es-clear {
+  fill-opacity: 0.22;
+}
+.es-coil {
+  stroke: var(--es-hot);
+  stroke-width: 9;
+}
+.es-dots {
+  stroke: var(--es-edge);
+  stroke-width: 7;
+  stroke-dasharray: 0.1 17;
+}
 .es-push {
   stroke: var(--es-chalk);
   stroke-width: 2.6;
@@ -249,6 +294,15 @@
   [data-runs] .es-charges {
     animation: es-runs 0.9s linear infinite;
   }
+  .es-links {
+    animation: es-chain 0.63s linear infinite;
+  }
+  .es-dots {
+    animation: es-dots 0.9s linear infinite;
+  }
+  .es-wheel {
+    animation: es-wheel 6s linear infinite;
+  }
   .es-lights {
     animation: es-lights 1.8s linear infinite;
   }
@@ -283,6 +337,21 @@
 @keyframes es-runs {
   to {
     transform: translateX(-17px);
+  }
+}
+@keyframes es-chain {
+  to {
+    stroke-dashoffset: 13.25px;
+  }
+}
+@keyframes es-dots {
+  to {
+    stroke-dashoffset: -17.1px;
+  }
+}
+@keyframes es-wheel {
+  to {
+    transform: rotate(-1turn);
   }
 }
 @keyframes es-lights {

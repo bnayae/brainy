@@ -1,5 +1,5 @@
 import { type Exercise, LADDER, Lesson, type Meet, type Point, type StageId } from "./lesson";
-import { type Board, cells, lamp, reads, run } from "./lesson/board";
+import { type Board, cells, lamp, meter, reads, run } from "./lesson/board";
 import type { Round } from "./round";
 
 export interface Result {
@@ -19,7 +19,7 @@ export interface Options {
 }
 
 /** The stages that already stand on the wall of the street. The others wait, and the way isn't lit to them. */
-export const READY = ["loop", "source"] as const satisfies readonly StageId[];
+export const READY = ["loop", "source", "same"] as const satisfies readonly StageId[];
 type Ready = (typeof READY)[number];
 const isReady = (s: StageId): s is Ready => (READY as readonly StageId[]).includes(s);
 
@@ -33,8 +33,11 @@ const withBar: Board = {
   cells: cells(1),
   load: { row: [lamp("lamp"), { id: "bar", kind: "wire", as: "bar", name: "נחושת" }] },
 };
+/** A lamp, and beside it what counts the current: with one battery, and then with two. */
+const withMeter = (many: number): Board =>
+  reads({ cells: cells(many), load: { row: [lamp("lamp"), meter("meter", "")] } });
 /** Does the lamp shine? It isn't written anywhere: the circuit is solved. */
-export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? 0) > 0.1;
+export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? run(board).amps.lamp0 ?? 0) > 0.1;
 
 /**
  * The circuit of an exercise as it shines at last. Sometimes the answer itself is what stops it, such as the one material
@@ -176,7 +179,12 @@ export class Street {
   }
   /** What is on the wall, when it isn't the circuit of an exercise. */
   get shown(): Board {
-    return this.meet?.sign === "bar" ? withBar : opening(true);
+    const sign = this.meet?.sign;
+    return sign === "bar"
+      ? withBar
+      : sign === "meter"
+        ? withMeter(this.meet?.word === "אמפר" ? 2 : 1)
+        : opening(true);
   }
 
   /** Somebody moves the switch. Both ways are free at any time: that is how one finds out what it does. */

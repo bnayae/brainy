@@ -166,12 +166,21 @@ test("whoever can do all of a stage brings back its light, once, and another sta
   expect(more).toBeGreaterThanOrEqual(4);
   expect(onFinish).toHaveBeenLastCalledWith({ correct: more, total: more, durationMs: 0 });
   expect(street.told.title).toBe("שלטי החנויות מאירים שוב");
+  // The same for every stage that stands in the street, each with a light of its own.
+  for (const stage of READY.slice(2)) {
+    expect([street.kept(stage), street.whole]).toEqual([0, false]);
+    street.on();
+    expect([street.scene, street.stage]).toEqual(["opens", stage]);
+    street.on();
+    finishes(street);
+    expect(onMoment).toHaveBeenLastCalledWith(stage);
+  }
   // And one goes on with more of them, as long as one likes.
   street.on();
   expect([street.scene === "street", street.whole]).toEqual([false, true]);
   street.choose(asks(street).answer);
   street.shone();
-  expect(onFinish).toHaveBeenCalledTimes(2);
+  expect(onFinish).toHaveBeenCalledTimes(READY.length);
   const again = start(JSON.parse(JSON.stringify(keep.mock.lastCall?.[0])));
   expect(again.street.whole).toBe(true);
   expect(again.street.scene).not.toBe("first");

@@ -33,13 +33,19 @@ type Painted = Pick<Drawn, "words" | "bars" | "rings" | "things" | "dials" | "on
 /** What is painted on the concrete, in one picture: the real things behind their signs, the materials, and the letters beside them. */
 export class Words {
   readonly #board = new Board(Math.round(WIDE * DOTS), Math.round(HIGH * DOTS), 4);
-  readonly mesh = this.#board.mesh;
+  /** The faces of the meters. They are before the light that the wires throw, or the numbers would drown in it. */
+  readonly #faces = new Board(Math.round(WIDE * DOTS), Math.round(HIGH * DOTS), 4);
+  readonly meshes = [this.#board.mesh, this.#faces.mesh] as const;
 
   constructor() {
-    this.mesh.scale.setScalar(HIGH);
-    this.mesh.position.set(WALL.x + 0.045, ...MID);
-    this.mesh.rotation.y = Math.PI / 2;
-    this.mesh.visible = false;
+    this.meshes.forEach((mesh, i) => {
+      mesh.scale.setScalar(HIGH);
+      mesh.position.set(WALL.x + (i ? 0.085 : 0.045), ...MID);
+      mesh.rotation.y = Math.PI / 2;
+      mesh.visible = false;
+      // After the tubes (tubes.ts).
+      if (i) mesh.renderOrder = 7;
+    });
   }
   #last: { drawn: Painted; size: number } | null = null;
   #lit = false;
@@ -48,6 +54,7 @@ export class Words {
     this.#last = { drawn, size };
     this.#lit = false;
     this.#paint();
+    this.#count();
   }
   /** Whether the bulb behind the sign of the lamp is warm. */
   light(is: boolean) {
@@ -55,20 +62,66 @@ export class Words {
     this.#lit = is;
     this.#paint();
   }
+  /** What the meters show: a dark face behind the ring, the marks of a scale, the number, and the unit that it counts in. */
+  #count() {
+    if (!this.#last) return;
+    const { drawn, size } = this.#last;
+    const { dials } = drawn;
+    this.#faces.mesh.visible = dials.length > 0;
+    if (!dials.length) return;
+    const u = size * DOTS;
+    this.#faces.draw((c) => {
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      // A number with a fraction is read from the left.
+      c.direction = "ltr";
+      for (const { text, at, on: runs } of dials) {
+        c.save();
+        c.translate(...this.#place(drawn, at));
+        c.beginPath();
+        c.arc(0, 0, (DIAL - 0.03) * u, 0, 7);
+        c.fillStyle = "#12142a";
+        c.fill();
+        c.strokeStyle = "#e9ecffb0";
+        c.lineWidth = 0.024 * u;
+        for (let i = 0; i < 7; i++) {
+          const a = (-156 + 22 * i) * (Math.PI / 180);
+          const [from, to] = [(i % 3 ? 0.335 : 0.31) * u, 0.375 * u];
+          c.beginPath();
+          c.moveTo(from * Math.cos(a), from * Math.sin(a));
+          c.lineTo(to * Math.cos(a), to * Math.sin(a));
+          c.stroke();
+        }
+        const font = (px: number) => {
+          c.font = `700 ${px}px "Rubik Variable", sans-serif`;
+          return px;
+        };
+        const px = font(0.46 * u);
+        font(px * Math.min(1, (0.56 * u) / Math.max(1, c.measureText(text).width)));
+        c.fillStyle = runs ? "#ffdf95" : "#a2a8c2";
+        c.fillText(text, 0, -0.02 * u);
+        font(0.2 * u);
+        c.fillStyle = "#e9ecff";
+        c.fillText("A", 0, 0.265 * u);
+        c.restore();
+      }
+    });
+  }
+  #place({ on }: Painted, at: readonly [number, number]) {
+    const [, y, z] = on(at);
+    return [(MID[1] - z + WIDE / 2) * DOTS, (MID[0] - y + HIGH / 2) * DOTS] as const;
+  }
   #paint() {
     if (!this.#last) return;
     const { drawn, size } = this.#last;
-    const { words, bars, rings, things, dials, on } = drawn;
-    this.mesh.visible = words.length + bars.length + rings.length + things.length > 0;
+    const { words, bars, rings, things } = drawn;
+    this.#board.mesh.visible = words.length + bars.length + rings.length + things.length > 0;
     this.#board.draw((c) => {
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.lineJoin = "round";
       c.direction = "rtl";
-      const place = (at: readonly [number, number]) => {
-        const [, y, z] = on(at);
-        return [(MID[1] - z + WIDE / 2) * DOTS, (MID[0] - y + HIGH / 2) * DOTS] as const;
-      };
+      const place = (at: readonly [number, number]) => this.#place(drawn, at);
       const u = size * DOTS;
       for (const t of things) {
         c.save();
@@ -103,38 +156,6 @@ export class Words {
         c.fillText(name, 0, px * 0.06);
         c.restore();
       }
-      for (const { text, at, on: runs } of dials) {
-        // A dark face behind the glass, the marks of a scale above, and the number big enough to be read from the street.
-        c.save();
-        c.translate(...place(at));
-        c.beginPath();
-        c.arc(0, 0, DIAL * u, 0, 7);
-        c.fillStyle = "#12142a";
-        c.fill();
-        c.strokeStyle = "#e9ecff99";
-        c.lineWidth = 0.024 * u;
-        for (let i = 0; i < 7; i++) {
-          const a = (-150 + 20 * i) * (Math.PI / 180);
-          const [from, to] = [(i % 3 ? 0.31 : 0.28) * u, 0.345 * u];
-          c.beginPath();
-          c.moveTo(from * Math.cos(a), from * Math.sin(a));
-          c.lineTo(to * Math.cos(a), to * Math.sin(a));
-          c.stroke();
-        }
-        const px = (text.length > 2 ? 0.27 : 0.46) * u;
-        c.font = `700 ${px}px "Rubik Variable", sans-serif`;
-        c.fillStyle = runs ? "#ffdf95" : "#8d93ad";
-        if (runs) {
-          c.shadowColor = "#ffb52e";
-          c.shadowBlur = 0.1 * u;
-        }
-        c.fillText(text, 0, 0.035 * u);
-        c.shadowBlur = 0;
-        c.font = `700 ${0.15 * u}px "Rubik Variable", sans-serif`;
-        c.fillStyle = "#e9ecffcc";
-        c.fillText("A", 0, 0.295 * u);
-        c.restore();
-      }
       for (const at of rings) {
         // Twice around with a dry hand, as one marks something with chalk.
         const [x, y] = place(at);
@@ -164,5 +185,6 @@ export class Words {
   }
   dispose() {
     this.#board.dispose();
+    this.#faces.dispose();
   }
 }

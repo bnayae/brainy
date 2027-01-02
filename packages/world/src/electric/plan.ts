@@ -57,7 +57,7 @@ export const GOLD = "#ffb52e";
 export const GREEN = "#62e84f";
 export const WHITE = "#e9ecff";
 /** How far the edge of a meter is from its middle, in units. */
-export const DIAL = 0.4;
+export const DIAL = 0.44;
 /** Where the wall with the circuit looks. */
 const OUT = [1, 0, 0] as const;
 const R = 0.048;
@@ -167,8 +167,8 @@ export interface Drawn {
   /** What a ring of chalk goes around. */
   rings: On[];
 }
-/** `goal`: where its two wires go to. */
-export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
+/** `goal`: where its two wires go to, when they go anywhere. */
+export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
   const { size: u } = plan;
   const left = (ROOM.from + ROOM.to) / 2 + (plan.wide * u) / 2;
   const top = (ROOM.low + ROOM.high) / 2 + (plan.high * u) / 2;
@@ -184,9 +184,9 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
   const at = (flows: boolean) => (flows ? 0 : NEVER);
 
   // The wires of the lamp go out of its two sides, around what hangs there, and down beside the circuit.
-  const bulb = plan.parts.find((p) => p.sign === "lamp");
+  const bulb = goal && plan.parts.find((p) => p.sign === "lamp");
   const legs = ([-1, 1] as const).map((k): { wall: Point[]; air: Point[] } => {
-    if (!bulb) return { wall: [], air: [] };
+    if (!bulb || !goal) return { wall: [], air: [] };
     const d: On = [Math.cos(bulb.turn), Math.sin(bulb.turn)];
     const from: On = [bulb.at[0] + d[0] * bulb.half * k, bulb.at[1] + d[1] * bulb.half * k];
     // The one that is nearer to the corner of the wall goes lower, so they never cross.
@@ -198,11 +198,12 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
   });
   const [there, back] = legs as [(typeof legs)[number], (typeof legs)[number]];
   const leg = (l: typeof there) => long(l.wall) + long(l.air);
-  const climb = "lamp" in goal ? CLIMB : 0;
+  const climb = goal && "lamp" in goal ? CLIMB : 0;
   const extra = bulb ? leg(there) + leg(back) + 2 * climb : 0;
   const far = (units: number) => units * u + (units > plan.lamp ? extra : 0);
   const around = plan.around * u + extra;
-  const shines = bulb?.on ? SHINES : NEVER;
+  /** Without wires that go on, a lamp on the wall shines at once. */
+  const shines = (p: PlanPart) => (p.on ? (bulb ? SHINES : 0.05) : NEVER);
 
   for (const l of plan.lines)
     tubes.push({ points: l.points.map(on), colour: CYAN, at: at(l.on), flow: far(l.from), r: R, halo: 0.9 });
@@ -215,7 +216,8 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
     free.push({ ...inStone, points: there.air, flow: go + long(there.wall) });
     free.push({ ...inStone, points: [...back.air].reverse(), flow: turn });
     tubes.push({ ...wire, points: [...back.wall].reverse(), flow: turn + long(back.air), halo: 0.6 });
-    if ("lamp" in goal) post = { lamp: goal.lamp, up: go + leg(there), down: go + leg(there) + climb };
+    if (goal && "lamp" in goal)
+      post = { lamp: goal.lamp, up: go + leg(there), down: go + leg(there) + climb };
   }
 
   for (const p of plan.parts) {
@@ -239,11 +241,11 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
         return own(r * Math.cos(t), r * Math.sin(t));
       });
       const d = r * 0.7;
-      const gold = { colour: GOLD, at: shines };
+      const gold = { colour: GOLD, at: shines(p) };
       tubes.push({ ...gold, points: ring, r: 0.042, halo: 0 });
       tubes.push({ ...gold, points: line([-d, -d], [d, d]), r: 0.034, halo: 0.1 });
       tubes.push({ ...gold, points: line([-d, d], [d, -d]), r: 0.034, halo: 0.1 });
-      rounds.push({ at: on(p.at), r: r * u, colour: GOLD, when: shines, halo: 0.9 });
+      rounds.push({ at: on(p.at), r: r * u, colour: GOLD, when: shines(p), halo: 0.9 });
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
     } else if (p.sign === "switch") {
       const end: [number, number] = p.open ? [0.24, -0.5] : [p.half, 0];
@@ -280,7 +282,7 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
         const t = (i / 28) * 2 * Math.PI;
         return own(DIAL * Math.cos(t), DIAL * Math.sin(t));
       });
-      tubes.push({ points: ring, colour: WHITE, at: at(p.on), r: 0.036, halo: 0.45 });
+      tubes.push({ points: ring, colour: WHITE, at: at(p.on), r: 0.034, halo: 0 });
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
       dials.push({ text: p.name ?? "", at: p.at, on: p.on });
     } else if (p.sign === "bar") bars.push({ name: p.name ?? "", at: p.at, upright: Math.abs(s) > 0.5 });
@@ -289,7 +291,7 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
       // Two bare ends, and nothing between them.
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, NEVER);
     if (p.mark) {
-      const by = p.sign === "mark" ? 0.5 : 0.72;
+      const by = p.sign === "mark" ? 0.5 : p.sign === "meter" ? 0.92 : 0.72;
       words.push({ text: p.mark, at: [p.at[0] - p.out[0] * by, p.at[1] - p.out[1] * by], high: 0.62 });
     }
   }
