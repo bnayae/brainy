@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The painted vans with fruit, the capuchin and all that one holds there. They come quietly after the install, or with their street.
+assetPack {
+    packName = "vans"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}
