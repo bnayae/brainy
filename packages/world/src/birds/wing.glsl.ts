@@ -29,5 +29,5 @@ void places(out vec3 p,out vec3 n,out vec3 e){
  float g=c*pow(t,1.3);vec3 on=way*cos(g)+up*sin(g);up=up*cos(g)-way*sin(g);
  vec3 side=normalize(cross(up,on)*w+up*blade.w);
  float s=sign(blade.y);p+=side*blade.y+up*blade.z*.0016;
- n=normalize(up*blade.z+side*s*.22);e=(side*s+up*blade.z*.8)*.55;
+ n=normalize(up*blade.z+side*s*.22);e=(side*s+up*blade.z*.8)*.34;
 }`;

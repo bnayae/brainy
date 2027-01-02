@@ -74,7 +74,7 @@ function armAt(r: Ride, t: number, side: number, turn: number): Arm {
     shoulder:
       r.rise[0] + soft * 0.018 * gust + much * (0.1 + 0.52 * r.deepens * wave(0)) + turn * side * 0.03,
     elbow: r.rise[1] + soft * 0.014 * air(t * 1.1, side + 7) + much * 0.3 * r.deepens * wave(0.11),
-    wrist: r.rise[2] + soft * 0.03 * air(t * 1.6, side * 3 + 1) + much * 0.42 * r.deepens * wave(0.2),
+    wrist: r.rise[2] + soft * 0.055 * air(t * 1.6, side * 3 + 1) + much * 0.42 * r.deepens * wave(0.2),
     fold:
       0.03 +
       soft * 0.02 * (1 + air(t * 0.8, side + 11)) +
@@ -82,7 +82,7 @@ function armAt(r: Ride, t: number, side: number, turn: number): Arm {
     spread: 0.92 - much * 0.45 * Math.max(0, -Math.sin(phase * TAU)) + soft * 0.06 * air(t * 0.9, side + 5),
     curl:
       0.56 +
-      soft * 0.07 * air(t * 2.1, side * 5) +
+      soft * 0.17 * (0.4 + r.curl) * air(t * 2.3, side * 5) +
       much * (0.5 * down - 0.5 * Math.max(0, -Math.sin(phase * TAU))),
     // The wing on the outside of the turn is turned a little, and that is what keeps it leaning.
     twist: 0.02 + much * 0.2 * Math.sin(phase * TAU) + side * 0.05 * turn + soft * 0.03 * gust,
@@ -96,7 +96,7 @@ export function flightAt(r: Ride, t: number): Flight {
   const long = Math.hypot(...go) || 1;
   const { phase, much } = beatAt(r, t);
   const wobble = air(t * 0.8, 2);
-  const steers = air(t * 0.62 + 0.8, 2);
+  const steers = air(t * 0.85 + 0.8, 2);
   const roll = r.leans * (1 + 0.2 * air(t * 0.37, 9)) + 0.07 * wobble;
   // It looks around: mostly down into the land, and now and then to one side.
   const looks = ease(0.25, 0.75, air(t * 0.55, 4)) - ease(0.3, 0.8, -air(t * 0.48, 6));
@@ -109,9 +109,10 @@ export function flightAt(r: Ride, t: number): Flight {
       left: armAt(r, t, -1, 1),
       right: armAt(r, t, 1, 1),
       tail: {
-        spread: 0.55 + 0.3 * Math.abs(steers),
-        roll: 0.34 * steers - 0.1,
-        pitch: 0.04 + much * 0.08 * Math.sin(phase * TAU),
+        // It opens when it steers, and more when it slows down.
+        spread: 0.34 + 0.34 * Math.abs(steers) + 0.2 * ease(0.1, 0.9, air(t * 0.45, 5)) + 0.15 * much,
+        roll: 0.55 * steers - 0.12,
+        pitch: 0.05 + 0.1 * air(t * 0.7, 7) + much * 0.08 * Math.sin(phase * TAU),
       },
       head: { yaw: 0.62 * looks - 0.55 * roll * 0.4, pitch: 0.16 + 0.12 * air(t * 0.5, 8) },
     },

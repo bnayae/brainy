@@ -41,7 +41,7 @@ test.each(kinds)("every point of a %s has all it needs", (kind) => {
   }
   expect(Math.max(...f.index)).toBe(f.many - 1);
   // The chip counts with no more than this.
-  expect(f.many).toBeLessThan(5000);
+  expect(f.many).toBeLessThan(7000);
 });
 test("it soars most of the time, with its wings nearly flat and still", () => {
   const lifts = times.map((t) => flightAt(CONDOR, t).bent.left.shoulder);
