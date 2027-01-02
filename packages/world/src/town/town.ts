@@ -591,6 +591,7 @@ export class Town {
       },
       picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
+      drawn: () => this.drawn,
     });
     this.#o.onProgress?.(1);
     // First one can walk. What is seen through the gates comes after that.
@@ -1960,7 +1961,12 @@ export class Town {
       const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
       const play = this.#play;
       if (!globe?.whole && !play?.whole)
-        this.#place.draw(this.#gl, this.#camera, [...guests, ...ways.far(this.#camera)]);
+        this.#place.draw(
+          this.#gl,
+          this.#camera,
+          [...guests, ...ways.far(this.#camera)],
+          host && !host.is.seen(this.#camera) ? [host.is.group] : [],
+        );
       globe?.draw(this.#gl, this.#camera, guests);
       play?.draw?.(this.#gl, this.#camera, guests);
     } else this.#gl.clear();

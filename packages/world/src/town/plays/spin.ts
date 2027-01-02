@@ -2,8 +2,7 @@ import * as T from "three";
 import { type Corner, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { Feat, FLIES, HELD, LETS, LIFT, OPEN, REACH, type Troupe } from "./feat";
-import { orange } from "./fruits";
-import { thing } from "./inked";
+import { whole } from "./solid";
 import type { Point } from "./steps";
 
 // Whoever plays throws an orange to the monkey, and it turns on the tip of its finger like a ball.
@@ -17,6 +16,8 @@ const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const FINGER = v(-0.37, 0.76, 0.2);
 const OVER = 0.115;
 
+const UP = [0.1, 1, 0.15] as const;
+
 export class Spin extends Feat {
   readonly feat = "spin";
   readonly spot = SPOT;
@@ -29,7 +30,7 @@ export class Spin extends Feat {
   constructor(craft: Craft, calm: boolean, troupe: Troupe, corner: Corner) {
     super(craft, calm, troupe);
     this.#corner = corner;
-    this.#one = thing(craft, orange(), { shine: 1, line: 0.0012 });
+    this.#one = whole(craft, "orange", true);
     this.b.group.add(this.#one);
     this.pose(0);
   }
@@ -94,6 +95,7 @@ export class Spin extends Feat {
       one.rotation.set(0, this.#turned, 0.15 + (b.calm ? 0 : 0.05 * Math.sin(b.t * 6) * (1 - down)));
       this.looks(b.t > 1.5 && now === "spins" ? null : one.position);
     }
+    if (one.visible && now !== "gone") m.sees = one.position.clone();
     if (now === "throw" || now === "throws")
       m.plays = {
         left: FINGER.clone(),
@@ -101,6 +103,8 @@ export class Spin extends Feat {
         nod: 0.02,
         side: -0.2,
         tilt: 0,
+        face: "open",
+        palms: { left: UP },
       };
     else if (now === "spins" || now === "gone") {
       const down = now === "gone" ? 1 : this.part(SPINS - 0.5, 0.45);
@@ -113,6 +117,9 @@ export class Spin extends Feat {
         nod: -0.12 + 0.3 * down,
         side: -0.3 * (1 - down),
         tilt: 0.08 * (1 - down),
+        face: "happy",
+        palms: { left: UP },
+        grips: { left: 0.05 },
       };
     } else m.plays = null;
   }

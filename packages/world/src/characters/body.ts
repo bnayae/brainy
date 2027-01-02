@@ -1,8 +1,12 @@
 import {
   type Bone,
+  type BufferGeometry,
   type Color,
   Group,
   LoadingManager,
+  Matrix3,
+  Matrix4,
+  type Mesh,
   type MeshBasicMaterial,
   Quaternion,
   type ShaderMaterial,
@@ -13,6 +17,7 @@ import {
 } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
+import { gape, type Lip, lineOf } from "./gape";
 import { gather } from "./gather";
 import { dress, type Paint, type Tones } from "./paint";
 
@@ -74,13 +79,77 @@ export class Body {
     if (name === "blinkR") this.#tones.lids.value.y = much;
     this.#set(name, much);
     // Who is drawn with an open mouth smiles by opening it, and closes it a little when there is nothing to smile about.
-    if (name === "smile") this.#open = much;
+    if (name === "smile") {
+      this.#open = much;
+      if (this.#gape) this.#gape.visible = false;
+    }
     if (name === "focus") this.#set("shut", Math.min(1, Math.max(0, 0.5 - 0.5 * this.#open + 0.5 * much)));
   }
   /** How far the mouth is open while somebody speaks, from 0 to 1, whatever it was drawn like. */
   mouth(open: number) {
     this.#set("shut", 1 - open);
     this.#set("smile", open);
+    if (this.#opens || open < 0.02) return;
+    this.#gape ??= this.#gapes();
+    if (!this.#gape) return;
+    this.#gape.visible = !this.#faint;
+    this.#gape.material.uniforms.open = { value: open };
+  }
+  /** Whether its mouth was drawn open. */
+  get #opens() {
+    return this.#meshes.some((m) => m.morphTargetDictionary?.shut !== undefined);
+  }
+  #gape?: Mesh<BufferGeometry, ShaderMaterial>;
+  /** A mouth that opens, where only its line was drawn. */
+  #gapes() {
+    const head = this.joint("Head");
+    for (const m of this.#meshes) {
+      const i = m.morphTargetDictionary?.smile;
+      const moves = i === undefined ? undefined : m.geometry.morphAttributes.position?.[i];
+      const back = m.skeleton.boneInverses[m.skeleton.bones.indexOf(head)];
+      if (!moves || !back) continue;
+      const at = m.geometry.getAttribute("position");
+      const turn = new Matrix3().setFromMatrix4(m.bindMatrix);
+      const points: Lip[] = [];
+      for (let n = 0; n < at.count; n++) {
+        const smile = new Vector3().fromBufferAttribute(moves, n);
+        if (!smile.length()) continue;
+        points.push({
+          at: new Vector3().fromBufferAttribute(at, n).applyMatrix4(m.bindMatrix),
+          smile: smile.applyMatrix3(turn),
+        });
+      }
+      if (!points.length) continue;
+      const mouth = gape(lineOf(points), new Matrix4().copy(back), new Matrix3().setFromMatrix4(back));
+      head.add(mouth);
+      return mouth;
+    }
+  }
+  /** Where the lips are, in the world: in the middle of all that moves when the mouth does. It goes with the head. */
+  lips(to = new Vector3()): Vector3 {
+    this.#lips ??= this.#mouthAt();
+    return this.joint("Head").localToWorld(to.copy(this.#lips));
+  }
+  #lips?: Vector3;
+  #mouthAt() {
+    const head = this.joint("Head");
+    const [sum, p, d] = [new Vector3(), new Vector3(), new Vector3()];
+    let all = 0;
+    for (const m of this.#meshes) {
+      const i = m.morphTargetDictionary?.shut ?? m.morphTargetDictionary?.smile;
+      const moves = i === undefined ? undefined : m.geometry.morphAttributes.position?.[i];
+      const back = m.skeleton.boneInverses[m.skeleton.bones.indexOf(head)];
+      if (!moves || !back) continue;
+      const at = m.geometry.getAttribute("position");
+      for (let n = 0; n < at.count; n++) {
+        const much = d.fromBufferAttribute(moves, n).length();
+        if (!much) continue;
+        sum.addScaledVector(p.fromBufferAttribute(at, n).applyMatrix4(m.bindMatrix).applyMatrix4(back), much);
+        all += much;
+      }
+    }
+    // Without a mouth that moves it is where a mouth is.
+    return all ? sum.divideScalar(all) : sum.set(0, 0.04, 0.1);
   }
   /** How far behind the hands their line lies, in metres. A hand that folds could show it through the fold. */
   line(deep: number) {
@@ -137,6 +206,8 @@ export class Body {
     }
   }
   dispose() {
+    this.#gape?.geometry.dispose();
+    this.#gape?.material.dispose();
     for (const m of [...this.#meshes, ...this.#old]) {
       m.geometry.dispose();
       m.skeleton.dispose();

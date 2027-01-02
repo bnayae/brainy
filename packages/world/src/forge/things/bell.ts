@@ -47,15 +47,16 @@ export class Bell {
   readonly #rope: T.Mesh;
   readonly #rings: T.Mesh;
 
-  constructor() {
-    const loop = new T.TorusGeometry(0.15, 0.045, 10, 28, Math.PI + 0.5)
+  /** `far`: one that is seen only from further away, with fewer corners. */
+  constructor(far = false) {
+    const loop = new T.TorusGeometry(0.15, 0.045, far ? 5 : 8, far ? 9 : 16, Math.PI + 0.5)
       .rotateZ(-0.25)
       .scale(1, 1.2, 1.2)
       .translate(0, 0.97, 0);
-    const clapper = new T.SphereGeometry(0.11, 20, 14).translate(0.02, -0.5, 0);
-    const stem = new T.CylinderGeometry(0.03, 0.03, 0.9, 8).translate(0.01, -0.05, 0);
+    const clapper = new T.SphereGeometry(0.11, far ? 8 : 14, far ? 5 : 8).translate(0.02, -0.5, 0);
+    const stem = new T.CylinderGeometry(0.03, 0.03, 0.9, 5).translate(0.01, -0.05, 0);
     for (const g of [loop, clapper, stem]) g.deleteAttribute("uv");
-    const g = mergeGeometries([turned(PROFILE, 96, 110), loop, clapper, stem]);
+    const g = mergeGeometries([far ? turned(PROFILE, 24, 15) : turned(PROFILE, 48, 32), loop, clapper, stem]);
     const body = new T.Mesh(
       g,
       new T.ShaderMaterial({
@@ -96,7 +97,7 @@ export class Bell {
     this.#swings.add(...this.#parts);
 
     this.#rope = new T.Mesh(
-      new T.CylinderGeometry(ROPE.wide, ROPE.wide, ROPE.long, 10, 1, true).translate(
+      new T.CylinderGeometry(ROPE.wide, ROPE.wide, ROPE.long, 7, 1, true).translate(
         0,
         ROPE.long / 2 - 0.02,
         0,

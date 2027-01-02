@@ -1,4 +1,4 @@
-import { Object3D, PerspectiveCamera, Vector3, Vector4 } from "three";
+import { Object3D, PerspectiveCamera, Scene, Vector3, Vector4, type WebGLRenderer } from "three";
 import { expect, test } from "vitest";
 import { shots } from "../place";
 import { hand, seen } from "./hand.fake";
@@ -84,4 +84,31 @@ test("what was made stays in its place, and nothing else is left when one walks 
   expect(seen(work)).toHaveLength(kept);
   work.kept(false);
   expect(seen(work)).toHaveLength(0);
+});
+test("a mirror costs little: most pictures paint nothing in it, and a new look at it paints all of it again", async () => {
+  const work = new MirrorWork();
+  await work.stands();
+  const { now } = work.mirrors;
+  const [a, b] = eyes as [(typeof eyes)[number], (typeof eyes)[number]];
+  const painted: number[] = [];
+  const gl = {
+    getClearAlpha: () => 1,
+    setClearAlpha() {},
+    setRenderTarget() {},
+    clear() {},
+    render: (_: unknown, eye: PerspectiveCamera) => painted.push(eye.layers.isEnabled(0) ? 0 : 1),
+  } as unknown as WebGLRenderer;
+  const goes = (times: number, { eye } = a) => {
+    painted.length = 0;
+    for (let i = 0; i < times; i++) now.paint(gl, new Scene(), eye);
+    return [0, 1].map((k) => painted.filter((p) => p === k).length);
+  };
+  expect(goes(1)).toEqual([1, 1]);
+  expect(goes(30)).toEqual([0, 10]);
+  // From elsewhere the place is another one, and the same again when it was away.
+  expect(goes(3, b)).toEqual([1, 1]);
+  now.group.visible = false;
+  goes(1);
+  now.group.visible = true;
+  expect(goes(1, b)).toEqual([1, 1]);
 });

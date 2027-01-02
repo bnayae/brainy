@@ -37,7 +37,7 @@ export class FlowerWork implements Work {
   readonly group = new Group();
   readonly #flower = new Flower();
   readonly #gold = new Flower();
-  readonly #old = new Flower();
+  readonly #old = new Flower(true);
   readonly #balance = new Balance();
   readonly #shade = new Shade();
   readonly #goldShade = new Shade();

@@ -235,6 +235,8 @@ function Screens() {
   const sea = usePart("sea", near("sea"));
   const deep = usePart("mine", near("mine"));
   const mountain = usePart("states", near("states"));
+  // The vans with fruit come once the streets are here. Their street opens without them too, so nobody waits for this.
+  usePart("vans", !!far.here);
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {

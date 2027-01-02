@@ -3,7 +3,9 @@ import { Catch } from "./catch";
 import { Cleave } from "./cleave";
 import { Corner } from "./corner";
 import { Craft } from "./craft";
-import type { Friend, Troupe } from "./feat";
+import { fruitOf } from "./cutouts";
+import { Dip } from "./dip";
+import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
 import { Lately, Medley } from "./medley";
 import { Spin } from "./spin";
@@ -18,20 +20,41 @@ import { Toss } from "./toss";
 const LATELY = new Lately();
 /** One can't see that the monkey gives one of them back when that was all it had. */
 const SHARES = 2;
+const APPLE: Fruit = {
+  painted: (craft, most) => fruitOf(craft, "apple", most),
+  wide: 0.2,
+};
+const BERRY: Fruit = {
+  painted: (craft, most) => fruitOf(craft, "berry", most),
+  wide: 0.13,
+  up: 0.3,
+};
 
-/** At the cart with the apples. Whoever builds the cart says who the friend is. */
+/** At the van with the apples. Whoever builds it says who the friend is. */
 export const appleHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
   new Medley(
     [
-      new Toss(craft, calm, troupe, friend),
-      new Star(craft, calm, troupe, friend),
-      new Catch(craft, calm, troupe, friend),
+      new Toss(craft, calm, troupe, friend, APPLE),
+      new Star(craft, calm, troupe, friend, APPLE),
+      new Catch(craft, calm, troupe, friend, APPLE),
     ],
     LATELY,
     (feat, many) => feat !== "catch" || many >= SHARES,
   );
 
-/** At the fruit stand: a corner beside the box, which is the same for the oranges and for the watermelons. */
+/** At the van with the strawberries. */
+export const berryHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
+  new Medley(
+    [
+      new Dip(craft, calm, troupe, BERRY),
+      new Toss(craft, calm, troupe, friend, BERRY),
+      new Catch(craft, calm, troupe, friend, BERRY),
+    ],
+    LATELY,
+    (feat, many) => feat === "dip" || many >= SHARES,
+  );
+
+/** At the van with the oranges: a corner beside the box, which is the same for the oranges and for the watermelons. */
 export class FruitHands {
   readonly corner: Corner;
   readonly #calm: boolean;
@@ -39,7 +62,8 @@ export class FruitHands {
   constructor(stage: Stage, troupe: Troupe) {
     this.#calm = stage.calm;
     this.#troupe = troupe;
-    this.corner = new Corner(new Craft(stage, ...FRUIT.ground), stage.calm);
+    const craft = new Craft(stage, ...FRUIT.ground);
+    this.corner = new Corner(craft, stage.calm);
   }
   of(kind: "orange" | "melon", craft: Craft): ByHand {
     const all = [craft, this.#calm, this.#troupe, this.corner] as const;

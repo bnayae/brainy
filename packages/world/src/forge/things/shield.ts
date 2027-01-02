@@ -48,8 +48,10 @@ export class Shield {
   readonly #body: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #line: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
 
-  constructor(face: T.Texture, plain = false) {
-    const g = turned(PROFILE);
+  /** `far`: one that is seen only from further away, with fewer corners. */
+  constructor(face: T.Texture, plain = false, far = false) {
+    // A blow bends it where it is flat, so its rings stand everywhere.
+    const g = far ? turned(PROFILE, 36, 10) : turned(PROFILE, 60, 26, 0.7);
     this.#u = {
       face: { value: face },
       plain: { value: Number(plain) },

@@ -1,11 +1,18 @@
 import { expect, test } from "vitest";
-import { apples } from "../logic";
+import { apples, fruitMade } from "../logic";
 import { timesApples } from "./apples-street";
 import { shown, words } from "./apples-words";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
 
-const tasks = timesApples.packs.flatMap((p) => p.items);
+/** Those that were written, and many that are made while one plays. */
+let seed = 1;
+const random = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+const made = Array.from({ length: 400 }, (_, i) => fruitMade.makeApples(i % 5, random));
+const tasks = [...timesApples.packs.flatMap((p) => p.items), ...made];
 
 test("whatever one did at the apples, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();
