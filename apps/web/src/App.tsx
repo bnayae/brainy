@@ -8,6 +8,7 @@ import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
+import { heldCards } from "./cards";
 import { Here as Counted, tell } from "./count/tell";
 import {
   comesIn,
@@ -26,7 +27,7 @@ import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
 import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
-import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 
@@ -44,12 +45,20 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const WHO = "brainy.character";
+const MinePage = lazy(() => import("./mine/Mine"));
 /** Every menu leads here, whatever the game. */
 const about: MenuPage = {
   name: he.title,
   Page: ({ inside, onInside, onBack }) => (
     <About accounts={!!backend} inside={inside} onInside={onInside} onBack={onBack} />
   ),
+  signs: {
+    mine: (page) => (
+      <Suspense>
+        <MinePage {...page} />
+      </Suspense>
+    ),
+  },
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
@@ -155,6 +164,7 @@ function Screens() {
         : { ...it, summary: onItsWay(farIs(it.id)) };
     };
     return [
+      mineTopic(heldCards().length),
       placeTopic(here, [
         ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
         ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),

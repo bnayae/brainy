@@ -1,0 +1,131 @@
+import { expect, type Page, test } from "@playwright/test";
+import { stand } from "./menu";
+
+const slow = { timeout: 90_000 };
+const menu = (page: Page) => page.getByRole("region", { name: "הגדרות" });
+const mine = (page: Page) => page.getByRole("dialog", { name: "האזור שלי" });
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-mine-${name}.png` });
+
+/** In the square, with these cards on this device, and the door to one's own place open. */
+async function open(page: Page, cards: string[] = []) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript((cards) => {
+    localStorage.setItem("brainy.keep.cards", JSON.stringify(cards));
+    Object.assign(window, { brainySteps: 4 });
+  }, cards);
+  await page.goto("/");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await page.getByRole("button", { name: "הגדרות" }).click();
+  await stand(page);
+  await menu(page).getByRole("button", { name: "האזור שלי" }).click();
+  await expect(mine(page)).toBeVisible();
+  return errors;
+}
+/** Nothing runs off the screen, or is too small to read or to press. */
+const whole = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>(".mn *")) {
+      const b = e.getBoundingClientRect();
+      if (!b.width || e.closest("svg, img")) continue;
+      const name = `${e.tagName} ${e.textContent?.slice(0, 30)}`;
+      if (e.closest("button, h2, p, input") && (b.left < -1 || b.right > innerWidth + 1))
+        out.push(`side: ${name}`);
+      if (e.matches("button, input") && (b.top < -1 || b.bottom > innerHeight + 1)) out.push(`cut: ${name}`);
+      if (e.matches("button") && Math.min(b.width, b.height) < 47.5) out.push(`small: ${name}`);
+      const says = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
+      if (says && Number.parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`tiny: ${name}`);
+    }
+    return out;
+  });
+
+test.setTimeout(240_000);
+test.use({ actionTimeout: 60_000 });
+
+test("a code is checked on the device, and the way back closes one thing at a time", async ({ page }) => {
+  const errors = await open(page);
+  await expect(mine(page).getByText("כאן יחכו הקלפים של מה שגיליתם.")).toBeVisible();
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "empty");
+  await mine(page).getByRole("button", { name: "קוד", exact: true }).click();
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  const field = mine(page).getByRole("textbox", { name: "הקוד" });
+  await field.fill("trytrytrytry");
+  await expect(field).toHaveValue("TRYT-RYTR-YTRY");
+  await mine(page).getByRole("button", { name: "לפתוח" }).click();
+  await expect(mine(page).getByText("הקוד הזה לא נפתח.")).toBeVisible();
+  expect(asked).toEqual([]);
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "code");
+  // The Back button of the phone: from the code to the sky, and from there to the square.
+  await page.goBack();
+  await expect(field).toBeHidden();
+  await expect(mine(page)).toBeVisible();
+  await page.goBack();
+  await expect(mine(page)).toBeHidden();
+  await expect(menu(page)).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("the card of whoever asked for the jump turns over, and leads back to jump", async ({ page }) => {
+  const errors = await open(page, [
+    ...["hephaestus", "talos", "cyclopes", "prometheus"].map((g) => `greece/${g}`),
+    "thanks/jump",
+  ]);
+  // One sky for everything, and no star over another one or over the words.
+  const stars = await mine(page).locator(".b-star").all();
+  expect(stars).toHaveLength(5);
+  const at = await Promise.all([...stars, mine(page).locator("h2")].map((s) => s.boundingBox()));
+  const clear = (a: (typeof at)[0], b: (typeof at)[0]) =>
+    !a ||
+    !b ||
+    a.x + a.width <= b.x ||
+    b.x + b.width <= a.x ||
+    a.y + a.height <= b.y ||
+    b.y + b.height <= a.y;
+  for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(clear(a, b)).toBe(true);
+  // The lines between them have grown by then.
+  await page.waitForTimeout(2500);
+  await shot(page, "sky");
+  await mine(page).getByRole("button", { name: "הקפיצה" }).click();
+  const card = mine(page).locator(".b-flip");
+  await expect(card).toContainText("נולדה מבקשה שלך");
+  const drawn = () =>
+    card.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+      const all = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
+      let sum = 0;
+      for (let i = 0; i < all.length; i += 401) sum += all[i] ?? 0;
+      return sum;
+    });
+  await page.waitForTimeout(900);
+  await shot(page, "front");
+  // Sideways both sides lie next to each other, and nothing has to be turned.
+  if (await card.evaluate((e) => e.tagName === "BUTTON")) await card.click();
+  await expect(card).toContainText("הרעיון היה שלך");
+  await expect.poll(drawn, slow).toBeGreaterThan(0);
+  const before = await drawn();
+  await expect.poll(drawn, slow).not.toBe(before);
+  await page.waitForTimeout(700);
+  expect(await whole(page)).toEqual([]);
+  await shot(page, "back");
+  await mine(page).getByRole("button", { name: "לקפוץ עכשיו" }).click();
+  await expect(mine(page)).toBeHidden();
+  await expect(menu(page)).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("whoever asked for less motion sees one picture that stands", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, ["thanks/jump"]);
+  await mine(page).getByRole("button", { name: "הקפיצה" }).click();
+  const card = mine(page).locator(".b-flip");
+  if (await card.evaluate((e) => e.tagName === "BUTTON")) await card.click();
+  const picture = () => card.locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL().length);
+  await expect.poll(picture, slow).toBeGreaterThan(50_000);
+  const first = await picture();
+  await page.waitForTimeout(500);
+  expect(await picture()).toBe(first);
+});

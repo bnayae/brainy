@@ -42,6 +42,7 @@ export default defineConfig({
         "free.spec.ts",
         "characters.spec.ts",
         "menu.spec.ts",
+        "mine.spec.ts",
         "about.spec.ts",
         "forge.spec.ts",
         "rain.spec.ts",

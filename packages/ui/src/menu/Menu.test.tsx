@@ -233,6 +233,22 @@ test("a page that the app gives has a button at the foot, and the way back from 
   press("חזרה");
   expect(close).toHaveBeenCalledOnce();
 });
+test("a sign can lead to a page of its own, and what is open inside it closes one at a time", () => {
+  topics.push({ id: "mine", name: "שלי", ask: "מה?", items: [{ id: "open", name: "שלי", note: "3 קלפים" }] });
+  render(
+    <MenuPageContext value={{ name: "אודות", Page: () => null, signs: { mine: PageOfApp } }}>
+      <Screen />
+    </MenuPageContext>,
+  );
+  press("שלי");
+  press("עוד");
+  expect(screen.getByRole("dialog", { name: "בפנים" })).toBeTruthy();
+  press("חזרה");
+  expect(screen.getByRole("dialog", { name: "הדף" })).toBeTruthy();
+  press("חזרה");
+  expect(close).toHaveBeenCalledOnce();
+  topics.pop();
+});
 test("from deep inside such a page one is back in the game at once", () => {
   render(
     <MenuPageContext value={{ name: "אודות", Page: PageOfApp }}>
