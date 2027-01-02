@@ -2,6 +2,8 @@ import {
   type Animal,
   type Answer,
   breathes,
+  type CanoeAnswer,
+  type CanoePoint,
   type Care,
   type CareAnswer,
   type Choice,
@@ -20,7 +22,9 @@ import {
   type Session,
   type State,
   type Tool,
+  type Tree,
   type Was,
+  type Wood,
   ways,
 } from "../logic";
 
@@ -70,12 +74,30 @@ const canyonNames: Record<CareAnswer | Rock | Was, string> = {
   dunes: "דיונות",
   river: "נהר",
 };
+const canoeNames: Record<CanoeAnswer, string> = {
+  strip: "רצועה",
+  all: "כל הקליפה",
+  branches: "ענפים",
+  spring: "אביב",
+  autumn: "סתיו",
+  winter: "חורף",
+  stones: "אבנים חמות",
+  sun: "שמש",
+  hammer: "פטיש",
+  cover: "מכסים",
+  stir: "מערבבים",
+  fan: "מנפנפים",
+  ends: "הקצוות",
+  middle: "האמצע",
+  level: "הכול שווה",
+};
 const isTool = (a: Choice): a is Tool => a in chisels;
 /** What is written under each circle. */
 export function answers(a: Choice): string {
   if (isTool(a)) return chisels[a].name;
   if (a in feastNames) return feastNames[a as FeastAnswer];
   if (a in canyonNames) return canyonNames[a as Rock];
+  if (a in canoeNames) return canoeNames[a as CanoeAnswer];
   if (a in lands) return lands[a as Neighbour];
   const [what, n] = a.split("-");
   if (what === "blows") return n === "1" ? "מכה אחת" : `${n} מכות`;
@@ -156,6 +178,34 @@ export const points: Record<Point, { name: string; side: "left" | "right"; drawi
     side: "right",
     drawing:
       "M12 20.500C7 17 3.500 12.500 4 8.500c1-.8 2-.9 3-.5 1-1.700 2.500-2.200 3.500-1.800q1.500-1.400 3 0c1-.4 2.500.1 3.500 1.800 1-.4 2-.3 3 .5.500 4-3 8.500-8 12M12 20.500V7M12 20.500L7.500 9M12 20.500L16.500 9",
+  },
+  forest: {
+    name: "היער",
+    side: "left",
+    drawing:
+      "M8 20.500V17M8 3.500 3.500 17h9zM16.500 20.500V17.500M16.500 7.500l-3.500 10h7.500zM2.500 20.500h19",
+  },
+  house: {
+    name: "הבית",
+    side: "right",
+    drawing: "M3 11l9-6.500 9 6.500M5 10v10h14V10M10 20v-5.500h4V20M8.500 10.500h7",
+  },
+  fire: {
+    name: "האש",
+    side: "left",
+    drawing:
+      "M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.800 2C12.500 8.500 11 6 12 3M4 20.500l16-2M4 18.500l16 2",
+  },
+  grain: {
+    name: "העץ מקרוב",
+    side: "right",
+    drawing: "M10 3.500a6.500 6.500 0 1 1-.1 0M14.700 14.700l6 6M7.500 5.500v9M10 4v12M12.500 5.500v9",
+  },
+  pod: {
+    name: "תרמיל",
+    side: "left",
+    drawing:
+      "M2.500 7q2 11 9.500 11t9.500-11q-4 3.500-9.500 3.500T2.500 7M8 12.300a1.700 1.700 0 1 1-.1 0M12 13a1.700 1.700 0 1 1-.1 0M16 12.300a1.700 1.700 0 1 1-.1 0",
   },
   // One presses these themselves, where they are in the picture.
   jelly: { name: "אל ה-DNA", side: "left", drawing: "" },
@@ -624,6 +674,160 @@ function rockSaid(session: Session): Said {
   };
 }
 
+// ---- The coast of Canada
+
+const cedars: Record<
+  Tree,
+  {
+    asks: string;
+    looks: string;
+    made: string;
+    why: string;
+    off: Partial<Record<CanoeAnswer, Said>>;
+    forest: string;
+    house: string;
+  }
+> = {
+  bark: {
+    asks: "על החוף הזה חי עם הנוּ-צ'ה-נולת. מקליפת ארז אורגים כאן מחצלות. מה לוקחים מעץ אחד?",
+    looks: "מה לוקחים מהעץ?",
+    made: "לוקחים רק רצועה",
+    why: "כך הארז ממשיך לגדול. מי שאוספות את הקליפה הן בדרך כלל נשים, והן יודעות בדיוק כמה.",
+    off: {
+      all: { title: "לא את כל הקליפה", text: "היא מגינה על העץ, ובלעדיה הוא לא יחיה. אז מה כן לוקחים?" },
+      branches: {
+        title: "לא ענפים",
+        text: "מחצלת אורגים מפסים דקים וארוכים. מאיפה בעץ אפשר לקלף פס כזה?",
+      },
+    },
+    forest: "ארז חי כאן מאות שנים. מה הוא צריך שיישאר לו, כדי להמשיך לגדול?",
+    house: "גם הבית והסירה עשויים מארז. מה יקרה ליער, אם ניקח יותר ממה שצריך?",
+  },
+  season: {
+    asks: "על החוף הזה חי עם הנוּ-צ'ה-נולת. סירה שלמה עושים מארז אחד. באיזו עונה לא כורתים?",
+    looks: "באיזו עונה לא כורתים?",
+    made: "באביב לא כורתים",
+    why: "אז ציפורים מקננות בעצים. מחכים לסתיו או לחורף, ורק אז בוחרים ארז אחד.",
+    off: {
+      autumn: { title: "בסתיו דווקא כן", text: "הגוזלים כבר עפו, והקינים ריקים. באיזו עונה הם מלאים?" },
+      winter: { title: "בחורף דווקא כן", text: "אז אין גוזלים על העצים. באיזו עונה הקינים מלאים?" },
+    },
+    forest: "בין הענפים יש קינים של ציפורים. מתי יש בהם ביצים וגוזלים?",
+    house: "גם הבית עשוי מארז. אפשר לחכות כמה חודשים עד שמביאים עץ. בשביל מי מחכים?",
+  },
+};
+const steams: Record<
+  Wood,
+  {
+    asks: string;
+    looks: string;
+    made: string;
+    why: string;
+    off: Partial<Record<CanoeAnswer, Said>>;
+    fire: string;
+  }
+> = {
+  soft: {
+    asks: "הסירה נחצבה מארז אחד, והיא עוד צרה. מה ירכך את העץ, כדי שאפשר יהיה לפתוח אותה?",
+    looks: "האם העץ מתרכך?",
+    made: "החום והמים מרככים את העץ",
+    why: "האבנים מהאש מחממות את המים, והאדים נכנסים לעץ. עכשיו הוא מתכופף ולא נשבר.",
+    off: {
+      sun: { title: "השמש רק מייבשת אותו", text: "עץ יבש נסדק כשפותחים אותו. מה ייתן לו גם חום וגם מים?" },
+      hammer: { title: "העץ רעד, ונשאר קשה", text: "ממכה חזקה הוא עלול להיסדק. מה ירכך אותו מבפנים?" },
+    },
+    fire: "שמים אבנים באש עד שהן לוהטות. מה יקרה למים, אם אחת מהן תיפול לתוכם?",
+  },
+  steam: {
+    asks: "אבנים לוהטות מחממות את המים שבסירה, אבל האדים בורחים. מה ישאיר אותם ליד העץ?",
+    looks: "האם האדים נשארים?",
+    made: "המחצלות שומרות על האדים",
+    why: "החום נשאר בסירה כמעט שעה, והעץ מתרכך מקצה לקצה. גם המחצלות עשויות מארז.",
+    off: {
+      stir: { title: "האדים ממשיכים לברוח", text: "כשמערבבים, המים רק מתקררים מהר יותר. מה יעצור את האדים?" },
+      fan: { title: "הרוח לקחה את האדים", text: "הם התפזרו, והעץ מתקרר. מה יעצור אותם מלמעלה?" },
+    },
+    fire: "האבנים לוהטות, והן מחממות את המים. לאן הולכים האדים שעולים מהם?",
+  },
+};
+const berries: readonly Said[] = [
+  { title: "דוגמה: שיח אוכמניות", text: "רוצים אוכמניות לעוגה. גם הציפורים אוכלות מהשיח הזה." },
+  { title: "דוגמה: שיח אוכמניות", text: "שואלים: כמה צריך לעוגה אחת? ומה יישאר לציפורים?" },
+  { title: "דוגמה: שיח אוכמניות", text: "ממלאים קערה קטנה ועוצרים. גם בשנה הבאה יהיה מה לקטוף." },
+];
+const pasta: readonly Said[] = [
+  { title: "דוגמה: ספגטי", text: "ספגטי יבש הוא ישר וקשה. אם מכופפים אותו, הוא נשבר." },
+  { title: "דוגמה: ספגטי", text: "שמים אותו בסיר עם מים רותחים. החום והמים נכנסים לתוכו." },
+  { title: "דוגמה: ספגטי", text: "עכשיו הוא רך. אפשר לכופף אותו לכל צורה, והוא לא נשבר." },
+];
+const hammock: readonly Said[] = [
+  { title: "דוגמה: ערסל", text: "ערסל ריק הוא צר, והבד שלו כמעט ישר." },
+  { title: "דוגמה: ערסל", text: "נכנסים אליו, והצדדים שלו מתרחקים זה מזה. מסתכלים עליו מהצד." },
+  { title: "דוגמה: ערסל", text: "מי ששוכב בו נמוך מהחבלים. כשמשהו מתרחב, גם הגובה שלו משתנה." },
+];
+const canoeHints = {
+  bark: ["מחצלת ארוגה מפסים דקים וארוכים. מאיפה בעץ הם באים?", "מה יעזור לעץ להמשיך לגדול אחרי שלקחנו?"],
+  season: ["מי עוד גר בתוך העצים?", "בנקודה 'היער' רואים את הענפים. מתי מגדלים שם גוזלים?"],
+  soft: ["מתי ספגטי מתכופף: כשהוא יבש, או אחרי שבישלו אותו?", "העץ צריך חום וגם מים. מה מביא את שניהם?"],
+  steam: ["מה עושים בסיר, כדי שהמים יישארו חמים?", "אדים עולים למעלה. מה יעצור אותם שם?"],
+  opens: [
+    "לוקחים דף שמקופל לאורך, כמו סירה, ופותחים אותו לאט באמצע.",
+    "בנקודה 'תרמיל' רואים משהו שנפתח כך. מה זז בו למעלה?",
+  ],
+} as const;
+
+function canoeSaid(session: Session): Said {
+  const { canoe } = session;
+  const { phase, point, round, chosen, hints: many, task, tried } = canoe.state;
+  const [tree, wood] = [cedars[task.tree], steams[task.wood]];
+  const step = canoe.example.now;
+  if (step !== null) return [berries, pasta, hammock][round]?.[step] as Said;
+  if (point) {
+    const told: Record<CanoePoint, Said> = {
+      forest: { title: "היער", text: tree.forest },
+      house: { title: "הבית", text: tree.house },
+      fire: { title: "האש", text: wood.fire },
+      grain: {
+        title: "העץ מקרוב",
+        text:
+          round > 1
+            ? "הסיבים עוברים לאורך הסירה, ולא נמתחים. אם הצדדים זזים, מה עוד חייב לזוז?"
+            : "העץ בנוי מסיבים ארוכים, צמודים זה לזה. מה יעזור להם לזוז ולא להישבר?",
+      },
+      pod: { title: "תרמיל של אפונה", text: "לוחצים עליו, והצדדים שלו נפתחים. מה קורה לשני החודים שלו?" },
+    };
+    return told[point];
+  }
+  if (phase === "over")
+    return {
+      title: "הסירה על המים",
+      text: "היא נעשתה מעץ אחד, והאדים פתחו אותה. מאחוריה עובר הלווייתן האפור, בדרך צפונה.",
+      mood: "right",
+    };
+  if (phase === "looks")
+    return { title: [tree.looks, wood.looks, "מה עולה, ומה יורד?"][round] as string, text: "" };
+  const right = phase === "right";
+  if (right || phase === "saw") {
+    const mood = right ? "right" : "wrong";
+    if (round === 2)
+      return {
+        title: right ? "כן, הקצוות עלו" : "דווקא הקצוות עלו",
+        text: "הצדדים זזו החוצה, והקצוות התרוממו. סירה כזאת רחבה, ועוברת טוב יותר מעל גלים.",
+        mood,
+      };
+    const at = round ? wood : tree;
+    return right ? { title: at.made, text: at.why, mood } : { ...(at.off[chosen ?? "all"] as Said), mood };
+  }
+  const hint = canoeHints[([task.tree, task.wood, "opens"] as const)[round] ?? "opens"][many - 1];
+  if (!round) return { title: "קנדה: הארזים שליד הים", text: hint ?? tree.asks };
+  if (round === 2)
+    return {
+      title: "פותחים את הסירה",
+      text: hint ?? "העץ רך, ומושכים את הצדדים החוצה. מה יהיה אז הכי גבוה בסירה?",
+    };
+  return { title: tried.length ? "אז מה כן יעזור?" : "סירה מעץ אחד", text: hint ?? wood.asks };
+}
+
 // ---- Before the globe: who is the next neighbour?
 
 const whale: Said = {
@@ -705,11 +909,12 @@ export function said(session: Session, { phase }: State): Said {
   if (phase === "paper") return paperSaid(session);
   if (phase === "way" || phase === "north") return waySaid(session);
   if (phase === "rock") return rockSaid(session);
+  if (phase === "canoe") return canoeSaid(session);
   if (phase === "sea") return seaSaid(session);
   if (phase === "over")
     return {
-      title: "מקסיקו, הים והגרנד קניון",
-      text: "אפשר לצאת שוב: השאלות יהיו אחרות, ובים ישחו חיות אחרות.",
+      title: "מקסיקו, ארצות הברית וקנדה",
+      text: "הלווייתן האפור עובר ליד שלושתן. אפשר לצאת שוב, והשאלות יהיו אחרות.",
       mood: "right",
     };
   return {

@@ -41,7 +41,9 @@ export interface Rig {
 const shoulder: Joint = { name: "shoulder", at: [66, 232], along: [-0.14, 0.99], over: [-25, 95] };
 const elbow: Joint = { name: "elbow", at: [44, 388], along: [0.16, 0.99], over: [-60, -40] };
 const wrist: Joint = { name: "wrist", at: [66, 510], along: [0.16, 0.99], over: [-44, -6] };
-const chisel: Joint = { name: "chisel", at: [432, 372], along: [0, 1], over: [-300, -290] };
+/** The arm that holds the chisel, and the chisel in that hand. */
+const left: Joint = { name: "left", at: [342, 384], along: [1, 0], over: [-2, 20] };
+const chisel: Joint = { name: "chisel", at: [422, 386], along: [0, 1], over: [-300, -290] };
 /** The man who cuts paper, in Mexico. */
 const craftsman: Rig = {
   size: [487, 1021],
@@ -56,10 +58,10 @@ const craftsman: Rig = {
   hips: 560,
   feet: 1000,
   parts: [
-    { from: [418, 288, 446, 496], at: [490, 631], joints: [chisel] },
-    { from: [413, 322, 455, 366], at: [490, 235], joints: [] },
-    { from: [400, 378, 468, 425], at: [490, 283], joints: [] },
-    { from: [0, 385, 180, 678], at: [490, 334], joints: [shoulder, elbow, wrist] },
+    { from: [341, 344, 444, 423], at: [490, 235], joints: [left] },
+    { from: [408, 288, 436, 496], at: [490, 615], joints: [left, chisel] },
+    { from: [370, 330, 454, 430], at: [490, 827], joints: [left] },
+    { from: [0, 385, 180, 678], at: [490, 318], joints: [shoulder, elbow, wrist] },
     { from: [0, 194, 114, 423], at: [490, 2], joints: [shoulder] },
   ],
 };
@@ -91,5 +93,33 @@ const ranger: Rig = {
     { from: [293, 395, 352, 474], at: [453, 525], joints: [] },
   ],
 };
-export const rigs = { craftsman, ranger };
+/** The woman on the coast of Canada who opens a canoe with steam. */
+const builder: Rig = {
+  size: [565, 1200],
+  sheet: [789, 1200],
+  head: { at: [240, 105], half: [80, 100], neck: [240, 208], chin: 192, collar: 244 },
+  eyes: [
+    { at: [231, 97], half: [14.5, 8] },
+    { at: [285, 102], half: [12.5, 7.5] },
+  ],
+  lids: { from: -2.5, tone: 0.84 },
+  chest: { at: [240, 340], half: [140, 130] },
+  hips: 600,
+  feet: 1180,
+  parts: [
+    {
+      from: [0, 466, 220, 829],
+      at: [568, 2],
+      joints: [{ name: "elbow", at: [54, 474], along: [0.1, 0.99], over: [-60, -40] }],
+    },
+    {
+      from: [388, 380, 565, 496],
+      at: [568, 369],
+      joints: [{ name: "other", at: [400, 448], along: [1, 0.05], over: [-60, -40] }],
+    },
+    { from: [0, 449, 107, 529], at: [568, 489], joints: [] },
+    { from: [359, 386, 446, 497], at: [568, 573], joints: [] },
+  ],
+};
+export const rigs = { craftsman, ranger, builder };
 export type Who = keyof typeof rigs;

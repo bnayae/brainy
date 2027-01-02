@@ -3,6 +3,8 @@ import {
   Canyon,
   type CanyonSight,
   floor,
+  Inlet,
+  type InletSight,
   type Inside,
   type Journey,
   type Room,
@@ -25,15 +27,17 @@ import {
   type Session,
   type State,
   type Was,
+  type Wood,
   ways,
+  type woods,
 } from "../logic";
 import { drawings, isShape } from "./signs";
 import { answers } from "./words";
 
-/** The places that one comes into: two stops in countries, and the window under the sea. Null: before the globe. */
-export const downs = ["paper", "sea", "rock"] as const;
+/** The places that one comes into: three stops in countries, and the window under the sea. Null: before the globe. */
+export const downs = ["paper", "sea", "rock", "canoe"] as const;
 export type Down = (typeof downs)[number];
-type Rooms = { paper: Yard; sea: SeaWindow; rock: Canyon };
+type Rooms = { paper: Yard; sea: SeaWindow; rock: Canyon; canoe: Inlet };
 /** What the circles on the ground are, when one chooses. */
 export type Pick = Choice | "again";
 export const nameOf = (p: Pick) => (p === "again" ? "עוד פעם" : answers(p));
@@ -57,6 +61,7 @@ const WAITS: Record<Down, { tall: Spot; wide: Spot }> = {
   // Lower in the picture, so that one sees the board over whoever stands there.
   paper: { tall: [0.46, 1.72], wide: [0.68, 1.3] },
   rock: { tall: [0.46, 1.72], wide: [0.68, 1.3] },
+  canoe: { tall: [0.46, 1.72], wide: [0.68, 1.3] },
   sea: { tall: [0, -0.17], wide: [-0.68, 0.05] },
 };
 /** How far under the middle of a circle its name is, in metres of the floor and in pixels: the circles here are small. */
@@ -138,6 +143,7 @@ export class Scene {
       paper: new Yard(signal, this.#calm),
       sea: new SeaWindow(signal, this.#calm),
       rock: new Canyon(signal, this.#calm),
+      canoe: new Inlet(signal, this.#calm),
     };
     this.#rooms = rooms;
     this.#brings();
@@ -206,6 +212,7 @@ export class Scene {
     if (where === "sea") this.#shows(now);
     if (where === "paper") rooms.paper.show(this.#paper());
     if (where === "rock") rooms.rock.show(this.#rock());
+    if (where === "canoe") rooms.canoe.show(this.#canoe());
     if (where !== this.#where) this.#goes(where, where && rooms[where]);
     if (where && !this.#inside) return;
     this.#stands();
@@ -232,8 +239,8 @@ export class Scene {
   }
   #stood = "null";
   /** The country that one is in. */
-  get #land(): Yard | Canyon | null {
-    return this.#where === "paper" || this.#where === "rock" ? (this.#rooms?.[this.#where] ?? null) : null;
+  get #land(): Yard | Canyon | Inlet | null {
+    return this.#where && this.#where !== "sea" ? (this.#rooms?.[this.#where] ?? null) : null;
   }
   /** Into a room as soon as it is here, or out to the globe. */
   #goes(where: Down | null, room: Room | null) {
@@ -333,6 +340,22 @@ export class Scene {
     // Whoever thinks of another time sees once more what stayed, and that it doesn't belong there.
     const again = point === "trace" || phase === "saw";
     return { near: again ? task.rock : near, lit: task.rock, was };
+  }
+  /** What one sees at the canoe. */
+  #canoe(): InletSight {
+    const { canoe } = this.#session;
+    const { task, round, phase, point, chosen } = canoe.state;
+    const step = canoe.example.now;
+    const [looks, right] = [phase === "looks", phase === "right"];
+    if (step !== null) return { near: round === 1 ? `pasta-${step as 0 | 1 | 2}` : null, steams: round > 1 };
+    if (!round) return { goes: looks, near: point ?? (right && task.tree === "bark" ? "bark" : null) };
+    if (round === 1) {
+      const steams = task.wood === "steam" || (right && chosen === "stones");
+      const works = looks ? (chosen as (typeof woods)[Wood][number]) : null;
+      return { near: point, works, steams, covered: right && chosen === "cover" };
+    }
+    const over = phase === "over";
+    return { near: point, steams: !over, opens: phase !== "guess", floats: over };
   }
   /** What one sees through the window. */
   #shows({ sea: s }: State) {

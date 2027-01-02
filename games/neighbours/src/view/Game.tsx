@@ -19,7 +19,14 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { canyonFiles, type Journey, journeyFiles, seaFiles, yardFiles } from "@brainy/world/journey";
+import {
+  canyonFiles,
+  inletFiles,
+  type Journey,
+  journeyFiles,
+  seaFiles,
+  yardFiles,
+} from "@brainy/world/journey";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -37,7 +44,13 @@ import "./game.css";
 const SidePoints = lazy(() => import("@brainy/ui/points"));
 
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [...journeyFiles(), ...yardFiles(), ...seaFiles(), ...canyonFiles()];
+export const files = () => [
+  ...journeyFiles(),
+  ...yardFiles(),
+  ...seaFiles(),
+  ...canyonFiles(),
+  ...inletFiles(),
+];
 
 /** How often time goes on while one looks after somebody, in seconds. */
 const TICK = 0.1;
@@ -363,7 +376,14 @@ export default function Game({
 }
 
 /** What stands for each of them on the map. */
-const SIGNS = { paper: "chisel", way: "US", sea: "window", rock: "lime", north: "CA" } as const;
+const SIGNS = {
+  paper: "chisel",
+  way: "US",
+  sea: "window",
+  rock: "lime",
+  north: "CA",
+  canoe: "ends",
+} as const;
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
 function learnTopic(session: Session, close: () => void): MenuTopic {
   const places: Record<Place, { name: string; note: string; words: string[] }> = {
@@ -391,6 +411,11 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
       name: "ומי השכנה מכאן?",
       note: "מוצאים על הגלובוס את המדינה הבאה אחרי ארצות הברית, לפי רמז",
       words: ["קנדה", "גבול", "ניאגרה", "גלובוס"],
+    },
+    canoe: {
+      name: "סירה מעץ אחד",
+      note: "איך שומרים על הארזים של קנדה, ואיך אדים פותחים סירה",
+      words: ["קנדה", "ארז", "סירה", "קאנו", "אדים", "יער"],
     },
   };
   return {

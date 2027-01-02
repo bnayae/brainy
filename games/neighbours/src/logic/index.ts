@@ -1,6 +1,18 @@
 // The one door between the two sides (AGENTS.md): the view takes everything from here.
 
 export {
+  Canoe,
+  type CanoeAnswer,
+  type CanoePoint,
+  type CanoeState,
+  STEAMS,
+  stands,
+  type Tree,
+  trees,
+  type Wood,
+  woods,
+} from "./canoe";
+export {
   BLOW,
   type Craft,
   type Feast,

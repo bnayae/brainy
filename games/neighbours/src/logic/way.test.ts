@@ -50,7 +50,7 @@ test("whoever found it sets off at once, and all the places count at the end", (
     s.next();
   }
   expect(s.state.phase).toBe("over");
-  expect(moments).toEqual(["sea-breath", "canyon-read"]);
+  expect(moments).toEqual(["sea-breath", "canyon-read", "canoe-opened"]);
   expect(results).toHaveLength(1);
   expect(results[0]?.total).toBeGreaterThan(3);
   s.next();

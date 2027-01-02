@@ -6,6 +6,7 @@ import {
   type Answer,
   BLOW,
   breathes,
+  type Canoe,
   type Canyon,
   type Choice,
   FOLLOWS,
@@ -17,6 +18,7 @@ import {
   rocks,
   SEES,
   Session,
+  STEAMS,
   type Way,
 } from "../logic";
 import Game, { forget } from "./Game";
@@ -170,6 +172,39 @@ test("in the canyon one finds out for whom it is kept, reads its wall, and goes 
   press("קנדה");
   press("לדלג אל הסוף");
   press("הלאה");
+  expect(title("קנדה: הארזים שליד הים")).toBeTruthy();
+  expect(onFinish).not.toHaveBeenCalled();
+});
+
+test("on the coast of Canada one learns what is taken of a cedar, softens the wood, and sees the canoe open", async () => {
+  const onFinish = vi.fn();
+  start({ onFinish, saved: { phase: "canoe", canoe: { tree: "bark", wood: "soft", round: 0 } } });
+  press("כל הקליפה");
+  await goes(STEAMS.tree + 0.2);
+  expect(title("לא את כל הקליפה")).toBeTruthy();
+  press("הלאה");
+  press("רצועה");
+  press("לדלג אל הסוף");
+  expect(title("לוקחים רק רצועה")).toBeTruthy();
+  press("הלאה");
+  press("פטיש");
+  press("לדלג אל הסוף");
+  expect(title("העץ רעד, ונשאר קשה")).toBeTruthy();
+  press("הלאה");
+  press("אבנים חמות");
+  press("לדלג אל הסוף");
+  expect(title("החום והמים מרככים את העץ")).toBeTruthy();
+  press("הלאה");
+  await act(async () => void (await import("@brainy/ui/points")));
+  press("תרמיל");
+  expect(title("תרמיל של אפונה")).toBeTruthy();
+  press("ממשיכים");
+  press("האמצע");
+  press("לדלג אל הסוף");
+  expect(title("דווקא הקצוות עלו")).toBeTruthy();
+  press("הלאה");
+  expect(title("הסירה על המים")).toBeTruthy();
+  press("הלאה");
   expect(onFinish).toHaveBeenCalledOnce();
   press("עוד פעם");
   expect(title("מקסיקו: מתכוננים ליום המתים")).toBeTruthy();
@@ -221,7 +256,7 @@ test("nothing that helps or explains names the one that goes up, and every word 
     reads();
     s.next();
     const lands = () => {
-      const here = s.here as Paper | Way | Canyon;
+      const here = s.here as Paper | Way | Canyon | Canoe;
       const { phase, round, tried } = here.state;
       if (phase === "guess") {
         const told = [reads()];
@@ -250,6 +285,15 @@ test("nothing that helps or explains names the one that goes up, and every word 
             /כולם|מציירים/,
             find === "trace" ? /אבן ה?(גיר|חול|בוץ)/ : /למטה הייתה/,
             /היה (כאן )?ים|דיונ|נהר/,
+          ][round] as RegExp;
+          expect(all).not.toMatch(answer);
+        } else if (s.state.phase === "canoe") {
+          // Neither what one takes of the tree, nor when one doesn't, nor what softens the wood or keeps the steam.
+          const { tree, wood } = s.canoe.state.task;
+          const answer = [
+            tree === "bark" ? /רצוע/ : /אביב/,
+            wood === "soft" ? /אבנים חמות/ : /מכס|מחצלת על/,
+            /קצוות|קצה/,
           ][round] as RegExp;
           expect(all).not.toMatch(answer);
         } else if (round === 2) expect(all).not.toMatch(/50|חמישים/);
@@ -304,7 +348,7 @@ test("nothing that helps or explains names the one that goes up, and every word 
         s.next();
       }
     }
-    for (let guard = 0; ["rock", "north"].includes(s.state.phase) && guard < 60; guard++) lands();
+    for (let guard = 0; ["rock", "north", "canoe"].includes(s.state.phase) && guard < 60; guard++) lands();
     expect(rocks).toContain(s.rock.state.task.rock);
     expect(s.state.phase).toBe("over");
     reads();

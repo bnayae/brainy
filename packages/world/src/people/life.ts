@@ -44,7 +44,7 @@ const arm = (shoulder: number, elbow: number, wrist: number): Arm => ({
 // ---- The man who cuts paper: a few blows with the mallet on his chisel, and then he looks how it is, or at the child.
 
 /** The mallet on the chisel, as high as it goes before a blow, and held low between them. */
-const ON = arm(-47.5, -67.5, 53);
+const ON = arm(-56.5, -70.5, 75);
 const UP = arm(-43, -90, 39);
 const LOW = arm(-8, -30, 6);
 const ROUND = 5.6;
@@ -76,7 +76,10 @@ function cuts(t: number): Goal {
       if (i === blows.length - 1) joints = mix(joints, LOW, soft(0.2, 0.75, after));
     }
   });
-  joints.chisel = 0.02 * jolt + 0.05 * soft(last + 0.9, last + 1.3, s) * soft(ROUND, ROUND - 0.5, s);
+  // His hand holds the chisel all the time. When he stops he lifts it a little off the paper, to see what it cut.
+  const lifts = soft(last + 0.7, last + 1.2, s) * soft(ROUND - 0.1, ROUND - 0.7, s);
+  joints.left = -0.07 * lifts + 0.006 * jolt;
+  joints.chisel = 0.02 * jolt + 0.05 * lifts;
   const works = soft(last + 0.9, last + 0.5, s) + soft(ROUND - 0.5, ROUND, s);
   const since = Math.min(...blows.map((b) => (s >= b ? s - b : 99)));
   return {
@@ -116,9 +119,37 @@ const tells = (t: number, a: Around): Goal => {
   };
 };
 
-const acts: Record<Who, (t: number, a: Around) => Goal> = { craftsman: cuts, ranger: tells };
+// ---- The woman at the canoe: her open hand shows it, and the tongs in the other one close now and then
+
+const shows = (t: number, a: Around): Goal => {
+  const round = Math.floor(t / 6.8);
+  const s = t - round * 6.8;
+  const looks = a.to === "child" ? soft(2.6, 3.2, s) * soft(6.2, 5.6, s) : 1;
+  const talks = (1 - looks) * soft(0.2, 0.9, s) * soft(2.9, 2.3, s);
+  const sky = a.to === "sky" ? 1 : 0;
+  return {
+    turn: 0.9 * looks,
+    nod: looks * (0.5 * sky - 0.45 * (1 - sky)),
+    lean: 0.03 * looks - 0.02 * talks * Math.sin(s * 2.2),
+    look: [0.8 * looks, looks * (0.5 * sky - 0.5 * (1 - sky))],
+    lid: 0.12 * looks * (1 - sky),
+    joints: {
+      other:
+        0.03 -
+        talks * (0.16 + 0.12 * Math.sin(s * 4)) -
+        looks * (0.12 + 0.3 * sky - 0.06 * Math.sin(t * 2.3)),
+      elbow: -0.03 - 0.03 * Math.sin(t * 0.7) - (0.1 + 0.28 * luck(round + 3)) * looks,
+    },
+  };
+};
+
+const acts: Record<Who, (t: number, a: Around) => Goal> = { craftsman: cuts, ranger: tells, builder: shows };
 /** How somebody stands who only looks on. */
-const rest: Record<Who, Arm> = { craftsman: LOW, ranger: { elbow: -0.04, other: -0.02 } };
+const rest: Record<Who, Arm> = {
+  craftsman: LOW,
+  ranger: { elbow: -0.04, other: -0.02 },
+  builder: { elbow: -0.03, other: 0.03 },
+};
 
 /** What makes a painted person live. */
 export class Life {
@@ -156,7 +187,7 @@ export class Life {
       lid: 0,
       joints: { ...rest[this.#who] },
     };
-    const looks = around.to === "child" ? sees : acts.ranger(this.#time, around);
+    const looks = around.to === "child" ? sees : acts[this.#who](this.#time, around);
     const head = (name: "turn" | "nod" | "lean" | "lid") => {
       // Between two pieces of work they look at the child too.
       const free = name === "lid" ? 0 : 1 - Math.min(1, Math.abs(own.look[0]) / 0.7);

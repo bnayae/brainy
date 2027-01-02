@@ -1,4 +1,5 @@
 import type { Showing, SoFar } from "@brainy/game-sdk";
+import { Canoe, type CanoeAnswer, type CanoePoint, type CanoeState } from "./canoe";
 import { Paper, type PaperAnswer, type PaperPoint, type PaperState } from "./paper";
 import { Canyon, type RockAnswer, type RockPoint, type RockState } from "./rock";
 import { type Answer, Sea, type SeaPoint, type SeaState } from "./sea";
@@ -10,14 +11,14 @@ export interface Result {
   durationMs: number;
 }
 /** What one chooses, and what one may look at from the side, in any of the places. */
-export type Choice = Answer | PaperAnswer | RockAnswer | Neighbour;
-export type Point = SeaPoint | PaperPoint | RockPoint | WayPoint;
+export type Choice = Answer | PaperAnswer | RockAnswer | CanoeAnswer | Neighbour;
+export type Point = SeaPoint | PaperPoint | RockPoint | CanoePoint | WayPoint;
 /**
  * Where one has something to find out, in the order of the way: `paper` is the yard in Mexico, `way` is before the globe,
  * where one looks for the next neighbour, `sea` is the window under the ship, `rock` is the canyon in the United States,
- * and `north` is before the globe again.
+ * `north` is before the globe again, and `canoe` is the coast of Canada.
  */
-export const places = ["paper", "way", "sea", "rock", "north"] as const;
+export const places = ["paper", "way", "sea", "rock", "north", "canoe"] as const;
 export type Place = (typeof places)[number];
 /** `opens` says what one finds out on this way, and at the end one sees all of it. */
 export type Phase = "opens" | Place | "over";
@@ -28,15 +29,24 @@ interface All {
   sea: Sea;
   rock: Canyon;
   north: Way;
+  canoe: Canoe;
 }
 export type State = { phase: Phase } & {
-  [P in Place]: { paper: PaperState; way: WayState; sea: SeaState; rock: RockState; north: WayState }[P];
+  [P in Place]: {
+    paper: PaperState;
+    way: WayState;
+    sea: SeaState;
+    rock: RockState;
+    north: WayState;
+    canoe: CanoeState;
+  }[P];
 };
 /** What the app hears of when one goes on from there. */
 const MOMENTS: Partial<Record<Place, string>> = {
   paper: "paper-cut",
   sea: "sea-breath",
   rock: "canyon-read",
+  canoe: "canoe-opened",
 };
 export interface Options {
   onFinish(result: Result): void;
@@ -75,12 +85,13 @@ export class Session {
       sea: new Sea(r, first, kept.sea),
       rock: new Canyon(r, first, kept.rock),
       north: new Way("US", r, first, kept.north),
+      canoe: new Canoe(r, first, kept.canoe),
     };
     for (const p of places) all[p].onChange = () => this.#changed();
     return all;
   }
   #make(): State {
-    const { paper, way, sea, rock, north } = this.#all;
+    const { paper, way, sea, rock, north, canoe } = this.#all;
     return {
       phase: this.#phase,
       paper: paper.state,
@@ -88,6 +99,7 @@ export class Session {
       sea: sea.state,
       rock: rock.state,
       north: north.state,
+      canoe: canoe.state,
     };
   }
   #changed() {
@@ -106,6 +118,9 @@ export class Session {
   }
   get rock() {
     return this.#all.rock;
+  }
+  get canoe() {
+    return this.#all.canoe;
   }
   get sea() {
     return this.#all.sea;

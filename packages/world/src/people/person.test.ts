@@ -104,8 +104,8 @@ describe("the man who cuts paper", () => {
     const life = new Life("craftsman", p);
     const rig = rigs.craftsman;
     const hand = rig.parts.find((q) => q.joints.some((j) => j.name === "wrist")) as Rig["parts"][number];
-    const face: At = [135, 660];
-    const top: At = [432, 292];
+    const face: At = [127, 663];
+    const top: At = [422, 292];
     let [hits, was] = [0, 99];
     for (let i = 0; i < 60 * 12; i++) {
       life.step(1 / 60, i / 60, { child: [1.2, 1.6], works: true, to: "child" }, false);
@@ -114,7 +114,7 @@ describe("the man who cuts paper", () => {
         hits++;
         const [x, y] = partAt(rig, p.pose, hand, face);
         const [a, b] = bodyAt(rig, p.pose, top);
-        expect(Math.hypot(x - a, y - b)).toBeLessThan(22);
+        expect(Math.hypot(x - a, y - b)).toBeLessThan(9);
       }
       was = since;
     }

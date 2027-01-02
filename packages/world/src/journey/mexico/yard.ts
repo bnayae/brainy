@@ -106,7 +106,7 @@ const PATH: Ways<readonly Flat[]> = {
   wide: [[-3.4, 0.1], [-1.2, 0.05], [0.9, -0.15], [2, -0.55], [2.7, -1.2], [3.1, -1.8]], // biome-ignore format: one after the other
 };
 /** His own block, beside him: how far from his middle, how high and how wide. */
-const BLOCK = { x: 0.338, top: 0.9, wide: 0.36 } as const;
+const BLOCK = { x: 0.322, top: 0.9, wide: 0.36 } as const;
 /** So many bits of paper jump up from under his chisel. */
 const CHIPS = 6;
 const PETALS = 190;
