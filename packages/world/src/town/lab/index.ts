@@ -37,6 +37,8 @@ const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust
  * What the street of chemistry has and no other place: glass and what is in it, a sign of light, a line of light in the
  * ground, the wall of the elements, and what wakes when somebody comes near. Its code comes only with that street.
  */
+/** What is said to somebody who comes from another place. It stays until its words go away by themselves. */
+const GREETS = "greets";
 export class Lab {
   readonly joins: Joins;
   /** Where the pool is: x, height, z, and how wide it is from its middle. */
@@ -138,12 +140,18 @@ export class Lab {
     if (told) this.#wall?.choose(null);
     return told ?? this.#wall?.tap(x, y, cam, this.#rest) ?? null;
   }
+  /** Lights some of the elements for as long as one is here, and says why. */
+  greets({ lights, name, text }: { lights: readonly string[]; name: string; text: string }): Told | null {
+    if (!this.#wall) return null;
+    this.#wall.shine(lights);
+    return { key: GREETS, name, text };
+  }
   hush() {
     this.#wall?.choose(null);
   }
   /** What was told about is still awake, or lit. */
   near(key: string): boolean {
-    return this.#wakes.near(key) || !!this.#wall?.near(key);
+    return key === GREETS || this.#wakes.near(key) || !!this.#wall?.near(key);
   }
   /** How much the eye should still rise, so that a chosen element stands under its words. */
   rise(cam: T.PerspectiveCamera): number {

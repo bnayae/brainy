@@ -2,7 +2,7 @@ import type { Session } from "./session";
 
 /**
  * The one thing to do now, at the bench. There is always exactly one, so nobody stands there and wonders (next.test.ts).
- * pick: which bar it is. known: on from it. copper, tin: how much of it. change: the last try didn't hold, so the same again
+ * pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. copper, tin: how much of it. change: the last try didn't hold, so the same again
  * won't either. pour, strike. why: on to the reason. again: back to the parts. question, sum: on in a test. reason: which
  * one it is. fly: the plate goes to the giant. order: the next one. watch: something is being shown, and goes on by itself.
  * card, over: a page of its own has it.
@@ -10,6 +10,9 @@ import type { Session } from "./session";
 export type Step =
   | "pick"
   | "known"
+  | "guess"
+  | "peek"
+  | "work"
   | "copper"
   | "tin"
   | "change"
@@ -27,10 +30,12 @@ export type Step =
   | "over";
 
 export function stepOf(session: Session): Step {
-  const { phase, know, mix, test, verdict, tried, struck, card } = session.state;
+  const { phase, know, mix, test, verdict, tried, struck, card, trial } = session.state;
   switch (phase) {
     case "know":
       return know.right ? "known" : "pick";
+    case "trial":
+      return ({ guess: "guess", load: "watch", seen: "peek", look: "work" } as const)[trial.at];
     case "mix":
       if (!session.given.includes("copper") && !mix.copper) return "copper";
       if (!session.given.includes("tin") && !mix.tin) return "tin";
