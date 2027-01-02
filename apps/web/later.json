@@ -1,12 +1,64 @@
 {
-  "body": { "files": ["town/body/*", "town/vessel/*"], "stays": ["town/body/boards.avif"] },
-  "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
-  "languages": { "files": ["town/languages/*", "words/*"], "stays": [] },
-  "mine": { "files": ["town/mine/*"], "stays": [] },
-  "mouths": { "files": ["mouth/*", "mirrors/*/*"], "stays": [] },
-  "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
-  "physics": { "files": ["town/physics/*"], "stays": [] },
-  "sea": { "files": ["town/sea/*", "ways/to/sea.avif"], "stays": [] },
+  "body": {
+    "files": ["town/body/*", "town/vessel/*"],
+    "stays": ["town/body/boards.avif"]
+  },
+  "countries": {
+    "files": ["town/globe-*/*"],
+    "stays": ["town/globe-*/face.webp"]
+  },
+  "shelf_home": {
+    "files": ["words/home.*", "words/voice-*-home.mp3"],
+    "stays": []
+  },
+  "shelf_clothes": {
+    "files": ["words/clothes.*", "words/voice-*-clothes.mp3"],
+    "stays": []
+  },
+  "shelf_school": {
+    "files": ["words/school.*", "words/voice-*-school.mp3"],
+    "stays": []
+  },
+  "shelf_city": {
+    "files": ["words/city.*", "words/voice-*-city.mp3"],
+    "stays": []
+  },
+  "shelf_nature": {
+    "files": ["words/nature.*", "words/voice-*-nature.mp3"],
+    "stays": []
+  },
+  "shelf_tools": {
+    "files": ["words/tools.*", "words/voice-*-tools.mp3"],
+    "stays": []
+  },
+  "shelf_adventure": {
+    "files": ["words/adventure.*", "words/voice-*-adventure.mp3"],
+    "stays": []
+  },
+  "languages": {
+    "files": ["town/languages/*", "words/*"],
+    "stays": []
+  },
+  "mine": {
+    "files": ["town/mine/*"],
+    "stays": []
+  },
+  "mouths": {
+    "files": ["mouth/*", "mirrors/*/*"],
+    "stays": []
+  },
+  "music": {
+    "files": ["music/*.m4a"],
+    "stays": ["music/take-the-lead-1.m4a"]
+  },
+  "physics": {
+    "files": ["town/physics/*"],
+    "stays": []
+  },
+  "sea": {
+    "files": ["town/sea/*", "ways/to/sea.avif"],
+    "stays": []
+  },
   "places": {
     "files": [
       "town/*/*",

@@ -60,7 +60,7 @@
   font-size: var(--text-m);
 }
 
-.b-bag-all b,
+.b-bag-all > ul b,
 .b-found b {
   font-weight: inherit;
 }
@@ -106,12 +106,12 @@
   justify-items: center;
   gap: 26px;
 }
-.b-bag-all ul {
+.b-bag-all > ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 150px));
   gap: 26px 14px;
 }
-.b-bag-all button {
+.b-bag-all > ul button {
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -212,7 +212,7 @@
   .b-bag-all {
     gap: 12px;
   }
-  .b-bag-all ul {
+  .b-bag-all > ul {
     display: flex;
     align-items: end;
     gap: 40px;
@@ -295,4 +295,18 @@
   .b-found .b-bag-thing {
     animation: none;
   }
+}
+
+/* ---- What is kept in it for good, in a pocket of its own */
+.b-bag-pocket {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: 100%;
+  padding-top: 18px;
+  border-top: 1px solid var(--thin);
+  text-align: center;
+}
+.b-bag-pocket h3 {
+  font-size: var(--text-m);
 }

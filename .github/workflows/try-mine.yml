@@ -16,7 +16,7 @@ jobs:
       - run: |
           export VITE_WAITING_GAMES=1
           npm run build
-          npm run e2e -- mine.spec --project=${{ matrix.size }}
+          npm run e2e -- underground.spec --project=${{ matrix.size }}
       - name: Small pictures
         if: always()
         run: |
@@ -27,7 +27,7 @@ jobs:
           done
   film:
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { part: [enters, moved] } }
+    strategy: { fail-fast: false, matrix: { part: [crews, crews-other, tired] } }
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +48,6 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /dev/null
           cd apps/web/film
           [ -f sound.raw ] || head -c 192000 /dev/zero > sound.raw
-          ffmpeg -y -loglevel error -framerate 30 -i %05d.jpg -f s16le -ar 48000 -ac 2 -i sound.raw -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k -af apad -shortest part.mp4
+          ffmpeg -y -loglevel error -framerate 30 -i %05d.jpg -f s16le -ar 48000 -ac 2 -i sound.raw -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -af apad -shortest part.mp4
           ls -l part.mp4
           base64 -w 3000 part.mp4 | sed "s#^#PIC ${{ matrix.part }} #"

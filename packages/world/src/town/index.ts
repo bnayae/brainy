@@ -16,10 +16,11 @@ export {
   placeById,
   places,
   secrets,
+  streetOf,
   type TownPlace,
   titles,
   views,
   waysFrom,
 } from "./places";
 export type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
-export { type Door, type Onward, Town, type TownOptions } from "./town";
+export { type Door, type Guide, type Onward, Town, type TownOptions } from "./town";

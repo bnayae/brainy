@@ -51,13 +51,9 @@ export const views = {
   /** The door that one pushes. */
   door: both(shot([3.3, 2.0, -3.7], [0.3, 1.3, -7.2], 50), shot([2.9, 2.05, -2.9], [0.55, 1.5, -7.2], 58)),
   /** Through the long arch, to those who dig: all four places, two below and two above, and each with its lantern. */
-  crew: both(
-    shot([3.3, 0.95, -7.2], [3.9, 2, -13.6], 39),
-    shot([3.15, 0.85, -7.1], [3.9, 1.14, -13.6], 50),
-    {
-      stand: { wide: [1.9, -5.7, Math.PI - 0.5], tall: [1.9, -5.7, Math.PI - 0.5] },
-    },
-  ),
+  crew: both(shot([3.3, 0.95, -7.2], [3.9, 2, -13.6], 39), shot([3.15, 0.85, -7.1], [3.9, 1.14, -13.6], 50), {
+    stand: { wide: [1.9, -5.7, Math.PI - 0.5], tall: [1.9, -5.7, Math.PI - 0.5] },
+  }),
   /** The fire that is under the shaft of this hall now. */
   hearth: both(shot([1.0, 2.0, 2.4], [-2.2, 2.1, -3.8], 52), shot([-0.5, 1.9, 4.2], [-2.3, 2.7, -3.9], 62), {
     stand: { wide: [-0.4, -0.9, Math.PI + 0.7], tall: [-0.9, -0.2, Math.PI + 0.55] },

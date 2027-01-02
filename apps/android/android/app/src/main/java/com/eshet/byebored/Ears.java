@@ -31,7 +31,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Listens to one sentence with the recognizer of the phone, for the search in the menu (apps/web/src/voice.ts).
+ * Listens to one sentence with the recognizer of the phone, for the search in the menu and for the box of suggestions, which
+ * listens to one sentence after another (apps/web/src/voice.ts).
  * It keeps no sound and sends nothing by itself. When the phone knows the language on the device, that is the one used, and
  * the sound stays there. Otherwise the recognizer of the phone decides, and it may send the sound to its maker.
  * The microphone is asked for only when somebody presses it.
@@ -50,6 +51,8 @@ public class Ears extends Plugin {
     private int turn;
     /** The phone shows its question about the microphone, which also covers the app for a moment. */
     private boolean asksLeave;
+    /** The app isn't on the screen, and then no turn begins. */
+    private boolean away;
     /** Does the phone know the language on the device? Null until it was asked. */
     private Boolean stays;
 
@@ -82,7 +85,11 @@ public class Ears extends Plugin {
         main.post(() -> {
             silence();
             turn = mine;
-            if (getPermissionState("microphone") == PermissionState.GRANTED) listen(call);
+            if (away) {
+                call.resolve();
+                turn = 0;
+                end(mine, "silence");
+            } else if (getPermissionState("microphone") == PermissionState.GRANTED) listen(call);
             else {
                 asksLeave = true;
                 requestPermissionForAlias("microphone", call, "answered");
@@ -116,10 +123,17 @@ public class Ears extends Plugin {
     @Override
     protected void handleOnPause() {
         super.handleOnPause();
+        away = !asksLeave;
         if (turn == 0 || asksLeave) return;
         int mine = turn;
         silence();
         end(mine, "silence");
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        away = false;
     }
 
     @Override

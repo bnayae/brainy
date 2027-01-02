@@ -39,8 +39,12 @@ export const rightOf = (task: DoorsTask) => task.doors.findIndex((d) => isRight(
 
 /** Why it is so, what it is called, or how one reckons it. */
 export type Reason = "sides" | "equal" | "point" | "bent" | "open" | "many" | `#${number}` | `=${string}`;
+/** So many shapes one meets by their names, each of them another one, before one goes on to counting. */
+const NAMES_FIRST = 3;
 const rules: PickRules<DoorsTask, Door, Reason> = {
   levels: LEVELS,
+  least: (level) => (level ? 1 : NAMES_FIRST),
+  about: (task) => ("n" in task ? task.n : undefined),
   options: (task) => task.doors,
   right: isRight,
   reasons(task, random) {

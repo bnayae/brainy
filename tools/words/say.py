@@ -207,7 +207,7 @@ def chime(seconds: float = 1.5) -> np.ndarray:
 
 
 def bell() -> dict:
-    out = {"bell": None}
+    out = {"chime": None}
     for who in ("she", "he", "they"):
         out[f"stops-{who}"] = (ASK, f"{NAMES[who]} fˈɪnɪʃt {RANG}")
     for act, (who, doing, did, what) in AMID.items():
@@ -263,6 +263,7 @@ FILES = {
     "en-first": ("32k", {**STONES, **shelf(EN["first"])}),
     "en-food": ("32k", shelf(EN["food"])),
     "en-animals": ("32k", shelf(EN["animals"])),
+    **{f"en-{k}": ("32k", shelf(EN[k])) for k in ("home", "clothes", "school", "city", "nature", "tools", "adventure")},
     "en-now": ("24k", now()),
     "en-days": ("24k", days()),
     "en-thrice": ("24k", thrice("spill plant eat rain")),

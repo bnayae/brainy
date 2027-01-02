@@ -7,6 +7,7 @@ import {
   Help,
   Menu,
   Progress,
+  Run,
   SettingsButton,
   Signpost,
   Stick,
@@ -32,6 +33,7 @@ import { useKeys } from "./keys";
 import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
+import TableSign, { TABLE } from "./TableSign";
 import { World } from "./World";
 import "./game.css";
 
@@ -46,6 +48,8 @@ export const files = () => [
 const BENCH = "bench";
 /** The square that the gate leads back to. */
 const HOME = "square";
+/** Where the table of sparks over the furnace leads: to the street with the house of the elements. */
+const ELEMENTS = "chemistry";
 /** How long the giant is seen before a card comes over him, and how long when he is whole and waves. */
 const LOOKS = 1300;
 const WAVES = 2200;
@@ -186,6 +190,8 @@ export default function Game({
   const [tale, setTale] = useState<Story | null>(null);
   const [taste, setTaste] = useState(false);
   const [guide, setGuide] = useState(false);
+  /** What one looks into at the anvil. */
+  const [look, setLook] = useState<string | null>(null);
   const help = useHelp();
   const [sky, setSky] = useState<{ card: string | null } | null>(null);
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
@@ -224,13 +230,23 @@ export default function Game({
 
   const tell = (id: string) => setTale(stories.find((s) => s.id === id) ?? null);
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
+  const elements = ways?.find((w) => w.id === ELEMENTS)?.go;
   const act = useCallback(() => {
     if (session.state.open && session.choice) return session.choice.pick(pick);
+    if (look) return setLook(null);
     if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
     if (spot) return setTale(stories.find((s) => s.id === spot) ?? null);
     town?.goIn();
-  }, [spot, pick, town, session]);
+  }, [spot, pick, town, session, look]);
+  // It is there only while the plate waits for the hammer.
+  const waiting = state.open && state.phase === "strike" && !state.struck;
+  useEffect(() => {
+    if (!waiting) setLook(null);
+  }, [waiting]);
+  // A glass has the letters, so what lies under it has none.
+  const peeks = !!look || (state.phase === "trial" && state.trial.at === "look");
+  useEffect(() => scene.inside(peeks), [scene, peeks]);
   const onWalk = useCallback(() => {
     setWalked(true);
     // Between the circles of a question one walks, and only whoever goes further leaves it.
@@ -249,7 +265,7 @@ export default function Game({
   // Only while an amount is set its circle takes the place of the stick. Otherwise one can always just walk away.
   const sets = state.open && state.phase === "mix" && session.given.length < 2;
   const walks = !!town && !over && !covered && !sets;
-  useKeys(town, walks, act, onWalk);
+  useKeys(town, walks, act, onWalk, state.open);
   // Nothing moves behind a board that is read from, and the menu.
   const { busy } = session;
 
@@ -263,6 +279,7 @@ export default function Game({
     Number(!!card) +
     Number(!!sky) +
     Number(!!sky?.card) +
+    Number(!!look) +
     Number(state.open);
   const back = () => {
     if (menu) return signs.back();
@@ -272,6 +289,7 @@ export default function Game({
     if (tale) return setTale(null);
     if (card) return session.seen();
     if (sky) return setSky(sky.card ? { card: null } : null);
+    if (look) return setLook(null);
     if (state.open) return session.leave();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -283,13 +301,16 @@ export default function Game({
     spot === BENCH
       ? { name: "לשולחן העבודה", drawing: work }
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
+  const doorName = door?.to === ELEMENTS ? `אל ${TABLE}` : "חזרה לכיכר";
   const say =
     spot === BENCH
-      ? "כאן יוצקים ברונזה. לוחצים על הסדן."
+      ? "כאן יוצקים ברונזה ובונים ממנה ענק. לוחצים על הסדן."
       : story
         ? `כאן מחכה הסיפור על ${story.title}.`
         : door
-          ? "כאן חוזרים לכיכר."
+          ? door.to === ELEMENTS
+            ? "כאן ממשיכים אל הטבלה המחזורית."
+            : "כאן חוזרים לכיכר."
           : walked
             ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
             : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
@@ -367,7 +388,9 @@ export default function Game({
               onPick={setPick}
               onAway={() => session.leave()}
               onAside={setSide}
-              onThrough={() => setLeaving({ go: () => out?.() })}
+              onThrough={(to) => setLeaving({ go: () => (to === ELEMENTS ? elements : out)?.() })}
+              // First one made bronze, and then one may go and see where its two metals belong.
+              grows={() => !!elements && !session.state.open && session.state.made > 0}
               onTrip={() => setWalked(true)}
               onOff={() => setFlat(true)}
             />
@@ -376,6 +399,7 @@ export default function Game({
             <section className="b-message bf-sheet" data-long>
               <div className="b-panel bf-board">
                 <h2>מה עושים בנפחייה?</h2>
+                <p>מערבבים נחושת ובדיל למתכת קשה יותר, ברונזה, ובונים ממנה ענק.</p>
                 <Button onClick={() => session.come()}>יוצקים ברונזה</Button>
                 {stories.map((s) => (
                   <Button key={s.id} look="quiet" onClick={() => tell(s.id)}>
@@ -398,7 +422,8 @@ export default function Game({
           )}
           {town && !state.open && !over && (
             <>
-              {door && <Door name="חזרה לכיכר" ready beside={!!shown} onPress={() => town.goIn()} />}
+              {walks && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
+              {door && <Door name={doorName} ready beside={!!shown} onPress={() => town.goIn()} />}
               {shown && (
                 <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
@@ -408,6 +433,7 @@ export default function Game({
                 <img src={FACE} alt="" width="72" height="72" />
                 <p>{task}</p>
               </div>
+              <TableSign town={town} />
               {side && !shown && (
                 <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
                   {work}
@@ -415,13 +441,23 @@ export default function Game({
               )}
               {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">
-                {spot ? action.name : door ? "חזרה לכיכר" : ""}
+                {spot ? action.name : door ? doorName : ""}
               </p>
             </>
           )}
           {state.open && (town || flat) && !over && (
             <div className="bf-bench" data-phase={state.phase}>
-              <Bench session={session} flat={flat} here={pick} onGo={(i) => town?.goToPick(i)} />
+              <Bench
+                session={session}
+                flat={flat}
+                here={pick}
+                onGo={(i) => town?.goToPick(i)}
+                look={look}
+                onLook={(id) => {
+                  sound.play("tap");
+                  setLook(id);
+                }}
+              />
             </div>
           )}
           {offer && (

@@ -1,9 +1,11 @@
 import type { Act, Task } from "@brainy/world/town";
-import { type MakePlay, Mark, Watch } from "@brainy/world/town/plays";
+import { type MakePlay, Name, Watch } from "@brainy/world/town/plays";
 import { BONE_HINTS, type Body, Bones } from "../logic";
 import { NEXT } from "./acts";
 import { bones as street } from "./bones-street";
 import { bonesWords } from "./bones-words";
+import { BONE } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 
 export { street };
@@ -44,7 +46,7 @@ const make: MakePlay = (o) => {
   const { calm, scene, bones } = o.stage;
   const all = street.packs[0]?.items ?? [];
   const game = new Bones(all);
-  const name = new Mark(street.title, [2.6, 1.75, -6.4], 0.66);
+  const name = new Name(street.title, [2.6, 1.75, -6.4], 0.66);
   const watch = new Watch(calm);
   scene.scene.add(name.mesh);
   scene.glows.push(name.mesh);
@@ -98,10 +100,16 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: BONE, at: [3.4, -4.9], sight: [0, 0.1, -9.6] },
+      (on) => {
+        bones?.call(on);
+      },
+    ),
     side: 0,
     loose: true,
     facing: () => null,
-    step(dt, { x, z }, cam) {
+    step(dt, { x, z }, cam, hint = 0) {
       const was = on;
       [at.x, at.z] = [x, z];
       on = reach.body(on, x, z);
@@ -123,7 +131,7 @@ const make: MakePlay = (o) => {
       const to = SHOTS[look?.at ?? "person"][cam.aspect < 1 ? "tall" : "wide"];
       watch.step(dt, !!look, to, cam);
       const far = Math.hypot(x, z + 9.6);
-      name.step(on ? 0 : Math.min(1, Math.max(0, (17 - far) / 3)), cam);
+      name.step(on ? 0 : (1 - hint) * Math.min(1, Math.max(0, (17 - far) / 3)), cam);
       tell();
     },
     act() {

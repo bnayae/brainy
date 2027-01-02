@@ -2,7 +2,20 @@ import { quiet } from "./ahead";
 
 /** What the install of the Android app doesn't hold: apps/web/later.json says which files are in each part. */
 export type Part =
-  "body" | "countries" | "languages" | "mine" | "mouths" | "music" | "physics" | "places" | "sea" | "sketch";
+  | "body"
+  | "countries"
+  | "languages"
+  | "mine"
+  | "mouths"
+  | "music"
+  | "physics"
+  | "places"
+  | "sea"
+  | "sketch"
+  | `shelf_${Apart}`;
+/** The shelves of the street of words that come one by one, each once somebody is about to get to it. */
+export const apart = ["home", "clothes", "school", "city", "nature", "tools", "adventure"] as const;
+type Apart = (typeof apart)[number];
 
 /** The side of the Android app. In a browser there is none: there every file is a request away. */
 interface Shelf {
@@ -52,8 +65,14 @@ export async function bring(part: Part, onShare?: (share: number) => void): Prom
 /** Brings parts one after another, while nothing is being built. What doesn't come now comes the next time. */
 export async function bringQuietly(parts: readonly Part[]): Promise<void> {
   if (allHere()) return;
-  for (const part of parts) {
-    await quiet();
-    await bring(part).catch(() => {});
-  }
+  for (const part of parts) await bringOne(part);
+}
+/** Brings one part while nothing is being built. False: it couldn't come now, and may be asked for again. */
+export async function bringOne(part: Part): Promise<boolean> {
+  if (allHere()) return true;
+  await quiet();
+  return bring(part).then(
+    () => true,
+    () => false,
+  );
 }

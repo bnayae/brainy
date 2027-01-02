@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { doors } from "../logic";
+import { cluesOf, doors } from "../logic";
 import { geometryDoors } from "./doors-street";
-import { shown, words } from "./doors-words";
+import { CLUES, NAMES, shown, words } from "./doors-words";
 import { unread } from "./sums";
-import { teaches } from "./teaches";
+import { readable, teaches } from "./teaches";
 
 const tasks = geometryDoors.packs.flatMap((p) => p.items);
 
@@ -50,4 +50,31 @@ test("help shows another one step by step, and never says what comes out of one'
     },
     [180, 360],
   );
+});
+
+test("what is asked says first what one finds out, and all five shapes of the first level are there", () => {
+  const first = tasks.filter((t) => t.level === 0);
+  expect(new Set(first.flatMap((t) => ("n" in t ? [t.n] : [])))).toEqual(new Set([3, 4, 5, 6, 8]));
+  for (const task of tasks) {
+    const game = new doors.Doors({
+      tasks: [task],
+      kept: { ...doors.keptOf(null), at: task.level },
+      keep() {},
+    });
+    const { name, text } = words(game.state);
+    expect(name).toMatch(/\?$/);
+    expect(text).toMatch(/^(לומדים|מגלים) .*עוברים בשער/);
+  }
+});
+
+test("a point at the side says how one finds out, and never which door it is", () => {
+  for (const task of tasks)
+    for (const clue of cluesOf(task)) {
+      const said = CLUES[clue].says(task);
+      readable(said);
+      if (!("n" in task)) continue;
+      const all = `${said.name} ${said.text}`;
+      expect(all, `${task.id} ${clue}`).not.toContain(`${task.n} צלעות`);
+      if (clue !== "triangle" && clue !== "cut") expect(all).not.toContain(NAMES[task.n]);
+    }
 });

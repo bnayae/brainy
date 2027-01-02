@@ -19,6 +19,12 @@ void rig(inout vec3 p,inout vec3 n,float k){vS=step(3.5,k)*step(k,5.5);if(k<1.5)
  vec3 o=j?${low}:mast(p.y),x=j?normalize(${high}-${low}):normalize(vec3(0.,1.,.018));float a=(r.y-(j?${JIB}:${MAIN}))*r.x;
  p=mix(p,o+about(p-o,x,a),w);n=mix(n,about(n,x,a),w);}`;
 
+/** At these heights a sail is looked at from above: the main sail, and the one in front at the same height over the water. */
+const CUTS = { jib: [0.12, 0.34], main: [0.26, 0.5] } as const;
+/** From the edge of a sail that meets the wind to the one behind. */
+const ALONG = 7;
+export type SailName = keyof typeof CUTS;
+
 /** What the boat is painted with in a place: how light falls there. `lit` and `mist` are what sea/paint.ts has. */
 export interface Under {
   head: string;
@@ -32,6 +38,8 @@ const SIDES = "0.,.173,.274,.352,.415,.459,.476,.475,.446,.392,.315,.219,.113";
 /** Nothing of the water is inside the boat. `b` is a point, seen from the boat. */
 export const DRY = `bool dry(vec2 b){float t=(b.y+1.930)/.3325;if(t<0.||t>11.99||abs(b.x)>.5)return false;const float S[13]=float[13](${SIDES});int i=int(t);return abs(b.x)<mix(S[i],S[i+1],fract(t));}`;
 
+/** A sail, seen from above at one height: seven places from the edge that meets the wind to the one behind, in the boat. */
+export type Cut = T.Vector3[];
 interface Points {
   B0: number[];
   B1: number[];
@@ -62,6 +70,10 @@ export class Boat {
   readonly shake = { value: 0.12 };
   readonly time: T.IUniform<number>;
 
+  /** The sails as they are seen from above, before their ropes do anything. */
+  readonly #cuts: Record<SailName, T.Vector3[][]> = { jib: [], main: [] };
+  #points!: Points;
+
   /** `ropes`: each of its sails can be let out and pulled in. */
   constructor(file: ArrayBuffer, skin: T.Texture, under: Under, time: T.IUniform<number>, ropes = false) {
     this.time = time;
@@ -90,6 +102,8 @@ export class Boat {
       size: { value: new T.Vector4(...d.move, d.scale) },
     };
     const v = (p: number[]) => `vec3(${p.map((x) => x.toFixed(4)).join(",")})`;
+    this.#points = d.points;
+    if (ropes) this.#cut(d);
     const { B0, B1, G0, G1, JT, JH, MZ } = d.points;
     const bend = `attribute vec4 paint,part;uniform vec4 size;uniform float gather,lower,shake,time;${ropes ? RIG(v(JT), v(JH)) : ""}
 const vec3 B0=${v(B0)},B1=${v(B1)},G0=${v(G0)},G1=${v(G1)};
@@ -131,6 +145,43 @@ void main(){vec3 p=position*size.w+size.xyz,n=normal;bend(p,n);if(part.x>3.5&&pa
       this.group.add(m);
     }
   }
+  #cut({ pos, part, move, scale }: { pos: Int16Array; part: Uint8Array; move: number[]; scale: number }) {
+    for (const k of ["jib", "main"] as const)
+      this.#cuts[k] = CUTS[k].map((high) =>
+        Array.from({ length: ALONG }, (_, i) => {
+          const [at, all] = [new T.Vector3(), { n: 0 }];
+          for (let j = 0; j < part.length; j += 4) {
+            const [u, v] = [(part[j + 2] as number) / 255, (part[j + 3] as number) / 255];
+            if (part[j] !== (k === "jib" ? 5 : 4) || Math.round(u * (ALONG - 1)) !== i) continue;
+            // The nearer it is to this height, the more it counts.
+            const near = Math.max(0, 1 - Math.abs(v - high) / 0.17) + 1e-6;
+            at.add(v1.set(pos[j] as number, pos[j + 1] as number, pos[j + 2] as number).multiplyScalar(near));
+            all.n += near;
+          }
+          return at.multiplyScalar(scale / (all.n || 1)).add(v1.fromArray(move));
+        }),
+      );
+  }
+  /** Where one of the sails is now, in the world: what `RIG` does to it, for these few places. */
+  cut(sail: SailName, level: number, into: T.Vector3[]) {
+    const { JT, JH, MZ } = this.#points;
+    const r = this.ropes.value;
+    const jib = sail === "jib";
+    const [side, out] = jib ? [r.x, r.y - JIB] : [r.z, r.w - MAIN];
+    if (jib) axis.fromArray(JH).sub(v1.fromArray(JT)).normalize();
+    else axis.set(0, 1, 0.018).normalize();
+    for (const [i, p] of (this.#cuts[sail][level] ?? []).entries()) {
+      const o = jib ? v1.fromArray(JT) : v1.set(0, p.y, MZ + 0.018 * p.y);
+      const at = into[i] ?? new T.Vector3();
+      into[i] = at.copy(p);
+      at.x *= side;
+      at.sub(o)
+        .applyAxisAngle(axis, out * side)
+        .add(o)
+        .applyMatrix4(this.group.matrixWorld);
+    }
+    return into;
+  }
   dispose() {
     this.group.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
@@ -140,3 +191,4 @@ void main(){vec3 p=position*size.w+size.xyz,n=normal;bend(p,n);if(part.x>3.5&&pa
     this.group.removeFromParent();
   }
 }
+const [v1, axis] = [new T.Vector3(), new T.Vector3()];

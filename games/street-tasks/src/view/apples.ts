@@ -1,15 +1,19 @@
 import {
   APPLE_CART,
   AppleCart,
+  appleHand,
   Crate,
   type CrateLook,
   type CratePlace,
+  Friend,
   type PlayOptions,
+  type Troupe,
 } from "@brainy/world/town/plays";
 import { type ApplesTask, apples } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./apples-words";
 import { handed, saidOf, swiped } from "./by-hand";
+import { APPLE } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -45,8 +49,12 @@ export const applesStation =
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<apples.Apples> => {
     const id = "apples";
     const game = new apples.Apples({ tasks, kept: apples.keptOf(kept(id)), keep });
-    const crate = new Crate(o.stage, "apple");
+    const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
+    const friend = new Friend();
+    const crate = new Crate(o.stage, "apple", (c) => appleHand(c, o.stage.calm, troupe, friend));
     const cart = new AppleCart(crate, o.stage.calm);
+    friend.monkey = cart.monkey;
+    friend.basket.copy(cart.basket);
     const { craft, pads: at } = crate;
     const circle = circles();
     let pads: Pads = { all: [], at };
@@ -65,6 +73,7 @@ export const applesStation =
       const nth = over ? s.solved - 1 : s.solved;
       const treat = !over ? null : apples.treatOf(s, nth) ? "prize" : "plain";
       const { cloth, ...box } = boxOf(s, game.picked);
+      crate.hand.many = t.take;
       const name = `${t.id} ${nth}`;
       cart.show({ name, takes: t.ask === "took" ? null : t.take, cloth });
       full = s.phase === "do";
@@ -82,10 +91,12 @@ export const applesStation =
     return {
       id,
       title: "דוכן התפוחים",
+      drawing: APPLE,
       game,
       door: craft.spot(0, APPLE_CART.line),
       name: craft.out([0, 3.9, 0.6]),
       side: APPLE_CART.ground[2],
+      facing: () => (crate.hand.faces === null ? null : APPLE_CART.ground[2] + crate.hand.faces),
       big: BIG,
       holds: (x, z, on) => reach.apples(on, x, z),
       shot: (_at, upright) => crate.shot(upright),
@@ -103,7 +114,7 @@ export const applesStation =
       hold: (x, y, cam) => swiped(crate, x, y, cam, () => o.onSound("throw")),
       words: () => {
         const said = words(game.state, game.picked);
-        const text = saidOf(crate, "apple");
+        const text = saidOf(crate);
         return text ? { ...said, text } : said;
       },
       example,
