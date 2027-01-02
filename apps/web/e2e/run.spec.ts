@@ -63,8 +63,8 @@ async function did(page: Page, what: RegExp) {
 class Fingers {
   readonly #down = new Map<number, { x: number; y: number }>();
   constructor(readonly cdp: CDPSession) {}
-  #send(type: "touchStart" | "touchMove" | "touchEnd") {
-    const touchPoints = [...this.#down].map(([id, at]) => ({ id, ...at }));
+  #send(type: "touchStart" | "touchMove" | "touchEnd", fingers = [...this.#down]) {
+    const touchPoints = fingers.map(([id, at]) => ({ id, ...at }));
     return this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   }
   down(id: number, x: number, y: number) {
@@ -75,9 +75,11 @@ class Fingers {
     this.#down.set(id, { x, y });
     return this.#send("touchMove");
   }
+  /** `touchEnd` lifts the fingers that it names, so it names only this one. */
   up(id: number) {
+    const lifted = [...this.#down].filter(([other]) => other === id);
     this.#down.delete(id);
-    return this.#send("touchEnd");
+    return this.#send("touchEnd", lifted);
   }
   /** A quick move from where the finger is, and where it comes to. */
   async flick(id: number, dx: number, dy: number) {
@@ -142,9 +144,13 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   await fingers.down(3, sx, 300);
   await fingers.move(3, sx + 40, 300);
   await fingers.up(3);
-  await runs(4);
+  await expect(page.locator(".b-run")).toHaveAttribute("data-held", "true");
+  await runs(6.4);
+  // Let go, one runs as with the stick alone again.
   await fingers.up(2);
   await expect(page.locator(".b-run")).not.toHaveAttribute("data-held", "true");
+  await expect.poll(async () => (await seen(page)).speed, slow).toBeLessThan(5.6);
+  await runs(5);
   round = false;
   await circling;
   await expect(page.locator(".b-frame h1")).toHaveText("כיכר המזרקה");
@@ -308,9 +314,11 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
   const [first, second] = [await jumps(), await jumps()];
   await shot(page, "7-bridge");
   const part = Math.abs(second - first);
-  // The first tasks have a bridge with marks at the quarters or the eighths.
-  const of = [4, 8].find((n) => Math.abs(part - 1 / n) < 0.012) ?? 0;
-  expect(of, `from ${first} to ${second}`).toBeGreaterThan(0);
+  // The tasks are made up, and the first ones have a mark at each of the parts that they ask about.
+  const asks = await page.locator(".tw-told .tw-part").first().innerText();
+  const of = Number(asks.match(/\d+/g)?.[1]);
+  expect(of, asks).toBeGreaterThan(1);
+  expect(Math.abs(part - 1 / of), `from ${first} to ${second}, in parts of ${of}`).toBeLessThan(0.012);
   for (const at of [first, second]) expect(Math.abs(at * of - Math.round(at * of))).toBeLessThan(0.05);
   // It gets there, and the answer is still one's own press.
   await expect(page.locator(".tw-told")).toContainText("לעמוד על");
