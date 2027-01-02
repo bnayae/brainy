@@ -4,7 +4,7 @@ import { askedFor, looksFor } from "./globe";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
-import { clear, looksAtAnother, showStick } from "./walk";
+import { clear, looksAtAnother, showStick, where } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -251,7 +251,16 @@ test.describe("walking between the places", () => {
     };
     const [x, y] = pool[test.info().project.name] as [number, number];
     const told = page.locator(".tw-told");
+    const came = await where(page);
     await expect(async () => {
+      // Before the pool woke a touch there means its ground, and one goes to it. Then the pool is elsewhere in the picture,
+      // so one comes to the street once more.
+      const now = await where(page);
+      if (came && now && Math.hypot(now.x - came.x, now.z - came.z) > 0.3) {
+        await page.reload();
+        await at(page, "רחוב הכימיה");
+        await page.waitForTimeout(3000);
+      }
       await page.mouse.click(x, y);
       await expect(told).toBeVisible({ timeout: 2000 });
     }).toPass(slow);
