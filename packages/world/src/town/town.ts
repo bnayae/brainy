@@ -45,7 +45,7 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
+import { closeUp, filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
 import type { Held, Learned, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
@@ -797,7 +797,7 @@ export class Town {
       this.#shown.add(to);
       try {
         const way = this.#ways.has(to) && viewOf(to);
-        const view = await this.#picture(way || (views[to] ?? ""));
+        const view = await this.#picture(way || (closeUp[to] ?? views[to] ?? ""));
         if (this.#dead) return;
         if (way) this.#ways.show(to, view);
         else this.#gates.show(to, view);

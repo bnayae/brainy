@@ -34,6 +34,8 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("ways/to/sea.avif")])).toBe("sea");
   // The valley of the snow and the wall comes to whoever is in the street of chemistry, where one sees it through its gate.
   expect(partOf([file("town/states/snow.avif")])).toBe("states");
+  expect(partOf([file("town/states/gate.avif")])).toBe("states");
+  // The map shows a small picture of it before.
   expect(partOf([file("town/views/states.avif")])).toBeUndefined();
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");

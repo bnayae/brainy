@@ -566,6 +566,14 @@ export const views: Record<string, string> = {
   states: new URL("../../assets/town/views/states.avif", import.meta.url).href,
 };
 
+/**
+ * The same, larger, for whoever stands right before the gate. It is of the part that the place itself is of, and the gate
+ * is closed until that part is here. The map and the menu take the small one.
+ */
+export const closeUp: Record<string, string> = {
+  states: new URL("../../assets/town/states/gate.avif", import.meta.url).href,
+};
+
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
 export interface PlaceMap {
   url: string;
