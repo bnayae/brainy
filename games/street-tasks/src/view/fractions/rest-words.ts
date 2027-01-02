@@ -176,7 +176,10 @@ export function shown(task: RestTask): readonly Words[] {
     },
     {
       name: `כל ${board.n} ${names} הם קרש`,
-      text: `מ-${all} יוצאים ${boardsOf(fit)}, ונשארו ${part.n}`.replace("יוצאים קרש", "יוצא קרש"),
+      text:
+        fit === 1
+          ? `מ-${all} יוצא קרש אחד, ונשארו ${part.n}`
+          : `מ-${all} יוצאים ${fit} קרשים, ונשארו ${part.n}`,
     },
     { name: `נשארו ${part.n} מתוך ${board.n}: ${over(part)} מקרש`, text: "את השארית מודדים בקרש, לא בשלם" },
     {

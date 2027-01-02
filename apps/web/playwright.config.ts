@@ -57,6 +57,7 @@ export default defineConfig({
         "physics.spec.ts",
         "electric.spec.ts",
         "mirrors.spec.ts",
+        "race.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
         "fractions.spec.ts",

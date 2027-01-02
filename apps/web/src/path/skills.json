@@ -938,6 +938,20 @@
     "subject": "english"
   },
   {
+    "id": "english-hear-vowels",
+    "name": "מבדילים בשמיעה בין ship ל-sheep, ובין cap ל-cup",
+    "needs": ["english-words-apart"],
+    "place": "race",
+    "subject": "english"
+  },
+  {
+    "id": "english-hear-consonants",
+    "name": "מבדילים בשמיעה בין three ל-tree, ובין vet ל-wet",
+    "needs": ["english-words-apart"],
+    "place": "race",
+    "subject": "english"
+  },
+  {
     "id": "fall-together",
     "name": "כבד וקל נופלים יחד",
     "needs": [],

@@ -1,5 +1,9 @@
 import { listeners } from "../count/tell";
+import { holdOld } from "./old";
 import type { Moment, Path } from "./path";
+
+// Now, before anything is played.
+holdOld();
 
 /**
  * The only thing of the lanterns that opens with the app. What is heard before the rest of it is here waits. It stays on

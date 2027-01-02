@@ -28,6 +28,7 @@ const games = [
   "rain-cycle",
   "vessel-journey",
   "live-mistakes",
+  "ear-race",
   "monster-sea",
   "wind-sailing",
 ].map((id) => `game/${id}`);

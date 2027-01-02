@@ -1,4 +1,5 @@
 import { sign as forge } from "@brainy/bronze-forge/sign";
+import { sign as race } from "@brainy/ear-race/sign";
 import { sign as electric } from "@brainy/electric-street/sign";
 import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
@@ -27,6 +28,7 @@ const made = [
   rain,
   vessel,
   mistakes,
+  race,
   physics,
   sea,
   winds,
@@ -89,6 +91,7 @@ export const inGames: Record<string, string> = {
   vessel: vessel.id,
   physics: physics.id,
   mirrors: mistakes.id,
+  race: race.id,
   sea: sea.id,
   winds: winds.id,
 };
@@ -103,6 +106,7 @@ export const partOf: Record<string, Part> = {
   [vessel.id]: "body",
   [physics.id]: "physics",
   [mistakes.id]: "mouths",
+  [race.id]: "race",
   [sea.id]: "sea",
   [winds.id]: "sea",
 };
@@ -113,6 +117,7 @@ export const comesIn: Partial<Record<Part, string>> = {
   languages: "square",
   mouths: "languages",
   physics: "square",
+  race: "languages",
   sea: "square",
 };
 

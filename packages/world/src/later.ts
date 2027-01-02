@@ -11,6 +11,7 @@ export type Part =
   | "news"
   | "physics"
   | "places"
+  | "race"
   | "sea"
   | "sketch"
   | "talks"

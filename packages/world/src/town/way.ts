@@ -7,6 +7,8 @@ import { BODY, stand, type Walk } from "./walk";
 type Spot = [x: number, z: number];
 
 const SQUARE = 0.5;
+/** And where that finds nothing. */
+const FINE = 0.2;
 /** Room beside the body: what one needs to get through, and what one likes to have. */
 const TIGHT = 0.08;
 const EASY = 0.7;
@@ -30,23 +32,27 @@ export function straight(walk: Walk, a: Spot, b: Spot, room = TIGHT): boolean {
 
 /** The corners of the way, without the first point and with the last one. Null when there is none. */
 export function wayTo(walk: Walk, from: Spot, to: Spot): Spot[] | null {
+  // Whoever walked into a nook between two things gets out of it the same way, where only the body itself goes through.
+  return found(walk, from, to, SQUARE, TIGHT) ?? found(walk, from, to, FINE, 0);
+}
+function found(walk: Walk, from: Spot, to: Spot, square: number, tight: number): Spot[] | null {
   const [x0, x1, z0, z1] = walk.room;
-  const wide = Math.ceil((x1 - x0) / SQUARE) + 1;
-  const deep = Math.ceil((z1 - z0) / SQUARE) + 1;
-  const at = (i: number): Spot => [x0 + (i % wide) * SQUARE, z0 + Math.floor(i / wide) * SQUARE];
+  const wide = Math.ceil((x1 - x0) / square) + 1;
+  const deep = Math.ceil((z1 - z0) / square) + 1;
+  const at = (i: number): Spot => [x0 + (i % wide) * square, z0 + Math.floor(i / wide) * square];
   // What a square is like: 0 nobody asked yet, 1 blocked, 2 narrow, 3 easy.
   const known = new Uint8Array(wide * deep);
   const like = (i: number) => {
     if (!known[i]) {
       const [x, z] = at(i);
-      known[i] = !fits(walk, x, z, TIGHT) ? 1 : fits(walk, x, z, EASY) ? 3 : 2;
+      known[i] = !fits(walk, x, z, tight) ? 1 : fits(walk, x, z, EASY) ? 3 : 2;
     }
     return known[i] as number;
   };
   /** The free squares around a point that one gets to from it. */
   const doors = (p: Spot) => {
-    const cx = Math.round((p[0] - x0) / SQUARE);
-    const cz = Math.round((p[1] - z0) / SQUARE);
+    const cx = Math.round((p[0] - x0) / square);
+    const cz = Math.round((p[1] - z0) / square);
     const near: number[] = [];
     for (let r = 0; r < 4 && !near.length; r++)
       for (let z = cz - r; z <= cz + r; z++)
@@ -87,7 +93,7 @@ export function wayTo(walk: Walk, from: Spot, to: Spot): Spot[] | null {
       if (kind < 2) continue;
       // Not over the corner of something.
       if (dx && dz && (like(cz * wide + x) < 2 || like(z * wide + cx) < 2)) continue;
-      const now = mine + long * SQUARE * (kind === 3 ? 1 : NARROW);
+      const now = mine + long * square * (kind === 3 ? 1 : NARROW);
       if (now >= (cost[j] as number) - 1e-5) continue;
       cost[j] = now;
       before[j] = i;

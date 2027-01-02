@@ -583,7 +583,6 @@
     "איזו צורה סוגרת את הרצפה?": "Which shape tiles the floor?"
   },
   "games/street-tasks/src/view/doors.ts": {
-    "הבנתי, לשערים": "Got it, to the gates",
     "מכירים צורות": "Getting to know shapes"
   },
   "games/street-tasks/src/view/ferry-street.ts": {
@@ -706,14 +705,18 @@
     "שבר הוא מספר, עם מקום בין 0 ל-1": "A fraction is a number, with a place between 0 and 1",
     "אותו חלק, בחלקים קטנים יותר": "The same part, in smaller pieces",
     "שברים שווים, הרחבה וצמצום": "Equivalent fractions, scaling up and simplifying",
+    "עשרוני ואחוזים": "Decimals and percents",
     "השוואה בין שברים": "Comparing fractions",
+    "סדר וגודל על הקו מ-0 עד 1, ואחריו": "Order and size on the number line, from 0 to 1 and beyond",
     "חיבור וחיסור במכנה זהה": "Adding and subtracting with like denominators",
     "יותר משלם אחד": "More than one whole",
+    "חיבור וחיסור של מספרים מעורבים": "Adding and subtracting mixed numbers",
     "מכנה משותף": "Common denominator",
     "שיטת הפרפר": "The butterfly method",
     "חלק מתוך כמות": "A fraction of an amount",
     "כפל שברים": "Multiplying fractions",
     "חילוק שברים": "Dividing fractions",
+    "חילוק שלא יוצא שלם": "Division that doesn't come out even",
     "כמה חסר לשלם": "How much more makes a whole"
   },
   "games/street-tasks/src/view/fruit-street.ts": {
