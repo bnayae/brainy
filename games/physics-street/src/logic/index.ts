@@ -9,6 +9,7 @@ export {
   ordered,
   type Ride,
   type Sinks,
+  type Tree,
   told,
   type Wet,
 } from "./made";

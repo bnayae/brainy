@@ -272,7 +272,7 @@ export class Water {
       CUBES.forEach((x, i) => {
         const on = new T.Vector3(x, BOARD.y + SIZE.cube, BOARD.z);
         const name = ["תפוח", "H₂O", "Cu"][i] ?? "";
-        word(name, [undefined, COLOURS.h2o, COLOURS.cu][i], on, 0, -SIZE.cube - 0.1, 14, stand);
+        word(name, [undefined, COLOURS.h2o, COLOURS.cu][i], on, 0, -SIZE.cube - 0.12, 18, stand);
         if (cubes)
           words.push({ key: "much", text: ["0.8", "1", "9"][i] ?? "", gold: true, size: 20 * big, at: this.group.localToWorld(on.clone().setY(on.y + 0.13)), show: stand }); // biome-ignore format: in a line
       });

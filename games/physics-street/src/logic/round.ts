@@ -94,7 +94,8 @@ export const round = z
     turns: line.optional(),
     /**
      * What is said instead, when the round came out another way (made.ts). In all of it {mouth}, {few}, {many}, {was} and
-     * {now} are written as they came out, and {on} is what lies on the board.
+     * {now} are written as they came out, {on} is what lies on the board, {times} is
+     * how much heavier the iron is, and {x3} is three times what a line stands for.
      */
     kinds: z
       .record(

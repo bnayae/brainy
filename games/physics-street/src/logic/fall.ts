@@ -9,7 +9,7 @@ export type Show =
   | { what: "story" }
   /** All that hangs there falls, and stays in the air at five moments. */
   | { what: "fall" }
-  /** The line that one drew for the next moment, and the apple waits. */
+  /** The line that one drew for the next moment, and the apple waits. `units`: how many lines between the two. */
   | { what: "mark"; units: number }
   /** The apple goes on to its next moment. */
   | { what: "next" }
@@ -44,7 +44,7 @@ export const floats = (what: keyof typeof DENSE) => DENSE[what] < DENSE.water;
 const PLAIN: Load = { stones: 0, big: true, wall: false };
 const BOARD: Board = { on: "wood" };
 /** Is this the answer? It depends on how the round came out. */
-export function solves(id: Id, act: Act, { ride, board, wet }: Made = {}): boolean {
+export function solves(id: Id, act: Act, { ride, board, wet, throws }: Made = {}): boolean {
   const { on, ask, to = LOWER } = board ?? BOARD;
   const both = [ride?.before ?? PLAIN, ride?.now ?? PLAIN] as const;
   /** Which of the two gets further. */
@@ -88,14 +88,14 @@ export function solves(id: Id, act: Act, { ride, board, wet }: Made = {}): boole
     case "size":
       return act === (wins.big ? "big" : "small");
     case "around":
-      return flies(Number(act)) === "circles";
+      return flies(throws?.[act as keyof typeof throws] ?? Number(act)) === "circles";
   }
 }
-export function shows(id: Id, act: Act, { ride, board }: Made = {}): Show {
+export function shows(id: Id, act: Act, { ride, board, throws }: Made = {}): Show {
   const { on, to = LOWER } = board ?? BOARD;
   if (id === "story") return { what: "story" };
   if (id === "next") return solves(id, act) ? { what: "next" } : { what: "mark", units: Number(act) };
-  if (id === "around") return { what: "throw", speed: Number(act) };
+  if (id === "around") return { what: "throw", speed: throws?.[act as keyof typeof throws] ?? Number(act) };
   if (id === "float" || id === "same") return { what: "drop" };
   if (id === "layer" || id === "grain" || id === "dare")
     return { what: "raise", on: act as Layer, to: slips(act as Layer) };
