@@ -47,6 +47,8 @@ export interface Build {
   body: readonly Ring[];
   /** What goes round its neck, its head, its beak and a leg. */
   collar: readonly Ring[];
+  /** The loose pointed feathers that stand out around it. */
+  ruff: { many: number; long: number; wide: number; out: number };
   head: readonly Ring[];
   beak: readonly Ring[];
   leg: readonly Ring[];
@@ -187,7 +189,15 @@ export class Form {
       }
   }
   /** A round thing along x, through a few rings. Its seam is on its back, where the painting of it meets itself. */
-  #tube(kind: number, rings: number, round: number, through: readonly Ring[], head: boolean, z = 0) {
+  #tube(
+    kind: number,
+    rings: number,
+    round: number,
+    through: readonly Ring[],
+    head: boolean,
+    z = 0,
+    hump: (x: number, turn: number) => number = () => 1,
+  ) {
     const from = this.many;
     const at = Array.from({ length: rings }, (_, i) => ringAt(through, i / (rings - 1)));
     at.forEach(([x, y, wide, high], i) => {
@@ -200,7 +210,7 @@ export class Form {
         const q = (j / round) * Math.PI * 2;
         const [c, s] = [Math.cos(q), Math.sin(q)];
         // The last ring closes to a point.
-        const k = end ? 0.02 : 1;
+        const k = end ? 0.02 : hump(x, q);
         this.#add({
           p: [x, y + c * high * k, z + s * wide * k],
           n: unit([-slope, c / Math.max(high, 1e-3) / 20, s / Math.max(wide, 1e-3) / 20].map((v, n) => (n ? v * ((wide + high) / 2) * 20 : v)) as P), // biome-ignore format: one turn
@@ -214,12 +224,88 @@ export class Form {
   }
   #body() {
     const b = this.#b;
-    this.#tube(KINDS.body, 24, 22, b.body, false);
+    // Where the wings join it is broad and high, as the large muscles of flight lie there.
+    const [shoulder] = b.root;
+    this.#tube(KINDS.body, 30, 26, b.body, false, 0, (x, q) => {
+      const near = Math.exp(-(((x - shoulder + 0.015) / 0.075) ** 2));
+      const side = Math.max(0, Math.cos(Math.abs(q > Math.PI ? q - 2 * Math.PI : q) - 0.95)) ** 3;
+      return 1 + 0.26 * near * side;
+    });
     this.#tube(KINDS.ruff, 11, 22, b.collar, true);
+    this.#down();
     this.#tube(KINDS.head, 18, 18, b.head, true);
     this.#tube(KINDS.beak, 10, 10, b.beak, true);
     // Its feet lie under the tail.
     for (const w of [-1, 1]) this.#tube(KINDS.leg, 8, 7, b.leg, false, w * 0.032);
+  }
+  /** Loose feathers that stand out from it: pointed ones around the neck, and a few along the belly and over the legs. */
+  #down() {
+    const { body, collar, ruff } = this.#b;
+    const luck = (n: number) => Math.abs(Math.sin(n * 91.7) * 437.5) % 1;
+    const last = collar.length - 1;
+    for (let i = 0; i < ruff.many; i++) {
+      const row = i % 3;
+      const q = ((i + 0.5 * luck(i)) / ruff.many) * Math.PI * 2;
+      const [x, y, wide, high] = ringAt(collar, 0.92 - row * 0.16);
+      const end = collar[last] as Ring;
+      this.#lock(KINDS.ruff, 1, [Math.min(x, end[0]), y, wide * 0.95, high * 0.95], q, {
+        long: ruff.long * (0.75 + 0.5 * luck(i + 40)),
+        wide: ruff.wide * (0.8 + 0.5 * luck(i + 80)),
+        out: ruff.out * (1.1 - 0.25 * row) * (0.8 + 0.4 * luck(i + 120)),
+        order: luck(i + 160),
+      });
+    }
+    // What has no ruff has close and smooth feathers on its body too.
+    if (!ruff.many) return;
+    for (let i = 0; i < 46; i++) {
+      // Most of them are below and behind, and none is where the wings are.
+      const q = Math.PI + (luck(i) - 0.5) * 4.1;
+      const ring = ringAt(body, 0.1 + 0.68 * luck(i + 30));
+      this.#lock(KINDS.body, 0, ring, q, {
+        long: 0.05 + 0.045 * luck(i + 60),
+        wide: 0.016 + 0.01 * luck(i + 90),
+        out: 0.16 + 0.2 * luck(i + 120),
+        order: luck(i + 150),
+      });
+    }
+  }
+  /** One of them: from a ring, at a part of its round, back and a little out, bent, and with a point. */
+  #lock(
+    kind: number,
+    how: number,
+    [x, y, wide, high]: Ring,
+    q: number,
+    o: { long: number; wide: number; out: number; order: number },
+  ) {
+    const out: P = [0, Math.cos(q), Math.sin(q)];
+    const side: P = [0, -Math.sin(q), Math.cos(q)];
+    const from = this.many;
+    const pieces = 5;
+    for (let i = 0; i <= pieces; i++) {
+      const t = i / pieces;
+      // It lifts off, and its point comes back towards the body.
+      const up = o.out * o.long * (t * 1.5 - 0.62 * t * t) - 0.004 * (1 - t);
+      const half =
+        (o.wide / 2) * (i === pieces ? 0.04 : Math.sin((0.28 + 0.72 * (1 - t)) * Math.PI * 0.5) ** 0.8);
+      for (const k of [-1, 0, 1])
+        this.#add({
+          p: [
+            x - t * o.long,
+            y + out[1] * (high + up) + side[1] * half * k,
+            out[2] * (wide + up) + side[2] * half * k,
+          ],
+          n: unit([0.25, out[1] + side[1] * k * 0.5, out[2] + side[2] * k * 0.5]),
+          skin: [
+            1 - t,
+            kind === KINDS.ruff ? 0.5 + k * 0.5 : q / (Math.PI * 2) + k * 0.02,
+            Math.cos(q) < 0 ? 1 : 0,
+          ],
+          kind,
+          order: 1 + o.order,
+          rides: [how, 0, 0, 0],
+        });
+    }
+    this.#grid(from, pieces + 1, 3, false);
   }
   /** The arm with its small feathers, and then the long ones. */
   #wing(line: 0 | 1) {
@@ -315,11 +401,12 @@ export class Form {
         back: k * 0.036,
         over: 0.004 - Math.abs(k) * 0.01,
         angle: [k * fan * 0.38, k * fan, 0],
-        long: long - 0.02 * k * k,
+        long: (long - 0.03 * k * k) * (1 + 0.025 * Math.sin(f * 2.7)),
         wide,
         curl: 1,
-        lean: 0,
-        narrow: 1,
+        lean: 0.05,
+        // Beside each other at its base, and each by itself at the edge.
+        narrow: 0.82,
         blunt: true,
         order: Math.abs(k),
       });

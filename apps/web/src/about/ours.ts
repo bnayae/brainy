@@ -16,12 +16,11 @@ export const ours = [
   "apps/web/src/share/",
   "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
+  "packages/world/assets/birds/",
   "packages/world/assets/city-",
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",
   "packages/world/assets/street.bin",
-  // The plumage of the birds (packages/world/src/birds), painted by our own tool.
-  "packages/world/assets/birds/",
   // The cow of the fields (packages/world/model/cow).
   "packages/world/assets/cow/",
   "packages/world/assets/faces/",
