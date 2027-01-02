@@ -12,6 +12,8 @@ const one = (many: number, ohms: number, name?: string): Board => ({
 /** What is written at a lamp: its amps, or at the top only its ohms, and then the amps have to be found first. */
 const sign = (many: number, ohms: number, level: number) =>
   level < 2 ? `${say((many * CELL) / ohms)}A` : `${ohms}Ω`;
+/** Numbers stay calm: no lamp of more watts than that. */
+const MOST = 72;
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Volts and amps together say how much light and heat comes out in a second. */
@@ -25,7 +27,7 @@ const rate: KindOf = {
     const board = one(many, ohms, sign(many, ohms, level));
     const now = run(board);
     const [i, p] = [amps(now, "lamp"), round(watts(now, "lamp"))];
-    if (!say(i) || !Number.isInteger(p) || (level < 2 && !Number.isInteger(i))) return null;
+    if (!say(i) || !Number.isInteger(p) || p > MOST || (level < 2 && !Number.isInteger(i))) return null;
     const known = level === 2;
     const numbers = near(
       d,
@@ -72,7 +74,7 @@ const more: KindOf = {
     });
     if (all.some((a) => !say(a.i) || !say(a.p) || (level === 0 && !Number.isInteger(a.i)))) return null;
     const best = Math.max(...all.map((a) => a.p));
-    if (new Set(all.map((a) => a.p)).size !== many) return null;
+    if (best > MOST || new Set(all.map((a) => a.p)).size !== many) return null;
     const at = all.findIndex((a) => a.p === best);
     const volts = Math.max(...all.map((a) => a.v));
     // Most of the time whoever looks only at the volts is led astray.
@@ -105,7 +107,7 @@ const energy: KindOf = {
       const board = one(many, ohms, `${(many * CELL) ** 2 / ohms}W`);
       const p = round(watts(run(board), "lamp"));
       const s = d.pick([2, 5, 10, 20, 60]);
-      if (!Number.isInteger(p)) return null;
+      if (!Number.isInteger(p) || p > MOST) return null;
       const right = p * s;
       const numbers = near(
         d,

@@ -82,10 +82,10 @@ export const views = {
     tall: { from: [4.4, 1.8, 14.4], to: [-7.6, 5.2, -14], fov: 72 },
   },
 } satisfies Record<string, View>;
-/** Where so many circles lie on the pavement, from left to right, and where one waits before choosing. */
+/** Where so many circles lie on the pavement, from right to left as one reads, and where one waits before choosing. */
 export const picks = (count: number): Omit<Offer, "draw"> => {
   const apart = count > 3 ? 1.34 : 1.6;
-  const all = Array.from({ length: count }, (_, i) => [-4.5, -0.1 + ((count - 1) / 2 - i) * apart] as const);
+  const all = Array.from({ length: count }, (_, i) => [-4.5, -0.1 + (i - (count - 1) / 2) * apart] as const);
   return {
     at: { wide: all, tall: all },
     size: 0.62,
