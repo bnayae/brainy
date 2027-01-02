@@ -50,4 +50,6 @@ export const ours = [
   "packages/world/assets/town/vessel/",
   "packages/world/assets/town/views/",
   "packages/world/assets/ways/",
+  // Paving stones, drawn in code.
+  "packages/ui/src/stone/",
 ];

@@ -7,7 +7,7 @@
 -- except new policies on realtime.messages and storage.objects that only narrow what brainy players can do.
 
 create schema brainy;          -- what the app reaches
-create schema brainy_private;  -- what only the database reaches
+create schema if not exists brainy_private; -- what only the database reaches. The notes may have made it already
 revoke all on schema brainy, brainy_private from public;
 grant usage on schema brainy, brainy_private to authenticated;
 
