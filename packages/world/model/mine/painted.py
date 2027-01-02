@@ -140,14 +140,15 @@ def edges(v, f, sharp=32, step=.006):
 INK = A((.030, .016, .030), 'f4')
 
 
-def inked(paint, v, f, uv, line=.010, shine=.026):
-    """Draws over a sheet what a painter would: ink along the edges, a bright stroke beside it, and two clear tones."""
+def inked(paint, v, f, uv, line=.010, shine=.026, sharp=32):
+    """Draws over a sheet what a painter would: ink along the edges, a bright stroke beside it, and two clear tones. What is small has a thin line, and all of it is as small."""
     from scipy import ndimage as nd
     from scipy.spatial import cKDTree
     size = len(paint)
     at, who = rubbed(v, f, uv, size)
     on = who >= 0
-    P, S = edges(v, f)
+    k = min(1., line / .010)
+    P, S = edges(v, f, sharp, .006 * k)
     d, i = cKDTree(P).query(at[on], distance_upper_bound=.2, workers=-1)
     s = np.where(np.isfinite(d), S[np.minimum(i, len(S) - 1)], 0)
     d = np.where(np.isfinite(d), d, 1.)
@@ -156,13 +157,13 @@ def inked(paint, v, f, uv, line=.010, shine=.026):
     q = at[on]
     w = line * (.72 + .5 * np.sin(q[:, 0] * 9 + q[:, 1] * 7) * np.sin(q[:, 2] * 8 - q[:, 1] * 5))
     ink = np.clip(1.5 - d / w, 0, 1)
-    bright = np.clip((d - w) / .004, 0, 1) * np.clip((shine * (w / line) - d) / .008 + .5, 0, 1) * (s > 0)
-    deep = np.exp(-d / .05) * (s < 0)
+    bright = np.clip((d - w) / (.004 * k), 0, 1) * np.clip((shine * (w / line) - d) / (.008 * k) + .5, 0, 1) * (s > 0)
+    deep = np.exp(-d / (.05 * k)) * (s < 0)
     # Fewer tones, and more colour in them.
     l = c @ A((.3, .59, .11), 'f4')
     c = l[:, None] + (c - l[:, None]) * 1.25
     c = c * (1 - .45 * deep[:, None])
-    c = c + (c * .9 + .05) * bright[:, None]
+    c = c + (c * .9 + .05 * k) * bright[:, None]
     c = c * (1 - ink[:, None]) + INK * ink[:, None]
     out = paint.astype('f4').copy()
     out[on] = np.clip(c, 0, 1)

@@ -2,6 +2,7 @@ import { Arrive, type Showing } from "@brainy/game-sdk";
 import {
   CircleGeometry,
   Mesh,
+  type Object3D,
   NoColorSpace,
   PerspectiveCamera,
   Quaternion,
@@ -660,6 +661,12 @@ export class Town {
   /** Somebody found out what opens a way that was closed here. From now on it stays open. */
   unlock(to: string) {
     this.#ways?.unlock(to);
+  }
+  /** Something that came later, such as what one is asked about. Its programs are ready before it is seen. */
+  async adds(it: Object3D) {
+    if (this.#dead) return;
+    await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
+    if (!this.#dead) this.#place.scene.add(it);
   }
   /** One can go there now, whether or not a gate of this street leads there. */
   #leads(to: string) {

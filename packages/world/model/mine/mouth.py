@@ -26,19 +26,18 @@ DEEP = 4.3
 
 def malachite(p, n, long):
     """Green in bands, as where it grew layer over layer. The green is the copper in it."""
-    d = np.linalg.norm(p * A([.9, 1.25, 1.]), axis=1) / .17
-    d = d + .10 * fbm(p, .11, 15, 3) + .03 * noise(p, .03, 16)
-    b = (d * 6.5) % 1.
-    edge = np.clip(b / .14, 0, 1) * np.clip((1 - b) / .35, 0, 1)
-    deep, mid, pale = A([.010, .115, .075]), A([.022, .270, .170]), A([.120, .520, .340])
-    k = np.clip((b - .35) / .5, 0, 1)[:, None]
+    near = np.min([np.linalg.norm(p - A(q) * .17, axis=1) for q in ((.55, .35, .5), (-.6, .25, .45), (0., .7, -.2), (.1, .1, -.9))], axis=0)
+    b = ((near / .17 + .09 * fbm(p, .10, 15, 3)) * 6.) % 1.
+    edge = np.clip(b / .16, 0, 1) * np.clip((1 - b) / .42, 0, 1)
+    deep, mid, pale = A([.005, .070, .050]), A([.016, .185, .120]), A([.070, .370, .240])
+    k = np.clip((b - .42) / .40, 0, 1)[:, None]
     c = deep * (1 - edge[:, None]) + (mid * (1 - k) + pale * k) * edge[:, None]
-    return c * (1 + .12 * noise(p, .05, 17))[:, None], .0008 * edge
+    return c * (1 + .10 * noise(p, .05, 17))[:, None], .0008 * edge
 
 
 def patina(p, n, long):
     """Copper that stood in the rain for many years: green, and red where hands and cloth keep it bare."""
-    red, green, pale = A([.70, .235, .085]), A([.085, .345, .245]), A([.24, .52, .41])
+    red, green, pale = A([.58, .185, .105]), A([.085, .345, .245]), A([.24, .52, .41])
     y = p[:, 1]
     bare = np.clip(.5 + 1.9 * fbm(p, .09, 81, 4) + 1.2 * np.clip((y - .20) / .06, 0, 1) - .9 * np.clip((.13 - y) / .13, 0, 1), 0, 1)
     bare = np.clip((bare - .48) / .16, 0, 1)[:, None]
@@ -54,7 +53,7 @@ def tinstone(p, n, long):
 
 def nodule(h, r=.17, seed=1):
     """Round upon round: it grew out of several middles."""
-    m = 110 if h.fine else 22
+    m = 280 if h.fine else 22
     u, w = np.meshgrid(np.linspace(0, math.pi, m), np.linspace(0, TAU, 2 * m - 1), indexing='ij')
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u), np.sin(u) * np.sin(w)], -1).reshape(-1, 3)
     i = np.arange(12)
@@ -97,7 +96,7 @@ def crystals(h):
 
 def jug(h):
     line = [(.0005, 0), (.060, 0), (.066, .008), (.088, .045), (.100, .085), (.096, .125), (.072, .165), (.052, .195), (.050, .225), (.062, .250), (.070, .256), (.066, .262), (.056, .250), (.044, .225), (.0005, .200)]
-    h.turned(line, patina, .30, 18, caps=False)
+    h.turned(line, patina, .30, 18, caps=False, step=.003, round=200)
     h.pipe([(.060, .240, 0), (.105, .235, 0), (.128, .190, 0), (.118, .130, 0), (.092, .105, 0)], .0095, patina, .30, 7)
 
 
@@ -149,10 +148,10 @@ def mouth(h):
 
 
 #: What shares a picture: how large that is, and of each thing how much more of the picture it gets than its size, and how
-#: thick its ink is and the bright stroke beside it, in metres.
+#: thick its ink is and the bright stroke beside it, in metres, and how sharply it bends where it has ink.
 SHEETS = {
     'mouth': (1536, 50, (('mouth', mouth, 1., (.010, .026)),)),
-    'stones': (768, 52, (('malachite', nodule, 1., (.0032, .0085)), ('tinstone', crystals, .9, (.0028, .007)), ('jug', jug, .85, (.0030, .008)))),
+    'stones': (1024, 48, (('malachite', nodule, 1., (.0042, .009, 48)), ('tinstone', crystals, .9, (.0034, .008)), ('jug', jug, .95, (.0030, .007, 60)))),
 }
 #: How far apart they stand while they are baked.
 STEP = 9.

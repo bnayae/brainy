@@ -25,7 +25,7 @@ await page.addInitScript(
     localStorage.setItem("brainy.street.detail", "2");
     // As sharp as on a phone, for this computer has no graphics chip.
     localStorage.setItem("brainy.street.hold", "3");
-    localStorage.setItem("brainy.keep.mine", saved);
+    localStorage.setItem("brainy.kept.mine", saved);
     const native = window.requestAnimationFrame.bind(window);
     const now = performance.now.bind(performance);
     const later = window.setTimeout.bind(window);

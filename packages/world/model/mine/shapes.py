@@ -207,7 +207,7 @@ class Heap:
                     V[:, i] += a[0] * (u**2 - .4) + a[1] * u + .5 * a[2] * np.sin(u * 4 + seed)
         self.put(V, _weld(V, np.concatenate(F)), paint, metal, long)
 
-    def turned(self, line, paint, metal=0., seg=None, caps=True, step=.02):
+    def turned(self, line, paint, metal=0., seg=None, caps=True, step=.02, round=48):
         """Turned on a lathe around y: `line` is radius and height, from the bottom up."""
         line = A(line, float)
         if self.fine:
@@ -218,7 +218,7 @@ class Heap:
             line = np.concatenate(pts)
         seg = seg or (56 if self.fine else 14)
         if self.fine:
-            seg = max(seg, 48)
+            seg = max(seg, round)
         t = np.arange(seg + 1) * TAU / seg
         r, y = line[:, 0][:, None], line[:, 1][:, None]
         V = np.stack([r * np.cos(t), np.broadcast_to(y, (len(line), seg + 1)), r * np.sin(t)], -1).reshape(-1, 3)

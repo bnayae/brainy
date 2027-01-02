@@ -44,7 +44,15 @@ class Lift implements Way {
     );
     flame.position.set(...FLAME);
     flame.renderOrder = 4;
-    this.group.add(spill, flame);
+    // Deep in there it glows too, and one doesn't see where the rock ends.
+    const deep = kit.pane(
+      new T.PlaneGeometry(3.3, 3.8),
+      "void main(){vec2 u=vec2(vO.x/1.5,(vO.y-.10)/1.75);float r=length(u),k=pow(max(0.,1.-r*.86),1.5);vec3 dark=vec3(.045,.022,.030),warm=mix(vec3(.62,.17,.035),vec3(1.,.74,.34),smoothstep(.45,.98,k));gl_FragColor=vec4(mix(dark,warm,k*burns*(.95+.05*sin(time*2.1)*sin(time*1.3))),1.);}",
+      { burns: this.#burns },
+      {},
+    );
+    deep.position.set(0, 1.9, -3.55);
+    this.group.add(spill, deep, flame);
   }
   async brings({ bytes, picture }: Bring) {
     const [file, paint, lamp] = await Promise.all([
@@ -71,6 +79,8 @@ void main(){vec3 c=texture2D(paint,q).rgb;c*=c;float l=texture2D(lamp,q).r;l*=l;
  // Before it is lit one sees it in what the forge throws so far back, and deep inside it is dark.
  float in_=smoothstep(.1,-2.6,P.z),top=.5+.5*n.y;
  vec3 o=c*(mix(vec3(.30,.24,.46),vec3(.62,.50,.80),top)*(1.-.86*in_)+vec3(.95,.48,.22)*.55*max(0.,dot(n,normalize(vec3(.75,.35,.55))))*(1.-in_));
+ // The stones of the arch are of a warmer kind than the rock, and they catch what falls out of it.
+ float arch=smoothstep(-.5,-.3,P.z)*smoothstep(1.,.6,P.z);c*=mix(vec3(1.),vec3(1.22,1.,.68),arch);o+=c*vec3(1.,.62,.28)*burns*arch*(.34+.5*max(0.,dot(n,normalize(vec3(-.35,.25,.9)))));
  o+=c*vec3(1.,.55,.23)*l*burns*(3.1+.5*near)*(.96+.04*sin(time*9.)*sin(time*5.3));
  vec3 h=reflect(-normalize(V),n);o+=M*burns*vec3(1.,.66,.34)*pow(max(0.,dot(h,normalize(vec3(-.2,.5,.6)))),14.)*.35;
  o=o/(1.+.32*o);gl_FragColor=vec4(pow(o,vec3(.4545)),1.);}`,

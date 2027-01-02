@@ -62,7 +62,7 @@ async function open(page: Page, round = "feather", seed = KNOWN) {
   await page.addInitScript(
     (saved) => {
       // Only the first time: after that the game keeps what it kept.
-      if (!localStorage.getItem("brainy.keep.mine")) localStorage.setItem("brainy.keep.mine", saved);
+      if (!localStorage.getItem("brainy.kept.mine")) localStorage.setItem("brainy.kept.mine", saved);
     },
     JSON.stringify({ round, seed, level: 0, tried: [], first: {} }),
   );
@@ -212,7 +212,7 @@ test.describe("under the ground, in the mine", () => {
     await button(page, "הגדרות").click();
     await choose(page, "לימוד", "כמה צוותים");
     await says(page, "כמה צוותים יוכלו לעבוד?");
-    const seed = await page.evaluate(() => JSON.parse(localStorage.getItem("brainy.keep.mine") ?? "{}").seed);
+    const seed = await page.evaluate(() => JSON.parse(localStorage.getItem("brainy.kept.mine") ?? "{}").seed);
     expect(Number.isInteger(seed)).toBe(true);
     expect(seed).not.toBe(KNOWN);
   });

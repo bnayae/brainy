@@ -1,4 +1,4 @@
-import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { type Object3D, type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
 import type { Part } from "../town/data";
@@ -19,15 +19,18 @@ import {
   GIANT,
   LETTERS,
   type Metal,
+  ORES,
   onBench,
   PLATES,
   type Plate,
   POSTS,
   type Point,
   SMALL,
+  STONES,
   STRIKES,
   WORK,
 } from "./site";
+import { type Lies, Stones } from "./stones";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -54,6 +57,19 @@ const ROUND = 4.2;
 const HIGH = 11.5;
 const LARGE = 15;
 const APART = 44;
+
+/** The green stone beside the bars, an old jug of copper beside it, the stone that holds tin, and what was brought. */
+const TELLS = {
+  bench: [
+    { what: "malachite", at: onBench(STONES.stone, 0.1), turn: 0.5, size: 0.84 },
+    { what: "jug", at: onBench(STONES.jug, 0.0), turn: -0.5, size: 1.1 },
+  ],
+  tin: [
+    { what: "tinstone", at: onBench(STONES.tin, 0.1), turn: 0.3, size: 0.95 },
+    { what: "malachite", at: onBench(STONES.jug, 0.1), turn: 0.5, size: 0.8 },
+  ],
+  ore: ORES.map((o) => ({ what: "malachite", ...o })),
+} satisfies Record<string, Lies[]> as Record<"bench" | "tin" | "ore", Lies[]>;
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -413,6 +429,70 @@ export class Forge implements Live {
     this.burn(0.45);
     this.clear();
   }
+  /** What tells where metal comes from. It comes only once somebody is about to be asked. `adds`: into the place. */
+  async finds(adds: (o: Object3D) => Promise<void>) {
+    if (this.#asked || this.#gone) return;
+    this.#asked = true;
+    const stones = await Stones.load();
+    if (this.#gone) return stones.dispose();
+    // All of them once, so that whatever they are painted with is ready.
+    stones.lay(TELLS.ore);
+    await adds(stones.group);
+    this.#stones = stones;
+    this.#tells();
+  }
+  #asked = false;
+  #stones: Stones | null = null;
+  #gone = false;
+  /** What lies there: beside the bars on the bench, before the fire, or nothing. */
+  lies(what: keyof typeof TELLS | null) {
+    if (what === this.#lies) return;
+    this.#lies = what;
+    this.#tells();
+  }
+  #lies: keyof typeof TELLS | null = null;
+  #tells() {
+    this.#stones?.lay(this.#lies ? TELLS[this.#lies] : []);
+  }
+  /** What was brought goes into the fire, and out of it comes a bar of copper onto the bench. `onIn`: it is in there. */
+  async smelt(onIn: () => void) {
+    this.burn(1);
+    const all = TELLS.ore;
+    const door = ahead(1.7, 1.0);
+    await this.#move(1.7, (k) => {
+      this.#stones?.lay(
+        all.flatMap((o, i) => {
+          const mine = soft(Math.min(1, Math.max(0, k * 1.75 - 0.25 * i)));
+          if (mine >= 1) return [];
+          const turn = (o.turn ?? 0) + mine * 2.4;
+          return [
+            {
+              ...o,
+              at: between(o.at, door, mine, 0.9),
+              turn,
+              size: (o.size ?? 1) * (1 - 0.35 * mine),
+              flies: mine > 0,
+            },
+          ];
+        }),
+      );
+    });
+    this.#lies = null;
+    onIn();
+    this.#much.value = 0.9;
+    await this.#wait(1.1);
+    // Once it is out of the fire it is a bar, as all those on the bench.
+    const from = ahead(1.9, 1.05);
+    const to = onBench(STONES.copper, 0.05);
+    this.#bars = [{ metal: "copper", at: from, size: 1.25, turn: 0.06, here: 1 }];
+    await this.#move(1.6, (k) => {
+      const [bar] = this.#bars;
+      if (bar) bar.at = between(from, to, soft(k), 1.1);
+      this.#stale = true;
+    });
+    this.#much.value = 0.2;
+    this.burn(0.45);
+  }
   /** He waves, for so many seconds. */
   wave(long: number) {
     this.#waves = long;
@@ -625,6 +705,8 @@ export class Forge implements Live {
   }
 
   dispose() {
+    this.#gone = true;
+    this.#stones?.dispose();
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();
     this.#pair.dispose();

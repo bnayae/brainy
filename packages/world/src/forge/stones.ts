@@ -58,7 +58,7 @@ export class Stones {
       fragmentShader: `varying vec3 N,V;varying vec2 q;varying float M;uniform sampler2D paint;
 void main(){vec3 c=texture2D(paint,q).rgb;c*=c;vec3 n=normalize(N),v=normalize(V);if(!gl_FrontFacing)n=-n;vec3 key=normalize(vec3(-.35,.80,.50));
  float d=dot(n,key),two=.45*smoothstep(-.25,.15,d)+.55*smoothstep(.30,.46,d);
- vec3 o=c*mix(vec3(.62,.56,.86),vec3(1.95,1.72,1.42),two);
+ vec3 o=c*mix(vec3(.50,.43,.72),vec3(1.70,1.46,1.14),two);
  vec3 h=reflect(-v,n);float s=max(0.,dot(h,key));o+=vec3(1.,.90,.72)*(pow(s,38.)*(.22+1.1*M)+pow(s,7.)*.10*M);
  o+=vec3(1.,.42,.14)*pow(1.-max(0.,dot(n,v)),2.6)*.42*smoothstep(-.1,.7,-n.x-.4*n.z);
  gl_FragColor=vec4(pow(o/(1.+.18*o),vec3(.4545)),1.);}`,

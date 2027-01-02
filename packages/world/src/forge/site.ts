@@ -67,3 +67,12 @@ export type Metal = (typeof METALS)[number];
 export const LETTERS: Record<Metal, string> = { copper: "Cu", tin: "Sn", bronze: "Cu + Sn", gold: "Au" };
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";
+/** How far to the right of the middle of the bench lies what tells where metal comes from. */
+export const STONES = { copper: -0.52, tinned: 0.02, stone: 0.6, jug: 1.16, tin: 0.6 };
+/** Before the fire, where the stones lie that were brought from the mine. */
+export const ORES: readonly { at: Point; size: number; turn: number }[] = [
+  { at: [-0.72, 0.02, 4.1], size: 1, turn: 0.4 },
+  { at: [-0.3, 0.02, 4.35], size: 0.86, turn: 2.1 },
+  { at: [-1.12, 0.02, 4.42], size: 0.8, turn: 4.4 },
+  { at: [-0.7, 0.3, 4.22], size: 0.74, turn: 5.2 },
+];
