@@ -11,13 +11,12 @@ export const pen = (shader: string) =>
 t.rgb=clamp(t.rgb+(t.rgb-soft)*.75,0.,1.)*mix(1.,.42,smoothstep(.025,.13,-d));}`,
   );
 
-/** The same sky later in the evening: dark violet, with darker clouds, and pink only low over the roofs. */
+/** The sky that was painted for this street (design/2027-01-02-electric-street/sky.py), and over it the grain of the paper. */
 export const evening = (shader: string) =>
   shader.replace(
-    /gl_FragColor=.*$/,
-    `{float l=dot(c,vec3(.3,.59,.11)),hi=max(c.r,max(c.g,c.b)),grey=1.-smoothstep(.40,.72,(hi-min(c.r,min(c.g,c.b)))/max(hi,.01));
-vec3 k=mix(vec3(.88,.50,.52),vec3(.74,.45,.54),smoothstep(7.,14.,e));k=mix(k,vec3(.48,.39,.56),smoothstep(12.,21.,e));k=mix(k,vec3(.32,.31,.52),smoothstep(19.,31.,e));k=mix(k,vec3(.185,.20,.40),smoothstep(28.,46.,e));k=mix(k,vec3(.12,.125,.28),smoothstep(44.,66.,e));
-float cloud=grey*smoothstep(7.,13.,e),rim=smoothstep(.02,.20,c.r-c.b+.06)*cloud*smoothstep(44.,20.,e);
-vec3 s2=k*(.90+.45*(l-.35));s2=mix(s2,k*vec3(.50,.47,.56)+vec3(.015,.012,.03),cloud*.95);s2=mix(s2,mix(k,vec3(.66,.38,.45),.5),rim*.5);
-gl_FragColor=vec4(mix(c*vec3(.62,.50,.62),s2,smoothstep(3.,8.,e)),1.);}}`,
+    /void main\(\)\{.*$/,
+    `void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265,e=degrees(asin(n.y));
+vec3 c=texture2D(map,vec2(a+.5,clamp((e+4.)/68.,.002,.998)),-.6).rgb;
+vec2 p=floor(gl_FragCoord.xy);float g=fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))+fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-1.;
+gl_FragColor=vec4(c*(1.+g*.13),1.);}`,
   );

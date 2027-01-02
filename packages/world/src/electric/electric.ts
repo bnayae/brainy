@@ -28,9 +28,14 @@ const ENDS = 0.5;
  */
 const AFTER = { lamp: 0.32, looks: 2, line: 2.3, sign: 2.75, lamps: 2.9, next: 0.42, houses: 4.9, goes: 15 };
 /** As far as the light has to come to be everywhere, in metres. */
-const ALL = 95;
+const ALL = 175;
 /** How far the lever of the switch stands out while it is open. */
 const OPEN = 0.72;
+
+/** How thick the glass of the circuit is, in metres. */
+const R = 0.048;
+/** Where the wall with the circuit looks. */
+const OUT = [1, 0, 0] as const;
 
 const wire = (points: readonly (readonly [y: number, z: number])[]) =>
   points.map(([y, z]) => [C.x, y, z] as const);
@@ -65,36 +70,27 @@ function circuit(): { tubes: Tube[]; rounds: Round[]; lever: number; around: num
     return [high + lamp.r * Math.sin(t), lamp.z + lamp.r * Math.cos(t)] as const;
   });
   const d = lamp.r * 0.7;
-  const dot = (y: number) =>
-    Array.from({ length: 11 }, (_, i) => {
-      const t = (i / 10) * 2 * Math.PI;
-      return [y + 0.05 * Math.sin(t), s.z + 0.05 * Math.cos(t)] as const;
-    });
+  // The two clips that hold the lever: three drops of green glass each.
+  const clip = (y: number): Tube[] =>
+    [
+      [0.035, 0],
+      [-0.035, 0.035],
+      [-0.035, -0.035],
+    ].map(([a = 0, c = 0]) => ({
+      points: wire([
+        [y + a, s.z + c],
+        [y + a, s.z + c + 0.002],
+      ]),
+      colour: GREEN,
+      at: 0,
+      r: 0.042,
+      halo: 0,
+    }));
   const shines = AFTER.lamp;
   return {
     tubes: [
-      {
-        points: wire([
-          [b.y + b.gap, b.z + 0.36],
-          [b.y + b.gap, b.z - 0.36],
-        ]),
-        colour: PINK,
-        at: 0,
-        r: 0.04,
-        halo: 0.7,
-      },
-      {
-        points: wire([
-          [b.y - b.gap, b.z + 0.19],
-          [b.y - b.gap, b.z - 0.19],
-        ]),
-        colour: PINK,
-        at: 0,
-        r: 0.055,
-        halo: 0.7,
-      },
-      { points: first, colour: CYAN, at: 0, flow: 0 },
-      { points: wire(ring), colour: GOLD, at: shines, halo: 0 },
+      { points: first, colour: CYAN, at: 0, flow: 0, r: R },
+      { points: wire(ring), colour: GOLD, at: shines, r: 0.046, halo: 0 },
       {
         points: wire([
           [high - d, lamp.z - d],
@@ -102,8 +98,8 @@ function circuit(): { tubes: Tube[]; rounds: Round[]; lever: number; around: num
         ]),
         colour: GOLD,
         at: shines,
-        r: 0.032,
-        halo: 0.2,
+        r: 0.036,
+        halo: 0.1,
       },
       {
         points: wire([
@@ -112,18 +108,38 @@ function circuit(): { tubes: Tube[]; rounds: Round[]; lever: number; around: num
         ]),
         colour: GOLD,
         at: shines,
-        r: 0.032,
-        halo: 0.2,
+        r: 0.036,
+        halo: 0.1,
       },
-      { points: second, colour: CYAN, at: 0, flow: after },
-      { points: wire(dot(s.high)), colour: GREEN, at: 0, r: 0.028, halo: 0 },
-      { points: wire(dot(s.low)), colour: GREEN, at: 0, r: 0.028, halo: 0 },
-      { points: third, colour: CYAN, at: 0, flow: back },
-    ],
+      { points: second, colour: CYAN, at: 0, flow: after, r: R },
+      { points: third, colour: CYAN, at: 0, flow: back, r: R },
+      {
+        points: wire([
+          [b.y + b.gap, b.z + 0.36],
+          [b.y + b.gap, b.z - 0.36],
+        ]),
+        colour: PINK,
+        at: 0,
+        r: 0.05,
+        halo: 0.8,
+      },
+      {
+        points: wire([
+          [b.y - b.gap, b.z + 0.19],
+          [b.y - b.gap, b.z - 0.19],
+        ]),
+        colour: PINK,
+        at: 0,
+        r: 0.05,
+        halo: 0.8,
+      },
+      ...clip(s.high),
+      ...clip(s.low),
+    ].map((t) => ({ ...t, wall: OUT })),
     rounds: [
-      { at: [C.x, high, lamp.z], r: lamp.r, colour: GOLD, when: shines, halo: 0.75 },
-      { at: [C.x, s.high, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6 },
-      { at: [C.x, s.low, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6 },
+      { at: [C.x, high, lamp.z], r: lamp.r, colour: GOLD, when: shines, halo: 0.9, wall: OUT },
+      { at: [C.x, s.high, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6, wall: OUT },
+      { at: [C.x, s.low, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6, wall: OUT },
     ],
     lever,
     around: back + long(third),
@@ -140,21 +156,20 @@ function pairs(): { tubes: Tube[]; comes: number } {
       [x - 0.01, 4.95 + o, WALL.to + 0.05],
       [mid(-9) - HALF + 0.02, 5.1 + o, -9.2],
       [mid(-15.5) - HALF - 0.1, 5.3 + o, -15.5],
-      onBridge(-5.2, 7.55 + o, BRIDGE.deep + 0.08),
       onBridge(-2.3, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12),
     ] as const;
     const right = [
       [r, 1.95, -9.2 - o],
       [r, 5.15 + o, -9.2 - o],
       [mid(-15) + HALF - 0.1, 5.3 + o, -15],
-      onBridge(5.4, 7.55 + o, BRIDGE.deep + 0.08),
       onBridge(2.3, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12),
     ] as const;
-    const one = { colour: k ? PINK : CYAN, at: 0, flow: 0, back: !!k, r: 0.032, halo: 0.55 };
-    return [
-      { ...one, points: left },
-      { ...one, points: right },
-    ];
+    const one = { colour: k ? PINK : CYAN, at: 0, r: 0.045, halo: 0.7 };
+    // What hangs on the houses lights them, and the last piece goes free through the air to the sign.
+    return [left, right].flatMap((points, i): Tube[] => [
+      { ...one, points: points.slice(0, -1), wall: [i ? -1 : 1, 0, 0] },
+      { ...one, points: points.slice(-2) },
+    ]);
   });
   return { tubes: all, comes: long(all[0]?.points ?? []) };
 }
@@ -263,22 +278,8 @@ const BRICKS = `if(vP.x>6.5&&vP.z>-9.&&vP.y>.5){float warm=smoothstep(.10,.24,t.
 b.x+=.5*mod(floor(b.y),2.);vec2 id=floor(b),in2=fract(b),far=fwidth(b);vec2 gap=min(in2,1.-in2)*vec2(.30,.105);float seen=1.-smoothstep(.25,.7,max(far.x,far.y));
 float one=hash(id+.5),line=min(smoothstep(.002,.008+far.x*.15,gap.x),smoothstep(.002,.008+far.y*.055,gap.y));
 float wall=step(5.05,vP.y)*(1.-warm)*smoothstep(.34,.44,l)*smoothstep(.86,.78,l);
-vec3 brick=mix(vec3(.50,.31,.27),vec3(.63,.41,.34),one)*(.80+.34*hash(id+4.))*(.35+.95*l);brick=mix(brick*.42,brick,line);
-t.rgb=mix(t.rgb*mix(vec3(.70,.61,.59),vec3(1.),warm),mix(vec3(.55,.35,.29)*(.35+.85*l),brick,seen),wall);solid=wall;}`;
-/** Behind these windows of the brick house somebody is at home: how far along the street, how high, and how bright. */
-const AT_HOME = [
-  [-4.7, 15.9, 1],
-  [-4.7, 12.9, 0.9],
-  [-1.6, 9.8, 1],
-  [-1.6, 15.7, 0.5],
-] as const;
-/** The dark panes there are painted as lit ones, with a curtain. Without power they are dark like all the others (town/light.ts). */
-const HOMES = `if(vP.x<-6.6&&vP.x>-7.7&&vP.z>-6.4){float home=0.;vec2 w=vec2(vP.z,vP.y);${AT_HOME.map(
-  ([z, y, much]) =>
-    `if(abs(w.x-(${z.toFixed(1)}))<1.3&&abs(w.y-${y.toFixed(1)})<1.35)home=${much.toFixed(1)};`,
-).join("")}float pane=smoothstep(0.,.05,t.b-t.r)*smoothstep(.13,.21,t.b)*smoothstep(.46,.38,t.b)*home;
-float fold=.86+.14*sin(w.x*16.+sin(w.y*2.)*.6);t.rgb=mix(t.rgb,vec3(1.,.78,.42)*(.50+1.1*t.b)*fold,pane);}`;
-
+vec3 brick=mix(vec3(.40,.28,.26),vec3(.50,.36,.32),one)*(.80+.34*hash(id+4.))*(.35+.95*l);brick=mix(brick*.42,brick,line);
+t.rgb=mix(t.rgb*mix(vec3(.70,.61,.59),vec3(.74,.72,.72),warm),mix(vec3(.44,.31,.28)*(.35+.85*l),brick,seen),wall);solid=wall;}`;
 /** The street where the power is out, and the circuit that brings it back. */
 export class Electric implements Live {
   readonly glows: T.Object3D[] = [];
@@ -311,23 +312,21 @@ export class Electric implements Live {
   constructor(stage: Stage, hears: Hears = {}) {
     this.#stage = stage;
     this.#hears = hears;
-    const { scene, parts, tex, calm } = stage;
+    const { scene, parts, tex } = stage;
     for (const { material: m } of scene.wears("street")) {
       m.defines = { STEADY: 1 };
       m.fragmentShader = m.fragmentShader.replace(
         "vec3 n=normalize",
-        "t.rgb*=vec3(.80,.755,.72);vec3 n=normalize",
+        "t.rgb*=vec3(.63,.635,.64);vec3 n=normalize",
       );
     }
     // Every painting here is drawn with a fine pen: what is darker than what lies around it gets darker still.
     scene.sky.material.fragmentShader = evening(scene.sky.material.fragmentShader);
+    if (tex.sky) tex.sky.wrapS = T.RepeatWrapping;
     // The pale house across the street is of brick, as in the drawing, so that the lamps are what one sees. Its windows stay.
     const walls = new Set([...scene.houses.values()].flat().map((o) => o.material));
     for (const m of walls)
-      m.fragmentShader = pen(m.fragmentShader).replace(
-        "vec3 n=normalize",
-        `${BRICKS}${HOMES}vec3 n=normalize`,
-      );
+      m.fragmentShader = pen(m.fragmentShader).replace("vec3 n=normalize", `${BRICKS}vec3 n=normalize`);
     const add = (o: T.Object3D) => {
       this.#made.push(o);
       scene.scene.add(o);
@@ -346,7 +345,7 @@ export class Electric implements Live {
         .replace("void main(){", "uniform float called;void main(){")
         .replace(
           "vec3 n=normalize",
-          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.33;float named=vU.y>.17?called:reached(vP);if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
+          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4397&&vU.y>.195;float named=vU.y>.3211?called:reached(vP);if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
         )
         .replace(
           /}$/,
@@ -362,8 +361,8 @@ export class Electric implements Live {
 
     const { tubes, rounds, lever, around } = circuit();
     const { tubes: lines, comes } = pairs();
-    this.#circuit = new Tubes(tubes, calm, around, rounds);
-    this.#pairs = new Tubes(lines, calm, comes);
+    this.#circuit = new Tubes(tubes, around, rounds);
+    this.#pairs = new Tubes(lines, comes);
     const { switch: s } = C;
     this.#lever = new Tubes(
       [
@@ -378,7 +377,6 @@ export class Electric implements Live {
           r: 0.042,
         },
       ],
-      calm,
       around,
     );
     this.#swing.position.set(C.x + 0.03, s.low, s.z);
@@ -473,11 +471,13 @@ export class Electric implements Live {
       };
     }
     const t = this.#time * (this.#stage.calm ? 1e3 : 1);
+    // The houses one by one, and then faster, to the towers far behind them.
+    const goes = Math.max(0, t - AFTER.houses) * AFTER.goes;
     return {
       loop: t,
       pairs: t - AFTER.line,
       lamps: LAMPS.map((_, i) => glows(t - AFTER.lamps - i * AFTER.next)),
-      power: Math.min(ALL, Math.max(0, t - AFTER.houses) * AFTER.goes),
+      power: Math.min(ALL, goes + goes ** 2 / 110),
       strings: ease((t - AFTER.sign - 0.3) / 0.5),
     };
   }
@@ -491,7 +491,7 @@ export class Electric implements Live {
     this.#swing.rotation.z = -OPEN * (1 - this.#closed);
     this.#named.value = ease((now.pairs + AFTER.line - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
-    this.#strings.set(now.strings);
+    this.#strings.set(now.strings, high);
     scene.power.value = now.power;
     this.#night.step(this.#stage.calm ? 0 : dt, 1 - ease(now.power / 30), high);
     const lit = [1.9, 1.0, 0.38] as const;
@@ -500,7 +500,7 @@ export class Electric implements Live {
       scene.lamp(i, lit[0] * k, lit[1] * k, lit[2] * k);
     }
     const c = ease(now.loop / 0.2);
-    scene.lamp(5, 0.03 * c, 0.15 * c, 0.19 * c);
+    scene.lamp(5, 0.01 * c, 0.15 * c, 0.2 * c);
     if (this.#time < 0) return;
     if (!this.#told.light && now.loop > AFTER.looks) {
       this.#told.light = true;

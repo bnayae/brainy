@@ -48,7 +48,7 @@ float no(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha(i)
 void main(){vec2 q=(gl_PointCoord-.5)*2.;q.y=-q.y;float r=length(q);if(s<.5){
 // The moon: a pale disc with its dark seas, drawn with a brush, and a cold light around it.
 vec2 m=q/.30;float d=length(m),w=fwidth(d),sea=smoothstep(.46,.60,no(m*1.7+3.)*.65+no(m*4.3)*.35);vec3 c=mix(vec3(.97,.97,.90),vec3(.70,.74,.82),sea*.75);c*=mix(1.,.82,smoothstep(.62,1.,d+m.x*.15));c*=.93+.07*no(m*11.);
-float a=smoothstep(1.+w,1.-w,d),glow=pow(max(0.,1.-r),2.2);gl_FragColor=vec4(mix(vec3(.36,.47,.80)*glow*.55*mix(.3,1.,dark),c,a),a)*mix(.18,1.,dark);
+float a=smoothstep(1.+w,1.-w,d),glow=pow(max(0.,1.-r),2.2);gl_FragColor=vec4(mix(vec3(.36,.47,.80)*glow*.55*mix(.3,1.,dark),c,a),a)*smoothstep(0.,.6,dark);
 }else{
 float t=time*5.+s*9.,f=.86+.09*sin(t)+.05*sin(t*2.7);vec2 p=q*1.15;p.x+=.006*sin(t*1.3)*step(0.,p.y);
 float e=length(vec2(p.x/(.048*(1.-.75*clamp(p.y/.2,0.,1.))),(p.y-.06)/.15)),flame=smoothstep(1.15,.75,e);vec2 k=abs(p-vec2(0.,-.20))-vec2(.032,.11);float wax=step(max(k.x,k.y),0.);

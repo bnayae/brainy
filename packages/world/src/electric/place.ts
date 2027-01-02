@@ -17,11 +17,12 @@ export const electric: TownPlace = {
     left: new URL("../../assets/town/times/left.avif", import.meta.url).href,
     paving: new URL("../../assets/town/times/paving.webp", import.meta.url).href,
     right: new URL("../../assets/town/times/right.avif", import.meta.url).href,
-    sky: new URL("../../assets/town/times/sky.avif", import.meta.url).href,
+    // Its own evening: sky.py.
+    sky: new URL("../../assets/town/electric/sky.avif", import.meta.url).href,
     tower: new URL("../../assets/town/square/tower.avif", import.meta.url).href,
   },
   size: 1_050_000,
-  people: { sun: "#e6e4ff", shade: "#7f83bd", edge: "#ffb66e", bright: 0.96, from: [0.5, 0.62, 0.6] },
+  people: { sun: "#e6e4ff", shade: "#7f83bd", edge: "#ffb66e", bright: 1.2, from: [0.5, 0.62, 0.6] },
 };
 
 /** Where one stands at the switch. */

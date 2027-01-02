@@ -416,6 +416,25 @@ const shines = new Shape();
     ].map(([a, b]) => onBridge(a, BRIDGE.sign + b, BRIDGE.deep + 0.15)),
     [sign(0, 1), sign(1, 1), sign(1, 0), sign(0, 0)],
   );
+  // Somebody is at home behind these windows of the brick house: which painting, how far along the street, and how high.
+  for (const [name, z, y] of [
+    ["curtain", -5.25, 15.75],
+    ["person", -5.25, 12.45],
+    ["curtain", -2.35, 9.15],
+  ]) {
+    const { x: l, y: t, wide, high } = atlas.homes[name];
+    const on = (a, b) => [(l + a * wide) / atlas.size[0], 1 - (t + b * high) / atlas.size[1]];
+    const x = -HALF - 1.3 - 0.2;
+    shines.face(
+      [
+        [x, y - 1.12, z + 1.07],
+        [x, y - 1.12, z - 1.07],
+        [x, y + 1.12, z - 1.07],
+        [x, y + 1.12, z + 1.07],
+      ],
+      [on(0, 1), on(1, 1), on(1, 0), on(0, 0)],
+    );
+  }
   // The signs of the shops. Each hangs out over the pavement and is read from both sides.
   for (const [name, side, z, y, w] of SHOPS) {
     const at = signed(name);
@@ -552,6 +571,8 @@ const place = {
     shade: [1.04, 0.95, 0.95],
     dark: [0.66, 0.6, 0.64],
     mist: [0.25, 0.21, 0.31],
+    // The pen of the drawing is as clear far away as it is near.
+    haze: 0.4,
     power: [-5.47, -2.1],
   },
   start: [1.5, 7.4, 0.5],

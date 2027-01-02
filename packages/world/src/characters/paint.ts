@@ -47,6 +47,9 @@ export interface Tones {
 /** How much thicker the black line around the body gets for the street, in metres. The file has a line for close pictures. */
 const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
 
+/** The widest strip that counts as a thin line, in metres. */
+const THIN = "0.02";
+
 /** How far behind its part a line lies, in metres. */
 const DEEP = 0.003;
 
@@ -80,7 +83,7 @@ attribute vec2 part;
 varying float flat_;
 #define behind part.y
 #else
-uniform float behind;
+uniform float behind, thin;
 #endif
 void main() {
   ${place}
@@ -93,6 +96,14 @@ void main() {
   vWorld = world.xyz;
   vec4 view = viewMatrix * world;
   view.z -= behind;
+  // A line that is drawn on the body, such as a lock of hair, is a strip a millimetre or two wide. From further off it is thinner than a
+  // dot of the screen, and only loose specks were left of it. There it goes under what it is drawn on.
+  #ifdef PARTS
+  float line = flat_;
+  #else
+  float line = thin;
+  #endif
+  if (line > 0.99 && paint.a < 0.999) view.z -= 0.08 * smoothstep(1.5, 0.9, paint.a * ${THIN} * projectionMatrix[1][1] / -view.z * 900.0);
   gl_Position = projectionMatrix * view;
 }`;
 
@@ -173,7 +184,9 @@ void main() {
   vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
-  view.xy += n * wide * out_ * paint.a;
+  // From far away the line of the pen stays as fine as a pen is, and doesn't vanish: at least a dot and a bit of a sharp phone.
+  float fine = clamp(-view.z / projectionMatrix[1][1] * 0.0017 / max(wide, 0.0001), 1.0, 3.5);
+  view.xy += n * wide * fine * out_ * paint.a;
   view.z -= deep;
   gl_Position = projectionMatrix * view;
 }`;
@@ -266,7 +279,10 @@ export function dress(
     const flat = eye || kind === "ink" || lens;
     const clear = old.transparent || lens;
     const n = eye ? 1 : Number(order);
-    g.setAttribute("paint", eye ? lidLine(g) : lens ? across(g) : g.getAttribute("color"));
+    g.setAttribute(
+      "paint",
+      eye ? lidLine(g) : lens ? across(g) : kind === "ink" && !clear ? strips(m) : g.getAttribute("color"),
+    );
     const map = old.map as Texture | null;
     m.material = new ShaderMaterial({
       uniforms: {
@@ -276,6 +292,7 @@ export function dress(
         flat_: { value: flat ? 1 : lit ? 0.25 : 0 },
         // The lining of a jacket lies so close to it that in a light file it could show through.
         behind: { value: kind === "plain" ? 0.015 : 0 },
+        thin: { value: kind === "ink" && !clear ? 1 : 0 },
         clear: { value: clear ? 1 : 0 },
         isEye: { value: eye ? 1 : 0 },
         isLens: { value: lens ? 1 : 0 },
@@ -369,6 +386,27 @@ function lidLine(g: BufferGeometry) {
   const paint = g.getAttribute("color").clone();
   for (let i = 0; i < p.count; i++) paint.setX(i, (p.getY(i) - min.y) / (max.y - min.y || 1));
   return paint;
+}
+
+/** How wide the strip is that each point of a drawn line belongs to, beside its colour: 1 is as wide as `THIN`. */
+function strips({ geometry: g, skeleton }: SkinnedMesh) {
+  const [p, colour] = [g.getAttribute("position"), g.getAttribute("color")];
+  const paint = new Float32Array(p.count * 4);
+  const metres = (skeleton.boneInverses[0]?.getMaxScaleOnAxis() ?? 1) / Number(THIN);
+  const at = [new Vector3(), new Vector3(), new Vector3()] as const;
+  const [side, other] = [new Vector3(), new Vector3()];
+  const index = g.getIndex();
+  for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+    const which = [0, 1, 2].map((k) => index?.getX(i + k) ?? i + k);
+    at.forEach((v, k) => v.fromBufferAttribute(p, which[k] as number));
+    const [a, b, c] = at;
+    const long = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+    const wide = side.subVectors(b, a).cross(other.subVectors(c, a)).length() / (long || 1);
+    for (const k of which)
+      paint[k * 4 + 3] = Math.max(paint[k * 4 + 3] as number, Math.min(1, wide * metres));
+  }
+  for (let i = 0; i < p.count; i++) paint.set([colour.getX(i), colour.getY(i), colour.getZ(i)], i * 4);
+  return new BufferAttribute(paint, 4);
 }
 
 /** How far out each point of a pair of lenses is, and how high, from 0 to 1. */
