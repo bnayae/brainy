@@ -13,12 +13,13 @@ const UP = 2;
 /** So many mistakes in one task lead back to what is easier. Nothing is taken away, and nobody is told. */
 const DOWN = 3;
 
-/** After one task is solved, and one showed how one knows. The first thing that goes wrong ends the fast way for good. `missed`: how many times it didn't work out. `hints`: how many were opened. */
-export function climb({ at, run, fast }: Rung, missed: number, hints: number, top: number): Rung {
+/** After one task is solved, and one showed how one knows. The first thing that goes wrong ends the fast way for good. `missed`: how many times it didn't work out. `hints`: how many were opened. `least`: a level that has several things to get to know isn't left before so many of them. */
+export function climb({ at, run, fast }: Rung, missed: number, hints: number, top: number, least = 1): Rung {
   if (missed >= DOWN) return { at: Math.max(0, at - 1), run: 0 };
   if (missed || hints) return { at, run: 0 };
-  if (fast) return { at: Math.min(top, at + 1), run: 0, fast };
-  return run + 1 < UP ? { at, run: run + 1 } : { at: Math.min(top, at + 1), run: 0 };
+  const on = fast && { fast };
+  if (run + 1 < Math.max(least, fast ? 1 : UP)) return { at, run: run + 1, ...on };
+  return { at: Math.min(top, at + 1), run: 0, ...on };
 }
 
 /** Reads what was kept, whatever is there. Who was there before it had a fast way goes on as before. */

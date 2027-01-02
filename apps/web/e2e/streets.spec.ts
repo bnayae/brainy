@@ -700,7 +700,7 @@ test.describe("the doors of the geometry", () => {
     await page.goto("/#/place/geometry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, 6.1], 0.3);
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await shot(page, "doors-1-three");
     await looksAtAnother(page, (i) => shot(page, `doors-${i}`));
     // Nobody has to press: one walks through the one on the left, and sees what it is.
@@ -712,8 +712,11 @@ test.describe("the doors of the geometry", () => {
     }
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
+    // Back beside the doors and not between them: whoever comes back through another one has tried that one too, and then
+    // its circle stays closed, as the one of the door that was walked through.
+    await walk(page, [-4.9, 1.2], 0.4, true);
+    await walk(page, [-4.9, 3.6], 0.4, true);
     await walk(page, [-2.72, 3.6], 0.3);
-    // The one that was walked through stays closed.
     const circles = [0, 2.72].map((x) => [x, 2.95] as const);
     if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
     await shot(page, "doors-3-why");
@@ -724,9 +727,39 @@ test.describe("the doors of the geometry", () => {
       { near: 0.3 },
     );
     await press(page, "הבא");
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await walk(page, [0, 11]);
     await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("one is asked wherever one comes to them, and a sign leads to them from where one doesn't see them", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/geometry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const sign = page.getByRole("button", { name: "אל מכירים צורות" });
+    // From the square one sees them, so no sign is needed.
+    await expect(sign).toHaveCount(0);
+    await walk(page, [-4.3, 5]);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
+    // What a side is, and whoever has read it goes on.
+    const asked = await says(page);
+    const clue = page.locator(".tw-points button").last();
+    await clue.click();
+    await expect(clue).toHaveAttribute("aria-expanded", "true", slow);
+    await expect(told(page)).not.toHaveText(asked, slow);
+    await shot(page, "doors-4-clue");
+    await press(page, "הבנתי, לשערים");
+    await expect(told(page)).toHaveText(asked, slow);
+    // Behind a house they aren't seen.
+    await walk(page, [-6.6, -3]);
+    await expect(sign).toBeVisible(slow);
+    await shot(page, "doors-5-sign");
+    await sign.click();
+    await expect(told(page)).toHaveText(asked, slow);
+    await expect(sign).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
 });

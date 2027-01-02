@@ -293,3 +293,7 @@ button.tw-sign {
       0 0 22px var(--link);
   }
 }
+/* The sign that leads to where one learns: under the words, and over the stick. */
+.tw > .b-signpost {
+  top: 42%;
+}

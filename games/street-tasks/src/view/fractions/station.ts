@@ -40,11 +40,18 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   door: Point;
   /** Where its name hangs. */
   name: readonly [x: number, y: number, z: number];
+  /**
+   * A line of what one learns here, in a square of 24. With it nobody has to look for the station: a sign leads to it
+   * while it isn't in the picture, and it calls whoever doesn't get there (Arrive in the SDK).
+   */
+  drawing?: string;
   /** Somebody is at it. `on`: they were before. */
   holds(x: number, z: number, on: boolean): boolean;
   shot(
     at: Point,
     upright: boolean,
+    /** How wide the picture is next to its height. */
+    aspect: number,
   ): { from: [number, number, number]; to: [number, number, number]; fov: number };
   /** The place that it belongs to, when it isn't the street. It opens around whoever is at it. */
   around?: Around;

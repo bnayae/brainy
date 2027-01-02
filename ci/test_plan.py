@@ -32,8 +32,9 @@ class Plan(unittest.TestCase):
     def test_a_browser_test_asks_for_the_jobs_that_run_it(self):
         self.assertEqual(run(["apps/web/e2e/forge.spec.ts"])[0], {"check", "play-forge"})
         self.assertEqual(run(["apps/web/e2e/characters.spec.ts"])[0], {"check", "play-menu"})
+        self.assertEqual(run(["apps/web/e2e/later.spec.ts"])[0], {"check", "play-later"})
         # Nobody names it, so the job that takes the rest runs it. A new one too.
-        for new in ("later", "never-seen"):
+        for new in ("solo", "never-seen"):
             self.assertEqual(run([f"apps/web/e2e/{new}.spec.ts"])[0], {"check", "play-through"})
 
     def test_whatever_reaches_the_app_or_is_not_known_asks_for_everything(self):

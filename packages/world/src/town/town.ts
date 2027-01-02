@@ -1,4 +1,4 @@
-import type { Showing } from "@brainy/game-sdk";
+import { Arrive, type Showing } from "@brainy/game-sdk";
 import {
   CircleGeometry,
   Mesh,
@@ -43,7 +43,7 @@ import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
 import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
-import type { Held, MakePlay, Play, PlayOptions, Takes } from "./plays/play";
+import type { Held, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
@@ -102,6 +102,8 @@ export interface TownOptions {
   shut?: readonly string[];
   /** A gate that is closed for now, because the place behind it isn't on this device yet. */
   closed?(to: string): boolean;
+  /** Whether what grows here may wake now (hints/). Without it, whenever somebody is near. */
+  grows?(): boolean;
   /** The player came to a closed gate, or left it. */
   onClosed?(to: string | null): void;
   /** What a game behind a gate is made of. The places are known here. */
@@ -132,6 +134,17 @@ export interface TownOptions {
   onAway?(): void;
   /** On which side the circle is that the place leads to, while it isn't in the picture. Null: it is, or nothing calls. */
   onAside?(side: "left" | "right" | null): void;
+  /** Where one learns here isn't in the picture, so a sign leads there. Null: one sees it, or is at it. */
+  onGuide?(guide: Guide | null): void;
+}
+/** So near to a door it is the door that one is at. */
+const AT_DOOR = 2.6;
+/** From further than this it is only a dot in the picture, in metres. */
+const SIGHT = 34;
+/** The sign that leads to where one learns. `calls`: it asks for a look now, because nobody has gone there yet. */
+export interface Guide extends Pick<PlayGoal, "id" | "name" | "drawing"> {
+  side: "left" | "right";
+  calls: boolean;
 }
 /** The button at what leads to another place, such as a gate. It is the same for all of them. */
 export interface Door {
@@ -475,7 +488,9 @@ export class Town {
     } else {
       // Out of the cloud one comes down beside the pool, and looks at it. And so at what else shows a way.
       const pool = from && from === place.cloud && this.#place.lab?.pool;
-      const stands = from && from === place.hint?.to ? place.hint.stands : undefined;
+      const greets = from ? place.greets?.[from] : undefined;
+      const stands = greets?.stands ?? (from && from === place.hint?.to ? place.hint.stands : undefined);
+      if (greets) this.#pitch = greets.tilt;
       if (pool) [this.#at.x, this.#at.z] = stand(data.walk, pool[0], pool[2] + pool[3] + 1.6);
       else if (stands) [this.#at.x, this.#at.z] = stand(data.walk, stands[0], stands[1]);
       else this.#at.set(x, 0, z);
@@ -519,6 +534,8 @@ export class Town {
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     void this.#grows(stage);
+    const greets = from ? place.greets?.[from] : undefined;
+    if (greets) this.#says(this.#place.lab?.greets(greets) ?? null);
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();
@@ -950,6 +967,10 @@ export class Town {
     const { clientWidth: w, clientHeight: h } = this.#canvas;
     const tall = 2 * away * Math.tan((this.#camera.fov * Math.PI) / 360);
     return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, metre: h / tall };
+  }
+  #says(told: Told | null) {
+    this.#told = told;
+    if (told) this.#o.onSaid?.(told);
   }
   /** Its words go away. */
   hush() {
@@ -1433,6 +1454,7 @@ export class Town {
     // At the globe the picture belongs to it, and no name of something else stands on a country.
     const other = globe?.on ? 1 : this.#hinted?.near;
     if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
+    this.#guides(dt);
     this.#glances(dt);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
@@ -1450,7 +1472,8 @@ export class Town {
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     const hinted = this.#left ? null : this.#hinted;
-    hinted?.step(dt, at, clientHeight * this.#pixels, this.#ways.at() === this.#o.place.hint?.to);
+    const quiet = this.#ways.at() === this.#o.place.hint?.to || this.#o.grows?.() === false;
+    hinted?.step(dt, at, clientHeight * this.#pixels, quiet);
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
   }
@@ -1475,13 +1498,8 @@ export class Town {
     const spot = this.#o.spots?.[this.#circles?.leads ?? -1];
     let side: "left" | "right" | null = null;
     if (spot && !this.#view && !this.#trip) {
-      const c = this.#camera;
-      point.set(spot.x, 0.1, spot.z).applyMatrix4(c.matrixWorldInverse);
-      const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
-      const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
-      const { x, y, z } = c.position;
-      if (out > (this.#side ? 0.9 : 1) || hides(this.#data.walk, [x, y, z], [spot.x, 0.1, spot.z]))
-        side = point.x < 0 ? "left" : "right";
+      const at = this.#sees([spot.x, 0.1, spot.z], !!this.#side);
+      if (!at.seen) side = at.side;
     }
     this.#since = side === this.#side ? 0 : this.#since + dt;
     if (this.#since < 0.2 && !(this.#view || this.#trip)) return;
@@ -1489,6 +1507,67 @@ export class Town {
     if (side === this.#side) return;
     this.#side = side;
     this.#o.onAside?.(side);
+  }
+  /** Whether a point of the street is in the picture and nothing hides it, and on which side it lies. `was`: it wasn't before. */
+  #sees(at: readonly [x: number, y: number, z: number], was: boolean) {
+    const c = this.#camera;
+    point.set(...at).applyMatrix4(c.matrixWorldInverse);
+    const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
+    const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
+    const { x, y, z } = c.position;
+    return {
+      side: point.x < 0 ? ("left" as const) : ("right" as const),
+      seen:
+        out <= (was ? 0.9 : 1) &&
+        Math.hypot(at[0] - x, at[2] - z) < SIGHT &&
+        !hides(this.#data.walk, [x, y, z], [...at]),
+    };
+  }
+  /** Whoever isn't where one learns sees it, or a sign that leads there, and is called when they don't get to it. */
+  #guides(dt: number) {
+    const play = this.#play;
+    const all = play?.goals;
+    if (!play || !all) return;
+    const { x, z } = this.#at;
+    // A door shows its button from afar, and one is only at it right before it.
+    const { chosen } = this.#crossings;
+    const now = this.#arrive.step(dt, {
+      at: play.on ? (all[0]?.id ?? null) : null,
+      busy: !!(
+        this.#left ||
+        this.#gone ||
+        this.#trip ||
+        this.#calls ||
+        this.#view ||
+        this.#picks ||
+        this.#globe?.on ||
+        this.#joins ||
+        this.#words?.on ||
+        (chosen && Math.hypot(chosen.x - x, chosen.z - z) < AT_DOOR)
+      ),
+      goals: all.map(({ id, at, sight }) => ({
+        id,
+        far: Math.hypot(at[0] - x, at[1] - z),
+        ...this.#sees(sight, !!this.#guide),
+      })),
+    });
+    play.calls?.(now?.calls && !now.sign ? now.id : null);
+    const goal = now?.sign && all.find((g) => g.id === now.id);
+    const key = goal ? `${goal.id} ${now.sign} ${now.calls}` : "";
+    if (key === this.#guide) return;
+    this.#guide = key;
+    this.#o.onGuide?.(
+      goal && now.sign
+        ? { id: goal.id, name: goal.name, drawing: goal.drawing, side: now.sign, calls: now.calls }
+        : null,
+    );
+  }
+  readonly #arrive = new Arrive();
+  #guide = "";
+  /** Runs by itself to where one learns. */
+  toGoal(id: string): boolean {
+    const at = this.#play?.goals?.find((g) => g.id === id)?.at;
+    return !!at && this.#run("", [at[0], at[1]]);
   }
   /**
    * A finger turns the camera of a play around the player. It stays as long as one looks, and then goes back softly to

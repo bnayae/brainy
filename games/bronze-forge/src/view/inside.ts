@@ -4,16 +4,17 @@ import { arrow, ball, letters, token } from "./reasons";
 /**
  * What one sees in the round glass over the plate: the atoms of the metal. A metal has no molecules, its atoms stand
  * in rows. `tin`: rows of copper slide over each other, and large atoms of tin stop them. `hammer`: blows move rows
- * also in bronze, and where they stop they are tangled, so that the same push moves nothing any more.
+ * also in bronze, and where they stop they are tangled, so that the same push moves nothing any more. `cool`: the same
+ * bronze and the same push, without the blows: under a great weight its straight rows slide. It keeps time with `hammer`.
  */
-export type Inside = "tin" | "hammer";
+export type Inside = "tin" | "hammer" | "cool";
 type Pen = CanvasRenderingContext2D;
 /** The size of the picture: the glass is round and as wide as it, and the letters stand under it. */
 export const SIZE = { wide: 212, high: 240 };
 /** How long each of them goes on before it begins again, in seconds. */
-export const LONG: Record<Inside, number> = { tin: 11, hammer: 9.5 };
+export const LONG: Record<Inside, number> = { tin: 11, hammer: 9.5, cool: 9.5 };
 /** Where each stands still for whoever asked for less motion: at the end of what it tells. */
-const STILL: Record<Inside, number> = { tin: 7.6, hammer: 6.2 };
+const STILL: Record<Inside, number> = { tin: 7.6, hammer: 6.2, cool: 6.6 };
 
 const GLASS = 98;
 const R = 13;
@@ -92,7 +93,12 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   const dark = token("--halo") || "black";
   // How much of the tin is there, how far the rows slide, and how hard one pushes on what doesn't move.
   const alloy = which === "tin" ? soft(4.6, 5.4, t) * (1 - soft(10.3, 11, t)) : 1;
-  const slide = which === "tin" ? soft(1, 2.6, t) * (1 - soft(3.8, 4.4, t)) : 0;
+  const slide =
+    which === "tin"
+      ? soft(1, 2.6, t) * (1 - soft(3.8, 4.4, t))
+      : which === "cool"
+        ? soft(4.8, 6.4, t) * (1 - soft(8.6, 9.3, t))
+        : 0;
   const push =
     which === "tin" ? soft(6.2, 6.8, t) * (1 - soft(9, 9.6, t)) : soft(4.6, 5.2, t) * (1 - soft(8, 8.6, t));
   const back = which === "hammer" ? soft(8.8, 9.5, t) : 0;
@@ -110,13 +116,15 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   for (let i = 0; i < 3; i++) c.fill();
   c.strokeStyle = token("--metal-line") || "black";
   c.lineWidth = 2;
-  const shakes = calm ? 0 : push * Math.sin(t * 15) * 1.5;
+  // What doesn't slide shakes.
+  const held = which === "cool" ? 0 : push;
+  const shakes = calm ? 0 : held * Math.sin(t * 15) * 1.5;
   const atoms: Atom[] = [];
   for (let row = -5; row <= 5; row++)
     for (let place = -8; place <= 5; place++) {
       const [x, y] = [(place * 2 + (Math.abs(row) % 2)) * R, row * HIGH + 6];
       const over = row < 0;
-      const steps = over ? slide * 2 * R * (1 + Math.floor((-row - 1) / 2)) : 0;
+      const steps = over ? slide * 2 * R * (which === "cool" ? 1 : 1 + Math.floor((-row - 1) / 2)) : 0;
       const [dx, dy] = which === "hammer" ? tangled(x, y, t) : [0, 0];
       let [bx, by] = [0, 0];
       // A large atom pushes its neighbours aside.
@@ -129,7 +137,7 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
         by += (ay / far) * much;
       }
       atoms.push({
-        x: x + steps + dx * (1 - back) + bx + (over ? push * 1.6 + shakes : 0),
+        x: x + steps + dx * (1 - back) + bx + (over ? held * 1.6 + shakes : 0),
         y: y + dy * (1 - back) + by,
         tin: TIN.some(([r, p]) => r === row && p === place),
         mark: place === -1,

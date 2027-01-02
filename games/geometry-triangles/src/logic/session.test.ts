@@ -425,3 +425,42 @@ test("the end of a test is in the street: where to go on is on the ground, and s
   s.act();
   expect(s.state).toMatchObject({ screen: "play", round: { stage: "practice", index: 0 } });
 });
+
+test("whoever walks on to the statues is asked about one of them, and every task still comes once", () => {
+  const s = start("do");
+  s.attach(scene());
+  const before = s.state.round;
+  expect(taskOf(before).stand).toBe("roof");
+  s.cameTo("roof");
+  expect(s.state.round).toBe(before);
+  said = [];
+  s.cameTo("statue");
+  expect(taskOf(s.state.round).stand).toBe("statue");
+  expect(said.some((x) => x.startsWith("show statue"))).toBe(true);
+  expect(new Set(s.state.round.items)).toEqual(new Set(before.items));
+  expect(s.state.round.items.length).toBe(before.items.length);
+  // And back again.
+  s.cameTo("roof");
+  expect(taskOf(s.state.round).stand).toBe("roof");
+});
+
+test("whoever is in the middle of one keeps it, wherever they walk", async () => {
+  const s = start("do");
+  s.attach(scene());
+  s.hint();
+  const { round } = s.state;
+  s.cameTo("statue");
+  expect(s.state.round).toBe(round);
+  const other = start("do");
+  other.attach(scene());
+  stands = (answerOf(taskOf(other.state.round)) + 1) % 3;
+  other.act();
+  await new Promise((r) => setTimeout(r));
+  const missed = other.state.round;
+  expect(missed.phase).toBe("shown");
+  other.cameTo("statue");
+  expect(other.state.round).toBe(missed);
+  other.moveOn();
+  other.cameTo("statue");
+  expect(taskOf(other.state.round).stand).toBe("roof");
+});

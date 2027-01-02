@@ -50,6 +50,8 @@ export const order = z
           .refine((k) => k.of.includes(k.right), "the right one is among them"),
       )
       .optional(),
+    /** Before the parts one finds out with two plates why a plate is hammered. */
+    trial: z.literal(true).optional(),
     hints: z.array(line).max(2),
     /** The bars lie in sets of ten, so that the ratio is seen. */
     sets: z.boolean(),

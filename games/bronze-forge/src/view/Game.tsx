@@ -32,6 +32,7 @@ import { useKeys } from "./keys";
 import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
+import TableSign, { TABLE } from "./TableSign";
 import { World } from "./World";
 import "./game.css";
 
@@ -46,6 +47,8 @@ export const files = () => [
 const BENCH = "bench";
 /** The square that the gate leads back to. */
 const HOME = "square";
+/** Where the table of sparks over the furnace leads: to the street with the house of the elements. */
+const ELEMENTS = "chemistry";
 /** How long the giant is seen before a card comes over him, and how long when he is whole and waves. */
 const LOOKS = 1300;
 const WAVES = 2200;
@@ -226,6 +229,7 @@ export default function Game({
 
   const tell = (id: string) => setTale(stories.find((s) => s.id === id) ?? null);
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
+  const elements = ways?.find((w) => w.id === ELEMENTS)?.go;
   const act = useCallback(() => {
     if (session.state.open && session.choice) return session.choice.pick(pick);
     if (look) return setLook(null);
@@ -239,7 +243,9 @@ export default function Game({
   useEffect(() => {
     if (!waiting) setLook(null);
   }, [waiting]);
-  useEffect(() => scene.inside(!!look), [scene, look]);
+  // A glass has the letters, so what lies under it has none.
+  const peeks = !!look || (state.phase === "trial" && state.trial.at === "look");
+  useEffect(() => scene.inside(peeks), [scene, peeks]);
   const onWalk = useCallback(() => {
     setWalked(true);
     // Between the circles of a question one walks, and only whoever goes further leaves it.
@@ -294,13 +300,16 @@ export default function Game({
     spot === BENCH
       ? { name: "לשולחן העבודה", drawing: work }
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
+  const doorName = door?.to === ELEMENTS ? `אל ${TABLE}` : "חזרה לכיכר";
   const say =
     spot === BENCH
       ? "כאן יוצקים ברונזה ובונים ממנה ענק. לוחצים על הסדן."
       : story
         ? `כאן מחכה הסיפור על ${story.title}.`
         : door
-          ? "כאן חוזרים לכיכר."
+          ? door.to === ELEMENTS
+            ? "כאן ממשיכים אל הטבלה המחזורית."
+            : "כאן חוזרים לכיכר."
           : walked
             ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
             : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
@@ -378,7 +387,9 @@ export default function Game({
               onPick={setPick}
               onAway={() => session.leave()}
               onAside={setSide}
-              onThrough={() => setLeaving({ go: () => out?.() })}
+              onThrough={(to) => setLeaving({ go: () => (to === ELEMENTS ? elements : out)?.() })}
+              // First one made bronze, and then one may go and see where its two metals belong.
+              grows={() => !!elements && !session.state.open && session.state.made > 0}
               onTrip={() => setWalked(true)}
               onOff={() => setFlat(true)}
             />
@@ -410,7 +421,7 @@ export default function Game({
           )}
           {town && !state.open && !over && (
             <>
-              {door && <Door name="חזרה לכיכר" ready beside={!!shown} onPress={() => town.goIn()} />}
+              {door && <Door name={doorName} ready beside={!!shown} onPress={() => town.goIn()} />}
               {shown && (
                 <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
@@ -420,6 +431,7 @@ export default function Game({
                 <img src={FACE} alt="" width="72" height="72" />
                 <p>{task}</p>
               </div>
+              <TableSign town={town} />
               {side && !shown && (
                 <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
                   {work}
@@ -427,7 +439,7 @@ export default function Game({
               )}
               {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">
-                {spot ? action.name : door ? "חזרה לכיכר" : ""}
+                {spot ? action.name : door ? doorName : ""}
               </p>
             </>
           )}
