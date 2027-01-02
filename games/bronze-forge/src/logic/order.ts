@@ -1,5 +1,5 @@
 import { z } from "@brainy/game-sdk";
-import { answer, metals, most } from "./alloy";
+import { metals } from "./alloy";
 
 const line = z.string().min(2).max(140);
 const count = z.number().int().min(1);
@@ -34,7 +34,7 @@ export const order = z
     /** The name of the plate, as in "the plate for the shin". */
     name: line,
     /** What is given. The other numbers are up to whoever casts. */
-    ask: z.object({ copper: count.optional(), tin: count.optional(), total: count.optional() }),
+    ask: z.object({ base: count.optional(), extra: count.optional(), total: count.optional() }),
     say: line,
     /** Which bar is which. It comes before the first plate, and then the parts are given. */
     know: z
@@ -58,13 +58,5 @@ export const order = z
     why: why.optional(),
   })
   .refine((o) => Object.keys(o.ask).length === 1, "one number is given")
-  .refine((o) => {
-    const a = answer(o.ask);
-    return Number.isInteger(a.copper) && Number.isInteger(a.tin) && a.tin > 0;
-  }, "the parts come out whole")
-  .refine((o) => {
-    const a = answer(o.ask);
-    return a.copper <= most.copper && a.tin <= most.tin;
-  }, "it fits on the bench")
   .refine((o) => (o.use === "build") === (!!o.plate && !!o.why), "a plate of the giant comes with a why");
 export type Order = z.infer<typeof order>;
