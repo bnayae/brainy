@@ -664,22 +664,25 @@
     "{0} ידיים": "{0} hands"
   },
   "packages/world/src/town/lab/joins/ice.ts": {
+    "להקפיא מים": "Freeze water",
     "קרח": "Ice",
     "כל מולקולה מחזיקה בשכנות שלה. לכן יש לפתית שלג שש זרועות.": "Each molecule holds on to its neighbors. That is why a snowflake has six arms.",
-    "להקפיא מים": "Freeze water",
     "המולקולות מאיטות, ותופסות זו את זו.": "The molecules slow down, and take hold of each other.",
     "המולקולות עוזבות זו את זו, ושוב מחליקות.": "The molecules let go of each other, and slide again.",
     "לוחצים על הכפתור, והקור יוצא לדרך.": "Tap the button, and the cold goes on its way.",
     "במים המולקולות מחליקות זו על זו. נעמדים על האבן שמאירה.": "In water the molecules slide over each other. Stand on the glowing stone."
   },
   "packages/world/src/town/lab/joins/proteins.ts": {
+    "לחבר שני חלבונים": "Join two proteins",
     "הם נכנסים זה לזה": "They fit into each other",
     "זוג כזה עוזר לתאי עצב להעביר הודעות.": "A pair like this helps nerve cells pass messages.",
-    "לחבר שני חלבונים": "Join two proteins",
     "כל בליטה מוצאת את המקום שלה.": "Every bump finds its place.",
     "ושוב כל אחד לבד.": "And each one is by itself again.",
     "לוחצים על הכפתור, והם נכנסים זה לזה.": "Tap the button, and they fit into each other.",
     "כל אחד הוא שרשרת ארוכה שהתקפלה. נעמדים על האבן שמאירה.": "Each one is a long chain that folded up. Stand on the glowing stone."
+  },
+  "packages/world/src/town/lab/joins/stage.ts": {
+    "בונים מולקולות": "Build molecules"
   },
   "packages/world/src/town/lab/table.json": {
     "מימן": "hydrogen",
@@ -967,6 +970,7 @@
     "מעגל הגשם": "The Water Cycle",
     "רחוב הפיזיקה": "Physics Street",
     "ים המפלצות": "Sea of Monsters",
+    "השיט ברוח": "Sailing with the Wind",
     "המסע בכלי הדם": "Journey Through the Blood",
     "הטעות קמה לחיים": "The Mistake Comes Alive"
   },
@@ -984,6 +988,7 @@
     "מערב": "West"
   },
   "packages/world/src/town/town.ts": {
-    "Aaא": "Aa"
+    "Aaא": "Aa",
+    "הוא נלקח, ומחכה על הרצפה עם האטומים האחרים.": "You took it. Now it waits on the floor with the other atoms."
   }
 }

@@ -145,7 +145,7 @@
     "איך הגענו לכאן? חוזרים אל ה-0 וסופרים קפיצות": "How did we get here? Go back to 0 and count jumps",
     "כל קפיצה היא {0}": "Each jump is {0}",
     "המספר למעלה אומר כמה קפיצות": "The top number says how many jumps",
-    "הולכים לכיוון ה-1, וכל קפיצה נדלקת": "Walk toward 1, and each jump lights up",
+    "הולכים או קופצים לכיוון ה-1, וכל קפיצה נדלקת": "Walk or jump toward 1, and each jump lights up",
     "שבר הוא מספר, ויש לו מקום": "A fraction is a number, and it has a place",
     "הגשר הוא מספרים: 0 בצד אחד ו-1 בצד השני": "The bridge is a number line: 0 at one end and 1 at the other",
     "המספר למטה, {0}: לכמה קפיצות שוות לחלק את הגשר": "The bottom number, {0}, says how many equal jumps the bridge has",

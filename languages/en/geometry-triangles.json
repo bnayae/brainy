@@ -26,6 +26,9 @@
     "והיא עדיין מתאימה בדיוק.": "And it still fits exactly."
   },
   "games/geometry-triangles/src/logic/session.ts": {
+    "ישר זווית": "Right",
+    "קהה זווית": "Obtuse",
+    "חד זוויות": "Acute",
     "עוד אימון": "More practice",
     "למבחן": "Take the test",
     "מה היה במבחן": "Test answers",
@@ -48,10 +51,7 @@
     "חלק מהסוגים עוד מתבלבלים. אפשר לראות איפה.": "Some of the kinds still get mixed up. You can see where.",
     "{0}ה{1} {2} הוא {3}.": "{0}The {1} {2} is {3}.",
     "לא הפעם. ": "Not this time. ",
-    "לסגור": "Close",
-    "ישר זווית": "Right",
-    "קהה זווית": "Obtuse",
-    "חד זוויות": "Acute"
+    "לסגור": "Close"
   },
   "games/geometry-triangles/src/logic/summary.ts": {
     "חמש המשימות נפתרו": "All five tasks are solved",

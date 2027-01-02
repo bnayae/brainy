@@ -37,8 +37,9 @@
     "קלף חדש, והוא כוכב בשמיים שלכם.": "A new card, and it is a star in your sky.",
     " לוחצים כדי להפוך.": " Tap to turn it over.",
     "הלאה": "Next",
-    "חזרה לשמיים": "Back to the sky",
     "האוסף": "The collection",
+    "לוחצים כדי להפוך": "Tap to turn it over",
+    "חזרה לשמיים": "Back to the sky",
     "קלף אחד": "one card",
     "קלפים": "cards",
     "קשר אחד": "one link",
@@ -62,9 +63,11 @@
     "אין חיבור לזיהוי הדיבור. אפשר לנסות שוב, או להקליד.": "Speech recognition has no connection. You can try again, or type.",
     "לא שמעתי כלום. אפשר לנסות שוב, או להקליד.": "I didn't hear anything. You can try again, or type.",
     "הטלפון הזה לא מזהה דיבור בעברית. אפשר להקליד.": "This phone doesn't recognize speech in English. You can type.",
-    "מקשיבים, אפשר לדבר": "Listening, go ahead",
-    "אם הטלפון שואל על המיקרופון, צריך לאשר": "If the phone asks about the microphone, allow it",
     "פותחים את המיקרופון": "Opening the microphone",
+    "אם הטלפון שואל על המיקרופון, צריך לאשר": "If the phone asks about the microphone, allow it",
+    "מקשיבים, אפשר לדבר": "Listening, go ahead",
+    "הקול נשאר בטלפון.": "Your voice stays on the phone.",
+    "הדיבור הופך לטקסט בשירות של הטלפון, שיכול לשלוח את הקול לשרת שלו.": "The phone's own service turns speech into text, and it may send your voice to its server.",
     "רגע, מחפשים": "Just a moment, searching",
     "חיפוש בקול": "Voice search",
     "הבנתי": "Got it",
@@ -76,9 +79,7 @@
     "לא, להקשיב שוב": "No, listen again",
     "שוב": "Again",
     "להקליד": "Type",
-    "ביטול": "Cancel",
-    "הקול נשאר בטלפון.": "Your voice stays on the phone.",
-    "הדיבור הופך לטקסט בשירות של הטלפון, שיכול לשלוח את הקול לשרת שלו.": "The phone's own service turns speech into text, and it may send your voice to its server."
+    "ביטול": "Cancel"
   },
   "packages/ui/src/menu/Menu.tsx": {
     "הגדרות": "Settings",
@@ -117,5 +118,10 @@
     "תכבה": "switch off",
     "כבוי": "Off",
     "מיוט": "quiet"
+  },
+  "packages/ui/src/run/Run.tsx": {
+    "לקפוץ": "Jump",
+    "לטפס": "Climb",
+    "לרדת מהקיר": "Get down from the wall"
   }
 }

@@ -88,6 +88,7 @@
     ", למטה": ", down"
   },
   "games/monster-sea/src/view/Game.tsx": {
+    "השיט ברוח": "Sailing with the Wind",
     "לפנינו האי של הפייסטוס. החץ הכפול ממשיך אליו.": "The island of Hephaestus is ahead. The double arrow goes on to it.",
     "לוחצים על החץ כדי להמשיך.": "Tap the arrow to go on.",
     "נוגעים בראש כדי לבחור אותו, ולוחצים על הדג כדי לזרוק. אפשר גם לשוט עם הידית.": "Touch a head to choose it, and tap the fish to throw. You can also sail with the joystick.",
@@ -101,6 +102,7 @@
     "לצאת קצת אחר כך": "Leave a little later",
     "לצאת קצת קודם": "Leave a little earlier",
     "שההגה יחזיר את הסירה": "Let the boat steer itself back",
+    "אל {0}": "To {0}",
     "קשור לנושא אחר: {0}": "Linked to another subject: {0}",
     ". תוכן:": ". Content:",
     "לזרוק דג": "Throw a fish",
