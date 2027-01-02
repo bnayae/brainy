@@ -3,6 +3,7 @@ import type { Shot, Stage } from "../live";
 import { HERBS, type Herb, herbBox, herbs } from "./herbs";
 import type { Hue } from "./paint";
 import type { Takes } from "./play";
+import { aheadOf, hilly, type Spot, sunny, WIDE } from "./stands";
 import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** Where each tenth of the way from the equator to the pole lies in the street. */
@@ -19,28 +20,9 @@ export const landsTakes: Takes = {
   balloon: () => true,
 };
 
-/** Where one looks at something beside the way: where it stands, which way one looks, and how wide it is for who walks. */
-interface Spot {
-  at: readonly [x: number, z: number];
-  /** As the camera of the street counts it. */
-  side: number;
-  round: number;
-  /** How far before it the circles lie, and how high one looks. */
-  near: number;
-  eye: number;
-}
-const sunny: Spot = { at: [5.2, -3.4], side: -0.64, round: 1.8, near: 3.7, eye: 2.3 };
-const hilly: Spot = { at: [-9.6, 17.4], side: 1.47, round: 2.7, near: 4.1, eye: 2.1 };
-const ahead = ({ side }: Spot) => [-Math.sin(side), -Math.cos(side)] as const;
-/** The three circles before it, side by side for whoever looks at it. */
-const before = (s: Spot, wide: number) => {
-  const [x, z] = ahead(s);
-  const mid = [s.at[0] - x * s.near, s.at[1] - z * s.near] as const;
-  return [-1, 0, 1].map((i) => [mid[0] - z * i * wide, mid[1] + x * i * wide] as const);
-};
 /** `high`: from above one sees better what lies near the pole. */
 const spotShot = (s: Spot, upright: boolean, high = 0, aside = 0): Shot => {
-  const [x, z] = ahead(s);
+  const [x, z] = aheadOf(s);
   const back = s.near + (upright ? 12.4 : 8.2);
   return {
     from: [s.at[0] - x * back - z * aside, (upright ? 6.9 : 3.7) + high, s.at[1] - z * back + x * aside],
@@ -50,9 +32,6 @@ const spotShot = (s: Spot, upright: boolean, high = 0, aside = 0): Shot => {
 };
 /** How far towards the gate the camera may stand. */
 const GATE = 23.5;
-const WIDE = 2.02;
-export const SUN = { side: sunny.side, at: sunny.at, circles: before(sunny, WIDE) };
-export const HILL = { side: hilly.side, at: hilly.at, circles: before(hilly, WIDE) };
 /** At the desert the board of the flights stands so near on the left that they lie further to the right. */
 const asideOf = (lat: number) => (lat === 30 ? 0.75 : 0);
 /** The circles of a question that is asked where one stands, a few steps on. At the pole it ends, so there they lie before it. */
@@ -346,7 +325,7 @@ class Space {
   constructor(calm: boolean) {
     this.#calm = calm;
     this.group.visible = false;
-    const [x, z] = ahead(sunny);
+    const [x, z] = aheadOf(sunny);
     const right = new T.Vector3(-z, 0, x);
     const look = new T.Vector3(x, 0, z);
     const axis = this.#axis.set(0, 0.95, 0).addScaledVector(right, 0.31).normalize();
@@ -623,7 +602,7 @@ export class Countries {
   }
   /** Where a height is written, to the right of the mountain for whoever looks at it. */
   static height(km: number): [x: number, y: number, z: number] {
-    const [x, z] = ahead(hilly);
+    const [x, z] = aheadOf(hilly);
     const at = pointAt(hilly.side + Math.PI / 2, km) ?? [0, 0];
     const out = Math.hypot(...at) + 0.95;
     // A little before the mountain, so that no tree on its edge covers it.

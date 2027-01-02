@@ -2,7 +2,7 @@ import { type Choice, DOORWAYS, type DoorsLook, DoorsRow, type PlayOptions } fro
 import { type DoorsTask, doors, outlineOf } from "../logic";
 import { CHOOSE } from "./acts";
 import { drawingOf, go } from "./doors-drawings";
-import { NAMES, REASONS, words } from "./doors-words";
+import { shown as example, NAMES, REASONS, words } from "./doors-words";
 import { SAYS } from "./fractions/say";
 import type { Pads, Point, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -17,9 +17,8 @@ export const doorsStation =
     const game = new doors.Doors({ tasks, kept: doors.keptOf(kept(id)), keep });
     const row = new DoorsRow(o.stage);
     const { craft } = row;
-    const at = row.pads;
     const whys = row.reasons;
-    let pads: Pads = { all: [], at };
+    let pads: Pads = { all: [], at: row.pads };
     let shown = "";
     let was: Point | null = null;
 
@@ -51,7 +50,7 @@ export const doorsStation =
       shown = key;
       row.show(look());
       const all: Choice[] = s.task.doors.map((_, i) => ({ draw: go, off: s.did.tried.includes(i) }));
-      pads = { at, all };
+      pads = { at: row.pads, all };
     };
     const choose = (i: number) => {
       game.choose(i);
@@ -82,6 +81,7 @@ export const doorsStation =
       },
       button: (i) => ({ act: CHOOSE, ready: game.can(i), press: () => choose(i) }),
       words: () => words(game.state),
+      example,
       step(dt, me, cam, player) {
         // One may also simply walk through a door, from either side.
         if (me && was && game.open) {

@@ -1,3 +1,4 @@
+import { Example, type Showing, show as showing } from "@brainy/game-sdk";
 import type { Act, Task } from "@brainy/world/town";
 import {
   BARE,
@@ -28,12 +29,14 @@ import {
   type LandsState,
   type Lat,
   landsKeptOf,
+  type Plant,
+  soFar,
   zeroAt,
 } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { drawingOf } from "./lands-drawings";
 import { lands as street } from "./lands-street";
-import { landsWords, underOf } from "./lands-words";
+import { hasLike, landsWords, underOf } from "./lands-words";
 import { beside, reach } from "./reach";
 
 const PLANT: Act = {
@@ -130,6 +133,10 @@ const make: MakePlay = (o) => {
     const w = where();
     return w === "sun" ? "הולכים אל כדור הארץ" : w === "hill" ? "הולכים אל ההר" : `חוזרים ל-${lat}°`;
   };
+  /** Another question that one looks at step by step, while one's own waits. */
+  const shows = new Example<{ name: string; text: string }>();
+  let looked = 0;
+  let plant: readonly [Lat, Plant] | undefined;
   const tell = () => {
     if (!on) {
       if (said) o.onTask(null);
@@ -141,17 +148,28 @@ const make: MakePlay = (o) => {
     const done = s.phase === "done";
     const looks = s.ask.is === "look" || s.ask.is === "beam";
     const goes = enough(s);
-    const task: Task = {
-      ...landsWords(s, far(), here >= 0 && !s.tried.includes(here), near ? stopped() : null),
-      // As long as one only looks, the way on waits until one has seen enough.
-      act: done || looks ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
-      ready:
-        !sent.going &&
-        !planted &&
-        fresh <= 0 &&
-        (done || goes || (near && here >= 0 && !s.tried.includes(here))),
-      asks: { id: `${s.task.id}-${s.solved}-${s.ask.is}`, missed: s.phase === "unsure", hints: s.hints },
-    };
+    const one = shows.now;
+    const task: Task = one
+      ? { ...one, act: NEXT, ready: true, example: shows.page }
+      : {
+          ...landsWords(s, far(), here >= 0 && !s.tried.includes(here), near ? stopped() : null),
+          // As long as one only looks, the way on waits until one has seen enough.
+          act: done || looks ? NEXT : s.ask.is === "plant" ? PLANT : CHOOSE,
+          ready:
+            !sent.going &&
+            !planted &&
+            fresh <= 0 &&
+            (done || goes || (near && here >= 0 && !s.tried.includes(here))),
+          asks: {
+            id: `${s.task.id}-${s.solved}-${s.ask.is}`,
+            missed: s.phase === "unsure",
+            hints: s.hints,
+            more: game.more,
+            example: !done && !planted && hasLike(s.ask),
+            easier: game.hard,
+            so: soFar(s),
+          },
+        };
     const key = JSON.stringify(task);
     if (key === said) return;
     said = key;
@@ -230,6 +248,36 @@ const make: MakePlay = (o) => {
     return Math.atan2(at.x - to[0], at.z - to[1]);
   };
 
+  let shownLike: typeof import("./lands-like").shownLike | null = null;
+  let gone = false;
+  const turn = (way: Showing) => {
+    const was = shows.on;
+    if (gone || sent.going || planted || (!was && way !== "open")) return;
+    if (!shownLike) {
+      const { ask } = game.state;
+      // What an example says comes only now. Whoever went on meanwhile isn't called back to it.
+      import("./lands-like").then(
+        (m) => {
+          shownLike = m.shownLike;
+          if (on && game.state.ask === ask) turn(way);
+        },
+        () => {},
+      );
+      return;
+    }
+    const likeOf = shownLike;
+    showing(shows, way, () => {
+      const like = likeOf(game.state.ask, looked++);
+      plant = like?.plant;
+      return like?.says ?? [];
+    });
+    if (!was && shows.on) game.helped();
+    // What one sees at the end of it really grows there.
+    if (plant && shows.page?.step === 2) world.plant(...plant, null);
+    else if (plant) world.clear();
+    o.onSound("tap");
+  };
+
   return {
     get on() {
       return on;
@@ -252,6 +300,7 @@ const make: MakePlay = (o) => {
           : !to || Math.hypot(x - to[0], z - to[1]) < (near ? 5.6 : 4.6);
       on = reach.countries(on, x, z) || ((w === "sun" || w === "hill") && near);
       if (was && !on) {
+        if (shows.on) turn("close");
         if (planted) world.clear();
         planted = null;
         game.leave();
@@ -303,6 +352,7 @@ const make: MakePlay = (o) => {
     },
     act() {
       const { here } = choices;
+      if (shows.on) return turn("on");
       if (sent.going || planted || fresh > 0) return;
       const s = game.state;
       if (s.phase === "done") {
@@ -339,11 +389,18 @@ const make: MakePlay = (o) => {
       });
     },
     hint: () => game.hint(),
+    example: (way) => turn(way),
+    easier() {
+      if (shows.on || planted || sent.going) return;
+      game.easier();
+      o.onSound("tap");
+    },
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && choices.tap(to);
     },
     dispose() {
+      gone = true;
       sent.drop();
       world.dispose();
       choices.dispose();

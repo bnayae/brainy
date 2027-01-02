@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Doer, Doing } from "../../../characters/strike";
 import type { Made, Task } from "../data";
@@ -104,6 +105,9 @@ export class Joins {
   }
   hint() {
     this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
   }
   made(): Made[] {
     return this.#here ? (this.#now?.made() ?? []) : [];

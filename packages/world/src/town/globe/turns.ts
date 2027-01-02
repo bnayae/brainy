@@ -32,6 +32,16 @@ export class Turns {
   next() {
     this.#at++;
   }
+  /** Those that come after this one. */
+  get rest(): readonly string[] {
+    return this.#order.slice(this.#at + 1);
+  }
+  /** This one is asked for instead, and what was asked for now comes after all the others. */
+  instead(id: string) {
+    const { now } = this;
+    if (!now || !this.rest.includes(id)) return;
+    this.#order = [...this.#order.slice(0, this.#at), id, ...this.rest.filter((r) => r !== id), now];
+  }
   again() {
     this.#order = orderOf(this.#ids, before());
     this.#at = 0;

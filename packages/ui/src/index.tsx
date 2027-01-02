@@ -16,10 +16,21 @@ import { MenuPageContext } from "./menu/Menu";
 
 export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
+export { Door } from "./Door";
 export { Help, Steps, useHelp, Verdicts } from "./Help";
-export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
+export { Drawing } from "./menu/drawings";
+export {
+  type Deaf,
+  type Listening,
+  listening,
+  reasons,
+  type Voice,
+  VoiceContext,
+  VoiceError,
+} from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
+export { type Says, SaysContext } from "./went";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
@@ -475,10 +486,12 @@ export function Signpost({
   );
 }
 /** The light that one walks into on the way to another place. It covers everything until the next one is there. */
-export function Wash({ onDone }: { onDone(): void }) {
+export function Wash({ onBegin, onDone }: { onBegin?(): void; onDone(): void }) {
   const done = useRef(onDone);
   done.current = onDone;
+  const begin = useRef(onBegin);
   useEffect(() => {
+    begin.current?.();
     const id = setTimeout(() => done.current(), 430);
     return () => clearTimeout(id);
   }, []);

@@ -132,6 +132,8 @@ export function falling(time: T.IUniform<number>, count = 620) {
     /** Its middle, and how far it reaches. */
     at: { value: new T.Vector3() },
     size: { value: new T.Vector3(1, 1, 1) },
+    /** From how near to the eye it is clear air, and from where it is all there. */
+    near: { value: new T.Vector2(4, 9) },
   };
   const mesh = new T.Mesh(
     g,
@@ -140,12 +142,12 @@ export function falling(time: T.IUniform<number>, count = 620) {
       depthWrite: false,
       side: T.DoubleSide,
       uniforms: u,
-      vertexShader: `attribute vec4 own;uniform float time,much,up;uniform vec3 at,size;varying float k,v;
+      vertexShader: `attribute vec4 own;uniform float time,much,up;uniform vec2 near;uniform vec3 at,size;varying float k,v;
  void main(){float fast=13.+7.*own.w;vec3 p=at+vec3(own.x-.5,0.,own.z-.5)*size;float h=min(size.y,cameraPosition.y-at.y+up*distance(p.xz,cameraPosition.xz));
   float y=h-mod(own.y*h+time*fast,h);p.y=at.y+y;p.x+=(y-h)*-.10;
   vec4 e=viewMatrix*vec4(p,1.);float far=-e.z;vec3 way=(viewMatrix*vec4(normalize(vec3(.10,1.,0.)),0.)).xyz;
   e.xyz+=way*position.y*(.7+.9*own.w)*(1.+far*.02);e.x+=position.x*far*.0009;
-  v=position.y;k=step(own.w*.7+own.x*.3,much)*smoothstep(0.,.12,y/h)*smoothstep(4.,9.,far);gl_Position=projectionMatrix*e;}`,
+  v=position.y;k=step(own.w*.7+own.x*.3,much)*smoothstep(0.,.12,y/h)*smoothstep(near.x,near.y,far);gl_Position=projectionMatrix*e;}`,
       fragmentShader:
         "varying float k,v;void main(){gl_FragColor=vec4(.86,.93,1.,.55*k*smoothstep(0.,.35,v)*smoothstep(1.,.8,v));}",
     }),

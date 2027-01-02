@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { stand } from "./menu";
+import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
+import { newRound } from "../../../games/geometry-triangles/src/logic/round";
+import { choose, stand } from "./menu";
+
+const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
+const roofs = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
 
 const slow = { timeout: 90_000 };
 const about = (page: Page) => page.getByRole("dialog", { name: "אודות" });
@@ -156,4 +162,111 @@ for (const look of ["city", "sketch"])
     await shot(page, `${look}-newer`);
     await update.click();
     expect(await page.evaluate(() => (window as unknown as { calls: string[] }).calls)).toEqual(["open"]);
+  });
+
+const played = (page: Page) => page.getByRole("region", { name: "איך שיחקו כאן" });
+/** From any game or street: the menu, the page about the app, and the quiet line in it. */
+async function toPlayed(page: Page) {
+  await page.getByRole("button", { name: "הגדרות" }).click();
+  await stand(page);
+  await menu(page).getByRole("button", { name: "אודות" }).click();
+  await about(page).getByRole("button", { name: "איך שיחקו כאן" }).click();
+}
+const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+
+test("how one played here: what really happened is counted on this device, nothing leaves it, and one can delete it", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  const sent: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => {
+    if (r.method() !== "GET" || !/^(http:\/\/(127\.0\.0\.1|localhost):|data:|blob:)/.test(r.url()))
+      sent.push(`${r.method()} ${r.url()}`);
+  });
+  await page.addInitScript(() => {
+    // On paper, as on a device without 3D: what is said there is the same, and the answers are pressed at once.
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/#/game/geometry-triangles");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  // The same tasks that the page picks, because chance is held still there too.
+  await page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
+  await page.getByRole("button", { name: "הגדרות" }).click();
+  await choose(page, "לימוד", "אימון");
+  const first = newRound(roofs, "practice", new Set(), () => 0.5).items[0] as Item;
+  const wrong = [0, 1, 2].filter((i) => i !== answerOf(first));
+  // Two wrong ones in a row, and away: to the fields.
+  for (const i of wrong) {
+    await page
+      .getByRole("button")
+      .filter({ hasText: new RegExp(`^${i + 1}$`) })
+      .click();
+    if (i === wrong[0]) await page.getByRole("button", { name: "לנסות שוב" }).click();
+  }
+  await page.evaluate(() => {
+    location.hash = "#/game/geometry-fields";
+  });
+  await expect(page.getByRole("heading", { name: "השדות" })).toBeAttached(slow);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("brainy.visits")))
+    .toMatch(/^\[\[\d+,"roofs",\d+,1,"practice",0,"fields"\]\]$/);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await toPlayed(page);
+  await expect(played(page).getByRole("heading", { name: "רחוב הגגות" })).toBeVisible(slow);
+  await expect(played(page).getByText("אולי היה קשה")).toBeVisible();
+  await whole(page, ".ab");
+
+  await played(page).getByRole("button", { name: "למחוק", exact: true }).click();
+  await expect(played(page).getByText("למחוק את כל הביקורים?")).toBeVisible();
+  await whole(page, ".ab");
+  await played(page).getByRole("button", { name: "כן, למחוק" }).click();
+  await expect(played(page).getByText("עוד אין מה להראות", { exact: false })).toBeVisible();
+  await whole(page, ".ab");
+  expect(await page.evaluate(() => localStorage.getItem("brainy.visits"))).toBeNull();
+  // Back to the page, and back to the game.
+  await page.goBack();
+  await expect(about(page).getByRole("heading", { name: "תודה ליוצרים" })).toBeVisible();
+  await page.goBack();
+  await expect(about(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  expect(sent).toEqual([]);
+});
+
+for (const look of ["city", "sketch"])
+  test(`how one played here, with a full week: ${look}`, async ({ page }) => {
+    await page.addInitScript(
+      ([skin, day]) => {
+        localStorage.setItem("brainy.skin", skin as string);
+        localStorage.setItem("brainy.triangles.how", "solve");
+        const d = day as number;
+        const week = [
+          ...[4, 3, 2, 1, 1].map((ago) => [d - ago, "fractions", 380, 0]),
+          [d - 2, "fractions", 140, 1],
+          ...[1, 1, 0].map((ago) => [d - ago, "harbour", 430, 1]),
+          [d, "harbour", 300, 0],
+          [d - 3, "chemistry", 330, 0],
+          [d - 3, "chemistry", 12, 2],
+          [d, "chemistry", 360, 3],
+          [d - 5, "stage", 500, 0],
+          [d - 5, "stage", 40, 4],
+          [d, "countries", 15, 2],
+          ...Array.from({ length: 9 }, () => [d, "mirrors", 20, 0]),
+        ];
+        localStorage.setItem("brainy.visits", JSON.stringify(week));
+      },
+      [look, day],
+    );
+    await page.goto("/#/game/geometry-triangles");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toPlayed(page);
+    await expect(played(page).getByText("השבוע חזרו הכי הרבה אל אזור השברים.")).toBeVisible(slow);
+    await expect(played(page).getByRole("heading", { level: 3 })).toHaveCount(6);
+    await expect(played(page).getByText("+4")).toBeVisible();
+    await whole(page, ".ab");
+    await shot(page, `${look}-played`);
+    await played(page).getByRole("button", { name: "למחוק" }).scrollIntoViewIfNeeded();
+    await shot(page, `${look}-played-end`);
   });

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAside } from "../went";
 import { Drawing } from "./drawings";
 import { Heard, VoiceContext } from "./Heard";
 
@@ -108,6 +109,7 @@ export function Menu({
   children?: ReactNode;
 }) {
   const { at, go, back } = menu;
+  useAside();
   const page = useContext(MenuPageContext);
   // Without it there is no microphone, and everything else is the same.
   const voice = useContext(VoiceContext);

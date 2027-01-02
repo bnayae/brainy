@@ -18,6 +18,10 @@ export const he = {
     "Byebored התחיל מצורך אישי שלי: שהילדים שלי ילמדו בכיף.",
     "עכשיו אנחנו פותחים אותו לכולם, כמיזם לטובת הקהילה.",
   ],
+  /** The page about how one played on this device, behind a quiet line (count/Played.tsx). */
+  played: "איך שיחקו כאן",
+  wait: "רגע, זה נטען",
+  fail: "זה לא נטען. אפשר לחזור ולנסות שוב.",
   thanks: "תודה ליוצרים",
   why: "חלק ממה שיש במשחק יצרו אנשים אחרים, ונתנו לכולם להשתמש בו.",
   kinds: {

@@ -37,13 +37,16 @@ export const ours = [
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
+  "packages/world/assets/town/physics/",
   "packages/world/assets/town/rain/",
   // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
   "packages/world/assets/town/plain/",
   "packages/world/assets/town/rift/",
+  "packages/world/assets/town/sea/",
   "packages/world/assets/town/square/",
   "packages/world/assets/town/times/",
   // The blood vessels: painted and modelled in code (packages/world/model/vessel).
+  "packages/world/assets/town/math/",
   "packages/world/assets/town/vessel/",
   "packages/world/assets/town/views/",
   "packages/world/assets/ways/",

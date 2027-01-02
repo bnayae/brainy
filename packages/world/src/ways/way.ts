@@ -13,6 +13,8 @@ export interface Way {
   readonly shows?: { url: string; far: Far };
   /** While somebody is near, before the picture: a mirror looks at the player, who is alone in layer 1 of the scene. */
   look?(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera): void;
+  /** What it still brings once one can already walk, such as the boat that waits there. */
+  brings?(bring: Bring): Promise<T.Object3D>;
   /** Lets go of what only `look` needs. */
   forget?(): void;
   /** Moves it to where the show is now. */
@@ -23,6 +25,27 @@ export interface Way {
   lead?(s: Show): readonly [x: number, z: number] | null;
   /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
   ready?(): boolean;
+}
+/** Brings a file from the network, and a picture that is ready to be drawn. */
+export interface Bring {
+  bytes(url: string): Promise<ArrayBuffer>;
+  picture(url: string): Promise<T.Texture>;
+}
+/** A way that is a secret, for whoever plays there. */
+export interface Door {
+  /** How far it is open, from 0 to 1. It closes again when one walks away. */
+  readonly open: number;
+  /** Somebody is at it, on whatever side. */
+  readonly beside: boolean;
+  unlock(): void;
+  lock(): void;
+}
+/** What opens a way through that is closed at first. It is on the button until it is open, and then there is a door. */
+export interface Tool {
+  /** What one does with it, for whoever hears the button and doesn't see it. */
+  name: string;
+  /** Its drawing, in lines, in a square of 24. */
+  drawing: string;
 }
 /** What a way through is told, picture by picture. */
 export interface Show {
@@ -59,6 +82,10 @@ export interface Step {
   y: number;
   z: number;
   hidden?: boolean;
+  /** Which way the player looks, in radians from the way, when it isn't straight into it. */
+  turn?: number;
+  /** Something carries the player, whose legs rest. */
+  rides?: boolean;
 }
 export interface WayKind {
   /** The pictures that it is painted with, from assets/ways/. */
@@ -71,15 +98,40 @@ export interface WayKind {
   stand: readonly [x: number, z: number];
   /** From how near one stands at it, in metres. Without it, as at all the others: less where something else is close. */
   reach?: number;
+  /** From how near its edge it is open from every side (town/crossings.ts). Less where something else is close. */
+  opens?: number;
+  /** The button means it already from so far, in a place that is made to choose from several. */
+  calls?: number;
   /** What the camera sees meanwhile, in a tall picture and in a wide one. */
   tall: Shot;
   wide: Shot;
+  /** How far before it one stands who has come out of it, where the camera needs more room behind (`COMES`). */
+  out?: number;
   /** How far behind it one arrives. */
   beyond: number;
+  /** Where one arrives when it isn't behind it: x, height, z, and how that is turned. */
+  ends?: readonly [x: number, y: number, z: number, turn: number];
+  /** From where the new street opens, when it isn't the middle of its opening. */
+  mouth?: readonly [x: number, y: number, z: number];
+  /**
+   * How long one goes through, in seconds, and from when to when the new street opens, as parts of that. Until then the
+   * camera goes aside with the player, by so much.
+   */
+  pace?: { long: number; opens: number; open: number; aside: number };
+  /** What the place has there otherwise: things of a name that stand closer than so many metres. */
+  clears?: { names: readonly string[]; near: number };
+  /** A hole in what is painted there: x from and to, z from and to, and how high it goes. */
+  gap?: readonly [number, number, number, number, number];
   /** The shortest wait, in seconds. */
   least: number;
   /** What stops one there: x, z, half width, half depth, and how high it is. */
   stops: readonly (readonly [number, number, number, number, number])[];
+  /** It is round, and so far it reaches from its middle: its light lies all around it. Without it, it stands there flat. */
+  round?: number;
+  /** What stops one there stands in the place already, and this is half of how wide and of how deep it is. */
+  size?: readonly [number, number];
+  /** One opens it first, with this. Then `ready` says when that is done. */
+  tool?: Tool;
   /** Where the sign with its name hangs, if the place has one. */
   sign?: readonly [number, number, number];
   /** Otherwise one walks straight through. */
@@ -87,6 +139,8 @@ export interface WayKind {
   /** `place`: from the way to the world. */
   build(kit: Kit, far: Far, place: T.Matrix4): Way;
 }
+/** The same for all the others, in metres. */
+export const COMES = 7.2;
 /** How far the camera follows behind the player in a tall picture and in a wide one, in metres. */
 export const FAR = { tall: 5.98, wide: 4.784 };
 /** Where the camera stands once one has arrived in a street, from the feet of the player, and what it sees from there. */

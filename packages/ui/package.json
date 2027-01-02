@@ -8,6 +8,9 @@
     "./bag": "./src/bag/index.tsx",
     "./found": "./src/bag/Found.tsx",
     "./stone": "./src/stone/index.tsx",
+    "./points": "./src/points/index.tsx",
+    "./points.css": "./src/points/points.css",
+    "./dictate": "./src/dictate.ts",
     "./explain": "./src/Explain.tsx",
     "./cards": "./src/cards/index.tsx",
     "./styles.css": "./src/styles.css"

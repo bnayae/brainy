@@ -20,6 +20,7 @@ export {
   type Phase,
   Session,
   type State,
+  soFar,
   type Told,
 } from "./session";
 export { type Story, story } from "./story";

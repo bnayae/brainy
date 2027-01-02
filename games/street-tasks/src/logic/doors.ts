@@ -66,7 +66,19 @@ const rules: PickRules<DoorsTask, Door, Reason> = {
       }
     }
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: (task) => toldOf(task),
+    tells: (task) => [toldOf(task)],
+    size: ({ level, ...task }) => level * 10 + ("n" in task ? task.n : 0),
+    steps: () => [false, true, true],
+  },
 };
+/** What one finds out at the doors: how many sides it has, or what is wrong with the one that is no polygon. */
+function toldOf(task: DoorsTask): string | number {
+  const door = task.doors[rightOf(task)] as Door;
+  return task.ask === "not" ? (outlineOf(door).open === undefined ? "bent" : "open") : sidesOf(door);
+}
 export type State = PickState<DoorsTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
 export class Doors extends Picks<DoorsTask, Door, Reason> {

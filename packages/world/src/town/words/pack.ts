@@ -79,7 +79,18 @@ export interface Story {
   start: Part;
   /** Its parts, by the thing that leads there. */
   parts: Readonly<Record<string, Part>>;
-  ask: { says: string; means: string; right: string; wrong: string; why: string };
+  ask: {
+    says: string;
+    means: string;
+    right: string;
+    wrong: string;
+    why: string;
+    /** The word that asks, and what it looks for. */
+    word: string;
+    seeks: string;
+    /** Another question with the same word, about something that is told in one sentence. Help shows it. */
+    like: { tells: string; says: string; right: string; wrong: string; why: string };
+  };
 }
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
@@ -204,6 +215,15 @@ const stories: readonly Story[] = [
       right: "pine",
       wrong: "door",
       why: "הכובע היה באורן.",
+      word: "Where",
+      seeks: "בעברית: איפה. מחפשים מקום.",
+      like: {
+        tells: "The bat is by the door.",
+        says: "Where is the bat?",
+        right: "door",
+        wrong: "book",
+        why: "המחבט ליד הדלת.",
+      },
     },
   },
   {
@@ -270,6 +290,15 @@ const stories: readonly Story[] = [
       right: "milk",
       wrong: "apple",
       why: "בספל היה חלב.",
+      word: "What",
+      seeks: "בעברית: מה. מחפשים דבר, ולא מקום.",
+      like: {
+        tells: "I see a pin in the can.",
+        says: "What is in the can?",
+        right: "pin",
+        wrong: "map",
+        why: "בפחית יש נעץ.",
+      },
     },
   },
 ];

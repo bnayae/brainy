@@ -302,7 +302,7 @@ body:has(.ab) .b-frame > header {
 
 /* Side by side: the story, and whose work it is built with. */
 @media (min-width: 701px) {
-  .ab-board:not(.ab-texts) {
+  .ab-board:not(.ab-long) {
     display: grid;
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);

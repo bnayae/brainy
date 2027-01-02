@@ -1,4 +1,5 @@
 /** All of them, for whoever checks them. The app brings each alone, with its street (sign.ts). */
+export { timesApples } from "./view/apples-street";
 export { bones } from "./view/bones-street";
 export { cell } from "./view/cell-street";
 export { copy } from "./view/copy-street";
@@ -8,12 +9,16 @@ export { geoPlates } from "./view/countries/plates-street";
 export { geoSizes } from "./view/countries/sizes-street";
 export { geoTrove } from "./view/countries/trove-street";
 export { geometryDoors } from "./view/doors-street";
+export { harbourFerry } from "./view/ferry-street";
 export { fractions } from "./view/fractions-street";
+export { timesFruit } from "./view/fruit-street";
 export { garden } from "./view/garden-street";
 export { harbour } from "./view/harbour-street";
 export { jelly } from "./view/jelly-street";
+export { squareJets } from "./view/jets-street";
 export { laboratory } from "./view/lab-street";
 export { lands } from "./view/lands-street";
+export { gardenNights } from "./view/nights-street";
 export { riddle } from "./view/riddle-street";
 export { sun } from "./view/sun-street";
 export { table } from "./view/table-street";

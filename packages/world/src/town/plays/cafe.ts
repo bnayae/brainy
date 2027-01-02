@@ -1,33 +1,43 @@
 import * as T from "three";
+import { SLATE } from "../../ways/slate";
 import type { Shot, Stage } from "../live";
 import { sign as letters } from "./paint";
+import { CAFE, fromCafe } from "./stands";
 
-/** The board of the café in the square, as large as it stands there (`larger` in places.ts). */
-const AT = { x: 9.4, z: 9.6, turn: -0.45 };
-const LARGE = 3.2;
 /** Its side, as the camera of the street counts it. */
-export const CAFE_SIDE = AT.turn;
+export const CAFE_SIDE = CAFE.turn;
 /** From the board: to its right for whoever looks at it, and towards them. */
 export const cafeAt = (right: number, near: number): [x: number, z: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  return [AT.x + right * c + near * s, AT.z - right * s + near * c];
+  const [c, s] = [Math.cos(CAFE.turn), Math.sin(CAFE.turn)];
+  return [CAFE.x + right * c + near * s, CAFE.z - right * s + near * c];
 };
-/** The same the other way round. */
-export const fromCafe = (x: number, z: number): [right: number, near: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  const [a, b] = [x - AT.x, z - AT.z];
-  return [a * c - b * s, a * s + b * c];
-};
-export const NUMBERS = [-1, 0, 1].map((i) => cafeAt(i * 1.7, 2.75));
+/** So small are the circles of the numbers that no two of them meet. */
+export const SMALL = 0.86;
+export const NUMBERS = [-1, 0, 1].map((i) => cafeAt(i * 1.85, 2.75));
 export const LINES = [-1, 1].map((i) => cafeAt(i * 1.4, 2.85));
 
 const CHALK = "#f4f1e6";
 const GOLD = "#ffd05c";
 const RED = "#ff9a80";
 const GREEN = "#9be38a";
+/** How strong a line is that waits for its turn. */
+const WAITS = 0.34;
 type Draw = CanvasRenderingContext2D;
 
-/** The things of the café in chalk, each in a square from -100 to 100. */
+/** Of a fruit: a short line that leans, and a leaf beside it. */
+function stalk(c: Draw, y: number) {
+  c.lineWidth = 11;
+  c.beginPath();
+  c.moveTo(0, y);
+  c.quadraticCurveTo(2, y - 18, 12, y - 32);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(14, y - 8);
+  c.bezierCurveTo(22, y - 34, 46, y - 36, 60, y - 28);
+  c.bezierCurveTo(52, y - 8, 34, y, 14, y - 8);
+  c.fill();
+}
+/** The things of the café in chalk, and the fruit of the help, each in a square from -100 to 100. */
 const things: Readonly<Record<string, (c: Draw) => void>> = {
   cup(c) {
     c.beginPath();
@@ -65,30 +75,28 @@ const things: Readonly<Record<string, (c: Draw) => void>> = {
       c.fill();
     }
   },
-  cone(c) {
+  // Full as the cup is, with a stalk and a leaf.
+  apple(c) {
     c.beginPath();
-    c.arc(0, -34, 50, Math.PI * 0.95, Math.PI * 2.05);
-    c.closePath();
+    c.moveTo(0, -38);
+    c.bezierCurveTo(-26, -60, -82, -50, -82, 8);
+    c.bezierCurveTo(-82, 54, -46, 92, -22, 88);
+    c.bezierCurveTo(-10, 86, -8, 82, 0, 82);
+    c.bezierCurveTo(8, 82, 10, 86, 22, 88);
+    c.bezierCurveTo(46, 92, 82, 54, 82, 8);
+    c.bezierCurveTo(82, -50, 26, -60, 0, -38);
     c.fill();
-    c.lineWidth = 13;
+    stalk(c, -46);
+  },
+  pear(c) {
     c.beginPath();
-    c.moveTo(-52, -12);
-    c.lineTo(0, 92);
-    c.lineTo(52, -12);
-    c.closePath();
-    c.stroke();
-    c.lineWidth = 7;
-    for (const [a, b, d, e] of [
-      [-30, 2, 16, 62],
-      [30, 2, -16, 62],
-      [0, -6, 32, 36],
-      [0, -6, -32, 36],
-    ] as const) {
-      c.beginPath();
-      c.moveTo(a, b);
-      c.lineTo(d, e);
-      c.stroke();
-    }
+    c.moveTo(0, -58);
+    c.bezierCurveTo(-34, -58, -30, -18, -46, 4);
+    c.bezierCurveTo(-64, 26, -66, 90, 0, 90);
+    c.bezierCurveTo(66, 90, 64, 26, 46, 4);
+    c.bezierCurveTo(30, -18, 34, -58, 0, -58);
+    c.fill();
+    stalk(c, -64);
   },
 };
 function write(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
@@ -122,6 +130,8 @@ export interface Chalk {
 export interface ChalkLine {
   all: readonly Chalk[];
   right?: boolean | null;
+  /** It isn't its turn now, so it is there only softly. */
+  waits?: boolean;
 }
 const narrow = (what: string) => /^[+−=]$/.test(what);
 /** One line, in the middle of a place that is so wide. */
@@ -165,12 +175,45 @@ export const lineIn =
 
 const [WIDTH, HEIGHT] = [800, 1000];
 
-/** What is written on the board. It lies over the painted one. */
+/** Where one sees the whole board from, and all the circles before it, wherever one stands at them. */
+export function cafeShot(x: number, z: number, aspect: number): Shot {
+  const upright = aspect < 1;
+  // The narrower the picture, the further away.
+  const back = Math.max(12.3, 5.72 / aspect);
+  const [right] = fromCafe(x, z);
+  const aside = Math.max(-3, Math.min(2, right));
+  const [fx, fz] = cafeAt(aside * (upright ? 0.06 : 0.14), upright ? back : 11.3);
+  const [tx, tz] = cafeAt(0, 0);
+  return upright
+    ? { from: [fx, back * 0.463, fz], to: [tx, 2.2, tz], fov: 62 }
+    : { from: [fx, 3.6, fz], to: [tx, 2.8, tz], fov: 50 };
+}
+
+/** How far the board swings open, in radians, and how thick it is, in metres. */
+const [SWINGS, THICK] = [1.92, 0.1];
+/** The chalk as it shines: in the lines themselves, and softly around them. What is small in `bias` is a picture of less detail. */
+const WARM = `uniform sampler2D map;uniform float near,time;varying vec2 vU;float ink(float b){vec3 c=texture2D(map,vU,b).rgb;return max(c.r,c.g);}
+void main(){float line=smoothstep(.45,.8,ink(0.)),round=max(0.,ink(3.)-.25)+max(0.,ink(4.2)-.24)+max(0.,ink(5.2)-.23);vec3 own=texture2D(map,vU).rgb,halo=texture2D(map,vU,3.6).rgb;gl_FragColor=vec4((mix(vec3(1.,.72,.30),halo/max(.2,max(halo.r,halo.g)),.45)*round*.50*(1.-.9*line)+own*vec3(1.,.86,.62)*line*.16)*near*(.84+.16*sin(time*2.2+vU.y*5.)),1.);}`;
+/** The board as a door: what was written on it stays on its front, and its frame is of wood. */
+const LEAF = `uniform sampler2D map;varying vec2 vU;varying vec3 vO,vN,vF;
+void main(){vec2 e=min(vU,1.-vU)*vec2(${SLATE.wide.toFixed(2)},${SLATE.high.toFixed(2)});bool face=abs(vF.z)>.5;float rim=face?1.-smoothstep(.11,.125,min(e.x,e.y)):1.;
+ vec3 wood=mix(vec3(.50,.30,.19),vec3(.70,.43,.27),.5+.5*sin((e.x<e.y?vO.y:vO.x)*3.+sin(vO.y*9.+vO.x*7.)*.6));
+ vec3 c=vF.z>.5?texture2D(map,vU).rgb:vec3(.17,.21,.235);c=mix(c,wood*(face?1.:.8),rim);
+ gl_FragColor=vec4(c*(.62+.38*abs(dot(normalize(vN),vec3(-.505,.303,.808))))*vec3(1.04,.95,.98),1.);}`;
+
+/** What is written on the board. It lies over the painted one, on both of its sides, and swings open with what is on it. */
 export class Cafe {
   readonly group = new T.Group();
+  /** What throws no shadow. */
+  readonly glow: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  readonly #leaf = new T.Group();
+  readonly #near = { value: 0 };
+  readonly #time = { value: 0 };
   readonly #c: Draw | null;
   readonly #map: T.CanvasTexture;
   readonly #mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  readonly #behind: T.Mesh;
+  readonly #slab: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #slate: HTMLCanvasElement;
   readonly #dust: HTMLCanvasElement;
   #key = "";
@@ -219,14 +262,62 @@ export class Cafe {
     this.#map = new T.CanvasTexture(board);
     this.#map.colorSpace = T.NoColorSpace;
     this.#map.anisotropy = 4;
-    const shape = new T.PlaneGeometry(1.075 * LARGE, 1.37 * LARGE);
+    const { wide, high, up, out, lean } = SLATE;
+    const shape = new T.PlaneGeometry(wide, high);
     shape.setAttribute("shade", new T.Float32BufferAttribute([1, 1, 1, 1], 1));
     this.#mesh = new T.Mesh(shape, scene.painted(this.#map));
-    this.#mesh.position.set(0, 0.945 * LARGE, 0.222 * LARGE);
-    this.#mesh.rotation.x = -0.17;
-    this.group.position.set(AT.x, 0, AT.z);
-    this.group.rotation.y = AT.turn;
-    this.group.add(this.#mesh);
+    const map = { value: this.#map };
+    const face = new T.Group();
+    face.position.set(0, up, out);
+    face.rotation.x = lean;
+    // Whoever comes from behind reads the same there.
+    const behind = new T.Mesh(shape, this.#mesh.material);
+    this.#behind = behind;
+    behind.position.set(0, up, -out);
+    behind.rotation.set(lean, Math.PI, 0, "YXZ");
+    this.glow = new T.Mesh(
+      shape,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        uniforms: { map, near: this.#near, time: this.#time },
+        vertexShader:
+          "varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: WARM,
+      }),
+    );
+    this.glow.position.z = 0.02;
+    this.glow.visible = false;
+    // It hangs on the side where nobody stands.
+    const slab = new T.Mesh(
+      new T.BoxGeometry(wide, high, THICK).translate(-wide / 2, 0, 0),
+      new T.ShaderMaterial({
+        uniforms: { map },
+        vertexShader:
+          "varying vec2 vU;varying vec3 vO,vN,vF;void main(){vU=uv;vO=position;vF=normal;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: LEAF,
+      }),
+    );
+    this.#leaf.position.set(wide / 2, 0, THICK / 2);
+    this.#leaf.visible = false;
+    this.#leaf.add(slab);
+    this.#slab = slab;
+    face.add(this.#mesh, this.glow, this.#leaf);
+    this.group.position.set(CAFE.x, 0, CAFE.z);
+    this.group.rotation.y = CAFE.turn;
+    this.group.add(face, behind);
+  }
+  /** `near`: how much its chalk is awake. `open`: how far it is open. Both from 0 to 1. `cam`: who looks at it. */
+  step(dt: number, near: number, open: number, calm: boolean, { position }: T.PerspectiveCamera) {
+    this.#behind.visible = fromCafe(position.x, position.z)[1] < 0;
+    this.#near.value = near * (1 - 0.5 * open);
+    if (!calm) this.#time.value += dt;
+    const shut = open <= 0;
+    this.#mesh.visible = shut;
+    this.glow.visible = shut && near > 0.01;
+    this.#leaf.visible = !shut;
+    this.#leaf.rotation.y = open * open * (3 - 2 * open) * SWINGS;
   }
   show(lines: readonly ChalkLine[]) {
     const c = this.#c;
@@ -238,26 +329,21 @@ export class Cafe {
     const each = HEIGHT / lines.length;
     lines.forEach((line, i) => {
       const under = line.all.some((t) => t.under);
+      c.globalAlpha = line.waits ? WAITS : 1;
       row(c, line, WIDTH / 2, (i + 0.5) * each - (under ? 34 : 0), WIDTH * 0.9, 142);
     });
+    c.globalAlpha = 1;
     c.globalCompositeOperation = "destination-out";
     c.drawImage(this.#dust, 0, 0);
     c.globalCompositeOperation = "destination-over";
     c.drawImage(this.#slate, 0, 0);
     this.#map.needsUpdate = true;
   }
-  shot(x: number, z: number, upright: boolean): Shot {
-    const [right] = fromCafe(x, z);
-    const aside = Math.max(-3, Math.min(2, right));
-    const [fx, fz] = cafeAt(aside * (upright ? 0.06 : 0.14), upright ? 11.3 : 10.6);
-    const [tx, tz] = cafeAt(0, 0);
-    return upright
-      ? { from: [fx, 5.4, fz], to: [tx, 2.2, tz], fov: 62 }
-      : { from: [fx, 3.6, fz], to: [tx, 2.95, tz], fov: 50 };
-  }
   dispose() {
-    this.#mesh.geometry.dispose();
-    this.#mesh.material.dispose();
+    for (const { geometry, material } of [this.#mesh, this.glow, this.#slab]) {
+      geometry.dispose();
+      material.dispose();
+    }
     this.#map.dispose();
   }
 }

@@ -33,6 +33,8 @@
   --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
   /* A way to another subject. */
   --link: #ffd68a;
+  /* What water pushes, beside what the wind does. */
+  --water: #8fdcff;
   --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
   /* The shape of everything: a thin line and round corners. What is pressed is a pill, and what is read has soft corners. */
   --edge: 1px;
@@ -65,6 +67,13 @@
   --word-other: #ffc27a;
   /* And a third one beside them, where three are compared. */
   --word-third: #ff9f8f;
+
+  /* How a visit ended, on the page about how one played here. Each has a drawing and a word beside it too. */
+  --visit-over: #00a888;
+  --visit-hard: #e76624;
+  --visit-peek: #9887ef;
+  --visit-some: #8d95a8;
+  --on-visit: #0d0e16;
 
   /* The name of the app, and what it stands on while a world is loading. */
   --brand: #ffe9c9;
@@ -138,6 +147,12 @@
   --word-meant: #0b5a80;
   --word-other: #8a4600;
   --word-third: #a3301f;
+
+  --visit-over: #ffffff;
+  --visit-hard: #ffffff;
+  --visit-peek: #ffffff;
+  --visit-some: #ffffff;
+  --on-visit: #111111;
 
   --brand: #111111;
   --brand-back: #ffffff;

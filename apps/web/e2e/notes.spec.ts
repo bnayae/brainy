@@ -132,3 +132,62 @@ test("without the net a note waits here, and goes by itself", async ({ page }) =
   expect(sent[0]).not.toHaveProperty("email");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("brainy.notes.wait"))).toBeNull();
 });
+
+test.describe("speaking", () => {
+  // Only the build of the menu's round listens in the browser, and there the recognizer says what the test tells it to.
+  test.skip(!process.env.VITE_VOICE, "this build has no voice in the browser");
+  test("what one says is written, sentence after sentence, and the words alone are sent", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.SpeechRecognition = class {
+        onstart?: () => void;
+        onresult?: (e: unknown) => void;
+        onend?: () => void;
+        start() {
+          w.say = (said: string, isFinal: boolean) => {
+            this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal })] });
+            if (isFinal) this.onend?.();
+          };
+          w.turns = ((w.turns as number) ?? 0) + 1;
+          setTimeout(() => this.onstart?.());
+        }
+        abort() {}
+      };
+    });
+    const say = (said: string, last: boolean) =>
+      page.evaluate(([s, l]) => (window as unknown as { say(s: string, l: boolean): void }).say(s, l), [
+        said,
+        last,
+      ] as const);
+    const turns = () => page.evaluate(() => (window as unknown as { turns?: number }).turns);
+    const sent = await catchNotes(page, { status: 200 });
+    await open(page, "/#/game/geometry-triangles");
+    const words = box(page).getByRole("textbox", { name: "אפשר להוסיף" });
+    await box(page).getByRole("button", { name: "יש לי רעיון" }).click();
+    await shot(page, "say");
+    await box(page).getByRole("button", { name: "להקליט" }).click();
+    await expect(box(page).getByText(/^מקשיבים, אפשר לדבר/)).toBeVisible();
+    await say("אני רוצה", false);
+    await expect(words).toHaveValue("אני רוצה");
+    expect(await wrong(page)).toEqual([]);
+    await shot(page, "hears");
+    await say("אני רוצה עוד שירים", true);
+    await expect.poll(turns).toBe(2);
+    await say("וגם ריקודים", false);
+    await box(page).getByRole("button", { name: "לסיים את ההקלטה" }).click();
+    await expect(words).toHaveValue("אני רוצה עוד שירים וגם ריקודים");
+    expect(await wrong(page)).toEqual([]);
+    await shot(page, "said");
+    await box(page).getByRole("button", { name: "למחוק את המילים" }).click();
+    await expect(words).toHaveValue("");
+    await box(page).getByRole("button", { name: "להחזיר את המילים" }).click();
+    await box(page).getByRole("button", { name: "שליחה" }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ kind: "idea", words: "אני רוצה עוד שירים וגם ריקודים" });
+    expect(Object.keys(sent[0] ?? {}).sort()).toEqual(
+      ["about", "build", "id", "kind", "picture", "sender", "source", "words"].sort(),
+    );
+  });
+});

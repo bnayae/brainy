@@ -364,7 +364,7 @@ export class Yard {
   #lay() {
     const s = this.#state;
     if (!s) return;
-    this.#plan = this.#site.planOf(s.floor, this.#upright);
+    this.#plan = this.#site.planOf(s.floor, this.#upright, this.#size.w);
     pads.forEach((p, i) => {
       const [x, z] = this.#point(this.#plan.pads[p]);
       const there = this.#painted.includes(p);

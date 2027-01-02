@@ -3,8 +3,9 @@ import { expect, test } from "vitest";
 import { type Spot, trove } from "../../logic";
 import { FIELD } from "../../logic/trove-item";
 import { unread } from "../sums";
+import { teaches } from "../teaches";
 import { geoTrove } from "./trove-street";
-import { words } from "./trove-words";
+import { shown, words } from "./trove-words";
 
 const tasks = geoTrove.packs.flatMap((p) => p.items);
 
@@ -43,4 +44,11 @@ test("whatever one did in the snow, it says what is asked and what one does next
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new trove.Trove({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state), example: shown };
+  });
 });

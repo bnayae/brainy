@@ -1,4 +1,4 @@
-import { Flow, type Options, type Reasons, type State } from "./flow";
+import { Flow, type Options, type Reasons, type Rules, type State } from "./flow";
 
 /** What was chosen of what is offered, and what was chosen before and isn't it. */
 export interface Chosen {
@@ -12,6 +12,10 @@ export interface PickRules<Task, Option, Reason> {
   options(task: Task): readonly Option[];
   right(task: Task, option: Option): boolean;
   reasons(task: Task, random: () => number): Reasons<Reason>;
+  /** `tells`: for each step of the example whether one sees what comes out. */
+  example: Omit<Rules<Task, Chosen, number, Reason>["example"], "steps"> & {
+    steps(task: Task): readonly boolean[];
+  };
 }
 export type PickState<Task, Reason> = State<Task, Chosen, number, Reason>;
 
@@ -33,6 +37,19 @@ export class Picks<Task extends { id: string; level: number }, Option, Reason> e
           return option !== undefined && rules.right(task, option) ? null : (pick ?? -1);
         },
         reasons: rules.reasons,
+        example: {
+          ...rules.example,
+          steps(task) {
+            const pick = rules.options(task).findIndex((option) => rules.right(task, option));
+            return rules.example
+              .steps(task)
+              .map((seen) =>
+                seen
+                  ? { did: { pick, tried: [] }, phase: "done" as const }
+                  : { did: { pick: null, tried: [] } },
+              );
+          },
+        },
       },
       o,
     );
@@ -46,7 +63,7 @@ export class Picks<Task extends { id: string; level: number }, Option, Reason> e
     return this.options[this.state.did.pick ?? -1] ?? null;
   }
   can(i: number) {
-    return this.open && i >= 0 && i < this.options.length && !this.state.did.tried.includes(i);
+    return this.free && i >= 0 && i < this.options.length && !this.state.did.tried.includes(i);
   }
   choose(i: number) {
     if (!this.can(i)) return;

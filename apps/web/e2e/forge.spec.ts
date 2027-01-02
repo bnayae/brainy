@@ -162,7 +162,15 @@ async function reason(page: Page, i: number, text: string) {
       const p = canvas?.picks?.()[i];
       return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
     }, i);
-  await expect.poll(at, slow).not.toBeNull();
+  await expect
+    .poll(at, slow)
+    .not.toBeNull()
+    .catch(async (error) => {
+      // It happened once, so whoever reads this sees what was there in place of the circles.
+      const seen = await page.locator(".bf-task, .bf-says, .bf-ask, button:visible").allTextContents();
+      console.log(`No circles for "${text}". Seen: ${seen.join(" | ").slice(0, 400)}`);
+      throw error;
+    });
   const choice = button(page, `לבחור: ${text}`);
   // The camera may still be on its way there, and then the circle isn't where it was pressed.
   await expect(async () => {

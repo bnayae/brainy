@@ -1,5 +1,5 @@
 import { Word } from "@brainy/ui";
-import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { type ComponentType, type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { LicenceText } from "../../licences";
 import { type Credit, credits, type Kind, licences } from "./credits";
 import { useVersion } from "./version";
@@ -50,7 +50,7 @@ export function About({
   words?: Words;
   /** The app was built with accounts, so it also carries what they need. */
   accounts?: boolean;
-  /** What is open inside: the full licences, the box for suggestions, or the board of wishes and a wish on it ("wishes/3"). */
+  /** What is open inside: the full licences, the box for suggestions, how one played here, or the board of wishes and a wish on it ("wishes/3"). */
   inside?: string;
   onInside(what: string): void;
   /** A note was written. Whether it has gone, or waits here for the net. Without it there is no box. */
@@ -104,10 +104,12 @@ export function About({
               ? words.write
               : wishes
                 ? (wish && wishTitle) || words.wishes
-                : words.title}
+                : inside === "played"
+                  ? words.played
+                  : words.title}
         </span>
       </h1>
-      {texts ? (
+      {inside === "texts" ? (
         <Texts words={words} />
       ) : box ? (
         <Suspense>
@@ -122,6 +124,8 @@ export function About({
             onWrite={onSent && (() => onInside("box"))}
           />
         </Suspense>
+      ) : inside === "played" ? (
+        <Played words={words} />
       ) : (
         <div className="b-panel ab-board">
           <div className="ab-story">
@@ -168,6 +172,7 @@ export function About({
             {words.story.map((line) => (
               <p key={line}>{line}</p>
             ))}
+            <More name={words.played} onPress={() => onInside("played")} />
           </div>
           <div className="ab-thanks">
             <h2>{words.thanks}</h2>
@@ -187,15 +192,43 @@ export function About({
                   <Row key={c.at} credit={c} words={words} />
                 ))}
             </ul>
-            <button type="button" className="ab-more" onClick={() => onInside("texts")}>
-              {words.texts}
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M14.500 6l-6 6 6 6" />
-              </svg>
-            </button>
+            <More name={words.texts} onPress={() => onInside("texts")} />
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** A quiet line that leads to something inside. */
+function More({ name, onPress }: { name: string; onPress(): void }) {
+  return (
+    <button type="button" className="ab-more" onClick={onPress}>
+      {name}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.500 6l-6 6 6 6" />
+      </svg>
+    </button>
+  );
+}
+
+/** How one played on this device. It comes only when someone asks for it. */
+function Played({ words }: { words: Words }) {
+  const [now, setNow] = useState<{ Page: ComponentType } | "wait" | "fail">("wait");
+  useEffect(() => {
+    let here = true;
+    import("../count/Played").then(
+      (m) => here && setNow({ Page: m.Played }),
+      () => here && setNow("fail"),
+    );
+    return () => {
+      here = false;
+    };
+  }, []);
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
+    <section className="b-panel ab-board ab-long" tabIndex={0} aria-label={words.played}>
+      {typeof now === "string" ? <p role="status">{words[now]}</p> : <now.Page />}
     </section>
   );
 }
@@ -236,7 +269,7 @@ function Texts({ words }: { words: Words }) {
   }, []);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
-    <section className="b-panel ab-board ab-texts" tabIndex={0} aria-label={words.texts}>
+    <section className="b-panel ab-board ab-long ab-texts" tabIndex={0} aria-label={words.texts}>
       {typeof texts === "string" ? (
         <p role="status">{texts === "wait" ? words.textsWait : words.textsFail}</p>
       ) : (
