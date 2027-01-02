@@ -15,7 +15,7 @@ const shape = (p: Part) => {
 };
 /** For what is drawn many times in one go. */
 const MANY =
-  "varying vec2 vU;varying vec3 vP,vN;varying float one_;void main(){vU=uv;one_=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,78.2,37.7)))*43758.5);vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));gl_Position=projectionMatrix*viewMatrix*w;}";
+  "varying vec2 vU;varying vec3 vP,vN;varying float one_;void main(){vU=uv;one_=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,78.2,37.7)))*43758.5);vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));gl_Position=projectionMatrix*viewMatrix*w;}";
 
 /** So many metres away a stone is a few points of the screen. */
 const FAR = 9;
@@ -152,15 +152,20 @@ function appleShape(around: number, points: number, stem: boolean) {
   leaf.computeVertexNormals();
   return mergeGeometries([body, wood, leaf].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
+/** What is round is lit from before as well, by the bright way. `o_`: which way it looks itself. */
+const LIT = "vec3 o_=n;n=normalize(n+sun*.9);open=vec2(.85,.9);";
 /** What an apple and a ball of iron are painted with. `own`: light of its own, so that one sees it at night. */
 const APPLE = `if(vU.y<1.5){float a=vn(vec2(vU.x*26.,vU.y*3.+one_*9.)),b=vn(vec2(vU.x*7.+one_*5.,vU.y*4.));
  c=mix(vec3(.66,.06,.06),vec3(.93,.20,.10),b);c=mix(c,vec3(.98,.66,.22),.5*smoothstep(.62,.9,b)*smoothstep(.45,.95,vU.y)+.10*a);c=mix(c,vec3(.72,.66,.22),smoothstep(.90,.985,vU.y)*.8);}
- else c=vU.y<2.5?vec3(.34,.23,.14):vec3(.36,.58,.20);`;
-const SHINE = `vec3 e=normalize(cameraPosition-vP);float s=pow(max(0.,dot(n,normalize(e+sun))),42.),k=pow(1.-max(0.,dot(n,e)),3.);
- if(vU.y<1.5)c+=vec3(1.,.95,.86)*(s*.75*(1.-.6*night)+k*.16);`;
+ else c=vU.y<2.5?vec3(.34,.23,.14):vec3(.36,.58,.20);
+ ${LIT}`;
+const SHINE = `vec3 e=normalize(cameraPosition-vP),l_=normalize(e*.8+vec3(0.,.75,0.)+cross(e,vec3(0.,1.,0.))*.45);float d_=dot(o_,l_),f_=abs(dot(o_,e));
+ // a hard spot of light, a low side in the shade, and ink around it
+ if(vU.y<1.5){c*=mix(vec3(.58,.50,.72),vec3(1.06),smoothstep(-.02,.05,d_-.12));c=mix(c,vec3(1.,.94,.88)*(1.-.55*night),.82*smoothstep(.965,.975,d_));}
+ c=mix(c,vec3(.055,.040,.085),.92*smoothstep(.34,.25,f_));`;
 const IRON = `vec3 r=reflect(normalize(vP-cameraPosition),n);float b=vn(vP.xz*23.+vP.y*17.);
  // the sky, the line of the mountains and the lawn are seen in it, darkly
- c=mix(vec3(.17,.20,.15),mix(vec3(.30,.33,.42),vec3(.46,.54,.72),smoothstep(.0,.7,r.y)),smoothstep(-.06,.05,r.y))*(.80+.22*b);`;
+ c=mix(vec3(.17,.20,.15),mix(vec3(.30,.33,.42),vec3(.46,.54,.72),smoothstep(.0,.7,r.y)),smoothstep(-.06,.05,r.y))*(.80+.22*b);${LIT}`;
 
 export interface Body {
   at: T.Vector3;

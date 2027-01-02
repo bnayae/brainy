@@ -1,5 +1,5 @@
 import * as T from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Hour, paint } from "./light";
 
 /**
@@ -11,7 +11,7 @@ const HEAD = "varying vec3 vO,vM;varying vec2 vPart;";
 const VERTEX = (moves: string) => `attribute vec2 part;varying vec2 vU,vPart;varying vec3 vP,vN,vO,vM;
 void main(){vU=uv;vO=position;vM=normal;vPart=part;vec3 p=position;${moves}vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 /** From where the bright way lights what stands beside it. `s_`: in the light or in the shade, with one edge. */
-const TONES = `float b_=vn(vO.xy*6.+vO.z*4.)*.6+vn(vO.zy*17.+vO.x*9.)*.4,s_=smoothstep(.0,.06,dot(n,normalize(vec3(.50,.66,.56)))+(b_-.5)*.34-.14);
+const TONES = `float b_=vn(vO.xy*6.+vO.z*4.)*.6+vn(vO.zy*17.+vO.x*9.)*.4,s_=smoothstep(.0,.06,dot(n,normalize(vec3(vP.x<0.?.50:-.50,.66,.56)))+(b_-.5)*.34-.14);
  c*=mix(vec3(.60,.52,.78),vec3(1.10,1.05,1.),s_);open=vec2(mix(.10,1.,s_),.92);n=normalize(sun+vec3(0.,.25,0.));`;
 
 interface Painted {
@@ -85,3 +85,37 @@ export const BOARDS = `vec3 w_=abs(vM);float m_=vPart.x;vec2 q=m_<.5?vec2(vO.x,w
 /** Metal that was hammered and is old: one band of light, and a few scratches. */
 export const metal = (dark: string, light: string) =>
   `vec3 v_=reflect(normalize(vP-cameraPosition),n);float h_=vn(vO.xy*23.+vO.z*19.);c=mix(vec3(${dark}),vec3(${light}),smoothstep(.02,.12,v_.y+(h_-.5)*.5));c+=.34*vec3(1.,.9,.7)*smoothstep(.74,.78,v_.y+(h_-.5)*.2);c*=.86+.26*h_;ink=.45*smoothstep(.80,.84,vn(vO.xy*vec2(9.,61.)+vO.z*40.));`;
+/** Four boards on each side, with iron at the corners. Inside it is dark. */
+export const crate = (
+  wide: number,
+  tall: number,
+  deep: number,
+) => `vec3 w_=abs(vM);vec2 q=w_.x>.6?vO.zy:w_.z>.6?vO.xy:vO.xz;float half_=w_.x>.6?${(deep / 2).toFixed(2)}:${(wide / 2).toFixed(2)};
+ if(w_.y<.6){float y=(q.y+${(tall / 2).toFixed(2)})/${(tall / 4).toFixed(4)},i=floor(y),f=fract(y);q.x+=i*2.3+w_.x*5.;q.y+=.004*sin(q.x*11.);
+  float g=vn(vec2(q.x*3.,q.y*66.)+i),r=vn(vec2(q.x*1.3,q.y*15.)+i*4.);c=mix(vec3(.40,.25,.16),vec3(.80,.56,.34),clamp(g*.45+r*.75-.1,0.,1.))*(.80+.36*hash(vec2(i,w_.x+3.)));c=mix(c,vec3(.64,.57,.51),.38*smoothstep(.55,.85,vn(q*vec2(2.4,9.)+2.)));
+  ink=.85*smoothstep(.73,.78,vn(vec2(q.x*2.1,q.y*49.)+2.))*smoothstep(.34,.52,vn(q*vec2(2.,9.)+i));
+  float gap=min(f,1.-f)+.05*(vn(vec2(q.x*9.,i))-.5);ink=max(ink,smoothstep(.085,.045,gap));
+  float x=half_-abs(w_.x>.6?vO.z:vO.x),band=step(x,.062);vec2 nail=vec2(x-.031,(f-.5)*${(tall / 4).toFixed(4)});
+  c=mix(c,mix(vec3(.20,.21,.27),vec3(.44,.45,.53),smoothstep(.45,.55,vn(vO.xy*13.+vO.z*9.))),band);ink=mix(ink,smoothstep(.016,.011,abs(length(nail)-.011)),band);c+=band*vec3(.5,.45,.4)*smoothstep(.009,.005,length(nail-vec2(.003,.004)));ink=max(ink,smoothstep(.007,.003,abs(x-.062)));}
+ else{vec2 o=vec2(${(wide / 2).toFixed(2)},${(deep / 2).toFixed(2)})-abs(vO.xz);float e=min(o.x,o.y);c=e>.042?vec3(.13,.08,.07):vec3(.66,.46,.30);ink=smoothstep(.010,.004,abs(e-.042));}`;
+/** Stones that something is loaded with. */
+export const ROCK =
+  "c=mix(vec3(.36,.35,.42),vec3(.66,.63,.66),vn(vO.xy*3.+vO.z*2.));ink=.6*smoothstep(.72,.78,vn(vO.xy*vec2(5.,9.)+vO.z*6.));";
+
+/** Small pieces of one paint, drawn in one go. */
+export const one = (all: T.BufferGeometry[]) => mergeGeometries(all) as T.BufferGeometry;
+export const at = (g: T.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
+
+/** All the ink around the parts of a thing. From so far that a line is thinner than a point of the screen it isn't drawn. */
+export class Inks {
+  readonly #lines: T.Object3D[] = [];
+  constructor(thing: T.Object3D) {
+    thing.traverse((o) => {
+      if (o.name === "ink") this.#lines.push(o);
+    });
+  }
+  seen(eye: T.Vector3, { x, z }: { x: number; z: number }) {
+    const near = Math.hypot(eye.x - x, eye.z - z) < 14;
+    for (const line of this.#lines) line.visible = near;
+  }
+}

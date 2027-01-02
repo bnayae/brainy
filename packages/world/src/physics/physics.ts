@@ -415,8 +415,9 @@ export class Physics implements Live {
     this.slope.group.visible = away(BOARD);
     this.cart.group.visible = away(RAILS);
     this.#far(camera.position.z);
-    // From so far its lines are thinner than a point of the screen.
-    this.cart.inked = Math.hypot(camera.position.x - RAILS.x, camera.position.z - RAILS.z) < 14;
+    this.cart.lines.seen(camera.position, RAILS);
+    this.slope.lines.seen(camera.position, BOARD);
+    this.water.lines.seen(camera.position, AT);
     for (const [it, on] of [
       [this.slope, this.slope.group.visible],
       [this.cart, this.cart.group.visible],

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { block } from "../ways/kit";
-import { BRASS, OWN, WOOD } from "./basin";
+import { OWN } from "./basin";
+import { at, BOARDS, crate, Inks, inked, metal, one, outline, part, ROCK } from "./ink";
 import { type Hour, paint } from "./light";
 import { Moves } from "./moves";
 import { Line } from "./things";
@@ -49,24 +50,17 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const own = { vertex: OWN, head: "varying vec3 vO;" };
 
-const SURFACE = `vec2 q=vO.xz;float e=.006;float h=0.,hx=0.,hz=0.;
- if(kind<.5){float a=vn(q*2.3),b=vn(q*vec2(9.,3.)+4.);c=mix(vec3(.24,.50,.70),vec3(.62,.84,.98),clamp(a*.9+b*.5-.2,0.,1.));float k=vn(q*vec2(3.,7.)+9.);c+=.22*smoothstep(.035,.0,abs(k-.5));vec3 v=normalize(cameraPosition-vP);c+=vec3(.16,.12,.14)*pow(1.-max(0.,dot(v,n)),4.);}
- else if(kind>1.5&&kind<2.5){vec2 g=vec2(q.x*9.,q.y*9.+.5*mod(floor(q.x*9.),2.));vec2 f=fract(g)-.5;float r=length(f);c=mix(vec3(.13,.14,.19),vec3(.30,.32,.42),1.-smoothstep(.22,.34,r));n=normalize(n+vec3(f.x,0.,f.y)*(1.-smoothstep(.22,.36,r))*1.6);}
- else{float l=floor((q.y+${(WIDE / 2).toFixed(2)})/.26),w=vn(vec2(q.x*1.6+l*7.,q.y*42.)),r=vn(q*vec2(2.1,5.)+l*3.);c=mix(vec3(.42,.25,.14),vec3(.86,.62,.38),clamp(w*.65+r*.5-.1,0.,1.));c*=1.-.55*(1.-smoothstep(.0,.035,abs(fract((q.y+${(WIDE / 2).toFixed(2)})/.26+.5)-.5)));
+const SURFACE = `vec2 q=vO.xz;float e=.006;float h=0.,hx=0.,hz=0.;ink=0.;
+ if(kind<.5){float a=vn(q*2.3),b=vn(q*vec2(9.,3.)+4.);c=mix(vec3(.24,.50,.70),vec3(.62,.84,.98),clamp(a*.9+b*.5-.2,0.,1.));float k=vn(q*vec2(3.,7.)+9.);c+=.22*smoothstep(.035,.0,abs(k-.5));ink=.75*smoothstep(.014,.006,abs(k-.5))*smoothstep(.45,.6,a);c=mix(c*.86,c*1.06,smoothstep(.49,.52,b));vec3 v=normalize(cameraPosition-vP);c+=vec3(.16,.12,.14)*pow(1.-max(0.,dot(v,n)),4.);}
+ else if(kind>1.5&&kind<2.5){vec2 g=vec2(q.x*9.,q.y*9.+.5*mod(floor(q.x*9.),2.));vec2 f=fract(g)-.5;float r=length(f);c=mix(vec3(.15,.16,.22),vec3(.34,.36,.47),1.-smoothstep(.28,.31,r));c*=mix(.72,1.12,smoothstep(.02,.06,dot(f,vec2(.5,.8))+.05)*step(r,.29)+.4*step(.29,r));ink=smoothstep(.045,.025,abs(r-.30));n=normalize(n+vec3(f.x,0.,f.y)*(1.-smoothstep(.22,.36,r))*1.6);}
+ else{float l=floor((q.y+${(WIDE / 2).toFixed(2)})/.26),w=vn(vec2(q.x*1.6+l*7.,q.y*42.)),r=vn(q*vec2(2.1,5.)+l*3.);c=mix(vec3(.42,.25,.14),vec3(.86,.62,.38),clamp(w*.65+r*.5-.1,0.,1.));ink=max(smoothstep(.035,.018,abs(fract((q.y+${(WIDE / 2).toFixed(2)})/.26+.5)-.5)+.02*(vn(q*vec2(11.,3.))-.5)),.8*smoothstep(.73,.78,vn(vec2(q.x*1.9+l*5.,q.y*49.)))*smoothstep(.36,.54,vn(q*vec2(1.9,9.)+l)));
   float big=kind>4.5?5.5:13.,much=kind>4.5?1.5:kind>3.5?.8:0.;
-  if(much>0.){h=vn(q*big)+.5*vn(q*big*2.3);hx=vn((q+vec2(e*3.,0.))*big)+.5*vn((q+vec2(e*3.,0.))*big*2.3);hz=vn((q+vec2(0.,e*3.))*big)+.5*vn((q+vec2(0.,e*3.))*big*2.3);n=normalize(n+vec3(h-hx,0.,h-hz)*much*(kind>4.5?3.2:3.8));c=mix(c,kind>4.5?mix(vec3(.38,.22,.15),vec3(1.,.72,.50),clamp(h*1.1-.25,0.,1.)):mix(vec3(.52,.32,.18),vec3(.95,.70,.44),clamp(h*.9-.15,0.,1.)),kind>4.5?.9:.55);c*=.62+.5*h;}
-  else if(kind>2.5)c=mix(c,vec3(.98,.80,.55),.45);}
+  if(much>0.){h=vn(q*big)+.5*vn(q*big*2.3);hx=vn((q+vec2(e*3.,0.))*big)+.5*vn((q+vec2(e*3.,0.))*big*2.3);hz=vn((q+vec2(0.,e*3.))*big)+.5*vn((q+vec2(0.,e*3.))*big*2.3);n=normalize(n+vec3(h-hx,0.,h-hz)*much*(kind>4.5?3.2:3.8));c=mix(c,kind>4.5?mix(vec3(.38,.22,.15),vec3(1.,.72,.50),clamp(h*1.1-.25,0.,1.)):mix(vec3(.52,.32,.18),vec3(.95,.70,.44),clamp(h*.9-.15,0.,1.)),kind>4.5?.9:.55);c*=.62+.5*h;c*=mix(.74,1.10,smoothstep(.60,.66,h));ink=max(ink*.6,.8*smoothstep(.035,.012,abs(h-.60))*(kind>4.5?1.:.6));}
+  else if(kind>2.5){c=mix(c,vec3(.98,.80,.55),.45);ink*=.55;}}
  open=vec2(1.);n=normalize(n+sun*.3);`;
-/** Boards with iron at their edges, open at the top. `bright`: how much light falls on it. */
-export const crate = (
-  wide: number,
-  tall: number,
-  bright: number,
-) => `vec3 o=vO,w=abs(n);float side=step(w.y,.6);vec2 q=w.x>.6?o.zy:w.z>.6?o.xy:o.xz;float y=(q.y+${(tall / 2).toFixed(2)})/.107;
- float line=side*(1.-smoothstep(.0,.09,min(fract(y),1.-fract(y)))),g=vn(vec2(q.x*4.+floor(y)*5.,q.y*60.));
- c=mix(vec3(.46,.28,.15),vec3(.88,.60,.34),clamp(g*.7+.2,0.,1.))*(1.-.6*line);
- float edge=max(step(${(wide / 2 - 0.045).toFixed(3)},abs(q.x)),0.);c=mix(c,vec3(.24,.25,.31)*(1.1+.5*n.y),edge*side*.85);
- if(side<.5){float rim=max(abs(o.x),abs(o.z));c=rim>${(wide / 2 - 0.04).toFixed(3)}?c*1.1:vec3(.16,.10,.07);}c*=${bright.toFixed(2)};n=normalize(n*.45+sun);`;
+/** What carries it: cut stones, with mortar between them. */
+const STONES = `vec3 w_=abs(vM);vec2 q=w_.x>.6?vO.zy:w_.z>.6?vO.xy:vO.xz;float j_=step(.5,fract((q.y+.3)*1.7));vec2 b_0=vec2((q.x+vPart.y)*2.9+j_*.5,(q.y+.3)*3.4);float m_=min(min(fract(b_0.x),1.-fract(b_0.x))/2.9,min(fract(b_0.y),1.-fract(b_0.y))/3.4)+.008*(vn(q*23.)-.5);
+ c=mix(vec3(.45,.40,.40),vec3(.78,.69,.60),vn(q*7.)*.6+hash(floor(b_0))*.4);ink=max(smoothstep(.017,.009,m_),.6*smoothstep(.75,.80,vn(q*vec2(9.,31.))));`;
 /** What one would see through a strong lens: both sides have bumps, and they hold one another. */
 const LENS = `varying vec2 q;uniform float show,runs,time,kind;
 float n1(float x){return fract(sin(floor(x)*91.7)*4375.5);}float bump(float x){float f=fract(x);f=f*f*(3.-2.*f);return mix(n1(x),n1(x+1.),f);}
@@ -79,11 +73,13 @@ void main(){float r=length(q);if(r>1.)discard;float s=runs*time*.9,high=kind<.5?
 /** A board that rises at one end, until what lies on it can't hold on any more. */
 export class Slope {
   readonly group = new T.Group();
+  /** The ink around it. */
+  readonly lines: Inks;
   readonly #board = new T.Group();
   readonly #moves = new Moves();
   readonly #kind = { value: 1 };
   readonly #boxes: T.Group[];
-  readonly #load: T.InstancedMesh;
+  readonly #load: T.Mesh;
   readonly #screw: T.Mesh;
   readonly #foot = new T.Group();
   readonly #wheel = new T.Group();
@@ -108,70 +104,88 @@ export class Slope {
   constructor(now: Hour, calm: boolean) {
     this.#calm = calm;
     const { group } = this;
-    const wood = paint(now, WOOD, own);
-    const brass = paint(now, BRASS);
-    const iron = paint(
-      now,
-      "c=mix(vec3(.20,.21,.27),vec3(.52,.54,.64),smoothstep(-.3,.8,reflect(normalize(vP-cameraPosition),n).y));",
-    );
-    const stone = paint(
-      now,
-      "float a=vn(vO.xy*5.+vO.z*3.),j=step(.5,fract((vO.y+.3)*3.4));vec2 b=vec2((vO.x+vO.z)*2.6+j*.5,(vO.y+.3)*3.4);float m=min(min(fract(b.x),1.-fract(b.x))*.9,min(fract(b.y),1.-fract(b.y)));c=mix(vec3(.55,.48,.42),vec3(.84,.74,.62),a)*(.55+.45*smoothstep(.02,.10,m));n=normalize(n+sun*.3);",
-      own,
-    );
-    const add = (to: T.Object3D, g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => {
+    const wood = inked(now, BOARDS);
+    const brass = inked(now, metal(".30,.17,.09", ".93,.64,.30"));
+    const iron = inked(now, metal(".13,.13,.18", ".46,.47,.56"));
+    /** A thing with the ink around it. */
+    const add = (to: T.Object3D, g: T.BufferGeometry, m: T.Material, line = 0.012) => {
       const mesh = new T.Mesh(g, m);
-      mesh.position.set(x, y, z);
+      if (line) mesh.add(outline(g, line));
       to.add(mesh);
       return mesh;
     };
+    const both = [-1, 1];
     // The board: a frame, the surface that lies in it, and a stop at its lower end.
     this.#board.position.set(HINGE[0], HINGE[1], 0);
-    add(this.#board, block(LONG + 0.14, 0.1, WIDE + 0.14, 0.02), wood, LONG / 2, -0.065, 0);
-    for (const s of [-1, 1])
-      add(this.#board, block(LONG + 0.14, 0.09, 0.05, 0.012), brass, LONG / 2, 0, s * (WIDE / 2 + 0.045));
-    add(this.#board, block(0.07, 0.17, WIDE, 0.015), wood, 0.05, 0.06, 0);
-    const surface = paint(now, SURFACE, { ...own, head: "varying vec3 vO;uniform float kind;", uniforms: { kind: this.#kind } }); // biome-ignore format: in a line
-    add(this.#board, new T.PlaneGeometry(LONG, WIDE).rotateX(-Math.PI / 2), surface, LONG / 2, 0.004, 0);
-    // What carries it: two feet of stone with the hinge, and a screw with a wheel at the other end.
-    for (const s of [-1, 1])
-      add(group, block(0.58, 0.58, 0.18, 0.02), stone, HINGE[0], 0.29, s * (WIDE / 2 + 0.15));
-    add(group, new T.CylinderGeometry(0.035, 0.035, WIDE + 0.5, 10).rotateX(Math.PI / 2), iron, HINGE[0], HINGE[1] - 0.05, 0); // biome-ignore format: in a line
-    const profile = [[0.34, 0], [0.32, 0.07], [0.2, 0.12], [0.16, 0.3], [0.12, 0.34], [0.12, 0.4], [0.001, 0.4]]; // biome-ignore format: in a line
     add(
-      this.#foot,
-      new T.LatheGeometry(
-        profile.map(([x, y]) => new T.Vector2(x, y)),
-        24,
-      ),
-      iron,
+      this.#board,
+      one([
+        part(at(block(LONG + 0.14, 0.1, WIDE + 0.14, 0.02), LONG / 2, -0.065, 0), 0, 4),
+        part(at(block(0.07, 0.17, WIDE, 0.015), 0.05, 0.06, 0), 2, 9),
+      ]),
+      wood,
+      0.014,
     );
+    add(
+      this.#board,
+      one(both.map((s) => part(at(block(LONG + 0.14, 0.09, 0.05, 0.012), LONG / 2, 0, s * (WIDE / 2 + 0.045))))), // biome-ignore format: in a line
+      brass,
+    );
+    const surface = paint(now, SURFACE, {
+      ...own,
+      head: "varying vec3 vO;uniform float kind;float ink;",
+      uniforms: { kind: this.#kind },
+      after: "c=mix(c,vec3(.055,.040,.085),clamp(ink,0.,1.)*.85);",
+    });
+    add(
+      this.#board,
+      at(new T.PlaneGeometry(LONG, WIDE).rotateX(-Math.PI / 2), LONG / 2, 0.004, 0),
+      surface,
+      0,
+    );
+    // What carries it: two feet of stone with the hinge, and a screw with a wheel at the other end.
+    add(
+      group,
+      one(both.map((s) => part(at(block(0.58, 0.58, 0.18, 0.02), HINGE[0], 0.29, s * (WIDE / 2 + 0.15)), 0, 2 + s))), // biome-ignore format: in a line
+      inked(now, STONES),
+      0.014,
+    );
+    add(group, part(at(new T.CylinderGeometry(0.035, 0.035, WIDE + 0.5, 10).rotateX(Math.PI / 2), HINGE[0], HINGE[1] - 0.05, 0)), iron); // biome-ignore format: in a line
+    const profile = [[0.34, 0], [0.32, 0.07], [0.2, 0.12], [0.16, 0.3], [0.12, 0.34], [0.12, 0.4], [0.001, 0.4]]; // biome-ignore format: in a line
+    add(this.#foot, part(new T.LatheGeometry(profile.map(([x, y]) => new T.Vector2(x, y)), 20)), iron, 0.014); // biome-ignore format: in a line
     this.#screw = add(
       this.#foot,
-      new T.CylinderGeometry(0.06, 0.06, 1, 12).translate(0, 0.5, 0),
-      paint(now, `${BRASS}c*=.72+.4*smoothstep(.3,.7,fract(vP.y*22.+atan(vO.z,vO.x)/6.283));`, own),
+      part(new T.CylinderGeometry(0.06, 0.06, 1, 12).translate(0, 0.5, 0)),
+      inked(now, `${metal(".30,.17,.09", ".93,.64,.30")}ink=max(ink,smoothstep(.16,.09,abs(fract(vP.y*16.+atan(vO.z,vO.x)/6.283)-.5)));`), // biome-ignore format: in a line
     );
-    add(this.#wheel, new T.TorusGeometry(0.27, 0.022, 8, 28).rotateX(Math.PI / 2), brass);
-    for (let i = 0; i < 2; i++)
-      add(this.#wheel, new T.CylinderGeometry(0.013, 0.013, 0.54, 6).rotateX(Math.PI / 2).rotateY((i * Math.PI) / 2), brass); // biome-ignore format: in a line
+    add(
+      this.#wheel,
+      one([
+        part(new T.TorusGeometry(0.27, 0.024, 7, 26).rotateX(Math.PI / 2)),
+        ...[0, 1].map(
+          (i) =>
+          part(new T.CylinderGeometry(0.014, 0.014, 0.54, 6).rotateX(Math.PI / 2).rotateY((i * Math.PI) / 2)), // biome-ignore format: in a line
+        ),
+      ]),
+      brass,
+      0.01,
+    );
     this.#wheel.position.y = 0.44;
     this.#foot.add(this.#wheel);
     // The rail that says how steep it is, without any number.
-    const rail = new T.TorusGeometry(RAIL, 0.014, 6, 36, (52 * Math.PI) / 180);
-    add(group, rail, brass, HINGE[0], HINGE[1], FRONT);
-    for (let d = 0; d <= 50; d += 10) {
-      const tick = add(group, new T.BoxGeometry(0.09, 0.014, 0.014), brass);
-      const a = (d * Math.PI) / 180;
-      tick.position.set(HINGE[0] + RAIL * Math.cos(a), HINGE[1] + RAIL * Math.sin(a), FRONT);
-      tick.rotation.z = a;
-    }
     add(
       group,
-      new T.BoxGeometry(RAIL + 0.1, 0.016, 0.016),
+      one([
+        part(at(new T.TorusGeometry(RAIL, 0.014, 6, 32, (52 * Math.PI) / 180), HINGE[0], HINGE[1], FRONT)),
+        ...[0, 10, 20, 30, 40, 50].map((d) => {
+          const a = (d * Math.PI) / 180;
+          const tick = new T.BoxGeometry(0.09, 0.014, 0.014).rotateZ(a);
+          return part(at(tick, HINGE[0] + RAIL * Math.cos(a), HINGE[1] + RAIL * Math.sin(a), FRONT));
+        }),
+        part(at(new T.BoxGeometry(RAIL + 0.1, 0.016, 0.016), HINGE[0] + RAIL / 2 + 0.05, HINGE[1], FRONT)),
+      ]),
       brass,
-      HINGE[0] + RAIL / 2 + 0.05,
-      HINGE[1],
-      FRONT,
+      0.007,
     );
     const arc = new T.ShaderMaterial({
       transparent: true,
@@ -190,25 +204,16 @@ export class Slope {
       line: new Line(GOLD, 0.007, true),
     }));
     // The boxes, and what makes one of them heavy.
-    const box = paint(now, crate(BOX.wide, BOX.tall, 1.45), own);
-    const heap = new T.DodecahedronGeometry(1);
-    const rocks = paint(
-      now,
-      "c=mix(vec3(.40,.41,.46),vec3(.78,.76,.78),vn(vP.xy*9.+vP.z*7.));n=normalize(n+sun*.3);",
-      {
-        vertex:
-          "varying vec2 vU;varying vec3 vP,vN;void main(){vU=uv;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}",
-      },
-    );
+    const box = inked(now, crate(BOX.wide, BOX.tall, BOX.wide));
     const where = [[-0.11, 0.02, -0.1, 0.1], [0.1, 0.03, -0.09, 0.11], [-0.09, 0.03, 0.11, 0.11], [0.11, 0.01, 0.1, 0.1], [0, 0.1, 0, 0.12], [0.02, 0.06, 0.15, 0.07]]; // biome-ignore format: in a line
-    this.#load = new T.InstancedMesh(heap, rocks, where.length);
-    where.forEach(([x = 0, y = 0, z = 0, r = 0], i) => {
-      this.#load.setMatrixAt(i, new T.Matrix4().makeRotationY(i * 1.7).scale(new T.Vector3(r, r * 0.85, r)).setPosition(x, y, z)); // biome-ignore format: in a line
-    });
-    this.#load.frustumCulled = false;
+    const heap = where.map(([x = 0, y = 0, z = 0, r = 0], i) =>
+      part(at(new T.DodecahedronGeometry(r).rotateY(i * 1.7).scale(1, 0.85, 1), x, y, z)),
+    );
+    this.#load = add(group, one(heap), inked(now, ROCK), 0.01);
     this.#boxes = [0, 1].map(() => {
       const g = new T.Group();
-      add(g, new T.BoxGeometry(BOX.wide, BOX.tall, BOX.wide), box, 0, BOX.tall / 2, 0);
+      add(g, part(at(new T.BoxGeometry(BOX.wide, BOX.tall, BOX.wide), 0, 0, 0)), box).position.y =
+        BOX.tall / 2;
       this.#board.add(g);
       return g;
     });
@@ -231,6 +236,7 @@ export class Slope {
     for (const p of this.#pins) group.add(p.ball, p.line.mesh);
     group.position.set(AT.x, 0, AT.z);
     group.rotation.y = AT.turn;
+    this.lines = new Inks(group);
     this.set(this.#now);
   }
 

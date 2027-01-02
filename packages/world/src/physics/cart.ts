@@ -1,7 +1,6 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { balloon, chance, clamp, soft } from "../ways/kit";
-import { BOARDS, inked, metal, outline, part } from "./ink";
+import { at, BOARDS, crate, Inks, inked, metal, one, outline, part, ROCK } from "./ink";
 import type { Hour } from "./light";
 import { Moves } from "./moves";
 import { Line } from "./things";
@@ -78,23 +77,6 @@ const BRICKS = `float who=vPart.y;vec3 w_=abs(vM);vec2 q=w_.x>.6?vO.zy:w_.z>.6?v
  else{c=mix(vec3(.45,.17,.13),vec3(.74,.33,.22),fract(who*.618))*(.80+.34*vn(q*33.+who));c=mix(c,vec3(.34,.20,.20),step(.86,fract(who*.377)));
   float chip=vn(q*11.+who*3.)*.7+vn(q*29.+who)*.3;ink=.9*smoothstep(.030,.012,abs(chip-.745));c=mix(c,vec3(.83,.47,.33),smoothstep(.745,.765,chip));ink=max(ink,.6*smoothstep(.79,.83,vn(q*vec2(9.,47.)+who)));}
  if(w_.x>.6){float e=vn(q*2.3+4.)*.7+vn(q*9.)*.3+.10*smoothstep(-.2,.6,q.y)-.05;float on=smoothstep(.575,.585,e);c=mix(c,vec3(.80,.72,.60)*(.86+.2*vn(q*19.)),on);ink=mix(ink,.7*smoothstep(.80,.84,vn(q*vec2(5.,4.)+vn(q*7.))),on);ink=max(ink,smoothstep(.022,.008,abs(e-.58)));}`;
-/** Four boards on each side, with iron at the corners. Inside it is dark. */
-const CRATE = `vec3 w_=abs(vM);vec2 q=w_.x>.6?vO.zy:w_.z>.6?vO.xy:vO.xz;float half_=w_.x>.6?${(BODY.deep / 2).toFixed(2)}:${(BODY.wide / 2).toFixed(2)};
- if(w_.y<.6){float y=(q.y+${(BODY.tall / 2).toFixed(2)})/${(BODY.tall / 4).toFixed(4)},i=floor(y),f=fract(y);q.x+=i*2.3+w_.x*5.;q.y+=.004*sin(q.x*11.);
-  float g=vn(vec2(q.x*3.,q.y*66.)+i),r=vn(vec2(q.x*1.3,q.y*15.)+i*4.);c=mix(vec3(.40,.25,.16),vec3(.80,.56,.34),clamp(g*.45+r*.75-.1,0.,1.))*(.80+.36*hash(vec2(i,w_.x+3.)));c=mix(c,vec3(.64,.57,.51),.38*smoothstep(.55,.85,vn(q*vec2(2.4,9.)+2.)));
-  ink=.85*smoothstep(.73,.78,vn(vec2(q.x*2.1,q.y*49.)+2.))*smoothstep(.34,.52,vn(q*vec2(2.,9.)+i));
-  float gap=min(f,1.-f)+.05*(vn(vec2(q.x*9.,i))-.5);ink=max(ink,smoothstep(.085,.045,gap));
-  float x=half_-abs(w_.x>.6?vO.z:vO.x),band=step(x,.062);vec2 nail=vec2(x-.031,(f-.5)*${(BODY.tall / 4).toFixed(4)});
-  c=mix(c,mix(vec3(.20,.21,.27),vec3(.44,.45,.53),smoothstep(.45,.55,vn(vO.xy*13.+vO.z*9.))),band);ink=mix(ink,smoothstep(.016,.011,abs(length(nail)-.011)),band);c+=band*vec3(.5,.45,.4)*smoothstep(.009,.005,length(nail-vec2(.003,.004)));ink=max(ink,smoothstep(.007,.003,abs(x-.062)));}
- else{vec2 o=vec2(${(BODY.wide / 2).toFixed(2)},${(BODY.deep / 2).toFixed(2)})-abs(vO.xz);float e=min(o.x,o.y);c=e>.042?vec3(.13,.08,.07):vec3(.66,.46,.30);ink=smoothstep(.010,.004,abs(e-.042));}`;
-/** The stones it is loaded with. */
-const ROCK =
-  "c=mix(vec3(.36,.35,.42),vec3(.66,.63,.66),vn(vO.xy*3.+vO.z*2.));ink=.6*smoothstep(.72,.78,vn(vO.xy*vec2(5.,9.)+vO.z*6.));";
-
-/** Small pieces of one paint, drawn in one go. */
-const one = (all: T.BufferGeometry[]) => mergeGeometries(all) as T.BufferGeometry;
-const at = (g: T.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
-
 /** Air that runs out of the mouth, as thin arrows of light. All of them in one go. */
 function streaks(now: Hour) {
   const place: number[] = [];
@@ -273,7 +255,11 @@ export class Cart {
     group.add(dark);
     // The cart: a crate on four wheels, and a hoop that holds the balloon.
     const c = this.#cart;
-    add(c, part(box(BODY.wide, BODY.tall, BODY.deep)), inked(now, CRATE)).position.y = 0.3;
+    add(
+      c,
+      part(box(BODY.wide, BODY.tall, BODY.deep)),
+      inked(now, crate(BODY.wide, BODY.tall, BODY.deep)),
+    ).position.y = 0.3;
     // Wooden wheels with an iron rim, and spokes, so that one sees them turn.
     const rim = (z: number) => {
       const edge = [[0.1, -0.022], [0.132, -0.022], [0.132, 0.022], [0.1, 0.022], [0.1, -0.022]] as const; // biome-ignore format: in a line
@@ -365,16 +351,11 @@ export class Cart {
     group.add(...this.#arrows.map((a) => a.mesh), ...this.#flags.map((f) => f.mesh));
     group.position.set(AT.x, 0, AT.z);
     group.rotation.y = AT.turn;
-    group.traverse((o) => {
-      if (o.name === "ink") this.#lines.push(o);
-    });
+    this.lines = new Inks(group);
     this.set(null);
   }
-  readonly #lines: T.Object3D[] = [];
-  /** Whether its lines are drawn. */
-  set inked(on: boolean) {
-    for (const line of this.#lines) line.visible = on;
-  }
+  /** The ink around it. */
+  readonly lines: Inks;
 
   /** At once. */
   set(now: Rails | null) {
