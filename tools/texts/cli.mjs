@@ -113,7 +113,7 @@ function main([what = "check", language, ...rest]) {
     write(language, all, sources);
     return;
   }
-  const open = (process.env.VITE_LANGUAGES ?? "").split(",");
+  const open = (process.env.VITE_LANGUAGES ?? "he,en").split(",");
   let bad = false;
   for (const l of language ? [language] : readdirSync("languages").filter((f) => !f.includes("."))) {
     const { missing, wrong, old, count } = compare(l, sources);

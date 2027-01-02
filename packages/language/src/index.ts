@@ -80,7 +80,7 @@ export function guess(
 }
 
 /** The languages of this build. Until all of a language is translated it isn't among them (VITE_LANGUAGES). */
-const has = (import.meta.env?.VITE_LANGUAGES ?? "he").split(",");
+const has = (import.meta.env?.VITE_LANGUAGES ?? "he,en").split(",");
 export const offered = languages.filter((l) => has.includes(l.id));
 
 const kept = () => {

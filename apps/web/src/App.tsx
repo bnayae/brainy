@@ -1,5 +1,5 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
-import { offer } from "@brainy/language";
+import { language, offer } from "@brainy/language";
 import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
@@ -25,7 +25,7 @@ import {
   shut,
 } from "./games";
 import { keep, waiting } from "./kept";
-import { type Far, usePart } from "./part";
+import { type Far, together, usePart } from "./part";
 import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
 import { characterTopic, languageTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
@@ -89,7 +89,10 @@ function Screens() {
   const [[screen, id], go] = useRoute();
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
-  const far = usePart("places");
+  const streets = usePart("places");
+  // The signs of the streets in English come with them, and only to who plays in English. Hebrew is in the streets.
+  const signs = usePart("english", language === "en" ? undefined : false);
+  const far = language === "en" ? together(streets, signs) : streets;
   // What is in these uses what is in those, so they are asked for after them.
   // The app opens in the square with no address at all, and so does an address of nothing. That counts as being there.
   const elsewhere =

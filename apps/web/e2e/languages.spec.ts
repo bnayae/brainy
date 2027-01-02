@@ -5,7 +5,7 @@ import { probe } from "./probe";
 import { does, press, shooter, slow, told, walk, watch, where } from "./walk";
 
 // The app in another language. Only a build that has one is tested: VITE_LANGUAGES=he,en (docs/languages.md).
-test.skip(!process.env.VITE_LANGUAGES?.includes("en"), "this build is in Hebrew alone");
+test.skip(!(process.env.VITE_LANGUAGES ?? "he,en").includes("en"), "this build is in Hebrew alone");
 const shot = shooter("english");
 
 /** Every Hebrew word that a player could see or hear now, but for the names that languages call themselves. */

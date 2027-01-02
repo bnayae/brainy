@@ -47,9 +47,9 @@ export function twoWays(all: Record<string, Book>): Map<string, string> {
  * The languages of the app (docs/languages.md). The code and the content stay in Hebrew. On the way into a build that has
  * more than one language every Hebrew text goes through `text` of @brainy/language, and its translations are written beside
  * the app: a small file for what the app opens with, and one for each place or game, which comes together with it.
- * A build in Hebrew alone is left exactly as it is.
+ * A build in Hebrew alone (VITE_LANGUAGES=he) is left exactly as it is.
  */
-export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he").split(",")): Plugin => {
+export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he,en").split(",")): Plugin => {
   const others = ids.filter((id) => id !== "he");
   const all: Record<string, Book> = Object.fromEntries(others.map((id) => [id, books(id) as Book]));
   const ways = twoWays(all);

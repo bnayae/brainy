@@ -116,7 +116,7 @@ export default defineConfig({
           includeDependenciesRecursively: false,
           groups: [
             // It brings the texts of the first file, which waits for them (texts.ts).
-            ...(process.env.VITE_LANGUAGES?.includes(",")
+            ...((process.env.VITE_LANGUAGES ?? "he,en").includes(",")
               ? [{ name: "language", test: (id: string) => /[\\/]packages[\\/]language[\\/]/.test(id) }]
               : []),
             ...Object.entries(together).map(([name, files]) => ({
