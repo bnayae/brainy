@@ -9,15 +9,15 @@ jobs:
       fail-fast: false
       matrix:
         what:
-          - { spec: physics.spec, size: galaxy-a16, grep: "." }
-          - { spec: physics.spec, size: galaxy-a16-sideways, grep: "." }
-          - { spec: physics.spec, size: desktop, grep: "." }
+          - { spec: physics.spec, size: galaxy-a16, grep: "from the square" }
+          - { spec: physics.spec, size: galaxy-a16-sideways, grep: "from the square" }
+          - { spec: physics.spec, size: desktop, grep: "from the square" }
           - { spec: speed.spec, size: galaxy-a16, grep: "in a street: square" }
     timeout-minutes: 40
     steps:
       # The commit that goes into the version, and not what is built here after it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: cb2d810ee2cbd1a0077732e8198b6faa5d3a971c }
+        with: { ref: 80230ed5e6f54fb861316da6c0fd0aa26efb551b }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
