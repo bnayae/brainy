@@ -86,6 +86,7 @@ export const partOf: Record<string, Part> = {
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
 export const comesIn: Partial<Record<Part, string>> = {
   body: "biology",
+  languages: "square",
   mouths: "languages",
   physics: "square",
 };

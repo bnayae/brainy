@@ -3,16 +3,16 @@ import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
 import { doorway, POST, type Point, THICK } from "./doorway";
+import { DOORWAYS } from "./stands";
 
 /** The doors stand across the middle of the square of shapes, and one looks at them from the south. */
-const GROUND = [0, 1.9, 0] as const;
+const { ground: GROUND } = DOORWAYS;
 /** Where each of them stands, and how high its sill is. */
 const PLACES = [-2.72, 0, 2.72] as const;
 const SILL = 0.14;
 /** How deep a frame is. */
 const DEEP = 0.13;
-/** The circle that calls one in, the circles before the doors, and those of the reasons. */
-const CALLS = 3.1;
+/** The circles before the doors, and those of the reasons. */
 const PADS = 1.05;
 const REASONS = 5.35;
 /** Alone in the middle it is so much larger. */
@@ -676,5 +676,3 @@ export class DoorsRow {
 }
 /** The side that makes it no polygon. */
 const odd = ({ bent, open }: DoorShape) => bent ?? open ?? -1;
-/** Where they stand, and the circle that calls one in. */
-export const DOORWAYS = { ground: GROUND, line: CALLS } as const;

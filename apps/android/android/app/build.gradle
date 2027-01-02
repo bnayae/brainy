@@ -30,7 +30,7 @@ android {
             release.manifest.srcFile "src/voice/AndroidManifest.xml"
         }
     }
-    assetPacks = [":body", ":countries", ":mouths", ":music", ":physics", ":places", ":sketch"]
+    assetPacks = [":body", ":countries", ":languages", ":mouths", ":music", ":physics", ":places", ":sketch"]
     signingConfigs {
         upload {
             if (signingFile) {

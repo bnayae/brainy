@@ -7,20 +7,13 @@ import { apple, blush, melon, orange, stripes } from "./fruits";
 import { Crowd } from "./inked";
 import { Juicer } from "./juicer";
 import { Machete } from "./machete";
+import { APPLE_CART, FRUIT } from "./stands";
 import { Star } from "./star";
 
-/** Before the fruit stand, and it looks where the stand looks. */
-const STAND = [9.4, 1.2, -0.62] as const;
-/** The cart with the apples stands on the other side of the street, where there is room. */
-const CART = [-9.6, 15.8, 1.2] as const;
+const { ground: STAND, pads: PADS } = FRUIT;
 /** What lies in the box. The fruit stand has the first two, and one comes after the other. */
 export type FruitKind = "orange" | "melon" | "apple";
-/**
- * The circle that calls one in, the circles to choose from, and how far apart these are. The first is so far back that
- * whoever stands there hides no number in the circle in the middle.
- */
-const CALLS = 7.7;
-const PADS = 5.2;
+/** How far apart the circles are that one chooses from. */
 const NEXT = 1.68;
 /** The lower edge of the box: how high, and how far before the stand. And how far it leans back. */
 const EDGE = [0.5, 3.15] as const;
@@ -148,7 +141,7 @@ export class Crate {
   constructor(stage: Stage, kind: FruitKind = "orange") {
     this.#calm = stage.calm;
     this.#kind = kind;
-    const [x, z, turn] = kind === "apple" ? CART : STAND;
+    const [x, z, turn] = kind === "apple" ? APPLE_CART.ground : STAND;
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
     const wood = (color: string, seed: number) =>
@@ -480,7 +473,3 @@ export class Crate {
     this.craft.dispose();
   }
 }
-/** Where the stand is, and the circle that calls one in. */
-export const FRUIT = { ground: STAND, line: CALLS, pads: PADS } as const;
-/** The same of the cart with the apples. */
-export const APPLE_CART = { ground: CART, line: CALLS, pads: PADS } as const;
