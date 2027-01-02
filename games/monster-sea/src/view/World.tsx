@@ -12,6 +12,10 @@ interface Told {
   onReach(): void;
   onHead(i: number): void;
   onRound(by: number | null): void;
+  onNear(near: boolean): void;
+  onMoored(): void;
+  onInto(): void;
+  onDrawn(): void;
   /** This device can't show it. */
   onOff(): void;
 }
@@ -20,8 +24,15 @@ export function World({
   character,
   calm,
   sound,
+  leads,
   ...told
-}: Told & { character?: string; calm: boolean; sound: Sound }) {
+}: Told & {
+  character?: string;
+  calm: boolean;
+  sound: Sound;
+  /** Where the other boat leads. Without it none lies here. */
+  leads?: string;
+}) {
   const holder = useRef<HTMLDivElement>(null);
   const world = useRef<Sea | null>(null);
   const [share, setShare] = useState(0);
@@ -29,7 +40,7 @@ export function World({
   const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
-  const first = useRef({ character, calm, sound, enters: covered });
+  const first = useRef({ character, calm, sound, leads, enters: covered });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "ms-canvas";
@@ -56,6 +67,10 @@ export function World({
         onReach: () => now.current.onReach(),
         onHead: (i) => now.current.onHead(i),
         onRound: (by) => now.current.onRound(by),
+        onNear: (near) => now.current.onNear(near),
+        onMoored: () => now.current.onMoored(),
+        onInto: () => now.current.onInto(),
+        onDrawn: () => now.current.onDrawn(),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = sea;

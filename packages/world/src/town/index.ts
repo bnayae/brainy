@@ -16,6 +16,7 @@ export {
   placeById,
   places,
   secrets,
+  streetOf,
   type TownPlace,
   titles,
   views,
