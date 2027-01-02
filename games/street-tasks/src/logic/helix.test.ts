@@ -12,8 +12,9 @@ import {
   otherSide,
   sidesOf,
 } from "./index";
+import { ladders } from "./made";
 
-const tasks = garden.packs[0]?.items ?? [];
+const tasks = [...(garden.packs[0]?.items ?? []), ...ladders()];
 const only = (task: HelixTask) =>
   new Helix({ tasks: [task], kept: helixNothing, keep() {}, random: () => 0.4 });
 

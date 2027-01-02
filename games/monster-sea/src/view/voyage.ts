@@ -205,7 +205,8 @@ export class Voyage {
       void sea?.feed(now.flies.head, now.round.flight, now.flies.hit);
       if (!sea) this.#sound.play("throw");
     }
-    if (now.at !== was.at || (was.done && !now.done)) return void this.#begins(was);
+    // Another round, or the same one with other heads and other times.
+    if (now.round !== was.round) return void this.#begins(was);
     if (now.missed === "carried" && now.misses !== was.misses) void this.#carried();
     if (now.phase !== was.phase) {
       if (now.phase === "goes") void this.#leaves(now);

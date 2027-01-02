@@ -76,6 +76,7 @@ export default function Game({
   onMap,
   covered,
   saved,
+  keep,
 }: GameProps<Round>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
@@ -87,6 +88,7 @@ export default function Game({
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,
+      keep,
     });
     return kept.session;
   });

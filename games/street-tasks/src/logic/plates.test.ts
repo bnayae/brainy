@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
 import pack from "../packs/geo-plates.json";
+import { range } from "./made/kit";
+import { plates } from "./made/plates";
+import { chance } from "./made/seeds";
 import { comesTo, keptOf, LEVELS, Plates, rightOf } from "./plates";
 import { FIRES, platesTask, SPOTS } from "./plates-item";
 
-const all = pack.items.map((t) => platesTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => plates(chance(seed)))].map((t) => [
+      t.id,
+      platesTask.parse(t),
+    ]),
+  ).values(),
+];
 
 test("each level has enough tasks, and one of the three is right", () => {
   expect(new Set(all.map((t) => t.id)).size).toBe(all.length);

@@ -1,14 +1,14 @@
 import { act, render } from "@testing-library/react";
 import { expect, test } from "vitest";
 import game from "../index";
-import { Session, stepOf } from "../logic";
-import inside from "../packs/inside.json";
+import { type Script, Session, stepOf } from "../logic";
 import { Bench } from "./Bench";
 import { drawings } from "./reasons";
 
+const [bronze] = (game.packs[0]?.items ?? []) as unknown as [Script];
 const begin = (made: number) =>
   new Session({
-    orders: game.packs[0]?.items ?? [],
+    scripts: game.packs[0]?.items ?? [],
     kept: { made },
     keep: () => {},
     onFinish: () => {},
@@ -56,7 +56,7 @@ test("at every step one thing is said, and only one thing calls, and pressing it
           const right = s.state.order.why?.reasons.findIndex((r) => r.right) ?? 0;
           return (call.children[s.state.why.wrong.length ? right : (right + 1) % 3] as HTMLElement).click();
         }
-        if (step === "copper" || step === "tin" || step === "change") {
+        if (step === "base" || step === "extra" || step === "change") {
           if (call.tagName === "BUTTON") return call.click();
           return (call.querySelector('[data-by="1"]') as HTMLElement).click();
         }
@@ -64,7 +64,7 @@ test("at every step one thing is said, and only one thing calls, and pressing it
       });
       rerender(<Bench session={s} flat />);
       // Choosing which metal to set changes only what calls.
-      if (s.state === before) expect(step).toBe("tin");
+      if (s.state === before) expect(step).toBe("extra");
       if (s.state.phase === "told" && !s.state.verdict?.right && seen.filter((x) => x === "again").length > 1)
         break;
     }
@@ -76,8 +76,8 @@ test("at every step one thing is said, and only one thing calls, and pressing it
 test("the reasons are circles on the floor: one is told to walk there, and stands in one to choose it", () => {
   const s = begin(1);
   s.come();
-  s.add("copper", 9);
-  s.add("tin", 1);
+  s.add("base", 9);
+  s.add("extra", 1);
   s.pour();
   s.poured();
   s.cast();
@@ -141,7 +141,7 @@ test("the bars are circles on the floor too, and after the right one nothing say
 });
 
 test("every reason has its drawing, or an exercise that is written there", () => {
-  for (const o of game.packs[0]?.items ?? [])
+  for (const o of bronze.orders)
     for (const r of o.why?.reasons ?? [])
       expect([r.draw, r.draw in drawings || /^[\d\s+−×:/]+$/.test(r.draw)]).toEqual([r.draw, true]);
 });
@@ -149,8 +149,8 @@ test("every reason has its drawing, or an exercise that is written there", () =>
 test("at the anvil one looks into the plate and comes back to it, and in a test there is nothing to look into", async () => {
   const s = begin(1);
   s.come();
-  s.add("copper", 9);
-  s.add("tin", 1);
+  s.add("base", 9);
+  s.add("extra", 1);
   const at = (look: string | null) => (
     <Bench session={s} flat={false} look={look} onLook={(id) => seen.push(id)} />
   );
@@ -164,7 +164,7 @@ test("at the anvil one looks into the plate and comes back to it, and in a test 
   const point = await findByRole("button", { name: "אטומים" });
   expect(container.querySelectorAll("[data-next]")).toHaveLength(1);
   act(() => point.click());
-  for (const p of inside) {
+  for (const p of bronze.inside) {
     rerender(at(p.id));
     expect(container.querySelector("h2")?.textContent).toBe(p.title);
     // One thing calls: the way back to the anvil. The hammer waits.
@@ -176,10 +176,10 @@ test("at the anvil one looks into the plate and comes back to it, and in a test 
 });
 
 test("every plate says that it is bronze, and nothing that is said before the answer gives the numbers away", () => {
-  for (const o of game.packs[0]?.items ?? []) {
+  for (const o of bronze.orders) {
     if (o.use === "build") expect([o.id, o.name.includes("ברונזה")]).toEqual([o.id, true]);
     expect([o.id, /ברונזה|ענק/.test(o.say)]).toEqual([o.id, true]);
   }
   // Before the question why, the point of the atoms only asks.
-  for (const p of inside) expect(p.say).not.toMatch(/\d/);
+  for (const p of bronze.inside) expect(p.say).not.toMatch(/\d/);
 });

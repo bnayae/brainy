@@ -1,4 +1,5 @@
 import { barrelTakes, boatTakes } from "@brainy/world/town/plays";
+import { made } from "../logic";
 import { barrelsStation } from "./fractions/barrels";
 import { boardsStation } from "./fractions/boards";
 import { boatsStation } from "./fractions/boats";
@@ -12,7 +13,8 @@ import { towersStation } from "./fractions/towers";
 import { wallStation } from "./fractions/wall";
 import { fractions } from "./fractions-street";
 
-const tasks = fractions.packs.flatMap((p) => p.items);
+// They are made when one comes here, so that no visit is like the last one.
+const tasks = made.fractions(Math.random);
 
 export default streetOf([
   fountainStation(tasks),

@@ -1,5 +1,6 @@
 import { FOUR } from "./cell";
 import type { CopyTask } from "./copy-item";
+import { shuffled } from "./ladder";
 
 type Letter = (typeof FOUR)[number];
 const FITS: Readonly<Record<Letter, Letter>> = { A: "T", T: "A", G: "C", C: "G" };
@@ -17,6 +18,19 @@ export interface CopyState {
 }
 export const COPY_HINTS = 3;
 
+/**
+ * A new strand. One needs each of the four letters for what one puts there, and no letter is there three times in a row.
+ */
+export function strandOf({ long, puts }: CopyTask, random: () => number): string {
+  const any = (from: readonly Letter[]) => from[Math.floor(random() * from.length)] as Letter;
+  const strand = shuffled([...FOUR, ...Array.from({ length: puts - FOUR.length }, () => any(FOUR))], random);
+  while (strand.length < long) {
+    const [a, b] = strand.slice(-2);
+    strand.push(any(a === b ? FOUR.filter((l) => l !== b) : FOUR));
+  }
+  return strand.join("");
+}
+
 /** The coil opens, and each side builds the other one anew. Once in a while another letter comes in, and it goes on. */
 export class Copy {
   readonly task: CopyTask;
@@ -28,8 +42,8 @@ export class Copy {
     this.state = this.#start("");
   }
   #start(not: string): CopyState {
-    const all = this.task.strands.filter((s) => s !== not);
-    const strand = all[Math.floor(this.#random() * all.length)] ?? all[0] ?? "";
+    let strand = strandOf(this.task, this.#random);
+    for (let i = 0; i < 9 && strand === not; i++) strand = strandOf(this.task, this.#random);
     return {
       part: "copies",
       strand,

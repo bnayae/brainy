@@ -10,7 +10,8 @@ import { fieldScene } from "./scene";
 /** The fields beside the city: beds, trees, a tractor, and water. */
 const place: Place<fields.Fields, fields.Ground> = {
   title: "השדות",
-  begin: (options) => new fields.Session(options),
+  // The fields are made here. Those in the pack only show what they are like.
+  begin: (options) => new fields.Session({ ...options, items: fields.made() }),
   site,
   scene: fieldScene,
   pads: { aim: "aim", fold: "line", join: "split" },

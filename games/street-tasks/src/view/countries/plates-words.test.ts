@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
-import { plates } from "../../logic";
+import { made, plates } from "../../logic";
+import { chance } from "../../logic/made/seeds";
 import { unread } from "../sums";
 import { teaches } from "../teaches";
 import { geoPlates } from "./plates-street";
 import { shown, words } from "./plates-words";
 
-const tasks = geoPlates.packs.flatMap((p) => p.items);
+const tasks = [...geoPlates.packs.flatMap((p) => p.items), ...made.plates(chance(3))];
 
 test("whatever one did with the ground, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();
