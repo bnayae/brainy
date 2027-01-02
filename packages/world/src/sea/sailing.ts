@@ -2,10 +2,11 @@ import * as T from "three";
 import { build } from "../ahead";
 import { characterById, summon } from "../characters";
 import { pacer } from "../pace";
+import { type Fine, fineOf } from "../street/fine";
 import { bytes } from "../street/load";
-import { Meter, struggles } from "../street/meter";
+import { Meter } from "../street/meter";
 import { Pictures } from "../street/place/place";
-import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
+import { type Level, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { Balloon } from "./balloon";
 import { Boat, LAMP, SEAT } from "./boat";
@@ -19,8 +20,6 @@ import { buoy, lantern } from "./things";
 import { swell, Water } from "./water";
 
 const RAD = Math.PI / 180;
-/** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
-const FEWEST = 0.7;
 /** How far aside one looks at a boat that tries something, in metres, for a picture as wide as it is high. */
 const SIDE = 1.5;
 /** This part of the sea is far from her and from the whirlpool: so far to the right of them, in metres. */
@@ -109,7 +108,11 @@ export class Sailing {
   #floats: T.Group[] = [];
   #hidden: T.Object3D[] = [];
   #level: Level = savedLevel();
-  #pixels = 1;
+  /** How many real pixels this device gets, and can keep up with. */
+  readonly #fine: Fine;
+  get #pixels(): number {
+    return this.#fine.pixels;
+  }
   /** How all of it stands. The game writes into it. */
   readonly stand: Stand = {
     x: 0,
@@ -155,6 +158,7 @@ export class Sailing {
     this.#canvas = canvas;
     this.#o = o;
     this.#gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.#fine = fineOf(canvas, this.#gl.getContext(), { level: this.#level, adapt: o.adapt });
     this.#gl.outputColorSpace = T.LinearSRGBColorSpace;
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
@@ -233,7 +237,6 @@ export class Sailing {
     this.#scene.add(skyOf(sky), this.#water.mesh, this.#boat.group, this.#balloon.group, ...marks);
     this.#crew.become(who);
     who.onSound = (name) => this.#o.sound.play(name);
-    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
     this.#cameraNow();
     // Every program of the graphics chip is built now, also of what is hidden: later each would stop the game.
@@ -357,6 +360,7 @@ export class Sailing {
     if (!this.#raf || this.#dead) return;
     cancelAnimationFrame(this.#raf);
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
@@ -370,20 +374,9 @@ export class Sailing {
     this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn);
     });
-    if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
-    else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    if (this.#fine.frame(now)) this.#fit();
+    if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
-  #lighten() {
-    this.meter.reset();
-    if (this.#pixels > FEWEST) {
-      this.#pixels = Math.max(FEWEST, this.#pixels * 0.82);
-      this.#fit();
-      return;
-    }
-    // The next place opens lighter.
-    if (this.#level > 0) saveLevel((this.#level - 1) as Level);
-    this.#o.adapt = false;
-  }
   #frame(dt: number, drawn: boolean) {
     const { calm } = this.#o;
     if (!this.still) this.#live(dt, calm);
@@ -628,6 +621,7 @@ export class Sailing {
   }
   #hide = () => {
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
   };
   #lost = (e: Event) => {

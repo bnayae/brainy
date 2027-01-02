@@ -22,7 +22,7 @@ async function open(page: Page, look = "city", stage = false, before?: string, s
       localStorage.setItem("brainy.skin", skin as string);
       // The demonstrations have a test of their own.
       if (demos) localStorage.setItem("brainy.demo.geometry-fields", demos);
-      if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+      if (!localStorage.getItem("brainy.street.detail")) localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     },
@@ -274,7 +274,7 @@ test.describe("in the fields", () => {
   test("the sign on the stage, with the keys", async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "with the keys");
     await page.addInitScript((demos) => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       localStorage.setItem("brainy.demo.geometry-fields", demos);
     }, stages);
     await page.goto("/#/game/geometry-areas");

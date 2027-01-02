@@ -2,10 +2,11 @@ import * as T from "three";
 import { build } from "../ahead";
 import { characterById, summon } from "../characters";
 import { pacer } from "../pace";
+import { type Fine, fineOf } from "../street/fine";
 import { bytes, unpack } from "../street/load";
-import { Meter, struggles } from "../street/meter";
+import { Meter } from "../street/meter";
 import { Pictures } from "../street/place/place";
-import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
+import { type Level, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import arrivals from "../ways/arrivals.json" with { type: "json" };
 import { behind } from "../ways/far";
@@ -22,8 +23,6 @@ import { Spray } from "./spray";
 import { basket, buoy, fish, lantern } from "./things";
 import { swell, Water, WHIRL } from "./water";
 
-/** The fewest real pixels for each pixel of the page, on a device that is too slow for more. */
-const FEWEST = 0.7;
 const TURN = Math.PI * 2;
 /** How fast one sails by hand, in metres a second, and how fast the boat turns, in radians. */
 const [FAST, TURNS] = [3.4, 1.5];
@@ -104,7 +103,11 @@ export class Sea {
   #ring = new Ring();
   #hidden: T.Object3D[] = [];
   #level: Level = savedLevel();
-  #pixels = 1;
+  /** How many real pixels this device gets, and can keep up with. */
+  readonly #fine: Fine;
+  get #pixels(): number {
+    return this.#fine.pixels;
+  }
   readonly #stick = { x: 0, y: 0 };
   /** Where the boat is, which way it looks, how fast it goes, and how high it was lifted. */
   readonly at = new T.Vector3(berths[0].x, 0, berths[0].z);
@@ -137,6 +140,7 @@ export class Sea {
     this.#canvas = canvas;
     this.#o = o;
     this.#gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.#fine = fineOf(canvas, this.#gl.getContext(), { level: this.#level, adapt: o.adapt });
     this.#gl.outputColorSpace = T.LinearSRGBColorSpace;
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
@@ -243,7 +247,6 @@ export class Sea {
     });
     this.#crew.become(who);
     who.onSound = (name) => this.#o.sound.play(name);
-    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
     this.#cameraNow();
     if (this.#o.enters) this.#enters();
@@ -737,6 +740,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     if (!this.#raf || this.#dead) return;
     cancelAnimationFrame(this.#raf);
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
@@ -752,20 +756,9 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn);
     });
-    if (this.#o.adapt && struggles(this.meter.times)) this.#lighten();
-    else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    if (this.#fine.frame(now)) this.#fit();
+    if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
-  #lighten() {
-    this.meter.reset();
-    if (this.#pixels > FEWEST) {
-      this.#pixels = Math.max(FEWEST, this.#pixels * 0.82);
-      this.#fit();
-      return;
-    }
-    // The next place opens lighter.
-    if (this.#level > 0) saveLevel((this.#level - 1) as Level);
-    this.#o.adapt = false;
-  }
   #frame(dt: number, drawn: boolean) {
     const { calm } = this.#o;
     if (!this.still) this.#live(dt, calm);
@@ -968,6 +961,7 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
   }
   #hide = () => {
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
   };
   #lost = (e: Event) => {

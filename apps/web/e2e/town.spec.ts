@@ -164,7 +164,7 @@ test.describe("walking between the places", () => {
   test.use({ actionTimeout: 120_000 });
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+    await page.addInitScript(() => localStorage.setItem("brainy.street.detail", "0"));
     await quick(page);
   });
 
