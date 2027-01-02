@@ -11,6 +11,7 @@ import {
   Loading,
   Menu,
   Next,
+  Run,
   SaysContext,
   SettingsButton,
   Steps,
@@ -61,6 +62,7 @@ const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
 const TaskGuide = lazy(() => import("./TaskGuide"));
 const TaskPoints = lazy(() => import("@brainy/ui/points"));
+const ClimbSign = lazy(() => import("./ClimbSign"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -223,6 +225,9 @@ export default function Town({
   const [globe, setGlobe] = useState<GlobeSays | null>(null);
   /** Someone is where one joins atoms or molecules: what is asked, and what the button does. */
   const [task, setTask] = useState<Task | null>(null);
+  /** What a touch on the button for running does here that isn't a jump, and what is before whoever climbs. */
+  const [can, setCan] = useState<"climbs" | "off" | null>(null);
+  const [climbs, setClimbs] = useState<{ symbol: string; name: string } | null>(null);
   const dial = useRef<DialHandle>(null);
   /** The explanation of what has come about is open. */
   const [more, setMore] = useState(false);
@@ -290,6 +295,8 @@ export default function Town({
         onSaid: setTold,
         onGlobe: setGlobe,
         onTask: setTask,
+        onCan: setCan,
+        onClimb: setClimbs,
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onSecond: () => dial.current?.give() ?? null,
@@ -361,7 +368,13 @@ export default function Town({
     }
   }, [street, character]);
 
-  useKeys(street, !menu && !paused, !!globe, () => setWalked(true));
+  useKeys(
+    street,
+    !menu && !paused,
+    !!globe,
+    () => setWalked(true),
+    climbs ? () => street?.take() : undefined,
+  );
 
   const words = asked ?? told;
   const says = useContext(SaysContext);
@@ -455,6 +468,22 @@ export default function Town({
                 }}
               />
             )}
+            {/* At the globe and while an amount is set nobody runs. */}
+            {!amount && !globe && (
+              <Run can={can} onRun={(on) => street.run(on)} onDoes={(ask) => street.does(ask)} />
+            )}
+            {climbs && !told && (
+              <Suspense>
+                <ClimbSign street={street} {...climbs} />
+              </Suspense>
+            )}
+            {climbs && (
+              <Action name={`לבחור את ${climbs.name}`} ready onPress={() => street.take()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
+                  <path d={acts.pick.drawing} />
+                </svg>
+              </Action>
+            )}
             {place.globe && (
               <GlobeDial
                 handle={dial}
@@ -517,7 +546,7 @@ export default function Town({
                 />
               </Next>
             )}
-            {task && act && !shows && (
+            {task && act && !shows && !climbs && (
               <Action
                 name={
                   task.of
@@ -543,7 +572,7 @@ export default function Town({
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {door && !shows && (
+            {door && !shows && !climbs && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}

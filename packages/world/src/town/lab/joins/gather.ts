@@ -92,6 +92,8 @@ export class Gather implements Stage {
   #missed = false;
   #tried: Tried | null = null;
   #onStone = false;
+  /** Somebody was here and knows what is asked. */
+  #asked = false;
   /** Where the eye stands. It follows softly. */
   readonly #eye = { x: 0, z: -19, yaw: 0, pitch: 12, back: 7.6 };
   #dark = 0;
@@ -157,6 +159,7 @@ export class Gather implements Stage {
     if (this.#phase === "made") this.#next();
     else if (this.#phase !== "take") this.#again();
     if (!this.#mine) return;
+    this.#asked = true;
     if (this.#goal !== this.#ladder.goal) this.#fresh();
     // What the molecule turns into comes while one looks for its atoms. Without it there is only the molecule.
     if (this.#becomes) void this.#waters.bring();
@@ -260,6 +263,15 @@ export class Gather implements Stage {
     this.#taken.push({ tile, from, at: from.clone(), t: 0, back: false });
     this.#took = 0;
     this.#sound("throw");
+  }
+  /** Whoever climbs the wall takes an element there, once a molecule was asked for. It comes to them on the floor. */
+  takes(symbol: string): boolean {
+    const tile = this.#tiles.find((t) => t.symbol === symbol);
+    if (!tile || !this.#asked || !this.#mine || this.#phase !== "take" || this.#taken.length >= MOST)
+      return false;
+    if (!(symbol in atoms)) asGlass(symbol, evening(tile.colour));
+    this.#taken.push({ tile, from: tile.at.clone(), at: tile.at.clone(), t: 0, back: false });
+    return true;
   }
   hint() {
     if (this.#phase === "made" || this.#example.on || this.#hints >= HINTS) return;

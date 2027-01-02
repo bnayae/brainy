@@ -87,6 +87,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   };
   /** A finger that begins on something that one moves, as a play has it. */
   hold?(x: number, y: number, cam: PlayCamera): Held | null;
+  /** Where a jump from here comes down, when one counts with it, as a play has it. */
+  leaps?(at: readonly [x: number, z: number], turn: number, runs: boolean): [x: number, z: number] | null;
   /** Where one can go, when a finger points there. */
   tap?(at: Point): [x: number, z: number] | null;
   dispose(): void;
