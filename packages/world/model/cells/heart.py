@@ -1,7 +1,7 @@
 """The heart, at the end of the street: the palace of the city of cells. python heart.py [OUT]. One unit is about ten metres."""
 import sys
 from kit import *
-F = Folk([("all", None, (0, 0, 0))]); LIGHT = nrm(V(-.45, .70, .55)); RED, DARK, FAT = "#c9402f", "#8c2433", "#eda23a"
+F = Folk([("all", None, (0, 0, 0))]); LIGHT = nrm(V(-.45, .70, .55)); RED, DARK, FAT = "#c9462f", "#8f2b33", "#eda23a"
 def add(n, f, paint, box, h, tris, **k): F.add(n, f, paint, "all", box, h, tris, **k)
 def tone(s, c, d, hi, k=1.3, w=.022, seam=True): l = s.n @ LIGHT; s.base(c, d, k, .55); s.shade(d, ss(.25, -.6, l + .2 * (noise(s.p * 3, 2) - .5)), .7); s.over(hi, .7 * ss(.70, .84, l + .25 * (noise(s.p * [3, 7, 3], 3) - .5))); seam and s.seams(w)
 bump = lambda p: .035 * (np.sin(p[..., 0] * 5.1 + p[..., 1] * 2.) * np.sin(p[..., 1] * 4.3 - p[..., 2] * 2))
@@ -15,11 +15,11 @@ def fall(f, o):
 Folk.fall = staticmethod(fall)
 def body(s):
     p = s.p; tone(s, RED, DARK, "#f08a62"); q = noise(p * [1.1, 1.3, 1.1], 12)
-    s.over("#e2603c", .5 * ss(.5, .7, q)); fat = ss(.02, .10, noise(p * [2.2, 3.1, 2.2], 21) * .55 - np.abs(p[:, 1] - 3.05 - .25 * np.sin(p[:, 0] * 2)) * .8 + .08) ; fat = np.maximum(fat, ss(.02, .08, .16 - np.abs(p[:, 0] - .62 + (p[:, 1] - 2.2) * .18) + .25 * (noise(p * 4, 5) - .5)) * ss(1.2, 1.5, p[:, 1]) * (p[:, 2] > 0)); s.over(FAT, .9 * fat); s.over("#ffcf72", .7 * fat * ss(.6, .9, noise(p * 5, 6) * .5 + .5 * (s.n @ LIGHT))); s.over(INK, .5 * ss(.10, .0, np.abs(fat - .5)) )
+    s.over("#e8703e", .6 * ss(.48, .66, q)); s.over("#f29a5c", .45 * ss(.62, .72, noise(p * [2.4, 3.2, 2.4], 44))); fat = ss(.02, .10, noise(p * [2.2, 3.1, 2.2], 21) * .55 - np.abs(p[:, 1] - 3.05 - .25 * np.sin(p[:, 0] * 2)) * .8 + .08) ; fat = np.maximum(fat, ss(.02, .08, .16 - np.abs(p[:, 0] - .62 + (p[:, 1] - 2.2) * .18) + .25 * (noise(p * 4, 5) - .5)) * ss(1.2, 1.5, p[:, 1]) * (p[:, 2] > 0)); s.over(FAT, .9 * fat); s.over("#ffcf72", .7 * fat * ss(.6, .9, noise(p * 5, 6) * .5 + .5 * (s.n @ LIGHT))); s.over(INK, .5 * ss(.10, .0, np.abs(fat - .5)) )
     # Fibres of muscle, and the vessels that feed it: red beside blue.
     s.over(DARK, .45 * ss(.60, .66, noise(np.c_[p[:, 0] * 9 + p[:, 1] * 2.5, p[:, 1] * 1.6, p[:, 2] * 5], 30)) * (1 - fat)); tree = lambda x0, sd: [[(x0, 3.2), (x0 + .10, 2.7), (x0 + .05, 2.25), (x0 + .18, 1.75), (x0 + .10, 1.25)], [(x0 + .07, 2.45), (x0 - .22, 2.15), (x0 - .30, 1.85), (x0 - .52, 1.62)], [(x0 - .22, 2.15), (x0 - .42, 2.12), (x0 - .55, 2.0)], [(x0 + .07, 2.25), (x0 + .36, 2.05), (x0 + .45, 1.7)], [(x0 + .16, 1.8), (x0 - .05, 1.5), (x0 - .12, 1.2)], [(x0 + .30, 2.08), (x0 + .48, 2.1), (x0 + .60, 1.98)]]
-    for x0, c, w in ((.50, "#e0523e", .085), (.72, "#5d6f9e", .075)):
-        L = [front(curve([(x, y, 0) for x, y in l], 6)[:, :2]) for l in tree(x0, 1)]; s.pen(L, w + .035); s.pen(L, w, rgb(c)); s.pen([[(x - .02, y + .02, z + .01) for x, y, z in l] for l in L], .022, rgb("#ffb090" if c[1] == "e" else "#a9b8da"))
+    for x0, c, w in ((.50, "#e0523e", .050), (.70, "#5d6f9e", .046)):
+        L = [front(curve([(x, y, 0) for x, y in l], 6)[:, :2]) for l in tree(x0, 1)]; s.pen(L, w + .024); s.pen(L, w, rgb(c)); s.pen([[(x - .02, y + .02, z + .01) for x, y, z in l] for l in L], .012, rgb("#ffb090" if c[1] == "e" else "#a9b8da"))
     s.pen([front([(x + .10 * np.sin(t * 5 + x), 2.7 - t, )for t in np.linspace(0, .6, 8)]) for x in (-.9, -.6)], .03, k=.7); s.seams(.02)
 add("body", main, body, ((-1.5, -.2, -1.3), (1.6, 3.7, 1.3)), .075, 2600)
 def auricle(s): tone(s, "#b96a7c", "#7c3d5b", "#eeb0b4"); s.pen([[(sd * .8 + .1, 3.9, .5), (sd * .8 - .05, 3.6, .5), (sd * .8 + .08, 3.3, .5)] for sd in (-1, 1)], .03, k=.7)

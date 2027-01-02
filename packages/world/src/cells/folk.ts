@@ -38,7 +38,7 @@ export interface Evening {
 }
 export const evening = (): Evening => ({
   sun: { value: new Vector3(-0.55, 0.72, 0.42).normalize() },
-  lit: { value: new Color(1.05, 1.0, 0.95) },
+  lit: { value: new Color(1.03, 1.0, 0.965) },
   shade: { value: new Color(0.74, 0.66, 0.8) },
   edge: { value: new Color(1.0, 0.74, 0.5) },
   behind: { value: new Vector3(0.25, 0.35, -0.9).normalize() },
@@ -283,20 +283,25 @@ export class Things {
   readonly group = new Group();
   readonly #g: BufferGeometry;
   readonly #names: Record<string, [number, number]>;
+  readonly #far: { index: BufferAttribute; names: Record<string, [number, number]> } | null;
   readonly #paint: readonly ShaderMaterial[];
   readonly #made: { dispose(): void }[] = [];
   constructor(blob: Blob3D, map: Texture, air: Evening, brush: Brush) {
     this.#g = shape(blob);
     this.#names = blob.things as Record<string, [number, number]>;
+    this.#far = blob.F
+      ? { index: new BufferAttribute(blob.F as Uint16Array, 1), names: blob.far as Record<string, [number, number]> }
+      : null;
     this.#paint = paints(map, air, { ...brush, lamps: !!blob.G });
     this.#made.push(this.#g, ...this.#paint);
   }
-  /** Puts a thing in all of these places, in two draws: its body and its line. */
-  put(name: string, places: readonly Place[], on: Object3D = this.group) {
-    const [from, count] = this.#names[name] ?? [0, 0];
+  /** Puts a thing in all of these places, in two draws: its body and its line. `far`: one never comes close to it. */
+  put(name: string, places: readonly Place[], { on = this.group, far = false }: { on?: Object3D; far?: boolean } = {}) {
+    const less = far ? this.#far : null;
+    const [from, count] = (less?.names ?? this.#names)[name] ?? [0, 0];
     const g = new BufferGeometry();
     for (const [k, a] of Object.entries(this.#g.attributes)) g.setAttribute(k, a);
-    g.setIndex(this.#g.index);
+    g.setIndex(less?.index ?? this.#g.index);
     g.setDrawRange(from, count);
     const [o, e] = [new Object3D(), new Color(1, 1, 1)];
     o.rotation.order = "YXZ";

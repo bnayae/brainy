@@ -11,6 +11,8 @@ def flesh(light="#d98a90", dark="#a9566e", warm="#eba05c", glow=.5, seed=0):
         p = s.p; d = s.n @ LIGHT; s.base(light, dark, 1.5, .25); q = noise(p * 1.5 + seed, 7 + seed)
         s.over(warm, glow * ss(.30, .75, q + .25 * (p[:, 1] - .9))); s.shade(dark, ss(.25, -.7, d + .25 * (noise(p * 3, 5) - .5)), .62); s.shade("#6d3b62", ss(.0, .5, np.maximum(np.abs(p[:, 0]), np.abs(p[:, 1] - .9)) - .62), .55)
         s.over("#f6b8a6", .45 * ss(.55, .85, d + .2 * (noise(p * 4, 9) - .5))); s.over(dark, .4 * ss(.83, .87, noise(p * 9, 3 + seed)) * ss(.6, .2, d))
+        # Where a room meets the next one it is dark, and the last sun lies on its swelling.
+        e = np.maximum(np.abs(p[:, 0]) / .94, np.abs(p[:, 1] - .9) / .94); s.shade("#5b2c50", ss(.80, .99, e) * (p[:, 2] > -.5), .62); s.over("#ffd9b0", .55 * ss(.030, .014, np.abs(np.hypot((p[:, 0] - .02) / .80, (p[:, 1] - .88) / .80) - 1) * .8) * ss(-.2, -.6, np.arctan2(p[:, 1] - .88, p[:, 0])) * ss(-1.35, -.95, np.arctan2(p[:, 1] - .88, p[:, 0])) * (p[:, 2] > .1))
         # Strokes of light along the upper edge, as on something wet.
         for a, w in ((.0, .055), (.17, .03)): e = np.hypot((p[:, 0] + .12) / .62, (p[:, 1] - .92) / .68); an = np.arctan2(p[:, 1] - .92, p[:, 0] + .12); s.over("#ffe6d4", .85 * ss(w, w * .6, np.abs(e - 1 + a) * .62) * ss(1.62 + a, 1.72 + a, an) * ss(2.75 - a * 2, 2.6 - a * 2, an) * (p[:, 2] > .1))
         s.seams(.007)
@@ -34,17 +36,22 @@ def kernel(c=(.02, .95), r=(.17, .25)):
     def f(s): q = np.hypot((s.p[:, 0] - c[0]) / r[0], (s.p[:, 1] - c[1]) / r[1]) + (s.p[:, 2] < 0) * 9; s.over("#b06a8c", .5 * ss(1.5, 1.05, q)); s.over("#8a5bb0", ss(1.03, .97, q)); s.over("#6a3f93", ss(.2, .9, q + (s.p[:, 0] - c[0]) * 2) * (q < 1) * .8); s.over("#c9a0e2", ss(.30, .18, np.hypot((s.p[:, 0] - c[0] + .05) / r[0], (s.p[:, 1] - c[1] - .09) / r[1]))); s.over("#4a2a63", ss(.085, .03, np.abs(q - 1)))
     return f
 def both_(f, g): return lambda s: (f(s), g(s))
-room("lit", flesh("#dd9078", "#b05f5c", "#f0a64e", .8, 1), 1, hole=(.46, .55)); window("lit", (.44, .53), True, "#8b5f78")
-room("dark", flesh("#c87f92", "#965070", "#dd9478", .25, 2), 2, hole=(.36, .52)); window("dark", (.34, .50), False, "#7d5a78")
-room("slit", flesh("#dba04c", "#ab6a3c", "#f0b85a", .6, 3), 3, hole=(.19, .42))
+room("lit", flesh("#eba065", "#b9665a", "#f7b65a", .85, 1), 1, hole=(.50, .60)); window("lit", (.49, .59), True, "#8b5f78")
+room("dark", flesh("#d48d99", "#a05c76", "#e5a184", .3, 2), 2, hole=(.36, .52)); window("dark", (.34, .50), False, "#7d5a78")
+room("slit", flesh("#e7ae57", "#b27242", "#f7c263", .6, 3), 3, hole=(.19, .42))
 def slit(s): q = np.hypot((s.p[:, 0]) / .17, (s.p[:, 1] - .94) / .40); s.base("#ffd24a", "#f7ab2c", 4, .6); s.over("#fff3ad", ss(.9, .2, q)); s.over("#7a3f22", .6 * ss(.7, 1, q)); s.seams(.02)
 add("slit", "pane", ball((0, .94, .62), (.20, .43, .07)), slit, ((-.3, .5, .4), (.3, 1.5, .8)), .035, 200, glow=1.)
 add("slit", "lip", melt(.02, lambda p: np.hypot((np.hypot(p[..., 0] / .18, (p[..., 1] - .94) / .41) - 1) * .18, (p[..., 2] - .74) * .8) - .040, ball((0, .48, .76), (.25, .050, .13))), frame("#a0704f"), ((-.35, .38, .5), (.35, 1.5, 1.)), .024, 520, glow=.2)
-room("round", both_(flesh("#d98298", "#a24f72", "#e8957a", .35, 4), kernel((.02, .95), (.20, .28))), 4); room("plain", both_(flesh("#cf7d80", "#9c4f66", "#e59a62", .5, 5), kernel((-.12, .85), (.15, .21))), 5, .96, .92, .60)
+room("round", both_(flesh("#e59c97", "#b26678", "#f0ab7f", .6, 4), kernel((.02, .95), (.20, .28))), 4); room("plain", both_(flesh("#dc9189", "#aa606c", "#eda570", .55, 5), kernel((-.12, .85), (.15, .21))), 5, .96, .92, .60)
 # The hairs of the roof: some cells have them, and they wave.
 rng = np.random.default_rng(4); hr = []
-for i in range(7): x = -.66 + i * .22 + rng.uniform(-.05, .05); z = rng.uniform(-.3, .3); h = rng.uniform(.45, .95); a = rng.uniform(-.25, .25); hr.append(tube(curve([V(x, -.14 - abs(x) * .28, z), V(x + a * .3, h * .35, z), V(x + a * .9, h * .75, z), V(x + a * 2., h, z)], 4), np.linspace(.040, .016, 13), 6))
+for i in range(6):
+    x = -.68 + i * .27 + rng.uniform(-.05, .05); z = rng.uniform(-.3, .3); h = rng.uniform(.55, 1.05); w = rng.uniform(.07, .13); q = rng.uniform(0, 6); t = np.linspace(0, 1, 7); hr.append(tube(curve([V(x + w * np.sin(q + u * 6) * u ** .6 + .22 * u * u * np.sign(np.sin(q)), -.14 - abs(x) * .28 + (h + .14 + abs(x) * .28) * u, z) for u in t], 3), np.interp(np.linspace(0, 1, 19), [0, 1], [.042, .015]), 5))
 add("hairs", "all", None, lambda s: (s.base("#a95b6c", "#7c3d57", 5, .6), s.over("#e39a94", .7 * ss(.3, .8, s.n @ LIGHT))), None, 0, 0, net=nets(hr), ink=.8)
+# What feeds the houses climbs on them: a red one, and a blue one that goes back.
+def vine(L, r): return nets([tube(curve([V(*q) for q in l], 5), np.linspace(r * a, r * b, 5 * (len(l) - 1) + 1), 7) for l, a, b in L])
+for n, c, d, hi, L in (("vine-red", "#c8362f", "#861f30", "#ff8d72", [([(.15, -.1, .62), (.10, 1.3, .60), (.16, 2.6, .66), (.02, 3.9, .58), (-.10, 4.9, .62), (-.35, 5.6, .66)], 1, .62), ([(.05, 4.0, .58), (.35, 4.5, .66), (.42, 5.2, .60), (.75, 5.7, .70)], .6, .25), ([(-.10, 4.9, .62), (-.05, 5.4, .66), (-.22, 6.1, .60)], .5, .2), ([(-.28, 5.45, .66), (-.62, 5.55, .72), (-.85, 5.9, .70)], .45, .18), ([(-.02, 4.4, .60), (-.40, 4.6, .74), (-.60, 4.95, .76)], .4, .16)]), ("vine-blue", "#4f6ea6", "#2f3f6e", "#a9c4ea", [([(-.9, 7.3, .50), (-.55, 6.7, .58), (.0, 6.35, .62), (.55, 6.25, .66), (.85, 5.7, .62), (.80, 4.9, .60), (.95, 4.2, .66)], .9, .55), ([(-.1, 6.38, .62), (-.35, 5.9, .66), (-.75, 5.7, .76)], .5, .2), ([(.85, 5.6, .62), (1.2, 5.35, .76), (1.35, 4.9, .78)], .45, .2)])):
+    add(n, "all", None, lambda s, c=c, d=d, hi=hi: (s.base(c, d, 5, .5), s.shade(d, ss(.1, -.6, s.n @ LIGHT), .6), s.over(hi, .8 * ss(.72, .84, s.n @ LIGHT))), None, 0, 0, net=vine(L, .085), ink=.9)
 # ---- a house of stone and wood below: a shop
 def plaster(c, c2, lines=True):
     def f(s): s.base(c, c2, 2.2, .5); s.shade(c2, ss(.1, -.6, s.n @ LIGHT), .5); s.over("#fff0d8", .25 * ss(.6, .9, s.n @ LIGHT)); s.seams(.022)
@@ -74,22 +81,26 @@ def vessel(c, dark, shine, ring, every=1.):
 add("artery", "tube", lambda p: np.maximum(np.hypot(p[..., 0], p[..., 1]) - .46 - .05 * np.cos(p[..., 2] * 2 * np.pi / 1.6), np.abs(p[..., 2]) - .8), vessel("#cf3a31", "#8f2030", "#ff9a7d", None), ((-.6, -.6, -.95), (.6, .6, .95)), .055, 420)
 add("artery", "ring", both(lambda p: np.hypot(np.hypot(p[..., 0], p[..., 1]) - .50, p[..., 2]) - .085), lambda s: (s.base("#6f4a73", "#47304f", 4, .6), s.over("#a987ae", .7 * ss(.6, .85, s.n @ LIGHT)), s.seams(.02)), ((-.7, -.7, -.15), (.7, .7, .15)), .04, 420)
 # ---- the wall: stones that are cells too, each with its nucleus
-def stone(seed, c="#dda084", d="#a5665c"):
+def stone(seed, c="#e0a07c", d="#aa6858"):
     rng = np.random.default_rng(seed); k = V(rng.uniform(-.06, .06), rng.uniform(-.03, .03), 0)
     def f(s):
         p = s.p; l = s.n @ LIGHT; s.base(c, d, 2.6, .5); s.shade(d, ss(.15, -.5, l), .55); s.over("#f6cfae", .6 * ss(.62, .85, l + .2 * (noise(p * 6, seed) - .5))); s.over("#8b4f52", .5 * ss(.78, .82, noise(p * 11, seed + 3)))
-        for z in (-1, 1): q = np.hypot((p[:, 0] - k[0]) / .105, (p[:, 1] - k[1]) / .062) + 9 * (s.n[:, 2] * z < .6); s.over("#a65a55", .8 * ss(1.05, .9, q)); s.over("#7c3d45", .8 * ss(.22, .08, np.abs(q - 1)) * (p[:, 1] < k[1] + .02)); s.over("#eab292", .5 * ss(.22, .08, np.abs(q - 1)) * (p[:, 1] > k[1] + .02))
+        for z in (-1, 1): q = np.hypot((p[:, 0] - k[0]) / .125, (p[:, 1] - k[1]) / .078) + 9 * (s.n[:, 2] * z < .6); s.over("#a65a55", .8 * ss(1.05, .9, q)); s.over("#7c3d45", .8 * ss(.22, .08, np.abs(q - 1)) * (p[:, 1] < k[1] + .02)); s.over("#eab292", .5 * ss(.22, .08, np.abs(q - 1)) * (p[:, 1] > k[1] + .02))
         a = V(rng.uniform(-.3, .3), .17, 0); b = a + V(rng.uniform(-.1, .1), -rng.uniform(.06, .16), 0); s.pen([[a + V(0, 0, z * .2), (a + b) / 2 + V(.02, 0, z * .2), b + V(0, 0, z * .2)] for z in (-1, 1)], .012, k=.8)
     return f
-SH = [(.40, .19), (.40, .19), (.36, .185), (.30, .19)]
-for i, (w, h) in enumerate(SH): rng = np.random.default_rng(i); g = rng.uniform(-.02, .02, 6); add(f"stone{i}", "all", both(block((0, 0, 0), (w * 1.05, h * 1.05, .31), 7), lambda p, g=g: (p[..., 0] * (g[0] * 3) + p[..., 1] + g[1] - .185) * .9, lambda p, g=g: np.abs(p[..., 2]) - .27 - g[2]), stone(i), ((-.5, -.3, -.4), (.5, .3, .4)), .030, 150)
+SH = [(.56, .262), (.56, .262), (.52, .255), (.45, .262)]
+for i, (w, h) in enumerate(SH): rng = np.random.default_rng(i); g = rng.uniform(-.02, .02, 6); add(f"stone{i}", "all", boxes(((0, 0, 0), (w, h, .36)), soft=.07), stone(i), ((-.7, -.4, -.5), (.7, .4, .5)), .030, 150)
 add("cap", "all", melt(.03, block((0, .10, 0), (.55, .17, .42), 4.)), stone(9, "#e6ab8b", "#aa6a60"), ((-.65, -.15, -.55), (.65, .4, .55)), .035, 200)
+def chipped(paint, N, D):
+    """Ink along the edges where it broke, and a paler side where the light falls."""
+    def f(s): paint(s); d = np.sort(s.p @ N.T - D, 1); e = d[:, -1] - d[:, -2]; s.over("#f3c6a4", .7 * ss(.055, .030, e) * ss(.1, .6, s.n @ LIGHT)); s.over(INK, ss(.016, .008, e))
+    return f
 for i in range(3):
-    rng = np.random.default_rng(20 + i); N = nrm(rng.normal(size=(11, 3))); D = rng.uniform(.24, .36, 11); add(f"rubble{i}", "all", lambda p, N=N.astype("f4"), D=D.astype("f4"): (p @ N.T - D).max(-1), stone(20 + i, "#d6957c", "#96585a"), ((-.6, -.6, -.6), (.6, .6, .6)), .035, 110)
+    rng = np.random.default_rng(20 + i); B = np.r_[np.eye(3), -np.eye(3)]; N = nrm(np.r_[B + rng.normal(size=(6, 3)) * .17, nrm(V(1, 1, .6) * rng.choice([-1, 1], 3))[None]]); D = np.r_[np.tile(rng.uniform([.30, .22, .22], [.40, .30, .30]), 2), .40]; add(f"rubble{i}", "all", lambda p, N=N.astype("f4"), D=D.astype("f4"): (p @ N.T - D).max(-1), chipped(stone(20 + i, "#d6957c", "#96585a"), N, D), ((-.6, -.6, -.6), (.6, .6, .6)), .035, 110)
 # ---- along the street
-def kerb(s): s.base("#c99a80", "#94665f", 2.5, .6); s.shade("#7b5157", ss(.1, -.5, s.n @ LIGHT), .6); s.over("#efcdaa", .5 * ss(.6, .85, s.n @ LIGHT)); s.pen([[(-.2, .13, .3), (-.1, .125, .1), (-.16, .125, -.15)]], .012, k=.7)
+def kerb(s): s.base("#b48a78", "#87605f", 2.5, .6); s.shade("#7b5157", ss(.1, -.5, s.n @ LIGHT), .6); s.over("#efcdaa", .5 * ss(.6, .85, s.n @ LIGHT)); s.pen([[(-.2, .13, .3), (-.1, .125, .1), (-.16, .125, -.15)]], .012, k=.7)
 for i in range(2): add(f"kerb{i}", "all", boxes(((0, .0, 0), (.58 - i * .05, .13, .22)), soft=.035), kerb, ((-.7, -.2, -.3), (.7, .2, .3)), .04, 90)
-def slab(s): s.base("#c08f7c", "#8d625f", 2., .6); s.over("#dcae90", .5 * ss(.55, .7, noise(s.p * 2.2, 5))); s.pen([[(.1, .05, .5), (.2, .05, .2), (.12, .05, -.1)]], .012, k=.7)
+def slab(s): s.base("#aa8073", "#80595b", 2., .6); s.over("#c69c86", .5 * ss(.55, .7, noise(s.p * 2.2, 5))); s.pen([[(.1, .05, .5), (.2, .05, .2), (.12, .05, -.1)]], .012, k=.7)
 for i in range(2): add(f"slab{i}", "all", boxes(((0, 0, 0), (.58, .05, .66 - .08 * i)), soft=.02), slab, ((-.7, -.1, -.8), (.7, .1, .8)), .05, 70)
 def crate(s): wood("#a06a3c", "#6b4226")(s); y = s.p[:, 1]; s.over(INK, .8 * ss(.016, .009, np.abs(((y + .02) / .155) % 1 - .5) * .155) * (np.abs(s.n[:, 1]) < .5))
 add("crate", "box", boxes(((0, .03, 0), (.46, .03, .32)), ((0, .25, .32), (.48, .22, .025)), ((0, .25, -.32), (.48, .22, .025)), ((-.46, .25, 0), (.025, .22, .30)), ((.46, .25, 0), (.025, .22, .30))), crate, ((-.6, -.1, -.5), (.6, .6, .5)), .03, 260)

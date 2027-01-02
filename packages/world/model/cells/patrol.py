@@ -8,7 +8,7 @@ up = dict(hips=None, chest="hips", neck="chest", head="neck", armL="chest", elbo
 F = Folk([(n, up[n], J[n]) for n in up]); H = V(0, .845, 0); R = .172; cam = V(0, .5, 0)
 
 def milk(s):
-    s.base(MILK, GREY, 5, .03); s.shade("#b9c0d4", ss(.45, -.8, s.n @ nrm(V(-.5, .75, .1))), .55); s.seams(.0042)
+    s.base(MILK, MILK, 5, 0); s.shade("#b9c0d4", ss(.45, -.8, s.n @ nrm(V(-.5, .75, .1))), .55); s.seams(.0042)
 head = ball(H, R)
 def face(s): milk(s); s.shine((-.55, .72, .42), "#ffffff", .20, .9); s.shine((.60, .66, -.45), "#ffffff", .15, .7)
 F.add("head", head, face, "head", ((-.2, .65, -.2), (.2, 1.05, .2)), .010, 1500)
@@ -52,14 +52,16 @@ F.add("collar", collar, neck, ["chest", "neck"], ((-.13, .64, -.13), (.13, .76, 
 for k, sd in (("L", 1), ("R", -1)):
     a, b, c = J["arm" + k], J["elbow" + k], J["hand" + k]; i = V(-sd * .022, .010, 0); d = nrm(c - b); sleeve = melt(.012, rod(a + i, b, .053, .046), rod(b, c - d * .030, .046, .0385), rod(c - d * .030, c - d * .006, .037, .030)); cuff = rod(c - d * .010, c + d * .004, .0425, .0405)
     def arm(s, a=a, b=b, c=c, sd=sd, d=d):
-        navy(s); t = (s.p - c) @ d; g = nrm(b - a); o = V(sd, .25, -.15); q = a + g * .030 + nrm(o - g * (o @ g)) * .05; e = np.linalg.norm((s.p - q) @ np.stack([g / .033, np.cross(g, nrm(o)) / .026], 1), axis=1)
-        side = ((s.p - a) @ nrm(V(sd, .2, 0)) > 0); s.over("#a9b0bd", (e < 1) * side * 1.); s.shade("#7f8799", (e < 1) * side * ss(.4, .7, noise(s.p * 40, 2)), .6); s.over(INK, ss(.11, .05, np.abs(e - 1)) * side)
+        navy(s); t = (s.p - c) @ d; g = nrm(b - a)
+        for o in (V(sd, .25, -1.1), V(sd, .25, 1.1)):
+          q = a + g * .030 + nrm(o - g * (o @ g)) * .05; e = np.linalg.norm((s.p - q) @ np.stack([g / .033, np.cross(g, nrm(o)) / .026], 1), axis=1)
+          side = ((s.p - a) @ nrm(o) > 0); s.over("#a9b0bd", (e < 1) * side * 1.); s.shade("#7f8799", (e < 1) * side * ss(.4, .7, noise(s.p * 40, 2)), .6); s.over(INK, ss(.11, .05, np.abs(e - 1)) * side)
         n1, n2 = np.cross(g, V(0, 0, 1)), V(0, 0, 1); s.pen([[b + n2 * .046 + n1 * x * .03 + d * (.012 + y) for x, y in ((-1, .012), (0, 0), (1, .010))] for y in (0,)] + [[b - n2 * .046 + n1 * x * .030 - g * (.012 + .008 * abs(x)) for x in (-1, 0, 1)], [b - n2 * .044 + n1 * x * .024 + d * (.014 + .006 * abs(x)) for x in (-1, 0, 1)], [b + n2 * .044 + n1 * x * .024 - g * (.020 + .006 * abs(x)) for x in (-1, 0, 1)]], .0026); s.seams(.0044)
     F.add("sleeve" + k, sleeve, arm, ["chest", "arm" + k, "elbow" + k], (np.minimum(a, c) - .08, np.maximum(a, c) + .08), .006, 1400, soft=.045, keep=True)
     def ribbed(s, c=c, d=d): navy(s); q = s.p - c; u = nrm(np.cross(d, V(0, 0, 1))); w = np.cross(d, u); an = np.arctan2(q @ u, q @ w); s.over(INK, .6 * ss(.12, .05, np.abs((an * 2.9) % 1 - .5))); s.seams(.0044)
     F.add("cuff" + k, cuff, ribbed, "elbow" + k, (c - .07, c + .07), .005, 260)
     # A soft white hand: four fingers, a little bent.
-    u = nrm(V(0, 0, 1) - d * d[2]); w = np.cross(d, u) * -sd; P = c + d * .046; rods = [rod(c - d * .01, c + d * .02, .027, .031), melt(.006, *[rod(P + u * o - d * .012, P + u * o + d * .010, .0185, .0175) for o in (-.018, 0, .018)])]; L = []
+    u = nrm(V(0, 0, 1) - d * d[2]); w = np.cross(d, u) * sd; P = c + d * .046; rods = [rod(c - d * .01, c + d * .02, .027, .031), melt(.006, *[rod(P + u * o - d * .012, P + u * o + d * .010, .0185, .0175) for o in (-.018, 0, .018)])]; L = []
     for j, (off, long, out) in enumerate(((-.0315, .030, -.42), (-.0108, .041, -.13), (.0108, .041, .13), (.0315, .032, .42))): q = P + u * off * .86 + d * .018; e = q + nrm(d + u * out) * long; rods.append(way([q - d * .012, (q + e) / 2 + w * -.002, e + w * .004], [.0125, .0122, .0108], 3))
     th = P + u * .020 - d * .022; rods.append(way([th, th + u * .026 + d * .008 + w * .004, th + u * .040 + d * .026 + w * .006], [.0145, .0130, .0108], 3)); hand = melt(.0028, *rods)
     def glove(s, P=P, u=u, d=d, w=w):
@@ -76,7 +78,7 @@ for k, sd in (("L", 1), ("R", -1)):
     F.add("leg" + k, leg, cloth, ["hips", "leg" + k, "knee" + k], ((min(0, sd * .16) - .03, .08, -.13), (max(0, sd * .16) + .03, .43, .13)), .007, 1300, soft=.030)
     x = J["foot" + k][0]; boot = melt(.012, rod((x, .146, -.006), (x, .100, -.010), .0560, .050), ball((x, .083, .004), (.049, .034, .064)), ball((x + sd * .003, .076, .060), (.047, .032, .052))); boot = both(boot, lambda p: .047 - p[..., 1])
     def skate(s, x=x, sd=sd):
-        s.base("#62d0d6", CYAN2, 12, .5); p = s.p; s.shade("#1f6b7c", ss(.1, -.6, s.n @ nrm(V(-.5, .7, .1))), .5); s.shine((-.5, .75, .3), "#b6f2ef", .25, .8); q = np.hypot((p[:, 1] - .125) / .020, (p[:, 2] - (-.004)) / .020); s.over(INK, ss(.14, .07, np.abs(q - 1)) * ((p[:, 0] - x) * sd > .03)); 
+        s.base("#72dadd", "#3ba3b0", 12, .4); p = s.p; s.shade("#2b8796", ss(.1, -.7, s.n @ nrm(V(-.5, .7, .1))), .5); s.shine((-.5, .75, .3), "#b6f2ef", .25, .8); q = np.hypot((p[:, 1] - .125) / .020, (p[:, 2] - (-.004)) / .020); s.over(INK, ss(.14, .07, np.abs(q - 1)) * ((p[:, 0] - x) * sd > .03)); 
         s.pen([[(x - .03, .118, .052), (x, .124, .056), (x + .03, .118, .052)], [(x - .032, .104, .074), (x, .112, .080), (x + .032, .104, .074)], [(x - .035, .136, .044), (x, .142, .046), (x + .035, .136, .044)], [(x - .045, .096, .034), (x - .03, .118, .052)], [(x + .045, .096, .034), (x + .03, .118, .052)], [(x - .05, .128, -.02), (x - .046, .100, -.046), (x - .02, .082, -.062)], [(x + .05, .128, -.02), (x + .046, .100, -.046), (x + .02, .082, -.062)]], .0028); s.over(INK, ss(.0026, .0012, np.abs(p[:, 1] - .158))); s.seams(.0044)
     F.add("boot" + k, boot, skate, "foot" + k, ((x - .08, .03, -.09), (x + .08, .22, .13)), .006, 900)
     sole = both(trunk([0, 1], [.0475, .0475], [.088, .088], .036, .050, .004, (x + sd * .001, .022)), lambda p: -p[..., 1])
