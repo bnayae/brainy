@@ -291,7 +291,7 @@ test("one climbs the table of the elements with the stick, chooses one there, an
   expect(errors).toEqual([]);
 });
 
-test("on the bridge of the quarters a jump comes down on the next mark, and never further than one", async ({
+test("on the bridge of the fractions a jump comes down on the next mark, and never further than one", async ({
   page,
 }) => {
   const errors = watch(page);

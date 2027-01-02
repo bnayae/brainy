@@ -36,20 +36,6 @@ async function open(page: Page, path: string, who: string) {
 }
 /** What is open round the action button. */
 const energies = (page: Page) => page.locator(".b-others[data-open] > button:not(.b-change)");
-interface Round {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-/** How far the middle of a button is from the edge of a circle on the ground. It is round, so its corners are free. */
-function away(a: Round, g: Round) {
-  if (Math.hypot((a.x - g.x) / g.w, (a.y - g.y) / g.h) <= 1) return 0;
-  const edge = Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180);
-  return Math.min(
-    ...edge.map((t) => Math.hypot(a.x - g.x - g.w * Math.cos(t), a.y - g.y - g.h * Math.sin(t))),
-  );
-}
 /** Opens the arc once all of them have come: whole on the screen, big enough, apart, and beside every circle to stand on. */
 async function fan(page: Page, circles: string, count: number) {
   await expect(page.locator(".b-others > button")).toHaveCount(count + 1, slow);
@@ -76,7 +62,15 @@ async function fan(page: Page, circles: string, count: number) {
     expect(Math.min(a.x - a.w, a.y - a.h, width - a.x - a.w, height - a.y - a.h)).toBeGreaterThanOrEqual(4);
     for (const b of arc.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(55);
     for (const n of near) expect(Math.hypot(a.x - n.x, a.y - n.y)).toBeGreaterThan(a.w + n.w + 3);
-    for (const g of ground) expect(away(a, g), JSON.stringify({ a, g })).toBeGreaterThan(a.w);
+    for (const g of ground) {
+      // It is round, and its corners are free: how far the middle is from the edge of the ellipse.
+      const [dx, dy] = [Math.abs(a.x - g.x), Math.abs(a.y - g.y)];
+      const edge = Array.from({ length: 91 }, (_, i) => (i * Math.PI) / 180).map((t) =>
+        Math.hypot(dx - g.w * Math.cos(t), dy - g.h * Math.sin(t)),
+      );
+      expect((dx / g.w) ** 2 + (dy / g.h) ** 2, JSON.stringify({ a, g })).toBeGreaterThan(1);
+      expect(Math.min(...edge), JSON.stringify({ a, g })).toBeGreaterThan(a.w);
+    }
   }
 }
 /** Ten more: with the thumb on the control of a phone, and with a key of a computer. */
