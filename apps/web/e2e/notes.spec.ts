@@ -4,8 +4,12 @@ import { stand } from "./menu";
 const slow = { timeout: 90_000 };
 const ADDRESS = "**/functions/v1/notes";
 const box = (page: Page) => page.getByRole("dialog", { name: "אודות" });
+/** As it looks once it has come in: on a slow machine a picture in the middle of that shows nothing yet. */
 const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-notes-${name}.png` });
+  page.screenshot({
+    path: `shots/${test.info().project.name}-notes-${name}.png`,
+    animations: "disabled",
+  });
 
 /** Nothing here reaches the real box: what would be sent is caught, and answered as `status` says. */
 async function catchNotes(page: Page, answer: { status: number }) {

@@ -142,7 +142,8 @@ function Screens() {
   }, [helped]);
   useEffect(() => {
     if (!stone) return;
-    const id = setTimeout(() => setStone(undefined), 9000);
+    // Untaken it goes by itself. It is in the bag either way.
+    const id = setTimeout(() => setStone(undefined), 30_000);
     return () => clearTimeout(id);
   }, [stone]);
   useEffect(() => {

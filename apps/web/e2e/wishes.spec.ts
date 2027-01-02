@@ -4,8 +4,12 @@ import { stand } from "./menu";
 
 const slow = { timeout: 90_000 };
 const page_ = (page: Page) => page.getByRole("dialog", { name: "אודות" });
+/** As it looks once it has come in: on a slow machine a picture in the middle of that shows nothing yet. */
 const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-wishes-${name}.png` });
+  page.screenshot({
+    path: `shots/${test.info().project.name}-wishes-${name}.png`,
+    animations: "disabled",
+  });
 const NOTE = "00000000-0000-4000-8000-00000000000a";
 const mark = createHash("sha256").update(NOTE).digest("hex").slice(0, 16);
 const board = [
@@ -18,7 +22,7 @@ const board = [
     hearts: 41,
     weeks: [2, 4, 6, 8, 9, 12],
   },
-  { id: 2, title: "נשקים שמשתדרגים ככל שמתקדמים", kind: "idea", state: "next", hearts: 128 },
+  { id: 2, title: "כוחות שמשתדרגים ככל שמתקדמים", kind: "idea", state: "next", hearts: 128 },
   { id: 3, title: "יציאה מאזור בקול", kind: "idea", state: "noted", hearts: 10 },
   ...["עוד שירים ללהקה", "מצב לילה", "לשחק יחד", "עוד מדינות"].map((title, i) => ({
     id: 4 + i,
@@ -128,6 +132,10 @@ test("there is no word of an empty board", async ({ page }) => {
 test("whoever wrote a wish that was built finds a stone with its drawing", async ({ page }) => {
   await giveBoard(page);
   await page.addInitScript((id) => {
+    // Here the stone stays until it is taken: on a slow machine the pictures alone take longer than it waits.
+    const later = window.setTimeout;
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      later(f, ms === 30_000 || ms === 9000 ? 600_000 : ms, ...rest)) as typeof window.setTimeout;
     localStorage.setItem("brainy.notes.sent", JSON.stringify([{ id, kind: "idea" }]));
     if (!localStorage.getItem("brainy.stones"))
       localStorage.setItem(
@@ -140,6 +148,7 @@ test("whoever wrote a wish that was built finds a stone with its drawing", async
   await expect(stone).toBeVisible(slow);
   await expect(page.getByText("הרעיון שכתבת נבנה")).toBeVisible();
   // It lies between the stick and the action, under the button for running, and on none of them.
+  await stone.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   const at = await stone.boundingBox();
   for (const other of await page.locator(".b-stick, .b-action, .b-run > button").all()) {
     const o = (await other.isVisible()) ? await other.boundingBox() : null;

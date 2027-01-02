@@ -82,19 +82,20 @@
   color: inherit;
   background: var(--go);
 }
-/* While the microphone is open a ring goes out from it. */
+/* While the microphone is open a ring goes out from it. An outline takes no room, so the button doesn't grow with it. */
 .nt-words [data-open]::after {
   content: "";
   position: absolute;
-  inset: -3px;
-  border: 2px solid var(--primary);
+  inset: 0;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
   border-radius: 50%;
   animation: nt-hears 1.4s ease-out infinite;
 }
 @keyframes nt-hears {
   to {
     opacity: 0;
-    transform: scale(1.35);
+    outline-offset: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -229,24 +230,38 @@
     /* The corner of its button stays inside the board. */
     padding: 14px 14px 0 0;
   }
+  /* It stays in sight also when what is written is longer than the screen. */
   .nt > .b-button {
     grid-area: 2 / 2;
+    position: sticky;
+    bottom: 4px;
     align-self: end;
   }
 }
 @media (max-height: 480px) {
+  .ab-board.nt {
+    row-gap: 4px;
+    padding-block: 2px;
+  }
+  .nt-kinds {
+    gap: 6px 8px;
+  }
+  .nt-write p {
+    margin-top: 2px;
+    line-height: 1.2;
+  }
   .nt-kinds button {
     min-height: 48px;
   }
   .nt-write textarea {
-    min-height: 62px;
-    height: 62px;
+    min-height: 54px;
+    height: 54px;
   }
   .nt-words > div {
     flex-direction: row-reverse;
   }
   .nt-write input {
-    margin-top: 6px;
+    margin-top: 4px;
   }
   .nt-picture img {
     max-width: 150px;

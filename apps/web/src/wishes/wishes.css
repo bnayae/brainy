@@ -111,6 +111,10 @@
   width: 100%;
   text-shadow: inherit;
 }
+.wb-foot .b-button[aria-pressed="true"] {
+  color: inherit;
+  background: var(--go);
+}
 /* ---- One wish */
 .wb-steps {
   display: grid;
@@ -171,21 +175,22 @@
   height: clamp(110px, 24vh, 190px);
   border-bottom: var(--edge) solid var(--over-line);
 }
+/* The number stands right on its bar, and the highest bar leaves room for its own. */
 .wb-weeks span {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
   min-height: 0;
   font-size: var(--text-s);
   line-height: 1.2;
   text-align: center;
 }
 .wb-weeks b {
-  align-self: end;
   font-weight: 500;
 }
 .wb-weeks i {
-  align-self: end;
+  box-sizing: border-box;
+  height: calc((100% - 1.5em) * var(--part, 0));
   min-height: 2px;
   border: var(--edge) solid var(--over-line);
   border-bottom: 0;
@@ -230,5 +235,18 @@
   }
   .wb-one > figure {
     grid-area: 1 / 2 / span 4;
+  }
+}
+/* A phone held sideways: one wish fits without rolling. */
+@media (min-width: 701px) and (max-height: 480px) {
+  .ab-board.wb-one {
+    row-gap: 7px;
+    padding-block: 8px;
+  }
+  .wb-one .wb-steps {
+    margin: 0;
+  }
+  .wb-one .wb-foot {
+    gap: 4px;
   }
 }

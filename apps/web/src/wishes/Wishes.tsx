@@ -1,5 +1,5 @@
 import { Button } from "@brainy/ui";
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { useBoard, type Wish } from "./board";
 import { Stones } from "./Pocket";
 import { stones } from "./stones";
@@ -124,7 +124,7 @@ function One({ wish, hearts, on, press }: { wish: Wish; hearts?: number; on: boo
               // biome-ignore lint/suspicious/noArrayIndexKey: a week is its place in the row
               <span key={i} data-now={i === weeks.length - 1 || undefined}>
                 <b>{n}</b>
-                <i style={{ height: `${(n / most) * 100}%` }} />
+                <i style={{ "--part": n / most } as CSSProperties} />
               </span>
             ))}
           </div>

@@ -34,8 +34,9 @@
   position: fixed;
   z-index: 5;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
-  left: 50%;
-  width: 96px;
+  /* The stick's side is the wider one, so the middle between the two is a little to the right. */
+  left: calc(50% + 10px);
+  width: 84px;
   padding: 0;
   border: 0;
   background: none;
@@ -52,8 +53,13 @@
 @media (max-height: 480px) {
   .wb-found {
     bottom: calc(env(safe-area-inset-bottom) + 14px);
-    width: 84px;
+    /* Beside the character, and not over the legs. */
+    left: 32%;
   }
+}
+/* It waits behind whatever opens over the world. */
+body:has(.b-menu, .b-bag, .b-message, .b-loading, [role="dialog"]) .wb-found {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .wb-found {
