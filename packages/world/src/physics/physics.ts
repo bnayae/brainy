@@ -73,7 +73,7 @@ const cart = (aside: number, fov: { wide: number; tall: number }) => {
   const z = RAILS.z + aside;
   return {
     wide: { from: [RAILS.x + 6.8, 2.3, z], to: [RAILS.x, 1.02, z], fov: fov.wide },
-    tall: { from: [RAILS.x + 7.15, 2.4, z], to: [RAILS.x, 1.45, z], fov: fov.tall },
+    tall: { from: [RAILS.x + 7.15, 2.4, z], to: [RAILS.x, 1.78, z], fov: fov.tall },
   } satisfies View;
 };
 /** So close to one of the two across from one another the camera would stand in it. */
@@ -112,10 +112,10 @@ export const views = {
   /** While one chooses, from a little higher. Whoever plays comes to stand beside the circles, and walks from there. */
   cart: {
     wide: { from: [RAILS.x + 7.3, 3.0, BOARD.z], to: [RAILS.x, 0.56, BOARD.z], fov: 36 },
-    tall: { from: [RAILS.x + 7.9, 3.4, BOARD.z - 0.22], to: [RAILS.x, 1.05, BOARD.z - 0.22], fov: 61 },
+    tall: { from: [RAILS.x + 7.9, 3.4, BOARD.z - 0.17], to: [RAILS.x, 1.12, BOARD.z - 0.17], fov: 61 },
     stand: {
       wide: [-1.75, BOARD.z - 1.85, -0.5 - Math.PI / 2],
-      tall: [-2.0, BOARD.z - 1.52, -0.35 - Math.PI / 2],
+      tall: [-1.75, BOARD.z - 1.46, -0.35 - Math.PI / 2],
     },
     free: true,
     circles: true,
@@ -198,6 +198,8 @@ export class Physics implements Live {
   readonly water: Water;
   readonly slope: Slope;
   readonly cart: Cart;
+  /** What is far along the way is drawn more simply. */
+  readonly #far: (z: number) => void;
   readonly #moves = new Moves();
 
   // What is there now.
@@ -227,6 +229,11 @@ export class Physics implements Live {
     const land = parts.find((p) => p.name === "land");
     if (!land) throw new Error("the orchard has no ground");
     const { stones, lamps } = built(parts, orchard, tex, now);
+    const grown = trees(parts, orchard, tex, now);
+    this.#far = (z) => {
+      stones.seen(z);
+      grown.seen(z);
+    };
     this.#halo = lamps.halo;
     this.#apples = new Bodies("apple", 24, now);
     this.#iron = new Bodies("iron", 12, now);
@@ -240,9 +247,9 @@ export class Physics implements Live {
     this.glows.push(
       this.#sky,
       this.#moon,
-      ground(land, tex, now, orchard),
-      ...trees(parts, orchard, tex, now),
-      ...stones,
+      ...ground(land, tex, now, orchard),
+      ...grown.meshes,
+      ...stones.meshes,
       lamps.mesh,
       lamps.halo,
       far.mesh,
@@ -407,6 +414,9 @@ export class Physics implements Live {
       Math.abs(camera.position.x - x) > CLEAR.x || Math.abs(camera.position.z - z) > CLEAR.z;
     this.slope.group.visible = away(BOARD);
     this.cart.group.visible = away(RAILS);
+    this.#far(camera.position.z);
+    // From so far its lines are thinner than a point of the screen.
+    this.cart.inked = Math.hypot(camera.position.x - RAILS.x, camera.position.z - RAILS.z) < 14;
     for (const [it, on] of [
       [this.slope, this.slope.group.visible],
       [this.cart, this.cart.group.visible],

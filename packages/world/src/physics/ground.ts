@@ -19,6 +19,8 @@ export const shaded = (tex: Record<string, T.Texture>) => ({
   far_: { value: tex.far },
 });
 
+/** Where one piece of the meadow ends and the next begins. */
+const PIECES = [0, -9, -18, -1e9];
 /** The meadow with the path, up to the top of the mountain. */
 export function ground(part: Part, tex: Record<string, T.Texture>, now: Hour, orchard: Orchard) {
   const g = new T.BufferGeometry();
@@ -26,10 +28,29 @@ export function ground(part: Part, tex: Record<string, T.Texture>, now: Hour, or
   g.setAttribute("uv", new T.BufferAttribute(part.uv, 2));
   g.setIndex(new T.BufferAttribute(part.index, 1));
   g.computeVertexNormals();
+  // In pieces along the way, so that what is behind isn't drawn.
+  const pieces = PIECES.map((to, i) => {
+    const from = PIECES[i - 1] ?? 1e9;
+    const mine: number[] = [];
+    const box = new T.Box3();
+    const v = new T.Vector3();
+    for (let k = 0; k < part.index.length; k += 3) {
+      const three = [0, 1, 2].map((j) => part.index[k + j] ?? 0);
+      const z = three.reduce((sum, q) => sum + (part.xyz[q * 3 + 2] ?? 0), 0) / 3;
+      if (z > from || z <= to) continue;
+      mine.push(...three);
+      for (const q of three) box.expandByPoint(v.fromArray(part.xyz, q * 3));
+    }
+    const piece = new T.BufferGeometry();
+    for (const name of ["position", "uv", "normal"]) piece.setAttribute(name, g.getAttribute(name));
+    piece.setIndex(mine);
+    piece.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    return piece;
+  });
   const { from, wide, metres } = LAWN;
   const m = paint(
     now,
-    `vec2 p=vP.xz;vec3 s=shades(p);open=s.rg;
+    `vec2 p=vP.xz;vec3 s=shades(p);open=s.rg;float far=distance(vP,cameraPosition);
  // the lawn is mirrored from tile to tile, and two sizes of it lie over one another, so that no pattern shows
  vec2 q=abs(mod(p/${f(metres)},2.)-1.),r=abs(mod(p.yx/${f(metres * 2.7)}+.37,2.)-1.);
  vec3 lawn=mix(texture2D(grass,vec2(${from.map(f)})+q*vec2(${wide.map(f)})).rgb,texture2D(grass,vec2(${from.map(f)})+r*vec2(${wide.map(f)})).rgb,.42);
@@ -38,13 +59,26 @@ export function ground(part: Part, tex: Record<string, T.Texture>, now: Hour, or
  float way=smoothstep(.34,.62,s.b+(dot(stone,vec3(.33))-.42)*.55);
  c=mix(lawn,stone,way);
  // soil and moss along its rim
- c*=1.-.30*smoothstep(.05,.45,s.b)*(1.-way);`,
+ c*=1.-.30*smoothstep(.05,.45,s.b)*(1.-way);
+ // the shade has an edge, as one paints it
+ float torn=(vn(p*3.1)-.5)*.16+(vn(p*11.)-.5)*.08;open.x=mix(open.x,mix(.18,1.,smoothstep(.47,.53,open.x+torn)),.72);
+ // the lawn in two tones, which lie along the slope, and short strokes of a pen over it
+ vec2 slope=normalize(n.xz+vec2(.02,.05)),q_=vec2(dot(p,slope),dot(p,vec2(-slope.y,slope.x)));
+ float two=smoothstep(.48,.53,vn(q_*vec2(.55,.28)+5.)*.65+vn(q_*vec2(1.7,.9))*.35);
+ c=mix(c,c*mix(vec3(.66,.80,.86),vec3(1.10,1.06,.92),two),(1.-way)*.85);
+ float size=1.+floor(max(0.,log2(far/7.))),fine=exp2(1.-size);
+ vec2 h_=q_*fine;float pen=smoothstep(.74,.80,vn(vec2(h_.x*2.2,h_.y*26.)+size*7.))*smoothstep(.50,.62,vn(h_*1.9+9.))*(1.-way)*.55;
+ // a line along the rim of the path, and one where a hill ends
+ float rim=s.b+(dot(stone,vec3(.33))-.42)*.55,w_=max(.05,fwidth(rim)*1.3);
+ float seen=dot(n,normalize(cameraPosition-vP)),end=smoothstep(1.,.35,seen/max(1e-4,fwidth(seen)*2.2+.012))*smoothstep(6.,12.,far);
+ ink=max(max(pen,.8*smoothstep(w_,w_*.4,abs(rim-.47))*smoothstep(40.,18.,far)),end);`,
     {
+      after: "c=mix(c,vec3(.050,.055,.085),ink*.8);",
       uniforms: { ...shaded(tex), grass: { value: tex.grass }, paving: { value: tex.paving } },
-      head: `uniform sampler2D grass,paving;${shades(orchard)}`,
+      head: `uniform sampler2D grass,paving;float ink;${shades(orchard)}`,
     },
   );
-  return new T.Mesh(g, m);
+  return pieces.map((piece) => new T.Mesh(piece, m));
 }
 
 /** From where the panorama was painted. It goes along with whoever looks, as all that is so far away. */
@@ -54,15 +88,23 @@ export function sky(tex: Record<string, T.Texture>, now: Hour) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { ...now, noon: { value: tex.noon }, dark: { value: tex.night }, late: { value: tex.dusk } },
+      uniforms: {
+        ...now,
+        noon: { value: tex.noon },
+        dark: { value: tex.night },
+        late: { value: tex.dusk },
+        lines: { value: tex.lines },
+      },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      // The front takes more of the picture than the back: 60 degrees to each side are .6 of it.
-      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D noon,dark,late;uniform float night,dusk;
-void main(){vec3 n=normalize(d);float a=degrees(atan(n.x,-n.z)),b=abs(a),u=b<60.?b/60.*.6:.6+(b-60.)/120.*.4;
+      // The front takes more of the picture than the back: 60 degrees to each side are .42 of it.
+      // The lines are soft in their picture, and are cut here, so that they are as thin from close by.
+      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D noon,dark,late,lines;uniform float night,dusk;
+void main(){vec3 n=normalize(d);float a=degrees(atan(n.x,-n.z)),b=abs(a),u=b<60.?b/60.*.42:.42+(b-60.)/120.*.58;
  float e=degrees(asin(n.y)),v=clamp((e+8.)/44.,.004,.996);vec2 q=vec2(.5+.5*sign(a)*u,v);
  vec3 c=mix(mix(textureLod(noon,q,0.).rgb,textureLod(late,q,0.).rgb,dusk),textureLod(dark,q,0.).rgb,night);
  c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.72,.86,1.3),.38*night);
+ float l=textureLod(lines,q,0.).r;c=mix(c,mix(vec3(.10,.075,.15),vec3(.015,.02,.06),night),.85*smoothstep(.40,.56,l));
  gl_FragColor=vec4(c*mix(1.,.72,smoothstep(34.,80.,e)),1.);}`,
     }),
   );

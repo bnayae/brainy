@@ -365,7 +365,15 @@ export class Cart {
     group.add(...this.#arrows.map((a) => a.mesh), ...this.#flags.map((f) => f.mesh));
     group.position.set(AT.x, 0, AT.z);
     group.rotation.y = AT.turn;
+    group.traverse((o) => {
+      if (o.name === "ink") this.#lines.push(o);
+    });
     this.set(null);
+  }
+  readonly #lines: T.Object3D[] = [];
+  /** Whether its lines are drawn. */
+  set inked(on: boolean) {
+    for (const line of this.#lines) line.visible = on;
   }
 
   /** At once. */
@@ -471,7 +479,7 @@ export class Cart {
       const fx = START - f.far - BODY.wide / 2;
       line.put(new T.Vector3(fx, 0.02, 0.44), new T.Vector3(fx, 0.62, 0.44), show * 0.95);
       const under = i && Math.abs(f.far - (now.flags?.[0]?.far ?? 0)) < 0.2 ? 0.2 : 0;
-      say(f.name, Math.max(fx, -1.3), -0.06 - under, 15, "#ffe7a8", show);
+      say(f.name, Math.max(fx, -1.12), -0.06 - under, 15, "#ffe7a8", show);
     });
   }
   /** What the balloon does to the air, and what the air does to it: as strong as one another, on two different things. */

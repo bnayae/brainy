@@ -66,10 +66,12 @@ function leaves(orchard: Orchard, tex: Record<string, T.Texture>, now: Hour) {
  // a leaf is lit as its crown is, and a little by how it lies itself
  open=vec2(mix(.25,1.,deep_),mix(.45,1.,deep_));
  c=mix(c,c*vec3(1.22,1.16,.62),.35*max(0.,dot(n,sun))*(1.-night));
- float ink=0.;
- // behind the cart it is drawn as the cart is: with lines, in two quiet tones, and darker the lower it hangs
- if(behind>.01){float l0=dot(t.rgb,vec3(.3,.6,.1)),e=0.;for(int i=0;i<4;i++){vec4 m=texture2D(leaves,vU+(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*4.-10.))*vec2(.0016,.0032));e=max(e,max(step(m.a,.45),smoothstep(.10,.17,abs(dot(m.rgb,vec3(.3,.6,.1))-l0))*.8));}ink=e*behind;
-  float s=smoothstep(.0,.08,dot(n,normalize(vec3(.35,.80,.40)))-.38+(l0-.25)*.5);vec3 q=mix(vec3(.10,.19,.20),vec3(.27,.40,.20),s)*(.75+.9*l0);q*=mix(.72,1.05,smoothstep(1.4,4.2,vP.y));c=mix(c,q*1.35,behind);open=mix(open,vec2(.55,.8),behind);n=normalize(mix(n,sun,behind));}`,
+ // The lines are in the painting of the leaves. Two tones, and darker the lower it hangs.
+ float l0=dot(t.rgb,vec3(.3,.6,.1)),ink=smoothstep(.105,.06,l0),s=smoothstep(.0,.08,dot(n,normalize(vec3(.35,.80,.40)))-.34+(l0-.25)*.5);
+ c*=mix(vec3(.50,.60,.74),vec3(1.10,1.06,.92),s);
+ // behind the cart it is quiet, and its lines are as thick as the cart's
+ if(behind>.01){float e=0.;for(int i=0;i<4;i++){vec4 m=texture2D(leaves,vU+(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*4.-10.))*vec2(.0016,.0032));e=max(e,max(step(m.a,.45),smoothstep(.08,.15,abs(dot(m.rgb,vec3(.3,.6,.1))-l0))*.8));}ink=mix(ink,max(ink,e),behind);
+  vec3 q=mix(vec3(.10,.19,.20),vec3(.27,.40,.20),s)*(.75+.9*l0);q*=mix(.72,1.05,smoothstep(1.4,4.2,vP.y));c=mix(c,q*1.35,behind);open=mix(open,vec2(.55,.8),behind);n=normalize(mix(n,sun,behind));}`,
     {
       uniforms: { leaves: { value: tex.leaves } },
       head: "uniform sampler2D leaves;varying float deep_,behind;",
@@ -108,7 +110,7 @@ function firs({ firs: all }: Orchard, tex: Record<string, T.Texture>, now: Hour)
   );
   const m = paint(
     now,
-    "vec4 t=texture2D(leaves,vU);if(t.a<.5)discard;c=t.rgb*vec3(1.5,1.42,1.3);n=sun;open=vec2(.55,.9);",
+    "vec4 t=texture2D(leaves,vU);if(t.a<.5)discard;c=t.rgb*vec3(1.6,1.5,1.36);n=sun;open=vec2(.55,.9);",
     {
       uniforms: { leaves: { value: tex.leaves } },
       head: "uniform sampler2D leaves;",
@@ -134,10 +136,6 @@ function grass(orchard: Orchard, tex: Record<string, T.Texture>, now: Hour) {
     return g.rotateY(turn).translate(Math.sin(turn * 2.3) * 0.045, 0, Math.cos(turn * 1.7) * 0.045);
   };
   const tuft = mergeGeometries([blade(0.3, 0.1, 0.27), blade(2.3, 0.13, 0.21), blade(4.2, 0.08, 0.24)]);
-  const g = new T.InstancedBufferGeometry();
-  g.index = tuft.index;
-  g.setAttribute("position", tuft.getAttribute("position"));
-  g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(orchard.grass.flat()), 3));
   const m = paint(
     now,
     `vec3 s=shades(vP.xz);open=s.rg;c=mix(vec3(.20,.34,.12),mix(vec3(.50,.66,.22),vec3(.70,.74,.30),h_.y),h_.x);n=vec3(0.,1.,0.);`,
@@ -150,9 +148,25 @@ void main(){float k=fract(sin(dot(at.xz,vec2(12.9,78.2)))*43758.5),t=k*6.28,s=.6
  h_=vec2(position.y/.27,fract(k*3.1));p.xz+=h_.x*h_.x*.035*vec2(sin(time*1.6+at.x*.9+at.z*.4),cos(time*1.1+at.z));vP=at+p;vU=vec2(0.);vN=vec3(0.,1.,0.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     },
   );
-  const mesh = new T.Mesh(g, m);
-  mesh.frustumCulled = false;
-  return mesh;
+  // In pieces along the way. What is behind isn't drawn, and from afar a tuft has one blade less.
+  const pieces = [0, -9, -99].map((to, i, all) => {
+    const from = all[i - 1] ?? 99;
+    const mine = orchard.grass.filter(([, , z = 0]) => z <= from && z > to);
+    const g = new T.InstancedBufferGeometry();
+    g.index = tuft.index;
+    g.setAttribute("position", tuft.getAttribute("position"));
+    g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(mine.flat()), 3));
+    const box = new T.Box3().setFromPoints(mine.map(([x = 0, y = 0, z = 0]) => new T.Vector3(x, y, z)));
+    g.boundingSphere = box.expandByScalar(0.5).getBoundingSphere(new T.Sphere());
+    return { from, mesh: new T.Mesh(g, m) };
+  });
+  return {
+    meshes: pieces.map(({ mesh }) => mesh),
+    seen: (z: number) => {
+      for (const { from, mesh } of pieces)
+        mesh.geometry.setDrawRange(0, z - from > 9 ? 18 : Number.POSITIVE_INFINITY);
+    },
+  };
 }
 
 /** All that grows in the orchard. */
@@ -164,10 +178,11 @@ export function trees(parts: readonly Part[], orchard: Orchard, tex: Record<stri
  c=mix(c,vec3(.42,.47,.24),.45*smoothstep(.55,.8,vn(vP.xz*2.+vP.y))*max(0.,n.y*.5+.4));
  // the crown throws its shade down on the trunk
  open=vec2(.60+.40*vn(vP.xy*2.3+4.),.72);
- // behind the cart it has the lines of its bark, and one around it
- float behind=smoothstep(6.4,5.0,abs(vP.z+10.2))*smoothstep(-3.2,-3.9,vP.x)*smoothstep(-15.,-12.,vP.x),ink=0.;
- if(behind>.01){vec3 e=normalize(cameraPosition-vP);float s=smoothstep(.0,.07,dot(n,normalize(vec3(.35,.5,.55)))-.25+(b-.5)*.5);c=mix(c,mix(vec3(.17,.11,.13),vec3(.47,.34,.26),s)*(.8+.4*d),behind);
-  ink=max(smoothstep(.36,.26,abs(dot(n,e))),.8*smoothstep(.035,.015,abs(vn(vec2(vU.x*9.,vU.y*2.2)+vn(vU*vec2(3.,7.)))-.5))*smoothstep(.4,.6,vn(vU*vec2(4.,3.)+7.)))*behind;}`,
+ // two tones, the lines of the bark, and one around it. Behind the cart it is darker.
+ float behind=smoothstep(6.4,5.0,abs(vP.z+10.2))*smoothstep(-3.2,-3.9,vP.x)*smoothstep(-15.,-12.,vP.x);
+ vec3 e=normalize(cameraPosition-vP);float s=smoothstep(.0,.07,dot(n,normalize(vec3(.35,.5,.55)))-.25+(b-.5)*.5);
+ c=mix(c*mix(vec3(.58,.54,.66),vec3(1.14,1.08,1.),s),mix(vec3(.17,.11,.13),vec3(.47,.34,.26),s)*(.8+.4*d),behind);
+ float ink=max(smoothstep(.36,.26,abs(dot(n,e))),.8*smoothstep(.035,.015,abs(vn(vec2(vU.x*9.,vU.y*2.2)+vn(vU*vec2(3.,7.)))-.5))*smoothstep(.4,.6,vn(vU*vec2(4.,3.)+7.)));`,
     { after: "c=mix(c,vec3(.045,.045,.085),ink*.85);" },
   );
   const all = (["hero", "tree"] as const).map((kind) => {
@@ -183,7 +198,12 @@ export function trees(parts: readonly Part[], orchard: Orchard, tex: Record<stri
   });
   bark.vertexShader =
     "varying vec2 vU;varying vec3 vP,vN;void main(){vU=uv;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}";
-  return [...all, leaves(orchard, tex, now), firs(orchard, tex, now), grass(orchard, tex, now)];
+  const lawn = grass(orchard, tex, now);
+  return {
+    meshes: [...all, leaves(orchard, tex, now), firs(orchard, tex, now), ...lawn.meshes],
+    /** From where along the way one looks. */
+    seen: lawn.seen,
+  };
 }
 /** The places of all the apples that hang in the trees. */
 export const hanging = (orchard: Orchard) =>
@@ -191,7 +211,7 @@ export const hanging = (orchard: Orchard) =>
     .flatMap((kind) =>
       stands(orchard, kind).flatMap((m) =>
         orchard.apples[kind]
-          .slice(0, kind === "hero" ? 26 : 6)
+          .slice(0, kind === "hero" ? 24 : 5)
           .map((a) => new T.Vector3(...a).applyMatrix4(m)),
       ),
     )

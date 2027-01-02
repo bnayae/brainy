@@ -17,6 +17,8 @@ const shape = (p: Part) => {
 const MANY =
   "varying vec2 vU;varying vec3 vP,vN;varying float one_;void main(){vU=uv;one_=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,78.2,37.7)))*43758.5);vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));gl_Position=projectionMatrix*viewMatrix*w;}";
 
+/** So many metres away a stone is a few points of the screen. */
+const FAR = 9;
 /** The dry walls along the path and the arch at the end of it, stone by stone. */
 function stones(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.Texture>, now: Hour) {
   const m = paint(
@@ -26,7 +28,7 @@ function stones(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.
  // moss where it is damp, and its own shade in the joints
  c=mix(c,vec3(.40,.47,.22),.55*smoothstep(.56,.78,a*.6+.4*one_)*smoothstep(.1,.9,n.y+.25));
  c*=mix(1.,.55,smoothstep(.80,1.,max(abs(vU.x),abs(vU.y))));
- ink_=smoothstep(.86,.95,max(abs(vU.x),abs(vU.y)))*smoothstep(4.6,3.6,abs(vP.z+10.2))*step(vP.x,-1.);
+ ink_=smoothstep(.86,.95,max(abs(vU.x),abs(vU.y)));
  // what stands beside the way and turns its back to the sun is lit by the bright path
  float path=max(0.,-sign(vP.x)*n.x)*(1.-smoothstep(4.,9.,abs(vP.x)))*(1.-night);c*=1.+.75*path*vec3(1.1,1.,.84);n=normalize(n+sun*.55*path);
  // the ground knows how much light comes to this place
@@ -39,21 +41,47 @@ function stones(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.
     },
   );
   const shapes = [0, 1, 2].map((k) => shape(parts.find((p) => p.name === `stone-${k}`) as Part));
-  // Whoever looks at one side of the way doesn't draw the other, nor what is behind.
-  const where = ([x = 0, , z = 0]: readonly number[]) =>
-    (x < 0 ? 0 : 1) + 2 * (z > -5.5 ? 0 : z > -14 ? 1 : 2);
-  return shapes.flatMap((g, k) =>
-    Array.from({ length: 6 }, (_, w) => {
-      const mine = orchard.stones.filter((s) => s[7] === k && where(s) === w);
-      const mesh = new T.InstancedMesh(g, m, mine.length);
-      mine.forEach(([x = 0, y = 0, z = 0, a = 1, b = 1, c = 1, turn = 0, , lean = 0], i) => {
-        const q = new T.Quaternion().setFromEuler(new T.Euler(0, turn, lean));
-        mesh.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, y, z), q, new T.Vector3(a, b, c)));
-      });
-      mesh.computeBoundingSphere();
-      return mesh;
-    }).filter((mesh) => mesh.count),
-  );
+  const many = (g: T.BufferGeometry, mine: readonly (readonly number[])[]) => {
+    const mesh = new T.InstancedMesh(g, m, mine.length);
+    mine.forEach(([x = 0, y = 0, z = 0, a = 1, b = 1, c = 1, turn = 0, , lean = 0], i) => {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(0, turn, lean));
+      mesh.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, y, z), q, new T.Vector3(a, b, c)));
+    });
+    mesh.computeBoundingSphere();
+    return mesh;
+  };
+  // From afar a stone is a plain block, and all of them are drawn in one go.
+  const block = shape(parts.find((p) => p.name === "stone-0") as Part);
+  block.computeBoundingBox();
+  const { min, max } = block.boundingBox as T.Box3;
+  const plain = new T.BoxGeometry(max.x - min.x, max.y - min.y, max.z - min.z);
+  plain.translate((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
+  const uv = plain.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 - 1, uv.getY(i) * 2 - 1);
+  const bands = [
+    [12, -5.5],
+    [-5.5, -14],
+    [-14, -99],
+  ] as const;
+  const all = bands.map(([from, to]) => {
+    const here = orchard.stones.filter(([, , z = 0]) => (z <= from || from > 0) && z > to);
+    // Whoever looks at one side of the way doesn't draw the other, nor what is behind.
+    const near = shapes.flatMap(
+      (g, k) =>
+      [-1, 1].map((side) => many(g, here.filter((s) => s[7] === k && (s[0] ?? 0) < 0 === side < 0))), // biome-ignore format: in a line
+    );
+    return { from, near: near.filter((mesh) => mesh.count), far: many(plain, here) };
+  });
+  return {
+    meshes: all.flatMap(({ near, far }) => [...near, far]),
+    /** Where one looks from, along the way. */
+    seen: (z: number) => {
+      for (const { from, near, far } of all) {
+        far.visible = z - from > FAR;
+        for (const mesh of near) mesh.visible = !far.visible;
+      }
+    },
+  };
 }
 
 /** The lamps of the city stand here as well. Their light comes with the night. */
@@ -150,7 +178,7 @@ export class Bodies {
   /** `fine`: seen from close by. The others make way when the eye goes past them, as the leaves do. */
   constructor(kind: "apple" | "iron", most: number, now: Hour, fine = true) {
     const g =
-      kind === "apple" ? appleShape(fine ? 16 : 6, fine ? 12 : 5, fine) : new T.SphereGeometry(1, 22, 14);
+      kind === "apple" ? appleShape(fine ? 16 : 6, fine ? 12 : 4, fine) : new T.SphereGeometry(1, 22, 14);
     const m = paint(now, kind === "apple" ? APPLE : IRON, {
       head: "varying float one_,show_;",
       vertex: MANY.replace("varying float one_;", "varying float one_,show_;attribute float shown;").replace("vU=uv;", fine ? "vU=uv;show_=shown;" : "vU=uv;show_=smoothstep(1.9,3.3,distance(cameraPosition,instanceMatrix[3].xyz));"), // biome-ignore format: in a line

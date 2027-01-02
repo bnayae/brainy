@@ -24,7 +24,7 @@ import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session, soFar } from "../logic";
+import { onRails, type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { choiceAt, Scene } from "./scene";
@@ -243,7 +243,11 @@ export default function Game({
           </>
         }
       >
-        <div className="ps" data-menu={menu || undefined}>
+        <div
+          className="ps"
+          data-menu={menu || undefined}
+          data-rails={onRails.includes(round.id) || undefined}
+        >
           {flat ? (
             <div className="ps-flat" />
           ) : (

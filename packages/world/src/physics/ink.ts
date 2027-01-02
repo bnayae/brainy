@@ -60,7 +60,7 @@ export function outline(
   if (g.index) bare.setIndex(g.index.clone());
   const one = mergeVertices(bare, 1e-4);
   one.computeVertexNormals();
-  return new T.Mesh(
+  const mesh = new T.Mesh(
     one,
     new T.ShaderMaterial({
       side: T.BackSide,
@@ -69,6 +69,8 @@ export function outline(
       fragmentShader: `varying float far;void main(){gl_FragColor=vec4(mix(${INK},vec3(.40,.34,.48),clamp((far-14.)*.03,0.,.7)),1.);}`,
     }),
   );
+  mesh.name = "ink";
+  return mesh;
 }
 
 /** Worn boards: streaks and knots in ink, and the rings where they are cut. */

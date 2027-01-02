@@ -13,6 +13,7 @@ export const physics: TownPlace = {
     noon: new URL("../../assets/town/physics/noon.avif", import.meta.url).href,
     night: new URL("../../assets/town/physics/night.avif", import.meta.url).href,
     dusk: new URL("../../assets/town/physics/dusk.avif", import.meta.url).href,
+    lines: new URL("../../assets/town/physics/lines.avif", import.meta.url).href,
     leaves: new URL("../../assets/town/physics/leaves.avif", import.meta.url).href,
     // These are in the app already, and so they weigh nothing more.
     grass: new URL("../../assets/town/biology/turf.avif", import.meta.url).href,

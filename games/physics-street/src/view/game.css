@@ -46,6 +46,13 @@
   justify-content: center;
   gap: 0.5em;
 }
+/* Beside the cart whoever plays stands at the side, and a wall, so there the points are higher and closer. */
+@media (orientation: portrait) {
+  .ps[data-rails] .tw-points {
+    inset-block-start: max(154px, 20dvh);
+    gap: 4px;
+  }
+}
 /* Only for a screen reader. */
 .ps-heard {
   position: absolute;
