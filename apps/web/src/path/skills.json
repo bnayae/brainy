@@ -371,6 +371,13 @@
     "subject": "math"
   },
   {
+    "id": "fraction-mixed-sums",
+    "name": "חיבור וחיסור של מספרים מעורבים",
+    "needs": ["fraction-mixed", "fraction-add-same"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
     "id": "fraction-common",
     "name": "מכנה משותף",
     "needs": ["fraction-equal", "fraction-add-same"],
@@ -402,6 +409,13 @@
     "id": "fraction-divide",
     "name": "חילוק שברים",
     "needs": ["fraction-times"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-divide-rest",
+    "name": "חילוק שלא יוצא שלם",
+    "needs": ["fraction-divide", "fraction-mixed"],
     "place": "fractions",
     "subject": "math"
   },

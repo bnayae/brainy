@@ -64,7 +64,7 @@ export * from "./kin";
 export * from "./kin-item";
 export * from "./lab";
 export * from "./lab-item";
-export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
+export { climb, ground, named, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
 export * as made from "./made";
