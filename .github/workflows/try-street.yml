@@ -8,11 +8,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { size: desktop, what: "the stand with the strawberries" }
-          - { size: galaxy-a16, what: "the stand with the strawberries" }
-          - { size: galaxy-a16-sideways, what: "the cart with the apples" }
-          - { size: galaxy-a16, what: "the cart with the apples", speed: true }
           - { size: galaxy-a16, what: "the fruit stand" }
+          - { size: galaxy-a16-sideways, what: "the fruit stand" }
+          - { size: desktop, what: "the fruit stand" }
+          - { size: desktop, what: "the cart with the apples" }
+          - { size: galaxy-a16-sideways, what: "the stand with the strawberries" }
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:

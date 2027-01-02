@@ -249,7 +249,8 @@ test.describe("the fruit stand", () => {
     await expect(told(page)).toContainText("אבטיח שלם נאכל", slow);
     await shot(page, "fruit-5-halves");
     await press(page, "הבא");
-    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    // Oranges again. Whoever was never wrong is a level higher now, and is asked something else about them.
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים|עכשיו רק|כמה תפוזים/, slow);
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, -2]);
     await expect(told(page)).toContainText("להדליק", slow);
