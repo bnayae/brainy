@@ -1073,9 +1073,10 @@ test.describe("the laboratory of the living garden", () => {
     await press(page, "הלאה");
     // The same links are written in other letters each time, and the lights come in another order.
     let middle = "";
+    // A wrong order says which link it brings, and that may be the very next one. So its whole sentence is waited for.
     for (const [link, next] of [
-      ["סרין", "טירוזין"],
-      ["טירוזין", "גליצין"],
+      ["סרין", "החרוז הבא: טירוזין"],
+      ["טירוזין", "החרוז הבא: גליצין"],
       ["גליצין", "אור ירוק"],
     ] as const) {
       await expect(told(page)).toContainText(`החרוז הבא: ${link}`, slow);
