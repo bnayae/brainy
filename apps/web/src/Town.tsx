@@ -473,8 +473,8 @@ export default function Town({
                 }}
               />
             )}
-            {/* At the globe and while an amount is set nobody runs. */}
-            {!amount && !globe && (
+            {/* At the globe and while an amount is set nobody runs. In an example its two buttons stand there. */}
+            {!amount && !globe && !shows && (
               <Run can={can} onRun={(on) => street.run(on)} onDoes={(ask) => street.does(ask)} />
             )}
             {climbs && !told && (
