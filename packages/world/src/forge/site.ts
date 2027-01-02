@@ -32,6 +32,21 @@ export const onBench = (x: number, z: number, y = 0): Point => [
 export const ANVIL = { x: 2, y: 0.78, z: 7.4, turn: 0.66 };
 /** Which way whoever strikes looks there, and how far from the metal they stand. */
 export const SMITH = { faces: -0.6, far: 1.0 };
+/** The circle where the work begins. */
+export const WORK: [number, number] = [0.9, 12.6];
+/**
+ * Where the smith himself stands, and which way he faces: where one comes in, beside the circle where the work begins,
+ * by the furnace, behind the bench, and beside the anvil. He guides, and whoever plays does the work.
+ */
+export const POSTS = {
+  greets: [0.1, 13.9, 0.95],
+  leads: [-0.5, 12.1, 0.62],
+  home: [ahead(3.6, 0, -2.7)[0], ahead(3.6, 0, -2.7)[2], 0.75],
+  bench: [BENCH.x - 0.4, BENCH.z - 1.9, 0.2],
+  /** Beside the scales, in front of the bench: from there he never walks over the circles of the two plates. */
+  pair: [BENCH.x - 2.3, BENCH.z + 1.9, 1.9],
+  anvil: [ANVIL.x - 1.33, ANVIL.z - 0.88, 0.9],
+} as const satisfies Record<string, readonly [number, number, number]>;
 /** How big the plate is while one works on it, next to when it was made. */
 export const SMALL = 0.56;
 /** Where the plate lies, and where the hammer lands on it. */
@@ -48,5 +63,7 @@ export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "f
 export type Plate = (typeof PLATES)[number];
 export const METALS = ["copper", "tin", "bronze", "gold"] as const;
 export type Metal = (typeof METALS)[number];
+/** What each is made of, in letters. Bronze is a mixture, so it has the letters of both. */
+export const LETTERS: Record<Metal, string> = { copper: "Cu", tin: "Sn", bronze: "Cu + Sn", gold: "Au" };
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";

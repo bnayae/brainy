@@ -4,8 +4,9 @@ import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
 import type { Lab, LabOptions } from "./lab";
 import { day, f, grade, unit, V } from "./light";
+import { boxOf, cornersOf, ON_GROUND, reflected } from "./reflected";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
-import { type Shared, water } from "./water";
+import { type Shared, WAVES, water } from "./water";
 
 const VERT =
   "attribute float shade;varying vec3 vP;varying vec2 vU;varying float vS;void main(){vU=uv;vS=shade;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}";
@@ -65,6 +66,19 @@ function shapeOf(all: readonly Part[], moves: boolean): T.BufferGeometry {
   return g;
 }
 
+/** A hole that a way through needs (WayKind.gap): where the way stands, how it is turned, and how far the hole goes there. */
+export interface Gap {
+  x: number;
+  z: number;
+  turn: number;
+  gap: readonly [x0: number, x1: number, z0: number, z1: number, high: number];
+}
+const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high] }: Gap) => {
+  const f = (v: number) => v.toFixed(4);
+  const [s, c] = [Math.sin(turn), Math.cos(turn)];
+  return `{vec2 d=vP.xz-vec2(${f(x)},${f(z)}),q=vec2(d.x*${f(c)}-d.y*${f(s)},d.x*${f(s)}+d.y*${f(c)});if(vP.y>.012&&vP.y<${f(high)}&&q.x>${f(x0)}&&q.x<${f(x1)}&&q.y>${f(z0)}&&q.y<${f(z1)})discard;}`;
+};
+
 /**
  * A painted place. The paintings already hold the light, so nothing is lit again: only graded, with wet ground, glow,
  * mist, moving water and the sun. What stands where, and at which hour, comes from its file: nothing here knows which
@@ -74,17 +88,32 @@ export class PlaceScene {
   readonly scene = new T.Scene();
   readonly #o: PlaceData;
   readonly #light: boolean;
+  /** What leaves the holes out, in the code of everything that is painted. */
+  readonly #gaps: string;
   readonly #shared: Shared;
   readonly #mirror: T.WebGLRenderTarget;
   readonly #mirrorEye = new T.PerspectiveCamera();
   readonly #sharp: number;
   readonly #sky: T.Mesh;
-  readonly #ground: T.Mesh;
+  /** Its programs are built only before the first picture, so until then something may be added to how it is painted. */
+  readonly #ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** What throws no shadow. */
   readonly glows: T.Object3D[] = [];
+  /**
+   * What paints a picture of its own before the street is drawn, such as a face on a glass, and whether it did now. In
+   * such a picture the water shows what it showed in the last one, so that no picture of the street costs both.
+   */
+  readonly paints: ((gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean)[] = [];
+  /** The water shows something already, and it is from this very picture. */
+  #mirrors = { any: false, fresh: false };
   /** How many pixels high the picture is, for the size of what glows. */
   readonly #glowHeight = { value: 1 };
   #lying: T.Mesh | null = null;
+  /** The water of the place, if it has any: what lies and ripples, and what falls and leaps. */
+  /** The cables and their bulbs, and the glows of all lamps with those of the bulbs at the end. */
+  readonly #hang: T.Object3D[] = [];
+  #glow: { points: T.BufferGeometry; without: number } | null = null;
+  readonly waters: ReturnType<typeof water> | null = null;
   readonly #cast: T.IUniform<T.Texture | null> = { value: null };
   readonly #castM = { value: new T.Matrix4() };
   readonly #asDepth = { value: 0 };
@@ -111,8 +140,11 @@ export class PlaceScene {
     Made?: typeof Lab,
     says?: Pick<LabOptions, "onTask" | "onSound" | "over" | "compile">,
     readonly inked = false,
+    /** Holes in what is painted, for what stands there instead and moves (ways/). */
+    gaps: readonly Gap[] = [],
   ) {
     this.#o = o;
+    this.#gaps = gaps.map(holeOf).join("");
     this.#light = light;
     this.#sharp = light ? 3072 : 4096;
     this.#mirror = new T.WebGLRenderTarget(8, 8, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
@@ -143,7 +175,8 @@ export class PlaceScene {
     this.#cables();
     this.#ground = this.#floor(tex);
     if (o.water) {
-      const { lies, pours } = water(o.water, o.floor, this.#shared);
+      this.waters = water(o.water, o.floor, this.#shared);
+      const { lies, pours } = this.waters;
       this.#lying = lies;
       this.scene.add(lies, pours);
     }
@@ -169,6 +202,17 @@ export class PlaceScene {
   get time() {
     return this.#shared.time;
   }
+  /** Everything that wears this painting. */
+  wears(sheet: string): readonly T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] {
+    return this.#painted.get(sheet) ?? [];
+  }
+  /** The houses and what else stands there, by the painting they wear. */
+  get houses(): ReadonlyMap<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]> {
+    return this.#painted;
+  }
+  get ground() {
+    return this.#ground;
+  }
 
   /** The material of everything that wears a painting. `tint` is another colour for it, such as `vec3(1.,.9,.6)`. */
   painted(map: T.Texture | undefined, { holes = false, moves = false, single = false, tint = "" } = {}) {
@@ -185,7 +229,7 @@ export class PlaceScene {
       uniforms: { ...light, map: { value: map }, low, time },
       vertexShader,
       side: single ? T.FrontSide : T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;${this.#gaps}vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
   }
   /** While the shadows are worked out a thing doesn't give its colour, but how far it is from the sun. */
@@ -355,6 +399,8 @@ export class PlaceScene {
     );
     dome.renderOrder = -1;
     dome.frustumCulled = false;
+    // A place with a sky of its own draws only that one.
+    dome.visible = !!tex.sky;
     this.scene.add(dome);
     return dome;
   }
@@ -374,8 +420,11 @@ export class PlaceScene {
       ropes.push(new T.TubeGeometry(line, 24, 0.02, 3));
       for (let i = 1; i < n; i++) bulbs.push(at(i / n).add(new T.Vector3(0, -0.1, 0)));
     }
-    if (ropes.length)
-      this.scene.add(new T.Mesh(mergeGeometries(ropes), new T.MeshBasicMaterial({ color: "#15151f" })));
+    if (ropes.length) {
+      const m = new T.Mesh(mergeGeometries(ropes), new T.MeshBasicMaterial({ color: "#15151f" }));
+      this.#hang.push(m);
+      this.scene.add(m);
+    }
     if (bulbs.length) {
       const m = new T.InstancedMesh(
         new T.SphereGeometry(0.075, 8, 6),
@@ -386,6 +435,7 @@ export class PlaceScene {
         m.setMatrixAt(i, new T.Matrix4().makeTranslation(p));
       });
       m.frustumCulled = false;
+      this.#hang.push(m);
       this.scene.add(m);
     }
     if (mood.day) return;
@@ -421,6 +471,14 @@ export class PlaceScene {
     m.renderOrder = 5;
     this.glows.push(m);
     this.scene.add(m);
+    // The bulbs are the last of them.
+    this.#glow = { points: g, without: at.length / 3 - bulbs.length };
+  }
+  /** The cables over the street, for a camera that would look through them. */
+  cables(seen: boolean) {
+    if (this.#hang.every((m) => m.visible === seen)) return;
+    for (const m of this.#hang) m.visible = seen;
+    this.#glow?.points.setDrawRange(0, seen ? Number.POSITIVE_INFINITY : this.#glow.without);
   }
 
   // The ground: paving, what is laid in it, puddles, and the street upside down in them.
@@ -540,6 +598,36 @@ export class PlaceScene {
   }
   /** What lies flat on the ground and shows the mirror itself: the mirror doesn't see it. */
   readonly flat: T.Object3D[] = [];
+  /**
+   * What stands in the street and no water shows from here, so that it isn't drawn twice. Wet ground shows everything. The
+   * houses are always there: each holds a good part of the street.
+   */
+  #unseen(eye: T.PerspectiveCamera): T.Object3D[] {
+    if (!this.#o.floor.dry || !this.#lying) return [];
+    const { elements: m } = eye.matrixWorld;
+    const [x, z] = [m[8] ?? 0, m[10] ?? 0];
+    const long = Math.hypot(x, z);
+    if (long < 0.2) return [];
+    const from = {
+      at: new T.Vector3().setFromMatrixPosition(eye.matrixWorld),
+      to: { x: -x / long, z: -z / long },
+    };
+    const high = Math.tan(T.MathUtils.degToRad(eye.fov / 2));
+    const wets = [this.#lying, ...this.flat].flatMap((w) => {
+      if (!(w instanceof T.Mesh) || !w.visible) return [];
+      const corners = cornersOf(w);
+      const up = high * (corners.some((c) => c.y > 0) ? WAVES.pool : WAVES.dry);
+      return [{ corners, wave: { side: up * eye.aspect, up } }];
+    });
+    const unseen: T.Object3D[] = [];
+    for (const g of this.glows)
+      g.traverseVisible((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        const box = boxOf(o);
+        if (box && !wets.some((w) => reflected(w, box, from))) unseen.push(o);
+      });
+    return unseen;
+  }
   /** What is worked out once, before the first picture. `hidden` throws no shadow. */
   ready(gl: T.WebGLRenderer, hidden: T.Object3D[] = []) {
     const { sun } = this.#o.mood;
@@ -558,9 +646,15 @@ export class PlaceScene {
     this.ready(gl, hidden);
     eye.updateMatrixWorld(true);
     this.follow(eye);
-    if (!floor.dry || wet) {
-      const k = this.#light ? 0.5 : 0.75;
-      this.#mirror.setSize(Math.round(width * k), Math.round(height * k));
+    // All of them paint, also when the first one did.
+    const painted = this.paints.filter((paint) => paint(gl, eye)).length > 0;
+    const k = this.#light ? 0.5 : 0.75;
+    const [wide, high] = [Math.round(width * k), Math.round(height * k)];
+    const same = this.#mirror.width === wide && this.#mirror.height === high;
+    const stays = painted && same && this.#mirrors.any && this.#mirrors.fresh;
+    this.#mirrors = { any: true, fresh: !stays };
+    if ((!floor.dry || wet) && !stays) {
+      this.#mirror.setSize(wide, high);
       const m = this.#mirrorEye;
       m.projectionMatrix.copy(eye.projectionMatrix);
       m.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
@@ -579,7 +673,7 @@ export class PlaceScene {
         ...(this.#lying ? [this.#lying] : []),
         ...(this.lab?.shows ?? []),
       ];
-      this.#without([...hidden, ...show], () => {
+      this.#without([...hidden, ...show, ...this.#unseen(eye)], () => {
         low.value = 0;
         gl.setRenderTarget(this.#mirror);
         gl.clear();
@@ -588,6 +682,7 @@ export class PlaceScene {
         low.value = -1e3;
       });
     }
+    eye.layers.enable(ON_GROUND);
     gl.render(this.scene, eye);
     this.lab?.draw(gl, eye);
   }

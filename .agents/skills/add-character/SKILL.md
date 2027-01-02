@@ -15,7 +15,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 3. **Head on the drawing:** find the angle, fit the face and the hair, trace the lines.
 4. **Paint:** the colours come from the drawing, the lines are drawn again, the shade is painted on top.
 5. **Body and clothes** on the shared skeleton.
-6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it.
+6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it. Measure places along the outline as a share of the head's height, in plain grey first: an overlap of the whole figure hides a wrong shoulder. A hoodie is one net, body and sleeves together. Put the drawn way of standing in `stand`.
 7. **Look in motion**, from all sides, eyes shut, in the light of the game.
 8. **Make the file:** a light one for close pages, and a lighter one for the game.
 9. **Add it to the list:** one line, its file and a small picture of its face. No other code changes.
@@ -48,6 +48,7 @@ export DRAWINGS=/folder/with/the/drawings
 | `python look.py <id> --no-build` | Only the pictures |
 | `node shot.mjs "out.png\|900\|900\|c=<id>&a=40&d=1.3&y=1.4&run=1&g=1"` | One picture from any side. All it can be asked is at the top of `view/look.js` |
 | `node to-glb.mjs <id>` then `node light.mjs work/<id>.glb work/<id>-light.glb` | The full glTF file, and the small one for the game |
+| `node bare.mjs <file.glb>` | Takes out the idle, walk and run that nobody reads, about 80 KB. Last, on every file that goes into `assets/` |
 
 The kit is in `kit/`: `core.py` (camera, shapes, fitting), `head.py` (face, eyes, mouth, locks), `body.py` (skeleton, sleeves, trousers, shoes, hands, colours), `rest.py` (painted skin, neck, clothes at rest, machine parts), `locks.py` (painted locks, curls, dreadlocks). `skeleton.json` is the skeleton of everyone. `hands.npz` is the only thing from outside: hands of MakeHuman, CC0.
 
@@ -76,6 +77,7 @@ A new character is one file, `people/<id>.py`. Copy the nearest one and change t
    - When the drawing shows the hair from one side only, paint the hair instead of lifting it: `strips` makes ten strips from the colours of the drawing, and `lap`, `curl` and `dread` wear them. Import them by name, because `import *` hides another `paint`. Call `strips` again after `skinpaint`, which writes the same picture.
    - Broad soft locks: few of them, wide, colours close to each other, `fine` low, and `dark` that goes to red and not to brown. Thin locks with strong stripes read as rope.
    - The line around the hair can be thinner and coloured: `hullw` and `hull` in `C.look`. `linew` does the same for the clothes.
+   - In the finished file the fourth number of a line's colour says how much of the width each point gets (1 is the full line), so a thin cord gets a thin line. A part that brings `NORMAL` is lit by it: give the face and the hair the normals of a ball, and pack with `prune({ keepAttributes: true })`, or they are dropped.
 6. **A face that is turned far away:** the far eye is too narrow to trace. Trace the near one and mirror it on the face (`mir` and `other` in `surfer.py`). An ear that ends up inside the head gets a `Card`: a sheet that stands where an ear stands.
 7. **The chin:** if it looks square from the front, the fitted jaw stays flat too long. Give `setface` a `J` that rises from the start.
 
@@ -110,6 +112,8 @@ Run `look.py` after every change, and look at the pictures, not only at the numb
 - Ready when someone who sees both says "the same person", and not before. Show an owner only then.
 
 ## 7. In motion
+
+**From behind first:** the game shows the back most of the time, and the drawing never does. Shoes, nape, hair and trouser hems are built for that side, and looked at walking and running in the street (`docs/characters-3d.md`).
 
 Look at `work/<id>-turn.png` and `work/<id>-move.png`, and check: the back of the hair, the ears, the neck while the head turns, elbows and knees when bent, hands joined to the sleeves, shoes flat on the ground, nothing floating, no cloth through cloth, eyes that close all the way, a mouth that closes.
 
@@ -149,6 +153,7 @@ The characters are listed in one place, `packages/world/src/characters/list.ts`.
 - `face` is a square picture of the face, 128 px and under 8 KB, for the menu where one chooses.
 - A character's file is 450 KB at most, and who helps it 200 KB (`budgets.json`, checked by `npm run budget`).
 - `power` is its own move: a kind from `packages/world/src/characters/powers/`, and its colour. A character may share a kind with another. `helper` is the file of who helps it, like the builder's robot in `assets/helpers/`.
+- `voice` is how it sounds and how it is spoken of, `her` or `him`. Its pictures for the talk in the street of words are made by `node packages/world/model/moods.mjs <id>`, and get one line in `town/words/talk.ts`. A test stops a character without them.
 - `more` is the list of its other powers, from `packages/world/src/characters/tricks/`. Whoever plays chooses between them and its own in the arc round the action button, which has room for four. Leave it out for a character that has only its own.
   - A new one is one file with a class on `Trick`: when it is there and when it is over (`hit`, `end`), what the body does (`pose`), where the hands go (`hold`) and what is drawn (`draw`, with the kit, which keeps what it made). The street and the ground both use it, so try it on both. Then one line in `tricks/index.ts` and one drawing in `tricks/drawings.tsx`.
   - Import it only from `tricks/index.ts`, and there only with `import()`: the powers load after the game has opened, and only those of whoever plays.

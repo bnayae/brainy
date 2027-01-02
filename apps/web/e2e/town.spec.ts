@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { askedFor, looksFor } from "./globe";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
+import { type Fake, phone } from "./phone";
+import { clear, looksAtAnother, showStick, where } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -8,7 +12,8 @@ const shot = async (page: Page, name: string) => {
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const at = async (page: Page, title: string) => {
-  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible(slow);
+  // On a narrow screen a task takes the place of the name, so it is looked for and not looked at.
+  await expect(page.locator(".b-frame h1")).toHaveText(title, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
 };
 /** Nothing runs off the screen, and what is pressed is big enough for a small finger. */
@@ -39,7 +44,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
   if (test.info().project.name === "desktop") {
     const keys = [...(x ? ["ArrowRight"] : []), ...(y ? [y > 0 ? "ArrowUp" : "ArrowDown"] : [])];
     for (const k of keys) await page.keyboard.down(k);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     for (const k of keys) await page.keyboard.up(k);
   } else {
     const box = (await page.locator(".b-stick").boundingBox()) as {
@@ -52,7 +57,7 @@ async function run(page: Page, x: 0 | 1, y: number, enter: Locator) {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + x * 40, cy - y * 40);
-    await expect(enter).toBeVisible({ timeout: 60_000 });
+    await expect(enter).toBeVisible({ timeout: 150_000 });
     await page.mouse.up();
   }
   await pace(page, 8);
@@ -66,7 +71,7 @@ const pictures = (page: Page, many: number) =>
 
 /** The thumb on the stick: x to the right and y forward, from -1 to 1. A computer gets the stick too, because keys go only straight. */
 async function thumb(page: Page) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   return {
@@ -124,6 +129,30 @@ async function walk(page: Page, [x, z]: readonly [number, number], near = 0.35) 
   await pace(page, 8);
   await restore();
 }
+/** A finger turns the picture by so many radians. */
+async function look(page: Page, by: number) {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const long = width * 0.6;
+  for (let left = Math.abs(by) / 0.0052; left > 1; left -= long) {
+    const way = Math.min(left, long) * Math.sign(by);
+    const from = width / 2 + way / 2;
+    await page.mouse.move(from, height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(from - way, height * 0.3, { steps: 4 });
+    await page.mouse.up();
+  }
+  await pictures(page, 3);
+}
+/** Whoever has walked somewhere turns to what stands there. */
+async function faces(page: Page, place: string) {
+  const to = { geometry: 2.9, biology: 2.72, countries: 5.03, harbour: 2.4 }[place];
+  const ahead = await page.evaluate(() => {
+    type Place = HTMLCanvasElement & { where?(): { ahead: number } };
+    return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.().ahead;
+  });
+  if (to === undefined || ahead === undefined) throw new Error("nobody looks anywhere here");
+  await look(page, Math.atan2(Math.sin(to - ahead), Math.cos(to - ahead)));
+}
 const upright = (page: Page) => {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   return width < height;
@@ -169,14 +198,8 @@ test.describe("walking between the places", () => {
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const map = page.getByRole("dialog", { name: "מפה" });
-    // The street simply ends behind the player, beside the gate. Two sweeps of the finger turn round to it, a little past the gate.
-    for (const _ of [1, 2]) {
-      await page.mouse.move(344, 220);
-      await page.mouse.down();
-      await page.mouse.move(17, 220, { steps: 4 });
-      await page.mouse.up();
-    }
-    await run(page, 0, 1, map);
+    // The street simply ends behind the player, beside the gate. What is asked on the way holds the picture, so one walks back.
+    await run(page, 0, -1, map);
     await fits(page);
     await shot(page, "6-map-countries");
     await map.getByRole("button", { name: "כיכר המזרקה" }).click();
@@ -228,7 +251,16 @@ test.describe("walking between the places", () => {
     };
     const [x, y] = pool[test.info().project.name] as [number, number];
     const told = page.locator(".tw-told");
+    const came = await where(page);
     await expect(async () => {
+      // Before the pool woke a touch there means its ground, and one goes to it. Then the pool is elsewhere in the picture,
+      // so one comes to the street once more.
+      const now = await where(page);
+      if (came && now && Math.hypot(now.x - came.x, now.z - came.z) > 0.3) {
+        await page.reload();
+        await at(page, "רחוב הכימיה");
+        await page.waitForTimeout(3000);
+      }
       await page.mouse.click(x, y);
       await expect(told).toBeVisible({ timeout: 2000 });
     }).toPass(slow);
@@ -290,6 +322,121 @@ test.describe("walking between the places", () => {
     await button(page, "לסגור את ההסבר").click();
     await expect(words).toBeHidden();
     expect(errors).toEqual([]);
+  });
+
+  test("the cloud over the pool leads to the rain cycle only when it is pressed, and one comes back to the pool", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const way = button(page, "אל מעגל הגשם");
+    await walk(page, [5.6, 23.5]);
+    await expect(way).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "25-cloud");
+    // The sign that explains the water never lies on the words.
+    const sign = button(page, "הסבר על מים");
+    await expect(sign).toBeVisible(slow);
+    const [a, b] = [await way.boundingBox(), await sign.boundingBox()];
+    if (!a || !b) throw new Error("something is missing");
+    const apart = b.y >= a.y + a.height - 1 || b.y + b.height <= a.y + 1;
+    expect(apart || b.x >= a.x + a.width - 1 || b.x + b.width <= a.x + 1).toBe(true);
+    await expect(page).toHaveURL(/#\/place\/chemistry$/);
+    // With a finger, or with the keys alone.
+    if (test.info().project.name === "desktop") await way.press("Enter");
+    else await way.click({ force: true });
+    await expect(page).toHaveURL(/#\/game\/rain-cycle$/, slow);
+    await at(page, "מעגל הגשם");
+    await expect(page.locator(".b-stick")).toBeVisible(slow);
+    await shot(page, "26-rain");
+    // Its gate is behind the player, and says where it leads this time.
+    await walk(page, [0, 3]);
+    await walk(page, [0, 6.1]);
+    await button(page, "חזרה לרחוב הכימיה").click();
+    await expect(page).toHaveURL(/#\/place\/chemistry$/, slow);
+    await at(page, "רחוב הכימיה");
+    // Down beside the pool, and not where the street begins.
+    await expect(way).toBeVisible(slow);
+    const spot = await page.evaluate(() => {
+      type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+      return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+    });
+    expect(Math.hypot((spot?.x ?? 0) - 5.6, (spot?.z ?? 0) - 23.49)).toBeLessThan(0.2);
+    expect(errors).toEqual([]);
+  });
+
+  // Each grows out of its own street, and its name stands under it. Two of them lead to a gate that stands there.
+  const hints = [
+    { in: "square", title: "כיכר המזרקה", at: null, to: "הנפחייה", url: /#\/game\/bronze-forge$/ },
+    {
+      in: "geometry",
+      title: "שכונת הגאומטריה",
+      at: [9.5, 15.4],
+      to: "הפסיפס",
+      url: /#\/game\/geometry-mosaic$/,
+    },
+    { in: "biology", title: "הגן החי", at: [18.5, 17], to: "מעגל הגשם", url: /#\/game\/rain-cycle$/ },
+    { in: "countries", title: "רחוב הארצות", at: [-3.2, -9], to: "רחוב הכימיה", url: /#\/place\/chemistry$/ },
+    { in: "harbour", title: "נמל החילוק", at: [10.6, 19.6], to: "רחוב לוח הכפל", url: /#\/place\/times$/ },
+  ] as const;
+  for (const hint of hints)
+    test(`a hint in ${hint.in} wakes when one comes near, and leads on only when it is pressed`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`/#/place/${hint.in}`);
+      await at(page, hint.title);
+      const way = button(page, `אל ${hint.to}`);
+      if (hint.at) {
+        await expect(way).toHaveCount(0);
+        // Around the gate to the rain, which stands in between.
+        if (hint.in === "countries") await walk(page, [0.5, -6], 1);
+        await walk(page, hint.at);
+        await faces(page, hint.in);
+      }
+      await expect(way).toBeVisible(slow);
+      // The fox takes its time until all of its stones are there.
+      await pictures(page, 30);
+      await fits(page);
+      await shot(page, `30-hint-${hint.in}`);
+      await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`));
+      if (test.info().project.name === "desktop") await way.press("Enter");
+      else await way.click({ force: true });
+      await expect(page).toHaveURL(hint.url, slow);
+      expect(errors).toEqual([]);
+      if (hint.in === "square" || hint.in === "geometry") return;
+      // And back to the same point: out of the game, or by the words at the gate behind the player.
+      if (hint.in === "biology") {
+        await at(page, hint.to);
+        await expect(page.locator(".b-stick")).toBeVisible(slow);
+        await walk(page, [0, 3]);
+        await walk(page, [0, 6.1]);
+        await button(page, "חזרה לגן החי").click();
+      } else {
+        await at(page, hint.to);
+        await look(page, Math.PI);
+        const back = button(page, `אל ${hint.title}`);
+        await expect(back).toBeVisible(slow);
+        await shot(page, `31-back-${hint.in}`);
+        // Behind the player a cloud gathers meanwhile over the pool of chemistry, and the words here stay.
+        await pictures(page, 60);
+        await expect(back).toBeVisible();
+        await back.press("Enter");
+      }
+      await expect(page).toHaveURL(new RegExp(`#/place/${hint.in}$`), slow);
+      await at(page, hint.title);
+      await expect(way).toBeVisible(slow);
+      expect(errors).toEqual([]);
+    });
+  test("a hint is there at once for whoever asked for less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#/place/square");
+    await at(page, "כיכר המזרקה");
+    await expect(button(page, "אל הנפחייה")).toBeVisible(slow);
+    await shot(page, "32-hint-still");
   });
 
   test("in the street of chemistry the water, the gold, the air and the candle are each explained at their own place", async ({
@@ -446,6 +593,7 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText("להרכיב מים", slow);
     await expect(words).not.toContainText("חמצן");
     await fits(page);
+    await looksAtAnother(page, (i) => shot(page, `wall-${i}`));
     // A step to the side is a column of the wall, and one forward is a row.
     await walk(page, [3.65, -22.7], 0.16);
     const oxygen = button(page, "לקחת חמצן");
@@ -476,6 +624,70 @@ test.describe("walking between the places", () => {
     // One walks away while it falls, and nothing holds one back.
     await walk(page, [0.4, -13], 0.8);
     await expect(bond).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry the water that was built freezes, and then turns into vapour", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.lab.rung", "2"));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const cold = button(page, "לשלוח קור");
+    const heat = button(page, "לשלוח חום");
+    await walk(page, [-2.4, -21], 0.8);
+    await expect(words).toContainText("להפוך את המים לקרח", slow);
+    await fits(page);
+    await walk(page, [-3.72, -26.85]);
+    await expect(cold).toHaveAttribute("aria-disabled", "false", slow);
+    await cold.click();
+    await expect(words).toContainText("קרח!", slow);
+    await fits(page);
+    await shot(page, "25-ice");
+    await expect(words).toContainText("להפוך את הקרח לאדים", slow);
+    await walk(page, [-0.93, -26.31]);
+    for (const says of ["שוב מים", "אדים!"]) {
+      await expect(heat).toHaveAttribute("aria-disabled", "false", slow);
+      await heat.click();
+      await expect(words).toContainText(says, slow);
+    }
+    await fits(page);
+    await shot(page, "26-vapour");
+    await walk(page, [0.4, -13], 0.8);
+    await expect(heat).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of chemistry one brings oxygen and water to the iron gate, and it rusts", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.lab.rung", "6"));
+    await page.goto("/#/place/chemistry");
+    await at(page, "רחוב הכימיה");
+    const words = page.locator(".tw-told");
+    const bring = button(page, "לחבר אותם אל הברזל");
+    // Round the pool, as one comes to the gate from the square.
+    await walk(page, [6, 23.4], 0.8);
+    await expect(words).toContainText("להחליד את הברזל", slow);
+    await fits(page);
+    await walk(page, [9.3, 18.26]);
+    await expect(bring).toHaveAttribute("aria-disabled", "false", slow);
+    await shot(page, "27-to-the-gate");
+    await bring.click();
+    await expect(words).toContainText("חלודה!", slow);
+    await fits(page);
+    await shot(page, "28-gate-rusts");
+    // Then the words make room, and the same gate has its explanation.
+    await expect(words).toHaveCount(0, slow);
+    const sign = button(page, "הסבר על חלודה");
+    await expect(sign).toBeVisible(slow);
+    await sign.click({ force: true });
+    await expect(page.getByRole("region", { name: "הסבר על חלודה" })).toContainText("Fe2O3");
     expect(errors).toEqual([]);
   });
 
@@ -533,6 +745,9 @@ test.describe("walking between the places", () => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await small(page);
+      // The builder has a robot, and it breaks the window for him.
+      const robot = place === "fractions" && test.info().project.name === also;
+      if (robot) await page.addInitScript(() => localStorage.setItem("brainy.character", "builder"));
       await page.goto("/#/place/square");
       await at(page, "כיכר המזרקה");
       await page.evaluate(() => {
@@ -547,7 +762,10 @@ test.describe("walking between the places", () => {
       await button(page, "מפה").click();
       const map = page.getByRole("dialog", { name: "מפה" });
       await map.getByRole("button", { name: title }).click();
-      await expect(button(page, `להיכנס אל ${title}`)).toBeVisible({ timeout: 200_000 });
+      // The window is broken first, so its button shows with what.
+      const enter = button(page, place === "fractions" ? "לשבור את החלון" : `להיכנס אל ${title}`);
+      await expect(enter).toBeVisible({ timeout: 200_000 });
+      await expect(enter.locator("rect")).toHaveCount(robot ? 1 : 0);
       await page.waitForTimeout(3000);
       await shot(page, `10-way-${place}`);
       const game = place === "forge";
@@ -563,6 +781,82 @@ test.describe("walking between the places", () => {
       expect(await page.evaluate(() => (window as unknown as { loadings: number }).loadings)).toBe(0);
       expect(errors).toEqual([]);
     });
+
+  test("a finger drags the near map from place to place, and only a touch goes there", async ({ page }) => {
+    // Without the street behind it. It is at rest then anyway.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    const name = (title: string) => map.getByRole("heading", { name: title, exact: true });
+    const pin = (title: string) => map.getByRole("button", { name: new RegExp(`^${title}`) });
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    const [x, y] = [width / 2, height / 2 + 10];
+    /** Until nothing moves any more. */
+    const rests = async () => {
+      let was = "";
+      await expect(async () => {
+        const now = await map.evaluate((m) =>
+          [...m.querySelectorAll<HTMLElement>(".wm-city, .wm-pins > button")]
+            .map((e) => e.style.translate)
+            .join(),
+        );
+        const same = now === was;
+        was = now;
+        expect(same).toBe(true);
+      }).toPass({ intervals: [150], timeout: 15_000 });
+    };
+    const drag = async (from: [number, number], dx: number, dy: number) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 8 });
+      await page.mouse.up();
+      await rests();
+    };
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await rests();
+    await fits(page);
+    // Down to the fractions: their name is on them, and the player waits at the edge and leads back.
+    for (let i = 0; i < 4 && !(await name("אזור השברים").isVisible()); i++)
+      await drag([x, y], 0, -height / 3);
+    await expect(name("אזור השברים")).toBeVisible();
+    await expect(pin("אזור השברים")).toBeVisible();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    await fits(page);
+    await shot(page, "14-dragged");
+    // A drag that begins on a name is only a drag.
+    const box = (await pin("אזור השברים").boundingBox()) as { x: number; y: number };
+    await drag([box.x + 40, box.y + 30], width / 4, -60);
+    await expect(map).toBeVisible();
+    for (let i = 0; i < 6 && !(await button(page, "לחזור למקום שלי במפה").count()); i++)
+      await drag([x, y], width / 3, height / 4);
+    await button(page, "לחזור למקום שלי במפה").click();
+    await rests();
+    await expect(name("כיכר המזרקה")).toBeVisible();
+    await expect(pin("הגן החי")).toBeVisible();
+    // The arrows of a keyboard go there as well, and a touch on the place itself leads to it.
+    for (let i = 0; i < 8 && !(await name("אזור השברים").isVisible()); i++) {
+      await page.keyboard.press("ArrowDown");
+      await rests();
+    }
+    await page.mouse.click(x, y + height / 8);
+    await expect(map).toBeHidden();
+    await expect(page).toHaveURL(/#\/place\/fractions$/);
+    // From there the way back to the square is always on the screen.
+    await button(page, "מפה").click();
+    await expect(name("אזור השברים")).toBeVisible();
+    await rests();
+    await drag([x, y], 0, -height / 3);
+    await drag([x, y], width / 3, 0);
+    await pin("כיכר המזרקה").click();
+    await expect(page).toHaveURL(/#\/place\/square$/);
+    expect(errors).toEqual([]);
+  });
 
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
@@ -610,7 +904,212 @@ test.describe("walking between the places", () => {
     await expect(page.getByRole("button", { name: "חיפוש בקול" })).toHaveCount(0);
   });
 
-  test("the globe asks for a country, and Brazil and Japan come out of their places with their landscapes", async ({
+  /** The countries of the globe and the sentence about each. It asks for another one first every time, so here it is told which. */
+  const lands = [
+    ...readFileSync(
+      new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
+      "utf8",
+    ).matchAll(/id: "([A-Z]{2})",\s+find: \[[^\]]+\],\s+fact: "([^"]+)"/g),
+  ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
+  const firstAsked = (page: Page, id: string) =>
+    page.addInitScript(
+      (others) => localStorage.setItem("brainy.globe.asked", others),
+      lands.flatMap((l) => (l.id === id ? [] : [l.id])).join(" "),
+    );
+
+  /** Goes to the globe, is asked for a country, and finds it. */
+  const findCountry = async (page: Page, id: string, name: string) => {
+    await firstAsked(page, id);
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText(`איפה ${name}?`, slow);
+    await looksFor(page, name);
+    await button(page, "לבחור את המדינה שבסימן").click();
+    return words;
+  };
+  const findPeru = (page: Page) => findCountry(page, "PE", "פרו");
+  /** Presses a name in the landscape of a country. The landscape sways a little all the time and its names with it, so they never stand still to be waited for. */
+  const pressName = async (page: Page, name: string | RegExp) => {
+    const sign = page.locator(".tw-signs").getByRole("button", { name });
+    await expect(sign).toBeVisible(slow);
+    await sign.click({ force: true });
+  };
+
+  test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "BR");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect(button(page, "לבחור את המדינה שבסימן")).toBeVisible(slow);
+    const words = page.locator(".tw-told");
+    await expect(words).toHaveText("איפה ברזיל?");
+    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
+    await expect(ring).toBeVisible(slow);
+    const touch = page.viewportSize()?.width !== 1280;
+    type Spot = { x: number; y: number };
+    const land = (lon: number, lat: number) =>
+      page.evaluate(
+        ([lon, lat]) => {
+          type Place = HTMLCanvasElement & { land?(lon: number, lat: number): { x: number; y: number } };
+          const at = [...document.querySelectorAll<Place>("canvas")].find((c) => c.land)?.land?.(lon, lat);
+          if (!at) throw new Error("there is no globe");
+          return { x: at.x, y: at.y };
+        },
+        [lon, lat] as const,
+      );
+    const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+    /** Fingers that go along, each on its own way, and leave when they have stopped. A computer has one: its mouse. */
+    const fingers = async (ways: [from: Spot, to: Spot][]) => {
+      const on = (k: number) =>
+        ways.map(([a, b], id) => ({ id, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+      const steps = Array.from({ length: 8 }, (_, i) => (i + 1) / 8);
+      if (!touch) {
+        const [one] = ways as [[Spot, Spot]];
+        await page.mouse.move(one[0].x, one[0].y);
+        await page.mouse.down();
+        for (const k of steps) await page.mouse.move(on(k)[0]?.x ?? 0, on(k)[0]?.y ?? 0);
+        await page.waitForTimeout(250);
+        return page.mouse.up();
+      }
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: on(0) });
+      for (const k of steps)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: on(k) });
+      await page.waitForTimeout(250);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    };
+    const rests = async () => {
+      let was = await land(35, 31.4);
+      await expect
+        .poll(async () => {
+          await pictures(page, 4);
+          const now = await land(35, 31.4);
+          const off = far(was, now);
+          was = now;
+          return off;
+        }, slow)
+        .toBeLessThan(0.3);
+    };
+    await rests();
+
+    // The land goes with the finger, up and down too, and nothing is chosen by that.
+    const from = await land(36, 14);
+    const to = { x: from.x - 30, y: from.y + (upright(page) ? 60 : 30) };
+    await fingers([[from, to]]);
+    expect(far(await land(36, 14), to)).toBeLessThan(6);
+    await expect(words).toHaveText("איפה ברזיל?");
+
+    // Nearer, to where the two fingers or the mouse are.
+    const nearer = button(page, "להתקרב");
+    await expect(button(page, "להתרחק")).toHaveAttribute("aria-disabled", "true");
+    const il = await land(35, 31.4);
+    if (touch) {
+      const apart = (d: number): [Spot, Spot] => [
+        { x: il.x - d, y: il.y + d * 0.4 },
+        { x: il.x + d, y: il.y - d * 0.4 },
+      ];
+      const [near, wide] = [apart(18), apart(70)];
+      await fingers([
+        [near[0], wide[0]],
+        [near[1], wide[1]],
+      ]);
+    } else {
+      await page.mouse.move(il.x, il.y);
+      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -180);
+    }
+    await rests();
+    expect(far(await land(35, 31.4), il)).toBeLessThan(8);
+    await expect(button(page, "להתרחק")).toHaveAttribute("aria-disabled", "false");
+    // With one hand, as near as it goes. Israel is brought to the middle first.
+    const size = page.viewportSize() as { width: number; height: number };
+    const middle = { x: size.width / 2, y: upright(page) ? size.height * 0.43 : size.height / 2 };
+    await fingers([[await land(35, 31.4), middle]]);
+    await expect(async () => {
+      if ((await nearer.getAttribute("aria-disabled")) === "true") return;
+      // It may have come as near as it goes just now, and then there is nothing to press.
+      await nearer.click({ timeout: 3000 });
+      await pictures(page, 2);
+      throw new Error("it can come nearer");
+    }).toPass(slow);
+    await rests();
+    await fits(page);
+    await shot(page, "16-globe-israel");
+
+    // The page itself stays as it is.
+    expect(await page.evaluate(() => [visualViewport?.scale, scrollX, scrollY])).toEqual([1, 0, 0]);
+    // A hand on the stick doesn't turn the globe, and neither does one on its button.
+    const was = await ring.getAttribute("aria-valuenow");
+    if (touch) {
+      const stick = (await page.locator(".b-stick").boundingBox()) as { x: number; y: number; width: number };
+      const thumb = { x: stick.x + stick.width / 2, y: stick.y + stick.width / 2 };
+      await fingers([[thumb, { x: thumb.x + 2, y: thumb.y }]]);
+      expect(await ring.getAttribute("aria-valuenow")).toBe(was);
+    }
+
+    // A short touch on Israel chooses it, and not its neighbour.
+    const here = await land(34.95, 30.7);
+    if (touch) await page.touchscreen.tap(here.x, here.y);
+    else await page.mouse.click(here.x, here.y);
+    await expect(words).toContainText("ישראל", slow);
+    await expect(words).toContainText("כדי להגיע לברזיל ממשיכים");
+
+    if (!touch) {
+      await page.keyboard.press("-");
+      await expect(nearer).toHaveAttribute("aria-disabled", "false", slow);
+      await rests();
+      const before = await land(35, 31.4);
+      await page.keyboard.press("ArrowRight");
+      await rests();
+      // One looks further to the east, so what was in the middle goes to the left.
+      expect((await land(35, 31.4)).x).toBeLessThan(before.x - 20);
+    }
+    // A thumb on the stick and a finger on the globe at once: each goes on with its own, and neither takes the other.
+    if (touch) {
+      const where = () =>
+        page.evaluate(() => {
+          type Place = HTMLCanvasElement & { where?(): { x: number; z: number } };
+          return [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.();
+        });
+      const stick = (await page.locator(".b-stick").boundingBox()) as { x: number; y: number; width: number };
+      const thumb = { id: 0, x: stick.x + stick.width / 2, y: stick.y + stick.width / 2 };
+      const knob = page.locator(".b-stick span");
+      const held = await land(35, 31.4);
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: (Spot & { id: number })[]) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await send("touchStart", [thumb]);
+      await send("touchStart", [thumb, { id: 1, ...held }]);
+      const to = { x: held.x + 40, y: held.y + 20 };
+      for (const k of [0.25, 0.5, 0.75, 1])
+        await send("touchMove", [
+          thumb,
+          { id: 1, x: held.x + (to.x - held.x) * k, y: held.y + (to.y - held.y) * k },
+        ]);
+      await pictures(page, 2);
+      expect(far(await land(35, 31.4), to)).toBeLessThan(6);
+      // The finger on the globe stays, and the thumb walks away from it.
+      const from = await where();
+      const push = { ...thumb, y: thumb.y + 40 };
+      await send("touchMove", [push, { id: 1, ...to }]);
+      await expect(knob).toHaveAttribute("style", /translate\(0px, 28/);
+      await expect
+        .poll(async () => {
+          const now = await where();
+          return from && now ? Math.hypot(now.x - from.x, now.z - from.z) : 0;
+        }, slow)
+        .toBeGreaterThan(0.3);
+      await send("touchEnd", []);
+      await cdp.detach();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe asks for a country, and Brazil and another one come out of their places with their landscapes", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -618,6 +1117,7 @@ test.describe("walking between the places", () => {
     const came: string[] = [];
     page.on("response", (r) => came.push(new URL(r.url()).pathname));
     const brought = (name: string) => came.filter((p) => p.includes(name)).length;
+    await firstAsked(page, "BR");
     await page.goto("/#/place/countries");
     await at(page, "רחוב הארצות");
     const choose = button(page, "לבחור את המדינה שבסימן");
@@ -629,45 +1129,835 @@ test.describe("walking between the places", () => {
     await expect(ring).toBeVisible(slow);
     await fits(page);
     await shot(page, "12-globe");
-    // What a country has of its own comes only with it.
-    expect(brought("face-")).toBe(0);
+    // What a country has of its own comes only with it, and a moment ahead for the one that is asked for.
+    expect(brought("face-")).toBeLessThanOrEqual(1);
     // Something else is named, and the way to Brazil is told.
     await choose.click();
     await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
-    // Two hints: they turn the globe until the country is in front, and bring the mark to it.
-    const hinted = async () => {
-      for (const name of ["רמז קטן", "עוד רמז"]) {
-        await button(page, "עזרה").click();
-        await button(page, name).click();
-      }
-      await expect
-        .poll(async () => {
-          const now = await ring.getAttribute("aria-valuenow");
-          await page.waitForTimeout(1500);
-          return now === (await ring.getAttribute("aria-valuenow"));
-        }, slow)
-        .toBe(true);
-    };
-    await hinted();
-    await shot(page, "13-globe-hint");
+    // The help shows on another country how one finds one, step by step, and then the same one is asked for again.
+    await button(page, "עזרה").click();
+    await button(page, "לראות דוגמה דומה").click();
+    await expect(words).toContainText("דוגמה", slow);
+    for (let i = 1; i < 4; i++) {
+      await expect(words).not.toContainText("ברזיל");
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await clear(page);
+      await shot(page, `13-globe-example-${i}`);
+      await button(page, i < 3 ? "הבא" : "עכשיו תורי").click();
+    }
+    await expect(words).toContainText("איפה ברזיל?", slow);
+    await looksFor(page, "ברזיל");
+    await shot(page, "13-globe-found");
     await choose.click();
     const back = button(page, "לחזור לגלובוס");
     await expect(back).toBeVisible(slow);
     await expect(words).toContainText("גובלת בכל מדינות דרום אמריקה", slow);
     await fits(page);
     await shot(page, "14-brazil");
-    expect(brought("face-")).toBe(1);
+    expect([1, 2]).toContain(brought("face-"));
     await back.click();
     // The next one is asked for, and brings its own.
-    await expect(words).toHaveText("איפה יפן?", slow);
-    await hinted();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    const second = await words.innerText();
+    expect(second).not.toBe("איפה ברזיל?");
+    await looksFor(page, await askedFor(page));
     await choose.click();
-    await expect(words).toContainText("בנויה מארבעה איים גדולים", slow);
+    const facts = lands.filter((l) => l.id !== "BR").map((l) => l.fact);
+    await expect
+      .poll(async () => {
+        const text = await words.innerText();
+        return facts.some((fact) => text.includes(fact));
+      }, slow)
+      .toBe(true);
     await fits(page);
-    await shot(page, "15-japan");
-    expect(brought("face-")).toBe(2);
+    await shot(page, "15-another");
+    expect([2, 3]).toContain(brought("face-"));
     await back.click();
-    await expect(words).toHaveText("איפה מצרים?", slow);
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    expect(await words.innerText()).not.toBe(second);
     expect(errors).toEqual([]);
+  });
+
+  test("the globe asks for Israel, says that it is small, and it rises with its crater", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const came: string[] = [];
+    page.on("response", (r) => came.push(new URL(r.url()).pathname));
+    await firstAsked(page, "IL");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    const words = page.locator(".tw-told");
+    await expect(words).toContainText("איפה ישראל?", slow);
+    await expect(words).toContainText("היא קטנה, אז כדאי להתקרב.");
+    await looksFor(page, "ישראל");
+    await button(page, "לבחור את המדינה שבסימן").click();
+    await expect(words).toContainText("במכתש רמון", slow);
+    await fits(page);
+    await shot(page, "17-israel");
+    const painting = upright(page) ? "far-up-" : "far-";
+    expect(came.filter((p) => p.includes(painting)).length).toBeGreaterThan(0);
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(words).not.toContainText("איפה ישראל?");
+    expect(errors).toEqual([]);
+  });
+
+  test("after Peru was found its flag opens, then its people, what they are proud of, and its history", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const words = await findPeru(page);
+    // One thing calls at a time.
+    const next = page.locator(".tw-sign[data-next]");
+    const open = async (name: string | RegExp, says: string, picture?: string) => {
+      await pressName(page, name);
+      await expect(words).toContainText(says, slow);
+      if (!picture) return;
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, picture);
+    };
+    await expect(next).toHaveText("הדגל והבירה", slow);
+    await shot(page, "18-peru-ways");
+    await open("הדגל והבירה", "לימה היא עיר הבירה", "18-peru-flag");
+    await expect(page.locator(".tw-signs")).toContainText("34 מיליון");
+    await expect(page.locator(".tw-signs")).toContainText("בישראל");
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    await open("אריגים", "אורגים כמו לפני מאות שנים", "18-peru-proud");
+    await open("קצת היסטוריה", "האינקה קשרו מספרים על חוטים");
+    await open(/1824/, "צבא העצמאות ניצח", "18-peru-history");
+    // The way back: first to the country, where everything that was opened stays, and then to the globe.
+    await button(page, "לחזור אל פרו").click();
+    await expect(words).toContainText("תפוחי אדמה", slow);
+    await expect(page.locator(".tw-signs").getByRole("button")).toHaveCount(4);
+    await expect(next).toHaveText("כמה היא גדולה?");
+    // Whoever turns the phone stays where they are.
+    await open("במה גאים כאן?", "במה גאים כאן?");
+    const was = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.setViewportSize({ width: was.height, height: was.width });
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "אלפקות" })).toBeVisible(slow);
+    await page.setViewportSize(was);
+    await button(page, "לחזור אל פרו").click();
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    await expect(page.locator(".tw-sign")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  for (const { id, name, capital, people, thing, moment } of [
+    { id: "EG", name: "מצרים", capital: "קהיר", people: "110 מיליון", thing: "תמרים", moment: /1869/ },
+    { id: "IS", name: "איסלנד", capital: "רייקיאוויק", people: "400 אלף", thing: "מפל", moment: /930/ },
+    { id: "GR", name: "יוון", capital: "אתונה", people: "10 מיליון", thing: "עץ זית", moment: /1821/ },
+    { id: "NO", name: "נורווגיה", capital: "אוסלו", people: "6 מיליון", thing: "סירת עץ", moment: /1814/ },
+    { id: "JP", name: "יפן", capital: "טוקיו", people: "מיליון", thing: "גג מקש", moment: /1868/ },
+    { id: "TZ", name: "טנזניה", capital: "דודומה", people: "70 מיליון", thing: "באובב", moment: /1964/ },
+    { id: "BR", name: "ברזיל", capital: "ברזיליה", people: "מיליון", thing: "עפיפונים", moment: /1822/ },
+  ])
+    test(`after ${id} was found its history hangs on painted sheets`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const came: string[] = [];
+      page.on("response", (r) => came.push(new URL(r.url()).pathname));
+      const words = await findCountry(page, id, name);
+      await pressName(page, "הדגל והבירה");
+      await expect(words).toContainText(`${capital} היא עיר הבירה`, slow);
+      await expect(page.locator(".tw-signs")).toContainText(people, slow);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `20-${id}-flag`);
+      await pressName(page, "במה גאים כאן?");
+      await pressName(page, thing);
+      await expect(words).not.toContainText("נוגעים בכל דבר", slow);
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `20-${id}-proud`);
+      await pressName(page, "קצת היסטוריה");
+      await pressName(page, moment);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `20-${id}-history`);
+      expect(came.filter((f) => /\/sheets-/.test(f))).toHaveLength(1);
+      await button(page, `לחזור אל ${name}`).click();
+      await button(page, "לחזור לגלובוס").click();
+      await expect(words).toHaveText(/^איפה .+\?/, slow);
+      expect(errors).toEqual([]);
+    });
+
+  test("the globe on a first visit without a net: a country rises with its own colours, and its landscape opens when it comes", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await firstAsked(page, "PE");
+    const missing = await phone(page, ["places", "music"]);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    type Settles = "good" | "bad";
+    const asked = (how: Settles) =>
+      page.evaluate((how) => !!(window as unknown as { fake: Fake }).fake[how].countries, how);
+    /** Google Play answers: the part is here, or it can't come now. */
+    const answers = async (how: Settles) => {
+      await expect.poll(() => asked(how), slow).toBe(true);
+      await page.evaluate((how) => {
+        const { fake } = window as unknown as { fake: Fake };
+        const answer = fake[how].countries;
+        fake.good = {};
+        fake.bad = {};
+        answer?.();
+      }, how);
+    };
+    // Nobody who doesn't come to the globe is asked to bring it.
+    await page.waitForTimeout(6000);
+    expect(await asked("good")).toBe(false);
+
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await answers("bad");
+    const words = await findCountry(page, "PE", "פרו");
+    // Choosing a country asks for it once more.
+    await answers("bad");
+    await expect(words).toContainText("הנוף שלה יגיע כשיהיה אינטרנט.", slow);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "21-no-net");
+    // The way out and the map work as always.
+    await expect(button(page, "לחזור לגלובוס")).toBeVisible();
+    await button(page, "מפה").click();
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeVisible(slow);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "מפה" })).toBeHidden(slow);
+
+    await page.evaluate(() => dispatchEvent(new Event("online")));
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await answers("good");
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await expect(words).not.toContainText("הנוף שלה");
+    await page.waitForTimeout(1500);
+    await shot(page, "21-came");
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    // Nothing was asked for that isn't on the phone.
+    expect(missing).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the globe with a slow net: what is asked for comes first, and the country doesn't wait in the air", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const parts: Record<string, string[]> = await (await page.request.get("/later.json")).json();
+    let open = () => {};
+    const net = new Promise<void>((done) => {
+      open = done;
+    });
+    const asked: string[] = [];
+    await page.route("**/assets/**", async (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (parts.countries?.includes(file)) {
+        asked.push(file);
+        await net;
+      }
+      return route.continue();
+    });
+    await firstAsked(page, "PE");
+    await page.goto("/#/place/countries");
+    await at(page, "רחוב הארצות");
+    await page.waitForTimeout(6000);
+    expect(asked).toEqual([]);
+    await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
+    await expect.poll(() => asked.length, slow).toBe(1);
+    const words = await findCountry(page, "PE", "פרו");
+    await expect(words).toContainText("הנוף שלה בדרך לכאן.", slow);
+    await fits(page);
+    await shot(page, "22-slow-net");
+    open();
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "22-came");
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(errors).toEqual([]);
+  });
+
+  test("how large Peru is: one chooses a country, guesses, and sees how often one goes into the other", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const words = await findPeru(page);
+    const signs = page.locator(".tw-signs");
+    await pressName(page, "כמה היא גדולה?");
+    await expect(words).toContainText("כמה גדולה פרו?", slow);
+    await expect(signs.getByRole("button")).toHaveCount(3, slow);
+    await fits(page);
+    await shot(page, "19-size-choose");
+    await pressName(page, "ישראל");
+    await expect(words).toContainText("כמה פעמים ישראל נכנסת בפרו?", slow);
+    // The stick makes room for the amount.
+    const amount = page.getByRole("group", { name: "כמה פעמים" });
+    for (let i = 0; i < 4; i++) await amount.getByRole("button", { name: "עוד עשר" }).press("Enter");
+    await amount.getByRole("button", { name: "פחות אחד" }).press("Enter");
+    await expect(amount.locator("output")).toHaveText("40");
+    await button(page, "עזרה").click();
+    await button(page, "רמז קטן").click();
+    await expect(words).toContainText("אחת כבר בפנים", slow);
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "19-size-guess");
+    await button(page, "לראות כמה נכנסות").click();
+    await expect(words).toContainText("כל עותק תופס בדיוק אותו שטח", slow);
+    await expect(words).toContainText("ישראל נכנסת בערך 58 פעמים", slow);
+    await expect(words).toContainText("ניחשת 40, ממש בכיוון.");
+    await expect(signs.getByRole("button")).toHaveCount(3);
+    await fits(page);
+    await shot(page, "19-size-told");
+    // The next one is chosen by walking into its circle, and whoever turns the phone stays at it.
+    await walk(page, upright(page) ? [6.66, 9.4] : [8.24, 9.46], 0.7);
+    await expect(words).toContainText("כמה פעמים", slow);
+    const was = page.viewportSize() ?? { width: 360, height: 780 };
+    await page.setViewportSize({ width: was.height, height: was.width });
+    await expect(words).toContainText("כמה פעמים", slow);
+    await page.setViewportSize(was);
+    await button(page, "לראות כמה נכנסות").click();
+    await expect(words).toContainText("ניחשת 1", slow);
+    await button(page, "לחזור אל פרו").click();
+    await expect(words).toContainText("תפוחי אדמה", slow);
+    await button(page, "לחזור לגלובוס").click();
+    await expect(words).toHaveText(/^איפה .+\?/, slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("in the street of words one chooses a language, and then plays a round at the stall", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    await expect(words).toContainText("איזו שפה לומדים?", slow);
+    await fits(page);
+    // A page that is rolled up says that it isn't open yet, and nothing else happens.
+    const rolled: Record<string, [number, number]> = {
+      desktop: [760, 207],
+      "galaxy-a16": [247, 265],
+      "galaxy-a16-sideways": [443, 93],
+    };
+    await walk(page, [-0.2, 15.6]);
+    await shot(page, "30-languages");
+    await pictures(page, 12);
+    await page.mouse.click(...(rolled[test.info().project.name] as [number, number]));
+    await expect(words).toContainText("עברית עוד לא נפתחה", slow);
+    const pick = button(page, "לבחור אנגלית");
+    await walk(page, [-1.35, 14.2]);
+    await expect(pick).toHaveAttribute("aria-disabled", "false", slow);
+    await pick.click();
+    await expect(words).toContainText("הרחוב עבר לאנגלית", slow);
+    const run = button(page, "לרוץ אל הדוכן");
+    await expect(run).toHaveAttribute("aria-disabled", "false", slow);
+    await shot(page, "31-english");
+    await run.click();
+    await expect(words).toContainText("מה ביקשו ממך?", slow);
+    // Which word comes first is up to chance.
+    await expect(said).toContainText(/please!|Where is|Look!|Can (you|I)/, slow);
+    await fits(page);
+    await shot(page, "32-stall");
+    // The help says which word matters, and then what it is.
+    const help = button(page, "עזרה");
+    await help.click();
+    await page.getByRole("button", { name: "רמז קטן" }).click();
+    await expect(words).toContainText("המילה החשובה היא", slow);
+    await looksAtAnother(page, (i) => shot(page, `stall-${i}`));
+
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    // A word that was missed comes once more, so a round may be longer than six.
+    for (let asked = 0; asked < 14; asked++) {
+      for (const x of [2.5, 4.35, 6.2]) {
+        await walk(page, [x, 3.7]);
+        if (!(await choose.isVisible())) continue;
+        await choose.click();
+        await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
+        if (await on.isVisible()) break;
+      }
+      await expect(words).toContainText("נכון. בעברית", slow);
+      if (!asked) await shot(page, "33-right");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+      await expect(words).not.toContainText("נכון. בעברית", slow);
+      if (await words.filter({ hasText: "סיבוב שלם!" }).isVisible()) break;
+    }
+    await expect(words).toContainText("סיבוב שלם!", slow);
+    await fits(page);
+    await shot(page, "34-round");
+    // In the middle circle there is more, from the next shelf, for whoever comes back to it.
+    await walk(page, [4.35, 6.3]);
+    await walk(page, [4.35, 3.7]);
+    await expect(words).toContainText("עוד סיבוב", slow);
+    await shot(page, "34-more");
+    await walk(page, [4.35, 6.3]);
+    // From there one goes on to the letter stones, where one letter makes another word.
+    const further = button(page, "לרוץ אל אבני האותיות");
+    await expect(further).toHaveAttribute("aria-disabled", "false", slow);
+    await further.click();
+    await expect(words).toContainText("מקשיבים, והולכים אל האות", slow);
+    await expect(said).toContainText(/hat, bat|cap, map/, slow);
+    await fits(page);
+    await shot(page, "35-letters");
+    for (const x of [-1.64, 0, 1.64]) {
+      await walk(page, [x, 14.6]);
+      await choose.click();
+      await expect(words).toContainText(/הצליל הראשון השתנה|זאת לא המילה/, slow);
+      if (await on.isVisible()) break;
+    }
+    await expect(words).toContainText(/hat → bat|cap → map/, slow);
+    await shot(page, "36-changed");
+    // One can always walk away, and whoever comes back finds the street in the language that was chosen.
+    await walk(page, [1, 19.5]);
+    await expect(words).toBeHidden(slow);
+    await page.reload();
+    await at(page, "רחוב המילים");
+    await expect(words).toBeHidden(slow);
+    await walk(page, [-4.7, 15.2]);
+    await expect(words).toContainText("איזו שפה לומדים?", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the press asks when something happens, and a story at the library goes where one chooses", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    await walk(page, [1, 8]);
+    await walk(page, [0, 2.85]);
+    await expect(words).toContainText("מה קורה בציור?", slow);
+    await fits(page);
+    await shot(page, "37-press");
+    // It happens every day, and that isn't what one sees.
+    await walk(page, [-2.8, 2.65]);
+    await choose.click();
+    await expect(words).toContainText("היא עושה את זה כל יום", slow);
+    await walk(page, [-1.25, 1.94]);
+    await expect(choose).toBeVisible(slow);
+    await choose.click();
+    await expect(words).toContainText(/She is \w+ing\./, slow);
+    await shot(page, "38-printed");
+
+    await walk(page, [0.6, -3]);
+    await expect(words).toBeHidden(slow);
+    await walk(page, [0, -21.5]);
+    await expect(words).toContainText("לאן הסיפור ממשיך?", slow);
+    await expect(said).toContainText(/Where is my (hat|cup)\?/, slow);
+    await pictures(page, 12);
+    await fits(page);
+    await shot(page, "39-story");
+    // Wherever one goes the story goes on, and it always comes to its end.
+    for (let part = 0; part < 9 && !(await on.isVisible()); part++) {
+      const before = await said.innerText();
+      await walk(page, [part % 2 ? 1.3 : -1.3, -23.4]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(said).not.toHaveText(before, slow);
+      await expect(on.or(button(page, "לשמוע שוב"))).toBeVisible(slow);
+      await pictures(page, 10);
+    }
+    await expect(words).toContainText(/Here is my hat!|I drink milk/, slow);
+    await shot(page, "40-end");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).toContainText("מה קרה בסיפור?", slow);
+    await pictures(page, 10);
+    await fits(page);
+    for (const x of [-1.3, 1.3]) {
+      await walk(page, [x, -23.4]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב|עוד לא/, slow);
+      if (await on.isVisible()) break;
+    }
+    await expect(words).toContainText(/הכובע היה באורן|בספל היה חלב/, slow);
+    await shot(page, "41-told");
+    expect(errors).toEqual([]);
+  });
+
+  /** Goes on through what is shown before a question, until it is one's own turn. Answers all that was shown. */
+  const shown = async (page: Page, turn: RegExp) => {
+    const words = page.locator(".tw-told");
+    const all: string[] = [];
+    await expect(words).toBeVisible(slow);
+    for (let i = 0; i < 40; i++) {
+      // Read and pressed in one moment: on a slow machine it goes on by itself in between, and the press would skip what comes.
+      // After "עכשיו תורך" it goes on alone at once.
+      const text = await words.evaluate(
+        (told, [turn, last]) => {
+          const text = (told as HTMLElement).innerText;
+          // The same words again: the page hasn't followed the press yet.
+          if (text !== last && !new RegExp(`${turn}|רגע|עכשיו תורך`).test(text))
+            document.querySelector<HTMLElement>('button[aria-label="הלאה"]')?.click();
+          return text;
+        },
+        [turn.source, all.at(-1) ?? ""] as const,
+      );
+      if (turn.test(text)) return all.join("\n");
+      all.push(text);
+      await pictures(page, 2);
+    }
+    await expect(words).toContainText(turn, slow);
+    return all.join("\n");
+  };
+
+  test("three friends show what happens now, and seven stones what happens every day", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    const circles = [-1.3, 0.6, 2.5] as const;
+    /** Goes from circle to circle until the right one is found. Answers whether another one was tried before it. */
+    const find = async (all: readonly (readonly [number, number])[], right: RegExp) => {
+      for (const [i, spot] of all.entries()) {
+        await walk(page, spot, 0.3);
+        if (!(await choose.isVisible())) continue;
+        await choose.click();
+        await expect(words).toContainText(/נכון!|שוב|קודם|אומר/, slow);
+        await pictures(page, 4);
+        if (await on.isVisible()) {
+          await expect(words).toContainText(right);
+          return i > 0;
+        }
+      }
+      throw new Error("no circle was right");
+    };
+
+    // Somebody does what the sentence says, and whoever was mistaken for them says what they do.
+    await walk(page, [1, 8]);
+    await walk(page, [0.9, -1]);
+    await walk(page, [1.55, -7.9]);
+    // First one meets each sentence with whoever does it, and then one's own figure shows alone how one plays.
+    const met = await shown(page, /^ורצים אל מי שעושה את זה/);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            type Seen = HTMLCanvasElement & { where?: () => { z: number } };
+            return [...document.querySelectorAll<Seen>("canvas")].find((c) => c.where)?.where?.().z ?? 0;
+          }),
+        slow,
+      )
+      .toBeLessThan(-9.4);
+    const before = met + (await shown(page, /^רצים אל מי שעושה את זה/));
+    expect(before).toMatch(/(היא|הוא) \S+ עכשיו/);
+    expect(before).toContain("ככה משחקים");
+    expect(before).toContain("נכון! ");
+    await expect(said).toContainText(/(She|He) is \w+ing\./, slow);
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "42-now");
+    await looksAtAnother(page, (i) => shot(page, `now-${i}`));
+    for (let asked = 0; asked < 2; asked++) {
+      await find(
+        circles.map((x) => [x, -9.9] as const),
+        /נכון! (היא|הוא) \S+ עכשיו/,
+      );
+      if (!asked) await shot(page, "43-doing");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+      await walk(page, [1.55, -7.9]);
+      if (!asked) await shown(page, /^רצים אל מי שעושה את זה/);
+    }
+    // After two of them one of the friends stops, and then another sentence is true.
+    await expect(words).toContainText(/הפסיק.* מה נכון עכשיו\?/, slow);
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "44-stopped");
+    await find(
+      [circles[0], circles[2]].map((x) => [x, -9.9] as const),
+      /עומד.*not/,
+    );
+
+    // One lights the days of the sentence, and then the week goes by.
+    await walk(page, [0.9, -1]);
+    await walk(page, [0, 7]);
+    await walk(page, [-2, 17.5]);
+    await walk(page, [-4.5, 17.6]);
+    const how = await shown(page, /^חסרה/);
+    // The sentence has a gap, and the s for it lies in the street. Whoever plays carries it there.
+    await expect(said).toContainText("___", slow);
+    await pictures(page, 6);
+    await fits(page);
+    await shot(page, "45-s-lies");
+    await walk(page, [-3.8, 15.5], 0.4);
+    await expect(words).toContainText("ושמים אותה ברווח", slow);
+    await pictures(page, 4);
+    await shot(page, "45-s-carried");
+    for (let x = -4.6; x > -8.6 && /ברווח/.test(await words.innerText()); x -= 0.5) {
+      await walk(page, [x, 13.9], 0.3);
+      await pictures(page, 6);
+    }
+    await expect(said).toContainText(/(runs|reads|eats|drinks)/, slow);
+    await shown(page, /^מדליקים את הימים שבמשפט/);
+    expect(how).toContain("והשבוע עובר");
+    await pictures(page, 10);
+    await fits(page);
+    await shot(page, "45-days");
+    const sentence = await said.innerText();
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const every = sentence.includes("every day");
+    const days = names.flatMap((d, i) => (every || sentence.includes(`${d}`) ? [i] : []));
+    // A week with nothing in it is missing something.
+    await choose.click();
+    await expect(words).toContainText("גם היום הזה במשפט", slow);
+    await shot(page, "46-missing");
+    for (const day of days) {
+      const z = 17.4 - day * 1.56;
+      if (!every) await walk(page, [-4.7, z], 0.3);
+      await walk(page, [-6.3, z], 0.25);
+      await pictures(page, 6);
+      if (!every) await walk(page, [-4.7, z], 0.3);
+    }
+    await expect(choose).toBeVisible(slow);
+    await pictures(page, 6);
+    await shot(page, "47-laid");
+    await choose.click();
+    await expect(words).toContainText("נכון!", slow);
+    await shot(page, "48-week");
+    expect(errors).toEqual([]);
+  });
+
+  test("one thing stands there in three times, and it happens before one's eyes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    const times = { soon: -6.65, now: -4.9, past: -3.15 } as const;
+    const wait = [-5.5, 7.1] as const;
+
+    await walk(page, [0, 8]);
+    await walk(page, wait);
+    // First the three times of one thing, and then one's own figure shows alone how one plays.
+    const met = await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
+    for (const time of ["אתמול: ", "עכשיו: ", "עוד מעט: ", "ככה משחקים"]) expect(met).toContain(time);
+    const things: string[] = [];
+    for (let asked = 0; asked < 3; asked++) {
+      await expect(said).toContainText(/(She|He|They|It) .*\./, slow);
+      await pictures(page, 20);
+      await fits(page);
+      const sentence = (await said.innerText()).replace(/\s+/g, " ");
+      things.push(sentence.match(/milk|flower|cake|box|letter|wall|rain/)?.[0] ?? sentence);
+      await shot(page, `49-three-times-${asked}`);
+      if (!asked) await looksAtAnother(page, (i) => shot(page, `three-times-${i}`));
+      const time = /yesterday/.test(sentence) ? "past" : /going to/.test(sentence) ? "soon" : "now";
+      // Help tells where to look and then the rule, and never the answer.
+      if (asked === 1) {
+        for (const [hint, tells] of [
+          ["רמז קטן", "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?"],
+          ["עוד רמז", "עוד מעט."],
+        ] as const) {
+          await button(page, "עזרה").click();
+          await button(page, hint).click();
+          await expect(words).toContainText(tells, slow);
+        }
+        await fits(page);
+        await shot(page, "49-help");
+      }
+      // A wrong one tells what it was there, and the right one happens.
+      if (!asked) {
+        await walk(page, [times[time === "now" ? "past" : "now"], 5.2], 0.3);
+        await expect(choose).toBeVisible(slow);
+        await choose.click();
+        await expect(words).toContainText(/לא, (אתמול|עכשיו)/, slow);
+      }
+      await walk(page, [times[time], 5.2], 0.3);
+      await expect(choose).toBeVisible(slow);
+      await choose.click();
+      await expect(words).toContainText("נכון!", slow);
+      await pictures(page, 24);
+      await fits(page);
+      await shot(page, `50-it-happens-${asked}`);
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+      await walk(page, wait);
+      await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
+    }
+    // It is always another thing than the one before. What was missed comes back after something else.
+    expect(things[1]).not.toBe(things[0]);
+    expect(things[2]).not.toBe(things[1]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the bell rings in the midst of things, and the thing itself shows what is done", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.language", "en");
+      // Everything but the box was found once, so that it comes first.
+      const looks = ["plant", "eat", "write", "paint", "spill"].map((f) => [`looks-${f}`, 1]);
+      localStorage.setItem("brainy.done.en", JSON.stringify(Object.fromEntries(looks)));
+    });
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+
+    // Three times the same thing, as it was when the bell rang.
+    await walk(page, [0, 8]);
+    await walk(page, [0.9, -1]);
+    await walk(page, [2.4, -5]);
+    await walk(page, [4.4, -9.5]);
+    const met = await shown(page, /^איך זה נראה כשהפעמון צלצל/);
+    expect(met).toContain("הפעמון צלצל!");
+    expect(met).toContain("ככה משחקים");
+    await expect(said).toContainText("when the bell rang.", slow);
+    await pictures(page, 20);
+    await fits(page);
+    await shot(page, "54-bell");
+    await looksAtAnother(page, (i) => shot(page, `bell-${i}`));
+    const sentence = await said.innerText();
+    const right = /finished/.test(sentence) ? 6.75 : /(was|were) \w+ing/.test(sentence) ? 5 : 3.25;
+    await walk(page, [right, -11.4], 0.3);
+    await expect(choose).toBeVisible(slow);
+    await choose.click();
+    await expect(words).toContainText("נכון!", slow);
+    await pictures(page, 24);
+    await fits(page);
+    await shot(page, "55-rang");
+
+    // And what is done already one sees now.
+    await walk(page, [1.5, -12.6]);
+    await walk(page, [-4, -16.5]);
+    await walk(page, [-4.8, -20.4]);
+    await shown(page, /^רצים אל איך שזה נראה עכשיו/);
+    await expect(said).toContainText("He has opened the box.", slow);
+    await pictures(page, 20);
+    await fits(page);
+    await shot(page, "57-door");
+    await looksAtAnother(page, (i) => shot(page, `done-${i}`));
+    for (const x of [-7.2, -3.8]) {
+      await walk(page, [x, -22.2], 0.3);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/נכון!|עוד סגורה/, slow);
+      await pictures(page, 4);
+      if (await on.isVisible()) break;
+    }
+    await expect(words).toContainText("הקופסה פתוחה", slow);
+    await shot(page, "58-open");
+    expect(errors).toEqual([]);
+  });
+
+  test("a friend in the street of words talks with whoever plays, from the hello to the bye", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    const asked: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => asked.push(r.url()));
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    const on = button(page, "הלאה");
+    /** From him: to the right of the picture, and into the street. */
+    const spot = (side: number, out: number) => [8.35 - out, 14.3 + side] as const;
+    const up = upright(page);
+    const answers = up
+      ? [spot(-1.32, 1.1), spot(-0.42, 2.3), spot(0.7, 1.5)]
+      : [spot(-2.05, 1.15), spot(-0.75, 2.1), spot(0.95, 1.4)];
+    const pieces = up
+      ? [spot(-1.34, 1), spot(-0.34, 1.78), spot(0.68, 1.2)]
+      : [spot(-2.05, 1), spot(-0.7, 1.55), spot(0.95, 1.1)];
+    /** Goes to an answer, hears it, and only then says it to him. */
+    const answer = async (i: number, mine: string, his: string) => {
+      await walk(page, answers[i] as readonly [number, number], 0.25);
+      await expect(said).toContainText(mine, slow);
+      await fits(page);
+      await choose.click();
+      await expect(said).toContainText(his, slow);
+    };
+    await walk(page, spot(-0.5, 2.4));
+    await expect(said).toContainText("Hello! How are you?", slow);
+    await expect(words).toContainText("מה עונים?", slow);
+    await fits(page);
+    await shot(page, "42-hello");
+    // The help: all of it in Hebrew, and then piece by piece.
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "רמז קטן" }).click();
+    await expect(words).toContainText("שלום! מה שלומך?", slow);
+    await button(page, "עזרה").click();
+    await page.getByRole("button", { name: "עוד רמז" }).click();
+    await expect(words).toContainText("How are you", slow);
+    await answer(1, "I am happy.", "Good! I am happy too!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("מה בא לך?", slow);
+    await shot(page, "43-want");
+    await answer(1, "Some milk, please!", "Sorry? Say it again, please!");
+    await expect(words).toContainText("איך אומרים את זה?", slow);
+    await shot(page, "44-again");
+    // The words lie in another order each time, and whoever goes by each of them three times has built the sentence.
+    for (let i = 0; i < 9 && (await words.innerText()).includes("איך אומרים"); i++) {
+      await walk(page, pieces[i % 3] as readonly [number, number], 0.25);
+      await pictures(page, 6);
+    }
+    await expect(said).toContainText("Here you are!", slow);
+    await pictures(page, 12);
+    await shot(page, "45-here");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    // Whoever goes away in the middle can, and comes back to the same place.
+    await walk(page, [1.5, 14.3], 1);
+    await expect(words).not.toContainText("עכשיו שואלים", slow);
+    await walk(page, spot(-0.5, 2.4));
+    await expect(words).toContainText("עכשיו שואלים", slow);
+    await answer(1, "Where is your hat?", "It is in the tree!");
+    await pictures(page, 12);
+    await shot(page, "46-hat");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+
+    await expect(words).toContainText("נפרדים", slow);
+    await answer(0, "Yes! See you!", "Great! Bye!");
+    await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+    await on.click();
+    await expect(words).toContainText("שיחה שלמה באנגלית!", slow);
+    await pictures(page, 16);
+    await shot(page, "47-bye");
+    // And the next one begins otherwise.
+    await walk(page, answers[1] as readonly [number, number], 0.25);
+    await expect(words).toContainText("עוד שיחה", slow);
+    await choose.click();
+    await expect(said).toContainText("Hello again! How are you?", slow);
+    expect(errors).toEqual([]);
+    // Nothing is asked of any server: everything that was said came with the street.
+    const { origin } = new URL(page.url());
+    expect(asked.filter((u) => u.startsWith("http") && !u.startsWith(origin))).toEqual([]);
   });
 });

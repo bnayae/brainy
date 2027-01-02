@@ -1,0 +1,461 @@
+{
+  "gameId": "geometry-doors",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geometry-doors",
+  "title": "מכירים צורות",
+  "items": [
+    {
+      "id": "doors-name-3-frame-house-tent",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["frame", "house", "tent"]
+    },
+    {
+      "id": "doors-name-3-sail-slant-gem",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["sail", "slant", "gem"]
+    },
+    {
+      "id": "doors-name-3-rock-bucket-ramp",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["rock", "bucket", "ramp"]
+    },
+    {
+      "id": "doors-name-4-bucket-tent-shield",
+      "level": 0,
+      "ask": "name",
+      "n": 4,
+      "doors": ["bucket", "tent", "shield"]
+    },
+    {
+      "id": "doors-name-4-ramp-slant-gem",
+      "level": 0,
+      "ask": "name",
+      "n": 4,
+      "doors": ["ramp", "slant", "gem"]
+    },
+    {
+      "id": "doors-name-5-stone-rock-frame",
+      "level": 0,
+      "ask": "name",
+      "n": 5,
+      "doors": ["stone", "rock", "frame"]
+    },
+    {
+      "id": "doors-name-5-bucket-sail-house",
+      "level": 0,
+      "ask": "name",
+      "n": 5,
+      "doors": ["bucket", "sail", "house"]
+    },
+    {
+      "id": "doors-name-5-shield-gem-slant",
+      "level": 0,
+      "ask": "name",
+      "n": 5,
+      "doors": ["shield", "gem", "slant"]
+    },
+    {
+      "id": "doors-name-6-rock-frame-stone",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["rock", "frame", "stone"]
+    },
+    {
+      "id": "doors-name-6-gem-ramp-house",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["gem", "ramp", "house"]
+    },
+    {
+      "id": "doors-name-3-funnel-wing-rock",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["funnel", "wing", "rock"]
+    },
+    {
+      "id": "doors-name-5-flag-funnel-fallen",
+      "level": 0,
+      "ask": "name",
+      "n": 5,
+      "doors": ["flag", "funnel", "fallen"]
+    },
+    {
+      "id": "doors-name-4-funnel-crown-sail",
+      "level": 0,
+      "ask": "name",
+      "n": 4,
+      "doors": ["funnel", "crown", "sail"]
+    },
+    {
+      "id": "doors-name-3-even6-tent-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 3,
+      "doors": ["even6", "tent", "even8"]
+    },
+    {
+      "id": "doors-name-6-tent-even6-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["tent", "even6", "even8"]
+    },
+    {
+      "id": "doors-name-8-even6-frame-even8",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["even6", "frame", "even8"]
+    },
+    {
+      "id": "doors-name-8-tent-even8-house",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["tent", "even8", "house"]
+    },
+    {
+      "id": "doors-name-6-even8-bucket-even6",
+      "level": 0,
+      "ask": "name",
+      "n": 6,
+      "doors": ["even8", "bucket", "even6"]
+    },
+    {
+      "id": "doors-name-8-barrel-shield-sail",
+      "level": 0,
+      "ask": "name",
+      "n": 8,
+      "doors": ["barrel", "shield", "sail"]
+    },
+    {
+      "id": "doors-sides-6-shield-boot-bucket",
+      "level": 1,
+      "ask": "sides",
+      "n": 6,
+      "doors": ["shield", "boot", "bucket"]
+    },
+    {
+      "id": "doors-sides-7-barrel-gem-bell",
+      "level": 1,
+      "ask": "sides",
+      "n": 7,
+      "doors": ["barrel", "gem", "bell"]
+    },
+    {
+      "id": "doors-sides-8-barrel-stone-rock",
+      "level": 1,
+      "ask": "sides",
+      "n": 8,
+      "doors": ["barrel", "stone", "rock"]
+    },
+    {
+      "id": "doors-sides-5-boot-slant-house",
+      "level": 1,
+      "ask": "sides",
+      "n": 5,
+      "doors": ["boot", "slant", "house"]
+    },
+    {
+      "id": "doors-sides-4-sail-slant-rock",
+      "level": 1,
+      "ask": "sides",
+      "n": 4,
+      "doors": ["sail", "slant", "rock"]
+    },
+    {
+      "id": "doors-sides-6-bell-rock-boot",
+      "level": 1,
+      "ask": "sides",
+      "n": 6,
+      "doors": ["bell", "rock", "boot"]
+    },
+    {
+      "id": "doors-sides-8-bell-barrel-boot",
+      "level": 1,
+      "ask": "sides",
+      "n": 8,
+      "doors": ["bell", "barrel", "boot"]
+    },
+    {
+      "id": "doors-sides-7-stone-house-bell",
+      "level": 1,
+      "ask": "sides",
+      "n": 7,
+      "doors": ["stone", "house", "bell"]
+    },
+    {
+      "id": "doors-sides-5-ramp-boot-rock",
+      "level": 1,
+      "ask": "sides",
+      "n": 5,
+      "doors": ["ramp", "boot", "rock"]
+    },
+    {
+      "id": "doors-sides-5-flag-crown-wing",
+      "level": 1,
+      "ask": "sides",
+      "n": 5,
+      "doors": ["flag", "crown", "wing"]
+    },
+    {
+      "id": "doors-sides-6-fallen-funnel-flag",
+      "level": 1,
+      "ask": "sides",
+      "n": 6,
+      "doors": ["fallen", "funnel", "flag"]
+    },
+    {
+      "id": "doors-sides-4-crown-funnel-boot",
+      "level": 1,
+      "ask": "sides",
+      "n": 4,
+      "doors": ["crown", "funnel", "boot"]
+    },
+    {
+      "id": "doors-sides-3-wing-fallen-funnel",
+      "level": 1,
+      "ask": "sides",
+      "n": 3,
+      "doors": ["wing", "fallen", "funnel"]
+    },
+    {
+      "id": "doors-not-rock-boot-arch",
+      "level": 2,
+      "ask": "not",
+      "doors": ["rock", "boot", "arch"]
+    },
+    {
+      "id": "doors-not-gap-sail-barrel",
+      "level": 2,
+      "ask": "not",
+      "doors": ["gap", "sail", "barrel"]
+    },
+    {
+      "id": "doors-not-slant-leaf-stone",
+      "level": 2,
+      "ask": "not",
+      "doors": ["slant", "leaf", "stone"]
+    },
+    {
+      "id": "doors-not-boot-rock-broken",
+      "level": 2,
+      "ask": "not",
+      "doors": ["boot", "rock", "broken"]
+    },
+    {
+      "id": "doors-not-pearl-ramp-bell",
+      "level": 2,
+      "ask": "not",
+      "doors": ["pearl", "ramp", "bell"]
+    },
+    {
+      "id": "doors-not-sail-torn-slant",
+      "level": 2,
+      "ask": "not",
+      "doors": ["sail", "torn", "slant"]
+    },
+    {
+      "id": "doors-name-5-gem-rock-leaf",
+      "level": 2,
+      "ask": "name",
+      "n": 5,
+      "doors": ["gem", "rock", "leaf"]
+    },
+    {
+      "id": "doors-name-4-arch-house-bucket",
+      "level": 2,
+      "ask": "name",
+      "n": 4,
+      "doors": ["arch", "house", "bucket"]
+    },
+    {
+      "id": "doors-name-6-boot-pearl-rock",
+      "level": 2,
+      "ask": "name",
+      "n": 6,
+      "doors": ["boot", "pearl", "rock"]
+    },
+    {
+      "id": "doors-name-5-broken-bell-shield",
+      "level": 2,
+      "ask": "name",
+      "n": 5,
+      "doors": ["broken", "bell", "shield"]
+    },
+    {
+      "id": "doors-not-crown-arch-wing",
+      "level": 2,
+      "ask": "not",
+      "doors": ["crown", "arch", "wing"]
+    },
+    {
+      "id": "doors-not-torn-flag-fallen",
+      "level": 2,
+      "ask": "not",
+      "doors": ["torn", "flag", "fallen"]
+    },
+    {
+      "id": "doors-name-5-pearl-flag-crown",
+      "level": 2,
+      "ask": "name",
+      "n": 5,
+      "doors": ["pearl", "flag", "crown"]
+    },
+    {
+      "id": "doors-name-6-flag-leaf-funnel",
+      "level": 2,
+      "ask": "name",
+      "n": 6,
+      "doors": ["flag", "leaf", "funnel"]
+    },
+    {
+      "id": "doors-angles-3-bucket-rock-sail",
+      "level": 3,
+      "ask": "angles",
+      "n": 3,
+      "doors": ["bucket", "rock", "sail"]
+    },
+    {
+      "id": "doors-angles-4-slant-stone-tent",
+      "level": 3,
+      "ask": "angles",
+      "n": 4,
+      "doors": ["slant", "stone", "tent"]
+    },
+    {
+      "id": "doors-angles-5-gem-shield-frame",
+      "level": 3,
+      "ask": "angles",
+      "n": 5,
+      "doors": ["gem", "shield", "frame"]
+    },
+    {
+      "id": "doors-angles-6-rock-stone-bell",
+      "level": 3,
+      "ask": "angles",
+      "n": 6,
+      "doors": ["rock", "stone", "bell"]
+    },
+    {
+      "id": "doors-angles-8-barrel-gem-house",
+      "level": 3,
+      "ask": "angles",
+      "n": 8,
+      "doors": ["barrel", "gem", "house"]
+    },
+    {
+      "id": "doors-angles-7-bell-barrel-stone",
+      "level": 3,
+      "ask": "angles",
+      "n": 7,
+      "doors": ["bell", "barrel", "stone"]
+    },
+    {
+      "id": "doors-angles-5-house-slant-gem",
+      "level": 3,
+      "ask": "angles",
+      "n": 5,
+      "doors": ["house", "slant", "gem"]
+    },
+    {
+      "id": "doors-angles-6-gem-bell-rock",
+      "level": 3,
+      "ask": "angles",
+      "n": 6,
+      "doors": ["gem", "bell", "rock"]
+    },
+    {
+      "id": "doors-angles-4-ramp-shield-bucket",
+      "level": 3,
+      "ask": "angles",
+      "n": 4,
+      "doors": ["ramp", "shield", "bucket"]
+    },
+    {
+      "id": "doors-angles-3-fallen-wing-funnel",
+      "level": 3,
+      "ask": "angles",
+      "n": 3,
+      "doors": ["fallen", "wing", "funnel"]
+    },
+    {
+      "id": "doors-angles-5-stone-funnel-fallen",
+      "level": 3,
+      "ask": "angles",
+      "n": 5,
+      "doors": ["stone", "funnel", "fallen"]
+    },
+    {
+      "id": "doors-angles-4-funnel-wing-fallen",
+      "level": 3,
+      "ask": "angles",
+      "n": 4,
+      "doors": ["funnel", "wing", "fallen"]
+    },
+    {
+      "id": "doors-floor-even5-even6-even8",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even5", "even6", "even8"]
+    },
+    {
+      "id": "doors-floor-even4-even8-even5",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even4", "even8", "even5"]
+    },
+    {
+      "id": "doors-floor-even8-even5-even3",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even8", "even5", "even3"]
+    },
+    {
+      "id": "doors-floor-even6-even5-even8",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even6", "even5", "even8"]
+    },
+    {
+      "id": "doors-floor-even5-even8-even4",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even5", "even8", "even4"]
+    },
+    {
+      "id": "doors-floor-even8-even3-even5",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even8", "even3", "even5"]
+    },
+    {
+      "id": "doors-floor-even8-even5-even6",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even8", "even5", "even6"]
+    },
+    {
+      "id": "doors-floor-even5-even4-even8",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even5", "even4", "even8"]
+    },
+    {
+      "id": "doors-floor-even3-even8-even5",
+      "level": 4,
+      "ask": "floor",
+      "doors": ["even3", "even8", "even5"]
+    }
+  ]
+}

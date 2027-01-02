@@ -15,7 +15,7 @@ const S = 0.42;
  * A slice of true ice, in bonds of water. Between two oxygens there are 2.76 ångström, all the angles are those of a
  * tetrahedron, and in a ring every other molecule stands a little further back (water.lsbu.ac.uk/water/hexagonal_ice.html).
  */
-const APART = 2.76 / 0.957;
+export const APART = 2.76 / 0.957;
 export const ring: readonly { at: Three; out: Three }[] = [...Array(6)].map((_, i) => {
   const a = (i * 60 + 30) * RAD;
   const back = i % 2 ? 1 : -1;
@@ -129,7 +129,7 @@ export class Ice implements Stage {
   made() {
     return this.#made;
   }
-  step({ dt, her, up, calm, on, here, near }: Now, { list, dots }: Drawn) {
+  step({ dt, her, up, calm, on, here, near }: Now, { list, dots, tags }: Drawn) {
     const [sx, sz] = STANDS[up ? "up" : "wide"];
     this.#stone.place(sx, sz);
     this.#ready = here && this.#stone.has(her);
@@ -168,6 +168,8 @@ export class Ice implements Stage {
         .multiplyScalar(x)
         .add(V(0, y, 0))
         .addScaledVector(away, z);
+    // The same letters, whether it is water or ice.
+    tags.push({ name: "water", at: mid, far: S * APART * 1.3, show: on });
     // ---- the aim: six empty places, where the molecules will stand
     const goal = on * (1 - ease(0.45, 0.8, cold));
     // ---- the six of them
@@ -264,7 +266,7 @@ const over = (a: T.Vector3, b: T.Vector3, k: number) =>
     .lerp(b, k)
     .add(V(0, Math.sin(k * Math.PI) * 0.3, 0));
 /** How a molecule of water is turned whose two hydrogens look there and there. */
-const facing = (one: T.Vector3, two: T.Vector3) => {
+export const facing = (one: T.Vector3, two: T.Vector3) => {
   const y = one.clone().add(two).normalize().negate();
   const z = two.clone().sub(one).normalize().cross(y).normalize();
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z));

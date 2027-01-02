@@ -11,6 +11,8 @@ export interface Doer {
   tall: number;
   /** Its body may be counted from another side than the world (Player.send): this brings a point there, and back. */
   counted?: { in(p: Vector3): Vector3; out(p: Vector3): Vector3; side(): number };
+  /** Who does the heavy work for it, if somebody does. Its body lies beside the one of the character, unseen. */
+  helper?: { body: Body; color: string; inked: boolean; calm(): boolean };
 }
 /** Something that a character does while it stands, and that a place brings along. */
 export interface Doing extends Over {
@@ -62,6 +64,10 @@ export class Strike implements Doing {
     o.motion.over = this;
   }
 
+  /** Until it holds the hammer its arms hang freely. */
+  get ease() {
+    return this.#blow.there > 0 ? 0 : 1;
+  }
   pose(bend: Bend) {
     const { there, swing, up } = this.#blow;
     const w = there * swing;

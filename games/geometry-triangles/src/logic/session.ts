@@ -2,6 +2,7 @@ import type { GameResult } from "@brainy/game-sdk";
 import { answerOf, type Item, item, nameOf, type Shape } from "./item";
 import { roofs, type Stood, stoodIn } from "./lesson";
 import {
+  cameTo,
   choose,
   correct,
   goOn,
@@ -336,6 +337,14 @@ export class Session {
       this.#set({ lost: true });
       this.#scene.beckon();
     }
+  }
+  /** The player walked on to another part of the street. When something can be asked there, it is asked now. */
+  cameTo(stand: Item["stand"]) {
+    const { screen, round, busy, menu, hint } = this.state;
+    // Whoever asked for help is in the middle of it, and finds it where it was.
+    if (screen !== "play" || busy || menu || hint) return;
+    const other = cameTo(round, stand);
+    if (other !== round) this.#change(other);
   }
   /** The player ran up to a triangle and touched it. */
   touch(index: number) {

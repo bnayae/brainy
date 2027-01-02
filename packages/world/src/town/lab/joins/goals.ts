@@ -12,7 +12,7 @@ export const atoms: Record<Atom, { name: string; colour: Three; hands: number }>
 /** A molecule to build. Another one is another entry here, and no code. */
 export interface Goal {
   /** As in names.ts, when it is finished. */
-  id: "water" | "carbon";
+  id: "water" | "carbon" | "oxygen";
   /** The aim, and what the player sees: how many hands are free at first, and after the first atom. */
   ask: string;
   free: string;
@@ -48,6 +48,17 @@ export const goals: readonly [Goal, ...Goal[]] = [
     becomes: { effect: "fall", name: "מים!", text: "מים הם המון מולקולות כאלה יחד." },
   },
   {
+    id: "oxygen",
+    ask: "להרכיב מולקולת חמצן",
+    free: "לחמצן יש שתי ידיים פנויות",
+    left: "",
+    name: "O₂",
+    text: "חמצן. שני אטומים, שמחזיקים זה בזה בשתי ידיים.",
+    middle: "O",
+    parts: [{ atom: "O", at: [1.15, 0, 0], hands: 2 }],
+    size: 0.9,
+  },
+  {
     id: "carbon",
     ask: "להרכיב פחמן דו-חמצני",
     free: "לפחמן יש ארבע ידיים פנויות",
@@ -81,15 +92,31 @@ export function formOf({ middle, parts }: Goal, got: readonly boolean[]): Form {
   return form;
 }
 
-/** One step of the laboratory: what is built, and whether the atoms wait on the stones or are looked for on the wall. */
+/**
+ * One step of the laboratory: what it is about, and what one does there. Its atoms wait on the stones, or are looked for on
+ * the wall, or what was built gets colder and warmer, or it is brought to the iron gate.
+ */
 export interface Rung {
   goal: Goal["id"];
-  from: "stones" | "wall";
+  from: "stones" | "wall" | "change" | "gate";
+  /** What was built before and goes along. */
+  has?: readonly Goal["id"][];
+  /** What is said when it is built, when one keeps it for the next step. */
+  keeps?: string;
 }
 export const rungs: readonly [Rung, ...Rung[]] = [
   { goal: "water", from: "stones" },
   { goal: "water", from: "wall" },
+  { goal: "water", from: "change" },
   { goal: "carbon", from: "stones" },
+  { goal: "oxygen", from: "wall", keeps: "חמצן. שומרים אותו, ומרכיבים עכשיו מים." },
+  {
+    goal: "water",
+    from: "wall",
+    has: ["oxygen"],
+    keeps: "מים. עכשיו הולכים עם שניהם אל שער הברזל.",
+  },
+  { goal: "water", from: "gate", has: ["oxygen", "water"] },
 ];
 const KEY = "brainy.lab.rung";
 /** Where a player is on the way up. It stays on the device, and after the last rung it goes on from the second one. */
@@ -146,5 +173,68 @@ export function tryOut(goal: Goal, taken: readonly string[]): Tried {
   const free = goal.parts.reduce((sum, p, i) => sum + (parts[i] === -1 ? p.hands : 0), 0);
   return { middle, parts, extra, free, whole: middle >= 0 && free === 0 };
 }
+/** What the help says at the wall. Its formula tells what to take, and the help only how one reads it. */
+export const reads = (goal: Goal): readonly [string, string] => [
+  `כותבים את זה \u2066${goal.name}\u2069. כל אות היא יסוד, ומחפשים אותה בטבלה.`,
+  "מספר קטן ליד אות אומר כמה אטומים כאלה. בלי מספר: אחד.",
+];
+/** Another molecule to read. It is only looked at, and never asked for. */
+export interface Read {
+  name: string;
+  formula: string;
+  /** Each letter of it, in its order, with how many there are. */
+  of: readonly { symbol: string; name: string; many: number }[];
+}
+const others: readonly Read[] = [
+  {
+    name: "מתאן",
+    formula: "CH₄",
+    of: [
+      { symbol: "C", name: "פחמן", many: 1 },
+      { symbol: "H", name: "מימן", many: 4 },
+    ],
+  },
+  {
+    name: "אמוניה",
+    formula: "NH₃",
+    of: [
+      { symbol: "N", name: "חנקן", many: 1 },
+      { symbol: "H", name: "מימן", many: 3 },
+    ],
+  },
+  {
+    name: "מלח",
+    formula: "NaCl",
+    of: [
+      { symbol: "Na", name: "נתרן", many: 1 },
+      { symbol: "Cl", name: "כלור", many: 1 },
+    ],
+  },
+  { name: "חנקן", formula: "N₂", of: [{ symbol: "N", name: "חנקן", many: 2 }] },
+];
+/** One with other numbers, so that whoever counts has to count again. */
+export function readLike({ middle, parts }: Goal, turn = 0): Read {
+  const own = [middle, ...parts.map((p) => p.atom)];
+  const all = others.filter(({ of }) =>
+    of.every(({ name, many }) => own.filter((a) => atoms[a].name === name).length !== many),
+  );
+  return (all[turn % Math.max(1, all.length)] ?? others[0]) as Read;
+}
+/** What is said at each step of it. */
+export const readSteps = ({ name, formula, of }: Read): readonly { name: string; text: string }[] => {
+  const one = (symbol: string) => `\u2066${symbol}\u2069`;
+  const total = of.reduce((sum, { many }) => sum + many, 0);
+  return [
+    { name: `מה יש ב${name}?`, text: `כותבים ${one(formula)}. קוראים אות אחר אות.` },
+    {
+      name: of.map((o) => `${one(o.symbol)}: ${o.name}`).join(", "),
+      text: "את האותיות האלה מחפשים בטבלה.",
+    },
+    {
+      name: of.map((o) => `${o.many === 1 ? "אטום אחד" : `${o.many} אטומים`} של ${o.name}`).join(", "),
+      text: `המספר הקטן אומר כמה. ביחד לוקחים ${total}.`,
+    },
+  ];
+};
 /** How one says a number of hands. */
 export const handsOf = (n: number) => (n === 1 ? "יד אחת" : n === 2 ? "שתי ידיים" : `${n} ידיים`);

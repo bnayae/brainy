@@ -1,0 +1,29 @@
+{
+  "id": "letters",
+  "gameId": "garden-lab",
+  "title": "אותיות שמשנות",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "eyes",
+      "places": [{ "snp": "rs12913832", "chromosome": 15, "letters": ["A", "G"], "more": "A" }],
+      "sources": ["Sturm 2008, PMC2427173", "Visser 2012, PMC3290780"]
+    },
+    {
+      "id": "skin",
+      "places": [
+        { "snp": "rs1426654", "chromosome": 15, "letters": ["A", "G"], "more": "G" },
+        { "snp": "rs16891982", "chromosome": 5, "letters": ["C", "G"], "more": "C" },
+        { "snp": "rs6510760", "chromosome": 19, "letters": ["A", "G"], "more": "A" },
+        { "snp": "rs7948623", "chromosome": 11, "letters": ["A", "T"], "more": "T" }
+      ],
+      "sources": ["Crawford 2017, Science", "PMC7927184"]
+    },
+    {
+      "id": "hair",
+      "places": [{ "snp": "rs12821256", "chromosome": 12, "letters": ["A", "G"], "more": "A" }],
+      "sources": ["Guenther 2014, PMC4704868"]
+    }
+  ]
+}

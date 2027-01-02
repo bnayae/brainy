@@ -59,7 +59,7 @@ export interface Site {
   /** The left side of a floor in the world. */
   leftOf(floor: FloorPlan): number;
   /** Where the things around a floor are. */
-  planOf(floor: FloorPlan, upright: boolean): Plan;
+  planOf(floor: FloorPlan, upright: boolean, across?: number): Plan;
   /** Whether a tile is still on the ground that belongs to the game. */
   holds(floor: FloorPlan, tile: Tile): boolean;
   /** How high one stands. */

@@ -33,6 +33,8 @@
   --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
   /* A way to another subject. */
   --link: #ffd68a;
+  /* What water pushes, beside what the wind does. */
+  --water: #8fdcff;
   --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
   /* The shape of everything: a thin line and round corners. What is pressed is a pill, and what is read has soft corners. */
   --edge: 1px;
@@ -60,6 +62,19 @@
   --picked: #ffffff;
   --picked-soft: #3d2a86;
 
+  /* Two words that only one sound tells apart: the one that is meant, and the one that came out. */
+  --word-meant: #8fdcff;
+  --word-other: #ffc27a;
+  /* And a third one beside them, where three are compared. */
+  --word-third: #ff9f8f;
+
+  /* How a visit ended, on the page about how one played here. Each has a drawing and a word beside it too. */
+  --visit-over: #00a888;
+  --visit-hard: #e76624;
+  --visit-peek: #9887ef;
+  --visit-some: #8d95a8;
+  --on-visit: #0d0e16;
+
   /* The name of the app, and what it stands on while a world is loading. */
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
@@ -73,6 +88,8 @@
   /* What goes on from here is light too: seen through, with a fuller line and a little light around it. Never solid. */
   --go: rgb(255 255 255 / 0.16);
   --glow: 0 0 14px rgb(255 255 255 / 0.32);
+  /* The one thing to press now. */
+  --calls: 0 0 0 5px rgb(255 255 255 / 0.3), 0 0 24px rgb(255 255 255 / 0.65);
   /* What becomes of the world while there is something to read over it, and a thin line there. */
   --veil: blur(9px) brightness(0.46);
   --thin: rgb(255 255 255 / 0.24);
@@ -123,6 +140,16 @@
   --picked: #111111;
   --picked-soft: #ffffff;
 
+  --word-meant: #0b5a80;
+  --word-other: #8a4600;
+  --word-third: #a3301f;
+
+  --visit-over: #ffffff;
+  --visit-hard: #ffffff;
+  --visit-peek: #ffffff;
+  --visit-some: #ffffff;
+  --on-visit: #111111;
+
   --brand: #111111;
   --brand-back: #ffffff;
 
@@ -133,6 +160,7 @@
   --halo: rgb(255 255 255 / 0.9);
   --go: rgb(17 17 17 / 0.08);
   --glow: 0 0 0 3px rgb(17 17 17 / 0.12);
+  --calls: 0 0 0 7px rgb(17 17 17 / 0.28);
   --veil: blur(6px) contrast(0.35) brightness(1.6);
   --thin: rgb(17 17 17 / 0.5);
   --night-deep: #ffffff;

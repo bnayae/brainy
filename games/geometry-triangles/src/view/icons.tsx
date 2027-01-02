@@ -17,12 +17,11 @@ export const Roofs = () => (
     <path d="M2.500 12 8 6l5.500 6v7.500h-11zM13.500 12l5-4.500 3 4.500v7.500h-8M6.500 19.500V15h3v4.500" />
   </Icon>
 );
-/** Into the light: what the action does at the gate. */
-export const GoIn = () => (
-  <svg viewBox="0 0 48 48" aria-hidden="true">
-    <path d="M20 8h18v32H20" fill="currentColor" fillOpacity=".22" strokeWidth="3.6" />
-    <path d="M6 24h20M19 16l8 8-8 8" strokeWidth="3.6" />
-  </svg>
+/** A triangle on its stand: back to the question about it. */
+export const Statue = () => (
+  <Icon>
+    <path d="M4.500 13.500 10 3.500l9.500 10zM7 13.500v7h10v-7M5 20.500h14" />
+  </Icon>
 );
 /** This one: what the circle that one stands in stands for. */
 export const Pick = () => (

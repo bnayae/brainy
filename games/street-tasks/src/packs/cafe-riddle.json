@@ -1,0 +1,18 @@
+{
+  "id": "boards",
+  "gameId": "cafe-riddle",
+  "title": "הלוח של בית הקפה",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "cafe",
+      "signs": ["cup", "cookie"],
+      "shows": ["apple", "pear"],
+      "lines": [[2, 0], [1, 1]],
+      "asks": 1,
+      "least": [6, 3],
+      "most": [15, 13]
+    }
+  ]
+}

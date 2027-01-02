@@ -1,13 +1,17 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Doer, Doing } from "../../../characters/strike";
 import type { Made, Task } from "../data";
 import type { Tile } from "../table";
 import { Build } from "./build";
+import { Change } from "./change";
+import { Gate } from "./gate";
 import { Gather } from "./gather";
 import { Ladder } from "./goals";
 import { Ice } from "./ice";
 import { Proteins } from "./proteins";
 import { type Drawn, ease, type Sounds, type Stage } from "./stage";
+import { Waters } from "./waters";
 
 const RAD = Math.PI / 180;
 /** Seconds until the eye is where one sees all of a stage, and until it is back behind the player. */
@@ -22,6 +26,8 @@ export class Joins {
   readonly ground = new T.Group();
   readonly over = new T.Group();
   readonly #all: Stage[];
+  readonly #gate: Gate;
+  readonly #waters: Waters;
   #now: Stage | null = null;
   #here = false;
   #look = 0;
@@ -46,14 +52,18 @@ export class Joins {
   }) {
     this.#onTask = o.onTask;
     const ladder = new Ladder();
+    this.#waters = new Waters(o.compile);
+    this.#gate = new Gate(o.onSound, ladder);
     this.#all = [
       new Build(o.onSound, ladder),
-      new Gather(o, ladder),
+      new Gather(o, ladder, this.#waters),
+      new Change(o.onSound, ladder, this.#waters),
+      this.#gate,
       new Ice(o.onSound),
       new Proteins(o.onSound, o.behind, o.light),
     ];
     this.ground.add(...this.#all.map((s) => s.ground));
-    this.over.add(...this.#all.flatMap((s) => s.over ?? []));
+    this.over.add(this.#waters.group, ...this.#all.flatMap((s) => s.over ?? []));
   }
   /** Somebody is on a stage. */
   get on() {
@@ -73,6 +83,10 @@ export class Joins {
   get pointsAt(): string | undefined {
     return this.#here ? this.#now?.pointsAt : undefined;
   }
+  /** Where the iron gate is in what somebody does there, in seconds. Null: it is on its own. */
+  get gate(): number | null {
+    return this.#gate.story;
+  }
   /** The elements that stay lit on the wall. */
   get lit(): readonly string[] {
     return this.#now?.lit ?? [];
@@ -91,6 +105,9 @@ export class Joins {
   }
   hint() {
     this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
   }
   made(): Made[] {
     return this.#here ? (this.#now?.made() ?? []) : [];
@@ -136,7 +153,8 @@ export class Joins {
         out,
       );
     }
-    this.#tell();
+    this.#waters.step(dt);
+    this.#tell(her);
     if (this.#now && this.#look > 0) {
       const { foot, yaw, back, high, to, fov } = this.#now.view(up);
       const eye = this.#eye;
@@ -154,11 +172,13 @@ export class Joins {
     return out;
   }
   dispose() {
+    this.#waters.dispose();
     for (const s of this.#all) s.dispose?.();
   }
   /** The page hears only what is new. */
-  #tell() {
-    const task = this.#here ? (this.#now?.says() ?? null) : null;
+  #tell(her: T.Vector3) {
+    const errand = () => this.#all.reduce<Task | null>((task, s) => task ?? s.errand?.(her) ?? null, null);
+    const task = this.#here ? (this.#now?.says() ?? null) : errand();
     const key = JSON.stringify(task);
     if (key === this.#said) return;
     this.#said = key;

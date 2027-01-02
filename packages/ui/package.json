@@ -7,9 +7,15 @@
     ".": "./src/index.tsx",
     "./bag": "./src/bag/index.tsx",
     "./found": "./src/bag/Found.tsx",
+    "./points": "./src/points/index.tsx",
+    "./points.css": "./src/points/points.css",
+    "./explain": "./src/Explain.tsx",
     "./cards": "./src/cards/index.tsx",
     "./styles.css": "./src/styles.css"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "dependencies": {
     "@brainy/game-sdk": "0.1.0",
     "@fontsource-variable/fredoka": "6.0.0",

@@ -21,7 +21,15 @@ export interface Walk {
   ends?: [side: number, from: number, to: number][];
 }
 type Box = [x: number, z: number, turn: number, wide: number, deep: number];
-type Solid = [x: number, z: number, turn: number, wide: number, deep: number, from: number, to: number];
+export type Solid = [
+  x: number,
+  z: number,
+  turn: number,
+  wide: number,
+  deep: number,
+  from: number,
+  to: number,
+];
 type Point = [number, number, number];
 /** The camera behind the player: how far it is, the turn it is going to and the turn it has, to stay clear of walls. */
 export interface Eye {
@@ -139,6 +147,16 @@ export function clear(walk: Walk, x: number, y: number, z: number, skip: Solid[]
   const [x0, x1, z0, z1] = walk.room;
   if (x < x0 + GAP || x > x1 - GAP || z < z0 + GAP || z > z1 - GAP) return false;
   return !walk.solids.some((q) => !skip.includes(q) && inside(q, x, y, z, GAP));
+}
+/** Whether something solid stands between an eye and what it looks for, such as a table with the circle behind it. */
+export function hides(walk: Walk, [x, y, z]: Point, [a, b, c]: Point): boolean {
+  const n = Math.ceil(Math.hypot(a - x, b - y, c - z) / 0.2);
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const at: Point = [x + (a - x) * k, y + (b - y) * k, z + (c - z) * k];
+    if (walk.solids.some((q) => inside(q, ...at, 0))) return true;
+  }
+  return false;
 }
 /**
  * Where the camera stands behind her. Nothing in the world is ever cut away or hidden to make room: the camera comes closer instead,

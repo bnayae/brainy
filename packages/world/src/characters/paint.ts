@@ -26,6 +26,8 @@ export interface Paint {
   /** What the sun does to a colour, and what is left of it in the shade. */
   sun: string;
   shade: string;
+  /** How wide the step from light to shade is, for big and flat clothes. Without it, as sharp as it is drawn. */
+  soft?: number;
   /** The bright edge on the side of the sun. */
   edge: string;
   /** How dark the shadow on the ground is, from 0 to 1. */
@@ -49,11 +51,17 @@ const LINE = { painted: 0.0045, inked: 0.011, file: 0.0025, hair: 0.45 };
 const DEEP = 0.003;
 
 const skinned = /* glsl */ `
+#ifdef LIT
+attribute vec3 lit;
+#define FACING lit
+#else
+#define FACING normal
+#endif
 #include <common>
 #include <skinning_pars_vertex>
 #include <morphtarget_pars_vertex>`;
 const place = /* glsl */ `
-vec3 objectNormal = normal;
+vec3 objectNormal = FACING;
 vec3 transformed = position;
 #include <morphtarget_vertex>
 #include <skinbase_vertex>
@@ -66,9 +74,19 @@ ${"attribute vec4 paint;"}
 varying vec4 vPaint;
 varying vec2 vMap;
 varying vec3 vNormal, vWorld;
+// Where some parts became one (gather.ts), each point says what its part was: flat or round, and how far behind it lies.
+#ifdef PARTS
+attribute vec2 part;
+varying float flat_;
+#define behind part.y
+#else
 uniform float behind;
+#endif
 void main() {
   ${place}
+  #ifdef PARTS
+  flat_ = part.x;
+  #endif
   vPaint = paint;
   vMap = uv;
   vNormal = mat3(modelMatrix) * objectNormal;
@@ -81,7 +99,12 @@ void main() {
 const fragment = /* glsl */ `
 #include <common>
 uniform sampler2D map;
-uniform float useMap, inked, flat_, lampPower, lid, isEye, isLens;
+uniform float useMap, soft, inked, lampPower, lid, isEye, isLens, clear;
+#ifdef PARTS
+varying float flat_;
+#else
+uniform float flat_;
+#endif
 uniform vec3 sun, sunColor, shade, edge, lamp, energy, lidColor;
 uniform vec2 gaze;
 varying vec4 vPaint;
@@ -115,23 +138,34 @@ void main() {
     c.rgb = isLens > 0.5 ? vec3(0.05) : vec3(mix(0.03, 1.0, wash) * mix(0.5, 1.0, lit));
   } else {
     float d = dot(n, sun);
-    float w = fwidth(d) + 0.03;
+    // Round is 0 and flat is 1. Between them: round, and its shade comes softly, where the file brings its own light.
+    float w = fwidth(d) + soft + (flat_ < 0.5 ? flat_ : 0.0) * 1.3;
     c.rgb *= flat_ > 0.5 ? mix(shade, sunColor, 0.75) : mix(shade, sunColor, smoothstep(-0.1 - w, -0.1 + w, d));
     if (flat_ < 0.5) {
       vec3 to = lamp - vWorld;
       float far = dot(to, to);
       c.rgb += (c.rgb + 0.05) * energy * lampPower * (0.35 + 0.65 * max(0.0, dot(n, to * inversesqrt(far)))) / (0.12 + far * 2.0);
       float rim = 1.0 - max(0.0, dot(n, normalize(cameraPosition - vWorld)));
-      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (c.rgb * 1.2 + 0.015);
+      if (gl_FrontFacing) c.rgb += edge * smoothstep(0.62, 0.74, rim) * smoothstep(0.0, 0.4, dot(n, sun)) * (1.0 - 2.4 * flat_) * (c.rgb * 1.2 + 0.015);
     }
   }
-  gl_FragColor = c;
+  // The fourth number of a part that isn't clear belongs to its line.
+  gl_FragColor = vec4(c.rgb, mix(1.0, c.a, clear));
   #include <colorspace_fragment>
 }`;
 
-/** The line around the body: the file brings the body once more, a little bigger and inside out. */
+/** The line around the body: the file brings the body once more, a little bigger and inside out. The fourth
+ * number of its paint says how much of the width each point gets: a thin line for a thin string. */
 const outline = /* glsl */ `${skinned}
-uniform float wide, out_, deep;
+attribute vec4 paint;
+uniform float out_;
+#ifdef PARTS
+attribute vec2 part;
+#define wide part.x
+#define deep part.y
+#else
+uniform float wide, deep;
+#endif
 varying float vHigh;
 void main() {
   ${place}
@@ -139,7 +173,7 @@ void main() {
   vec2 n = normalize((viewMatrix * modelMatrix * vec4(objectNormal, 0.0)).xyz).xy;
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
-  view.xy += n * wide * out_;
+  view.xy += n * wide * out_ * paint.a;
   view.z -= deep;
   gl_Position = projectionMatrix * view;
 }`;
@@ -195,6 +229,7 @@ export function dress(
     sunColor: { value: new Color(paint.sun).multiplyScalar(paint.bright ?? 1) },
     shade: { value: new Color(paint.shade).multiplyScalar(paint.bright ?? 1) },
     edge: { value: new Color(paint.edge) },
+    soft: { value: paint.soft ?? 0.03 },
     inked: { value: paint.inked ? 1 : 0 },
   };
   const ink = new Color(paint.inked ? "#111111" : "#1d1420");
@@ -205,9 +240,13 @@ export function dress(
     const [, kind = "", order = "0"] = m.name.match(/^([a-z]+)(\d*)/) ?? [];
     const g = m.geometry;
     m.frustumCulled = false;
+    // A file may say how a part is lit when that isn't how it is shaped: a drawn face and drawn hair are lit like a ball.
+    const lit = g.getAttribute("normal");
+    if (lit) g.setAttribute("lit", lit).deleteAttribute("normal");
     smooth(g);
     meshes.push(m);
     if (m.name.endsWith("-line")) {
+      g.setAttribute("paint", g.getAttribute("color"));
       m.material = new ShaderMaterial({
         uniforms: {
           wide: { value: paint.inked ? LINE.inked : LINE.painted },
@@ -234,15 +273,16 @@ export function dress(
         ...shared,
         map: { value: map },
         useMap: { value: map ? 1 : 0 },
-        flat_: { value: flat ? 1 : 0 },
+        flat_: { value: flat ? 1 : lit ? 0.25 : 0 },
         // The lining of a jacket lies so close to it that in a light file it could show through.
         behind: { value: kind === "plain" ? 0.015 : 0 },
+        clear: { value: clear ? 1 : 0 },
         isEye: { value: eye ? 1 : 0 },
         isLens: { value: lens ? 1 : 0 },
         lid: { value: 0 },
         lidColor: { value: new Color("#a06a4e") },
       },
-      defines,
+      defines: lit ? { ...defines, LIT: 1 } : defines,
       vertexShader: vertex,
       fragmentShader: fragment,
       side: DoubleSide,

@@ -1,0 +1,489 @@
+{
+  "gameId": "times-apples",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "times-apples",
+  "title": "דוכן התפוחים",
+  "items": [
+    {
+      "id": "apples-take-8-3",
+      "level": 0,
+      "ask": "take",
+      "from": 8,
+      "take": 3,
+      "offers": [5, 4, 7]
+    },
+    {
+      "id": "apples-take-9-4",
+      "level": 0,
+      "ask": "take",
+      "from": 9,
+      "take": 4,
+      "offers": [6, 5, 4]
+    },
+    {
+      "id": "apples-take-7-3",
+      "level": 0,
+      "ask": "take",
+      "from": 7,
+      "take": 3,
+      "offers": [3, 6, 4]
+    },
+    {
+      "id": "apples-take-9-6",
+      "level": 0,
+      "ask": "take",
+      "from": 9,
+      "take": 6,
+      "offers": [3, 4, 2]
+    },
+    {
+      "id": "apples-take-8-5",
+      "level": 0,
+      "ask": "take",
+      "from": 8,
+      "take": 5,
+      "offers": [2, 3, 5]
+    },
+    {
+      "id": "apples-take-10-4",
+      "level": 0,
+      "ask": "take",
+      "from": 10,
+      "take": 4,
+      "offers": [7, 5, 6]
+    },
+    {
+      "id": "apples-take-10-7",
+      "level": 0,
+      "ask": "take",
+      "from": 10,
+      "take": 7,
+      "offers": [3, 2, 5]
+    },
+    {
+      "id": "apples-take-7-4",
+      "level": 0,
+      "ask": "take",
+      "from": 7,
+      "take": 4,
+      "offers": [4, 3, 2]
+    },
+    {
+      "id": "apples-take-9-2",
+      "level": 0,
+      "ask": "take",
+      "from": 9,
+      "take": 2,
+      "offers": [6, 9, 7]
+    },
+    {
+      "id": "apples-take-10-3",
+      "level": 0,
+      "ask": "take",
+      "from": 10,
+      "take": 3,
+      "offers": [7, 8, 6]
+    },
+    {
+      "id": "apples-take-8-6",
+      "level": 0,
+      "ask": "take",
+      "from": 8,
+      "take": 6,
+      "offers": [1, 2, 4]
+    },
+    {
+      "id": "apples-take-9-5",
+      "level": 0,
+      "ask": "take",
+      "from": 9,
+      "take": 5,
+      "offers": [5, 3, 4]
+    },
+    {
+      "id": "apples-ten-14-6",
+      "level": 1,
+      "ask": "ten",
+      "from": 14,
+      "take": 6,
+      "offers": [8, 7, 9]
+    },
+    {
+      "id": "apples-ten-13-5",
+      "level": 1,
+      "ask": "ten",
+      "from": 13,
+      "take": 5,
+      "offers": [9, 8, 12]
+    },
+    {
+      "id": "apples-ten-12-7",
+      "level": 1,
+      "ask": "ten",
+      "from": 12,
+      "take": 7,
+      "offers": [4, 6, 5]
+    },
+    {
+      "id": "apples-ten-15-8",
+      "level": 1,
+      "ask": "ten",
+      "from": 15,
+      "take": 8,
+      "offers": [7, 8, 13]
+    },
+    {
+      "id": "apples-ten-11-4",
+      "level": 1,
+      "ask": "ten",
+      "from": 11,
+      "take": 4,
+      "offers": [6, 7, 8]
+    },
+    {
+      "id": "apples-ten-16-9",
+      "level": 1,
+      "ask": "ten",
+      "from": 16,
+      "take": 9,
+      "offers": [8, 13, 7]
+    },
+    {
+      "id": "apples-ten-13-8",
+      "level": 1,
+      "ask": "ten",
+      "from": 13,
+      "take": 8,
+      "offers": [5, 4, 6]
+    },
+    {
+      "id": "apples-ten-12-4",
+      "level": 1,
+      "ask": "ten",
+      "from": 12,
+      "take": 4,
+      "offers": [9, 8, 12]
+    },
+    {
+      "id": "apples-ten-17-9",
+      "level": 1,
+      "ask": "ten",
+      "from": 17,
+      "take": 9,
+      "offers": [7, 9, 8]
+    },
+    {
+      "id": "apples-ten-14-8",
+      "level": 1,
+      "ask": "ten",
+      "from": 14,
+      "take": 8,
+      "offers": [6, 7, 14]
+    },
+    {
+      "id": "apples-ten-15-7",
+      "level": 1,
+      "ask": "ten",
+      "from": 15,
+      "take": 7,
+      "offers": [7, 8, 9]
+    },
+    {
+      "id": "apples-ten-11-6",
+      "level": 1,
+      "ask": "ten",
+      "from": 11,
+      "take": 6,
+      "offers": [6, 15, 5]
+    },
+    {
+      "id": "apples-took-43-5",
+      "level": 2,
+      "ask": "took",
+      "from": 43,
+      "take": 5,
+      "offers": [5, 4, 7]
+    },
+    {
+      "id": "apples-took-31-4",
+      "level": 2,
+      "ask": "took",
+      "from": 31,
+      "take": 4,
+      "offers": [14, 4, 5]
+    },
+    {
+      "id": "apples-took-52-6",
+      "level": 2,
+      "ask": "took",
+      "from": 52,
+      "take": 6,
+      "offers": [5, 8, 6]
+    },
+    {
+      "id": "apples-took-24-6",
+      "level": 2,
+      "ask": "took",
+      "from": 24,
+      "take": 6,
+      "offers": [6, 16, 7]
+    },
+    {
+      "id": "apples-took-41-5",
+      "level": 2,
+      "ask": "took",
+      "from": 41,
+      "take": 5,
+      "offers": [4, 5, 7]
+    },
+    {
+      "id": "apples-took-33-4",
+      "level": 2,
+      "ask": "took",
+      "from": 33,
+      "take": 4,
+      "offers": [14, 5, 4]
+    },
+    {
+      "id": "apples-took-50-12",
+      "level": 2,
+      "ask": "took",
+      "from": 50,
+      "take": 12,
+      "offers": [12, 11, 14]
+    },
+    {
+      "id": "apples-took-42-8",
+      "level": 2,
+      "ask": "took",
+      "from": 42,
+      "take": 8,
+      "offers": [18, 8, 9]
+    },
+    {
+      "id": "apples-took-25-8",
+      "level": 2,
+      "ask": "took",
+      "from": 25,
+      "take": 8,
+      "offers": [7, 10, 8]
+    },
+    {
+      "id": "apples-took-60-13",
+      "level": 2,
+      "ask": "took",
+      "from": 60,
+      "take": 13,
+      "offers": [13, 23, 14]
+    },
+    {
+      "id": "apples-took-34-8",
+      "level": 2,
+      "ask": "took",
+      "from": 34,
+      "take": 8,
+      "offers": [7, 8, 10]
+    },
+    {
+      "id": "apples-took-53-5",
+      "level": 2,
+      "ask": "took",
+      "from": 53,
+      "take": 5,
+      "offers": [15, 6, 5]
+    },
+    {
+      "id": "apples-rows-47-30",
+      "level": 3,
+      "ask": "rows",
+      "from": 47,
+      "take": 30,
+      "offers": [17, 7, 27]
+    },
+    {
+      "id": "apples-rows-36-20",
+      "level": 3,
+      "ask": "rows",
+      "from": 36,
+      "take": 20,
+      "offers": [26, 16, 34]
+    },
+    {
+      "id": "apples-rows-58-40",
+      "level": 3,
+      "ask": "rows",
+      "from": 58,
+      "take": 40,
+      "offers": [8, 28, 18]
+    },
+    {
+      "id": "apples-rows-45-20",
+      "level": 3,
+      "ask": "rows",
+      "from": 45,
+      "take": 20,
+      "offers": [25, 35, 43]
+    },
+    {
+      "id": "apples-rows-52-30",
+      "level": 3,
+      "ask": "rows",
+      "from": 52,
+      "take": 30,
+      "offers": [12, 22, 32]
+    },
+    {
+      "id": "apples-rows-39-10",
+      "level": 3,
+      "ask": "rows",
+      "from": 39,
+      "take": 10,
+      "offers": [39, 38, 29]
+    },
+    {
+      "id": "apples-rows-54-20",
+      "level": 3,
+      "ask": "rows",
+      "from": 54,
+      "take": 20,
+      "offers": [34, 24, 44]
+    },
+    {
+      "id": "apples-rows-43-20",
+      "level": 3,
+      "ask": "rows",
+      "from": 43,
+      "take": 20,
+      "offers": [33, 23, 41]
+    },
+    {
+      "id": "apples-rows-57-30",
+      "level": 3,
+      "ask": "rows",
+      "from": 57,
+      "take": 30,
+      "offers": [17, 37, 27]
+    },
+    {
+      "id": "apples-rows-34-10",
+      "level": 3,
+      "ask": "rows",
+      "from": 34,
+      "take": 10,
+      "offers": [24, 34, 33]
+    },
+    {
+      "id": "apples-rows-48-20",
+      "level": 3,
+      "ask": "rows",
+      "from": 48,
+      "take": 20,
+      "offers": [18, 28, 38]
+    },
+    {
+      "id": "apples-rows-56-40",
+      "level": 3,
+      "ask": "rows",
+      "from": 56,
+      "take": 40,
+      "offers": [26, 52, 16]
+    },
+    {
+      "id": "apples-near-45-19",
+      "level": 4,
+      "ask": "near",
+      "from": 45,
+      "take": 19,
+      "offers": [26, 24, 25]
+    },
+    {
+      "id": "apples-near-34-18",
+      "level": 4,
+      "ask": "near",
+      "from": 34,
+      "take": 18,
+      "offers": [12, 16, 26]
+    },
+    {
+      "id": "apples-near-52-29",
+      "level": 4,
+      "ask": "near",
+      "from": 52,
+      "take": 29,
+      "offers": [21, 22, 23]
+    },
+    {
+      "id": "apples-near-43-19",
+      "level": 4,
+      "ask": "near",
+      "from": 43,
+      "take": 19,
+      "offers": [24, 22, 34]
+    },
+    {
+      "id": "apples-near-36-9",
+      "level": 4,
+      "ask": "near",
+      "from": 36,
+      "take": 9,
+      "offers": [25, 27, 26]
+    },
+    {
+      "id": "apples-near-51-28",
+      "level": 4,
+      "ask": "near",
+      "from": 51,
+      "take": 28,
+      "offers": [19, 33, 23]
+    },
+    {
+      "id": "apples-near-47-29",
+      "level": 4,
+      "ask": "near",
+      "from": 47,
+      "take": 29,
+      "offers": [18, 16, 17]
+    },
+    {
+      "id": "apples-near-55-39",
+      "level": 4,
+      "ask": "near",
+      "from": 55,
+      "take": 39,
+      "offers": [14, 16, 26]
+    },
+    {
+      "id": "apples-near-42-18",
+      "level": 4,
+      "ask": "near",
+      "from": 42,
+      "take": 18,
+      "offers": [20, 22, 24]
+    },
+    {
+      "id": "apples-near-54-19",
+      "level": 4,
+      "ask": "near",
+      "from": 54,
+      "take": 19,
+      "offers": [35, 33, 45]
+    },
+    {
+      "id": "apples-near-33-19",
+      "level": 4,
+      "ask": "near",
+      "from": 33,
+      "take": 19,
+      "offers": [12, 14, 13]
+    },
+    {
+      "id": "apples-near-56-38",
+      "level": 4,
+      "ask": "near",
+      "from": 56,
+      "take": 38,
+      "offers": [14, 28, 18]
+    }
+  ]
+}

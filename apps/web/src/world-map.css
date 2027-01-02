@@ -9,8 +9,8 @@
   padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
     calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
   overflow: hidden;
-  /* Two fingers are ours, and one moves the near map. */
-  touch-action: pan-x pan-y;
+  /* One finger moves the near map, and two look from further away. */
+  touch-action: none;
   background: var(--paper);
   animation: wm-in var(--calm) ease-out;
 }
@@ -70,6 +70,9 @@
   padding-inline-start: 6px;
   font-size: var(--text-l);
   text-shadow: 0 1px 3px var(--halo);
+}
+.wm button {
+  -webkit-tap-highlight-color: transparent;
 }
 .wm .b-button {
   min-height: 48px;
@@ -200,23 +203,36 @@
   flex: 1 1 auto;
   padding: 0 14px;
 }
-/* The place from above, as big as it takes to fill the screen. One moves it with a finger. */
+/* The city from above. A finger moves it, and in every picture it is put where it belongs (roam.ts). */
 .wm-roll {
   position: absolute;
   z-index: 1;
   inset: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
-.wm-roll::-webkit-scrollbar {
-  display: none;
+.wm-roll:active {
+  cursor: grabbing;
 }
-.wm-near {
-  position: relative;
-  width: max(100vw, 100dvh * var(--ratio));
-  aspect-ratio: var(--ratio);
-  background: var(--shade) center / 100% 100%;
+.wm-city {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: translate;
+}
+.wm-city > i {
+  position: absolute;
+  background: center / 100% 100% no-repeat;
+}
+.wm-city > .wm-roofs {
+  background-repeat: repeat;
+}
+/* A place that isn't on this device yet is there, without its colours. */
+.wm-city > [data-closed] {
+  background-size: cover;
+  filter: grayscale(1) brightness(0.55) blur(3px);
 }
 /* The words over it stay readable on every ground. */
 .wm:has(.wm-roll) > header::before {
@@ -228,46 +244,99 @@
   background: linear-gradient(var(--shade), transparent);
   pointer-events: none;
 }
-/* The pins stay on the screen while the map moves under them. The finger goes through between them. */
+/* The names stand over the map. A finger that begins on one of them drags the map as well. */
 .wm-pins {
   position: absolute;
-  z-index: 1;
   inset: 0;
-  direction: ltr;
-  pointer-events: none;
 }
-.wm-pins > svg {
+.wm-pins > u {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  fill: var(--line);
-  stroke: var(--line);
-  stroke-width: 2px;
-  filter: drop-shadow(0 1px 3px var(--halo));
+  top: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+  box-shadow: 0 1px 3px var(--halo);
+  transform-origin: 0 50%;
+}
+.wm-pins > u::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
 }
 .wm .wm-pins > button {
-  --round: 78px;
   position: absolute;
-  translate: -50% -50%;
+  top: 0;
+  left: 0;
+  will-change: translate;
+  touch-action: none;
+}
+.wm .wm-pins > button:not(.wm-me) {
+  --round: 78px;
   gap: 4px;
   width: 116px;
   height: 118px;
   align-content: start;
   direction: rtl;
-  pointer-events: auto;
 }
-.wm .wm-pins[data-small] > button {
+@media (prefers-reduced-motion: no-preference) {
+  .wm-pins > button {
+    animation: wm-in var(--calm) ease-out;
+  }
+}
+.wm .wm-pins[data-small] > button:not(.wm-me) {
   --round: 58px;
   width: 96px;
   height: 98px;
 }
+/* What was on the screen a moment ago. */
+.wm .wm-pins > [data-gone] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--calm),
+    visibility var(--calm);
+}
+.wm-pins > u:has(+ [data-gone]) {
+  display: none;
+}
+.wm .wm-pins > button[aria-disabled] {
+  cursor: inherit;
+}
+.wm-pins em {
+  margin-top: -4px;
+  font-style: normal;
+  font-weight: 700;
+}
+/* What isn't on this device yet says so inside its window, so that the name keeps its room. */
+.wm-pins > [data-closed] > em {
+  position: absolute;
+  top: calc(var(--round) / 2);
+  max-width: var(--round);
+  margin: 0;
+  line-height: 1.15;
+  text-align: center;
+  translate: 0 -50%;
+}
+.wm-pins > [data-closed] > i > img {
+  filter: grayscale(1) brightness(0.55);
+}
 /* A small arrow on the ring: what it leads to is over there, off the screen. */
 .wm-pins button > s {
+  display: none;
   position: absolute;
   top: calc(var(--round) / 2 - 8px);
   left: calc(50% - 8px);
   width: 16px;
   height: 16px;
+  rotate: var(--way, 0rad);
+}
+.wm-pins button[data-away] > s {
+  display: block;
 }
 .wm-pins button > s::before {
   content: "";
@@ -277,23 +346,36 @@
   background: var(--primary);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.wm-me {
-  position: absolute;
-  translate: -50% -50%;
+/* Whoever plays. Off the screen it waits at the edge, and a press there leads back to it. */
+.wm .wm-me {
+  --round: 56px;
   display: grid;
   justify-items: center;
-  font-size: var(--text-s);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--text-s) / 1.15 var(--font-text);
   pointer-events: none;
 }
-.wm-me img {
-  width: 50px;
-  height: 50px;
-  object-fit: cover;
+.wm .wm-me[data-away] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.wm-me b {
+  display: block;
+  width: var(--round);
+  height: var(--round);
   border: 3px solid var(--primary);
   border-radius: 50%;
   box-shadow: 0 6px 18px var(--halo);
+  overflow: hidden;
 }
-.wm-me b {
+.wm-me:focus-visible b {
+  outline: 3px solid var(--line);
+  outline-offset: 4px;
+}
+.wm-me span {
   text-shadow:
     0 1px 3px var(--halo),
     0 0 8px var(--halo);

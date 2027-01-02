@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
-import type { LabData, LabUniforms, Made, Task, Three, Told } from "./data";
+import type { Cloud, LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
 import { neon } from "./neon";
@@ -8,7 +8,7 @@ import { table, tilesOf } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
 
-export type { LabData, Made, Task, Told } from "./data";
+export type { Cloud, LabData, Made, Task, Told } from "./data";
 
 export interface LabOptions extends LabUniforms {
   data: LabData;
@@ -31,14 +31,18 @@ export interface LabOptions extends LabUniforms {
 /** Rust begins in spots, joins, and leaves a paler orange where it is newest. */
 const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust.xyz);if(rust.w<.01||d>rust.w+.8)return c;
  float n=vn(p.zy*7.+3.)*.55+vn(p.zy*17.)*.3+vn(p.zy*41.)*.15,far=rust.w-d+(n-.5)*1.1,k=smoothstep(0.,.34,far),l=dot(c,vec3(.3,.59,.11));
- vec3 old=vec3(.36,.185,.105),fresh=vec3(.66,.34,.15);vec3 r=mix(fresh,old,smoothstep(.0,.42,far+(n-.5)*.8))*(.42+1.75*l);return mix(c,r,k*.94);}`;
+ vec3 old=vec3(.36,.185,.105),fresh=vec3(.66,.34,.15);vec3 r=mix(fresh,old,smoothstep(.0,.42,far+(n-.5)*.8))*(mix(.42,.8,smoothstep(1.5,2.4,rust.w))+1.75*l);return mix(c,r,k*.94);}`;
 
 /**
  * What the street of chemistry has and no other place: glass and what is in it, a sign of light, a line of light in the
  * ground, the wall of the elements, and what wakes when somebody comes near. Its code comes only with that street.
  */
+/** What is said to somebody who comes from another place. It stays until its words go away by themselves. */
+const GREETS = "greets";
 export class Lab {
   readonly joins: Joins;
+  /** Where the pool is: x, height, z, and how wide it is from its middle. */
+  readonly pool: readonly [x: number, y: number, z: number, r: number];
   readonly #wakes: ReturnType<typeof wakes>;
   readonly #wall: ReturnType<typeof table> | null;
   /** What may stand before the wall. */
@@ -52,6 +56,7 @@ export class Lab {
 
   constructor({ data, scene, houses, mist, light, onTask, onSound, over, compile, ...own }: LabOptions) {
     const { time, low } = own;
+    this.pool = [...data.wakes.pool.at, data.wakes.pool.r ?? 1];
     this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
     const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
     if (inside) scene.add(inside);
@@ -110,7 +115,8 @@ export class Lab {
     this.#wall?.step(dt, this.joins.quiet.wall, this.joins.lit);
     this.#dusk.value = this.joins.quiet.street;
     this.#awake =
-      this.#wakes.step(dt, at, cam, [w, h, ratio], calm, more, this.joins.on) || this.joins.look > 0;
+      this.#wakes.step(dt, at, cam, [w, h, ratio], calm, more, this.joins.on, this.joins.gate) ||
+      this.joins.look > 0;
   }
   /** Draws what is awake over the finished picture. */
   draw(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
@@ -134,12 +140,18 @@ export class Lab {
     if (told) this.#wall?.choose(null);
     return told ?? this.#wall?.tap(x, y, cam, this.#rest) ?? null;
   }
+  /** Lights some of the elements for as long as one is here, and says why. */
+  greets({ lights, name, text }: { lights: readonly string[]; name: string; text: string }): Told | null {
+    if (!this.#wall) return null;
+    this.#wall.shine(lights);
+    return { key: GREETS, name, text };
+  }
   hush() {
     this.#wall?.choose(null);
   }
   /** What was told about is still awake, or lit. */
   near(key: string): boolean {
-    return this.#wakes.near(key) || !!this.#wall?.near(key);
+    return key === GREETS || this.#wakes.near(key) || !!this.#wall?.near(key);
   }
   /** How much the eye should still rise, so that a chosen element stands under its words. */
   rise(cam: T.PerspectiveCamera): number {
@@ -148,8 +160,12 @@ export class Lab {
   /** What has just come about, the clearest first, for whoever wants to say more about it. */
   made(): readonly Made[] {
     // What is said about the water and the gas is about the pool, so the ones that somebody built aren't offered it.
-    const built = this.joins.made().filter((m) => m.name !== "water" && m.name !== "carbon");
+    const built = this.joins.made().filter((m) => m.name === "ice" || m.name === "proteins");
     return [...built, ...this.#wakes.made()];
+  }
+  /** The cloud over the pool, as long as it is there. */
+  get cloud(): Cloud | null {
+    return this.#wakes.cloud();
   }
   /** What is in the scene of the place is let go of with it. */
   dispose() {

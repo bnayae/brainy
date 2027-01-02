@@ -1,4 +1,13 @@
-import { type Color, Group, type Object3D, Vector3 } from "three";
+import {
+  type Color,
+  Frustum,
+  Group,
+  Matrix4,
+  type Object3D,
+  type PerspectiveCamera,
+  Sphere,
+  Vector3,
+} from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import type { Charge, ChargeOptions } from "./charge";
@@ -17,6 +26,12 @@ import type { Mixer } from "./tricks/sound";
 const TALL = 1.18;
 /** Which way it faces while it waits: to us, and a little to its right hand. */
 const TO_US = -0.5;
+
+/** A head of this many points or less has no eyes that one could see. */
+const FAINT = 8;
+const HEAD = 0.28;
+const [space, sight] = [new Matrix4(), new Frustum()];
+const all = new Sphere(new Vector3(), 1.5);
 
 /** Its own power, or another one that it has. */
 export type PowerName = keyof typeof powers | TrickName;
@@ -203,12 +218,35 @@ export class Player {
       out: (p: Vector3) => this.#out(p),
       side: () => this.#side,
     };
-    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted }) ?? null;
+    const helper = this.#helper && {
+      body: this.#helper,
+      color: this.#is.color,
+      inked: this.#paint.inked,
+      calm: this.#calm,
+    };
+    this.#doing = make?.({ body: this.#body, motion: this.#motion, tall: TALL, counted, helper }) ?? null;
   }
   #doing: Doing | null = null;
-  cheer() {
-    this.#wave = 0;
-    this.#glad = 0;
+  /** Waves, or stops waving. */
+  cheer(on = true) {
+    this.#wave = on ? 0 : 9;
+    if (on) this.#glad = 0;
+  }
+  /** Drawn in fewer goes, for somebody who is one of some in the picture. */
+  gather() {
+    this.#body.gather();
+  }
+  /**
+   * For somebody who only stands by: drawn only where the camera looks, and from afar without the small parts of the
+   * face. `high`: of the page, in points.
+   */
+  spare(cam: PerspectiveCamera, high: number) {
+    const { group } = this.#body;
+    group.getWorldPosition(all.center).y += 1;
+    sight.setFromProjectionMatrix(space.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    group.visible = sight.intersectsSphere(all);
+    const far = Math.max(0.1, all.center.distanceTo(cam.position));
+    this.#body.faint(((HEAD * (cam.projectionMatrix.elements[5] ?? 1)) / far) * (high / 2) < FAINT);
   }
   /** A smile. */
   glad() {
@@ -306,13 +344,14 @@ export async function summon(
   calm: () => boolean,
   signal: AbortSignal,
   onBytes: (n: number) => void = () => {},
+  far = false,
 ): Promise<Player> {
   const [skill, mine, other] = await Promise.all([
     skillOf(power.kind),
     bytes(file, onBytes, signal),
     power.helper ? bytes(power.helper, onBytes, signal) : undefined,
   ]);
-  const body = await readBody(mine, paint, power.color);
+  const body = await readBody(mine, paint, power.color, false, far);
   const helper = other && (await readBody(other, paint, power.color, true));
   return new Player(body, power, skill, paint, calm, helper, choiceOf({ id, power, more }), stance);
 }

@@ -5,13 +5,13 @@ import type { Arrival } from "./way";
 
 /** What the ways through are painted with, on one sheet, and where on it. packages/world/model/ways.py puts them there. */
 export const sheet: { url: string; boxes: Record<string, Box> } = {
-  url: new URL("../../assets/ways/sheet.webp", import.meta.url).href,
+  url: new URL("../../assets/ways/sheet.avif", import.meta.url).href,
   boxes: boxes as unknown as Record<string, Box>,
 };
 /** A street as one sees it on arriving there from the square. packages/world/model/arrivals.mjs takes them. */
 export const arrivals: Record<string, { url: string; seen: Arrival }> = {
   biology: {
-    url: new URL("../../assets/ways/to/biology.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/biology.avif", import.meta.url).href,
     seen: seen.biology,
   },
   chemistry: {
@@ -19,33 +19,53 @@ export const arrivals: Record<string, { url: string; seen: Arrival }> = {
     seen: seen.chemistry,
   },
   countries: {
-    url: new URL("../../assets/ways/to/countries.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/countries.avif", import.meta.url).href,
     seen: seen.countries,
   },
   forge: {
-    url: new URL("../../assets/ways/to/forge.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/forge.avif", import.meta.url).href,
     seen: seen.forge,
   },
   fractions: {
-    url: new URL("../../assets/ways/to/fractions.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/fractions.avif", import.meta.url).href,
     seen: seen.fractions,
   },
   geometry: {
-    url: new URL("../../assets/ways/to/geometry.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/geometry.avif", import.meta.url).href,
     seen: seen.geometry,
   },
   harbour: {
-    url: new URL("../../assets/ways/to/harbour.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/harbour.avif", import.meta.url).href,
     seen: seen.harbour,
   },
   languages: {
     url: new URL("../../assets/ways/to/languages.webp", import.meta.url).href,
     seen: seen.languages,
   },
+  physics: {
+    url: new URL("../../assets/ways/to/physics.avif", import.meta.url).href,
+    seen: seen.physics,
+  },
+  math: {
+    url: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
+    seen: seen.math,
+  },
+  square: {
+    url: new URL("../../assets/ways/to/square.avif", import.meta.url).href,
+    seen: seen.square,
+  },
+  sea: {
+    url: new URL("../../assets/ways/to/sea.avif", import.meta.url).href,
+    seen: seen.sea,
+  },
+  vessel: {
+    url: new URL("../../assets/ways/to/vessel.avif", import.meta.url).href,
+    seen: seen.vessel,
+  },
   times: {
-    url: new URL("../../assets/ways/to/times.webp", import.meta.url).href,
+    url: new URL("../../assets/ways/to/times.avif", import.meta.url).href,
     seen: seen.times,
   },
 };
 /** The square as it is seen in the mirror that stands in it, taken by the same tool. */
-export const mirrored = new URL("../../assets/ways/mirror.webp", import.meta.url).href;
+export const mirrored = new URL("../../assets/ways/mirror.avif", import.meta.url).href;

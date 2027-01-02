@@ -1,7 +1,9 @@
-import { Explain, ExplainSign } from "@brainy/ui";
-import { type Explanation, explanations, pieces, Talk } from "@brainy/world/explain";
+import { Explain, ExplainSign } from "@brainy/ui/explain";
+import { type Explanation, explanations, Talk } from "@brainy/world/explain";
+import { Formula } from "@brainy/world/formula";
 import type { Sound } from "@brainy/world/street";
 import type { Made, Town } from "@brainy/world/town";
+import { underOnward } from "@brainy/world/town/under";
 import { useEffect, useRef, useState } from "react";
 
 /** How far one may go from a thing until its sign goes away, in metres. */
@@ -12,6 +14,10 @@ const UP = 0.3;
 /** Half of what is pressed, and how much at the top belongs to the way out and to the map, in pixels. */
 const HALF = 24;
 const HEAD = 100;
+/** Half of the words under the cloud (OnwardSign.tsx), with room around them. */
+const WORDS = 100;
+/** Half of how wide somebody stands, in metres. */
+const BODY = 0.3;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** What has come about in the street, and what is said about it. The sign goes with the thing, and one opens it or walks on. */
@@ -78,8 +84,16 @@ export default function Explained({
       const here = at && at.x > -HALF && at.x < w + HALF && at.y > HEAD && at.y < h;
       s.style.visibility = here ? "visible" : "hidden";
       if (!here) return;
-      const sx = clamp(at.x - LEFT * at.metre - HALF, HALF, w - HALF);
-      const sy = clamp(at.y - UP * at.metre - HALF / 2, HEAD, h - HALF);
+      let sx = clamp(at.x - LEFT * at.metre - HALF, HALF, w - HALF);
+      let sy = clamp(at.y - UP * at.metre - HALF / 2, HEAD, h - HALF);
+      // What rises into the cloud stops under its words, so that neither is pressed for the other.
+      const cloud = underOnward(street, h);
+      if (cloud && Math.abs(sx - cloud.x) < WORDS + HALF && sy > cloud.top - HALF)
+        sy = clamp(sy, cloud.end + HALF, h - HALF);
+      // And never on whoever plays, but beside them.
+      const her = street.seen(it.at.clone().set(x, it.at.y, z));
+      if (her && Math.abs(sx - her.x) < HALF + BODY * her.metre)
+        sx = her.x + (at.x < her.x ? -1 : 1) * (HALF + BODY * her.metre);
       s.style.transform = `translate(${sx}px, ${sy}px)`;
     };
     raf = requestAnimationFrame(tick);
@@ -128,19 +142,7 @@ export default function Explained({
         <>
           {name}
           {formula && ", "}
-          {formula && (
-            <bdi dir="ltr">
-              {pieces(formula).map(({ text, colour, low }, i) => {
-                const As = low ? "sub" : "span";
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one formula never move.
-                  <As key={i} style={{ color: colour }}>
-                    {text}
-                  </As>
-                );
-              })}
-            </bdi>
-          )}
+          {formula && <Formula of={formula} />}
         </>
       }
       text={text}

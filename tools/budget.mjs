@@ -20,7 +20,7 @@ export function partsOf(files) {
   for (const { path, bytes } of files) {
     const [folder, ...rest] = path.split("/");
     const name = rest.join("/");
-    if (path.endsWith(".webp")) parts.push(["picture", path, kb(bytes)]);
+    if (/\.(webp|avif)$/.test(path)) parts.push(["picture", path, kb(bytes)]);
     if (!rest.length) {
       // Straight in the folder: the street as it is drawn in ink. The gate belongs to every look.
       if (/^(sketch|street)/.test(folder))
@@ -45,11 +45,36 @@ export function partsOf(files) {
   for (const [name, bytes] of areas) parts.push(["area", name, kb(bytes)]);
   return parts;
 }
+/** What a part of the app that has a number of its own weighs, and what everything else does, in kilobytes. */
+export function weighs(files, parts, own) {
+  const of = Object.fromEntries(Object.keys(own).map((part) => [part, 0]));
+  let all = 0;
+  for (const { path, bytes } of files) {
+    const part = Object.keys(own).find((p) => parts[p]?.includes(path));
+    if (part) of[part] += bytes;
+    else all += bytes;
+  }
+  return { all: kb(all), parts: Object.entries(of).map(([part, bytes]) => ["part", part, kb(bytes)]) };
+}
+const mostOf = (kind, name, most) => Math.max(most[kind], BEFORE[name] ?? 0);
 export function tooHeavy(parts, most) {
   return parts
-    .filter(([kind, name, size]) => size > Math.max(most[kind], BEFORE[name] ?? 0))
-    .map(([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${most[kind]} KB is the most`);
+    .filter(([kind, name, size]) => size > mostOf(kind, name, most))
+    .map(
+      ([kind, name, size]) => `${kind} ${name}: ${size} KB, and ${mostOf(kind, name, most)} KB is the most`,
+    );
 }
+/** How the heaviest part of a kind stands, next to the limit that it really has. */
+export function stands(parts, kind, most) {
+  const [top] = parts.filter(([k]) => k === kind).sort((a, b) => b[2] - a[2]);
+  return top && `${kind}: ${top[2]} of ${mostOf(kind, top[1], most)} KB (${top[1]})`;
+}
+
+/** What the page itself brings before anything else: its code, and what that can't begin without. */
+export const firstOf = (page) =>
+  [...page.matchAll(/(?:src|rel="modulepreload"[^>]*href)="\.\/(assets\/[^"]+\.js)"/g)].map(
+    ([, name]) => name,
+  );
 
 function main() {
   const budget = JSON.parse(readFileSync("budgets.json", "utf8"));
@@ -67,8 +92,8 @@ function main() {
 
   const dist = "apps/web/dist";
   const page = readFileSync(join(dist, "index.html"), "utf8");
-  const first = page.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1];
-  const code = walk(dist)
+  const first = firstOf(page);
+  const files = walk(dist)
     .filter((f) => f.endsWith(".js"))
     .map((f) => ({
       name: f
@@ -79,25 +104,46 @@ function main() {
     }))
     .map(({ name, text }) => {
       // three.js signs the page that it runs in.
-      const kind = name === first ? "first" : text.includes("__THREE__") ? "engine" : "other";
+      const kind = first.includes(name) ? "first" : text.includes("__THREE__") ? "engine" : "other";
       return [kind, name, kb(gzipSync(text).length)];
     });
+  // Counted as one, or it could be cut in two to weigh less.
+  const opening = files.filter(([kind]) => kind === "first").reduce((sum, [, , size]) => sum + size, 0);
+  const code = [
+    ["first", first.join(" + "), Math.round(opening * 10) / 10],
+    ...files.filter(([k]) => k !== "first"),
+  ];
   for (const kind of ["first", "engine"])
-    if (!code.some(([k]) => k === kind)) problems.push(`The ${kind} code wasn't found in ${dist}`);
+    if (!code.some(([k, , size]) => k === kind && size))
+      problems.push(`The ${kind} code wasn't found in ${dist}`);
   problems.push(...tooHeavy(code, budget.code));
-  const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
-  if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
+  const whole = walk(dist).map((f) => ({
+    path: f
+      .slice(dist.length + 1)
+      .split(sep)
+      .join("/"),
+    bytes: statSync(f).size,
+  }));
+  const own = weighs(whole, JSON.parse(readFileSync(join(dist, "later.json"), "utf8")), budget.parts);
+  const { all } = own;
+  for (const [, part, size] of own.parts) {
+    if (!size) problems.push(`No file of the part ${part} was found in ${dist}`);
+    if (size > budget.parts[part])
+      problems.push(`The part ${part}: ${size} KB, and ${budget.parts[part]} KB is the most`);
+    console.log(`part ${part}: ${size} of ${budget.parts[part]} KB`);
+  }
+  if (all > budget.all)
+    problems.push(`Everything else together: ${all} KB, and ${budget.all} KB is the most`);
 
-  const heaviest = (list, kind) => list.filter(([k]) => k === kind).sort((a, b) => b[2] - a[2])[0];
   for (const [list, most] of [
     [parts, budget.files],
     [code, budget.code],
   ])
-    for (const [kind, limit] of Object.entries(most)) {
-      const top = heaviest(list, kind);
-      if (top) console.log(`${kind}: ${top[2]} of ${limit} KB (${top[1]})`);
+    for (const kind of Object.keys(most)) {
+      const line = stands(list, kind, most);
+      if (line) console.log(line);
     }
-  console.log(`everything together: ${all} of ${budget.all} KB`);
+  console.log(`everything else together: ${all} of ${budget.all} KB`);
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) {
     console.error("Load it only when it is needed, or make it lighter: docs/speed.md.");

@@ -1,3 +1,5 @@
+import things from "./things.json" with { type: "json" };
+
 /**
  * Everything in the app that somebody else made, one row for each: the About page and the texts of the licences come from
  * here. Whatever comes in adds its row in the same change, also when its maker asks for nothing. The build stops when a
@@ -12,7 +14,7 @@ export interface Credit {
   /** Its own page. */
   at: string;
   /** It isn't as its maker made it. Some licences ask to say so. */
-  changed?: "cut" | "voices";
+  changed?: "cut" | "voices" | "models";
   /** Which packages it comes in, or which file inside one that carries work of someone else. */
   packages?: string[];
   /** Which files in the repository are it or carry it: how their paths begin. What is all ours is in `ours.ts`. */
@@ -24,7 +26,7 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-export type Kind = "music" | "voices" | "world" | "science" | "fonts" | "code";
+export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
   | "CC0 1.0"
@@ -48,6 +50,10 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   "OpenRAIL-M": { at: "https://huggingface.co/spaces/bigscience/license", shown: true },
   "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
+
+/** What comes alive between the two mirrors. */
+const MIRRORS = "packages/world/assets/mirrors/things/";
+const mirrored = ["pan", "goat"];
 
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
@@ -105,6 +111,39 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
+  // Who says the words in the street of languages (tools/words), and between its mirrors.
+  {
+    kind: "voices",
+    name: "Kokoro-82M",
+    by: "hexgrad",
+    licence: "Apache 2.0",
+    at: "https://huggingface.co/hexgrad/Kokoro-82M",
+    text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
+    files: ["packages/world/assets/words/", "packages/world/assets/mirrors/words/"],
+  },
+  // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
+  // Objaverse, and each thing has the page of its maker.
+  ...things.map(
+    ({ word, name, by, id }): Credit => ({
+      kind: "things",
+      name,
+      by,
+      licence: "CC BY 4.0",
+      at: `https://sketchfab.com/3d-models/${id}`,
+      changed: "models",
+      // The pan and the goat also come alive between the two mirrors.
+      files: ["packages/world/assets/words/", ...(mirrored.includes(word) ? [MIRRORS] : [])],
+    }),
+  ),
+  {
+    kind: "things",
+    name: "boat",
+    by: "gashtan",
+    licence: "CC BY 4.0",
+    at: "https://sketchfab.com/3d-models/866d215989bc4d1dae1d50589dc3a7a0",
+    changed: "models",
+    files: [MIRRORS],
+  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",
@@ -122,6 +161,16 @@ export const credits: Credit[] = [
     at: "https://www.naturalearthdata.com",
     files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
   },
+  // The flags that have a picture on them, such as the eagle of Egypt (packages/world/model/sheets).
+  {
+    kind: "world",
+    name: "flag-icons",
+    by: "Panayiotis Lipiridis",
+    licence: "MIT",
+    at: "https://github.com/lipis/flag-icons",
+    files: ["packages/world/assets/town/flags/"],
+    text: { copy: "MIT", notice: "Copyright (c) 2013 Panayiotis Lipiridis" },
+  },
   // The two proteins of the street of chemistry (packages/world/model/proteins.py).
   {
     kind: "science",
@@ -129,6 +178,37 @@ export const credits: Credit[] = [
     by: "Pawel Burkhardt et al., PNAS 108, 15264 (2011)",
     licence: "CC0 1.0",
     at: "https://doi.org/10.2210/pdb2XHE/pdb",
+  },
+  // The bones, the heart and the brain of the hall of skeletons (packages/world/model/body): posed, and made lighter.
+  {
+    kind: "science",
+    name: "BodyParts3D 4.0",
+    by: "© The Database Center for Life Science",
+    licence: "CC BY 4.0",
+    at: "https://doi.org/10.1093/nar/gkn613",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // Who made them fit for the browser, where we took them from.
+  {
+    kind: "science",
+    name: "A Bússola MED, human-atlas",
+    by: "A Bússola Notes, ashemag",
+    licence: "CC BY 4.0",
+    at: "https://www.abussoladraw.com.br/med.html",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // The bones of the dog, which also gave the flying fox its head and its chest.
+  {
+    kind: "science",
+    name: "dm_control",
+    by: "The dm_control Authors",
+    licence: "Apache 2.0",
+    at: "https://github.com/google-deepmind/dm_control",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+    text: { copy: "Apache-2.0", notice: "Copyright The dm_control Authors" },
   },
   {
     kind: "fonts",

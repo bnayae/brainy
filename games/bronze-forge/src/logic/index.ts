@@ -10,6 +10,19 @@ export {
   metals,
   type Verdict,
 } from "./alloy";
+export { type Step, stepOf, type Waits, waitsOf } from "./next";
 export { type Order, order, type Plate, plates } from "./order";
-export { type Kept, keptOf, nothing, type Phase, Session, type State, type Told } from "./session";
+export {
+  type Choice,
+  type Kept,
+  keptOf,
+  nothing,
+  PAIR,
+  type Phase,
+  Session,
+  type State,
+  soFar,
+  type Told,
+  type Trial,
+} from "./session";
 export { type Story, story } from "./story";

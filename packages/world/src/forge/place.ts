@@ -1,6 +1,7 @@
 import type { Spot, View } from "../town/live";
+import type { Offer } from "../town/picks";
 import type { TownPlace } from "../town/places";
-import { ANVIL, ahead, GIANT, onBench, SMITH, STRIKES } from "./site";
+import { ANVIL, ahead, GIANT, onBench, POSTS, SMITH, STRIKES, WORK } from "./site";
 
 /** The place itself. It belongs to a game, so it isn't one of the places of the world that one walks through. */
 export const forge: TownPlace = {
@@ -9,30 +10,111 @@ export const forge: TownPlace = {
   summary: "סדנה בתוך הר געש, וענק מברונזה שצריך להשלים",
   file: new URL("../../assets/town/forge/place.bin", import.meta.url).href,
   pictures: {
-    boards: new URL("../../assets/town/forge/boards.webp", import.meta.url).href,
-    cave: new URL("../../assets/town/forge/cave.webp", import.meta.url).href,
-    frames: new URL("../../assets/town/forge/frames.webp", import.meta.url).href,
-    gate: new URL("../../assets/town/forge/gate.webp", import.meta.url).href,
+    boards: new URL("../../assets/town/forge/boards.avif", import.meta.url).href,
+    cave: new URL("../../assets/town/forge/cave.avif", import.meta.url).href,
+    frames: new URL("../../assets/town/forge/frames.avif", import.meta.url).href,
+    gate: new URL("../../assets/town/forge/gate.avif", import.meta.url).href,
     ground: new URL("../../assets/town/forge/ground.webp", import.meta.url).href,
-    hearth: new URL("../../assets/town/forge/hearth.webp", import.meta.url).href,
-    paving: new URL("../../assets/town/forge/paving.webp", import.meta.url).href,
-    shop: new URL("../../assets/town/forge/shop.webp", import.meta.url).href,
-    sky: new URL("../../assets/town/forge/sky.webp", import.meta.url).href,
-    talos: new URL("../../assets/town/forge/talos.webp", import.meta.url).href,
+    hearth: new URL("../../assets/town/forge/hearth.avif", import.meta.url).href,
+    paving: new URL("../../assets/town/forge/paving.avif", import.meta.url).href,
+    shop: new URL("../../assets/town/forge/shop.avif", import.meta.url).href,
+    sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
+    talos: new URL("../../assets/town/forge/talos.avif", import.meta.url).href,
   },
-  size: 1_300_000,
+  size: 980_000,
   people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
+  hint: { to: "chemistry", grows: "elements" },
+  lives: {
+    file: new URL("../../assets/town/forge/smith.glb", import.meta.url).href,
+    tall: 1.2,
+    at: POSTS.greets,
+  },
 };
 
-/** Where one can do something: at the bench one casts bronze, and at the others there is a story. */
-export const spots: readonly (Spot & { id: "bench" | "hephaestus" | "talos" | "cyclopes" | "prometheus" })[] =
-  [
-    { id: "bench", x: 0.9, z: 12.6 },
-    { id: "hephaestus", x: ahead(4.6, 0, -2.6)[0], z: ahead(4.6, 0, -2.6)[2] },
-    { id: "talos", x: GIANT[0], z: GIANT[2] + 8.6 },
-    { id: "cyclopes", x: -5.2, z: 6.6 },
-    { id: "prometheus", x: 5, z: -5.8 },
-  ];
+/** An anvil and a hammer, and an open scroll. */
+const ANVIL_DRAWING =
+  "M6 27h30c0 5-4 7.500-9 8v4.500h4M27 35H17v4.500h-4M17 35c-5-.5-10-3-11-8M30 6.500l9 5-2.500 4.500-9-5zM31.500 13 26 22";
+const SCROLL =
+  "M14 8h23c-3 0-4 2-4 4.500V35c0 3-2 5-5 5H10c-3 0-4.500-2-4.500-4.500V33H24v2.500c0 2.500 1.500 4.500 4 4.500M10.500 33V12c0-2.500 1.500-4 3.500-4M17 16h10M17 23h10";
+type Story = "hephaestus" | "talos" | "cyclopes" | "prometheus";
+const story = (id: Story, who: string, [x, z]: [number, number]) => ({
+  id,
+  x,
+  z,
+  name: `הסיפור על ${who}`,
+  drawing: SCROLL,
+});
+/** Where one can do something: at the bench one casts bronze, which is what the place is for. The others tell a story. */
+export const spots: readonly (Spot & { id: "bench" | Story })[] = [
+  { id: "bench", x: WORK[0], z: WORK[1], name: "יוצקים ברונזה", drawing: ANVIL_DRAWING, leads: true },
+  story("hephaestus", "הפייסטוס", [ahead(4.6, 0, -2.6)[0], ahead(4.6, 0, -2.6)[2]]),
+  story("talos", "טאלוס", [GIANT[0], GIANT[2] + 8.6]),
+  story("cyclopes", "הקיקלופים", [-5.2, 6.6]),
+  story("prometheus", "פרומתאוס", [5, -5.8]),
+];
+
+/** The same places on every screen. */
+const both = <const T>(at: T) => ({ wide: at, tall: at });
+/** The circles that one chooses in, from the right as one reads. */
+export const PICKS = {
+  /** The three reasons, beside the anvil. */
+  why: {
+    at: both([
+      [5.15, 9.3],
+      [3.75, 11.05],
+      [2.35, 9.3],
+    ]),
+    size: 0.8,
+    reach: 3.8,
+    start: [3.9, 8],
+  },
+  /** Which of four bars it is, in front of the bench that they lie on. Only a wide screen has room for one row. */
+  bars: {
+    at: {
+      wide: [
+        [2, 12.6],
+        [0.2, 12.6],
+        [-1.6, 12.6],
+        [-3.4, 12.6],
+      ],
+      tall: [
+        [0.2, 12.55],
+        [-1.6, 12.55],
+        [0.2, 14.28],
+        [-1.6, 14.28],
+      ],
+    },
+    size: 0.8,
+    reach: 4.6,
+    start: [-0.7, 13.4],
+  },
+  /** Which of two, each in front of its own pan of the scales. */
+  scale: {
+    at: both([
+      [-1.6, 12.5],
+      [-3.4, 12.5],
+    ]),
+    size: 0.8,
+    reach: 4,
+    start: [-2.5, 13.35],
+  },
+  /** Which of two plates, each in front of its own. An upright screen is narrow, and there they stand nearer together. */
+  trial: {
+    at: {
+      wide: [
+        [0.95, 12.1],
+        [-1.15, 12.1],
+      ],
+      tall: [
+        [0.42, 12.05],
+        [-0.92, 12.05],
+      ],
+    },
+    size: 0.56,
+    reach: 3.4,
+    start: [-0.25, 13.1],
+  },
+} as const satisfies Record<string, Omit<Offer, "draw">>;
 
 const [bx, , bz] = onBench(0, 0);
 const { x: ax, z: az } = ANVIL;
@@ -46,7 +128,7 @@ const pour: View = {
   tall: { from: [1.9, 5.4, bz + 3.2], to: [0.15, 0.5, 2.6], fov: 62 },
 };
 /** What the camera looks at while one doesn't walk. */
-export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View> = {
+export const shots: Record<keyof typeof PICKS | "bench" | "pour" | "runs" | "strike" | "giant", View> = {
   bench: {
     wide: { from: [bx + 0.3, 3.05, bz + 4.4], to: [bx + 0.3, 1.55, bz - 1.6], fov: 50 },
     tall: { from: [bx + 0.1, 4.3, bz + 5.5], to: [bx + 0.1, 0.9, bz - 0.8], fov: 62 },
@@ -61,6 +143,30 @@ export const shots: Record<"bench" | "pour" | "runs" | "strike" | "giant", View>
     wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.05, 1.05, az - 0.35], fov: 37 },
     tall: { from: [ax + 2.97, 1.98, az + 3.72], to: [ax + 0.09, 0.98, az - 0.25], fov: 51 },
     stand: { wide: stand, tall: stand },
+  },
+  /** The floor in front of the anvil, with the circles of a question. One walks there, and the camera stays. */
+  why: {
+    wide: { from: [3.75, 5.3, 16.1], to: [3.75, 0.5, 9.15], fov: 42 },
+    tall: { from: [3.75, 7.4, 16.2], to: [3.75, 0.2, 9.1], fov: 56 },
+    free: true,
+  },
+  /** The bars on the bench, and the circles in front of it. A wide screen is low: there the words end over the bars. */
+  bars: {
+    wide: { from: [-0.7, 6.4, 17.3], to: [-0.7, 0, 9.5], fov: 44 },
+    tall: { from: [-0.7, 6.4, 19], to: [-0.7, 0.3, 12.6], fov: 54 },
+    free: true,
+  },
+  /** The same from nearer, so that one sees which pan goes down. */
+  scale: {
+    wide: { from: [-2.5, 6.4, 17.1], to: [-2.5, 0, 9.2], fov: 44 },
+    tall: { from: [-2.5, 5.2, 17.6], to: [-2.5, 0.6, 11.5], fov: 58 },
+    free: true,
+  },
+  /** Two plates side by side, from near, and the circles in front of them. */
+  trial: {
+    wide: { from: [-0.5, 4.3, 17.2], to: [-0.5, 1.25, 11.2], fov: 42 },
+    tall: { from: [-0.3, 4.9, 17.7], to: [-0.3, 1.1, 11.6], fov: 50 },
+    free: true,
   },
   giant: {
     wide: { from: [1.4, 3.4, 1.8], to: [2.1, 6.6, -17], fov: 46 },

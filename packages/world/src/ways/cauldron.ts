@@ -178,6 +178,7 @@ export const kind: WayKind = {
   beyond: 0,
   least: 3,
   stops: [[0, 0, 1.2, 1.2, 1.5]],
+  round: 1.2,
   // A jump over the rim, and down.
   step(k, [x, z]): Step {
     const j = Math.min(1, k / IN);

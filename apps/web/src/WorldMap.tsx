@@ -1,8 +1,23 @@
 import type { Midway } from "@brainy/game-sdk";
 import { Button, useBack } from "@brainy/ui";
-import { aside, inside, lies, mapOf, nearTo, titles, views } from "@brainy/world/town";
+import {
+  around,
+  aside,
+  inside,
+  lies,
+  mapOf,
+  nearTo,
+  onAtlas,
+  type Plot,
+  plots,
+  roofs,
+  seats,
+  titles,
+  views,
+} from "@brainy/world/town";
 import {
   type CSSProperties,
+  Fragment,
   type PointerEvent,
   type ReactNode,
   useCallback,
@@ -12,7 +27,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { layPins, type Spot } from "./pins";
+import type { Spot } from "./pins";
+import { DRAGS, Roam } from "./roam";
 import "./world-map.css";
 
 /** Where the player is, for the mark on the near map, and how it runs to a gate there. */
@@ -25,8 +41,8 @@ export interface Here {
 type Far = "near" | "wide";
 
 /**
- * The map, from two distances: the place one is in from above, with everything one gets to from it, and the world around
- * it. A pinch or the button goes from one to the other. In the near one a press makes the player run there, and in the
+ * The map, from two distances: the place one is in from above, with everything one gets to from it and the places beside
+ * it, and the world around it. A pinch or the button goes from one to the other. In the near one a press makes the player run there, and in the
  * wide one it brings one there.
  */
 export default function WorldMap({
@@ -38,6 +54,7 @@ export default function WorldMap({
   waits,
   mid,
   closed,
+  through,
   go,
   onClose,
 }: {
@@ -54,13 +71,17 @@ export default function WorldMap({
   mid?: Midway;
   /** What isn't on this device yet. */
   closed(to: string): boolean;
+  /** Where one goes first, for what comes only once somebody is there. */
+  through?(to: string): string | undefined;
   go(to: string): void;
   onClose(): void;
 }) {
   useBack(1, onClose);
   // A game is inside the street of its gate.
-  const spot = lies[at] && mapOf(at) ? at : (inside[at] ?? "geometry");
+  const spot = mapOf(at) ? at : (inside[at] ?? "geometry");
   const [far, setFar] = useState<Far>(from);
+  /** The place that is in the middle of the near map. */
+  const [over, setOver] = useState(spot);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -121,7 +142,10 @@ export default function WorldMap({
           shut={shut}
           foot={foot}
           waiting={waiting}
+          closed={closed}
+          through={through}
           pick={pick}
+          onOver={setOver}
         />
       ) : (
         <Wide
@@ -130,12 +154,13 @@ export default function WorldMap({
           shut={shut}
           waiting={waiting}
           closed={closed}
+          through={through}
           pick={pick}
           onHere={() => setFar("near")}
         />
       )}
       <header>
-        <h2>{far === "near" ? titles[spot] : "לאן הולכים?"}</h2>
+        <h2>{far === "near" ? titles[over] : "לאן הולכים?"}</h2>
         <Button look="quiet" onClick={() => setFar(far === "near" ? "wide" : "near")}>
           <Lens out={far === "near"} />
           {far === "near" ? "כל העולם" : "מקרוב"}
@@ -182,10 +207,14 @@ function Pin({
   waits,
   children,
   ...rest
-}: { id: string; waits?: boolean; children?: ReactNode; style: CSSProperties } & Omit<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
-  "id"
->) {
+}: {
+  id: string;
+  waits?: boolean;
+  children?: ReactNode;
+  "data-pin"?: string;
+  "data-gone"?: boolean;
+  "data-closed"?: boolean;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "id">) {
   return (
     <button type="button" data-waits={waits || undefined} {...rest}>
       <i>
@@ -198,6 +227,13 @@ function Pin({
   );
 }
 
+/** What isn't on this device yet: it is on its way, or it comes once one is in another place. */
+const Late = ({ by }: { by?: string }) => <em>{by ? `דרך ${titles[by]}` : "בדרך"}</em>;
+
+/**
+ * The city from above, as one picture that a finger drags: the place one is in, and the places around it. Roam knows
+ * where everything is, and in every picture it goes straight to the page, so that nothing lags behind the finger.
+ */
 function Near({
   spot,
   at,
@@ -206,7 +242,10 @@ function Near({
   shut,
   foot,
   waiting,
+  closed,
+  through,
   pick,
+  onOver,
 }: {
   spot: string;
   at: string;
@@ -216,98 +255,254 @@ function Near({
   /** How much of the bottom is taken, in pixels. */
   foot: number;
   waiting(id: string): boolean;
+  closed(to: string): boolean;
+  through?(to: string): string | undefined;
   pick(to: string): void;
+  /** Another place is in the middle now. */
+  onOver(id: string): void;
 }) {
-  const map = mapOf(spot);
-  const roll = useRef<HTMLDivElement>(null);
-  /** The part of the map that is on the screen, in pixels: how big it all is, how far it was moved, and the screen. */
-  const [seen, see] = useState<{ all: Spot; off: Spot; screen: Spot }>();
-  // Inside a game one stands at its gate.
-  const me = map && (here && at === spot ? map.on(here.x, here.z) : (map.gates[at] ?? map.start));
-  const [x, y] = me ?? [0.5, 0.5];
-  const look = useCallback(() => {
-    const r = roll.current;
-    if (r)
-      see({
-        all: [r.scrollWidth, r.scrollHeight],
-        off: [r.scrollLeft, r.scrollTop],
-        screen: [r.clientWidth, r.clientHeight],
-      });
-  }, []);
-  // Whoever plays is in the middle of the screen, as far as the map goes.
-  useLayoutEffect(() => {
-    const r = roll.current;
-    if (!r) return;
-    const middle = () => {
-      r.scrollLeft = x * r.scrollWidth - r.clientWidth / 2;
-      r.scrollTop = y * r.scrollHeight - r.clientHeight / 2;
-      look();
+  const box = useRef<HTMLDivElement>(null);
+  const land = useRef<HTMLDivElement>(null);
+  const mine = useRef<HTMLButtonElement>(null);
+  const [roam] = useState(() => {
+    const map = mapOf(spot);
+    // Inside a game one stands at its gate.
+    const me = map && (here && at === spot ? map.on(here.x, here.z) : (map.gates[at] ?? map.start));
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return new Roam({ spot, at, me: onAtlas(spot, me ?? [0.5, 0.5]), shut, calm });
+  });
+  /** What is on the page: it changes only when something comes or goes. */
+  const [page, setPage] = useState({
+    scale: 1,
+    pins: [] as string[],
+    /** What was here a moment ago, and fades away. */
+    gone: [] as string[],
+    near: [] as string[],
+    away: false,
+  });
+  const told = useRef(onOver);
+  told.current = onOver;
+  const paint = useCallback(() => {
+    const [x, y] = roam.on([0, 0]);
+    if (land.current) land.current.style.translate = `${x}px ${y}px`;
+    const put = (e: HTMLElement | null | undefined, left: number, top: number, [gx, gy]: Spot) => {
+      if (!e) return;
+      e.style.translate = `calc(${left}px - 50%) calc(${top}px - 50%)`;
+      e.style.setProperty("--way", `${Math.atan2(gy - top, gx - left)}rad`);
     };
-    middle();
-    const o = new ResizeObserver(middle);
-    o.observe(r);
+    for (const p of roam.pins) {
+      const e = box.current?.querySelector<HTMLElement>(`[data-pin="${p.id}"]`);
+      put(e, p.x, p.y, p.spot);
+      if (!e) continue;
+      e.toggleAttribute("data-away", p.away);
+      // A thin line to what it is about, when it had to stand elsewhere.
+      const line = e.previousElementSibling as HTMLElement | null;
+      const long = Math.hypot(p.spot[0] - p.x, p.spot[1] - p.y);
+      if (!line) continue;
+      line.hidden = long < 34;
+      line.style.translate = `${p.x}px ${p.y}px`;
+      line.style.rotate = `${Math.atan2(p.spot[1] - p.y, p.spot[0] - p.x)}rad`;
+      line.style.width = `${long}px`;
+    }
+    const { me } = roam;
+    put(mine.current, me.x, me.y, me.spot);
+    told.current(roam.over);
+    const pins = roam.pins.map((p) => p.id);
+    const next = {
+      scale: roam.scale,
+      pins,
+      gone: [] as string[],
+      near: roam.near,
+      away: me.away,
+    };
+    setPage((was) => {
+      // A picture that was shown stays, so that it doesn't come again.
+      next.near = [...was.near, ...roam.near.filter((id) => !was.near.includes(id))];
+      next.gone = [...was.pins, ...was.gone].filter((id) => !pins.includes(id)).sort();
+      return JSON.stringify(was) === JSON.stringify(next) ? was : next;
+    });
+  }, [roam]);
+  /** It is drawn again and again only while something moves. */
+  const raf = useRef(0);
+  const last = useRef(0);
+  const run = useCallback(() => {
+    if (raf.current) return;
+    last.current = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - last.current) / 1000));
+      last.current = now;
+      const more = roam.step(dt);
+      paint();
+      raf.current = more ? requestAnimationFrame(tick) : 0;
+    };
+    raf.current = requestAnimationFrame(tick);
+  }, [roam, paint]);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useLayoutEffect(() => {
+    const e = box.current;
+    if (!e) return;
+    const fit = () => {
+      const [wide, high] = [e.clientWidth || innerWidth, e.clientHeight || innerHeight];
+      roam.size({ wide, high, top: high < 480 ? 58 : 72, foot: foot && foot + 12 });
+      paint();
+      run();
+    };
+    fit();
+    const o = new ResizeObserver(fit);
+    o.observe(e);
     return () => o.disconnect();
-  }, [x, y, look]);
-  if (!map) return null;
-  const [w, h] = map.size;
-  const gates = Object.entries(map.gates).filter(([to]) => !shut.includes(to) && to !== at);
-  // From inside a game one also gets out to the street itself.
-  if (at !== spot) gates.push([spot, map.start]);
-  const small = !!seen && Math.min(...seen.screen) < 600;
-  const on = ([a, b]: Spot): Spot =>
-    seen ? [a * seen.all[0] - seen.off[0], b * seen.all[1] - seen.off[1]] : [0, 0];
-  const spots = gates.map(([, p]) => on(p));
-  const [sw, sh] = seen?.screen ?? [0, 0];
-  const pins = seen
-    ? layPins(
-        spots,
-        { left: 6, top: sh < 480 ? 58 : 72, right: sw - 6, bottom: sh - 8 - (foot && foot + 12) },
-        small ? [96, 98] : [116, 118],
-        [on([x, y])],
-      )
-    : [];
+  }, [roam, paint, run, foot]);
+  // Whatever has just come onto the page goes to its place at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something came or went.
+  useLayoutEffect(paint, [page, paint]);
+  // The arrows move the map as well.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!way || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      roam.push((way[0] ?? 0) * 140, (way[1] ?? 0) * 140);
+      run();
+    };
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, [roam, run]);
+
+  /** The finger that drags, and where it came down. With a second one it is a pinch, and nothing is dragged. */
+  const finger = useRef<{ id: number; x: number; y: number; drags: boolean; stops: boolean } | null>(null);
+  const down = (e: PointerEvent) => {
+    if (finger.current || !e.isPrimary) {
+      if (finger.current?.drags) roam.drop(e.timeStamp);
+      finger.current = null;
+      return;
+    }
+    if (e.button) return;
+    // A touch stops a map that still runs, and then it means nothing else.
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, drags: false, stops: roam.runs };
+    roam.grab(e.timeStamp);
+    roam.drop(e.timeStamp);
+  };
+  const move = (e: PointerEvent) => {
+    const f = finger.current;
+    if (f?.id !== e.pointerId) return;
+    if (!f.drags) {
+      if (Math.hypot(e.clientX - f.x, e.clientY - f.y) < DRAGS) return;
+      // From here on it is ours, also when it began on a name: no press comes of it.
+      Object.assign(f, { drags: true, x: e.clientX, y: e.clientY });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      roam.grab(e.timeStamp);
+      run();
+    }
+    roam.drag(e.clientX - f.x, e.clientY - f.y, e.timeStamp);
+  };
+  const up = (e: PointerEvent) => {
+    const f = finger.current;
+    if (f?.id !== e.pointerId) return;
+    finger.current = null;
+    if (f.drags) {
+      roam.drop(e.timeStamp);
+      // The press that the browser makes of it comes right after.
+      dragged.current = e.timeStamp;
+      run();
+    } else if (!f.stops && e.type === "pointerup" && !(e.target as Element).closest("button")) {
+      const edge = e.currentTarget.getBoundingClientRect();
+      const to = roam.touch(e.clientX - edge.left, e.clientY - edge.top);
+      if (to && !bars(to) && !shut.includes(to)) pick(to);
+    }
+  };
+  const dragged = useRef(-1e9);
+  /** One presses a name, or the place itself. */
+  const gates = mapOf(spot)?.gates ?? {};
+  /** What isn't on this device yet can't be gone to from afar. To its gate one runs, and there it says how far it is. */
+  const bars = (id: string) => closed(id) && !through?.(id) && !(at === spot && here && gates[id]);
   return (
-    <>
-      <div className="wm-roll" ref={roll} dir="ltr" onScroll={look}>
-        <div
-          className="wm-near"
-          style={{ "--ratio": w / h, backgroundImage: `url("${map.url}")` } as CSSProperties}
-        >
-          <span className="wm-me" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
-            {face && <img src={face} alt="" />}
-            <b dir="rtl">כאן</b>
-          </span>
-        </div>
+    <div
+      className="wm-roll"
+      ref={box}
+      dir="ltr"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onWheel={(e) => {
+        if (e.ctrlKey) return;
+        roam.push(e.deltaX, e.deltaY);
+        run();
+      }}
+      onClickCapture={(e) => {
+        if (e.timeStamp - dragged.current < 60) e.stopPropagation();
+      }}
+    >
+      <div className="wm-city" ref={land} style={{ "--metre": `${page.scale}px` } as CSSProperties}>
+        {/* Where there is nothing to go to there are plain roofs, and over them lies the light of what is beside them. */}
+        <i
+          className="wm-roofs"
+          style={{
+            ...lay(around),
+            backgroundImage: `url("${roofs.url}")`,
+            backgroundSize: `calc(${roofs.wide} * var(--metre)) calc(${roofs.high} * var(--metre))`,
+          }}
+        />
+        {Object.entries(plots).map(([id, p]) => (
+          <i
+            key={id}
+            data-closed={closed(id) || undefined}
+            style={{
+              ...lay(p),
+              backgroundImage: page.near.includes(id)
+                ? `url("${closed(id) ? views[id] : mapOf(id)?.url}")`
+                : undefined,
+            }}
+          />
+        ))}
+        <i style={{ ...lay(around), backgroundImage: `url("${around.url}")` }} />
       </div>
-      <div className="wm-pins" data-small={small || undefined}>
-        <svg aria-hidden="true">
-          {pins.map(([px, py], i) => {
-            const [gx, gy] = spots[i] as Spot;
-            if (Math.hypot(gx - px, gy - py) < 34) return null;
-            const id = (gates[i] as [string, Spot])[0];
-            return (
-              <g key={id}>
-                <path d={`M${px} ${py} ${gx} ${gy}`} />
-                <circle cx={gx} cy={gy} r="5" />
-              </g>
-            );
-          })}
-        </svg>
-        {pins.map(([left, top], i) => {
-          const [id] = gates[i] as [string, Spot];
-          const [gx, gy] = spots[i] as Spot;
-          const away = gx < 0 || gy < 0 || gx > sw || gy > sh;
-          return (
-            <Pin key={id} id={id} waits={waiting(id)} style={{ left, top }} onClick={() => pick(id)}>
+      <div className="wm-pins" data-small={Math.min(innerWidth, innerHeight) < 600 || undefined}>
+        {[...page.pins, ...page.gone].map((id) => (
+          <Fragment key={id}>
+            <u hidden />
+            <Pin
+              id={id}
+              data-pin={id}
+              data-gone={page.gone.includes(id) || undefined}
+              data-closed={closed(id) || undefined}
+              waits={waiting(id)}
+              aria-disabled={bars(id) || undefined}
+              onClick={() => !bars(id) && pick(id)}
+            >
+              {closed(id) && <Late by={through?.(id)} />}
               {/* What it leads to is off the screen, on this side. */}
-              {away && <s style={{ rotate: `${Math.atan2(gy - top, gx - left)}rad` }} />}
+              <s />
             </Pin>
-          );
-        })}
+          </Fragment>
+        ))}
+        <button
+          type="button"
+          className="wm-me"
+          ref={mine}
+          data-away={page.away || undefined}
+          disabled={!page.away}
+          aria-label={page.away ? "לחזור למקום שלי במפה" : "כאן"}
+          onClick={() => {
+            roam.home();
+            run();
+          }}
+        >
+          <b>{face && <img src={face} alt="" />}</b>
+          <span dir="rtl">כאן</span>
+          <s />
+        </button>
       </div>
-    </>
+    </div>
   );
 }
+/** Where something lies on the map of the city, in metres. */
+const lay = (p: Plot) => ({
+  left: `calc(${p.left} * var(--metre))`,
+  top: `calc(${p.top} * var(--metre))`,
+  width: `calc(${p.wide} * var(--metre))`,
+  height: `calc(${p.high} * var(--metre))`,
+});
 
 function Wide({
   spot,
@@ -315,6 +510,7 @@ function Wide({
   shut,
   waiting,
   closed,
+  through,
   pick,
   onHere,
 }: {
@@ -323,6 +519,7 @@ function Wide({
   shut: readonly string[];
   waiting(id: string): boolean;
   closed(to: string): boolean;
+  through?(to: string): string | undefined;
   pick(to: string): void;
   onHere(): void;
 }) {
@@ -332,24 +529,26 @@ function Wide({
     (id) => id !== at && id !== spot && !shut.includes(id),
   );
   const lying = useLying();
-  const all = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
-  const across = Math.max(3, ...all.map((p) => p.at[0] + 1));
-  const rows = all.map((p) => p.at[1]);
-  const first = Math.min(...rows);
-  const count = Math.max(...rows) - first + 1;
+  const lie = [spot, ...near].map((id) => ({ id, at: lying[id] ?? [1, 1] }));
+  // A column or a row with nothing in it takes no room.
+  const used = [0, 1].map((k) => [...new Set(lie.map((p) => p.at[k] as number))].sort((a, b) => a - b));
+  const packed = (at: readonly number[]) =>
+    [0, 1].map((k) => (used[k] ?? []).indexOf(at[k] as number)) as [number, number];
+  const all = lie.map((p) => ({ id: p.id, at: packed(p.at) }));
+  const [across = 1, count = 1] = used.map((u) => u.length);
   const place = (id: string) => {
-    const [x, y] = lying[id] ?? [1, 1];
+    const [x, y] = all.find((p) => p.id === id)?.at ?? [0, 0];
     // In a language that is read from the right, the first column of a grid is on the right.
-    return { gridColumn: across - x, gridRow: y - first + 1 };
+    return { gridColumn: across - x, gridRow: y + 1 };
   };
-  const [hx, hy] = lying[spot] ?? [1, 1];
+  const [hx, hy] = all[0]?.at ?? [0, 0];
   return (
     <div className="wm-land" style={{ gridTemplate: `repeat(${count}, 1fr) / repeat(${across}, 1fr)` }}>
       <svg viewBox={`0 0 ${across} ${count}`} preserveAspectRatio="none" aria-hidden="true">
         {all.slice(1).map(({ id, at: [x, y] }) => (
           <path
             key={id}
-            d={`M${hx + 0.5} ${hy - first + 0.5} Q${(hx + x) / 2 + 0.5 + (y - hy) * 0.09} ${(hy + y) / 2 - first + 0.5 - (x - hx) * 0.09} ${x + 0.5} ${y - first + 0.5}`}
+            d={`M${hx + 0.5} ${hy + 0.5} Q${(hx + x) / 2 + 0.5 + (y - hy) * 0.09} ${(hy + y) / 2 + 0.5 - (x - hx) * 0.09} ${x + 0.5} ${y + 0.5}`}
           />
         ))}
       </svg>
@@ -370,10 +569,10 @@ function Wide({
             id={id}
             waits={waiting(id)}
             style={place(id)}
-            disabled={closed(id)}
+            disabled={closed(id) && !through?.(id)}
             onClick={() => pick(id)}
           >
-            {closed(id) && <em>בדרך</em>}
+            {closed(id) && <Late by={through?.(id)} />}
           </Pin>
         ),
       )}
@@ -381,6 +580,8 @@ function Wide({
   );
 }
 
+const upright = seats(lies, 3);
+const wider = seats(aside, 4);
 /** Where the places lie on this screen. It may be turned while the map is open. */
 function useLying() {
   const [wide] = useState(() => matchMedia("(orientation: landscape)"));
@@ -389,7 +590,7 @@ function useLying() {
       wide.addEventListener("change", on);
       return () => wide.removeEventListener("change", on);
     },
-    () => (wide.matches ? aside : lies),
+    () => (wide.matches ? wider : upright),
   );
 }
 

@@ -24,14 +24,19 @@ export const read = (
     />
   </Draw>
 );
-/** The ring of a gate, and the way into it. */
-export const enter = (
+/** A hammer that comes down. */
+export const hammer = (
   <Draw>
     <path
       strokeWidth="3.4"
-      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
+      d="M17 7.500l15 8.500-4.500 8-15-8.500zM22.500 21 11 41M33 33l5-5M35 38h7M28 37v5"
     />
-    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
+  </Draw>
+);
+/** This one. */
+export const yes = (
+  <Draw>
+    <path strokeWidth="4" d="M10 25.500l10 10 19-22" />
   </Draw>
 );
 /** Fire: what is on the bench goes into the furnace. */

@@ -127,6 +127,7 @@ for (let i = 0; i < 5200; i++) {
 }
 c.restore();
 // The large lakes.
+const shores = [];
 for (const { geometry } of earth("ne_50m_lakes")) {
   const size = Math.max(
     ...polygons(geometry).map(([ring]) => {
@@ -135,6 +136,7 @@ for (const { geometry } of earth("ne_50m_lakes")) {
     }),
   );
   if (size < 0.9) continue;
+  shores.push(...polygons(geometry).flat());
   shape(geometry);
   c.fillStyle = "#5fa3b8";
   c.fill("evenodd");
@@ -142,7 +144,7 @@ for (const { geometry } of earth("ne_50m_lakes")) {
   c.lineWidth = 2.4;
   c.stroke();
 }
-// The borders. One that is disputed is dashed, and so are the lines that somebody claims.
+// The borders. One that is disputed, or that somebody claims, isn't here: it is dashed, and the app draws it (lines.ts).
 const disputed = earth("ne_50m_admin_0_boundary_lines_disputed_areas").flatMap((f) => lines(f.geometry));
 const spots = new Set();
 const cell = (a, b) => `${Math.round(a * 20)},${Math.round(b * 20)}`;
@@ -162,12 +164,13 @@ for (const line of disputed)
   }
 const open = (l) =>
   ["Kosovo", "W. Sahara", "Palestine", "Siachen Glacier", ...Object.keys(PART_OF)].includes(l);
-const [solid, dashed] = [[], disputed];
-for (const [keep, into] of [
-  [(a, b) => a !== b && !open(a.properties.name) && !open(b.properties.name), solid],
-  [(a, b) => a !== b && (open(a.properties.name) || open(b.properties.name)), dashed],
-])
-  for (const line of topo.mesh(world, shapes, keep).coordinates) into.push(line);
+const solid = [];
+for (const line of topo.mesh(
+  world,
+  shapes,
+  (a, b) => a !== b && !open(a.properties.name) && !open(b.properties.name),
+).coordinates)
+  solid.push(line);
 c.strokeStyle = "rgba(48,38,52,.62)";
 c.lineWidth = 3.2;
 c.beginPath();
@@ -177,10 +180,6 @@ for (const line of solid)
     if (spots.has(cell(...p)) && spots.has(cell(...q))) continue;
     along([p, q]);
   }
-c.stroke();
-c.setLineDash([9, 9]);
-c.beginPath();
-for (const line of dashed) along(line);
 c.stroke();
 // The equator.
 c.strokeStyle = "rgba(255,250,230,.55)";
@@ -251,53 +250,159 @@ function middle(ring) {
 const byName = new Map();
 lands.forEach((l, i) => {
   const name = PART_OF[called[i]] ?? called[i];
-  byName.set(name, [...(byName.get(name) ?? []), l]);
+  byName.set(name, [...(byName.get(name) ?? []), i]);
 });
+// Every line of the map is kept once, also where two countries share it: so it is the same line on both sides, and a
+// closer look costs nothing more. A country is the list of its lines.
+/** What a line is: a shore, a border, a dashed one that is disputed, or one that isn't drawn because a dashed one is there. */
+const [SHORE, BORDER, DASHED, BARE] = [0, 1, 2, 3];
+const {
+  scale: [sx, sy],
+  translate: [tx, ty],
+} = world.transform;
+const arcs = world.arcs.map((arc) => {
+  let [x, y] = [0, 0];
+  return arc.map(([p, q]) => {
+    x += p;
+    y += q;
+    return [x * sx + tx, y * sy + ty];
+  });
+});
+const partsOf = ({ type, arcs: all }) => (type === "Polygon" ? [all] : all).flat();
+const users = arcs.map(() => []);
+shapes.geometries.forEach((g, i) => {
+  for (const ring of partsOf(g)) for (const a of ring) users[a < 0 ? ~a : a].push(i);
+});
+const large = lands.map((l) => Math.max(...polygons(l.geometry).map(([ring]) => middle(ring).area)));
+/** How far a line may move, in degrees: less than a pixel at the closest look. */
+const LEAST = 0.02;
+const strokes = { kinds: [], counts: [], first: [], dx: [], dy: [] };
+/** Writes a line down in hundredths of a degree, in steps that fit a byte, and gives its number. */
+function write(line, kind, far = LEAST) {
+  const { dx: fx, dy: fy, kinds, counts, first } = strokes;
+  // Over the end of the map it goes on past it.
+  let turn = 0;
+  const points = line.map(([a, b], i) => {
+    const step = i ? a - line[i - 1][0] : 0;
+    if (Math.abs(step) > 180) turn -= Math.sign(step) * 360;
+    return [a + turn, b];
+  });
+  const round = Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 1e-9;
+  const thinner = thin(points, far);
+  // An island that would be only a line stays as it is.
+  const few = (round && thinner.length < 4 ? points : thinner).map((p) => p.map((v) => Math.round(v * 100)));
+  const from = fx.length;
+  first.push(...few[0]);
+  for (let i = 1; i < few.length; i++) {
+    const [[a, b], [p, q]] = [few[i - 1], few[i]];
+    const n = Math.ceil(Math.max(Math.abs(p - a), Math.abs(q - b)) / 127);
+    const on = (k) => [Math.round(a + ((p - a) * k) / n), Math.round(b + ((q - b) * k) / n)];
+    for (let k = 1; k <= n; k++) {
+      fx.push(on(k)[0] - on(k - 1)[0]);
+      fy.push(on(k)[1] - on(k - 1)[1]);
+    }
+  }
+  counts.push(fx.length - from);
+  return kinds.push(kind) - 1;
+}
+/** The pieces of each line of the source: it is cut where a dispute begins or ends. */
+const pieces = arcs.map((arc, i) => {
+  if (!users[i].length) return [];
+  const two = users[i].map((u) => called[u]);
+  const apart = two.length > 1 && two.some(open);
+  const kind = two.length < 2 ? SHORE : apart ? DASHED : BORDER;
+  const far = Math.min(LEAST, ...users[i].map((u) => Math.sqrt(large[u]) / 40));
+  if (two.length < 2) return [write(arc, kind, far)];
+  const there = arc.map((p) => spots.has(cell(...p)));
+  const list = [];
+  let from = 0;
+  for (let k = 1; k < arc.length; k++) {
+    const bare = there[k - 1] && there[k];
+    const next = k + 1 < arc.length ? there[k] && there[k + 1] : !bare;
+    if (bare === next) continue;
+    list.push(write(arc.slice(from, k + 1), bare ? BARE : kind, far));
+    from = k;
+  }
+  return list;
+});
+for (const line of disputed) write(line, DASHED);
+for (const ring of shores) write(ring, SHORE);
+
+/**
+ * Where the name of a country stands best: the point of its largest part that has the most room to its sides, because a
+ * name is wide. It is always inside, and the middle of a bent country, such as Norway, isn't.
+ */
+function room(ring) {
+  const cos = Math.max(0.2, Math.cos((middle(ring).at[1] * Math.PI) / 180));
+  // A name is as high as a part of its width, so up and down count for more.
+  const line = ring.map(([x, y]) => [x * cos, y * 2.2]);
+  const [xs, ys] = [0, 1].map((k) => line.map((p) => p[k]));
+  const far = (x, y) => {
+    let [is, least] = [false, 9e9];
+    for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
+      const [[a, b], [p, q]] = [line[j], line[i]];
+      if (q > y !== b > y && x < ((a - p) * (y - q)) / (b - q) + p) is = !is;
+      const [u, v] = [p - a, q - b];
+      const t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1)));
+      least = Math.min(least, Math.hypot(x - a - u * t, y - b - v * t));
+    }
+    return is ? least : -least;
+  };
+  let [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  let step = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  for (let n = 0; n < 7; n++, step *= 0.25) {
+    let best = [far(x, y), x, y];
+    for (let i = -8; i <= 8; i++)
+      for (let k = -8; k <= 8; k++) {
+        const [p, q] = [x + (i * step) / 8, y + (k * step) / 8];
+        const d = far(p, q);
+        if (d > best[0]) best = [d, p, q];
+      }
+    [, x, y] = best;
+  }
+  return [x / cos, y / 2.2];
+}
+
 const list = [];
-const points = [];
-const starts = [];
+const refs = [];
+const lengths = [];
 for (const [name, all] of byName) {
-  const code = all.find((l) => l.id)?.id;
+  const code = all.map((i) => lands[i].id).find(Boolean);
   const region = code && new Intl.Locale(`und-${code}`).region;
   const said = SAID[name] ?? (region && hebrew.of(region));
   // What nobody lives in and has no name of its own, such as a glacier that two countries claim.
   if (!said || name === "Indian Ocean Ter." || name === "Ashmore and Cartier Is.") continue;
-  let rings = all.flatMap((l) => polygons(l.geometry).flatMap((p) => p.map((r) => r.slice(0, -1))));
-  const width = (rs) => {
-    const xs = rs.flat().map((p) => p[0]);
-    return Math.max(...xs) - Math.min(...xs);
-  };
-  // A country on both ends of the map is put together: Russia, Fiji, the United States.
-  if (width(rings) > 180 && name !== "Antarctica") {
-    const side = (east) =>
-      rings.map((r) => {
-        const west = r.reduce((s, p) => s + p[0], 0) < 0;
-        return west === east ? r.map(([a, b]) => [a + (east ? 360 : -360), b]) : r;
-      });
-    const both = [side(true), side(false)].sort((a, b) => width(a) - width(b));
-    if (width(both[0]) < width(rings)) rings = both[0];
-  }
-  const big = rings.map(middle).sort((a, b) => b.area - a.area)[0];
-  const mine = [];
+  const big = all
+    .flatMap((i) => polygons(lands[i].geometry).flat())
+    .map((r) => ({ ring: r.slice(0, -1), ...middle(r.slice(0, -1)) }))
+    .sort((a, b) => b.area - a.area)[0];
+  const rings = all.flatMap((i) => partsOf(shapes.geometries[i]));
   for (const ring of rings) {
-    const few = thin([...ring, ring[0]], Math.min(0.045, Math.sqrt(big.area) / 40)).slice(0, -1);
-    if (few.length < 3) continue;
-    starts.push(points.length / 2);
-    mine.push(few.length);
-    for (const [a, b] of few) points.push(Math.round(a * 100), Math.round(b * 100));
+    const mine = ring.flatMap((a) => (a < 0 ? pieces[~a].map((p) => ~p).reverse() : pieces[a]));
+    lengths.push(mine.length);
+    refs.push(...mine);
   }
   list.push({
     id: region ?? { Kosovo: "XK" }[name],
     name: said,
-    rings: mine.length,
+    rings: rings.length,
     at: big.at.map((v) => Math.round(v * 10) / 10),
+    says: room(big.ring).map((v) => Math.round(v * 20) / 20),
   });
 }
 const heads = { lands: list };
-const slots = { points: Int16Array.from(points), starts: Uint32Array.from([...starts, points.length / 2]) };
+const slots = {
+  first: Int16Array.from(strokes.first),
+  counts: Uint16Array.from(strokes.counts),
+  refs: Int16Array.from(refs),
+  lengths: Uint16Array.from(lengths),
+  kinds: Uint8Array.from(strokes.kinds),
+  dx: Int8Array.from(strokes.dx),
+  dy: Int8Array.from(strokes.dy),
+};
 let at = 0;
 for (const [key, v] of Object.entries(slots)) {
-  heads[key] = { at, type: v instanceof Int16Array ? "int16" : "uint32", size: [v.length] };
+  heads[key] = { at, type: v.constructor.name.slice(0, -5).toLowerCase(), size: [v.length] };
   at += Math.ceil(v.byteLength / 4) * 4;
 }
 let text = JSON.stringify(heads);
@@ -309,4 +414,4 @@ file.write(text, 4);
 for (const [key, v] of Object.entries(slots))
   Buffer.from(v.buffer, v.byteOffset, v.byteLength).copy(file, 4 + long + heads[key].at);
 writeFileSync(`${out}lands.bin`, gzipSync(file, { level: 9 }));
-console.log(list.length, "countries,", points.length / 2, "points");
+console.log(list.length, "countries,", strokes.counts.length, "lines,", strokes.dx.length, "steps");

@@ -1,7 +1,8 @@
 import { Word } from "@brainy/ui";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ComponentType, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { LicenceText } from "../../licences";
 import { type Credit, credits, type Kind, licences } from "./credits";
+import { useVersion } from "./version";
 import { he, type Words } from "./words";
 import "./about.css";
 
@@ -17,27 +18,28 @@ export function About({
   rows = credits,
   words = he,
   accounts,
-  texts,
-  onTexts,
+  inside,
+  onInside,
   onBack,
 }: {
   rows?: Credit[];
   words?: Words;
   /** The app was built with accounts, so it also carries what they need. */
   accounts?: boolean;
-  /** The full licences are open. */
-  texts: boolean;
-  onTexts(): void;
-  /** One step back: from the licences to the page, and from the page to the game. */
+  /** What is open inside it: the full licences, or how one played here. */
+  inside?: string;
+  onInside(what: "texts" | "played"): void;
+  /** One step back: from what is inside to the page, and from the page to the game. */
   onBack(): void;
 }) {
   const out = rows.filter((c) => accounts || !c.accounts);
   const kinds = KINDS.filter((k) => out.some((c) => c.kind === k));
   const [kind, setKind] = useState(kinds[0]);
+  const { name, build, update } = useVersion();
   const page = useRef<HTMLElement>(null);
-  // The keyboard and a screen reader begin at the page itself, and again when the licences open or close.
+  // The keyboard and a screen reader begin at the page itself, and again when something inside opens or closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when another thing is open.
-  useEffect(() => page.current?.focus({ preventScroll: true }), [texts]);
+  useEffect(() => page.current?.focus({ preventScroll: true }), [inside]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
@@ -63,18 +65,37 @@ export function About({
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M100 0V100H10L0 50 10 0z" />
         </svg>
-        <span>{texts ? words.texts : words.title}</span>
+        <span>{inside === "texts" ? words.texts : inside === "played" ? words.played : words.title}</span>
       </h1>
-      {texts ? (
+      {inside === "texts" ? (
         <Texts words={words} />
+      ) : inside === "played" ? (
+        <Played words={words} />
       ) : (
         <div className="b-panel ab-board">
           <div className="ab-story">
-            <Word />
+            <div className="ab-version">
+              <Word />
+              <p>
+                {words.version} <bdi>{name}</bdi>
+                {build && (
+                  <small>
+                    {" "}
+                    <bdi>({build})</bdi>
+                  </small>
+                )}
+              </p>
+            </div>
+            {update && (
+              <button type="button" className="ab-update" onClick={update}>
+                {words.update}
+              </button>
+            )}
             <h2>{words.headline}</h2>
             {words.story.map((line) => (
               <p key={line}>{line}</p>
             ))}
+            <More name={words.played} onPress={() => onInside("played")} />
           </div>
           <div className="ab-thanks">
             <h2>{words.thanks}</h2>
@@ -91,18 +112,46 @@ export function About({
               {out
                 .filter((c) => c.kind === kind)
                 .map((c) => (
-                  <Row key={c.name} credit={c} words={words} />
+                  <Row key={c.at} credit={c} words={words} />
                 ))}
             </ul>
-            <button type="button" className="ab-more" onClick={onTexts}>
-              {words.texts}
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M14.500 6l-6 6 6 6" />
-              </svg>
-            </button>
+            <More name={words.texts} onPress={() => onInside("texts")} />
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** A quiet line that leads to something inside. */
+function More({ name, onPress }: { name: string; onPress(): void }) {
+  return (
+    <button type="button" className="ab-more" onClick={onPress}>
+      {name}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.500 6l-6 6 6 6" />
+      </svg>
+    </button>
+  );
+}
+
+/** How one played on this device. It comes only when someone asks for it. */
+function Played({ words }: { words: Words }) {
+  const [now, setNow] = useState<{ Page: ComponentType } | "wait" | "fail">("wait");
+  useEffect(() => {
+    let here = true;
+    import("../count/Played").then(
+      (m) => here && setNow({ Page: m.Played }),
+      () => here && setNow("fail"),
+    );
+    return () => {
+      here = false;
+    };
+  }, []);
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
+    <section className="b-panel ab-board ab-long" tabIndex={0} aria-label={words.played}>
+      {typeof now === "string" ? <p role="status">{words[now]}</p> : <now.Page />}
     </section>
   );
 }
@@ -143,7 +192,7 @@ function Texts({ words }: { words: Words }) {
   }, []);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
-    <section className="b-panel ab-board ab-texts" tabIndex={0} aria-label={words.texts}>
+    <section className="b-panel ab-board ab-long ab-texts" tabIndex={0} aria-label={words.texts}>
       {typeof texts === "string" ? (
         <p role="status">{texts === "wait" ? words.textsWait : words.textsFail}</p>
       ) : (

@@ -1,10 +1,25 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { movedBy, type Ready, readyWays } from "../ways";
+import { COMES } from "../ways/way";
+import { type Crossing, farFrom, REACH, seenFrom, wayInto } from "./crossings";
 import { type GateSpot, type PlaceData, readPlace } from "./data";
-import { BEFORE } from "./gates";
-import { places, titles, views, waysFrom } from "./places";
-import { BODY, camera, clear, type Eye, eyeAt, follow, height, round, stand, steer, type Walk } from "./walk";
+import { BEFORE, crossingsOf } from "./gates";
+import { places, secrets, titles, views, waysFrom } from "./places";
+import {
+  BODY,
+  camera,
+  clear,
+  type Eye,
+  eyeAt,
+  follow,
+  height,
+  hides,
+  round,
+  stand,
+  steer,
+  type Walk,
+} from "./walk";
 import { OnFoot, wayTo } from "./way";
 
 const path = (url: string) =>
@@ -14,7 +29,9 @@ vi.setConfig({ testTimeout: 40_000 });
 const G = 0.2;
 const QUARTERS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2);
 
-describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
+/** What one doesn't get to from every side, because it stands at a wall. */
+const walls: string[] = [];
+describe.each([...places, ...secrets].map((p) => [p.id, p] as const))("%s", (id, place) => {
   let data: PlaceData;
   let sheets: Set<string>;
   let walk: Walk;
@@ -27,6 +44,7 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     const [aside, ahead] = wayOf(g)?.kind.stand ?? [0, BEFORE];
     return [g.x + s * ahead + c * aside, g.z + c * ahead - s * aside];
   };
+  const crossings = (): Crossing[] => crossingsOf(data.gates, place.lying, ways);
   /** Every spot on the ground that can be reached on foot from where the player starts. */
   let seen: [number, number][];
   const free = (x: number, z: number) => {
@@ -59,7 +77,9 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   });
 
   test("everything it is made of is there, and as heavy as it says", () => {
-    const files = [place.file, ...Object.values(place.pictures)].map(path);
+    const files = [place.file, ...(place.body ? [place.body] : []), ...Object.values(place.pictures)].map(
+      path,
+    );
     for (const f of files) expect(existsSync(f), f).toBe(true);
     const all = files.reduce((n, f) => n + statSync(f).size, 0);
     expect(Math.abs(all - place.size) / all).toBeLessThan(0.08);
@@ -69,7 +89,8 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
   test("who comes out of a gate has room, and so has the camera behind", () => {
     for (const g of data.gates) {
       const [s, c] = [Math.sin(g.turn), Math.cos(g.turn)];
-      const [out, back] = wayOf(g) ? [7.2, 6] : [4.7, 4.4];
+      const way = wayOf(g);
+      const [out, back] = way ? [way.kind.out ?? COMES, 6] : [4.7, 4.4];
       const [x, z] = [g.x + s * out, g.z + c * out];
       const [a, b] = stand(walk, x, z);
       expect(Math.hypot(a - x, b - z), g.to).toBeLessThan(0.01);
@@ -88,8 +109,32 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
     for (const g of data.gates.filter((g) => !wayOf(g)))
       expect(stand(read.place.walk, g.x, g.z)).toEqual([g.x, g.z]);
   });
+  test("the sign of a ring hangs on both of its faces, and the ring hides none of it", async () => {
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(path(place.file))));
+    const { place: read, parts } = await readPlace(place.file, () => {}, new AbortController().signal);
+    vi.unstubAllGlobals();
+    const deepest = (xyz: Float32Array) => xyz.reduce((d, v, i) => (i % 3 === 2 ? Math.max(d, v) : d), 0);
+    const ring = parts.find((p) => p.name === "gate");
+    const deep = ring ? deepest(ring.xyz) : 0;
+    for (const g of read.gates) {
+      const signs = parts.filter((p) => p.name === `sign-to-${g.to}`);
+      // What lies on the ground has no sign.
+      if (!signs.length) continue;
+      const out = signs.map(({ spots, xyz }) => {
+        const [x = 0, , z = 0] = spots[0] ?? [];
+        const far = (x - g.x) * Math.sin(g.turn) + (z - g.z) * Math.cos(g.turn);
+        return far - Math.sign(far) * deepest(xyz);
+      });
+      expect(out.length, g.to).toBe(2);
+      expect(out[0], g.to).toBeCloseTo(deep, 2);
+      expect(out[1], g.to).toBeCloseTo(-deep, 2);
+      for (const s of signs) expect(s.single, g.to).toBe(true);
+    }
+  });
   test("its gates are the ways out of it, and each one has a picture and a name", () => {
-    expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id)].sort());
+    // But for the secret ones, which nobody is told of.
+    const hidden = secrets.filter((s) => s.from === id).map((s) => s.id);
+    expect(data.gates.map((g) => g.to).sort()).toEqual([...waysFrom(id), ...hidden].sort());
     for (const g of data.gates) {
       expect(titles[g.to]).toBeTruthy();
       expect(existsSync(path(views[g.to] ?? "none"))).toBe(true);
@@ -146,6 +191,46 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
         const [x0, x1, z0, z1] = walk.room;
         expect(long, where).toBeLessThan(1.6 * (x1 - x0 + z1 - z0));
       }
+    }
+  });
+  test("from wherever one is at a crossing, on whatever side, the door leads into it", () => {
+    const dt = 1 / 30;
+    for (const c of crossings()) {
+      const g = data.gates.find((g) => g.to === c.to) as GateSpot;
+      const near = seen.filter(([x, z]) => farFrom(c, x, z) < (c.reach ?? REACH));
+      expect(near.length, c.to).toBeGreaterThan(10);
+      const sides = new Set<string>();
+      const step = Math.max(1, Math.floor(near.length / 24));
+      for (const [px, pz] of near.filter((_, i) => i % step === 0)) {
+        const where = `${px.toFixed(1)}, ${pz.toFixed(1)} to ${c.to}`;
+        const [a, b] = seenFrom(c, px, pz);
+        const beside = Math.abs(a) - c.wide > Math.abs(b) - c.deep;
+        sides.add(beside ? (a > 0 ? "right" : "left") : b > 0 ? "front" : "back");
+        const wait = wayOf(g) ? before(g) : null;
+        const by = wayInto(walk, c, [px, pz], wait);
+        expect(by, where).not.toBeNull();
+        const end = by?.at(-1) as [number, number];
+        const trip = new OnFoot(c.to, by ?? []);
+        let [x, z, turn, long] = [px, pz, 0, 0];
+        for (let n = 0; n < 600; n++) {
+          const go = trip.next(x, z, turn, dt);
+          expect(go, `stuck at ${x.toFixed(1)}, ${z.toFixed(1)} from ${where}`).not.toBeNull();
+          if (!go || Math.hypot(x - end[0], z - end[1]) < 0.4) break;
+          const [p, q] = seenFrom(g, x, z);
+          if (!wait && !g.lies && Math.abs(q) < 0.75 && Math.abs(p) < 1.1) break;
+          const off = Math.atan2(Math.sin(go.way - turn), Math.cos(go.way - turn));
+          turn += Math.min(7, Math.max(-7, off * 9)) * dt;
+          const speed = 1.7 + ((5.4 - 1.7) * (go.much - 0.25)) / 0.75;
+          const [u, v] = stand(walk, x + Math.sin(turn) * speed * dt, z + Math.cos(turn) * speed * dt);
+          long += Math.hypot(u - x, v - z);
+          [x, z] = [u, v];
+        }
+        expect(Math.hypot(x - end[0], z - end[1]), where).toBeLessThan(1.35);
+        // It is right there: nobody is led through half of the street.
+        expect(long, where).toBeLessThan(18 + 2 * Math.max(c.wide, c.deep));
+      }
+      // Whatever stands freely is open on all four sides.
+      if (sides.size < 4) walls.push(`${id} ${c.to}: ${[...sides].sort().join(" ")}`);
     }
   });
   test("nobody ends up inside anything", () => {
@@ -255,4 +340,24 @@ describe.each(places.map((p) => [p.id, p] as const))("%s", (id, place) => {
         }
     }
   });
+});
+
+test("only what stands at a wall is open from fewer sides", () => {
+  // Two in the wall of a house in the square, the low wall along the stream, and the ring in the wall of the street of the body.
+  expect(walls).toEqual(
+    ["square times", "square fractions", "square sea", "body biology"].map((w) => `${w}: front left right`),
+  );
+});
+test("a table hides the circle behind it, and the open floor doesn't", () => {
+  const walk: Walk = {
+    room: [-9, 9, -9, 9],
+    boxes: [],
+    posts: [],
+    grounds: [],
+    solids: [[0, 0, 0, 2, 1, 0, 1]],
+  } as unknown as Walk;
+  expect(hides(walk, [0, 2, -6], [0, 0.1, 2])).toBe(true);
+  expect(hides(walk, [0, 2, 8], [0, 0.1, 2])).toBe(false);
+  // From high above one sees over it.
+  expect(hides(walk, [0, 9, -2], [0, 0.1, 2])).toBe(false);
 });

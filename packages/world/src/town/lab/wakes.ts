@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Kind, LabUniforms, Made, Spot, Three, Told } from "./data";
+import type { Cloud, Kind, LabUniforms, Made, Spot, Three, Told } from "./data";
 import { type Dot, glassMolecules, type Molecule, type Shape } from "./glass";
 import type { Drawn } from "./joins/stage";
 import { cloud, flame, surface } from "./light";
@@ -145,10 +145,14 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
   let fresh: Made[] = [];
   /** The picture is wider than high. */
   let wide = false;
+  /** How much of the cloud over the pool is there, from 0 to 1. */
+  let gathered = 0;
   /** Where the eye is, and where the player stands. */
   let eye = new T.Vector3();
   let her = new T.Vector3();
 
+  /** Somebody brings the oxygen and the water to the gate, so they don't come out of the air. */
+  let brought = false;
   const DO: Record<Kind, (s: Thing, dt: number, cam: T.PerspectiveCamera) => void> = {
     pool(s, dt, cam) {
       const { u } = pond;
@@ -158,6 +162,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       if (s.on <= 0) {
         s.right = null;
         puff.m.visible = false;
+        gathered = 0;
         return;
       }
       // Which side is right is chosen when somebody comes, and stays.
@@ -178,7 +183,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
         // Where in the picture a place is: -1 its left edge, 1 its right.
         across = (q: T.Vector3) => q.project(cam).x;
       // the cloud keeps to the left of the pool, whole in the picture, and drifts softly when the picture turns
-      const goal = V(s.at[0], s.at[1] + high, s.at[2]).addScaledVector(R, wide ? -2.3 : -0.95),
+      const goal = V(s.at[0], s.at[1] + high, s.at[2]).addScaledVector(R, wide ? -1.7 : -0.95),
         edge = 1 - (wide ? 0.2 : 0.5),
         is = across(goal.clone()),
         inside = Math.min(edge, Math.max(-edge, is)),
@@ -323,6 +328,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       // the first drops make it: it is not there before them
       const grow = ease(5.4, 13, t) * s.on,
         c = puff;
+      gathered = grow;
       c.m.visible = grow > 0.005;
       c.m.position.copy(sky);
       c.m.position.y += 0.05 * Math.sin(t * 0.4);
@@ -470,7 +476,13 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       // what has rusted stays until she has gone
       s.brown =
         s.on > 0
-          ? Math.max(s.brown ?? 0, Math.min(1.5, 1.2 * ease(5, 12.5, T_) + 0.3 * Math.floor(s.t / 17)))
+          ? Math.max(
+              s.brown ?? 0,
+              Math.min(
+                brought ? 2.6 : 1.5,
+                (brought ? 2.5 : 1.2) * ease(5, 12.5, T_) + 0.3 * Math.floor(s.t / 17),
+              ),
+            )
           : 0;
       // on the bars it stands exactly behind the atoms, from wherever she looks
       if (s.brown <= 0) s.spot = null;
@@ -528,7 +540,9 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
       for (let i = 0; i < 3; i++) {
         const go = ease(3 + i * 1.5, 6.5 + i * 1.5, T_),
           part = ease(0.72, 1, go),
-          from = [(i - 1) * 4.6 + 1.2, 3.4 + i + 0.2 * Math.sin(s.t + i), 3] as const,
+          from: Three = brought
+            ? [(i - 1) * 2.6 - 0.5, 0.3 + i * 0.9, 2.4]
+            : [(i - 1) * 4.6 + 1.2, 3.4 + i + 0.2 * Math.sin(s.t + i), 3],
           p = at(mix(from[0], 0, go), mix(from[1], 0, go), mix(from[2], 1.2, go)),
           k = ease(1.6 + i * 0.4, 2.8 + i * 0.4, T_) * s.on * end;
         if (part < 0.02)
@@ -569,9 +583,17 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
           deep: 0,
           light: 1,
         });
+      // Until it rusts it is iron.
+      tags.push({
+        name: "Fe",
+        at: at(brought ? 1.9 : 1.25, 0, 0),
+        far: 0.14,
+        show: ease(0.2, 1.2, T_) * (1 - ease(9.2, 10, T_)) * s.on * end,
+        up: 0.42,
+      });
       tags.push({
         name: "rust",
-        at: at(1.25, 0, 0),
+        at: at(brought ? 1.9 : 1.25, 0, 0),
         far: 0.14,
         show: ease(10.2, 11.2, T_) * s.on * end,
         up: 0.42,
@@ -592,6 +614,8 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     calm: boolean,
     more: Drawn,
     quiet: boolean,
+    /** Where the gate is in the story of somebody who brings it oxygen and water, in seconds. */
+    gate: number | null,
   ) => {
     list = [];
     dots = [];
@@ -603,17 +627,19 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     cam.updateMatrixWorld();
     R.setFromMatrixColumn(cam.matrixWorld, 0);
     cam.getWorldDirection(E);
+    brought = gate !== null;
     // One thing leads: only what one is nearest to wakes.
     let first: Thing | undefined;
     for (const [, s] of things) {
-      if (quiet) break;
+      if (quiet || brought) break;
       s.d = Math.hypot(at.x - s.at[0], at.z - s.at[2]) / (s.far + (s.near ? 0.8 : 0));
       if (s.d < (first?.d ?? 1)) first = s;
     }
     for (const [key, s] of things) {
-      s.near = s === first;
+      const told = key === "gate" && gate !== null;
+      s.near = told || s === first;
       s.on = Math.min(1, Math.max(0, s.on + (s.near ? dt / 1.3 : -dt / 1.7)));
-      s.t = s.on > 0 ? (calm ? STILL[key] : s.t + dt) : 0;
+      s.t = told ? gate : s.on > 0 ? (calm ? STILL[key] : s.t + dt) : 0;
       const from = list.length;
       const named = tags.length;
       if (s.on > 0 || key === "pool" || key === "candle") DO[key](s, dt, cam);
@@ -654,6 +680,12 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     const said = Array.isArray(all) ? all : typeof best.shape === "string" ? all[best.shape] : null;
     return said ? { key: best.key, name: said[0], text: said[1] } : null;
   };
+  /** The cloud over the pool, once there is enough of it to be seen as one. */
+  const sky = (): Cloud | null => {
+    if (gathered < 0.6) return null;
+    const { x } = puff.m.scale;
+    return { at: puff.m.position, wide: 1.2 * x, low: 0.38 * x };
+  };
   return {
     over,
     under,
@@ -661,6 +693,7 @@ export function wakes({ spots, mirror: mir, mirrored: mv, low, behind, rust }: W
     pond: pond.m,
     step,
     tap,
+    cloud: sky,
     /** What has just come about, the clearest first. */
     made: (): readonly Made[] => fresh,
     near: (key: string) => things.some(([k, s]) => k === key && s.near),

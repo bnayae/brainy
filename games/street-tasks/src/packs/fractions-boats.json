@@ -1,0 +1,473 @@
+{
+  "gameId": "fractions-street",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "fractions-boats",
+  "title": "מי תפליג רחוק יותר",
+  "items": [
+    {
+      "id": "boats-3-8-5-8",
+      "level": 0,
+      "at": "boats",
+      "by": "count",
+      "two": [
+        {
+          "n": 3,
+          "of": 8
+        },
+        {
+          "n": 5,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-4-6-2-6",
+      "level": 0,
+      "at": "boats",
+      "by": "count",
+      "two": [
+        {
+          "n": 4,
+          "of": 6
+        },
+        {
+          "n": 2,
+          "of": 6
+        }
+      ]
+    },
+    {
+      "id": "boats-2-5-4-5",
+      "level": 0,
+      "at": "boats",
+      "by": "count",
+      "two": [
+        {
+          "n": 2,
+          "of": 5
+        },
+        {
+          "n": 4,
+          "of": 5
+        }
+      ]
+    },
+    {
+      "id": "boats-2-3-2-5",
+      "level": 0,
+      "at": "boats",
+      "by": "size",
+      "two": [
+        {
+          "n": 2,
+          "of": 3
+        },
+        {
+          "n": 2,
+          "of": 5
+        }
+      ]
+    },
+    {
+      "id": "boats-1-4-1-3",
+      "level": 0,
+      "at": "boats",
+      "by": "size",
+      "two": [
+        {
+          "n": 1,
+          "of": 4
+        },
+        {
+          "n": 1,
+          "of": 3
+        }
+      ]
+    },
+    {
+      "id": "boats-3-4-3-8",
+      "level": 0,
+      "at": "boats",
+      "by": "size",
+      "two": [
+        {
+          "n": 3,
+          "of": 4
+        },
+        {
+          "n": 3,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-1-8-1-2",
+      "level": 0,
+      "at": "boats",
+      "by": "size",
+      "two": [
+        {
+          "n": 1,
+          "of": 8
+        },
+        {
+          "n": 1,
+          "of": 2
+        }
+      ]
+    },
+    {
+      "id": "boats-2-5-2-3",
+      "level": 1,
+      "at": "boats",
+      "by": "size",
+      "two": [
+        {
+          "n": 2,
+          "of": 5
+        },
+        {
+          "n": 2,
+          "of": 3
+        }
+      ]
+    },
+    {
+      "id": "boats-3-8-4-6",
+      "level": 1,
+      "at": "boats",
+      "by": "half",
+      "two": [
+        {
+          "n": 3,
+          "of": 8
+        },
+        {
+          "n": 4,
+          "of": 6
+        }
+      ]
+    },
+    {
+      "id": "boats-5-8-2-5",
+      "level": 1,
+      "at": "boats",
+      "by": "half",
+      "two": [
+        {
+          "n": 5,
+          "of": 8
+        },
+        {
+          "n": 2,
+          "of": 5
+        }
+      ]
+    },
+    {
+      "id": "boats-1-2-3-8",
+      "level": 1,
+      "at": "boats",
+      "by": "half",
+      "two": [
+        {
+          "n": 1,
+          "of": 2
+        },
+        {
+          "n": 3,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-4-6-1-2",
+      "level": 1,
+      "at": "boats",
+      "by": "half",
+      "two": [
+        {
+          "n": 4,
+          "of": 6
+        },
+        {
+          "n": 1,
+          "of": 2
+        }
+      ]
+    },
+    {
+      "id": "boats-1-2-2-4",
+      "level": 1,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 1,
+          "of": 2
+        },
+        {
+          "n": 2,
+          "of": 4
+        }
+      ]
+    },
+    {
+      "id": "boats-2-3-4-6",
+      "level": 1,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 2,
+          "of": 3
+        },
+        {
+          "n": 4,
+          "of": 6
+        }
+      ]
+    },
+    {
+      "id": "boats-3-4-4-10",
+      "level": 1,
+      "at": "boats",
+      "by": "half",
+      "two": [
+        {
+          "n": 3,
+          "of": 4
+        },
+        {
+          "n": 4,
+          "of": 10
+        }
+      ]
+    },
+    {
+      "id": "boats-3-4-2-3",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 3,
+          "of": 4
+        },
+        {
+          "n": 2,
+          "of": 3
+        }
+      ]
+    },
+    {
+      "id": "boats-5-6-7-8",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 5,
+          "of": 6
+        },
+        {
+          "n": 7,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-4-5-3-4",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 4,
+          "of": 5
+        },
+        {
+          "n": 3,
+          "of": 4
+        }
+      ]
+    },
+    {
+      "id": "boats-2-3-5-6",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 2,
+          "of": 3
+        },
+        {
+          "n": 5,
+          "of": 6
+        }
+      ]
+    },
+    {
+      "id": "boats-6-8-3-4",
+      "level": 2,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 6,
+          "of": 8
+        },
+        {
+          "n": 3,
+          "of": 4
+        }
+      ]
+    },
+    {
+      "id": "boats-6-8-3-5",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 6,
+          "of": 8
+        },
+        {
+          "n": 3,
+          "of": 5
+        }
+      ]
+    },
+    {
+      "id": "boats-9-10-7-8",
+      "level": 2,
+      "at": "boats",
+      "by": "rest",
+      "two": [
+        {
+          "n": 9,
+          "of": 10
+        },
+        {
+          "n": 7,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-2-3-3-5",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 2,
+          "of": 3
+        },
+        {
+          "n": 3,
+          "of": 5
+        }
+      ]
+    },
+    {
+      "id": "boats-3-4-5-8",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 3,
+          "of": 4
+        },
+        {
+          "n": 5,
+          "of": 8
+        }
+      ]
+    },
+    {
+      "id": "boats-2-5-1-3",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 2,
+          "of": 5
+        },
+        {
+          "n": 1,
+          "of": 3
+        }
+      ]
+    },
+    {
+      "id": "boats-3-4-7-10",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 3,
+          "of": 4
+        },
+        {
+          "n": 7,
+          "of": 10
+        }
+      ]
+    },
+    {
+      "id": "boats-5-6-10-12",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 5,
+          "of": 6
+        },
+        {
+          "n": 10,
+          "of": 12
+        }
+      ]
+    },
+    {
+      "id": "boats-7-12-2-3",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 7,
+          "of": 12
+        },
+        {
+          "n": 2,
+          "of": 3
+        }
+      ]
+    },
+    {
+      "id": "boats-3-8-1-3",
+      "level": 3,
+      "at": "boats",
+      "by": "same",
+      "two": [
+        {
+          "n": 3,
+          "of": 8
+        },
+        {
+          "n": 1,
+          "of": 3
+        }
+      ]
+    }
+  ]
+}

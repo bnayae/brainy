@@ -81,7 +81,9 @@ public class LaterClient extends BridgeWebViewClient {
 
     private static String typeOf(String path) {
         if (path.endsWith(".webp")) return "image/webp";
+        if (path.endsWith(".avif")) return "image/avif";
         if (path.endsWith(".mp3")) return "audio/mpeg";
+        if (path.endsWith(".m4a")) return "audio/mp4";
         return "application/octet-stream";
     }
 }

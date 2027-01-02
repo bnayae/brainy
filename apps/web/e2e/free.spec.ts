@@ -101,6 +101,14 @@ async function finger(page: Page) {
     up: () => send("touchEnd"),
   };
 }
+/** Another try after a miss. Whoever walked into a circle meanwhile began it by that alone, and then there is no button. */
+async function again(page: Page) {
+  const missed = page.locator('.ga-ask[data-told="missed"]');
+  await expect(async () => {
+    if (await missed.count()) await button(page, "לנסות שוב").click({ timeout: 10_000 });
+    await expect(missed).toHaveCount(0, { timeout: 5000 });
+  }).toPass(slow);
+}
 /** How many tiles this floor has, from its description. */
 async function area(page: Page) {
   const words = await page.locator(".ga-ask .ga-heard").innerText();
@@ -117,10 +125,17 @@ test.setTimeout(600_000);
 test.use({ actionTimeout: 90_000 });
 
 test("the concert ends when one walks, goes on, opens the map or leaves the app", async ({ page }) => {
-  const music = page.waitForResponse(/\.mp3$/, slow);
+  const music = page.waitForResponse(/\.m4a$/, slow);
   const errors = await open(page, "geometry-areas");
   await onStage(page);
-  expect((await music).ok()).toBe(true);
+  const clip = await music;
+  expect(clip.ok()).toBe(true);
+  // It isn't enough that it came: this browser can play it.
+  const seconds = await page.evaluate(async (url) => {
+    const sound = await (await fetch(url)).arrayBuffer();
+    return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
+  }, clip.url());
+  expect(seconds).toBeGreaterThan(20);
   // One moment to unpack it.
   await page.waitForTimeout(4000);
 
@@ -187,7 +202,7 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
   await fits(page);
   await walk(page);
   // Coming into a circle is another try.
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await help(page, "איך מחשבים?");
   await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
   await page.waitForTimeout(1500);
@@ -243,7 +258,9 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
 /** On the map no pin lies under what waits below, or under another pin. */
 async function clear(page: Page) {
   const over = await map(page).evaluate((m) => {
-    const all = [...m.querySelectorAll(".wm-pins > button, .wm-land > button, .wm-mid, header")].map((e) => ({
+    const all = [
+      ...m.querySelectorAll(".wm-pins > button:not(.wm-me, [data-gone]), .wm-land > button, .wm-mid, header"),
+    ].map((e) => ({
       name: e.textContent ?? "",
       b: e.getBoundingClientRect(),
     }));
@@ -281,7 +298,7 @@ test("in a low window, as inside another app, the stick is free in every state",
   await fits(page);
   await shot(page, "8-low-missed");
   await walk(page);
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await send(page, (w * h) / 2);
   await act(page);
   await expect(ways(page)).toHaveCount(3, slow);

@@ -1,0 +1,526 @@
+{
+  "gameId": "geo-trove",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geo-trove",
+  "title": "מפה, מצפן ואוצר",
+  "items": [
+    {
+      "id": "trove-map-42-tent",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [2, 4],
+        "tent": [4, 5],
+        "sledge": [0, 0]
+      },
+      "hidden": [4, 2],
+      "from": "tent"
+    },
+    {
+      "id": "trove-map-44-sledge",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [1, 0],
+        "tent": [2, 2],
+        "sledge": [0, 4]
+      },
+      "hidden": [4, 4],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-map-03-flag",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [0, 1],
+        "tent": [1, 5],
+        "sledge": [4, 5]
+      },
+      "hidden": [0, 3],
+      "from": "flag"
+    },
+    {
+      "id": "trove-map-04-tent",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [4, 0],
+        "tent": [4, 4],
+        "sledge": [2, 5]
+      },
+      "hidden": [0, 4],
+      "from": "tent"
+    },
+    {
+      "id": "trove-map-31-sledge",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [4, 3],
+        "tent": [1, 1],
+        "sledge": [3, 5]
+      },
+      "hidden": [3, 1],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-map-35-sledge",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [4, 3],
+        "tent": [0, 1],
+        "sledge": [0, 5]
+      },
+      "hidden": [3, 5],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-map-46-tent",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [0, 0],
+        "tent": [4, 3],
+        "sledge": [2, 1]
+      },
+      "hidden": [4, 6],
+      "from": "tent"
+    },
+    {
+      "id": "trove-map-24-flag",
+      "level": 0,
+      "ask": "map",
+      "stands": {
+        "flag": [4, 4],
+        "tent": [0, 0],
+        "sledge": [3, 2]
+      },
+      "hidden": [2, 4],
+      "from": "flag"
+    },
+    {
+      "id": "trove-steps-12-sledge",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [2, 5],
+        "tent": [0, 4],
+        "sledge": [3, 1]
+      },
+      "hidden": [1, 2],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-steps-42-sledge",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [2, 0],
+        "tent": [1, 5],
+        "sledge": [2, 3]
+      },
+      "hidden": [4, 2],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-steps-20-tent",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [2, 2],
+        "tent": [0, 4],
+        "sledge": [4, 1]
+      },
+      "hidden": [2, 0],
+      "from": "tent"
+    },
+    {
+      "id": "trove-steps-25-sledge",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [3, 2],
+        "tent": [1, 0],
+        "sledge": [1, 3]
+      },
+      "hidden": [2, 5],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-steps-42-tent",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [0, 5],
+        "tent": [3, 5],
+        "sledge": [3, 0]
+      },
+      "hidden": [4, 2],
+      "from": "tent"
+    },
+    {
+      "id": "trove-steps-31-sledge",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [4, 4],
+        "tent": [0, 4],
+        "sledge": [2, 3]
+      },
+      "hidden": [3, 1],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-steps-00-flag",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [4, 1],
+        "tent": [0, 4],
+        "sledge": [2, 5]
+      },
+      "hidden": [0, 0],
+      "from": "flag"
+    },
+    {
+      "id": "trove-steps-02-tent",
+      "level": 1,
+      "ask": "steps",
+      "stands": {
+        "flag": [3, 1],
+        "tent": [1, 4],
+        "sledge": [4, 5]
+      },
+      "hidden": [0, 2],
+      "from": "tent"
+    },
+    {
+      "id": "trove-turned-40-tent-2",
+      "level": 2,
+      "ask": "turned",
+      "turned": 2,
+      "stands": {
+        "flag": [1, 1],
+        "tent": [4, 4],
+        "sledge": [0, 4]
+      },
+      "hidden": [4, 0],
+      "from": "tent"
+    },
+    {
+      "id": "trove-turned-41-sledge-1",
+      "level": 2,
+      "ask": "turned",
+      "turned": 1,
+      "stands": {
+        "flag": [2, 5],
+        "tent": [0, 2],
+        "sledge": [2, 1]
+      },
+      "hidden": [4, 1],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-turned-44-flag-3",
+      "level": 2,
+      "ask": "turned",
+      "turned": 3,
+      "stands": {
+        "flag": [4, 0],
+        "tent": [1, 5],
+        "sledge": [0, 2]
+      },
+      "hidden": [4, 4],
+      "from": "flag"
+    },
+    {
+      "id": "trove-turned-01-tent-2",
+      "level": 2,
+      "ask": "turned",
+      "turned": 2,
+      "stands": {
+        "flag": [4, 0],
+        "tent": [2, 4],
+        "sledge": [2, 1]
+      },
+      "hidden": [0, 1],
+      "from": "tent"
+    },
+    {
+      "id": "trove-turned-14-flag-1",
+      "level": 2,
+      "ask": "turned",
+      "turned": 1,
+      "stands": {
+        "flag": [0, 2],
+        "tent": [2, 1],
+        "sledge": [4, 3]
+      },
+      "hidden": [1, 4],
+      "from": "flag"
+    },
+    {
+      "id": "trove-turned-36-sledge-3",
+      "level": 2,
+      "ask": "turned",
+      "turned": 3,
+      "stands": {
+        "flag": [2, 4],
+        "tent": [4, 0],
+        "sledge": [1, 0]
+      },
+      "hidden": [3, 6],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-turned-41-tent-2",
+      "level": 2,
+      "ask": "turned",
+      "turned": 2,
+      "stands": {
+        "flag": [4, 3],
+        "tent": [0, 0],
+        "sledge": [2, 1]
+      },
+      "hidden": [4, 1],
+      "from": "tent"
+    },
+    {
+      "id": "trove-turned-06-sledge-1",
+      "level": 2,
+      "ask": "turned",
+      "turned": 1,
+      "stands": {
+        "flag": [0, 3],
+        "tent": [1, 1],
+        "sledge": [2, 5]
+      },
+      "hidden": [0, 6],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-turned-36-flag-3",
+      "level": 2,
+      "ask": "turned",
+      "turned": 3,
+      "stands": {
+        "flag": [3, 3],
+        "tent": [3, 0],
+        "sledge": [1, 5]
+      },
+      "hidden": [3, 6],
+      "from": "flag"
+    },
+    {
+      "id": "trove-scale-40-tent-2",
+      "level": 3,
+      "ask": "scale",
+      "scale": 2,
+      "stands": {
+        "flag": [2, 3],
+        "tent": [0, 0],
+        "sledge": [1, 5]
+      },
+      "hidden": [4, 0],
+      "from": "tent"
+    },
+    {
+      "id": "trove-scale-06-flag-3",
+      "level": 3,
+      "ask": "scale",
+      "scale": 3,
+      "stands": {
+        "flag": [0, 0],
+        "tent": [2, 5],
+        "sledge": [3, 1]
+      },
+      "hidden": [0, 6],
+      "from": "flag"
+    },
+    {
+      "id": "trove-scale-45-flag-2",
+      "level": 3,
+      "ask": "scale",
+      "scale": 2,
+      "stands": {
+        "flag": [0, 5],
+        "tent": [4, 2],
+        "sledge": [2, 4]
+      },
+      "hidden": [4, 5],
+      "from": "flag"
+    },
+    {
+      "id": "trove-scale-06-tent-3",
+      "level": 3,
+      "ask": "scale",
+      "scale": 3,
+      "stands": {
+        "flag": [2, 4],
+        "tent": [0, 0],
+        "sledge": [4, 2]
+      },
+      "hidden": [0, 6],
+      "from": "tent"
+    },
+    {
+      "id": "trove-scale-45-tent-2",
+      "level": 3,
+      "ask": "scale",
+      "scale": 2,
+      "stands": {
+        "flag": [1, 1],
+        "tent": [0, 5],
+        "sledge": [4, 1]
+      },
+      "hidden": [4, 5],
+      "from": "tent"
+    },
+    {
+      "id": "trove-scale-26-tent-3",
+      "level": 3,
+      "ask": "scale",
+      "scale": 3,
+      "stands": {
+        "flag": [1, 3],
+        "tent": [2, 0],
+        "sledge": [4, 4]
+      },
+      "hidden": [2, 6],
+      "from": "tent"
+    },
+    {
+      "id": "trove-scale-46-sledge-2",
+      "level": 3,
+      "ask": "scale",
+      "scale": 2,
+      "stands": {
+        "flag": [0, 0],
+        "tent": [2, 1],
+        "sledge": [4, 0]
+      },
+      "hidden": [4, 6],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-scale-26-sledge-3",
+      "level": 3,
+      "ask": "scale",
+      "scale": 3,
+      "stands": {
+        "flag": [0, 4],
+        "tent": [4, 5],
+        "sledge": [2, 0]
+      },
+      "hidden": [2, 6],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-seen-30-sledge-tent",
+      "level": 4,
+      "ask": "seen",
+      "and": "tent",
+      "stands": {
+        "flag": [1, 5],
+        "tent": [1, 0],
+        "sledge": [3, 3]
+      },
+      "hidden": [3, 0],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-seen-42-sledge-flag",
+      "level": 4,
+      "ask": "seen",
+      "and": "flag",
+      "stands": {
+        "flag": [4, 5],
+        "tent": [2, 0],
+        "sledge": [0, 2]
+      },
+      "hidden": [4, 2],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-seen-35-tent-flag",
+      "level": 4,
+      "ask": "seen",
+      "and": "flag",
+      "stands": {
+        "flag": [0, 5],
+        "tent": [3, 3],
+        "sledge": [0, 1]
+      },
+      "hidden": [3, 5],
+      "from": "tent"
+    },
+    {
+      "id": "trove-seen-12-tent-flag",
+      "level": 4,
+      "ask": "seen",
+      "and": "flag",
+      "stands": {
+        "flag": [1, 4],
+        "tent": [3, 2],
+        "sledge": [4, 0]
+      },
+      "hidden": [1, 2],
+      "from": "tent"
+    },
+    {
+      "id": "trove-seen-23-sledge-tent",
+      "level": 4,
+      "ask": "seen",
+      "and": "tent",
+      "stands": {
+        "flag": [4, 2],
+        "tent": [0, 3],
+        "sledge": [2, 5]
+      },
+      "hidden": [2, 3],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-seen-32-sledge-tent",
+      "level": 4,
+      "ask": "seen",
+      "and": "tent",
+      "stands": {
+        "flag": [1, 5],
+        "tent": [3, 4],
+        "sledge": [1, 2]
+      },
+      "hidden": [3, 2],
+      "from": "sledge"
+    },
+    {
+      "id": "trove-seen-04-flag-sledge",
+      "level": 4,
+      "ask": "seen",
+      "and": "sledge",
+      "stands": {
+        "flag": [0, 1],
+        "tent": [2, 0],
+        "sledge": [2, 4]
+      },
+      "hidden": [0, 4],
+      "from": "flag"
+    },
+    {
+      "id": "trove-seen-02-flag-tent",
+      "level": 4,
+      "ask": "seen",
+      "and": "tent",
+      "stands": {
+        "flag": [4, 2],
+        "tent": [0, 5],
+        "sledge": [3, 0]
+      },
+      "hidden": [0, 2],
+      "from": "flag"
+    }
+  ]
+}

@@ -34,8 +34,8 @@ assert.equal((await get("later.json")).status, 200);
 for (const [part, files] of Object.entries(parts)) {
   const before = await here(part);
   console.log(part, "at the start:", before);
-  // The others are brought by the game itself, so they may arrive at any moment.
-  if (part === "sketch") {
+  // The others are brought by the game itself, also those that come in the square, so they may arrive at any moment.
+  if (!["languages", "music", "physics", "places", "sea"].includes(part)) {
     assert.deepEqual(before, { here: false });
     assert.equal((await get(files[0])).status, 404);
   }
@@ -50,6 +50,28 @@ for (const [part, files] of Object.entries(parts)) {
   for (const file of files)
     assert.deepEqual(await get(file), { status: 200, bytes: statSync(`apps/web/dist/${file}`).size }, file);
   console.log(`PASS  ${part}: all ${files.length} files are on the phone`);
+  // A sound that is here and that the phone can't unpack is a silent band.
+  const sounds = files.filter((f) => /\.(mp3|m4a)$/.test(f));
+  for (const file of sounds) {
+    const seconds = await page.evaluate(async (file) => {
+      const sound = await (await fetch(`/${file}`)).arrayBuffer();
+      return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
+    }, file);
+    // A word is short, and a song or an explanation never is.
+    assert(seconds > (part === "mouths" || part === "languages" ? 0.2 : 15), `${file}: ${seconds} seconds`);
+  }
+  if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
+  const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));
+  for (const file of pictures) {
+    const wide = await page.evaluate(async (file) => {
+      const picture = await createImageBitmap(await (await fetch(`/${file}`)).blob());
+      const { width } = picture;
+      picture.close();
+      return width;
+    }, file);
+    assert(wide > 0, file);
+  }
+  if (pictures.length) console.log(`PASS  ${part}: the phone can open all ${pictures.length} pictures`);
 }
 // Whoever chose the drawn look gets it the next time the app opens, straight from the phone.
 await page.evaluate(() => {

@@ -12,7 +12,7 @@ import { build } from "../ahead";
 import { type Charge, characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
-import { steps } from "../pace";
+import { pacer } from "../pace";
 import { AFTER, Circles, RADIUS } from "../street/circles";
 import { Meter, struggles } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
@@ -364,7 +364,7 @@ export class Yard {
   #lay() {
     const s = this.#state;
     if (!s) return;
-    this.#plan = this.#site.planOf(s.floor, this.#upright);
+    this.#plan = this.#site.planOf(s.floor, this.#upright, this.#size.w);
     pads.forEach((p, i) => {
       const [x, z] = this.#point(this.#plan.pads[p]);
       const there = this.#painted.includes(p);
@@ -892,13 +892,14 @@ export class Yard {
 
   // ---- Each frame
 
+  #steps = pacer();
   #tick = (now: number) => {
     if (this.#dead) return;
     this.#raf = requestAnimationFrame(this.#tick);
     const gone = (now - (this.#last || now)) / 1000;
     this.#last = now;
     this.meter.frame(now);
-    steps(gone, (dt) => {
+    this.#steps(gone, (dt) => {
       if (!this.#dead) this.#moves(dt);
     });
     if (this.#dead) return;

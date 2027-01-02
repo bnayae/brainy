@@ -7,10 +7,11 @@ import { placeById } from "../../places";
 import { stand } from "../../walk";
 import type { Task } from "../data";
 import { placeOf, type Tile, tilesOf } from "../table";
-import { formOf, goals, handsOf, rungs, tryOut } from "./goals";
-import { ring } from "./ice";
+import { atoms, formOf, goals, handsOf, readLike, readSteps, reads, rungs, tryOut } from "./goals";
+import { APART, ring } from "./ice";
 import { Joins } from "./index";
 import { chain } from "./proteins";
+import { bonds, slab } from "./slab";
 
 const words = JSON.parse(readFileSync("packages/world/model/elements_he.json", "utf8")) as Record<
   string,
@@ -110,7 +111,7 @@ describe("building a molecule", () => {
     });
   for (const up of [true, false])
     test(`two oxygens make carbon dioxide, ${up ? "upright" : "on its side"}`, () => {
-      const p = play(up, false, 2);
+      const p = play(up, false, 3);
       p.go(...O);
       expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
       for (let i = 0; i < 2; i++) {
@@ -152,7 +153,12 @@ describe("the laboratory: the elements are looked for on the wall", () => {
     for (const r of rungs) expect(goals.some((g) => g.id === r.goal)).toBe(true);
     // Whoever looks for it alone has built it from the stones before.
     rungs.forEach((r, i) => {
-      if (r.from === "wall") expect(rungs.slice(0, i)).toContainEqual({ goal: r.goal, from: "stones" });
+      if (r.goal === "water" && r.from === "wall")
+        expect(rungs.slice(0, i)).toContainEqual({ goal: r.goal, from: "stones" });
+      // What goes along was built right before, and the water that changes too.
+      const built = rungs.slice(0, i).map((q) => q.goal);
+      for (const id of r.has ?? []) expect(built.slice(-2), id).toContain(id);
+      if (r.from === "change") expect(rungs[i - 1]).toMatchObject({ goal: r.goal, from: "wall" });
     });
   });
   test("what was taken is checked by its hands, in any order", () => {
@@ -202,7 +208,7 @@ describe("the laboratory: the elements are looked for on the wall", () => {
       expect(p.task?.name).toBe("מים!");
       // It is over by itself, and the next one comes.
       p.wait(12);
-      expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
+      expect(p.task?.name).toBe("להפוך את המים לקרח");
     });
   test("a hand that is still free is seen and said, and nothing is lost", () => {
     const p = play(true, false, 1);
@@ -253,27 +259,41 @@ describe("the laboratory: the elements are looked for on the wall", () => {
     p.go(...MEET);
     expect(p.task).toMatchObject({ act: "bond", ready: true });
   });
-  test("the help says how many hands there are, and then shows where the next one is", () => {
+  test("the help says how one reads the formula, and never what is missing", () => {
     const p = play(true, false, 1);
     p.go(0.4, -21);
     p.joins.hint();
     p.wait(0.1);
-    expect(p.task).toMatchObject({ text: "לחמצן יש שתי ידיים, וכל יד צריכה אטום.", asks: { hints: 1 } });
-    // The tile that is lit can be beyond the edge of an upright screen, so the way there is said too.
+    expect(p.task?.text).toContain("H₂O");
+    p.joins.hint();
     p.joins.hint();
     p.wait(0.1);
-    expect(p.task?.text).toBe("חסר חמצן. הוא מאיר בטבלה, והולכים אליו ימינה.");
+    expect(p.task).toMatchObject({ asks: { hints: 2, more: false, example: true } });
+    for (const said of ["חמצן", "מימן", "שני", "2"]) expect(p.task?.text).not.toContain(said);
+    // Another molecule is read instead, and what was taken is still there after it.
     p.go(...before("O"));
-    expect(p.task?.text).toBe("זה חמצן. לוחצים, ולוקחים אותו.");
     p.joins.act();
-    p.wait(0.1);
-    expect(p.task?.text).toBe("חסר מימן. הוא מאיר בטבלה, והולכים אליו שמאלה.");
-    for (const _ of "HH") {
-      p.go(...before("H"));
+    p.joins.example("open");
+    for (let step = 0; step < 3; step++) {
+      p.wait(0.1);
+      expect(p.task?.example).toEqual({ step, of: 3 });
       p.joins.act();
     }
     p.wait(0.1);
-    expect(p.task?.text).toBe("כל האטומים כאן. מחברים על האבן שמאירה.");
+    expect(p.task?.example).toBeUndefined();
+    expect(p.joins.lit).toEqual(["O"]);
+  });
+  test("an example is another molecule, and its numbers aren't those of one's own", () => {
+    for (const goal of goals)
+      for (let turn = 0; turn < 5; turn++) {
+        const like = readLike(goal, turn);
+        expect(like.formula).not.toBe(goal.name);
+        const own = [goal.middle, ...goal.parts.map((p) => p.atom)];
+        for (const { name, many } of like.of)
+          expect(own.filter((a) => atoms[a].name === name).length, `${goal.id} ${like.name}`).not.toBe(many);
+        expect(readSteps(like)).toHaveLength(3);
+        for (const text of reads(goal)) for (const a of own) expect(text).not.toContain(atoms[a].name);
+      }
   });
   test("whoever asked for less motion gets the same steps", () => {
     const p = play(true, true, 1);
@@ -285,6 +305,167 @@ describe("the laboratory: the elements are looked for on the wall", () => {
     p.joins.act();
     p.wait(0.2);
     expect(p.task?.name).toBe("H₂O");
+  });
+});
+
+const COLD = [-3.72, -26.8469] as const;
+const WARM = [-0.93, -26.3099] as const;
+describe("the same water, colder and warmer", () => {
+  test("a slice of ice: every two neighbours share one hydrogen, and stand as far apart as in truth", () => {
+    expect(slab).toHaveLength(13);
+    expect(bonds).toHaveLength(15);
+    const at = slab.map((p) => new T.Vector3(...p.at));
+    const given = slab.map(() => 0);
+    for (const [i, j] of bonds) {
+      const [a, b] = [at[i] as T.Vector3, at[j] as T.Vector3];
+      expect(a.distanceTo(b)).toBeCloseTo(APART, 6);
+      const looks = (from: number, to: T.Vector3) =>
+        slab[from]?.hands.filter((h) => new T.Vector3(...h).angleTo(to) < 0.01).length ?? 0;
+      const there = looks(i, b.clone().sub(a));
+      const back = looks(j, a.clone().sub(b));
+      expect(there + back, `${i}-${j}`).toBe(1);
+      given[there ? j : i] = (given[there ? j : i] ?? 0) + 1;
+    }
+    expect(Math.max(...given)).toBeLessThanOrEqual(2);
+    for (const { hands } of slab) {
+      const [a, b] = hands.map((h) => new T.Vector3(...h));
+      expect(((a?.angleTo(b ?? a) ?? 0) * 180) / Math.PI).toBeCloseTo(109.47, 1);
+    }
+  });
+  for (const up of [true, false])
+    test(`cold makes ice of it, and heat makes vapour, ${up ? "upright" : "on its side"}`, () => {
+      const p = play(up, false, 2);
+      p.go(0.4, -21);
+      expect(p.task).toMatchObject({ name: "להפוך את המים לקרח", act: "cold", ready: false });
+      p.go(...COLD);
+      expect(p.task?.ready).toBe(true);
+      p.joins.act();
+      // No more balls than the glass draws in one go.
+      let most = 0;
+      for (let i = 0; i < 45; i++) {
+        const { list, dots } = p.wait(0.1);
+        most = Math.max(most, list.length * 3 + dots.length);
+      }
+      expect(most).toBeLessThanOrEqual(110);
+      expect(p.task).toMatchObject({ name: "קרח!", ready: false });
+      p.wait(6);
+      expect(p.task).toMatchObject({ name: "להפוך את הקרח לאדים", ready: false });
+      p.go(...WARM);
+      expect(p.task).toMatchObject({ act: "heat", ready: true });
+      p.joins.act();
+      p.wait(3);
+      expect(p.task).toMatchObject({ text: "שוב מים. עוד קצת חום.", ready: true });
+      p.joins.act();
+      p.wait(4.5);
+      expect(p.task?.name).toBe("אדים!");
+      expect(p.heard).toEqual(["throw", "right", "throw", "throw", "right"]);
+      // Whoever has seen it walks off, and the next one waits.
+      p.go(0, 10, 1.5);
+      p.go(-1.7, -20);
+      expect(p.task?.name).toBe("להרכיב פחמן דו-חמצני");
+    });
+  test("whoever sends heat first sees vapour, and the cold brings it back", () => {
+    const p = play(true, false, 2);
+    p.go(...WARM);
+    p.joins.act();
+    p.wait(4.5);
+    expect(p.task).toMatchObject({ name: "להפוך את המים לקרח", text: "נוצרו אדים. הקור מחזיר אותם למים." });
+    p.go(...COLD);
+    p.joins.act();
+    p.wait(3);
+    p.joins.act();
+    p.wait(4.5);
+    expect(p.task?.name).toBe("קרח!");
+  });
+  test("the help says what cold does and where one stands, and one can leave in the middle", () => {
+    const p = play(true, false, 2);
+    p.go(0.4, -21);
+    p.joins.hint();
+    p.wait(0.1);
+    expect(p.task).toMatchObject({
+      text: "קור מאט את המולקולות. נעמדים על האבן הכחולה.",
+      asks: { hints: 1 },
+    });
+    p.go(...COLD);
+    p.joins.act();
+    p.wait(1.5);
+    p.go(0, 10, 1.2);
+    expect(p.task).toBeNull();
+    expect(p.joins.look).toBe(0);
+    p.go(...COLD);
+    expect(p.task).toMatchObject({ name: "להפוך את המים לקרח", ready: true });
+  });
+  test("whoever asked for less motion sees the same", () => {
+    const p = play(true, true, 2);
+    p.go(...COLD);
+    p.joins.act();
+    p.wait(0.2);
+    expect(p.task?.name).toBe("קרח!");
+    p.go(...WARM, 6.5);
+    p.joins.act();
+    p.wait(0.2);
+    p.joins.act();
+    p.wait(0.2);
+    expect(p.task?.name).toBe("אדים!");
+  });
+});
+
+const GATE = [9.3, 18.256] as const;
+/** What goes along with somebody. The atoms on the stones are forms of their own. */
+const along = (list: readonly { shape: unknown }[]) =>
+  list.map((m) => m.shape).filter((s) => s === "oxygen" || s === "water");
+describe("oxygen and water are brought to the iron", () => {
+  test("oxygen is built and kept, then water, and one hears where to go with them", () => {
+    const p = play(true, false, 4);
+    for (const what of ["O₂", "H₂O"]) {
+      for (const k of what === "O₂" ? ["O", "O"] : ["O", "H", "H"]) {
+        p.go(...before(k));
+        p.joins.act();
+      }
+      // The oxygen goes along while the water is built.
+      expect(along(p.wait(0.1).list)).toEqual(what === "O₂" ? [] : ["oxygen"]);
+      p.go(...MEET);
+      p.joins.act();
+      p.wait(1.5);
+      expect(p.task?.name).toBe(what);
+      p.wait(2);
+      p.go(0.4, -21);
+    }
+    expect(p.task).toMatchObject({ name: "להחליד את הברזל", ready: false });
+    expect(p.task?.text).toContain("ליד הבריכה");
+    // Both of them go along, all over the street.
+    const { list, tags } = p.go(0, 0);
+    expect(along(list)).toEqual(["oxygen", "water"]);
+    expect(tags.filter((t) => t.show > 0.01).map((t) => t.name)).toEqual(["oxygen", "water"]);
+    expect(p.task).toBeNull();
+    expect(p.joins.gate).toBeNull();
+  });
+  for (const calm of [false, true])
+    test(`at the gate all three meet, and it stays until one goes${calm ? ", with less motion" : ""}`, () => {
+      const p = play(true, calm, 6);
+      p.go(8.4, 11);
+      expect(p.task).toMatchObject({ name: "להחליד את הברזל", act: "bring", ready: false });
+      p.go(...GATE);
+      expect(p.task?.ready).toBe(true);
+      expect(p.joins.gate).toBe(1.7);
+      p.joins.act();
+      p.wait(calm ? 0.2 : 7.5);
+      expect(p.task).toMatchObject({ name: "חלודה!", ready: false });
+      expect(p.heard).toEqual(["throw", "right"]);
+      p.wait(6);
+      // The words make room for the explanation of the street, and the gate stays as it is.
+      expect(p.task).toBeNull();
+      expect(p.joins.gate).toBe(14.9);
+      p.go(0, 0);
+      expect(p.joins.gate).toBeNull();
+      // It went on to the next one, and nothing goes along any more.
+      expect(along(p.wait(0.1).list)).toEqual([]);
+    });
+  test("whoever leaves before the press still has them", () => {
+    const p = play(true, false, 6);
+    p.go(...GATE);
+    expect(along(p.go(0, 0).list)).toHaveLength(2);
+    expect(p.joins.look).toBe(0);
   });
 });
 
