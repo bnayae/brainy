@@ -167,10 +167,10 @@ export class Press implements Stage {
   }
   #shot(up: boolean): Shot {
     if (this.#near) {
-      // Over the head of whoever plays, straight at the sheet.
-      const [x, z] = from(0, SHEET_AT + (up ? 14.4 : 9.6));
+      // Over the head of whoever plays, straight at the sheet. Sideways the words have their place over it.
+      const [x, z] = from(0, SHEET_AT + (up ? 14.4 : 10.2));
       const [tx, tz] = from(0, SHEET_AT);
-      return { at: [x, up ? 5.2 : 4.3, z], to: [tx, up ? 2.3 : 2.8, tz], fov: up ? 40 : 32 };
+      return { at: [x, up ? 5.2 : 4.9, z], to: [tx, up ? 2.3 : 3.5, tz], fov: up ? 40 : 32 };
     }
     return up
       ? { at: [3.1, 3.8, 11.7], to: [-2.7, 2.05, -1.3], fov: 56 }

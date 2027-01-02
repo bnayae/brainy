@@ -436,17 +436,17 @@ export function printFront(c: Ink, pictures: Pictures, all: readonly Story[], nu
   const [lead, ...others] = all;
   if (!lead) return;
   photograph(c, pictures, lead, [x, 234, wide, 555], 42);
-  sentence(c, line(lead).text, [x, 802, wide, 84], 58);
+  inked(c, line(lead).text, [x, 802, wide, 84], 58);
   c.fillStyle = INK;
   c.fillRect(x, 900, wide, 3);
   const gap = 26;
   const side = (wide - gap * 2) / 3;
   others.slice(0, 3).forEach((of, i) => {
     const px = x + i * (side + gap);
-    photograph(c, pictures, of, [px, 926, side, 284], 30);
+    photograph(c, pictures, of, [px, 926, side, 264], 30);
     c.font = `800 35px ${FONT}`;
     lines(c, line(of).text, side + 6).forEach((row, n) => {
-      write(c, row, px, 1252 + n * 39);
+      write(c, row, px, 1230 + n * 39);
     });
   });
 }

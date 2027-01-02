@@ -236,7 +236,7 @@ export class Sounds implements Stage {
         name: "סיבוב שלם!",
         text: `${[...new Set(round.found)].map((c) => own(this.#thing(c.to).word)).join(", ")}. עכשיו אל החברים שברחבה: מי עושה מה.`,
         act: "go",
-        of: "מכונת הדפוס",
+        of: "החברים",
         ready: this.#t > GOES,
       };
     if (this.#phase === "right")
