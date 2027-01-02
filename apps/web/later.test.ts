@@ -27,13 +27,13 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("ways/to/languages.webp")])).toBe("places");
   expect(partOf([file("town/maps/languages.webp")])).toBe("places");
   expect(partOf([file("town/views/languages.webp")])).toBeUndefined();
-  // The mouths come with their hall, and what one sees through their gate is in the install.
+  // The mouths come with their hall, and what one sees through their gate with the street of the gate.
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");
-  expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
+  expect(partOf([file("town/views/mirrors.webp")])).toBe("languages");
   // The room of potions comes to whoever is in the street of chemistry, where one sees it through its gate before.
   expect(partOf([file("town/potions/base.avif")])).toBe("potions");
-  expect(partOf([file("town/views/potions.avif")])).toBeUndefined();
+  expect(partOf([file("town/views/potions.avif")])).toBe("places");
   // The vans with the fruit come by themselves, and the street they stand in doesn't wait for them.
   expect(partOf([file("town/times/stall-apples.avif")])).toBe("vans");
   expect(partOf([file("town/times/stall.bin")])).toBe("vans");
@@ -72,6 +72,12 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/vessel/wall.avif")])).toBe("body");
   expect(partOf([file("town/maps/body.webp")])).toBe("places");
   expect(partOf([file("town/views/body.webp")])).toBeUndefined();
+  // What a gate shows is in the install when it stands in a street that is, and otherwise it comes with its street.
+  expect(partOf([file("town/views/vessel.webp")])).toBe("body");
+  expect(partOf([file("town/views/rain.webp")])).toBe("places");
+  expect(partOf([file("town/views/forge.webp")])).toBeUndefined();
+  // The feathers of the birds over the countries.
+  expect(partOf([file("birds/plumage.avif")])).toBe("countries");
   // What is in another language comes only to who plays in it, but for what one sees at first.
   expect(partOf([file("town/times/boards.en.avif")])).toBe("english");
   expect(partOf([file("town/body/boards.en.avif")])).toBe("english");

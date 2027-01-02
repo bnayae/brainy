@@ -4,11 +4,11 @@
     "stays": ["town/square/*", "town/math/*", "town/geometry/*", "geometry/*", "town/views/*"]
   },
   "body": {
-    "files": ["town/body/*", "town/vessel/*"],
+    "files": ["town/body/*", "town/vessel/*", "town/views/vessel.webp"],
     "stays": ["town/body/boards.avif"]
   },
   "countries": {
-    "files": ["town/globe-*/*"],
+    "files": ["town/globe-*/*", "birds/*"],
     "stays": ["town/globe-*/face.webp"]
   },
   "shelf_home": {
@@ -44,7 +44,7 @@
     "stays": []
   },
   "languages": {
-    "files": ["town/languages/*", "town/views/race.avif", "words/*"],
+    "files": ["town/languages/*", "town/views/mirrors.webp", "town/views/race.avif", "words/*"],
     "stays": []
   },
   "mine": {
@@ -100,7 +100,7 @@
       "ways/to/geometry.avif",
       "ways/to/math.avif",
       "ways/to/square.avif",
-      "town/views/*",
+      "town/views/!(potions|rain).*",
       "town/maps/around.webp",
       "town/maps/roofs.webp",
       "town/maps/square.webp",
