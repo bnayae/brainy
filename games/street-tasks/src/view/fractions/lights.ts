@@ -148,7 +148,7 @@ export const lightsStation =
         const aside = Math.max(0, craft.in(at[0], at[1])[0] - (upright ? 2.3 : 3.4));
         return upright
           ? craft.shot([aside, 8.9, 8.9], [aside, 0, 0.3], 58)
-          : craft.shot([aside, 5.5, 5.9], [aside, 0, 0.35], 46);
+          : craft.shot([aside, 6.2, 6.8], [aside, 0, 0.5], 46);
       },
       doing: () => pads,
       reasons: { at, draw: (r) => ({ draw: drawOf(r as lights.Reason) }) },

@@ -401,7 +401,8 @@ test.describe("the stations of the fractions", () => {
   }) => {
     const errors = watch(page);
     await arrive(page);
-    await along(page, over);
+    // Round the bench that stands beside the water.
+    await along(page, [...over, [-5.3, 9], [-5.3, 13.4]]);
     const at = before([-10.2, 18.3, quarter]);
     await walk(page, at(0, 2.9), 0.4);
     await expect(told(page)).toContainText("לתלות", slow);
@@ -420,7 +421,7 @@ test.describe("the stations of the fractions", () => {
       page,
       [0, -1.75, 1.75].map((x) => at(x, 2.9)),
     );
-    await leaves(page, "lanterns", [-7, 9.6]);
+    await leaves(page, "lanterns", [-5.3, 11]);
     expect(errors).toEqual([]);
   });
 });

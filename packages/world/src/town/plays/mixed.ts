@@ -159,7 +159,7 @@ export class MixedPies {
   shot(upright: boolean): Shot {
     return upright
       ? this.craft.shot([0, 8, 9.9], [0, 0.45, 0], 60)
-      : this.craft.shot([0, 5.3, 8.2], [0, 0.5, 0.7], 48);
+      : this.craft.shot([0, 6.6, 7.9], [0, 0.45, 0.35], 46);
   }
 }
 const m = new T.Matrix4();
