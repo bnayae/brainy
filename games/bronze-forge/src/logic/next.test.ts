@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import game from "../index";
-import { PAIR, Session, type Step, stepOf, waitsOf } from ".";
+import { Session, type Step, stepOf, waitsOf } from ".";
 
 const begin = (made: number, random: () => number) =>
   new Session({
@@ -28,7 +28,9 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
     if (ask) s.pick((wrong && other) || ask.right);
   },
   known: (s) => s.known(),
-  guess: (s, wrong) => s.guess(PAIR[wrong ? 1 : 0]),
+  guess: (s, wrong) => s.choice?.pick(wrong ? 1 : 0),
+  hit: (s) => s.strike(),
+  on: (s) => s.goOn(),
   peek: (s) => s.goOn(),
   work: (s) => s.goOn(),
   base: (s) => s.add("base", 9),
@@ -55,6 +57,7 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
   // What the place says when it has shown it.
   watch: (s) => {
     if (s.state.phase === "trial") s.weighed();
+    else if (s.state.phase === "try") s.shown();
     else if (s.state.phase === "pour") s.poured();
     else if (s.state.phase === "strike") s.cast();
     else s.fitted();

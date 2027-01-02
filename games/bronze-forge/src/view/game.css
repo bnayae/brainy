@@ -220,6 +220,12 @@
 .bf-bar[data-metal="gold"] {
   --metal: var(--metal-gold);
 }
+.bf-bar[data-metal="silver"] {
+  --metal: var(--metal-silver);
+}
+.bf-bar[data-metal="electrum"] {
+  --metal: var(--metal-electrum);
+}
 .bf-bar-front {
   fill: var(--metal);
 }

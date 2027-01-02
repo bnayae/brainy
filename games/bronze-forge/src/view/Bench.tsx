@@ -12,6 +12,9 @@ const SidePoints = lazy(() => import("@brainy/ui/points"));
 /** Atoms in rows, and a hammer. */
 const looksInside: Record<string, string> = {
   tin: "M4 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 16.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 16a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0",
+  alike:
+    "M4 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M10 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M16 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M3 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M9 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M15 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0",
+  good: "M5.500 15a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M9 5l3-2.500L15 5l-3 3.500z",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
 
@@ -21,6 +24,8 @@ const looks: Record<Metal, string> = {
   tin: "מטיל כסוף",
   bronze: "מטיל חום זהוב",
   gold: "מטיל צהוב מבריק",
+  silver: "מטיל בהיר מבריק",
+  electrum: "מטיל צהוב בהיר",
 };
 export const FACE = new URL("../assets/face.webp", import.meta.url).href;
 
@@ -51,10 +56,19 @@ function outcome({ verdict, order, mix, test, script }: State): { title: string;
 }
 
 const PARTS = ["base", "extra"] as const;
+const guessed = (right: boolean) => (right ? "כמו שניחשתם" : "מפתיע");
+/** What is said about a thing that is tried now. */
+function tryWords(session: Session): { title: string; text: string } {
+  const { trying } = session.state;
+  const { attempt } = session;
+  const said = (trying.step === "press" ? attempt?.press : attempt?.[trying.step]) ?? { title: "", text: "" };
+  const right = trying.guess !== null && !!attempt?.guesses[trying.guess]?.right;
+  return { title: said.title, text: fill(said.text, { guess: guessed(right) }) };
+}
 /** What is said about the two plates. A guess is where one begins from, so none is a mistake. */
 function trialWords({ trial: { at, guess }, script }: State): { title: string; text: string } {
-  const { title, text } = script.words.trial[at];
-  return { title, text: fill(text, { guess: guess === "cooled" ? "כמו שניחשתם" : "מפתיע" }) };
+  const { title, text } = script.words.trial?.[at] ?? { title: "", text: "" };
+  return { title, text: fill(text, { guess: guessed(guess === "cooled") }) };
 }
 
 /** One of the two metals and how much of it there is. The circle sets the one that is chosen. */
@@ -127,7 +141,7 @@ export function Bench({
   onLook?(id: string | null): void;
 }) {
   const { state } = session;
-  const { phase, order, know, hints, why, test, mix, verdict, trial, script } = state;
+  const { phase, order, know, hints, why, test, mix, verdict, trial, trying, script } = state;
   const { words, inside } = script;
   const ask = order.know?.[know.at];
   const told = outcome(state);
@@ -141,8 +155,10 @@ export function Bench({
     phase === "why"
       ? order.why?.reasons.map((r) => r.text)
       : phase === "trial"
-        ? PAIR.map((p) => words.trial[p].name)
-        : ask?.of.map((m) => looks[m]);
+        ? PAIR.map((p) => words.trial?.[p].name ?? "")
+        : phase === "try"
+          ? session.attempt?.guesses.map((g) => g.text)
+          : ask?.of.map((m) => looks[m]);
   const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
@@ -161,6 +177,11 @@ export function Bench({
     ({ title, text } = trialWords(state));
     if (trial.at === "seen" && trial.guess === "cooled") mood = "right";
   }
+  if (phase === "try") {
+    ({ title, text } = tryWords(session));
+    if (trying.step === "seen" && trying.guess !== null && session.attempt?.guesses[trying.guess]?.right)
+      mood = "right";
+  }
   if (phase === "mix" && order.know) text = words.begin.mix;
   if (phase === "pour") ({ title, text } = words.pour[mix.base && mix.extra ? "both" : "one"]);
   if (phase === "strike") ({ title, text } = words.strike[state.struck ? "struck" : "waits"]);
@@ -170,7 +191,7 @@ export function Bench({
   if (sees) {
     title = sees.title;
     // Whoever was asked already what the tin does is told it here. Until then the glass only shows it.
-    text = (state.made > 1 && sees.known) || sees.say;
+    text = ((script.thing ? state.things.includes(script.id) : state.made > 1) && sees.known) || sees.say;
   }
   if (phase === "told") {
     ({ title, text } = told);
@@ -252,7 +273,7 @@ export function Bench({
         <div className="bf-reasons b-over" data-next>
           {PAIR.map((p) => (
             <button type="button" className="b-card bf-reason" key={p} onClick={() => session.guess(p)}>
-              {words.trial[p].name}
+              {words.trial?.[p].name}
             </button>
           ))}
         </div>
@@ -261,8 +282,11 @@ export function Bench({
         <div className="bf-both">
           {PAIR.map((p) => (
             <figure key={p}>
-              <Glass which={p === "cooled" ? "cool" : "hammer"} name={`האטומים של ${words.trial[p].name}`} />
-              <figcaption className="b-over">{words.trial[p].short}</figcaption>
+              <Glass
+                which={p === "cooled" ? "cool" : "hammer"}
+                name={`האטומים של ${words.trial?.[p].name}`}
+              />
+              <figcaption className="b-over">{words.trial?.[p].short}</figcaption>
             </figure>
           ))}
         </div>
@@ -273,9 +297,29 @@ export function Bench({
             autoFocus
             data-next
             to="next"
-            name={trial.at === "seen" ? "להציץ פנימה" : words.trial.work.name}
+            name={trial.at === "seen" ? "להציץ פנימה" : (words.trial?.work.name ?? "הלאה")}
             onClick={() => session.goOn()}
           />
+        </Next>
+      )}
+
+      {phase === "try" && trying.step === "guess" && flat && (
+        <div className="bf-reasons b-over" data-next>
+          {session.attempt?.guesses.map((g, i) => (
+            <button type="button" className="b-card bf-reason" key={g.text} onClick={() => session.expect(i)}>
+              {g.text}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase === "try" && trying.step === "press" && (
+        <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
+          {hammer}
+        </Action>
+      )}
+      {phase === "try" && trying.step === "seen" && (
+        <Next>
+          <Go autoFocus data-next to="next" name="הלאה" onClick={() => session.goOn()} />
         </Next>
       )}
 
@@ -347,7 +391,7 @@ export function Bench({
             autoFocus
             data-next
             to={test || verdict?.right ? "next" : "again"}
-            name={test ? "הלאה" : verdict?.right ? "למה זה עבד?" : "לנסות שוב"}
+            name={!verdict?.right && !test ? "לנסות שוב" : test || script.thing ? "הלאה" : "למה זה עבד?"}
             onClick={() => session.goOn()}
           />
         </Next>
@@ -413,8 +457,8 @@ function Over({ session, test }: { session: Session; test: NonNullable<State["te
   return (
     <Message
       name="סיכום"
-      title={fill(sum.title, { right, count: test.count })}
-      text={right === test.count ? sum.all : sum.some}
+      title={fill(sum?.title ?? "", { right, count: test.count })}
+      text={(right === test.count ? sum?.all : sum?.some) ?? ""}
       actions={
         <>
           <Button data-next onClick={() => session.practise()}>

@@ -22,9 +22,9 @@ export interface Piece {
   colour?: string;
   low: boolean;
 }
-/** The pieces of a formula: Fe2O3 is Fe, a small 2, O and a small 3, each in the colour of its element. Cu + Sn is a mixture. */
+/** The pieces of a formula: Fe2O3 is Fe, a small 2, O and a small 3, each in the colour of its element. Cu + Sn is a mixture, and 40 only a number. */
 export function pieces(formula: string): Piece[] {
-  return [...formula.matchAll(/([A-Z][a-z]?|\))(\d*)|[^A-Za-z\d)]+/g)].flatMap(
+  return [...formula.matchAll(/([A-Z][a-z]?|\))(\d*)|[^A-Za-z\d)]+|\d+/g)].flatMap(
     ([all, element, count]): Piece[] => {
       if (!element) return [{ text: all, low: false }];
       const one = { text: element, colour: INK[element], low: false };

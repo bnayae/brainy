@@ -16,6 +16,7 @@ interface Paints {
   tin: string;
   bronze: string;
   gold: string;
+  silver: string;
 }
 
 function lines(c: Pen, ...all: (readonly Dot[])[]) {
@@ -133,6 +134,56 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     ball(c, 51, 41, 24, tin);
     letters(c, LETTERS.tin, 51, 42, 22, true);
   },
+  /** Atoms of two metals that are as big as each other: the upper row slides. */
+  alike(c, { gold, silver }) {
+    arrow(c, [24, 13], [78, 13], 11);
+    c.lineWidth = THIN;
+    ROW.forEach((x, i) => {
+      ball(c, x + 6, 36, 10.5, i === 1 ? silver : gold);
+      ball(c, x - 4, 60, 10.5, i === 2 ? silver : gold);
+      ball(c, x - 4, 82, 10.5, i === 0 ? silver : gold);
+    });
+  },
+  /** A shield that held. */
+  holds(c, { gold }) {
+    ball(c, 50, 50, 38, gold);
+    c.lineWidth = THIN;
+    ball(c, 50, 50, 25, gold);
+    ball(c, 50, 50, 8, gold);
+  },
+  /** One that gave way: where it was hit its edge and its rings went in. */
+  dented(c, { gold }) {
+    const ring = (far: number, deep: number) => {
+      c.beginPath();
+      for (let i = 0; i < 72; i++) {
+        const turn = (i * Math.PI) / 36;
+        const hit = (at: number, wide: number) =>
+          Math.exp(-((Math.atan2(Math.sin(turn - at), Math.cos(turn - at)) / wide) ** 2));
+        const r = far - deep * (hit(-0.75, 0.34) + 0.75 * hit(2.5, 0.3));
+        c.lineTo(50 + r * Math.cos(turn), 50 + r * Math.sin(turn));
+      }
+      c.closePath();
+      c.fillStyle = gold;
+      c.fill();
+      c.stroke();
+    };
+    ring(38, 15);
+    c.lineWidth = THIN;
+    ring(25, 8);
+    ball(c, 50, 50, 8, gold);
+  },
+  /** A star: whoever is told about. */
+  star(c, { gold }) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const [far, turn] = [i % 2 ? 17 : 40, (i * Math.PI) / 5];
+      c.lineTo(50 + far * Math.sin(turn), 53 - far * Math.cos(turn));
+    }
+    c.closePath();
+    c.fillStyle = gold;
+    c.fill();
+    c.stroke();
+  },
   /** A weight. */
   weight(c, { bronze }) {
     c.beginPath();
@@ -245,7 +296,7 @@ const metal = (name: string) => token(`--metal-${name}`) || "gray";
 export const barDrawing = (of: Metal, named: boolean) => (c: Pen, wide: number) => {
   ready(c, wide);
   if (named) {
-    letters(c, LETTERS[of], 50, 19, of === "bronze" ? 20 : 26);
+    letters(c, LETTERS[of], 50, 19, LETTERS[of].length > 2 ? 20 : 26);
     c.translate(0, 8);
   }
   c.translate(2, 25);
@@ -332,6 +383,7 @@ export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
     tin: metal("tin"),
     bronze: metal("bronze"),
     gold: metal("gold"),
+    silver: metal("silver"),
   };
   const paint = drawings[draw];
   if (paint) paint(c, paints);

@@ -463,7 +463,14 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      this.#live = live({ scene: this.#place, data, parts, tex, calm });
+      this.#live = live({
+        scene: this.#place,
+        data,
+        parts,
+        tex,
+        calm,
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.scene),
+      });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };

@@ -14,13 +14,13 @@ export interface Made {
 }
 
 /** Everything that can be asked about a material and fits on the bench. `from`: the least sets. */
-export function made({ parts, most }: Script, from: number): Made[] {
+export function made({ id, thing, parts, most }: Script, from: number): Made[] {
   const top = Math.min(most.extra, Math.floor(most.base / parts));
   return kinds.flatMap((kind) =>
     Array.from({ length: top }, (_, i) => i + 1)
       // One part alone is said otherwise, and there is nothing to find in it.
       .filter((sets) => sets >= (kind === "extra" ? Math.max(2, from) : from))
-      .map((sets) => ({ id: `made-${kind}-${given(parts, kind, sets)}`, kind, sets })),
+      .map((sets) => ({ id: `${thing ? id : "made"}-${kind}-${given(parts, kind, sets)}`, kind, sets })),
   );
 }
 const given = (parts: number, kind: Kind, sets: number) =>
@@ -46,18 +46,25 @@ function numbers(parts: number, kind: Kind, sets: number): Mix & Record<string, 
 }
 /** A question of a test: one try, no hints and no why. */
 export function testOf(script: Script, { id, kind, sets }: Made): Order {
-  const { name, ask } = script.words.make.test;
+  const { test } = script.words.make;
+  if (!test) throw new Error(`No test about ${script.id}`);
+  const { name, ask } = test;
   const all = numbers(script.parts, kind, sets);
   return { id, use: "test", name, ask: { [kind]: all.n }, say: fill(ask[kind], all), hints: [], sets: false };
 }
-/** Another plate once the giant is whole. It asks why in one of the ways that fit these numbers. */
-export function plateOf(script: Script, { id, kind, sets }: Made, random: () => number): Order {
-  const one = <T>(from: readonly T[]) => from[Math.floor(random() * from.length)] as T;
+const one = <T>(from: readonly T[], random: () => number) => from[Math.floor(random() * from.length)] as T;
+/**
+ * What is made once the giant is whole: another plate for him, or the thing of another material. It asks why in one of the
+ * ways that fit these numbers. `first`: this thing was never made, so everything about it is tried, one after the other.
+ */
+export function plateOf(script: Script, made: Made, random: () => number, first = false): Order {
+  const { id, kind, sets } = made;
+  const { thing } = script;
   const all = numbers(script.parts, kind, sets);
   const { say, hints, why } = script.words.make[kind];
   const builds = script.orders.filter((o) => o.use === "build");
-  const { plate, name } = one(builds);
-  const asked = one([why, ...builds.flatMap((o) => (o.always && o.why ? [o.why] : []))]);
+  const others = thing?.whys ?? builds.flatMap((o) => (o.always && o.why ? [o.why] : []));
+  const asked = (first && others[0]) || one([why, ...others], random);
   const reasons = asked.reasons.map((r) => ({
     ...r,
     text: fill(r.text, all),
@@ -68,11 +75,13 @@ export function plateOf(script: Script, { id, kind, sets }: Made, random: () => 
     const j = Math.floor(random() * (i + 1));
     [reasons[i], reasons[j]] = [reasons[j] as (typeof reasons)[0], reasons[i] as (typeof reasons)[0]];
   }
+  const plate = thing ? null : one(builds, random);
+  const tries = thing?.tries.map((_, i) => i) ?? [];
   return {
     id,
-    use: "build",
-    plate,
-    name,
+    ...(plate
+      ? { use: "build", plate: plate.plate, name: plate.name }
+      : { use: "thing", name: thing?.name ?? "", tries: first ? tries : [one(tries, random)] }),
     ask: { [kind]: all.n },
     say: fill(say, all),
     hints: hints.map((h) => fill(h, all)),

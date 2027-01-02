@@ -2,11 +2,12 @@ import { Lately } from "@brainy/game-sdk";
 import { answer, judge, type Metal, type Mix, type Verdict } from "./alloy";
 import { type Kind, kinds, type Made, made, plateOf, testOf } from "./made";
 import type { Order, Plate } from "./order";
-import type { Script } from "./script";
+import type { Attempt, Script } from "./script";
 
-/** What is remembered between visits: how many plates are ready, and what was asked lately. */
+/** What is remembered between visits: how many plates are ready, which things were made, and what was asked lately. */
 export interface Kept {
   made: number;
+  things?: readonly string[];
   lately?: readonly string[];
 }
 export const nothing: Kept = { made: 0 };
@@ -15,6 +16,7 @@ export function keptOf(value: unknown, plates: number): Kept {
   const v = (typeof value === "object" && value ? value : {}) as Partial<Kept>;
   return {
     made: Number.isInteger(v.made) ? Math.min(plates, Math.max(0, v.made as number)) : 0,
+    ...(Array.isArray(v.things) && { things: v.things.filter((x) => typeof x === "string") }),
     ...(Array.isArray(v.lately) && { lately: v.lately.filter((x) => typeof x === "string") }),
   };
 }
@@ -37,10 +39,21 @@ export interface Trial {
   guess: (typeof PAIR)[number] | null;
 }
 /**
- * know: which bar is which. trial: two plates under the same weight. mix: choosing the parts. pour: it is cast. strike: the plate waits for the hammer, and is tried.
- * told: what came out. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
+ * What is found out about a thing that was made. guess: what will happen. press: it waits for the hammer. show: it
+ * happens. seen: what came of it. Here too no guess is wrong.
  */
-export type Phase = "know" | "trial" | "mix" | "pour" | "strike" | "told" | "why" | "fit" | "done" | "over";
+export interface Trying {
+  /** Which of the tries of this order. */
+  at: number;
+  step: "guess" | "press" | "show" | "seen";
+  guess: number | null;
+}
+/**
+ * know: which bar is which. trial: two plates under the same weight. mix: choosing the parts. pour: it is cast. strike: the plate waits for the hammer, and is tried.
+ * told: what came out. try: what a thing is good for, and what not. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
+ */
+export type Phase =
+  "know" | "trial" | "mix" | "pour" | "strike" | "told" | "try" | "why" | "fit" | "done" | "over";
 export interface Told {
   order: Order;
   mix: Mix;
@@ -57,6 +70,7 @@ export interface State {
   /** At which question about the bars one is, and what was pressed there and isn't it. */
   know: { at: number; wrong: Metal[]; right: boolean };
   trial: Trial;
+  trying: Trying;
   verdict: Verdict | null;
   /** The hammer was lifted, and now one sees what it does. */
   struck: boolean;
@@ -69,6 +83,8 @@ export interface State {
   why: { wrong: number[]; picked: number | null };
   test: { at: number; count: number; all: Told[] } | null;
   made: number;
+  /** The materials whose thing was made, and stands in the forge. */
+  things: readonly string[];
   /** A card that came just now, and wasn't looked at yet. */
   card: string | null;
 }
@@ -98,6 +114,10 @@ export interface Begun {
   order: string;
   mix: Mix;
   hints: number;
+}
+interface Pending {
+  script: Script;
+  made: Made;
 }
 const TEST = 5;
 /** So many exercises aren't asked again. There are a few more of them. */
@@ -141,10 +161,11 @@ export class Session {
       LATELY,
     );
     this.#state = {
-      ...this.#start(this.#next(o.kept.made, this.#waits(o.saved))),
+      ...this.#next(o.kept.made, o.kept.things ?? [], this.#waits(o.saved)),
       open: false,
       test: null,
       made: o.kept.made,
+      things: o.kept.things ?? [],
       card: null,
     };
     this.#resume(o.saved);
@@ -165,7 +186,7 @@ export class Session {
   get begun(): Begun | null {
     const { order, phase, mix, hints, test } = this.#state;
     if (test || order.know || !["mix", "strike", "told"].includes(phase)) return null;
-    const { mix: first } = this.#start(order);
+    const { mix: first } = this.#start(order, this.#state.script);
     if (!hints && mix.base === first.base && mix.extra === first.extra) return null;
     return { order: order.id, mix, hints };
   }
@@ -203,24 +224,41 @@ export class Session {
     return phase === "mix" && mix.base + mix.extra > 0;
   }
 
-  #next(count: number, same?: Made): Order {
-    const all = this.#build;
-    // Once the giant is whole there is always another plate, with numbers of its own.
-    if (count >= all.length)
-      return plateOf(this.#giant, same ?? this.#other(made(this.#giant, 2)), this.#random);
-    return all[count] as Order;
+  /** The next order, ready to begin. `same`: the one that waited in the middle the last time. */
+  #next(count: number, things: readonly string[], same?: Pending) {
+    const order = this.#build[count];
+    if (order) return this.#start(order);
+    // Once the giant is whole there is always something else to make, with numbers of its own.
+    const script = same?.script ?? this.#material(things);
+    const other = same?.made ?? this.#other(made(script, 2));
+    return this.#start(plateOf(script, other, this.#random, !things.includes(script.id)), script);
+  }
+  /** First what was never made, and then any, but not the one before. */
+  #material(things: readonly string[]): Script {
+    const { scripts } = this.#o;
+    const last = this.#lately.all.at(-1);
+    const before = scripts.find((x) => made(x, 2).some((m) => m.id === last));
+    const fresh = scripts.filter((x) => x.thing && !things.includes(x.id));
+    const others = scripts.filter((x) => x !== before);
+    const from = fresh.length ? fresh : others.length ? others : scripts;
+    return from[Math.floor(this.#random() * from.length)] as Script;
   }
   #kept() {
     const { all } = this.#lately;
-    this.#o.keep({ made: this.#state.made, ...(all.length && { lately: all }) });
+    const { made, things } = this.#state;
+    this.#o.keep({ made, ...(things.length && { things }), ...(all.length && { lately: all }) });
   }
   #other(from: readonly Made[]): Made {
     return this.#lately.other(from, (m) => m.id, this.#random);
   }
   /** Which of the exercises waited in the middle the last time. */
-  #waits(saved: unknown): Made | undefined {
+  #waits(saved: unknown): Pending | undefined {
     const id = (saved as Partial<Begun> | null | undefined)?.order;
-    return made(this.#giant, 2).find((m) => m.id === id);
+    for (const script of this.#o.scripts) {
+      const one = made(script, 2).find((m) => m.id === id);
+      if (one) return { script, made: one };
+    }
+    return undefined;
   }
   #start(order: Order, script = this.#giant) {
     const { ask, know } = order;
@@ -231,6 +269,7 @@ export class Session {
       mix: know ? answer(script, ask) : { base: ask.base ?? 0, extra: ask.extra ?? 0 },
       know: { at: 0, wrong: [], right: false },
       trial: { at: "guess", guess: null } as Trial,
+      trying: { at: 0, step: "guess", guess: null } as Trying,
       verdict: null,
       struck: false,
       tried: null,
@@ -250,10 +289,11 @@ export class Session {
     if (this.#state.phase === "pour" || this.#state.phase === "strike") this.cast();
     if (this.#state.phase === "fit") this.fitted();
     this.weighed();
-    const { phase, test } = this.#state;
+    this.shown();
+    const { phase, test, made, things } = this.#state;
     if (phase === "over" || (test && phase === "done"))
-      return this.#set({ ...this.#start(this.#next(this.#state.made)), test: null, open: false });
-    if (phase === "done") this.#set(this.#start(this.#next(this.#state.made)));
+      return this.#set({ ...this.#next(made, things), test: null, open: false });
+    if (phase === "done") this.#set(this.#next(made, things));
     this.#set({ open: false });
   }
 
@@ -279,6 +319,8 @@ export class Session {
           if (guess) this.guess(guess);
         },
       };
+    if (phase === "try" && this.#state.trying.step === "guess")
+      return { found: -1, wrong: [], pick: (i) => this.expect(i) };
     if (phase === "why" && order.why)
       return {
         found: this.understood ? (why.picked ?? -1) : -1,
@@ -317,6 +359,32 @@ export class Session {
     if (phase === "trial" && trial.at === "load") this.#set({ trial: { ...trial, at: "seen" } });
   }
 
+  // ---- What a thing is good for
+  /** What is tried now. */
+  get attempt(): Attempt | null {
+    const { phase, script, order, trying } = this.#state;
+    const at = order.tries?.[trying.at];
+    return (phase === "try" && at !== undefined && script.thing?.tries[at]) || null;
+  }
+  expect(guess: number) {
+    const { trying } = this.#state;
+    const { attempt } = this;
+    if (trying.step !== "guess" || !attempt?.guesses[guess]) return;
+    this.#set({ trying: { ...trying, guess, step: attempt.press ? "press" : "show" } });
+  }
+  /** What one wanted to see was shown. */
+  shown() {
+    const { phase, trying } = this.#state;
+    if (phase === "try" && trying.step === "show") this.#set({ trying: { ...trying, step: "seen" } });
+  }
+  #tried() {
+    const { trying, order } = this.#state;
+    if (trying.step !== "seen") return;
+    if (trying.at + 1 < (order.tries?.length ?? 0))
+      return this.#set({ trying: { at: trying.at + 1, step: "guess", guess: null } });
+    this.#set({ phase: "why" });
+  }
+
   // ---- The parts
   /** Answers how much really changed, for there is a least and a most. */
   add(part: keyof Mix, by: number): number {
@@ -342,12 +410,15 @@ export class Session {
   }
   /** The hammer is lifted. The view shows what it does, and then says `cast`. */
   strike() {
+    const { phase, trying } = this.#state;
+    if (phase === "try" && trying.step === "press") return this.#set({ trying: { ...trying, step: "show" } });
     if (this.#state.phase === "strike" && !this.#state.struck) this.#set({ struck: true });
   }
   /** Something is being shown, and nothing else can begin until it is over. */
   get busy() {
-    const { phase, struck, trial } = this.#state;
+    const { phase, struck, trial, trying } = this.#state;
     return (
+      (phase === "try" && trying.step === "show") ||
       (phase === "trial" && trial.at === "load") ||
       phase === "pour" ||
       phase === "fit" ||
@@ -366,13 +437,15 @@ export class Session {
   }
   /** On from what came out: to the why, to another try, or to the next question of a test. And from the trial to the parts. */
   goOn() {
-    const { phase, verdict, order, mix, test, made, trial } = this.#state;
+    const { phase, verdict, order, mix, test, made, things, trial } = this.#state;
+    if (phase === "try") return this.#tried();
     if (phase === "trial" && trial.at === "seen") return this.#set({ trial: { ...trial, at: "look" } });
     if (phase === "trial" && trial.at === "look") return this.#set({ phase: "mix" });
-    if (phase === "done") return this.#set(this.#start(this.#next(made)));
+    if (phase === "done") return this.#set(this.#next(made, things));
     if (phase !== "told" || !verdict) return;
     if (test) return this.#ask();
     if (!verdict.right) return this.#set({ phase: "mix", verdict: null, tried: { mix, verdict } });
+    if (order.tries?.length) return this.#set({ phase: "try" });
     this.#set(order.why ? { phase: "why" } : { phase: "done" });
   }
 
@@ -395,12 +468,13 @@ export class Session {
     if (this.#state.phase === "why" && this.#understood) this.#set({ phase: "fit" });
   }
   fitted() {
-    const { phase, order, made } = this.#state;
+    const { phase, order, made, things, script } = this.#state;
     if (phase !== "fit") return;
     const now = this.whole ? made : made + 1;
     // A card is a surprise. It comes once, after something was understood, and nothing was promised for it.
     const card = order.card && !this.#o.has(order.card) ? order.card : null;
-    this.#set({ phase: "done", made: now, card });
+    const all = script.thing && !things.includes(script.id) ? [...things, script.id] : things;
+    this.#set({ phase: "done", made: now, things: all, card });
     this.#kept();
     if (card) this.#o.give(card);
     // A plate that was made up is the same moment as the one of the giant that it is like.
@@ -443,14 +517,14 @@ export class Session {
   }
   /** Back to the plates of the giant. */
   practise() {
-    const { made } = this.#state;
+    const { made, things } = this.#state;
     if (this.busy) return;
-    this.#set({ ...this.#start(this.#next(made)), test: null, open: true });
+    this.#set({ ...this.#next(made, things), test: null, open: true });
   }
-  /** The giant is taken apart, and one begins with his foot. The cards stay. */
+  /** The giant is taken apart, one begins with his foot, and the other things are gone. The cards stay. */
   again() {
     if (this.busy) return;
-    this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
+    this.#set({ ...this.#next(0, []), made: 0, things: [], test: null });
     this.#kept();
   }
 }

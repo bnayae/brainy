@@ -6,15 +6,17 @@ import { arrow, ball, letters, token } from "./reasons";
  * in rows. `tin`: rows of copper slide over each other, and large atoms of tin stop them. `hammer`: blows move rows
  * also in bronze, and where they stop they are tangled, so that the same push moves nothing any more. `cool`: the same
  * bronze and the same push, without the blows: under a great weight its straight rows slide. It keeps time with `hammer`.
+ * `alike`: atoms of silver are as big as those of gold, so the rows slide with them as they did without them. `good`: no
+ * atoms, but what gold is good for: a ring, and the contacts of a computer.
  */
-export type Inside = "tin" | "hammer" | "cool";
+export type Inside = "tin" | "hammer" | "cool" | "alike" | "good";
 type Pen = CanvasRenderingContext2D;
 /** The size of the picture: the glass is round and as wide as it, and the letters stand under it. */
 export const SIZE = { wide: 212, high: 240 };
 /** How long each of them goes on before it begins again, in seconds. */
-export const LONG: Record<Inside, number> = { tin: 11, hammer: 9.5, cool: 9.5 };
+export const LONG: Record<Inside, number> = { tin: 11, hammer: 9.5, cool: 9.5, alike: 11, good: 6 };
 /** Where each stands still for whoever asked for less motion: at the end of what it tells. */
-const STILL: Record<Inside, number> = { tin: 7.6, hammer: 6.2, cool: 6.6 };
+const STILL: Record<Inside, number> = { tin: 7.6, hammer: 6.2, cool: 6.6, alike: 7.9, good: 0 };
 
 const GLASS = 98;
 const R = 13;
@@ -86,21 +88,26 @@ function apart(atoms: readonly Atom[]) {
 
 /** Draws it into a picture of SIZE, `t` seconds after it began. */
 export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
+  if (which === "good") return uses(c, calm ? 0 : time);
   const t = calm ? STILL[which] : time % LONG[which];
-  const copper = token("--metal-copper") || "gray";
-  const tin = token("--metal-tin") || "silver";
+  const alike = which === "alike";
+  // The many, and the few among them.
+  const many = token(alike ? "--metal-gold" : "--metal-copper") || "gray";
+  const few = token(alike ? "--metal-silver" : "--metal-tin") || "silver";
   const line = token("--line") || "white";
   const dark = token("--halo") || "black";
   // How much of the tin is there, how far the rows slide, and how hard one pushes on what doesn't move.
-  const alloy = which === "tin" ? soft(4.6, 5.4, t) * (1 - soft(10.3, 11, t)) : 1;
+  const alloy = which === "tin" || alike ? soft(4.6, 5.4, t) * (1 - soft(10.3, 11, t)) : 1;
   const slide =
-    which === "tin"
-      ? soft(1, 2.6, t) * (1 - soft(3.8, 4.4, t))
+    which === "tin" || alike
+      ? soft(1, 2.6, t) * (1 - soft(3.8, 4.4, t)) + (alike ? soft(6.2, 7.8, t) * (1 - soft(9.2, 9.9, t)) : 0)
       : which === "cool"
         ? soft(4.8, 6.4, t) * (1 - soft(8.6, 9.3, t))
         : 0;
   const push =
-    which === "tin" ? soft(6.2, 6.8, t) * (1 - soft(9, 9.6, t)) : soft(4.6, 5.2, t) * (1 - soft(8, 8.6, t));
+    which === "tin" || alike
+      ? soft(6.2, 6.8, t) * (1 - soft(9, 9.6, t))
+      : soft(4.6, 5.2, t) * (1 - soft(8, 8.6, t));
   const back = which === "hammer" ? soft(8.8, 9.5, t) : 0;
 
   c.save();
@@ -117,7 +124,7 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   c.strokeStyle = token("--metal-line") || "black";
   c.lineWidth = 2;
   // What doesn't slide shakes.
-  const held = which === "cool" ? 0 : push;
+  const held = which === "cool" || alike ? 0 : push;
   const shakes = calm ? 0 : held * Math.sin(t * 15) * 1.5;
   const atoms: Atom[] = [];
   for (let row = -5; row <= 5; row++)
@@ -132,7 +139,7 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
         const [ax, ay] = [x - (p * 2 + (Math.abs(r) % 2)) * R, y - r * HIGH - 6];
         const far = Math.hypot(ax, ay);
         if (far < 1 || far > 44) continue;
-        const much = alloy * 3.2 * (1 - far / 44);
+        const much = alike ? 0 : alloy * 3.2 * (1 - far / 44);
         bx += (ax / far) * much;
         by += (ay / far) * much;
       }
@@ -156,9 +163,9 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
     c.fillStyle = shine;
     c.fill();
   };
-  for (const a of atoms) if (!a.tin || alloy < 1) atom(a, R - 0.9, copper);
+  for (const a of atoms) if (!a.tin || alloy < 1) atom(a, R - 0.9, many);
   c.globalAlpha = alloy;
-  for (const a of atoms) if (a.tin && alloy > 0) atom(a, R * 1.16, tin);
+  for (const a of atoms) if (a.tin && alloy > 0) atom(a, alike ? R - 0.9 : R * 1.16, few);
   c.globalAlpha = 1;
   // A blow is a flash from above, for a moment.
   if (which === "hammer" && !calm)
@@ -180,7 +187,7 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   c.lineWidth = 4;
   c.shadowColor = dark;
   c.shadowBlur = 6;
-  const pushes = Math.max(push, which === "tin" ? soft(0.4, 1, t) * (1 - soft(2.9, 3.4, t)) : 0);
+  const pushes = Math.max(push, which === "tin" || alike ? soft(0.4, 1, t) * (1 - soft(2.9, 3.4, t)) : 0);
   const along = calm ? 0 : Math.sin(t * 4) * 3;
   c.globalAlpha = pushes;
   if (pushes) arrow(c, [-34 + along, -66], [34 + along, -66], 13);
@@ -193,5 +200,82 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
       c.globalAlpha = 1;
     }
   c.restore();
-  letters(c, alloy > 0.5 ? LETTERS.bronze : LETTERS.copper, SIZE.wide / 2, SIZE.high - 15, 22);
+  const [alone, both] = alike ? [LETTERS.gold, LETTERS.electrum] : [LETTERS.copper, LETTERS.bronze];
+  letters(c, alloy > 0.5 ? both : alone, SIZE.wide / 2, SIZE.high - 15, 22);
+}
+
+/** A ring, and a small board with a row of thin contacts. A light runs over the gold now and then. */
+function uses(c: Pen, time: number) {
+  const gold = token("--metal-gold") || "gold";
+  const ink = token("--metal-line") || "black";
+  const line = token("--line") || "white";
+  c.save();
+  c.translate(SIZE.wide / 2, GLASS + 8);
+  c.beginPath();
+  c.arc(0, 0, GLASS, 0, 7);
+  c.save();
+  c.clip();
+  c.fillStyle = token("--halo") || "black";
+  for (let i = 0; i < 3; i++) c.fill();
+  c.lineJoin = "round";
+  c.strokeStyle = ink;
+  c.lineWidth = 2;
+  // The ring, a little from above.
+  c.save();
+  c.translate(0, -36);
+  for (const [wide, high, fill] of [
+    [40, 34, gold],
+    [30, 25, token("--halo") || "black"],
+  ] as const) {
+    c.beginPath();
+    c.ellipse(0, 0, wide, high, 0, 0, 7);
+    c.fillStyle = fill;
+    c.fill();
+    for (let i = 0; wide < 40 && i < 4; i++) c.fill();
+    c.stroke();
+  }
+  c.beginPath();
+  c.ellipse(0, 0, 35, 29.5, 0, 3.6, 4.7);
+  c.strokeStyle = token("--metal-shine") || "white";
+  c.lineWidth = 5;
+  c.stroke();
+  c.restore();
+  // The board: its lower edge goes into a computer.
+  c.strokeStyle = ink;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.roundRect(-58, 18, 116, 50, 5);
+  c.fillStyle = token("--metal-board") || "green";
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.roundRect(-20, 25, 40, 18, 3);
+  c.fillStyle = token("--halo") || "black";
+  c.fill();
+  c.fill();
+  c.stroke();
+  for (let i = 0; i < 9; i++) {
+    c.beginPath();
+    c.rect(-51 + i * 11.8, 49, 7.6, 19);
+    c.fillStyle = gold;
+    c.fill();
+    c.stroke();
+  }
+  const at = ((time % LONG.good) / 1.6 - 0.3) * 2 * GLASS;
+  c.beginPath();
+  c.moveTo(at - 92, GLASS);
+  c.lineTo(at - 74, GLASS);
+  c.lineTo(at - 10, -GLASS);
+  c.lineTo(at - 28, -GLASS);
+  c.closePath();
+  c.fillStyle = token("--metal-shine") || "white";
+  if (time) c.fill();
+  c.restore();
+  c.strokeStyle = line;
+  c.lineWidth = 2.5;
+  c.beginPath();
+  c.arc(0, 0, GLASS, 0, 7);
+  c.stroke();
+  c.restore();
+  letters(c, LETTERS.gold, SIZE.wide / 2, SIZE.high - 15, 22);
 }

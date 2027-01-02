@@ -105,10 +105,10 @@ async function leads(page: Page) {
     await expect(page.locator(".bf-task p")).toHaveText(/./);
 }
 /** Sets how much there is of each metal: the metal is chosen, and then the circle sets it. */
-async function cast(page: Page, copper: number, tin: number) {
+async function cast(page: Page, much: number, little: number, of = ["copper", "tin"]) {
   for (const [metal, want] of [
-    ["copper", copper],
-    ["tin", tin],
+    [of[0], much],
+    [of[1], little],
   ] as const) {
     const part = page.locator(`.bf-part[data-metal="${metal}"]`);
     const count = part.locator("output");
@@ -492,6 +492,85 @@ test.describe("in the forge of Hephaestus", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.locator(".tw-told")).toContainText("הנחושת (Cu) והבדיל (Sn)", slow);
     await shot(page, "table-2-there");
+    expect(errors).toEqual([]);
+  });
+
+  test("the shield of the hero: a guess, blows that it can't take, what it costs, and a place beside the giant", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מגן של גיבור");
+    // The numbers are made up, so they are read from what is given.
+    const first = page.locator(".bf-ask p").first();
+    const text = await first.innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const silver = text.includes("ביחד") ? n / 4 : text.includes("חלקי זהב, ועל") ? n / 3 : n;
+    const metals = ["gold", "silver"];
+    await cast(page, silver * 3, silver, metals);
+    await page.waitForTimeout(1500);
+    await shot(page, "shield-1-mix");
+    await button(page, "ליצוק").click();
+    await says(page, "מכים, והלוח נעשה מגן");
+    for (const [i, name] of ["אטומים", "איפה זהב טוב"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `shield-2-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "להכות בפטיש").click();
+    await says(page, "זהב בהיר, בדיוק הצבע");
+    await fits(page);
+    await shot(page, "shield-3-told");
+    await button(page, "הלאה").click();
+    await says(page, "חייל היה יוצא איתו לקרב?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "shield-4-guess");
+    await reason(page, 0, "כן, הוא יחזיק");
+    await says(page, "בודקים בפטיש");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "shield-5-stands");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הזהב התעקם, הברונזה החזיקה");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "shield-6-dented");
+    await button(page, "הלאה").click();
+    await reason(page, 2, "בערך 40 שנה");
+    await says(page, "בערך 40 שנות עבודה");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "shield-7-coins");
+    await button(page, "הלאה").click();
+    await says(page, "למה הזהב התעקם, והברונזה לא?");
+    // The reasons stand in any order.
+    const right = "אטומי הכסף בגודל של אטומי הזהב";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "המגן עף למקום שלו").click();
+    await says(page, "המגן במקום");
+    await shot(page, "shield-8-kept");
+    expect(await page.evaluate(() => localStorage.getItem("brainy.keep.bronze-forge"))).toContain(
+      '"things":["shield"]',
+    );
+    // What comes next is of another material.
+    await button(page, "להזמנה הבאה").click();
+    await expect(page.locator('.bf-part[data-metal="copper"]')).toBeVisible(slow);
     expect(errors).toEqual([]);
   });
 

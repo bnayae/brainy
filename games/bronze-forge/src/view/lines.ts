@@ -25,7 +25,7 @@ export function lineOf(
     case "peek":
       return "לוחצים על החץ ומציצים פנימה.";
     case "work":
-      return trial.work.line;
+      return trial?.work.line ?? null;
     case "base":
       return `בוחרים כמה ${base.name}.`;
     case "extra":
@@ -39,9 +39,13 @@ export function lineOf(
     case "strike":
       return "לוחצים על הפטיש.";
     case "why":
-      return "לוחצים על החץ ומגלים למה.";
+      return script.thing ? "לוחצים על החץ ומגלים למה הוא טוב." : "לוחצים על החץ ומגלים למה.";
     case "again":
       return "לוחצים על החץ העגול ומנסים שוב.";
+    case "hit":
+      return "לוחצים על הפטיש.";
+    case "on":
+      return "לוחצים על החץ וממשיכים.";
     case "question":
       return "לוחצים על החץ לשאלה הבאה.";
     case "sum":
