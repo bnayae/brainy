@@ -1,0 +1,42 @@
+name: Try
+on: { push: { branches: [claude/project-thread-d2zrh8] } }
+permissions: { contents: read }
+concurrency: { group: try-mine, cancel-in-progress: true }
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { size: [galaxy-a16, galaxy-a16-sideways, desktop] } }
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: |
+          export VITE_WAITING_GAMES=1
+          npm run build
+          npm run e2e -- mine.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "screens-${{ matrix.size }}", path: "apps/web/shots", retention-days: 3 }
+  film:
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { part: [feather, enters, turns, door, crews, moved, down, cage, listen, half, tired, first, wash] } }
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: |
+          export VITE_WAITING_GAMES=1
+          npm run build
+          cd apps/web
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
+          sleep 5
+          node film-mine.mjs ${{ matrix.part }} film
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "film-${{ matrix.part }}", path: "apps/web/film", retention-days: 3 }
