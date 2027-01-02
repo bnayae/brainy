@@ -150,7 +150,7 @@ def nearly(repo, back, changed, jobs):
         if sha not in ids:
             continue
         answered, page = [], 1
-        while got := ask(f"{repo}/actions/runs/{ids[sha]}/jobs", page=page)["jobs"]:
+        while got := ask(f"{repo}/actions/runs/{ids[sha]}/jobs", per_page=30, page=page)["jobs"]:
             answered, page = answered + [(j["name"], j["conclusion"]) for j in got], page + 1
         left = unplayed(answered, jobs)
         also = left and tests_of(sha, *left)
