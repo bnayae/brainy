@@ -9,6 +9,8 @@ export interface WaySpot {
   kind: keyof typeof kinds;
   /** It is there, and leads nowhere yet: it doesn't wake. */
   sleeps?: boolean;
+  /** Nobody sees it as long as the place behind it isn't open: the street is as it was. */
+  secret?: boolean;
   /** It is a secret: it wakes only while whoever plays there says so (`Ways.door`). */
   locked?: boolean;
 }
@@ -25,6 +27,7 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     forge: { x: 3.6, z: 11.4, turn: 0, kind: "cauldron" },
     physics: { x: 11.2, z: -7.8, turn: -0.85, kind: "cradle" },
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom" },
+    sea: { x: -16.585, z: -3.9, turn: Math.PI / 2, kind: "boat", secret: true },
     math: { x: 9.4, z: 9.6, turn: -0.45, kind: "slate", locked: true },
   },
   // The yard of chalk behind that board. The way back is the back of it.

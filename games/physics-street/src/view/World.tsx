@@ -4,6 +4,7 @@ import { arrange, Physics, physics as place, spots } from "@brainy/world/physics
 import type { Sound } from "@brainy/world/street";
 import { carried, type Door, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
+import { DENSE } from "../logic";
 
 interface Told {
   onReady(town: Town | null, orchard: Physics | null): void;
@@ -67,7 +68,7 @@ export function World({
         adapt: true,
         spots,
         live: (stage) => {
-          orchard = new Physics(stage);
+          orchard = new Physics(stage, DENSE);
           orchard.rings.light(characterById(first.current.character).power.color);
           live.current = orchard;
           return orchard;

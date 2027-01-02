@@ -32,7 +32,7 @@ export const characters: readonly [Character, ...Character[]] = [
     more: ["sign", "doors", "lock", "crane"],
     stance: {
       neck: 0.03,
-      chin: 4,
+      chin: 0,
       chest: 2,
       down: 5,
       arms: 1.5,
@@ -40,6 +40,19 @@ export const characters: readonly [Character, ...Character[]] = [
       straight: [4, 2],
       smile: 0.7,
       leg: -0.7,
+      // As she was drawn: her weight is on the right leg, the left knee is bent, and her head is down and to a side.
+      stand: {
+        Hips: [0, 0, -4.5],
+        Spine: [-1, 1, 2.6],
+        Spine1: [-1, 1, 2.6],
+        Spine2: [0, 1, 1],
+        Neck: [4, 0, 1.5],
+        Head: [5, 0, 5.5],
+        RightUpLeg: [1, -3, 4.5],
+        LeftUpLeg: [1, 10, 6],
+        LeftLeg: [19, 0, 0],
+        LeftFoot: [-19, 0, -2],
+      },
       line: 0.012,
     },
   },
