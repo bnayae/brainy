@@ -609,6 +609,8 @@ export class Town {
       onSound: (name) => this.#o.sound.play(name),
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
+      over: (make) => this.over(make),
+      come: (x, z) => void this.#run("", [x, z]),
       door: (to) => this.#ways.door(to),
       leads: (to) => this.#leads(to),
       go: (to) => {

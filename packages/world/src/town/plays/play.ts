@@ -1,5 +1,6 @@
 import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
+import type { Doer, Doing } from "../../characters/strike";
 import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
@@ -18,6 +19,10 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** What the player does with its whole body for now (characters/carry.ts). Null: nothing. */
+  over?(make: ((o: Doer) => Doing) | null): void;
+  /** The player goes there by itself. Whoever takes the stick goes on alone. */
+  come?(x: number, z: number): void;
   /** A way through this street that is a secret, and opens only for whoever plays here well. */
   door?(to: string): Door | null;
   /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */

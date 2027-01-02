@@ -57,6 +57,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   around?: Around;
   /** From which side one looks at it, as an angle. */
   side: number;
+  /** Which way one faces who stands still there, as an angle, when it isn't towards what one looks at. */
+  facing?(): number | null;
   /** How big its circles are, next to those of a game on its own. */
   big?: number;
   /** What one chooses from while it is worked on. */

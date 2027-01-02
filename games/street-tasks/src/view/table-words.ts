@@ -110,7 +110,7 @@ export function tableWords(s: TableState): { name: string; text: string } {
         hints - 1
       ];
       return {
-        name: `להגיע לירוק`,
+        name: "לאזן חומצה ובסיס: להגיע לירוק",
         text: help ?? (s.met ? remains(left) : first(`בקערה יש ${mine}. מה מוסיפים?`)),
       };
     }
@@ -129,7 +129,7 @@ export function tableWords(s: TableState): { name: string; text: string } {
       const help = [`סופרים כמה חלקים של ${mine} יש בקערה`, `כל חלק של ${mine} צריך חלק אחד של ${other}`][
         hints - 1
       ];
-      return { name: `כמה חלקים של ${other} צריך?`, text: help ?? first("עד שהקערה ירוקה") };
+      return { name: `כמה חלקים של ${other} צריך?`, text: help ?? `כדי לאזן את ה${mine}, עד שהקערה ירוקה` };
     }
     case "before": {
       const told = `הוסיפו ${task.base} של בסיס, ואז ${task.acid} של חומצה`;

@@ -214,11 +214,11 @@ export const street =
       get side() {
         return last.side;
       },
-      facing: () => last.side + Math.PI,
       goals: goals.length ? goals : undefined,
       calls(id) {
         doors.calls = open.findIndex((s) => s.id === id);
       },
+      facing: () => now?.facing?.() ?? last.side + Math.PI,
       step(dt, player, cam, hint = 0) {
         const here = [player.x, player.z] as const;
         const stays = now?.holds(...here, true);

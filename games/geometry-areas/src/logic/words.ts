@@ -47,7 +47,7 @@ export const hints: Record<FloorStage, (f: Floor) => [string, string]> = {
 };
 
 export const right = (f: Floor, stage: FloorStage | "test"): string => {
-  if (stage === "count") return `בול! ${area(f)} אריחים מוארים`;
+  if (stage === "count") return `בול! ${area(f)} אריחים מוארים. זה השטח`;
   const [a, b] = parts(f, f.cut ? "across" : "down") ?? [];
   return a && b
     ? `בול! ${a.w * a.h} ועוד ${b.w * b.h} הם ${area(f)}`

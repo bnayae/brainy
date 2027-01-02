@@ -73,13 +73,13 @@ export function words(s: wall.State): Words {
     name,
     text:
       hint ??
-      next(
+      `${{ count: "אותו אורך, בחלקים אחרים.", break: "אותו אורך, בחלקים קטנים.", glue: "אותו אורך, בחלקים גדולים." }[does]} ${next(
         does === "count"
           ? "הולכים אל המספר שמתאים"
           : does === "break"
-            ? "לכמה חלקים לשבור כל לבנה?"
+            ? "לכמה לשבור כל לבנה?"
             : "כמה לבנות להדביק לאחת?",
-      ),
+      )}`.trim(),
   };
 }
 /** Another brick, solved step by step. */

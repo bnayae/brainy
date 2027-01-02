@@ -67,7 +67,9 @@ export function words(s: barrels.State): Words {
         (said.of === of ? "סופרים את החלקים והולכים אל עיגול אחר" : "הוספנו חלקים, והגודל שלהם לא השתנה"),
     };
   }
-  return { name, text: hint ?? next("הולכים אל התשובה ושופכים") };
+  // The sum alone doesn't say what it is for, so that is said also to whoever knows the way.
+  const goal = { add: "כמה נוזל יש ביחד?", take: "כמה נוזל נשאר?", fill: "כל החבית היא שלם אחד." }[does];
+  return { name, text: hint ?? `${goal} ${next("הולכים אל התשובה ושופכים")}`.trim() };
 }
 /** Other barrels, solved step by step. */
 export function shown(task: BarrelsTask): readonly Words[] {

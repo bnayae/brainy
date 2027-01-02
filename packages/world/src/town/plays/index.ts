@@ -3,7 +3,6 @@ export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export type { LightName } from "./beads";
-export type { Does } from "./bench";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -27,11 +26,13 @@ export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
 export { Crate, type CrateLook, type FruitKind, type Place as CratePlace } from "./crate";
 export { type DoorShape, type DoorsLook, DoorsRow } from "./doors";
+export { Friend, type Troupe } from "./feat";
 export { Ferry, type FerryLook, ferryTakes } from "./ferry";
 export type { PlantsPicture } from "./flora/look";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
+export { appleHand, FruitHands } from "./hands";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
@@ -96,6 +97,7 @@ export {
   NIGHTS,
   SUN,
 } from "./stands";
+export type { Does } from "./steps";
 export { ExperimentTable, inCircleOf, type OnTable, stepOf, TABLE_SIDE } from "./table";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";

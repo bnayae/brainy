@@ -56,7 +56,8 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
   if (example) return exampleWords(example);
   const { one, asked } = both(task);
   const start = startOf(task);
-  if (phase === "done") return { name: `✓ ${asked.the} שווה ${values[task.asks]}`, text: "הלוח נפתח" };
+  if (phase === "done")
+    return { name: `✓ ${asked.the} שווה ${values[task.asks]}`, text: "מהשורה הקלה הגענו לשנייה. הלוח נפתח" };
   /** The line that doesn't come out with the number that was tried, and what comes out of it instead. */
   const tried = guess === null ? null : tryOut(task, values, guess);
   const off = tried?.sums.findIndex((sum, k) => sum !== sumOf(task, values, k)) ?? start;
@@ -67,7 +68,10 @@ export function riddleWords(s: RiddleState): { name: string; text: string } {
     const help = ["בודקים כמה דברים שונים יש בכל שורה", "בשורה אחת יש רק דבר אחד"][hints - 1];
     if (phase === "unsure")
       return { name: "בשורה הזאת יש שני דברים", text: help ?? "ועדיין לא יודעים אף אחד מהם" };
-    return { name: "באיזו שורה מתחילים?", text: help ?? fails };
+    return {
+      name: "באיזו שורה מתחילים?",
+      text: help ?? (fails || `מגלים כמה שווה ${asked.the}, והלוח נפתח`),
+    };
   }
   const help = (
     known
