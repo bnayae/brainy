@@ -142,6 +142,7 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^jelly$/, "dna-threes"],
     [/^(eyes|skin|hair)$/, "dna-says", "dna-many"],
     [/^melanin$/, "dna-amount", "dna-balance"],
+    [/^kin$/, "dna-compares", "dna-branches"],
   ],
   rain: [
     [/^bring$/, "water-vapour", "clouds"],

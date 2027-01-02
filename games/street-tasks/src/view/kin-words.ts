@@ -32,12 +32,12 @@ const HELP = {
   look: [
     "סופרים רק את המקומות שבהם החרוז אחר",
     "משווים את שני המספרים: איפה יש פחות?",
-    "אפשר לעמוד שוב על כל אחד ולראות",
+    "זוכרים את המספר הראשון, ומסתכלים על השני",
   ],
   tree: [
     "קוראים מלמטה: כל פיצול הוא פרידה",
     "פיצול נמוך היה מזמן, וגבוה היה אחריו",
-    "הצבע הזהוב הוא הדרך שהייתה משותפת",
+    "הצבע הזהוב מוביל אל שני הקרובים",
   ],
 } as const;
 
@@ -76,8 +76,8 @@ export function kinWords(kin: Kin): Said {
   if (!id) return { name: "אותו חלבון אצל שניהם", text: help ?? "חרוז מול חרוז. סופרים כמה מהם אחרים" };
   const many = kin.between(three.who, id);
   const [a, b] = [kin.being(three.who)?.looks, kin.being(id)?.looks];
-  // Where the eye is wrong it is said, once one sees the number.
-  const alike = a && a === b && many > 12 && (a === "swims" ? "שוחים" : "עפים");
+  // Where the eye is wrong it is said, once one sees the number. The fly and the moth both fly, and are close.
+  const alike = id === three.far && a && a === b && many > 12 && (a === "swims" ? "שוחים" : "עפים");
   const rest = two.find((_, i) => !seen.includes(i));
   const said = alike ? `שניהם ${alike}, ועדיין רחוקים` : much(many);
   return {

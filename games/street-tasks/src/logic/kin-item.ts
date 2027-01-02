@@ -5,8 +5,6 @@ const being = z.object({
   id: z.string().min(1),
   branch: z.array(z.string().min(1)),
   looks: z.enum(["swims", "flies"]).optional(),
-  /** So many links has its chain in the part that one compares. */
-  beads: z.number().int().positive(),
 });
 /**
  * One protein that all of them have, and at how many places it differs between every two. Only how many is kept, and not
@@ -15,6 +13,8 @@ const being = z.object({
 export const kinTask = z
   .object({
     id: z.string().min(1),
+    /** So many links of it are compared. A chain may be a little longer, and what is longer isn't counted. */
+    places: z.number().int().positive(),
     beings: z.array(being).min(3),
     /** A row for each of them, in the same order. */
     differ: z.array(z.array(z.number().int().nonnegative())),
