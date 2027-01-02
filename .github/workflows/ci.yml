@@ -40,6 +40,7 @@ jobs:
       proof: ${{ steps.plan.outputs.proof }}
       parts: ${{ steps.plan.outputs.parts }} # of the browser tests
       only: ${{ steps.plan.outputs.only }} # the browser tests that are needed, or nothing for all
+      also: ${{ steps.plan.outputs.also }} # single tests beside them, whose part failed in the round before
       release: ${{ steps.settings.outputs.AUTO_RELEASE }}
       provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
       account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
@@ -210,7 +211,9 @@ jobs:
       - run: sh ci/browser.sh
       - name: Play part ${{ matrix.part }} of the browser tests
         run: python3 ci/parts.py run ${{ matrix.part }} ${{ strategy.job-total }}
-        env: { ONLY: "${{ needs.plan.outputs.only }}" }
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+          ALSO: ${{ needs.plan.outputs.also }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
