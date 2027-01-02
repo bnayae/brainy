@@ -255,6 +255,13 @@
   opacity: 0.5;
   cursor: default;
 }
+/* The door to the next street stays beside the jump, where the points at the side aren't. */
+@media (orientation: landscape) {
+  .ps[data-away] .b-doors[data-beside] {
+    right: calc(env(safe-area-inset-right) + 128px);
+    bottom: calc(env(safe-area-inset-bottom) + 38px);
+  }
+}
 /* What one sets now, as an empty box that is being filled. */
 .ps-sum [data-tone="set"] {
   min-width: 1.5em;

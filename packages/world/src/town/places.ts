@@ -4,6 +4,7 @@ import type { Paint } from "../characters/paint";
 import type { Part } from "../later";
 import { sheet } from "../ways/pictures";
 import { spots } from "../ways/spots";
+import type { GateSpot } from "./data";
 import { lyingMap } from "./finished";
 import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
@@ -50,6 +51,8 @@ export interface TownPlace {
    * way one looks. Without it a gate of this street leads there, and one comes out of that.
    */
   hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
+  /** More gates, which it makes itself and which don't stand in its file. They are there only when what is behind them is. */
+  gates?: readonly Omit<GateSpot, "stops">[];
   /** What somebody who comes from a certain place is shown first: where they stand and which way they look, what is lit, and what is said about it. */
   greets?: Readonly<Record<string, Arrives | Greets>>;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */

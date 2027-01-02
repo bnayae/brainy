@@ -57,6 +57,7 @@ export const files = () => [physics.file, ...Object.values(physics.pictures)];
 
 /** The street that it is in, for whoever comes from nowhere. */
 const HOME = "square";
+const LEARN = "fractions";
 /** What the rounds are called where one chooses between them. */
 const names: Record<Round["id"], { name: string; note: string }> = {
   story: { name: "למה הירח לא נופל?", note: "ניוטון והתפוח" },
@@ -186,11 +187,15 @@ export default function Game({
   /** There is only one thing to do, and that is to go on. */
   const on = opens || (done && !show);
   // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
-  const came = visit ? undefined : ways?.find((w) => placeById(w.id));
+  const came = visit ? undefined : ways?.find((w) => placeById(w.id) && w.id !== LEARN);
+  /** The arch beside the ruler: to where one learns how to divide by a fraction. */
+  const learn = ways?.find((w) => w.id === LEARN);
   const home = came?.id ?? HOME;
   // "אל הכיכר" in one word is "לכיכר".
   const homeward = visit ? "למקום שבאנו ממנו" : `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
   const out = came?.go ?? onLeave;
+  /** There one divides a metre by the same pull. */
+  const sends = { goal: "boards", asks: PULLS[trip?.world ?? state.been.at(-1) ?? "moon"].join("/") };
   const choice = choiceAt(state, spot);
   const act = useCallback(() => {
     const now = session.state;
@@ -247,7 +252,9 @@ export default function Game({
         : choice
           ? `לוחצים על הכפתור מימין: ${choice.word}.`
           : door
-            ? `כאן חוזרים ${homeward}.`
+            ? door.to === LEARN
+              ? "כאן עוברים לרחוב השברים, ללמוד איך מחלקים בשבר."
+              : `כאן חוזרים ${homeward}.`
             : round.id === "story"
               ? "הולכים אל העיגול שעל השביל."
               : "נכנסים לאחד העיגולים שעל השביל.";
@@ -287,6 +294,7 @@ export default function Game({
           className="ps"
           data-menu={menu || undefined}
           data-sum={marks || undefined}
+          data-away={!!trip || undefined}
           data-high={
             onRails.includes(round.id) || onBoard.includes(round.id) || !!state.wet || guesses || undefined
           }
@@ -296,14 +304,15 @@ export default function Game({
           ) : (
             <World
               character={character}
-              from={visit ? "cart" : from === undefined ? undefined : home}
+              from={visit ? "cart" : from === undefined ? undefined : from === LEARN && learn ? LEARN : home}
               home={home}
+              shut={learn ? [] : [LEARN]}
               calm={calm}
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
               onDoor={setDoor}
-              onThrough={() => setLeaving({ go: () => out?.() })}
+              onThrough={(to) => setLeaving({ go: () => (to === LEARN ? learn?.go(sends) : out?.()) })}
               onOff={() => setFlat(true)}
             />
           )}
@@ -388,9 +397,9 @@ export default function Game({
           {walks && !turns && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
           {(town || flat) && !over && (
             <>
-              {town && door && (
+              {town && door && !guesses && (
                 <Door
-                  name={`חזרה ${homeward}`}
+                  name={door.to === LEARN ? "לרחוב השברים, לתרגל את החישוב הזה" : `חזרה ${homeward}`}
                   ready
                   beside={on || !!choice || !!trip}
                   onPress={() => town.goIn()}
@@ -424,7 +433,7 @@ export default function Game({
               )}
               {tips && town && <Tip text={say} />}
               <p className="ps-heard" role="status">
-                {choice?.word ?? (door ? `השער ${homeward}` : "")}
+                {choice?.word ?? (!door ? "" : door.to === LEARN ? "השער לרחוב השברים" : `השער ${homeward}`)}
               </p>
             </>
           )}

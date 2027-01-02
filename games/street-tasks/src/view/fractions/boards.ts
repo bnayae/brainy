@@ -1,6 +1,7 @@
 import { Boards as Planks, type PlayOptions } from "@brainy/world/town/plays";
 import { boards, type FractionsTask, type flow, rest } from "../../logic";
 import { BOARDS } from "../drawings";
+import { back, broughtTo } from "./back";
 import { shown as example, words } from "./boards-words";
 import { circles } from "./circles";
 import { onward } from "./onward";
@@ -19,10 +20,14 @@ export const boardsStation =
     let one = boards.keptOf(was);
     const further = (was as { further?: unknown } | null)?.further;
     let two: flow.Kept | null = further ? rest.keptOf(further) : null;
+    const asked = broughtTo(o, id);
+    /** Whoever was only sent to the second one hasn't gone on to it. */
+    const ahead = asked?.at === "rest" && !two;
     const save = () => keep({ ...one, ...(two && { further: two }) });
     const game = new boards.Boards({
       tasks: tasks.filter((t) => t.at === "boards"),
       kept: one,
+      first: asked?.at === "boards" ? asked : undefined,
       keep(now) {
         one = now;
         save();
@@ -42,7 +47,7 @@ export const boardsStation =
       planks.show(way.n / way.of, board, game.picked, boards.wayOf(s.task), !game.open);
       pads = { at, all: offers.map((n, i) => ({ draw: drawOf(`${n}`), off: s.did.tried.includes(i) })) };
     };
-    if (!two) show();
+    if (asked ? asked.at === "boards" : !two) show();
     const first: Station<boards.Boards> = {
       id,
       title: "כמה קרשים צריך?",
@@ -65,6 +70,7 @@ export const boardsStation =
         },
       }),
       example,
+      after: () => back(o, game.state.task === asked),
       words: () => words(game.state),
       step(dt, me, cam) {
         show();
@@ -72,13 +78,18 @@ export const boardsStation =
       },
       dispose: () => planks.dispose(),
     };
-    const second = restStation(tasks, planks, two ?? rest.keptOf(null), (now) => {
-      two = now;
-      save();
+    const second = restStation(tasks, planks, two ?? rest.keptOf(null), {
+      keep(now) {
+        if (ahead) return;
+        two = now;
+        save();
+      },
+      first: asked?.at === "rest" ? asked : undefined,
+      after: (task) => back(o, task === asked),
     });
     return onward(first, second, {
       top: boards.LEVELS - 1,
-      passed: !!two,
+      passed: asked ? asked.at === "rest" : !!two,
       pass() {
         two ??= rest.keptOf(null);
         save();

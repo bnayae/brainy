@@ -9,9 +9,9 @@ import { type PickRules, type PickState, Picks } from "./picks";
  * A ditch and boards that don't come out even. What is left over is measured in a board and not in a whole, and that is the
  * mistake that one sees here.
  */
-export const LEVELS = 4;
+export const LEVELS = 5;
 /** From this level on one shows it by multiplying, and before that in a picture of a board. */
-export const TURNS = 3;
+export const TURNS = 4;
 /** The way and the board in parts of one size: so many boards fit, and so many parts are left. */
 export function measured({ way, board }: RestTask) {
   const all = (way.n * board.of) / way.of;
@@ -25,6 +25,8 @@ export function answer(task: RestTask): string {
 }
 /** What is left, in wholes. That isn't a part of a board. */
 export const leftOver = (task: RestTask): Fraction => simplest(fraction(measured(task).left, task.board.of));
+/** The board is longer than the way, so that no whole one fits. */
+export const longer = (task: RestTask) => measured(task).boards === 0;
 /** How much of a board is over in an answer: "2 1/2" is half a board after two. */
 export function partIn(text: string): { boards: number; part: Fraction | null } {
   const last = text.split(" ").at(-1) ?? "";
@@ -50,6 +52,12 @@ const rules: PickRules<RestTask, string, Reason> = {
       return { all, right: all.indexOf(right) };
     }
     const { each, left } = measured(task);
+    // Both are counted in parts of one size, and that is why the sum is the same.
+    if (longer(task)) {
+      const right = `${left} : ${each}`;
+      const all = shuffled([right, `${each} : ${left}`, `${way.n} : ${each}`], random);
+      return { all, right: all.indexOf(right) };
+    }
     const right = simplest(fraction(left, each));
     const near = [
       leftOver(task),
@@ -63,7 +71,7 @@ const rules: PickRules<RestTask, string, Reason> = {
     return { all, right: all.indexOf(right) };
   },
   example: {
-    kind: ({ way }) => (way.of === 1 ? "whole" : "part"),
+    kind: (task) => (longer(task) ? "longer" : task.way.of === 1 ? "whole" : "part"),
     answer,
     tells: (task) => [answer(task)],
     size: (task) => measured(task).all + task.board.of,
@@ -79,7 +87,7 @@ export class Rest extends Picks<RestTask, string, Reason> {
 }
 export const wayOf = ({ way }: RestTask) => say(way);
 
-/** What one may find out first: to lay whole ones, what the rest is measured in, and how one turns a board over. */
-export type Clue = "fits" | "left" | "turned";
-export const cluesOf = ({ level }: RestTask): readonly Clue[] =>
-  level >= TURNS ? ["fits", "left", "turned"] : ["fits", "left"];
+/** What one may find out first: to lay whole ones, what the rest is measured in, and how one turns a board over. Or how a long one is cut, and both measured alike. */
+export type Clue = "fits" | "left" | "turned" | "cut" | "same";
+export const cluesOf = (task: RestTask): readonly Clue[] =>
+  longer(task) ? ["cut", "same"] : task.level >= TURNS ? ["fits", "left", "turned"] : ["fits", "left"];

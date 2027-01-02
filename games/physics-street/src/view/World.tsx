@@ -19,6 +19,7 @@ export function World({
   character,
   from,
   home,
+  shut,
   calm,
   sound,
   ...told
@@ -28,6 +29,8 @@ export function World({
   from?: string;
   /** Where its gate leads. */
   home: string;
+  /** Where its other gate leads, when one can't go there. */
+  shut: readonly string[];
   calm: boolean;
   sound: Sound;
 }) {
@@ -39,7 +42,7 @@ export function World({
   const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
-  const first = useRef({ character, from, home, calm, sound });
+  const first = useRef({ character, from, home, shut, calm, sound });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "ps-canvas";

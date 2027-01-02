@@ -1,5 +1,6 @@
 import type { Spot } from "../town/live";
 import type { TownPlace } from "../town/places";
+import { ARCH } from "./worlds";
 
 /** The orchard at the foot of the mountain. It belongs to a game, so it isn't one of the places that one only walks in. */
 export const physics: TownPlace = {
@@ -28,6 +29,8 @@ export const physics: TownPlace = {
   back: { wide: 6.4, tall: 5.98 },
   holds: { much: 0.85, near: 1 },
   tilt: { wide: 0.1, tall: 0.02 },
+  // The arch beside the ruler (ruler.ts): to where one learns how to divide by a fraction.
+  gates: [{ to: "fractions", x: ARCH.x, z: ARCH.z, turn: ARCH.turn, own: { wide: 0.7, deep: 0.2 } }],
   // Whoever another subject leads to the cart stands before it at once.
   greets: { cart: { stands: [-0.1, -9.7, -Math.PI / 2], tilt: 0.05 } },
   people: { sun: "#fff0d2", shade: "#a9b2d6", edge: "#ffe9b8", bright: 1.1, from: [-0.62, 0.52, 0.55] },

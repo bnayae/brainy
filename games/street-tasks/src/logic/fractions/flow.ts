@@ -79,6 +79,8 @@ export interface Options<Task> {
   kept: Kept;
   keep(kept: Kept): void;
   random?(): number;
+  /** What somebody came here for, such as the sum of another subject. One begins with it, and it isn't counted. */
+  first?: Task;
 }
 
 /** One station without anything that is seen. */
@@ -97,7 +99,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#o = o;
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
-    this.#state = this.#begin(0);
+    this.#state = o.first ? this.#fresh(o.first, 0) : this.#begin(0);
     // Not every visit begins with the same example.
     this.#looked = Math.floor(this.#random() * 100);
   }
@@ -176,6 +178,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
       return;
     }
     this.#state = { ...s, phase: "done", chosen: i, solved: s.solved + 1 };
+    if (s.task === this.#o.first) return;
     this.#rung = {
       ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1, this.#rules.least?.(this.#rung.at)),
       lately: [...this.#rung.lately, s.task.id].slice(-LATELY),

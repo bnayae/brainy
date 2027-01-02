@@ -19,7 +19,8 @@ export function crossingsOf(
   return gates.map((g): Crossing => {
     const way = ways.find((w) => w.to === g.to && !w.sleeps);
     if (way) return crossingOf(way);
-    const { to, x, z, turn } = g;
+    const { to, x, z, turn, own } = g;
+    if (own) return { to, x, z, turn, ...own, light: "along" };
     if (!g.lies) return { to, x, z, turn, ...RING, light: "along" };
     const [wide, deep] = lying?.to === to ? [lying.wide / 2, lying.deep / 2] : [LIES, LIES];
     // It lies behind the point where one comes to it.
@@ -123,7 +124,7 @@ export class Gates {
       }
     o.gates.forEach((gate, i) => {
       // What lies on the ground has no opening.
-      if (gate.lies) return;
+      if (gate.lies || gate.own) return;
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
       g.setAttribute("edge", new T.Float32BufferAttribute(edge, 1));

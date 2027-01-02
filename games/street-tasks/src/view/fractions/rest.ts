@@ -1,12 +1,12 @@
 import type { Act } from "@brainy/world/town";
 import { type Boards, barsInCircle, type Choice } from "@brainy/world/town/plays";
-import { Clues, type FractionsTask, type flow, rest } from "../../logic";
+import { Clues, type FractionsTask, type flow, type RestTask, rest } from "../../logic";
 import { BOARDS } from "../drawings";
 import { circles } from "./circles";
 import { pointsOf } from "./points";
 import { holds, LINES } from "./reach";
 import { CLUES, shown as example, words } from "./rest-words";
-import type { Pads, Station } from "./station";
+import type { Button, Pads, Station } from "./station";
 
 export const LAY: Act = {
   name: "להניח קרשים",
@@ -20,9 +20,12 @@ export function restStation(
   tasks: readonly FractionsTask[],
   planks: Boards,
   kept: flow.Kept,
-  keep: (kept: flow.Kept) => void,
+  {
+    after,
+    ...more
+  }: Pick<flow.Options<RestTask>, "keep" | "first"> & { after(task: RestTask): Button | null },
 ): Station<rest.Rest> {
-  const game = new rest.Rest({ tasks: tasks.filter((t) => t.at === "rest"), kept, keep });
+  const game = new rest.Rest({ tasks: tasks.filter((t) => t.at === "rest"), kept, ...more });
   const { craft } = planks;
   const at = PADS.map((x) => craft.spot(x, LINE));
   const drawOf = circles();
@@ -62,6 +65,7 @@ export function restStation(
       },
     }),
     example,
+    after: () => after(game.state.task),
     words: () => points.words() ?? words(game.state),
     more: points.more,
     step(dt, me, cam) {

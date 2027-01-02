@@ -68,6 +68,7 @@ export { climb, ground, named, pick, type Rung, rungOf, shuffled, soFar } from "
 export * from "./lands";
 export * from "./lands-item";
 export * as made from "./made";
+export { ditch } from "./made/fractions";
 export * as nights from "./nights";
 export { type Kind, NEEDS, type Need, type NightsTask, nightsTask } from "./nights-item";
 export * as plants from "./plants";

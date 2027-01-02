@@ -71,10 +71,11 @@ export const street =
     const gate = all.map((s) => [s.door]);
 
     /** Those that one is led to. What is seen of them from afar stands under their names. */
-    const goals = all.map(({ id, title, drawing, door: [x, z], name: [a, , b] }) => ({
+    const goals = all.map(({ id, title, drawing, side, door: [x, z], name: [a, , b] }) => ({
       id,
       name: title,
       drawing,
+      side,
       at: [x, z] as const,
       sight: [a, 1.3, b] as const,
     }));

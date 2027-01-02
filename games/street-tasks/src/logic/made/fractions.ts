@@ -563,30 +563,34 @@ function ropes(random: () => number): LanternsTask[] {
   return all;
 }
 
+/** So many boards, when it comes out whole and one can count them. */
+function boardsOf(way: Fraction, board: Fraction, random: () => number, most = 12): BoardsTask | null {
+  const many = boardsIn({ way, board } as BoardsTask);
+  const inBoards = (way.n * board.of) / way.of;
+  if (!Number.isInteger(many) || many < 2 || many > most || inParts(way, board.of) === null) return null;
+  const level = way.of === 1 ? (board.n === 1 ? 0 : 1) : board.n === 1 ? 2 : 3;
+  // So much too long isn't seen any more.
+  const long = board.n / board.of / Math.max(1, way.n / way.of);
+  const fits = (n: number) => n > 0 && n <= 16 && n * long <= 2;
+  const wrong = [
+    board.n > 1 ? inBoards : board.of,
+    way.of > 1 ? board.of / way.of : board.of,
+    way.n,
+    board.n,
+    many + 1,
+    many - 1,
+    way.n + board.of,
+  ].filter((n) => Number.isInteger(n) && n !== many);
+  const offers = offersOf(many, wrong, random, fits);
+  const id = called("boards", [way.n, way.of, board.n, board.of], many);
+  return offers && { id, level, at: "boards", way, board, offers };
+}
 /** Whole ways and boards that are one part, then boards of several parts, then ways that are parts themselves. */
 function ditches(random: () => number): BoardsTask[] {
   const all: BoardsTask[] = [];
   const add = (way: Fraction, board: Fraction) => {
-    const many = boardsIn({ way, board } as BoardsTask);
-    const inBoards = (way.n * board.of) / way.of;
-    // It comes out whole, and one can count them.
-    if (!Number.isInteger(many) || many < 2 || many > 12 || inParts(way, board.of) === null) return;
-    const level = way.of === 1 ? (board.n === 1 ? 0 : 1) : board.n === 1 ? 2 : 3;
-    // So much too long isn't seen any more.
-    const long = board.n / board.of / Math.max(1, way.n / way.of);
-    const fits = (n: number) => n > 0 && n <= 16 && n * long <= 2;
-    const wrong = [
-      board.n > 1 ? inBoards : board.of,
-      way.of > 1 ? board.of / way.of : board.of,
-      way.n,
-      board.n,
-      many + 1,
-      many - 1,
-      way.n + board.of,
-    ].filter((n) => Number.isInteger(n) && n !== many);
-    const offers = offersOf(many, wrong, random, fits);
-    const id = called("boards", [way.n, way.of, board.n, board.of], many);
-    if (offers) all.push({ id, level, at: "boards", way, board, offers });
+    const task = boardsOf(way, board, random);
+    if (task) all.push(task);
   };
   for (const board of upTo(12).flatMap(partsOf).filter(plain)) {
     for (const n of range(1, 6)) if (n < 5 || board.n > 1) add(fraction(n, 1), board);
@@ -596,35 +600,48 @@ function ditches(random: () => number): BoardsTask[] {
   return all;
 }
 
-/** Ditches where half a board is over, then a third or a quarter, then ways that aren't whole, and in the end to multiply. */
+/** Where a part of a board is over, and where a board is longer than all of the way. */
+function restOf(level: number, way: Fraction, board: Fraction, random: () => number): RestTask | null {
+  const task = { level, way, board } as RestTask;
+  const { all: parts, each, boards, left } = measured(task);
+  if (!Number.isInteger(parts) || !left || boards > 4 || shared(left, each) > 1) return null;
+  const right = restAnswer(task);
+  const value = amountOf(right);
+  const write = (w: number, n: number, of: number) =>
+    n > 0 && n < of ? [`${w || ""} ${n}/${of}`.trim()] : [];
+  const over = leftOver(task);
+  // What is left in wholes, what is missing of a board, and one part of the whole. Or one next to the other.
+  const wrong = boards
+    ? [
+        ...write(boards, over.n, over.of),
+        ...write(boards, each - left, each),
+        ...write(boards, 1, board.of),
+        ...write(boards + 1, left, each),
+        ...write(boards, 1, each + 1),
+      ]
+    : [
+        ...write(0, each - left, each),
+        ...write(0, left, each + left),
+        ...write(0, 1, each),
+        ...write(0, 1, board.of),
+      ];
+  const fits = [...new Map(wrong.map((w) => [amountOf(w), w])).entries()]
+    .filter(([v]) => Math.abs(v - value) > 0.04)
+    .map(([, w]) => w);
+  const [first] = shuffled(fits.slice(0, 2), random);
+  const [other] = shuffled(fits, random).filter((w) => w !== first);
+  if (!first || !other) return null;
+  const id = called("left", [level, way.n, way.of, board.n, board.of], right);
+  return { id, level, at: "rest", way, board, offers: shuffled([right, first, other], random) };
+}
+/** Ditches where half a board is over, then a third or a quarter, then ways that aren't whole, then boards that are longer than all of it, and in the end to multiply. */
 function leftovers(random: () => number): RestTask[] {
   const all: RestTask[] = [];
   const add = (level: number, way: Fraction, board: Fraction) => {
-    const task = { level, way, board } as RestTask;
-    const { all: parts, each, boards, left } = measured(task);
-    if (!Number.isInteger(parts) || !left || boards < 1 || boards > 4 || shared(left, each) > 1) return;
-    if (level < 2 ? (each === 2) !== (level === 0) : false) return;
-    const right = restAnswer(task);
-    const value = amountOf(right);
-    const write = (w: number, n: number, of: number) =>
-      n > 0 && n < of ? [`${w || ""} ${n}/${of}`.trim()] : [];
-    const over = leftOver(task);
-    // What is left in wholes, what is missing of a board, and one part of the whole.
-    const wrong = [
-      ...write(boards, over.n, over.of),
-      ...write(boards, each - left, each),
-      ...write(boards, 1, board.of),
-      ...write(boards + 1, left, each),
-      ...write(boards, 1, each + 1),
-    ];
-    const fits = [...new Map(wrong.map((w) => [amountOf(w), w])).entries()]
-      .filter(([v]) => Math.abs(v - value) > 0.04)
-      .map(([, w]) => w);
-    const [first] = shuffled(fits.slice(0, 2), random);
-    const [other] = shuffled(fits, random).filter((w) => w !== first);
-    if (!first || !other) return;
-    const id = called("left", [level, way.n, way.of, board.n, board.of], right);
-    all.push({ id, level, at: "rest", way, board, offers: shuffled([right, first, other], random) });
+    const { each, boards } = measured({ way, board } as RestTask);
+    if (!boards || (level < 2 && (each === 2) !== (level === 0))) return;
+    const task = restOf(level, way, board, random);
+    if (task) all.push(task);
   };
   const some = upTo(10)
     .flatMap(partsOf)
@@ -633,7 +650,7 @@ function leftovers(random: () => number): RestTask[] {
     for (const n of range(1, 3)) {
       add(0, fraction(n, 1), board);
       add(1, fraction(n, 1), board);
-      add(3, fraction(n, 1), board);
+      add(4, fraction(n, 1), board);
     }
     // At first the way may also end in the middle, in parts like those of the board.
     for (const n of range(board.of + 1, Math.min(3 * board.of - 1, 12)))
@@ -642,10 +659,23 @@ function leftovers(random: () => number): RestTask[] {
       for (const n of range(of + 1, 3 * of - 1)) {
         if (!plain(fraction(n, of)) || n > 12) continue;
         add(2, fraction(n, of), board);
-        if (of < 4) add(3, fraction(n, of), board);
+        if (of < 4) add(4, fraction(n, of), board);
       }
   }
+  for (const n of [1, 2])
+    for (const of of range(2, 6))
+      for (const each of range(n * of + 1, 12)) {
+        const board = fraction(each, of);
+        const task = plain(board) && restOf(3, fraction(n, 1), board, random);
+        if (task) all.push(task);
+      }
   return all;
+}
+/** One whole divided by this: what another subject sends somebody here with. It is asked at the station where one learns it. */
+export function ditch(board: Fraction, random: () => number): BoardsTask | RestTask | null {
+  const way = fraction(1, 1);
+  if (board.n === 1) return boardsOf(way, board, random, 16);
+  return restOf(board.n > board.of ? 3 : board.n === 2 ? 0 : 1, way, board, random);
 }
 
 /** What is asked at each of its stations. */

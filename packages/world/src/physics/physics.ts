@@ -299,6 +299,7 @@ export class Physics implements Live {
     this.slope = new Slope(now, o.calm);
     this.cart = new Cart(now, o.calm);
     this.ruler = new Made(now, tex, tex.beyond);
+    if (data.gates.some((g) => g.to === "fractions")) this.ruler.leads = "אל רחוב השברים";
     this.#home.add(
       this.#sky,
       this.#moon,

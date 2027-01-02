@@ -1,4 +1,4 @@
-import type { Showing } from "@brainy/game-sdk";
+import type { Showing, Visit } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
 import type { Door } from "../../ways/way";
@@ -28,6 +28,8 @@ export interface PlayOptions {
   /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */
   leads?(to: string): boolean;
   go?(to: string): void;
+  /** Another subject has sent somebody here: to which goal, with what, and where they go back to. */
+  visit?: Visit;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }
@@ -53,6 +55,8 @@ export interface PlayGoal {
   at: readonly [x: number, z: number];
   /** What one sees of it from afar. */
   sight: readonly [x: number, y: number, z: number];
+  /** From which side the camera looks at it, as an angle. */
+  side?: number;
 }
 /**
  * What a street has to learn from, whatever it is made of. With this nobody has to look for it: while none of its goals is

@@ -110,6 +110,8 @@ export interface GateSpot {
   turn: number;
   /** It lies on the ground: there is no ring, and one steps onto it. */
   lies?: true;
+  /** The place has made something of its own for it instead of a ring, which is half so wide and so deep. */
+  own?: { wide: number; deep: number };
   /** What stops one there, and what the camera may not stand in. */
   stops: Pick<Walk, "boxes" | "solids">;
 }

@@ -52,7 +52,12 @@ interface Opened {
   view: GameView;
 }
 /** Places that something in a game leads on to, next to where one came from. */
-export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
+export const leadsOn: Readonly<Record<string, readonly string[]>> = {
+  "bronze-forge": ["chemistry"],
+  "physics-street": ["fractions"],
+};
+/** The games that have a gate of their own there. So it isn't the way out of them, also for whoever comes back by it. */
+export const gatesTo: Readonly<Record<string, string>> = { "physics-street": "fractions" };
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {

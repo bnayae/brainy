@@ -11,6 +11,46 @@ const partOf = (task: RestTask) => {
   return { n: left, of: each };
 };
 const turned = ({ board }: RestTask) => over({ n: board.of, of: board.n });
+/** What is said of a board that is longer than all of the way. */
+function longer(s: rest.State): Words {
+  const { task, phase, did, hints, solved } = s;
+  const { board, offers } = task;
+  const { left, each } = rest.measured(task);
+  const names = many(board.of);
+  const right = said(rest.answer(task));
+  if (phase === "why")
+    return {
+      name: `✓ ${right} מהקרש`,
+      text: hints ? `סופרים רק ${names}: כמה בתעלה, וכמה בקרש?` : "איזה חילוק נותן אותו דבר?",
+    };
+  if (phase === "unsure")
+    return { name: "זה לא נותן את החלק הזה", text: `בתעלה יש ${left} ${names}, ובקרש ${each}` };
+  if (phase === "done")
+    return {
+      name: `${sumOf(task)} = ${left} : ${each} = ${right}`,
+      text: `שני הצדדים נמדדו ב${names}, ולכן גדלו פי ${board.of}`,
+    };
+  const help = [
+    `מודדים הכול ב${names}. כמה כאלה יש בתעלה?`,
+    `בקרש יש ${each} ${names}. איזה חלק מהם נכנס לתעלה?`,
+  ];
+  const hint = help[hints - 1];
+  if (phase === "off" && did.pick !== null) {
+    const text = offers[did.pick] ?? "";
+    const { part } = rest.partIn(text);
+    return {
+      name:
+        part && part.n * each < left * part.of
+          ? `${said(text)} מהקרש לא מכסה את התעלה`
+          : `${said(text)} מהקרש עובר את הסוף`,
+      text: hint ?? "הולכים אל חלק אחר",
+    };
+  }
+  return {
+    name: `איזה חלק מקרש של ${over(board)} מכסה ${said(rest.wayOf(task))}?`,
+    text: hint ?? (solved < SAYS ? "הקרש ארוך מהתעלה, אז מספיק חלק ממנו" : ""),
+  };
+}
 
 export const CLUES: Readonly<Record<rest.Clue, Says<RestTask>>> = {
   fits: {
@@ -23,6 +63,22 @@ export const CLUES: Readonly<Record<rest.Clue, Says<RestTask>>> = {
     drawing: "M3 9h11v6H3zM17 9h1M20 9h1v1M21 13v2h-1M18 15h-1v-1",
     says: () => ({ name: "מה שנשאר נמדד בקרש", text: "איזה חלק מקרש ימלא בדיוק את מה שנשאר?" }),
   },
+  cut: {
+    name: "חלקים",
+    drawing: "M3 9h18v6H3zM6.600 9v6M10.200 9v6M13.800 9v6M17.400 9v6",
+    says: ({ board }) => ({
+      name: `חותכים את הקרש ל${many(board.of)}`,
+      text: "גם את התעלה מודדים באותם חלקים",
+    }),
+  },
+  same: {
+    name: "שני צדדים",
+    drawing: "M4 7h7v4H4zM13 7h7v4h-7zM4 15h7M13 15h7M7.500 13v4M16.500 13v4",
+    says: ({ board }) => ({
+      name: `בכל שלם יש ${board.of} ${many(board.of)}`,
+      text: `כשסופרים ${many(board.of)}, גם התעלה וגם הקרש גדלים פי ${board.of}`,
+    }),
+  },
   turned: {
     name: "להפוך",
     drawing: "M5 9a7.500 7.500 0 0 1 13-2M18 3v4h-4M19 15a7.500 7.500 0 0 1-13 2M6 21v-4h4",
@@ -31,6 +87,7 @@ export const CLUES: Readonly<Record<rest.Clue, Says<RestTask>>> = {
 };
 
 export function words(s: rest.State): Words {
+  if (rest.longer(s.task)) return longer(s);
   const { task, phase, did, hints, solved } = s;
   const { board, offers, level } = task;
   const { boards: fit } = rest.measured(task);
@@ -94,6 +151,20 @@ export function shown(task: RestTask): readonly Words[] {
   const { all, boards: fit } = rest.measured(task);
   const names = many(board.of);
   const part = partOf(task);
+  if (rest.longer(task))
+    return [
+      { name: `${sumOf(task)} = ?`, text: "הקרש ארוך מהתעלה. איזה חלק ממנו מכסה אותה?" },
+      {
+        name: `בקרש יש ${part.of} ${names}`,
+        text: `חותכים אותו, וכל חלק הוא ${over({ n: 1, of: part.of })} מהקרש`,
+      },
+      { name: `בתעלה יש ${part.n} ${names}`, text: `כי בכל שלם יש ${board.of}` },
+      { name: `${part.n} מתוך ${part.of}: ${over(part)} מהקרש`, text: "רק החלקים שבתעלה נספרים" },
+      {
+        name: `${sumOf(task)} = ${part.n} : ${part.of} = ${said(rest.answer(task))}`,
+        text: "שני הצדדים נמדדו באותם חלקים",
+      },
+    ];
   return [
     { name: `${sumOf(task)} = ?`, text: "כמה קרשים שלמים נכנסים, ומה נשאר?" },
     {

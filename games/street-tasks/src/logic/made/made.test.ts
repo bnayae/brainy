@@ -27,7 +27,7 @@ const all: Readonly<
       mosaic: [20, 35, 60, 30],
       lanterns: [20, 60, 80, 80, 80],
       lights: [18, 150, 150, 150, 60],
-      rest: [8, 12, 25, 25],
+      rest: [8, 12, 25, 25, 25],
       boards: [18, 17, 40, 25],
     }).map(([at, least]) => [
       at,

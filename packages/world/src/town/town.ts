@@ -88,6 +88,8 @@ export interface TownOptions {
   from?: string;
   /** Where the one gate of a game's own place leads, when it isn't where it stands in the world: back to where one came from. */
   home?: string;
+  /** Another subject has sent somebody here to learn one thing. They begin right there, and the button leads back. */
+  visit?: PlayOptions["visit"];
   /** Who walks: an id from characters/list.ts. */
   character?: string | null;
   /** Less motion: water, wind and light stand still. */
@@ -415,6 +417,8 @@ export class Town {
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
+    for (const g of place.gates ?? [])
+      if (!this.#o.shut?.includes(g.to)) data.gates.push({ ...g, stops: { boxes: [], solids: [] } });
     // What runs over its own edge again and again, such as paving.
     for (const k of ["paving", "bricks", "tower", "ring"]) {
       const t = tex[k];
@@ -509,7 +513,10 @@ export class Town {
     // Whoever pressed a hint in another street comes out of the ring too, and the way back is written at it.
     // Where a gate of its own leads there, that one is the way back.
     const own = data.gates.slice(1).some((g) => g.to === from);
-    const home = !own && from && placeById(from)?.hint?.to === place.id ? data.gates[0] : undefined;
+    const home =
+      !own && from && (this.#o.visit?.from === from || placeById(from)?.hint?.to === place.id)
+        ? data.gates[0]
+        : undefined;
     if (from && home)
       this.#home = {
         to: from,
@@ -520,7 +527,13 @@ export class Town {
     const back = home ? 0 : data.gates.findIndex((g) => g.to === from);
     const [x, z, yaw] = data.start;
     const gate = data.gates[back];
-    if (gate?.lies) {
+    // Whoever was sent here to learn one thing stands right before it.
+    const goal = this.#play?.goals.find(({ id }) => id === this.#o.visit?.goal);
+    if (goal && this.#play) {
+      [this.#at.x, this.#at.z] = stand(data.walk, ...goal.at);
+      this.#yaw = goal.side ?? this.#play.side;
+      this.#turn = this.#yaw + Math.PI;
+    } else if (gate?.lies) {
       // One steps off it, and looks over it.
       [this.#at.x, this.#at.z] = this.#gates.spot(back, BEFORE + 0.9);
       this.#turn = gate.turn + Math.PI;
@@ -674,6 +687,7 @@ export class Town {
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
       over: (make) => this.over(make),
+      visit: this.#o.visit,
       come: (x, z) => void this.#run("", [x, z]),
       door: (to) => this.#ways.door(to),
       leads: (to) => this.#leads(to),
@@ -813,6 +827,7 @@ export class Town {
     for (const { to } of [...this.#data.gates].sort((a, b) => front(a) - front(b))) {
       // Through a closed gate one sees only light.
       if (this.#shown.has(to) || this.#o.closed?.(to) || to === this.#o.place.lying?.to) continue;
+      if (this.#o.place.gates?.some((g) => g.to === to)) continue;
       this.#shown.add(to);
       try {
         const way = this.#ways.has(to) && viewOf(to);
@@ -2253,7 +2268,9 @@ export class Town {
     const spot = this.#pressed(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
     if (spot)
       return void (this.#picks ? this.goToPick(Number(spot.slice(PICK.length))) : this.goToSpot(spot));
-    if (this.#view) return;
+    // While one looks at something only a gate that the place made itself can be gone to.
+    if (this.#view)
+      return this.#goesOut((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
     const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
     const there = this.#body?.tap(x, y, this.#camera);
     if (there) return void this.#run("", [...there]);
@@ -2269,6 +2286,11 @@ export class Town {
     this.#o.sound.play("tap");
     this.#o.onSaid?.(told);
   };
+  #goesOut(x: number, y: number) {
+    const it = touched(rayOf(this.#camera, x, y), this.#data.walk, this.#things);
+    const own = it && "to" in it && this.#o.place.gates?.some((g) => g.to === it.to);
+    if (own && !this.goTo(it.to)) this.#off(it.to);
+  }
   /** To what a finger touched: through it when it leads somewhere, and otherwise only up to it. */
   #goes(x: number, y: number) {
     const { walk } = this.#data;

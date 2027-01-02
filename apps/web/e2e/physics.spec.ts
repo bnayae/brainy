@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
-import { slow, walk } from "./walk";
+import { told as learned, slow, tries, walk } from "./walk";
 
 // Its gate, the cradle of balls, stands in the square, and the street behind it is an orchard with apples.
 const shot = (page: Page, name: string) =>
@@ -14,7 +14,7 @@ async function fits(page: Page) {
     const out: string[] = [];
     const all = [
       ...document.querySelectorAll(
-        "header .b-button, .ps-ask, .b-next, .b-stick, .b-amount, .b-frame .b-action, .tw-points button",
+        "header .b-button, .ps-ask, .b-next, .b-stick, .b-amount, .b-frame .b-action, .tw-points button, .ps-ways button, .b-door",
       ),
     ]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -38,12 +38,13 @@ async function fits(page: Page) {
 }
 
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
-type Stage = "tree" | "water" | "slope" | "cart" | "earth";
+type Stage = "tree" | "water" | "leap" | "slope" | "cart" | "earth";
 function circle(page: Page, stage: Stage, i: number): [number, number] {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const tall = width < height;
   // The water and the board are beside the way, so their circles go along it.
   if (stage === "water") return [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)];
+  if (stage === "leap") return [1.35, -2.05 + (1 - i) * (tall ? 0.9 : 1.3)];
   if (stage === "slope") return [1.2, -10.3 + (1 - i) * (tall ? 0.83 : 1.2)];
   if (stage === "cart") return [-1.2, -10.3 - (1 - i) * (tall ? 0.83 : 1.2)];
   return [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
@@ -172,6 +173,83 @@ test.describe("in the orchard of the street of physics", () => {
     await says(page, /^נכון, הוא (ממשיך|נעצר)$/);
     await fits(page);
     await shot(page, "5g-start");
+    expect(errors).toEqual([]);
+  });
+
+  test("beside the ruler one works out the jump first, learns how in the next street, and sets it right", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    /** The parts of the pull and of a whole, such as 3 and 8. */
+    const worlds = { ירח: [1, 6], פלוטו: [1, 16], מאדים: [3, 8], "כוכב חמה": [3, 8], צדק: [5, 2] } as const;
+    await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "סרגל הקפיצה");
+    await says(page, "אותה קפיצה, עולם אחר");
+    await button(page, "הלאה").click();
+    await says(page, "כמה גבוה נקפוץ בעולם אחר?");
+    await shot(page, "10-worlds");
+    /** One more, so many times. */
+    const more = async (n: number) => {
+      for (let i = 0; i < n; i++) await button(page, "עוד אחד").press("Enter");
+    };
+    let learnt = false;
+    for (let i = 0; i < 2; i++) {
+      await walk(page, circle(page, "leap", 1), 0.2);
+      const go = page.locator(".b-action");
+      await expect(go).toBeVisible(slow);
+      const name = (await go.getAttribute("aria-label")) as keyof typeof worlds;
+      const [over, under] = worlds[name];
+      await go.click();
+      await says(page, new RegExp(`^לאיזה גובה נגיע ב${name}`));
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `11-${i}-guess`);
+      if (!i) {
+        await button(page, over < under ? "פחות ממטר" : "יותר ממטר").click();
+        await says(page, "רגע, יותר ממטר או פחות?");
+      }
+      await button(page, over < under ? "יותר ממטר" : "פחות ממטר").click();
+      await expect(page.locator(".ps-sum")).toBeVisible(slow);
+      if (!learnt) {
+        // The arch beside it leads to where one learns this very sum, and back to the same point.
+        learnt = true;
+        await button(page, /^לרחוב השברים/).click();
+        await expect(page).toHaveURL(/#\/place\/fractions$/, slow);
+        await expect(learned(page)).toContainText(`${over}⁄${under}`, slow);
+        await shot(page, "12-learns");
+        const pads = [0, -1.7, 1.7].map((x) => [8.5, -23.5 + x] as const);
+        await tries(page, pads, /✓/, { name: "להניח קרשים" });
+        await tries(page, pads, /=.*=|מקרש|מהם|מכסים/);
+        await button(page, "חזרה אל רחוב הפיזיקה").click();
+        await expect(page).toHaveURL(/#\/game\/physics-street$/, slow);
+        await expect(page.locator(".ps-sum")).toBeVisible(slow);
+      }
+      await fits(page);
+      // The first time one metre too many, so that it has to be set right.
+      await more(under - 1 + (over === 1 && !i ? 1 : 0));
+      if (over > 1) {
+        await shot(page, `13-${i}-one`);
+        await button(page, "זה מה שיוצא").click();
+        await says(page, "עכשיו כל המשיכה");
+        await more(over - 1 - (i ? 0 : 1));
+      }
+      await shot(page, `14-${i}-built`);
+      await button(page, `לקפוץ ב${name}`).click();
+      if (!i) {
+        await says(page, /^הגענו/);
+        await fits(page);
+        await shot(page, `15-${i}-off`);
+        await button(page, over === 1 ? "פחות אחד" : "עוד אחד").press("Enter");
+      }
+      await says(page, i ? /בדיוק כמו בחישוב/ : /עכשיו זה מתאים/);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `16-${i}-right`);
+      await button(page, "הלאה").click();
+      await says(page, "כמה גבוה נקפוץ בעולם אחר?");
+    }
     expect(errors).toEqual([]);
   });
 

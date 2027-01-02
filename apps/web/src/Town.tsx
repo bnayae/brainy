@@ -1,4 +1,4 @@
-import type { MenuTopic } from "@brainy/game-sdk";
+import type { MenuTopic, Visit } from "@brainy/game-sdk";
 import { sentence } from "@brainy/language";
 import {
   Action,
@@ -174,6 +174,7 @@ const where = (street: Street, id: string): Here => {
 export default function Town({
   id,
   from,
+  visit,
   topics,
   tips,
   character,
@@ -188,6 +189,8 @@ export default function Town({
   id: string;
   /** The place or the game that one comes from. */
   from?: string;
+  /** What a game sent the player here to learn. */
+  visit?: Visit;
   /** What the app adds to the menu. */
   topics: MenuTopic[];
   tips: boolean;
@@ -267,7 +270,7 @@ export default function Town({
   enter.current = go;
   const bar = useRef({ closed, files });
   bar.current = { closed, files };
-  const first = useRef({ from: gateOf(from), character, shut });
+  const first = useRef({ from: gateOf(from), visit, character, shut });
   useEffect(() => {
     if (flat) return;
     const canvas = document.createElement("canvas");

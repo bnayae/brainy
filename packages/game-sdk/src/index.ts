@@ -36,7 +36,17 @@ export interface Way {
   title: string;
   /** What one does there, in a few words. */
   summary: string;
-  go(): void;
+  /** `visit`: what one is sent there for, when the game knows it. Whoever did that is led back. */
+  go(visit?: Pick<Visit, "goal" | "asks">): void;
+}
+/** Another subject has sent somebody to a street. */
+export interface Visit {
+  /** Where one learns it there. */
+  goal: string;
+  /** What is asked there. What it means only that street knows. */
+  asks: string;
+  /** To which place one goes back. */
+  from: string;
 }
 
 /** What a game remembers on this device between visits. The app keeps it, and the game checks what it reads. */

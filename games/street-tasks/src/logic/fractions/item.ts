@@ -296,8 +296,8 @@ export const restTask = z
   })
   .refine(({ way, board }) => {
     const all = (way.n * board.of) / way.of;
-    return Number.isInteger(all) && all % board.n > 0 && all / board.n > 1 && all / board.n < 6;
-  }, "some boards fit, and a part of one is over")
+    return Number.isInteger(all) && all % board.n > 0 && all / board.n < 6;
+  }, "a part of a board is needed, and not only whole ones")
   .refine(({ offers }) => new Set(offers).size === 3, "three different answers are offered");
 export type RestTask = z.infer<typeof restTask>;
 

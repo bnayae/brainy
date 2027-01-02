@@ -1,4 +1,4 @@
-import type { GameSign, Midway, Way } from "@brainy/game-sdk";
+import type { GameSign, Midway, Visit, Way } from "@brainy/game-sdk";
 import { language, offer } from "@brainy/language";
 import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
@@ -16,6 +16,7 @@ import {
   filesOf,
   gameById,
   games,
+  gatesTo,
   gateTo,
   home,
   inGames,
@@ -264,6 +265,8 @@ function Screens() {
   });
   /** The round of a game that a link of another subject leads to. It counts only for the way there. */
   const visit = useRef<{ game: string; round: string }>(undefined);
+  /** What a game sent somebody to learn in a street of the world, for as long as they are there. */
+  const sent = useRef<Visit & { to: string }>(undefined);
   const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here; mid?: Midway } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
@@ -341,6 +344,7 @@ function Screens() {
     const { now: before, origin } = been.current;
     if (before === now) return been.current;
     if (visit.current?.game === before) visit.current = undefined;
+    if (sent.current?.to !== now) sent.current = undefined;
     // Whoever goes back to where they came from hasn't come from anywhere new.
     if (before && origin[before] !== now) origin[now] = before;
     been.current = { now, before, place, origin };
@@ -351,6 +355,7 @@ function Screens() {
   // Its gates lead to the other places and to the games.
   if (!game) {
     const here = screen === "place" && id && placeById(id) && !closed(id) ? id : home;
+    const { before } = at(here, here);
     return (
       <MenuPageContext value={about}>
         {told}
@@ -360,7 +365,8 @@ function Screens() {
           <Town
             key={here}
             id={here}
-            from={at(here, here).before}
+            from={before}
+            visit={sent.current}
             topics={topics(here)}
             tips={tips}
             character={character.id}
@@ -381,8 +387,10 @@ function Screens() {
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
   const around = inside[gateTo(game.id) ?? ""] ?? home;
-  const out = origin[game.id] ?? inGames[around] ?? around;
-  const came = placeById(place);
+  const own = gatesTo[game.id];
+  const entered = origin[game.id] === own ? undefined : origin[game.id];
+  const out = entered ?? inGames[around] ?? around;
+  const came = placeById(own && place === own ? entered : place);
   const ways: Way[] = games
     .filter((g) => g !== game)
     .map((g) => ({ id: g.id, title: g.title, summary: g.summary, go: toGame(g) }));
@@ -390,9 +398,10 @@ function Screens() {
   if (came)
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
   // The map marks where one left, and leads back to the same point.
-  const on = (to: string) => () => {
+  const on = (to: string) => (asks?: Pick<Visit, "goal" | "asks">) => {
     keep(game.id, { left: true });
     enter(to);
+    sent.current = asks && { ...asks, to, from: gateTo(game.id) ?? game.id };
   };
   for (const to of leadsOn[game.id] ?? []) {
     const place = placeById(to);

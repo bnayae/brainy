@@ -7,10 +7,8 @@ import { type Offer, Planets, type Reached } from "./planets";
 import { Line } from "./things";
 import { Arrow } from "./water";
 import { FONT, type Word } from "./words";
-import { type Around, airOf, C, DISC, LEAP, POST, SUN, Worlds } from "./worlds";
+import { ARCH, type Around, airOf, C, DISC, LEAP, POST, SUN, Worlds } from "./worlds";
 
-/** The gate stands beside the ruler, and both look at the way. */
-const GATE = { x: 3.8, z: -3.62 };
 /** In the other worlds the light comes from behind whoever plays. */
 const AIR = { value: new T.Vector3(1, 1, 1) };
 const inked: typeof painted = (now, code, { uniforms, head = "", glow = "", ...how } = {}) =>
@@ -278,7 +276,7 @@ export class Ruler {
       `vec2 p=vP.xz;vec3 t=texture2D(paving,p.yx/vec2(2.3,1.556)*1.05).rgb;float l=dot(t,vec3(.33));c=mix(vec3(l*l),t*t,.62)*vec3(1.42,1.33,1.16)*(.80+.36*vn(p*.8));
  ink=.75*smoothstep(.28,.15,l);float r=length(p-vec2(${C.x.toFixed(2)},${C.z.toFixed(2)}));ink=max(ink,smoothstep(.03,.01,abs(r-${(DISC - 0.07).toFixed(2)})));
  vec2 s=normalize(vec2(${SUN.x.toFixed(3)},${SUN.z.toFixed(3)})),q=p-vec2(${POST.x.toFixed(2)},${POST.z.toFixed(2)});float w=abs(dot(q,vec2(-s.y,s.x)));shadow=step(0.,-dot(q,s))*smoothstep(.37,.35,w);
- q=p-vec2(${GATE.x.toFixed(2)},${GATE.z.toFixed(2)});w=abs(dot(q,vec2(-s.y,s.x)));shadow=max(shadow,step(0.,-dot(q,s))*smoothstep(.72,.70,w));`,
+ q=p-vec2(${ARCH.x.toFixed(2)},${ARCH.z.toFixed(2)});w=abs(dot(q,vec2(-s.y,s.x)));shadow=max(shadow,step(0.,-dot(q,s))*smoothstep(.72,.70,w));`,
       {
         uniforms: { paving: { value: tex.paving } },
         head: "uniform sampler2D paving;float shadow;",
@@ -332,10 +330,12 @@ export class Ruler {
     );
     pane.position.z = -0.05;
     group.add(stone, lit, pane);
-    group.position.set(GATE.x, 0, GATE.z);
-    group.rotation.y = -Math.PI / 2;
+    group.position.set(ARCH.x, 0, ARCH.z);
+    group.rotation.y = ARCH.turn;
     return group;
   }
+  /** What is written at the arch, once one can go through it. */
+  leads = "";
   set(is: Leaps | null) {
     this.#is = is;
     this.#idea = null;
@@ -542,6 +542,11 @@ export class Ruler {
         under = at.y;
       }
       words.push({ key: level.kind, text: level.name, at, size: /\//.test(level.name) ? 17 : 13, colour: HUES[level.kind] }); // biome-ignore format: in a line
+    }
+    // Right before its feet, where nothing else is written. While one chooses the worlds stand there, so it is over it.
+    if (this.leads && !is.reached) {
+      const at = is.world ? new T.Vector3(ARCH.x - 0.3, -0.05 - 9 * metre, ARCH.z) : new T.Vector3(ARCH.x - 0.3, 2.08 + 9 * metre, ARCH.z); // biome-ignore format: in a line
+      words.push({ key: "gate", text: this.leads, at, size: 14, colour: "#ffe08a" });
     }
     let n = 0;
     for (let y = 0.3; is.trail && y < is.trail - 0.1 && n < 40; y += Math.max(0.3, is.trail / 24))

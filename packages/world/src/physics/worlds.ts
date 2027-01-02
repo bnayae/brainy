@@ -8,6 +8,8 @@ export const DISC = 2.75;
 /** Where one jumps: as far away as the ruler is and beside it, so that one reads on it how high the feet are. */
 export const LEAP = { x: 3.62, z: -1.98 };
 export const POST = { x: 3.9, z: -1.05 };
+/** The arch on the other side of whoever jumps. It looks at the way, as the ruler does. */
+export const ARCH = { x: 3.8, z: -3.62, turn: -Math.PI / 2 };
 
 /** The worlds that one jumps in. The place where one stands is the same in all of them (ruler.ts). */
 export const worlds = ["moon", "pluto", "mars", "mercury", "jupiter", "venus", "uranus", "neptune"] as const;
