@@ -173,5 +173,68 @@ export function tryOut(goal: Goal, taken: readonly string[]): Tried {
   const free = goal.parts.reduce((sum, p, i) => sum + (parts[i] === -1 ? p.hands : 0), 0);
   return { middle, parts, extra, free, whole: middle >= 0 && free === 0 };
 }
+/** What the help says at the wall. Its formula tells what to take, and the help only how one reads it. */
+export const reads = (goal: Goal): readonly [string, string] => [
+  `כותבים את זה \u2066${goal.name}\u2069. כל אות היא יסוד, ומחפשים אותה בטבלה.`,
+  "מספר קטן ליד אות אומר כמה אטומים כאלה. בלי מספר: אחד.",
+];
+/** Another molecule to read. It is only looked at, and never asked for. */
+export interface Read {
+  name: string;
+  formula: string;
+  /** Each letter of it, in its order, with how many there are. */
+  of: readonly { symbol: string; name: string; many: number }[];
+}
+const others: readonly Read[] = [
+  {
+    name: "מתאן",
+    formula: "CH₄",
+    of: [
+      { symbol: "C", name: "פחמן", many: 1 },
+      { symbol: "H", name: "מימן", many: 4 },
+    ],
+  },
+  {
+    name: "אמוניה",
+    formula: "NH₃",
+    of: [
+      { symbol: "N", name: "חנקן", many: 1 },
+      { symbol: "H", name: "מימן", many: 3 },
+    ],
+  },
+  {
+    name: "מלח",
+    formula: "NaCl",
+    of: [
+      { symbol: "Na", name: "נתרן", many: 1 },
+      { symbol: "Cl", name: "כלור", many: 1 },
+    ],
+  },
+  { name: "חנקן", formula: "N₂", of: [{ symbol: "N", name: "חנקן", many: 2 }] },
+];
+/** One with other numbers, so that whoever counts has to count again. */
+export function readLike({ middle, parts }: Goal, turn = 0): Read {
+  const own = [middle, ...parts.map((p) => p.atom)];
+  const all = others.filter(({ of }) =>
+    of.every(({ name, many }) => own.filter((a) => atoms[a].name === name).length !== many),
+  );
+  return (all[turn % Math.max(1, all.length)] ?? others[0]) as Read;
+}
+/** What is said at each step of it. */
+export const readSteps = ({ name, formula, of }: Read): readonly { name: string; text: string }[] => {
+  const one = (symbol: string) => `\u2066${symbol}\u2069`;
+  const total = of.reduce((sum, { many }) => sum + many, 0);
+  return [
+    { name: `מה יש ב${name}?`, text: `כותבים ${one(formula)}. קוראים אות אחר אות.` },
+    {
+      name: of.map((o) => `${one(o.symbol)}: ${o.name}`).join(", "),
+      text: "את האותיות האלה מחפשים בטבלה.",
+    },
+    {
+      name: of.map((o) => `${o.many === 1 ? "אטום אחד" : `${o.many} אטומים`} של ${o.name}`).join(", "),
+      text: `המספר הקטן אומר כמה. ביחד לוקחים ${total}.`,
+    },
+  ];
+};
 /** How one says a number of hands. */
 export const handsOf = (n: number) => (n === 1 ? "יד אחת" : n === 2 ? "שתי ידיים" : `${n} ידיים`);

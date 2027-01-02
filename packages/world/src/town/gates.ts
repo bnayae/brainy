@@ -1,13 +1,43 @@
 import * as T from "three";
-import { Circles, RADIUS } from "../street/circles";
-import type { PlaceData } from "./data";
+import { crossingOf, type Ready } from "../ways";
+import { type Crossing, seenFrom } from "./crossings";
+import type { GateSpot, PlaceData } from "./data";
+import type { TownPlace } from "./places";
 
-/** How far in front of a gate its circle lies, in metres. */
+/** How far in front of a gate one comes to it, in metres. */
 export const BEFORE = 2.15;
-/** Where the circle of a gate that has none is. */
-const HIDDEN = 1e4;
-/** The colour of the light around the opening of a gate, by the place it leads to. */
-const lights: Record<string, string> = {
+/** Half of how wide and of how deep a ring of steel is. */
+export const RING = { wide: 1.81, deep: 0.24 };
+/** What lies on the ground and isn't a picture is this far to each side, in metres. */
+const LIES = 1.3;
+/** All that leads from a place to another one, in the order of its gates, as it stands on the ground. */
+export function crossingsOf(
+  gates: readonly GateSpot[],
+  lying: TownPlace["lying"],
+  ways: readonly Ready[],
+): Crossing[] {
+  return gates.map((g): Crossing => {
+    const way = ways.find((w) => w.to === g.to && !w.sleeps);
+    if (way) return crossingOf(way);
+    const { to, x, z, turn } = g;
+    if (!g.lies) return { to, x, z, turn, ...RING, light: "along" };
+    const [wide, deep] = lying?.to === to ? [lying.wide / 2, lying.deep / 2] : [LIES, LIES];
+    // It lies behind the point where one comes to it.
+    return {
+      to,
+      x: x - Math.sin(turn) * deep,
+      z: z - Math.cos(turn) * deep,
+      turn,
+      wide,
+      deep,
+      light: "around",
+    };
+  });
+}
+/** How quickly the picture in a ring opens and closes, when one goes round it. */
+const TURNS = 9;
+/** The colour of the light of a crossing, by the place it leads to. */
+export const lights: Record<string, string> = {
   square: "#ffb25e",
   times: "#5fb6ff",
   fractions: "#ff8fb0",
@@ -23,8 +53,10 @@ const lights: Record<string, string> = {
   forge: "#ff8a3c",
   mosaic: "#ffa04a",
   rain: "#8fd6ff",
+  physics: "#ffe08a",
   body: "#ff8f78",
   vessel: "#ff8a4a",
+  math: "#9fdcea",
   mirrors: "#ffbe7a",
 };
 
@@ -35,11 +67,14 @@ const lights: Record<string, string> = {
 const through = {
   vertex: `attribute float edge;varying float vE;varying vec3 vP,vWay;uniform vec3 eye;
 void main(){vE=edge;vP=position;vWay=position-eye;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragment: `precision highp float;varying float vE;varying vec3 vP,vWay;uniform sampler2D view;uniform vec3 glow;uniform float time,near,middle,come;
+  fragment: `precision highp float;varying float vE;varying vec3 vP,vWay;uniform sampler2D view;uniform vec3 glow;uniform float time,near,middle,come,here,side;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
+ if(vE>here*1.04)discard;
  vec2 at=vP.xy+vWay.xy*(5./max(.8,abs(vWay.z)));
+ // From the other side left and right change places, and the street stays as it is.
+ at.x*=side;
  float a=atan(vP.y-middle,vP.x),wave=vn(vec2(a*2.2+3.,vE*3.-time*.5))*.6+vn(vec2(a*6.,vE*7.-time*.9))*.4;
  vec2 uv=.5+vec2(at.x,at.y-middle-.7)/vec2(17.6,9.9);uv+=(wave-.5)*.03*smoothstep(.55,1.,vE);
  vec3 c=texture2D(view,1.-abs(1.-mod(uv,2.))).rgb;
@@ -50,18 +85,19 @@ void main(){
  gl_FragColor=vec4(c,1.);}`,
 };
 
-/** The gates of a place: the openings in the rings, and the circles before them. The rings themselves are painted parts. */
+/** The gates of a place that are rings: what one sees through them, from both sides. The rings themselves are painted parts. */
 export class Gates {
   readonly group = new T.Group();
   readonly #o: PlaceData;
-  readonly #circles: Circles;
   /** By the number of the gate. */
   readonly #views: (T.Mesh<T.BufferGeometry, T.ShaderMaterial> | undefined)[] = [];
   #near: number[] = [];
+  /** How much of its picture is there. Less than 0: not known yet, and then it doesn't come or go before one's eyes. */
+  #here: number[] = [];
   /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
   called = -1;
 
-  /** `others`: the gates that are something else than a ring (ways/). They have no circle and no opening here. */
+  /** `others`: the gates that are something else than a ring (ways/). They have no opening here. */
   constructor(o: PlaceData, others: (to: string) => boolean = () => false) {
     this.#o = o;
     const { middle, reach } = o.hole;
@@ -83,35 +119,26 @@ export class Gates {
         const [a, b] = [k * n + i, k * n + ((i + 1) % n)];
         index.push(a, a + n, b, b, a + n, b + n);
       }
-    const colours = o.gates.map((g) => lights[g.to] ?? "#ffffff");
-    this.#circles = new Circles(
-      { inked: false, line: "#fff3d6", fill: colours, wear: 0.3 },
-      "#8b2cff",
-      o.gates.length,
-      false,
-    );
-    this.group.add(this.#circles.group);
     o.gates.forEach((gate, i) => {
-      const [x, z] = this.spot(i);
-      this.#circles.place(i, x, others(gate.to) ? HIDDEN : z);
       // What lies on the ground has no opening.
       if (gate.lies) return;
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
       g.setAttribute("edge", new T.Float32BufferAttribute(edge, 1));
       g.setIndex(index);
-      const colour = new T.Color().setStyle(colours[i] ?? "#ffffff", T.LinearSRGBColorSpace);
+      const colour = new T.Color().setStyle(lights[gate.to] ?? "#ffffff", T.LinearSRGBColorSpace);
       const mesh = new T.Mesh(
         g,
         new T.ShaderMaterial({
-          // Only from the front. From behind it is an empty ring, and one sees who just came out of it.
-          side: T.FrontSide,
+          side: T.DoubleSide,
           uniforms: {
             view: { value: null },
             come: { value: 0 },
             glow: { value: colour },
             time: { value: 0 },
             near: { value: 0 },
+            here: { value: 1 },
+            side: { value: 1 },
             middle: { value: middle },
             eye: { value: new T.Vector3() },
           },
@@ -127,6 +154,7 @@ export class Gates {
       mesh.visible = !others(gate.to);
     });
     this.#near = o.gates.map(() => 0);
+    this.#here = o.gates.map(() => -1);
   }
   /** The picture of the place behind a gate. It comes after the place itself, so that one can play sooner. */
   show(to: string, view: T.Texture) {
@@ -135,34 +163,38 @@ export class Gates {
       if (g.to === to && u) u.value = view;
     });
   }
-  /** The middle of the circle in front of a gate. */
+  /** A point in front of a gate. Less than 0: behind it. */
   spot(i: number, far = BEFORE): [number, number] {
     const g = this.#o.gates[i];
     if (!g) return [0, 0];
     return [g.x + Math.sin(g.turn) * far, g.z + Math.cos(g.turn) * far];
   }
-  /** The gate in whose circle a player stands, or -1. */
-  at(x: number, z: number): number {
-    return this.#o.gates.findIndex((_, i) => {
-      const [a, b] = this.spot(i);
-      return Math.hypot(x - a, z - b) < RADIUS + 0.25;
-    });
-  }
-  step(dt: number, inside: number, eye: T.Vector3, calm: boolean) {
-    this.#circles.step(dt, inside >= 0 ? inside : this.called, calm);
+  /** `who`: where the player is. `calm`: less motion. */
+  step(dt: number, inside: number, eye: T.Vector3, who: Pick<Crossing, "x" | "z">, calm: boolean) {
     this.#views.forEach((m, i) => {
-      if (!m) return;
+      const gate = this.#o.gates[i];
+      if (!m || !gate) return;
       const u = m.material.uniforms as Record<string, T.IUniform>;
       const near = this.#near[i] ?? 0;
       this.#near[i] = near + ((i === inside || i === this.called ? 1 : 0) - near) * (1 - Math.exp(-dt * 7));
       if (u.near) u.near.value = this.#near[i];
       if (u.come && u.view?.value) u.come.value = calm ? 1 : Math.min(1, u.come.value + dt * 1.6);
       if (u.time && !calm) u.time.value += dt;
+      // Between the eye and the player it is an empty ring: one sees who just came out of it.
+      const [ours, theirs] = [eye, who].map(({ x, z }) => seenFrom(gate, x, z)[1] > 0);
+      const to = ours === theirs ? 1 : 0;
+      const here = this.#here[i] ?? 1;
+      const now =
+        calm || here < 0 || Math.abs(to - here) < 0.01
+          ? to
+          : here + (to - here) * (1 - Math.exp(-dt * TURNS));
+      this.#here[i] = now;
+      if (u.here) u.here.value = now;
+      if (u.side) u.side.value = ours ? 1 : -1;
       if (u.eye) m.worldToLocal((u.eye.value as T.Vector3).copy(eye));
     });
   }
   dispose() {
-    this.#circles.dispose();
     for (const m of this.#views) {
       if (!m) continue;
       m.geometry.dispose();

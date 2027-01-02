@@ -129,7 +129,6 @@ export function Mirrors({
   }, [character]);
 
   const { step, pair, sides: says, chosen, missed, heard, hint } = state;
-  const right = says[0] === "want" ? 0 : 1;
   const compares = step === "see" || (step === "yes" && missed);
   const wishes =
     step === "told"
@@ -148,7 +147,7 @@ export function Mirrors({
               key={i}
               className="lm-glass"
               ref={i ? undefined : pane}
-              data-hint={(hint && step !== "ear" && i === right) || undefined}
+              data-hint={(hint && step !== "ear") || undefined}
               style={{
                 left: GLASS[i][0] - ROUND,
                 top: GLASS[i][1] - ROUND,

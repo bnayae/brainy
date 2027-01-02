@@ -381,6 +381,8 @@ export class PlaceScene {
     );
     dome.renderOrder = -1;
     dome.frustumCulled = false;
+    // A place with a sky of its own draws only that one.
+    dome.visible = !!tex.sky;
     this.scene.add(dome);
     return dome;
   }

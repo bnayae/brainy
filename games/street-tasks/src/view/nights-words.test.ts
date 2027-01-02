@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { nights } from "../logic";
 import { benchOf } from "./nights";
 import { gardenNights } from "./nights-street";
-import { REASONS, words } from "./nights-words";
+import { REASONS, shown, words } from "./nights-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = gardenNights.packs.flatMap((p) => p.items);
 
@@ -38,4 +39,11 @@ test("whatever one did at the pots, it says what is asked and what one does next
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new nights.Nights({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state, game.picked), example: shown };
+  });
 });

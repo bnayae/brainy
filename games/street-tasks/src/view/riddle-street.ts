@@ -8,11 +8,7 @@ export const riddle = defineStreet<RiddleTask>({
   title: "לוח החידה",
   summary: "מוצאים מספר שלא יודעים",
   subjects: ["חשבון"],
-  skills: [
-    { id: "unknown-number", name: "מוצאים מספר שלא יודעים", needs: [] },
-    { id: "unknown-letter", name: "אות במקום מספר", needs: ["unknown-number"] },
-    { id: "unknown-two", name: "שתי שורות יחד", needs: ["unknown-letter"] },
-  ],
+  skills: [{ id: "unknown-number", name: "מוצאים מספר שלא יודעים", needs: [] }],
   ages: { from: 8 },
   item: riddleTask,
   packs: [boards] as ContentPack<unknown>[] as ContentPack<RiddleTask>[],

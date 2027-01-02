@@ -16,11 +16,11 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, type State, Times } from "../logic";
+import { homes, keptOf, type Lit, type State, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
-import { more, words } from "./times-words";
+import { more, shown, words } from "./times-words";
 
 /** A lamp, a tick, and on to the next one. */
 const LIGHT: Act = {
@@ -52,7 +52,7 @@ const make: MakePlay = (o) => {
   scene.glows.push(choices.group, name.mesh, beside.mesh);
 
   let on = false;
-  let shown: State | null = null;
+  let seen: State | null = null;
   let said = "";
   const sent = new Sent(o.power);
   let time = 0;
@@ -72,7 +72,7 @@ const make: MakePlay = (o) => {
     const choosing = s.phase === "why" || s.phase === "unsure";
     const here = choices.here;
     const task: Task = {
-      ...words(s, stands, homes(s.task.windows).length, game.helps),
+      ...((s.shows && shown(s.task)[s.shows.step]) ?? words(s, stands, homes(s.task.windows).length)),
       act: s.phase === "done" ? NEXT : choosing ? CHOOSE : LIGHT,
       ready:
         !sent.going && (s.phase === "done" || (choosing ? here >= 0 && !s.tried.includes(here) : game.ready)),
@@ -80,7 +80,12 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${choosing}`,
         missed: s.phase === "off" || s.phase === "unsure",
         hints: s.hints,
+        more: game.more,
+        example: s.phase !== "done",
+        easier: game.hard,
+        so: soFar(s),
       },
+      ...(s.shows && { example: s.shows }),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
@@ -90,8 +95,7 @@ const make: MakePlay = (o) => {
 
   /** What lies on the board. */
   const stones = (s: State): Glows => {
-    const { under, house: lit, off, found, phase, hints } = s;
-    const { from, to } = game.helps;
+    const { under, house: lit, off, found, phase } = s;
     const walking = phase === "walk" || phase === "off";
     return (r, c) => {
       const i = found.findIndex((f) => f.floors === r && f.columns === c);
@@ -106,22 +110,18 @@ const make: MakePlay = (o) => {
       if (inside(under, r, c))
         return { hue: phase === "off" && over(s, r, c) ? hues.off : hues.now, much: 1 };
       if (phase === "off" && off && missing(s, r, c)) return { hue: hues.off, much: 0.28 };
-      if (hints > 0 && inside(from, r, c)) return { hue: hues.more, much: 0.55 };
-      if (hints > 2 && inside(to, r, c)) return { hue: hues.more, much: 0.28 };
       return null;
     };
   };
   const windows = (s: State): Glows => {
-    const { house: lit, phase, ways: all, chosen, found, hints } = s;
+    const { house: lit, phase, ways: all, chosen, found } = s;
     const way = all[chosen ?? -1];
     if ((phase === "unsure" || phase === "done") && way && lit) return wayLights(way, lit);
-    const { from } = game.helps;
     return (r, c) => {
       if (s.task.ask === "everywhere" && found.length && phase === "done")
         return inside(lit, r, c) ? { hue: hues.now, much: 1 } : null;
       if (inside(lit, r, c)) return { hue: s.off && over(s, r, c) ? hues.off : hues.now, much: 1 };
       if (s.off && missing(s, r, c)) return { hue: hues.off, much: 0.25 };
-      if (!lit && hints > 0 && inside(from, r, c)) return { hue: hues.more, much: 0.75 };
       return null;
     };
   };
@@ -140,17 +140,17 @@ const make: MakePlay = (o) => {
   /** The house and the board show what has changed, floor after floor, so that one sees how many there are. */
   const show = () => {
     const s = game.state;
-    if (s === shown) return;
-    const fresh = shown?.house !== s.house || shown?.chosen !== s.chosen;
+    if (s === seen) return;
+    const fresh = seen?.house !== s.house || seen?.chosen !== s.chosen;
     const grows = s.phase !== "walk" || s.task.ask === "everywhere";
-    house.stones(stones(s), shown?.under || !s.under ? undefined : (r, c) => (r + c) * 0.018);
+    house.stones(stones(s), seen?.under || !s.under ? undefined : (r, c) => (r + c) * 0.018);
     house.windows(windows(s), fresh && grows ? (r, c) => (r - 1) * 0.1 + (c - 1) * 0.018 : undefined);
     house.rounds(rounds(s));
     const to = s.phase === "walk" || s.phase === "off" ? s.under : s.house;
     house.say(to?.floors ?? 0, to?.columns ?? 0);
     house.tell(s.task.level === 0);
     if (s.phase === "why" || s.phase === "unsure") {
-      if (shown?.ways !== s.ways || shown?.tried !== s.tried)
+      if (seen?.ways !== s.ways || seen?.tried !== s.tried)
         ways = s.ways.map((w, i) => ({
           text: `${w.base.floors}×${w.base.columns}`,
           under: more(w.more),
@@ -158,7 +158,7 @@ const make: MakePlay = (o) => {
         }));
     } else ways = none;
     choices.show(ways, lie, 1.2);
-    shown = s;
+    seen = s;
   };
   /** Nobody is there: a light goes over the board again and again, so that one sees from afar where to go. */
   const call = () => {
@@ -198,20 +198,20 @@ const make: MakePlay = (o) => {
       sent.step(dt);
       if (on && !sent.going) game.step(stone);
       if (on !== was) {
-        shown = null;
+        seen = null;
         o.onSound("tap");
       }
       const calls = !on || (!stone && !sent.going && game.state.phase === "walk");
       if (stands !== !!stone) {
         stands = !!stone;
-        shown = null;
+        seen = null;
       }
       // They stay where they came up.
       if (!choosing || !ways.length) lie = waysFrom(at.x, at.z);
       if (on) show();
       if (calls) {
         if (was && !on) {
-          shown = null;
+          seen = null;
           choices.show(none, lie, 1.2);
           house.rounds([]);
           house.say(0, 0);
@@ -236,7 +236,10 @@ const make: MakePlay = (o) => {
     act() {
       const s = game.state;
       if (sent.going) return;
-      if (s.phase === "done") {
+      if (s.shows) {
+        game.example("on");
+        o.onSound("place");
+      } else if (s.phase === "done") {
         game.next();
         o.onSound("place");
       } else if (s.phase === "why" || s.phase === "unsure") {
@@ -252,6 +255,8 @@ const make: MakePlay = (o) => {
       }
     },
     hint: () => game.hint(),
+    example: (way) => game.example(way),
+    easier: () => game.easier(),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       if (!to) return null;

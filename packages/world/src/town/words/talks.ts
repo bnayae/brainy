@@ -1,3 +1,4 @@
+import { alike } from "@brainy/game-sdk";
 import type { Known } from "./rounds";
 
 /**
@@ -297,7 +298,24 @@ export function talking(n: number, known: Pick<Known, "has">, random: () => numb
   };
 }
 
-/** How many misses it takes until the right word glows. */
+/** Another thing that one asks for, to see how such a sentence is built. Never with the word that one has to begin with. */
+export function askedLike(reply: Reply, turn = 0): Reply | null {
+  const all = offers.flatMap((o) => o.things).map((t) => ({ ...t, id: t.mine.id }));
+  const first = (r: Reply) => r.words?.[0]?.id ?? "";
+  type Asked = (typeof all)[number];
+  const own: Asked = { ...reply, id: reply.mine.id };
+  return alike<Asked>(
+    all,
+    own,
+    { among: () => all, tells: (r) => [first(r)], answer: first, size: () => 0 },
+    turn,
+  );
+}
+/** How one builds such a sentence. It is never said which word comes now. */
+export const buildsOf = (reply: Reply) =>
+  reply.gives ? "המילה הקטנה באה לפני הדבר. ומתי מבקשים יפה?" : "מה אומרים קודם: את התשובה, או את התודה?";
+
+/** How many misses it takes until the word glows with which one begins. The others one finds alone. */
 const MISSES = 2;
 /**
  * A talk as it goes, without how it looks: who speaks now, what was said, and which words of the sentence are there.
@@ -336,9 +354,9 @@ export class Chat {
   get order() {
     return this.reply?.words ?? [];
   }
-  /** The word that shows itself after some misses. */
+  /** Where to begin shows itself after some misses. */
   get glows() {
-    return this.#again && this.missed >= MISSES ? this.order[this.got]?.id : undefined;
+    return this.#again && !this.got && this.missed >= MISSES ? this.order[0]?.id : undefined;
   }
   /** It is said to him now. */
   pick(reply: Reply) {

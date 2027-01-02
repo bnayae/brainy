@@ -63,6 +63,13 @@ const rules: PickRules<ApplesTask, number, Sum> = {
       }
     }
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: meant,
+    tells: (t) => [meant(t), ...stepsOf(t), ...(t.ask === "near" ? [t.from - stepsOf(t)[0]] : [])],
+    size: ({ from }) => from,
+    steps: () => [false, true, true],
+  },
 };
 /** What the right reason comes to. */
 export const shows = (t: ApplesTask) => (t.ask === "take" ? t.from : meant(t));

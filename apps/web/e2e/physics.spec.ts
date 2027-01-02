@@ -1,0 +1,151 @@
+import { expect, type Page, test } from "@playwright/test";
+import { byMap, choose, help } from "./menu";
+import { slow, walk } from "./walk";
+
+// Its gate, the cradle of balls, stands in the square, and the street behind it is an orchard with apples.
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-physics-${name}.png` });
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+const says = (page: Page, words: string) => expect(page.locator(".ps-ask h2")).toHaveText(words, slow);
+/** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
+async function fits(page: Page) {
+  const wrong = await page.evaluate(() => {
+    const out: string[] = [];
+    const all = [
+      ...document.querySelectorAll("header .b-button, .ps-ask, .b-next, .b-stick, .b-frame .b-action"),
+    ]
+      .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((e) => [e.className, e.getBoundingClientRect()] as const)
+      .filter(([, b]) => b.width > 0);
+    for (const [i, [x, a]] of all.entries()) {
+      if (a.left < 0 || a.right > innerWidth + 0.5 || a.top < 0 || a.bottom > innerHeight + 0.5)
+        out.push(`${x} is cut`);
+      for (const [y, b] of all.slice(i + 1))
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+          out.push(`${x} on ${y}`);
+    }
+    for (const e of document.querySelectorAll("button")) {
+      const b = e.getBoundingClientRect();
+      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility())
+        out.push(`${e.getAttribute("aria-label") ?? e.textContent} is small`);
+    }
+    return out;
+  });
+  expect(wrong).toEqual([]);
+}
+
+/** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
+async function pick(page: Page, stage: "tree" | "earth", i: number, name: string) {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  await walk(page, [(1 - i) * (width < height ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3], 0.28);
+  await expect(button(page, name)).toBeVisible(slow);
+  await button(page, name).click();
+}
+async function open(page: Page) {
+  await page.goto("/#/game/physics-street");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+}
+
+test.describe("in the orchard of the street of physics", () => {
+  test.setTimeout(900_000);
+  test.use({ actionTimeout: 90_000 });
+  // CI draws without a graphics chip, so it is drawn light.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      localStorage.setItem("brainy.street.level", "0");
+      Object.assign(window, { brainySteps: 4 });
+    }),
+  );
+
+  test("from the apple to the moon, also through a surprise and wrong guesses", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await open(page);
+    await says(page, "למה הירח לא נופל?");
+    await fits(page);
+    await shot(page, "1-moon");
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 1, "כאן");
+    await says(page, "ככה מספרים על ניוטון");
+    await fits(page);
+    await shot(page, "2-story");
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 0, "הברזל");
+    await says(page, "הפתעה: הם נחתו יחד");
+    await fits(page);
+    await shot(page, "3-together");
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 1, "יחד");
+    await says(page, "נכון, שוב יחד");
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 2, "5");
+    await expect(page.getByText(/עם 5 הוא ייפול/)).toBeVisible(slow);
+    await shot(page, "4-guess");
+    await pick(page, "tree", 0, "7");
+    await says(page, "נכון, עוד 7");
+    await fits(page);
+    await shot(page, "5-seven");
+    await button(page, "הלאה").click();
+    await pick(page, "earth", 2, "5");
+    await expect(page.getByText(/לאט מדי/)).toBeVisible(slow);
+    await shot(page, "6-slow");
+    await pick(page, "earth", 1, "8");
+    await says(page, "הוא נופל, ומפספס את הארץ");
+    await fits(page);
+    await shot(page, "7-around");
+    expect(errors).toEqual([]);
+  });
+
+  test("from the square one goes in by the cradle of balls, and comes back out to it", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    for (const at of [
+      [1.1, 11.6],
+      [3.6, 3.6],
+      [6.6, -1.4],
+      [6.2, -3.4],
+      [9.2, -6],
+    ] as const)
+      await walk(page, at);
+    const enter = button(page, /^להיכנס אל רחוב הפיזיקה$/);
+    await expect(enter).toBeVisible(slow);
+    await page.waitForTimeout(2000);
+    await shot(page, "0-gate");
+    await enter.click();
+    await expect(page).toHaveURL(/#\/game\/physics-street$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "למה הירח לא נופל?");
+    expect(errors).toEqual([]);
+  });
+
+  test("nobody is stuck: one walks away in the middle of a fall, and help and the map are there", async ({
+    page,
+  }) => {
+    await open(page);
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "מי ינחת ראשון");
+    await pick(page, "tree", 1, "יחד");
+    // It falls, and whoever wants to walks on.
+    await walk(page, [0, 4], 0.6);
+    await help(page, "איך דברים נופלים?");
+    await expect(page.getByText(/כוח המשיכה/)).toBeVisible(slow);
+    await shot(page, "8-guide");
+    await button(page, "לסגור").click();
+    await byMap(page, "כיכר המזרקה");
+    await expect(page).toHaveURL(/#\/place\/square$|#\/$/, slow);
+  });
+
+  test("with less motion one sees the same", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 1, "כאן");
+    await says(page, "ככה מספרים על ניוטון");
+    await button(page, "הלאה").click();
+    await pick(page, "tree", 1, "יחד");
+    await says(page, "נכון, הם נוחתים יחד");
+    await shot(page, "9-calm");
+  });
+});

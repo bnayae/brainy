@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { apples } from "../logic";
 import { timesApples } from "./apples-street";
-import { helpOf, words } from "./apples-words";
+import { shown, words } from "./apples-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = timesApples.packs.flatMap((p) => p.items);
 
@@ -38,13 +39,13 @@ test("whatever one did at the apples, it says what is asked and what one does ne
     }
   expect(seen.size).toBe(25);
 });
-test("no help says what the answer is", () => {
-  for (const t of tasks) {
-    const { all, answer } = helpOf(t);
-    for (const text of all) {
-      const said = (text.match(/\d+/g) ?? []).map(Number);
-      // It may be one of the numbers that the question itself says.
-      if (answer !== t.take && answer !== t.from) expect(said, `${t.id}: ${text}`).not.toContain(answer);
-    }
-  }
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(
+    tasks,
+    (kept, random) => {
+      const game = new apples.Apples({ tasks, kept, keep() {}, random });
+      return { game, words: () => words(game.state, game.picked), example: shown };
+    },
+    [10],
+  );
 });

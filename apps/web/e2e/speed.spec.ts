@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
-import { look, probe, type Seen, settled } from "./probe";
+import { filled, look, probe, type Seen, settled } from "./probe";
 import { walk } from "./walk";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
@@ -172,7 +172,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "אזור השברים" }).click();
     // The second time the player is in a hurry, and all of the glass goes at once.
     if (time === "second") {
-      const enter = page.getByRole("button", { name: "להיכנס אל אזור השברים" });
+      const enter = page.getByRole("button", { name: "לשבור את החלון" });
       await enter.click({ timeout: 200_000 });
       await enter.click();
     }
@@ -194,7 +194,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
         console.log(page.url(), await page.locator("body").innerText());
         throw e;
       });
-    await page.waitForTimeout(3000);
+    await filled(page);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }
   every(m.steps, budget.picture.world);
@@ -261,6 +261,11 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
   square: [
     ["the board", 5, 15],
     ["the jets", 0, 8.9],
+  ],
+  // Behind the board: all four doors at once, and right before the nearest.
+  math: [
+    ["the four doors", 0, -1],
+    ["a door", -1.6, -4.45],
   ],
   times: [
     ["the house", -0.6, -4],

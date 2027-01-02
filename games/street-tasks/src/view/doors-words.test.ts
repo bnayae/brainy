@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { doors } from "../logic";
 import { geometryDoors } from "./doors-street";
-import { words } from "./doors-words";
+import { shown, words } from "./doors-words";
 import { unread } from "./sums";
+import { teaches } from "./teaches";
 
 const tasks = geometryDoors.packs.flatMap((p) => p.items);
 
@@ -38,4 +39,15 @@ test("whatever one did at the doors, it says what is asked and what one does nex
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(
+    tasks,
+    (kept, random) => {
+      const game = new doors.Doors({ tasks, kept, keep() {}, random });
+      return { game, words: () => words(game.state), example: shown };
+    },
+    [180, 360],
+  );
 });

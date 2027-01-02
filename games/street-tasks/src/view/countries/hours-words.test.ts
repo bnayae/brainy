@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { hours } from "../../logic";
 import { unread } from "../sums";
+import { teaches } from "../teaches";
 import { geoHours } from "./hours-street";
-import { degOf, lineOf, words } from "./hours-words";
+import { degOf, lineOf, shown, words } from "./hours-words";
 
 const tasks = geoHours.packs.flatMap((p) => p.items);
 
@@ -49,4 +50,15 @@ test("whatever one did at the map, it says what is asked and what one does next,
       }
     }
   expect(seen.size).toBeGreaterThan(9);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(
+    tasks,
+    (kept, random) => {
+      const game = new hours.Hours({ tasks, kept, keep() {}, random });
+      return { game, words: () => words(game.state, -1), example: shown };
+    },
+    [15],
+  );
 });

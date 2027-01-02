@@ -8,18 +8,16 @@ import {
 } from "@brainy/world/town/plays";
 import { type ApplesTask, apples } from "../logic";
 import { CHOOSE } from "./acts";
-import { words } from "./apples-words";
+import { shown as example, words } from "./apples-words";
 import { handed, saidOf, swiped } from "./by-hand";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { reach } from "./reach";
 
 const BIG = 0.84;
-/** With the last hint the edge of the cloth goes up over the lowest row. */
-const PEEKS = 3;
 
 /** What lies in the box, and how much of it the cloth covers. */
-export function boxOf({ task: t, phase, hints }: apples.State, said: number | null) {
+export function boxOf({ task: t, phase }: apples.State, said: number | null) {
   const cols = apples.colsOf(t);
   const rows = Math.ceil(t.from / cols);
   const shown = phase === "why" || phase === "unsure" || phase === "done";
@@ -30,7 +28,6 @@ export function boxOf({ task: t, phase, hints }: apples.State, said: number | nu
     const it = lies[i];
     return it === "gone" ? "empty" : (it ?? "gone");
   });
-  const peeks = hints >= PEEKS && rows > 1;
   return {
     rows,
     cols,
@@ -38,7 +35,7 @@ export function boxOf({ task: t, phase, hints }: apples.State, said: number | nu
     out: off?.out ?? 0,
     side: shown ? `${apples.leftOf(t)}` : "",
     over: [],
-    cloth: shown || off ? 0 : peeks ? (rows - 1) / rows : 1,
+    cloth: shown || off ? 0 : 1,
   };
 }
 
@@ -59,17 +56,18 @@ export const applesStation =
 
     const show = () => {
       const s = game.state;
-      const waits = s.phase === "do" && !cart.ready && s.hints < PEEKS;
-      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints >= PEEKS, waits]);
+      const waits = s.phase === "do" && !cart.ready;
+      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.shows, waits]);
       if (key === shown) return;
       shown = key;
       const { task: t } = s;
-      const nth = s.phase === "done" ? s.solved - 1 : s.solved;
-      const treat = s.phase !== "done" ? null : apples.treatOf(s, nth) ? "prize" : "plain";
+      const over = s.phase === "done" && !s.shows;
+      const nth = over ? s.solved - 1 : s.solved;
+      const treat = !over ? null : apples.treatOf(s, nth) ? "prize" : "plain";
       const { cloth, ...box } = boxOf(s, game.picked);
       const name = `${t.id} ${nth}`;
       cart.show({ name, takes: t.ask === "took" ? null : t.take, cloth });
-      full = s.phase === "do" && s.hints < PEEKS;
+      full = s.phase === "do";
       const look: CrateLook = { name, turned: false, part: null, treat, ...box };
       // Under the cloth nothing is missing yet, as far as one can see.
       crate.show(
@@ -101,13 +99,14 @@ export const applesStation =
           return game.state.phase === "why" ? "right" : "place";
         },
       }),
-      after: () => (game.state.phase === "done" ? handed(crate) : null),
+      after: () => (game.state.phase === "done" && !game.state.shows ? handed(crate) : null),
       hold: (x, y, cam) => swiped(crate, x, y, cam, () => o.onSound("throw")),
       words: () => {
         const said = words(game.state, game.picked);
         const text = saidOf(crate, "apple");
         return text ? { ...said, text } : said;
       },
+      example,
       step(dt, me, cam) {
         show();
         const near = me && craft.in(me[0], me[1]);

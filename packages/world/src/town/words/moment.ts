@@ -1,5 +1,6 @@
 import type { Act, Friend } from "./friends";
 import { own } from "./goods";
+import { answerOf, ending, helps, NONE } from "./helps";
 import { mixed } from "./rounds";
 import { plain } from "./spots";
 import type { Hands, Shot } from "./stage";
@@ -54,7 +55,12 @@ export class Moment extends Station<Ask> {
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
-      !!this.tenses && Math.abs(x - X) < 3.5 + more && z < -6.6 + more && z > -11.9 - more && (was || still)
+      !!this.tenses &&
+      x > X - 3.5 - more &&
+      x < X + 2.75 + more &&
+      z < -6.6 + more &&
+      z > -11.9 - more &&
+      (was || still)
     );
   }
   view(up: boolean): Shot {
@@ -74,9 +80,9 @@ export class Moment extends Station<Ask> {
     return { name: `${own("is")} ו-${own("ing")}: קורה עכשיו`, under };
   }
   /** Each new sentence together with whoever does it, and the first time a friend shows how one plays. */
-  protected override teaches(now: Ask, again: boolean): readonly Beat[] {
+  protected override teaches(now: Ask): readonly Beat[] {
     if (now.kind !== "who") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const does = [...this.#does] as Act[];
     const said = (i: number) => {
       const who = this.#who(i);
@@ -91,9 +97,6 @@ export class Moment extends Station<Ask> {
         f.name = f.he ? "he" : "she";
       });
     };
-    const alone = () => {
-      if (friend) friend.name = "";
-    };
     const home = () => {
       this.friends.forEach((f, i) => {
         const x = X + (i - 1) * NEXT;
@@ -101,7 +104,7 @@ export class Moment extends Station<Ask> {
       });
     };
     const beats: Beat[] = [0, 1, 2]
-      .filter((i) => !this.met(`who-${does[i]}`) && !again)
+      .filter((i) => !this.met(`who-${does[i]}`))
       .map((i) => {
         const { means, shows, clip } = said(i);
         const begins = () => {
@@ -115,13 +118,10 @@ export class Moment extends Station<Ask> {
     if (!first) return beats;
     // The way there is on the side where whoever plays doesn't stand.
     const of = this.#about ? 0 : 1;
-    const runner = 3 - of - this.#about;
-    const friend = this.friends[runner];
     const { means, shows, clip } = said(of);
     return [
       ...beats,
       ...this.demo({
-        friend,
         from: SHOWS,
         of,
         shows,
@@ -130,8 +130,7 @@ export class Moment extends Station<Ask> {
         good: means,
         begins: () => {
           home();
-          only(of, this.#about);
-          alone();
+          only(0, 1, 2);
         },
         ends: () => {
           home();
@@ -147,7 +146,7 @@ export class Moment extends Station<Ask> {
       const ends = this.phase === "done";
       const act = this.#does[i] ?? (ends ? (ACTS[i] as Act) : null);
       f.does(still && i === this.#about && !ends ? null : act);
-      const now = this.round?.now;
+      const now = this.now;
       const all = !this.proof && now?.kind === "who";
       const many = now?.kind === "gap" && now.many;
       // Where a sentence is about one of them, or about all, the others aren't called anything.
@@ -155,15 +154,21 @@ export class Moment extends Station<Ask> {
       f.name = ends ? "" : all || i === this.#about ? (many ? "they" : f.he ? "he" : "she") : "";
     });
   }
+  protected answer(now: Ask) {
+    return answerOf.now(now);
+  }
+  protected override extra(now: Ask) {
+    return now.kind === "gap" && now.what === "ing" ? ending() : null;
+  }
   #who(i: number): Who {
     return this.friends[i]?.he ? "he" : "she";
   }
   protected ask(now: Ask): Question {
     if (now.kind === "gap") return this.#missing(now);
     const { act } = now;
-    // The first time a friend shows how one plays on the left, and so one's own first way is another one.
+    // The first time one is shown how one plays on the left, and so one's own first way is another one.
     const first = this.fresh;
-    this.#about = first ? 1 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * this.friends.length);
+    this.#about = first ? 1 + Math.floor(this.random() * 2) : Math.floor(this.random() * this.friends.length);
     const others = this.mates(ACTS, act, (a) => `who-${a}`);
     this.#does = this.friends.map((_, i) => (i === this.#about ? act : (others.shift() as Act)));
     const who = this.#who(this.#about);
@@ -178,10 +183,8 @@ export class Moment extends Station<Ask> {
       told: line.clip,
       choices: ["", "", ""],
       right: this.#about,
-      hints: [
-        `${own(tenses.ing(act))}, ובעברית: ${means}.`,
-        `${own(tenses.ing(act))}, ובעברית: ${means}. העיגול מאיר.`,
-      ],
+      ...helps.now(now, who),
+      each: (i) => tenses.tells(this.#does[i] as Act, this.#who(i) === "he").clip,
       good: `נכון. ${who === "he" ? "הוא" : "היא"} ${means} עכשיו.`,
       bad: (i) => {
         const does = this.#does[i] as Act;
@@ -200,7 +203,7 @@ export class Moment extends Station<Ask> {
     this.#does = this.friends.map((_, i) => (now.many || i === 1 ? now.act : null));
     const who: Who = now.many ? "they" : this.#who(1);
     const { text, whole, of } = tenses.missing(now, who);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const is =
       who === "they"
@@ -215,10 +218,7 @@ export class Moment extends Station<Ask> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints:
-        now.what === "is"
-          ? ["סופרים: אחת, או כמה?", `${is} העיגול מאיר.`]
-          : ["זה קורה עכשיו, לנגד עינינו.", `${own("ing")} אומרת: עכשיו. העיגול מאיר.`],
+      ...helps.now(now, who),
       good: now.what === "is" ? `נכון. ${is}` : `נכון. ${own("ing")} בסוף: זה קורה עכשיו.`,
       bad: (i) => {
         const wrong = choices[i];
@@ -241,7 +241,7 @@ export class Moment extends Station<Ask> {
     if (now.kind !== "who") return null;
     const who = this.#who(this.#about);
     const [is, not] = [tenses.happens(who, now.act), tenses.happens(who, now.act, true)];
-    const left = Math.random() < 0.5;
+    const left = this.random() < 0.5;
     const he = who === "he";
     return {
       name: he ? "הוא הפסיק. מה נכון עכשיו?" : "היא הפסיקה. מה נכון עכשיו?",
@@ -254,8 +254,9 @@ export class Moment extends Station<Ask> {
       right: left ? 0 : 2,
       hints: [
         he ? "מסתכלים עליו. מה הוא עושה עכשיו?" : "מסתכלים עליה. מה היא עושה עכשיו?",
-        `${own("not")} אומרת: לא. העיגול מאיר.`,
+        `${own("is")}: כן. ${own("is not")}: לא.`,
       ],
+      shown: NONE,
       good: `נכון. ${he ? "הוא עומד" : "היא עומדת"}, ולכן ${own("not")}.`,
       bad: () => ({
         name: own(plain(is.text)),

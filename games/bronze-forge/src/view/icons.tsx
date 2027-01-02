@@ -24,16 +24,6 @@ export const read = (
     />
   </Draw>
 );
-/** The ring of a gate, and the way into it. */
-export const enter = (
-  <Draw>
-    <path
-      strokeWidth="3.4"
-      d="M30.500 41.500C38 38.500 42 31.500 42 23.500 42 13 34.500 5.500 25.500 5.500c-4 0-7.500 1.500-10.300 4"
-    />
-    <path strokeWidth="3.4" d="M5 25h21M18.500 17l8 8-8 8" />
-  </Draw>
-);
 /** A hammer that comes down. */
 export const hammer = (
   <Draw>

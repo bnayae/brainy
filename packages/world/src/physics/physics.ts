@@ -1,0 +1,407 @@
+import * as T from "three";
+import type { Doer, Doing } from "../characters/strike";
+import type { Live, Stage, View } from "../town/live";
+import { Earth, MIDDLE } from "./earth";
+import { ground, moon, sky } from "./ground";
+import { type Hour, hour, type Orchard } from "./light";
+import { fallen, step } from "./motion";
+import { Ouch, type Wonder } from "./ouch";
+import { Circles } from "./rings";
+import { Bodies, type Body, built, Line } from "./things";
+import { hanging, trees } from "./trees";
+import { type Word, Words } from "./words";
+
+/** What hangs on the long branch: an apple beside a ball of iron, two apples on a string beside one, or an apple alone. */
+export type Hangs = "iron" | "twins" | "apple";
+/** What is seen when nothing moves, for whoever comes back to the middle of it. */
+export interface Scene {
+  night: boolean;
+  hangs: Hangs | null;
+  /** How many moments of the fall stay in the air, from 0 to 4. */
+  fell: number;
+  /** How much somebody guessed for the next moment. */
+  guess?: number | null;
+  /** The ways around the earth that were tried. */
+  speeds?: readonly number[];
+}
+
+/** From where things fall, and how far the smallest step of a fall is: sixteen of them are the whole way down. */
+const FROM = 3.95;
+const UNIT = 0.2375;
+const Z = -3.7;
+/** The apple is to the left, and what falls beside it to the right. */
+const SIDES = { a: -0.95, b: 0.3 };
+const SIZE = { apple: 0.125, iron: 0.14, small: 0.072 };
+/** How long the whole fall takes here, in seconds. It is hardly slower than the real one, which is 0.9. */
+const FALL = 1.25;
+const BRANCH = 4.55;
+export const SPEEDS = [
+  { speed: 5, colour: "#8fd0ff" },
+  { speed: 8, colour: "#ffd06a" },
+  { speed: 12, colour: "#ff9a86" },
+] as const;
+/** How long one time around the small earth takes, in seconds. */
+const ROUND = 5.2;
+/** Where somebody stands to be hit on the head, which is so high, and looks at us. */
+const UNDER = { x: -0.1, z: -1.1, head: 1.66 };
+
+/** What the camera looks at. In a tall picture the words are over the upper fifth. */
+export const views = {
+  /** All of the way, from the orchard up to the moon. It is in front of the gate that one came through, and not over it. */
+  way: {
+    wide: { from: [0, 2.2, 11.2], to: [0, 2.9, -14], fov: 60 },
+    tall: { from: [0, 2.3, 12.4], to: [0, 3.7, -14], fov: 66 },
+  },
+  legend: {
+    wide: { from: [1.5, 1.6, 3.9], to: [0.55, 1.12, -1.1], fov: 36 },
+    tall: { from: [0.25, 1.6, 3.9], to: [-0.02, 1.52, -1.1], fov: 46 },
+    stand: { wide: [UNDER.x, UNDER.z, 0], tall: [UNDER.x, UNDER.z, 0] },
+  },
+  fall: {
+    wide: { from: [0.1, 2.55, 2.1], to: [0.1, 2.45, Z], fov: 54 },
+    tall: { from: [0.1, 2.5, 3.3], to: [0.12, 2.42, Z], fov: 58 },
+    stand: { wide: [2.0, -3.5, Math.PI - 0.5], tall: [1.32, -3.2, Math.PI - 0.6] },
+  },
+  earth: {
+    wide: { from: [0, 2.9, -5.2], to: [0, 2.65, MIDDLE.z], fov: 54 },
+    tall: { from: [0, 2.9, -5.8], to: [0, 2.3, MIDDLE.z], fov: 60 },
+    stand: { wide: [1.95, -11.7, Math.PI - 0.5], tall: [1.1, -11.9, Math.PI - 0.35] },
+  },
+  /** While one chooses: what it is about, and all of the circles over the controls. */
+  tree: {
+    wide: { from: [0.1, 2.6, 2.6], to: [0.1, 2.0, Z], fov: 62 },
+    tall: { from: [0.05, 3.0, 5.2], to: [0.05, 1.6, Z], fov: 58 },
+    free: true,
+    circles: true,
+  },
+  hill: {
+    wide: { from: [0, 3.0, -5.0], to: [0, 2.35, MIDDLE.z], fov: 60 },
+    tall: { from: [0, 3.3, -2.6], to: [0, 1.7, MIDDLE.z], fov: 60 },
+    free: true,
+    circles: true,
+  },
+} satisfies Record<string, View>;
+
+interface Move {
+  long: number;
+  gone: number;
+  each(k: number): void;
+  done(): void;
+}
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const down = (units: number) => FROM - units * UNIT;
+
+/** What happens in the orchard. It knows nothing about right and wrong: the game says what to show. */
+export class Physics implements Live {
+  readonly glows: T.Object3D[] = [];
+  readonly rings = new Circles();
+  /** Told at every picture, for whoever has to look where the player is. */
+  every: (() => void) | null = null;
+  readonly now: Hour;
+  readonly #o: Stage;
+  readonly #sky: T.Mesh;
+  readonly #moon: T.Mesh;
+  readonly #halo: T.Points<T.BufferGeometry, T.ShaderMaterial>;
+  readonly #apples: Bodies;
+  readonly #iron: Bodies;
+  readonly #strings = [0, 1, 2].map(() => new Line("#efe3c4", 0.008));
+  readonly #levels = [0, 1, 2, 3, 4].map(() => new Line("#fff3cf", 0.006, true));
+  readonly #dashes = Array.from({ length: 16 }, () => new Line("#ffd76a", 0.014, true));
+  readonly #mark = new Line("#8fd0ff", 0.018, true);
+  readonly #words = new Words();
+  readonly earth: Earth;
+  #moves: Move[] = [];
+
+  // What is there now.
+  #hangs: Hangs | null = null;
+  /** How long it has been falling, in moments. */
+  #t = 0;
+  #shown = 0;
+  #guess: number | null = null;
+  #speeds: readonly number[] = [];
+  /** What is thrown now, and how far along its way it is. */
+  #flies: { speed: number; k: number } | null = null;
+  #hit: { at: T.Vector3; turn: number } | null = null;
+  #wonder: Wonder = { much: 0 };
+  /** Around and around, as long as nothing else is asked. */
+  #keeps = false;
+  /** One that fell down to the earth lies there, until the next one is thrown. */
+  #lies: number | null = null;
+
+  constructor(o: Stage) {
+    this.#o = o;
+    const { scene, tex, data, parts } = o;
+    const orchard = (data as unknown as { orchard: Orchard }).orchard;
+    const now = hour(orchard);
+    this.now = now;
+    this.#sky = sky(tex, now);
+    this.#moon = moon(now);
+    const land = parts.find((p) => p.name === "land");
+    if (!land) throw new Error("the orchard has no ground");
+    const { stones, lamps } = built(parts, orchard, tex, now);
+    this.#halo = lamps.halo;
+    this.#apples = new Bodies("apple", 24, now);
+    this.#iron = new Bodies("iron", 12, now);
+    // Those in the trees never move, and nobody comes close to them.
+    const far = new Bodies("apple", 400, now, false);
+    far.set(hanging(orchard).map((at, i) => ({ at, size: 0.07, lean: Math.sin(i * 3.1) * 0.2, turn: i })));
+    this.earth = new Earth(tex.globe, now, SPEEDS);
+    this.glows.push(
+      this.#sky,
+      this.#moon,
+      ground(land, tex, now, orchard),
+      ...trees(parts, orchard, tex, now),
+      ...stones,
+      lamps.mesh,
+      lamps.halo,
+      far.mesh,
+      this.#apples.mesh,
+      this.#iron.mesh,
+      ...[...this.#strings, ...this.#levels, ...this.#dashes, this.#mark].map((l) => l.mesh),
+      this.earth.group,
+      this.#words.group,
+    );
+    scene.scene.add(...this.glows);
+    this.#words.ready([1, 3, 5, 7].map((n) => ({ key: "gap", text: `${n}`, gold: true })));
+  }
+
+  // ---- What the game asks for. Each of them is over when it was seen
+
+  /** At once, without any motion. */
+  set({ night, hangs, fell, guess = null, speeds = [] }: Scene) {
+    this.halt();
+    this.now.night.value = night ? 1 : 0;
+    this.#hangs = hangs;
+    this.#t = fell;
+    this.#shown = 1;
+    this.#guess = guess;
+    this.#speeds = speeds;
+    this.#flies = null;
+    this.#hit = null;
+    this.#wonder.much = 0;
+    this.earth.grown = night ? 1 : 0;
+    this.earth.clear();
+    for (const s of speeds) this.earth.draw(s, 1);
+    this.#keeps = speeds.includes(8);
+    this.#lies = null;
+  }
+  /** From what is seen now to another beginning, without a cut. */
+  async to(next: Scene) {
+    this.halt();
+    const { night } = this.now;
+    const was = { night: night.value, shown: this.#shown, grown: this.earth.grown };
+    const dark = next.night ? 1 : 0;
+    await this.#move(dark === was.night ? 0.5 : 2.2, (k) => {
+      night.value = mix(was.night, dark, ease(0, 1, k));
+      this.#shown = was.shown * (1 - ease(0, 0.45, k));
+      this.earth.grown = mix(was.grown, dark, ease(dark ? 0.35 : 0, 1, k));
+    });
+    const { much } = this.#wonder;
+    this.set(next);
+    this.#wonder.much = much;
+    void this.#move(0.5, (k) => {
+      this.#shown = ease(0, 1, k);
+      this.#wonder.much = much * (1 - k);
+    });
+  }
+  /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
+  halt() {
+    this.#moves = [];
+  }
+  /** As the story is told: an apple on the head. Nobody is hurt, and somebody begins to wonder. */
+  async legend() {
+    const { x, z, head } = UNDER;
+    const [top, low] = [5.2, head + 0.15];
+    const hit = { at: new T.Vector3(x, top, z), turn: 0 };
+    this.#hit = hit;
+    await this.#move(0.85, (k) => {
+      hit.at.y = mix(top, low, k * k);
+    });
+    void this.#move(0.5, (k) => {
+      this.#wonder.much = ease(0, 1, k);
+    });
+    // It jumps to the side, falls, and rolls out.
+    await this.#move(1.05, (k) => {
+      const t = k * 1.05;
+      hit.at.set(x + 0.3 * t + 0.04, Math.max(0.1, low + 1.9 * t - 4.6 * t * t), z + 0.34 * t);
+      hit.turn = -t * 7;
+    });
+    const from = hit.at.clone();
+    await this.#move(0.7, (k) => {
+      const e = ease(0, 1, k) * (2 - k) * 0.5 + k * 0.25;
+      hit.at.set(from.x + 0.06 * e, 0.1 + 0.07 * Math.abs(Math.sin(k * Math.PI)) * (1 - k), from.z + 0.1 * e);
+      hit.turn = -7.3 - e * 2.6;
+    });
+  }
+  /** What the player does with its body here. */
+  readonly wonders = (o: Doer): Doing => new Ouch(o, this.#wonder);
+  /** Everything that hangs there falls, from where it is now to the end of so many moments. */
+  async fall(to = 4) {
+    const from = this.#t;
+    await this.#move((FALL * (to - from)) / 4, (k) => {
+      this.#t = mix(from, to, k);
+    });
+  }
+  /** What was guessed lies there as a line of light, to be compared with. */
+  async guess(units: number) {
+    this.#guess = units;
+    await this.#move(0.9, () => {});
+  }
+  /** Somebody throws an apple from the mountain. */
+  async throwAt(speed: number) {
+    const fly = { speed, k: 0 };
+    this.#flies = fly;
+    this.#keeps = false;
+    this.#lies = null;
+    this.#speeds = this.#speeds.filter((s) => s !== speed);
+    this.earth.draw(speed, 0);
+    await this.#move(Math.max(0.6, ROUND * this.earth.long(speed)), (k) => {
+      fly.k = k;
+      this.earth.draw(speed, k);
+    });
+    this.#speeds = [...this.#speeds, speed];
+    this.#flies = null;
+    if (speed === 8) this.#keeps = true;
+    if (this.earth.lands(speed)) this.#lies = speed;
+  }
+
+  // ---- Every moment
+
+  step(
+    dt: number,
+    eye: T.Vector3,
+    camera: T.PerspectiveCamera,
+    [, h, pixels]: readonly [number, number, number],
+  ) {
+    const { calm } = this.#o;
+    const { time } = this.now;
+    if (!calm) time.value += dt;
+    for (const m of [...this.#moves]) {
+      m.gone += dt;
+      m.each(calm ? 1 : Math.min(1, m.gone / m.long));
+      // Less motion: one sees how it ends, and has time to look.
+      if (m.gone < (calm ? Math.min(0.9, m.long) : m.long)) continue;
+      this.#moves.splice(this.#moves.indexOf(m), 1);
+      m.done();
+    }
+    this.#sky.position.copy(eye);
+    // At night it is beside the words of a wide picture, and not behind them.
+    const aside = camera.aspect < 1 ? 0 : this.now.night.value * 44;
+    this.#moon.position.set(-18 - aside, 41, -119).add(eye);
+    this.#moon.scale.setScalar(8.5);
+    this.#moon.lookAt(eye);
+    (this.#halo.material.uniforms.high as T.IUniform<number>).value = h * pixels;
+    this.#halo.visible = this.now.night.value > 0.01;
+    const words: Word[] = [];
+    this.#falls(words);
+    this.earth.step(dt, h * pixels, calm);
+    this.#words.step(words, camera, h);
+    this.rings.write(camera, h);
+    this.every?.();
+  }
+  /** Everything that hangs, falls or flies, and what it leaves behind in the air. */
+  #falls(words: Word[]) {
+    const apples: Body[] = [];
+    const iron: Body[] = [];
+    const show = this.#shown;
+    const t = this.#t;
+    const time = this.now.time.value;
+    for (const l of [...this.#strings, ...this.#levels, ...this.#dashes, this.#mark]) l.hide();
+    if (this.#hangs) {
+      const pair = this.#hangs !== "apple";
+      const put = (y: number, much: number, i: number) => {
+        const lean = 0.5 * Math.sin(i * 1.7) * (i ? 1 : 0);
+        apples.push({ at: new T.Vector3(SIDES.a, y, Z), size: SIZE.apple, lean, turn: i * 1.3, show: much });
+        if (this.#hangs === "iron")
+          iron.push({ at: new T.Vector3(SIDES.b, y, Z), size: SIZE.iron, show: much });
+        if (this.#hangs === "twins")
+          for (const s of [-1, 1])
+            apples.push({ at: new T.Vector3(SIDES.b + s * 0.17, y, Z), size: SIZE.apple, lean: s * 0.15, turn: i + s, show: much }); // biome-ignore format: in a line
+      };
+      const whole = Math.floor(t + 1e-6);
+      for (let i = 0; i <= whole; i++)
+        if (i || t > 0) put(down(i * i), i === whole && t === whole ? show : show * 0.66, i);
+      if (t > whole || t === 0) put(down(16 * fallen(t / 4)), show, t);
+      if (t === 0) {
+        const swing = this.#o.calm ? 0 : 0.01 * Math.sin(time * 1.3);
+        const a = new T.Vector3(SIDES.a, FROM + 0.1, Z);
+        this.#strings[0]?.put(a, new T.Vector3(SIDES.a + swing, BRANCH, Z), show);
+        if (pair)
+          this.#strings[1]?.put(a.clone().setX(SIDES.b), new T.Vector3(SIDES.b + swing, BRANCH, Z), show);
+        if (this.#hangs === "iron")
+          words.push({
+            key: "iron",
+            text: "Fe",
+            colour: "#ffb08a",
+            size: 17,
+            at: new T.Vector3(SIDES.b + 0.46, FROM - 0.02, Z),
+            show,
+          });
+      }
+      if (this.#hangs === "twins")
+        this.#strings[2]?.put(new T.Vector3(SIDES.b - 0.1, down(16 * fallen(t / 4)) + 0.02, Z + 0.11), new T.Vector3(SIDES.b + 0.1, down(16 * fallen(t / 4)) + 0.02, Z + 0.11), show); // biome-ignore format: in a line
+      // In every moment they are at the same height, and the way between two moments is counted in equal steps.
+      const gap = pair ? (SIDES.a + SIDES.b) / 2 : SIDES.a + 0.34;
+      if (pair)
+        for (let i = 1; i <= whole; i++) {
+          const y = down(i * i);
+          const end = this.#hangs === "twins" ? 0.34 : 0.2;
+          this.#levels[i]?.put(
+            new T.Vector3(SIDES.a + 0.18, y, Z),
+            new T.Vector3(SIDES.b - end, y, Z),
+            show * 0.9,
+          );
+        }
+      let k = 0;
+      for (let i = 1; i <= whole; i++) {
+        for (let n = 0; n < step(i); n++, k++) {
+          const y = down((i - 1) ** 2 + n);
+          this.#dashes[k]?.put(
+            new T.Vector3(gap, y - UNIT * 0.14, Z + 0.02),
+            new T.Vector3(gap, y - UNIT * 0.86, Z + 0.02),
+            show,
+          );
+        }
+        const at = new T.Vector3(gap + 0.24, down((i - 1) ** 2 + step(i) / 2), Z + 0.02);
+        words.push({ key: "gap", text: `${step(i)}`, gold: true, size: i < 2 ? 17 : 21, at, show });
+      }
+      if (this.#guess !== null) {
+        const y = down(9 + this.#guess);
+        this.#mark.put(new T.Vector3(SIDES.a - 0.3, y, Z), new T.Vector3(SIDES.a + 0.3, y, Z), show);
+        words.push({ key: "guess", text: "סימנת כאן", colour: "#a8dcff", size: 16, at: new T.Vector3(SIDES.a - 0.02, y + 0.17, Z), show }); // biome-ignore format: in a line
+      }
+    }
+    if (this.#hit) apples.push({ at: this.#hit.at, size: SIZE.small, lean: this.#hit.turn, show });
+    const flies = this.#flies ?? (this.#keeps && !this.#o.calm ? { speed: 8, k: (time / ROUND) % 1 } : null);
+    if (this.earth.grown > 0.9) {
+      const at = new T.Vector3();
+      if (flies)
+        apples.push({ at: this.earth.at(flies.speed, flies.k, at), size: 0.085, turn: time * 2, lean: time });
+      else if (this.#lies) apples.push({ at: this.earth.at(this.#lies, 1, at), size: 0.085, lean: 1 });
+      else apples.push({ at: this.earth.at(8, 0, at).setY(at.y + 0.04), size: 0.085 });
+    }
+    this.#apples.set(apples);
+    this.#iron.set(iron);
+  }
+  #move(long: number, each: (k: number) => void): Promise<void> {
+    return new Promise((done) => {
+      this.#moves.push({ long, gone: 0, each, done });
+    });
+  }
+
+  dispose() {
+    this.#words.dispose();
+    this.rings.dispose();
+    for (const o of this.glows)
+      o.traverse((m) => {
+        if (!(m instanceof T.Mesh || m instanceof T.Points)) return;
+        m.geometry.dispose();
+        for (const a of [m.material].flat()) a.dispose();
+      });
+  }
+}

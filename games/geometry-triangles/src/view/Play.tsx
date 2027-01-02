@@ -1,10 +1,10 @@
 import type { Way } from "@brainy/game-sdk";
-import { Action, Close, Go, Next, Signpost, Steps, Stick, Tip, Verdicts } from "@brainy/ui";
+import { Action, Close, Door, Go, Next, Signpost, Steps, Stick, Tip, Verdicts } from "@brainy/ui";
 import { actionOf, changeOf, type PowerName, type Street } from "@brainy/world/street";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
 import { Drawing } from "./drawing";
-import { GoIn, Pick, Roofs, Stage } from "./icons";
+import { Pick, Roofs, Stage } from "./icons";
 import { useKeys } from "./keys";
 
 const slots = [0, 1, 2] as const;
@@ -19,6 +19,7 @@ function insets(w: number, h: number, words: boolean): [top: number, bottom: num
   // What is written under the circles stands over the thumbs.
   const low = words ? 26 : 0;
   if (w <= 560) return [172, 162 + low];
+  if (w < h) return [172, 162 + low, 30];
   if (h <= 480) return [76, 10 + low, 112];
   return [150, 100 + low, 60];
 }
@@ -74,7 +75,7 @@ export function Play({
   const [side, setSide] = useState<"left" | "right" | null>(how === "solve" ? "left" : null);
   // Leaving is possible also between a miss or a right answer and the next task: the round waits as it is.
   const free = walks || (how !== "do" && !session.state.busy && !session.state.menu);
-  const goIn = () => street && free && void (street.atGate ? street.goThrough() : street.toGate());
+  const goIn = () => street && free && void street.goThrough();
   const act = away ? goIn : () => (task.next ? session.goOn() : session.act());
   /** Words lie under the circles. */
   const words = !!floor;
@@ -167,7 +168,7 @@ export function Play({
               onFrame={() => {
                 setPower(street.next);
                 setPowers(street.powers);
-                setReady(away ? street.atGate : session.ready);
+                setReady(session.ready);
                 setSide(away ? "right" : street.gateSide);
               }}
             />
@@ -175,16 +176,19 @@ export function Play({
             {next || pages ? (
               <Next>{next || pages}</Next>
             ) : (
-              how === "do" && (
+              how === "do" &&
+              (away && way ? (
+                <Door name={`להיכנס אל ${way.title}`} ready={free} onPress={goIn} />
+              ) : (
                 <Action
-                  name={away && way ? `להיכנס אל ${way.title}` : floor ? "לבחור בזה" : action.name.he}
-                  ready={ready && (away ? free : open)}
+                  name={floor ? "לבחור בזה" : action.name.he}
+                  ready={ready && open}
                   onPress={act}
-                  change={away || floor ? undefined : changeOf(character, power, powers)}
+                  change={floor ? undefined : changeOf(character, power, powers)}
                 >
-                  {away ? <GoIn /> : floor ? <Pick /> : action.drawing}
+                  {floor ? <Pick /> : action.drawing}
                 </Action>
-              )
+              ))
             )}
           </>
         )
