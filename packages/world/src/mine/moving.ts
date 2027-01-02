@@ -51,7 +51,9 @@ void main(){vec3 n=normalize(R*(texture2D(way,q).xyz*2.-1.)),V=cameraPosition-P;
 /** The rock that they work on is the rock of the hall: the same painted stones, and the same great masses with cracks between. */
 const HEWN = /* glsl */ `uniform sampler2D stone,cut;
 void hewn(inout vec3 c,inout vec3 n){bool side=abs(n.x)>abs(n.z)*.8;vec2 e=vec2(side?P.z:P.x,-P.y);
- vec3 g=texture2D(stone,e*vec2(.21,.235)+.37).rgb;float gl=dot(g,vec3(.3,.59,.11)),cl=dot(c,vec3(.3,.59,.11));
+ vec3 g=texture2D(stone,e*vec2(.21,.235)+.37).rgb;float gl=dot(g,vec3(.3,.59,.11));
+ // The green in it has an edge, which follows the lines of the stone.
+ c=mix(vec3(c.r,min(c.g,c.r*.66),min(c.b,c.r*.5)),vec3(.030,.30,.205),smoothstep(.0,.035,c.g-c.r+(gl-.42)*.45));float cl=dot(c,vec3(.3,.59,.11));
  vec4 m=texture2D(cut,(e+(gl-.38)*.5+2.7)*vec2(.085,.11));
  vec3 dent=side?vec3(0.,m.y-.5,m.x-.5):vec3(m.x-.5,m.y-.5,0.);
  c=g*g*mix(vec3(1.),c/max(cl,.02),.75)*mix(1.,cl/.16,.6)*1.95*(.82+.45*m.z)*mix(vec3(.34,.25,.40),vec3(1.),smoothstep(.02,.24,m.w));

@@ -53,9 +53,9 @@ export interface Scene {
 }
 /** The green stones that they dig out for the forge, before their feet: in the picture of an upright screen too. */
 const FOUND: readonly (Lies & { at: [number, number, number] })[] = [
-  { what: "malachite", at: [3.74, 0.1, -11.3], turn: 0.5, size: 0.95 },
-  { what: "malachite", at: [4.3, 0.06, -11.45], turn: 2.3, size: 0.8 },
-  { what: "malachite", at: [3.2, 0.06, -11.5], turn: 4.1, size: 0.7 },
+  { what: "malachite", at: [3.84, 0.13, -12.02], turn: 0.5, size: 0.56 },
+  { what: "malachite", at: [4.42, 0.03, -12.2], turn: 2.3, size: 0.46 },
+  { what: "malachite", at: [3.0, 0.03, -12.3], turn: 4.1, size: 0.42 },
 ];
 export const STILL: Blows = { fire: null, big: false, shut: false, short: 0, crews: 0 };
 
